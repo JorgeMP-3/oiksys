@@ -620,6 +620,47 @@ class Installation(unittest.TestCase):
         self.assertEqual(calls, [("down", "previous"), ("start", "broken"),
                                  ("down", "broken"), ("start", "previous")])
 
+    def test_going_back_to_a_release_without_the_limit_of_the_list_says_what_to_do_meanwhile(self):
+        """By hand, after a failed update and after an interrupted one. Between two that have it there is nothing to say."""
+        def release(path, revision, limited):
+            (path / "deploy/server").mkdir(parents=True)
+            (path / "deploy/server/compose.yaml").touch()
+            (path / "revision").write_text(revision)
+            if limited:
+                (path / "src/migrations").mkdir(parents=True)
+                (path / "src/migrations/40_clients_list.sql").touch()
+
+        def rebuild():
+            if self.ops["revision"]() == "broken":
+                raise subprocess.CalledProcessError(1, ["docker"])
+
+        with patch("os.chown"):
+            self.setup(self.args)
+        self.assertTrue((SERVER.parent.parent / "src/migrations/40_clients_list.sql").is_file())
+        self.setup.__globals__.update(stage=lambda path: release(path, "broken", True), clean_images=lambda: None,
+                                      compose=lambda *args: None, rebuild=rebuild)
+        current, previous = self.state / "release", self.state / "previous"
+        for way, before, said in (("rollback", False, True), ("rollback", True, False), ("fails", False, True),
+                                  ("fails", True, False), ("cut", False, True), ("cut", True, False)):
+            with self.subTest(way=way, before=before), redirect_stdout(StringIO()) as output, redirect_stderr(StringIO()):
+                for name in ("release", "previous", "recovery"):
+                    shutil.rmtree(self.state / name, ignore_errors=True)
+                if way == "rollback":
+                    release(current, "new", True)
+                    release(previous, "old", before)
+                    self.ops["switch"](True)
+                elif way == "fails":
+                    release(current, "old", before)
+                    with self.assertRaises(subprocess.CalledProcessError):
+                        self.ops["switch"](False)
+                else:
+                    release(current, "new", True)
+                    release(self.state / "recovery", "old", before)
+                    (self.state / "maintenance").write_text("update")
+                    self.ops["repair"]()
+                self.assertEqual(self.ops["revision"](), "old")
+                self.assertEqual(output.getvalue().count(self.ops["TEXT"]["listsAside"]), int(said))
+
     def application_host(self):
         module = self.ops["applications"]
         with patch("os.chown"):

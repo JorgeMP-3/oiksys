@@ -61,7 +61,8 @@ It counts from the next question, with the 15 seconds that a service may keep an
 | Anything | Nothing | Nothing |
 
 - The project of Plane of a client counts as that client. One that belongs to nobody cannot be in the list: it is left where
-  it was given by itself, and it does not come with `"*"` unless the list is `"*"` too.
+  it was given by itself, and it does not come with `"*"` unless the list is `"*"` too. **From the moment it is linked to a
+  client, it follows the list like that client:** whoever had it by itself, and has not that client in their list, loses it.
 - `fuente` goes on saying who decided in that application: `persona`, or `rol`.
 - **It does not reach** the projects that a person has in Plane, which Plane decides, nor the webs, nor
   [the company's agents](#agents-with-permissions-of-their-own), which have only what is given to them.
@@ -69,7 +70,9 @@ It counts from the next question, with the 15 seconds that a service may keep an
 **A company that was in use before this rule** loses nothing with the update. The first time that the portal starts with it,
 before it answers anybody, it writes in each list the clients that the role, or the person with something of their own,
 already reached in some application. It does it once, all or nothing, and the log says it was `bff:clients-list`. A list
-written there may have more than 1,000 clients: it counts, and nobody can save another until it is shorter. The names of the
+written there may have more than 1,000 clients: it counts, and nobody can save another until it is shorter. Whoever has a list
+of their own, also one written there, keeps it when the one of their role changes. The page of permissions names them before
+saving, and says above which roles and people have a client in an application that is not in their list. The names of the
 clients that somebody only reached in an application appear from then on in their list. If the portal cannot do it, it
 answers 503 `membership_unavailable` to everything until it can.
 

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { BRAND } from "../modulos/equipo/web/marca.js";
-import { cellChoice, choiceValue, cellKey, effectiveScope, listOf, withinList, parsePermissions, parseRegistryClients, permissionChanges, permissionsLocked, permissionsOutcome, scopeKind, scopeLabel, setScope } from "../modulos/equipo/web/admin-model.js";
+import { cellChoice, choiceValue, cellKey, effectiveScope, listOf, outsideList, ownsList, withinList, parsePermissions, parseRegistryClients, permissionChanges, permissionsLocked, permissionsOutcome, scopeKind, scopeLabel, setScope } from "../modulos/equipo/web/admin-model.js";
 import { deactivationMessage, parseDeactivations, LOGIN_ISSUER, linkBody, loginConfirmText, loginOutcome, parseSubject, shortSub, unlinkBody } from "../modulos/equipo/web/admin-model.js";
 import { ISSUER } from "../src/auth-oidc/client.mjs";
 import { CUT_NOW, agentMay, parseAgents, accessChanges, accessOutcome, ownRowLocked, parseAccess, describe, parseAudit, PENDING, TABS, accountMessage, actor, configOutcome, parseClients, accountRows, confirmText, orderBody, orderOutcome, parseIdentities, parseMatrix, parseMe, parseRoles, pickTab, roleBody,
@@ -389,6 +389,28 @@ test("permissions: the list «Clientes» is the limit, and the page says at that
   const { entries: [entry] } = parseAudit({ schema_version: "oiksys.audit.v1", entries: [{ at: 1, kind: "permiso", action: "permission_changed", actor: { id: "bff:clients-list", display_name: null },
     target: null, scope: "rol", role: "paid", app: "clientes", operation: "leer", before: null, after: [A] }] });
   assert.match(describe(entry, { clients: new Map([[A, "Norte"]]) }), /^La actualización del portal cambió la plantilla del rol paid en clientes · Leer: nada → 1 cliente: Norte$/);
+});
+
+test("permissions: the page names who has a client that is not in their list, and who does not follow the list of their role", () => {
+  const [A, C, D] = [1, 2, 3].map(n => "cl_0000000000000000000000000" + n), ANA = "00000000-0000-4000-8000-0000000000aa", body = permissionsBody();
+  body.apps.push({ id: "clientes", label: "Clientes", por_cliente: true }, { id: "crm", label: "CRM", por_cliente: true });
+  body.templates = { paid: { clientes: { leer: [A] }, anuncios: { leer: [A, C] }, crm: { leer: "*" } } };
+  body.exceptions = { [B]: { crm: { leer: [D, P1], editar: [D] } } };
+  const draft = parsePermissions(body), owners = new Map([[P1, C]]), people = [{ id: ANA, role: "paid" }, { id: B, role: "paid" }], who = () => outsideList(draft, draft.apps, people, owners);
+  // Ana has what her role has, so she is not repeated. Of the other one, only what is their own. «Todos» names nobody.
+  const role = { kind: "rol", key: "paid", clients: [C], apps: ["Anuncios"] };
+  assert.deepEqual(who(), [role, { kind: "persona", key: B, clients: [D, C], apps: ["CRM"] }]);
+  assert.deepEqual(people.map(one => ownsList(draft, one.id)), [false, false]);
+  // With a list of her own, what the role gives her counts against it. Empty, «Todos» gives nothing, and that is said too.
+  setScope(draft, "persona", ANA, "clientes", "leer", [D]);
+  assert.deepEqual(who()[1], { kind: "persona", key: ANA, clients: [A, C], apps: ["Anuncios"] });
+  setScope(draft, "persona", ANA, "clientes", "leer", []);
+  assert.deepEqual(who()[1], { kind: "persona", key: ANA, clients: ["*"], apps: ["Anuncios", "CRM"] });
+  assert.deepEqual(people.map(one => ownsList(draft, one.id)), [true, false]);
+  // Ticked in the list, it is not said any more.
+  setScope(draft, "persona", ANA, "clientes", "leer", null); setScope(draft, "rol", "paid", "clientes", "leer", [A, C, D]);
+  assert.deepEqual(who(), []);
+  assert.deepEqual(outsideList(draft, draft.apps.filter(app => app.id !== "clientes"), people, owners), [], "an earlier portal has no such list");
 });
 
 // Linking a login.
