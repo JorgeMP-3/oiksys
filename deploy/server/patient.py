@@ -6,6 +6,10 @@ finished. As those would pile up until the database has no connections left, onl
 request waits for its turn when it has arrived whole, so one that never does takes no place, and it ends
 there if its browser leaves meanwhile.
 
+An answer that somebody reads slowly does keep its place. The proxy gives nobody a large one, 12 KB at
+most, and that counts on `show_matched_user` in iam/configure.py: without it Authentik repeats there the
+address that was typed, of any length.
+
 The proxy cannot do it: Caddy 2.11 cancels too, with `flush_interval -1` as well. Authentik 2026.8 stays
 on asgiref 3.11.1, and 2026.11 brings 3.13.0, which should correct that wait. When OikSys goes to
 Authentik 2026.11, see whether test/cancel.py passes without this file, and take it out.
