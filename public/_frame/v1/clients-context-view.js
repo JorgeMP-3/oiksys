@@ -11,6 +11,8 @@ const quiet = (text) => html`<p class="ok-quiet">${text}</p>`;
 const whoOf = (person) => person?.display_name || K.someone;
 // Longer than this it is read as a text, and not as an answer.
 const LONG = 160;
+// What the head of the page, and the bar of a phone with what has just been done over it, may cover.
+const HEAD = 150;
 
 /**
  * @param {{ context: ReturnType<typeof import("./clients-context.js").createContext>, timeZone?: string, textsOf: (client: string) => object[], nameOf: (client: string) => string, denied: () => string, permissions: string | null }} o
@@ -93,7 +95,9 @@ export function contextView({ context, timeZone, textsOf, nameOf, denied, permis
     } else if (form) { const own = form; form = said = null; own.close(); }
     const eyes = document.getElementById(context.eyes() ?? "");
     eyes?.focus({ preventScroll: true });
-    (eyes?.closest(".ok-known") ?? eyes)?.scrollIntoView({ block: "nearest" });
+    // What is in sight already stays where it is.
+    const { top = 0, bottom = 0 } = eyes?.getBoundingClientRect() ?? {};
+    if (eyes && (top < HEAD || bottom > innerHeight - HEAD)) eyes.scrollIntoView({ block: "center" });
   }
   return { block, follow };
 }

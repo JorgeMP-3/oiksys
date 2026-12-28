@@ -552,7 +552,7 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 /* What the company knows of the client: each text, whether it is confirmed, said with a sign and a word besides its colour, and what can be done with it. */
 .ok-known, .ok-known-first { display: grid; gap: 0.625rem; min-width: 0; scroll-margin-block: calc(var(--ok-head) + 6.5rem) calc(var(--ok-bar-h) + 1rem); }
 .ok-known + .ok-known { padding-top: 1rem; border-top: 1px solid var(--ok-hair); }
-.ok-known > header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.125rem 0.75rem; }
+.ok-known > header { display: flex; flex-wrap: wrap; align-items: center; gap: 0.125rem 0.75rem; }
 .ok-work :is(.ok-known, .ok-known-first) h4 { min-width: 0; margin: 0; color: var(--ok-fg); font: var(--ok-strong) var(--ok-t-body) / 1.3 var(--ok-font); overflow-wrap: anywhere; outline: none; }
 .ok-known-state { display: inline-flex; align-items: center; gap: 0.25rem; color: var(--ok-warn); font-size: var(--ok-t-small); font-weight: 600; }
 .ok-known-state[data-confirmed] { color: var(--ok-good); }

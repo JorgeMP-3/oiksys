@@ -19,7 +19,7 @@ export default catalogue({
   busy: { confirmed: "Confirmando…", deleted: "Borrando…", saving: "Guardando…" },
   half: { new: (title) => (title ? `Tienes a medias «${title}».` : "Tienes un texto a medias."), change: "Tienes un cambio a medias.", unknown: "No se sabe si se guardó." },
   form: { new: (client) => (client ? `Escribir de ${client}` : "Escribir"), edit: (title) => `Cambiar «${title}»`, title: "Título", text: "Escríbelo como se lo dirías a un compañero", example: "Por ejemplo: a 30 días, por transferencia.", save: "Guardar", mine: "Guardar lo mío", another: "Guardar como nuevo",
-    about: { confirmed: "Si lo cambias, deja de estar confirmado. Lo de ahora no se pierde.", you: "Se guarda sin confirmar. Después lo puedes confirmar.", other: "Se guarda sin confirmar. Lo confirma quien tenga ese permiso." },
+    about: { confirmed: "Si lo cambias, deja de estar confirmado. Lo de ahora no se pierde.", you: "Se guarda sin confirmar. Después lo puedes confirmar.", other: "Se guarda sin confirmar, hasta que lo confirme alguien con ese permiso." },
     keeps: "Si cierras sin guardar, se queda a medias en esta pestaña. No escribas contraseñas." },
   problems: {
     noTitle: "Escribe un título.", noText: "Escribe algo antes de guardar.", longTitle: (n) => `El título es muy largo: ${letters(n)}.`, longText: (n) => `El texto es muy largo: ${letters(n)}.`,
