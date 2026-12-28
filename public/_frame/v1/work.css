@@ -382,15 +382,15 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
   .ok-panel-text, .ok-said-text { font-size: var(--ok-t-body); line-height: 1.55; }
   .ok-wait > span { height: 3.5rem; }
 }
-/* The last row can be brought out from under what has just been done. */
-@media (max-width: 59.99rem) { .ok-split:has(.ok-done) > .ok-list-area { padding-bottom: 8.5rem; } }
+/* The last row can be brought out from under what has just been done, whose subject may take several lines. */
+@media (max-width: 59.99rem) { .ok-split:has(.ok-done) > .ok-list-area { padding-bottom: 11rem; } }
 /* What has the focus is never under a bar that stays: whoever scrolls keeps room for its bars, above and below. */
 :root:has(> .ok-work) { scroll-padding-block: 6.75rem 1rem; }
 :root:has(.ok-own-note.is-late:not([data-foot])) { scroll-padding-top: 9.5rem; }
 /* On a phone, over the page of a client: the band, its name and its parts. */
 @media (max-width: 44.99rem) { :root:has(.ok-jump) { scroll-padding-top: calc(9.375rem + env(safe-area-inset-top)); } }
 @media (max-width: 59.99rem) { :root:has(> .ok-work) { scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom)); } }
-:root:has(.ok-work :is(.ok-done, .is-late[data-foot])) { scroll-padding-bottom: calc(8.5rem + env(safe-area-inset-bottom)); }
+:root:has(.ok-work :is(.ok-done, .is-late[data-foot])) { scroll-padding-bottom: calc(11rem + env(safe-area-inset-bottom)); }
 .ok-stage, .ok-split[data-side] > :is(.ok-list-area, .ok-panel) { scroll-padding-block: 0.5rem; }
 .ok-work :is(.ok-stage, .ok-list-area):has(.ok-own-note.is-late) { scroll-padding-block: 3.25rem; }
 .ok-stage:has(.ok-done), .ok-split[data-side]:has(.ok-done) > :is(.ok-list-area, .ok-panel) { scroll-padding-bottom: 5rem; }

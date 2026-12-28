@@ -323,7 +323,7 @@ for (const { name, wide, launch, context } of browsers()) {
           ...written.slice(i + 1).filter((two) => one.left < two.right && two.left < one.right && one.top < two.bottom && two.top < one.bottom).map((two) => `${where}: «${one.what}» over «${two.what}»`),
         ]);
       }, where);
-      for (const [width, height] of wide ? [[1440, 900], [1280, 860]] : [[390, 844], [320, 568]]) for (const letters of ["100%", "200%"]) {
+      for (const [width, height] of wide ? [[1440, 900], [1280, 860]] : [[390, 844], [320, 568]]) for (const letters of ["100%", ...(wide ? [] : ["130%"]), "200%"]) {
         const where = `${width} px, ${letters}`;
         saved = false;
         await page.setViewportSize({ width, height });
@@ -531,6 +531,30 @@ for (const { name, wide, launch, context } of browsers()) {
       await line.getByRole("button", { name: "Reintentar" }).click();
       await line.waitFor({ state: "detached" });
       await page.locator('[data-block="mine"]').getByText(/No tienes nada pendiente de este cliente\.|Puede haber más de este cliente\.|^Tarea$/).first().waitFor();
+    });
+
+    open("two clients with the same name are told apart in the list and on their page", "/next/clientes/", async ({ page }) => {
+      await page.route("**/api/bff/v1/my-clients", async (route) => { const answer = await route.fetch(), body = await answer.json(); await route.fulfill({ response: answer, json: { ...body, clients: body.clients.map((one) => (one.name === "Óptica Nortelia" ? { ...one, name: "Hotel Cala Surna" } : one)) } }); });
+      await page.reload();
+      const same = client(page, "Hotel Cala Surna"), refs = same.locator(".ok-ref");
+      await refs.first().waitFor();
+      const said = await refs.allInnerTexts();
+      assert.equal(await page.locator(".ok-ref").count(), 2, "the others have a name of their own");
+      assert.notEqual(said[0], said[1]);
+      const href = await same.nth(1).getByRole("link").getAttribute("href");
+      await same.nth(1).getByRole("link").click();
+      assert.equal((await page.locator("#ok-client-title .ok-ref").innerText()).trim(), said[1].trim());
+      assert.ok(new URL(href, page.url()).searchParams.get("cliente").endsWith(said[1].trim().split(" ").at(-1)), "it is the end of the reference that can be copied");
+    });
+
+    open("while something that waits is still being read, the list says that a line may be missing", "/next/clientes/", async ({ page }) => {
+      let arrive; const held = new Promise((done) => { arrive = done; }), note = page.getByText("Todavía se está leyendo lo que te toca. Puede faltar algo junto a cada nombre.");
+      await page.route("**/api/sections/plan", async (route) => { await held; await route.continue(); });
+      await page.reload();
+      await note.waitFor();
+      arrive();
+      await note.waitFor({ state: "detached" });
+      await page.locator(".ok-client .is-work").first().waitFor();
     });
 
     open("the index of a client leads to each part, with its name in sight under what stays above", "/next/clientes/", async ({ page }) => {
