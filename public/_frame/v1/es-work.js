@@ -15,9 +15,9 @@ export default catalogue({
   retry: "Reintentar", close: "Cerrar", cancel: "Cancelar", undo: "Deshacer", leave: { lost: "Si cierras, pierdes lo que has escrito.", yes: "Cerrar de todos modos" }, loading: "Cargando…", more: "Más acciones",
   home: {
     views: { mine: "Te toca", arrived: "Avisos" },
-    groups: { first: "Lo primero", today: "Hoy", week: "Esta semana", later: "Más adelante", undated: "Sin fecha", shared: phrase`Con otros clientes` },
+    groups: { first: "Lo primero", today: "Hoy", week: "Esta semana", later: "Más adelante", undated: "Sin fecha", shared: "Con otros clientes" },
     // Whose things are seen. Two with the same name are told apart by the end of their reference.
-    reading: "Leyendo el resto…", which: { all: phrase`Todos los clientes`, label: phrase`Ver lo de un cliente`, ref: (end) => ` · ref. ${end}`, unsure: agree(" · no se sabe cuál de ellos", " · no se sabe cuál de ellas") },
+    reading: "Leyendo el resto…", which: { all: "Todos los clientes", label: "Ver lo de un cliente", ref: (end) => ` · ref. ${end}`, unsure: agree(" · no se sabe cuál de ellos", " · no se sabe cuál de ellas") },
     sources: { tasks: "Tarea", pieces: "Pieza", reception: "Recepción", ads: "Anuncios", offers: "Ofertas", notifications: "Plane", agents: "Agente", clients: "Cliente", ready: "Piezas" },
     facts: { client: "Cliente", due: "Para", who: "Lleva", from: "Escribe", channel: "Canal", format: "Formato", author: "Autoría", since: "Espera desde", from_: "Desde", received: "Llegó", code: "En Plane" },
     nobody: "Nadie", urgent: "Urgente", team: "Del equipo", theTeam: "El equipo", untitled: "Revisa en Plane", late: (day) => `${day}, con retraso`, lateMark: "Con retraso", noClient: "Sin cliente",
@@ -63,7 +63,7 @@ export default catalogue({
     filter: "Filtrar clientes", noMatch: "Ningún cliente se llama así.",
     places: { mine: "Te toca", arrived: "Aviso" }, andMore: (n) => `y ${n} más`, workDown: "No se ha podido leer todo lo que te toca. Puede faltar algo junto a cada nombre.", workMore: "Hay más de lo que sale junto a cada nombre.", workWhere: "Verlo en Inicio",
     // The first line of the page of a client. `lacks`: what could not be read, whole or in part, by its name.
-    reading: "Leyendo el resto…", lacks: (names) => `Falta por leer: ${names}.`, unread: ", falta por leer", nothingWaits: phrase`No tienes nada pendiente de este cliente.`, nothingRead: "Puede que haya algo pendiente que no sale aquí.", workMoreOf: phrase`Puede haber más de este cliente.`, workReading: "Todavía se está leyendo lo que te toca. Puede faltar algo junto a cada nombre.",
+    reading: "Leyendo el resto…", lacks: (names) => `Falta por leer: ${names}.`, unread: ", falta por leer", nothingWaits: "No tienes nada pendiente de este cliente.", nothingRead: "Puede que haya algo pendiente que no sale aquí.", workMoreOf: "Puede haber más de este cliente.", workReading: "Todavía se está leyendo lo que te toca. Puede faltar algo junto a cada nombre.",
     workUnclear: agree("Hay algo de uno de los que se llaman igual, y no se sabe de cuál.", "Hay algo de una de las que se llaman igual, y no se sabe de cuál."),
     jump: "Ir a una parte", rest: (n) => `Ver ${n} más`,
     archived: { show: agree("Ver archivados", "Ver archivadas"), name: agree("Archivados", "Archivadas"), none: "No hay nada archivado.", back: "Recuperar", down: agree("No se han podido leer los archivados.", "No se han podido leer las archivadas.") },
