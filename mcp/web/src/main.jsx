@@ -32,7 +32,7 @@ function Allowed({ areas }) {
   return <>
     <p>{es.ceiling}</p>
     {areas.map(id => <div className="field" key={id}><label htmlFor={id}>{NAMES[id]}</label><select id={id} name={id} defaultValue="none"><option value="none">{es.level.none}</option><option value="read">{es.level.read}</option><option value="write">{id === 'context' ? es.level.ask : es.level.write}</option></select></div>)}
-    {areas.includes('context') && <p>{es.sends} {es.neverApproves}</p>}
+    {areas.includes('context') && <p>{es.choosing} {es.asks[0].toLowerCase() + es.asks.slice(1)} {es.sends} {es.neverApproves}</p>}
     <label><input type="checkbox" name="allow_delete" value="yes"/> Permitir borrar, cuando el panel también lo permita</label>
   </>;
 }

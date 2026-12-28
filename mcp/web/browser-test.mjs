@@ -74,8 +74,8 @@ test('connection form preserves permission levels and sends CSRF protection', { 
   assert.equal(await page.evaluate(() => location.hash), '');
   for (const label of ['Plane', 'Anuncios', 'CRM', 'Tableros', 'Lo que sabemos de cada cliente', 'Agentes']) assert.equal(await page.getByLabel(label, { exact: true }).count(), 1);
   assert.equal(await page.getByRole('combobox').count(), 6);
-  assert.deepEqual(await page.getByLabel('Lo que sabemos de cada cliente').getByRole('option').allInnerTexts(), ['Sin acceso', 'Leer', 'Leer, preguntar a otras áreas y preparar respuestas'], 'it never edits a text');
-  assert.match(text, /Lo que pregunte sale tal como lo escriba, en tu nombre.*Nunca podrá aprobar una respuesta\./);
+  assert.deepEqual(await page.getByLabel('Lo que sabemos de cada cliente').getByRole('option').allInnerTexts(), ['Sin acceso', 'Leer', 'Leer y preguntar'], 'it never edits a text');
+  assert.match(text, /«Leer y preguntar»: podrá preguntar a otras áreas.*preparar respuestas.*Lo que pregunte sale tal como lo escriba, en tu nombre.*Nunca podrá aprobar una respuesta\./);
   assert.match(text, /Los permisos de tu panel siguen aplicándose a cada acción\./);
   await page.getByLabel('Plane', { exact: true }).selectOption('read');
   await page.getByRole('button', { name: 'Conectar' }).click();
