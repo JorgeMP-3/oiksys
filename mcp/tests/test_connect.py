@@ -2,6 +2,7 @@
 import json
 import secrets
 import time
+from contextlib import asynccontextmanager
 from uuid import uuid4
 
 import jwt
@@ -12,7 +13,25 @@ from sqlmodel import Session
 from plane_mcp import connect, tokens
 from plane_mcp.config import get_settings
 from plane_mcp.db import _engine
-from plane_mcp.models import PendingAuthorization
+from plane_mcp.models import OAuthClient, PendingAuthorization
+from plane_mcp.oiksys_permissions import PermissionSnapshot
+
+
+ALLOWED = PermissionSnapshot('"synthetic"', {'mcp': {'leer': '*'}})
+AGENTS = '55555555-5555-4555-8555-555555555555'  # the generation of a person's agents
+
+
+def portal_says(monkeypatch, profile):
+    """What the portal answers when it is asked who somebody is: `profile(person)`, awaited on every request."""
+    class Identity:
+        async def current(self, person, *, fresh=False):
+            return await profile(person)
+        person = current
+
+    @asynccontextmanager
+    async def portal():
+        yield Identity()
+    monkeypatch.setattr(connect, 'portal', portal)
 
 
 @pytest.fixture
@@ -26,17 +45,19 @@ def connect_fixture(monkeypatch, tmp_path):
     monkeypatch.setattr(settings, 'connect_enabled', True)
     monkeypatch.setattr(settings, 'connect_bff_keys_file', str(keys))
     async def allowed(_):
-        return object()
+        return ALLOWED
     monkeypatch.setattr(connect, 'permitted', allowed)
     request = secrets.token_urlsafe(32)
     data = {'client_name': 'Asistente sintético', 'client_host': 'client.invalid', 'verified': False,
             'redirect_uri': 'https://client.invalid/callback', 'state': 'estado'}
     with Session(_engine) as db:
         db.add(PendingAuthorization(id=tokens.digest(request), request_data=json.dumps(data), expires_at=int(time.time()) + 900))
+        db.add(OAuthClient(client_id='synthetic-client', kind='dcr', client_name='Synthetic', redirect_uris='[]'))
         db.commit()
     def sign(**changes):
         now = int(time.time())
-        claims = {'iss': 'https://oiksys.example', 'aud': 'oiksys-mcp-connect', 'sub': str(uuid4()), 'request': request,
+        claims = {'iss': 'https://oiksys.example', 'aud': 'oiksys-mcp-connect', 'sub': str(uuid4()),
+                  'agents_generation': AGENTS, 'request': request,
                   'iat': now, 'nbf': now, 'exp': now + 60, 'jti': str(uuid4()), **changes}
         return jwt.encode(claims, key, algorithm='RS256', headers={'typ': 'oiksys.mcp-connect.v1+jwt', 'kid': 'sintetica'})
     return request, sign
@@ -51,6 +72,7 @@ def test_assertion_csrf_and_one_use(client, connect_fixture):
     assert response.status_code == 200
     assert response.headers['cache-control'] == 'no-store'
     assert response.json()['client_name'] == 'Asistente sintético'
+    assert response.json()['person'] is None  # nobody has said the name: the page does not invent one
     assert client.post('/oauth/connect/receive', json={'assertion': assertion}, headers=headers).status_code == 400
     assert client.post('/oauth/connect/consent', data={'csrf': 'invalid', 'decision': 'deny'}, headers=headers).status_code == 403
     assert client.post('/oauth/connect/consent', data={'csrf': response.json()['csrf'], 'decision': 'deny'}).status_code == 403
@@ -108,8 +130,8 @@ def test_person_connection_without_plane_survives_switch_and_never_uses_bridge(c
         db.commit()
     person_id = str(uuid4())
     async def profile(person):
-        return PersonProfile(person, 'team', 'Synthetic', None, None)
-    monkeypatch.setattr(connect, 'person_profile', profile)
+        return PersonProfile(person, 'team', 'Synthetic', None, None, AGENTS)
+    portal_says(monkeypatch, profile)
     client.cookies.set('__Host-mcp-connect', request, path='/')
     headers = {'Origin': tokens.issuer()}
     response = client.post('/oauth/connect/receive', json={'assertion': sign(sub=person_id)}, headers=headers)
@@ -147,3 +169,12 @@ def test_person_connection_without_plane_survives_switch_and_never_uses_bridge(c
         assert db.get(OAuthToken, tokens.digest(token.json()['access_token'])).revoked is False
     monkeypatch.setattr(settings, 'principal_mode', 'person')
     assert asyncio.run(bridge.principal(call)).user_id == person_id
+
+
+def test_consent_page_lets_the_browser_say_its_origin(client, connect_fixture, monkeypatch, tmp_path):
+    # With no-referrer a browser sends `Origin: null` with the form and nobody could accept (mcp/web/browser-test.mjs).
+    (tmp_path / 'index.html').write_text('<!doctype html>')
+    monkeypatch.setattr(connect, 'BUILT', tmp_path)
+    page = client.get('/oauth/connect/receive')
+    assert page.status_code == 200 and page.headers['referrer-policy'] == 'same-origin'
+    assert client.post('/oauth/connect/receive', json={}).headers['referrer-policy'] == 'no-referrer'

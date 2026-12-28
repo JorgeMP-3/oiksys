@@ -65,6 +65,7 @@ A contract says what one piece promises to another: the address, the fields, the
 | Contract | What it promises | State |
 |---|---|---|
 | [`oiksys-mcp-connect-v1`](oiksys-mcp-connect-v1.md) | How a person connects their agent | Off: `OIKSYS_MCP_CONNECT` |
+| [`oiksys-agent-connections-v1`](oiksys-agent-connections-v1.md) | Which agents are connected, and how they are cut off | Off: `OIKSYS_AGENTS_ORIGIN` |
 | [`oiksys-agents-v2`](oiksys-agents-v2.md) | An agent with an identity of its own | Off: `PLANE_MCP_AGENTS_V2_ENABLED` |
 | [`nexo-oauth-v1`](../../mcp/docs/contracts/nexo-oauth-v1.md) | The portal's sign-in through the connector | In force |
 | [`nexo-issues-oauth-v1`](../../mcp/docs/contracts/nexo-issues-oauth-v1.md) | The same, for Incidencias | Its module is not here |

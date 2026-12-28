@@ -436,10 +436,11 @@ function whoSeesWhat(matrix, { plane = true } = {}) {
  * this browser. What depends on the person or on their role comes hidden and /_frame/v1/profile.js shows it.
  * @param {{ site: object, lockup: string, matrix?: object, plugins?: object }} o
  *   `matrix`: the installation's roles.json, with the preferences of each application; `plugins`: what loadPlugins
- *   returns; `local`: a company without Plane; `guides`: whether the connection guides are built.
+ *   returns; `local`: a company without Plane; `guides`: whether the connection guides are built. A company with the address
+ *   of the connector (`mcpUrl`) has the place of the person's agents, hidden until the session says that the door is open.
  */
 export function profilePage({ site, lockup, matrix = { roles: [], sections: [] }, plugins = null, local = false, guides = true }) {
-  const t = T.profile, f = T.frame, a = T.agent;
+  const t = T.profile, f = T.frame, a = T.agent, door = Boolean(site.mcpUrl);
   // A client has a page of their own, with no menu (render-frame-guest.mjs): their role is not one to look at here.
   const team = matrix.roles.filter((role) => role.id !== "client");
   const preferences = matrix.sections.filter((section) => section.preferences)
@@ -456,10 +457,25 @@ ${pending.length ? `<h4 class="ok-label">${esc(a.plugins.pending)}</h4>${list(pe
   };
   const field = (label, attr, values) => `<div class="ok-field"><span class="ok-field-label">${esc(label)}</span>${seg(label, attr, values)}</div>`;
   return frameDocument({ site, lockup, title: t.pageTitle, current: "perfil", script: "/_frame/v1/profile.js", main: `<header class="ok-ph">
-<div class="ok-ph-main"><h1 class="ok-h1">${esc(t.title)}</h1><p class="ok-lede">${esc(t.lede)}</p></div>
+<div class="ok-ph-main"><h1 class="ok-h1">${esc(t.title)}</h1><p class="ok-lede" data-ok-profile-lede>${esc(guides ? t.ledeAgents : t.lede)}</p></div>
 </header>
 ${local ? "" : `<div class="ok-section" data-ok-profile-plane hidden></div>
 <section class="ok-section" data-ok-personal-tokens hidden></section>`}
+${!guides && !door ? "" : `<section class="ok-section" id="mi-agente" aria-labelledby="ok-s-agent" ${guides ? "data-ok-agents-guides" : "data-ok-agents-only hidden"}>
+<h2 class="ok-h2" id="ok-s-agent">${esc(a.title)}</h2>
+${door ? `<div class="ok-form" data-ok-agents="${esc(installation(site).name)}" hidden><p class="ok-meta">${esc(a.door.text)}</p><div data-ok-agents-list></div></div>` : ""}
+${!guides ? "" : `<div class="ok-form">
+<div class="ok-card ok-block">
+<h3 class="ok-label">${esc(a.connect)}</h3>
+<p>${esc(a.connectText)}</p>
+<ul class="ok-list is-plain">
+${a.guides.map(([href, title, text]) => `<li class="ok-item"><div><a class="ok-item-title" href="${esc(framed(href))}">${esc(title)}</a><p>${esc(text)}</p></div></li>`).join("\n")}
+</ul>
+</div>
+${team.map(pluginsCard).join("")}
+<div class="ok-card ok-block" data-ok-whatsapp hidden></div>
+</div>`}
+</section>`}
 <section class="ok-section" aria-labelledby="ok-s-role">
 <h2 class="ok-h2" id="ok-s-role">${esc(T.role.title)}</h2>
 <div class="ok-card ok-block" data-ok-role-form aria-busy="true"><span class="ok-skel"></span><br><span class="ok-skel"></span></div>
@@ -491,20 +507,6 @@ ${preferences}
 <p class="ok-meta">${esc(T.views.lede)}</p>
 <div class="ok-block" data-ok-views aria-busy="true"></div>
 </section>
-${!guides ? "" : `<section class="ok-section" aria-labelledby="ok-s-agent">
-<h2 class="ok-h2" id="ok-s-agent">${esc(a.title)}</h2>
-<div class="ok-form">
-<div class="ok-card ok-block">
-<h3 class="ok-label">${esc(a.connect)}</h3>
-<p>${esc(a.connectText)}</p>
-<ul class="ok-list is-plain">
-${a.guides.map(([href, title, text]) => `<li class="ok-item"><div><a class="ok-item-title" href="${esc(framed(href))}">${esc(title)}</a><p>${esc(text)}</p></div></li>`).join("\n")}
-</ul>
-</div>
-${team.map(pluginsCard).join("")}
-<div class="ok-card ok-block" data-ok-whatsapp hidden></div>
-</div>
-</section>`}
 ${team.length ? `<section class="ok-section" aria-labelledby="ok-s-view-as" data-ok-view-as-section hidden>
 <h2 class="ok-h2" id="ok-s-view-as">${esc(t.viewAs.title)}</h2>
 <p class="ok-meta">${esc(t.viewAs.text)}</p>

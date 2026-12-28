@@ -1135,7 +1135,7 @@ test("permissions (oiksys.permisos.v1): the panel reads and writes with CSRF, it
   const put=(cookie,token,body,origin=PUBLIC_ORIGIN)=>f.authenticated(cookie,"/api/admin/permisos",{method:"PUT",headers:{origin,"x-csrf-token":token,"content-type":"application/json"},body:JSON.stringify(body)});
   const read=await (await f.authenticated(owner.cookie,"/api/admin/permisos")).json();
   assert.equal(read.schema_version,"oiksys.permisos.v1"); assert.equal(read.version,0);
-  assert.deepEqual(read.templates,{}); assert.deepEqual(read.exceptions,{});
+  assert.ok(Object.values(read.templates).every(own=>JSON.stringify(own)==='{"mcp":{"leer":"*"}}')); assert.deepEqual(read.exceptions,{});
   const change={kind:"persona",user_id:MEMBER,app:"anuncios",action:"leer",clients:"*"};
   assert.equal((await put(owner.cookie,"otro",{version:0,changes:[change]})).status,403,"without CSRF");
   assert.equal((await put(owner.cookie,csrf,{version:0,changes:[change]},"https://otro.example")).status,403,"another Origin");
@@ -1331,6 +1331,8 @@ test("MCP connection: shell session, linked person and specific assertion; close
   assert.deepEqual(header, { alg: "RS256", typ: "oiksys.mcp-connect.v1+jwt", kid: "test-key" });
   assert.equal(claims.aud, "oiksys-mcp-connect"); assert.equal(claims.sub, PERSON); assert.equal(claims.request, request);
   assert.equal(claims.exp - claims.iat, 60); assert.ok(claims.jti);
+  assert.deepEqual(Object.keys(claims).sort(), ["agents_generation", "aud", "exp", "iat", "iss", "jti", "nbf", "request", "sub"]);
+  assert.equal(claims.agents_generation, (await f.db.query("SELECT agents_generation FROM oiksys_users WHERE id=$1", [PERSON]))[0].agents_generation);
   await f.db.run("UPDATE oiksys_users SET status='disabled' WHERE id=$1", [PERSON]);
   assert.equal((await f.authenticated(login.cookie, path)).status, 401);
   f.advance(900_001);

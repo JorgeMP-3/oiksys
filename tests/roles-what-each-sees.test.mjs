@@ -144,7 +144,7 @@ test("the BFF: each role gets from the sections and the administration what its 
   }
 });
 
-test("the permission templates: from the factory nobody has anything; with templates, each role only its own", async (t) => {
+test("the permission templates: from the factory the team may only connect an agent to read; with templates, each role only its own", async (t) => {
   const db = await testDb(t), roles = new RoleStore(db, matrix, ["00000000-0000-4000-8000-0000000000aa"]);
   const OWN = "00000000-0000-4000-8000-0000000000aa", id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
   const team = matrix.roles.filter((r) => r.id !== "client").map((r, n) => ({ role: r.id, user: id(n + 1) }));
@@ -156,12 +156,10 @@ test("the permission templates: from the factory nobody has anything; with templ
   for (const { role, user } of team) await db.run("INSERT INTO role_assignments VALUES ($1, $2, $3, 0)", [user, role, OWN]);
   const store = new PermissionsStore(db, matrix, roles, () => 1000);
   const everyone = [...team.map(({ user }) => user), none, guest];
-  const nothing = async () => {
-    for (const user of everyone) for (const app of APPS) for (const action of (APP_ACTIONS[app.id] ?? ACTIONS))
-      assert.equal((await store.check(user, app.id, action)).permitido, false, `${user} · ${app.id} · ${action}`);
-  };
-  // As a new installation starts: the templates are empty, so everything is denied (permisos.v1: deny by default).
-  await nothing();
+  // As a new installation starts (permisos.v1: deny by default). What the team has opens no data by itself.
+  const start = (user, app, action) => user !== guest && app === "mcp" && action === "leer";
+  for (const user of everyone) for (const app of APPS) for (const action of (APP_ACTIONS[app.id] ?? ACTIONS))
+    assert.equal((await store.check(user, app.id, action)).permitido, start(user, app.id, action), `${user} · ${app.id} · ${action}`);
   // A template per role, each on its own pair of app and action (no two roles share one): nobody gets another role's,
   // nor the person without a role or the guest anyone's.
   const pairs = APPS.flatMap(app => (APP_ACTIONS[app.id] ?? ACTIONS).map(action => ({ app: app.id, action })));
@@ -172,13 +170,13 @@ test("the permission templates: from the factory nobody has anything; with templ
   assert.equal((await store.update(owner, { version: 0, changes: grants }, as)).status, 200);
   for (const { role, user } of team) {
     for (const app of APPS) for (const action of (APP_ACTIONS[app.id] ?? ACTIONS)) {
-      const given = grants.some((g) => g.role === role && g.app === app.id && g.action === action);
+      const given = start(user, app.id, action) || grants.some((g) => g.role === role && g.app === app.id && g.action === action);
       const answer = await store.check(user, app.id, action);
       assert.equal(answer.permitido, given, `${role} · ${app.id} · ${action}`);
     }
   }
   for (const user of [none, guest]) for (const app of APPS) for (const action of (APP_ACTIONS[app.id] ?? ACTIONS))
-    assert.equal((await store.check(user, app.id, action)).permitido, false, `${user === none ? NONE : "client"} · ${app.id} · ${action}`);
+    assert.equal((await store.check(user, app.id, action)).permitido, start(user, app.id, action), `${user === none ? NONE : "client"} · ${app.id} · ${action}`);
 });
 
 test("the role «client» is not assigned to a person of the team: it is that of the guests", async (t) => {

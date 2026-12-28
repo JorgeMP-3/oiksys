@@ -92,8 +92,11 @@ def issue_tokens(session: Session, *, user_id: str, connection_id: str, client_i
                   resource=resource, scope=scope, auth_version=auth_version)
     session.add(OAuthToken(token_hash=digest(access), kind="access",
                            expires_at=now + settings.oauth_access_token_ttl_seconds, **common))
-    session.add(OAuthToken(token_hash=digest(refresh), kind="refresh",
-                           expires_at=now + settings.oauth_refresh_token_ttl_days * 86400, **common))
+    renewable_until = now + settings.oauth_refresh_token_ttl_days * 86400
+    session.add(OAuthToken(token_hash=digest(refresh), kind="refresh", expires_at=renewable_until, **common))
+    # Without another renewal the connection ends then, also after its tokens have been cleaned.
+    connection.expires_at = renewable_until
+    session.add(connection)
     return TokenPair(access, refresh, settings.oauth_access_token_ttl_seconds, scope)
 
 
@@ -133,13 +136,14 @@ def verify_access(session: Session, value: str) -> VerifiedAccess | None:
                           token.scope, token.auth_version, token.expires_at, token.person_id)
 
 
-def revoke_connection_tokens(session: Session, connection_id: str) -> None:
+def revoke_connection_tokens(session: Session, connection_id: str, by: str = 'access') -> None:
+    """End a connection for good. ``by``: who did it, for the portal (oiksys.agent-connections.v1); the first one
+    stays."""
     session.exec(update(OAuthToken).where(OAuthToken.connection_id == connection_id)
                  .values(revoked=True))
-    connection = session.get(AgentConnection, connection_id)
-    if connection is not None and connection.revoked_at is None:
-        connection.revoked_at = datetime.now(timezone.utc)
-        session.add(connection)
+    # A code not exchanged yet dies too: with the connection over, its exchange is refused.
+    session.exec(update(AgentConnection).where(AgentConnection.id == connection_id, AgentConnection.revoked_at.is_(None))
+                 .values(revoked_at=datetime.now(timezone.utc), ended_by=by))
     # New consent connections require durable BFF and Plane revocation events.
     # The table has no rows for the historical provider, preserving its path.
     from plane_mcp.models import ConsentDelivery
@@ -162,7 +166,7 @@ def disconnect_all_agents(session: Session, user_id: str) -> None:
     session.exec(update(OAuthToken).where(OAuthToken.user_id == user_id).values(revoked=True))
     session.exec(update(AgentConnection)
                  .where(AgentConnection.user_id == user_id, AgentConnection.revoked_at.is_(None))
-                 .values(revoked_at=datetime.now(timezone.utc)))
+                 .values(revoked_at=datetime.now(timezone.utc), ended_by='access'))
 
 
 def find_or_create_connection(session: Session, user: User, client_id: str,

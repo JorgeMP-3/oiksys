@@ -12,7 +12,7 @@ from plane_mcp.models import AgentConnection,PendingAuthorization,User
 from plane_mcp.mcp_server import PlaneMCP
 from plane_mcp.oiksys_identity import PersonProfile
 from plane_mcp.oiksys_permissions import PermissionSnapshot,RegistrySnapshot
-from test_connect import connect_fixture
+from test_connect import AGENTS,connect_fixture,portal_says
 pytestmark=pytest.mark.oiksys_guard
 PERSON='22222222-2222-4222-8222-222222222222';PLANE='11111111-1111-4111-8111-111111111111';GEN='33333333-3333-4333-8333-333333333333'
 
@@ -20,10 +20,10 @@ def bridge_fixture(monkeypatch,levels,events=False):
     settings=get_settings();monkeypatch.setattr(settings,'principal_mode','person');monkeypatch.setattr(settings,'events_enabled',events)
     call=AgentCall('person:'+PERSON,0,'synthetic-person','agent',person_id=PERSON)
     with Session(_engine) as db:
-        db.add(AgentConnection(id=call.connection_id,user_id=call.user_id,person_id=PERSON,client_id='agent',client_name='Synthetic',levels=json.dumps(levels)))
+        db.add(AgentConnection(id=call.connection_id,user_id=call.user_id,person_id=PERSON,client_id='agent',client_name='Synthetic',agents_generation=AGENTS,levels=json.dumps(levels)))
         db.commit()
     class Identity:
-        async def person(self,p):return PersonProfile(PERSON,'team','Synthetic',None,None) if p==PERSON else None
+        async def person(self,p):return PersonProfile(PERSON,'team','Synthetic',None,None,AGENTS) if p==PERSON else None
     class Permissions:
         async def allows(self,*a,**kw):return True
         async def snapshot(self,p):return PermissionSnapshot('"synthetic"',{a:{'leer':'*','editar':'*','borrar':'*'} for a in ['plane','anuncios','crm','tableros','mcp']})
@@ -69,8 +69,8 @@ def test_reduced_consent_revokes_previous_connection_after_plane_link_added(clie
         pending=db.get(PendingAuthorization,tokens.digest(request));data=json.loads(pending.request_data)
         verifier='s'*64;data.update(client_id='synthetic-client',code_challenge=base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b'=').decode())
         pending.request_data=json.dumps(data);db.add(pending);db.commit()
-    async def profile(p):return PersonProfile(PERSON,'team','Synthetic',PLANE,GEN)
-    monkeypatch.setattr(connect,'person_profile',profile)
+    async def profile(p):return PersonProfile(PERSON,'team','Synthetic',PLANE,GEN,AGENTS)
+    portal_says(monkeypatch,profile)
     client.cookies.set('__Host-mcp-connect',request,path='/');headers={'Origin':tokens.issuer()}
     received=client.post('/oauth/connect/receive',json={'assertion':sign(sub=PERSON)},headers=headers);assert received.status_code==200
     form={'plane':'none','anuncios':'read','crm':'read','tableros':'none','mcp':'read','csrf':received.json()['csrf'],'decision':'allow'}
@@ -96,8 +96,8 @@ def test_link_change_between_consent_and_code_exchange_is_denied(client, connect
         db.commit()
     generation = [GEN]
     async def profile(person):
-        return PersonProfile(PERSON, 'team', 'Synthetic', PLANE, generation[0])
-    monkeypatch.setattr(connect, 'person_profile', profile)
+        return PersonProfile(PERSON, 'team', 'Synthetic', PLANE, generation[0], AGENTS)
+    portal_says(monkeypatch, profile)
     client.cookies.set('__Host-mcp-connect', request, path='/')
     headers = {'Origin': tokens.issuer()}
     received = client.post('/oauth/connect/receive', json={'assertion': sign(sub=PERSON)}, headers=headers)

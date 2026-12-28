@@ -88,13 +88,13 @@ export default catalogue({
     // Profile sections in display order, each with a name and a description.
     profileTitle: "Qué hay en {profile}",
     profile: [
+      ["{agent}", "Las guías para conectar tu Claude o tu ChatGPT con tu cuenta, los plugins de tu rol y, si lo tienes disponible, el acceso al agente de WhatsApp."],
       ["{role}", "Propones tu rol y tu departamento, y lo confirma quien administra {marca}. No cambia tus permisos de Plane."],
       ["{permissions}", "Lo que puedes ver, editar y borrar en cada aplicación, y tus herramientas."],
       ["{whoSees}", "Las secciones que tiene cada rol en el reparto de {marca}, para consultarlo."],
       ["{look}", "El tema y el modo claro u oscuro. Se guarda en este navegador."],
       ["{apps}", "Las preferencias de cada aplicación."],
       ["{views}", "Ordenas tu menú. No da ni quita acceso: lo que no pongas en él sigue en «{all}».", "views"],
-      ["{agent}", "Las guías para conectar tu Claude o tu ChatGPT con tu cuenta, los plugins de tu rol y, si lo tienes disponible, el acceso al agente de WhatsApp."],
       ["{viewAs}", "Si administras, el menú que tiene cada rol."],
       ["{secondFactor}", "Si entras con tu cuenta de {marca}, el enlace para añadir o quitar tu app de códigos o tu llave de acceso."],
       ["{stored}", "Lo que tienes guardado, y cómo borrarlo."],
@@ -672,7 +672,9 @@ export default catalogue({
   profile: {
     pageTitle: "Mi perfil · {marca}",
     title: "Mi perfil",
-    lede: "Cómo quieres ver {marca}.",
+    lede: "Tu rol y cómo ves {marca}.",
+    // Where there is something of agents: the door is open, or the company has the guides to connect one.
+    ledeAgents: "Tu agente, tu rol y cómo ves {marca}.",
     look: "Aspecto",
     lookHint: "Se guarda en este navegador y se aplica al momento.",
     // Only for who signs in with an account of {marca} (session.login_propio), at the installation's own sign-in.
@@ -781,7 +783,7 @@ export default catalogue({
     // The same once the names of who administers are known ({who}: `admins`).
     ledeNamed: "Los permisos los da {who}. Esto es lo que se te aplica ahora.",
     app: "Aplicación",
-    apps: { clientes: "Lista de clientes", plane: "Plane", anuncios: "Anuncios", crm: "CRM", tableros: "Tableros", mcp: "MCP de {marca}" },
+    apps: { clientes: "Lista de clientes", plane: "Plane", anuncios: "Anuncios", crm: "CRM", tableros: "Tableros", mcp: "Agentes" },
     actions: { leer: "Ver", editar: "Editar", borrar: "Borrar" },
     scopes: { all: "Todos los clientes", none: "No", yes: "Sí", no: "No" },
     some: (n) => (n === 1 ? phrase`1 cliente` : phrase`${n} clientes`),
@@ -817,9 +819,61 @@ export default catalogue({
     removed: "Borrado: ya no hay nada guardado de tu perfil.",
     failed: "No se ha podido borrar. Inténtalo de nuevo.",
   },
-  // My profile → My agent: the connector guides and the person's access to the WhatsApp agent.
+  // My profile → My agent: the person's agents, the connector guides and their access to the WhatsApp agent.
   agent: {
     title: "Mi agente",
+    // The agents of the person (agents.js): connect one, see the ones they have and disconnect them.
+    door: {
+      text: "Un agente es tu programa de inteligencia artificial. Entra en {marca} con tu cuenta y nunca puede más que tú.",
+      loading: "Cargando tus agentes…",
+      down: "Los agentes no responden ahora. No podemos saber cuáles tienes conectados.",
+      none: "No tienes ningún agente conectado.",
+      connect: "Conecta tu agente",
+      another: "Conectar otro agente",
+      which: "Qué programa usas",
+      paste: (program) => `Abre esta página en el ordenador donde usas ${program}. Copia esta línea, pégala en el terminal (en Windows, PowerShell) y pulsa Intro:`,
+      steps: [
+        "Se abre el navegador. Entra con tu cuenta si te lo pide y pulsa «Conectar». Te avisa de que nadie ha comprobado el programa: es normal si acabas de pegar la línea.",
+        "El programa te dice en inglés que ya está. Cierra esa pestaña y vuelve aquí: tu agente sale en la lista. Para probarlo, pregúntale «¿Quién soy en {company}?».",
+      ],
+      check: "Ver si ya está conectado",
+      arrived: (program) => `${program} ya está conectado.`,
+      notYet: "Todavía no hay ningún agente nuevo. Termina los pasos y vuelve a mirar.",
+      denied: "Tu cuenta no tiene permiso para conectar un agente. Pídeselo a quien administra {marca}.",
+      deniedNamed: "Tu cuenta no tiene permiso para conectar un agente. Pídeselo a {who}.",
+      list: "Tus agentes conectados",
+      unnamed: "Programa sin nombre",
+      unverified: "Nombre sin comprobar",
+      unverifiedNote: "El nombre lo pone el propio programa. Si no reconoces un agente, desconéctalo.",
+      since: "Conectado",
+      used: "Última vez",
+      never: "Todavía no ha entrado",
+      from: "Entra desde",
+      device: "Un dispositivo",
+      may: "Puede",
+      // With no application among what the person allowed, and each application by its name otherwise.
+      alone: { read: "Solo ver, y nunca más que tú. No puede cambiar ni borrar nada.", write: "Ver y cambiar, y nunca más que tú. No puede borrar nada.", delete: "Ver, cambiar y borrar, y nunca más que tú." },
+      levels: { read: "ver", write: "ver y cambiar", delete: "ver, cambiar y borrar" },
+      asYou: "Nunca más que tú.",
+      onlyReads: "No puede cambiar ni borrar nada.",
+      nothing: "Nada ahora. Tu cuenta no tiene permiso para usar agentes.",
+      notAllowed: "Nada. Al conectarlo no le diste ningún permiso.",
+      end: "Desconectar",
+      endOf: (program, since) => `Desconectar ${program}, conectado ${since}`,
+      ask: (program) => `¿Desconectar ${program}? Dejará de entrar en {marca} y no se puede deshacer. Para volver a usarlo, tendrás que conectarlo otra vez.`,
+      confirm: "Sí, desconectar",
+      ending: "Desconectando…",
+      cancel: "Cancelar",
+      done: (program) => `${program} está desconectado. Ya no puede entrar en {marca}.`,
+      still: (program) => `${program} sigue conectado: no se ha podido desconectar. Inténtalo de nuevo.`,
+      unknown: (program) => `No sabemos si ${program} se ha desconectado, porque los agentes no responden. Vuelve a mirarlo antes de darlo por hecho.`,
+      ended: (n) => `Desconectados en los últimos 30 días (${n})`,
+      endedBy: {
+        person: "Lo desconectaste tú", administrator: "Lo desconectó quien administra {marca}", program: "Se desconectó desde el programa", expired: "Llevaba 90 días sin entrar",
+        access: "Se cortó porque cambió tu acceso o se recuperó una copia de seguridad",
+      },
+      endedOther: "Desconectado",
+    },
     connect: "Conecta tu asistente",
     connectText: "Tu Claude o tu ChatGPT entra con tu cuenta: ve y hace lo que tú puedes ver y hacer, nada más.",
     // Each guide by its usual address; profilePage links the page it leads to (pages.js).
