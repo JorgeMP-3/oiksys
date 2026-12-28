@@ -25,7 +25,7 @@ export const namedApps = (noun) => APPS.map(app => app.id === "clientes" ? { ...
 // Keep the directory first in standalone installations and preserve the existing order elsewhere.
 if (!SERVICES.plane) APPS.sort((a, b) => Number(b.id === "clientes") - Number(a.id === "clientes"));
 export const APP_ACTIONS = Object.fromEntries(modules.filter(m => m.actions).map(m => [m.id, m.actions]));
-export const ACTION_LABELS = Object.fromEntries(APPLICATIONS.map(m => [m.id, m.labels]));
+export const ACTION_LABELS = Object.fromEntries(modules.filter(m => m.labels).map(m => [m.id, m.labels]));
 export const AGENT_APPS = modules.filter(m => m.agent).map(m => m.id);
 export const CLIENT_MODULES = [...CLIENTS, ...APPLICATIONS.filter(m => m.perClient && m.actions.includes("leer")).map(m => m.id)];
 export const ACTION_OWNERS = [...OWNERS, ...APPLICATIONS.map(m => m.id)];

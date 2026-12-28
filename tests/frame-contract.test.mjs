@@ -77,10 +77,12 @@ function checkTools(body, menu) {
 
 function checkPermissions(body) {
   keys(body, ['schema_version', 'apps']); assert.equal(body.schema_version, 'oiksys.bff-my-permissions.v1');
-  assert.deepEqual(body.apps.map(app => app.id), ['plane', 'anuncios', 'crm', 'tableros', 'mcp', 'reception', 'clientes']);
+  assert.deepEqual(body.apps.map(app => app.id), ['plane', 'anuncios', 'crm', 'tableros', 'mcp', 'reception', 'clientes', 'context']);
   for (const app of body.apps) {
-    keys(app, ['id', 'per_client', 'actions']); types(app, { id: 'string', per_client: 'boolean' });
-    keys(app.actions, ['leer', 'editar', 'borrar']);
+    // `context` comes with its own actions and their names, as an installed application does.
+    const own = app.id === 'context';
+    keys(app, ['id', 'per_client', 'actions', ...own ? ['label', 'action_labels'] : []]); types(app, { id: 'string', per_client: 'boolean' });
+    keys(app.actions, ['leer', 'editar', own ? 'confirmar' : 'borrar']);
     for (const grant of Object.values(app.actions)) {
       keys(grant, ['all', 'clients']); types(grant, { all: 'boolean' });
       assert.ok(Array.isArray(grant.clients)); assert.ok(grant.clients.every(id => typeof id === 'string'));
