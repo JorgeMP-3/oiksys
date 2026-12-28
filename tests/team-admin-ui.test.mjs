@@ -483,7 +483,7 @@ test("«Agentes conectados» arrives with the session, in its place, and the add
   const { chromium } = await import(browserModule);
   const browser = await chromium.launch(); t.after(() => browser.close());
   const { p, errors } = await page(browser, { agents: [{ id: GEN, program: "Codex", verified: false, goes_to: null, allow_delete: false, created_at: 1_800_000_000,
-    last_used_at: null, connected: true, ended_at: null, ended_by: null, areas: { plane: "read", anuncios: "none", crm: "none", tableros: "none", mcp: "read" }, person: { id: BEA, display_name: "Bea", active: true } }] });
+    last_used_at: null, connected: true, ended_at: null, ended_by: null, areas: { plane: "read", anuncios: "none", crm: "none", tableros: "none", context: "none", mcp: "read" }, person: { id: BEA, display_name: "Bea", active: true } }] });
   await p.goto(ORIGIN + "/equipo/#agentes");
   await p.locator("[data-agents]").getByText("1 agente conectado, de 1 persona.").waitFor();
   const chosen = () => p.getByRole("tab", { selected: true }).innerText();

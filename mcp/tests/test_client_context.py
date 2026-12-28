@@ -163,6 +163,27 @@ def test_whoever_connected_before_is_told_to_connect_again_and_where(client, sto
     assert store.asked == []
 
 
+def test_while_the_portal_does_not_answer_the_tool_is_there_to_say_so(client, ask, store, portal):  # noqa: F811
+    def tools():
+        return [tool['name'] for tool in rpc(client, ask.pair).json()['result']['tools']]
+    portal.down, store.answers = True, [httpx.ConnectError('down')] * 2
+    assert tools() == ['get_client_context']
+    said = ask('la panadería')
+    assert 'could not be read' in said and 'does not mean that nothing is written' in said
+    portal.down = False
+    assert (tools(), ask('la panadería')['result']) == (['get_client_context', 'whoami'], 'texts')
+
+
+def test_a_refusal_is_not_an_outage(client, ask, store, portal):  # noqa: F811
+    store.answers = [store.refuses(403, 'forbidden')]  # without `mcp · leer`, and no client was named
+    assert ask('la panadería').endswith('Permission denied')
+    portal.guests.add(MARTA)
+    assert rpc(client, ask.pair).json()['result']['tools'] == []
+    portal.people.clear()
+    mcp._identity._people.clear()
+    assert rpc(client, ask.pair).json()['result']['tools'] == []
+
+
 def test_an_access_that_ended_while_it_was_asked(ask, store):
     store.answers = [store.refuses(403, 'connection_over')]
     assert 'has ended' in ask(BAKERY)
@@ -179,5 +200,5 @@ def test_the_instructions_begin_with_when_to_call_it():
         with pytest.MonkeyPatch.context() as patch:
             patch.setattr(installation, 'PLANE', plane)
             said = mcp_server.instructions()
-        assert re.search(r'call get_client_context with that name before you answer', said[:300]), said[:300]
+        assert re.search(r'call get_client_context with that name as `client` before you answer', said[:300]), said[:300]
         assert '{brand}' not in said and '{company}' not in said and len(said) < 4096  # where Claude Code cuts them

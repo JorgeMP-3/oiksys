@@ -58,6 +58,8 @@ def register(server, bridge):
             raise ToolError(UNREADABLE)
         with Session(_engine) as session:
             connection = session.get(AgentConnection, call.connection_id)
+            if connection is None or connection.revoked_at:
+                raise ToolError(OVER)
             try:
                 permissions.check(permissions.effective_permissions(session, call.user_id, call.connection_id), 'context', 'read')
             except permissions.PermissionDenied:
@@ -74,7 +76,10 @@ def register(server, bridge):
                 except NotTheirs:
                     return {'result': 'no_such_client', 'message': NOBODY}
             else:
-                clients = await bridge._context.read(connection)
+                try:
+                    clients = await bridge._context.read(connection)
+                except NotTheirs:  # no client was named: it is the permission to have an agent
+                    raise ToolError('Permission denied') from None
                 if not clients:
                     return {'result': 'no_clients', 'message': NONE}
                 if not name:
