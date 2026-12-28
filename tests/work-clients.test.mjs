@@ -537,6 +537,19 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.locator('[data-block="mine"]').getByText(/No tienes nada pendiente de este cliente\.|Puede haber más de este cliente\.|^Tarea$/).first().waitFor();
     });
 
+    if (wide) open("what a menu says beside an action is read whole, though its button is at the end of the page", "/next/clientes/", async ({ page }) => {
+      await client(page, "Hotel Cala Surna").getByRole("link").click();
+      const more = page.locator(".ok-client-top .dropdown-menu");
+      await more.waitFor();
+      await more.getByRole("menuitem", { name: "Copiar enlace", includeHidden: true }).evaluate((item) => item.append(Object.assign(document.createElement("small"), { textContent: "lo puede abrir cualquiera que lo tenga" })));
+      await more.getByRole("button", { name: "Más acciones" }).click();
+      const hint = more.locator("small");
+      await hint.waitFor();
+      assert.ok(await hint.evaluate((one) => one.scrollWidth <= one.clientWidth), "it is not cut");
+      const { x, width } = await more.locator("[data-popover]").boundingBox();
+      assert.ok(x >= 0 && x + width <= page.viewportSize().width, `${x} and ${width}`);
+    });
+
     open("two clients with the same name are told apart in the list and on their page", "/next/clientes/", async ({ page }) => {
       await page.route("**/api/bff/v1/my-clients", async (route) => { const answer = await route.fetch(), body = await answer.json(); await route.fulfill({ response: answer, json: { ...body, clients: body.clients.map((one) => (one.name === "Óptica Nortelia" ? { ...one, name: "Hotel Cala Surna" } : one)) } }); });
       await page.reload();

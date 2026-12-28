@@ -688,9 +688,9 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 }
 
 /* ── Questions and menus ────────────────────────────────────────────────── */
-/* The list of a menu goes over the page: work-controls.js puts it beside its button. */
+/* The list of a menu goes over the page: work-controls.js puts it beside its button. It has the width of what it says, and not of the room there is after its button. */
 .dropdown-menu { display: inline-flex; }
-.dropdown-menu > [data-popover] { inset: auto; margin: 0; max-height: calc(100dvh - 1rem); overflow-y: auto; padding: 0.25rem; border: 1px solid var(--ok-line); border-radius: var(--ok-r-ctl); background: var(--ok-raised); color: var(--ok-fg); box-shadow: var(--ok-shadow); }
+.dropdown-menu > [data-popover] { inset: auto; width: max-content; max-width: calc(100vw - 1rem); margin: 0; max-height: calc(100dvh - 1rem); overflow-y: auto; padding: 0.25rem; border: 1px solid var(--ok-line); border-radius: var(--ok-r-ctl); background: var(--ok-raised); color: var(--ok-fg); box-shadow: var(--ok-shadow); }
 .dropdown-menu > [data-popover][aria-hidden="true"] { display: none; }
 .ok-work .ok-menu-list { min-width: 13rem; outline: none; }
 .ok-menu-list > * { display: flex; align-items: center; gap: 0.5rem; width: 100%; min-height: var(--ok-h-sm); padding: 0 0.5rem; border: 0; border-radius: var(--ok-r-ctl); background: none; color: var(--ok-fg); font: 400 var(--ok-t-small) / 1.2 var(--ok-font); text-align: left; text-decoration: none; cursor: pointer; }
