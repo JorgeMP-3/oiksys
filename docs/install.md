@@ -432,4 +432,14 @@ and two clients, a guest, immediate revocation, isolation, slow and failed respo
 recovery from a failed data migration, restart, backup and restore, portal upgrade, rollback and retirement.
 It moves the original installation and retains the private copy on the lab host.
 
+After a change to Authentik, Caddy or the `login` service, run
+
+```sh
+sudo python3 deploy/server/test/cancel.py
+```
+
+on a lab. For a minute, four clients leave before their answer while somebody else asks for the sign-in page every
+second. It fails if anybody waits more than 5 seconds or does not get the page. Run it with nothing else heavy on the
+machine: its limit is a time.
+
 For a quick check without starting services, run `python3 deploy/server/test/site.py` after installing the repository's Node.js dependencies. It generates an isolated installation, checks file permissions and builds the standalone pages.
