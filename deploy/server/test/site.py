@@ -1160,6 +1160,10 @@ class Installation(unittest.TestCase):
         self.setup.__globals__.update({name: lambda *_args, **_more: None for name in ("clean_relay", "build", "compose", "serve", "check_site", "flush_filesystem", "door")},
                                       revision=lambda *_: "test")
         file, = (self.state / "retired").glob("*/keys-left.txt")
+        # The data of an application can have a file of the same name, and be anything.
+        own = self.state / "retired/plane-tasks-0123456789abcdef"
+        own.mkdir()
+        (own / "keys-left.txt").write_bytes(b"\xff\xfe not text")
         for there in (True, True, False):
             if not there:
                 file.unlink()

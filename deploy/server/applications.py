@@ -341,7 +341,7 @@ def apply(state, compose, recovering=False):
             (package / "data").rename(destination)
             print("Private data retained at", destination)
         # Written before it is erased, so a cut in between says it again and never loses it.
-        for line in way_out.write_left(state, name, destination.with_name(destination.name + "-keys")):
+        for line in way_out.write_left(state, name, destination.with_name(destination.name + way_out.LEFT_FOLDER)):
             print(line)
         way_out.erase(state, name)
         for folder in (package, module):

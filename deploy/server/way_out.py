@@ -18,7 +18,7 @@ KEEP = "way-out"
 PROGRAM = "deploy/server/way-out/index.mjs"
 # The user of its container (application.yaml).
 USER = 1000
-LEFT = "keys-left.txt"
+LEFT, LEFT_FOLDER = "keys-left.txt", "-keys"
 TEXT = json.loads(Path(__file__).with_name("way-out.es.json").read_text())
 
 
@@ -142,8 +142,9 @@ def warn_door(state, policies):
 
 
 def show_left(state):
-    """What an application taken out left valid outside, until whoever operates deletes its list."""
-    for file in sorted((state / "retired").glob("*/" + LEFT)):
+    """What an application taken out left valid outside, until whoever operates deletes its list. The data that the application wrote
+    are next to it: only the folder that write_left() makes is read."""
+    for file in sorted((state / "retired").glob("*" + LEFT_FOLDER + "/" + LEFT)):
         print(file.read_text().rstrip())
         print(TEXT["forget"].format(file=file))
 

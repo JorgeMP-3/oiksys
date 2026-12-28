@@ -117,32 +117,10 @@ for user, folder in ((65534, KEYS), (65534, KEYS / APP), (1000, KEYS)):
 if PATTERN:
     files = list((KEYS / APP).iterdir())
     expect(f"there is a key to search for ({len(files)} kept)", bool(files))
-    needle, where = re.compile(PATTERN.encode()), []
-
-    def files_of_the_server():
-        for top, folders, inside_ in os.walk("/", followlinks=False):
-            # Not a disk, or the same files again as the containers see them.
-            folders[:] = [one for one in folders if os.path.join(top, one) not in ("/proc", "/sys", "/dev", "/run/containerd")]
-            for one in inside_:
-                path = os.path.join(top, one)
-                if os.path.isfile(path) and not os.path.islink(path):
-                    yield path
-
-    def look(path):
-        last = b""
-        try:
-            with open(path, "rb") as file:
-                while block := file.read(1 << 20):
-                    if needle.search(last + block):
-                        where.append(path)
-                        return
-                    last = block[-256:]
-        except OSError:
-            pass
-    paths = list(files_of_the_server())
-    with ThreadPoolExecutor(4) as many:
-        list(many.map(look, paths))
-    expect(f"no file of the server has a key ({len(paths)} files): {where}", not where)
+    # Every disk of the server, with the layers of the images and what each container wrote.
+    files = subprocess.run(["find", "/", "-xdev", "-type", "f", "-print0"], capture_output=True).stdout
+    where = subprocess.run(["xargs", "-0", "-P4", "-n200", "grep", "-laE", "--", PATTERN], input=files, capture_output=True, env={**os.environ, "LC_ALL": "C"}).stdout.decode(errors="replace").split("\n")[:-1]
+    expect(f"no file of the server has a key ({files.count(bytes(1))} files): {where}", not where)
     logs = "".join(subprocess.run(["docker", "logs", one], capture_output=True, text=True, errors="replace").stdout for one in docker("ps", "-aq").split())
     logs += subprocess.run(["journalctl", "--no-pager", "-o", "cat"], capture_output=True, text=True, errors="replace").stdout
     expect("nor any log", not re.search(PATTERN, logs))
