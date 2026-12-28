@@ -282,6 +282,30 @@ test("a list that another read overtook says that it is the one of before when t
   assert.deepEqual(notice(), [false, 2]);
 });
 
+test("a new client is opened though they came back while it was being saved, and that read overtook the one of the list", async () => {
+  let held = null;
+  const more = setup({ search: "?cliente=" + ID(1), manages: true, registry: [], send: async () => ({ status: 201, body: nine }), work: { tasks: () => new Promise((done) => { if (held) held.push(() => done([])); else done([]); }) } }), { clients, list, query } = more, reads = [];
+  await clients.start();
+  // They come back twice: the second look waits for what the first one is still reading.
+  held = [];
+  const back = clients.fresh();
+  await tick();
+  clients.fresh();
+  list(() => new Promise((done) => reads.push(() => done([{ id: ID(1), name: "Uno", plane: "p1" }, { id: ID(9), name: "Nueve", plane: null }]))));
+  const added = add(more);
+  await tick();
+  for (const answer of held.splice(0)) answer();
+  await tick();
+  assert.equal(reads.length, 2, "the one after saving, and the one of coming back");
+  reads[0]();
+  await tick();
+  reads[1]();
+  await added;
+  assert.deepEqual([query(), said(more)], ["?cliente=" + ID(9), ["create", "Nueve", null]]);
+  for (const answer of held.splice(0)) answer();
+  await back;
+});
+
 test("the open client has the name that was saved, also when the list cannot be read after it, and the old one once it is taken back", async () => {
   const { clients, list } = setup({ manages: true, search: "?cliente=" + ID(1), registry: [{ id: ID(1), name: "Uno", state: "active", version: 3 }], send: async (_url, { name, version }) => ({ status: 200, body: { id: ID(1), name, state: "active", version: version + 1 } }) });
   const told = () => [clients.client().name, clients.state().list.old, clients.state().done?.title ?? null];
