@@ -41,7 +41,7 @@ All need **administrator**, and every write **administrator, again**.
 |---|---|---|
 | `GET /api/admin/access`, `PUT /api/admin/access` | | scope, `access` |
 | `GET /api/admin/config`, `PUT /api/admin/config` | | scope, `bff-oauth` |
-| `GET /api/admin/permisos`, `PUT /api/admin/permisos` | Owners can change their own grants. Others cannot edit their own exceptions or role template, except that `admin` can widen its own template to every client. See [access decisions](plan.md#access-decisions) | scope, `permissions`, `permissions-tools` |
+| `GET /api/admin/permisos`, `PUT /api/admin/permisos` | Owners can change their own grants. Others cannot edit their own exceptions or role template, except that `admin` can widen its own template to every client. See [access decisions](open-points.md#access-decisions) | scope, `permissions`, `permissions-tools` |
 | `GET /api/admin/client-registry`, `POST /api/admin/client-registry`, `PATCH /api/admin/client-registry/{id}`, `GET /api/admin/client-registry/{id}/plane-links` | | scope, `clients`, `bff-oauth` |
 | `GET /api/admin/roles`, `PUT /api/admin/roles` | Only an owner changes the role of an owner | scope, `bff-oauth` |
 | `GET /api/admin/membership`, `PUT /api/admin/membership` | An owner cannot become a guest | scope, `membership` |
@@ -53,6 +53,7 @@ All need **administrator**, and every write **administrator, again**.
 | `GET /api/admin/adopted-enrollments`, `POST /api/admin/adopted-enrollments/{id}/resend` | The same as the invitations | scope, `bff-oidc` |
 | `GET /api/admin/whatsapp-binding`, `POST /api/admin/whatsapp-binding` | The person still has to accept it | scope, `bff-oidc`, `whatsapp-bindings` |
 | `GET /api/admin/personal-tokens`, `DELETE /api/admin/personal-tokens/{id}` | | scope, `personal-tokens` |
+| `GET /api/admin/agents`, `DELETE /api/admin/agents/{id}` | Who ended whose is written before the connector is asked | `agents` |
 
 ### For each person
 
@@ -68,6 +69,7 @@ All need **administrator**, and every write **administrator, again**.
 | `PATCH /api/profile` | The person of the session, and only their proposal of role and department. It gives neither. Not for guests | `profile-http` |
 | `GET /api/whatsapp-binding`, `POST /api/whatsapp-binding` | **Own data**, with an OikSys sign-in, checked again when writing | `bff-oidc` |
 | `GET /api/bff/v1/personal-tokens`, `DELETE /api/bff/v1/personal-tokens/{id}` | **Own data** | `personal-tokens` |
+| `GET /api/bff/v1/agents`, `DELETE /api/bff/v1/agents/{id}` | **Own data**. The connector refuses one that is not of that person | `agents` |
 | `POST /api/bff/v1/personal-tokens` | **Own data**, having typed the password again in the last 15 minutes, as the account provider signs it | `personal-tokens`, `bff-oidc` |
 | `GET /api/kit/v1/capacidades/{id}/{version}` | No session: a personal key that is alive, of an active person of the team, for that capability. Then the permissions of the person, and in an application of the installation, before asking it | `personal-tokens`, `personal-token-application` |
 | `POST /api/bff/v1/csp-informes` | No session: any browser can send one. Limited in size and number, and it keeps no address of a page with an identifier | `bff-oauth` |
@@ -133,7 +135,7 @@ They serve the portal's own pages, so they are not offered to tools or agents. T
 
 ## What these checks do not cover
 
-- **Permissions can accept Plane project UUIDs** outside `clientes`. Under the [registry contract](contracts/oiksys-client-registry-v1.md#bridge-of-permissions), an unlinked UUID matches itself or a wildcard. See `tests/capability-scope.test.mjs` and the [migration plan](plan.md#upkeep).
+- **Permissions can accept Plane project UUIDs** outside `clientes`. Under the [registry contract](contracts/oiksys-client-registry-v1.md#bridge-of-permissions), an unlinked UUID matches itself or a wildcard. See `tests/capability-scope.test.mjs` and the [migration plan](open-points.md#upkeep).
 - **The sections that come from Plane are not checked client by client.** The portal checks the section, and Plane decides what each person sees.
 - **A write in Webs checks the person when it begins, not again when it is saved.** Whoever is signed out while their request is on its way can still finish that one.
 - **What Webs publishes is public** to whoever has the address. Linking it to a client hides it from the list, not from the address.

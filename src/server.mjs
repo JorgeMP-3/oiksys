@@ -51,6 +51,7 @@ import { myPermissions } from "./my-permissions.mjs";
 import { myPieces } from "./my-pieces.mjs";
 import { myClients } from "./my-clients.mjs";
 import { createPersonalTokens } from "./personal-tokens.mjs";
+import { Agents, agentsRoute, connectorClient, handleAgents } from "./agents.mjs";
 import { administrators } from "./administrators.mjs";
 import { createPlaneIdentityService } from "./identity/resolve-plane.mjs";
 import { ConsentBindings, createBindingResolver } from "./mcp-consent-binding.mjs";
@@ -190,6 +191,8 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   const permissions = new PermissionsStore(db, config.matrix, roles, now, noun);
   const permissionsService = createPermissionsService({ store: permissions, services: config.permissions?.services ?? null,
     isProxy: config.identity?.isInternalRequest ?? null });
+  const agents = config.agents ? new Agents({ db, permissions, address: config.agents.address, now,
+    client: connectorClient({ ...config.agents, fetchImpl }) }) : null;
   const planeIdentityService = createPlaneIdentityService({ db, services: config.permissions?.services ?? null,
     isProxy: config.identity?.isInternalRequest ?? null });
   const consentResolver = config.mcpConsentBinding ? createBindingResolver({ db, oidcIssuer: config.oidc.client.issuer,
@@ -388,6 +391,13 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     const anchor = tokens.oidc ?? { issuer: tokens.issuer, subject: tokens.subject, user_id: tokens.user?.id };
     const person = map && await map.resolve(anchor.issuer, anchor.subject);
     return person && person.id === anchor.user_id && (!tokens.oidc || person.plane_user_id === tokens.user?.id) ? person : null;
+  }
+  // Who a session is in OikSys. With only Plane's sign-in, the person that account is linked to; null if there is none.
+  async function ownId({ user, tokens }) {
+    const [person] = await db.query(tokens.provider === OIDC || tokens.oidc || tokens.provider === "emergency"
+      ? "SELECT id FROM oiksys_users WHERE id=$1 AND status='active'"
+      : "SELECT id FROM oiksys_users WHERE plane_user_id=$1 AND status='active' AND plane_link_generation IS NOT NULL", [user.id]);
+    return person?.id ?? null;
   }
   // A session that is only Plane's has no anchor.
   async function anchorHolds(tokens, map = identities) {
@@ -910,6 +920,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       if ((path.startsWith('/api/kit/v1/') || path === '/api/bff/v1/personal-tokens' || path.startsWith('/api/bff/v1/personal-tokens/')
         || path === '/api/admin/personal-tokens' || path.startsWith('/api/admin/personal-tokens/')) && !config.personalTokens)
         return json(res, 404, { error: { code: 'not_found' } });
+      if (agentsRoute(path) && !agents) return json(res, 404, { error: { code: "not_found" } });
       if (path.startsWith('/api/kit/v1/')) return await kitRead(req, res, url);
       if ((path === "/api/views/v1" || path.startsWith("/api/views/v1/")) && !config.views) throw new OAuthError(404, "not_found");
       const probeCookie = cookies(req).get(COOKIE);
@@ -1237,7 +1248,16 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
             eventos_avisos: Boolean(config.events && see("home") && !identity.is_guest),
             herramientas: Boolean(publishedTools && !identity.is_guest),
             // Present only while they are on: the page asks for the person's tokens on this signal.
-            ...(config.personalTokens && !identity.is_guest ? { personal_tokens: true } : {}) } });
+            ...(config.personalTokens && !identity.is_guest ? { personal_tokens: true } : {}),
+            ...(agents && identity.is_guest === false ? { agents: true } : {}) } });
+        // The agents people have connected (oiksys.agent-connections.v1).
+        if (agentsRoute(path)) {
+          try {
+            return json(res, 200, await handleAgents(agents, { path, search: url.search, method: req.method, identity, personId: () => ownId(session),
+              authorized: async tx => Boolean(await currentActor(tx, roles, identity, session.id, now(),
+                () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now })))) }));
+          } catch (error) { throw [400, 403, 404, 405, 503].includes(error.status) ? new OAuthError(error.status, error.code) : error; }
+        }
         if (path === "/api/bff/v1/clientes") {
           if (req.method !== "GET") throw new OAuthError(405, "method_not_allowed");
           if (url.search) throw new OAuthError(400, "invalid_request");

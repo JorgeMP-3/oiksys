@@ -12,6 +12,7 @@ from plane_mcp.oiksys_identity import Person, PersonProfile
 PERSON = '22222222-2222-4222-8222-222222222222'
 PLANE = '11111111-1111-4111-8111-111111111111'
 GEN = '33333333-3333-4333-8333-333333333333'
+AGENTS = '55555555-5555-4555-8555-555555555555'
 
 
 def test_principal_switch_and_connection_ceiling(monkeypatch, caplog):
@@ -21,7 +22,7 @@ def test_principal_switch_and_connection_ceiling(monkeypatch, caplog):
     original = mcp_server.get_settings()
     monkeypatch.setattr(mcp_server, 'get_settings', lambda: SimpleNamespace(principal_mode=mode[0]))
     legacy = Person(PERSON, GEN)
-    profile = PersonProfile(PERSON, 'team', 'Synthetic', None, None)
+    profile = PersonProfile(PERSON, 'team', 'Synthetic', None, None, AGENTS)
     class Identity:
         async def resolve(self, value):
             return legacy if value == PLANE else None
@@ -32,7 +33,7 @@ def test_principal_switch_and_connection_ceiling(monkeypatch, caplog):
     bridge._principal_counts = {'match': 0, 'mismatch': 0, 'unresolved': 0}
     call = AgentCall(user_id=PLANE, auth_version=0, connection_id='synthetic', client_id='synthetic', person_id=PERSON)
     with Session(_engine) as session:
-        session.add(AgentConnection(id='synthetic', user_id=PLANE, person_id=PERSON,
+        session.add(AgentConnection(id='synthetic', user_id=PLANE, person_id=PERSON, agents_generation=AGENTS,
             plane_generation=GEN,
             client_id='synthetic', client_name='Synthetic', allow_delete=False,
             levels=json.dumps({'plane': 'none', 'anuncios': 'read', 'crm': 'none', 'tableros': 'none', 'mcp': 'read'})))
@@ -65,7 +66,7 @@ def test_whoami_uses_oiksys_without_plane(monkeypatch):
     from plane_mcp.oiksys_permissions import PermissionSnapshot
     from plane_mcp.tools import context
     monkeypatch.setattr(context, 'get_settings', lambda: SimpleNamespace(principal_mode='person'))
-    profile = PersonProfile(PERSON, 'team', 'Synthetic', None, None)
+    profile = PersonProfile(PERSON, 'team', 'Synthetic', None, None, AGENTS)
     class FakeServer:
         def __init__(self):
             self.tools = {}
@@ -132,7 +133,7 @@ def test_unlinked_person_panel_and_connection_ceilings(monkeypatch):
     from plane_mcp import mcp_server
     from plane_mcp.oiksys_tool_policies import POLICIES
     monkeypatch.setattr(mcp_server, 'get_settings', lambda: SimpleNamespace(principal_mode='person'))
-    profile = PersonProfile(PERSON, 'team', 'Synthetic', None, None)
+    profile = PersonProfile(PERSON, 'team', 'Synthetic', None, None, AGENTS)
     grants = {'anuncios': True, 'crm': True}
     class Identity:
         async def person(self, value):
@@ -146,7 +147,7 @@ def test_unlinked_person_panel_and_connection_ceilings(monkeypatch):
     bridge._principal_counts = {'match': 0, 'mismatch': 0, 'unresolved': 0}
     call = AgentCall(user_id='person:' + PERSON, auth_version=0, connection_id='unlinked', client_id='synthetic', person_id=PERSON)
     with Session(_engine) as session:
-        session.add(AgentConnection(id='unlinked', user_id=call.user_id, person_id=PERSON,
+        session.add(AgentConnection(id='unlinked', user_id=call.user_id, person_id=PERSON, agents_generation=AGENTS,
             client_id='synthetic', client_name='Synthetic', levels=json.dumps(
                 {'plane': 'none', 'anuncios': 'read', 'crm': 'read', 'tableros': 'none', 'mcp': 'read'})))
         session.commit()
@@ -161,7 +162,7 @@ def test_whoami_includes_optional_linked_plane_context(monkeypatch):
     from plane_mcp.oiksys_permissions import PermissionSnapshot
     from plane_mcp.tools import context
     monkeypatch.setattr(context, 'get_settings', lambda: SimpleNamespace(principal_mode='person'))
-    profile = PersonProfile(PERSON, 'team', 'Synthetic', PLANE, GEN)
+    profile = PersonProfile(PERSON, 'team', 'Synthetic', PLANE, GEN, AGENTS)
     class FakeServer:
         def __init__(self): self.tools = {}
         def tool(self, **kwargs):
@@ -189,7 +190,7 @@ def test_plane_link_change_denies_before_native_call(monkeypatch):
     from mcp.server.mcpserver.exceptions import ToolError
     monkeypatch.setattr(mcp_server, 'get_settings', lambda: SimpleNamespace(principal_mode='person'))
     call = AgentCall(PLANE, 0, 'linked', 'synthetic', person_id=PERSON)
-    profile = [PersonProfile(PERSON, 'team', 'Synthetic', PLANE, GEN)]
+    profile = [PersonProfile(PERSON, 'team', 'Synthetic', PLANE, GEN, AGENTS)]
     bridge = object.__new__(PlaneMCP)
     async def principal(_): return profile[0]
     bridge.principal = principal
@@ -205,7 +206,7 @@ def test_plane_link_change_denies_before_native_call(monkeypatch):
     profile[0] = PersonProfile(PERSON, 'team', 'Synthetic', PLANE, '44444444-4444-4444-8444-444444444444')
     with pytest.raises(ToolError, match='Connect Plane'):
         asyncio.run(bridge.api('/api/v1/users/me/', area='work'))
-    profile[0] = PersonProfile(PERSON, 'team', 'Synthetic', None, None)
+    profile[0] = PersonProfile(PERSON, 'team', 'Synthetic', None, None, AGENTS)
     with pytest.raises(ToolError, match='Connect Plane'):
         asyncio.run(bridge.api('/api/v1/users/me/', area='work'))
     assert len(calls) == 1

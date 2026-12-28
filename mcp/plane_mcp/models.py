@@ -44,6 +44,12 @@ class AgentConnection(SQLModel, table=True):
     levels: str | None = None
     allow_delete: bool | None = None
     elicitation_declared: bool | None = None
+    # The generation of the person when they accepted it (oiksys.agent-connections.v1). Another one, or none, ends it.
+    agents_generation: str | None = None
+    ended_by: str | None = None  # "person" | "administrator" | "access" | "program" | "expired"
+    expires_at: int | None = None  # of the last renewal token issued; None while no token has been asked for
+    verified: bool | None = None
+    goes_to: str | None = None  # the host the access went to, or None if it is a device
     plane_token_encrypted: str = ""
     plane_token_id: str = ""
 

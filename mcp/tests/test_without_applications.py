@@ -1,0 +1,132 @@
+"""A company the day it is installed: the owner connects their agent, it says who they are, and nothing speaks of what the
+company does not have. The whole way, from the registration of the program to the cut. Invented people."""
+from urllib.parse import parse_qs, urlsplit
+
+import httpx
+import pytest
+from sqlmodel import Session, select
+
+from plane_mcp import connect, installation, mcp_server, tokens
+from plane_mcp.db import _engine
+from plane_mcp.main import mcp
+from plane_mcp.models import AgentConnection
+from plane_mcp.oiksys_permissions import PermissionClient
+from test_agent_connections import MARTA, Portal, ask, portal  # noqa: F401 (fixture)
+from test_connect import connect_fixture  # noqa: F401 (fixture)
+from test_oauth import _authorize_params, _pkce, _register
+
+pytestmark = pytest.mark.oiksys_guard
+LOOPBACK = 'http://127.0.0.1:4567/callback'
+ELSEWHERE = r'(?i)plane|anuncios|\bads?\b|\bcrm\b|clickup|tableros'
+HEADERS = {'Origin': tokens.issuer()}
+
+
+@pytest.fixture
+def company(client, portal, connect_fixture, monkeypatch):  # noqa: F811
+    _, sign = connect_fixture
+    monkeypatch.setattr(installation, 'PLANE', False)
+    monkeypatch.setattr(mcp.server._lowlevel_server, 'instructions', mcp_server.instructions())
+    given = {'mcp': {'leer': '*'}}
+
+    async def permitted(person):
+        async with httpx.AsyncClient(base_url='http://portal.invalid', transport=httpx.MockTransport(portal)) as http:
+            snapshot = await PermissionClient(http).snapshot(person)
+        return snapshot and type(snapshot)(snapshot.etag, given, snapshot.role)
+    monkeypatch.setattr(connect, 'permitted', permitted)
+
+    class Company:
+        permissions = given
+
+        def receive(self, name='Claude Code', person=MARTA):
+            self.client_id = _register(client, ('http://127.0.0.1/callback',), name)
+            self.verifier, challenge = _pkce()
+            started = client.get('/oauth/authorize', params=_authorize_params(self.client_id, challenge, LOOPBACK), follow_redirects=False)
+            request = parse_qs(urlsplit(started.headers['location']).query)['request'][0]
+            client.cookies.clear()
+            client.cookies.set('__Host-mcp-connect', request, path='/')
+            return client.post('/oauth/connect/receive', json={'assertion': sign(request=request, sub=person)}, headers=HEADERS)
+
+        def consent(self, csrf, **form):
+            return client.post('/oauth/connect/consent', data={'csrf': csrf, 'decision': 'allow', 'mcp': 'read', **form}, headers=HEADERS)
+
+        def exchange(self, accepted):
+            code = parse_qs(urlsplit(accepted.headers['refresh'].split('url=', 1)[1]).query)['code'][0]
+            return client.post('/oauth/token', data={'grant_type': 'authorization_code', 'client_id': self.client_id, 'code': code,
+                'code_verifier': self.verifier, 'redirect_uri': LOOPBACK, 'resource': tokens.resource_url()}).json()
+
+        def rpc(self, token, method, **params):
+            answer = client.post('/mcp', json={'jsonrpc': '2.0', 'id': 1, 'method': method, 'params': params}, headers={
+                'Authorization': 'Bearer ' + token, 'Accept': 'application/json, text/event-stream', 'MCP-Protocol-Version': '2025-06-18'})
+            return answer if answer.status_code != 200 else answer.json()['result']
+    return Company()
+
+
+def test_the_whole_way_without_naming_what_the_company_does_not_have(client, company):
+    import json
+    import re
+    page = company.receive()
+    assert page.status_code == 200, page.text
+    assert (page.json()['client_name'], page.json()['verified'], page.json()['areas']) == ('Claude Code', False, ['mcp'])
+    accepted = company.consent(page.json()['csrf'])
+    assert accepted.status_code == 200, accepted.text
+    token = company.exchange(accepted)['access_token']
+
+    hello = company.rpc(token, 'initialize', protocolVersion='2025-06-18', capabilities={}, clientInfo={'name': 'x', 'version': '1'})
+    assert 'whoami' in hello['instructions'] and installation.COMPANY in hello['instructions']
+    listed = company.rpc(token, 'tools/list')
+    assert [tool['name'] for tool in listed['tools']] == ['whoami']
+    answers = [hello, listed, company.rpc(token, 'resources/list'), company.rpc(token, 'resources/templates/list'), company.rpc(token, 'prompts/list')]
+    who = company.rpc(token, 'tools/call', name='whoami', arguments={})
+    assert (who['isError'], who['structuredContent']['display_name']) == (False, 'Marta')
+    # Not even when it asks for a tool that other companies have.
+    for name in ('mi_dia', 'list_my_changes', 'list_client_changes', 'list_projects', 'undo_change', 'get_analysis_wall'):
+        refused = company.rpc(token, 'tools/call', name=name, arguments={})
+        assert refused['isError'] is True
+        answers.append(refused)
+    for answer in [*answers, who, page.json()]:
+        assert not re.search(ELSEWHERE, json.dumps(answer, ensure_ascii=False).replace('list_projects', '')), answer
+    assert not re.search(ELSEWHERE, re.sub(r'(href|content)="[^"]*"', '', accepted.text))
+
+    connection, = ask(client, 'people/' + MARTA).json()['connections']
+    assert (connection['program'], connection['goes_to'], connection['areas']['mcp'], connection['ended_at']) == ('Claude Code', None, 'read', None)
+    assert ask(client, connection['id'] + '/end', body={'person_id': MARTA, 'by': 'person'}).status_code == 200
+    assert company.rpc(token, 'tools/call', name='whoami', arguments={}).status_code == 401
+
+
+def test_what_the_company_does_not_have_cannot_be_asked_for(client, company):
+    csrf = company.receive().json()['csrf']
+    for form in ({'plane': 'read'}, {'crm': 'write'}, {'allow_delete': 'yes'}, {'mcp': 'all'}):
+        assert company.consent(csrf, **form).status_code == 400
+    with Session(_engine) as db:
+        assert db.exec(select(AgentConnection)).all() == []
+    assert company.consent(csrf, plane='none').status_code == 200
+
+
+def test_a_guest_and_whoever_lost_the_permission_cannot_connect(client, company, portal):  # noqa: F811
+    portal.guests.add(MARTA)
+    assert company.receive().status_code == 403
+    portal.guests.clear()
+    company.permissions.clear()
+    assert company.receive().status_code == 403
+    company.permissions['mcp'] = {'leer': '*'}
+    # Also if they lose it while the page is open. If the portal does not say, it is not a no: it is not known.
+    csrf = company.receive().json()['csrf']
+    company.permissions.clear()
+    assert company.consent(csrf).status_code == 403
+    company.permissions['mcp'] = {'leer': '*'}
+    portal.down = True
+    assert company.consent(csrf).status_code == 503
+    assert company.receive().status_code == 503
+    with Session(_engine) as db:
+        assert db.exec(select(AgentConnection)).all() == []
+
+
+def test_only_the_applications_it_has_are_offered(monkeypatch):
+    from plane_mcp import agent_connections
+    from plane_mcp.config import get_settings
+    assert agent_connections.offered() == agent_connections.AREAS
+    monkeypatch.setattr(installation, 'PLANE', False)
+    assert agent_connections.offered() == ('mcp',)
+    monkeypatch.setattr(get_settings(), 'capability_tools', '1')
+    assert agent_connections.offered() == ('anuncios', 'crm', 'tableros', 'mcp')
+    assert mcp_server.offered('list_my_changes') and not mcp_server.offered('list_projects') and not mcp_server.offered('mi_dia')

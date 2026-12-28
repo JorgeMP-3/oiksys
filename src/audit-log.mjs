@@ -2,7 +2,7 @@
 // tables kept by the BFF (also that of the access by role×section). With no addresses or subject of the
 // login: who, when, what and about whom.
 export const AUDIT_LIMIT = 50, AUDIT_MAX = 200;
-const CURSOR = /^(\d{1,16}):(acceso|adopted_resend|ajuste|cliente|identidad|invitacion|membresia|mfa|permiso|rol):(\d{1,19})$/;
+const CURSOR = /^(\d{1,16}):(acceso|adopted_resend|agente|ajuste|cliente|identidad|invitacion|membresia|mfa|permiso|rol):(\d{1,19})$/;
 
 // `?limit=N&before=<cursor>`; anything else is a 400.
 export function auditQuery(search) {
@@ -40,6 +40,8 @@ export async function auditLog(db, { limit, before }) {
         NULL, NULL, NULL, NULL, NULL, NULL, NULL FROM mfa_people_audit
       UNION ALL SELECT changed_at, 'membresia', id, actor_id, user_id, 'membership_changed', NULL, previous_type, new_type,
         NULL, NULL, NULL, NULL FROM local_membership_audit
+      UNION ALL SELECT a.at, 'agente', a.id, a.actor_id, a.person_id, a.action, a.program, NULL, NULL, NULL, NULL, NULL, NULL
+        FROM agent_audit a WHERE NOT EXISTS (SELECT 1 FROM agent_audit done WHERE done.request_id = a.id)
     ) e ${where} ORDER BY at DESC, kind DESC, id DESC LIMIT $1`, before ? [limit + 1, ...before] : [limit + 1]);
   // The subject is the id that was audited: linking with Plane later does not change it. Its name is looked up by that
   // id and, if it is not there, by its Plane UUID.
@@ -61,6 +63,7 @@ export async function auditLog(db, { limit, before }) {
       ...(row.kind === "ajuste" ? { key: row.key, before: parse(row.before), after: parse(row.after) } : {}),
       ...(row.kind === "permiso" ? { scope: row.scope, ...(row.role ? { role: row.role } : {}), app: row.key,
         operation: row.operation, before: parse(row.before), after: parse(row.after) } : {}),
+      ...(row.kind === "agente" ? { program: row.key } : {}),
       ...(row.kind === "acceso" ? { role: row.role, section: row.key, before: row.before, after: row.after } : {}),
       ...(row.kind === "cliente" ? { client: { id: row.key, name: clients.get(row.key) ?? "" }, before: parse(row.before), after: parse(row.after) } : {}),
     })),

@@ -18,10 +18,9 @@
 	}
 }
 
-(public) {
+(visitor) {
 	{$TLS}
 	header {
-		Referrer-Policy no-referrer
 		X-Content-Type-Options nosniff
 		{$HSTS:Strict-Transport-Security max-age=31536000}
 		-Server
@@ -35,6 +34,13 @@
 	request_header -Remote-User
 	request_header -X-User
 	request_header -X-Email
+}
+
+(public) {
+	import visitor
+	# The connector sends its own. With this one its consent form would arrive without an origin.
+	header >Referrer-Policy no-referrer
+	# Only the connector reads it: an agent carries its token there.
 	request_header -Authorization
 }
 
@@ -162,11 +168,14 @@
 	respond 404
 }
 
+# The door for agents, while it is open.
+import /etc/caddy/agents/*.caddy
+
 # The code exchange must see the same issuer as the browser.
 :8081 {
 	@lookup {
 		method GET
-		path /internal/identity/v1/me /internal/permisos/v1/*
+		path /internal/identity/v1/me /internal/identity/v1/people/*/mcp /internal/permisos/v1/*
 	}
 	handle @lookup {
 		reverse_proxy portal:8080 {

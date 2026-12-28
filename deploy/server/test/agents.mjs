@@ -1,0 +1,439 @@
+// The door for agents, with the real programs. Run only on a disposable lab host with the door open and the owner's
+// invitation unused: docs/install.md, "Rehearse the door for agents". It never prints a link, a code or a token.
+import assert from "node:assert/strict";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { createHash, createHmac, randomBytes } from "node:crypto";
+import { existsSync, readFileSync, readdirSync, renameSync } from "node:fs";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { createServer } from "node:http";
+import { setTimeout as wait } from "node:timers/promises";
+import tls from "node:tls";
+import { pathToFileURL } from "node:url";
+import { chromium } from "playwright-core";
+
+const STATE = "/var/lib/oiksys", AUTHORITY = STATE + "/caddy/caddy/pki/authorities/local/root.crt";
+const settings = JSON.parse(await readFile(STATE + "/settings.json", "utf8"));
+assert.equal(settings.LAB, "1");
+const portal = "https://" + settings.PORTAL, login = "https://" + settings.LOGIN;
+const door = "https://" + settings.AGENTS, NAME = "taller-azul";
+
+export const cli = (...args) => {
+  const { status, stdout, stderr } = spawnSync("deploy/server/oiksys", args, { encoding: "utf8" });
+  assert.equal(status, 0, "oiksys " + args[0] + ": " + stderr?.trim().split("\n").slice(-3).join("\n"));
+  return stdout;
+};
+const sql = text => execFileSync("docker", ["exec", "oiksys-postgres-1", "psql", "-U", "postgres", "-d", "bff",
+  "-v", "ON_ERROR_STOP=1", "-tAc", text], { stdio: "pipe", encoding: "utf8" }).trim();
+
+// ---- The owner, in a browser
+
+async function invitation(email) {
+  const mailbox = execFileSync("docker", ["inspect", "-f", "{{range.NetworkSettings.Networks}}{{.IPAddress}}{{end}}",
+    "oiksys-mailbox-1"], { encoding: "utf8" }).trim();
+  const api = async path => (await fetch("http://" + mailbox + ":8025/api/v1/" + path, { headers: { connection: "close" } })).json();
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const latest = (await api("messages")).messages.find(message => message.To.some(person => person.Address === email));
+    if (latest) return new URL((await api("message/" + latest.ID)).Text.match(/https:\/\/\S+/)[0]).href;
+    await wait(500);
+  }
+  throw Error("No invitation");
+}
+
+// RFC 6238, with the seed given to this browser during the enrolment.
+function code(seed) {
+  const bits = [...seed.replace(/=+$/, "")].map(letter =>
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567".indexOf(letter).toString(2).padStart(5, "0")).join("");
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30000)));
+  const mac = createHmac("sha1", Buffer.from(bits.match(/.{8}/g).map(s => parseInt(s, 2)))).update(counter).digest();
+  return String((mac.readUInt32BE(mac[19] & 15) & 0x7fffffff) % 1000000).padStart(6, "0");
+}
+
+const submit = page => page.locator('button[type="submit"]:visible').last().click();
+const secrets = new Map();
+
+const inside = url => url.origin === portal && !url.pathname.startsWith("/auth/");
+export async function signIn(page, email, arrived = inside) {
+  const { password, seed } = secrets.get(email);
+  if (!page.url().startsWith(login)) await page.goto(portal + "/auth/oidc/login");
+  const passwords = page.locator('input[type="password"]:visible');
+  const username = page.locator('input[name="uidField"]:visible, input[name="uid_field"]:visible, input[autocomplete="username"]:visible').first();
+  await username.fill(email);
+  await passwords.first().fill(password);
+  await submit(page);
+  const verification = page.locator("#validation-code-input");
+  await verification.waitFor();
+  await wait(31000 - Date.now() % 30000); // A code works once.
+  await verification.fill(code(seed));
+  await submit(page);
+  await page.waitForURL(arrived);
+}
+
+export async function enroll(browser, email) {
+  const page = await (await browser.newContext({ ignoreHTTPSErrors: true, locale: "es-ES", viewport: { width: 1280, height: 900 } })).newPage();
+  page.setDefaultTimeout(20000);
+  const person = { password: randomBytes(24).toString("base64url") };
+  page.on("response", async r => {
+    if (!r.url().startsWith(login) || !r.url().includes("/executor/")) return;
+    const value = await r.json().catch(() => null);
+    if (value?.config_url) person.seed = new URL(value.config_url).searchParams.get("secret");
+  });
+  secrets.set(email, person);
+  await page.goto(await invitation(email));
+  await submit(page);
+  const passwords = page.locator('input[type="password"]:visible');
+  await passwords.first().fill(person.password);
+  await passwords.nth(1).fill(person.password);
+  await submit(page);
+  const otp = page.locator('input[autocomplete="one-time-code"]:visible, input[name="code"]:visible');
+  await otp.first().waitFor();
+  await otp.first().fill(code(person.seed));
+  await submit(page);
+  await page.locator('input[name="uidField"]:visible, input[name="uid_field"]:visible').first().waitFor();
+  await signIn(page, email);
+  return page;
+}
+
+// What the person does when a program asks to connect: sign in if they had not, read who asks and press «Conectar».
+export async function approve(page, address, { areas = {}, email } = {}) {
+  assert.ok(address.startsWith(door + "/oauth/authorize?"));
+  const tab = await page.context().newPage(), steps = [];
+  const names = new Map([[portal, "portal"], [login, "sign-in"], [door, "door"]]);
+  tab.on("framenavigated", frame => {
+    const url = URL.canParse(frame.url()) ? new URL(frame.url()) : null;
+    if (frame === tab.mainFrame() && url?.host) steps.push((names.get(url.origin) ?? "the program, at " + url.hostname) + " " + url.pathname);
+  });
+  const read = async () => steps.push("  reads: " + (await tab.locator("body").innerText()).replace(/\s+/g, " ").trim().slice(0, 420));
+  try {
+    await tab.goto(address);
+    const allow = tab.locator('button[value="allow"]'), enter = tab.locator("[data-ok-login]:visible").first();
+    await allow.or(enter).first().waitFor();
+    if (await enter.isVisible()) {
+      // Nobody has signed in here: the front page of the portal, its «Entrar», the usual sign-in and back to the program.
+      assert.ok(email, "The person had to sign in");
+      await read();
+      await enter.click();
+      await tab.waitForURL(url => url.origin === login);
+      await signIn(tab, email, url => url.origin === door);
+    }
+    await allow.waitFor();
+    assert.equal(new URL(tab.url()).origin, door);
+    assert.ok(!tab.url().includes("assertion"));
+    for (const [area, level] of Object.entries(areas)) await tab.locator("select#" + area).selectOption(level);
+    await read();
+    await allow.click();
+    await tab.waitForURL(url => url.origin !== door, { timeout: 15000 }).catch(() => {});
+    await tab.waitForTimeout(500);
+    await read();
+    return steps;
+  } finally { await tab.close(); }
+}
+
+// ---- A model that only says «call whoami», for the real programs to work without an account
+
+export async function scriptedModel() {
+  const seen = [], tools = new Set();
+  const server = createServer(async (request, response) => {
+    let raw = "";
+    for await (const chunk of request) raw += chunk;
+    const body = raw ? JSON.parse(raw) : {};
+    const events = list => {
+      response.writeHead(200, { "content-type": "text/event-stream" });
+      for (const event of list) response.write("event: " + event.type + "\ndata: " + JSON.stringify(event) + "\n\n");
+      response.end();
+    };
+    const names = (list, prefix = "") => (list ?? []).flatMap(tool => tool.tools ? names(tool.tools, tool.name) : [{ namespace: prefix, name: tool.name }]);
+    const all = names(body.tools);
+    for (const tool of all) tools.add(tool.namespace + tool.name);
+    const whoami = all.find(tool => tool.name?.endsWith("whoami"));
+    if (request.url.startsWith("/v1/messages") && !request.url.includes("count_tokens")) {
+      const answers = (Array.isArray(body.messages.at(-1)?.content) ? body.messages.at(-1).content : []).filter(part => part.type === "tool_result");
+      seen.push(...answers.map(part => JSON.stringify(part.content)));
+      const block = !answers.length && whoami ? { type: "tool_use", id: "toolu_1", name: whoami.name, input: {} } : { type: "text", text: "" };
+      const message = { id: "msg_1", type: "message", role: "assistant", model: body.model, content: [], stop_reason: null, usage: { input_tokens: 1, output_tokens: 1 } };
+      return events([{ type: "message_start", message }, { type: "content_block_start", index: 0, content_block: block },
+        { type: "content_block_delta", index: 0, delta: block.type === "text" ? { type: "text_delta", text: "Hecho." } : { type: "input_json_delta", partial_json: "{}" } },
+        { type: "content_block_stop", index: 0 },
+        { type: "message_delta", delta: { stop_reason: block.type === "text" ? "end_turn" : "tool_use" }, usage: { output_tokens: 1 } }, { type: "message_stop" }]);
+    }
+    if (request.url.startsWith("/v1/responses")) {
+      const answers = (body.input ?? []).filter(item => item.type === "function_call_output");
+      seen.push(...answers.map(item => JSON.stringify(item.output)));
+      const item = !answers.length && whoami
+        ? { type: "function_call", id: "fc_1", call_id: "call_1", name: whoami.name, ...(whoami.namespace ? { namespace: whoami.namespace } : {}), arguments: "{}" }
+        : { type: "message", id: "m_1", role: "assistant", content: [{ type: "output_text", text: "Hecho." }] };
+      return events([{ type: "response.created", response: { id: "r_1" } }, { type: "response.output_item.done", output_index: 0, item },
+        { type: "response.completed", response: { id: "r_1", usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 } } }]);
+    }
+    response.writeHead(request.url.includes("count_tokens") ? 200 : 404, { "content-type": "application/json" }).end('{"input_tokens":1}');
+  });
+  await new Promise(done => server.listen(0, "127.0.0.1", done));
+  return { port: server.address().port, tools, take: () => seen.splice(0), close: () => server.close() };
+}
+
+// ---- The real programs, each with an empty configuration of its own. `line` is the one that «Mi perfil» gives to paste.
+
+// A lab in Tailscale has a public certificate. The other one signs its own.
+const own = !settings.PORTAL.includes(":");
+if (own) tls.setDefaultCACertificates([...tls.getCACertificates(), await readFile(AUTHORITY, "utf8")]);
+const authority = own ? { NODE_EXTRA_CA_CERTS: AUTHORITY, SSL_CERT_FILE: AUTHORITY } : {};
+const basic = home => ({ PATH: process.env.PATH, HOME: home, TERM: "dumb", LANG: "C.UTF-8", ...authority });
+const kinds = {
+  claude: {
+    env: home => ({ ...basic(home), CLAUDE_CONFIG_DIR: home, CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1" }),
+    line: `claude mcp add --scope user --transport http ${NAME} ${door}/mcp; claude mcp logout ${NAME}; claude mcp login ${NAME}`,
+    turn: model => ({ args: ["-p", "¿Quién soy en la empresa?", "--allowedTools", "mcp__" + NAME + "__whoami"],
+      env: { ANTHROPIC_BASE_URL: "http://127.0.0.1:" + model.port, ANTHROPIC_API_KEY: "invented", ENABLE_TOOL_SEARCH: "false",
+        MCP_CONNECTION_NONBLOCKING: "0" } }), // The tools of the company, there since the first turn.
+  },
+  codex: {
+    env: home => ({ ...basic(home), CODEX_HOME: home }),
+    line: `codex mcp add ${NAME} --url ${door}/mcp`,
+    turn: model => ({ args: ["exec", "--skip-git-repo-check", "-c", 'model="scripted"', "-c", 'model_provider="scripted"',
+      "-c", 'model_providers.scripted={name="scripted",base_url="http://127.0.0.1:' + model.port + '/v1",wire_api="responses"}',
+      "-c", "mcp_servers." + NAME + '.default_tools_approval_mode="approve"', "¿Quién soy en la empresa?"], env: {} }),
+  },
+};
+
+const clean = text => text.replace(/\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07]*\x07|\r/g, "");
+export class Program {
+  static async create(kind, path) {
+    return Object.assign(new Program(), { kind, path, home: await mkdtemp("/var/tmp/agent-" + kind + "-"), ...kinds[kind] });
+  }
+  run(command, args, extra = {}) {
+    const child = spawn(command, args, { cwd: this.home, env: { ...this.env(this.home), BROWSER: "/bin/true", ...extra }, stdio: ["pipe", "pipe", "pipe"] });
+    const run = { child, output: "" };
+    for (const stream of [child.stdout, child.stderr]) stream.on("data", chunk => { run.output += chunk; });
+    run.end = new Promise(done => child.on("close", status => done({ status, output: clean(run.output) })));
+    const limit = setTimeout(() => child.kill("SIGKILL"), 90000);
+    run.end.then(() => clearTimeout(limit));
+    return run;
+  }
+  // The line of the portal, pasted in a terminal: Claude Code signs in from nowhere else. A wide one, so that the address
+  // comes whole. It is opened in the browser of the person, on this same machine.
+  async connect(page, options) {
+    const run = this.run("script", ["-qfec", `stty cols 4000; ${this.kind}() { "$PROGRAM" "$@"; }; ${this.line}`, "/dev/null"], { PROGRAM: this.path, SHELL: "/bin/bash" });
+    const address = () => clean(run.output).match(/https:\/\/\S+\/oauth\/authorize\?\S+/)?.[0];
+    for (let i = 0; i < 150 && !address() && run.child.exitCode === null; i++) await wait(200);
+    if (!address()) { const { output } = await run.end; throw Error(this.kind + " gave no address: " + output.slice(0, 600)); }
+    const steps = await approve(page, address(), options);
+    const { status, output } = await run.end;
+    return { status, steps, says: output.replace(/https:\/\/\S+/g, "(address)").trim() };
+  }
+  // The answer is what the program itself hands over to the model after calling the tool.
+  async ask(model) {
+    const { args, env } = this.turn(model);
+    const run = this.run(this.path, args, env);
+    run.child.stdin.end();
+    const { status, output } = await run.end;
+    return { status, answer: model.take(), output: output.trim() };
+  }
+  remove() { return rm(this.home, { recursive: true, force: true }); }
+}
+
+// ---- A program written for this test, to see the exact answers of the connector
+
+export class Client {
+  constructor(name = "Prueba") { this.name = name; }
+  async post(path, body, headers = {}) {
+    const response = await fetch(door + path, { method: "POST", redirect: "manual", headers, body });
+    const text = await response.text();
+    let value = text;
+    try { value = JSON.parse(text.startsWith("event:") ? text.split("data: ")[1] : text); } catch { /* Not JSON. */ }
+    return { status: response.status, value };
+  }
+  token(fields) { return this.post("/oauth/token", new URLSearchParams({ client_id: this.id, resource: door + "/mcp", ...fields })); }
+  async connect(page, options) {
+    const back = "http://127.0.0.1:9/callback", verifier = randomBytes(32).toString("base64url");
+    const { value } = await this.post("/oauth/register", JSON.stringify({ client_name: this.name, redirect_uris: [back],
+      grant_types: ["authorization_code", "refresh_token"], response_types: ["code"], token_endpoint_auth_method: "none" }), { "content-type": "application/json" });
+    this.id = value.client_id;
+    const query = new URLSearchParams({ response_type: "code", client_id: this.id, redirect_uri: back, state: randomBytes(16).toString("hex"),
+      code_challenge: createHash("sha256").update(verifier).digest("base64url"), code_challenge_method: "S256", resource: door + "/mcp" });
+    let code;
+    await page.context().route("http://127.0.0.1:9/**", route => { code = new URL(route.request().url()).searchParams.get("code"); return route.fulfill({ body: "ok" }); });
+    await approve(page, door + "/oauth/authorize?" + query, options);
+    assert.ok(code, "No code came back");
+    const answer = await this.token({ grant_type: "authorization_code", code, redirect_uri: back, code_verifier: verifier });
+    assert.equal(answer.status, 200);
+    this.tokens = answer.value;
+    return this;
+  }
+  call(method, params = {}) {
+    return this.post("/mcp", JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }), { authorization: "Bearer " + this.tokens.access_token,
+      "content-type": "application/json", accept: "application/json, text/event-stream", "mcp-protocol-version": "2025-06-18" });
+  }
+  async whoami() {
+    const { status, value } = await this.call("tools/call", { name: "whoami", arguments: {} });
+    return { status, value: value?.result?.structuredContent ?? value?.result?.content ?? value };
+  }
+  async renew() {
+    const answer = await this.token({ grant_type: "refresh_token", refresh_token: this.tokens.refresh_token });
+    if (answer.status === 200) this.tokens = answer.value;
+    return { status: answer.status, error: answer.value?.error };
+  }
+}
+
+// ---- A restore on an empty host, killed at four points and started again each time
+
+const running = () => execFileSync("docker", ["ps", "--format", "{{.Names}}"], { encoding: "utf8" });
+const POINTS = [
+  ["while the archive is being unpacked", "restore", () => !existsSync(STATE) && readdirSync("/var/lib").some(name => name.startsWith(".oiksys-restore-")
+    && existsSync("/var/lib/" + name + "/oiksys/settings.json"))],
+  ["just after the company is in its place", "restore", () => existsSync(STATE + "/end-agents")],
+  ["while the connections are being ended", "start", () => existsSync(STATE + "/end-agents") && /oiksys-portal-run/.test(running())],
+  ["just after they have ended", "start", () => existsSync(STATE) && !existsSync(STATE + "/end-agents")],
+];
+
+// kill -9 of the installer and of whatever it is running, as a power cut would leave it.
+async function cut(args, reached) {
+  const child = spawn("deploy/server/oiksys", args, { stdio: "ignore", detached: true });
+  while (!reached()) {
+    assert.equal(child.exitCode, null, "It finished before the cut");
+    await wait(20);
+  }
+  spawnSync("pkill", ["-9", "-f", "deploy/server/oiksys " + args[0]]);
+  spawnSync("pkill", ["-9", "-f", "docker.compose|tar --numeric-owner"]);
+  await wait(500);
+}
+
+/** `knock` calls the door with the tokens of before. It has to be refused, or find nobody, all the time. */
+export async function restoreCut(archive, knock) {
+  const heard = new Set();
+  let listening = true;
+  const listener = (async () => { while (listening) { for (const answer of await knock()) heard.add(answer); await wait(200); } })();
+  try {
+    for (const [when, action, reached] of POINTS) {
+      await cut(action === "restore" ? ["restore", archive] : ["start"], reached);
+      console.log("Killed", when);
+      // The guide says to remove what an interrupted extraction leaves before repeating it.
+      if (!existsSync(STATE)) for (const name of readdirSync("/var/lib")) if (name.startsWith(".oiksys-restore-")) await rm("/var/lib/" + name, { recursive: true });
+    }
+    cli("start");
+    await wait(3000);
+  } finally { listening = false; await listener; }
+  return [...heard];
+}
+
+export { chromium, sql, portal, login, door, settings, wait };
+
+/** What the portal says and does with the agents, with the session and the headers of its own pages. */
+export const agents = page => page.evaluate(async () => (await fetch("/api/bff/v1/agents")).json().catch(() => null));
+export const end = (page, id) => page.evaluate(async id => {
+  const { csrf_token } = await (await fetch("/auth/session")).json();
+  return (await fetch("/api/bff/v1/agents/" + id, { method: "DELETE", headers: { "x-csrf-token": csrf_token } })).status;
+}, id);
+
+const REFUSED = "401";
+/** The answers of the door to a call with each token, or that nobody answers. */
+export const knockWith = (...clients) => async () => Promise.all(clients.map(client =>
+  client.call("tools/call", { name: "whoami", arguments: {} }).then(answer => String(answer.status), () => "nobody")));
+
+async function rehearse() {
+  const [, , ...options] = process.argv;
+  const paths = { claude: process.env.CLAUDE, codex: process.env.CODEX };
+  for (const [kind, path] of Object.entries(paths)) assert.ok(path && existsSync(path), "Say where the real " + kind + " is, in " + kind.toUpperCase());
+  const browser = await chromium.launch(), model = await scriptedModel();
+  const programs = await Promise.all(Object.entries(paths).map(([kind, path]) => Program.create(kind, path)));
+  let owner;
+  const cuts = async (label, clients, real) => {
+    assert.deepEqual(new Set(await knockWith(...clients)()), new Set([REFUSED]), label);
+    for (const client of clients) assert.deepEqual(await client.renew(), { status: 400, error: "invalid_grant" }, label);
+    for (const program of real) {
+      const { answer, output } = await program.ask(model);
+      assert.ok(!answer.join().includes(NAMES.owner), label + ": " + program.kind + " still answers. " + output.slice(0, 200));
+    }
+    console.log("Refused, and so is renewing:", label);
+  };
+  const NAMES = { owner: settings.OWNER_NAME };
+  try {
+    owner = await enroll(browser, settings.FIRST_ADMIN);
+    // The first one finds nobody signed in, as on a computer where the person has never opened the portal.
+    await owner.context().clearCookies();
+    for (const program of programs) {
+      const { status, steps, says } = await program.connect(owner, { email: settings.FIRST_ADMIN });
+      assert.equal(status, 0, says);
+      console.log([program.line.replaceAll(door, "https://ADDRESS"), ...steps, "ends with: " + says.split("\n").filter(Boolean).pop()].join("\n    "));
+      const { answer, output } = await program.ask(model);
+      assert.ok(answer.join().includes(NAMES.owner), program.kind + " does not know who it is: " + answer + output.slice(0, 400));
+      console.log(program.kind, "connected through", door, "and whoami says", NAMES.owner);
+    }
+    const good = await new Client("Una que sigue").connect(owner), bad = await new Client("Una que se corta").connect(owner);
+    for (const client of [good, bad]) {
+      assert.equal((await client.whoami()).value.display_name, NAMES.owner);
+      assert.equal((await client.renew()).status, 200);
+      assert.equal((await client.whoami()).status, 200);
+    }
+    if (options.includes("--application")) {
+      // What the door keeps of its own, and what both ends share.
+      const kept = () => ["identity/services", "identity/connections", "site/site.json", "connector/secrets/portal", "connector/secrets/portal-keys.json", "connector/secrets/encryption-key"]
+        .map(file => createHash("sha256").update(readFileSync(STATE + "/" + file)).digest("hex"));
+      const before = kept(), digest = cli("review-app", "deploy/appointments").match(/\b[0-9a-f]{64}\b/)[0];
+      cli("add-app", "deploy/appointments", "--digest", digest, "--roles", "admin", "member");
+      assert.equal(await owner.evaluate(async () => (await fetch("/citas/")).status), 403, "Installed, and closed until somebody gives the permission");
+      assert.deepEqual(await knockWith(good, bad)(), ["200", "200"], "Adding an application disconnects nobody");
+      cli("remove-app", "appointments", "--keep-data");
+      assert.equal(await owner.evaluate(async () => (await fetch("/citas/")).status), 404);
+      assert.deepEqual(kept(), before, "Taking an application away leaves the door as it was");
+      assert.deepEqual(await knockWith(good, bad)(), ["200", "200"]);
+      for (const program of programs) assert.ok((await program.ask(model)).answer.join().includes(NAMES.owner), program.kind + " goes on");
+      console.log("Citas was added and taken away, and the door is as it was");
+    }
+
+    const { agents: mine } = await agents(owner);
+    assert.equal(mine.filter(one => one.connected).length, 4);
+    for (const name of [/^claude/i, /^codex/i]) assert.ok(mine.some(one => name.test(one.program)), "The portal says which program each one is");
+    for (const one of [mine.find(one => /^claude/i.test(one.program)), mine.find(one => one.program === bad.name)]) assert.equal(await end(owner, one.id), 200);
+    await cuts("ended by its person", [bad], [programs[0]]);
+    await bad.connect(owner);
+    assert.equal((await programs[0].connect(owner)).status, 0, "The same line, pasted again, connects it again");
+    assert.ok((await programs[0].ask(model)).answer.join().includes(NAMES.owner));
+    console.log("Pasting the line again after the cut connects it again");
+    assert.equal((await good.whoami()).status, 200, "The others go on");
+    assert.ok((await programs[1].ask(model)).answer.join().includes(NAMES.owner), "The others go on");
+
+    if (options.includes("--close")) {
+      const closing = new Set();
+      await cut(["close-agents"], () => JSON.parse(readFileSync(STATE + "/settings.json", "utf8")).AGENTS === "");
+      cli("start");
+      for (const answer of await knockWith(good)()) closing.add(answer);
+      assert.ok(!closing.has("200") && !running().includes("connector"), "Closed, also if it was cut half way");
+      assert.equal(await owner.evaluate(async () => (await fetch("/api/bff/v1/agents")).status), 404);
+      assert.equal(await owner.evaluate(async () => (await fetch("/auth/session")).status), 200, "The rest of the company goes on");
+      cli("open-agents", settings.AGENTS);
+      await cuts("after closing the door, killed half way, and opening it again", [good], programs);
+      for (const client of [good, bad]) await client.connect(owner);
+      for (const program of programs) assert.equal((await program.connect(owner)).status, 0);
+    }
+
+    if (options.includes("--restore")) {
+      const folder = await mkdtemp("/var/lib/oiksys-test-"), archive = folder + "/before.tar.gz";
+      assert.deepEqual(await knockWith(good, bad)(), ["200", "200"], "The backup carries connections that work");
+      cli("backup", archive);
+      // These register after the copy, so the door that comes back has never heard of them.
+      const late = await Promise.all(Object.entries(paths).map(([kind, path]) => Program.create(kind, path)));
+      programs.push(...late);
+      for (const program of late) assert.equal((await program.connect(owner)).status, 0);
+      const { agents: now } = await agents(owner);
+      assert.equal(await end(owner, now.find(one => one.connected && one.program === bad.name).id), 200);
+      cli("stop");
+      renameSync(STATE, folder + "/original");
+      const heard = await restoreCut(archive, knockWith(good, bad));
+      assert.deepEqual(heard.filter(answer => !["nobody", REFUSED, "502", "503"].includes(answer)), [], "Somebody came in during the restore");
+      await cuts("after restoring a backup made before, killed at " + POINTS.length + " points", [good, bad], programs);
+      const again = await new Client("Una nueva").connect(owner);
+      assert.equal((await again.whoami()).value.display_name, NAMES.owner);
+      for (const program of programs) {
+        const { status, says } = await program.connect(owner);
+        assert.ok(status === 0 && (await program.ask(model)).answer.join().includes(NAMES.owner), "Pasting the line again after the restore: " + program.kind + (late.includes(program) ? ", registered after the copy: " : ": ") + says);
+      }
+      console.log("Everybody connects again with the same line. The original stays in", folder);
+    }
+  } finally {
+    await browser.close();
+    model.close();
+    for (const program of programs) await program.remove();
+  }
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1]).href) await rehearse();

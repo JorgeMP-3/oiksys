@@ -1,6 +1,6 @@
 # What the examples simulate
 
-The [agency](../deploy/example/README.md) and [workshop](../deploy/workshop/README.md) exercise the portal with invented data. This page describes what supplies the answers. See [the plan](plan.md#applications-and-integrations) for decisions and integration tests.
+The [agency](../deploy/example/README.md) and [workshop](../deploy/workshop/README.md) exercise the portal with invented data. This page describes what supplies the answers. See [the plan](open-points.md#applications-and-integrations) for decisions and integration tests.
 
 | Service | Behaviour in the examples |
 |---|---|
@@ -11,7 +11,7 @@ The [agency](../deploy/example/README.md) and [workshop](../deploy/workshop/READ
 | Equipo | The portal serves Administración directly without Plane. The agency simulates the additional Plane directory and removals |
 | Accounts and mail | Both examples sign users in automatically. The [standalone server](install.md) uses Authentik and sends invitations through an SMTP relay |
 
-The portal tests cover [Incidencias in the frame](../tests/frame-issues-page.test.mjs), [client pages with advertising and CRM responses](../tests/frame-clients-browser.test.mjs) and [the fallback link to Inicio in local modules](../tests/modules-frame-page.test.mjs). They exercise the portal with simulated responses or bundled pages. An outside module's own pages and live service need separate checks in the [integration plan](plan.md#applications-and-integrations).
+The portal tests cover [Incidencias in the frame](../tests/frame-issues-page.test.mjs), [client pages with advertising and CRM responses](../tests/frame-clients-browser.test.mjs) and [the fallback link to Inicio in local modules](../tests/modules-frame-page.test.mjs). They exercise the portal with simulated responses or bundled pages. An outside module's own pages and live service need separate checks in the [integration plan](open-points.md#applications-and-integrations).
 
 Analysis and Grapheus are retired. The [catalogue test](../tests/pages.test.mjs) checks that neither appears.
 

@@ -81,7 +81,7 @@ async def authorize(request, csrf, levels, allow_delete):
                 person_id=person_id, workspace=settings.connect_workspace)
         profile = None
         if settings.principal_mode == 'person':
-            from plane_mcp.connect import person_profile
+            from plane_mcp.connect import origin, person_profile
             profile = await person_profile(person_id)
             if not profile or profile.plane_user_id != plane_user or not profile.generation:
                 raise Unavailable('authorization unavailable')
@@ -107,7 +107,8 @@ async def authorize(request, csrf, levels, allow_delete):
                     client_id=data['client_id'],
                     client_name=data['client_name'], levels=json.dumps(chosen, separators=(',', ':')),
                     allow_delete=any(value['allow_delete'] for value in areas.values()),
-                    plane_token_encrypted=encrypt(credential.token), plane_token_id=credential.token_id)
+                    plane_token_encrypted=encrypt(credential.token), plane_token_id=credential.token_id,
+                    **(origin(data, profile) if profile else {}))
                 tx.add(connection)
                 tx.add(ConsentCredential(connection_id=connection_id, expires_at=int(credential.expired_at.timestamp())))
                 tx.flush()

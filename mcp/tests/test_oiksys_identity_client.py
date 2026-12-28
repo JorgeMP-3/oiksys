@@ -66,7 +66,8 @@ def test_person_profile_rejects_stale_disabled_and_changed_links():
     async def scenario():
         now = [0.0]
         data = {'schema_version': 'oiksys.mcp-person.v1', 'user_id': PERSON,
-                'status': 'active', 'member_type': 'team', 'display_name': 'Synthetic', 'plane': None}
+                'status': 'active', 'member_type': 'team', 'display_name': 'Synthetic', 'plane': None,
+                'agents_generation': '55555555-5555-4555-8555-555555555555'}
         def response(request):
             return httpx.Response(200, json=data)
         async with httpx.AsyncClient(base_url='http://proxy:8081', transport=httpx.MockTransport(response)) as http:

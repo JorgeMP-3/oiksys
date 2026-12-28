@@ -59,6 +59,19 @@ def connection_elicitation_column(engine):
         connection.commit()
 
 
+def connection_door_columns(engine):
+    """What the portal shows and ends (oiksys.agent-connections.v1). A connection from before has no generation, so it
+    is over and the person connects again."""
+    with engine.connect() as connection:
+        connection.exec_driver_sql('BEGIN IMMEDIATE')
+        columns = {row[1] for row in connection.exec_driver_sql('PRAGMA table_info(agentconnection)')}
+        for name, kind in (('agents_generation', 'TEXT'), ('ended_by', 'TEXT'), ('expires_at', 'INTEGER'),
+                           ('verified', 'BOOLEAN'), ('goes_to', 'TEXT')):
+            if columns and name not in columns:
+                connection.exec_driver_sql(f'ALTER TABLE agentconnection ADD COLUMN {name} {kind}')
+        connection.commit()
+
+
 if __name__ == '__main__':
     import argparse
     parser = argparse.ArgumentParser(description='Migrate the MCP action failure column; back up state first.')

@@ -10,10 +10,11 @@ from uuid import uuid4
 import pytest
 from sqlmodel import Session, select
 
-from plane_mcp import consent_outbox, consent_proof, consent_worker, plane_credentials, tokens
+from plane_mcp import connect, consent_outbox, consent_proof, consent_worker, plane_credentials, tokens
 from plane_mcp.config import get_settings
 from plane_mcp.db import _engine
-from plane_mcp.models import AgentConnection, ConsentDelivery, ConsentOutbox, ConnectConsent, OAuthCode, PendingAuthorization
+from test_connect import ALLOWED
+from plane_mcp.models import AgentConnection, ConsentDelivery, ConsentOutbox, ConnectConsent, OAuthClient, OAuthCode, PendingAuthorization
 
 
 @pytest.fixture
@@ -35,6 +36,7 @@ def flow(monkeypatch):
         db.add(PendingAuthorization(id=tokens.digest(request), request_data=json.dumps(data), expires_at=int(time.time()) + 900))
         db.add(ConnectConsent(request_id=tokens.digest(request), user_id=person, csrf_hash=tokens.digest(csrf),
                               expires_at=int(time.time()) + 900))
+        db.add(OAuthClient(client_id='agent', kind='dcr', client_name='Synthetic', redirect_uris='[]'))
         db.commit()
     async def deliver(factory, receipt_id, *_):
         with factory() as db:
@@ -54,6 +56,9 @@ def flow(monkeypatch):
     monkeypatch.setattr(consent_outbox, 'deliver', deliver)
     monkeypatch.setattr(consent_proof, 'acquire', proof)
     monkeypatch.setattr(plane_credentials, 'issue', issue)
+    async def permitted(_):
+        return ALLOWED
+    monkeypatch.setattr(connect, 'permitted', permitted)
     form = {'csrf': csrf, 'decision': 'allow', 'plane': 'read', 'anuncios': 'none',
             'crm': 'write', 'tableros': 'none', 'mcp': 'write', 'allow_delete': 'yes'}
     return request, form, person, plane, calls, issue
@@ -131,27 +136,28 @@ def test_cancellation_racing_plane_issue_never_completes_oauth(client, flow, mon
 
 
 def test_person_mode_binds_the_current_plane_generation(client, flow, monkeypatch):
-    from plane_mcp import connect
+    from test_connect import portal_says
     request, form, person, plane, _, _ = flow
     monkeypatch.setattr(get_settings(), 'principal_mode', 'person')
     async def profile(value):
         assert value == person
-        return SimpleNamespace(plane_user_id=plane, generation='generation-synthetic')
-    monkeypatch.setattr(connect, 'person_profile', profile)
+        return SimpleNamespace(member_type='team', plane_user_id=plane, generation='generation-synthetic', agents_generation='agents-synthetic')
+    portal_says(monkeypatch, profile)
     assert post(client, request, form).status_code == 303
     with Session(_engine) as db:
         record = db.get(ConsentDelivery, tokens.digest(request))
         connection = db.get(AgentConnection, record.connection_id)
         assert connection.person_id == person
         assert connection.plane_generation == 'generation-synthetic'
+        assert connection.agents_generation == 'agents-synthetic'
 
 
 def test_person_mode_rejects_mismatched_plane_profile(client, flow, monkeypatch):
-    from plane_mcp import connect
+    from test_connect import portal_says
     request, form, _, _, calls, _ = flow
     monkeypatch.setattr(get_settings(), 'principal_mode', 'person')
     async def profile(_):
-        return SimpleNamespace(plane_user_id=str(uuid4()), generation='generation-synthetic')
-    monkeypatch.setattr(connect, 'person_profile', profile)
+        return SimpleNamespace(member_type='team', plane_user_id=str(uuid4()), generation='generation-synthetic', agents_generation='agents-synthetic')
+    portal_says(monkeypatch, profile)
     assert post(client, request, form).status_code == 503
     assert calls == []
