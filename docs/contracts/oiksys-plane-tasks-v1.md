@@ -206,14 +206,21 @@ Read on 28 December 2026 in the published source of Plane, tag `v1.5.1`, commit 
 
 **Seen running** on 28 December, with stand-ins and not with Plane: a second network gives a container the way out, and the one of the application goes on closed, also after Docker and the server restart. Docker 29.1.3. (S) repeats it on an installed server.
 
+**Seen running** on 28 December, on an installed company with an unmodified Plane 1.5.1 and invented people, on a machine that was busy with other tests:
+
+| What | What was seen |
+|---|---|
+| A key that ended, and one that was deleted in Plane | 403, `Given API token is not valid`. The person reads «Vuelve a conectar con Plane» within half a minute |
+| A small project | 0.2 seconds |
+| A project of 2,400 tasks with 400 open | Whole in 6 to 8 seconds, two pages. By pages of 1,000 and in the order they were created it never fitted: 6 to 9 seconds for each page. About 400 open tasks in one project is what fits on a machine as busy as that one; with more, the list says that it is incomplete |
+| The first visit of a browser to the page of Plane | 318 files the page of the keys and 394 the way in, and Plane gives 300 a minute to each address: it stays blank until it is loaded again a minute later. A cache for `/assets/` in front of Plane avoids it |
+
 **Seen running,** by whoever made the plan, on 26 and 28 December: the author of a hand-over and of a finish is the owner of the key; the list ignores the filter by person; a permission kept in memory lets a change through.
 
 **Only supposed. Step 1 settles each one:**
 
 | Supposed | If it is not so |
 |---|---|
-| Plane answers 403 to a dead key, as its source says | Nothing: 401 and 403 are treated the same |
-| A page of 1,000 tasks comes well within the 8 seconds. Plane asks its database once more for each task | Smaller pages. If it still does not fit, the list is incomplete and says so, and step 1 is not done |
 | On an iPhone, Plane lets a key be made and copied, and the file it downloads can be found and deleted | The key is made on a computer, once |
 
 ## 7. Not in this

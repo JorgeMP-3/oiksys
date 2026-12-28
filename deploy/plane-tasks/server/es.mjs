@@ -32,6 +32,6 @@ export default {
   },
   waiting: {
     company: { title: clientText("Primero hace falta un cliente"), text: clientText(agree("Cada tarea es de un cliente de la empresa, y no hay ninguno en activo. Lo registra quien administra.", "Cada tarea es de un cliente de la empresa, y no hay ninguna en activo. La registra quien administra.")) },
-    person: { title: clientText("No tienes ningún cliente en activo"), text: clientText(agree("Los clientes que tienes en Tareas ya no están en activo. Quien administra puede darte otros.", "Los clientes que tienes en Tareas ya no están en activo. Quien administra puede darte otras.")) },
+    person: { title: clientText("No tienes ningún cliente que ver aquí"), text: clientText("Los clientes que tienes en Tareas ya no están en activo, o faltan en tu lista de Clientes. Lo arregla quien administra, en Permisos.") },
   },
 };

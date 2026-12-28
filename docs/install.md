@@ -196,11 +196,15 @@ Then, in this order:
 
 1. In **Clientes**, each client needs its project of Plane.
 2. In **Administración → Permisos**, whoever is going to see their tasks needs **Tareas → Ver mis tareas** and **Clientes → Leer**, for the same clients.
-   The other two permissions do nothing yet.
+   A client that is not in their list «Clientes» gives no tasks, and the same page says who is missing one. The other two permissions do nothing yet.
 3. In **Tareas → Tu conexión con Plane**, whoever administers writes the e-mail that each person has in Plane. They need the first permission too.
 4. Each person opens the same page on their phone, makes a key in Plane with the steps it shows, and pastes it.
 
 **Each person sees only what Plane also lets them see.** Someone who is not in a project there reads that they have to ask for it.
+
+**The first visit to Plane 1.5.1 may stay blank.** Its web server gives 300 files a minute to each address, and a browser that comes for the first
+time asks for between 318 and 394. It opens when it is loaded again a minute later. The people of an office share the address, and so the limit.
+Whoever runs that Plane can avoid it without modifying it, with a cache for `/assets/` in the proxy in front of it: the names of those files change with what they have.
 
 The keys are in `/var/lib/oiksys-keys`, outside the installation, and **no copy has them**. Whoever has root on this server can open them. OikSys can delete
 its copy of a key and not the key: when somebody leaves, the page of the connection says which ones may still work in Plane, and they
