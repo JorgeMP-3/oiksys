@@ -1,0 +1,402 @@
+"""A call every few minutes to a place outside, which writes to the owner when it is missing or says what is wrong.
+
+A server that is off cannot tell anybody, so whoever tells is another machine, with Healthchecks. It hears three things
+apart, because it writes only when one of them changes: a copy that is late would hide that the server fell the day
+after. What this needs is outside the installation: a company restored on another server does not call in the place of
+the real one.
+"""
+from contextlib import suppress
+from datetime import datetime
+import fcntl
+import getpass
+from http.client import HTTPException
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import shutil
+import subprocess
+import sys
+import time
+from typing import Callable, NamedTuple
+from urllib import error as errors, parse, request
+import nightly
+from durable import flush_directory, store
+
+FOLDER = Path("/var/lib/oiksys-watch")
+# When each trouble was first seen. A restart empties it, so the minutes before it count for nothing after it.
+SEEN = Path("/run/oiksys-watch")
+UNITS = Path("/etc/systemd/system")
+SERVICE = "oiksys-watch"
+EVERY = 2 * 60
+# What the place waits for a call before it writes. A restart of the server fits in it.
+SILENCE = 10 * 60
+# What a trouble lasts before it is told: what comes back by itself, and what the installer closes on purpose.
+PATIENCE, CLOSED = 5 * 60, 30 * 60
+# Room to work: an update, and the database meanwhile. To it goes what the nightly copy asks for.
+ROOM = 3 * 1024 ** 3
+# Only the first of the three speaks by its silence. This is the longest that the place takes.
+YEAR = 365 * 24 * 3600
+RETRY = (5, 15)
+# How long the trial leaves between the two mails.
+TRIAL = 30
+TEXT = json.loads(Path(__file__).with_name("watch.es.json").read_text())
+
+
+class Host(NamedTuple):
+    """What the installer lends to this: where things are, and how it checks that both addresses answer."""
+    state: Path
+    release: Path
+    lock: Path
+    answers: Callable
+
+
+class Failure(Exception):
+    """Why a call did not arrive. It never has the address, which is a secret."""
+    def __init__(self, reason, **values):
+        super().__init__(TEXT["failures"][reason].format(**values))
+
+
+def arguments(commands):
+    parser = commands.add_parser("watch", help="tell the owner by mail when this server falls, from another machine")
+    orders = parser.add_subparsers(dest="order", required=True)
+    orders.add_parser("set", help="say which Healthchecks writes to the owner").add_argument(
+        "place", help="its address, https://...")
+    orders.add_parser("test", help="send the owner the two mails, to see that they arrive")
+    orders.add_parser("off", help="stop calling")
+    orders.add_parser("run", help="what the timer runs")
+
+
+def read(folder, name):
+    # An empty file is one that a power cut left halfway.
+    with suppress(FileNotFoundError, ValueError):
+        return json.loads((folder / name).read_text())
+
+
+def write(folder, name, value):
+    """Always through the same second file: with the disk full, one try after another must not leave a trail."""
+    part = folder / (name + ".part")
+    part.write_text(json.dumps(value) + "\n")
+    part.replace(folder / name)
+
+
+def uptime():
+    return time.clock_gettime(time.CLOCK_BOOTTIME)
+
+
+# The other machine
+
+class Straight(request.HTTPRedirectHandler):
+    """Another address would get the key too."""
+    def redirect_request(self, *args):
+        return None
+
+
+def ask(address, body=None, key=None):
+    headers = {"User-Agent": "OikSys", **({"X-Api-Key": key} if key else {})}
+    try:
+        with request.build_opener(Straight).open(request.Request(address, body, headers), timeout=15) as answer:
+            return answer.read(1024 ** 2)
+    except errors.HTTPError as error:
+        raise Failure("keyRefused" if key and error.code in (401, 403) else "answer", code=error.code) from None
+    except (OSError, HTTPException) as error:
+        raise Failure("unreachable", detail=getattr(error, "reason", None) or type(error).__name__) from None
+
+
+def call(address, well, text):
+    for pause in (*RETRY, None):
+        try:
+            return ask(address + ("" if well else "/fail"), text.encode())
+        except Failure:
+            if pause is None:
+                raise
+            time.sleep(pause)
+
+
+# What is looked at
+
+def works(host):
+    """Why nobody can work now, or None."""
+    if not (host.state / "settings.json").exists():
+        return "missing"
+    try:
+        seen = subprocess.run(["docker", "ps", "--filter", "name=^/oiksys-", "--format", "{{.Names}} {{.Status}}"],
+                              capture_output=True, text=True, timeout=20, check=True).stdout.splitlines()
+    except (OSError, subprocess.SubprocessError):
+        return "docker"
+    healthy = {line.split()[0] for line in seen if line.endswith("(healthy)")}
+    for service, trouble in (("postgres", "database"), ("login", "accounts"), ("portal", "portal"), ("proxy", "portal")):
+        if f"oiksys-{service}-1" not in healthy:
+            return trouble
+    try:
+        host.answers()
+    except Exception:
+        return "address"
+
+
+def busy(lock):
+    """Whether the installer is at work. Shared and only for an instant, so as not to be in its way."""
+    try:
+        with open(lock) as stream:
+            fcntl.flock(stream, fcntl.LOCK_SH | fcntl.LOCK_NB)
+    except BlockingIOError:
+        return True
+    except FileNotFoundError:
+        pass
+    return False
+
+
+def disk(host, told):
+    """How much is left and how much is needed, in bytes, on the fullest of the disks that the company uses."""
+    folders = [host.state, FOLDER]
+    with suppress(OSError, subprocess.SubprocessError):
+        folders.append(Path(subprocess.check_output(["docker", "info", "-f", "{{.DockerRootDir}}"], text=True,
+                                                    stderr=subprocess.DEVNULL, timeout=20).strip()))
+    free = min(shutil.disk_usage(folder).free for folder in folders if folder.exists())
+    # The nightly copy asks for up to four times the last one, see check_space there.
+    needed = ROOM + 4 * ((nightly.read("last.json") or {}).get("good") or {}).get("bytes", 0)
+    # Once told, it takes some more to say that it is over, or a disk at the edge would write all day.
+    return free, needed, free < needed + (ROOM // 3 if told else 0)
+
+
+def copy_age():
+    """How old the last good copy is, in seconds. Without any, since they were asked for. None if nobody did."""
+    place = nightly.read("settings.json")
+    if not place or not place["on"]:
+        return None
+    good = (nightly.read("last.json") or {}).get("good")
+    since = datetime.fromisoformat(good["taken"]).timestamp() if good else nightly.path("settings.json").stat().st_mtime
+    return time.time() - since
+
+
+def gigabytes(size):
+    return f"{size / 1024 ** 3:.1f}".replace(".", ",")
+
+
+# What is said
+
+def lasting(name, trouble, limit):
+    """Whether it has been there for longer than it may."""
+    seen = read(SEEN, "seen.json") or {}
+    if trouble:
+        seen.setdefault(name, uptime())
+    else:
+        seen.pop(name, None)
+    write(SEEN, "seen.json", seen)
+    return bool(trouble) and uptime() - seen[name] >= limit
+
+
+def look(host, last):
+    """What each of the three says now: whether it is well, and its text. The one that is not there says nothing."""
+    says, limit = {}, CLOSED if busy(host.lock) else PATIENCE
+    trouble, told = works(host), last.get("works")
+    over = lasting("works", trouble, limit)
+    if not trouble:
+        says["works"] = True, TEXT["well"]["works"]
+    elif over or told and not told["well"]:
+        says["works"] = False, TEXT["troubles"]["long" if over and limit == CLOSED else trouble]
+    elif told and 0 <= time.time() - told["at"] < SILENCE - EVERY / 2:
+        # It has just stopped. Without this the place would write too soon. After a longer silence it has already
+        # written, and to say now that all is well would send the owner the mail that it is back.
+        says["works"] = True, TEXT["well"]["waiting"]
+    told = last.get("disk")
+    free, needed, low = disk(host, told and not told["well"])
+    over = lasting("disk", low, limit)
+    if not low:
+        says["disk"] = True, TEXT["well"]["disk"]
+    elif over or told and not told["well"]:
+        says["disk"] = False, TEXT["troubles"]["disk"].format(free=gigabytes(free), needed=gigabytes(needed))
+    age = copy_age()
+    if age is not None:
+        late = age > nightly.LATE.total_seconds()
+        says["copy"] = not late, (TEXT["troubles"]["copy"].format(hours=int(age // 3600)) if late else TEXT["well"]["copy"])
+    return says
+
+
+def run(host):
+    place = read(FOLDER, "settings.json")
+    if not place or not place["on"]:
+        sys.exit(TEXT["off"])
+    SEEN.mkdir(mode=0o700, exist_ok=True)
+    last = read(FOLDER, "last.json") or {}
+    failed = None
+    for name, (well, text) in look(host, last).items():
+        if not well:
+            print(text, flush=True)
+        try:
+            call(place["calls"][name], well, text)
+            last[name] = {"well": well, "at": time.time()}
+        except Failure as error:
+            failed = str(error)
+            break
+    last["failed"] = failed
+    # The calls have left by now, which is what matters if the disk is full.
+    write(FOLDER, "last.json", last)
+    if failed:
+        sys.exit(failed)
+
+
+# What the operator chooses
+
+def supported(release):
+    return (release / "deploy/server/watch.py").is_file()
+
+
+def is_address(address, lab):
+    parts = parse.urlsplit(address)
+    return bool(parts.scheme in ("https", *(["http"] if lab else [])) and parts.hostname and not parts.username
+                and not parts.query and not parts.fragment and re.fullmatch(r"[!-~]+", address))
+
+
+def create(place, key, identifier):
+    """The three that this server calls, made there or put right. Their numbers and texts are the ones of this release."""
+    mails = [channel["id"] for channel in json.loads(ask(place + "/api/v3/channels/", key=key))["channels"]
+             if channel["kind"] == "email"]
+    if not mails:
+        raise Failure("noMail")
+    calls = {}
+    for name, check in TEXT["checks"].items():
+        silence = dict(timeout=SILENCE // 2, grace=SILENCE // 2) if name == "works" else dict(timeout=YEAR, grace=YEAR)
+        made = json.loads(ask(place + "/api/v3/checks/", json.dumps({
+            "name": check["name"], "desc": "\n".join(check["todo"]), "slug": f"oiksys-{identifier}-{name}",
+            "unique": ["slug"], "channels": ",".join(mails), **silence}).encode(), key))
+        calls[name] = made["ping_url"]
+    return calls
+
+
+def choose(host, args):
+    if not supported(host.release):
+        sys.exit(TEXT["updateFirst"])
+    lab, place = json.loads((host.state / "settings.json").read_text())["LAB"] == "1", args.place.rstrip("/")
+    if not is_address(place, lab):
+        sys.exit(TEXT["badPlace"])
+    if not sys.stdin.isatty():
+        sys.exit(TEXT["terminal"])
+    key = getpass.getpass(TEXT["key"]).strip()
+    if not re.fullmatch(r"[\w-]{20,200}", key, re.ASCII):
+        sys.exit(TEXT["badKey"])
+    # A name of its own for each server: two of them never call the same address, whoever turns them on.
+    identifier = (read(FOLDER, "settings.json") or {}).get("id") or secrets.token_hex(3)
+    try:
+        calls = create(place, key, identifier)
+    except (ValueError, KeyError, TypeError):
+        raise Failure("stranger") from None
+    if not all(is_address(address, lab) for address in calls.values()):
+        raise Failure("stranger")
+    FOLDER.mkdir(mode=0o700, exist_ok=True)
+    store(FOLDER / "settings.json", (json.dumps({"id": identifier, "on": True, "calls": calls,
+                                                 "host": parse.urlsplit(place).hostname}) + "\n").encode(), True, os.getuid())
+    flush_directory(FOLDER)
+    arrange(host.release)
+    if start():
+        sys.exit(TEXT["silent"].format(reason=why_not()))
+    print(TEXT["chosen"].format(host=parse.urlsplit(place).hostname))
+    if copy_age() is None:
+        print(TEXT["noCopy"])
+
+
+def start():
+    """One call now, the same as the timer makes."""
+    return subprocess.run(["systemctl", "start", SERVICE + ".service"], stderr=subprocess.DEVNULL).returncode
+
+
+def why_not():
+    return (read(FOLDER, "last.json") or {}).get("failed") or TEXT["stopped"]
+
+
+def arrange(release):
+    program = release / "deploy/server/oiksys"
+    units = {
+        SERVICE + ".service": f"""[Unit]
+Description=Tell the place outside how OikSys is
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+Environment=HOME=/root
+ExecStart={program} watch run
+TimeoutStartSec=5min
+""",
+        SERVICE + ".timer": f"""[Unit]
+Description=Tell the place outside how OikSys is
+
+[Timer]
+OnCalendar=*:0/{EVERY // 60}
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target
+"""}
+    if any(not (UNITS / name).is_file() or (UNITS / name).read_text() != text for name, text in units.items()):
+        for name, text in units.items():
+            store(UNITS / name, text.encode())
+        subprocess.run(["systemctl", "daemon-reload"], check=True)
+    subprocess.run(["systemctl", "--quiet", "enable", SERVICE + ".timer"], check=True)
+    # Also one that somebody stopped or that waits with an earlier text.
+    subprocess.run(["systemctl", "restart", SERVICE + ".timer"], check=True)
+
+
+def after_start(release):
+    """The portal is open by now. Say so if the calls do not go on, which is no reason to undo an update."""
+    place = read(FOLDER, "settings.json")
+    if not place or not place["on"]:
+        return
+    if not supported(release):
+        print(TEXT["waits"].format(host=place["host"]), file=sys.stderr)
+        return
+    try:
+        arrange(release)
+        reason = why_not() if start() else None
+    except (OSError, subprocess.CalledProcessError) as error:
+        reason = error
+    if reason:
+        print(TEXT["silent"].format(reason=reason), file=sys.stderr)
+
+
+def test():
+    place, last = read(FOLDER, "settings.json"), read(FOLDER, "last.json") or {}
+    if not place or not place["on"]:
+        sys.exit(TEXT["off"])
+    if not last.get("works", {}).get("well"):
+        sys.exit(TEXT["notNow"])
+    call(place["calls"]["works"], False, TEXT["trial"])
+    print(TEXT["trialSent"], flush=True)
+    time.sleep(TRIAL)
+    call(place["calls"]["works"], True, TEXT["well"]["works"])
+    print(TEXT["trialEnds"])
+
+
+def turn_off():
+    place = read(FOLDER, "settings.json")
+    if place and place["on"]:
+        subprocess.run(["systemctl", "--quiet", "disable", "--now", SERVICE + ".timer"], check=True)
+        store(FOLDER / "settings.json", (json.dumps({**place, "on": False}) + "\n").encode(), True, os.getuid())
+        print(TEXT["pause"].format(host=place["host"]))
+    print(TEXT["off"])
+
+
+def status():
+    place, last = read(FOLDER, "settings.json"), read(FOLDER, "last.json") or {}
+    if not place or not place["on"]:
+        print(TEXT["off"])
+    else:
+        at = last.get("works", {}).get("at")
+        minutes = int((time.time() - at) // 60) if at else None
+        if minutes is None or not 0 <= minutes * 60 < SILENCE or last.get("failed"):
+            print(TEXT["late" if at else "never"].format(host=place["host"], minutes=minutes,
+                                                         reason=last.get("failed") or TEXT["stopped"]))
+        else:
+            print(TEXT["calls"].format(host=place["host"], every=EVERY // 60, minutes=minutes))
+    # Docker writes next, straight to the output.
+    sys.stdout.flush()
+
+
+def main(host, args):
+    if args.order in ("set", "test") and not (host.state / "settings.json").exists():
+        sys.exit(TEXT["noInstall"])
+    try:
+        {"set": lambda: choose(host, args), "test": test, "off": turn_off, "run": lambda: run(host)}[args.order]()
+    except Failure as error:
+        sys.exit(str(error))

@@ -1,0 +1,425 @@
+#!/usr/bin/env python3
+"""The notice when the server falls, with an invented company and a stand-in for Healthchecks that writes down each call.
+
+It needs neither root, nor Docker, nor the network: `python3 deploy/server/test/watch.py`.
+"""
+import argparse
+from contextlib import redirect_stderr, redirect_stdout
+from datetime import datetime, timedelta, timezone
+import fcntl
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from io import StringIO
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import threading
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+SERVER = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(SERVER))
+sys.dont_write_bytecode = True
+import watch
+
+KEY = "hcw_" + "k" * 32
+SERVICES = ("postgres", "login", "portal", "proxy")
+GIGABYTE = 1024 ** 3
+
+
+class Place(BaseHTTPRequestHandler):
+    """What this needs of Healthchecks: its API to make checks, and its calls."""
+    def do_GET(self):
+        self.answer()
+
+    def do_POST(self):
+        self.answer()
+
+    def answer(self):
+        place = self.server.place
+        body = self.rfile.read(int(self.headers.get("Content-Length") or 0)).decode()
+        if place.redirect:
+            self.send_response(302)
+            self.send_header("Location", place.redirect)
+            self.end_headers()
+            return
+        code, value = 200, "OK"
+        if self.path.startswith("/api/"):
+            place.keys.append(self.headers.get("X-Api-Key"))
+            if self.headers.get("X-Api-Key") != KEY:
+                code, value = 401, {"error": "wrong api key"}
+            elif self.path == "/api/v3/channels/":
+                value = {"channels": place.channels}
+            else:
+                spec = json.loads(body)
+                place.checks[spec["slug"]] = spec
+                value = {"ping_url": f"{place.address}/ping/secret-{spec['slug']}"}
+        elif place.down:
+            code = 503
+        else:
+            place.calls.append((self.path.split("/")[2], not self.path.endswith("/fail"), body))
+            place.agents.add(self.headers["User-Agent"])
+        self.send_response(code)
+        self.end_headers()
+        self.wfile.write((value if isinstance(value, str) else json.dumps(value)).encode())
+
+    def log_message(self, *_):
+        pass
+
+
+class Watch(unittest.TestCase):
+    def setUp(self):
+        work = tempfile.TemporaryDirectory()
+        self.addCleanup(work.cleanup)
+        self.work = Path(work.name)
+        self.state = self.work / "oiksys"
+        self.state.mkdir()
+        self.settings(LAB="1")
+        for name in ("units", "copies", "seen"):
+            (self.work / name).mkdir()
+        self.place = SimpleNamespace(calls=[], checks={}, keys=[], agents=set(), redirect=None, down=False,
+                                     channels=[{"id": "mail-1", "kind": "email"}, {"id": "phone", "kind": "sms"}])
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Place)
+        server.place = self.place
+        self.place.address = f"http://127.0.0.1:{server.server_address[1]}"
+        threading.Thread(target=server.serve_forever, args=(0.01,), daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+
+        self.minutes, self.up, self.free = 0, set(SERVICES), 100 * GIGABYTE
+        self.answers = lambda: None
+        self.docker = True
+        self.start = datetime.now(timezone.utc).replace(microsecond=0)
+        self.host = watch.Host(self.state, SERVER.parents[1], self.work / "lock", lambda: self.answers())
+        for target, name, value in (
+                (watch, "FOLDER", self.work / "watch"), (watch, "SEEN", self.work / "seen"),
+                (watch, "UNITS", self.work / "units"), (watch, "RETRY", ()), (watch, "TRIAL", 0),
+                (watch, "uptime", lambda: self.minutes * 60),
+                (watch.time, "time", lambda: self.start.timestamp() + self.minutes * 60),
+                (watch.shutil, "disk_usage", lambda _: SimpleNamespace(free=self.free)),
+                (watch.nightly, "FOLDER", self.work / "copies"), (watch.getpass, "getpass", lambda _: self.key),
+                (watch.sys.stdin, "isatty", lambda: True)):
+            change = patch.object(target, name, value)
+            change.start()
+            self.addCleanup(change.stop)
+        self.key = KEY
+        self.systemctl = []
+        change = patch.object(watch.subprocess, "run", self.command)
+        change.start()
+        self.addCleanup(change.stop)
+
+    def settings(self, **values):
+        (self.state / "settings.json").write_text(json.dumps(values))
+
+    def command(self, command, **_):
+        if command[0] == "systemctl":
+            self.systemctl.append(command[1:])
+            code = 0
+            if command[1] == "start":
+                with redirect_stdout(StringIO()):
+                    code = 1 if self.refuses(watch.run, self.host) else 0
+            return subprocess.CompletedProcess(command, code)
+        if not self.docker:
+            raise subprocess.TimeoutExpired(command, 20)
+        lines = [f"oiksys-{name}-1 Up 2 hours ({'healthy' if name in self.up else 'unhealthy'})" for name in SERVICES]
+        return subprocess.CompletedProcess(command, 0, "\n".join(lines), "")
+
+    def refuses(self, action, *args):
+        try:
+            action(*args)
+        except SystemExit as end:
+            return str(end.code)
+
+    def order(self, *words):
+        parser = argparse.ArgumentParser()
+        watch.arguments(parser.add_subparsers(dest="action"))
+        output = StringIO()
+        with redirect_stdout(output):
+            said = self.refuses(watch.main, self.host, parser.parse_args(["watch", *words]))
+        return output.getvalue() + (said or "")
+
+    def ready(self):
+        self.assertIn("127.0.0.1 escribe al dueño", self.order("set", self.place.address))
+        self.id = watch.read(watch.FOLDER, "settings.json")["id"]
+        self.place.calls.clear()
+
+    def after(self, minutes, name="works"):
+        """What the timer says of one of the three while so many minutes go by, and at which one it first says no."""
+        said, first = [], None
+        for _ in range(0, minutes, 2):
+            self.minutes += 2
+            self.place.calls.clear()
+            self.order("run")
+            for slug, well, text in self.place.calls:
+                if slug == f"secret-oiksys-{self.id}-{name}":
+                    said.append(well)
+                    self.text = text
+                    if not well and first is None:
+                        first = len(said) * 2
+        return said, first
+
+    # The owner hears
+
+    def test_what_is_wrong_is_told_after_five_minutes_and_that_it_is_back_at_once(self):
+        self.ready()
+        for broken, text in ((lambda: self.up.discard("postgres"), "la base de datos no contesta"),
+                             (lambda: self.up.discard("login"), "no se puede iniciar sesión"),
+                             (lambda: self.up.discard("portal"), "el portal no contesta"),
+                             (lambda: self.up.discard("proxy"), "el portal no contesta"),
+                             (lambda: setattr(self, "docker", False), "Docker no contesta"),
+                             (lambda: setattr(self, "answers", lambda: 1 / 0), "no contesta bien")):
+            with self.subTest(text):
+                broken()
+                said, first = self.after(10)
+                self.assertEqual(said, [True, True, True, False, False])
+                self.assertIn(text, " ".join(self.text.split()))
+                # The first look is up to two minutes after the fall, and five minutes later come three more.
+                self.assertEqual(first, 8)
+                self.up, self.docker, self.answers = set(SERVICES), True, lambda: None
+                self.assertEqual(self.after(2)[0], [True])
+
+    def test_what_the_installer_closes_on_purpose_is_not_told_until_half_an_hour(self):
+        self.ready()
+        with open(self.host.lock, "w") as installer:
+            fcntl.flock(installer, fcntl.LOCK_EX)
+            self.up.discard("portal")
+            self.assertEqual(self.after(30)[1], None)
+            self.assertIn("cerrado un momento", self.text)
+            self.assertEqual(self.after(4)[1], 2)
+            self.assertIn("media hora", self.text)
+
+    def test_an_operation_that_was_cut_does_not_keep_the_longer_wait(self):
+        self.ready()
+        with open(self.host.lock, "w") as installer:
+            fcntl.flock(installer, fcntl.LOCK_EX)
+            self.up.discard("portal")
+            self.after(8)
+        self.assertEqual(self.after(2)[0], [False])
+
+    def test_looking_never_holds_back_the_installer(self):
+        with open(self.host.lock, "w") as installer:
+            self.assertFalse(watch.busy(self.host.lock))
+            fcntl.flock(installer, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            self.assertTrue(watch.busy(self.host.lock))
+
+    def test_a_disk_at_the_edge_writes_once_and_not_all_day(self):
+        self.ready()
+        self.free = int(2.9 * GIGABYTE)
+        said, first = self.after(10, "disk")
+        self.assertEqual((said, first), ([False, False], 2))
+        self.assertIn("Quedan 2,9 GB", self.text)
+        self.free = int(3.1 * GIGABYTE)
+        self.assertEqual(self.after(4, "disk")[0], [False, False])
+        self.free = int(4.1 * GIGABYTE)
+        self.assertEqual(self.after(2, "disk")[0], [True])
+        # What an update or a copy takes for some minutes and gives back is not told.
+        self.free = 2 * GIGABYTE
+        self.assertEqual(self.after(4, "disk")[0], [])
+        self.free = 100 * GIGABYTE
+        self.assertEqual(self.after(2, "disk")[0], [True])
+
+    def test_room_is_asked_for_before_the_nightly_copy_has_none(self):
+        self.ready()
+        self.copy(hours=1, size=5 * GIGABYTE)
+        needed = 2 * 2 * 5 * GIGABYTE + watch.nightly.MARGIN
+        self.free = needed + GIGABYTE
+        self.assertEqual(self.after(10, "disk")[1], 2)
+
+    def copy(self, hours, size=1):
+        taken = (datetime.fromtimestamp(watch.time.time(), timezone.utc) - timedelta(hours=hours)).isoformat()
+        (watch.nightly.FOLDER / "settings.json").write_text('{"on": true}')
+        (watch.nightly.FOLDER / "last.json").write_text(json.dumps({"good": {"taken": taken, "bytes": size}}))
+
+    def test_a_copy_is_late_when_status_says_so_and_hides_nothing_else(self):
+        self.ready()
+        self.assertEqual(self.after(4, "copy")[0], [], "nobody asked for copies")
+        self.copy(hours=25)
+        self.assertEqual(self.after(2, "copy")[0], [True])
+        self.copy(hours=27)
+        self.assertEqual(self.after(2, "copy")[0], [False])
+        self.assertIn("27 horas", " ".join(self.text.split()))
+        self.assertEqual(self.after(2)[0], [True])
+        self.up.discard("postgres")
+        self.assertEqual(self.after(10)[1], 8)
+
+    def test_copies_asked_for_that_never_come_are_told_too(self):
+        self.ready()
+        (watch.nightly.FOLDER / "settings.json").write_text('{"on": true}')
+        self.assertEqual(self.after(2, "copy")[0], [True])
+        self.minutes += 27 * 60
+        self.assertEqual(self.after(2, "copy")[0], [False])
+
+    # Restarts
+
+    def restart(self, minutes):
+        self.minutes += minutes
+        (watch.SEEN / "seen.json").unlink(missing_ok=True)
+
+    def test_a_restart_is_not_told_and_what_came_before_it_does_not_count(self):
+        self.ready()
+        self.after(4)
+        self.up.discard("portal")
+        self.after(4)
+        self.restart(4)
+        self.assertEqual(self.after(4)[0], [True, True])
+        self.up.add("portal")
+        self.assertEqual(self.after(2)[0], [True])
+
+    def test_after_a_long_silence_nobody_says_that_it_is_back_until_it_is(self):
+        self.ready()
+        self.after(2)
+        self.restart(20)
+        self.up.discard("portal")
+        self.assertEqual(self.after(4)[0], [])
+        self.up.add("portal")
+        self.assertEqual(self.after(2)[0], [True])
+
+    def test_a_restart_does_not_say_that_it_is_back_while_it_is_still_broken(self):
+        self.ready()
+        self.up.discard("postgres")
+        self.after(10)
+        self.restart(2)
+        self.assertEqual(self.after(4)[0], [False, False])
+
+    # Whoever breaks
+
+    def test_a_call_that_does_not_arrive_is_seen_in_status_without_its_address(self):
+        self.ready()
+        self.after(2)
+        self.assertIn("La última llamada llegó hace 0 min", self.status())
+        self.place.down = True
+        self.minutes += 2
+        said = self.order("run") + self.status()
+        self.assertIn("Atención", said)
+        self.assertIn("503", said)
+        self.assertNotIn("secret", said)
+        self.place.down = False
+        self.after(2)
+        self.minutes += 11
+        self.assertIn("Mira systemctl status", self.status())
+
+    def test_the_call_leaves_also_when_the_disk_is_full(self):
+        self.ready()
+        real = Path.replace
+
+        def full(path, target):
+            if path.parent == watch.FOLDER:
+                raise OSError(28, "No space left on device")
+            return real(path, target)
+
+        with patch.object(Path, "replace", full):
+            with self.assertRaises(OSError):
+                self.after(2)
+        self.assertTrue(self.place.calls)
+
+    def status(self):
+        output = StringIO()
+        with redirect_stdout(output):
+            watch.status()
+        return output.getvalue()
+
+    def test_after_an_update_the_calls_go_on_or_the_command_says_that_they_do_not(self):
+        with redirect_stderr(StringIO()) as said:
+            watch.after_start(self.host.release)
+        self.assertEqual((said.getvalue(), self.systemctl), ("", []), "nobody asked for it")
+        self.ready()
+        self.systemctl.clear()
+        for down, release, text in ((False, self.host.release, ""), (True, self.host.release, "503"),
+                                    (False, self.work, "no sabe llamar")):
+            self.place.down = down
+            with redirect_stderr(StringIO()) as said:
+                watch.after_start(release)
+            self.assertIn(text, said.getvalue())
+            self.assertEqual(bool(text), bool(said.getvalue()))
+            self.assertNotIn("secret", said.getvalue())
+        self.assertIn(["restart", "oiksys-watch.timer"], self.systemctl)
+        self.assertEqual(len(self.place.calls), 2)
+
+    # What leaves the server, and where to
+
+    def test_a_restored_company_calls_nobody(self):
+        self.ready()
+        # A copy carries the installation and nothing else.
+        self.assertFalse([name for name in os.listdir(self.state) if name != "settings.json"])
+        with patch.object(watch, "FOLDER", self.work / "another-server"):
+            self.assertIn("no se avisa a nadie", self.order("run"))
+            watch.after_start(self.host.release)
+            self.assertIn("no se avisa a nadie", self.status())
+            self.assertEqual(self.place.calls, [])
+            self.order("set", self.place.address)
+        self.assertEqual(len(self.place.checks), 6, "each server has its own three")
+
+    def test_only_fixed_texts_and_two_figures_leave(self):
+        self.settings(LAB="1", PORTAL="portal.workshop.test", FIRST_ADMIN="owner@workshop.test")
+        self.ready()
+        self.copy(hours=30)
+        self.free = GIGABYTE
+        self.up.clear()
+        self.after(10)
+        texts = [*watch.TEXT["well"].values(), *watch.TEXT["troubles"].values()]
+        for _, _, text in self.place.calls:
+            self.assertTrue(text in texts or text in (
+                watch.TEXT["troubles"]["disk"].format(free="1,0", needed="3,0"),
+                watch.TEXT["troubles"]["copy"].format(hours=30)), text)
+        self.assertEqual(self.place.agents, {"OikSys"})
+        self.assertNotIn("workshop", json.dumps(self.place.checks))
+
+    def test_a_line_of_what_the_server_says_fits_in_a_phone(self):
+        # The mail shows it without folding its lines.
+        for text in (*watch.TEXT["well"].values(), *watch.TEXT["troubles"].values(), watch.TEXT["trial"]):
+            self.assertLessEqual(max(map(len, text.splitlines())), 40, text)
+
+    # Turning it on
+
+    def test_the_place_is_told_by_mail_only_and_only_the_first_speaks_by_its_silence(self):
+        self.ready()
+        checks = {slug.split("-")[-1]: spec for slug, spec in self.place.checks.items()}
+        self.assertEqual({name: (check["timeout"] + check["grace"], check["channels"]) for name, check in checks.items()},
+                         {"works": (600, "mail-1"), "disk": (2 * watch.YEAR, "mail-1"), "copy": (2 * watch.YEAR, "mail-1")})
+        self.order("set", self.place.address)
+        self.assertEqual(len(self.place.checks), 3)
+        file = watch.FOLDER / "settings.json"
+        self.assertEqual((file.stat().st_mode & 0o777, watch.FOLDER.stat().st_mode & 0o777), (0o400, 0o700))
+        self.assertNotIn(KEY, file.read_text())
+
+    def test_what_cannot_work_is_said_and_nothing_is_kept(self):
+        for change, text in ((dict(key="x" * 32), "no acepta esa clave"), (dict(key="a b"), "no tiene la forma"),
+                             (dict(channels=[]), "ningún correo"), (dict(redirect="http://127.0.0.1:1/"), "302")):
+            with self.subTest(text):
+                before = self.key, dict(vars(self.place))
+                self.key = change.pop("key", KEY)
+                vars(self.place).update(change)
+                self.assertIn(text, self.order("set", self.place.address))
+                self.key = before[0]
+                vars(self.place).update(before[1])
+        self.assertIn("no contesta como Healthchecks", self.order("set", self.place.address + "/ping/x"))
+        for address in ("workshop.example", "ftp://workshop.example", "https://a:b@workshop.example", "https://"):
+            self.assertIn("empezando por https", self.order("set", address))
+        self.settings(LAB="0")
+        self.assertIn("empezando por https", self.order("set", self.place.address))
+        self.assertFalse(watch.FOLDER.exists())
+        self.assertEqual(self.systemctl, [])
+
+    def test_the_trial_sends_both_mails_and_only_when_all_is_well(self):
+        self.ready()
+        self.order("test")
+        self.assertEqual([well for _, well, _ in self.place.calls], [False, True])
+        self.up.discard("portal")
+        self.after(10)
+        self.place.calls.clear()
+        self.assertIn("Ahora no se puede probar", self.order("test"))
+        self.assertEqual(self.place.calls, [])
+
+    def test_off_says_that_the_place_will_write(self):
+        self.ready()
+        self.assertIn("pausa allí los tres avisos", self.order("off"))
+        self.assertIn(["--quiet", "disable", "--now", "oiksys-watch.timer"], self.systemctl)
+        self.assertIn("no se avisa a nadie", self.order("run"))
+        self.assertEqual(self.place.calls, [])
+
+
+if __name__ == "__main__":
+    unittest.main()

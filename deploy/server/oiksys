@@ -27,6 +27,7 @@ import cold
 import agents
 import applications
 import nightly
+import watch
 from addresses import HOST, tailnet_ports
 from durable import flush_directory, flush_filesystem
 
@@ -477,6 +478,7 @@ def start():
     check_site(config)
     marker.unlink(missing_ok=True)
     nightly.after_start(STATE, RELEASE)
+    watch.after_start(RELEASE)
     print("Portal https://" + config["PORTAL"] + " · " + revision())
     return routes
 
@@ -816,6 +818,7 @@ def main():
     remove.add_argument("--keep-data", required=True, action="store_true",
                         help="retain data privately under /var/lib/oiksys/retired")
     nightly.arguments(commands)
+    watch.arguments(commands)
     for action in ("start", "stop", "status", "resend", "update", "rollback"):
         commands.add_parser(action)
     args = parser.parse_args()
@@ -828,6 +831,10 @@ def main():
     if args.action == "nightly":
         # It takes the lock by itself, and only while the portal is closed.
         nightly.main(nightly.Host(STATE, RELEASE, LOCK, closed, repair, revision, say), args)
+        return
+    if args.action == "watch":
+        # Without the lock: it looks also while an operation has it.
+        watch.main(watch.Host(STATE, RELEASE, LOCK, lambda: check_site(json.loads(SETTINGS.read_text()), 15)), args)
         return
     lock = open(LOCK, "a")
     try:
@@ -885,6 +892,7 @@ def main():
     elif args.action == "restore":
         restore(args.archive)
         nightly.status(STATE)
+        watch.status()
     elif args.action in ("update", "rollback"):
         try:
             switch(args.action == "rollback")
@@ -904,6 +912,7 @@ def main():
             compose("stop")
             return
         nightly.status(STATE)
+        watch.status()
         compose("ps", "--all")
         applications.status(STATE)
         print(agents.TEXT["open"].format(name=door()) if door() else agents.TEXT["closed"])
