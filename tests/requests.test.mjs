@@ -22,9 +22,10 @@ const told = ({ status, body }) => [status, body], refused = ({ status, body }) 
 /** Luis is the owner. Lucía asks; Marta, Pedro and Nora are of Paid; Inés is of Cuentas and Hugo of Estudio, as Lucía. Clara is a guest. */
 async function agency(t) {
   const f = await company(t, { names: NAMES, guests: [GUEST], roles: ROLES, matrix }), at = (id = "", step = "") => "/api/bff/v1/requests" + (id && "/" + id) + (step && "/" + step);
-  const see = (who, id) => f.as(who, "GET", at(id)), list = who => f.as(who, "GET", at()), areas = (who, client) => f.as(who, "GET", `/api/bff/v1/clients/${client}/request-areas`);
+  const see = (who, id) => f.as(who, "GET", at(id)), list = (who, after = "") => f.as(who, "GET", at() + after), areas = (who, client) => f.as(who, "GET", `/api/bff/v1/clients/${client}/request-areas`);
   const ask = (who, id, client, { area = "paid", question = QUESTION, about = null } = {}) => f.as(who, "PUT", at(id), { client_id: client, area, question, about });
   const draft = (who, id, seen = null, words = PAYS) => f.as(who, "PUT", at(id, "draft"), { draft_id: seen, ...words });
+  const discard = (who, id, draft_id) => f.as(who, "DELETE", at(id, "draft"), { draft_id });
   const approve = (who, id, given) => f.as(who, "POST", at(id, "approve"), { text_id: null, choice: "new", ...given });
   /** What a page sends after showing it: the draft and what is known that this person has in front. */
   const seen = async (who, id) => { const { request } = (await see(who, id)).body; return { draft_id: request.draft?.id ?? null, known: request.review.known }; };
@@ -33,8 +34,10 @@ async function agency(t) {
   for (const [who, allowed] of [[ASKER, READS], [ANSWERER, ALL], [WRITER, EDITS], [READER, READS]]) await f.give(who, bakery, ...allowed);
   /** A question of Lucía with a draft of Marta. */
   const drafted = async (words = PAYS, more) => { const id = randomUUID(); assert.equal((await ask(ASKER, id, bakery, more)).status, 200); assert.equal((await draft(ANSWERER, id, null, words)).status, 200); return id; };
-  return { ...f, at, see, list, areas, ask, draft, approve, seen, drop, log, bakery, drafted };
+  return { ...f, at, see, list, areas, ask, draft, discard, approve, seen, drop, log, bakery, drafted };
 }
+const choice = (one, two, three) => ({ new: one, replaces: two, still_right: three }), NOTHING = { draft: false, discard: false, approve: choice(false, false, false), delete: false };
+const EMPTY = { schema_version: "oiksys.requests.v1", mine: [], more_mine: 0, next_mine: null, to_answer: [], more_to_answer: 0, next_to_answer: null };
 const person = id => ({ id, display_name: NAMES[id] });
 
 test("the story: Lucía asks, Marta drafts and approves, whoever may read it reads it, and Hugo gets nothing", async t => {
@@ -44,9 +47,9 @@ test("the story: Lucía asks, Marta drafts and approves, whoever may read it rea
   // At every step, by every route, the answer to Hugo and to Inés is the one of a request that does not exist.
   async function outside() {
     for (const who of [STRANGER, READER]) {
-      for (const one of [id, spare]) for (const got of [await f.see(who, one), await f.draft(who, one), await f.approve(who, one, { draft_id: randomUUID(), known: "x" }), await f.drop(who, one)])
+      for (const one of [id, spare]) for (const got of [await f.see(who, one), await f.draft(who, one), await f.discard(who, one, randomUUID()), await f.approve(who, one, { draft_id: randomUUID(), known: "x" }), await f.drop(who, one)])
         assert.deepEqual(told(got), NOBODY, NAMES[who]);
-      assert.deepEqual((await f.list(who)).body, { schema_version: "oiksys.requests.v1", mine: [], more_mine: 0, to_answer: [], more_to_answer: 0 });
+      assert.deepEqual((await f.list(who)).body, EMPTY);
     }
     for (const one of [f.bakery, MISSING, "cl_no"]) for (const got of [await f.areas(STRANGER, one), await f.ask(STRANGER, spare, one), await f.page(STRANGER, one), await f.agent(STRANGER, one)]) assert.deepEqual(told(got), NOBODY);
     assert.deepEqual((await f.agent(STRANGER, null)).body.clients.map(one => one.id), [cafe]);
@@ -55,17 +58,18 @@ test("the story: Lucía asks, Marta drafts and approves, whoever may read it rea
   assert.deepEqual((await f.areas(ASKER, f.bakery)).body, { schema_version: "oiksys.requests.v1", areas: [{ id: "paid", name: "Paid Media" }] });
 
   const asked = await f.ask(ASKER, id, f.bakery), base = { id, kind: "question", state: "waiting", client: { id: f.bakery, name: "Panadería Calamiga" }, area: { id: "paid", name: "Paid Media" },
-    question: QUESTION, about: null, asked_by: person(ASKER), asked_at: when, drafted_by: null, drafted_at: null, may: { draft: false, approve: false, delete: true } };
-  assert.deepEqual([asked.status, asked.stored, asked.body], [200, "private, no-store", { schema_version: "oiksys.requests.v1", request: { ...base, draft: null, answer: null, can_be_answered: true } }]);
+    question: QUESTION, about: null, asked_by: person(ASKER), asked_at: when, drafted_by: null, drafted_at: null }, hers = { ...NOTHING, delete: true };
+  assert.deepEqual([asked.status, asked.stored, asked.body], [200, "private, no-store", { schema_version: "oiksys.requests.v1", request: { ...base, draft: null, answer: null, can_be_answered: true, may: hers } }]);
   assert.deepEqual((await f.list(ASKER)).body.mine, [base]);
-  assert.deepEqual((await f.list(ANSWERER)).body.to_answer, [{ ...base, may: { draft: true, approve: true, delete: false } }]);
+  assert.deepEqual((await f.list(ANSWERER)).body.to_answer, [base]);
+  assert.deepEqual((await f.see(ANSWERER, id)).body.request.may, { ...NOTHING, draft: true }, "there is nothing to approve yet");
   await outside();
 
   f.clock.now += 60_000;
   const drafted = (await f.draft(ANSWERER, id)).body.request, later = new Date(f.clock.now).toISOString();
   assert.deepEqual([drafted.state, drafted.drafted_by, drafted.drafted_at, drafted.draft], ["drafted", person(ANSWERER), later, { id: drafted.draft.id, ...PAYS }]);
   // Luis has no permission. Lucía, Marta, Pedro and Inés read that client.
-  assert.deepEqual([drafted.review.readers, drafted.review.texts], [4, []]);
+  assert.deepEqual([drafted.may, drafted.review.readers, drafted.review.texts], [{ draft: true, discard: true, approve: choice(true, false, false), delete: false }, 4, []]);
   assert.deepEqual((await f.page(READER, f.bakery)).body.texts, [], "nothing is known before it is approved");
   await outside();
 
@@ -75,43 +79,43 @@ test("the story: Lucía asks, Marta drafts and approves, whoever may read it rea
   assert.deepEqual([page.length, text.title, text.text, text.version, text.written_by, text.confirmed], [1, PAYS.title, PAYS.text, 1, person(ANSWERER), { by: person(ANSWERER), at: later }]);
   assert.deepEqual((await f.agent(READER, f.bakery)).body.texts, [text], "and so does her agent");
   const answered = (await f.see(ASKER, id)).body.request;
-  assert.deepEqual(answered, { ...base, state: "answered", draft: null, can_be_answered: null, answer: { by: person(ANSWERER), at: later, choice: "new", version: 1, text, deleted: null } });
+  assert.deepEqual(answered, { ...base, state: "answered", draft: null, can_be_answered: null, may: hers, answer: { by: person(ANSWERER), at: later, choice: "new", version: 1, text, deleted: null } });
   assert.deepEqual([(await f.list(ASKER)).body.mine.map(one => one.state), (await f.list(ANSWERER)).body.to_answer], [["answered"], []]);
   assert.deepEqual(await f.log(), [["asked", ASKER], ["drafted", ANSWERER], ["approved", ANSWERER]]);
   await outside();
 });
 
 test("who may: each permission alone, the area, and being who asked", async t => {
-  const f = await agency(t), id = randomUUID();
-  await f.give(OWNER, f.bakery, ...ALL);
-  await f.ask(ASKER, id, f.bakery);
-  const five = async who => [await f.see(who, id), await f.draft(who, id, randomUUID()), await f.approve(who, id, { draft_id: randomUUID(), known: "x" }), await f.drop(who, id), await f.ask(who, randomUUID(), f.bakery)].map(one => one.status);
+  const f = await agency(t), id = await f.drafted();
+  const each = async who => [await f.see(who, id), await f.draft(who, id, randomUUID()), await f.discard(who, id, randomUUID()), await f.approve(who, id, { draft_id: randomUUID(), known: "x" }), await f.drop(who, id), await f.ask(who, randomUUID(), f.bakery), await f.areas(who, f.bakery)].map(one => one.status);
   // Nora is of the area. 409 is «this is not the draft there is»: she may, and nothing was written.
   for (const [allowed, expected] of [
-    [[], [404, 404, 404, 404, 404]],
-    [ALL.slice(1), [404, 404, 404, 404, 404]],
-    [["clientes.leer"], [404, 404, 404, 404, 403]],
-    [["clientes.leer", "context.editar", "context.confirmar"], [404, 404, 404, 404, 403]],
-    [READS, [404, 404, 404, 404, 200]],
-    [EDITS, [200, 409, 403, 403, 200]],
-    [CONFIRMS, [200, 403, 409, 403, 200]],
-    [ALL, [200, 409, 409, 403, 200]],
+    [[], [404, 404, 404, 404, 404, 404, 404]],
+    [ALL.slice(1), [404, 404, 404, 404, 404, 404, 404]],
+    [["clientes.leer"], [404, 404, 404, 404, 404, 403, 403]],
+    [["clientes.leer", "context.editar", "context.confirmar"], [404, 404, 404, 404, 404, 403, 403]],
+    [READS, [404, 404, 404, 404, 404, 200, 200]],
+    [EDITS, [200, 409, 403, 403, 403, 200, 200]],
+    [CONFIRMS, [200, 403, 409, 409, 403, 200, 200]],
+    [ALL, [200, 409, 409, 409, 403, 200, 200]],
   ]) {
     await f.give(CONFIRMER, f.bakery, ...allowed);
-    assert.deepEqual(await five(CONFIRMER), expected, allowed.join(" ") || "nothing");
+    assert.deepEqual(await each(CONFIRMER), expected, allowed.join(" ") || "nothing");
   }
-  // Inés with everything is still of another area. Luis is an owner, of none that was asked.
+  // Inés with everything is still of another area. Luis, by being an owner, has nothing.
   await f.give(READER, f.bakery, ...ALL);
-  for (const who of [READER, OWNER]) assert.deepEqual(await five(who), [404, 404, 404, 404, 200], NAMES[who]);
+  assert.deepEqual([await each(READER), await each(OWNER)], [[404, 404, 404, 404, 404, 200, 200], [404, 404, 404, 404, 404, 404, 404]]);
   assert.deepEqual([refused(await f.see(GUEST, id)), refused(await f.list(GUEST)), (await fetch(f.base + f.at(id))).status], [[403, "forbidden"], [403, "forbidden"], 401]);
 
   // Whoever asked neither drafts nor approves, with every permission, in the area and as an owner. An owner of the area deletes it.
   const own = randomUUID();
+  await f.give(OWNER, f.bakery, ...ALL);
   await f.db.run("INSERT INTO role_assignments VALUES ($1,'paid',$1,0)", [OWNER]);
   assert.equal((await f.ask(OWNER, own, f.bakery)).status, 200, "his own area, where Marta can answer");
-  assert.deepEqual([refused(await f.draft(OWNER, own)), refused(await f.approve(OWNER, own, { draft_id: null, choice: "still_right", text_id: randomUUID(), known: "x" }))], [[403, "forbidden"], [403, "forbidden"]]);
-  assert.deepEqual((await f.see(OWNER, own)).body.request.may, { draft: false, approve: false, delete: true });
-  assert.equal("review" in (await f.see(OWNER, own)).body.request, false);
+  assert.equal((await f.draft(ANSWERER, own)).status, 200);
+  assert.deepEqual([refused(await f.draft(OWNER, own)), refused(await f.discard(OWNER, own, randomUUID())), refused(await f.approve(OWNER, own, { draft_id: null, choice: "still_right", text_id: randomUUID(), known: "x" }))], Array(3).fill([403, "forbidden"]));
+  const { may, draft, ...rest } = (await f.see(OWNER, own)).body.request;
+  assert.deepEqual([may, draft.text, "review" in rest], [{ ...NOTHING, delete: true }, PAYS.text, false], "of the area and with permission to confirm, he sees the words and nothing else");
   assert.deepEqual([(await f.drop(ANSWERER, id)).status, (await f.drop(OWNER, id)).status, (await f.see(ASKER, id)).status], [403, 200, 404]);
 });
 
@@ -127,7 +131,7 @@ test("who sees the draft: who wrote it and whoever may approve it", async t => {
   const second = randomUUID();
   await f.ask(ASKER, second, f.bakery);
   const his = (await f.draft(WRITER, second)).body.request;
-  assert.deepEqual([his.draft.text, his.may, "review" in his], [PAYS.text, { draft: true, approve: false, delete: false }, false]);
+  assert.deepEqual([his.draft.text, his.may, "review" in his], [PAYS.text, { ...NOTHING, draft: true }, false]);
   assert.equal((await f.draft(ANSWERER, second, his.draft.id, OTHER)).body.request.draft.text, OTHER.text);
   assert.equal((await f.see(WRITER, second)).body.request.draft, null);
 });
@@ -154,11 +158,14 @@ test("what each one gets when they stop being able to: the client, the role, the
   await f.db.run("UPDATE oiksys_users SET status='disabled' WHERE id=$1", [ANSWERER]);
   assert.equal((await f.see(CONFIRMER, id)).body.request.draft.text, PAYS.text);
 
-  // Archived, nobody has it. Restored, it is as it was, and Nora, who may not write, approves what Marta wrote.
+  // Archived, nobody has it. Restored, it is as it was. Nora, who may not write, approves what Marta wrote when Marta, who is of
+  // another area now, may write about that client again.
   const state = (version, value) => f.as(OWNER, "PATCH", "/api/admin/client-registry/" + f.bakery, { version, state: value });
   assert.equal((await state(1, "archived")).status, 200);
   for (const who of [ASKER, CONFIRMER, WRITER]) await gone(who);
   assert.equal((await state(2, "active")).status, 200);
+  assert.deepEqual((await f.see(CONFIRMER, id)).body.request.may, { ...NOTHING, discard: true });
+  await f.db.run("UPDATE oiksys_users SET status='active' WHERE id=$1", [ANSWERER]);
   const { answer } = (await f.approve(CONFIRMER, id, await f.seen(CONFIRMER, id))).body.request;
   assert.deepEqual([answer.by.id, answer.text.written_by.id, answer.text.confirmed.by.id], [CONFIRMER, ANSWERER, CONFIRMER]);
 });
@@ -195,24 +202,106 @@ test("approving what was seen: another draft or any change in what is known stop
     assert.equal((await change()).status, 200);
     await nothing(old, "context_changed");
   }
-  // Something of another client does not count, nor does confirming again what is there.
+  // The same version with other words, which only a restored backup can bring.
+  const same = randomUUID();
+  await f.write(WRITER, f.bakery, same, 0, OTHER);
+  const old = await f.seen(ANSWERER, id);
+  for (const step of ["ALTER TABLE oiksys_context_versions DISABLE TRIGGER USER", `UPDATE oiksys_context_versions SET body='En mano.' WHERE context_id='${same}'`, "ALTER TABLE oiksys_context_versions ENABLE TRIGGER USER"]) await f.db.run(step);
+  await nothing(old, "context_changed");
+  // Something of another client does not count, nor does confirming again what is there, nor another day.
   const cafe = await f.client("Café de la Plazuela"), kept = randomUUID();
   await f.give(WRITER, [f.bakery, cafe], ...ALL);
   await f.write(WRITER, f.bakery, kept, 0, OTHER);
   const last = await f.seen(ANSWERER, id);
   await f.write(WRITER, cafe, randomUUID(), 0, OTHER); await f.confirm(WRITER, f.bakery, kept, 1);
+  await f.db.run("UPDATE identities SET name='Pedro S.' WHERE user_id=$1", [WRITER]); f.clock.now += DAY;
   assert.equal((await f.approve(ANSWERER, id, last)).status, 200);
+});
+
+test("who may write when it is approved: only confirming changes no text, and what is refused leaves everything as it was", async t => {
+  const f = await agency(t), id = randomUUID(), text = randomUUID();
+  await f.give(OWNER, f.bakery, ...ALL); await f.give(ANSWERER, f.bakery); await f.give(CONFIRMER, f.bakery, ...CONFIRMS);
+  await f.write(OWNER, f.bakery, text, 0); await f.confirm(OWNER, f.bakery, text, 1);
+  f.clock.now += 1000;
+  await f.ask(ASKER, id, f.bakery); await f.draft(WRITER, id, null, { title: "Horario", text: "De ocho a tres." });
+  const known = async () => [(await f.page(READER, f.bakery)).body, await f.db.query("SELECT * FROM oiksys_requests"), await f.log()], before = await known();
+  const can = async () => (await f.see(CONFIRMER, id)).body.request.may.approve, send = async more => f.approve(CONFIRMER, id, { ...await f.seen(CONFIRMER, id), ...more });
+
+  // Pedro may write and Nora only confirms: she approves his words as a new text, and does not choose which one they replace.
+  assert.deepEqual(await can(), choice(true, false, true));
+  assert.deepEqual(refused(await send({ choice: "replaces", text_id: text })), [403, "forbidden"]);
+  // Without Pedro nobody may write. She has the same as in the context: what is there, and nothing more.
+  await f.give(WRITER, f.bakery);
+  assert.deepEqual(await can(), choice(false, false, true));
+  assert.deepEqual([refused(await f.write(CONFIRMER, f.bakery, text, 1, OTHER)), refused(await send({ choice: "replaces", text_id: text })), refused(await send())], Array(3).fill([403, "forbidden"]));
+  for (const some of [["clientes.leer", "context.editar"], ALL.slice(1), READS]) { await f.give(WRITER, f.bakery, ...some); assert.deepEqual(refused(await send()), [403, "forbidden"], some.join(" ")); }
+  // A draft that is not the one she saw is said before anything about who wrote it.
+  assert.deepEqual(refused(await send({ draft_id: randomUUID() })), [409, "draft_changed"]);
+  assert.deepEqual(await known(), before);
+
+  await f.give(WRITER, f.bakery, ...EDITS);
+  assert.equal((await send()).status, 200);
+  assert.deepEqual((await f.page(READER, f.bakery)).body.texts.map(one => [one.title, one.version, one.written_by.id, one.confirmed.by.id]), [["Cómo paga", 1, OWNER, OWNER], ["Horario", 1, WRITER, CONFIRMER]]);
+  // And with permission to write she chooses: also when whoever drafted has none now.
+  const second = randomUUID();
+  await f.ask(ASKER, second, f.bakery); await f.draft(WRITER, second, null, OTHER);
+  await f.give(WRITER, f.bakery); await f.give(CONFIRMER, f.bakery, ...ALL);
+  const { may, review } = (await f.see(CONFIRMER, second)).body.request;
+  assert.deepEqual([may.approve, review.texts.length], [choice(true, true, true), 2]);
+  assert.equal((await f.approve(CONFIRMER, second, { ...await f.seen(CONFIRMER, second), choice: "replaces", text_id: text })).body.request.answer.text.text, OTHER.text);
+});
+
+test("a way out: a draft never gets stuck, and whoever asked knows whether somebody can answer", async t => {
+  const f = await agency(t), id = await f.drafted(OTHER), can = async () => (await f.see(ASKER, id)).body.request.can_be_answered;
+  const [{ draft_id }] = await f.db.query("SELECT draft_id FROM oiksys_requests");
+  await f.give(CONFIRMER, f.bakery, ...CONFIRMS);
+  const off = who => f.db.run("UPDATE oiksys_users SET status='disabled' WHERE id=$1", [who]), on = who => f.db.run("UPDATE oiksys_users SET status='active' WHERE id=$1", [who]);
+  // Marta drafted something wrong and changed role. Pedro writes and does not see it, and Nora sees it and does not write.
+  await f.db.run("UPDATE role_assignments SET role='accounts' WHERE user_id=$1", [ANSWERER]);
+  await f.give(ANSWERER, f.bakery);
+  assert.deepEqual([(await f.see(WRITER, id)).body.request.may, (await f.see(CONFIRMER, id)).body.request.may, await can()], [NOTHING, { ...NOTHING, discard: true }, true]);
+  // Only one of them is left: nobody can write an answer now, or nobody can approve it.
+  await off(WRITER); assert.equal(await can(), false, "only Nora, who confirms"); await on(WRITER);
+  await off(CONFIRMER); assert.equal(await can(), false, "only Pedro, who writes"); await on(CONFIRMER);
+  // Marta may still write about that client: what she drafted can be approved, and nobody else has to write.
+  await f.give(ANSWERER, f.bakery, ...EDITS); await off(WRITER);
+  assert.deepEqual([await can(), (await f.see(CONFIRMER, id)).body.request.may.approve.new, (await f.areas(ASKER, f.bakery)).body.areas], [true, true, []]);
+  await on(WRITER); await f.give(ANSWERER, f.bakery);
+
+  assert.deepEqual([told(await f.discard(ANSWERER, id, draft_id)), refused(await f.discard(ASKER, id, draft_id)), refused(await f.discard(WRITER, id, draft_id))], [NOBODY, [403, "forbidden"], [403, "forbidden"]]);
+  assert.deepEqual(refused(await f.discard(CONFIRMER, id, randomUUID())), [409, "draft_changed"]);
+  const { state, drafted_by, draft } = (await f.discard(CONFIRMER, id, draft_id)).body.request;
+  assert.deepEqual([state, drafted_by, draft, await can()], ["waiting", null, null, true]);
+  assert.doesNotMatch(JSON.stringify(await f.db.query("SELECT * FROM oiksys_requests")), /contado/);
+  assert.equal((await f.discard(CONFIRMER, id, draft_id)).status, 200, "sent twice");
+  await f.draft(WRITER, id);
+  assert.deepEqual(refused(await f.discard(CONFIRMER, id, draft_id)), [409, "draft_changed"], "the one of Pedro is another");
+  const { answer } = (await f.approve(CONFIRMER, id, await f.seen(CONFIRMER, id))).body.request;
+  assert.deepEqual([answer.text.text, answer.text.written_by.id], [PAYS.text, WRITER]);
+  assert.deepEqual(refused(await f.discard(CONFIRMER, id, draft_id)), [409, "already_answered"]);
+  assert.deepEqual(await f.log(), [["asked", ASKER], ["drafted", ANSWERER], ["discarded", CONFIRMER], ["drafted", WRITER], ["approved", CONFIRMER]]);
+  // If the role is taken out of the installation, there is no area. Whoever asked still has the question.
+  const other = randomUUID();
+  await f.ask(ASKER, other, f.bakery); await f.db.run("UPDATE oiksys_requests SET area='nobody' WHERE id=$1", [other]);
+  const lost = (await f.see(ASKER, other)).body.request;
+  assert.deepEqual([lost.area, lost.can_be_answered, told(await f.see(CONFIRMER, other))], [{ id: "nobody", name: "" }, false, NOBODY]);
 });
 
 test("the three ways to approve: what each one keeps, with its author and who confirmed it", async t => {
   const f = await agency(t), id = await f.drafted(), second = randomUUID(), third = await f.drafted(OTHER), asked = [id, second, third];
   await f.ask(ASKER, second, f.bakery, { question: "¿Cómo pagan?" });
+  const wrote = new Date(f.clock.now).toISOString();
+  f.clock.now += 3_600_000;
+  await f.write(WRITER, f.bakery, randomUUID(), 0, { title: "Quién decide", text: "Rosa." });
   const { answer: { text } } = (await f.approve(ANSWERER, id, await f.seen(ANSWERER, id))).body.request;
+  assert.deepEqual([text.written_at, text.confirmed.at], [wrote, new Date(f.clock.now).toISOString()]);
+  // Its place among the texts is the one of when it was written, so neither the date nor the order says that it was approved later.
+  assert.deepEqual((await f.page(READER, f.bakery)).body.texts.map(one => one.title), [PAYS.title, "Quién decide"]);
   f.clock.now += DAY;
 
   // Two people asked the same. The second question finds the first answer, and nothing is written: it is confirmed today.
   const same = await f.seen(ANSWERER, second), { review } = (await f.see(ANSWERER, second)).body.request;
-  assert.deepEqual([same.draft_id, review.texts.map(one => [one.id, one.holds_today])], [null, [[text.id, null]]]);
+  assert.deepEqual([same.draft_id, review.texts.map(one => [one.id === text.id, one.holds_today])], [null, [[true, null], [false, null]]]);
   const right = (await f.approve(ANSWERER, second, { ...same, choice: "still_right", text_id: text.id })).body.request.answer;
   assert.deepEqual([right.choice, right.version, right.text.id, right.text.version, right.text.holds_today, right.text.confirmed.by.id], ["still_right", 1, text.id, 1, true, ANSWERER]);
 
@@ -222,10 +311,19 @@ test("the three ways to approve: what each one keeps, with its author and who co
   const fourth = randomUUID();
   await f.ask(ASKER, fourth, f.bakery, { question: "¿Y ahora?", about: text.id }); await f.draft(WRITER, fourth, null, OTHER);
   const replaced = (await f.approve(ANSWERER, fourth, { ...await f.seen(ANSWERER, fourth), choice: "replaces", text_id: text.id })).body.request;
+  assert.equal(replaced.answer.text.written_at, replaced.asked_at, "when Pedro wrote it");
   assert.deepEqual([replaced.about, replaced.answer.version, replaced.answer.text.id, replaced.answer.text.text, replaced.answer.text.written_by.id, replaced.answer.text.confirmed.by.id], [text.id, 2, text.id, OTHER.text, WRITER, ANSWERER]);
   // Another matter is another text, also with the same words.
   assert.equal((await f.approve(ANSWERER, third, await f.seen(ANSWERER, third))).status, 200);
-  assert.deepEqual((await f.page(READER, f.bakery)).body.texts.map(one => [one.version, one.text]), [[2, OTHER.text], [1, OTHER.text]]);
+  assert.deepEqual((await f.page(READER, f.bakery)).body.texts.filter(one => one.title === PAYS.title).map(one => [one.version, one.text]).sort(), [[1, OTHER.text], [2, OTHER.text]]);
+  // To replace a text with the words that it has already is «it is still right»: the text keeps who wrote it.
+  const fifth = await f.drafted(OTHER), alike = { ...await f.seen(ANSWERER, fifth), choice: "replaces", text_id: text.id };
+  for (const choice of ["replaces", "replaces", "still_right"]) {
+    const { answer } = (await f.approve(ANSWERER, fifth, { ...alike, choice })).body.request;
+    assert.deepEqual([answer.choice, answer.version, answer.text.written_by.id], ["still_right", 2, WRITER]);
+  }
+  assert.deepEqual((await f.log()).filter(([action]) => action === "approved").length, 5);
+
   assert.deepEqual((await f.see(ASKER, id)).body.request.answer.text.version, 2, "the first question reads what holds now");
 
   // «It is still right» with a draft on the table throws the draft away, and one of another client is of nobody.
@@ -248,12 +346,24 @@ test("sent twice: the same question, draft and approval write once, and the perm
   const { answer } = await twice(() => f.approve(ANSWERER, id, given));
   assert.deepEqual([given.draft_id, (await f.log()).map(([action]) => action)], [draft.id, ["asked", "drafted", "approved"]]);
   assert.equal((await f.ask(ASKER, id, f.bakery)).body.request.state, "answered");
+  await f.db.run("UPDATE oiksys_users SET status='disabled' WHERE id=$1", [ANSWERER]);
+  assert.equal((await f.ask(ASKER, id, f.bakery)).status, 200, "also when nobody could answer it now");
+  await f.db.run("UPDATE oiksys_users SET status='active' WHERE id=$1", [ANSWERER]);
   assert.equal((await f.page(READER, f.bakery)).body.texts.length, 1);
   assert.deepEqual((await f.db.query("SELECT count(*)::int AS n FROM oiksys_context_confirmations"))[0].n, 1);
 
   // With another choice, or by somebody else, it is not the same approval.
   await f.give(CONFIRMER, f.bakery, ...CONFIRMS);
   for (const got of [await f.approve(CONFIRMER, id, given), await f.approve(ANSWERER, id, { ...given, choice: "replaces", text_id: answer.text.id }), await f.draft(ANSWERER, id)]) assert.deepEqual(refused(got), [409, "already_answered"]);
+  // The text was deleted since, and the one it was about too: the same is still the same, and it does not come back.
+  const about = randomUUID(), other = randomUUID(), asks = () => f.ask(ASKER, other, f.bakery, { about });
+  await f.write(WRITER, f.bakery, about, 0); await asks(); await f.draft(ANSWERER, other, null, OTHER);
+  const replaces = { ...await f.seen(ANSWERER, other), choice: "replaces", text_id: about };
+  assert.equal((await f.approve(ANSWERER, other, replaces)).body.request.answer.version, 2);
+  assert.equal((await f.remove(WRITER, f.bakery, about, 2)).status, 200);
+  for (const got of [await f.approve(ANSWERER, other, replaces), await asks()]) assert.deepEqual([got.status, got.body.request.answer.text, got.body.request.about], [200, null, null]);
+  await f.give(ANSWERER, f.bakery, ...CONFIRMS);
+  assert.deepEqual([refused(await f.approve(ANSWERER, other, replaces)), (await f.approve(ANSWERER, id, given)).status], [[403, "forbidden"], 200]);
   await f.give(ANSWERER, f.bakery, ...EDITS);
   assert.deepEqual(refused(await f.approve(ANSWERER, id, given)), [403, "forbidden"]);
   await f.give(ANSWERER, f.bakery);
@@ -277,6 +387,19 @@ test("an area that can answer: somebody else confirms and somebody else writes, 
   for (const area of ["client", "accounts", "nobody", ""]) assert.deepEqual(refused(await f.ask(ASKER, randomUUID(), f.bakery, { area })), [409, "cannot_be_answered"], area);
 });
 
+test("what stays: an owner erases a request that they do not see, and gets nothing else of it", async t => {
+  const f = await agency(t), id = await f.drafted(), spare = randomUUID();
+  // Lucía left. Luis reads that client, and is neither of the area nor who asked.
+  await f.db.run("UPDATE oiksys_users SET status='disabled' WHERE id=$1", [ASKER]);
+  for (const allowed of [[], ["clientes.leer"], ["context.leer"]]) { await f.give(OWNER, f.bakery, ...allowed); assert.deepEqual(told(await f.drop(OWNER, id)), NOBODY, "without reading what is known of that client"); }
+  await f.give(OWNER, f.bakery, ...ALL);
+  for (const got of [await f.see(OWNER, id), await f.draft(OWNER, id), await f.discard(OWNER, id, spare), await f.approve(OWNER, id, { draft_id: spare, known: "x" }), await f.ask(OWNER, id, f.bakery), await f.drop(OWNER, spare)]) assert.deepEqual(told(got), NOBODY);
+  assert.deepEqual((await f.list(OWNER)).body, EMPTY);
+  assert.deepEqual((await f.drop(OWNER, id)).body, { schema_version: "oiksys.requests.v1", deleted: true });
+  assert.deepEqual([told(await f.see(ANSWERER, id)), told(await f.drop(OWNER, id)), (await f.log()).at(-1)], [NOBODY, NOBODY, ["deleted", OWNER]]);
+  assert.doesNotMatch(JSON.stringify(await f.db.query("SELECT * FROM oiksys_requests")), /ofrecer|30 días/);
+});
+
 test("what stays: deleting erases the words, the text that answered stays, and the record has no words", async t => {
   const f = await agency(t), open = await f.drafted(), done = await f.drafted();
   await f.approve(ANSWERER, done, await f.seen(ANSWERER, done));
@@ -293,7 +416,7 @@ test("what stays: deleting erases the words, the text that answered stays, and t
   for (const change of ["UPDATE oiksys_request_log SET person='x'", "DELETE FROM oiksys_request_log"]) await assert.rejects(f.db.run(change), /append_only/);
 });
 
-test("a badly made request changes nothing, and the lists say what they leave out", async t => {
+test("a badly made request changes nothing", async t => {
   const f = await agency(t), id = randomUUID(), good = { client_id: f.bakery, area: "paid", question: QUESTION, about: null }, put = (body, path = f.at(id), method = "PUT", headers) => f.as(ASKER, method, path, body, headers);
   for (const bad of [null, [], {}, { ...good, more: 1 }, { ...good, about: "x" }, { ...good, about: undefined }, { ...good, client_id: 3 }, { ...good, area: null }, { ...good, area: "x".repeat(129) }, { ...good, question: " " },
     { ...good, question: "\u200b" }, { ...good, question: "x".repeat(1001) }, { ...good, question: "a\u0000b" }, "{"]) assert.deepEqual(refused(await put(bad)), [400, "invalid_request"], JSON.stringify(bad));
@@ -306,12 +429,62 @@ test("a badly made request changes nothing, and the lists say what they leave ou
   for (const bad of [{}, { ...whole, extra: 1 }, { ...whole, choice: "both" }, { ...whole, text_id: text }, { ...whole, draft_id: null }, { ...whole, choice: "replaces" }, { ...whole, choice: "still_right" }, { ...whole, choice: "replaces", draft_id: null, text_id: text },
     { ...whole, known: null }, { ...whole, known: "x".repeat(65) }]) assert.deepEqual(refused(await f.as(ANSWERER, "POST", f.at(id, "approve"), bad)), [400, "invalid_request"], JSON.stringify(bad));
   for (const bad of [{ ...PAYS }, { draft_id, ...PAYS, title: "a\nb" }, { draft_id, ...PAYS, title: "x".repeat(81) }, { draft_id, ...PAYS, text: "x".repeat(2001) }, { draft_id: 3, ...PAYS }]) assert.deepEqual(refused(await f.as(ANSWERER, "PUT", f.at(id, "draft"), bad)), [400, "invalid_request"]);
+  for (const bad of [{}, { draft_id: null }, { draft_id: "x" }, { draft_id, more: 1 }]) assert.deepEqual(refused(await f.as(ANSWERER, "DELETE", f.at(id, "draft"), bad)), [400, "invalid_request"]);
   assert.equal((await f.see(ANSWERER, id)).body.request.state, "drafted");
+  for (const bad of ["?x=1", "?mine=1", "?mine_after=", "?mine_after=x", `?mine_after=1_${id}&x=1`, `?mine_after=1_${id}&mine_after=1_${id}`, `?to_answer_after=${id}`, `?to_answer_after=-1_${id}`, "?to_answer_after=1_x", `?mine_after=${"9".repeat(16)}_${id}`])
+    assert.deepEqual(refused(await f.list(ASKER, bad)), [400, "invalid_request"], bad);
+});
 
-  await f.db.run(`INSERT INTO oiksys_requests (id, kind, client_id, area, question, asked_by, asked_at) SELECT gen_random_uuid(), 'question', $1, 'paid', 'n' || n, $2, n FROM generate_series(1, 101) n`, [f.bakery, ASKER]);
-  const mine = (await f.list(ASKER)).body, theirs = (await f.list(ANSWERER)).body;
-  assert.deepEqual([mine.mine.length, mine.more_mine, mine.mine[0].id, mine.mine[1].question], [100, 2, id, "n101"]);
-  assert.deepEqual([theirs.to_answer.length, theirs.more_to_answer, theirs.to_answer[0].question], [100, 2, "n1"]);
+test("the lists: they go on from the last one, and have and count only what this person may see", async t => {
+  const f = await agency(t), cafe = await f.client("Café de la Plazuela");
+  // Several asked at the same moment. Others that nobody here should notice: of another client, of another area, answered, deleted.
+  const many = (client, area, by, count, more = "") => f.db.run(`INSERT INTO oiksys_requests (id, kind, client_id, area, question, asked_by, asked_at) SELECT gen_random_uuid(), 'question', $1, $2, 'n' || n, $3, n / 40 FROM generate_series(1, $4::int) n ${more}`, [client, area, by, count]);
+  await many(f.bakery, "paid", ASKER, 230); await many(cafe, "paid", ASKER, 30); await many(f.bakery, "studio", ANSWERER, 5); await many(f.bakery, "paid", ANSWERER, 3);
+  const rows = (where, order) => f.db.query(`SELECT id FROM oiksys_requests WHERE client_id=$1 AND ${where} ORDER BY asked_at ${order}, id ${order}`, [f.bakery]).then(all => all.map(row => row.id));
+  for (const [who, name, where, order, lengths] of [[ASKER, "mine", `asked_by='${ASKER}'`, "DESC", [100, 100, 30]], [ANSWERER, "to_answer", `area='paid' AND asked_by<>'${ANSWERER}'`, "ASC", [100, 100, 30]]]) {
+    const wanted = await rows(where, order), pages = [];
+    let after = "";
+    do {
+      const { body } = await f.list(who, after);
+      pages.push(body[name].map(one => one.id)); assert.equal(body["more_" + name], wanted.length - pages.flat().length);
+      after = body["next_" + name] && `?${name}_after=${encodeURIComponent(body["next_" + name])}`;
+    } while (after);
+    assert.deepEqual([pages.map(one => one.length), pages.flat()], [lengths, wanted], name);
+  }
+  // Each list goes on by itself. The last one given was answered or deleted meanwhile, and nothing is skipped or repeated.
+  const first = (await f.list(ANSWERER)).body, wanted = await rows(`area='paid' AND asked_by<>'${ANSWERER}'`, "ASC");
+  assert.deepEqual([first.mine.length, first.more_mine, first.next_mine], [8, 0, null]);
+  await f.drop(ASKER, wanted[99]);
+  const second = (await f.list(ANSWERER, "?to_answer_after=" + first.next_to_answer)).body;
+  assert.deepEqual([second.mine.length, second.to_answer.map(one => one.id)], [8, wanted.slice(100, 200)]);
+  // Without the client nothing is left to see or to count, also going on from one that was theirs.
+  await f.give(ANSWERER, f.bakery);
+  for (const after of ["", "?to_answer_after=" + first.next_to_answer]) assert.deepEqual((await f.list(ANSWERER, after)).body, EMPTY);
+  await f.give(STRANGER, cafe, ...ALL); await f.db.run("UPDATE role_assignments SET role='paid' WHERE user_id=$1", [STRANGER]);
+  const his = (await f.list(STRANGER)).body;
+  assert.deepEqual([his.to_answer.length, his.more_to_answer, new Set(his.to_answer.map(one => one.client.id))], [30, 0, new Set([cafe])]);
+});
+
+test("back and forward: a release without requests changes, deletes and archives what they are about, and they are there as they were", async t => {
+  // What that release does over these tables is this: its routes for the clients and their texts, which are the same.
+  const f = await agency(t), id = await f.drafted(), done = await f.drafted(OTHER), last = await f.seen(ANSWERER, id);
+  const { answer } = (await f.approve(ANSWERER, done, await f.seen(ANSWERER, done))).body.request, about = randomUUID();
+  await f.ask(ASKER, about, f.bakery, { about: answer.text.id });
+  assert.equal((await f.remove(ANSWERER, f.bakery, answer.text.id, 1)).status, 200);
+  assert.equal((await f.write(WRITER, f.bakery, randomUUID(), 0)).status, 200);
+  assert.deepEqual([(await f.see(ASKER, id)).body.request.state, (await f.see(ASKER, done)).body.request.answer.text, (await f.see(ASKER, about)).body.request.about], ["drafted", null, null]);
+  assert.deepEqual(refused(await f.approve(ANSWERER, id, last)), [409, "context_changed"]);
+  // One of a kind that this release does not know, which a later one left here, is as if it did not exist.
+  const later = randomUUID(), rows = () => f.db.query("SELECT * FROM oiksys_requests WHERE id=$1", [later]);
+  await f.db.run("INSERT INTO oiksys_requests (id, kind, client_id, area, question, asked_by, asked_at) VALUES ($1, 'assignment', $2, 'paid', $3, $4, 1)", [later, f.bakery, QUESTION, ASKER]);
+  const before = await rows();
+  await f.give(OWNER, f.bakery, ...ALL);
+  for (const who of [ASKER, ANSWERER, OWNER]) {
+    for (const got of [await f.see(who, later), await f.ask(who, later, f.bakery), await f.draft(who, later), await f.discard(who, later, randomUUID()), await f.approve(who, later, last), await f.drop(who, later)]) assert.deepEqual(told(got), NOBODY);
+    const { mine, to_answer } = (await f.list(who)).body;
+    assert.equal([...mine, ...to_answer].some(one => one.id === later), false);
+  }
+  assert.deepEqual(await rows(), before);
 });
 
 const real = { skip: !process.env.OIKSYS_TEST_PG_URL && "needs OIKSYS_TEST_PG_URL (several connections)" };

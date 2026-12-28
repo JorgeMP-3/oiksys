@@ -47,7 +47,8 @@ fields shown.
 `<client>` is a `cl_…`. `<id>` is a UUID, and **the page makes it for a new text,** once for each form
 (`crypto.randomUUID()`), so a save that is sent twice never makes two.
 
-`version` is the last one the person has seen. If there is a later one, nothing is written: 409.
+`version` is the last one the person has seen. If there is a later one, nothing is written: 409. **The number says which version is
+the last, and not `written_at`:** the words of an approved request may be older than the ones they replace.
 
 **A save whose answer was lost is sent again as it was, and answers 200.** Whenever the title and the text are already those
 of the last version, the answer is that text as it is, whatever `version` comes: nothing is written and the confirmation

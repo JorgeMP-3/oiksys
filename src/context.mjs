@@ -14,9 +14,10 @@ export class ContextError extends Error {
 export const fail = (status, code, extra) => { throw new ContextError(status, code, extra); };
 export const invalid = () => fail(400, "invalid_request");
 
-// Whether somebody may confirm what they wrote themselves is a decision of the owner, and this is its only place.
+// Whether somebody may confirm what they wrote themselves is a decision of the owner, and this is its only place. With
+// `false`, a request needs two people to be answered (`can_be_answered`): `answering` in requests.mjs asks here too.
 const CONFIRMS_OWN = true;
-const mayConfirm = (access, person, writtenBy) => access.confirm && (CONFIRMS_OWN || writtenBy !== person);
+export const mayConfirm = (access, person, writtenBy) => access.confirm && (CONFIRMS_OWN || writtenBy !== person);
 
 export const exactly = (body, keys) => {
   if (!body || typeof body !== "object" || Array.isArray(body) || Object.keys(body).sort().join() !== [...keys].sort().join()) invalid();
@@ -103,13 +104,13 @@ export class ContextStore {
     await this.permissions.lock(tx);
     const access = await this.access(tx, person, clientId);
     if (!access.edit) fail(403, "forbidden");
-    await this.keep(tx, person, clientId, id, change);
+    await this.keep(tx, person, clientId, id, change, this.now());
     return this.one(tx, access, person, owner, clientId, id);
   }
   /** Keeps the words with their author and says which version they are. **It asks for no permission:** the caller holds the lock and has
-   * asked. There are two: `write`, and the approval of a request (oiksys.requests.v1), where the author is who wrote the draft. */
-  async keep(tx, author, clientId, id, { version, title, text }) {
-    const [last] = await this.texts(tx, clientId, id), at = this.now();
+   * asked. There are two: `write`, and the approval of a request (oiksys.requests.v1), where the author and the moment are those of the draft. */
+  async keep(tx, author, clientId, id, { version, title, text }, at) {
+    const [last] = await this.texts(tx, clientId, id);
     // The same words again are the save whose answer was lost, or a save of nothing: the confirmation stays.
     if (last && last.view.title === title && last.view.text === text) return last.view.version;
     if (last && last.view.version !== version) fail(409, "version_conflict", { version: last.view.version });

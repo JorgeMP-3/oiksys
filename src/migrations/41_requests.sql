@@ -25,7 +25,7 @@ CREATE INDEX oiksys_requests_area ON oiksys_requests (area, asked_at) WHERE dele
 CREATE TABLE oiksys_request_log (
   id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   request_id uuid NOT NULL REFERENCES oiksys_requests (id),
-  action text NOT NULL CHECK (action IN ('asked', 'drafted', 'approved', 'deleted')),
+  action text NOT NULL CHECK (action IN ('asked', 'drafted', 'discarded', 'approved', 'deleted')),
   person text NOT NULL, connection uuid, program text, at bigint NOT NULL
 );
 CREATE INDEX oiksys_request_log_request ON oiksys_request_log (request_id, id);

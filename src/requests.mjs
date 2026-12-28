@@ -2,22 +2,27 @@
 // approves it, and it is one more text of what is known of that client (oiksys.context.v1). It has no answers and no permissions
 // of its own: who may do what is asked to the context, on every request, in the same transaction that reads or writes.
 import { createHash, randomUUID } from "node:crypto";
-import { ContextError, LINES, MAX_TEXT, MAX_TITLE, exactly, fail, invalid, iso, plain } from "./context.mjs";
+import { ContextError, LINES, MAX_TEXT, MAX_TITLE, exactly, fail, invalid, iso, mayConfirm, plain } from "./context.mjs";
 import { UUID } from "./roles.mjs";
 
 export const REQUESTS_SCHEMA = "oiksys.requests.v1", MAX_QUESTION = 1000, LISTED = 100;
 const CHOICES = ["new", "replaces", "still_right"];
+// What this release knows how to answer. Another one is as if it did not exist, so that going back from a later release is safe.
+const KIND = "question";
 
-/** The rules of who may, in one place. `area`: this person is of the area that was asked. `asked`: they are who asked.
- * Who approves is a decision of the owner of the company, and its only place is `approve`. */
+/** Who may, in one place. `area`: this person is of the area that was asked. `asked`: they are who asked.
+ * Who approves is a decision of the owner of the company, and its only place is `approves`. What each choice asks besides is in `choices`. */
 const rules = ({ area, asked, access, drafted, wrote, owner, open }) => {
   const reaches = area && (access.edit || access.confirm), answers = area && !asked, words = wrote && reaches || area && access.confirm;
-  return { sees: asked || reaches, words, draft: open && answers && access.edit && (!drafted || words), approve: open && answers && access.confirm,
-    approves: answers && access.confirm, drafts: answers && access.edit, delete: asked || owner && reaches };
+  const approves = answers && access.confirm, drafts = answers && access.edit;
+  return { sees: asked || reaches, words, approves, drafts, draft: open && drafts && (!drafted || words), discard: open && approves && drafted, delete: asked || owner };
 };
 const sameWords = (row, { title, text }) => row.draft_title === title && row.draft_text === text;
-/** Stands for every text of a client, with its version: it changes when one is written, changed or deleted. */
-const known = (clientId, texts) => createHash("sha256").update(JSON.stringify([clientId, texts.map(one => [one.view.id, one.view.version]).sort()])).digest("base64url");
+/** Stands for every text of a client, with its words: it changes when one is written, changed or deleted, and also when a backup
+ * brings back the same version with others. */
+const known = (clientId, texts) => createHash("sha256").update(JSON.stringify([clientId, texts.map(({ view }) => [view.id, view.version, view.title, view.text]).sort()])).digest("base64url");
+const reads = one => one.may("clientes", "leer") && one.may("context", "leer");
+const NO_DRAFT = "draft_id=NULL, draft_title=NULL, draft_text=NULL, drafted_by=NULL, drafted_connection=NULL, drafted_program=NULL, drafted_at=NULL";
 const refusedAsUnknown = error => { if (error instanceof ContextError) fail(404, "not_found"); throw error; };
 
 export class RequestStore {
@@ -31,69 +36,84 @@ export class RequestStore {
     const role = (await this.permissions.person(person, tx))?.role;
     return this.areas.has(role) ? role : null;
   }
-  /** The areas that can answer about a client, without counting whoever asks: somebody confirms and somebody writes. */
-  async answering(tx, clientId, asker, only = null) {
+  /** The areas that can answer about a client, without counting whoever asks: somebody confirms what somebody writes.
+   * `drafter`: whoever wrote the draft that waits, who counts as somebody who writes also when they are of another area since. */
+  async answering(tx, clientId, asker, only = null, drafter = null) {
     const people = (await tx.query("SELECT user_id FROM role_assignments WHERE $1::text IS NULL OR role=$1", [only])).map(row => row.user_id);
-    const found = (await this.permissions.among([...people, ...this.permissions.roles.owners].filter(id => id !== asker), clientId, tx))
-      .filter(one => one.may("clientes", "leer") && one.may("context", "leer"));
-    const inside = (area, action) => found.some(one => one.role === area && one.may("context", action));
-    return [...this.areas.keys()].filter(area => (!only || area === only) && inside(area, "confirmar") && inside(area, "editar"));
+    const found = (await this.permissions.among([...people, ...this.permissions.roles.owners, drafter].filter(id => id && id !== asker), clientId, tx)).filter(reads);
+    const confirm = (one, area) => one.role === area && one.may("context", "confirmar"), write = (one, area) => (one.role === area || one.id === drafter) && one.may("context", "editar");
+    return [...this.areas.keys()].filter(area => (!only || area === only)
+      && found.some(who => confirm(who, area) && found.some(author => write(author, area) && mayConfirm({ confirm: true }, who.id, author.id))));
+  }
+  /** Whether this person may write about that client now: what the context asks to write. */
+  async writes(tx, person, clientId) {
+    const [one] = await this.permissions.among([person], clientId, tx);
+    return one !== undefined && reads(one) && one.may("context", "editar");
+  }
+  /** Which of the three ways to approve somebody has now, with the draft there is and the texts of the client. */
+  async choices(tx, me, { row, may, access }, texts) {
+    const mine = author => may.approves && row.answered_by === null && mayConfirm(access, me.id, author), words = row.draft_id !== null && mine(row.drafted_by);
+    return { new: words && (access.edit || await this.writes(tx, row.drafted_by, row.client_id)), replaces: words && access.edit && texts.length > 0,
+      still_right: texts.some(one => mine(one.writtenBy)) };
   }
   async readers(tx, clientId) {
     const people = await tx.query("SELECT user_id FROM identities UNION SELECT user_id FROM role_assignments");
-    return (await this.permissions.among([...people.map(row => row.user_id), ...this.permissions.roles.owners], clientId, tx))
-      .filter(one => one.may("clientes", "leer") && one.may("context", "leer")).length;
+    return (await this.permissions.among([...people.map(row => row.user_id), ...this.permissions.roles.owners], clientId, tx)).filter(reads).length;
   }
 
-  /** The request and what this person may do with it. One that is not for them is the same refusal as one that does not exist. */
-  async open(tx, me, id) {
-    const [row] = await tx.query("SELECT * FROM oiksys_requests WHERE id=$1 AND deleted_at IS NULL", [id]);
+  /** The request and what this person may do with it. One that is not for them is the same refusal as one that does not exist.
+   * `deleting`: an owner who reads that client may delete one that they do not see, and gets nothing else of it. */
+  async open(tx, me, id, deleting = false) {
+    const [row] = await tx.query("SELECT * FROM oiksys_requests WHERE id=$1 AND kind=$2 AND deleted_at IS NULL", [id, KIND]);
     if (!row) fail(404, "not_found");
     const access = await this.context.access(tx, me.id, row.client_id).catch(refusedAsUnknown);
     const may = rules({ area: await this.role(tx, me.id) === row.area, asked: row.asked_by === me.id, access, owner: me.owner,
       drafted: row.draft_id !== null, wrote: row.drafted_by === me.id, open: row.answered_by === null });
-    if (!may.sees) fail(404, "not_found");
-    return { row, may, client: access.client };
+    if (!may.sees && !(deleting && may.delete)) fail(404, "not_found");
+    return { row, may, access };
   }
-  base(row, client, who, may, about) {
+  base(row, client, who, about) {
     return { id: row.id, kind: row.kind, state: row.answered_by ? "answered" : row.draft_id ? "drafted" : "waiting", client,
       area: { id: row.area, name: this.areas.get(row.area) ?? "" }, question: row.question, about: about.has(row.about) ? row.about : null,
-      asked_by: who(row.asked_by), asked_at: iso(row.asked_at), drafted_by: row.drafted_by && who(row.drafted_by), drafted_at: row.drafted_at && iso(row.drafted_at),
-      may: { draft: may.draft, approve: may.approve, delete: may.delete } };
+      asked_by: who(row.asked_by), asked_at: iso(row.asked_at), drafted_by: row.drafted_by && who(row.drafted_by), drafted_at: row.drafted_at && iso(row.drafted_at) };
   }
   async existing(tx, ids) {
     const wanted = ids.filter(Boolean);
     return new Set(wanted.length ? (await tx.query("SELECT id FROM oiksys_context WHERE id = ANY($1)", [wanted])).map(row => row.id) : []);
   }
   async one(tx, me, id) {
-    const { row, may, client } = await this.open(tx, me, id), answered = row.answered_by !== null;
+    const found = await this.open(tx, me, id), { row, may, access } = found, answered = row.answered_by !== null;
     const [text] = answered ? await this.context.texts(tx, row.client_id, row.text_id) : [];
     const [gone] = answered && !text ? await tx.query("SELECT person, at FROM oiksys_context_deletions WHERE id=$1", [row.text_id]) : [];
     const who = await this.context.people(tx, [row.asked_by, row.drafted_by, row.answered_by, gone?.person]);
-    const texts = may.approve ? await this.context.texts(tx, row.client_id) : [];
-    return { ...this.base(row, client, who, may, await this.existing(tx, [row.about])),
+    const texts = may.approves && !answered ? await this.context.texts(tx, row.client_id) : [], approve = await this.choices(tx, me, found, texts);
+    return { ...this.base(row, access.client, who, await this.existing(tx, [row.about])),
       draft: row.draft_id && may.words ? { id: row.draft_id, title: row.draft_title, text: row.draft_text } : null,
       answer: answered ? { by: who(row.answered_by), at: iso(row.answered_at), choice: row.choice, version: row.text_version,
         text: text?.view ?? null, deleted: gone ? { by: who(gone.person), at: iso(gone.at) } : null } : null,
-      can_be_answered: answered ? null : (await this.answering(tx, row.client_id, row.asked_by, row.area)).length > 0,
-      ...(may.approve ? { review: { known: known(row.client_id, texts), readers: await this.readers(tx, row.client_id), texts: texts.map(one => one.view) } } : {}) };
+      can_be_answered: answered ? null : (await this.answering(tx, row.client_id, row.asked_by, row.area, row.drafted_by)).length > 0,
+      may: { draft: may.draft, discard: may.discard, approve, delete: may.delete },
+      ...(Object.values(approve).includes(true) ? { review: { known: known(row.client_id, texts), readers: await this.readers(tx, row.client_id), texts: texts.map(one => one.view) } } : {}) };
   }
 
-  async list(me) {
+  /** `after`: where each list goes on, `[asked_at, id]` of the last one that was given, or null to start. */
+  async list(me, after = {}) {
     return this.permissions.snapshot(async tx => {
       const may = async (app, action) => (await this.permissions.clients(me.id, app, action, tx)).clientes;
       const listed = new Set(await may("clientes", "leer")), reads = (await may("context", "leer")).filter(id => listed.has(id));
       const edits = new Set(await may("context", "editar")), confirms = new Set(await may("context", "confirmar")), role = await this.role(tx, me.id);
-      const select = (where, order, values) => tx.query(`SELECT r.*, c.name AS client_name, count(*) OVER ()::int AS total FROM oiksys_requests r
-        JOIN oiksys_clients c ON c.id = r.client_id WHERE r.deleted_at IS NULL AND r.client_id = ANY($1) AND ${where} ORDER BY ${order} LIMIT ${LISTED}`, values);
-      const mine = await select("r.asked_by=$2", "r.asked_at DESC, r.id", [reads, me.id]);
-      const theirs = role === null ? [] : await select("r.area=$2 AND r.asked_by<>$3 AND r.answered_by IS NULL", "r.asked_at, r.id",
-        [reads.filter(id => edits.has(id) || confirms.has(id)), role, me.id]);
+      // Only what this person may see leaves the database, so neither a count nor the time it takes says that there is something else.
+      const select = (where, [asked, id], [than, order], clients, ...values) => tx.query(`SELECT r.*, c.name AS client_name, count(*) OVER ()::int AS total FROM oiksys_requests r
+        JOIN oiksys_clients c ON c.id = r.client_id WHERE r.kind='${KIND}' AND r.deleted_at IS NULL AND r.client_id = ANY($1) AND ($2::bigint IS NULL OR (r.asked_at, r.id) ${than} ($2::bigint, $3::uuid))
+        AND ${where} ORDER BY r.asked_at ${order}, r.id ${order} LIMIT ${LISTED}`, [clients, asked, id, ...values]);
+      const mine = await select("r.asked_by=$4", after.mine ?? [null, null], ["<", "DESC"], reads, me.id);
+      const theirs = role === null ? [] : await select("r.area=$4 AND r.asked_by<>$5 AND r.answered_by IS NULL", after.to_answer ?? [null, null], [">", "ASC"],
+        reads.filter(id => edits.has(id) || confirms.has(id)), role, me.id);
       const who = await this.context.people(tx, [...mine, ...theirs].flatMap(row => [row.asked_by, row.drafted_by])), about = await this.existing(tx, [...mine, ...theirs].map(row => row.about));
-      const view = row => this.base(row, { id: row.client_id, name: row.client_name }, who, rules({ area: role === row.area, asked: row.asked_by === me.id, owner: me.owner,
-        access: { edit: edits.has(row.client_id), confirm: confirms.has(row.client_id) }, drafted: row.draft_id !== null, wrote: row.drafted_by === me.id, open: row.answered_by === null }), about);
-      const more = rows => (rows[0]?.total ?? 0) - rows.length;
-      return { schema_version: REQUESTS_SCHEMA, mine: mine.map(view), more_mine: more(mine), to_answer: theirs.map(view), more_to_answer: more(theirs) };
+      const view = row => this.base(row, { id: row.client_id, name: row.client_name }, who, about), more = rows => (rows[0]?.total ?? 0) - rows.length;
+      const next = rows => more(rows) ? `${rows.at(-1).asked_at}_${rows.at(-1).id}` : null;
+      return { schema_version: REQUESTS_SCHEMA, mine: mine.map(view), more_mine: more(mine), next_mine: next(mine),
+        to_answer: theirs.map(view), more_to_answer: more(theirs), next_to_answer: next(theirs) };
     });
   }
   async areasFor(me, clientId) {
@@ -111,13 +131,13 @@ export class RequestStore {
     await this.context.access(tx, me.id, clientId);
     const [row] = await tx.query("SELECT * FROM oiksys_requests WHERE id=$1", [id]);
     if (row) {
-      if (row.asked_by !== me.id || row.deleted_at !== null) fail(404, "not_found");
+      if (row.asked_by !== me.id || row.deleted_at !== null || row.kind !== KIND) fail(404, "not_found");
       if (row.client_id !== clientId || row.area !== area || row.question !== question || row.about !== about) fail(409, "different_request");
     } else {
       if (about !== null && !(await tx.query("SELECT 1 FROM oiksys_context WHERE id=$1 AND client_id=$2", [about, clientId])).length) fail(404, "not_found");
       if (!(await this.answering(tx, clientId, me.id, area)).length) fail(409, "cannot_be_answered");
-      await tx.run("INSERT INTO oiksys_requests (id, kind, client_id, area, question, about, asked_by, asked_at) VALUES ($1, 'question', $2, $3, $4, $5, $6, $7)",
-        [id, clientId, area, question, about, me.id, this.now()]);
+      await tx.run("INSERT INTO oiksys_requests (id, kind, client_id, area, question, about, asked_by, asked_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
+        [id, KIND, clientId, area, question, about, me.id, this.now()]);
       await this.log(tx, me, id, "asked");
     }
     return this.one(tx, me, id);
@@ -135,32 +155,46 @@ export class RequestStore {
     }
     return this.one(tx, me, id);
   }
-  async approve(tx, me, id, { draft_id: seen, known: saw, choice, text_id: textId }) {
+  async discard(tx, me, id, { draft_id: seen }) {
     const { row, may } = await this.open(tx, me, id);
     if (!may.approves) fail(403, "forbidden");
+    if (row.answered_by) fail(409, "already_answered");
+    if (row.draft_id !== null) {
+      if (row.draft_id !== seen) fail(409, "draft_changed");
+      await tx.run(`UPDATE oiksys_requests SET ${NO_DRAFT} WHERE id=$1`, [id]);
+      await this.log(tx, me, id, "discarded");
+    }
+    return this.one(tx, me, id);
+  }
+  async approve(tx, me, id, { draft_id: seen, known: saw, choice, text_id: textId }) {
+    const { row, may, access } = await this.open(tx, me, id);
+    // Which text changes is chosen by whoever approves, so they have to be able to write now.
+    if (!may.approves || choice === "replaces" && !access.edit) fail(403, "forbidden");
     if (row.answered_by) {
       // The answer to this same approval was lost. Anything else is somebody who came second.
-      if (row.answered_by !== me.id || row.choice !== choice || row.answered_draft !== seen || choice !== "new" && row.text_id !== textId) fail(409, "already_answered");
+      const same = row.choice === choice || choice === "replaces" && row.choice === "still_right";
+      if (row.answered_by !== me.id || !same || row.answered_draft !== seen || choice !== "new" && row.text_id !== textId) fail(409, "already_answered");
       return this.one(tx, me, id);
     }
     if (row.draft_id !== seen) fail(409, "draft_changed");
+    if (choice === "new" && !access.edit && !await this.writes(tx, row.drafted_by, row.client_id)) fail(403, "forbidden");
     const texts = await this.context.texts(tx, row.client_id), target = texts.find(one => one.view.id === textId)?.view;
     if (known(row.client_id, texts) !== saw) fail(409, "context_changed");
     if (choice !== "new" && !target) fail(404, "not_found");
-    const kept = choice === "new" ? randomUUID() : textId;
-    const version = choice === "still_right" ? target.version
-      : await this.context.keep(tx, row.drafted_by, row.client_id, kept, { version: target?.version ?? 0, title: row.draft_title, text: row.draft_text });
+    // The words that the text has already are not another version of it.
+    const done = choice === "replaces" && sameWords(row, target) ? "still_right" : choice, kept = done === "new" ? randomUUID() : textId;
+    const version = done === "still_right" ? target.version
+      : await this.context.keep(tx, row.drafted_by, row.client_id, kept, { version: target?.version ?? 0, title: row.draft_title, text: row.draft_text }, row.drafted_at);
     await this.context.confirm(tx, me.id, me.owner, row.client_id, kept, { version });
-    await tx.run(`UPDATE oiksys_requests SET answered_by=$2, answered_at=$3, choice=$4, answered_draft=draft_id, text_id=$5, text_version=$6, draft_id=NULL, draft_title=NULL,
-      draft_text=NULL, drafted_by=NULL, drafted_connection=NULL, drafted_program=NULL, drafted_at=NULL WHERE id=$1`, [id, me.id, this.now(), choice, kept, version]);
+    await tx.run(`UPDATE oiksys_requests SET answered_by=$2, answered_at=$3, choice=$4, answered_draft=draft_id, text_id=$5, text_version=$6, ${NO_DRAFT} WHERE id=$1`,
+      [id, me.id, this.now(), done, kept, version]);
     await this.log(tx, me, id, "approved");
     return this.one(tx, me, id);
   }
   async remove(tx, me, id) {
-    const { may } = await this.open(tx, me, id);
+    const { may } = await this.open(tx, me, id, true);
     if (!may.delete) fail(403, "forbidden");
-    await tx.run(`UPDATE oiksys_requests SET question=NULL, deleted_at=$2, draft_id=NULL, draft_title=NULL, draft_text=NULL, drafted_by=NULL, drafted_connection=NULL,
-      drafted_program=NULL, drafted_at=NULL WHERE id=$1`, [id, this.now()]);
+    await tx.run(`UPDATE oiksys_requests SET question=NULL, deleted_at=$2, ${NO_DRAFT} WHERE id=$1`, [id, this.now()]);
     await this.log(tx, me, id, "deleted");
   }
 }
@@ -181,6 +215,10 @@ const READS = {
     exactly(body, ["draft_id", "title", "text"]);
     return { draft_id: orNull(body.draft_id), title: plain(body.title, MAX_TITLE, ""), text: plain(body.text, MAX_TEXT, LINES) };
   },
+  discard(body) {
+    exactly(body, ["draft_id"]);
+    return { draft_id: uuid(body.draft_id) };
+  },
   approve(body) {
     exactly(body, ["draft_id", "known", "choice", "text_id"]);
     const { known, choice } = body, given = { draft_id: orNull(body.draft_id), known, choice, text_id: orNull(body.text_id) };
@@ -189,17 +227,29 @@ const READS = {
   },
 };
 
+// Where each list goes on, as it was given: when the last one was asked, and its `id`.
+const AFTER = { mine_after: "mine", to_answer_after: "to_answer" }, POSITION = /^(\d{1,15})_(.+)$/;
+function goesOn(search) {
+  const given = [...new URLSearchParams(search)];
+  if (new Set(given.map(([name]) => name)).size !== given.length || given.some(([name]) => !Object.hasOwn(AFTER, name))) invalid();
+  return Object.fromEntries(given.map(([name, value]) => { const [, asked, id] = POSITION.exec(value) ?? invalid(); return [AFTER[name], [asked, uuid(id)]]; }));
+}
+
+// What each route does with each method.
+const DOES = { draft: { PUT: "draft", DELETE: "discard" }, approve: { POST: "approve" }, request: { GET: "one", PUT: "ask", DELETE: "remove" }, list: { GET: "list" } };
+
 /** As `handleContext`: `authorized(tx)` says who the person is now, inside the transaction that writes. The caller has checked the session, and `Origin` and CSRF in a write. */
 export async function handleRequests(store, { path, search, method, body, identity, authorized }) {
   const [, clientId, given, step] = ROUTE.exec(path), reading = { id: identity.id, owner: identity.is_owner === true };
   if (identity.is_guest !== false) fail(403, "forbidden");
-  if (search) invalid();
-  if (!(given === undefined ? ["GET"] : step ? [step === "draft" ? "PUT" : "POST"] : ["GET", "PUT", "DELETE"]).includes(method)) fail(405, "method_not_allowed");
+  const listing = clientId === undefined && given === undefined;
+  if (search && !listing) invalid();
+  const does = DOES[step ?? (given === undefined ? "list" : "request")], write = Object.hasOwn(does, method) ? does[method] : fail(405, "method_not_allowed");
   if (clientId !== undefined) return store.areasFor(reading, clientId);
-  if (given === undefined) return store.list(reading);
+  if (listing) return store.list(reading, goesOn(search));
   const id = uuid(given), answer = request => ({ schema_version: REQUESTS_SCHEMA, request });
   if (method === "GET") return answer(await store.permissions.snapshot(tx => store.one(tx, reading, id)));
-  const write = method === "DELETE" ? "remove" : step ?? "ask", change = write === "remove" ? null : READS[write](await body());
+  const change = write === "remove" ? null : READS[write](await body());
   return store.db.tx(async tx => {
     await store.permissions.lock(tx);
     const me = await authorized(tx) ?? fail(403, "forbidden"), done = await store[write](tx, { id: identity.id, owner: me.is_owner === true }, id, change);

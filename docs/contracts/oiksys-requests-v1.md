@@ -19,7 +19,7 @@ that one now. Somebody without a role belongs to none: they may ask, and not ans
 
 **An area can answer** about a client if, without counting whoever asks, somebody in it may confirm for that client and
 somebody in it may write. It may be the same person, for as long as [the context](oiksys-context-v1.md#who-may) lets people
-confirm what they wrote. Nobody asks an area that cannot. One's own area is as good as another.
+confirm what they wrote. If one day it does not, they have to be two, here and in `can_be_answered`. Nobody asks an area that cannot. One's own area is as good as another.
 
 **Once it is asked, `can_be_answered` says whether that can be done now.** It is `true` if somebody of the area who did not ask may
 confirm, and somebody may write: one of the area who did not ask or, with a draft, whoever wrote it, also when they are of
@@ -168,7 +168,8 @@ The other writes can be sent twice too, and the permission is asked first:
 - **The same question** by the same person answers 200, also when it is answered, `about` was deleted or the area cannot answer now.
 - **A draft** with the same words by the same person answers 200, whatever `draft_id` comes, and keeps its own. If somebody else
   wrote one meanwhile, 409 `draft_changed`, also to whoever may not see it. Once the request is answered, 409 `already_answered`.
-- **Throwing a draft away** when there is none answers 200. If there is another one, 409 `draft_changed`.
+- **Throwing a draft away** answers 200 also if the request is waiting and has none. If there is another one, 409 `draft_changed`. Once
+  the request is answered, 409 `already_answered`.
 - **Deleting** again answers 404.
 
 | Answer | When |
