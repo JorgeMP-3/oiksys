@@ -7,9 +7,9 @@ import { agree, clientText, invited, phrase } from "./words.js?v=asset-cache-141
 import { changes, message, parseConfig, putBody } from "./panel-model.js?v=asset-cache-1411";
 import { DEACTIVATIONS_URL, PLANE_HOME, blocksDeactivation, deactivationMessage, linkBody, loginConfirmText, loginOutcome, parseDeactivations, parseSubject, unlinkBody } from "./admin-model.js?v=asset-cache-1411";
 import { JEV_URL, CAPS_NOTE, jevNotices, jevFooter, jevRows, parseJev, noDataMessage, usd } from "./jev-model.js?v=asset-cache-1411";
-import { ACCESS_URL, AUDIT_URL, CLIENTS_URL, CONFIG_URL, CUT_NOW, IDENTITIES_URL, MATRIX_URL, PENDING, ROLES_URL, STATUS, TABS, accountMessage, actor, accountRows, confirmText, orderBody, orderOutcome,
+import { ACCESS_URL, AGENTS_URL, AUDIT_URL, CLIENTS_URL, CONFIG_URL, CUT_NOW, IDENTITIES_URL, MATRIX_URL, PENDING, ROLES_URL, STATUS, TABS, accountMessage, actor, accountRows, confirmText, orderBody, orderOutcome,
   ACTION_LABEL, ADOPTED_ENROLLMENTS_URL, adoptedRequestId, parseAdoptedEnrollments, PERMISSIONS_URL, cellChoice, cellKey, choiceValue, SOURCE_LABEL, effectiveScope, parsePermissions, parseRegistryClients, permissionChanges, permissionsLocked, permissionsOutcome, scopeKind, scopeLabel, setScope,
-  LEVEL, accessChanges, accessOutcome, configOutcome, describe, FIXED_NOTE, ownRowLocked, parseAccess, parseAudit, parseClients, parseIdentities, parseMatrix, parseMe, parseRoles, pickTab, roleBody, roleMessage, roleOutcome } from "./admin-model.js?v=asset-cache-1411";
+  LEVEL, accessChanges, accessOutcome, configOutcome, describe, FIXED_NOTE, ownRowLocked, parseAccess, parseAgents, parseAudit, parseClients, parseIdentities, parseMatrix, parseMe, parseRoles, pickTab, roleBody, roleMessage, roleOutcome } from "./admin-model.js?v=asset-cache-1411";
 
 const main = document.querySelector("[data-panel]");
 const local = main?.hasAttribute("data-local");
@@ -55,7 +55,8 @@ function tabs() {
     if (from && from !== current) found.find(tab => tab.id === id)?.node.dispatchEvent(new Event("adm:open"));
   };
   const go = id => { show(id); history.replaceState(null, "", "#" + id); };
-  for (const [i, tab] of found.entries()) {
+  // `before`: the tab it goes in front of. Without it, at the end.
+  const add = (tab, before) => {
     const button = el("button", "ok-tab", tab.label);
     button.type = "button"; button.id = "tab-" + tab.id; button.setAttribute("role", "tab");
     tab.node.id ||= "panel-" + tab.id; tab.node.setAttribute("role", "tabpanel"); tab.node.setAttribute("aria-labelledby", button.id);
@@ -63,18 +64,28 @@ function tabs() {
     button.addEventListener("click", () => go(tab.id));
     // Arrows, Home and End, as in any list of tabs.
     button.addEventListener("keydown", event => {
-      const last = found.length - 1, to = { ArrowRight: (i + 1) % found.length, ArrowLeft: (i + last) % found.length, Home: 0, End: last }[event.key];
+      const i = found.indexOf(tab), last = found.length - 1, to = { ArrowRight: (i + 1) % found.length, ArrowLeft: (i + last) % found.length, Home: 0, End: last }[event.key];
       if (to === undefined) return;
       event.preventDefault();
       const next = found[to]; go(next.id); buttons.get(next.id).focus({ preventScroll: true });
     });
-    buttons.set(tab.id, button); list.append(button);
-  }
+    buttons.set(tab.id, button); list.insertBefore(button, buttons.get(before?.id) ?? null);
+  };
+  for (const tab of found) add(tab);
   show(pickTab(location.hash, found.map(tab => tab.id)));
   // With the font already loaded, the tabs change width by a few pixels: the chosen one stays in view.
   document.fonts?.ready.then(() => { if (current) reveal(list, current); });
   // The frame mounts after this script and gives the strip another width; so does a resize or turning the phone.
   keepRevealed(list, () => current, { also: [main] });
+  // A tab that depends on the session arrives when the rest are already there. The one of the address opens all the same.
+  return id => {
+    const tab = { ...TABS.find(one => one.id === id) }, after = TABS.slice(TABS.findIndex(one => one.id === id) + 1);
+    const next = found.find(one => after.some(({ id: other }) => other === one.id));
+    tab.node = main.querySelector(tab.selector);
+    found.splice(next ? found.indexOf(next) : found.length, 0, tab); add(tab, next);
+    const [open] = [...buttons].find(([, button]) => button === current) ?? [];
+    show(location.hash === "#" + id ? id : open);
+  };
 }
 
 // Confirmation with <dialog>: it says what happens and what does not before sending anything.
@@ -603,11 +614,13 @@ async function permissions(section, me, session, notice = "", pending = false) {
     // Keep an existing exception or template editable, even when its module has since been removed.
     const configured = id => [read.templates, read.exceptions, read.agent_grants].some(tree =>
       Object.values(tree).some(row => Object.hasOwn(row, id)));
-    read.apps = read.apps.filter(app => app.id !== "plane" && (installed.has(app.id) || configured(app.id)));
+    // The permission of the agents does not count as configured, because every role starts with it: it shows only where
+    // their door is open. Hidden, saving the others leaves it as it is.
+    read.apps = read.apps.filter(app => app.id !== "plane" && (installed.has(app.id) || (app.id !== "mcp" && configured(app.id))));
   }
   const names = new Map(projects.map(p => [p.id, p.name]));
   const roleName = new Map(read.roles.map(r => [r.id, r.label]));
-  const draft = structuredClone({ templates: read.templates, exceptions: read.exceptions, agent_grants: read.agent_grants, herramientas_roles: read.herramientas_roles, herramientas_personas: read.herramientas_personas }), editable = Boolean(me) && !pending;
+  const draft = structuredClone({ team_default: read.team_default, templates: read.templates, exceptions: read.exceptions, agent_grants: read.agent_grants, herramientas_roles: read.herramientas_roles, herramientas_personas: read.herramientas_personas }), editable = Boolean(me) && !pending;
   // Cells in «Algunos clientes», even if none is ticked yet: like this they do not return to «Nada» on painting again.
   const openSome = new Set();
   permissionsView.role = read.roles.some(r => r.id === permissionsView.role) ? permissionsView.role : read.roles[0]?.id ?? null;
@@ -871,10 +884,71 @@ async function jevSection(section, me, notice = "", pending = false) {
 }
 
 // Audit log (oiksys.audit.v1): read-only, the most recent first, by pages with «Ver más».
+// The agents of everybody. After an order the list is read again and it is the list that says how it ended: also when the
+// answer was lost. Ending twice is ending once, so whoever does not know can press again.
+function agents(section, me, notice = "") {
+  const t = ES.agents, status = el("p", "adm-status", t.loading), box = el("div");
+  status.setAttribute("role", "status"); status.tabIndex = -1;
+  section.replaceChildren(el("h2", "ok-h2", t.tab), el("p", "adm-help", t.help), el("p", "adm-help", t.again), status, box);
+  const when = new Intl.DateTimeFormat("es-ES", { dateStyle: "medium", timeStyle: "short" }), at = (date, none) => date ? when.format(date) : none;
+  const table = (names, rows) => {
+    const node = el("table", "ok-table is-dense"), head = el("tr"), thead = el("thead"), body = el("tbody"), wrap = el("div", "ok-table-wrap adm-table-wrap");
+    for (const name of names) {
+      // The one of the buttons says its name only to a screen reader: beside each button, on a phone, it would be one word too many.
+      const th = el("th", undefined, name === t.columns.action ? "" : name); th.scope = "col"; head.append(th);
+      if (!th.textContent) th.setAttribute("aria-label", name);
+    }
+    thead.append(head); body.append(...rows); node.append(thead, body); wrap.append(phoneRows?.(node) ?? node);
+    return wrap;
+  };
+  const row = (one, ...cells) => {
+    const tr = el("tr"), name = el("th", undefined, one.program); name.scope = "row"; name.append(el("span", "adm-agent-from", one.origin));
+    tr.append(name, el("td", undefined, one.person + (one.personId === me?.id ? t.you : "")), ...cells.map(cell => cell instanceof Node ? cell : el("td", undefined, cell)));
+    return tr;
+  };
+  let run = 0;
+  // `asked`: the agent that has just been told to end, and what the portal answered.
+  const load = async (asked = null) => {
+    const mine = ++run, answer = await call(AGENTS_URL);
+    if (mine !== run) return;
+    let all;
+    try { if (answer.status !== 200) throw new Error(); all = parseAgents(answer.body); }
+    catch {
+      const again = el("button", "ok-btn is-sm", t.retry); again.type = "button";
+      again.addEventListener("click", () => { again.disabled = true; load(asked); });
+      status.textContent = asked ? (asked.done ? t.done : t.unknown)(asked.program, asked.person) : answer.status === 403 ? message(403) : t.unavailable;
+      return box.replaceChildren(...(asked?.done ? [el("p", "adm-status", t.unavailable)] : []), again);
+    }
+    const open = all.filter(one => one.connected), past = all.filter(one => !one.connected);
+    const count = open.length ? t.count(open.length, new Set(open.map(one => one.personId)).size) : t.none;
+    const still = asked && open.some(one => one.id === asked.id);
+    status.textContent = [asked && (still ? asked.status === 403 ? message(403) : t.still(asked.program, asked.person) : t.done(asked.program, asked.person)), count, notice].filter(Boolean).join(" ");
+    box.replaceChildren();
+    if (open.length) box.append(table([t.columns.program, t.columns.person, t.columns.since, t.columns.last, t.columns.may, ...(me ? [t.columns.action] : [])], open.map(one => {
+      const act = el("td", "adm-acts"), end = el("button", "ok-btn is-sm", t.end); end.type = "button"; end.setAttribute("aria-label", t.endOf(one.program, one.person)); act.append(end);
+      end.addEventListener("click", async () => {
+        if (!await ask(t.confirm(one.program, one.person), t.end)) return end.focus();
+        for (const button of box.querySelectorAll("button")) button.disabled = true;
+        run += 1; status.textContent = t.ending; status.focus();
+        const result = await call(`${AGENTS_URL}/${one.id}`, { method: "DELETE", body: {}, csrf: me.csrf });
+        await load({ ...one, status: result.status, done: result.status === 200 && result.body?.agent?.connected === false });
+      });
+      return row(one, at(one.since, t.noDate), at(one.last, t.never), one.may, ...(me ? [act] : []));
+    })));
+    if (past.length) {
+      const more = el("details", "adm-agents-past"); more.append(el("summary", undefined, t.past(past.length)),
+        table([t.columns.program, t.columns.person, t.columns.ended, t.columns.why], past.map(one => row(one, at(one.ended, t.noDate), one.why))));
+      box.append(more);
+    }
+  };
+  section.addEventListener("adm:open", () => load());
+  return load();
+}
+
 async function audit(section) {
   const status = el("p", "adm-status", "Cargando…"); status.setAttribute("role", "status");
   section.replaceChildren(el("h2", "ok-h2", "Registro"),
-    el("p", "adm-help", clientText("Quién hizo qué en el panel: altas y bajas, vínculos de login, roles, permisos, clientes y ajustes. No se puede cambiar ni borrar.")), status);
+    el("p", "adm-help", clientText("Quién hizo qué en el panel: altas y bajas, vínculos de login, roles, permisos, clientes, ajustes y agentes desconectados. No se puede cambiar ni borrar.")), status);
   const labels = { roles: new Map(), settings: new Map(), apps: new Map(), clients: new Map(), sections: new Map() };
   const read = () => Promise.all([call(AUDIT_URL), call(MATRIX_URL), call(CONFIG_URL), call(PERMISSIONS_URL), call("/api/admin/client-registry")]);
   const name = ([, matrix, config, perms, registry]) => {
@@ -948,12 +1022,15 @@ function edges() {
 
 async function start() {
   edges(); new MutationObserver(edges).observe(main, { childList: true, subtree: true });
+  // Only where people can connect one: with that door closed, no page speaks of agents.
+  const agentSection = el("section", "ok-card adm-block adm-agents"); agentSection.dataset.agents = "";
   if (local) {
+    const me = parseMe(localSession), some = localSession.capabilities?.agents === true;
+    if (some) main.querySelector("[data-audit]").before(agentSection);
     tabs();
-    const me = parseMe(localSession);
     await Promise.all([accounts(main.querySelector("[data-accounts]"), me), clients(main.querySelector("[data-clients]"), me),
       access(main.querySelector("[data-access]"), me), permissions(main.querySelector("[data-permisos]"), me, localSession),
-      audit(main.querySelector("[data-audit]"))]);
+      ...(some ? [agents(agentSection, me)] : []), audit(main.querySelector("[data-audit]"))]);
     return;
   }
   const section = el("section", "ok-card adm-block adm-accounts"); section.dataset.accounts = "";
@@ -964,16 +1041,19 @@ async function start() {
   const jevBlock = el("section", "ok-card adm-block adm-jev"); jevBlock.dataset.jev = "";
   main.querySelector("[data-people]").after(section, clientSection);
   (main.querySelector("[data-panel-blocks]") ?? clientSection).after(jevBlock, accessSection, permissionsSection, auditSection);
-  tabs();
+  const addTab = tabs();
   const session = await call("/auth/session");
   if (session.status !== 200) {
     for (const [node, title] of [[section, "Altas y bajas"], [clientSection, invited("Clientes", "Personas invitadas")], [jevBlock, "Análisis de anuncios"], [accessSection, "Roles y secciones"], [permissionsSection, "Permisos"], [auditSection, "Registro"]]) node.replaceChildren(el("h2", "ok-h2", title), el("p", "adm-status", roleMessage(session.status || 503)));
     return;
   }
+  const some = session.body?.capabilities?.agents === true;
+  if (some) { auditSection.before(agentSection); addTab("agentes"); }
   // With no complete session (id, is_owner, role and CSRF), the list is seen but nothing can be touched.
   const me = parseMe(session.body), readOnly = me ? "" : "No he podido comprobar quién eres: la lista es de solo lectura. Recarga la página.";
   await Promise.all([accounts(section, me, readOnly), clients(clientSection, me, readOnly),
-    jevSection(jevBlock, me, readOnly), access(accessSection, me, readOnly), permissions(permissionsSection, me, session.body, readOnly), audit(auditSection)]);
+    jevSection(jevBlock, me, readOnly), access(accessSection, me, readOnly), permissions(permissionsSection, me, session.body, readOnly),
+    ...(some ? [agents(agentSection, me, readOnly)] : []), audit(auditSection)]);
   if (session.body?.capabilities?.personal_tokens === true) await personalTokens(auditSection, me);
 }
 

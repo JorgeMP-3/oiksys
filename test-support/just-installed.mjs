@@ -11,9 +11,9 @@ const LOGO = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><rect wi
 
 /**
  * The folder of the installation, as the installer leaves it. The company is invented.
- * @param {{ applications?: string[], own?: object }} [o]  `applications`, the ones of `deploy/` it also has. `own`, what this company adds to its `installation`
+ * @param {{ applications?: string[], own?: object, mcpUrl?: string }} [o]  `applications`, the ones of `deploy/` it also has. `own`, what this company adds to its `installation`. `mcpUrl`, the address for the agents, if that door is open
  */
-export async function writeSite(dir, { applications = [], own = {} } = {}) {
+export async function writeSite(dir, { applications = [], own = {}, mcpUrl } = {}) {
   await mkdir(join(dir, "public/brand"), { recursive: true });
   await copyFile(ROLES, join(dir, "roles.json"));
   // As `add-app` does, for the two roles of the team.
@@ -22,7 +22,7 @@ export async function writeSite(dir, { applications = [], own = {} } = {}) {
     const roles = JSON.parse(await readFile(join(dir, "roles.json"), "utf8"));
     await writeFile(join(dir, "roles.json"), JSON.stringify({ ...roles, applications: { ...roles.applications, [name]: { roles: ["admin", "member"] } } }));
   }
-  const site = { title: "{company} {MARCA}", issuesEnabled: false, installation: { origin: "https://portal.example", login: "https://login.example",
+  const site = { title: "{company} {MARCA}", issuesEnabled: false, ...(mcpUrl ? { mcpUrl } : {}), installation: { origin: "https://portal.example", login: "https://login.example",
     name: "Gestoría Alameda", logo: "/brand/logo.svg", theme: "oiksys", secondFactor: false, ...own } };
   for (const [file, text] of Object.entries({ "site.json": JSON.stringify(site), "news.json": '{"items":[]}', "theme.css": "", "public/brand/logo.svg": LOGO, "public/brand/favicon.svg": LOGO }))
     await writeFile(join(dir, file), text);
@@ -32,11 +32,11 @@ export async function writeSite(dir, { applications = [], own = {} } = {}) {
  * Prepares the installation and gives what starts a company in it, as many as are asked for, each with its own database.
  * The portal reads its installation once, so nothing of it can be loaded in this process before.
  * @param {{ after: (fn: () => unknown) => void }} t
- * @param {{ applications?: string[], timeZone?: string, own?: object }} [o]  as in writeSite(); `timeZone`, the one of the company
+ * @param {{ applications?: string[], timeZone?: string, own?: object, mcpUrl?: string }} [o]  as in writeSite(); `timeZone`, the one of the company
  */
-export async function justInstalled(t, { applications = [], timeZone = "Europe/Madrid", own = {} } = {}) {
+export async function justInstalled(t, { applications = [], timeZone = "Europe/Madrid", own = {}, mcpUrl } = {}) {
   const dir = await tempDir(t, "just-installed-"), dist = join(dir, "portal");
-  await writeSite(dir, { applications, own: { timeZone, ...own } });
+  await writeSite(dir, { applications, mcpUrl, own: { timeZone, ...own } });
   process.env.OIKSYS_INSTALLATION_DIR = dir;
   const { startWorkshop } = await import("../deploy/workshop/server.mjs"), { build } = await import("../src/build.mjs");
   await build(dist);

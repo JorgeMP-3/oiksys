@@ -1,0 +1,60 @@
+# The door for agents, added to compose.yaml only while it has a name (docs/install.md, "The door for agents").
+services:
+  connector:
+    image: oiksys-connector:${REVISION}
+    pull_policy: never
+    restart: unless-stopped
+    read_only: true
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    tmpfs: ["/tmp:size=64m,mode=1777"]
+    mem_limit: 512m
+    pids_limit: 128
+    logging: {driver: local, options: {max-size: 5m, max-file: "2"}}
+    environment:
+      PLANE_MCP_PUBLIC_BASE_URL: https://${AGENTS}
+      PLANE_MCP_ENCRYPTION_KEY_FILE: /run/secrets/plane-mcp/encryption-key
+      PLANE_MCP_SERVICE_SECRET_FILE: /run/secrets/plane-mcp/service-secret
+      # The portal believes a service only through the proxy's internal listener.
+      PLANE_MCP_OIKSYS_BFF_URL: http://proxy:8081
+      PLANE_MCP_OIKSYS_BFF_TOKEN_FILE: /run/secrets/plane-mcp/portal
+      PLANE_MCP_CONNECT_BFF_KEYS_FILE: /run/secrets/plane-mcp/portal-keys.json
+      PLANE_MCP_CONNECTIONS_TOKEN_FILE: /run/secrets/plane-mcp/connections
+      PLANE_MCP_CONNECT_ENABLED: "true"
+      PLANE_MCP_CONSENT_AREAS_V2_ENABLED: "true"
+      OIKSYS_MCP_PRINCIPAL: person
+      # Programs register by themselves. Reading the page of a program needs a way out, and there is none.
+      PLANE_MCP_OAUTH_CIMD_ENABLED: "false"
+      # Only the proxy and the portal share its network, and the proxy writes the client's address itself.
+      FORWARDED_ALLOW_IPS: "*"
+    volumes:
+      - ${STATE}/connector/state:/state
+      - ${STATE}/connector/secrets:/run/secrets/plane-mcp:ro
+      - ${STATE}/site:/service/installation:ro
+    networks: [agents]
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, "http://127.0.0.1:8000/healthz"]
+      interval: 15s
+      timeout: 4s
+      retries: 6
+      start_period: 60s
+
+  portal:
+    environment:
+      OIKSYS_MCP_CONNECT: "1"
+      OIKSYS_BFF_MCP_PERSON: "1"
+      OIKSYS_AGENTS_ORIGIN: http://connector:8000
+      OIKSYS_AGENTS_TOKEN_FILE: /identity/connections
+    networks: [agents]
+
+  proxy:
+    environment:
+      AGENTS_SITE: ${AGENTS}
+    volumes:
+      - ./connector.caddy:/etc/caddy/agents/site.caddy:ro
+    networks:
+      agents: {}
+
+networks:
+  # No way out: the connector talks to the proxy and to the portal, and to nobody else.
+  agents: {internal: true}

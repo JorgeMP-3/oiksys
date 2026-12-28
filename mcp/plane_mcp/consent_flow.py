@@ -65,6 +65,7 @@ async def authorize(request, csrf, levels, allow_delete):
             event = session.exec(select(ConsentOutbox).where(ConsentOutbox.request_hash == request_hash,
                 ConsentOutbox.kind == 'accepted')).one()
             receipt_id = event.receipt_id
+            generation = session.get(ConnectConsent, request_hash).agents_generation
             session.commit()
         key = consent_worker._signing_key(settings.connect_receipt_signing_key_file)
         headers = {'Authorization': 'Bearer ' + settings.oiksys_bff_token}
@@ -81,9 +82,10 @@ async def authorize(request, csrf, levels, allow_delete):
                 person_id=person_id, workspace=settings.connect_workspace)
         profile = None
         if settings.principal_mode == 'person':
-            from plane_mcp.connect import person_profile
+            from plane_mcp.connect import origin, person_profile, still_theirs
             profile = await person_profile(person_id)
-            if not profile or profile.plane_user_id != plane_user or not profile.generation:
+            if (not profile or profile.plane_user_id != plane_user or not profile.generation
+                    or not still_theirs(profile, generation)):
                 raise Unavailable('authorization unavailable')
         credential = await plane_credentials.issue(settings.connect_workspace, connection_id, plane_user, proof)
         holder = {}
@@ -107,7 +109,8 @@ async def authorize(request, csrf, levels, allow_delete):
                     client_id=data['client_id'],
                     client_name=data['client_name'], levels=json.dumps(chosen, separators=(',', ':')),
                     allow_delete=any(value['allow_delete'] for value in areas.values()),
-                    plane_token_encrypted=encrypt(credential.token), plane_token_id=credential.token_id)
+                    plane_token_encrypted=encrypt(credential.token), plane_token_id=credential.token_id,
+                    **(origin(data, generation) if profile else {}))
                 tx.add(connection)
                 tx.add(ConsentCredential(connection_id=connection_id, expires_at=int(credential.expired_at.timestamp())))
                 tx.flush()

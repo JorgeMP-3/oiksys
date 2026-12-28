@@ -5,6 +5,7 @@ import { loadConfig } from './src/config.mjs';
 import { connect, migrate, MigrationHistoryError } from './src/db.mjs';
 import { IdentityMap } from './src/auth-oidc/identity-map.mjs';
 import { recover } from './src/auth-oidc/recovery.mjs';
+import { endAllAgents } from './src/agents-generation.mjs';
 
 let db;
 try {
@@ -16,7 +17,11 @@ try {
   const issuer = config.oidc.client.issuer;
   const [owner] = await db.query(`SELECT u.status, i.subject FROM oiksys_users u
     LEFT JOIN oiksys_identities i ON i.user_id=u.id AND i.issuer=$2 WHERE u.id=$1`, [id, issuer]);
-  if (!owner && (action === 'resend' || action === 'status') &&
+  if (action === 'restored') {
+    // An agent holds the generation its person had when it connected. After this none of those made until now is valid,
+    // and the connector does not have to be running to know it (oiksys.agent-connections.v1).
+    await endAllAgents(db);
+  } else if (!owner && (action === 'resend' || action === 'status') &&
       !(await db.query('SELECT 1 FROM oiksys_users LIMIT 1')).length) {
     console.warn(text.continueInstall);
     if (action === 'resend') process.exitCode = 1;

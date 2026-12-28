@@ -56,8 +56,9 @@ async function publishCuts(root) {
     "assets/cuts-CmMe1234.css": await file("style.css") });
 }
 
-/** `config`: more settings of the portal. `serve`: what answers before it, for what lives beside it, as the gateway does with an application. */
-export async function startWorkshop({ port = 4394, host = "127.0.0.1", dist: built = null, justInstalled = false, config = {}, serve = null } = {}) {
+/** `config`: more settings of the portal. `fetchImpl`: what the portal asks to others. `serve`: what answers before it, for what lives beside it, as the gateway does with an application. */
+export async function startWorkshop({ port = 4394, host = "127.0.0.1", dist: built = null, justInstalled = false, config = {}, serve = null,
+  fetchImpl = async () => { throw new Error("Unexpected external request"); } } = {}) {
   if (SERVICES.plane) throw new Error("Run pnpm start:workshop with the workshop installation");
   const closers = [], t = { after: fn => closers.push(fn) };
   const root = await tempDir(t, "workshop-"), dist = built ?? join(root, "portal"), dir = join(root, "tools");
@@ -71,7 +72,7 @@ export async function startWorkshop({ port = 4394, host = "127.0.0.1", dist: bui
     // The local directory accepts an invitation, without delivering mail to the example address.
     accountsGateway: { send: async order => order === "invitar" ? { subject: randomUUID() } : { ok: true } },
     search: true, ...(justInstalled ? {} : { tools: { dir } }), oidc: { signIn: true, client: { issuer } }, ...config,
-  }, { db, fetchImpl: async () => { throw new Error("Unexpected external request"); } });
+  }, { db, fetchImpl });
   if (!await server.membershipReady) throw new Error("Could not start the membership directory");
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
@@ -83,13 +84,14 @@ export async function startWorkshop({ port = 4394, host = "127.0.0.1", dist: bui
     return (await server.sessionStore.create({ provider: "oidc", issuer, subject, user: { id }, name, mfa: true }, DEMO_SESSION_MS)).cookie;
   });
   const roles = { admin: people.dueno, [justInstalled ? "member" : "carpentry"]: people.empleado, client: people.invitado, pendiente: people.pendiente };
-  return listenDemo(async (req, res) => {
+  const front = await listenDemo(async (req, res) => {
     const url = new URL(req.url, "http://localhost");
     if (await enter(req, res, url, { roles, signIn: true, plane: false, person: people.dueno }, people)) return;
     if (serve && await serve(req, res, { url, base, cookie: upstreamCookie(req.headers.cookie) })) return;
     const { upstream, headers } = await forward(req, base);
     return respond(req, res, url, upstream, headers);
   }, port, host, closers);
+  return { ...front, db };
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {

@@ -111,14 +111,14 @@ class DelegatedExecutionTest(unittest.IsolatedAsyncioTestCase):
             WhatsappPlaneConnection.__table__, DelegationReplay.__table__, DelegatedReadAudit.__table__, RateBucket.__table__])
         with Session(engine) as session:
             session.add(AgentConnection(id='synthetic-channel', person_id=P1, user_id=P2,
-                plane_generation=ITEM, client_id='channel', client_name='synthetic',
+                plane_generation=ITEM, agents_generation=P1, client_id='channel', client_name='synthetic',
                 plane_token_encrypted='synthetic', levels='{"mcp":"read","plane":"read"}'))
             session.add(WhatsappPlaneConnection(connection_id='synthetic-channel', person_id=P1, plane_generation=ITEM, binding_id=P2, binding_version=1))
             session.commit()
-        state = {'binding': True}
+        state = {'binding': True, 'agents': P1}
         async def identity(person, *, fresh):
             self.assertTrue(fresh)
-            return SimpleNamespace(user_id=P1, plane_user_id=P2, generation=ITEM, member_type='team')
+            return SimpleNamespace(user_id=P1, plane_user_id=P2, generation=ITEM, agents_generation=state['agents'], member_type='team')
         async def invoke(connection, tool, args):
             self.assertEqual(connection, 'synthetic-channel')
             return {'results': [{'id': ITEM, 'project_id': P1, 'name': 'private title'}], 'next_cursor': None}
@@ -150,12 +150,16 @@ class DelegatedExecutionTest(unittest.IsolatedAsyncioTestCase):
             state['binding'] = False
             with self.assertRaises(PermissionError):
                 await run(signed())
+            # The access of the person ended and came back: this channel, like any agent of theirs, does not.
+            state.update(binding=True, agents=P2)
+            with self.assertRaises(PermissionError):
+                await run(signed())
         with Session(engine) as session:
             rows = session.exec(select(DelegatedReadAudit)).all()
-            self.assertEqual([row.channel for row in rows], ['whatsapp'] * 3)
-            self.assertEqual([row.person_id for row in rows], [P1] * 3)
-            self.assertEqual([row.binding_id for row in rows], [P2] * 3)
-            self.assertEqual([row.result for row in rows], ['ok', 'denied', 'denied'])
-            self.assertEqual([row.reason for row in rows], ['allowed', 'replay', 'binding'])
+            self.assertEqual([row.channel for row in rows], ['whatsapp'] * 4)
+            self.assertEqual([row.person_id for row in rows], [P1] * 4)
+            self.assertEqual([row.binding_id for row in rows], [P2] * 4)
+            self.assertEqual([row.result for row in rows], ['ok', 'denied', 'denied', 'denied'])
+            self.assertEqual([row.reason for row in rows], ['allowed', 'replay', 'binding', 'connection'])
             self.assertNotIn('private title', repr(rows))
         engine.dispose()

@@ -53,6 +53,7 @@ All need **administrator**, and every write **administrator, again**.
 | `GET /api/admin/adopted-enrollments`, `POST /api/admin/adopted-enrollments/{id}/resend` | The same as the invitations | scope, `bff-oidc` |
 | `GET /api/admin/whatsapp-binding`, `POST /api/admin/whatsapp-binding` | The person still has to accept it | scope, `bff-oidc`, `whatsapp-bindings` |
 | `GET /api/admin/personal-tokens`, `DELETE /api/admin/personal-tokens/{id}` | | scope, `personal-tokens` |
+| `GET /api/admin/agents`, `DELETE /api/admin/agents/{id}` | Who ended whose is written before the connector is asked | `agents` |
 
 ### For each person
 
@@ -68,6 +69,8 @@ All need **administrator**, and every write **administrator, again**.
 | `PATCH /api/profile` | The person of the session, and only their proposal of role and department. It gives neither. Not for guests | `profile-http` |
 | `GET /api/whatsapp-binding`, `POST /api/whatsapp-binding` | **Own data**, with an OikSys sign-in, checked again when writing | `bff-oidc` |
 | `GET /api/bff/v1/personal-tokens`, `DELETE /api/bff/v1/personal-tokens/{id}` | **Own data** | `personal-tokens` |
+| `GET /api/bff/v1/agents`, `DELETE /api/bff/v1/agents/{id}` | **Own data**. The connector refuses one that is not of that person | `agents` |
+| `GET /api/bff/v1/clients/{client}/context`, `PUT /api/bff/v1/clients/{client}/context/{id}`, `POST /api/bff/v1/clients/{client}/context/{id}/confirm`, `DELETE /api/bff/v1/clients/{client}/context/{id}` | **Team**, with `clientes · leer` and `context · leer` on that client. Writing, confirming and deleting ask for more, again inside the transaction ([who may](contracts/oiksys-context-v1.md#who-may)) | `context` |
 | `POST /api/bff/v1/personal-tokens` | **Own data**, having typed the password again in the last 15 minutes, as the account provider signs it | `personal-tokens`, `bff-oidc` |
 | `GET /api/kit/v1/capacidades/{id}/{version}` | No session: a personal key that is alive, of an active person of the team, for that capability. Then the permissions of the person, and in an application of the installation, before asking it | `personal-tokens`, `personal-token-application` |
 | `POST /api/bff/v1/csp-informes` | No session: any browser can send one. Limited in size and number, and it keeps no address of a page with an identifier | `bff-oauth` |
@@ -81,6 +84,7 @@ All need **service**. The scopes are written in the private file of `OIKSYS_PERM
 | `GET /internal/permisos/v1/personas/{user_id}`, `GET /internal/permisos/v1/clientes`, `GET /internal/permisos/v1/comprobar` | `apps`: it only hears about its own applications. A guest has none, even if a permission was stored for them | scope, `permissions` |
 | `GET /internal/permisos/v1/agentes/{agent_id}` | `apps`, the same | `permissions` |
 | `PUT /internal/permisos/v1/agentes/{agent_id}` | `agent_subjects: "write"`, only for the service `agente` | `permissions` |
+| `POST /internal/context/v1/read` | `context:read`, only for the service `mcp`. Then the connection has to be alive, and its person has to have `mcp · leer` and the two permissions to read that client | `context` |
 | `GET /internal/client-registry/v1/clients` | `client_registry: "read"`: the whole registry | scope, `clients` |
 | `GET /internal/directorio/v1/destinatarios`, `GET /internal/directorio/v1/nombres` | `directorio: "read"`, for its own applications | scope, `directory` |
 | `GET /internal/capacidades/v1/personas/{persona}` | The service `mcp` | scope, `capabilities` |

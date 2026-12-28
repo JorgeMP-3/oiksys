@@ -505,7 +505,8 @@
                 "mcp",
                 "reception",
                 "agente",
-                "clientes"
+                "clientes",
+                "context"
               ],
               "description": "Must belong to the installation's active permission catalogue."
             }
@@ -707,7 +708,8 @@
                 "anuncios",
                 "crm",
                 "tableros",
-                "clientes"
+                "clientes",
+                "context"
               ],
               "description": "Must belong to the installation's active permission catalogue."
             }
@@ -6257,7 +6259,8 @@
                               "tableros",
                               "mcp",
                               "reception",
-                              "clientes"
+                              "clientes",
+                              "context"
                             ]
                           },
                           "per_client": {
@@ -8120,6 +8123,1232 @@
         ]
       }
     },
+    "/api/bff/v1/agents": {
+      "get": {
+        "operationId": "agent.listOwn",
+        "summary": "List the agents a person has connected, and the address to connect one",
+        "security": [
+          {
+            "sesion": []
+          }
+        ],
+        "x-oiksys-sin-capacidad": "Seeing and ending the connections of the agents is an access control, not a catalogue capability.",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "schema_version",
+                    "address",
+                    "may_connect",
+                    "agents"
+                  ],
+                  "properties": {
+                    "schema_version": {
+                      "const": "oiksys.bff-agents.v1"
+                    },
+                    "address": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "may_connect": {
+                      "type": "boolean"
+                    },
+                    "agents": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "program",
+                          "verified",
+                          "goes_to",
+                          "areas",
+                          "allow_delete",
+                          "created_at",
+                          "last_used_at",
+                          "connected",
+                          "ended_at",
+                          "ended_by"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "program": {
+                            "type": "string"
+                          },
+                          "verified": {
+                            "type": "boolean"
+                          },
+                          "goes_to": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "areas": {
+                            "type": "object",
+                            "additionalProperties": {
+                              "type": "string",
+                              "enum": [
+                                "none",
+                                "read",
+                                "write"
+                              ]
+                            }
+                          },
+                          "allow_delete": {
+                            "type": "boolean"
+                          },
+                          "created_at": {
+                            "type": "integer"
+                          },
+                          "last_used_at": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          },
+                          "connected": {
+                            "type": "boolean"
+                          },
+                          "ended_at": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          },
+                          "ended_by": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "enum": [
+                              "person",
+                              "administrator",
+                              "access",
+                              "program",
+                              "expired",
+                              null
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not theirs, unknown, or connecting an agent is off"
+          },
+          "405": {
+            "description": "Method not allowed"
+          },
+          "503": {
+            "description": "The connector does not answer: it is not known"
+          }
+        }
+      }
+    },
+    "/api/bff/v1/agents/{id}": {
+      "delete": {
+        "operationId": "agent.endOwn",
+        "summary": "End an own agent",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sesion": []
+          }
+        ],
+        "x-oiksys-sin-capacidad": "Seeing and ending the connections of the agents is an access control, not a catalogue capability.",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "agent"
+                  ],
+                  "properties": {
+                    "agent": {
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "program",
+                        "verified",
+                        "goes_to",
+                        "areas",
+                        "allow_delete",
+                        "created_at",
+                        "last_used_at",
+                        "connected",
+                        "ended_at",
+                        "ended_by"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "program": {
+                          "type": "string"
+                        },
+                        "verified": {
+                          "type": "boolean"
+                        },
+                        "goes_to": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "areas": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "string",
+                            "enum": [
+                              "none",
+                              "read",
+                              "write"
+                            ]
+                          }
+                        },
+                        "allow_delete": {
+                          "type": "boolean"
+                        },
+                        "created_at": {
+                          "type": "integer"
+                        },
+                        "last_used_at": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "connected": {
+                          "type": "boolean"
+                        },
+                        "ended_at": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "ended_by": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "person",
+                            "administrator",
+                            "access",
+                            "program",
+                            "expired",
+                            null
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not theirs, unknown, or connecting an agent is off"
+          },
+          "405": {
+            "description": "Method not allowed"
+          },
+          "503": {
+            "description": "The connector does not answer: it is not known"
+          }
+        }
+      }
+    },
+    "/api/admin/agents": {
+      "get": {
+        "operationId": "agent.listAll",
+        "summary": "List the agents of everybody, with whose each one is",
+        "security": [
+          {
+            "sesion": []
+          }
+        ],
+        "x-oiksys-sin-capacidad": "Seeing and ending the connections of the agents is an access control, not a catalogue capability.",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "schema_version",
+                    "agents"
+                  ],
+                  "properties": {
+                    "schema_version": {
+                      "const": "oiksys.admin-agents.v1"
+                    },
+                    "agents": {
+                      "type": "array",
+                      "items": {
+                        "allOf": [
+                          {
+                            "type": "object",
+                            "required": [
+                              "id",
+                              "program",
+                              "verified",
+                              "goes_to",
+                              "areas",
+                              "allow_delete",
+                              "created_at",
+                              "last_used_at",
+                              "connected",
+                              "ended_at",
+                              "ended_by"
+                            ],
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "program": {
+                                "type": "string"
+                              },
+                              "verified": {
+                                "type": "boolean"
+                              },
+                              "goes_to": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "areas": {
+                                "type": "object",
+                                "additionalProperties": {
+                                  "type": "string",
+                                  "enum": [
+                                    "none",
+                                    "read",
+                                    "write"
+                                  ]
+                                }
+                              },
+                              "allow_delete": {
+                                "type": "boolean"
+                              },
+                              "created_at": {
+                                "type": "integer"
+                              },
+                              "last_used_at": {
+                                "type": [
+                                  "integer",
+                                  "null"
+                                ]
+                              },
+                              "connected": {
+                                "type": "boolean"
+                              },
+                              "ended_at": {
+                                "type": [
+                                  "integer",
+                                  "null"
+                                ]
+                              },
+                              "ended_by": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "enum": [
+                                  "person",
+                                  "administrator",
+                                  "access",
+                                  "program",
+                                  "expired",
+                                  null
+                                ]
+                              }
+                            }
+                          },
+                          {
+                            "type": "object",
+                            "required": [
+                              "person"
+                            ],
+                            "properties": {
+                              "person": {
+                                "type": "object",
+                                "required": [
+                                  "id",
+                                  "display_name",
+                                  "active"
+                                ],
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  },
+                                  "display_name": {
+                                    "type": "string"
+                                  },
+                                  "active": {
+                                    "type": "boolean"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not theirs, unknown, or connecting an agent is off"
+          },
+          "405": {
+            "description": "Method not allowed"
+          },
+          "503": {
+            "description": "The connector does not answer: it is not known"
+          }
+        }
+      }
+    },
+    "/api/admin/agents/{id}": {
+      "delete": {
+        "operationId": "agent.endAny",
+        "summary": "End the agent of anybody and record who did it",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sesion": []
+          }
+        ],
+        "x-oiksys-sin-capacidad": "Seeing and ending the connections of the agents is an access control, not a catalogue capability.",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "agent"
+                  ],
+                  "properties": {
+                    "agent": {
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "program",
+                        "verified",
+                        "goes_to",
+                        "areas",
+                        "allow_delete",
+                        "created_at",
+                        "last_used_at",
+                        "connected",
+                        "ended_at",
+                        "ended_by"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "program": {
+                          "type": "string"
+                        },
+                        "verified": {
+                          "type": "boolean"
+                        },
+                        "goes_to": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "areas": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "string",
+                            "enum": [
+                              "none",
+                              "read",
+                              "write"
+                            ]
+                          }
+                        },
+                        "allow_delete": {
+                          "type": "boolean"
+                        },
+                        "created_at": {
+                          "type": "integer"
+                        },
+                        "last_used_at": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "connected": {
+                          "type": "boolean"
+                        },
+                        "ended_at": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "ended_by": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "person",
+                            "administrator",
+                            "access",
+                            "program",
+                            "expired",
+                            null
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not theirs, unknown, or connecting an agent is off"
+          },
+          "405": {
+            "description": "Method not allowed"
+          },
+          "503": {
+            "description": "The connector does not answer: it is not known"
+          }
+        }
+      }
+    },
+      "/api/bff/v1/clients/{client}/context": {
+        "get": {
+          "operationId": "context.read",
+          "summary": "What the company knows of a client",
+          "parameters": [
+            {
+              "name": "client",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^cl_[0-9a-hjkmnp-tv-z]{26}$"
+              }
+            }
+          ],
+          "security": [
+            {
+              "sesion": []
+            }
+          ],
+          "x-oiksys-sin-capacidad": "Each request is decided by the permission of the person on that client; it is a page of the portal, not a catalogue capability.",
+          "responses": {
+            "200": {
+              "description": "Every text, in the order in which they were first written",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "schema_version",
+                      "client",
+                      "may_write",
+                      "texts",
+                      "deleted"
+                    ],
+                    "properties": {
+                      "schema_version": {
+                        "const": "oiksys.context.v1"
+                      },
+                      "client": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "id",
+                          "name"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^cl_[0-9a-hjkmnp-tv-z]{26}$"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "may_write": {
+                        "type": "boolean"
+                      },
+                      "texts": {
+                        "type": "array",
+                        "items": {
+                          "$ref": "#/components/schemas/ContextTextMay"
+                        }
+                      },
+                      "deleted": {
+                        "type": "array",
+                        "maxItems": 20,
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "by",
+                            "at"
+                          ],
+                          "properties": {
+                            "by": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": [
+                                "id",
+                                "display_name"
+                              ],
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "display_name": {
+                                  "type": "string"
+                                }
+                              }
+                            },
+                            "at": {
+                              "type": "string",
+                              "format": "date-time"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Invalid request"
+            },
+            "401": {
+              "description": "Authentication required"
+            },
+            "403": {
+              "description": "A guest, or without the permission for it"
+            },
+            "404": {
+              "description": "The client or the text does not exist or is not for this person, without saying which"
+            },
+            "405": {
+              "description": "Method not allowed"
+            },
+            "503": {
+              "description": "It cannot be read or kept: never an empty answer"
+            }
+          }
+        }
+      },
+      "/api/bff/v1/clients/{client}/context/{id}": {
+        "put": {
+          "operationId": "context.write",
+          "summary": "Write a text or a new version of it",
+          "parameters": [
+            {
+              "name": "client",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^cl_[0-9a-hjkmnp-tv-z]{26}$"
+              }
+            },
+            {
+              "name": "id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "version",
+                    "title",
+                    "text"
+                  ],
+                  "properties": {
+                    "version": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "description": "The last version the person has seen; 0 for a new text"
+                    },
+                    "title": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80
+                    },
+                    "text": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 2000
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "security": [
+            {
+              "sesion": []
+            }
+          ],
+          "x-oiksys-sin-capacidad": "Each request is decided by the permission of the person on that client; it is a page of the portal, not a catalogue capability.",
+          "responses": {
+            "200": {
+              "description": "The text as it is now",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "schema_version",
+                      "text"
+                    ],
+                    "properties": {
+                      "schema_version": {
+                        "const": "oiksys.context.v1"
+                      },
+                      "text": {
+                        "$ref": "#/components/schemas/ContextTextMay"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Invalid request"
+            },
+            "401": {
+              "description": "Authentication required"
+            },
+            "403": {
+              "description": "A guest, or without the permission for it"
+            },
+            "404": {
+              "description": "The client or the text does not exist or is not for this person, without saying which"
+            },
+            "405": {
+              "description": "Method not allowed"
+            },
+            "409": {
+              "description": "There is a later version, and `version` says which"
+            },
+            "413": {
+              "description": "The body is too large"
+            },
+            "415": {
+              "description": "The body is not JSON"
+            },
+            "503": {
+              "description": "It cannot be read or kept: never an empty answer"
+            }
+          }
+        },
+        "delete": {
+          "operationId": "context.delete",
+          "summary": "Delete a text with all its versions",
+          "parameters": [
+            {
+              "name": "client",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^cl_[0-9a-hjkmnp-tv-z]{26}$"
+              }
+            },
+            {
+              "name": "id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "version"
+                  ],
+                  "properties": {
+                    "version": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "security": [
+            {
+              "sesion": []
+            }
+          ],
+          "x-oiksys-sin-capacidad": "Each request is decided by the permission of the person on that client; it is a page of the portal, not a catalogue capability.",
+          "responses": {
+            "200": {
+              "description": "Who deleted it and when",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "schema_version",
+                      "deleted"
+                    ],
+                    "properties": {
+                      "schema_version": {
+                        "const": "oiksys.context.v1"
+                      },
+                      "deleted": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "by",
+                          "at"
+                        ],
+                        "properties": {
+                          "by": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "id",
+                              "display_name"
+                            ],
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "display_name": {
+                                "type": "string"
+                              }
+                            }
+                          },
+                          "at": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Invalid request"
+            },
+            "401": {
+              "description": "Authentication required"
+            },
+            "403": {
+              "description": "A guest, or without the permission for it"
+            },
+            "404": {
+              "description": "The client or the text does not exist or is not for this person, without saying which"
+            },
+            "405": {
+              "description": "Method not allowed"
+            },
+            "409": {
+              "description": "There is a later version, and `version` says which"
+            },
+            "413": {
+              "description": "The body is too large"
+            },
+            "415": {
+              "description": "The body is not JSON"
+            },
+            "503": {
+              "description": "It cannot be read or kept: never an empty answer"
+            }
+          }
+        }
+      },
+      "/api/bff/v1/clients/{client}/context/{id}/confirm": {
+        "post": {
+          "operationId": "context.confirm",
+          "summary": "Confirm a version of a text",
+          "parameters": [
+            {
+              "name": "client",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^cl_[0-9a-hjkmnp-tv-z]{26}$"
+              }
+            },
+            {
+              "name": "id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "version"
+                  ],
+                  "properties": {
+                    "version": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "security": [
+            {
+              "sesion": []
+            }
+          ],
+          "x-oiksys-sin-capacidad": "Each request is decided by the permission of the person on that client; it is a page of the portal, not a catalogue capability.",
+          "responses": {
+            "200": {
+              "description": "The text as it is now",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "schema_version",
+                      "text"
+                    ],
+                    "properties": {
+                      "schema_version": {
+                        "const": "oiksys.context.v1"
+                      },
+                      "text": {
+                        "$ref": "#/components/schemas/ContextTextMay"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Invalid request"
+            },
+            "401": {
+              "description": "Authentication required"
+            },
+            "403": {
+              "description": "A guest, or without the permission for it"
+            },
+            "404": {
+              "description": "The client or the text does not exist or is not for this person, without saying which"
+            },
+            "405": {
+              "description": "Method not allowed"
+            },
+            "409": {
+              "description": "There is a later version, and `version` says which"
+            },
+            "413": {
+              "description": "The body is too large"
+            },
+            "415": {
+              "description": "The body is not JSON"
+            },
+            "503": {
+              "description": "It cannot be read or kept: never an empty answer"
+            }
+          }
+        }
+      },
+      "/internal/context/v1/read": {
+        "post": {
+          "operationId": "context.readForAgent",
+          "summary": "What the agent of a person may read of a client",
+          "security": [
+            {
+              "servicioBearer": []
+            }
+          ],
+          "x-oiksys-sin-capacidad": "Only the connector asks, with its own scope, for the person of a connection; each answer is recorded.",
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "person_id",
+                    "agents_generation",
+                    "connection_id",
+                    "program",
+                    "client_id"
+                  ],
+                  "properties": {
+                    "person_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "agents_generation": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "connection_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "program": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 300
+                    },
+                    "client_id": {
+                      "oneOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^cl_[0-9a-hjkmnp-tv-z]{26}$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "The texts of the client, or without one the clients that may be asked for",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "schema_version"
+                    ],
+                    "properties": {
+                      "schema_version": {
+                        "const": "oiksys.context.v1"
+                      },
+                      "client": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "id",
+                          "name"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^cl_[0-9a-hjkmnp-tv-z]{26}$"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "texts": {
+                        "type": "array",
+                        "items": {
+                          "$ref": "#/components/schemas/ContextText"
+                        }
+                      },
+                      "clients": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "id",
+                            "name",
+                            "texts"
+                          ],
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "pattern": "^cl_[0-9a-hjkmnp-tv-z]{26}$"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "texts": {
+                              "type": "integer",
+                              "minimum": 0
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "oneOf": [
+                      {
+                        "required": [
+                          "client",
+                          "texts"
+                        ]
+                      },
+                      {
+                        "required": [
+                          "clients"
+                        ]
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Invalid request"
+            },
+            "401": {
+              "description": "No valid credential"
+            },
+            "403": {
+              "description": "Without the scope or the permission, or the connection is over"
+            },
+            "404": {
+              "description": "The client is not for this person, without saying more; or it is not the internal listener"
+            },
+            "405": {
+              "description": "Method not allowed"
+            },
+            "413": {
+              "description": "The body is too large"
+            },
+            "503": {
+              "description": "It cannot be read or recorded"
+            }
+          }
+        }
+      },
     "/api/bff/v1/personal-tokens": {
       "get": {
         "operationId": "personalToken.listOwn",
@@ -9144,6 +10373,401 @@
           "schema_version"
         ]
       },
+        "ContextText": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "version",
+            "title",
+            "text",
+            "written_by",
+            "written_at",
+            "confirmed",
+            "holds_today",
+            "last_confirmed"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "version": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            },
+            "written_by": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "display_name"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "display_name": {
+                  "type": "string"
+                }
+              }
+            },
+            "written_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "confirmed": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "by",
+                    "at"
+                  ],
+                  "properties": {
+                    "by": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "id",
+                        "display_name"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "display_name": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "at": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "holds_today": {
+              "enum": [
+                true,
+                null
+              ]
+            },
+            "last_confirmed": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "version",
+                    "title",
+                    "text",
+                    "written_by",
+                    "written_at",
+                    "confirmed"
+                  ],
+                  "properties": {
+                    "version": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "title": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80
+                    },
+                    "text": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 2000
+                    },
+                    "written_by": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "id",
+                        "display_name"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "display_name": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "written_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "confirmed": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "by",
+                        "at"
+                      ],
+                      "properties": {
+                        "by": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "id",
+                            "display_name"
+                          ],
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "display_name": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "at": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      }
+                    }
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        },
+        "ContextTextMay": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "version",
+            "title",
+            "text",
+            "written_by",
+            "written_at",
+            "confirmed",
+            "holds_today",
+            "last_confirmed",
+            "may"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "version": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            },
+            "written_by": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "display_name"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "display_name": {
+                  "type": "string"
+                }
+              }
+            },
+            "written_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "confirmed": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "by",
+                    "at"
+                  ],
+                  "properties": {
+                    "by": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "id",
+                        "display_name"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "display_name": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "at": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "holds_today": {
+              "enum": [
+                true,
+                null
+              ]
+            },
+            "last_confirmed": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "version",
+                    "title",
+                    "text",
+                    "written_by",
+                    "written_at",
+                    "confirmed"
+                  ],
+                  "properties": {
+                    "version": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "title": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80
+                    },
+                    "text": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 2000
+                    },
+                    "written_by": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "id",
+                        "display_name"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "display_name": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "written_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "confirmed": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "by",
+                        "at"
+                      ],
+                      "properties": {
+                        "by": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "id",
+                            "display_name"
+                          ],
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "display_name": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "at": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      }
+                    }
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "may": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "edit",
+                "confirm",
+                "delete"
+              ],
+              "properties": {
+                "edit": {
+                  "type": "boolean"
+                },
+                "confirm": {
+                  "type": "boolean"
+                },
+                "delete": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        },
       "IdentidadesLista": {
         "type": "object",
         "properties": {

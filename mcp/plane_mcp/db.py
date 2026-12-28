@@ -23,12 +23,13 @@ def sqlite_setup(connection, _):
 
 def init_db():
     SQLModel.metadata.create_all(_engine)
-    from plane_mcp.migrations import action_error_column, action_projects_column, audit_confirmation_column, connection_elicitation_column, principal_columns
+    from plane_mcp.migrations import action_error_column, action_projects_column, audit_confirmation_column, connection_door_columns, connection_elicitation_column, principal_columns
     principal_columns(_engine)
     action_error_column(_engine)
     action_projects_column(_engine)
     audit_confirmation_column(_engine)
     connection_elicitation_column(_engine)
+    connection_door_columns(_engine)
 
 
 def get_session():

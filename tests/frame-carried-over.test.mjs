@@ -7,6 +7,7 @@ import test from "node:test";
 import { build } from "../test-support/build.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
 import { createPortalServer } from "../src/serve.mjs";
+import { closeWhole } from "../test-support/close-whole.mjs";
 import { writePages } from "../test-support/written-pages.mjs";
 import { INSTALLATION } from "../src/installation.mjs";
 import { profilePage } from "../src/render-frame.mjs";
@@ -66,7 +67,7 @@ test("in a browser: what each person sees of all that", { skip: !browserModule &
     });
     await writePages(page, { matrix, user: { id: "1", display_name: "Persona", role: "paid", is_guest: false, ...user } });
     await page.goto(base + path);
-    return { page, asked, errors, close: () => context.close() };
+    return { page, asked, errors, close: () => closeWhole(context) };
   }
   const link = (page, name) => page.locator("#ok-rail").getByRole("link", { name, exact: true });
 
@@ -148,13 +149,13 @@ test("in a browser: what each person sees of all that", { skip: !browserModule &
       } else await page.waitForURL(base + "/next/");
       assert.deepEqual(sent, [["POST", JSON.stringify({ emergency: code })]]);
       assert.ok(addresses.every((url) => !url.includes(code)));
-      await context.close();
+      await closeWhole(context);
     }
     // Anything else after #emergencia= is not a code: nothing is sent.
     const context = await browser.newContext(), page = await context.newPage(); let calls = 0;
     await page.route("**/auth/callback", (r) => { calls++; return r.abort(); });
     await page.goto(base + "/next/entrada/#emergencia=corto"); await page.waitForTimeout(300);
     assert.equal(calls, 0);
-    await context.close();
+    await closeWhole(context);
   });
 });

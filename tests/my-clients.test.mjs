@@ -100,7 +100,8 @@ test('a directory grant adds a client without disclosing its project or granting
   assert.deepEqual(apps.find(app => app.id === 'clientes').actions, {
     leer: { all: false, clients: [c.bare] }, editar: { all: false, clients: [] }, borrar: { all: false, clients: [] }
   });
-  assert.ok(apps.filter(app => app.id !== 'clientes').every(app => !app.actions.leer.all && !app.actions.leer.clients.length));
+  // `mcp`: what the team has from the start, which reaches no client and no application by itself.
+  assert.ok(apps.filter(app => !['clientes', 'mcp'].includes(app.id)).every(app => !app.actions.leer.all && !app.actions.leer.clients.length));
   await grant(ANA, 'clientes', []);
   assert.deepEqual(await list(ANA), before, 'revocation leaves all three pre-existing sources intact');
 });

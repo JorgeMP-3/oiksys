@@ -521,16 +521,16 @@ test("Mi perfil: the theme and the mode are chosen in Aspecto, not in the bar of
   assert.match(html, /<h2 class="ok-h2" id="ok-s-look">Aspecto<\/h2>/);
   assert.deepEqual([...html.matchAll(/data-ok-theme-set="([a-z]+)"/g)].map((m) => m[1]), ["oiksys", "company"]);
   // Light and dark are also in the menu of the person, on the computer and on the phone.
-  const look = html.slice(html.indexOf('id="ok-s-look"'), html.indexOf('id="ok-s-agent"'));
+  const look = html.slice(html.indexOf('id="ok-s-look"'), html.indexOf('id="mi-vista"'));
   assert.deepEqual([...look.matchAll(/data-ok-mode-set="([a-z]+)"/g)].map((m) => m[1]), ["light", "dark"]);
   assert.equal(html.split("data-ok-mode-set").length - 1, 6);
   // What a person chooses is on this page: nothing leads to another one of preferences.
   assert.doesNotMatch(html, /#perfil|ok-s-prefs/);
   assert.match(html, /<section class="ok-section" id="mi-vista" aria-labelledby="ok-s-views" data-ok-views-section hidden>/);
-  // Mi agente goes after Aspecto: the written guides, and the place of the WhatsApp agent, hidden until it is known.
-  const order = ['id="ok-s-look"', 'id="ok-s-agent">Mi agente<', "Conecta tu asistente", "data-ok-whatsapp hidden", 'id="ok-s-second"', 'id="ok-s-session"'].map((mark) => html.indexOf(mark));
+  // Mi agente is the first one: the written guides, and the place of the WhatsApp agent, hidden until it is known.
+  const order = ['id="ok-s-agent">Mi agente<', "Conecta tu asistente", "data-ok-whatsapp hidden", 'id="ok-s-role"', 'id="ok-s-look"', 'id="ok-s-second"', 'id="ok-s-session"'].map((mark) => html.indexOf(mark));
   assert.ok(order.every((at, i) => at !== -1 && (i === 0 || at > order[i - 1])), String(order));
-  const agent = html.slice(order[1], order[4]);
+  const agent = html.slice(order[0], order[3]);
   assert.deepEqual([...agent.matchAll(/<a class="ok-item-title" href="([^"]+)">/g)].map((m) => m[1]), [PAGES.conectar, PAGES["conectar-plane"], PAGES["conectar-correo"], PAGES["conectar-clickup"]]);
   assert.match(agent, /nada más\./);
   assert.doesNotMatch(html, /agente de WhatsApp siguen/);

@@ -40,15 +40,16 @@ const TWICE = 500, SEEN = 250, FINGER = 40;
  * the second of two quick ones in the same place, and any in the list before anybody has seen that it moved. From then on
  * they are for what is under them, however long the server took to answer the first.
  * @param {Element} place
+ * @param {string} [rows]  the lists it is for
  * @returns {(on?: boolean) => void}  to be called when a row leaves; with false, when the list is another one
  */
-export function settling(place) {
+export function settling(place, rows = ".ok-rows") {
   let moved = -Infinity, last = null;
   place.addEventListener("click", (event) => {
     // The keyboard goes to what has the focus, which does not change place by itself.
     if (!event.detail) return;
     const { timeStamp: at, clientX: x, clientY: y } = event, again = last && moved > last.at && at - last.at < TWICE && Math.hypot(x - last.x, y - last.y) < FINGER;
-    if ((again || at - moved < SEEN) && event.target.closest(".ok-rows")) { event.preventDefault(); event.stopPropagation(); } else last = { at, x, y };
+    if ((again || at - moved < SEEN) && event.target.closest(rows)) { event.preventDefault(); event.stopPropagation(); } else last = { at, x, y };
   }, { capture: true });
   return (on = true) => { moved = on ? performance.now() : -Infinity; };
 }

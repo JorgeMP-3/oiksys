@@ -185,7 +185,7 @@ def terminate(session, request_hash):
     session.exec(update(OAuthToken).where(OAuthToken.connection_id == record.connection_id).values(revoked=True))
     session.exec(update(AgentConnection).where(AgentConnection.id == record.connection_id).values(plane_token_encrypted=''))
     session.exec(update(AgentConnection).where(AgentConnection.id == record.connection_id,
-        AgentConnection.revoked_at.is_(None)).values(revoked_at=datetime.now(timezone.utc)))
+        AgentConnection.revoked_at.is_(None)).values(revoked_at=datetime.now(timezone.utc), ended_by='access'))
     # Terminal state supersedes receipts that have not been acknowledged.
     session.exec(delete(ConsentOutbox).where(ConsentOutbox.request_hash == request_hash,
         ConsentOutbox.kind.in_(('accepted', 'completed')), ConsentOutbox.acknowledged.is_(False)))

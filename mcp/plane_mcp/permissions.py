@@ -25,7 +25,7 @@ DEFAULT_ALLOW_DELETE = False
 AREA_NAMES = {area: area for area in AREAS}
 _RANK = {level: rank for rank, level in enumerate(LEVELS)}
 _NEEDED = {"read": "read", "write": "write", "delete": "write"}
-WHERE = "Reconnect from Plane to change consent permissions."
+WHERE = "The person connects this agent again to change what they allow."
 
 
 class PermissionDenied(Exception):

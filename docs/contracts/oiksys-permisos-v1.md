@@ -16,14 +16,16 @@ A permission is **an application and an action, with a scope of clients**.
 |---|---|---|
 | `clientes` | Seeing the name and the identifier of a client, and nothing else of it | yes |
 | `plane` | The work in Plane: projects, orders and files | yes |
+| `context` | [What the company knows of a client](oiksys-context-v1.md) | yes |
 | `anuncios`, `crm`, `tableros` | Each of those modules | yes |
 | `mcp` | What the person's own agent may do through the connector | no |
 | `reception` | Recepción | no |
 | `agente` | The company's agents | no |
 | Those of the installation | What [each one declares](oiksys-modulo-v1.md#installation-applications) | as declared |
 
-- **The actions** are `leer`, `editar` and `borrar`. `clientes` only has `leer`; `agente` has `usar`, `contexto`, `crear`
-  and `administrar`; an application of the installation has its own. **None implies another.**
+- **The actions** are `leer`, `editar` and `borrar`. `clientes` only has `leer`; `context` has `leer`, `editar` and
+  `confirmar`; `agente` has `usar`, `contexto`, `crear` and `administrar`; an application of the installation has its own.
+  **None implies another.** The texts of `context` take the last two only together with `leer`, and `clientes · leer`.
 - **The scope** is `"*"`, every client, today's and tomorrow's; or a list of up to 500 clients, without repeats. An empty
   list is «nothing». An application that is not by client only takes `"*"`, yes, or `[]`, no.
 - **An agent never has more than its person.** What it may do in an application is what the person may do there **and** in
@@ -34,9 +36,11 @@ A permission is **an application and an action, with a scope of clients**.
 1. Whoever is unknown, removed or not classified, and whoever is a guest: **no**.
 2. The person's own exception for that application and action. It **replaces** what the role says, to give more or less,
    and does not follow later changes of the role. One that cannot be read is a no, and does not fall back to the role.
-3. The template of the person's role today. In an application of the installation, neither an exception nor a template
+3. The template of the person's role today. **Every role starts with `mcp · leer`,** and so does somebody of the team without
+   a role yet: they may connect an agent of their own, to read. It opens no data, because the agent still needs what its
+   person has in each application. It is taken away like any other. In an application of the installation, neither an exception nor a template
    counts if the role is not one of those that it admits.
-4. Otherwise, **no**. A new role starts with nothing.
+4. Otherwise, **no**. A new role starts with nothing else.
 
 A question about a client is a yes with `"*"` or with that client in the list. A question without a client is a yes only
 with `"*"`.
@@ -70,10 +74,12 @@ Only whoever administers (`can_manage_roles`).
 {"schema_version": "oiksys.permisos.v1", "version": 4,
  "apps": [{"id": "anuncios", "label": "Anuncios", "por_cliente": true}],
  "actions": ["leer", "editar", "borrar"],
- "app_actions": {"agente": ["usar", "contexto", "crear", "administrar"], "clientes": ["leer"]},
- "action_labels": {},
+ "app_actions": {"agente": ["usar", "contexto", "crear", "administrar"], "clientes": ["leer"],
+  "context": ["leer", "editar", "confirmar"]},
+ "action_labels": {"context": {"leer": "Leer", "editar": "Escribir", "confirmar": "Confirmar"}},
  "agent_apps": ["plane", "anuncios", "crm", "tableros"],
  "roles": [{"id": "paid", "label": "Paid"}],
+ "team_default": {"mcp": {"leer": "*"}},
  "templates": {"paid": {"anuncios": {"leer": "*", "editar": ["cl_…"]}}},
  "exceptions": {"<user_id>": {"anuncios": {"borrar": []}}},
  "invalid": [{"user_id": "<user_id>", "app": "crm", "action": "leer"}],
@@ -81,8 +87,9 @@ Only whoever administers (`can_manage_roles`).
  "agent_grants": {"ag_…": {"anuncios": {"leer": ["cl_…"]}}}}
 ```
 
-- `app_actions` replaces `actions` for the applications it names. `action_labels` has the names of the actions of the
-  applications of the installation.
+- `team_default` is what every role starts with. `templates` already has it, until somebody takes it away.
+- `app_actions` replaces `actions` for the applications it names. `action_labels` has the names of the actions of `context`
+  and of the applications of the installation.
 - `invalid` lists the exceptions that cannot be read. They deny until somebody saves them again.
 - With tools on it also carries [their permissions](oiksys-permisos-herramientas-v1.md#administration-apiadminpermisos).
 
@@ -95,7 +102,7 @@ Only whoever administers (`can_manage_roles`).
 {"kind": "agente", "agent_id": "ag_…", "app": "anuncios", "action": "leer", "clients": ["cl_…"]}
 ```
 
-`"clients": null` removes the row: a role goes back to nothing, and a person to what their role says. It is accepted for
+`"clients": null` leaves a role with nothing there, and a person with what their role says. It is accepted for
 any person, also one who left.
 
 | Answer | When |
@@ -133,6 +140,7 @@ are 404.
 | `scopes`: `identidad:person` | Ask [who is behind a connection](oiksys-mcp-person-v1.md) |
 | `scopes`: `identidad:resolve` | Ask [who a user of Plane is](oiksys-identity-v1.md#who-a-user-of-plane-is) |
 | `scopes`: `mcp-connect-consent` | Only `mcp`: the consent of [the connections](oiksys-mcp-connect-v1.md) |
+| `scopes`: `context:read` | Only `mcp`: read [what is known of a client](oiksys-context-v1.md#for-the-agent-of-a-person) for the agent of a person |
 | `jev: "productor"` | Write [the state of the reading of ads](oiksys-jev-lectura-v1.md) |
 | `agent_subjects: "write"` | Only `agente`: register agents, below |
 
@@ -173,7 +181,7 @@ GET /internal/permisos/v1/comprobar?persona=<user_id>&app=<app>&accion=<action>&
 {"schema_version": "oiksys.permisos.v1", "permitido": true, "fuente": "rol"}
 ```
 
-`fuente` is who decided: `persona`, `rol` or `ninguna`.
+`fuente` is who decided: `persona`, `rol`, which includes what every role starts with, or `ninguna`.
 
 **Which clients**, to draw a list without asking one by one. It does not open any of them: that is `comprobar`. Only for
 an application by client.

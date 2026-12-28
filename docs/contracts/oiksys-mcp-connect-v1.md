@@ -32,11 +32,23 @@ Open them in this order: Plane, the portal, the connector.
    to sign in and comes back. It takes no return address, identity, role or permission from the request.
 3. The portal signs an assertion and redirects only to `CONNECTOR/oauth/connect/receive#assertion=<JWT>`. The fragment
    does not reach servers or `Referer`; the page removes it from the history and posts it to its own origin. Answers
-   carry `Cache-Control: no-store` and `Referrer-Policy: no-referrer`. Without JavaScript it stops there.
+   carry `Cache-Control: no-store` and `Referrer-Policy: no-referrer`, except this page, whose policy is `same-origin`:
+   with `no-referrer` a browser sends `Origin: null` with the form, which point 5 refuses. Without JavaScript it stops
+   there.
 4. The connector checks the signature, the key, every claim, the cookie and that `request` is this one, still open. The
    `jti` is used once, also with several instances and after a restart. If anything fails there is no consent.
-   The page receives `marca`, `client_name`, `client_host`, `verified`, `redirect_host` and `csrf`. **Anybody can
-   register a program with any name,** so the page always says two things apart:
+   With `OIKSYS_MCP_PRINCIPAL=person` it also asks the portal, here and again when the person accepts, who they are and
+   what they may do: a guest, or somebody without `mcp · leer` ([`oiksys.permisos.v1`](oiksys-permisos-v1.md)), gets 403,
+   and an answer that does not come is 503. **An access that ended since the assertion was signed connects nothing:** if
+   `agents_generation` is not the current one of the person, it is 400 here and again when they accept, also if they are
+   active again. If it ends after that last check, the connection keeps the generation that was signed, and it is over
+   before its first token ([`oiksys.agent-connections.v1`](oiksys-agent-connections-v1.md#the-generation-of-a-person)).
+   The page receives `marca` (the name of the company), `person`, `client_name`, `client_host`, `verified`, `redirect_host`,
+   `areas` and `csrf`. `person` is the name of whose account the agent enters with, and the page says it first: on a
+   shared computer it is whoever left the portal open. It is `null` where the connector does not ask who they are
+   (`OIKSYS_MCP_PRINCIPAL=plane`), and then the page says that it is the account open in this browser. **Anybody can
+   register a program with any name,** also one that comes back to this device, whose name is shown as it gives it. So the
+   page always says two things apart:
 
    - **Where the access goes:** `redirect_host`, the host of the redirect already checked, or «this device» if it is a
      loopback. Also for a verified program, which can come back to another site or to this device.
@@ -59,14 +71,20 @@ Open them in this order: Plane, the portal, the connector.
 | `iss` | `PORTAL` |
 | `aud` | `oiksys-mcp-connect` |
 | `sub` | UUID of the OikSys person, not of Plane |
+| `agents_generation` | UUID: the generation of that person when the portal checked their session. If their access ends before the portal signs, it signs nothing |
 | `request` | The pending request |
 | `jti` | Random UUID |
 | `iat`, `nbf`, `exp` | Whole seconds, `nbf=iat`, 60 s at most, without leeway |
 
+These and no others: one that is missing or left over is refused. The portal and the connector of an installation come from
+the same release. While one of them is still the previous one, nobody can connect an agent and nothing else changes.
+
 ### Areas
 
 `plane`, `anuncios`, `crm`, `tableros` and `mcp`, each `none`, `read` or `write`, plus one box for deleting that only
-counts in areas with `write`. On each call the connector checks the ceiling, the `mcp` permission and the permission of
+counts in areas with `write`. **Only what the company has is offered:** `areas` names them, and one that is not there, or
+deleting where nothing can be written, is refused. In a company without applications that is `mcp` alone, there is
+nothing to choose, and the page says that the agent can only read. On each call the connector checks the ceiling, the `mcp` permission and the permission of
 the app and the client in `oiksys.permisos.v1`; the API that answers checks its own again. If identity, the link or the
 panel is missing, it is denied. A cut in the panel applies at once, without reconnecting.
 

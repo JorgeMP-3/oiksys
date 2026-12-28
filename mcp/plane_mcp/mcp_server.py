@@ -30,11 +30,12 @@ from plane_mcp.models import AgentConnection, AgentAction, ToolAudit, DelegatedR
 from plane_mcp.plane import call_api
 from plane_mcp.presentation import output_dates
 from plane_mcp.config import get_settings
+from plane_mcp import installation
 from plane_mcp.installation import COMPANY
 from plane_mcp.oiksys_identity import IdentityClient
 from plane_mcp.oiksys_permissions import PermissionClient, _uuid, _client_id
 from plane_mcp.oiksys_tool_policies import POLICIES, PROJECT_SCOPED, OPTIONAL_PROJECT, CRM_SERVICE_TOOLS, DYNAMIC_TOOLS
-from plane_mcp import oiksys_listings, anuncios, events, capabilities, delegated_plane, agent_principal, agent_assertion
+from plane_mcp import agent_connections, oiksys_listings, anuncios, events, capabilities, delegated_plane, agent_principal, agent_assertion
 from plane_mcp.action_scope import current_projects, action_projects, clickup_filter
 from plane_mcp.clickup_core.clients import owners
 
@@ -75,6 +76,12 @@ INSTRUCTIONS = (
     "con fields={}, expected_revision y la procedencia original con status=confirmed, sin by/at. "
     "get_offer_legal devuelve solo el texto y estado del backend. Headline y legal son literales de su plantilla; nunca los redactes. No publiques un legal con descuadres sin revisar."
 )
+# For a company without Plane. An agent is told only about what its company has.
+WITHOUT_PLANE = (
+    "{brand} is the way into {company} for its people and their agents. Start with whoami: it says who the person is and "
+    "what they may do. You act for that person and never have more than they have. A refusal is final: do not try "
+    "another identity. If something is not among your tools, say that it is not available here. "
+)
 # MCP annotations describe effects, not authorization; POLICIES independently enforces permissions.
 READ = ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False)
 WRITE = ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False)
@@ -84,11 +91,25 @@ UNDO = ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=
 
 
 def instructions():
-    text = INSTRUCTIONS if get_settings().crm_providers else INSTRUCTIONS.replace(CRM_INSTRUCTIONS, '')
+    if installation.PLANE:
+        text = INSTRUCTIONS if get_settings().crm_providers else INSTRUCTIONS.replace(CRM_INSTRUCTIONS, '')
+    else:
+        text = (WITHOUT_PLANE + (CRM_INSTRUCTIONS if get_settings().crm_providers else '')).strip()
     return text.replace('{brand}', branding.NAME).replace('{company}', COMPANY)
 
 
+def offered(name):
+    """Whether this company has what a tool is about. Without applications, only who the person is."""
+    areas = agent_connections.offered()
+    if name == 'whoami' or areas == agent_connections.ALONE:
+        return name == 'whoami'
+    return ('plane' if name == 'mi_dia' else POLICIES.get(name, ('mcp',))[0]) in areas
+
+
 class TokenVerifier:
+    def __init__(self, bridge=None):
+        self._bridge = bridge
+
     async def verify_token(self, token):
         if agent_principal.token_matches(token):
             if agent_principal.collides(token):
@@ -110,6 +131,12 @@ class TokenVerifier:
         value = await run_in_threadpool(check)
         if value is None or value.resource != tokens.resource_url() or tokens.SCOPE not in value.scope.split():
             return None
+        if value.person_id and agent_connections.by_person():
+            # On every request, without a cache: whoever has lost their access loses it now. If the portal does not
+            # answer, principal() denies each call and the connection stays.
+            identity = self._bridge._identity if self._bridge else None
+            if not identity or await agent_connections.holds(identity, value.person_id, value.connection_id) is False:
+                return None
         subject = value.person_id if get_settings().principal_mode == 'person' and value.person_id else value.user_id
         return AccessToken(token=token, client_id=value.client_id, scopes=value.scope.split(),
                expires_at=value.expires_at, resource=value.resource, subject=subject,
@@ -126,7 +153,8 @@ class CompactMCPServer(MCPServer):
     async def list_resources(self):
         if _service_principal(get_access_token()):
             return []
-        return await super().list_resources()
+        areas = agent_connections.offered()
+        return [resource for resource in await super().list_resources() if apps.AREA.get(str(resource.uri), 'mcp') in areas]
 
     async def list_resource_templates(self):
         if _service_principal(get_access_token()):
@@ -209,6 +237,8 @@ class CompactMCPServer(MCPServer):
         enabled_ads = get_settings().anuncios_tool_set
 
         def visible(name):
+            if not offered(name):
+                return False
             if name in anuncios.READS | anuncios.WRITES and name not in enabled_ads:
                 return False
             # Undo gets its final permission from the record of the action, on each call.
@@ -318,7 +348,7 @@ class CompactMCPServer(MCPServer):
                 result = await self._call_authorized(name, arguments, context)
                 result_status = 'ok'
                 return result
-            if (name == 'get_project_status' or (name in anuncios.READS | anuncios.WRITES and not anuncios.enabled(name))
+            if (name == 'get_project_status' or not offered(name) or (name in anuncios.READS | anuncios.WRITES and not anuncios.enabled(name))
                     or (name in CRM_SERVICE_TOOLS and not get_settings().crm_providers)):
                 result_status = 'denied'
                 raise ToolError('Permission denied')
@@ -439,7 +469,7 @@ class CompactMCPServer(MCPServer):
                 if projects:
                     scope_token = current_projects.set(projects)
             if name == oiksys_listings.PERSONAL:
-                result = await oiksys_listings.personal(self, arguments, call)
+                result = await oiksys_listings.personal(self, arguments, call, person)
             elif name == oiksys_listings.CLIENT_CHANGES:
                 # The tool filters each notice with this snapshot and this registry, both asked for in this call.
                 registry = await bridge.registry_for_listing()
@@ -598,7 +628,7 @@ class PlaneToolServer(CompactMCPServer):
 class PlaneMCP:
     def __init__(self):
         self.server = PlaneToolServer(name=branding.NAME, title=branding.NAME, version='1.0.0',
-                instructions=instructions(), log_level='WARNING', token_verifier=TokenVerifier(),
+                instructions=instructions(), log_level='WARNING', token_verifier=TokenVerifier(self),
                 extensions=[apps.extension()],
                 auth=AuthSettings(issuer_url=tokens.issuer(), resource_server_url=tokens.resource_url(),
                                   required_scopes=[tokens.SCOPE], validate_token_resource=True))
@@ -769,7 +799,13 @@ class PlaneMCP:
         mode = get_settings().principal_mode
         person_id = getattr(call, 'person_id', None)
         if mode == 'person' and person_id:
-            return await self._identity.person(person_id)
+            person = await self._identity.person(person_id)
+            with Session(_engine) as session:
+                connection = session.get(AgentConnection, call.connection_id)
+                if (not person or person.member_type != 'team' or connection is None or connection.revoked_at
+                        or not agent_connections.same_generation(connection, person)):
+                    return None
+            return person
         legacy = await self._identity.resolve(call.user_id) if not call.user_id.startswith('person:') else None
         if mode == 'shadow' and person_id:
             outcome = 'unresolved' if not legacy else 'match' if legacy.user_id == person_id else 'mismatch'
@@ -1023,7 +1059,7 @@ class PlaneMCP:
             return delegated
         value = get_access_token()
         if value is None or not value.subject or not value.claims:
-            raise ToolError('Reconnect your Plane account')
+            raise ToolError('Connect this agent again')
         return AgentCall(user_id=value.claims.get('plane_user_id', value.subject), auth_version=int(value.claims['auth_version']),
                          connection_id=str(value.claims['connection_id']), client_id=value.client_id,
                          person_id=value.claims.get('person_id'))

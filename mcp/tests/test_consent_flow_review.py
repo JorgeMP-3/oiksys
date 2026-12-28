@@ -5,7 +5,7 @@ import pytest,httpx
 from sqlmodel import Session,select
 from test_consent_proof import proof
 from test_consent_flow import flow,post
-from test_connect import connect_fixture
+from test_connect import AGENTS,connect_fixture,portal_says
 from plane_mcp import consent_proof,consent_outbox,revocations,tokens,connect
 from plane_mcp.config import get_settings
 from plane_mcp.db import _engine
@@ -32,8 +32,8 @@ def test_sol81_validate_proof_at_receive_time(proof,monkeypatch,expired):
 def test_sol81_native_crm_reduction_revokes_old_connection(client,flow,monkeypatch,person_mode):
     request,form,person,plane,*_=flow
     monkeypatch.setattr(get_settings(),'principal_mode','person' if person_mode else 'plane')
-    async def profile(_):return SimpleNamespace(plane_user_id=plane,generation='synthetic-generation')
-    monkeypatch.setattr(connect,'person_profile',profile)
+    async def profile(_):return SimpleNamespace(member_type='team',plane_user_id=plane,generation='synthetic-generation',agents_generation=AGENTS)
+    portal_says(monkeypatch,profile)
     assert post(client,request,form).status_code==303
     with Session(_engine) as session:
         delivery=session.get(ConsentDelivery,tokens.digest(request));old=session.get(AgentConnection,delivery.connection_id)

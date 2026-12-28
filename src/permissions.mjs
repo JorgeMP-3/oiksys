@@ -12,6 +12,10 @@ import { CLIENT_MODULES, APPS, ACTIONS, APP_ACTIONS, AGENT_APPS, ACTION_LABELS, 
 export const PERMISSIONS_SCHEMA = "oiksys.permisos.v1";
 export { APPS, ACTIONS, APP_ACTIONS };
 export const actionsFor = id => APP_ACTIONS[id] ?? ACTIONS;
+// What everybody of the team has until somebody takes it away: connecting an agent of their own, to read. It opens no
+// data, because in each application an agent only has what its person has there. A guest is not of the team.
+export const TEAM_DEFAULT = Object.freeze({ mcp: { leer: "*" } });
+const byDefault = (appId, action) => TEAM_DEFAULT[appId]?.[action] !== undefined;
 export const MAX_CLIENTS = 500;
 const AGENT_ID = /^ag_[a-z2-7]{20}$/;
 const app = id => APPS.find(a => a.id === id);
@@ -58,10 +62,13 @@ export class PermissionsStore {
   // Rows that are no longer valid (a role, app or action that left the catalogue, a badly formed scope) do not count:
   // they deny.
   async templates(handle = this.db, role = null) {
-    const out = {}, rows = await handle.query(`SELECT role, app, action, clients FROM permisos_rol${role ? " WHERE role=$1" : ""}`, role ? [role] : []);
+    const out = Object.fromEntries(this.editable.filter(r => !role || r.id === role).map(r => [r.id, structuredClone(TEAM_DEFAULT)]));
+    const rows = await handle.query(`SELECT role, app, action, clients FROM permisos_rol${role ? " WHERE role=$1" : ""}`, role ? [role] : []);
     for (const row of rows) {
       const value = stored(row.app, row.clients);
-      if (value !== undefined && actionsFor(row.app).includes(row.action) && this.editable.some(r => r.id === row.role)) put(out, row.role, row.app, row.action, value);
+      if (!actionsFor(row.app).includes(row.action) || !this.editable.some(r => r.id === row.role)) continue;
+      // One that cannot be read denies: it does not leave the default standing.
+      if (value !== undefined || byDefault(row.app, row.action)) put(out, row.role, row.app, row.action, value ?? []);
     }
     return out;
   }
@@ -100,7 +107,7 @@ export class PermissionsStore {
       await tx.query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY");
       const body = { schema_version: PERMISSIONS_SCHEMA, version: await this.version(tx), apps: this.apps, actions: ACTIONS, app_actions: APP_ACTIONS,
         agent_apps: AGENT_APPS, action_labels: ACTION_LABELS,
-        roles: this.editable, templates: await this.templates(tx), ...await this.exceptionRows(tx).then(({ tree, invalid }) => ({ exceptions: tree, invalid })) };
+        roles: this.editable, team_default: TEAM_DEFAULT, templates: await this.templates(tx), ...await this.exceptionRows(tx).then(({ tree, invalid }) => ({ exceptions: tree, invalid })) };
       body.agents = await tx.query("SELECT agent_id, name, state FROM agent_subjects WHERE state <> 'deleted' ORDER BY name, agent_id");
       body.agent_grants = await this.agentGrants(tx);
       if (publishedNow) {
@@ -163,7 +170,8 @@ export class PermissionsStore {
       const subject = c.kind === "rol" ? c.role : c.user_id.toLowerCase(), key = [c.kind, subject, c.app, c.action].join("\u0000");
       if (seen.has(key)) return invalid;
       seen.add(key);
-      clean.push({ kind: c.kind, subject, app: c.app, action: c.action, clients: value });
+      // For a role, null is nothing: what it has by default is taken away with a row, not by deleting it.
+      clean.push({ kind: c.kind, subject, app: c.app, action: c.action, clients: value === null && c.kind === "rol" && byDefault(c.app, c.action) ? [] : value });
     }
     return this.db.tx(async tx => {
       // The same lock as settings, roles and access: who administers does not change in the middle of this write.
@@ -399,7 +407,7 @@ export class PermissionsStore {
     // A removal in the own login closes their permissions too, even if a module still has an assertion of theirs.
     if ((await handle.query("SELECT 1 FROM oiksys_users WHERE (id=$1 OR plane_user_id=$1) AND status='disabled'", [id])).length) return null;
     const { role } = await this.roles.effective({ id, is_guest: false }, handle);
-    const template = role ? (await this.templates(handle, role))[role] ?? {} : {}, own = (await this.exceptions(handle, id))[id] ?? {};
+    const template = role ? (await this.templates(handle, role))[role] ?? {} : TEAM_DEFAULT, own = (await this.exceptions(handle, id))[id] ?? {};
     const permissions = {}, sources = {};
     for (const { id: appId } of APPS) for (const action of actionsFor(appId)) {
       if (INSTALLED.has(appId) && !INSTALLED.get(appId).roles.includes(role)) continue;
@@ -513,8 +521,8 @@ export function parseServices(text, report = console.error) {
   for (const [name, value] of Object.entries(raw)) {
     const apps = value?.apps, scopes = value?.scopes ?? [], directory = value?.directorio, jev = value?.jev, agentSubjects = value?.agent_subjects;
     if (!/^[a-z][a-z0-9-]{0,31}$/.test(name) || !/^[0-9a-f]{64}$/.test(value?.token_sha256 ?? "") || hashes.has(value.token_sha256)
-      || !Array.isArray(scopes) || new Set(scopes).size !== scopes.length || scopes.some(s => !["identidad:resolve", "identidad:person", "mcp-connect-consent"].includes(s))
-      || scopes.includes("mcp-connect-consent") && name !== "mcp"
+      || !Array.isArray(scopes) || new Set(scopes).size !== scopes.length || scopes.some(s => !["identidad:resolve", "identidad:person", "mcp-connect-consent", "context:read"].includes(s))
+      || ["mcp-connect-consent", "context:read"].some(s => scopes.includes(s)) && name !== "mcp"
       || ![undefined, "write"].includes(agentSubjects) || agentSubjects === "write" && name !== "agente"
       || ![undefined, "read"].includes(directory) || ![undefined, "productor"].includes(jev)
       || !Array.isArray(apps) || (!apps.length && !scopes.length && jev === undefined && agentSubjects === undefined) || new Set(apps).size !== apps.length
