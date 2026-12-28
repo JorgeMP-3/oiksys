@@ -6,7 +6,9 @@ import { repeat } from "./lib/directives/repeat.js";
 import { keyed } from "./lib/directives/keyed.js";
 import T from "./es-work.js";
 import { count, delta, money } from "../../inicio-anuncios.js";
-import { aloneOf, CLIENT_PERIODS, FILTER_MAX } from "./clients-model.js";
+import { aloneOf, CLIENT_PERIODS, FILTER_MAX, ofAnyClient } from "./clients-model.js";
+import { contextView } from "./clients-context-view.js";
+import K from "./es-context.js";
 import { asking } from "./admins-model.js";
 import { addressOf, pageOf } from "./home-model.js";
 import PAGES from "./pages.js";
@@ -74,10 +76,10 @@ const formProblem = (problem) => (problem.kind === "repeated" ? t.form[problem.a
 
 /**
  * @param {Element} place
- * @param {{ clients: object, blocks: object[], data: object, costs: Function, manages: boolean, connect?: () => Promise<string | null>, administrators?: () => Promise<string | null> }} o
+ * @param {{ clients: object, context: ReturnType<typeof import("./clients-context.js").createContext>, blocks: object[], data: object, costs: Function, manages: boolean, connect?: () => Promise<string | null>, administrators?: () => Promise<string | null> }} o
  *   connect: where this person connects their account with Plane, or null when only who administers can. administrators: their names, in words
  */
-export function mountClients(place, { clients, blocks, data, costs, manages, connect = async () => null, administrators = async () => null }) {
+export function mountClients(place, { clients, context, blocks, data, costs, manages, connect = async () => null, administrators = async () => null }) {
   // What is only of this screen: whether the blocks of the open client are out, and the question that is open.
   const ui = { whole: false, filter: false, connect: undefined, all: new Set() }, seen = { open: null, focus: null, problem: null, waits: "" }, at = heights(), left = settling(place, ".is-own");
   let question = null;
@@ -85,6 +87,9 @@ export function mountClients(place, { clients, blocks, data, costs, manages, con
 
   // Whom to ask for access. Without their names, «quien administra»; whoever administers too asks somebody else.
   const named = asking({ names: administrators, anyone: manages ? t.another : t.anyone, tell: () => draw() });
+
+  const known = contextView({ context, timeZone: data.time_zone, textsOf: (id) => clients.said(id, "context")?.texts ?? [], nameOf: (id) => clients.state().list.clients.find((one) => one.id === id)?.name ?? "",
+    denied: () => named(data.can?.includes("own_permissions") ? K.denied.own : K.denied.other), permissions: pageOf(data, "permissions") });
 
   /** Two clients with the same name are told apart wherever their name is. */
   const refOf = (id) => { const ref = clients.refOf(id); return ref ? html`<small class="ok-ref">${T.home.which.ref(ref)}</small>` : nothing; };
@@ -167,7 +172,7 @@ export function mountClients(place, { clients, blocks, data, costs, manages, con
 
   // ── The open client ───────────────────────────────────────────────────────
   /** Whether a block can say anything of this client: some need it to be in Plane. */
-  const fits = ({ id }, one) => (!one.directoryOnly || id.startsWith("app:")) && (one.plane || !["studio", "plan", "webs"].includes(id));
+  const fits = ({ id }, one) => (!one.directoryOnly || ofAnyClient(id)) && (one.plane || !["studio", "plan", "webs"].includes(id));
   const kindOf = ({ id }) => clients.answer(id)?.kind ?? "loading";
   /** Whether a block, or a part of it, could not be read. */
   const failed = (block) => { const answer = clients.answer(block.id); return answer?.kind === "down" || (block.id === "studio" && answer?.kind === "ready" && !(answer.review && answer.pending)); };
@@ -224,7 +229,8 @@ export function mountClients(place, { clients, blocks, data, costs, manages, con
     const href = block.href && (app ? `${block.href}?client=${encodeURIComponent(one.id)}` : ["ads", "crm"].includes(id) ? `${block.href}?cliente=${encodeURIComponent(one.id)}` : PROJECT_IN[id] && one.plane ? `${block.href}?${PROJECT_IN[id]}=${encodeURIComponent(one.plane)}` : block.href), part = id === "attention", name = part ? t.attention.name : id === "plan" && answer?.month ? t.plan.name(answer.month) : block.label;
     const said = () => kind === "loading" ? html`<div class="ok-block-wait" aria-hidden="true"><i></i><i></i></div>`
       : kind === "big" ? quiet(t.plan.big)
-      : kind === "down" ? problemLine(t.blockDown(block.label), html`<button type="button" @click=${() => clients.retry(id)}>${T.retry}</button>`)
+      : kind === "down" ? problemLine(id === "context" ? K.down : t.blockDown(block.label), html`<button type="button" @click=${() => clients.retry(id)}>${T.retry}</button>`)
+      : id === "context" ? known.block(answer, one.id)
       : app ? html`<dl class="ok-about">${answer.items.map((item) => html`<div><dt>${item.label}</dt><dd>${item.text}</dd></div>`)}</dl>`
       : kind === "why" ? quiet(t.crm.why[answer.status]) : kind === "empty" ? quiet(t[id].empty)
       : BLOCKS[id](answer, { retry: () => clients.retry(id), href: block.href, costs: (own) => costs(own, clients.answer("ads")) });
@@ -236,7 +242,7 @@ export function mountClients(place, { clients, blocks, data, costs, manages, con
   function page(one) {
     const state = clients.state(), close = () => clients.open(null);
     const link = location.origin + location.pathname + clients.link(one.id), copy = (what, did) => navigator.clipboard.writeText(what).then(() => clients.tell(did, one.name), () => clients.tell(did === "link" ? "notCopied" : "notCopiedReference", what));
-    return html`<article class="ok-panel is-client" aria-labelledby="ok-client-title" @keydown=${(event) => { if (event.key === "Escape" && !event.defaultPrevented && !/^(INPUT|SELECT)$/.test(event.target.tagName)) close(); }}>
+    return html`<article class="ok-panel is-client" aria-labelledby="ok-client-title" @keydown=${(event) => { if (event.key === "Escape" && !event.defaultPrevented && !/^(INPUT|SELECT|TEXTAREA)$/.test(event.target.tagName)) close(); }}>
       <header class="ok-client-top">
         <h2 class="ok-panel-title" id="ok-client-title" tabindex="-1">${one.name}${refOf(one.id)}</h2>
         ${menu({ title: T.more, items: [...(manages ? ["rename", "archive"] : []).map((id) => ({ id, label: t[id], run: () => clients.ask(id) })), { id: "link", label: t.link_, run: () => copy(link, "link") }, { id: "reference", label: t.reference, hint: one.id, run: () => copy(one.id, "reference") }], trigger: { label: T.more, icon: "dots", only: true, variant: "quiet" } })}
@@ -284,7 +290,7 @@ export function mountClients(place, { clients, blocks, data, costs, manages, con
     render(html`<div class="ok-split is-clients" ?data-side=${side}>
       ${list()}
       ${keyed(open, !side ? nothing : one ? page(one) : html`<article class="ok-panel">${empty(t.unknown, button({ label: t.list, click: () => clients.open(null) }))}</article>`)}
-      ${doneLine({ done, name: done && t.did[done.action], problem: done?.problem?.kind === "unseen" ? lacking(1) : undefined, undo: done?.undo && clients.undo, dismiss: clients.dismiss })}
+      ${doneLine({ done, name: done && (t.did[done.action] ?? K.did[done.action]), problem: done?.problem?.kind === "unseen" ? lacking(1) : undefined, undo: done?.undo && clients.undo, dismiss: clients.dismiss })}
     </div>`, place);
     // What waits changes with each source that answers: nothing comes up under the finger.
     const waits = open ? clients.workOf(open).map(({ key }) => key).join(" ") : "";
@@ -295,8 +301,12 @@ export function mountClients(place, { clients, blocks, data, costs, manages, con
     if (focus !== seen.focus && focus && !chosen.id) focusRow(focus.key, opened);
     Object.assign(seen, { open, focus, waits });
     askWhatIsAsked(one);
+    // Whoever goes back, or to another client, leaves the form: what is written in it waits in its block.
+    if (context.form() && context.form().client !== chosen.id) context.close();
+    known.follow();
   });
   clients.subscribe(draw);
+  context.subscribe(draw);
   if (unlinked) connect().then((href) => { ui.connect = href; draw(); }, () => {});
   enter(place);
   onNarrow(draw);
