@@ -45,7 +45,7 @@ for (const { name, launch, context, wide } of browsers()) {
         delete body.capabilities.agents;
         await route.fulfill({ response: answer, json: body });
       });
-      await page.goto(origin + "/equipo/"); await page.reload();
+      await page.goto(origin + "/equipo/");
       await page.getByRole("tab", { name: "Permisos" }).waitFor();
       assert.equal(await page.getByRole("tab", { name: /Agentes/ }).count(), 0);
     });
