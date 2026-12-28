@@ -268,6 +268,8 @@ const options = { signIn: false, person: ANA, roles: accounts };
 const PEOPLE = { ana: ANA, dueno: OWNER, invitado: GUEST };
 
 let transport, work, webs, kept = null;
+// Where what is kept from one start to the next is read and written.
+const KEPT = /^\/api\/(admin\/client-registry|bff\/v1\/clients)(\/|$)/;
 function configure(page) {
   if (searchMode === "no") page.search = false;
   const { data } = page;
@@ -476,8 +478,8 @@ async function answer(req, res) {
     return res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(body));
   }
   const { upstream, headers } = await transport.forward(req, f.base);
-  // Before the page is told that it is kept.
-  if (kept && req.method !== "GET" && upstream.ok) await kept.save();
+  // What the next start would not have is not told to anybody: neither that it is done, nor by reading it again.
+  if (kept && KEPT.test(url.pathname)) await kept.save();
   if (await webs.after(req, res, url, upstream, headers)) return;
   // This address, as the browser wrote it: the proxy in front, if there is one, says whether it came by https.
   const mine = text => withOwnAddresses(webs.page(text, demoOrigin(req)), demoOrigin(req));

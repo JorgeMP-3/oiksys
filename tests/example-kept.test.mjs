@@ -1,14 +1,16 @@
 // What people write in the example company is there after another start (deploy/example/kept.mjs).
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rmdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import test from "node:test";
 import { keepWritten } from "../deploy/example/kept.mjs";
+import { startExample } from "../deploy/example/server.mjs";
 import { ClientRegistry, newClientId } from "../src/clients.mjs";
 import { ContextStore } from "../src/context.mjs";
 import { testDb } from "../test-support/pg.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
+import { OWNER } from "../test-support/tools.mjs";
 
 const LUIS = "00000000-0000-4000-8000-000000000001", BAKERY = newClientId(Buffer.alloc(16, 1));
 /** A start: the clients the example always has, whoever asks may everything, and what the last one left. */
@@ -45,5 +47,41 @@ test("a file that cannot be read stops the start and stays as it is", async (t) 
     await writeFile(file, text);
     await assert.rejects(start(t, folder));
     assert.equal(await readFile(file, "utf8"), text);
+  }
+});
+
+test("two starts on one folder: the second to save writes nothing over what the first has left", async (t) => {
+  const folder = await tempDir(t, "kept-"), [one, two] = [await start(t, folder), await start(t, folder)], add = (from, name) => from.registry.create(LUIS, { name }, async () => true);
+  await add(one, "La oficina");
+  await one.kept.save();
+  const file = await readFile(join(folder, "written.json"), "utf8");
+  await two.kept.save();
+  await add(two, "Otra");
+  await assert.rejects(two.kept.save(), /written by another start/);
+  assert.equal(await readFile(join(folder, "written.json"), "utf8"), file);
+});
+
+test("while the disk takes nothing, nobody is told that a text is written, confirmed or deleted, nor reads it as such", async (t) => {
+  t.mock.method(console, "error", () => {});
+  const dataDir = await tempDir(t, "kept-"), part = join(dataDir, "written.json.part"), demo = await startExample({ port: 0, signIn: true, person: OWNER, dataDir, samples: false }), jar = new Map();
+  t.after(demo.close);
+  const ask = async (path, method = "GET", body, headers = {}) => {
+    const answer = await fetch(demo.address + path, { method, redirect: "manual", body: body && JSON.stringify(body), headers: { origin: demo.address, "content-type": "application/json", cookie: [...jar].map((one) => one.join("=")).join("; "), ...headers } });
+    for (const one of answer.headers.getSetCookie()) { const [pair] = one.split(";"), at = pair.indexOf("="); jar.set(pair.slice(0, at), pair.slice(at + 1)); }
+    return { status: answer.status, body: await answer.json().catch(() => null) };
+  };
+  await ask("/next/?rol=admin");
+  const token = { "x-csrf-token": (await ask("/auth/session")).body.csrf_token }, [{ id: client }] = (await ask("/api/bff/v1/my-clients")).body.clients;
+  const all = `/api/bff/v1/clients/${client}/context`, one = `${all}/${randomUUID()}`, does = async (...what) => (await ask(...what, token)).status, texts = async () => (await ask(all)).body?.texts?.map((text) => [text.text, Boolean(text.confirmed)]) ?? null;
+  // Each one fails and cannot be read; once the disk takes it, the same thing asked again is done, and it is read.
+  for (const [what, again, now] of [
+    [[one, "PUT", { version: 0, title: "Cómo paga", text: "A 30 días." }], 200, [["A 30 días.", false]]],
+    [[one + "/confirm", "POST", { version: 1 }], 200, [["A 30 días.", true]]],
+    [[one, "DELETE", { version: 1 }], 404, []],
+  ]) {
+    await mkdir(part);
+    assert.deepEqual([await does(...what), await does(...what), await texts()], [500, 500, null], what[1]);
+    await rmdir(part);
+    assert.deepEqual([await does(...what), await texts()], [again, now], what[1]);
   }
 });
