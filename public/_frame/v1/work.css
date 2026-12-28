@@ -404,7 +404,7 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
   .ok-row { grid-template-columns: 1.125rem minmax(0, 1fr); row-gap: 0.5rem; }
   .ok-row-do { grid-column: 2; justify-self: start; }
   .is-low .ok-row-main b { -webkit-line-clamp: none; }
-  .ok-work .is-low .ok-row-context { display: block; }
+  .ok-work .is-low .ok-row-context { --ok-sep: "\00a0·"; display: block; }
   .ok-work .is-low .ok-row-context > span { white-space: normal; overflow-wrap: anywhere; }
 }
 /* With room, a row is one line: what it is, whose it is, when and what to do. */

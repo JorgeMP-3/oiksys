@@ -315,11 +315,11 @@ for (const { name, wide, launch, context } of browsers()) {
           const range = document.createRange(), own = node.getBoundingClientRect();
           range.selectNodeContents(node);
           const text = range.getBoundingClientRect();
-          return { what: node.textContent.trim() || "×", left: Math.max(text.left, own.left), right: Math.min(text.right, own.right), top: Math.max(text.top, own.top), bottom: Math.min(text.bottom, own.bottom) };
+          return { what: node.textContent.trim() || "×", cut: node.scrollWidth > node.clientWidth + 1 || node.scrollHeight > node.clientHeight + 1, left: Math.max(text.left, own.left), right: Math.min(text.right, own.right), top: Math.max(text.top, own.top), bottom: Math.min(text.bottom, own.bottom) };
         });
         return written.flatMap((one, i) => [
           ...(one.left < box.left || one.right > Math.min(box.right, document.documentElement.clientWidth) || one.top < box.top || one.bottom > box.bottom ? [`${where}: «${one.what}» goes out`] : []),
-          ...(one.what.startsWith("Panadería") && one.right - one.left < 60 ? [`${where}: of the name, only ${one.right - one.left} px`] : []),
+          ...(one.what.startsWith("Panadería") && (one.cut || one.right - one.left < 40) ? [`${where}: the name is not whole, or has a few letters in each line: ${one.right - one.left} px`] : []),
           ...written.slice(i + 1).filter((two) => one.left < two.right && two.left < one.right && one.top < two.bottom && two.top < one.bottom).map((two) => `${where}: «${one.what}» over «${two.what}»`),
         ]);
       }, where);
@@ -543,7 +543,7 @@ for (const { name, wide, launch, context } of browsers()) {
       await more.waitFor();
       await more.getByRole("menuitem", { name: "Copiar enlace", includeHidden: true }).evaluate((item) => item.append(Object.assign(document.createElement("small"), { textContent: "lo puede abrir cualquiera que lo tenga" })));
       await more.getByRole("button", { name: "Más acciones" }).click();
-      const hint = more.locator("small");
+      const hint = more.locator("small", { hasText: "lo puede abrir" });
       await hint.waitFor();
       assert.ok(await hint.evaluate((one) => one.scrollWidth <= one.clientWidth), "it is not cut");
       const { x, width } = await more.locator("[data-popover]").boundingBox();
