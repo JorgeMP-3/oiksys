@@ -315,15 +315,15 @@ for (const { name, wide, launch, context } of browsers()) {
           const range = document.createRange(), own = node.getBoundingClientRect();
           range.selectNodeContents(node);
           const text = range.getBoundingClientRect();
-          return { what: node.textContent.trim() || "×", left: Math.max(text.left, own.left), right: Math.min(text.right, own.right), top: Math.max(text.top, own.top), bottom: Math.min(text.bottom, own.bottom) };
+          return { what: node.textContent.trim() || "×", cut: node.scrollWidth > node.clientWidth + 1 || node.scrollHeight > node.clientHeight + 1, left: Math.max(text.left, own.left), right: Math.min(text.right, own.right), top: Math.max(text.top, own.top), bottom: Math.min(text.bottom, own.bottom) };
         });
         return written.flatMap((one, i) => [
           ...(one.left < box.left || one.right > Math.min(box.right, document.documentElement.clientWidth) || one.top < box.top || one.bottom > box.bottom ? [`${where}: «${one.what}» goes out`] : []),
-          ...(one.what.startsWith("Panadería") && one.right - one.left < 60 ? [`${where}: of the name, only ${one.right - one.left} px`] : []),
+          ...(one.what.startsWith("Panadería") && (one.cut || one.right - one.left < 40) ? [`${where}: the name is not whole, or has a few letters in each line: ${one.right - one.left} px`] : []),
           ...written.slice(i + 1).filter((two) => one.left < two.right && two.left < one.right && one.top < two.bottom && two.top < one.bottom).map((two) => `${where}: «${one.what}» over «${two.what}»`),
         ]);
       }, where);
-      for (const [width, height] of wide ? [[1440, 900], [1280, 860]] : [[390, 844], [320, 568]]) for (const letters of ["100%", "200%"]) {
+      for (const [width, height] of wide ? [[1440, 900], [1280, 860]] : [[390, 844], [320, 568]]) for (const letters of ["100%", ...(wide ? [] : ["130%"]), "200%"]) {
         const where = `${width} px, ${letters}`;
         saved = false;
         await page.setViewportSize({ width, height });
@@ -537,6 +537,46 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.locator('[data-block="mine"]').getByText(/No tienes nada pendiente de este cliente\.|Puede haber más de este cliente\.|^Tarea$/).first().waitFor();
     });
 
+    if (wide) open("what a menu says beside an action is read whole, though its button is at the end of the page", "/next/clientes/", async ({ page }) => {
+      await client(page, "Hotel Cala Surna").getByRole("link").click();
+      const more = page.locator(".ok-client-top .dropdown-menu");
+      await more.waitFor();
+      await more.getByRole("menuitem", { name: "Copiar enlace", includeHidden: true }).evaluate((item) => item.append(Object.assign(document.createElement("small"), { textContent: "lo puede abrir cualquiera que lo tenga" })));
+      await more.getByRole("button", { name: "Más acciones" }).click();
+      const hint = more.locator("small", { hasText: "lo puede abrir" });
+      await hint.waitFor();
+      assert.ok(await hint.evaluate((one) => one.scrollWidth <= one.clientWidth), "it is not cut");
+      const { x, width } = await more.locator("[data-popover]").boundingBox();
+      assert.ok(x >= 0 && x + width <= page.viewportSize().width, `${x} and ${width}`);
+    });
+
+    open("two clients with the same name are told apart in the list and on their page", "/next/clientes/", async ({ page }) => {
+      await page.route("**/api/bff/v1/my-clients", async (route) => { const answer = await route.fetch(), body = await answer.json(); await route.fulfill({ response: answer, json: { ...body, clients: body.clients.map((one) => (one.name === "Óptica Nortelia" ? { ...one, name: "Hotel Cala Surna" } : one)) } }); });
+      await page.reload();
+      const same = client(page, "Hotel Cala Surna"), refs = same.locator(".ok-ref");
+      await refs.first().waitFor();
+      const said = await refs.allInnerTexts();
+      assert.equal(await page.locator(".ok-ref").count(), 2, "the others have a name of their own");
+      assert.notEqual(said[0], said[1]);
+      const href = await same.nth(1).getByRole("link").getAttribute("href");
+      await same.nth(1).getByRole("link").click();
+      assert.equal((await page.locator("#ok-client-title .ok-ref").innerText()).trim(), said[1].trim());
+      assert.ok(new URL(href, page.url()).searchParams.get("cliente").endsWith(said[1].trim().split(" ").at(-1)), "it is the end of the reference that can be copied");
+    });
+
+    open("while something that waits is still being read, the list says that a line may be missing", "/next/clientes/", async ({ page }) => {
+      let arrive; const held = new Promise((done) => { arrive = done; }), note = page.getByText("Leyendo el resto… Puede faltar algo junto a cada nombre."), top = async () => (await page.locator(".ok-client").first().boundingBox()).y;
+      await page.route("**/api/sections/plan", async (route) => { await held; await route.continue(); });
+      await page.reload();
+      await note.waitFor();
+      const { y, height } = await note.boundingBox(), before = await top();
+      assert.ok(y >= 0 && y + height <= page.viewportSize().height, "it is in sight");
+      arrive();
+      await note.waitFor({ state: "detached" });
+      assert.ok(Math.abs(await top() - before) <= 1, "the names do not move when it goes");
+      await page.locator(".ok-client .is-work").first().waitFor();
+    });
+
     open("the index of a client leads to each part, with its name in sight under what stays above", "/next/clientes/", async ({ page }) => {
       await client(page, "Hotel Cala Surna").getByRole("link").click();
       const index = page.getByRole("navigation", { name: "Ir a una parte" });
@@ -567,19 +607,28 @@ for (const { name, wide, launch, context } of browsers()) {
     open("whoever can connect their account with Plane does it from here, and comes back", "/next/clientes/", async ({ page }) => {
       const list = page.url().split("?")[0], link = page.getByRole("link", { name: "Conectar con Plane" }), to = "/auth/plane/connect?next=%2Fnext%2Fclientes%2F";
       try {
+        const lacks = page.getByText("Sin tu cuenta de Plane no sale lo que te toca allí, y puede faltar algún cliente."), panel = page.locator(".ok-panel");
+        // Nobody asks Plane, so nothing has failed: what is there is missing all the same, and it is not said that nothing waits.
+        const missing = async () => {
+          await panel.locator('[data-block="mine"]').getByText("Tu cuenta no está conectada con Plane: faltan tus tareas y lo demás que haya allí de este cliente.").waitFor();
+          await page.waitForLoadState("networkidle");
+          assert.deepEqual([await panel.getByText("No tienes nada pendiente de este cliente.").count(), await panel.getByText(/conectada con Plane/).count()], [0, 1]);
+        };
         await page.goto(list + "?vinculo=falta&clientes=sin-plane");
-        await page.getByText("Sin tu cuenta de Plane puede faltar algún cliente.").waitFor();
+        await lacks.waitFor();
         assert.equal(await link.getAttribute("href"), to);
         await client(page, "Hotel Cala Surna").getByRole("link").click();
-        assert.equal(await page.locator(".ok-panel").getByRole("link", { name: "Conectar con Plane" }).getAttribute("href"), to);
+        await missing();
+        assert.equal(await panel.getByRole("link", { name: "Conectar con Plane" }).getAttribute("href"), to);
         await page.goto(list + "?vinculo=falta-admin");
-        await page.getByText("Sin tu cuenta de Plane puede faltar algún cliente.").waitFor();
+        await lacks.waitFor();
         await client(page, "Hotel Cala Surna").getByRole("link").click();
-        await page.locator(".ok-panel").getByText("Pídeselo a quien administra.").waitFor();
+        await missing();
+        await panel.getByText("Pídeselo a quien administra.").waitFor();
         assert.equal(await link.count(), 0);
         // With none in sight, that it is for lack of a permission is not known: they may be of one of them in Plane.
         await page.goto(list + "?vinculo=falta&clientes=vacio");
-        await page.getByText("Sin tu cuenta de Plane puede faltar algún cliente.").waitFor();
+        await lacks.waitFor();
         assert.equal(await link.getAttribute("href"), to);
         await page.locator(".ok-none").getByText("Sin Plane, hace falta permiso para verlos.").waitFor();
         assert.equal(await page.getByText("No tienes permiso").count(), 0);

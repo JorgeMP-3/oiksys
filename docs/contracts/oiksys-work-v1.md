@@ -112,6 +112,13 @@ again.** Nothing it sends is taken for HTML, nor for a link.
   something else, such as a `due` that is not a day or a `client` without `id` and `name`, is not believed by halves: Inicio says that
   the application could not be read. A text that is too long is cut with «…»: 200 characters in
   `title` and in the name, 120 in `context` and 2,000 in `text`.
+- **An answer that is not whole says so.** Beside `items` it may carry `"incomplete": true`: the rows that come are good, and others of
+  this person may be missing, because the application could not read everything or because this person has to do something first. Without
+  it, or with `false`, the answer is whole; with anything else it is not believed. The pages treat it as any source that was read by halves,
+  with the name that the application has in the menu. The rows stay. Inicio says over the list «Puede faltar algo de Tareas», also with one client
+  chosen and when the answer comes late. The page of a client says «Falta por leer: Tareas» on its first line and not that nothing is
+  pending, and the list of Clientes says it over the names. «Reintentar» asks the application again. Why it is so, and where it is
+  solved, is said by the application, in a row of its own if it wants one.
 - **The name of the client** may be missing. An application of the [standalone server](oiksys-modulo-v1.md#package-for-the-standalone-server)
   only learns identifiers. Inicio then writes it, also first in the line under the title, from the clients
   [this person sees](oiksys-bff-my-clients-v1.md). Of any other, or while that list cannot be read, the row is there without a name.
@@ -230,33 +237,54 @@ offered to add the first one **only when the registry has no active client**. Wh
 cannot be read, it says that their clients could not be read. Where something else sends rows, the list of Inicio comes first, and
 this is said only with nothing in it.
 
+**«Lo primero» goes on top:** what is past its day, the oldest first, and then what somebody marked as urgent, whatever its day is.
+After it, «Hoy», «Esta semana», «Más adelante» and «Sin fecha». A row that is late says «Con retraso», in words and not only in red.
+
+**The list can be only of one client**, once every source has answered, when it has more than six things of two clients or more.
+What is also of other clients goes apart, «Con otros clientes». The number of «Te toca» is then of what is seen. A client is its
+identifier: two with the same name are two, and each says the end of its reference («ref. 2081»), here, in the list of Clientes and
+on its page. What a source sends with only that name is of neither, and says that nobody knows of which. With nothing left of that client,
+the whole list comes back. While a source has not answered, the same place says «Leyendo el resto…».
+
+**On a phone a row is its title and one line**, and the whole row opens. Only what is done there, «Visto», has a button.
+
+**A page left open is read again** two minutes after the last time, while it is in sight: what somebody else has done or undone does not stay.
+
 ### The plan, and what is not whole
 
 - **Every item of the plan is a row.** Those of `hoy` are tasks. Those of `paid` and `recepcion` say «Ofertas» and «Recepción», and
   open in Plane. One that `signals` or `reception` also has, with the same link, is said once, there. One without a title says
   «Revisa en Plane».
-- **What cannot wait says so, and what is not only theirs.** With `urgent: true`, «Urgente» over the client, but not in «Con
-  retraso», which already says why. With `scope: "shared"`, «Del equipo» behind the client; any other `scope` says nothing,
+- **What cannot wait says so, and what is not only theirs.** With `urgent: true`, «Urgente» before the client, but not
+  beside «Con retraso», which already says why. With `scope: "shared"`, «Del equipo» behind the client; any other `scope` says nothing,
   because the list is of this person. Both go with the row also when `signals` or `reception` says it.
 - **A date may have its hour.** `date` is a day or an instant. The instant is read in `timezone`, and what is late is counted
   from `day`: the zone and the day of the plan, not of the browser. In `recepcion` it is when it arrived, and nothing is late.
 - **A list comes alone or as `{ items }`,** in `signals` and in `pieces`. One with `state: "unavailable"`, or that is not there,
   could not be read.
 - **What could not be read has its name above the list, with «Reintentar»:** a whole source, a list of `signals` or an area of the
-  plan in `unavailable`. In `partial`, «Solo se ha podido leer una parte de…». An answer in `state: "partial"` that does not say of
+  plan in `unavailable`. In `partial`, «Solo se ha podido leer una parte de…»; of an [application](#installed-applications) that says
+  it of itself, «Puede faltar algo de…». An answer in `state: "partial"` that does not say of
   what is of the tasks. What Plane has off or this person may not see (`reason`: `flag_disabled`, `forbidden` or `not_found`) says
   nothing, as a 403 or a 404 of the whole source, and neither does `jev`, which Plane retired.
 - **What has more than this page says so.** With `more` in the plan or `next_cursor` in the offers or in the pieces, a line above the
   list and the way there. With `next_cursor` in the adverts or in what is ready, the row says «Al menos N». When the older
   conversations do not come, the ones that were there stay, with «Reintentar».
 - **While something is missing nothing is said to be finished:** neither «No tienes nada pendiente» nor «No queda nada», and a
-  link to a row that is not here does not say that it was solved.
+  link to a row that is not here does not say that it was solved. **An account without its link with Plane** (`connect_plane` in
+  `notes`) is one of those cases: nothing asks Plane and nothing fails, and its things are missing all the same. Inicio says it
+  in its line, with an empty list also in «Avisos».
 - **«Aprobar» is not offered again after `author_cannot_approve`.** The piece says why, also when it is read again.
+- **A yes to «¿Aprobar…?» never ends in silence.** When the page has lost the piece since it asked, because it could not be read
+  on coming back, it reads it again before anything is sent. While it cannot, the question stays, says that nothing has been approved
+  and lets them try again. What is sent is the approval they saw. A piece that is not there any more is said at the foot of the page,
+  where what has just been done is said: in sight, however far the list is. The same goes for what closes by itself while it is read.
 - **A piece has the name of its execution** (`approval.execution_id`) in the address of Inicio, also when it can only be opened. The
   page of a client leads to it there when it is in what Inicio reads, and to Plane when it is not: in another page of the
   list, or not for this person.
 - **A source that answers late moves nothing.** The rows it brings wait behind a line, «Hay 3 pendientes más», with «Ver». When some
-  of them are late the line says how many: «Hay 3 pendientes más, 1 con retraso».
+  of them are late or urgent the line says how many, in red the late ones: «Hay 3 pendientes más, 1 con retraso y 1 urgente». While nobody has touched the page, what
+  cannot wait does not stay behind that line: it goes to its place by itself, with the rest of what came with it.
 - `/next/#por-clasificar`, an address of the previous home, puts the focus on the first conversation without a client.
 
 ## 3. What a button asks for
@@ -299,6 +327,7 @@ same field. With `synthetic`, the list and the block say «Datos de ejemplo». W
 **The list says what Inicio says.** Each client carries the first thing Inicio has for this person about it, of any source, in
 the order of Inicio, and how many more there are: what is theirs to do and, last, what has arrived. A client with nothing says nothing.
 A source that fails, whole or in part, is said once above the list, with «Reintentar»; one that has more than what is here, with a link to Inicio.
+While one has not answered, a line at the foot says that something may be missing beside a name; it moves none of them.
 Both pages read through `home-reads.js`, so a new source is in the two. Clientes asks for it two sources at a time, so that the
 next page does not wait for them, also with a client open, because its page begins with it. The figures of the list are not
 asked for then: the list has only the names. What it said is still there when the client is closed, while it is read again. After
@@ -313,9 +342,10 @@ After it come what the company knows of the client (the block `context`, when th
 «Leyendo el resto…» while something has not answered, and «Falta por leer: tus tareas y CRM», with one «Reintentar» for all of it,
 when something could not be read, whole or in part. The index marks those parts too, and each block says it in its place. That line
 has the same height with it and without it: what is under it does not move. «No tienes nada pendiente de este cliente» is only said
-when every source has answered whole and none has more.
-**What the list leaves out is said above it:** that Anuncios did not answer, with «Reintentar»; that some client may be missing
-because the account has no link with Plane, with «Conectar con Plane» for whoever can do it (`plane_connectable` in the session);
+when every source has answered whole and none has more, and never without the link with Plane: the first line of «Te toca» says then
+that what is there is missing, with «Conectar con Plane», or whom to ask, instead of «Reintentar».
+**What the list leaves out is said above it:** that Anuncios did not answer, with «Reintentar»; that, because the account
+has no link with Plane, what waits there is not beside the names and some client may be missing, with «Conectar con Plane» for whoever can do it (`plane_connectable` in the session);
 and which clients also have figures in another currency or counted in another way, which are on their page. The filter is there
 with more than four clients, and with any number while the address has `buscar`. On the page of a client, a list of Piezas with
 another page ends in «Y más en Piezas», and one that could not be read says it in its place.
