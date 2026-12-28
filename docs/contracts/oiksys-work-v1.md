@@ -112,6 +112,13 @@ again.** Nothing it sends is taken for HTML, nor for a link.
   something else, such as a `due` that is not a day or a `client` without `id` and `name`, is not believed by halves: Inicio says that
   the application could not be read. A text that is too long is cut with «…»: 200 characters in
   `title` and in the name, 120 in `context` and 2,000 in `text`.
+- **An answer that is not whole says so.** Beside `items` it may carry `"incomplete": true`: the rows that come are good, and others of
+  this person may be missing, because the application could not read everything or because this person has to do something first. Without
+  it, or with `false`, the answer is whole; with anything else it is not believed. The pages treat it as any source that was read by halves,
+  with the name that the application has in the menu. The rows stay. Inicio says over the list «Puede faltar algo de Tareas», also with one client
+  chosen and when the answer comes late. The page of a client says «Falta por leer: Tareas» on its first line and not that nothing is
+  pending, and the list of Clientes says it over the names. «Reintentar» asks the application again. Why it is so, and where it is
+  solved, is said by the application, in a row of its own if it wants one.
 - **The name of the client** may be missing. An application of the [standalone server](oiksys-modulo-v1.md#package-for-the-standalone-server)
   only learns identifiers. Inicio then writes it, also first in the line under the title, from the clients
   [this person sees](oiksys-bff-my-clients-v1.md). Of any other, or while that list cannot be read, the row is there without a name.
@@ -256,7 +263,8 @@ the whole list comes back. While a source has not answered, the same place says 
 - **A list comes alone or as `{ items }`,** in `signals` and in `pieces`. One with `state: "unavailable"`, or that is not there,
   could not be read.
 - **What could not be read has its name above the list, with «Reintentar»:** a whole source, a list of `signals` or an area of the
-  plan in `unavailable`. In `partial`, «Solo se ha podido leer una parte de…». An answer in `state: "partial"` that does not say of
+  plan in `unavailable`. In `partial`, «Solo se ha podido leer una parte de…»; of an [application](#installed-applications) that says
+  it of itself, «Puede faltar algo de…». An answer in `state: "partial"` that does not say of
   what is of the tasks. What Plane has off or this person may not see (`reason`: `flag_disabled`, `forbidden` or `not_found`) says
   nothing, as a 403 or a 404 of the whole source, and neither does `jev`, which Plane retired.
 - **What has more than this page says so.** With `more` in the plan or `next_cursor` in the offers or in the pieces, a line above the

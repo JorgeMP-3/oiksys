@@ -136,7 +136,7 @@ export function mountClients(place, { clients, blocks, data, costs, manages, con
     if (kind === "loading") return html`<section class="ok-list-area" aria-busy="true">${loading()}</section>`;
     if (kind !== "ready") return html`<section class="ok-list-area">${empty(kind === "denied" ? t.denied.map(named) : t.down, kind === "denied" ? nothing : button({ label: T.retry, click: clients.start }))}</section>`;
     // Everything that could not be read is one notice, with one button that asks for all of it.
-    const lacks = [all.old && t.old, all.missing === "down" && t.missing.down, known.kind === "down" && t.figuresDown, clients.workDown() && t.workDown].filter(Boolean);
+    const lacks = [all.old && t.old, all.missing === "down" && t.missing.down, known.kind === "down" && t.figuresDown, clients.workDown() && t.workDown(namesOf(clients.workLacks()))].filter(Boolean);
     const again = () => (all.old || all.missing === "down" ? clients.fresh() : Promise.all([known.kind === "down" && clients.readFigures(), clients.workDown() && clients.readWork()]));
     return html`<section class="ok-list-area" aria-label=${T.titles.clients} ?data-figures=${columns} @keydown=${walk}>
       ${/* With few clients too when something is filtered: what was looked for can be read and taken away. */ (ui.filter ||= all.clients.length > 4 || Boolean(state.filter)) ? html`<p class="ok-filter"><label><span class="ok-sr">${t.filter}</span><input type="search" .value=${state.filter} maxlength=${FILTER_MAX} placeholder=${t.filter} autocomplete="off" spellcheck="false" @input=${(event) => clients.filter(event.target.value)}></label></p>` : nothing}
@@ -171,6 +171,7 @@ export function mountClients(place, { clients, blocks, data, costs, manages, con
   /** Whether a block, or a part of it, could not be read. */
   const failed = (block) => { const answer = clients.answer(block.id); return answer?.kind === "down" || (block.id === "studio" && answer?.kind === "ready" && !(answer.review && answer.pending)); };
   const sourceName = (id) => T.home.missingNames[id === "signals" ? "ads" : id] ?? data.catalogue?.flatMap((group) => group.items).find((item) => "app:" + item.id === id)?.label ?? T.home.missingNames.tasks;
+  const namesOf = (ids, more = []) => new Intl.ListFormat("es").format([...new Set([...ids.map(sourceName), ...more])]);
   /**
    * What there is, all at once, so that nothing pushes anything: what takes longer than `TOGETHER` holds its place. The page
    * is long and a phone shows little of it: that a part is still coming, or could not be read, is said on its first line,
@@ -183,9 +184,9 @@ export function mountClients(place, { clients, blocks, data, costs, manages, con
     const shown = own.filter((block) => !["omit", "link"].includes(kindOf(block))), alone = aloneOf(shown.map(({ id }) => id)), down = shown.filter(failed), lacks = clients.workLacks(), mine = clients.hasWork();
     const of = (is) => { const some = shown.filter(({ id }) => is(id)); return repeat(some, (block) => block.id, (block) => blockOf(block, one, alone.has(block.id))); };
     const parts = [...(mine ? [{ id: "mine", label: T.home.views.mine, down: lacks.length > 0 }] : []), ...[...shown].sort((a, b) => KNOWN.includes(b.id) - KNOWN.includes(a.id)).filter(({ id }) => id !== "attention").map((block) => ({ id: block.id, label: block.label, down: down.includes(block) }))];
-    const names = [...new Set([...lacks.map(sourceName), ...down.map((block) => block.label)])];
+    const names = namesOf(lacks, down.map((block) => block.label));
     const again = () => { clients.readWork(); for (const { id } of down) clients.retry(id); };
-    const said = names.length ? html`<span class="ok-now is-lacking" role="alert"><span>${t.lacks(new Intl.ListFormat("es").format(names))}</span><button type="button" @click=${again}>${T.retry}</button></span>` : waits ? html`<span class="ok-now" role="status">${t.reading}</span>` : nothing;
+    const said = names ? html`<span class="ok-now is-lacking" role="alert"><span>${t.lacks(names)}</span><button type="button" @click=${again}>${T.retry}</button></span>` : waits ? html`<span class="ok-now" role="status">${t.reading}</span>` : nothing;
     return html`${parts.length > 2 ? html`<nav class="ok-jump" aria-label=${t.jump}>${parts.map(({ id, label, down: bad }) => html`<a href="#ok-b-${id}" ?data-down=${bad} @click=${(event) => { event.preventDefault(); jump(id); }}>${label}${bad ? html`<span class="ok-sr">${t.unread}</span>` : nothing}</a>`)}</nav>` : nothing}
       ${mine ? waiting(one, said) : said === nothing ? nothing : html`<p class="ok-now-line">${said}</p>`}
       <div class="ok-blocks">${of((id) => KNOWN.includes(id))}${shown.some(({ id }) => DATED.includes(id)) ? period() : nothing}${of((id) => DATED.includes(id))}${of((id) => !KNOWN.includes(id) && !DATED.includes(id))}</div>`;

@@ -51,7 +51,7 @@ export function createHome({ sources, send, address, timeZone, calm = () => fals
   // Whether there is more than what is here, in every source or in the one of a row: that row may be in the rest.
   const isShort = ([, { next, missing = [], partial = [], more = [] }]) => Boolean(next || missing.length || partial.length || more.length);
   // The read that gives a row, also once the row is not here.
-  const readOf = (key) => { const id = key.slice(0, key.indexOf(":")); return ["offers", "ads", "ready"].includes(id) ? "signals" : id; };
+  const readOf = (key) => { const id = /^(app:)?[^:]*/.exec(key)[0]; return ["offers", "ads", "ready"].includes(id) ? "signals" : id; };
   const partly = (key) => told().some((one) => one[0] === readOf(key) && isShort(one));
   const find = (key) => rows().find((row) => row.key === key) ?? null;
   // The read a row came from: a row of Anuncios is `offers:…` or `ads:…`, and both come from `signals`.

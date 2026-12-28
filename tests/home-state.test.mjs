@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { createHome } from "../public/_frame/v1/home-state.js";
-import { agentRows, flat, signalRows, taskRows, toClassify } from "../public/_frame/v1/home-model.js";
+import { agentRows, applicationRows, flat, signalRows, taskRows, toClassify } from "../public/_frame/v1/home-model.js";
 import { INBOX_ANCHOR } from "../public/_frame/v1/notices-model.js";
 import { perform, TOGETHER } from "../public/_frame/v1/work-actions.js";
 
@@ -242,6 +242,39 @@ test("a yes to a piece that the page has lost reads it again before anything is 
   now = async () => { throw Object.assign(new Error("denied"), { status: 403 }); };
   await home.fresh(true);
   assert.deepEqual([await home.reach("pieces:e2"), home.state().gone, sent.length], ["gone", { unsure: true }, 1]);
+});
+
+const TASKS = { id: "tasks", label: "Tareas", icon: "task", href: "/tareas/" }, fromTasks = (incomplete, ...items) => applicationRows({ schema_version: "oiksys-work.v1", items, incomplete }, TASKS);
+test("what an application says is missing is said with one client chosen too, and nothing is said to be finished", async () => {
+  const a = { id: "a", title: "Tarea a", client: { id: "cl_1", name: "Uno" } }, b = { id: "b", title: "Tarea b", client: { id: "cl_2", name: "Dos" } }, first = { id: "why", title: "Faltan tareas", due: "2026-12-25" };
+  let answer = fromTasks(false, a, b);
+  const { home, rows } = await setup({ search: "?abre=app:tasks:b", sources: { pieces: async () => [], agents: async () => [], "app:tasks": async () => answer } });
+  home.choose("cl_1");
+  assert.deepEqual([rows(), home.lacks().again, home.left()], [["a"], [], null]);
+  // It could not read everything: what was open is not here, and it is not said to be solved.
+  answer = fromTasks(true, a, first);
+  await home.fresh();
+  assert.deepEqual([rows(), home.state().only, home.state().open, home.state().gone], [["a"], "cl_1", null, null]);
+  assert.deepEqual([home.lacks().partial, home.lacks().again, home.left()], [["app:tasks"], ["app:tasks"], null]);
+  home.choose("");
+  assert.equal(home.left(), null, "it is not said that nothing is left");
+  // Asked again, it is whole.
+  answer = fromTasks(false, a);
+  await home.load("app:tasks");
+  assert.deepEqual([rows(), home.lacks().again, home.left()], [["a"], [], 1]);
+});
+
+test("what an application says is missing is said when its answer comes late, also while its rows wait", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  let arrive; const slow = new Promise((done) => { arrive = done; });
+  const home = createHome({ sources: { pieces: async () => pieces("e1"), "app:tasks": async () => { await slow; return fromTasks(true, { id: "why", title: "Faltan tareas", due: "2026-12-25" }); } }, now: () => new Date("2026-12-25T11:00:00Z"), send: async () => {}, address: { search: () => "", push: () => {}, replace: () => {} } });
+  const started = home.start();
+  await new Promise((done) => setImmediate(done));
+  t.mock.timers.tick(TOGETHER);
+  assert.deepEqual([home.state().together, home.lacks().partial], [true, []]);
+  arrive();
+  await started;
+  assert.deepEqual([home.late(), home.lacks().partial, home.left()], [1, ["app:tasks"], null]);
 });
 
 test("a piece that is of whoever wanted to approve it is not offered again, whatever is read later", async () => {

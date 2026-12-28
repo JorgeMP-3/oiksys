@@ -236,20 +236,22 @@ const cut = (value, most) => { const whole = text(value); return whole.length > 
 /**
  * The rows of an application of the installation (oiksys-work.v1, «Installed applications»): each one opens in it. Its
  * `client` may have only the identifier. One that cannot be a row, or two that a link could not tell apart, and nothing of
- * that answer is believed: Inicio says that the application could not be read, and not that there is less to do.
+ * that answer is believed: Inicio says that the application could not be read, and not that there is less to do. With
+ * `incomplete`, others of this person may be missing: it is `partial`, as any other source that was read by halves.
  */
 export function applicationRows(value, app) {
   const source = "app:" + app.id, seen = new Set(), said = (value) => value == null || typeof value === "string";
   const right = ({ id, title, due, client, context, text: body }) => text(id) && text(title) && !seen.has(id) && said(context) && said(body) && (due == null || day(due))
     && (client == null || ((text(client.id) || text(client.name)) && said(client.id) && said(client.name)));
-  if (value?.schema_version !== "oiksys-work.v1" || !Array.isArray(value.items)) invalid(source);
-  return value.items.map((item) => {
+  if (value?.schema_version !== "oiksys-work.v1" || !Array.isArray(value.items) || ![undefined, true, false].includes(value.incomplete)) invalid(source);
+  const rows = value.items.map((item) => {
     if (!item || !right(item)) invalid(source);
     seen.add(item.id);
     const client = item.client ? { id: text(item.client.id) || null, name: cut(item.client.name, LONG.client) } : null;
     return row(source, item.id, "decision", { title: cut(item.title, LONG.title), label: app.label, icon: app.icon, client, context: cut(item.context, LONG.context), due: day(item.due), body: cut(item.text, LONG.text),
       href: app.href + "?item=" + encodeURIComponent(item.id), actions: ["open"] });
   });
+  return Object.assign(rows, about({ partial: value.incomplete ? [source] : [] }));
 }
 
 const localDay = (now, timeZone) => inZone(timeZone, { year: "numeric", month: "2-digit", day: "2-digit" }).format(now);

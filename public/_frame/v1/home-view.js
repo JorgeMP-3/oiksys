@@ -118,7 +118,7 @@ export function mountHome(place, { home, data, read, notes = [], administrators 
   const listProblem = (said, retry) => html`<p class="ok-problem is-list" role="alert"><span>${said}</span><button type="button" @click=${retry}>${T.retry}</button></p>`;
   function list(view, open) {
     const state = home.state(), lists = home.lists(), sources = Object.entries(state.sources), of = (kind) => sources.filter(([, source]) => source.kind === kind).map(([id]) => id);
-    const { missing, partial, more: further, again } = home.lacks(), none = !flat(lists, view).length, mine = view === "mine", late = home.late();
+    const { missing, partial, more: further, again } = home.lacks(), isApp = (id) => id.startsWith("app:"), parts = partial.filter((id) => !isApp(id)), apps = partial.filter(isApp), none = !flat(lists, view).length, mine = view === "mine", late = home.late();
     // With no rows to come, the page has their clients and not only a sentence. Until they have been read there is nothing to say of them.
     const instead = mine && bare(), unread = instead && (!ui.clients || ["loading", "down"].includes(ui.registered)), waiting = of("loading").length > 0 || (unread && (!ui.tried || ui.registered === "loading"));
     const rows = (items, id) => html`<ul class="ok-rows">${repeat(items, (row) => row.key, (row) => rowOf(row, view, row.key === open, id))}</ul>`;
@@ -137,7 +137,7 @@ export function mountHome(place, { home, data, read, notes = [], administrators 
     if (!state.together) return html`<section class="ok-list-area" aria-label=${t.views[view]} aria-busy="true">${gone}${own}${loading()}</section>`;
     return html`<section class="ok-list-area" aria-label=${t.views[view]} aria-busy=${String(waiting)} @keydown=${walk}>
       ${gone}${own}
-      ${!navigator.onLine && state.read ? html`<p class="ok-problem is-list" role="status"><span>${t.offline(shortMoment(state.read))}</span></p>` : again.length ? listProblem([missing.length && t.missing(named(missing)), partial.length && t.partial(named(partial))].filter(Boolean).join(" "), () => again.forEach((id) => home.load(id))) : nothing}
+      ${!navigator.onLine && state.read ? html`<p class="ok-problem is-list" role="status"><span>${t.offline(shortMoment(state.read))}</span></p>` : again.length ? listProblem([missing.length && t.missing(named(missing)), parts.length && t.partial(named(parts)), apps.length && t.incomplete(named(apps))].filter(Boolean).join(" "), () => again.forEach((id) => home.load(id))) : nothing}
       ${mine && further.length ? html`<p class="ok-own-note" role="status"><span>${further.length > 1 ? t.moreOfAll(new Intl.ListFormat("es").format(further.map(({ id }) => t.moreNames[id]))) : t.moreIn[further[0].id][0]}</span>${further.map(({ id, href }) => (href ? html`<a href=${href} target=${/^https?:/.test(href) ? "_blank" : nothing} rel=${/^https?:/.test(href) ? "noopener" : nothing}>${t.moreIn[id][1]}</a>` : nothing))}</p>` : nothing}
       ${mine ? held : nothing}
       ${mine ? repeat(lists.mine, ({ id }) => id, ({ id, rows: items }, i) => group(id, t.groups[id], items.length, rows(items, id), id === "first" && items.some((row) => row.urgency === "late"), i ? nothing : whose())) : none ? nothing : rows(flat(lists, view))}
@@ -214,10 +214,11 @@ export function mountHome(place, { home, data, read, notes = [], administrators 
       ${keyed(open, row ? panel(row, view) : nothing)}
       ${doneLine({ done, name: done && a.did[done.action], dismiss: home.dismiss, left: t.left(home.left()) })}
     </div>`, place);
-    const rows = flat(lists, view).length;
+    // What is missing is said over the rows, and it comes and goes by itself.
+    const rows = flat(lists, view).length, lacking = home.lacks().again.join(" ");
     // Another view is another list: nothing comes up under the finger there.
-    if (view !== seen.view) left(false); else if (rows < seen.rows || state.came !== seen.came) left();
-    Object.assign(seen, { rows, view, came: state.came });
+    if (view !== seen.view) left(false); else if (rows < seen.rows || state.came !== seen.came || lacking !== seen.lacking) left();
+    Object.assign(seen, { rows, view, came: state.came, lacking });
     // The focus: to what has just opened; after an action, to the next row, or to the title when none is left.
     if (opened) open ? at.opened() : at.closed();
     if (opened && open) place.querySelector(".ok-panel-title")?.focus({ preventScroll: true });

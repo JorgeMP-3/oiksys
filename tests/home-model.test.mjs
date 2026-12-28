@@ -298,5 +298,12 @@ test("an answer with something that cannot be a row is not believed by halves", 
   const good = { id: "ok", title: "Bien" };
   for (const bad of [null, "x", {}, { title: "Sin nombre" }, { id: 7, title: "Luna" }, { id: "a", title: " " }, { id: "ok", title: "Otra" }]) assert.throws(() => sentBy(good, bad), { status: 502 }, JSON.stringify(bad));
   for (const value of [null, {}, { schema_version: "oiksys-work.v1" }, { schema_version: "oiksys-work.v2", items: [] }]) assert.throws(() => applicationRows(value, VISITS), { status: 502 });
-  assert.deepEqual(sentBy(), []);
+  assert.deepEqual([...sentBy()], []);
+});
+
+test("an application says that its answer is not whole, and its rows are good all the same", () => {
+  const items = [{ id: "a", title: "Clase" }], read = (more) => applicationRows({ schema_version: "oiksys-work.v1", items, ...more }, VISITS), partial = (more) => read(more).partial;
+  assert.deepEqual([partial({ incomplete: true }), partial({ incomplete: false }), partial({})], [["app:visits"], [], []]);
+  assert.deepEqual(read({ incomplete: true }).map((one) => one.title), ["Clase"]);
+  for (const incomplete of [null, 1, 0, "true", "", {}, []]) assert.throws(() => read({ incomplete }), { status: 502 }, JSON.stringify(incomplete));
 });
