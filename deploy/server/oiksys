@@ -468,7 +468,7 @@ def start():
     serve("120", config["LAB"] == "1")
     check_site(config)
     marker.unlink(missing_ok=True)
-    nightly.arrange(STATE, RELEASE)
+    nightly.after_start(STATE, RELEASE)
     print("Portal https://" + config["PORTAL"] + " · " + revision())
     return routes
 

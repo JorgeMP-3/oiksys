@@ -14,6 +14,7 @@
   "sending": "Enviando la copia a la otra máquina.",
   "chosen": "Cada noche a las {at} ({zone}) saldrá una copia cifrada a {user}@{host}:{folder}. Haz ahora la primera con oiksys nightly now y comprueba que tu clave la abre.",
   "waits": "Esta versión no sabe hacer la copia de cada noche. No saldrá ninguna hasta que se instale una que sepa.",
+  "timer": "El portal está abierto, pero no se ha podido preparar la copia de cada noche ({reason}). Repite oiksys nightly set.",
   "updateFirst": "La versión instalada no sabe hacer la copia de cada noche. Ejecuta antes oiksys update.",
   "noInstall": "No hay ninguna instalación guardada en este servidor.",
   "missing": "Falta el programa {program}. En Ubuntu: apt install age openssh-client.",

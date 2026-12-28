@@ -425,8 +425,13 @@ class Night(unittest.TestCase):
             checked = subprocess.run(["systemd-analyze", "verify", "--man=no", unit], capture_output=True, text=True)
             self.assertNotRegex(checked.stderr, "Unknown|Failed to parse|Invalid", unit.name)
         self.zone("Atlantic/Canary")
-        nightly.arrange(self.state, self.host.release)
+        nightly.after_start(self.state, self.host.release)
         self.assertIn("03:30:00 Atlantic/Canary\n", timer.read_text())
+        # Neither a timer that cannot be put nor a release without this makes the start of the portal fail.
+        with patch.object(nightly, "UNITS", self.work / "missing"), patch("sys.stderr", StringIO()) as said:
+            nightly.after_start(self.state, self.host.release)
+            nightly.after_start(self.state, self.work)
+        self.assertRegex(said.getvalue(), "(?s)no se ha podido preparar la copia.*no sabe hacer la copia de cada noche")
         self.systemctl.clear()
         nightly.arrange(self.state, self.host.release)
         self.assertNotIn(["daemon-reload"], self.systemctl)

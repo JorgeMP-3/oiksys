@@ -445,6 +445,14 @@ WantedBy=multi-user.target
     subprocess.run(["systemctl", "--quiet", "enable", REOPEN + ".service"], check=True)
 
 
+def after_start(state, release):
+    """The portal is open by now. A timer that cannot be put is no reason to say that it failed, nor to undo an update."""
+    try:
+        arrange(state, release)
+    except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as error:
+        print(TEXT["timer"].format(reason=error), file=sys.stderr)
+
+
 def turn_off():
     place = read("settings.json")
     if place and place["on"]:
