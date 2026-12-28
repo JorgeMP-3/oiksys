@@ -12,8 +12,14 @@
 2. **One change per pull request.** Moving or renaming goes apart from changing what the program does, so that both can be reviewed.
 3. **Commits that explain themselves:** one line that says what changes, in the imperative, and below it why, if it is not obvious.
 4. **The tests with the change.** A correction brings the test that would have caught it.
-5. **`pnpm test` with zero failures** on your last commit. Paste its last line in the pull request, together with what you checked by hand and what nobody has checked.
-6. **Someone who did not write it reviews it,** and runs the tests again. What is reviewed is joined in `integration`, and the owner of the repository decides when that goes into `main`.
+5. **Only the tests that the change needs.** They share one machine, and what waits in the queue holds back everybody else.
+   - While you work: the test files of what you touch, or one part (`pnpm test portal`).
+   - The whole `pnpm test`, **once**, on the commit that is going to be joined, with zero failures. Changes that are joined together share one run.
+   - Only documents, texts, colours or images: the tests that read them, and no more.
+   - Never left out: who can see or change what, stored data, and installing, updating, restoring and going back.
+
+   Say in the pull request what you ran, with its last line, what you checked by hand, and what you left out.
+6. **Someone who did not write it reviews it.** They read it, use it, and run only the test of what they doubt, not the whole suite again. What is reviewed is joined in `integration`, and the owner of the repository decides when that goes into `main`.
 
 The tests do not run by themselves when a change is pushed: that line is the evidence.
 
