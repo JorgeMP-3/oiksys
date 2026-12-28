@@ -155,5 +155,5 @@ export function planeReader({ now = Date.now, time = TIME } = {}) {
       return known ? "done" : "unknown";
     } finally { over(known); }
   }
-  return { list, one, endings, change };
+  return { list, one, endings, change, /** What was read of a project is no longer so. */ forget: (project) => changing(project)(true) };
 }

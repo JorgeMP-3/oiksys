@@ -196,7 +196,8 @@ Then, in this order:
 
 1. In **Clientes**, each client needs its project of Plane.
 2. In **Administración → Permisos**, whoever is going to see their tasks needs **Tareas → Ver mis tareas** and **Clientes → Leer**, for the same clients.
-   A client that is not in their list «Clientes» gives no tasks, and the same page says who is missing one. The other two permissions do nothing yet.
+   A client that is not in their list «Clientes» gives no tasks, and the same page says who is missing one. With **Terminar mis tareas** as well, they finish theirs from Inicio.
+   «Pasar mis tareas a otra persona» does nothing yet.
 3. In **Tareas → Tu conexión con Plane**, whoever administers writes the e-mail that each person has in Plane. They need the first permission too.
 4. Each person opens the same page on their phone, makes a key in Plane with the steps it shows, and pastes it.
 

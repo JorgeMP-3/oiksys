@@ -121,7 +121,7 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
     // Whether asking again may bring what is missing, or of which clients it will not come.
     const incomplete = unread.length ? true : waiting ? [] : state !== "connected" || all || items.length > ROWS ? [...projects.keys()] : closed;
     return { schema_version: "oiksys-work.v1", ...(incomplete === true || incomplete.length ? { incomplete } : {}), items: [...said, ...items.slice(0, ROWS).map(({ id, title, due, client, state: context, revision }) => ({ id, title, due, client: { id: client }, context, revision,
-      ...(finishes.has(client) ? { completion: t.home.completion } : {}) }))] };
+      ...(finishes.has(client) && revision ? { completion: t.home.completion } : {}) }))] };
   }
   const linked = (task) => { const [project, id] = task.id.split("."); return { ...task, url: `${outside}/projects/${project}/issues/${id}` }; };
 
@@ -146,8 +146,8 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
     const ask = asker(who.token), end = AbortSignal.timeout(Math.max(1, Math.round(left())));
     // The states go first: the task is read as late as it can be.
     const states = await reader.endings({ project, ask, end }), task = await reader.one({ account: account.account, client, project, id, ask, end });
-    if (!task) throw new Refused(404, "not_found");
-    if (!task.open || task.revision !== revision) throw new Refused(409, "changed");
+    // What they had in front is no longer so, and neither is what is kept of it: the page reads it again now.
+    if (!task?.open || task.revision !== revision) { reader.forget(project); throw task ? new Refused(409, "changed") : new Refused(404, "not_found"); }
     if (states.length !== 1) throw new Refused(409, "only_inside");
     if ((await clientsFor(who.person, "terminar", end)).proyectos?.[client] !== project) throw new Refused(403, "forbidden");
     if (left() <= 0) throw new Refused(503, "unavailable");

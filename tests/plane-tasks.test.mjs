@@ -265,6 +265,16 @@ test("whoever may finish has how to, on those clients alone, and the task is fin
   assert.deepEqual([titles(await world.home(olga)), await world.finish(4), titles(await world.home(hugo)).includes("De los dos")], [["De los dos", "Tarea 20"], [200, true], false]);
 });
 
+test("whoever comes second reads at once what there is now, also with the memory full", async (t) => {
+  const world = await company(t, { projects: tasksOf(), ...all }), { tasks } = world.plane.projects[mill];
+  assert.deepEqual(titles(await world.home(olga)), ["De los dos", "Presupuesto", "Tarea 20"]);
+  // In Plane, one is finished, and the other is handed over.
+  Object.assign(tasks[0], { state: "Hecha", updated_at: "2026-12-28T10:30:00.000000Z" });
+  assert.deepEqual([await world.finish(1), titles(await world.home(olga))], [[409, "changed"], ["De los dos", "Tarea 20"]]);
+  tasks[3].assignees = [hugoThere];
+  assert.deepEqual([await world.finish(4), titles(await world.home(olga))], [[404, "not_found"], ["Tarea 20"]]);
+});
+
 test("what cannot be finished is said as it is, and Plane receives nothing", async (t) => {
   const world = await company(t, { projects: tasksOf(), ...all }), wrong = async (body, method = "POST") => { const { status, body: said } = await world.ask("/api/tareas/v1/inicio", { method, body }); return [status, said.error.code]; };
   for (const [n, more, answer] of [[2, {}, [409, "changed"]], [3, {}, [404, "not_found"]], [9, {}, [404, "not_found"]], [1, { revision: "2026-12-28T09:00:00.000000Z" }, [409, "changed"]], [20, { project: bakery }, [403, "forbidden"]], [30, { project: choir }, [404, "not_found"]], [20, { project: bakery, person: hugo }, [404, "not_found"]]])

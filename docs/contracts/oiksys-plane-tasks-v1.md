@@ -1,6 +1,6 @@
 # The tasks of Plane in OikSys: `oiksys.plane-tasks.v1`
 
-> **State: step 1 is built and its code is not reviewed yet; steps 2 and 3 are not built.** The code is in
+> **State: step 1 is built and [reviewed](https://github.com/JorgeMP-3/oiksys/pull/144); step 2 is built and its code is not reviewed yet; step 3 is not built.** The code is in
 > [`deploy/plane-tasks`](../../deploy/plane-tasks). Written on 28 December 2026. The owner decided what it does: a person sees
 > their tasks, finishes one and hands one over, each with their own account of Plane, so that the change carries their name.
 > [The plan](../plane-plan.md) says why. How the key is kept and erased is in
@@ -34,7 +34,7 @@ Whoever installs gives the address of Plane with its workspace. [The way out](oi
 | `PATCH work-items/*/`, only `state` and `assignees` | Finishing and handing over | `terminar` for `state`, `pasar` for `assignees` | 2 and 3 |
 
 The three permissions and all the routes are declared from step 1, because [an update cannot change the manifest](../install.md#update-an-application). Until its step comes,
-an action answers 404 and nothing on the page offers it. **In step 1 it is the way out that sends no change,** also if this application asked for one.
+an action answers 404 and nothing on the page offers it. **Before step 2 it was the way out that sent no change,** also if this application asked for one.
 
 ## 2. Who is who
 
@@ -72,7 +72,7 @@ clients, with each of the four combinations; (P) the same, and somebody without 
 | A client, for a project of Plane | Nothing | Nothing, to anybody, also with the permission for every client. A project of the company itself needs a client in the registry |
 | Tasks, with everything read | No rows | «No tienes tareas abiertas» |
 
-**Every row of Inicio that is not a task has the day of today,** in the zone of the company, so it is in «Hoy» and not at the end, with what has no day. *With step 2,* whoever administers has another one, «Hay claves por borrar en Plane», while
+**Every row of Inicio that is not a task has the day of today,** in the zone of the company, so it is in «Hoy» and not at the end, with what has no day. *Later,* whoever administers has another one, «Hay claves por borrar en Plane», while
 [the list of keys that still work there](oiksys-way-out-v1.md#7-what-is-still-valid-outside-and-who-finds-out) has a line.
 
 *Proved:* (T) one case for each row of the table; and each row of Inicio goes through `applicationRows` and `listsOf`, with a task for today and one without a day, and is in the group of today.
@@ -188,7 +188,7 @@ projects, tasks, comments, files, labels and states, and, if they administer, in
 | Limit | Where it is | How it is proved |
 |---|---|---|
 | The five routes of section 1, and one workspace | Way out | (T) every other public route of 1.5.1, taken from its source, gets 403 `not_declared` |
-| Only the projects of the clients of that person, each with the action it needs. In step 1, no change | Way out | (T) [its own cases](oiksys-way-out-v1.md#who-asks-and-for-what) |
+| Only the projects of the clients of that person, each with the action it needs | Way out | (T) [its own cases](oiksys-way-out-v1.md#who-asks-and-for-what) |
 | In a change, only `state` and `assignees` | Way out | (T) a title, a description, a date |
 | One of the two at a time, and never both | Application | (T) |
 | Only while that person is asking | Way out | (T) |

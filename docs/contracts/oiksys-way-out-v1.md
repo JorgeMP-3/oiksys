@@ -1,6 +1,6 @@
 # The way out of an application, and the keys it uses: `oiksys.way-out.v1`
 
-> **State: the first delivery is built and [reviewed](https://github.com/JorgeMP-3/oiksys/pull/144). The second is written here and not built yet.** The contract was written on 28 December 2026, before the
+> **State: the first delivery is built and [reviewed](https://github.com/JorgeMP-3/oiksys/pull/144). The second is built and its code is not reviewed yet.** The contract was written on 28 December 2026, before the
 > code, because it keeps the keys of people, and corrected that night after [its first review](https://github.com/JorgeMP-3/oiksys/pull/139#issuecomment-8160081056). Its first use is
 > [the tasks of Plane](oiksys-plane-tasks-v1.md). The code is in [`deploy/server/way-out`](../../deploy/server/way-out).
 
@@ -16,7 +16,7 @@ Handing the key to the application would be one program less, and was ruled out 
 - The key of a person is only used while that person is asking for something.
 - What a key may be used for, by whom and on which project, is decided outside the application that uses it.
 
-**It is built in three deliveries,** with the three steps of the tasks of Plane. Where nothing is said, it is of the first one. The second begins to send changes.
+**It is built in three deliveries,** with the three steps of the tasks of Plane. Where nothing is said, it is of the first one. The second begins to send changes. *Later* is what no delivery has yet.
 
 In the tables, **how it is proved** says where: (T) a test of the repository with invented programs, `tests/way-out.test.mjs`, which calls
 the way out directly, without an application; (S) on an installed server, `deploy/server/test/applications.mjs`; (B) in a real browser; (P) with Plane 1.5.1 as published.
@@ -190,7 +190,7 @@ that only the identifier counts. **Naming an account always starts again,** also
 
 *How it is proved:* (T) each row, with what is in `/keys` before and after, and two people who connect the same account at the same moment: one of them gets it. (P) the first, the third and the fifth.
 
-*With the second delivery:* an account that changes hands. If `clave.quien` gives another e-mail than the named one, the key stops being used and whoever administers is told. Until then somebody could see, and sign as, whoever has that account now.
+*Later:* an account that changes hands. If `clave.quien` gives another e-mail than the named one, the key stops being used and whoever administers is told. Until then somebody could see, and sign as, whoever has that account now.
 
 ## 6. How a key ends
 
@@ -204,7 +204,7 @@ Becoming a guest or losing every permission does not change the generation: whoe
 |---|---|---|---|
 | The person disconnects | The file | The way out, before it answers, also if the outside is down | (T) |
 | They are removed, their sign-in is withdrawn, or they recover a lost phone or password | The file and the name | It opens nothing from the next request with a new pass. A reading that had begun can go on for 15 seconds, and a change cannot. The file goes with the next request or the next round | (T) each of the three, **and undone before the round:** 409 `no_key` and one line in the list |
-| They become a guest, or lose every permission in the application | The file | The same. *Once [«Clientes» limits every application](https://github.com/JorgeMP-3/oiksys/blob/JorgeMP-3/clients-limit/docs/clients-limit.md), whoever loses their only client loses the key within the hour, also if another client is coming. To decide with the second delivery* | (T) both, with a clock |
+| They become a guest, or lose every permission in the application | The file | The same. *Once [«Clientes» limits every application](https://github.com/JorgeMP-3/oiksys/blob/JorgeMP-3/clients-limit/docs/clients-limit.md), whoever loses their only client loses the key within the hour, also if another client is coming. To decide later* | (T) both, with a clock |
 | Whoever administers cuts it, or names an account for them again | The file. With a cut, the name too | At once | (T) both |
 | The person puts a new one | The one before | At once, when the new one is already kept | (T) also with a cut between the two |
 | The outside refuses it: it expired, or was deleted there | Nothing yet: it is `refused` and no longer used. The file goes when another is put, or with its year | When the outside answers 401 or 403, the way out asks `clave.quien`, once a minute at most. Only if that is refused too is it the key; otherwise the answer is about that request. A `refused` one is tried again at the same pace, so a fault outside mends itself | (T) both kinds of 403; (P) a key that expires |
@@ -234,7 +234,7 @@ unless the program itself says that the key is of no use:** a 401 or 403 with th
 | Whoever takes the application out | What `remove-app` writes, and `start` again | Tell those people |
 | Whoever restores a copy | The installer writes: «Keys connected after &lt;day and hour&gt; are not in any list. Each person looks in Plane for the ones called "OikSys"». The hour is the one of the last round that `accounts.db` has, so it is never later than the copy | Tell everybody who uses the application |
 
-*With the second delivery:* the button «Ya la he borrado», which closes a line, and a row in Inicio for whoever administers while there are any. Until then a line stays as long as the record.
+*Later:* the button «Ya la he borrado», which closes a line, and a row in Inicio for whoever administers while there are any. Until then a line stays as long as the record.
 
 *How it is proved:* (T) deleted outside first, and then disconnected: no line. The other way round: one line, for whom it says. A 403 with other words: one line. (P) the first.
 
@@ -250,7 +250,7 @@ All with the session of the portal. `<user_id>` is a person of OikSys. Errors ar
 | `GET /api/<path>/_key/people` | Whoever administers | Everybody with a named account, with `state`, `since` and `until`, and the whole list of section 7 |
 | `PUT /api/<path>/_key/people/<user_id>`, `{"account"}` | Whoever administers | Says which account they are. 409 `account_taken` |
 | `DELETE` of the same | Whoever administers | Cuts |
-| `POST /api/<path>/_key/pending/<n>` | Whoever has that line, or administers | *Second delivery.* «Ya la he borrado» |
+| `POST /api/<path>/_key/pending/<n>` | Whoever has that line, or administers | *Later.* «Ya la he borrado» |
 
 **It is recorded,** in `accounts.db` and for 400 days: the moment, who did it, to whom, and what: an account named, a key connected, refused on arrival
 with its code, or erased with its reason, and a line closed. Never a key, a part or a hash of one. *How it is proved:* (T) the record of each case, and that a member gets 403 in the ones of whoever administers.
