@@ -91,7 +91,8 @@ const FOLLOW = {
   },
   aprobar: async (s) => {
     await s.go(HOME);
-    await s.page.getByRole("button", { name: /^Revisar: / }).first().click();
+    // By its name, as the answer says: on a phone the row has no button.
+    await s.page.locator('.ok-row[data-key^="pieces:"] .ok-row-main').first().click();
     await s.see("Aprobar", s.page.locator(".ok-panel").getByRole("button", { name: /^Aprobar/ }), true);
     await s.page.locator("dialog[open]").getByText("Se guarda tu nombre").waitFor();
     await s.page.locator("dialog[open]").getByRole("button", { name: "Aprobar" }).waitFor();

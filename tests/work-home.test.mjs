@@ -75,8 +75,8 @@ for (const { name, wide, launch, context } of browsers()) {
       await choice.selectOption(hotel.id);
       await rows(5);
       assert.equal(new URL(page.url()).searchParams.get("cliente"), hotel.id);
-      // Into a row and back, and to another page and back.
-      await page.locator(`${row("tasks:t0")} .ok-row-main`).click();
+      // Into a row and back, and to another page and back. A press just after the list changes is not for what has come under it: with the keyboard.
+      await page.locator(`${row("tasks:t0")} .ok-row-main`).press("Enter");
       await page.locator("#ok-panel-title").waitFor();
       await page.goBack();
       await page.locator("#ok-panel-title").waitFor({ state: "detached" });

@@ -9,7 +9,7 @@ const start = await companyWithAppointments({ after }), TODAY = "2026-12-28", LI
 const said = async (place) => (await place.innerText()).replace(/\s+/g, " ").trim();
 const all = (action, app = "appointments") => ({ kind: "rol", role: "member", app, action, clients: "*" });
 
-for (const { name, launch, context } of browsers()) {
+for (const { name, wide, launch, context } of browsers()) {
   describe(name, { skip: launch ? false : "the engine is not installed" }, () => {
     let browser;
     before(async () => { browser = await launch(); });
@@ -518,8 +518,10 @@ for (const { name, launch, context } of browsers()) {
       await enter("empleado", "/next/");
       const row = page.locator(".ok-row", { hasText: "Primera clase" });
       await row.waitFor();
-      assert.equal(await row.locator(".ok-row-when").innerText(), "hoy");
       assert.equal(await page.locator("#ok-g-today + ul", { has: row }).count(), 1);
+      // On a phone the name of the group already says it, and the row, the day only when it is another one.
+      assert.deepEqual(await row.locator(".ok-row-when").allInnerTexts(), wide ? ["hoy"] : []);
+      assert.equal(await row.locator("[data-late]").count(), 0);
       await enter("empleado", "/next/clientes/");
       const beside = page.locator(".ok-client-next", { hasText: "Primera clase" });
       await beside.waitFor();
