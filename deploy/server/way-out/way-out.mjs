@@ -1,0 +1,287 @@
+// The way out of one installed application (docs/contracts/oiksys-way-out-v1.md): the only program that goes to the address that
+// whoever installed it accepted, with the key of the person who is asking. The application asks here and never has a key.
+// Nothing of a request goes to the output, and neither does an error of the outside.
+import { createPublicKey, verify } from "node:crypto";
+import { readFileSync } from "node:fs";
+
+export class Refused extends Error { constructor(status, code) { super(code); Object.assign(this, { status, code }); } }
+const no = (status, code) => { throw new Refused(status, code); };
+
+const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/, EMAIL = /^[^\s@]{1,64}@[^\s@]{1,189}$/, KEY = /^[\x21-\x7e]{1,255}$/;
+const PASS = 15_000, WAIT = 10_000, SHORT = 3000, PORTAL = 3000, MINUTE = 60_000, MOST = 4 * 1024 * 1024, AT_ONCE = 16;
+const TYPES = { html: "text/html; charset=utf-8", js: "text/javascript", mjs: "text/javascript", css: "text/css" };
+const files = new Map(["page.html", "page.js", "page.css", "es.mjs"].map((name) => [name === "page.html" ? "" : name, { type: TYPES[name.split(".").at(-1)], body: readFileSync(new URL(name, import.meta.url)) }]));
+const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+const part = (text) => JSON.parse(Buffer.from(text, "base64url"));
+
+/** The routes that the manifest declares, as they are looked for: `{espacio}` is of the accepted address, and `{proyecto}` is taken out. */
+function routesOf(rutas, workspace) {
+  return rutas.map(({ metodo, ruta, accion }) => ({ method: metodo, action: accion, path: new RegExp("^" + ruta.split("/").map((piece) =>
+    piece === "{espacio}" ? workspace : piece === "{proyecto}" ? "(?<project>[A-Za-z0-9_-]{1,64})" : piece === "*" ? "[A-Za-z0-9_-]{1,64}" : piece).join("/") + "$") }));
+}
+/** So many at a time; the rest wait in the order they came. */
+function gate(most) {
+  let busy = 0;
+  const line = [];
+  return async (work) => {
+    if (busy < most) busy++; else await new Promise((go) => line.push(go));
+    try { return await work(); } finally { line.length ? line.shift()() : busy--; }
+  };
+}
+/** What is done to one person goes one after another. */
+function turns() {
+  const last = new Map();
+  return (person, work) => {
+    const mine = (last.get(person) ?? Promise.resolve()).then(work, work), done = mine.catch(() => {});
+    last.set(person, done);
+    done.then(() => { if (last.get(person) === done) last.delete(person); });
+    return mine;
+  };
+}
+
+/**
+ * @param {{ application: string, path: string, issuer: string, jwk: object, credential: string, address: string, salida: object, keep: object, base?: string, wait?: number }} o
+ *   `path`, the one of the application, without bars; `credential`, its own, to ask the portal; `address`, the accepted one; `salida`, what its manifest declares
+ * @returns the function that answers each request, with `round()`, which looks at every key
+ */
+export function wayOut({ application, path, issuer, jwk, credential, address, salida, keep, base = "http://proxy:8081/internal/", wait = WAIT }) {
+  const { now } = keep, publicKey = createPublicKey({ format: "jwk", key: jwk }), accepted = new URL(address), own = salida.rutas.some(({ ruta }) => ruta.includes("{espacio}"));
+  const origin = accepted.origin, routes = routesOf(salida.rutas, own ? accepted.pathname.slice(1) : ""), { cabecera, quien, crear, pasos } = salida.clave;
+  const known = new Map(), checked = new Map(), room = gate(AT_ONCE), inTurn = turns();
+
+  // ---- Who asks
+
+  function verified(token) {
+    const [header, claims, signature, ...rest] = String(token ?? "").split(".");
+    try {
+      const { alg, kid, typ } = part(header), pass = part(claims), at = Math.floor(now() / 1000);
+      if (!rest.length && alg === "RS256" && kid === jwk.kid && typ === "oiksys.identity.v1+jwt" && verify("RSA-SHA256", Buffer.from(header + "." + claims), publicKey, Buffer.from(signature, "base64url"))
+        && pass.iss === issuer && UUID.test(pass.sub) && pass.iat === pass.nbf && pass.nbf <= at && at < pass.exp && pass.exp - pass.iat <= 15) return pass;
+    } catch { /* not a pass */ }
+    return no(401, "authentication_required");
+  }
+  /** The pass of a request. It has to be valid when it first comes; then it serves for fifteen seconds, with what the portal answered to it. */
+  function passOf(req, audience) {
+    const token = req.headers["x-oiksys-identity"];
+    for (const [one, { until }] of known) if (until <= now()) known.delete(one);
+    const pass = known.get(token) ?? { claims: verified(token), until: now() + PASS, said: new Map(), token };
+    if (pass.claims.aud !== audience) no(401, "authentication_required");
+    known.set(token, pass);
+    // No tool, personal key or agent goes out with the key of a person, and nor does a guest.
+    if (pass.claims.canal !== undefined || pass.claims.member_type !== "team") no(403, "forbidden");
+    return pass;
+  }
+
+  async function portal(route, headers) {
+    const response = await fetch(base + route, { headers, signal: AbortSignal.timeout(PORTAL) }).catch(() => no(503, "unavailable"));
+    if (!response.ok) { await response.body?.cancel(); no([401, 403].includes(response.status) && headers["X-Oiksys-Identity"] ? response.status : 503, response.status === 401 ? "authentication_required" : response.status === 403 ? "forbidden" : "unavailable"); }
+    return response.json().catch(() => no(503, "unavailable"));
+  }
+  const authorization = "Bearer " + credential;
+  /** What the portal knows of a person now. An answer that is not whole is none. */
+  async function person(id) {
+    const said = await portal("permisos/v1/personas/" + id, { authorization });
+    if (said?.user_id !== id || !["team", "client", null].includes(said.member_type) || !said.permisos || !(said.agents_generation === null || UUID.test(said.agents_generation))) no(503, "unavailable");
+    return { generation: said.agents_generation, team: said.member_type === "team", may: said.member_type === "team" && Object.keys(said.permisos[application] ?? {}).length > 0 };
+  }
+  async function projectsFor(id, action) {
+    const { proyectos } = await portal("permisos/v1/clientes?" + new URLSearchParams([["persona", id], ["app", application], ["accion", action], ["con", "proyectos"]]), { authorization });
+    return proyectos && typeof proyectos === "object" ? new Set(Object.values(proyectos)) : no(503, "unavailable");
+  }
+  /** What is asked once for each pass. What failed is asked again. */
+  function once(pass, name, work) {
+    if (!pass.said.has(name)) pass.said.set(name, work().catch((error) => { pass.said.delete(name); throw error; }));
+    return pass.said.get(name);
+  }
+
+  // ---- The outside
+
+  async function outside(target, key, time) {
+    const response = await fetch(origin + target, { redirect: "manual", headers: { [cabecera]: key, accept: "application/json" }, signal: AbortSignal.timeout(time) }), chunks = [];
+    let size = 0;
+    for await (const chunk of response.body ?? []) { if ((size += chunk.length) > MOST) throw Error("too large"); chunks.push(chunk); }
+    return { status: response.status, type: response.headers.get("content-type") ?? "application/octet-stream", later: response.headers.get("retry-after"), body: Buffer.concat(chunks) };
+  }
+  /** Whose a key is: `{ id, email }`; null, the outside does not take it; `undefined`, nobody knows. */
+  async function whose(key, time) {
+    try {
+      const { status, body } = await outside(quien.ruta, key, time);
+      if ([401, 403].includes(status)) return null;
+      const said = status === 200 ? JSON.parse(body) : {}, id = said[quien.id], email = said[quien.correo];
+      return typeof id === "string" && id && typeof email === "string" && email ? { id, email: email.toLowerCase() } : undefined;
+    } catch { return undefined; }
+  }
+  /** Whether the key of a row still works, asked once a minute at most. What nobody knows changes nothing. */
+  function looked(row, key) {
+    const last = checked.get(row.person);
+    if (last && now() - last.at < MINUTE) return last.answer;
+    const answer = whose(key, SHORT).then((said) => {
+      if (said === undefined || keep.row(row.person)?.since !== row.since) return keep.row(row.person)?.state;
+      if (said === null && row.state === "connected") keep.note(null, row.person, "refused");
+      keep.state(row.person, said === null ? "refused" : "connected");
+      return keep.row(row.person)?.state;
+    });
+    checked.set(row.person, { at: now(), answer });
+    return answer;
+  }
+
+  // ---- How a key ends
+
+  /**
+   * Erases the key of a person and gives whether it still works outside. The line is written before the file goes, and is taken out
+   * only when the outside says that the key is of no use there.
+   */
+  function erase(row, reason, { by = null, state = "named" } = {}) {
+    const had = ["connected", "refused"].includes(row.state), key = had ? keep.keyOf(row) : null, n = had ? keep.leave(row, reason) : null;
+    keep.remove(row.person, state);
+    checked.delete(row.person);
+    keep.note(by, row.person, had ? "erased" : "unnamed", reason);
+    return leftBehind(n, key);
+  }
+  async function leftBehind(n, key) {
+    if (n === null || (key !== null && await whose(key, SHORT) === null)) { if (n !== null) keep.forgive(n); return false; }
+    return true;
+  }
+  /** The row of a person, once it is known that nothing has ended since it was named. */
+  function alive(id, generation) {
+    const row = keep.row(id);
+    if (row && row.state !== "ended" && row.generation !== generation) { erase(row, "access_ended", { state: "ended" }); return keep.row(id); }
+    return row;
+  }
+  /** Looks at everybody. The portal has to give a whole answer: with any other, nothing is erased, and nothing opens either. */
+  async function round() {
+    for (const name of keep.strays()) { const id = name.split(".")[0], row = keep.row(id); if (row && name === id) keep.leave(row, "cut_short"); keep.discard(name); }
+    for (const { person: id } of keep.rows()) await inTurn(id, async () => {
+      const said = await person(id).catch(() => null), row = keep.row(id);
+      if (!said || !row || row.state === "ended") return;
+      if (row.generation !== said.generation) erase(row, "access_ended", { state: "ended" });
+      else if (row.state !== "named" && !said.may) erase(row, "no_permission");
+      else if (row.state !== "named" && row.until <= now()) erase(row, "a_year");
+    });
+    keep.rounded();
+  }
+
+  // ---- What the application asks
+
+  async function account(pass) {
+    const id = pass.claims.sub, { may, generation } = await once(pass, "person", () => person(id));
+    if (!may) no(403, "forbidden");
+    const row = alive(id, generation), state = row?.state ?? "not_named";
+    // One that was refused is tried again, for the next request: a fault outside mends itself.
+    if (state === "refused") { const key = keep.keyOf(row); if (key !== null) looked(row, key); }
+    return { user_id: id, account: row?.account ?? null, state, until: row?.until ? new Date(row.until).toISOString() : null };
+  }
+  async function goOut(req, pass) {
+    const began = now(), id = pass.claims.sub, target = req.url.slice("/out".length), [route] = target.split("?");
+    // The first delivery sends no change, whatever the manifest declares: there is nothing here that could.
+    const found = req.method === "GET" ? routes.filter(({ method }) => method === "GET").map((one) => ({ ...one, match: one.path.exec(route) })).find(({ match }) => match) : null;
+    if (!found) no(403, "not_declared");
+    const [{ may, generation }, projects] = await Promise.all([once(pass, "person", () => person(id)), once(pass, "projects " + found.action, () => projectsFor(id, found.action))]);
+    if (!may || !projects.has(found.match.groups.project)) no(403, "forbidden");
+    const row = alive(id, generation);
+    if (!["connected", "refused"].includes(row?.state)) no(409, "no_key");
+    const key = keep.keyOf(row);
+    if (key === null) { erase(row, "unreadable"); no(409, "no_key"); }
+    if (row.state === "refused" && await looked(row, key) !== "connected") no(409, "no_key");
+    const answer = await room(async () => {
+      const left = wait - (now() - began);
+      if (left <= 0) no(503, "unavailable");
+      return outside(target, key, left).catch((error) => no(...(error.name === "TimeoutError" ? [504, "outside_timeout"] : [502, "outside_failed"])));
+    });
+    // The outside says the same of a dead key and of a project where this person is not. Only it knows which one it is.
+    if ([401, 403].includes(answer.status) && await looked(row, key) === "refused") no(409, "no_key");
+    return answer;
+  }
+
+  // ---- The page of the key
+
+  async function bodyOf(req) {
+    const chunks = [];
+    let size = 0;
+    for await (const chunk of req) { if ((size += chunk.length) > 4096) no(413, "too_large"); chunks.push(chunk); }
+    try { const body = JSON.parse(Buffer.concat(chunks)); if (body && typeof body === "object" && !Array.isArray(body)) return body; } catch { /* the same as a body of another shape */ }
+    return no(422, "invalid_request");
+  }
+  const day = (at) => (at ? new Date(at).toISOString() : null);
+  const lines = (id = null) => keep.left(id).map(({ n, person: whom, email, reason, at }) => ({ n, user_id: whom, account: email, reason, at: day(at) }));
+  function about(id, administers) {
+    const row = keep.row(id), state = row?.state ?? "not_named";
+    return { schema_version: "oiksys.way-out.v1", state, named: row && state !== "ended" ? row.email : null, account: row?.account ?? null, since: day(row?.since), until: day(row?.until), pending: lines(id),
+      program: salida.programa, create: origin + crear, steps: pasos, administers };
+  }
+  async function connect(id, key) {
+    const before = keep.row(id);
+    if (typeof key !== "string" || !KEY.test(key)) no(422, "key_refused");
+    if (!before || before.state === "ended") no(409, "account_not_named");
+    const said = await whose(key, wait), refuse = (status, code) => { keep.note(id, id, "refused_on_arrival", code); no(status, code); };
+    if (said === undefined) refuse(503, "outside_unavailable");
+    if (said === null) refuse(422, "key_refused");
+    if (before.account ? said.id !== before.account : said.email !== before.email) refuse(409, "another_account");
+    if (keep.taken({ person: id, account: said.id })) refuse(409, "account_taken");
+    // It has taken a while outside: whoever left meanwhile is not connected.
+    if (alive(id, (await person(id)).generation)?.state === "ended") no(409, "account_not_named");
+    const old = before.state === "named" ? null : keep.keyOf(before);
+    if (old === key) { keep.state(id, "connected"); return false; }
+    const n = old === null ? null : keep.leave(before, "replaced");
+    keep.connect({ person: id, account: said.id, key });
+    checked.delete(id);
+    keep.note(id, id, "connected");
+    return leftBehind(n, old);
+  }
+  async function people(req, id, by) {
+    if (!id) { if (req.method !== "GET") no(405, "method_not_allowed"); return { people: keep.rows().map((row) => ({ user_id: row.person, account: row.email, state: row.state, since: day(row.since), until: day(row.until) })), pending: lines() }; }
+    if (!["PUT", "DELETE"].includes(req.method)) no(405, "method_not_allowed");
+    const email = req.method === "PUT" ? String((await bodyOf(req)).account ?? "").trim().toLowerCase() : null;
+    if (email !== null && !EMAIL.test(email)) no(422, "invalid_request");
+    return inTurn(id, async () => {
+      const { team, generation } = await person(id), row = keep.row(id);
+      if (email === null) { if (row && row.state !== "ended") return { still_works: await erase(row, "cut", { by, state: "ended" }) }; return { still_works: false }; }
+      if (!team || !generation) no(404, "not_found");
+      if (keep.taken({ person: id, email })) no(409, "account_taken");
+      // Naming always starts again, also with the same e-mail.
+      const still = row && ["connected", "refused"].includes(row.state) ? erase(row, "named_again", { by }) : false;
+      keep.name({ person: id, email, generation });
+      keep.note(by, id, "named", email);
+      return { still_works: await still };
+    });
+  }
+  async function keyPage(req, route) {
+    const pass = passOf(req, "clave:" + application), by = pass.claims.sub, api = `/api/${path}/_key/`, page = `/${path}/_key/`;
+    if (route.startsWith(page)) {
+      const file = files.get(route.slice(page.length)) ?? no(404, "not_found");
+      if (!["GET", "HEAD"].includes(req.method)) no(405, "method_not_allowed");
+      return { status: 200, type: file.type, body: file.body, headers: { "content-security-policy": CSP, "x-content-type-options": "nosniff" } };
+    }
+    // Each time, and not once for each pass: here everything changes something or shows it.
+    const [me, { may, generation }] = await Promise.all([portal("identity/v1/me", { "X-Oiksys-Identity": pass.token }), person(by)]);
+    if (me?.user?.id !== by || me.user.member_type !== "team" || !may) no(403, "forbidden");
+    const administers = me.capabilities?.manage_people === true, [what, whom, ...rest] = route.slice(api.length).split("/");
+    alive(by, generation);
+    if (what === "me" && whom === undefined) {
+      if (req.method === "GET") return json(200, about(by, administers));
+      if (req.method === "PUT") { const { key } = await bodyOf(req), still = await inTurn(by, () => connect(by, key)); return json(200, { ...about(by, administers), still_works: still }); }
+      if (req.method === "DELETE") { const still = await inTurn(by, async () => { const row = keep.row(by); return row && ["connected", "refused"].includes(row.state) ? erase(row, "disconnected", { by }) : false; }); return json(200, { ...about(by, administers), still_works: still }); }
+      no(405, "method_not_allowed");
+    }
+    if (what !== "people" || rest.length || (whom !== undefined && !UUID.test(whom))) no(404, "not_found");
+    if (!administers) no(403, "forbidden");
+    return json(200, await people(req, whom, by));
+  }
+  const json = (status, body, headers = {}) => ({ status, type: "application/json", body: JSON.stringify(body), headers });
+
+  async function answer(req, res) {
+    let out;
+    const [route] = req.url.split("?");
+    try {
+      if (/^\/(?:api\/)?[a-z0-9-]+\/_key\//.test(route)) out = route.startsWith(`/${path}/_key/`) || route.startsWith(`/api/${path}/_key/`) ? await keyPage(req, route) : no(404, "not_found");
+      else if (route === "/_account" && req.method === "GET") out = json(200, await account(passOf(req, application)));
+      else if (route.startsWith("/out/")) { const { status, type, body, later } = await goOut(req, passOf(req, application)); out = { status, type, body, headers: later ? { "retry-after": later } : {} }; }
+      else no(404, "not_found");
+    } catch (error) {
+      const { status, code } = error instanceof Refused ? error : { status: 503, code: "unavailable" };
+      out = json(status, { error: { code } }, { "x-oiksys-way-out": code });
+    }
+    res.writeHead(out.status, { "content-type": out.type, "cache-control": "private, no-store", ...out.headers }).end(req.method === "HEAD" ? undefined : out.body);
+  }
+  return Object.assign(answer, { round });
+}
