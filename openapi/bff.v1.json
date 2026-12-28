@@ -9230,7 +9230,8 @@
                           "additionalProperties": false,
                           "required": [
                             "id",
-                            "name"
+                            "name",
+                            "people"
                           ],
                           "properties": {
                             "id": {
@@ -9238,6 +9239,26 @@
                             },
                             "name": {
                               "type": "string"
+                            },
+                            "people": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                  "id",
+                                  "display_name"
+                                ],
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  },
+                                  "display_name": {
+                                    "type": "string"
+                                  }
+                                }
+                              }
                             }
                           }
                         }
@@ -9289,6 +9310,16 @@
               "description": "Where that list goes on, as the answer before gave it",
               "schema": {
                 "type": "string"
+              }
+            },
+            {
+              "name": "client",
+              "in": "query",
+              "required": false,
+              "description": "Only what is about that client. Each one of `mine` says then who can answer it now",
+              "schema": {
+                "type": "string",
+                "pattern": "^cl_[0-9a-hjkmnp-tv-z]{26}$"
               }
             }
           ],
@@ -12060,6 +12091,8 @@
             "asked_at",
             "drafted_by",
             "drafted_at",
+            "asked_program",
+            "drafted_program",
             "draft",
             "answer",
             "can_be_answered",
@@ -12184,6 +12217,20 @@
                 {
                   "type": "null"
                 }
+              ]
+            },
+            "asked_program": {
+              "description": "The name that the agent that asked gives itself, or null when it was by hand.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "drafted_program": {
+              "description": "The same, of the agent that drafted.",
+              "type": [
+                "string",
+                "null"
               ]
             },
             "draft": {
@@ -12474,7 +12521,11 @@
             "asked_by",
             "asked_at",
             "drafted_by",
-            "drafted_at"
+            "drafted_at",
+            "asked_program",
+            "drafted_program",
+            "your_turn",
+            "answered"
           ],
           "properties": {
             "id": {
@@ -12595,6 +12646,103 @@
                   "type": "null"
                 }
               ]
+            },
+            "asked_program": {
+              "description": "The agent that wrote it for that person, by the name it gives itself, or null when it was by hand",
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "drafted_program": {
+              "description": "The agent that wrote it for that person, by the name it gives itself, or null when it was by hand",
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "your_turn": {
+              "type": "boolean",
+              "description": "Whether this person can take it further now"
+            },
+            "answered": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "by",
+                    "at",
+                    "text_id"
+                  ],
+                  "properties": {
+                    "by": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "id",
+                        "display_name"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "display_name": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "text_id": {
+                      "oneOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "can_answer": {
+              "type": "array",
+              "description": "Only in `mine` and with `client`: the people of that area who can answer it now",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "display_name"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "display_name": {
+                    "type": "string"
+                  }
+                }
+              }
             }
           }
         },
@@ -12613,6 +12761,8 @@
             "asked_at",
             "drafted_by",
             "drafted_at",
+            "asked_program",
+            "drafted_program",
             "draft",
             "answer",
             "can_be_answered",
@@ -12732,6 +12882,28 @@
                 {
                   "type": "string",
                   "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "asked_program": {
+              "description": "The agent that wrote it for that person, by the name it gives itself, or null when it was by hand",
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "drafted_program": {
+              "description": "The agent that wrote it for that person, by the name it gives itself, or null when it was by hand",
+              "oneOf": [
+                {
+                  "type": "string"
                 },
                 {
                   "type": "null"

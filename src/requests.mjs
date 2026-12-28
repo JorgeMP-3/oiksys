@@ -3,6 +3,7 @@
 // of its own: who may do what is asked to the context, on every request, in the same transaction that reads or writes.
 import { createHash, randomUUID } from "node:crypto";
 import { ContextError, LINES, MAX_TEXT, MAX_TITLE, exactly, fail, invalid, iso, mayConfirm, plain } from "./context.mjs";
+import { CLIENT_ID } from "./clients.mjs";
 import { UUID } from "./roles.mjs";
 
 export const REQUESTS_SCHEMA = "oiksys.requests.v1", MAX_QUESTION = 1000, LISTED = 100;
@@ -82,6 +83,12 @@ export class RequestStore {
   }
   async aheadOfAsking(me, { client_id: clientId, area }) { return this.ahead(me, async tx => { await this.context.access(tx, me.id, clientId); return { clientId, area }; }); }
   async aheadOfDraft(me, id) { return this.ahead(me, async tx => { const { row, may } = await this.open(tx, me, id); return { clientId: row.client_id, area: may.approves ? null : row.area }; }); }
+  /** The people of each of these areas who would see the question, without whoever asks. Nobody asks a role: they ask people. */
+  async inside(tx, crowd, areas, asker) {
+    const of = area => crowd.filter(one => one.role === area && one.id !== asker && (one.may("context", "editar") || one.may("context", "confirmar"))).map(one => one.id);
+    const who = await this.context.people(tx, areas.flatMap(of));
+    return area => of(area).map(who).sort((a, b) => a.display_name.localeCompare(b.display_name, "es"));
+  }
   /** Whether an area can answer, without counting whoever asks: somebody confirms what somebody writes. `drafter`: whoever wrote the
    * draft that waits, who counts as somebody who writes also when they are of another area since. */
   answers(crowd, area, asker, drafter = null) {
@@ -109,7 +116,9 @@ export class RequestStore {
   base(row, client, who, about) {
     return { id: row.id, kind: row.kind, state: row.answered_by ? "answered" : row.draft_id ? "drafted" : "waiting", client,
       area: { id: row.area, name: this.areas.get(row.area) ?? "" }, question: row.question, about: about.has(row.about) ? row.about : null,
-      asked_by: who(row.asked_by), asked_at: iso(row.asked_at), drafted_by: row.drafted_by && who(row.drafted_by), drafted_at: row.drafted_at && iso(row.drafted_at) };
+      asked_by: who(row.asked_by), asked_at: iso(row.asked_at), drafted_by: row.drafted_by && who(row.drafted_by), drafted_at: row.drafted_at && iso(row.drafted_at),
+      // The agent that wrote it for that person, by the name it gives itself, or null when it was by hand.
+      asked_program: row.asked_program, drafted_program: row.drafted_program };
   }
   async existing(tx, ids) {
     const wanted = ids.filter(Boolean);
@@ -133,31 +142,40 @@ export class RequestStore {
       ...(Object.values(approve).includes(true) ? { review: { known: known(row.client_id, texts), readers: crowd.length, texts: texts.map(one => one.view) } } : {}) };
   }
 
-  /** `after`: where each list goes on, `[asked_at, id]` of the last one that was given, or null to start. */
-  async list(me, after = {}) {
+  /** `after`: where each list goes on, `[asked_at, id]` of the last one that was given, or null to start. `client`: only what is of that one. */
+  async list(me, { client = null, ...after } = {}) {
     return this.permissions.snapshot(async tx => {
       const may = async (app, action) => (await this.permissions.clients(me.id, app, action, tx)).clientes;
-      const listed = new Set(await may("clientes", "leer")), reads = (await may("context", "leer")).filter(id => listed.has(id));
+      const listed = new Set(await may("clientes", "leer")), reads = (await may("context", "leer")).filter(id => listed.has(id) && (client === null || id === client));
       const edits = new Set(await may("context", "editar")), confirms = new Set(await may("context", "confirmar")), role = await this.role(tx, me.id);
       // Only what this person may see leaves the database, so neither a count nor the time it takes says that there is something else.
-      const select = (where, [asked, id], [than, order], clients, ...values) => tx.query(`SELECT r.*, c.name AS client_name, count(*) OVER ()::int AS total FROM oiksys_requests r
+      const select = (where, [asked, id], [than, order], clients, ...values) => tx.query(`SELECT r.*, c.name AS client_name, count(*) OVER ()::int AS total,
+        EXISTS (SELECT 1 FROM oiksys_context k WHERE k.client_id = r.client_id) AS has_texts FROM oiksys_requests r
         JOIN oiksys_clients c ON c.id = r.client_id WHERE r.kind='${KIND}' AND r.deleted_at IS NULL AND r.client_id = ANY($1) AND ($2::bigint IS NULL OR (r.asked_at, r.id) ${than} ($2::bigint, $3::uuid))
         AND ${where} ORDER BY r.asked_at ${order}, r.id ${order} LIMIT ${LISTED}`, [clients, asked, id, ...values]);
       const mine = await select("r.asked_by=$4", after.mine ?? [null, null], ["<", "DESC"], reads, me.id);
       const theirs = role === null ? [] : await select("r.area=$4 AND r.asked_by<>$5 AND r.answered_by IS NULL", after.to_answer ?? [null, null], [">", "ASC"],
         reads.filter(id => edits.has(id) || confirms.has(id)), role, me.id);
-      const who = await this.context.people(tx, [...mine, ...theirs].flatMap(row => [row.asked_by, row.drafted_by])), about = await this.existing(tx, [...mine, ...theirs].map(row => row.about));
-      const view = row => this.base(row, { id: row.client_id, name: row.client_name }, who, about), more = rows => (rows[0]?.total ?? 0) - rows.length;
+      const who = await this.context.people(tx, [...mine, ...theirs].flatMap(row => [row.asked_by, row.drafted_by, row.answered_by])), about = await this.existing(tx, [...mine, ...theirs].flatMap(row => [row.about, row.text_id]));
+      // Whether this person can take it further now: write the answer, approve the draft there is, or say that a text already answers.
+      const turn = row => confirms.has(row.client_id) && (row.draft_id !== null ? mayConfirm({ confirm: true }, me.id, row.drafted_by) : row.has_texts) || edits.has(row.client_id) && row.draft_id === null;
+      const view = row => ({ ...this.base(row, { id: row.client_id, name: row.client_name }, who, about), your_turn: row.asked_by !== me.id && turn(row),
+        answered: row.answered_by && { by: who(row.answered_by), at: iso(row.answered_at), text_id: about.has(row.text_id) ? row.text_id : null } }), more = rows => (rows[0]?.total ?? 0) - rows.length;
+      // In the page of a client, whoever asked reads who can answer now: of one client, its people are looked at once.
+      const waiting = client === null ? [] : mine.filter(row => row.answered_by === null), crowd = waiting.length ? await this.crowd(tx, client) : [];
+      const inside = await this.inside(tx, crowd, waiting.map(row => row.area), me.id);
+      const own = client === null ? view : row => ({ ...view(row), can_answer: waiting.includes(row) && this.answers(crowd, row.area, row.asked_by, row.drafted_by) ? inside(row.area) : [] });
       const next = rows => more(rows) ? `${rows.at(-1).asked_at}_${rows.at(-1).id}` : null;
-      return { schema_version: REQUESTS_SCHEMA, mine: mine.map(view), more_mine: more(mine), next_mine: next(mine),
+      return { schema_version: REQUESTS_SCHEMA, mine: mine.map(own), more_mine: more(mine), next_mine: next(mine),
         to_answer: theirs.map(view), more_to_answer: more(theirs), next_to_answer: next(theirs) };
     });
   }
   async areasFor(me, clientId) {
     return this.permissions.snapshot(async tx => {
       await this.context.access(tx, me.id, clientId);
-      const crowd = await this.crowd(tx, clientId);
-      return { schema_version: REQUESTS_SCHEMA, areas: [...this.areas].filter(([id]) => this.answers(crowd, id, me.id)).map(([id, name]) => ({ id, name })) };
+      const crowd = await this.crowd(tx, clientId), areas = [...this.areas].filter(([id]) => this.answers(crowd, id, me.id));
+      const inside = await this.inside(tx, crowd, areas.map(([id]) => id), me.id);
+      return { schema_version: REQUESTS_SCHEMA, areas: areas.map(([id, name]) => ({ id, name, people: inside(id) })) };
     });
   }
 
@@ -268,12 +286,12 @@ export const READS = {
   },
 };
 
-// Where each list goes on, as it was given: when the last one was asked, and its `id`.
-const AFTER = { mine_after: "mine", to_answer_after: "to_answer" }, POSITION = /^(\d{1,15})_(.+)$/;
+// Where each list goes on, as it was given: when the last one was asked, and its `id`. And the client they are of, if it is only one.
+const AFTER = { mine_after: "mine", to_answer_after: "to_answer", client: "client" }, POSITION = /^(\d{1,15})_(.+)$/;
 function goesOn(search) {
   const given = [...new URLSearchParams(search)];
   if (new Set(given.map(([name]) => name)).size !== given.length || given.some(([name]) => !Object.hasOwn(AFTER, name))) invalid();
-  return Object.fromEntries(given.map(([name, value]) => { const [, asked, id] = POSITION.exec(value) ?? invalid(); return [AFTER[name], [asked, uuid(id)]]; }));
+  return Object.fromEntries(given.map(([name, value]) => { if (name === "client") return [name, CLIENT_ID.test(value) ? value : invalid()]; const [, asked, id] = POSITION.exec(value) ?? invalid(); return [AFTER[name], [asked, uuid(id)]]; }));
 }
 
 // What each route does with each method.
@@ -288,7 +306,11 @@ export async function handleRequests(store, { path, search, method, body, identi
   const does = DOES[step ?? (given === undefined ? "list" : "request")], write = Object.hasOwn(does, method) ? does[method] : fail(405, "method_not_allowed");
   const { own, few } = store.turns;
   if (clientId !== undefined) return own(identity.id, () => few(() => store.areasFor(reading, clientId)));
-  if (listing) return store.list(reading, goesOn(search));
+  if (listing) {
+    // Of one client, it reads the whole company for whoever waits there, so it takes its turn. Not inside `list`: that of an agent has the turn of its person already.
+    const wanted = goesOn(search), list = () => store.list(reading, wanted);
+    return wanted.client ? own(identity.id, () => few(list)) : list();
+  }
   const id = uuid(given), answer = request => ({ schema_version: REQUESTS_SCHEMA, request });
   if (method === "GET") return answer(await own(identity.id, () => few(() => store.permissions.snapshot(tx => store.one(tx, reading, id)))));
   const change = write === "remove" ? null : READS[write](await body());

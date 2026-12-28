@@ -30,8 +30,10 @@ as soon as somebody can. Meanwhile a text that already answers may still be conf
 If the role is taken out of the installation, it is `false` and the `name` of the area is empty. **Another role with the same `id`
 later gets its questions,** only those of clients that its people may read, as it gets the permissions.
 
-**Asking tells something that nobody could read before:** which roles have somebody who writes and confirms about a client. Whoever
-may read what is known of that client gets it. It is accepted, because without it nobody would know whom to ask.
+**Asking tells something that nobody could read before:** which roles have somebody who writes and confirms about a client, and who
+the people of those roles are that write or confirm there. Whoever may read what is known of that client gets it, and nobody
+else. It is accepted, because without it nobody would know whom to ask: people ask people, and not a role. The question still goes to the
+whole area.
 
 ## Who may
 
@@ -78,8 +80,8 @@ fields shown.
 
 | Route | Body | What it does |
 |---|---|---|
-| `GET /api/bff/v1/clients/<client>/request-areas` | | The areas that can answer this person about that client: `{"schema_version", "areas": [{"id", "name"}]}` |
-| `GET /api/bff/v1/requests` | | `mine`, the ones they asked, the newest first; and `to_answer`, the ones that others asked their area and have no answer, the oldest first. [100 of each](#the-lists) |
+| `GET /api/bff/v1/clients/<client>/request-areas` | | The areas that can answer this person about that client: `{"schema_version", "areas": [{"id", "name", "people"}]}`. `people` are those of the area who would see the question: `{"id", "display_name"}`, by name |
+| `GET /api/bff/v1/requests` | | `mine`, the ones they asked, the newest first; and `to_answer`, the ones that others asked their area and have no answer, the oldest first. [100 of each](#the-lists). With `?client=<client>`, only those about that client |
 | `GET /api/bff/v1/requests/<id>` | | One of them |
 | `PUT /api/bff/v1/requests/<id>` | `{"client_id", "area", "question", "about"}` | Asks |
 | `PUT /api/bff/v1/requests/<id>/draft` | `{"draft_id", "title", "text"}` | Writes the draft, or replaces the one with that `draft_id`. `null` if there is none |
@@ -102,6 +104,7 @@ answering it.
   "asked_by": {"id": "<uuid>", "display_name": "Lucía Ramos"}, "asked_at": "2026-12-28T17:40:00.000Z",
   "drafted_by": {"id": "<uuid>", "display_name": "Marta Gil"}, "drafted_at": "2026-12-28T17:52:00.000Z",
   "draft": {"id": "<uuid>", "title": "Cómo paga", "text": "A 30 días. A 45 no, ya lo pidieron y se les dijo que no."},
+  "asked_program": null, "drafted_program": null,
   "answer": null, "can_be_answered": true,
   "may": {"draft": true, "discard": true, "approve": {"new": true, "replaces": false, "still_right": false}, "delete": false},
   "review": {"known": "…", "readers": 7, "texts": []}}}
@@ -112,6 +115,7 @@ answering it.
 | `state` | `waiting`, `drafted` or `answered` |
 | `draft` | `null` for whoever may not see its words, who still gets `drafted_by`. It is gone once the request is answered |
 | `answer` | `null` until it is approved. Then `{"by", "at", "choice", "version", "text", "deleted"}`: who approved and when, and `text` as the [context](oiksys-context-v1.md#in-the-portal) gives it now, without `may`. If it was deleted, `text` is `null` and `deleted` is `{"by", "at"}` |
+| `asked_program`, `drafted_program` | The name that the agent gives itself, when the agent of that person wrote it for them, or `null` when it was by hand. The page says it beside who asked and who wrote |
 | `about` | The `id` of that text, or `null` also when it was deleted since |
 | `can_be_answered` | [Whether somebody can write and approve an answer now](#what-an-area-is). `null` once it is answered |
 | `may` | What this person may do now, to show a button or not. It is checked again on each write. `approve` says it of each choice: `new` and `replaces` need a draft, and `replaces` and `still_right` a text of that client |
@@ -122,7 +126,16 @@ A write answers 200 with the request as it is now, and deleting with `{"schema_v
 ### The lists
 
 `{"schema_version", "mine", "more_mine", "next_mine", "to_answer", "more_to_answer", "next_to_answer"}`. Each request comes without
-`draft`, `answer`, `can_be_answered`, `may` or `review`.
+`draft`, `answer`, `can_be_answered`, `may` or `review`, and with what a page needs to say of it in one line:
+
+| Field | Meaning | Who could know it already |
+|---|---|---|
+| `your_turn` | Whether this person can take it further now: write the answer, approve the draft there is, or say that a text already answers. `false` in `mine` | They, from their own `may` in each request |
+| `answered` | `null`, or `{"by", "at", "text_id"}`: who approved, when, and the text, `null` when it was deleted since | Whoever sees the request, from its `answer` |
+| `can_answer` | Only in `mine` and with `client`: the `people` of that area, as when asking, or none when it [cannot be answered now](#what-an-area-is) | Whoever may ask about that client, from `request-areas`. Only one thing is new: when whoever wrote the draft is of another area since, the area may not be offered to ask, and who may approve it is still said |
+
+- **`?client=<client>`** leaves in both lists only what is about that one. A client that is not for this person gives the same as one that does
+  not exist: both lists empty.
 
 - **`more_…` says how many come after the ones given,** and counts only what this person may see, as the list does.
 - **`next_…` is how to go on,** or `null` if there are no more. It is sent back as it came, in `?mine_after=…` or
@@ -201,7 +214,7 @@ Two tables, which migration 41 adds.
 **`oiksys_requests`,** one row for each question: `id`, `kind`, `client_id`, `area`, `question`, `about`; who asked and when; the
 draft there is now, with its `draft_id`, author and moment; who approved, when, with which `choice` and which `draft_id`, and
 the text and version that answered. Beside whoever asks and drafts are the connection and the program of their
-agent, empty when it was done by hand. It never keeps a copy of the answer: the words are in the context.
+agent, empty when it was done by hand. The page reads the program and never the connection. It never keeps a copy of the answer: the words are in the context.
 
 **`oiksys_request_log`:** who did what, when, and with which agent: `asked`, `drafted`, `discarded` (a draft thrown away), `approved` or
 `deleted`. Since migration 42, also [what an agent read](#what-is-recorded): `read` and `listed`. It only grows, and has no words of a question or a draft. It is written in the same transaction, and a refusal or
@@ -266,9 +279,9 @@ Every body has the four fields of [the connection](oiksys-context-v1.md#for-the-
 
 | `<action>` | Fields | It answers `schema_version` and |
 |---|---|---|
-| `areas` | `client_id` | `areas`, as in the portal |
+| `areas` | `client_id` | `areas`, as in the portal and without `people`: the question goes to the whole area |
 | `ask` | `client_id`, `area`, `question`, `about`, `another` | `request`, the one that waits |
-| `list` | | `mine`, `more_mine`, `to_answer` and `more_to_answer`, as in the portal, without `question` |
+| `list` | | `mine`, `more_mine`, `to_answer` and `more_to_answer`, as in the portal, without `question`, `about`, `your_turn`, `answered` or the two programs |
 | `read` | `id` | `request` |
 | `draft` | `id`, `draft_id`, `title`, `text` | `request`, and `replaced`, the `title` and `text` that these words took the place of, or `null` |
 | `waiting` | | `waiting`: how many questions wait for a draft that this person may write. Only the number |
@@ -370,7 +383,8 @@ Marta, who answers; Pedro, of her area, who writes and does not confirm; Inés, 
 | The text that answered, changed and deleted | `the answer is the text as it is now` |
 | Another draft, or any change in what is known, stops the approval, and nothing is written | `approving what was seen` |
 | Each `choice` keeps what it says, with its author, the moment of the draft and who confirmed it | `the three ways to approve` |
-| The lists go on after 100, and neither they nor their counts have anything that this person may not see | `the lists` |
+| The lists go on after 100, and neither they nor their counts have anything that this person may not see | `the lists: they go on` |
+| `people`, `can_answer`, `your_turn` and `answered` are right as the permissions change, and whoever does not read what is known of that client gets none of them, also with `?client=` | `the lists say whose turn it is`, `the story` |
 | The same approval, draft or question, sent twice, writes once, and its permission is asked again | `sent twice` |
 | Two people approve at once: one text. A write that waits for a change of permissions obeys it. An approval cut half way leaves nothing | `with several connections` |
 | An area that cannot answer is neither offered nor accepted, and `can_be_answered` follows it both ways | `an area that can answer` |

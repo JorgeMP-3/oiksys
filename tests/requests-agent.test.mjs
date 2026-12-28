@@ -51,7 +51,7 @@ test("the story through two agents: Lucía's asks, Marta's drafts, Marta approve
   assert.deepEqual((await f.for(ASKER, "areas", { client_id: f.bakery })).body, { schema_version: "oiksys.requests.v1", areas: [{ id: "paid", name: "Paid Media" }] });
   const asked = await f.ask(ASKER), { id } = asked.body.request;
   const base = { id, kind: "question", state: "waiting", client: { id: f.bakery, name: "Panadería Calamiga" }, area: { id: "paid", name: "Paid Media" }, asked_by: person(ASKER), asked_at: start, drafted_by: null, drafted_at: null };
-  assert.deepEqual([asked.status, asked.stored, asked.body.request], [200, "private, no-store", { ...base, question: QUESTION, about: null, draft: null, answer: null, can_be_answered: true, may_draft: false, about_text: null }]);
+  assert.deepEqual([asked.status, asked.stored, asked.body.request], [200, "private, no-store", { ...base, question: QUESTION, about: null, asked_program: "Claude Code", drafted_program: null, draft: null, answer: null, can_be_answered: true, may_draft: false, about_text: null }]);
   assert.equal(await outside(id), before);
 
   // Marta's finds it without its words, and reads it.
