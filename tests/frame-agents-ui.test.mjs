@@ -117,10 +117,13 @@ for (const { name, launch, context } of browsers()) {
       assert.equal(one.ended_by, "person");
     });
 
-    open("when the connector does not answer it says that it cannot know, before and after ending one", async ({ go, look, section, said, button, settled }) => {
+    open("when the connector does not answer it says that it cannot know, before and after ending one", async ({ page, go, look, section, said, button, settled }) => {
       const one = await wire.connect(db, OWNER);
       wire.fails = () => "down";
+      const over = (event) => page.waitForEvent(event, { predicate: (request) => request.url().endsWith("/api/bff/v1/agents"), timeout: 10_000 });
+      const letGo = Promise.any([over("requestfinished"), over("requestfailed")]);
       await go();
+      await letGo;  // an answer that nobody reads does not keep its connection
       assert.match(await section.innerText(), /No podemos saber cuáles tienes conectados/);
       assert.doesNotMatch(await section.innerText(), /ningún agente|Conecta tu agente/);
       await look("down");

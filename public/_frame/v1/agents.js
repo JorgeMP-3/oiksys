@@ -30,6 +30,8 @@ export function mountAgents({ host, session, askAdministrators }) {
   async function send(url, options = {}) {
     try {
       const response = await ask(url, { signal: AbortSignal.timeout(15_000), ...options });
+      // An answer that nobody reads keeps its connection open: it is let go.
+      if (!response.ok) response.body?.cancel().catch(() => {});
       return { status: response.status, body: response.ok ? await response.json() : null };
     } catch { return { status: 0, body: null }; }
   }

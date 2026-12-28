@@ -506,7 +506,7 @@ test("what an agent may do: nothing goes beyond `mcp`, and an answer that is not
   const read = (agents) => parseAgents({ schema_version: "oiksys.admin-agents.v1", agents });
   assert.deepEqual(read([]), []);
   const [parsed] = read([one]);
-  assert.deepEqual([parsed.person, parsed.last, parsed.ended, parsed.why], ["Sin nombre", null, null, "Su persona se dio de baja o recuperó su cuenta"]);
+  assert.deepEqual([parsed.person, parsed.last, parsed.ended, parsed.why], ["Sin nombre", null, null, "Cambió el acceso de su persona o se recuperó una copia de seguridad"]);
   for (const wrong of [null, {}, { schema_version: "oiksys.admin-agents.v1" }, { schema_version: "oiksys.bff-agents.v1", agents: [] }]) assert.throws(() => parseAgents(wrong));
   for (const change of [{ connected: undefined }, { person: null }, { program: 7 }, { id: "x" }, { areas: null }]) assert.throws(() => read([{ ...one, ...change }]), JSON.stringify(change));
 });

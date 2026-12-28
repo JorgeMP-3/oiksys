@@ -53,7 +53,7 @@ export default {
     still: (program, person) => `No se ha podido desconectar ${program}, de ${person}. Sigue conectado: vuelve a intentarlo.`,
     unknown: (program, person) => `No se sabe si ${program}, de ${person}, ha quedado desconectado: el servicio que guarda los agentes no responde.`,
     past: count => `Desconectados en los últimos 30 días (${count})`,
-    why: { person: "Lo desconectó su persona", administrator: "Lo desconectó quien administra", access: "Su persona se dio de baja o recuperó su cuenta",
+    why: { person: "Lo desconectó su persona", administrator: "Lo desconectó quien administra", access: "Cambió el acceso de su persona o se recuperó una copia de seguridad",
       program: "Se desconectó el propio programa", expired: "90 días sin entrar" },
   },
   invitationCompleted: "Alta completada",
