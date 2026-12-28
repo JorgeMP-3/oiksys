@@ -160,7 +160,7 @@ TOTPDevice.objects.filter(user=grant.user).delete()
 return True
 """
 # The portal keeps its own session in this browser, and only its own address can remove that cookie. Go there and back
-# before asking for a password. The signature stops anybody else's link from signing people out.
+# before asking for a password. The signature leaves out addresses that Authentik did not make.
 PORTAL_SESSION = TAB + f"""
 import hashlib, hmac, secrets, time
 from urllib.parse import urlencode

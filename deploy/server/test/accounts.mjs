@@ -297,7 +297,7 @@ async function protectOwner(owner, admin) {
   assert.equal((await exchange).status(), 200);
   // The fragment is cleared on the public entry page before it reloads at
   // the same address. Wait for the signed-in page, not just its URL.
-  await emergency.locator("[data-ok-who]:visible").waitFor();
+  await emergency.locator("[data-ok-who]:visible").first().waitFor();
   assert.equal((await session(emergency)).owner, true);
   assert.equal(await emergency.evaluate(async () => (await fetch("/auth/callback")).status), 404);
   console.log("The emergency link signed the owner in through Caddy");

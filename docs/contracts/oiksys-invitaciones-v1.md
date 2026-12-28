@@ -205,7 +205,8 @@ sends the browser to `GET /auth/oidc/leave?state=<state>&proof=<proof>` of the p
 
 - `state` is `<expiry>.<random>`: ten digits, the second when it expires, five minutes later, and 43 characters of
   `A-Za-z0-9_-`. `proof` is the HMAC-SHA256 of `leave:<state>` in hexadecimal, with the secret of the OIDC client that both
-  already share. A link of anybody else signs nobody out.
+  already share, so nobody without that secret can make one. It is not tied to a browser: whoever pressed **Continuar** has
+  one that, until it expires, closes the portal's session wherever it is opened. It does nothing else.
 - The portal ends the session of that browser, also an emergency one, and any sign-in left halfway, removes both cookies
   and answers 303 to `/if/flow/company-activate/?state=<state>` of the accounts service. With no session it answers the same.
 - An absent, altered or expired proof is 400 `invalid_request` and changes nothing.
