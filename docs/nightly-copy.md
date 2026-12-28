@@ -79,7 +79,7 @@ Do the same with the key typed from the paper. A letter copied wrong is only fou
 3. It closes the portal, checks the database, writes the file, reads it back and opens the portal again.
 4. It encrypts and sends. If the network fails it tries again for half an hour, with the portal open.
 5. It brings back what arrived and compares it with what was sent. Only then does it have a name there and count as a copy.
-6. It deletes the ones of this server beyond the last fourteen, counting also those made with `nightly now`. **If the one of tonight fails, it deletes nothing.** It never touches another file, nor the copies of another server. **If the clock of this server was wrong some night, it deletes nothing** until the dates in the names agree again with the order in which they arrived. `status` says so and what to do, because meanwhile the other machine fills up.
+6. It deletes the ones of this server beyond the last fourteen, counting also those made with `nightly now`. **If the one of tonight fails, it deletes nothing.** It never touches another file, nor the copies of another server. **If the dates in the names do not agree with the order in which the copies arrived, it deletes nothing:** one of the two clocks was wrong some night, or somebody copied the files there again. `status` says so, because meanwhile the other machine fills up. To mend it, check the time of both machines, wait until fourteen new ones have arrived in order, and delete there by hand every copy of this server that arrived before those fourteen, whatever its date says.
 
 `sudo deploy/server/oiksys status` says when the last good copy was made and, if the last night failed, why. The details are in `sudo journalctl -u oiksys-nightly`. **With [the notice](fall-notice.md) on, the owner gets a mail** when the last good copy is more than 26 hours old. Without it nobody is told: look at `status` once a week.
 
@@ -128,7 +128,7 @@ Everything is in `/var/lib/oiksys-nightly/`, outside the installation, so that n
 | `good.arrived`, `good.name`, `good.bytes` | When it had arrived whole, its name and its size |
 | `began`, `ended` | The last run. Without `ended`, it is still going or was cut |
 | `failed` | Why the last run left no copy, in Spanish, or `null` |
-| `pruning` | Why the ones left over were not deleted, or `null` |
+| `pruning` | Why not all the ones left over were deleted, or `null` |
 
 Three units of systemd: `oiksys-nightly.timer`, `oiksys-nightly.service` and `oiksys-reopen.service`. They run the program of the installed release. After a `rollback` to a release without it, no copy leaves until you update again, and the command says so.
 

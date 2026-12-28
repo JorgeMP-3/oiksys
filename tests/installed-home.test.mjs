@@ -40,6 +40,8 @@ test("holidays that belong to no client reach Inicio with their own grant, and l
   await grant("vacaciones", "leer", "*");
   assert.deepEqual(await home(ana), { sources: ["app:vacaciones"], menu: [["vacaciones", "/api/vacaciones/v1/inicio"]] });
   await grant("cita", "leer", [client]);
+  assert.deepEqual((await home(ana)).sources, ["app:vacaciones"], "without the list «Clientes», an application by client reaches nobody");
+  await grant("clientes", "leer", [client]);
   assert.deepEqual((await home(ana)).sources.sort(), ["app:cita", "app:vacaciones"]);
   assert.deepEqual(await home(bea), { sources: [], menu: [] });
   await grant("vacaciones", "leer", null);

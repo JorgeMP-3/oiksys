@@ -13,12 +13,14 @@ whatever the reason. The list «Clientes» and the page of a client use it. For 
 
 An active client of the [registry](oiksys-client-registry-v1.md) is listed if the person has, now, one of these:
 
-1. `anuncios · leer` on it, in [`oiksys.permisos.v1`](oiksys-permisos-v1.md);
-2. `crm · leer` on it;
+1. `anuncios · leer` on it, in [`oiksys.permisos.v1`](oiksys-permisos-v1.md), which only counts for a client that is in
+   their list `clientes`;
+2. `crm · leer` on it, in the same way;
 3. membership of the Plane project that the registry links to it today, never a previous one;
 4. `clientes · leer` on it, which shows the name and gives no data of any application.
 
-Nothing else lists a client: neither a role nor being an owner or an administrator.
+Nothing else lists a client: neither a role nor being an owner or an administrator. Taking the client out of the list
+`clientes` ends 1, 2 and 4 at once. Only 3 is left, which Plane decides.
 
 | Field | Meaning |
 |---|---|

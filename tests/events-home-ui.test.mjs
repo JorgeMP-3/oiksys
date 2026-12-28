@@ -53,7 +53,8 @@ async function setup(t, events) {
     await handleProfile({ method: "PUT", userId: id, db: server.db, body: { status: "skipped" } });
     const { version } = (await server.permisosStore.read(owner)).body;
     const as = tx => server.roleStore.effective({ id: OWNER, is_guest: false }, tx).then(me => me.can_manage_roles ? me : null);
-    assert.equal((await server.permisosStore.update(owner, { version, changes: [{ kind: "persona", user_id: id, app: "crm", action: "leer", clients: [project] }] }, as)).status, 200);
+    assert.equal((await server.permisosStore.update(owner, { version, changes: [{ kind: "persona", user_id: id, app: "crm", action: "leer", clients: [project] },
+      { kind: "persona", user_id: id, app: "clientes", action: "leer", clients: [project === P1 ? north : south] }] }, as)).status, 200);
     return id;
   }
   // Synthetic Eventos: the signed POST of §7, like the dispatcher.

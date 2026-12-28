@@ -12,6 +12,8 @@ export const BUILT_INS = [
   { id: "reception", actionOwner: true, label: "Recepción" },
   { id: "agente", actionOwner: true, path: "agentes", label: "Agentes de la empresa", actions: ["usar", "contexto", "crear", "administrar"] },
   { id: "clientes", label: "Clientes", perClient: true, actions: ["leer"] },
+  { id: "context", label: "Lo que sabemos", perClient: true, actions: ["leer", "editar", "confirmar"],
+    labels: { leer: "Leer", editar: "Escribir", confirmar: "Confirmar" } },
 ];
 
 export const ACTIONS = ["leer", "editar", "borrar"];

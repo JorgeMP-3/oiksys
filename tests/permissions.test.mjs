@@ -10,6 +10,7 @@ import { testDb } from "../test-support/pg.mjs";
 import { Membership, seedMembership } from '../src/membership.mjs';
 import { currentActor } from '../src/access.mjs';
 import { ClientRegistry } from '../src/clients.mjs';
+import { wholeList } from "../test-support/whole-list.mjs";
 
 const matrix = JSON.parse(await readFile(new URL("../content/roles.json", import.meta.url), "utf8"));
 const OWNER = "00000000-0000-4000-8000-000000000001", PAID = "00000000-0000-4000-8000-000000000002",
@@ -52,6 +53,7 @@ test('local membership controls permission resolution and transactional admin au
 
 test('with membership off a seed advances the permissions version but leaves lists and access unchanged', async t => {
   const { db, roles, store, put } = await setup(t);
+  await wholeList(db, { roles: ['paid'] });
   roles.membership = new Membership(db, '0');
   const client = await new ClientRegistry(db, () => 1).create(OWNER, { name: 'Synthetic client' }, async () => true);
   assert.equal((await put(owner, 0, [{ kind: 'rol', role: 'paid', app: 'anuncios', action: 'leer', clients: '*' }])).status, 200);
@@ -81,6 +83,7 @@ test('scope accepts unique client IDs and UUIDs, with only global grants for non
 
 test("permissions: a person's exception comes before their role, and with neither it is denied; guests and deactivated people get nothing", async t => {
   const { db, store, put } = await setup(t);
+  await wholeList(db, { roles: ["paid"], people: [OTHER] });
   assert.deepEqual((await store.check(PAID, "anuncios", "leer", C1)), { permitido: false, fuente: "ninguna" }, "nothing is given from the start");
   // Except one thing, which opens no data by itself: the team may connect an agent, to read. A guest may not.
   assert.deepEqual([await store.check(PAID, "mcp", "leer"), await store.check(OTHER, "mcp", "leer"), await store.check(GUEST, "mcp", "leer")],
@@ -109,7 +112,7 @@ test("permissions: a person's exception comes before their role, and with neithe
   assert.deepEqual(await store.check(PAID, "anuncios", "leer", C1), { permitido: false, fuente: "persona" });
   assert.deepEqual(await store.check(OTHER, "crm", "borrar", C2), { permitido: true, fuente: "persona" });
   const paid = await store.person(PAID);
-  assert.deepEqual(paid.permisos, { anuncios: { editar: [C1, C2] }, mcp: { leer: "*", editar: "*" } }, "what was removed is not listed as granted");
+  assert.deepEqual(paid.permisos, { clientes: { leer: "*" }, anuncios: { editar: [C1, C2] }, mcp: { leer: "*", editar: "*" } }, "what was removed is not listed as granted");
   assert.equal(paid.role, "paid");
 
   // null goes back to the template.
@@ -133,6 +136,7 @@ test("permissions: a person's exception comes before their role, and with neithe
 
 test("permissions: an exception that cannot be read denies instead of falling back to the role, shows in the panel and can be repaired", async t => {
   const { db, store, put } = await setup(t);
+  await wholeList(db, { roles: ["paid"] });
   assert.equal((await put(owner, 0, [{ kind: "rol", role: "paid", app: "anuncios", action: "leer", clients: "*" }])).status, 200);
   assert.deepEqual(await store.check(PAID, "anuncios", "leer", C1), { permitido: true, fuente: "rol" });
   // The table no longer admits what is neither "*" nor a list…
@@ -141,7 +145,7 @@ test("permissions: an exception that cannot be read denies instead of falling ba
   await db.run("INSERT INTO permisos_persona VALUES ($1, 'anuncios', 'leer', '[\"no-es-un-id\"]', $2, 0)", [PAID, OWNER]);
   assert.deepEqual(await store.check(PAID, "anuncios", "leer", C1), { permitido: false, fuente: "persona" }, "it denies: the template does not apply");
   assert.deepEqual(await store.check(PAID, "anuncios", "leer"), { permitido: false, fuente: "persona" });
-  assert.deepEqual((await store.person(PAID)).permisos, { mcp: { leer: "*" } }, "nor among those in force");
+  assert.deepEqual((await store.person(PAID)).permisos, { clientes: { leer: "*" }, mcp: { leer: "*" } }, "nor among those in force");
   const read = (await store.read(owner)).body;
   assert.deepEqual(read.invalid, [{ user_id: PAID, app: "anuncios", action: "leer" }]);
   assert.deepEqual(read.exceptions[PAID].anuncios.leer, []);
@@ -498,7 +502,7 @@ test("with Plane, two people see exactly their own client in the portal and thro
   for (const [id, project] of pairs) {
     const client = await registry.create(OWNER, { name: "Shop " + (clients.length + 1), plane_project_id: project }, async () => true);
     clients.push(client);
-    await db.run("INSERT INTO permisos_persona VALUES ($1,'plane','leer',$2,$3,0)", [id, JSON.stringify([client.id]), OWNER]);
+    await db.run("INSERT INTO permisos_persona VALUES ($1,'plane','leer',$2,$3,0),($1,'clientes','leer',$2,$3,0)", [id, JSON.stringify([client.id]), OWNER]);
   }
   for (const [index, [persona, project]] of pairs.entries()) {
     const visible = await myClients(store, { id: persona, projects: [{ id: project }] }, true);

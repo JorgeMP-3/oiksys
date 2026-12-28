@@ -43,7 +43,7 @@ test("a notice that has been seen is among the ones already read", async () => {
 });
 
 test("each no is said beside its row, which stays; it is sent once", async () => {
-  for (const [answer, kind] of [[failure(403), "denied"], [failure(404), "gone"], [failure(409, "changed"), "changed"], [failure(503, "unavailable"), "down"], [failure(503, "result_unknown"), "unknown"], [undefined, "unknown"], [failure(401), "down"]]) {
+  for (const [answer, kind] of [[failure(403), "denied"], [failure(404), "gone"], [failure(409, "changed"), "changed"], [failure(503, "unavailable"), "down"], [failure(503, "result_unknown"), "unknown"], [{ status: 502, body: null }, "unknown"], [{ status: 500, body: { error: "request_failed" } }, "unknown"], [undefined, "unknown"], [failure(401), "down"]]) {
     const { home, sent, arrived } = await setup({ answers: [answer] });
     await home.act("seen", "agents:n1");
     assert.deepEqual([home.state().problems.get("agents:n1").kind, arrived(), sent.length], [kind, ["n1", "n2"], 1]);

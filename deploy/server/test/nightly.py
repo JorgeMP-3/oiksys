@@ -242,16 +242,16 @@ class Night(unittest.TestCase):
         self.ready()
         everything = self.fill(14)
         wrong = [self.night(2020, 1, day) for day in range(1, 6)]
-        self.assertRegex(self.status(), "(?s)última copia buena.*no se ha borrado ninguna.*ya hay 19. Pon el reloj en hora")
-        everything += wrong + [self.night(2027, 1, day) for day in range(1, 4)]
-        self.assertEqual(self.names(), sorted(everything))
-        self.assertIn("ya hay 22", self.status())
-        # The owner takes away by hand the ones whose date is not true. The rest goes on by itself.
-        for name in wrong:
+        self.assertRegex(self.status(), "(?s)última copia buena.*no se han borrado todas.*ya hay 19. Comprueba la hora de las dos máquinas")
+        right = [self.night(2027, 1, day) for day in range(1, 15)]
+        self.assertEqual(self.names(), sorted([*everything, *wrong, *right]))
+        self.assertIn("ya hay 33", self.status())
+        # The owner does what status says: all that arrived before the fourteen new ones. The rest goes on by itself.
+        for name in [*everything, *wrong]:
             (self.there / "oiksys" / name).unlink()
-        new = self.night(2027, 1, 4)
-        self.assertEqual(self.names(), [*everything[4:14], *everything[19:], new])
-        self.assertNotIn("no se ha borrado ninguna", self.status())
+        new = self.night(2027, 1, 15)
+        self.assertEqual(self.names(), [*right[1:], new])
+        self.assertNotIn("no se han borrado todas", self.status())
 
     def test_nights_with_the_clock_ahead_do_not_push_out_the_ones_that_come_after(self):
         self.ready()
@@ -376,7 +376,7 @@ class Night(unittest.TestCase):
         with patch.object(nightly, "sftp", no_deleting):
             self.assertIn("ha llegado entera", self.order("run"))
         self.assertEqual(len(self.names()), 15)
-        self.assertIn("no se ha borrado ninguna de las que sobran", self.status())
+        self.assertIn("no se han borrado todas las que sobran", self.status())
         time.sleep(1.1)
         self.order("run")
         self.assertEqual(len(self.names()), 14)

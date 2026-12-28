@@ -1,6 +1,7 @@
 """Fail-closed queries to the portal's permissions contract."""
 from collections import OrderedDict
 from dataclasses import dataclass, field
+import logging
 import re
 from time import monotonic
 from uuid import UUID
@@ -14,6 +15,10 @@ ACTIONS = frozenset({'leer', 'editar', 'borrar'})
 AGENT_APPS = frozenset({'plane', 'anuncios', 'crm', 'tableros'})
 MAX_AGE = 15.0
 MAX_ENTRIES = 4096
+# The answer about a person. The portal saves up to 1,000 clients in the list «Clientes» and gives that list to every
+# application that has «all», so it is much longer than what was saved. The same room as the registry of clients.
+MAX_ANSWER = 4_000_000
+MAX_CLIENTS = 10_000
 
 
 def _uuid(value):
@@ -76,6 +81,11 @@ class RegistrySnapshot:
         return isinstance(scope, (list, frozenset)) and any(self.canonical(item) == target for item in scope)
 
 
+class _TooLong(ValueError):
+    """More than this connector takes. It denies, as any other fault, and is the only one that the log names: whoever
+    administers cannot see it in the portal, where the person has their permissions."""
+
+
 class PermissionClient:
     """The server gets the person from an authenticated link, never from the agent."""
 
@@ -131,8 +141,10 @@ class PermissionClient:
         try:
             response = await self._http.get('/internal/permisos/v1/personas/' + person,
                                             follow_redirects=False, timeout=3.0)
-            if response.status_code != 200 or len(response.content) > 65536:
+            if response.status_code != 200:
                 raise ValueError('foto indisponible')
+            if len(response.content) > MAX_ANSWER:
+                raise _TooLong(f'{len(response.content)} bytes, at most {MAX_ANSWER}')
             body, etag = response.json(), response.headers.get('etag')
             if (not isinstance(body, dict) or body.get('schema_version') != SCHEMA
                     or body.get('user_id') != person or body.get('member_type') != 'team'
@@ -151,9 +163,11 @@ class PermissionClient:
                 for action, value in actions.items():
                     if action not in ACTIONS or (app == 'clientes' and action != 'leer'):
                         raise ValueError('invalid action')
+                    if isinstance(value, list) and len(value) > MAX_CLIENTS:
+                        raise _TooLong(f'{len(value)} clients in {app}, at most {MAX_CLIENTS}')
                     if value == '*':
                         scopes[app][action] = '*'
-                    elif (app != 'mcp' and isinstance(value, list) and 1 <= len(value) <= 500
+                    elif (app != 'mcp' and isinstance(value, list) and value
                           and all(isinstance(item, str) and _client_id(item, directory=app == 'clientes') == item
                                   for item in value) and len(set(value)) == len(value)):
                         scopes[app][action] = frozenset(value)
@@ -163,6 +177,9 @@ class PermissionClient:
             if role is not None and (not isinstance(role, str) or len(role) > 128):
                 raise ValueError('invalid role')
             return PermissionSnapshot(etag, scopes, role)
+        except _TooLong as error:
+            logging.getLogger(__name__).warning('permissions_too_long: a person is denied everything (%s)', error)
+            return None
         except (httpx.HTTPError, ValueError, TypeError, RecursionError):
             return None
 
