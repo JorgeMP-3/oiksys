@@ -656,6 +656,9 @@ def backup(target):
     if target.resolve().is_relative_to(STATE) or target.exists():
         sys.exit("Choose a new backup file outside the installation.")
     clean_relay()
+    # With no operation to recover, a change of the company still here was discarded or is already finished.
+    if (STATE / COMPANY).exists():
+        shutil.rmtree(STATE / COMPANY)
     marker = STATE / "maintenance"
     marker.write_text("backup")
     try:

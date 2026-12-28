@@ -618,6 +618,21 @@ class Installation(unittest.TestCase):
             self.ops["switch"](True)
         self.assertFalse((self.state / "maintenance").exists())
 
+    def test_a_backup_leaves_out_a_change_of_the_company_that_was_discarded(self):
+        target = self.installation()
+        # What stays when the command is killed while it writes the pages: nothing was closed and there is nothing to recover.
+        shutil.copytree(self.site, self.state / ".company-change/site")
+        (self.state / ".company-change/pages").mkdir()
+        with redirect_stdout(StringIO()):
+            self.ops["backup"](target)
+        with tarfile.open(target) as archive:
+            names = archive.getnames()
+        self.assertIn("data/site/site.json", names)
+        self.assertEqual([name for name in names if ".company-change" in name], [])
+        self.state.rename(self.state.parent / "original")
+        self.ops["restore"](target)
+        self.assertTrue((self.site / "site.json").is_file())
+
     def test_backup_rejects_missing_state_before_publication(self):
         target = self.installation()
         for name in ("release/deploy/server/compose.yaml", "secrets/key", "site/public/brand/logo.svg",
