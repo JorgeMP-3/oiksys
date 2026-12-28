@@ -25,8 +25,11 @@ sudo deploy/server/oiksys install portal.workshop.example id.workshop.example \
   "Blue Workshop" owner@workshop.example /root/logo.svg \
   --owner-name "Olga Ejemplo" \
   --smtp-host smtp.workshop.example --smtp-user invitations@workshop.example \
-  --sender invitations@workshop.example --time-zone Atlantic/Canary
+  --sender invitations@workshop.example --time-zone Atlantic/Canary \
+  --client-noun alumno alumnos m
 ```
+
+`--client-noun` is what the company calls its clients: the singular, the plural and the gender, `m` or `f`. A school with this one reads **Alumnos** in the menu and **Nuevo alumno** on the button. Without the option the portal says **clientes**. Write both forms in lower case, up to 40 characters each, and in quotes if one has several words, as in `--client-noun "persona usuaria" "personas usuarias" f`. The [contract](contracts/installation-vocabulary.md) says which texts follow it. The word, the name and the logo [can be changed later](#change-the-name-the-logo-or-the-word-for-clients).
 
 `--time-zone` is where the company's day begins and ends. Inicio and its applications take today from there, wherever each person's phone is. Use the name of the zone in the [IANA database](https://www.iana.org/time-zones), such as `America/Mexico_City`. Without it the company gets `Europe/Madrid`. To change it later, edit `installation.timeZone` in `/var/lib/oiksys/site/site.json` and run `sudo deploy/server/oiksys stop` and then `start`. A name that does not exist stops the command, which says which one it is. If the server has no list to look for it in, the command asks for the package `tzdata`.
 
@@ -47,6 +50,23 @@ All persistent state lives under `/var/lib/oiksys`, accessible only to root. Kee
 - Nobody can disable or unlink the owner or their own account through administration. The server checks this on every order.
 - In **Mi perfil**, **Código fuente de esta versión** downloads the committed source. Guests have the same link on their page. The archive excludes the installation directory and Git history.
 - Use **Salir** on shared computers. A successful sign-out ends both the portal and Authentik sessions in that browser. If the portal reports a failure, retry before leaving.
+
+## Change the name, the logo or the word for clients
+
+One command changes any of the three in an installation that is already in use. Give only what changes.
+
+```sh
+sudo deploy/server/oiksys company --client-noun alumno alumnos m
+sudo deploy/server/oiksys company --name "Green Workshop" --logo /root/new-logo.svg
+```
+
+They follow the same rules as in [Install](#install). `--client-noun cliente clientes m` goes back to the usual word.
+
+- **What changes.** The portal, the sign-in pages and the next invitations. Accounts, permissions, sessions, clients and the records of the applications stay as they are. Whoever has a page open reads the old word until they load another.
+- **How long it takes.** The new pages are written while everybody goes on working. If they cannot be written, nothing changes and the command says so. Then the portal and the sign-in close until the services start again. It took between 29 and 72 seconds in test installations, the longest on a busy machine.
+- **With [the door for agents](#the-door-for-agents) open,** it closes and opens with them. Its connections stay, and the consent page says the new name.
+- **If it does not open,** the command puts back what there was. If it is interrupted after closing the portal, `sudo deploy/server/oiksys start` does it. Then repeat the command.
+- **What it does not change.** The names of the roles and what people wrote. An application from outside says its own words. Citas follows the word from the release that introduced it: if yours is older, [update it](#citas-the-first-application).
 
 ## Lost phone or password
 
@@ -73,6 +93,8 @@ sudo docker exec oiksys-portal-1 node src/auth-oidc/emergency.mjs <administrator
 Replace the placeholder with the administrator's ID. Keep the link private. The reference lets the operator revoke the link or close its session. The proxy accepts the emergency exchange at `POST /auth/callback` and keeps Plane login and its browser callback closed.
 
 ## Install a reviewed application
+
+This section is for a package that comes from outside. **Citas comes with OikSys and has [its own steps](#citas-the-first-application).**
 
 Use only a [reviewed package](contracts/oiksys-modulo-v1.md#package-for-the-standalone-server) trusted as much as the
 portal. **Its page runs on the portal's origin and can act with the visitor's session.** Review the whole package,
@@ -132,14 +154,14 @@ filesystem. Account for backups and retired data separately. Use filesystem quot
 
 The release brings one application ready to install, in `deploy/appointments`. **Citas** says who comes each day, at what
 time and what for. Its identifier is `appointments` and its page `/citas/`. It has no dependencies outside Node.js.
-Whoever reviews the release reviews this directory with it and records its digest. Then, from the checkout of that release,
+
+**There is no digest to ask for.** Whoever reviews the release reviews this directory with it, and the commit ID that you typed
+to [install](#install) or [update](#update-and-return) stands for all its files. The installer compares the ones you give it with
+those of the running release, says their SHA-256 and refuses them if any is different. From the checkout of that release,
 
 ```sh
-deploy/server/oiksys review-app deploy/appointments
 sudo deploy/server/oiksys backup /root/before-citas.tar.gz
-printf 'Reviewed digest of Citas? '
-read -r REVIEWED_SHA256
-sudo deploy/server/oiksys add-app deploy/appointments --digest "$REVIEWED_SHA256" --roles admin member
+sudo deploy/server/oiksys add-app deploy/appointments --roles admin member
 sudo deploy/server/oiksys status
 ```
 
@@ -172,7 +194,11 @@ Appointments of more than 730 days ago are deleted. To take the application away
   «Ha llegado» is also for all. For a part that not everybody may see, register another client.
 
 An installation that already has Citas gets the one of a new release in two steps, and its appointments stay: first
-[`update`](#update-and-return), and then `update-app appointments deploy/appointments`, as [below](#update-an-application).
+[`update`](#update-and-return), and then this, from the same checkout. It needs no digest either. The rest is as [below](#update-an-application).
+
+```sh
+sudo deploy/server/oiksys update-app appointments deploy/appointments
+```
 
 ### Tareas, the tasks of Plane
 
@@ -341,7 +367,7 @@ Services restart after a host reboot unless deliberately stopped. Keep logs, inv
 - **Too many sign-in attempts**. The server allows ten password submissions per source IP in a 60-second interval, across all accounts and browsers. An eleventh attempt ends that login flow. Wait one minute and open the sign-in page again, or use another network. There is no account lock. A shared network shares this allowance. Connect clients directly to Caddy, since an extra proxy could make everyone appear to have the same address. While the services run, `status` reports submissions and addresses over the limit in active intervals, plus failed sign-in events and the number of times a source exceeded its allowance in the last 24 hours. Unknown addresses also use the allowance. Authentik does not create an event for every unknown address.
 - **Wrong mail relay or `iam_unavailable`**. Check `sudo docker logs oiksys-invitations-1`. For `SSLCertVerificationError`, correct the relay's hostname and certificate chain. To replace the relay or password, run the command below. It asks for the new password, restarts delivery and resumes an unfinished installation. If interrupted, run `sudo deploy/server/oiksys start`. The settings and password switch together. Repeating `smtp` with the intended values is safe. Confirm delivery in the recipient's inbox. If the first invitation had already been accepted by SMTP, use `resend` for a new one.
 - **Unavailable HTTPS**. Check `sudo docker logs oiksys-proxy-1`, both A records, the absence of AAAA records, TCP 80/443, the clock and outbound access to the certificate authority. Correct the cause, then run `sudo deploy/server/oiksys stop` followed by `sudo deploy/server/oiksys start` so Caddy retries without waiting for its own timer. For a failed image download, `start` alone retries.
-- **Connection lost during maintenance**. Backup, restore, update and rollback continue without the terminal. Reconnect and run `sudo deploy/server/oiksys status`. If busy, it says which step it is in: wait and check again. If interrupted, run `sudo deploy/server/oiksys start`. It restores the last confirmed release and rebuilds the portal if needed. Check the revision and the backup destination before retrying. Use a fresh path for a new copy.
+- **Connection lost during maintenance**. Backup, restore, update, rollback and `company` continue without the terminal. Reconnect and run `sudo deploy/server/oiksys status`. If busy, it says which step it is in: wait and check again. If interrupted, run `sudo deploy/server/oiksys start`. It restores the last confirmed release and rebuilds the portal if needed. Check the revision and the backup destination before retrying. Use a fresh path for a new copy.
 
 ```sh
 sudo deploy/server/oiksys smtp --smtp-host smtp.workshop.example \
@@ -545,7 +571,8 @@ sudo node deploy/server/test/accounts.mjs --applications
 
 It installs [the cuts test package](../deploy/server/test/cuts), opens it from the menu, checks two team accounts
 and two clients, a guest, immediate revocation, isolation, slow and failed responses, application update, automatic
-recovery from a failed data migration, restart, backup and restore, portal upgrade, rollback and retirement.
+recovery from a failed data migration, a change of the company's name and of its word for clients, restart, backup and
+restore, portal upgrade, rollback and retirement.
 It moves the original installation and retains the private copy on the lab host.
 
 After a change to Authentik, Caddy or the `login` service, run

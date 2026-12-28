@@ -180,8 +180,10 @@ The [installer](../install.md#install-a-reviewed-application) takes a directory 
 `server/index.mjs`. No new fields are required by the manifest. Other installations may supply a different runtime.
 The standalone server reserves the page path `/source/` for the release archive.
 
-- `review-app` fingerprints exactly the files installed. `add-app` requires the reviewer's `--digest` and checks
-  the staged copy before publication. As in the kit's [bundleDigest](../../src/tool-registry.mjs), hash the
+- `review-app` fingerprints exactly the files installed. `add-app` and `update-app` take the reviewer's `--digest` and
+  check the staged copy before publication. Without it they accept only an application that the running release brings in
+  `deploy/<name of the directory>`, with the same digest as there: that one was reviewed with the commit of the release.
+  Any other package without a digest is refused. As in the kit's [bundleDigest](../../src/tool-registry.mjs), hash the
   manifest then the files under `server/` in depth-first order, sorting names by UTF-16 code unit. For each file
   feed SHA-256 the UTF-8 bytes of `JSON.stringify([relativePath, byteLength])`, a newline and the raw bytes.
   Paths use `/` relative to the package root. Other top-level entries and empty directories are not installed.
