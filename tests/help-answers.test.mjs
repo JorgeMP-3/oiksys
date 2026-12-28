@@ -27,8 +27,10 @@ const FOLLOW = {
     const one = s.page.locator(".ok-row-main").first();
     // The day a company is installed there is none yet, and the page says so.
     if (await Promise.race([one.waitFor().then(() => true), s.page.getByText("Todavía no").first().waitFor().then(() => false)])) await one.click();
-    if (/venga de la aplicación/.test(s.said)) await s.page.locator("[data-block]").first().waitFor();
-    else { await s.page.waitForLoadState("networkidle"); assert.equal(await s.page.locator("[data-block]").count(), 0, "it has applications, and the answer does not say so"); }
+    // What is known of a client is written in OikSys, and comes from no application.
+    const given = s.page.locator('[data-block]:not([data-block="context"])');
+    if (/venga de la aplicación/.test(s.said)) await given.first().waitFor();
+    else { await s.page.waitForLoadState("networkidle"); assert.equal(await given.count(), 0, "it has applications, and the answer does not say so"); }
     await s.also("falta");
     await s.also("aspecto");
     for (const name of ["Mi perfil", "Salir"]) await s.page.locator(".ok-who-menu:visible").getByText(name, { exact: true }).waitFor();
