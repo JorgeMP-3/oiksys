@@ -24,11 +24,11 @@ version = "18.7"              # a real server: in production, and for the tests 
 image = "docker.io/library/postgres:18.7-alpine@sha256:7cfc08c81cabfd5aa1c0d7673bbabb76e87ec891e799f33cfe3ebc40e1f9e00e"
 
 [python]
-version = "3.12.10"           # the connector for agents (mcp/) and its tests, inside its image
+version = "3.12.16"           # the connector for agents (mcp/) and its tests, inside its image
 
 [connector_images]            # the same as mcp/Dockerfile
-node = "docker.io/library/node@sha256:6f7b03f7c2c8e2e784dcf9295400527b9b1270fd37b7e9a7285cf83b6951452d"
-python = "docker.io/library/python:3.12.10-alpine@sha256:4bbf5ef9ce4b273299d394de268ad6018e10a9375d7efc7c2ce9501a6eb6b86c"
+node = "docker.io/library/node@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8"
+python = "docker.io/library/python:3.12.16-alpine@sha256:c5ba3deef00c7758561a0f03c26f44f10589263d40e732b8748e0d1f38f6dd89"
 
 [tested_on]
 linux = "Ubuntu 26.04"
