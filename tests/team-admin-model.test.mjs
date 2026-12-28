@@ -31,7 +31,7 @@ const identities = { identities: [
 ] };
 
 test("admin: the tabs exist only if their piece is there, and the URL chooses one that exists", () => {
-  assert.deepEqual(TABS.map(t => t.id), ["personas", "altas", "clientes", "adopcion", "ajustes", "jev", "acceso", "permisos", "registro"]);
+  assert.deepEqual(TABS.map(t => t.id), ["personas", "altas", "clientes", "adopcion", "ajustes", "jev", "acceso", "permisos", "agentes", "registro"]);
   assert.equal(pickTab("#altas", ["personas", "altas"]), "altas");
   assert.equal(pickTab("#adopcion", ["personas", "altas"]), "personas");
   assert.equal(pickTab("", []), null);
