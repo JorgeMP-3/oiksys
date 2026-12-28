@@ -106,6 +106,6 @@ It was tried with version 5.0.3, from its image. The mails and the calls of 5.1 
 | `settings.json` | The three addresses, the machine that gets them and whether it is on |
 | `last.json` | For `works`, `disk` and `copy`: whether the last call that arrived said that it was well (`well`), and when (`at`). `failed`, why the last one did not arrive |
 
-When something has just stopped, the calls go on and say that it is closed for a moment. If the server had been silent for so long that the owner already has the mail, it says nothing until people can sign in: otherwise they would hear that it is back before it is.
+When something has just stopped, the calls go on, and say that it does not answer since a moment ago. If the server had been silent for so long that the owner already has the mail, it says nothing until people can sign in: otherwise they would hear that it is back before it is.
 
 `python3 deploy/server/test/watch.py` tries the rules in a few seconds with a stand-in for Healthchecks.

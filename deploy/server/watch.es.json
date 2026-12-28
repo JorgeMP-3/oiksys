@@ -35,7 +35,7 @@
   },
   "well": {
     "works": "Lo último que dijo el servidor:\ntodo funciona.\n\nSi el asunto dice DOWN, después dejó\nde llamar: está apagado o sin internet.",
-    "waiting": "Lo último que dijo el servidor:\nOikSys está cerrado un momento, por\nuna copia, un cambio de versión o un\nreinicio.\n\nSi el asunto dice DOWN, después dejó\nde llamar: está apagado o sin internet.",
+    "waiting": "Lo último que dijo el servidor:\nOikSys no contesta desde hace poco.\nPuede ser una copia, un cambio de\nversión o un reinicio.\n\nSi el asunto dice DOWN, después dejó\nde llamar: está apagado o sin internet.",
     "disk": "Hay sitio en el disco.",
     "copy": "La copia está al día."
   },

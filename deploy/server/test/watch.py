@@ -189,7 +189,7 @@ class Watch(unittest.TestCase):
             fcntl.flock(installer, fcntl.LOCK_EX)
             self.up.discard("portal")
             self.assertEqual(self.after(30)[1], None)
-            self.assertIn("cerrado un momento", self.text)
+            self.assertIn("no contesta desde hace poco", " ".join(self.text.split()))
             self.assertEqual(self.after(4)[1], 2)
             self.assertIn("media hora", self.text)
 
