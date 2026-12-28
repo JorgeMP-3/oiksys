@@ -5,7 +5,7 @@ import '../../../public/_shell/v1/shell.css';
 import './style.css';
 import es from './es.js';
 
-const areas = [['plane', 'Plane'], ['anuncios', 'Anuncios'], ['crm', 'CRM'], ['tableros', 'Tableros'], ['mcp', 'MCP']];
+const NAMES = { plane: 'Plane', anuncios: 'Anuncios', crm: 'CRM', tableros: 'Tableros', mcp: 'Agentes' };
 // Programs installed on the person's own computer receive the access there.
 const LOOPBACK = ['localhost', '127.0.0.1', '::1'];
 
@@ -17,7 +17,20 @@ function Requester({ name, goesTo, backedBy, verified }) {
     {verified
       ? <p className="requester">{here ? <>{es.saysItIs} {site}. {es.verifiedDevice}</> : <>{es.verified} {site}.</>}</p>
       : <p className="unverified"><strong>{es.unverified}</strong> {here ? es.unverifiedDevice : es.unverifiedSite}</p>}
+  </>;
+}
+
+// On a shared computer it is whoever left the portal open. Without their name, it still says where the account comes from.
+const Account = ({ person }) => <p>{person ? <>{es.account} <strong>{person}</strong>.</> : es.accountHere} {es.notYours}</p>;
+
+// What the person allows. The connector says what this company has: with nothing but the agent itself, there is nothing
+// to choose, and it only reads.
+function Allowed({ areas }) {
+  if (!areas.some(area => area !== 'mcp')) return <><p>{es.onlyReads}</p><input type="hidden" name="mcp" value="read"/></>;
+  return <>
     <p>{es.ceiling}</p>
+    {areas.map(id => <div className="field" key={id}><label htmlFor={id}>{NAMES[id]}</label><select id={id} name={id} defaultValue="none"><option value="none">Sin acceso</option><option value="read">Leer</option><option value="write">Leer y editar</option></select></div>)}
+    <label><input type="checkbox" name="allow_delete" value="yes"/> Permitir borrar, cuando el panel también lo permita</label>
   </>;
 }
 
@@ -28,15 +41,14 @@ function App() {
     history.replaceState(null, '', location.pathname);
     if (!value) { setError('El enlace no es válido. Vuelve a conectar desde tu asistente.'); return; }
     fetch('/oauth/connect/receive', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ assertion: value }) })
-      .then(r => r.ok ? r.json() : Promise.reject()).then(setData)
-      .catch(() => setError('No se pudo comprobar tu sesión. Vuelve a conectar desde tu asistente.'));
+      .then(r => r.ok ? r.json() : Promise.reject(r)).then(setData)
+      .catch(r => setError(r?.status === 403 ? es.notAllowed : 'No se pudo comprobar tu sesión. Vuelve a conectar desde tu asistente.'));
   }, []);
-  if (error) return <div className="page"><p role="alert">{error}</p></div>;
+  if (error) return <div className="page"><h1>{es.failed}</h1><p role="alert">{error}</p></div>;
   if (!data) return <div className="page"><p>Comprobando tu sesión…</p></div>;
-  return <div className="page"><h1>Conectar a {data.marca}</h1><Requester name={data.client_name} goesTo={data.redirect_host} backedBy={data.client_host} verified={data.verified}/>
+  return <div className="page"><h1>Conectar a {data.marca}</h1><Account person={data.person}/><Requester name={data.client_name} goesTo={data.redirect_host} backedBy={data.client_host} verified={data.verified}/>
     <form method="post" action="/oauth/connect/consent"><input type="hidden" name="csrf" value={data.csrf}/>
-      {areas.map(([id, label]) => <div className="field" key={id}><label htmlFor={id}>{label}</label><select id={id} name={id} defaultValue="none"><option value="none">Sin acceso</option><option value="read">Leer</option><option value="write">Leer y editar</option></select></div>)}
-      <label><input type="checkbox" name="allow_delete" value="yes"/> Permitir borrar, cuando el panel también lo permita</label>
+      <Allowed areas={data.areas}/>
       <div className="actions"><Button type="submit" name="decision" value="deny">Cancelar</Button><Button type="submit" name="decision" value="allow" variant="primary">Conectar</Button></div>
     </form></div>;
 }

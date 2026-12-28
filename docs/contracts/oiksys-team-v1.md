@@ -102,6 +102,7 @@ From the newest to the oldest, with `at` in milliseconds. `next` is opaque, and 
 | `cliente` | `client_created`, `client_renamed`, `client_archived`, `client_restored`, `plane_linked`, `plane_unlinked` | `client: {id, name}`, `before`, `after` |
 | `membresia` | `membership_changed` | `before`, `after` |
 | `mfa` | `mfa_required`, `mfa_by_role` | |
+| `agente` | `agent_ended`, `agent_end_requested` if the connector has not confirmed it: [the agents of a person](oiksys-agent-connections-v1.md) | `program` |
 | `identidad` | Below | |
 | `invitacion`, `adopted_resend` | The steps of an invitation, and sending an enrolment again | |
 

@@ -28,6 +28,7 @@ import { parseServices, tokenHash } from '../src/permissions.mjs';
 import { OidcClient } from '../src/auth-oidc/client.mjs';
 import { IdentityMap } from '../src/auth-oidc/identity-map.mjs';
 import { attachToolFixtures, toolManifest, publishTool } from '../test-support/tools.mjs';
+import { AGENTS } from '../test-support/connected-agents.mjs';
 import { testDb } from '../test-support/pg.mjs';
 import { tempDir } from '../test-support/tmp.mjs';
 
@@ -96,7 +97,7 @@ before(async () => {
     oidc: { client: new OidcClient({ secret: 'synthetic-' + 'o'.repeat(48), issuer: ISSUER, redirectUri: ORIGIN + '/auth/oidc/callback', internalOrigin: 'http://127.0.0.1:9' }), signIn: false },
     accountsGateway: { async send() { throw new Error('no IAM in this test'); } },
     // Off by default: on here so that the proof of every administration operation meets its check and not a 404.
-    adoptedResend: true, whatsappBinding: { key: randomBytes(32) }, personalTokens: true },
+    adoptedResend: true, whatsappBinding: { key: randomBytes(32) }, personalTokens: true, agents: AGENTS },
   { db, now: () => NOW, catalogue: async () => SNAPSHOT, fetchImpl: async (url, options) => {
     const id = tokens.get(options.headers.authorization.slice(7));
     // Plane answers /nexo/estudio as the session's own person: Ana has one piece on P1, everybody else none.
@@ -243,7 +244,9 @@ const SELF = {
     const ads = body.apps.find(app => app.id === 'anuncios').actions, crm = body.apps.find(app => app.id === 'crm').actions;
     assert.deepEqual([ads.leer, crm.leer], id === ANA ? [{ all: false, clients: [f.c.A] }, { all: false, clients: [f.c.B] }]
       : [{ all: false, clients: [] }, { all: false, clients: [] }], 'the caller\'s own grants');
-    if (id === BEA) assert.ok(body.apps.every(app => Object.values(app.actions).every(a => a.all === false && a.clients.length === 0)), 'deny by default');
+    // The team reads through an agent until somebody takes it away (oiksys.permisos.v1). Nothing else is given in advance.
+    const given = body.apps.flatMap(app => Object.entries(app.actions).filter(([, a]) => a.all !== false || a.clients.length).map(([action]) => app.id + '.' + action));
+    if (id === BEA) assert.deepEqual(given, ['mcp.leer'], 'deny by default');
   } },
   'bff.my-pieces': { own: async (id, body) => {
     assert.equal(body.vinculado, true, 'a Plane session is linked');

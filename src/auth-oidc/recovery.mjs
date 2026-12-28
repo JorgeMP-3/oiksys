@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { IdentityError, IdentityMap } from "./identity-map.mjs";
 import { SessionStore } from "../session-store.mjs";
+import { endAgents } from "../agents-generation.mjs";
 
 // Only the installer knows the original owner address. The immutable firstOwner
 // entry supplies the subject even if the live link has since disappeared.
@@ -44,6 +45,7 @@ export async function recover(db, config, firstAdmin, email) {
       await map.audit(tx, "host", "recovery_requested", user_id, issuer, subject);
     }
     await new SessionStore({ db: tx, key: config.key }).revokePerson(user_id);
+    await endAgents(tx, user_id);
     return id;
   });
   await locked(async (tx, { user_id, subject }) => {
@@ -52,9 +54,10 @@ export async function recover(db, config, firstAdmin, email) {
     if (!pending) throw new IdentityError("recovery_conflict");
     const result = await config.accountsGateway.send("recover", { subject, email, solicitud: request });
     if (result?.ok !== true) throw new IdentityError("iam_invalid_response");
-    // Include sessions opened between attempts. Restore only the configured owner,
+    // Include sessions opened and agents connected between attempts. Restore only the configured owner,
     // and only once the gateway confirms that exact subject and registered inbox.
     await new SessionStore({ db: tx, key: config.key }).revokePerson(user_id);
+    await endAgents(tx, user_id);
     if (user_id === owner) {
       await map.bind(tx, issuer, subject, owner, "host");
       if (await tx.run("UPDATE oiksys_users SET status='active' WHERE id=$1 AND status='disabled'", [owner]))

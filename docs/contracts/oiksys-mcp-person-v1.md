@@ -9,10 +9,13 @@ credential of a service that has the scope `identidad:person`. No other scope gi
 
 ```json
 {"schema_version": "oiksys.mcp-person.v1", "user_id": "<uuid>", "status": "active", "member_type": "team",
- "display_name": "Ana", "plane": {"linked": true, "plane_user_id": "<uuid>", "generation": "<uuid>"}}
+ "display_name": "Ana", "agents_generation": "<uuid>",
+ "plane": {"linked": true, "plane_user_id": "<uuid>", "generation": "<uuid>"}}
 ```
 
 - `member_type` is `team` or `client`. `display_name` may be empty and is never an address.
+- `agents_generation` changes when the access of the person ends. A connection made with another one is over:
+  [`oiksys.agent-connections.v1`](oiksys-agent-connections-v1.md#the-generation-of-a-person).
 - `plane` is `null` without a link. `generation` changes each time the link is made again.
 
 | Answer | When |
@@ -24,7 +27,8 @@ credential of a service that has the scope `identidad:person`. No other scope gi
 | 405 `method_not_allowed` | Not a `GET` |
 | 503 `unavailable` | It cannot be read, or it is not known whether they are of the team |
 
-The connector may keep an answer for 15 seconds from the start of its request, and never authorizes with an older one.
+On each request of an agent the connector asks again and compares `agents_generation`, without a cache. Within that
+request it may keep the answer for 15 seconds from its start, and never authorizes with an older one.
 The answer gives no permission: that is asked of [`oiksys.permisos.v1`](oiksys-permisos-v1.md).
 
 The connector uses this route with `OIKSYS_MCP_PRINCIPAL=person`. With `plane`, the default, it knows the person by their

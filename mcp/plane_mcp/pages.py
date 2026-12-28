@@ -14,6 +14,9 @@ BUILT = Path(__file__).parent / 'connect_web'
 HEADERS = {'Cache-Control': 'no-store', 'Pragma': 'no-cache', 'Referrer-Policy': 'no-referrer',
            'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY',
            'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"}
+# With no-referrer a browser sends `Origin: null` with the form, and the consent needs the exact one. The address of this
+# page has nothing to hide: the assertion goes in the fragment, which no Referer carries.
+CONSENT_HEADERS = {**HEADERS, 'Referrer-Policy': 'same-origin'}
 
 
 @lru_cache
