@@ -282,14 +282,14 @@ export function listsOf(all, { now = new Date(), timeZone } = {}) {
  * knows the name counts when it is of one client alone.
  * @param {ReturnType<typeof listsOf>} lists
  * @param {{ id: string, name: string, plane?: string | null }[]} clients  the ones of this person
- * @returns {Map<string, { key: string, title: string, due: string | null, today?: string, late: boolean, place: "mine" | "arrived" }[]>}
+ * @returns {Map<string, { key: string, title: string, label: string, due: string | null, today?: string, late: boolean, urgent: boolean, place: "mine" | "arrived" }[]>}
  */
 export function byClient(lists, clients) {
   const out = new Map(), called = (name) => { const same = clients.filter((one) => one.name === name); return same.length === 1 ? same[0].id : null; };
   const idOf = (client) => (!client ? null : client.id ? clients.find((one) => one.id === client.id || one.plane === client.id)?.id : called(client.name));
   const say = (row, place) => {
     const each = row.client ? [idOf(row.client)] : (row.ads ?? []).map((ad) => idOf(ad.client));
-    for (const id of new Set(each)) if (id) out.set(id, [...(out.get(id) ?? []), { key: row.key, title: row.client ? row.title : t[row.source](each.filter((one) => one === id).length, row.short), due: row.due, today: row.today, late: row.urgency === "late", place }]);
+    for (const id of new Set(each)) if (id) out.set(id, [...(out.get(id) ?? []), { key: row.key, title: row.client ? row.title : t[row.source](each.filter((one) => one === id).length, row.short), label: row.label ?? t.sources[row.source], due: row.due, today: row.today, late: row.urgency === "late", urgent: row.urgent, place }]);
   };
   for (const { rows } of lists.mine) for (const row of rows) say(row, "mine");
   for (const row of lists.arrived) say(row, "arrived");

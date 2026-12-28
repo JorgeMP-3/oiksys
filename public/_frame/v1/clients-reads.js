@@ -19,7 +19,9 @@ export function clientReads({ read, link, blocks = [], work = { sources: {} }, s
   let inAds = null;
   // The piece that each row of Inicio opens, by the name of the row: only those can be opened there. With the list read, it is known.
   let inHome = null;
-  if (waiting.pieces) waiting.pieces = async () => { const rows = await work.sources.pieces(); inHome = new Map(rows.map((row) => [row.key, row.piece])); return rows; };
+  // The page of a client asks for them twice at the same time, for what waits for this person and for the block of its pieces: it is one read.
+  let coming = null;
+  if (waiting.pieces) waiting.pieces = () => coming ??= work.sources.pieces().then((rows) => { inHome = new Map(rows.map((row) => [row.key, row.piece])); return rows; }).finally(() => { coming = null; });
   async function studio(client) {
     const [value] = await Promise.all([read("/api/sections/studio?" + new URLSearchParams({ project_id: client.plane }), { timeout: SLOW }), inHome ?? waiting.pieces?.().catch(() => null)]);
     return studioBlockOf(value, link, T.clients.untitled, inHome);

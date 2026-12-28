@@ -74,6 +74,12 @@ Replace the placeholder with the administrator's ID. Keep the link private. The 
 
 ## Install a reviewed application
 
+**Wait before you do this in a company in use.** [Rule 3 of the Core](core.md#proposed-rules) has to be built before the
+first application, or the first real client, enters one: taking a client away from a person takes it away everywhere at once.
+Today each application keeps its own permission. Taking `Clientes → Leer` away closes
+[what is known of that client](contracts/oiksys-context-v1.md), and leaves it open in every application that was given it.
+Until then, add applications only where the clients are invented.
+
 Use only a [reviewed package](contracts/oiksys-modulo-v1.md#package-for-the-standalone-server) trusted as much as the
 portal. **Its page runs on the portal's origin and can act with the visitor's session.** Review the whole package,
 including its browser code, dependencies, licence and data retention. Provide its corresponding source to users as

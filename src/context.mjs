@@ -1,0 +1,218 @@
+// What the company knows of a client (oiksys.context.v1). The page and the agent of a person read through the same
+// function, so they cannot give two answers. The permission is asked here, on every read and every write, in the same
+// transaction as the texts.
+import { CLIENT_ID } from "./clients.mjs";
+import { TIME_ZONE } from "./installation.mjs";
+import { authenticatedService } from "./permissions.mjs";
+import { UUID } from "./roles.mjs";
+
+export const CONTEXT_SCHEMA = "oiksys.context.v1", MAX_TITLE = 80, MAX_TEXT = 2000, SHOWN_DELETIONS = 20;
+
+export class ContextError extends Error {
+  constructor(status, code, extra = {}) { super(code); this.status = status; this.code = code; this.extra = extra; }
+}
+const fail = (status, code, extra) => { throw new ContextError(status, code, extra); };
+const invalid = () => fail(400, "invalid_request");
+
+// Whether somebody may confirm what they wrote themselves is a decision of the owner, and this is its only place.
+const CONFIRMS_OWN = true;
+const mayConfirm = (access, person, writtenBy) => access.confirm && (CONFIRMS_OWN || writtenBy !== person);
+
+const exactly = (body, keys) => {
+  if (!body || typeof body !== "object" || Array.isArray(body) || Object.keys(body).sort().join() !== [...keys].sort().join()) invalid();
+};
+const seen = value => Number.isInteger(value) && value >= 0 && value < 2 ** 31 ? value : invalid();
+// Without control characters: a text keeps its lines and its tabs, a title has neither.
+function plain(value, max, allowed) {
+  if (typeof value !== "string") invalid();
+  const text = value.replaceAll("\r\n", "\n").trim();
+  if (!text || text.length > max || !text.isWellFormed() || /[\p{Cc}\p{Zl}\p{Zp}]/u.test(text.replace(allowed, ""))) invalid();
+  return text;
+}
+const iso = at => new Date(Number(at)).toISOString();
+
+export class ContextStore {
+  constructor(db, permissions, now = Date.now, timeZone = TIME_ZONE) {
+    this.db = db; this.permissions = permissions; this.now = now;
+    this.day = at => new Intl.DateTimeFormat("en-CA", { timeZone }).format(Number(at));
+  }
+
+  /** The client and what this person may do with its texts. A client that is hidden, archived or unknown is the same refusal. */
+  async access(tx, person, clientId) {
+    const may = async (app, action) => (await this.permissions.check(person, app, action, clientId, tx)).permitido === true;
+    const [client] = typeof clientId === "string" && CLIENT_ID.test(clientId)
+      ? await tx.query("SELECT id, name FROM oiksys_clients WHERE id=$1 AND state='active'", [clientId]) : [];
+    if (!client || !await may("clientes", "leer")) fail(404, "not_found");
+    if (!await may("context", "leer")) fail(403, "forbidden");
+    return { client, edit: await may("context", "editar"), confirm: await may("context", "confirmar") };
+  }
+
+  // The last version of each text, and the last one that somebody confirmed, which may be the same.
+  async texts(tx, clientId, id = null) {
+    const rows = await tx.query(`SELECT c.id, c.author AS owner, v.version, v.title, v.body, v.author, v.at,
+        k.version AS k_version, k.title AS k_title, k.body AS k_body, k.author AS k_author, k.at AS k_at, k.person, k.confirmed_at
+      FROM oiksys_context c
+      JOIN LATERAL (SELECT * FROM oiksys_context_versions WHERE context_id = c.id ORDER BY version DESC LIMIT 1) v ON true
+      LEFT JOIN LATERAL (SELECT w.*, y.person, y.at AS confirmed_at FROM oiksys_context_confirmations y
+        JOIN oiksys_context_versions w ON w.context_id = y.context_id AND w.version = y.version
+        WHERE y.context_id = c.id ORDER BY y.version DESC, y.id DESC LIMIT 1) k ON true
+      WHERE c.client_id = $1${id ? " AND c.id = $2" : ""} ORDER BY c.created_at, c.id`, id ? [clientId, id] : [clientId]);
+    const who = await this.people(tx, rows.flatMap(row => [row.author, row.k_author, row.person]));
+    return rows.map(row => {
+      const confirmed = row.k_version === null ? null : { by: who(row.person), at: iso(row.confirmed_at) }, last = row.k_version === row.version;
+      return { owner: row.owner, writtenBy: row.author, view: {
+        id: row.id, version: row.version, title: row.title, text: row.body, written_by: who(row.author), written_at: iso(row.at),
+        confirmed: last ? confirmed : null, holds_today: last && this.day(row.confirmed_at) === this.day(this.now()) ? true : null,
+        last_confirmed: confirmed && !last ? { version: row.k_version, title: row.k_title, text: row.k_body,
+          written_by: who(row.k_author), written_at: iso(row.k_at), confirmed } : null } };
+    });
+  }
+  // Names can hold an address in the older rows, and an address never goes out.
+  async people(tx, ids) {
+    const wanted = [...new Set(ids.filter(Boolean))];
+    const names = new Map(wanted.length ? (await tx.query("SELECT user_id, name FROM identities WHERE user_id = ANY($1)", [wanted])).map(row => [row.user_id, row.name]) : []);
+    return id => ({ id, display_name: names.get(id)?.includes("@") ? "" : names.get(id) ?? "" });
+  }
+  may(access, person, owner, { owner: textOwner, writtenBy }) {
+    return { edit: access.edit, confirm: mayConfirm(access, person, writtenBy), delete: access.edit && (owner || textOwner === person) };
+  }
+
+  /** What both ways read: the client and its texts, for somebody who may. */
+  async read(tx, person, clientId) {
+    const access = await this.access(tx, person, clientId);
+    return { access, client: access.client, texts: await this.texts(tx, clientId) };
+  }
+
+  async page(person, owner, clientId) {
+    return this.permissions.snapshot(async tx => {
+      const { access, client, texts } = await this.read(tx, person, clientId);
+      const deleted = await tx.query("SELECT person, at FROM oiksys_context_deletions WHERE client_id=$1 ORDER BY at DESC, id LIMIT $2", [clientId, SHOWN_DELETIONS]);
+      const who = await this.people(tx, deleted.map(row => row.person));
+      return { schema_version: CONTEXT_SCHEMA, client, may_write: access.edit,
+        texts: texts.map(one => ({ ...one.view, may: this.may(access, person, owner, one) })),
+        deleted: deleted.map(row => ({ by: who(row.person), at: iso(row.at) })) };
+    });
+  }
+
+  // The three writes take the transaction of whoever calls and check the permission in it, under the lock that the changes of
+  // permissions, roles and clients take: what was allowed when it began is still allowed when it is written.
+  async write(tx, person, owner, clientId, id, { version, title, text }) {
+    await this.permissions.lock(tx);
+    const access = await this.access(tx, person, clientId), [last] = await this.texts(tx, clientId, id);
+    if (!access.edit) fail(403, "forbidden");
+    // The same words again are the save whose answer was lost, or a save of nothing: the confirmation stays.
+    if (!last || last.view.title !== title || last.view.text !== text) {
+      const at = this.now();
+      if (last && last.view.version !== version) fail(409, "version_conflict", { version: last.view.version });
+      if (!last) {
+        // Deleted, of another client, or never written: only a new one starts here, and what was deleted does not come back.
+        if (version !== 0 || (await tx.query("SELECT 1 FROM oiksys_context_deletions WHERE id=$1", [id])).length
+          || !await tx.run("INSERT INTO oiksys_context VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING", [id, clientId, person, at])) fail(404, "not_found");
+      }
+      await tx.run("INSERT INTO oiksys_context_versions VALUES ($1, $2, $3, $4, $5, $6)", [id, version + 1, title, text, person, at]);
+    }
+    return this.one(tx, access, person, owner, clientId, id);
+  }
+  async confirm(tx, person, owner, clientId, id, { version }) {
+    await this.permissions.lock(tx);
+    const access = await this.access(tx, person, clientId), last = await this.last(tx, clientId, id);
+    if (!mayConfirm(access, person, last.writtenBy)) fail(403, "forbidden");
+    if (last.view.version !== version) fail(409, "version_conflict", { version: last.view.version });
+    await tx.run("INSERT INTO oiksys_context_confirmations (context_id, version, person, at) VALUES ($1, $2, $3, $4)", [id, version, person, this.now()]);
+    return this.one(tx, access, person, owner, clientId, id);
+  }
+  async remove(tx, person, owner, clientId, id, { version }) {
+    await this.permissions.lock(tx);
+    const access = await this.access(tx, person, clientId), last = await this.last(tx, clientId, id), at = this.now();
+    if (!this.may(access, person, owner, last).delete) fail(403, "forbidden");
+    if (last.view.version !== version) fail(409, "version_conflict", { version: last.view.version });
+    await tx.run("DELETE FROM oiksys_context WHERE id=$1", [id]);
+    await tx.run("INSERT INTO oiksys_context_deletions VALUES ($1, $2, $3, $4)", [id, clientId, person, at]);
+    return { by: (await this.people(tx, [person]))(person), at: iso(at) };
+  }
+  async last(tx, clientId, id) { return (await this.texts(tx, clientId, id))[0] ?? fail(404, "not_found"); }
+  async one(tx, access, person, owner, clientId, id) {
+    const text = await this.last(tx, clientId, id);
+    return { ...text.view, may: this.may(access, person, owner, text) };
+  }
+
+  /** For the agent of a person: the connection says who it is, and nothing is answered that is not written down. */
+  async forAgent({ person_id: given, agents_generation: generation, connection_id: connection, program, client_id: clientId }) {
+    const person = given.toLowerCase();
+    return this.db.tx(async tx => {
+      await tx.query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ");
+      const [holds] = await tx.query("SELECT 1 FROM oiksys_users WHERE id=$1 AND status='active' AND agents_generation=$2", [person, generation]);
+      if (!holds || (await this.permissions.person(person, tx))?.member_type !== "team") fail(403, "connection_over");
+      if (!(await this.permissions.check(person, "mcp", "leer", null, tx)).permitido) fail(403, "forbidden");
+      let answer, versions = [];
+      if (clientId === null) answer = { schema_version: CONTEXT_SCHEMA, clients: await this.readable(tx, person) };
+      else {
+        const { client, texts } = await this.read(tx, person, clientId);
+        answer = { schema_version: CONTEXT_SCHEMA, client, texts: texts.map(one => one.view) };
+        versions = answer.texts.flatMap(text => [text, text.last_confirmed].filter(Boolean).map(one => [text.id, one.version]));
+      }
+      await tx.run(`INSERT INTO oiksys_context_reads (person_id, connection_id, program, client_id, versions, at) VALUES ($1, $2, $3, $4, $5, $6)`,
+        [person, connection, program, clientId, JSON.stringify(versions), this.now()]);
+      return answer;
+    });
+  }
+  async readable(tx, person) {
+    const [listed, known] = [await this.permissions.clients(person, "clientes", "leer", tx), await this.permissions.clients(person, "context", "leer", tx)];
+    const ids = listed.clientes.filter(id => known.clientes.includes(id));
+    return tx.query(`SELECT c.id, c.name, (SELECT count(*)::int FROM oiksys_context t WHERE t.client_id = c.id) AS texts
+      FROM oiksys_clients c WHERE c.id = ANY($1) AND c.state = 'active' ORDER BY lower(c.name), c.id`, [ids]);
+  }
+}
+
+const ROUTE = /^\/api\/bff\/v1\/clients\/([^/]+)\/context(?:\/([^/]+)(\/confirm)?)?$/;
+export const contextRoute = path => ROUTE.test(path);
+
+/** `authorized(tx)`: who the person is now, read again inside the transaction that writes, or null. The caller has checked the session, and `Origin` and CSRF in a write. */
+export async function handleContext(store, { path, search, method, body, identity, authorized }) {
+  const [, clientId, text, confirming] = ROUTE.exec(path);
+  if (identity.is_guest !== false) fail(403, "forbidden");
+  if (search) invalid();
+  if (!(text === undefined ? ["GET"] : confirming ? ["POST"] : ["PUT", "DELETE"]).includes(method)) fail(405, "method_not_allowed");
+  if (text === undefined) return store.page(identity.id, identity.is_owner === true, clientId);
+  if (!UUID.test(text)) invalid();
+  const id = text.toLowerCase(), given = await body();
+  exactly(given, method === "PUT" ? ["version", "title", "text"] : ["version"]);
+  const change = { version: seen(given.version), ...(method === "PUT" ? { title: plain(given.title, MAX_TITLE, ""), text: plain(given.text, MAX_TEXT, /[\n\t\p{Zl}\p{Zp}]/gu) } : {}) };
+  return store.db.tx(async tx => {
+    await store.permissions.lock(tx);
+    const me = await authorized(tx) ?? fail(403, "forbidden");
+    const done = await store[method === "PUT" ? "write" : confirming ? "confirm" : "remove"](tx, identity.id, me.is_owner === true, clientId, id, change);
+    return { schema_version: CONTEXT_SCHEMA, [method === "DELETE" ? "deleted" : "text"]: done };
+  });
+}
+
+const READ = "/internal/context/v1/read";
+/** services: those of oiksys.permisos.v1. isProxy(req): the connection comes from the peer «proxy». */
+export function createContextService({ store, services, isProxy }) {
+  return async function readForAgent(req, res) {
+    const url = req.url ?? "";
+    if (url.split("?")[0] !== READ) return false;
+    const answer = (status, value) => res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "private, no-store" }).end(JSON.stringify(value));
+    try {
+      if (!services || !isProxy) fail(404, "not_found");
+      let proxy;
+      try { proxy = await isProxy(req, "proxy"); } catch (error) { fail(error.status === 503 ? 503 : 404, error.status === 503 ? "unavailable" : "not_found"); }
+      if (proxy !== true) fail(404, "not_found");
+      if (req.method !== "POST") fail(405, "method_not_allowed");
+      const service = authenticatedService(services, req.headers.authorization) ?? fail(401, "invalid_service");
+      if (!service.scopes.includes("context:read")) fail(403, "scope_forbidden");
+      if (url !== READ || !/^application\/json(?:\s*;|$)/i.test(req.headers["content-type"] ?? "")) invalid();
+      let size = 0, body; const chunks = [];
+      for await (const chunk of req) { size += chunk.length; if (size > 4096) fail(413, "body_too_large"); chunks.push(chunk); }
+      try { body = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks))); } catch { invalid(); }
+      exactly(body, ["person_id", "agents_generation", "connection_id", "program", "client_id"]);
+      if (["person_id", "agents_generation", "connection_id"].some(key => typeof body[key] !== "string" || !UUID.test(body[key]))
+        || !(body.client_id === null || typeof body.client_id === "string" && body.client_id.length <= 64)) invalid();
+      answer(200, await store.forAgent({ ...body, program: plain(body.program, 300, "") }));
+    } catch (error) {
+      if (error instanceof ContextError) answer(error.status, { error: { code: error.code } });
+      else answer(503, { error: { code: "unavailable" } });
+    }
+    return true;
+  };
+}
