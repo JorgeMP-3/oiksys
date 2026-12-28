@@ -244,7 +244,7 @@ close the door first.
 **Connect one.** «Mi perfil» gives each person the line to paste in a terminal of their computer. For this company:
 
 ```sh
-claude mcp add --scope user --transport http blue-workshop https://agents.workshop.example/mcp; claude mcp login blue-workshop
+claude mcp add --scope user --transport http blue-workshop https://agents.workshop.example/mcp; claude mcp logout blue-workshop; claude mcp login blue-workshop
 codex mcp add blue-workshop --url https://agents.workshop.example/mcp
 ```
 
@@ -254,7 +254,8 @@ warns that nobody has verified the name. Then ask the agent who it is in the com
 
 **What ends a connection, for good.** Its person or an administrator ends it in the portal. «Dar de baja» and `recover`
 end all those of that person, and [restoring a backup](#back-up-and-restore) ends everybody's. The next call of that
-agent is refused, and so is renewing its access. To come back, the person connects again.
+agent is refused, and so is renewing its access. To come back, the person pastes the same line again. In the one of
+Claude Code, `logout` clears what it kept from before: after a restore the company may not know that program any more.
 
 **Close the door** with the following command. It ends every connection, removes the connector and leaves the rest of the
 company as it was. Opening it again starts from nothing.

@@ -181,7 +181,7 @@ const basic = home => ({ PATH: process.env.PATH, HOME: home, TERM: "dumb", LANG:
 const kinds = {
   claude: {
     env: home => ({ ...basic(home), CLAUDE_CONFIG_DIR: home, CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1" }),
-    line: `claude mcp add --scope user --transport http ${NAME} ${door}/mcp; claude mcp login ${NAME}`,
+    line: `claude mcp add --scope user --transport http ${NAME} ${door}/mcp; claude mcp logout ${NAME}; claude mcp login ${NAME}`,
     turn: model => ({ args: ["-p", "¿Quién soy en la empresa?", "--allowedTools", "mcp__" + NAME + "__whoami"],
       env: { ANTHROPIC_BASE_URL: "http://127.0.0.1:" + model.port, ANTHROPIC_API_KEY: "invented", ENABLE_TOOL_SEARCH: "false",
         MCP_CONNECTION_NONBLOCKING: "0" } }), // The tools of the company, there since the first turn.
