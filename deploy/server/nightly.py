@@ -171,7 +171,8 @@ def surplus(names, identifier, new):
     """What this server left there and is no longer kept, from its names in the order in which they arrived.
 
     The dates in the names come from the clock of this server, and the order from the other machine. When they do not
-    agree, the clock was wrong some night, and nobody knows here which copies are the last ones: none is deleted.
+    agree, one of the two clocks was wrong or somebody copied the files there again, and nobody knows here which copies
+    are the last ones: none is deleted.
     """
     ours = re.compile(rf"oiksys-\d{{8}}T\d{{6}}Z-[0-9a-f]{{12}}-{identifier}\.tar\.gz\.age")
     own = [name for name in names if ours.fullmatch(name)]
