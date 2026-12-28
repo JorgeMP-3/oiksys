@@ -13,23 +13,25 @@ test('connection form preserves permission levels and sends CSRF protection', { 
   const { chromium } = await import(browserModule);
   const browser = await chromium.launch({ headless: true });
   t.after(() => browser.close());
-  let submitted, asking;
+  let submitted, origin, asking;
   const server = createServer(async (req, res) => {
     if (req.method === 'POST' && req.url === '/oauth/connect/receive') {
       const chunks = []; for await (const chunk of req) chunks.push(chunk);
       assert.deepEqual(JSON.parse(Buffer.concat(chunks)), { assertion: 'sintetica' });
+      if (asking.refused) return res.writeHead(asking.refused).end('{}');
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      return res.end(JSON.stringify({ marca: 'Marca sintética', client_name: 'Asistente sintético', ...asking, csrf: 'csrf-sintetico' }));
+      return res.end(JSON.stringify({ marca: 'Marca sintética', client_name: 'Asistente sintético', areas: ['plane', 'anuncios', 'crm', 'tableros', 'mcp'], ...asking, csrf: 'csrf-sintetico' }));
     }
     if (req.method === 'POST' && req.url === '/oauth/connect/consent') {
       const chunks = []; for await (const chunk of req) chunks.push(chunk);
-      submitted = new URLSearchParams(Buffer.concat(chunks).toString());
+      submitted = new URLSearchParams(Buffer.concat(chunks).toString()); origin = req.headers.origin;
       return res.end('Solicitud recibida');
     }
     const path = req.url === '/oauth/connect/receive' ? 'index.html' : req.url.replace(/^\/oauth\/connect\//, '');
     if (!/^(?:index\.html|assets\/[A-Za-z0-9_.-]+)$/.test(path)) return res.writeHead(404).end();
     try {
       const data = await readFile(resolve(built, path));
+      res.setHeader('Referrer-Policy', 'same-origin');  // CONSENT_HEADERS in pages.py, which test_connect.py pins
       res.setHeader('Content-Type', path.endsWith('.js') ? 'text/javascript' : path.endsWith('.css') ? 'text/css' : 'text/html');
       res.end(data);
     } catch { res.writeHead(404).end(); }
@@ -76,4 +78,23 @@ test('connection form preserves permission levels and sends CSRF protection', { 
   await page.getByText('Solicitud recibida').waitFor();
   assert.equal(submitted.get('csrf'), 'csrf-sintetico'); assert.equal(submitted.get('plane'), 'read');
   assert.equal(submitted.get('mcp'), 'none'); assert.equal(submitted.get('decision'), 'allow');
+  assert.equal(origin, `http://127.0.0.1:${server.address().port}`, 'the connector refuses a form without its exact origin');
+
+  // A company without applications: nothing to choose and nothing named that it does not have.
+  asking = { client_name: 'Claude Code', client_host: 'localhost', verified: false, redirect_host: 'localhost', areas: ['mcp'] };
+  text = await open();
+  assert.match(text, /Podrá leer lo mismo que puedes ver tú\. No podrá cambiar ni borrar nada\./);
+  assert.doesNotMatch(text, /Plane|Anuncios|CRM|Tableros|MCP|borrar, cuando/);
+  assert.equal(await page.getByRole('combobox').count() + await page.getByRole('checkbox').count(), 0);
+  await page.getByRole('button', { name: 'Conectar' }).click();
+  await page.getByText('Solicitud recibida').waitFor();
+  assert.deepEqual(Object.fromEntries(submitted), { csrf: 'csrf-sintetico', mcp: 'read', decision: 'allow' });
+
+  // Who may not connect one is told so, and whom to ask. It is not the same as an error.
+  for (const [refused, said] of [[403, /no tiene permiso para conectar un agente\. Pídeselo a quien administra/], [503, /No se pudo comprobar tu sesión/]]) {
+    asking = { refused };
+    await page.goto('about:blank');
+    await page.goto(`http://127.0.0.1:${server.address().port}/oauth/connect/receive#assertion=sintetica`);
+    assert.match(await page.getByRole('alert').innerText(), said);
+  }
 });

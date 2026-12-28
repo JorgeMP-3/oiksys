@@ -8120,6 +8120,591 @@
         ]
       }
     },
+    "/api/bff/v1/agents": {
+      "get": {
+        "operationId": "agent.listOwn",
+        "summary": "List the agents a person has connected, and the address to connect one",
+        "security": [
+          {
+            "sesion": []
+          }
+        ],
+        "x-oiksys-sin-capacidad": "Seeing and ending the connections of the agents is an access control, not a catalogue capability.",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "schema_version",
+                    "address",
+                    "may_connect",
+                    "agents"
+                  ],
+                  "properties": {
+                    "schema_version": {
+                      "const": "oiksys.bff-agents.v1"
+                    },
+                    "address": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "may_connect": {
+                      "type": "boolean"
+                    },
+                    "agents": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "program",
+                          "verified",
+                          "goes_to",
+                          "areas",
+                          "allow_delete",
+                          "created_at",
+                          "last_used_at",
+                          "connected",
+                          "ended_at",
+                          "ended_by"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "program": {
+                            "type": "string"
+                          },
+                          "verified": {
+                            "type": "boolean"
+                          },
+                          "goes_to": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "areas": {
+                            "type": "object",
+                            "additionalProperties": {
+                              "type": "string",
+                              "enum": [
+                                "none",
+                                "read",
+                                "write"
+                              ]
+                            }
+                          },
+                          "allow_delete": {
+                            "type": "boolean"
+                          },
+                          "created_at": {
+                            "type": "integer"
+                          },
+                          "last_used_at": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          },
+                          "connected": {
+                            "type": "boolean"
+                          },
+                          "ended_at": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          },
+                          "ended_by": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "enum": [
+                              "person",
+                              "administrator",
+                              "access",
+                              "program",
+                              "expired",
+                              null
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not theirs, unknown, or connecting an agent is off"
+          },
+          "405": {
+            "description": "Method not allowed"
+          },
+          "503": {
+            "description": "The connector does not answer: it is not known"
+          }
+        }
+      }
+    },
+    "/api/bff/v1/agents/{id}": {
+      "delete": {
+        "operationId": "agent.endOwn",
+        "summary": "End an own agent",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sesion": []
+          }
+        ],
+        "x-oiksys-sin-capacidad": "Seeing and ending the connections of the agents is an access control, not a catalogue capability.",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "agent"
+                  ],
+                  "properties": {
+                    "agent": {
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "program",
+                        "verified",
+                        "goes_to",
+                        "areas",
+                        "allow_delete",
+                        "created_at",
+                        "last_used_at",
+                        "connected",
+                        "ended_at",
+                        "ended_by"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "program": {
+                          "type": "string"
+                        },
+                        "verified": {
+                          "type": "boolean"
+                        },
+                        "goes_to": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "areas": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "string",
+                            "enum": [
+                              "none",
+                              "read",
+                              "write"
+                            ]
+                          }
+                        },
+                        "allow_delete": {
+                          "type": "boolean"
+                        },
+                        "created_at": {
+                          "type": "integer"
+                        },
+                        "last_used_at": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "connected": {
+                          "type": "boolean"
+                        },
+                        "ended_at": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "ended_by": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "person",
+                            "administrator",
+                            "access",
+                            "program",
+                            "expired",
+                            null
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not theirs, unknown, or connecting an agent is off"
+          },
+          "405": {
+            "description": "Method not allowed"
+          },
+          "503": {
+            "description": "The connector does not answer: it is not known"
+          }
+        }
+      }
+    },
+    "/api/admin/agents": {
+      "get": {
+        "operationId": "agent.listAll",
+        "summary": "List the agents of everybody, with whose each one is",
+        "security": [
+          {
+            "sesion": []
+          }
+        ],
+        "x-oiksys-sin-capacidad": "Seeing and ending the connections of the agents is an access control, not a catalogue capability.",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "schema_version",
+                    "agents"
+                  ],
+                  "properties": {
+                    "schema_version": {
+                      "const": "oiksys.admin-agents.v1"
+                    },
+                    "agents": {
+                      "type": "array",
+                      "items": {
+                        "allOf": [
+                          {
+                            "type": "object",
+                            "required": [
+                              "id",
+                              "program",
+                              "verified",
+                              "goes_to",
+                              "areas",
+                              "allow_delete",
+                              "created_at",
+                              "last_used_at",
+                              "connected",
+                              "ended_at",
+                              "ended_by"
+                            ],
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "program": {
+                                "type": "string"
+                              },
+                              "verified": {
+                                "type": "boolean"
+                              },
+                              "goes_to": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "areas": {
+                                "type": "object",
+                                "additionalProperties": {
+                                  "type": "string",
+                                  "enum": [
+                                    "none",
+                                    "read",
+                                    "write"
+                                  ]
+                                }
+                              },
+                              "allow_delete": {
+                                "type": "boolean"
+                              },
+                              "created_at": {
+                                "type": "integer"
+                              },
+                              "last_used_at": {
+                                "type": [
+                                  "integer",
+                                  "null"
+                                ]
+                              },
+                              "connected": {
+                                "type": "boolean"
+                              },
+                              "ended_at": {
+                                "type": [
+                                  "integer",
+                                  "null"
+                                ]
+                              },
+                              "ended_by": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "enum": [
+                                  "person",
+                                  "administrator",
+                                  "access",
+                                  "program",
+                                  "expired",
+                                  null
+                                ]
+                              }
+                            }
+                          },
+                          {
+                            "type": "object",
+                            "required": [
+                              "person"
+                            ],
+                            "properties": {
+                              "person": {
+                                "type": "object",
+                                "required": [
+                                  "id",
+                                  "display_name",
+                                  "active"
+                                ],
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  },
+                                  "display_name": {
+                                    "type": "string"
+                                  },
+                                  "active": {
+                                    "type": "boolean"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not theirs, unknown, or connecting an agent is off"
+          },
+          "405": {
+            "description": "Method not allowed"
+          },
+          "503": {
+            "description": "The connector does not answer: it is not known"
+          }
+        }
+      }
+    },
+    "/api/admin/agents/{id}": {
+      "delete": {
+        "operationId": "agent.endAny",
+        "summary": "End the agent of anybody and record who did it",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sesion": []
+          }
+        ],
+        "x-oiksys-sin-capacidad": "Seeing and ending the connections of the agents is an access control, not a catalogue capability.",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "agent"
+                  ],
+                  "properties": {
+                    "agent": {
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "program",
+                        "verified",
+                        "goes_to",
+                        "areas",
+                        "allow_delete",
+                        "created_at",
+                        "last_used_at",
+                        "connected",
+                        "ended_at",
+                        "ended_by"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "program": {
+                          "type": "string"
+                        },
+                        "verified": {
+                          "type": "boolean"
+                        },
+                        "goes_to": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "areas": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "string",
+                            "enum": [
+                              "none",
+                              "read",
+                              "write"
+                            ]
+                          }
+                        },
+                        "allow_delete": {
+                          "type": "boolean"
+                        },
+                        "created_at": {
+                          "type": "integer"
+                        },
+                        "last_used_at": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "connected": {
+                          "type": "boolean"
+                        },
+                        "ended_at": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "ended_by": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "person",
+                            "administrator",
+                            "access",
+                            "program",
+                            "expired",
+                            null
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not theirs, unknown, or connecting an agent is off"
+          },
+          "405": {
+            "description": "Method not allowed"
+          },
+          "503": {
+            "description": "The connector does not answer: it is not known"
+          }
+        }
+      }
+    },
     "/api/bff/v1/personal-tokens": {
       "get": {
         "operationId": "personalToken.listOwn",

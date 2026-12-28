@@ -19,6 +19,7 @@ BRAND_PLACEHOLDER = '__OIKSYS_MARCA__'
 WORK_ITEMS = 'ui://oiksys/piezas.html'
 ANUNCIOS = 'ui://oiksys/anuncios.html'
 RESULTS = 'ui://oiksys/resultados.html'
+AREA = {WORK_ITEMS: 'plane', ANUNCIOS: 'anuncios', RESULTS: 'anuncios'}
 # Tools whose result a widget presents; the result itself does not change.
 TOOLS = {
     'whats_happening': WORK_ITEMS,

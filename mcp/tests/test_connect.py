@@ -14,8 +14,10 @@ from plane_mcp import connect, tokens
 from plane_mcp.config import get_settings
 from plane_mcp.db import _engine
 from plane_mcp.models import PendingAuthorization
+from plane_mcp.oiksys_permissions import PermissionSnapshot
 
 
+ALLOWED = PermissionSnapshot('"synthetic"', {'mcp': {'leer': '*'}})
 AGENTS = '55555555-5555-4555-8555-555555555555'  # the generation of a person's agents
 
 
@@ -43,7 +45,7 @@ def connect_fixture(monkeypatch, tmp_path):
     monkeypatch.setattr(settings, 'connect_enabled', True)
     monkeypatch.setattr(settings, 'connect_bff_keys_file', str(keys))
     async def allowed(_):
-        return object()
+        return ALLOWED
     monkeypatch.setattr(connect, 'permitted', allowed)
     request = secrets.token_urlsafe(32)
     data = {'client_name': 'Asistente sintético', 'client_host': 'client.invalid', 'verified': False,
@@ -164,3 +166,12 @@ def test_person_connection_without_plane_survives_switch_and_never_uses_bridge(c
         assert db.get(OAuthToken, tokens.digest(token.json()['access_token'])).revoked is False
     monkeypatch.setattr(settings, 'principal_mode', 'person')
     assert asyncio.run(bridge.principal(call)).user_id == person_id
+
+
+def test_consent_page_lets_the_browser_say_its_origin(client, connect_fixture, monkeypatch, tmp_path):
+    # With no-referrer a browser sends `Origin: null` with the form and nobody could accept (mcp/web/browser-test.mjs).
+    (tmp_path / 'index.html').write_text('<!doctype html>')
+    monkeypatch.setattr(connect, 'BUILT', tmp_path)
+    page = client.get('/oauth/connect/receive')
+    assert page.status_code == 200 and page.headers['referrer-policy'] == 'same-origin'
+    assert client.post('/oauth/connect/receive', json={}).headers['referrer-policy'] == 'no-referrer'

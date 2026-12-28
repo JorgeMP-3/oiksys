@@ -21,10 +21,14 @@ def _origin(value, name):
     return value
 
 
+def read(directory=None):
+    path = Path(directory or os.environ.get('OIKSYS_INSTALLATION_DIR') or EXAMPLE) / 'site.json'
+    return json.loads(path.read_text(encoding='utf-8'))
+
+
 def load(directory=None):
     """Name, portal origin and connector origin of the installation in `directory`."""
-    path = Path(directory or os.environ.get('OIKSYS_INSTALLATION_DIR') or EXAMPLE) / 'site.json'
-    site = json.loads(path.read_text(encoding='utf-8'))
+    site = read(directory)
     company = site['installation']['name']
     # The name goes into the instructions an agent reads, so only plain names are accepted (same rule as the portal).
     if not isinstance(company, str) or len(company) > 60 or not re.fullmatch(r'[^\W_](?:[\w .·-]*)', company) or '_' in company:
@@ -37,3 +41,4 @@ def load(directory=None):
 
 
 COMPANY, PORTAL_ORIGIN, MCP_ORIGIN = load()
+PLANE = 'plane' in read()['installation']  # as in the portal, only leaving it out says that there is none

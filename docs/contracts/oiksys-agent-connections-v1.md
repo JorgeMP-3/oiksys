@@ -29,7 +29,8 @@ then: 401, and `invalid_grant` to a renewal. If the portal does not answer, noth
 denied and a renewal gets 503.
 
 `node bootstrap.mjs restored`, in the image of the portal, changes it for everybody. The installer runs it after a restore
-and before it opens anything, and repeats it if it was cut.
+and before it opens anything, and repeats it if it was cut. It also runs it when the door opens after having been closed,
+or after a release without one was running, so that no earlier connection comes back.
 
 ## Between the portal and the connector
 
@@ -73,7 +74,27 @@ With the session of the portal; the writes carry `Origin` and `X-CSRF-Token`.
 | `GET /api/admin/agents` | Whoever administers | Everybody's, with the name of each person |
 | `DELETE /api/admin/agents/<id>` | Whoever administers | Ends anybody's, and leaves it in the record of administration with who did it |
 
-The portal shows as ended a connection whose generation is not the current one of its person, whatever the connector says.
+`oiksys.bff-agents.v1` is `{"schema_version", "address", "may_connect", "agents": [...]}`, and `oiksys.admin-agents.v1` is
+`{"schema_version", "agents": [...]}`. Each agent has the `id`, `program`, `verified`, `goes_to`, `areas`, `allow_delete`,
+`created_at`, `last_used_at`, `ended_at` and `ended_by` of its connection, and `connected`. For whoever administers, also
+`person: {"id", "display_name", "active"}`. A `DELETE` answers `{"agent": {...}}`, already ended, and again the same if it is
+repeated.
+
+- The portal shows as ended a connection whose generation is not the current one of its person, whatever the connector says.
+- `may_connect` is whether the person has [`mcp · leer`](oiksys-permisos-v1.md), which everybody of the team has until
+  somebody takes it away. Taking it away also leaves the agents already connected with nothing they may do.
+- An answer of the connector that is missing or not understood is 503, never an empty list.
+- Whoever ends somebody else's is written down before the connector is asked, as `agent_end_requested`, and it becomes
+  `agent_ended` when the connector confirms it ([the log](oiksys-team-v1.md#the-log-get-apiadminaudit-oiksysauditv1),
+  `kind: "agente"`). If the answer is lost, who asked for it stays.
+
+| Answer | When |
+|---|---|
+| 401, 403 | No session. A guest, somebody who does not administer, or a write without its origin or its CSRF |
+| 404 | It is not theirs, does not exist, or the door is closed |
+| 503 | The connector does not answer. After a `DELETE`, it is not known whether it ended: read the list again |
+
+`capabilities.agents` of `/auth/session` says to the pages that these routes exist for that person.
 
 ## Settings
 
