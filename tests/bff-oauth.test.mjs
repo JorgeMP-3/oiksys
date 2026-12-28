@@ -1331,6 +1331,8 @@ test("MCP connection: shell session, linked person and specific assertion; close
   assert.deepEqual(header, { alg: "RS256", typ: "oiksys.mcp-connect.v1+jwt", kid: "test-key" });
   assert.equal(claims.aud, "oiksys-mcp-connect"); assert.equal(claims.sub, PERSON); assert.equal(claims.request, request);
   assert.equal(claims.exp - claims.iat, 60); assert.ok(claims.jti);
+  assert.deepEqual(Object.keys(claims).sort(), ["agents_generation", "aud", "exp", "iat", "iss", "jti", "nbf", "request", "sub"]);
+  assert.equal(claims.agents_generation, (await f.db.query("SELECT agents_generation FROM oiksys_users WHERE id=$1", [PERSON]))[0].agents_generation);
   await f.db.run("UPDATE oiksys_users SET status='disabled' WHERE id=$1", [PERSON]);
   assert.equal((await f.authenticated(login.cookie, path)).status, 401);
   f.advance(900_001);

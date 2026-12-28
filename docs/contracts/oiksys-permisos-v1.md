@@ -16,14 +16,16 @@ A permission is **an application and an action, with a scope of clients**.
 |---|---|---|
 | `clientes` | Seeing the name and the identifier of a client, and nothing else of it | yes |
 | `plane` | The work in Plane: projects, orders and files | yes |
+| `context` | [What the company knows of a client](oiksys-context-v1.md) | yes |
 | `anuncios`, `crm`, `tableros` | Each of those modules | yes |
 | `mcp` | What the person's own agent may do through the connector | no |
 | `reception` | Recepción | no |
 | `agente` | The company's agents | no |
 | Those of the installation | What [each one declares](oiksys-modulo-v1.md#installation-applications) | as declared |
 
-- **The actions** are `leer`, `editar` and `borrar`. `clientes` only has `leer`; `agente` has `usar`, `contexto`, `crear`
-  and `administrar`; an application of the installation has its own. **None implies another.**
+- **The actions** are `leer`, `editar` and `borrar`. `clientes` only has `leer`; `context` has `leer`, `editar` and
+  `confirmar`; `agente` has `usar`, `contexto`, `crear` and `administrar`; an application of the installation has its own.
+  **None implies another.** The texts of `context` take the last two only together with `leer`, and `clientes · leer`.
 - **The scope** is `"*"`, every client, today's and tomorrow's; or a list of up to 500 clients, without repeats. An empty
   list is «nothing». An application that is not by client only takes `"*"`, yes, or `[]`, no.
 - **An agent never has more than its person.** What it may do in an application is what the person may do there **and** in
@@ -72,8 +74,9 @@ Only whoever administers (`can_manage_roles`).
 {"schema_version": "oiksys.permisos.v1", "version": 4,
  "apps": [{"id": "anuncios", "label": "Anuncios", "por_cliente": true}],
  "actions": ["leer", "editar", "borrar"],
- "app_actions": {"agente": ["usar", "contexto", "crear", "administrar"], "clientes": ["leer"]},
- "action_labels": {},
+ "app_actions": {"agente": ["usar", "contexto", "crear", "administrar"], "clientes": ["leer"],
+  "context": ["leer", "editar", "confirmar"]},
+ "action_labels": {"context": {"leer": "Leer", "editar": "Escribir", "confirmar": "Confirmar"}},
  "agent_apps": ["plane", "anuncios", "crm", "tableros"],
  "roles": [{"id": "paid", "label": "Paid"}],
  "team_default": {"mcp": {"leer": "*"}},
@@ -85,8 +88,8 @@ Only whoever administers (`can_manage_roles`).
 ```
 
 - `team_default` is what every role starts with. `templates` already has it, until somebody takes it away.
-- `app_actions` replaces `actions` for the applications it names. `action_labels` has the names of the actions of the
-  applications of the installation.
+- `app_actions` replaces `actions` for the applications it names. `action_labels` has the names of the actions of `context`
+  and of the applications of the installation.
 - `invalid` lists the exceptions that cannot be read. They deny until somebody saves them again.
 - With tools on it also carries [their permissions](oiksys-permisos-herramientas-v1.md#administration-apiadminpermisos).
 
@@ -137,6 +140,7 @@ are 404.
 | `scopes`: `identidad:person` | Ask [who is behind a connection](oiksys-mcp-person-v1.md) |
 | `scopes`: `identidad:resolve` | Ask [who a user of Plane is](oiksys-identity-v1.md#who-a-user-of-plane-is) |
 | `scopes`: `mcp-connect-consent` | Only `mcp`: the consent of [the connections](oiksys-mcp-connect-v1.md) |
+| `scopes`: `context:read` | Only `mcp`: read [what is known of a client](oiksys-context-v1.md#for-the-agent-of-a-person) for the agent of a person |
 | `jev: "productor"` | Write [the state of the reading of ads](oiksys-jev-lectura-v1.md) |
 | `agent_subjects: "write"` | Only `agente`: register agents, below |
 

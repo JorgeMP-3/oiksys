@@ -333,11 +333,14 @@ def test_the_state_of_before_gains_the_columns_without_losing_rows():
     with engine.begin() as db:
         db.exec_driver_sql('CREATE TABLE agentconnection (id TEXT PRIMARY KEY)')
         db.exec_driver_sql("INSERT INTO agentconnection (id) VALUES ('synthetic')")
+        db.exec_driver_sql('CREATE TABLE connectconsent (request_id TEXT PRIMARY KEY)')
+        db.exec_driver_sql("INSERT INTO connectconsent (request_id) VALUES ('synthetic')")
     connection_door_columns(engine)
     connection_door_columns(engine)
     with engine.connect() as db:
         assert db.exec_driver_sql('SELECT id, agents_generation, ended_by, expires_at, verified, goes_to FROM agentconnection').one() \
             == ('synthetic', None, None, None, None, None)
+        assert db.exec_driver_sql('SELECT request_id, agents_generation FROM connectconsent').one() == ('synthetic', None)
 
 
 def test_the_credential_is_long_and_its_own(tmp_path, monkeypatch):

@@ -614,7 +614,9 @@ async function permissions(section, me, session, notice = "", pending = false) {
     // Keep an existing exception or template editable, even when its module has since been removed.
     const configured = id => [read.templates, read.exceptions, read.agent_grants].some(tree =>
       Object.values(tree).some(row => Object.hasOwn(row, id)));
-    read.apps = read.apps.filter(app => app.id !== "plane" && (installed.has(app.id) || configured(app.id)));
+    // The permission of the agents does not count as configured, because every role starts with it: it shows only where
+    // their door is open. Hidden, saving the others leaves it as it is.
+    read.apps = read.apps.filter(app => app.id !== "plane" && (installed.has(app.id) || (app.id !== "mcp" && configured(app.id))));
   }
   const names = new Map(projects.map(p => [p.id, p.name]));
   const roleName = new Map(read.roles.map(r => [r.id, r.label]));

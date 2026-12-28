@@ -633,6 +633,57 @@ class Installation(unittest.TestCase):
         self.ops["restore"](target)
         self.assertTrue((self.site / "site.json").is_file())
 
+    def test_update_and_rollback_take_a_patch_of_the_same_series_and_nothing_else(self):
+        self.installation()
+        previous = self.state / "previous"
+        shutil.copytree(self.state / "release", previous)
+        (previous / "revision").write_text("b" * 40)
+        manifest = previous / "deploy/server/compose.yaml"
+        original = manifest.read_text()
+        self.setup.__globals__.update(compose=self.fail, rebuild=lambda: None)
+        other = "@sha256:" + "0" * 64
+        for pattern, image in ((r"postgres:[^@\s]+@\S+", "postgres:19.1-alpine"),
+                               (r"(?<=goauthentik/)server:\S+", "server:2026.11.1"),
+                               (r"(?<=goauthentik/)server:\S+", "server:2027.8.5"),
+                               (r"caddy:\S+", "caddy:2.12.0-alpine"),
+                               (r"caddy:\S+", "caddy:2.11.9"),
+                               (r"caddy:\S+", "other/caddy:2.11.9-alpine")):
+            with self.subTest(image=image):
+                manifest.write_text(re.sub(pattern, image + other, original))
+                self.assertIn(image + other, manifest.read_text())
+                with self.assertRaisesRegex(SystemExit, "migration plan"):
+                    self.ops["switch"](True)
+                self.assertFalse((self.state / "maintenance").exists())
+        patched = original
+        for pattern, image in ((r"postgres:[^@\s]+@\S+", "postgres:18.99-alpine"),
+                               (r"(?<=goauthentik/)server:\S+", "server:2026.8.99"),
+                               (r"caddy:\S+", "caddy:2.11.99-alpine")):
+            patched = re.sub(pattern, image + other, patched)
+        manifest.write_text(patched)
+        # A download that fails leaves the company open and on its release.
+        missing = SimpleNamespace(returncode=1)
+        failed = subprocess.CalledProcessError(1, ["docker", "pull"])
+        with patch("subprocess.run", return_value=missing), patch.dict(self.setup.__globals__, run=MagicMock(side_effect=failed)), \
+                self.assertRaises(subprocess.CalledProcessError):
+            self.ops["switch"](True)
+        self.assertEqual(self.ops["revision"](), "a" * 40)
+        self.assertFalse((self.state / "maintenance").exists())
+        # What is already on this machine is not asked for again: going back works without network.
+        stopped = []
+        self.setup.__globals__["compose"] = lambda *args: stopped.append(args)
+        with patch("subprocess.run", return_value=SimpleNamespace(returncode=0)), \
+                patch.dict(self.setup.__globals__, run=self.fail):
+            self.ops["switch"](True)
+        self.assertEqual(stopped, [("down",)])
+        self.assertEqual(self.ops["revision"](), "b" * 40)
+        self.assertEqual(self.ops["revision"](previous), "a" * 40)
+
+    def test_the_applications_use_the_same_caddy(self):
+        # `update` compares and downloads only the images of compose.yaml, before it closes the company.
+        both = [re.findall(r"image: (caddy:\S+)", (SERVER / name).read_text()) for name in ("compose.yaml", "application.yaml")]
+        self.assertEqual(*both)
+        self.assertEqual(len(both[0]), 1)
+
     def test_backup_rejects_missing_state_before_publication(self):
         target = self.installation()
         for name in ("release/deploy/server/compose.yaml", "secrets/key", "site/public/brand/logo.svg",
@@ -1164,7 +1215,7 @@ class Installation(unittest.TestCase):
         self.args.agents = "agents.workshop.test"
         module, args = self.application_host()
         (self.state / "release/deploy/server/connector.yaml").touch()
-        self.setup.__globals__.update(revision=lambda: "test")
+        self.setup.__globals__.update(revision=lambda *_: "test", built=lambda *_: True)
         return module, args
 
     @patch("os.fchown")
@@ -1353,6 +1404,7 @@ class Installation(unittest.TestCase):
             module.configure(self.state, "a" * 40, self.ops["door"]())
         (self.state / "end-agents").unlink()
         (self.state / "connector/state/mcp.sqlite3").write_text("connections")
+        self.setup.__globals__["built"] = lambda *_: True
         with redirect_stdout(StringIO()):
             self.ops["backup"](target)
         with tarfile.open(target) as archive:
@@ -1400,6 +1452,69 @@ class Installation(unittest.TestCase):
                     self.assertFalse((state / "maintenance").exists())
                     self.assertEqual(done[-1], (before or None) if step == "change" else name)
 
+    def without_network(self):
+        """No image of the connector here, and nothing to build it with. The one of the portal is here."""
+        calls = []
+
+        def run(*args, **_options):
+            calls.append(" ".join(map(str, args)))
+            if args[:2] == ("docker", "build"):
+                raise subprocess.CalledProcessError(1, args)
+
+        self.setup.__globals__.update(detach=lambda: None, run=run, built=lambda name, _release: name == "oiksys-local",
+                                      compose=lambda *args, **_options: calls.append(" ".join(args)))
+        (self.state / "release/source.tar.gz").touch()
+        (self.state / "release/revision").write_text("test")
+        return calls
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_a_connector_that_cannot_be_built_leaves_the_door_closed_and_the_portal_as_it_was(self, *_):
+        self.door()
+        settings = self.state / "settings.json"
+        self.ops["agents"].change(settings, "")
+        calls, before = self.without_network(), sorted(self.state.rglob("*"))
+        with redirect_stdout(StringIO()), self.assertRaisesRegex(self.ops["OperatorError"], "No se ha cambiado nada"):
+            self.ops["change_door"]("agents.workshop.test")
+        self.assertEqual(len(calls), 1, "only the build was tried")
+        self.assertIn("mcp/Dockerfile", calls[0])
+        self.assertEqual(json.loads(settings.read_text())["AGENTS"], "")
+        self.assertEqual(sorted(self.state.rglob("*")), before)
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_a_connector_that_cannot_be_built_never_holds_up_the_portal(self, *_):
+        self.door()
+        calls = self.without_network()
+        with redirect_stdout(StringIO()), redirect_stderr(StringIO()) as errors:
+            self.ops["build"]()
+            self.ops["serve"]("1", False)
+            self.ops["report_door"](False)
+        self.assertRegex(calls[0], "^up .* proxy$")
+        self.assertIn("mcp/Dockerfile", calls[1])
+        self.assertEqual(len(calls), 2)
+        self.assertIn("no se ha podido preparar", errors.getvalue())
+        with self.assertRaisesRegex(self.ops["OperatorError"], "no se ha podido preparar"):
+            self.ops["report_door"](True)
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_an_update_builds_the_connector_before_it_touches_the_company(self, *_):
+        self.door()
+        calls = self.without_network()
+
+        def stage(candidate):
+            shutil.copytree(self.state / "release", candidate)
+            (candidate / "revision").write_text("next")
+
+        self.setup.__globals__.update(stage=stage, pinned=lambda _path: [], revision=self.ops["revision"])
+        with redirect_stdout(StringIO()), self.assertRaises(subprocess.CalledProcessError):
+            self.ops["switch"](False)
+        self.assertEqual([call.split()[-3] for call in calls], ["-f"])
+        self.assertIn("oiksys-connector:next", calls[0])
+        self.assertFalse((self.state / "maintenance").exists())
+        self.assertEqual((self.state / "release/revision").read_text(), "test")
+
     @patch("os.chown")
     def test_the_door_asks_for_a_release_that_has_it_and_for_one_name_at_a_time(self, _chown):
         self.setup(self.args)
@@ -1424,7 +1539,7 @@ class Installation(unittest.TestCase):
         (self.state / "release/deploy/server").mkdir(parents=True)
         (self.state / "release/deploy/server/connector.yaml").touch()
         silent = self.ops["OperatorError"]("silent")
-        with patch.dict(self.setup.__globals__, check_site=MagicMock(side_effect=silent)), \
+        with patch.dict(self.setup.__globals__, check_site=MagicMock(side_effect=silent), built=lambda *_: True), \
                 redirect_stderr(StringIO()) as errors:
             self.ops["report_door"](False)
             self.assertIn("silent", errors.getvalue())
