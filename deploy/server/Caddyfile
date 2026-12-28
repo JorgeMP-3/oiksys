@@ -44,10 +44,41 @@
 	request_header -Authorization
 }
 
+# The key of a person, at the gateway of its application, with a pass of its own (docs/contracts/oiksys-way-out-v1.md).
+(key) {
+	@key-{args[0]} path_regexp ^/(?:api/)?{args[1]}/_key/
+	handle @key-{args[0]} {
+		route {
+			import no-worker key-{args[0]}
+			forward_auth portal:8080 {
+				uri /internal/auth/v1/verify
+				header_up Host {$PORTAL}
+				header_up X-Oiksys-Module clave:{args[0]}
+				copy_headers X-Oiksys-Identity
+			}
+			header Cache-Control "private, no-store"
+			@key-page-{args[0]} {
+				method GET HEAD
+				not path /api/*
+			}
+			vars @key-page-{args[0]} unavailable {args[0]}
+			# A key that arrives is shown to the outside program, and so is the one before.
+			import to-gateway {args[0]} 25 @key-page-{args[0]}
+		}
+	}
+}
+
+# A script that a page leaves installed goes on seeing the requests of others when it is no longer open. No application has one.
+(no-worker) {
+	@worker-{args[0]} header Service-Worker *
+	respond @worker-{args[0]} 403
+}
+
 (application) {
 	@app-{args[0]} path /api/{args[1]} /api/{args[1]}/* {args[4:]}
 	handle @app-{args[0]} {
 		route {
+			import no-worker app-{args[0]}
 			@check-{args[0]} expression `{http.request.orig_method} != 'GET' || {http.request.orig_uri} != '{args[2]}'`
 			forward_auth @check-{args[0]} portal:8080 {
 				uri /internal/auth/v1/verify
@@ -61,27 +92,31 @@
 				not path /api/*
 			}
 			vars @page-{args[0]} unavailable {args[0]}
-			reverse_proxy gateway-{args[0]}:8080 {
-				header_up -Cookie
-				header_up -Authorization
-				header_up -X-CSRF-Token
-				header_down -Set-Cookie
-				header_down -X-Oiksys-*
-				header_down -Cache-Control
-				# A live gateway can itself report an unreachable application.
-				@down status 502 503 504
-				handle_response @down {
-					error @page-{args[0]} 503
-					copy_response
-				}
-				transport http {
-					# As in Gatewayfile: a write must not leave through a connection that is closing.
-					keepalive off
-					dial_timeout {args[3]}s
-					response_header_timeout {args[3]}s
-					read_timeout {args[3]}s
-				}
-			}
+			import to-gateway {args[0]} {args[3]} @page-{args[0]}
+		}
+	}
+}
+
+(to-gateway) {
+	reverse_proxy gateway-{args[0]}:8080 {
+		header_up -Cookie
+		header_up -Authorization
+		header_up -X-CSRF-Token
+		header_down -Set-Cookie
+		header_down -X-Oiksys-*
+		header_down -Cache-Control
+		# A live gateway can itself report an unreachable application.
+		@down status 502 503 504
+		handle_response @down {
+			error {args[2]} 503
+			copy_response
+		}
+		transport http {
+			# As in Gatewayfile: a write must not leave through a connection that is closing.
+			keepalive off
+			dial_timeout {args[1]}s
+			response_header_timeout {args[1]}s
+			read_timeout {args[1]}s
 		}
 	}
 }

@@ -49,7 +49,9 @@ const ROUTER_LINES = {
     "const PREFIX = \"/internal/jev/v1/\", SETTINGS_PATH = PREFIX + \"ajustes\", STATE_PATH = PREFIX + \"estado\";": "Service prefix: extracted by bffRoutes."
   },
   "identityRoutes": {
-    "|| (!INSTALLED.get(module).page && !rawPath.startsWith('/api/')))) fail(403, 'module_forbidden');": "Identity guard for API-only applications, without a new BFF endpoint.",
+    "const key = application !== module, place = rawPath.split('/')[rawPath.startsWith('/api/') ? 3 : 2];": "Which of the two passes of an installed application this address has: an identity guard, without a new BFF endpoint.",
+    "if (rawPath !== target.pathname || /%|\\/\\//.test(rawPath) || (key ? !/^(?:\\/api)?\\/[^/]+\\/_key\\//.test(rawPath) : place?.toLowerCase() === '_key')": "The addresses of the key and the rest, each with its own pass: an identity guard, without a new BFF endpoint.",
+    "|| (!key && !INSTALLED.get(application).page && !rawPath.startsWith('/api/'))) fail(403, 'module_forbidden');": "Identity guard for API-only applications, without a new BFF endpoint.",
     "? /^\\/api\\/m\\/([a-z][a-z0-9-]{1,30}[a-z0-9])\\//.exec(rawPath)?.[1] : null;": "B2 module identity is an internal guard, not a capability.",
     "const VERIFY = '/internal/auth/v1/verify', ME = '/internal/identity/v1/me', PROBE = '/internal/identity/v1/sonda';": "Signed identity and navigation guard: pending OpenAPI representation.",
     "const PERSON = '/internal/identity/v1/people/';": "Internal read of a signed identity: pending OpenAPI representation.",
