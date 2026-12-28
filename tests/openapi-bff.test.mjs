@@ -67,6 +67,9 @@ const ROUTER_LINES = {
     'const ROUTE = /^\\/api\\/bff\\/v1\\/clients\\/([^/]+)\\/context(?:\\/([^/]+)(\\/confirm)?)?$/;': "What is known of a client, in the portal: extracted by bffRoutes.",
     'const READ = "/internal/context/v1/read";': "What is known of a client, for an agent: extracted by bffRoutes."
   },
+  "requests": {
+    'const ROUTE = /^\\/api\\/bff\\/v1\\/(?:clients\\/([^/]+)\\/request-areas|requests(?:\\/([^/]+)(?:\\/(draft|approve))?)?)$/;': "One request: extracted by bffRoutes."
+  },
   "eventos": {
     "export const RECEIVE_PATH = \"/internal/eventos/v1/recibir\";": "Signed webhook: pending OpenAPI representation."
   }
@@ -113,10 +116,15 @@ function bffRoutes(routers) {
   assert.match(routers.agents, /if \(method !== \(id === null \? "GET" : "DELETE"\)\)/);
   for (const base of ['/api/bff/v1/agents', '/api/admin/agents']) { add('GET', base); add('DELETE', base + '/{id}'); }
   // What is known of a client: the methods of its three addresses, and the read for an agent.
-  assert.match(server, /if \(contextRoute\(path\)\) \{/);
+  assert.match(server, /if \(contextRoute\(path\) \|\| requestsRoute\(path\)\) \{/);
   const known = routers.context.match(/text === undefined \? \[([^\]]+)\] : confirming \? \[([^\]]+)\] : \[([^\]]+)\]/); assert.ok(known);
   ['', '/{id}/confirm', '/{id}'].forEach((rest, i) => { for (const m of known[i + 1].matchAll(/"([A-Z]+)"/g)) add(m[1], '/api/bff/v1/clients/{client}/context' + rest); });
   add(capture(routers.context, /req\.method !== "([A-Z]+)"/, 'method of the read for an agent'), capture(routers.context, /const READ = "([^"]+)"/, 'read for an agent'));
+  // One request: the areas and the lists are read, and the rest is of one of them.
+  const asked = routers.requests.match(/given === undefined \? \["([A-Z]+)"\] : step \? \[step === "draft" \? "([A-Z]+)" : "([A-Z]+)"\] : \[([^\]]+)\]/); assert.ok(asked);
+  add(asked[1], '/api/bff/v1/clients/{client}/request-areas'); add(asked[1], '/api/bff/v1/requests');
+  add(asked[2], '/api/bff/v1/requests/{id}/draft'); add(asked[3], '/api/bff/v1/requests/{id}/approve');
+  for (const m of asked[4].matchAll(/"([A-Z]+)"/g)) add(m[1], '/api/bff/v1/requests/{id}');
   const capabilitiesService = literal(server, 'match');
   assert.ok(capabilitiesService.test('/internal/capacidades/v1/personas/00000000-0000-4000-8000-000000000001'));
   const serviceStart = code.indexOf('async function capabilitiesService('), serviceEnd = code.indexOf('\n  }', serviceStart);
@@ -217,7 +225,7 @@ function bffRoutes(routers) {
   return found;
 }
 const readRouters = async () => Object.fromEntries(await Promise.all([
-  ['server', 'src/server.mjs'], ['profile', 'src/profile.mjs'], ['permisos', 'src/permissions.mjs'], ['agents', 'src/agents.mjs'], ['context', 'src/context.mjs'], ['directorio', 'src/directory.mjs'],
+  ['server', 'src/server.mjs'], ['profile', 'src/profile.mjs'], ['permisos', 'src/permissions.mjs'], ['agents', 'src/agents.mjs'], ['context', 'src/context.mjs'], ['requests', 'src/requests.mjs'], ['directorio', 'src/directory.mjs'],
   ['identity', 'src/identity/resolve-plane.mjs'], ['jev', 'src/jev.mjs'],
   ['identityRoutes', 'src/identity/routes.mjs'], ['eventos', 'src/events.mjs'], ['eventsOutbox', 'src/events-outbox.mjs'], ['webs', 'src/webs.mjs'],
 ].map(async ([name, file]) => [name, await read(file)])));
@@ -382,7 +390,7 @@ test('OpenAPI shows the example catalogue without restricting installations to i
 
 test('the contracts include the errors and the bodies of the existing writes', async () => {
   const spec = JSON.parse(await read('openapi/bff.v1.json'));
-  const excluded = new Set(['context.read', 'context.write', 'context.confirm', 'context.delete', 'context.readForAgent', 'agent.listOwn', 'agent.endOwn', 'agent.listAll', 'agent.endAny', 'personalToken.read', 'personalToken.listOwn', 'personalToken.create', 'personalToken.revokeOwn', 'personalToken.listAll', 'personalToken.revokeAny', 'agent-subject.read', 'agent-subject.write', 'bff.administrators', 'membership.list', 'membership.update', 'identidades.administrar', 'mfa.persona_editar', 'roles.persona_editar', 'invitaciones.crear', 'invitaciones.resend', 'invitaciones.cancel', 'invitaciones.retry', 'capacidades.disponibles', 'herramientas.menu', 'herramientas.acceso', 'csp.recibir', 'csp.consultar', 'readBffEventOutbox', 'search.find', 'adoptedEnrollments.list', 'adoptedEnrollments.resend', 'whatsapp.admin_list', 'whatsapp.admin_update', 'whatsapp.self_read', 'whatsapp.self_update', 'profile.patch_proposal']);
+  const excluded = new Set(['context.read', 'context.write', 'context.confirm', 'context.delete', 'context.readForAgent', 'request.areas', 'request.list', 'request.read', 'request.ask', 'request.draft', 'request.approve', 'request.delete', 'agent.listOwn', 'agent.endOwn', 'agent.listAll', 'agent.endAny', 'personalToken.read', 'personalToken.listOwn', 'personalToken.create', 'personalToken.revokeOwn', 'personalToken.listAll', 'personalToken.revokeAny', 'agent-subject.read', 'agent-subject.write', 'bff.administrators', 'membership.list', 'membership.update', 'identidades.administrar', 'mfa.persona_editar', 'roles.persona_editar', 'invitaciones.crear', 'invitaciones.resend', 'invitaciones.cancel', 'invitaciones.retry', 'capacidades.disponibles', 'herramientas.menu', 'herramientas.acceso', 'csp.recibir', 'csp.consultar', 'readBffEventOutbox', 'search.find', 'adoptedEnrollments.list', 'adoptedEnrollments.resend', 'whatsapp.admin_list', 'whatsapp.admin_update', 'whatsapp.self_read', 'whatsapp.self_update', 'profile.patch_proposal']);
   const requiredBodies = {
     'permisos.administracion_editar': ['version', 'changes'],
     'acceso.administracion_editar': ['version', 'changes'],

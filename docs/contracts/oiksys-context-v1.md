@@ -24,6 +24,8 @@ Nobody has them until somebody gives them, not even an owner.
 - **The author of a text is whoever wrote its first version,** also when others changed it later. If changing it were enough,
   anybody who may edit could delete what somebody else wrote. Whoever pastes a password in the text of another person asks
   its author or an owner to delete it.
+- **An approved request writes here too,** with [its own rule](oiksys-requests-v1.md#approving): the author is who wrote the draft,
+  and who approves confirms it, with `context · confirmar` and without needing `context · editar`.
 - An archived client gives nothing to anybody, and its texts stay kept.
 - **Taking `clientes · leer` away on a client stops the next request,** in the portal and through the agent. What was already
   read cannot be taken back.

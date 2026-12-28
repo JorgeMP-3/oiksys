@@ -269,7 +269,7 @@ const PEOPLE = { ana: ANA, dueno: OWNER, invitado: GUEST };
 
 let transport, work, webs, kept = null;
 // Where what is kept from one start to the next is read and written.
-const KEPT = /^\/api\/(admin\/client-registry|bff\/v1\/clients)(\/|$)/;
+const KEPT = /^\/api\/(admin\/client-registry|bff\/v1\/(clients|requests))(\/|$)/;
 function configure(page) {
   if (searchMode === "no") page.search = false;
   const { data } = page;
