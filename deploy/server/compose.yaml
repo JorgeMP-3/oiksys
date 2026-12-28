@@ -10,7 +10,9 @@ x-service: &service
 
 x-iam: &iam
   <<: *service
-  image: ghcr.io/goauthentik/server:2026.8.5@sha256:6b924afb97053a27ca3f42f006c920464fb77763558c72219019365db191827b
+  # `rollback` opens the older image on the data of the newer one, and a patch can change them. Before moving this pin,
+  # compare in both images the migrations and the plan that an unopened invitation stores (iam/invitations.py).
+  image: ghcr.io/goauthentik/server:2026.8.7@sha256:1675a017c46ba7f4f15333aeafeeb64538c581673bcbcd36af872cdf7de4e7f7
   user: "1000:1000"
   shm_size: 256mb
   environment: &settings
@@ -35,7 +37,7 @@ x-iam: &iam
 services:
   postgres:
     <<: *service
-    image: postgres:18.4-alpine@sha256:9a8afca54e7861fd90fab5fdf4c42477a6b1cb7d293595148e674e0a3181de15
+    image: postgres:18.7-alpine@sha256:7cfc08c81cabfd5aa1c0d7673bbabb76e87ec891e799f33cfe3ebc40e1f9e00e
     user: "70:70"
     shm_size: 256mb
     stop_grace_period: 60s
@@ -134,7 +136,7 @@ services:
 
   proxy:
     <<: *service
-    image: caddy:2.11.7-alpine@sha256:04913b1da43339a40ad1ea87827d70a576ac5aa6cf674c6e24fdca675887533a
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
     cap_add: [NET_BIND_SERVICE]
     environment:
       PORTAL: ${PORTAL}
