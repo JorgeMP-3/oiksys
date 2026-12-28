@@ -961,7 +961,7 @@ class Installation(unittest.TestCase):
         self.args.agents = "agents.workshop.test"
         module, args = self.application_host()
         (self.state / "release/deploy/server/connector.yaml").touch()
-        self.setup.__globals__.update(revision=lambda: "test")
+        self.setup.__globals__.update(revision=lambda *_: "test", built=lambda *_: True)
         return module, args
 
     @patch("os.fchown")
@@ -1150,6 +1150,7 @@ class Installation(unittest.TestCase):
             module.configure(self.state, "a" * 40, self.ops["door"]())
         (self.state / "end-agents").unlink()
         (self.state / "connector/state/mcp.sqlite3").write_text("connections")
+        self.setup.__globals__["built"] = lambda *_: True
         with redirect_stdout(StringIO()):
             self.ops["backup"](target)
         with tarfile.open(target) as archive:
@@ -1197,6 +1198,69 @@ class Installation(unittest.TestCase):
                     self.assertFalse((state / "maintenance").exists())
                     self.assertEqual(done[-1], (before or None) if step == "change" else name)
 
+    def without_network(self):
+        """No image of the connector here, and nothing to build it with. The one of the portal is here."""
+        calls = []
+
+        def run(*args, **_options):
+            calls.append(" ".join(map(str, args)))
+            if args[:2] == ("docker", "build"):
+                raise subprocess.CalledProcessError(1, args)
+
+        self.setup.__globals__.update(detach=lambda: None, run=run, built=lambda name, _release: name == "oiksys-local",
+                                      compose=lambda *args, **_options: calls.append(" ".join(args)))
+        (self.state / "release/source.tar.gz").touch()
+        (self.state / "release/revision").write_text("test")
+        return calls
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_a_connector_that_cannot_be_built_leaves_the_door_closed_and_the_portal_as_it_was(self, *_):
+        self.door()
+        settings = self.state / "settings.json"
+        self.ops["agents"].change(settings, "")
+        calls, before = self.without_network(), sorted(self.state.rglob("*"))
+        with redirect_stdout(StringIO()), self.assertRaisesRegex(self.ops["OperatorError"], "No se ha cambiado nada"):
+            self.ops["change_door"]("agents.workshop.test")
+        self.assertEqual(len(calls), 1, "only the build was tried")
+        self.assertIn("mcp/Dockerfile", calls[0])
+        self.assertEqual(json.loads(settings.read_text())["AGENTS"], "")
+        self.assertEqual(sorted(self.state.rglob("*")), before)
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_a_connector_that_cannot_be_built_never_holds_up_the_portal(self, *_):
+        self.door()
+        calls = self.without_network()
+        with redirect_stdout(StringIO()), redirect_stderr(StringIO()) as errors:
+            self.ops["build"]()
+            self.ops["serve"]("1", False)
+            self.ops["report_door"](False)
+        self.assertRegex(calls[0], "^up .* proxy$")
+        self.assertIn("mcp/Dockerfile", calls[1])
+        self.assertEqual(len(calls), 2)
+        self.assertIn("no se ha podido preparar", errors.getvalue())
+        with self.assertRaisesRegex(self.ops["OperatorError"], "no se ha podido preparar"):
+            self.ops["report_door"](True)
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_an_update_builds_the_connector_before_it_touches_the_company(self, *_):
+        self.door()
+        calls = self.without_network()
+
+        def stage(candidate):
+            shutil.copytree(self.state / "release", candidate)
+            (candidate / "revision").write_text("next")
+
+        self.setup.__globals__.update(stage=stage, pinned=lambda _path: [], revision=self.ops["revision"])
+        with redirect_stdout(StringIO()), self.assertRaises(subprocess.CalledProcessError):
+            self.ops["switch"](False)
+        self.assertEqual([call.split()[-3] for call in calls], ["-f"])
+        self.assertIn("oiksys-connector:next", calls[0])
+        self.assertFalse((self.state / "maintenance").exists())
+        self.assertEqual((self.state / "release/revision").read_text(), "test")
+
     @patch("os.chown")
     def test_the_door_asks_for_a_release_that_has_it_and_for_one_name_at_a_time(self, _chown):
         self.setup(self.args)
@@ -1221,7 +1285,7 @@ class Installation(unittest.TestCase):
         (self.state / "release/deploy/server").mkdir(parents=True)
         (self.state / "release/deploy/server/connector.yaml").touch()
         silent = self.ops["OperatorError"]("silent")
-        with patch.dict(self.setup.__globals__, check_site=MagicMock(side_effect=silent)), \
+        with patch.dict(self.setup.__globals__, check_site=MagicMock(side_effect=silent), built=lambda *_: True), \
                 redirect_stderr(StringIO()) as errors:
             self.ops["report_door"](False)
             self.assertIn("silent", errors.getvalue())
