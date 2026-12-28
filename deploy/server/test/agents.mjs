@@ -227,7 +227,7 @@ export class Client {
     return { status: response.status, value };
   }
   token(fields) { return this.post("/oauth/token", new URLSearchParams({ client_id: this.id, resource: door + "/mcp", ...fields })); }
-  async connect(page, areas = { mcp: "read" }) {
+  async connect(page, areas) {
     const back = "http://127.0.0.1:9/callback", verifier = randomBytes(32).toString("base64url");
     const { value } = await this.post("/oauth/register", JSON.stringify({ client_name: this.name, redirect_uris: [back],
       grant_types: ["authorization_code", "refresh_token"], response_types: ["code"], token_endpoint_auth_method: "none" }), { "content-type": "application/json" });
@@ -348,10 +348,10 @@ async function rehearse() {
     const folder = await mkdtemp("/var/lib/oiksys-test-"), archive = folder + "/before.tar.gz";
     if (options.includes("--restore")) cli("backup", archive);
 
-    const { connections } = await agents(owner);
-    assert.equal(connections.filter(one => !one.ended_at).length, 4);
-    const claude = connections.find(one => /claude/i.test(one.program));
-    for (const one of [claude, connections.find(one => one.program === bad.name)]) assert.equal(await end(owner, one.id), 200);
+    const { agents: mine } = await agents(owner);
+    assert.equal(mine.filter(one => one.connected).length, 4);
+    for (const name of [/^claude/i, /^codex/i]) assert.ok(mine.some(one => name.test(one.program)), "The portal says which program each one is");
+    for (const one of [mine.find(one => /^claude/i.test(one.program)), mine.find(one => one.program === bad.name)]) assert.equal(await end(owner, one.id), 200);
     await cuts("ended by its person", [bad], [programs[0]]);
     assert.equal((await good.whoami()).status, 200, "The others go on");
     assert.ok((await programs[1].ask(model)).answer.join().includes(NAMES.owner), "The others go on");
