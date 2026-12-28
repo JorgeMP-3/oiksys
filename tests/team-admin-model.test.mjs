@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { BRAND } from "../modulos/equipo/web/marca.js";
-import { cellChoice, choiceValue, cellKey, effectiveScope, parsePermissions, parseRegistryClients, permissionChanges, permissionsLocked, permissionsOutcome, scopeKind, scopeLabel, setScope } from "../modulos/equipo/web/admin-model.js";
+import { cellChoice, choiceValue, cellKey, effectiveScope, listOf, withinList, parsePermissions, parseRegistryClients, permissionChanges, permissionsLocked, permissionsOutcome, scopeKind, scopeLabel, setScope } from "../modulos/equipo/web/admin-model.js";
 import { deactivationMessage, parseDeactivations, LOGIN_ISSUER, linkBody, loginConfirmText, loginOutcome, parseSubject, shortSub, unlinkBody } from "../modulos/equipo/web/admin-model.js";
 import { ISSUER } from "../src/auth-oidc/client.mjs";
 import { CUT_NOW, agentMay, parseAgents, accessChanges, accessOutcome, ownRowLocked, parseAccess, describe, parseAudit, PENDING, TABS, accountMessage, actor, configOutcome, parseClients, accountRows, confirmText, orderBody, orderOutcome, parseIdentities, parseMatrix, parseMe, parseRoles, pickTab, roleBody,
@@ -364,6 +364,31 @@ test("permissions: «Algunos clientes» stays chosen with no client ticked and l
   assert.deepEqual(choiceValue("persona", "none"), [], "«No» for a person is [] (removed), also in the MCP");
   assert.equal(choiceValue("persona", "inherit"), null); assert.equal(choiceValue("rol", "all"), "*");
   assert.deepEqual(choiceValue("rol", "some", "*"), [], "from «Todos» to «Algunos» it starts with none");
+});
+
+test("permissions: the list «Clientes» is the limit, and the page says at that moment what it does not let through", () => {
+  const [A, C, D] = [1, 2, 3].map(n => "cl_0000000000000000000000000" + n), body = permissionsBody();
+  body.apps.push({ id: "clientes", label: "Clientes", por_cliente: true });
+  body.templates = { paid: { clientes: { leer: [A, C] }, anuncios: { leer: "*" } } }; body.exceptions = { [B]: { anuncios: { leer: [C, D, P1, P2] } } };
+  const draft = parsePermissions(body), registry = parseRegistryClients({ schema_version: "oiksys.client-registry.v1", clients: [
+    { id: A, name: "Norte", state: "active", plane_history: [P1] }, { id: D, name: "Sur", state: "active", plane_history: [] }] });
+  const owners = new Map(registry.flatMap(client => client.projects.map(project => [project, client.id])));
+  assert.deepEqual([listOf(draft, "rol", "paid"), listOf(draft, "rol", "agile"), listOf(draft, "persona", B, "paid"), listOf(draft, "persona", B, null)], [[A, C], [], [A, C], []]);
+  assert.deepEqual(withinList("*", [A, C]), { value: [A, C], outside: [] });
+  assert.deepEqual(withinList([C, D], "*"), { value: [C, D], outside: [] });
+  assert.deepEqual(withinList([C, D], []), { value: [], outside: [C, D] });
+  // P1 is a project of A, which the list has. P2 is of nobody: no list has it, and it goes on where it was given.
+  assert.deepEqual(withinList([C, D, P1, P2], [A, C], owners), { value: [C, P1, P2], outside: [D] });
+  assert.deepEqual(withinList([P1], [C], owners), { value: [], outside: [P1] });
+  // One client away from somebody who has them from their role: the list starts with those.
+  assert.deepEqual(choiceValue("persona", "some", undefined, [A, C]), [A, C]);
+  assert.deepEqual(choiceValue("persona", "some", [], [A, C]), [], "what is already their own is not started again");
+  assert.match(permissionsOutcome(400, { error: "too_many_clients", max: 1000 }).message, /hasta 1000 clientes/);
+  assert.match(permissionsOutcome(413, null).message, /por partes/);
+  assert.deepEqual([permissionsOutcome(400, { error: "too_many_clients", max: 1000 }).settled, permissionsOutcome(413, null).settled], [true, true]);
+  const { entries: [entry] } = parseAudit({ schema_version: "oiksys.audit.v1", entries: [{ at: 1, kind: "permiso", action: "permission_changed", actor: { id: "bff:clients-list", display_name: null },
+    target: null, scope: "rol", role: "paid", app: "clientes", operation: "leer", before: null, after: [A] }] });
+  assert.match(describe(entry, { clients: new Map([[A, "Norte"]]) }), /^La actualización de OikSys cambió la plantilla del rol paid en clientes · Leer: nada → 1 cliente: Norte$/);
 });
 
 // Linking a login.

@@ -8,7 +8,7 @@ import { changes, message, parseConfig, putBody } from "./panel-model.js?v=asset
 import { DEACTIVATIONS_URL, PLANE_HOME, blocksDeactivation, deactivationMessage, linkBody, loginConfirmText, loginOutcome, parseDeactivations, parseSubject, unlinkBody } from "./admin-model.js?v=asset-cache-1411";
 import { JEV_URL, CAPS_NOTE, jevNotices, jevFooter, jevRows, parseJev, noDataMessage, usd } from "./jev-model.js?v=asset-cache-1411";
 import { ACCESS_URL, AGENTS_URL, AUDIT_URL, CLIENTS_URL, CONFIG_URL, CUT_NOW, IDENTITIES_URL, MATRIX_URL, PENDING, ROLES_URL, STATUS, TABS, accountMessage, actor, accountRows, confirmText, orderBody, orderOutcome,
-  ACTION_LABEL, ADOPTED_ENROLLMENTS_URL, adoptedRequestId, parseAdoptedEnrollments, PERMISSIONS_URL, cellChoice, cellKey, choiceValue, SOURCE_LABEL, effectiveScope, parsePermissions, parseRegistryClients, permissionChanges, permissionsLocked, permissionsOutcome, scopeKind, scopeLabel, setScope,
+  ACTION_LABEL, ADOPTED_ENROLLMENTS_URL, adoptedRequestId, parseAdoptedEnrollments, PERMISSIONS_URL, cellChoice, cellKey, choiceValue, SOURCE_LABEL, LIST, effectiveScope, listOf, withinList, parsePermissions, parseRegistryClients, permissionChanges, permissionsLocked, permissionsOutcome, scopeKind, scopeLabel, setScope,
   LEVEL, accessChanges, accessOutcome, configOutcome, describe, FIXED_NOTE, ownRowLocked, parseAccess, parseAgents, parseAudit, parseClients, parseIdentities, parseMatrix, parseMe, parseRoles, pickTab, roleBody, roleMessage, roleOutcome } from "./admin-model.js?v=asset-cache-1411";
 
 const main = document.querySelector("[data-panel]");
@@ -583,7 +583,7 @@ async function access(section, me, notice = "", pending = false) {
 // clients. Several changes (of several roles or people) can be prepared and are saved together with their version. An
 // uncertain write leaves the block read-only until «Comprobar», like the others.
 const KIND_LABEL = { none: "Nada", all: clientText("Todos los clientes"), some: clientText("Algunos clientes") };
-const APP_NOTE = { mcp: ES.connectorPermission, clientes: local ? null : ES.directoryPermission };
+const APP_NOTE = { mcp: ES.connectorPermission, [LIST]: local ? ES.local.directoryPermission : ES.directoryPermission };
 let permissionsGeneration = 0;
 const permissionsView = { mode: "rol", role: null, person: null, agent: null };
 async function permissions(section, me, session, notice = "", pending = false) {
@@ -616,7 +616,10 @@ async function permissions(section, me, session, notice = "", pending = false) {
       Object.values(tree).some(row => Object.hasOwn(row, id)));
     read.apps = read.apps.filter(app => app.id !== "plane" && (installed.has(app.id) || configured(app.id)));
   }
-  const names = new Map(projects.map(p => [p.id, p.name]));
+  // The list that is the limit of the others goes before them.
+  read.apps.sort((a, b) => (b.id === LIST) - (a.id === LIST));
+  const listLabel = read.apps[0]?.id === LIST ? read.apps[0].label : null;
+  const names = new Map(projects.map(p => [p.id, p.name])), owners = new Map(projects.flatMap(p => p.projects.map(project => [project, p.id])));
   const roleName = new Map(read.roles.map(r => [r.id, r.label]));
   const draft = structuredClone({ team_default: read.team_default, templates: read.templates, exceptions: read.exceptions, agent_grants: read.agent_grants, herramientas_roles: read.herramientas_roles, herramientas_personas: read.herramientas_personas }), editable = Boolean(me) && !pending;
   // Cells in «Algunos clientes», even if none is ticked yet: like this they do not return to «Nada» on painting again.
@@ -657,7 +660,10 @@ async function permissions(section, me, session, notice = "", pending = false) {
     const label = el("label", "adm-perm-action", app.labels?.[action] ?? ACTION_LABEL[action]); label.htmlFor = id;
     const select = el("select"); select.id = id;
     const tree = kind === "rol" ? draft.templates : kind === "agente" ? draft.agent_grants : draft.exceptions, current = tree[key]?.[app.id]?.[action];
-    const effective = kind === "persona" ? effectiveScope(draft, people.find(u => u.id === key)?.role, key, app.id, action) : null;
+    const role = people.find(u => u.id === key)?.role, effective = kind === "persona" ? effectiveScope(draft, role, key, app.id, action) : null;
+    const given = effective ? effective.value : current ?? [];
+    // An agent of the company has no list: what it is given is its own.
+    const list = listLabel && app.por_cliente && app.id !== LIST && kind !== "agente" ? listOf(draft, kind, key, role) : "*", limited = withinList(given, list, owners);
     if (kind === "persona") select.append(new Option("Como su rol", "inherit"));
     for (const k of app.por_cliente ? ["none", "all", "some"] : ["none", "all"]) select.append(new Option(app.por_cliente ? KIND_LABEL[k] : k === "all" ? "Sí" : "No", k));
     const open = `${kind}:${cellKey(key, app.id, action)}`;
@@ -668,11 +674,15 @@ async function permissions(section, me, session, notice = "", pending = false) {
     box.append(label, select);
     if (effective) {
       const line = el("p", "adm-perm-eff"), chip = el("span", "adm-chip is-" + effective.source, SOURCE_LABEL[effective.source]);
-      line.append(chip, " " + (app.por_cliente ? scopeLabel(effective.value, names) : effective.value === "*" ? "sí" : "no"));
+      line.append(chip, " " + (app.por_cliente ? scopeLabel(limited.value, names) : effective.value === "*" ? "sí" : "no"));
       box.append(line);
     }
     if (kind === "persona" && read.invalid.has(cellKey(key, app.id, action)) && !draft.touched?.has(cellKey(key, app.id, action)))
       box.append(el("p", "adm-perm-warn", "Esta excepción no se entiende y ahora deniega. Elige un valor y guarda para repararla."));
+    if (list !== "*" && (given === "*" || limited.outside.length))
+      box.append(el("p", "adm-perm-warn", !list.length ? ES.limit.empty(listLabel) : given === "*" ? ES.limit.all(listLabel, list.length)
+        : ES.limit.outside(listLabel, limited.outside.map(id => names.get(owners.get(id) ?? id) ?? phrase`cliente ${id.slice(0, 8)}`))));
+    if (app.id === LIST && select.value === "some") box.append(el("p", "adm-help", ES.limit.later));
     if (select.value === "some") {
       const list = el("fieldset", "adm-perm-clients"), legend = el("legend", "adm-visually-hidden", phrase`Clientes para ${app.label}, ${app.labels?.[action] ?? ACTION_LABEL[action]}`);
       list.append(legend);
@@ -693,7 +703,8 @@ async function permissions(section, me, session, notice = "", pending = false) {
     }
     select.addEventListener("change", () => {
       select.value === "some" ? openSome.add(open) : openSome.delete(open);
-      const value = choiceValue(kind, select.value, current);
+      // Taking one client away from somebody who has forty is one tick: the list starts with what they have now.
+      const value = choiceValue(kind, select.value, current, app.id === LIST ? given === "*" ? projects.map(p => p.id) : given : []);
       setScope(draft, kind, key, app.id, action, value);
       changed(); paint(true);
     });

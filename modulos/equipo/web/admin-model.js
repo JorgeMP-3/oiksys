@@ -312,7 +312,7 @@ export function parseAudit(body) {
   return { entries, next: typeof body.next === "string" && body.next ? body.next : null };
 }
 export const LEVEL = { full: "completo", partial: "parcial", none: "sin acceso" };
-const who = p => p ? p.name || "Sin nombre" : "Alguien";
+const who = p => p ? p.name || (p.id === "bff:clients-list" ? ES.audit.update : "Sin nombre") : "Alguien";
 const shown = (value, role) => value === true ? "sí" : value === false ? "no" : value === null || value === undefined ? "nada"
   : Array.isArray(value) ? value.map(role).join(", ") || "nadie" : String(value);
 // labels: { roles: Map(id → name), settings: Map(key → label), clients: Map(id → name) }, if they are known.
@@ -444,12 +444,24 @@ export function cellChoice(kind, current, open = false) {
   if (current === undefined) return kind === "persona" ? "inherit" : "none";
   return scopeKind(current);
 }
-// The value that is saved on choosing an option of the selector.
-export function choiceValue(kind, choice, current) {
+// The value that is saved on choosing an option of the selector. `start`: the clients «Algunos clientes» begins with.
+export function choiceValue(kind, choice, current, start = []) {
   if (choice === "inherit") return null;
   if (choice === "none") return kind === "persona" ? [] : null;
   if (choice === "all") return "*";
-  return Array.isArray(current) ? current : [];
+  return Array.isArray(current) ? current : start;
+}
+// The list «Clientes» of a role or of a person: the limit of every application by client. The BFF decides; this repeats
+// its rule so that whoever gives an application sees at that moment what the list does not let through.
+export const LIST = "clientes";
+export const listOf = (draft, kind, key, roleId) => kind === "persona" ? effectiveScope(draft, roleId, key, LIST, "leer").value : draft.templates[key]?.[LIST]?.leer ?? [];
+// owners: Map(Plane project → client). A project that is of no client known here is in no list, and is left as it is.
+export function withinList(value, list, owners = new Map()) {
+  if (list === "*") return { value, outside: [] };
+  if (value === "*") return { value: list, outside: [] };
+  const listed = new Set(list), kept = [], outside = [];
+  for (const id of value) { const client = owners.get(id) ?? id; (listed.has(client) || !client.startsWith("cl_") ? kept : outside).push(id); }
+  return { value: kept, outside };
 }
 // names: Map(id → name of the project), if it is known. A client with no name shows with the start of its id.
 export function scopeLabel(value, names = new Map()) {
@@ -509,11 +521,13 @@ export function permissionsLocked(me, kind, key) {
 export function parseRegistryClients(body) {
   if (body?.schema_version !== "oiksys.client-registry.v1" || !Array.isArray(body.clients)) throw new Error("schema");
   return body.clients.filter(c => /^cl_[0-9a-hjkmnp-tv-z]{26}$/.test(c?.id ?? "") && c.state === "active" && typeof c.name === "string" && c.name.trim())
-    .map(c => ({ id: c.id, name: c.name })).sort((a, b) => a.name.localeCompare(b.name, "es") || a.id.localeCompare(b.id));
+    .map(c => ({ id: c.id, name: c.name, projects: (Array.isArray(c.plane_history) ? c.plane_history : []).filter(uuid) })).sort((a, b) => a.name.localeCompare(b.name, "es") || a.id.localeCompare(b.id));
 }
 export function permissionsOutcome(status, body) {
   if (status === 403 && body?.error === "own_permissions")
     return { message: "No se ha guardado: tus propios permisos (y los de tu rol, si no es admin) solo los cambia un propietario.", settled: true };
+  if (status === 400 && body?.error === "too_many_clients" && Number.isInteger(body.max)) return { message: ES.limit.tooMany(body.max), settled: true };
+  if (status === 413) return { message: ES.limit.tooBig, settled: true };
   const outcome = configOutcome(status, body);
   if (status === 200) return { ...outcome, message: "Guardado y registrado. Vale en la siguiente consulta de cada aplicación." };
   return status === 409 ? { ...outcome, message: "Alguien cambió los permisos mientras tanto. Los he vuelto a cargar: revísalos y guarda otra vez." } : outcome;
