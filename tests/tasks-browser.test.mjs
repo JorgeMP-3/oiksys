@@ -124,6 +124,8 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       await name(owner, "lucia@example.test");
       await connect("plane_api_owner");
     };
+    // Where a window has just opened or closed, a second press in the same place does nothing for half a second (twice.js).
+    const moment = (page) => page.waitForTimeout(600);
     // The list takes no touch for a quarter of a second after a row has left it (`settling`, work-controls.js).
     const rowOf = (page, title) => page.locator(".ok-row", { hasText: title }), panel = (page) => page.locator(".ok-panel"), openRow = async (page, title) => { await page.waitForTimeout(300); await rowOf(page, title).locator(".ok-row-main").click(); await panel(page).getByText(title).first().waitFor(); };
     const finish = async (page) => { await panel(page).getByRole("button", { name: "Terminar", exact: true }).click(); await page.getByRole("dialog").getByRole("button", { name: "Terminar", exact: true }).click(); };
@@ -139,8 +141,10 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       const question = page.getByRole("dialog");
       assert.match(await said(question), /¿Terminar «Revisar el presupuesto de la estantería»\? Queda terminada en Plane para todo el equipo, con tu nombre\. Desde Inicio no se puede deshacer\./);
       assert.equal(await wide(page), 0);
+      await moment(page);
       await question.getByRole("button", { name: "Cancelar" }).click();
       assert.deepEqual([await question.count(), sent()], [0, 0]);
+      await moment(page);
       await finish(page);
       await page.locator(".ok-done", { hasText: "Terminada" }).getByText(title).waitFor();
       assert.deepEqual([await rowOf(page, title).count(), sent(), company.plane.projects[bookshop].tasks[0].state], [0, 1, "Hecha"]);
@@ -163,7 +167,7 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       for (const [n, title, between] of [[1, "Factura de noviembre", 0], [2, "Pedir las fotos nuevas", 180]]) {
         await openRow(page, title);
         await twice(page, panel(page).getByRole("button", { name: "Terminar", exact: true }), between);
-        await page.waitForTimeout(600);
+        await moment(page);
         assert.deepEqual([await page.getByRole("dialog").count(), sent()], [1, n - 1], `${between} ms`);
         await twice(page, page.getByRole("dialog").getByRole("button", { name: "Terminar", exact: true }), between);
         await page.locator(".ok-done", { hasText: "Terminada" }).getByText(title).waitFor();
@@ -172,11 +176,35 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       // One that is not in the same moment is for what is there.
       await openRow(page, "Revisar el presupuesto de la estantería");
       await panel(page).getByRole("button", { name: "Terminar", exact: true }).click();
-      await page.waitForTimeout(600);
+      await moment(page);
       await page.getByRole("dialog").getByRole("button", { name: "Cancelar" }).click();
-      await page.waitForTimeout(600);
+      await moment(page);
       await panel(page).getByRole("link", { name: "Abrir", exact: true }).click();
       await page.waitForURL(/\/tareas\//);
+    });
+
+    open("a task that is handed over in Plane while it is open here is only no longer in the list, also after a yes to the question", async (tools) => {
+      const { page, company, api, go } = tools, tasks = company.plane.projects[bookshop].tasks, sent = () => company.plane.asked.filter(({ method }) => method === "PATCH").length, line = page.locator(".ok-done");
+      await finishes(tools);
+      await go("/next/");
+      // The list reads itself again when they come back. An old press before takes away what was kept of it for thirty seconds.
+      const away = async (one) => { Object.assign(one, { assignees: [memberThere], updated_at: "2026-12-28T10:40:00.000000Z" }); assert.equal((await api("/api/tareas/v1/inicio", "POST", { id: `${bookshop}.${tasks[0].id}`, revision: "old", done: true })).status, 409); await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange"))); };
+      await openRow(page, "Factura de noviembre");
+      await away(tasks[3]);
+      await line.getByText("Ya no está en tu lista").waitFor();
+      assert.match(await said(line), /Factura de noviembre/);
+      await openRow(page, "Pedir las fotos nuevas");
+      await panel(page).getByRole("button", { name: "Terminar", exact: true }).click();
+      const question = page.getByRole("dialog");
+      await question.waitFor();
+      await away(tasks[1]);
+      await panel(page).waitFor({ state: "detached" });
+      await moment(page);
+      await question.getByRole("button", { name: "Terminar", exact: true }).click();
+      await question.waitFor({ state: "detached" });
+      await line.getByText("Ya no está en tu lista").waitFor();
+      assert.match(await said(line), /Pedir las fotos nuevas/);
+      assert.deepEqual([await page.getByText("Esto ya no está pendiente").count(), sent()], [0, 0]);
     });
 
     open("a task that could not be finished says why, and what nobody knows is looked at", async (tools) => {

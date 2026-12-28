@@ -160,11 +160,10 @@ export function mountHome(place, { home, data, read, notes = [], administrators 
 
   // ── The open item ─────────────────────────────────────────────────────────
   /**
-   * What is approved is what they saw when they were asked. If the page has lost the piece since then, it is read again
-   * first, and until it can be the question stays and says so. Closed meanwhile, nothing is sent.
+   * What they say yes to is what they saw when they were asked (`seen`). If the page has lost the row since then, it is read
+   * again first, and until it can be the question stays and says so. Closed meanwhile, nothing is sent.
    */
-  function askApprove(row) {
-    const seen = home.approvalOf(row.key);
+  function askFirst(action, row, seen, { title, text, label, unread }) {
     let said = null;
     async function yes() {
       if (said === "reading") return;
@@ -174,15 +173,13 @@ export function mountHome(place, { home, data, read, notes = [], administrators 
       if (!question.open()) return;
       if (found === "unread") { said = found; return question.draw(); }
       question.close();
-      if (found === "here") home.act("approve", row.key, seen);
+      if (found === "here") home.act(action, row.key, seen);
     }
-    const question = ask({ title: t.confirm.title(row.name), text: t.confirm.text, body: (shut) => html`${said === "unread" ? problemLine(t.confirm.unread) : said ? html`<p class="ok-ask-text" role="status">${T.loading}</p>` : nothing}${askEnd(shut, button({ label: t.confirm.action, variant: "primary", click: yes }))}` });
+    const question = ask({ title, text, body: (shut) => html`${said === "unread" ? problemLine(unread) : said ? html`<p class="ok-ask-text" role="status">${T.loading}</p>` : nothing}${askEnd(shut, button({ label, variant: "primary", click: yes }))}` });
   }
-  /** What an application finishes from here is of everybody and does not come back: it is asked first. What they say yes to is the row as it was when they were asked. */
-  function askFinish(row) {
-    const { finish } = row, question = ask({ title: t.finish.title(finish.label, row.title), text: [finish.about, t.finish.text].filter(Boolean).join(" "),
-      body: (shut) => askEnd(shut, button({ label: finish.label, variant: "primary", click: () => { question.close(); home.act("finish", row.key, finish); } })) });
-  }
+  const askApprove = (row) => askFirst("approve", row, home.approvalOf(row.key), { title: t.confirm.title(row.name), text: t.confirm.text, label: t.confirm.action, unread: t.confirm.unread });
+  /** What an application finishes from here is of everybody and does not come back: it is asked first. */
+  const askFinish = (row) => askFirst("finish", row, row.finish, { title: t.finish.title(row.finish.label, row.title), text: [row.finish.about, t.finish.text].filter(Boolean).join(" "), label: row.finish.label, unread: t.finish.unread });
   function panel(row, view) {
     const state = home.state(), busy = state.busy.has(row.key), problem = state.problems.get(row.key), has = (id) => row.actions.includes(id);
     const main = ["approve", "seen", "finish"].find(has), page = clientPageOf(row.client?.id, PAGES.clients), clientOf = (one) => { const href = clientPageOf(one?.id, PAGES.clients); return href ? html`<a href=${href}>${one.name}</a>` : one?.name; }, close = () => home.go({ view, open: null }), said = row.source === "reception" || row.kind === "notice";

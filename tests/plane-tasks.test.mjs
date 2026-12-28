@@ -365,6 +365,24 @@ test("what began to be read before the result was known brings nothing back", as
   assert.equal(pages(), 3, "and then kept again");
 });
 
+test("a no because the task had changed takes what is kept from whoever got it, and from nobody else", async (t) => {
+  const world = await company(t, { projects: tasksOf(), ...all, finishes: { [olga]: ["cl_a"] } }), count = (key) => world.plane.asked.filter((one) => one.key === key && one.project === mill && one.path.endsWith("work-items/")).length;
+  const hold = () => { let go; const held = new Promise((done) => { go = done; }); return [held, go]; };
+  await world.home(olga); await world.home(hugo);
+  assert.deepEqual([count("key-olga"), count("key-hugo")], [1, 1]);
+  // Hugo may only see. He asks for the same again and again, also while Olga is reading.
+  for (let n = 0; n < 3; n++) { assert.deepEqual(await world.finish(4, { person: hugo, revision: "old" }), [409, "changed"]); await world.home(olga); await world.home(hugo); }
+  assert.deepEqual([count("key-olga"), count("key-hugo")], [1, 4]);
+  world.clock += 31_000;
+  const [reading, arrive] = hold(), [asked, read] = hold();
+  world.plane.after = ({ path }) => { if (!path.endsWith("work-items/")) return undefined; read(); world.plane.after = () => {}; return reading; };
+  const list = world.home(olga);
+  await asked;
+  await world.finish(4, { person: hugo, revision: "old" });
+  arrive(); await list; await world.home(olga);
+  assert.equal(count("key-olga"), 2, "hers goes on, and is kept");
+});
+
 test("the record keeps who, what and what became of it for the days that are declared, and never the title", async (t) => {
   const world = await company(t, { projects: tasksOf(), ...all });
   await world.finish(1);

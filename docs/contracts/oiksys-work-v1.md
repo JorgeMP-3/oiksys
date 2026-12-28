@@ -366,6 +366,8 @@ change, so an installed application can start to offer it with an [`update-app`]
 | `result_unknown`, a failure without a code, or no answer | «No se sabe si se ha guardado», with «Comprobar», which reads again. If the row has gone, «Ya no está en tu lista». If it is still there, «Todavía no consta que se haya guardado», with «Comprobar» again, and the button can be pressed: a slow outside may save it later, so nobody says no |
 | Any other `4xx` | «No se ha guardado» |
 
+A row of an application that goes by itself while somebody has it open is said in the same way, «Ya no está en tu lista» with its title, also when they say yes to its question afterwards. Nothing is sent then.
+
 **What the application promises** when it offers it:
 
 - It answers within its `timeout_s`. After that the gateway answers for it, without a code, and the page says that nobody knows.

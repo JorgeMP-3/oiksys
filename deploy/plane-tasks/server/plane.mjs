@@ -41,7 +41,9 @@ function bodyOf({ status, code, body }) {
 /** @param {{ now?: () => number, time?: number }} [o]  `time`: how long a whole list may take, in milliseconds */
 export function planeReader({ now = Date.now, time = TIME } = {}) {
   // What each person had in each project. Permissions are not here: whoever asks for it has just been looked at.
-  const kept = new Map();
+  const kept = new Map(), keyOf = ({ person, account }, project) => [person, account, project].join(" ");
+  // When what is kept of somebody in a project was last taken away: what they began to read before is not kept either.
+  const forgotten = new Map();
   // What is being changed from here, by project. `n` moves when a change goes out and when its answer comes.
   const moves = new Map(), turnOf = (project) => moves.get(project)?.n ?? 0, quiet = (project) => { const one = moves.get(project); return !one || (!one.open && one.until <= now()); };
   /** A change of a project goes out: what was read of it before is of no use to anybody. What it gives says when it is over and whether it is known what became of it. */
@@ -95,7 +97,7 @@ export function planeReader({ now = Date.now, time = TIME } = {}) {
       }
     }
     async function read([client, project]) {
-      const key = [person, account, project].join(" "), before = kept.get(key);
+      const key = keyOf({ person, account }, project), before = kept.get(key), last = forgotten.get(key);
       if (before) return { client, tasks: before.tasks, why: null, some: true };
       try {
         const one = await settled(project, async () => {
@@ -104,7 +106,7 @@ export function planeReader({ now = Date.now, time = TIME } = {}) {
           return first.whole || first.failed ? first : pass(project).catch((error) => { if (error.why === "no_key" || !(error instanceof Missing)) throw error; return first; });
         });
         if (one.failed === "no_key") missing("no_key");
-        if (one.whole && quiet(project)) kept.set(key, { at: began, tasks: one.tasks });
+        if (one.whole && quiet(project) && forgotten.get(key) === last) kept.set(key, { at: began, tasks: one.tasks });
         return { client, tasks: one.tasks, why: one.whole ? null : "unread", some: true };
       } catch (error) {
         if (!(error instanceof Missing) || error.why === "no_key") throw error;
@@ -155,5 +157,7 @@ export function planeReader({ now = Date.now, time = TIME } = {}) {
       return known ? "done" : "unknown";
     } finally { over(known); }
   }
-  return { list, one, endings, change, /** What was read of a project is no longer so. */ forget: (project) => changing(project)(true) };
+  /** What this person had read of a project is no longer so. Of the others nothing is touched: nobody has asked yet whether this one may change anything. */
+  function forget(who, project) { const key = keyOf(who, project); kept.delete(key); forgotten.set(key, {}); }
+  return { list, one, endings, change, forget };
 }

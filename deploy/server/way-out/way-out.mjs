@@ -122,8 +122,8 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
 
   // ---- The outside
 
-  async function outside(target, key, time, { accept = "application/json", method = "GET", body } = {}) {
-    const response = await fetch(origin + target, { method, body, redirect: "manual", headers: { accept, ...(body === undefined ? {} : { "content-type": "application/json" }), [cabecera]: key }, signal: AbortSignal.timeout(time) }), chunks = [];
+  async function outside(target, key, time, { accept = "application/json", method = "GET", body, signal } = {}) {
+    const response = await fetch(origin + target, { method, body, redirect: "manual", headers: { accept, ...(body === undefined ? {} : { "content-type": "application/json" }), [cabecera]: key }, signal: AbortSignal.any([AbortSignal.timeout(time), ...(signal ? [signal] : [])]) }), chunks = [];
     const type = response.headers.get("content-type") ?? "application/octet-stream", later = response.headers.get("retry-after"), has = repeated(key);
     let size = 0, repeats = has(type + "\n" + (later ?? "") + "\n");
     for await (const chunk of response.body ?? []) { if ((size += chunk.length) > MOST) throw Error("too large"); repeats ||= has(chunk); chunks.push(chunk); }
@@ -217,7 +217,8 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
     if (!names.length || !names.every((name) => Object.hasOwn(fields, name))) no(403, "not_declared");
     return { text: JSON.stringify(body), actions: [...new Set(names.map((name) => fields[name]))] };
   }
-  async function goOut(req, pass) {
+  /** `gone`: whoever asks has closed the request, and nobody waits for the answer. */
+  async function goOut(req, pass, gone) {
     const began = now(), id = pass.claims.sub, target = req.url.slice("/out".length), [route] = target.split("?");
     const found = routes.filter(({ method }) => method === req.method).map((one) => ({ ...one, match: one.path.exec(route) })).find(({ match }) => match) ?? no(403, "not_declared");
     const change = found.fields ? await changeOf(req, found.fields) : null, usable = (...states) => {
@@ -244,11 +245,11 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
       if (change) await allowed(change.actions, (name, work) => work());
       const left = wait - (now() - began);
       // Nobody waits for it any more, or there is no time to know what became of it: it has not left, and that is known.
-      if (change && (req.socket.destroyed || left <= 0)) no(503, "unavailable");
+      if (change && (gone.aborted || left <= 0)) no(503, "unavailable");
       if (left <= 0) no(504, "outside_timeout");
       // Read again after the wait: a key that was cut meanwhile does not go out.
       [row, key] = usable("connected");
-      return outside(target, key, left, { accept: req.headers.accept, method: req.method, body: change?.text }).catch((error) => no(...(error.name === "TimeoutError" ? [504, "outside_timeout"] : [502, "outside_failed"])));
+      return outside(target, key, left, { accept: req.headers.accept, method: req.method, body: change?.text, signal: gone }).catch((error) => no(...(error.name === "TimeoutError" ? [504, "outside_timeout"] : [502, "outside_failed"])));
     });
     // The outside says the same of a dead key and of a project where this person is not. Only it knows which one it is.
     if ([401, 403].includes(answer.status) && await looked(row, key) === "refused") no(409, "no_key");
@@ -340,11 +341,12 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
 
   async function answer(req, res) {
     let out;
-    const [route] = req.url.split("?");
+    const [route] = req.url.split("?"), closed = new AbortController();
+    res.on("close", () => closed.abort());
     try {
       if (/^\/(?:api\/)?[a-z0-9-]+\/_key\//.test(route)) out = route.startsWith(`/${path}/_key/`) || route.startsWith(`/api/${path}/_key/`) ? await keyPage(req, route) : no(404, "not_found");
       else if (route === "/_account" && req.method === "GET") out = json(200, await account(passOf(req, application)));
-      else if (route.startsWith("/out/")) { const { status, type, body, later } = await goOut(req, passOf(req, application)); out = { status, type, body, headers: later ? { "retry-after": later } : {} }; }
+      else if (route.startsWith("/out/")) { const { status, type, body, later } = await goOut(req, passOf(req, application), closed.signal); out = { status, type, body, headers: later ? { "retry-after": later } : {} }; }
       else no(404, "not_found");
     } catch (error) {
       const { status, code } = error instanceof Refused ? error : { status: 503, code: "unavailable" };

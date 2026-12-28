@@ -27,8 +27,9 @@ export function createHome({ sources, send, address, timeZone, calm = () => fals
   const waits = () => Object.values(state.sources).some((source) => source.kind === "loading");
   // The approval of the row that is open, as it was when they opened it. The lists are read again by themselves, and a
   // piece that changes meanwhile is not approved unseen: the server compares it and says no.
-  let front = null;
-  const inFront = () => { if (front?.key !== state.open) front = null; const approval = !front && state.open && find(state.open)?.approval; if (approval) front = { key: state.open, approval }; };
+  // `last`: the row that is open, or the last one that was, as it was seen: once it has gone, only here is its title.
+  let front = null, last = null;
+  const inFront = () => { last = (state.open && find(state.open)) || last; if (front?.key !== state.open) front = null; const approval = !front && state.open && find(state.open)?.approval; if (approval) front = { key: state.open, approval }; };
   const set = (change) => {
     const { only, clients } = state;
     state = { ...state, ...change };
@@ -112,8 +113,10 @@ export function createHome({ sources, send, address, timeZone, calm = () => fals
     if (!key || find(key) || kinds.includes("loading")) return;
     go({ open: null }, { replace: true });
     // What could not be read, or was read by halves, may still be waiting, and the list already says that something is missing.
-    if (!kinds.includes("down") && !partly(key)) set({ gone: {}, done: null });
+    if (!kinds.includes("down") && !partly(key)) lost(key);
   }
+  /** What they had in front has gone by itself. Of a row of an application only that is known: it may be done, handed over or of a client that they no longer see. */
+  const lost = (key, unsure = false) => (key.startsWith("app:") ? leftBy({ key, title: last?.key === key ? last.title : "" }) : set({ done: null, gone: unsure ? { unsure } : {} }));
   async function start() {
     const show = () => state.together || set({ together: true }), limit = setTimeout(show, TOGETHER);
     await Promise.all(Object.keys(sources).map((id) => load(id, false, true)));
@@ -171,7 +174,7 @@ export function createHome({ sources, send, address, timeZone, calm = () => fals
     if (!find(key) && state.sources[id] && !sure()) await load(id);
     if (find(key)) return "here";
     if (!sure() && state.sources[id]?.kind !== "absent") return "unread";
-    set({ done: null, gone: sure() ? {} : { unsure: true } });
+    lost(key, !sure());
     return "gone";
   }
   /**
@@ -225,7 +228,7 @@ export function createHome({ sources, send, address, timeZone, calm = () => fals
     if (wasOpen && leaves) { go({ open: null }, { replace: true }); set({ focus: { key: focus, at: Date.now() } }); }
     return true;
   }
-  /** An application no longer sends a row that somebody was finishing: only that is known. It may be done, handed over or of a client that they no longer see. */
+  /** An application no longer sends a row that somebody had in front. */
   function leftBy({ key, title }) { if (!find(key)) set({ problems: with_(state.problems, key, null), gone: null, done: { key, action: "left", title } }); }
   /** After an answer that never came: it reads again, and says whether it was saved. */
   async function check(key) {

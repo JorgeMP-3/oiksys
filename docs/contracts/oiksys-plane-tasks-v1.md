@@ -102,7 +102,7 @@ If any of the three cannot be read: 503, and nothing is asked of Plane. *Proved:
 - Inicio gets 200 tasks at most, the first ones by day. With more, the row that says that tasks are missing says how many there are, and the page has them all.
 - The page «Tareas» reads again by itself every minute and when somebody comes back to it. **When that reading fails, what it shows stays, with a line that says so. When it is refused, nothing stays:** it empties and opens again, and the portal says why. Refused is any 4xx except 429.
 - What was read stays 30 seconds in memory, for that person, and is only used with a permission and a key that have just been asked about. A change made from OikSys
-  forgets that project for everybody, and nothing that began to be read before the result is known is kept. After `result_unknown` it is never known, and nothing of that project is kept for 30 seconds. So a task handed over leaves one list and enters the other at once. What is changed in Plane can take those 30 seconds.
+  forgets that project for everybody, and nothing that began to be read before the result is known is kept. A 404 or a 409 because the task had changed forgets only what is kept of that person: nobody has asked yet whether they may change anything. After `result_unknown` it is never known, and nothing of that project is kept for 30 seconds. So a task handed over leaves one list and enters the other at once. What is changed in Plane can take those 30 seconds.
 
 ```json
 { "schema_version": "oiksys-work.v1",

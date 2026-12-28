@@ -146,8 +146,8 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
     const ask = asker(who.token), end = AbortSignal.timeout(Math.max(1, Math.round(left())));
     // The states go first: the task is read as late as it can be.
     const states = await reader.endings({ project, ask, end }), task = await reader.one({ account: account.account, client, project, id, ask, end });
-    // What they had in front is no longer so, and neither is what is kept of it: the page reads it again now.
-    if (!task?.open || task.revision !== revision) { reader.forget(project); throw task ? new Refused(409, "changed") : new Refused(404, "not_found"); }
+    // What they had in front is no longer so, and neither is what is kept of theirs: the page reads it again now.
+    if (!task?.open || task.revision !== revision) { reader.forget({ person: who.person, account: account.account }, project); throw task ? new Refused(409, "changed") : new Refused(404, "not_found"); }
     if (states.length !== 1) throw new Refused(409, "only_inside");
     if ((await clientsFor(who.person, "terminar", end)).proyectos?.[client] !== project) throw new Refused(403, "forbidden");
     if (left() <= 0) throw new Refused(503, "unavailable");

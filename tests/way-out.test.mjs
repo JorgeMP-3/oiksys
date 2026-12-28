@@ -265,6 +265,19 @@ test("a change that waited for its place asks when it is about to leave, and one
   assert.equal(changes(world).length, 0);
 });
 
+test("once nobody waits for an answer, the request to the outside is cut", async (t) => {
+  let arrived, cut;
+  const [there, ended] = [new Promise((resolve) => { arrived = resolve; }), new Promise((resolve) => { cut = resolve; })];
+  const slow = await outsideOf(t, (req, res) => { arrived(); res.on("close", () => cut(res.writableEnded)); }), world = await installed(t, { address: slow.address }), given = new AbortController();
+  world.may.terminar = { cl_mill: mill };
+  await world.ready();
+  const left = fetch(`${world.own}/out${LIST(mill)}${uuid(7, 1)}/`, { method: "PATCH", signal: given.signal, headers: { "x-oiksys-identity": passFor(olga, world.clock) }, body: JSON.stringify({ state: stateId("Hecha") }) }).catch(({ name }) => name);
+  await there;
+  given.abort();
+  const late = new Promise((resolve) => { setTimeout(resolve, 2000, "still there").unref(); });
+  assert.deepEqual([await left, await Promise.race([ended, late])], ["AbortError", false]);
+});
+
 test("each person goes with their own key, also two at once", async (t) => {
   const world = await installed(t);
   await world.ready();

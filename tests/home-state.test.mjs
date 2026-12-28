@@ -300,6 +300,28 @@ test("each no of an application is said as it is, and what it no longer sends is
   }
 });
 
+test("a row of an application that goes by itself is only no longer in the list, also after a yes to its question", async () => {
+  const world = await finishing(), { home, sent } = world, asked = home.find(KEY_A).finish;
+  home.go({ open: KEY_A });
+  // With the question open, somebody hands it over and the list reads itself again.
+  world.ids = ["b"];
+  await home.fresh();
+  assert.deepEqual([home.state().open, said(world)], [null, [null, ["left", "Tarea a"], null]]);
+  await home.fresh();
+  assert.deepEqual([await home.reach(KEY_A), said(world), sent.length], ["gone", [null, ["left", "Tarea a"], null], 0]);
+  // It cannot be read: nobody says that it has gone, and it can be tried again.
+  world.fails = 503;
+  await home.fresh(true);
+  assert.deepEqual([await home.reach(KEY_A), said(world), sent.length], ["unread", [null, null, null], 0]);
+  Object.assign(world, { fails: undefined, ids: ["a", "b"] });
+  assert.equal(await home.reach(KEY_A), "here");
+  await home.act("finish", KEY_A, asked);
+  assert.equal(sent.length, 1);
+  // From an address, nobody has seen how it was called.
+  const other = await setup({ search: "?abre=app:tasks:z", sources: { pieces: async () => [], agents: async () => [], "app:tasks": async () => [] } });
+  assert.deepEqual([other.home.state().open, other.home.state().done, other.home.state().gone], [null, { key: "app:tasks:z", action: "left", title: "" }, null]);
+});
+
 test("when nobody knows whether it was finished it is looked at, and it may be pressed again", async () => {
   const world = await finishing(failure(502, "result_unknown"), done), { home, sent } = world;
   await home.act("finish", KEY_A);
