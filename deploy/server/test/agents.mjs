@@ -7,6 +7,7 @@ import { existsSync, readdirSync, renameSync } from "node:fs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { createServer } from "node:http";
 import { setTimeout as wait } from "node:timers/promises";
+import tls from "node:tls";
 import { pathToFileURL } from "node:url";
 import { chromium } from "playwright-core";
 
@@ -149,7 +150,10 @@ export async function scriptedModel() {
 
 // ---- The real programs, each with an empty configuration of its own
 
-const authority = settings.PORTAL.includes(":") ? {} : { NODE_EXTRA_CA_CERTS: AUTHORITY, SSL_CERT_FILE: AUTHORITY };
+// A lab in Tailscale has a public certificate. The other one signs its own.
+const own = !settings.PORTAL.includes(":");
+if (own) tls.setDefaultCACertificates([...tls.getCACertificates(), await readFile(AUTHORITY, "utf8")]);
+const authority = own ? { NODE_EXTRA_CA_CERTS: AUTHORITY, SSL_CERT_FILE: AUTHORITY } : {};
 const basic = home => ({ PATH: process.env.PATH, HOME: home, TERM: "dumb", LANG: "C.UTF-8", ...authority });
 const kinds = {
   claude: {

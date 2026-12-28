@@ -1,6 +1,6 @@
 # As in portal.caddy: on a shared name the browser sends every cookie to every port. Only the connector's own one passes.
-@own header_regexp own Cookie (?:^|;[ \t]*)__Host-lab-{$AGENTS_PORT}-mcp-connect=([A-Za-z0-9_-]+)
-@others not header_regexp Cookie (?:^|;[ \t]*)__Host-lab-{$AGENTS_PORT}-mcp-connect=[A-Za-z0-9_-]+
+@own header_regexp own Cookie `(?:^|;[ \t]*)__Host-lab-{$AGENTS_PORT}-mcp-connect=([A-Za-z0-9_-]+)`
+@others not header_regexp Cookie `(?:^|;[ \t]*)__Host-lab-{$AGENTS_PORT}-mcp-connect=[A-Za-z0-9_-]+`
 request_header @others -Cookie
 request_header @own Cookie "__Host-mcp-connect={re.own.1}"
 header >Set-Cookie "^__Host-" "__Host-lab-{$AGENTS_PORT}-"
