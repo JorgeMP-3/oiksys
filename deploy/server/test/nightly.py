@@ -453,6 +453,8 @@ class Night(unittest.TestCase):
         self.assertIn("OnCalendar=*-*-* 03:30:00 Europe/Madrid\n", timer.read_text())
         self.assertEqual([order for order in self.systemctl if "timer" in order[-1]],
                          [["restart", "oiksys-nightly.timer"], ["--quiet", "enable", "--now", "oiksys-nightly.timer"]])
+        # Each failed run starts it. With a limit, the sixth one of an hour left the portal closed.
+        self.assertIn("\nStartLimitIntervalSec=0\n", (self.work / "units/oiksys-reopen.service").read_text())
         for unit in (self.work / "units").iterdir():
             checked = subprocess.run(["systemd-analyze", "verify", "--man=no", unit], capture_output=True, text=True)
             self.assertNotRegex(checked.stderr, "Unknown|Failed to parse|Invalid", unit.name)
