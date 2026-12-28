@@ -53,6 +53,7 @@ import { myClients } from "./my-clients.mjs";
 import { createPersonalTokens } from "./personal-tokens.mjs";
 import { Agents, agentsRoute, connectorClient, handleAgents } from "./agents.mjs";
 import { ContextError, ContextStore, contextRoute, createContextService, handleContext } from "./context.mjs";
+import { RequestStore, handleRequests, requestsRoute } from "./requests.mjs";
 import { administrators } from "./administrators.mjs";
 import { createPlaneIdentityService } from "./identity/resolve-plane.mjs";
 import { ConsentBindings, createBindingResolver } from "./mcp-consent-binding.mjs";
@@ -195,6 +196,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     isProxy: config.identity?.isInternalRequest ?? null });
   // What the company knows of a client (oiksys.context.v1): the page and the agent of a person ask the same store.
   const context = new ContextStore(db, permissions, now);
+  const requests = new RequestStore(db, permissions, context, permissions.editable, now);
   const contextService = createContextService({ store: context, services: config.permissions?.services ?? null,
     isProxy: config.identity?.isInternalRequest ?? null });
   const agents = config.agents ? new Agents({ db, permissions, address: config.agents.address, now,
@@ -1283,11 +1285,12 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
                 () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now })))) }));
           } catch (error) { throw [400, 403, 404, 405, 503].includes(error.status) ? new OAuthError(error.status, error.code) : error; }
         }
-        if (contextRoute(path)) {
+        if (contextRoute(path) || requestsRoute(path)) {
           if (session.tokens.provider === "sonda") throw new OAuthError(403, "forbidden");
           res.setHeader("Cache-Control", "private, no-store");
           try {
-            return json(res, 200, await handleContext(context, { path, search: url.search, method: req.method, identity, body: () => requestBody(req),
+            const [handle, store] = requestsRoute(path) ? [handleRequests, requests] : [handleContext, context];
+            return json(res, 200, await handle(store, { path, search: url.search, method: req.method, identity, body: () => requestBody(req),
               authorized: tx => currentPerson(tx, roles, identity, session.id, now(), () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now }))) }));
           } catch (error) {
             if (error instanceof ContextError || (error instanceof OAuthError && [400, 413, 415].includes(error.status)))

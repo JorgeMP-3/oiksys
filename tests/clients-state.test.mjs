@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createClients } from "../public/_frame/v1/clients-state.js";
+import { applicationRows } from "../public/_frame/v1/home-model.js";
 
 const ID = (n) => "cl_" + String(n).padStart(26, "0"), tick = () => new Promise((done) => setTimeout(done));
 function setup({ search = "", blocks = ["ads", "studio"], block = {}, registry = [{ id: ID(1), name: "Uno", state: "active", version: 3 }], answers = [], send, work = {}, figures, manages, done } = {}) {
@@ -794,6 +795,16 @@ test("the page of a client knows which parts of what waits could not be read, an
   assert.deepEqual([clients.workReading(), clients.workLacks()], [true, []], "it says at once that it is reading");
   await again;
   assert.deepEqual([asked, clients.workLacks(), clients.workOf(ID(1)).map(({ title, label, late }) => [title, label, late])], [["tasks", "signals"], [], [["Entregar la barra", "Tarea", true]]]);
+});
+
+test("the page of a client does not say that nothing waits when an application says that something is missing", async () => {
+  let incomplete = true;
+  const { clients } = setup({ search: "?cliente=" + ID(1), blocks: [], work: { "app:tasks": async () => applicationRows({ schema_version: "oiksys-work.v1", items: [], incomplete }, { id: "tasks", label: "Tareas", href: "/tareas/" }) } });
+  await clients.start();
+  assert.deepEqual([clients.workReading(), clients.workLacks(), clients.workDown(), clients.workOf(ID(1))], [false, ["app:tasks"], true, []]);
+  incomplete = false;
+  await clients.readWork();
+  assert.deepEqual([clients.workReading(), clients.workLacks(), clients.workDown()], [false, [], false]);
 });
 
 test("somebody without any source has nothing that waits, and it is not said that they are up to date", async () => {

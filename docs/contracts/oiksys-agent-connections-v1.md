@@ -52,7 +52,7 @@ since the program gets its first token. Each one:
 |---|---|
 | `id`, `person_id`, `agents_generation` | Of the connection |
 | `program`, `verified`, `goes_to` | The name the program gave itself, whether somebody backs it, and the host the access went to, or `null` if it is a device |
-| `areas`, `allow_delete` | What the person allowed, as in the consent |
+| `areas`, `allow_delete` | What the person allowed, as in the [consent](oiksys-mcp-connect-v1.md#areas). A connection from before `context` existed says `none` in it |
 | `created_at`, `last_used_at`, `ended_at` | Whole seconds, or `null`. `last_used_at` can be five minutes behind |
 | `ended_by` | `person`, `administrator`, `access` (the access of the person ended), `program` (it signed itself out, or used a token already spent) or `expired` (90 days without coming in). `null` while it is connected |
 

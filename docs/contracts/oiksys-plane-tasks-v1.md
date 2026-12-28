@@ -1,6 +1,7 @@
 # The tasks of Plane in OikSys: `oiksys.plane-tasks.v1`
 
-> **State: under review, and nothing of it is built.** Written on 28 December 2026. The owner decided what it does: a person sees
+> **State: step 1 is built and its code is not reviewed yet; steps 2 and 3 are not built.** The code is in
+> [`deploy/plane-tasks`](../../deploy/plane-tasks). Written on 28 December 2026. The owner decided what it does: a person sees
 > their tasks, finishes one and hands one over, each with their own account of Plane, so that the change carries their name.
 > [The plan](../plane-plan.md) says why. How the key is kept and erased is in
 > [`oiksys.way-out.v1`](oiksys-way-out-v1.md), and this document only adds what is of Plane.
@@ -66,7 +67,7 @@ clients, with each of the four combinations; (P) the same, and somebody without 
 | The key | One row, «Conecta tu cuenta de Plane» | The way to the page of the key |
 | The key, because Plane no longer accepts it | One row, «Vuelve a conectar con Plane» | The same, and that it may have expired |
 | A client without a project | Nothing | How many of their clients have none, to everybody, and that whoever administers links them |
-| The person, in the project of Plane | Nothing of that client | «En Plane no estás en el proyecto de…». A project that does not exist gives the same: Plane answers 403 to both |
+| The person, in the project of Plane | No row of that client, and `incomplete` | «En Plane no estás en el proyecto de…». A project that does not exist gives the same: Plane answers 403 to both |
 | The person, in **every** project of Plane | One row, «Plane no te deja ver ninguno de tus proyectos» | Which clients, and that whoever administers Plane has to add them |
 | A client, for a project of Plane | Nothing | Nothing, to anybody, also with the permission for every client. A project of the company itself needs a client in the registry |
 | Tasks, with everything read | No rows | «No tienes tareas abiertas» |
@@ -93,11 +94,13 @@ If any of the three cannot be read: 503, and nothing is asked of Plane. *Proved:
 
 `GET /api/tareas/v1/inicio` gives the rows of [Inicio](oiksys-work-v1.md#installed-applications), and `GET /api/tareas/v1/lista` the same with the state, the priority and what could not be read.
 
-- For each project it reads `work-items/` with `per_page=1000`, `expand=state`, `order_by=-created_at` and only the fields it uses, page by page. The description is not asked for.
+- For each project it reads `work-items/` with `per_page=250`, `expand=state`, `order_by=state__group` and only the fields it uses. The description is not asked for.
+- **That order gives the open tasks first, so nothing is asked for after the first closed one.** Plane goes to its database once for each task, and an old project is mostly closed. The pages of a project are asked one after another.
 - **It keeps the ones that have this account among their `assignees` and are not in a state of the groups `completed` or `cancelled`.** Plane ignores a filter by person in that list, so the application does it.
-- The different identifiers that came have to be as many as `total_count`. If they are not, because something moved between two pages, it reads that project again, once. If they still are not, that project is incomplete. *One gap stays:* in a project of more than one page, if a task that had been read leaves and another comes in during those seconds, the count is the same, and one can be missing until the next reading.
+- A project is whole when no task came twice, Plane counted the same on every page, and an open task never came after a closed one. Otherwise something moved between two pages: it reads that project again, once. If it is not whole then, that project is incomplete. *One gap stays:* in a project with more than 250 open tasks, if one that had been read is closed while the next page is on its way, another one can be missing until the next reading.
 - Six requests at a time, forty at most and 8 seconds for everything. Plane allows 60 a minute to each key.
 - Inicio gets 200 tasks at most, the first ones by day. With more, the row that says that tasks are missing says how many there are, and the page has them all.
+- The page «Tareas» reads again by itself every minute and when somebody comes back to it. **When that reading fails, what it shows stays, with a line that says so. When it is refused, nothing stays:** it empties and opens again, and the portal says why. Refused is any 4xx except 429.
 - What was read stays 30 seconds in memory, for that person, and is only used with a permission and a key that have just been asked about. A change made from OikSys
   forgets that project for everybody, so a task handed over leaves one list and enters the other at once. What is changed in Plane can take those 30 seconds.
 
@@ -111,9 +114,11 @@ If any of the three cannot be read: 503, and nothing is asked of Plane. *Proved:
 |---|---|
 | It answers everything | The rows |
 | Nothing could be read | 503. Inicio says that the application could not be read, never that there is nothing |
-| Part could be read: a project failed, 429, the time or the forty requests ended | What was read, and **a row in «Hoy», «Faltan tareas: no se ha podido leer todo de Plane»**. The page says of which clients. Inicio has no other way yet to say that an application is incomplete |
-| 401 or 403 to some projects | If the key still works, the person is not in them. Otherwise, there is no key |
+| Part could be read: a project failed, 429, the time or the forty requests ended | What was read, and **a row in «Hoy», «Faltan tareas: no se ha podido leer todo de Plane»**. The page says of which clients |
+| 401 or 403 to some projects | If the key still works, the person is not in them, and the answer is `incomplete`. Otherwise, there is no key |
 | 403 to every project | **A row, never an empty list.** The way out checks a key once a minute at most, so a key that has just died also looks like this for up to a minute |
+
+**`"incomplete": true`** beside `items` says that the rows are good and that this person may have more open tasks. It comes when a project could not be read, with more than 200 tasks, with a key that was never put or no longer works, when Plane closes one of the projects or all of them, and when nobody has said which account is theirs. The row that says why stays. The last case has none, nor has one closed project among others, because the page of «Tareas» already says who can solve it. The flag is of the whole answer, so with one project closed every client of this person says that something may be missing. It does not come when the key only has to be renewed, nor to whoever has no clients. Without it, the answer is whole.
 
 `GET /api/tareas/v1/tarea?item=<project>.<task>` opens one. It reads it from Plane at that moment, never from memory, and it has to be of this person. Its page has the title, the client,
 the day, the state, the priority and «Abrir en Plane». Any other task is 404, also if it exists. Two weeks before the key is a year old, a row says that it has to be renewed.
@@ -202,14 +207,21 @@ Read on 28 December 2026 in the published source of Plane, tag `v1.5.1`, commit 
 
 **Seen running** on 28 December, with stand-ins and not with Plane: a second network gives a container the way out, and the one of the application goes on closed, also after Docker and the server restart. Docker 29.1.3. (S) repeats it on an installed server.
 
+**Seen running** on 28 December, on an installed company with an unmodified Plane 1.5.1 and invented people, on a machine that was busy with other tests:
+
+| What | What was seen |
+|---|---|
+| A key that ended, and one that was deleted in Plane | 403, `Given API token is not valid`. The person reads «Vuelve a conectar con Plane» within half a minute |
+| A small project | 0.2 seconds |
+| A project of 2,400 tasks with 400 open | Whole in 6 to 8 seconds, two pages. By pages of 1,000 and in the order they were created it never fitted: 6 to 9 seconds for each page. About 400 open tasks in one project is what fits on a machine as busy as that one; with more, the list says that it is incomplete |
+| The first visit of a browser to the page of Plane | 318 files the page of the keys and 394 the way in, and Plane gives 300 a minute to each address: it stays blank until it is loaded again a minute later. A cache for `/assets/` in front of Plane avoids it |
+
 **Seen running,** by whoever made the plan, on 26 and 28 December: the author of a hand-over and of a finish is the owner of the key; the list ignores the filter by person; a permission kept in memory lets a change through.
 
 **Only supposed. Step 1 settles each one:**
 
 | Supposed | If it is not so |
 |---|---|
-| Plane answers 403 to a dead key, as its source says | Nothing: 401 and 403 are treated the same |
-| A page of 1,000 tasks comes well within the 8 seconds. Plane asks its database once more for each task | Smaller pages. If it still does not fit, the list is incomplete and says so, and step 1 is not done |
 | On an iPhone, Plane lets a key be made and copied, and the file it downloads can be found and deleted | The key is made on a computer, once |
 
 ## 7. Not in this

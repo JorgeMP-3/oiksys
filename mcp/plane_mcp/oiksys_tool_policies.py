@@ -8,7 +8,9 @@ POLICIES.update({name: ('crm', 'editar') for name in CRM_SERVICE_TOOLS})
 
 # Global operations that combine several applications; the guard also requires each application involved.
 POLICIES.update({'list_my_changes': ('mcp', 'leer'), 'mi_dia': ('mcp', 'leer'), 'whoami': ('mcp', 'leer'),
-                 'list_client_changes': ('mcp', 'leer')})
+                 'list_client_changes': ('mcp', 'leer'),
+                 # The portal decides on the client, on every read. The tool looks at the area `context` of the connection.
+                 'get_client_context': ('mcp', 'leer')})
 
 for name in (
     'delete_work_item_attachment',

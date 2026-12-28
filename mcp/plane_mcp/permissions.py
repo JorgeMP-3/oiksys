@@ -16,6 +16,8 @@ from plane_mcp.models import AgentConnection, AgentPolicy
 
 # The order in which the application shows them.
 AREAS = ("work", "structure", "analysis")
+# Later ones: only what the connection says. A connection from before one of them does not have it.
+EXPLICIT = ("crm", "tableros", "context", "mcp")
 # First-party approval grants in SQLite and the Plane exchange use this field.
 # It has no meaning in agent permissions and must never be mapped to another area.
 LEGACY_APPROVAL_FIELD = "grapheus"
@@ -133,7 +135,7 @@ def effective_permissions(session: Session, user_id: str, connection_id: str | N
         if not any(key in selected for key in ('anuncios', 'analysis')):
             levels['analysis'] = 'none'
         policy_data = mapping(policy.levels) if policy else {}
-        for area in ('crm', 'tableros', 'mcp'):
+        for area in EXPLICIT:
             chosen = selected.get(area, 'none')
             if chosen not in LEVELS:
                 chosen = 'none'
@@ -160,7 +162,7 @@ def check(perms: Permissions, area: str, access: str) -> None:
         raise PermissionDenied('Unknown consent action')
     if area in AREAS and area in perms.levels:
         level = perms.levels[area]
-    elif area in ('crm', 'tableros', 'mcp'):
+    elif area in EXPLICIT:
         level = perms.extra.get(area, 'none')
     else:
         raise PermissionDenied('Unknown consent area')

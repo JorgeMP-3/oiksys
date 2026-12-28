@@ -387,7 +387,7 @@ Piezas was the first candidate: it has the only daily write that already works. 
 
 **Inicio.** Two lists, because they last differently:
 
-- «Te toca» (*yours to do*): decisions, work and signals, in the groups of today: «Con retraso», «Hoy», «Esta semana», «Más adelante» and «Sin fecha». They stay until they are resolved.
+- «Te toca» (*yours to do*): decisions, work and signals, in five groups: «Lo primero» (what is late or urgent), «Hoy», «Esta semana», «Más adelante» and «Sin fecha». They stay until they are resolved.
 - «Ha llegado» (*arrived*): notices, newest first. They stay until they are seen, and then they are in its filter «Vistos».
 
 What was put off waits in a third, «Más tarde», and comes back alone on its day.

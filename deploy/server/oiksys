@@ -28,6 +28,8 @@ import cold
 import agents
 import applications
 import nightly
+import watch
+import way_out
 from addresses import HOST, tailnet_ports
 from durable import flush_directory, flush_filesystem
 
@@ -262,6 +264,7 @@ def setup(args, initial_revision=None):
             with (Path(directory) / file).open("rb") as stream:
                 os.fsync(stream.fileno())
         flush_directory(directory)
+    way_out.empty()
     staging.rename(STATE)
     flush_directory(STATE.parent)
 
@@ -453,7 +456,7 @@ def serve(timeout, mailbox):
     compose("up", "-d", "--wait", "--wait-timeout", timeout, "proxy", *(["mailbox"] if mailbox else []))
     for name in applications.installed(STATE):
         try:
-            compose("up", "-d", "--no-deps", "gateway-" + name, "app-" + name)
+            compose("up", "-d", "--no-deps", *applications.services(STATE, name))
         except subprocess.CalledProcessError:
             print("Could not start application", name, file=sys.stderr)
     if door():
@@ -509,7 +512,9 @@ def start():
     check_site(config)
     marker.unlink(missing_ok=True)
     nightly.after_start(STATE, RELEASE)
+    watch.after_start(RELEASE)
     print("Portal https://" + config["PORTAL"] + " · " + revision())
+    way_out.show_left(STATE)
     return routes
 
 
@@ -525,6 +530,8 @@ def change_door(name):
             sys.exit(agents.TEXT["closeFirst"].format(name=current))
     elif not current:
         sys.exit(agents.TEXT["closed"])
+    if name and not current:
+        way_out.warn_door(STATE, applications.policy(SITE))
     detach()
     if name:
         try:
@@ -714,11 +721,14 @@ def restore(source):
         # It goes in with the installation: a restore that is cut and started again still ends them.
         agents.end_earlier(candidate)
         flush_filesystem(candidate)
+        # Before the copy is in place, so that nothing starts with a key that it does not know of.
+        way_out.empty()
         candidate.rename(STATE)
         try:
             flush_directory(STATE.parent)
             check_database()
             start()
+            way_out.warn_restored(STATE)
         except BaseException:
             try:
                 compose("down")
@@ -768,7 +778,7 @@ def switch(rollback):
         if revision(candidate) == revision():
             sys.exit("Already running that revision.")
         if applications.installed(STATE):
-            applications.require_support(candidate)
+            applications.require_support(candidate, SITE)
         if series(candidate) != series(RELEASE):
             sys.exit("Infrastructure versions differ. Use a migration plan.")
         config = json.loads(SETTINGS.read_text())
@@ -963,11 +973,13 @@ def main():
         action.add_argument("directory", type=Path)
         action.add_argument("--digest", help="SHA-256 recorded by the reviewer. Not for an application of the release")
     add.add_argument("--roles", required=True, nargs="+", help="eligible team roles, no grants")
+    add.add_argument("--outside", help="the address of the program it goes out to, if it declares one")
     remove = commands.add_parser("remove-app", help="retire an application and revoke its grants")
     remove.add_argument("id")
     remove.add_argument("--keep-data", required=True, action="store_true",
                         help="retain data privately under /var/lib/oiksys/retired")
     nightly.arguments(commands)
+    watch.arguments(commands)
     for action in ("start", "stop", "status", "resend", "update", "rollback"):
         commands.add_parser(action)
     args = parser.parse_args()
@@ -980,6 +992,10 @@ def main():
     if args.action == "nightly":
         # It takes the lock by itself, and only while the portal is closed.
         nightly.main(nightly.Host(STATE, RELEASE, LOCK, closed, repair, revision, say), args)
+        return
+    if args.action == "watch":
+        # Without the lock: it looks also while an operation has it.
+        watch.main(watch.Host(STATE, RELEASE, LOCK, lambda: check_site(json.loads(SETTINGS.read_text()), 15)), args)
         return
     lock = open(LOCK, "a")
     try:
@@ -1039,6 +1055,7 @@ def main():
     elif args.action == "restore":
         restore(args.archive)
         nightly.status(STATE)
+        watch.status()
     elif args.action in ("update", "rollback"):
         try:
             switch(args.action == "rollback")
@@ -1058,6 +1075,7 @@ def main():
             compose("stop")
             return
         nightly.status(STATE)
+        watch.status()
         compose("ps", "--all")
         applications.status(STATE)
         print(agents.TEXT["open"].format(name=door()) if door() else agents.TEXT["closed"])

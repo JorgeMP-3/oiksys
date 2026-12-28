@@ -88,6 +88,12 @@ def folder(state):
     return target
 
 
+def scopes(release):
+    """What the portal lets the connector ask. A release refuses a list with something that it does not know, and then its
+    portal does not start: going back to one from before the store of what is known of a client writes the list without it."""
+    return ["identidad:person"] + ["context:read"] * (release / "src/context.mjs").is_file()
+
+
 def configure(state, identity):
     """The files both ends share. Returns the connector's credential for the portal's list of services."""
     services = identity / "services"
@@ -98,7 +104,7 @@ def configure(state, identity):
     store(own / "portal-keys.json", json.dumps({"keys": [read(identity / "public.jwk")]}).encode(), private=True, user=USER)
     store(identity / "connections", (own / "connections").read_bytes(), private=True)
     return {"token_sha256": hashlib.sha256((own / "portal").read_bytes()).hexdigest(),
-            "apps": ["clientes", SERVICE], "scopes": ["identidad:person"]}
+            "apps": ["clientes", SERVICE], "scopes": scopes(state / "release")}
 
 
 def check(root, require):

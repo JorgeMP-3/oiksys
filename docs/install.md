@@ -200,6 +200,42 @@ An installation that already has Citas gets the one of a new release in two step
 sudo deploy/server/oiksys update-app appointments deploy/appointments
 ```
 
+### Tareas, the tasks of Plane
+
+The release also brings **Tareas**, in `deploy/plane-tasks`: each person sees the open tasks they have in your Plane, in Inicio and in
+`/tareas/`, and opens them there. Its identifier is `plane-tasks`. It was made for Plane Community 1.5.1, which nobody has to modify. It is the first
+application that [goes out](contracts/oiksys-way-out-v1.md) of the installation, so whoever installs it says to which address and accepts it:
+
+```sh
+deploy/server/oiksys review-app deploy/plane-tasks
+sudo deploy/server/oiksys backup /root/before-tareas.tar.gz
+printf 'Reviewed digest of Tareas? '
+read -r REVIEWED_SHA256
+sudo deploy/server/oiksys add-app deploy/plane-tasks --digest "$REVIEWED_SHA256" --roles admin member \
+  --outside https://plane.example.test/demo
+```
+
+`--outside` is the address of Plane with its workspace, `https://` and without a final `/`. **It cannot be changed later:** the application is
+taken out and installed again, and everybody connects again. `review-app` writes everything that may go there.
+
+Then, in this order:
+
+1. In **Clientes**, each client needs its project of Plane.
+2. In **Administración → Permisos**, whoever is going to see their tasks needs **Tareas → Ver mis tareas** and **Clientes → Leer**, for the same clients.
+   A client that is not in their list «Clientes» gives no tasks, and the same page says who is missing one. The other two permissions do nothing yet.
+3. In **Tareas → Tu conexión con Plane**, whoever administers writes the e-mail that each person has in Plane. They need the first permission too.
+4. Each person opens the same page on their phone, makes a key in Plane with the steps it shows, and pastes it.
+
+**Each person sees only what Plane also lets them see.** Someone who is not in a project there reads that they have to ask for it.
+
+**The first visit to Plane 1.5.1 may stay blank.** Its web server gives 300 files a minute to each address, and a browser that comes for the first
+time asks for between 318 and 394. It opens when it is loaded again a minute later. The people of an office share the address, and so the limit.
+Whoever runs that Plane can avoid it without modifying it, with a cache for `/assets/` in the proxy in front of it: the names of those files change with what they have.
+
+The keys are in `/var/lib/oiksys-keys`, outside the installation, and **no copy has them**. Whoever has root on this server can open them. OikSys can delete
+its copy of a key and not the key: when somebody leaves, the page of the connection says which ones may still work in Plane, and they
+are deleted there.
+
 ### Recover from a full disk
 
 1. Check both space and inodes with `df -h /var/lib/oiksys` and `df -i /var/lib/oiksys`. If an application is
@@ -249,6 +285,8 @@ sudo deploy/server/oiksys remove-app cuts --keep-data
 ```
 
 The command removes the page, API, server, gateway, network, active package and credential. The audit history remains.
+For an application that goes out, it also deletes the keys of the people and first writes who had one, on the screen and in a private file
+under `/var/lib/oiksys/retired/`: those keys go on working in the other program until they are deleted there.
 Verify that both the page and health URL return 404. Restoring an older backup can reinstate the application and its
 grants. Repeat any later removals before opening the restored host to the team.
 
@@ -281,6 +319,19 @@ codex mcp add blue-workshop --url https://agents.workshop.example/mcp
 The browser opens the portal, asks for the usual sign-in and shows the [consent page](contracts/oiksys-mcp-connect-v1.md):
 what the program calls itself, where the access goes and what it may do. Programs register by themselves, so the page
 warns that nobody has verified the name. Then ask the agent who it is in the company. It answers with `whoami`.
+
+**What the company knows of a client** is the first thing worth asking: «¿cómo paga la panadería?». The agent answers with
+[the text of the portal](contracts/oiksys-context-v1.md), who confirmed it and when, or says that nobody has. The person needs that
+client in **Clientes → Leer** and in **Lo que sabemos → Leer**. Nothing but the portal's database keeps who read what, through which
+agent and when: no page shows it yet.
+
+```sh
+sudo docker exec oiksys-postgres-1 psql -U postgres -d bff -c \
+  "SELECT to_timestamp(at / 1000), person_id, program, client_id, versions FROM oiksys_context_reads ORDER BY id DESC LIMIT 20"
+```
+
+**An agent connected with an earlier release goes on as it was, and cannot read this until it is connected again,** because its
+person never accepted it. The agent says so when it is asked, and that they paste the line of «Mi perfil» once more.
 
 **What ends a connection, for good.** Its person or an administrator ends it in the portal. «Dar de baja» and `recover`
 end all those of that person, and [restoring a backup](#back-up-and-restore) ends everybody's. The next call of that
@@ -345,7 +396,7 @@ A logical restore with `pg_dump` and `pg_restore` onto a new cluster can put new
 
 Leave a failed restore offline and restore the complete cold archive on an empty server. Never recreate the checkpoint by hand.
 
-**When moving**, block traffic before the final backup and run `sudo deploy/server/oiksys stop` **after** it finishes. A backup restarts the services. Keep the old server offline during cutover. On an empty server with the same prerequisites and hostnames, copy the trusted archive over a private channel, keep it mode 600 and run the same installer version that created the backup.
+**When moving**, block traffic before the final backup and run `sudo deploy/server/oiksys stop` **after** it finishes. A backup restarts the services. Keep the old server offline during cutover, and once the new one works delete `/var/lib/oiksys-keys` in the old one: the keys of the people stayed there. On an empty server with the same prerequisites and hostnames, copy the trusted archive over a private channel, keep it mode 600 and run the same installer version that created the backup.
 
 ```sh
 sudo deploy/server/oiksys restore /root/workshop-01.tar.gz
@@ -358,6 +409,10 @@ After a **power failure during restore**, keep traffic blocked. If `/var/lib/oik
 If `restore` reports a startup failure, it takes the candidate down and frees the destination. Correct the cause and repeat `restore` with the original archive. It rebuilds the portal image from the archived release and needs network access to the pinned dependencies. Point the two names at the replacement and verify the owner, a restricted user, a guest and a disabled user. A restore returns the access decisions and sessions **of people** to their state at backup time. Reapply later removals before reopening traffic.
 
 **A restore ends every connection of an agent, also the good ones.** The archive cannot say who was cut after it was made. The connections end before the door answers anybody, also if the restore was interrupted and started again. Tell people that they have to connect their agents again.
+
+**A restore also disconnects everybody from the programs that an application goes out to,** such as Plane, because the keys are in no copy. Whoever administers writes
+again which account each person has, and each person connects. The command writes until what day and hour the copy knew of the keys. For the ones connected later, each person
+looks in the other program for the ones called «OikSys» and deletes them.
 
 ## Update and return
 
@@ -386,7 +441,7 @@ Rollback retains data and additive database migrations. `update` and `rollback` 
 
 **The list «Clientes» is the limit of every application** from the release that brings database migration 40. The first start writes in each list the clients that each role and person already reached, so nobody loses or gains one in an application, nor what is known of one. The log of **Administración** shows those changes as «La actualización del portal». **A rollback to a release before it gives back what was only taken from the list,** because that release does not look at it. Before you roll back, take those clients from each application too, and shorten any list of more than 500 clients: that release cannot read it, and closes «Clientes» to whoever has it. **The lists are not written again when you update a second time.** What is given in an application meanwhile, also after an update that fails and returns by itself, needs its client in the list: the command says so when it goes back, and afterwards **Permisos** says above which roles and people have a client in an application that is not in their list. Whoever was given **Todos los clientes** in an application has then those of their list, and **Permisos** names them only if that list is empty.
 
-**The door for agents** stays as it was, and an update disconnects nobody. The images of the connector are kept like those of the portal. An update does not open the door, and a company installed before it existed goes on with it closed until you run [`open-agents`](#the-door-for-agents). A rollback to a release without the door closes it and says so. When you return to one that has it, the door opens again at its name and everybody connects their agents again.
+**The door for agents** stays as it was, and an update disconnects nobody. The images of the connector are kept like those of the portal. An update does not open the door, and a company installed before it existed goes on with it closed until you run [`open-agents`](#the-door-for-agents). A rollback to a release without the door closes it and says so. When you return to one that has it, the door opens again at its name and everybody connects their agents again. A rollback to one with the door and without what is known of a client keeps every agent connected: they stop finding that tool, and have it back with the next update.
 
 If a migration differs from the recorded database history, setup names the changed SQL file and stops. Restore the original file in the release and put the intended change in a new migration. Leave the database fingerprints intact.
 
@@ -545,6 +600,7 @@ the name of the owner. It ends one of them and checks that its next call and the
 the others go on. With `--restore` it goes back to a backup made before that, kills the restore at four points, starts it
 again each time and calls the door all along with the earlier connections. None of them may come back. With
 `--close` it closes the door, is killed half way, and opens it again. With `--application` it also installs [Citas](#citas-the-first-application) and takes it away, and the door has to stay as it was. With `--removed` it
-invites a second person, removes them with a page of consent open and presses it afterwards, which may not connect.
+invites a second person, removes them with a page of consent open and presses it afterwards, which may not connect. With
+`--context` both programs read what is known of an invented client, confirmed and not, until it is taken away from the person.
 
 `sh deploy/server/test/door.sh` needs only Docker and checks, with the real Caddy, what the address of the agents lets through.
