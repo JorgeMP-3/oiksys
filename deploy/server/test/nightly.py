@@ -478,6 +478,12 @@ class Night(unittest.TestCase):
         nightly.write("last.json", night)
         self.assertRegex(self.status(), r"Atención: la última copia buena es la del 01/01/2026 03:30")
 
+    def test_the_state_of_the_copies_comes_before_what_docker_writes_also_through_a_pipe(self):
+        code = ("import os, nightly; from pathlib import Path; nightly.FOLDER = Path('/nowhere'); "
+                "nightly.status(Path('/nowhere')); os.write(1, b'what docker writes'); os._exit(0)")
+        said = subprocess.run([sys.executable, "-B", "-c", code], cwd=SERVER, stdout=subprocess.PIPE, text=True).stdout
+        self.assertRegex(said, "^Ninguna copia sale de este servidor.*\nwhat docker writes$")
+
     def test_a_copy_that_arrives_through_a_pipe_has_no_name(self):
         code = ("import sys, nightly; from pathlib import Path; p = nightly.received(Path(sys.argv[1])); "
                 "print(oct(p.stat().st_mode & 0o777), p.open('rb').read() == p.open('rb').read() == b'copy' * 9, "

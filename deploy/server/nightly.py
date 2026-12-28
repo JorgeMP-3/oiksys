@@ -476,6 +476,12 @@ def turn_off():
 
 
 def status(state):
+    tell(state)
+    # Docker writes next, straight to the output. Through a pipe, what is held here would come after it, or never.
+    sys.stdout.flush()
+
+
+def tell(state):
     place, night = read("settings.json"), read("last.json") or {}
     if not place or not place["on"]:
         print(TEXT["off"])
