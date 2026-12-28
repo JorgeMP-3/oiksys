@@ -29,7 +29,7 @@ test("the entry: each notice with its own address, and only the ways in that are
     return { page, errors, sent, visible, close: () => page.close() };
   }
 
-  for (const [query, shown] of [["", []], ["?aviso=sin-vinculo", ["sin-vinculo"]], ["?aviso=cuenta-lista", ["cuenta-lista"]], ["?aviso=segundo-factor", ["segundo-factor"]],
+  for (const [query, shown] of [["", []], ["?aviso=sin-vinculo", ["sin-vinculo"]], ["?aviso=cuenta-lista", ["cuenta-lista"]], ["?aviso=segundo-factor", ["segundo-factor"]], ["?aviso=entrada-sin-acabar", ["entrada-sin-acabar"]],
     ["?aviso=otro", []], ["?aviso=emergencia-no-valida", []]]) {
     const f = await open(query, null);
     assert.deepEqual(await f.visible("[data-ok-notice]"), shown, query || "no notice");

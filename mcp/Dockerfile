@@ -1,6 +1,6 @@
 # Built from the root of the repository (mcp/build.sh): the pages use the UI kit of devkit/ui, the shell's styles and the
 # portal's fonts.
-FROM node@sha256:6f7b03f7c2c8e2e784dcf9295400527b9b1270fd37b7e9a7285cf83b6951452d AS web
+FROM node@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 AS web
 WORKDIR /build/mcp/web
 COPY mcp/web/package.json mcp/web/pnpm-lock.yaml mcp/web/pnpm-workspace.yaml ./
 RUN corepack enable && pnpm install --frozen-lockfile --ignore-scripts
@@ -10,7 +10,7 @@ COPY public/_frame/v1/fonts /build/public/_frame/v1/fonts
 COPY mcp/web/ ./
 RUN pnpm run build
 
-FROM python:3.12.10-alpine@sha256:4bbf5ef9ce4b273299d394de268ad6018e10a9375d7efc7c2ce9501a6eb6b86c AS service
+FROM python:3.12.16-alpine@sha256:c5ba3deef00c7758561a0f03c26f44f10589263d40e732b8748e0d1f38f6dd89 AS service
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 OIKSYS_INSTALLATION_DIR=/service/installation
 WORKDIR /service
 COPY mcp/requirements.lock ./requirements.lock

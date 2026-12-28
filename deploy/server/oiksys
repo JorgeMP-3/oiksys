@@ -597,6 +597,20 @@ def restore(source):
             raise
 
 
+def pinned(path):
+    manifest = (path / "deploy/server/compose.yaml").read_text()
+    return re.findall(r"^\s*image: (\S+@sha256:[a-f0-9]{64})$", manifest, re.M)
+
+
+def series(path):
+    """The pinned images without the last number of their version: a patch reads the data of the others of its series.
+
+    PostgreSQL promises it for a major version. For Authentik, whoever changes the pin compares the migrations of both
+    images, because rollback opens the older one on the data of the newer. Anything else needs a migration of its own.
+    """
+    return sorted(re.sub(r"\.\d+(-[a-z]+)?@.*", r"\1", image) for image in pinned(path))
+
+
 def switch(rollback):
     previous = STATE / "previous"
     with tempfile.TemporaryDirectory(dir=STATE.parent) as folder:
@@ -610,17 +624,17 @@ def switch(rollback):
             sys.exit("Already running that revision.")
         if applications.installed(STATE):
             applications.require_support(candidate)
-        # A PostgreSQL major upgrade needs a separate data migration. Keep this command
-        # to compatible application releases, including additive portal migrations.
-        def infrastructure(path):
-            manifest = (path / "deploy/server/compose.yaml").read_text()
-            return sorted(re.findall(r"^\s*image: (.*@sha256:[a-f0-9]{64})$", manifest, re.M))
-        if infrastructure(candidate) != infrastructure(RELEASE):
+        if series(candidate) != series(RELEASE):
             sys.exit("Infrastructure versions differ. Use a migration plan.")
         config = json.loads(SETTINGS.read_text())
         if (tailnet_ports(config["LAB"] == "1", config["PORTAL"], config["LOGIN"])
                 and not (candidate / "deploy/server/test/tailnet.yaml").is_file()):
             sys.exit("This release cannot serve a Tailscale lab.")
+        # Download while the company is still open: if it fails, nothing has changed yet. Going back needs no network.
+        for image in pinned(candidate):
+            if subprocess.run(["docker", "image", "inspect", image], stdout=subprocess.DEVNULL,
+                              stderr=subprocess.DEVNULL).returncode:
+                run("docker", "pull", "-q", image, stdout=subprocess.DEVNULL)
         # A failed Compose invocation or interruption must leave a durable recovery tree.
         old = STATE / "recovery"
         marker = STATE / "maintenance"

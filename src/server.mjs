@@ -1093,6 +1093,16 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
         res.setHeader("set-cookie", cookie(FLOW, store.signFlow({ ...flow, ...(next ? { next } : {}) }), 300));
         return res.writeHead(302, { location }).end();
       }
+      // The standalone accounts service sends here whoever goes on with an invitation, before asking for a password, and
+      // gets them back with the state it gave. Whoever stops there and opens the portal finds the way in, not the session
+      // of the person before.
+      if (signInOpen && !SERVICES.plane && path === "/auth/oidc/leave" && req.method === "GET") {
+        const state = url.searchParams.get("state");
+        if (!config.oidc.client.asksToLeave(state, url.searchParams.get("proof"), now())) throw new OAuthError(400, "invalid_request");
+        await cancelFlow(store.readFlow(cookies(req).get(FLOW)));
+        await endSession(await store.get(cookies(req).get(COOKIE)), res, true);
+        return res.writeHead(303, { location: INSTALLATION.login + "/if/flow/company-activate/?" + new URLSearchParams({ state }) }).end();
+      }
       if (signInOpen && path === "/auth/oidc/callback" && req.method === "GET") {
         const flow = store.readFlow(cookies(req).get(FLOW));
         res.setHeader("set-cookie", cookie(FLOW, "", 0));
@@ -1106,7 +1116,13 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
         if (flow.expires <= now() || await store.flowCancelled(flow.state)) throw new OAuthError(400, "login_cancelled");
         // With no link there is no session and nobody is added: an administrator gives it, never the address
         // (oiksys.identity.v1). The sign-in page explains it.
-        if (!person) return res.writeHead(303, { location: "/?aviso=sin-vinculo" }).end();
+        if (!person) {
+          // Their session in the accounts service would answer every later sign-in of this browser, whoever it is, and
+          // they have no way to sign out. End it. If the service does not answer, the next attempt tries again.
+          if (!SERVICES.plane && config.accountsGateway)
+            await config.accountsGateway.send("logout", { subject: claims.subject, sid: claims.sid ?? null }).catch(() => null);
+          return res.writeHead(303, { location: "/?aviso=sin-vinculo" }).end();
+        }
         const mode = await membership.current();
         const [directoryPerson] = mode === '1' ? [] : await db.query("SELECT is_guest FROM identities WHERE user_id=$1", [person.id]);
         const guest = mode === '1' ? await membership.resolve(person.id, null, db, false, mode) : directoryPerson ? Boolean(directoryPerson.is_guest) : null;
@@ -1872,6 +1888,12 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     } catch (error) {
       const status = error instanceof OAuthError && [400, 401, 403, 404, 405, 409, 413, 415, 429, 503].includes(error.status) ? error.status : 503;
       // Never log the URL/query, cookies, Basic, bearer, bodies or messages of the issuer.
+      // A sign-in that another tab replaced, that waited longer than FLOW_TTL or that the accounts service did not answer
+      // ends on the sign-in page, which says to press «Entrar» again. Not over an open session: that address would show
+      // the home page of somebody else.
+      if (!res.headersSent && signInOpen && !SERVICES.plane && [400, 401, 503].includes(status) && req.method === "GET"
+          && req.url.split("?")[0] === "/auth/oidc/callback" && !await store.get(cookies(req).get(COOKIE)).catch(() => true))
+        return res.writeHead(303, { location: "/?aviso=entrada-sin-acabar" }).end();
       if (!res.headersSent && req.url.startsWith("/api/webs")) json(res,status,{error:websError(error instanceof OAuthError ? error.code : "webs_unavailable")});
       else if (!res.headersSent && error instanceof OAuthError && NAMED_REASONS[error.code] === status) json(res, status, { error: { code: error.code } });
       else if (!res.headersSent && status === 409) json(res, status, { error: { code: error.code === "read_limit" ? "read_limit" : "read_conflict" } });

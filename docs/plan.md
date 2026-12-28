@@ -13,11 +13,25 @@ The owner accepted this on 28 December 2026. Production is off, and only the own
 | **One installation trial** | A version with both of the above is installed, updated, restored and taken back, and its two open doubts have an answer | 4 hours |
 | **Step 0. The door** | In a company without any application, the owner connects an agent, sees it in the portal and cuts it off | 12 hours |
 
+**At the same time,** since 28 December in the evening, because the owner saw that doing one thing after another was too slow:
+
+| What | Ends when | Limit |
+|---|---|---|
+| **Core: take a client away in one place,** the first part of «One answer» | One change takes a client from a person in every application, and nobody else loses access | 4 hours |
+| **Application: Webs** | The owner looks at a web on the phone and approves it, and the page never says something that is not so | 3 hours |
+| **Application: each company's own word for its clients** | It is chosen when OikSys is installed, and can be changed later | 2 hours |
+| **Application: Inicio, Clientes and Menú, with the interface that the owner chose** | The owner goes through a morning of work on the phone in the new version | 4 hours |
+| **Applications from outside,** when the door is joined | An installed application cannot touch what is not its own | 4 hours |
+
+Then the screens that were left half done, one after another, each with its change of [the better interface](https://github.com/JorgeMP-3/oiksys/issues/108): Piezas and Buscar, Resultados and Plan, Administración and Mi perfil, and [the rest](https://github.com/JorgeMP-3/oiksys/issues/87). On 28 December the owner chose all the changes of the sample. Handing a task to somebody else waits until Plane allows it.
+
+The base goes first when the machine is short of memory or of places for tests.
+
 Hours are of agents at work, review included. A limit is where the work stops and what there is gets shown.
 
 ## Next
 
-1. **One answer.** What the company knows of a client, the same in the portal and through an agent. It starts when the owner has tried the door, and is counted then.
+1. **One answer.** What the company knows of a client, the same in the portal and through an agent. Its first part has started. The rest waits until the owner has seen [the sample](https://github.com/JorgeMP-3/oiksys/issues/91) and says that it is what they want.
 2. **A trial with three people,** two weeks, without client data. Before it: backups outside the server, that only the owner changes administrators, and the owner's yes to turn it on.
 3. **One request.** The agent of a person asks the agent of another, a person approves, and the answer is kept. It can be built while the trial goes on.
 4. **One skill, one action and one agent of the company,** in the order that the trial asks for. [Each step](core.md#the-order) ends in something the owner can try.
@@ -34,8 +48,7 @@ Hours are of agents at work, review included. A limit is where the work stops an
 
 None of this is cancelled. It waits for the base.
 
-- [The other screens](https://github.com/JorgeMP-3/oiksys/issues/87) and [the better interface](https://github.com/JorgeMP-3/oiksys/issues/108).
-- [Applications made by anybody](https://github.com/JorgeMP-3/oiksys/issues/85), the goal of 7 November. They need the Core first.
+- The rest of [applications made by anybody](https://github.com/JorgeMP-3/oiksys/issues/85), the goal of 7 November: actions for agents, and installing from an address. They need the Core first.
 - [Plane, ClickUp](https://github.com/JorgeMP-3/oiksys/issues/94) and [notices](https://github.com/JorgeMP-3/oiksys/issues/90).
 - [Opening the code](https://github.com/JorgeMP-3/oiksys/issues/96).
 
