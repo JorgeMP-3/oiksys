@@ -12,11 +12,11 @@ A proposal of 28 December 2026 for [the trial with three people](plan.md#next): 
 |---|---|---|
 | **It installs** | Yes, with invented names and a lab certificate [ran]. Never with a public one | Part |
 | **It updates** | `oiksys:530` refuses a security correction of the accounts service, the database or the proxy. The branch `security-updates` (`1f180f41`) lets it in | Join it |
-| **It restores** | Yes, on another machine in 96 seconds ([rehearsal](installation-rehearsal.md#recovery) of 25 December). With the door, everybody then connects their agent again | Yes |
-| **People sign in** | Password and phone code, for everyone, again every 8 hours (`iam/configure.py:123`). Two invitations in one browser can mix until [116](https://github.com/JorgeMP-3/oiksys/pull/116) is in. A lost phone needs somebody with root on the server (`oiksys:759`) | Part |
+| **It restores** | On another machine, in 96 seconds ([rehearsal](installation-rehearsal.md#recovery) of 25 December). With the door, everybody then connects their agent again | Yes |
+| **People sign in** | Password and phone code, for everyone, again every 8 hours (`iam/configure.py:123-125`). Two invitations in one browser can mix until [116](https://github.com/JorgeMP-3/oiksys/pull/116) is in. A lost phone needs somebody with root on the server (`oiksys:759`) | Part |
 | **Mail arrives** | Only invitations and recoveries, through a relay to be contracted (`iam/invitations.py:73`). Tried only with test inboxes | No |
 | **Somebody is told when it falls** | Nobody. With the database stopped, Docker marked the portal unhealthy and did nothing else, and the address that the installer checks, `/auth/metodos`, still said 200 [ran]. `status` gives the free disk only if there are applications (`applications.py:86`) [ran] | No |
-| **A person knows what to do when it fails** | «Contar un problema» is off (`oiksys:217`) and Ayuda sends them to the administrator. With the portal stopped they see a white page with «502» [ran]. For three people, a message to the owner is enough | By the sheet |
+| **A person knows what to do when it fails** | «Contar un problema» is off (`oiksys:217`) and Ayuda sends them to the administrator. With the portal stopped people see a page that says only «502» [ran]. For three people, a message to the owner is enough | By the sheet |
 | **Only the owner changes administrators** | No. Any administrator can name another (`roles.mjs:99`, [ran] with a simulated database) or invite one (`invitations.mjs:108`), and give their own role every client (`permissions.mjs:181`). **If only the owner administers during the trial, nothing has to be built first** | By rule |
 | **There is something worth asking** | An invented client gives nobody a reason to come back. Register the company itself as one more client, «La oficina»: who orders supplies, how holidays are asked for | Owner |
 
@@ -26,7 +26,7 @@ A proposal of 28 December 2026 for [the trial with three people](plan.md#next): 
 
 | Where | Price on 28 December | For and against |
 |---|---|---|
-| **[Hetzner Storage Box](https://www.hetzner.com/storage/storage-box/bx11/)**, 1 TB, Germany or Finland | €3.20 a month plus VAT | European, by SSH, with automatic snapshots. No use if the server is in the same account |
+| **[Hetzner Storage Box](https://www.hetzner.com/storage/storage-box/bx11/)**, 1 TB, Germany or Finland | €3.20 a month plus VAT | European, by SSH. The server's login could delete the copies, but not the automatic snapshots (supposed). No use if the server is in the same account |
 | [Backblaze B2](https://www.backblaze.com/pricing.md), Amsterdam | $6.95 per TB a month. First 10 GB free, so $0 | [A lock](https://www.backblaze.com/docs/cloud-storage-object-lock) that the server cannot lift. American |
 | A computer of the owner that fetches it | €0 | The server holds no key to it. Turned off, there is no copy |
 
@@ -34,8 +34,7 @@ A proposal of 28 December 2026 for [the trial with three people](plan.md#next): 
 
 - **Encryption:** [age](https://github.com/FiloSottile/age), a free program. The server has only the public key, so whoever gets into it cannot open earlier copies. It took under a second, and a copy cut short was refused when opened [ran].
 - **The key that opens them:** only the owner, in their password manager and on paper in another building. **If both are lost, so are the copies.** Never on the server, in a chat or with an agent.
-- **Proof,** before the first person and again in the second week: somebody who did not build it takes last night's copy to an empty machine, with only the guide, and the owner opens it. It passes if a person signs in and reads an answer of the day before.
-- Up to one day of writing can be lost.
+- **Proof,** before the first person and again in the second week: somebody who did not build it takes last night's copy to an empty machine, with only the guide, and the owner opens it. It passes if a person signs in and reads an answer of the day before. What was written after the last copy, up to a day, is lost.
 
 ## The trial
 
@@ -55,9 +54,9 @@ Three people with the role **Equipo**, and the owner, who answers within the wor
 >
 > **Si algo falla** o cambias de móvil, escribe a quien te invitó: qué hacías y qué ha salido. No tienes que arreglar nada.
 >
-> **Qué contamos:** cuántas respuestas se escriben y se leen, y cuántos volvéis la segunda semana. No miramos quién lee qué ni lo que le dices a tu agente. Los dos viernes te haremos tres preguntas.
+> **Qué contamos:** cuántas respuestas se escriben y se leen, y cuántos volvéis la segunda semana. Queda registrado quién lee qué, por seguridad, pero no lo miramos para esto. Lo que hablas con tu agente no lo vemos. Los dos viernes te haremos tres preguntas.
 
-**What is counted,** once a week, only as totals, from the record of step 1: answers written, answers read by people and by agents, and how many of the three read on two different days. No names, texts or searches. Today only the last visit is kept (`identity-map.mjs:47`), which cannot say who came back. On Fridays: what did you find, what did you have to ask a colleague, what stopped you.
+**What is counted,** once a week, only as totals, from the record of step 1: answers written, answers read by people and by agents, and how many of the three read on two different days. No names, texts or searches. The portal keeps only the last visit today (`identity-map.mjs:47`). On Fridays: what did you find, what did you have to ask a colleague, what stopped you.
 
 **What it means.** Nobody reminds them in the second week. With fewer than nine answers written in the first, find out why before counting.
 
@@ -65,7 +64,7 @@ Three people with the role **Equipo**, and the owner, who answers within the wor
 |---|---|
 | All three come back, and each found something without asking | **Go on** to one request |
 | Two come back, or they come back and do not find | **Change** what stopped them, and one more week |
-| One or none | **Stop,** and ask why before building more |
+| One or none | **Stop,** and ask why |
 | Somebody sees what they should not, or something written is lost | **Close it that day** |
 
 ## Who does what
