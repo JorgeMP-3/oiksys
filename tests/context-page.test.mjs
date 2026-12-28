@@ -82,6 +82,8 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     await page.reload();
     await words(page).waitFor();
     assert.equal(await words(page).inputValue(), "A 45 días");
+    // The form comes back before the block is read. Without the network that reading fails, and the block says that and not this.
+    await block(page).locator(".ok-known-first").waitFor();
     await page.context().setOffline(true);
     await button(form(page), "Guardar").click();
     await form(page).getByText(/no se sabe si se ha guardado/).waitFor();
