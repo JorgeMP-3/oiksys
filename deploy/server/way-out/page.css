@@ -2,6 +2,7 @@
 .way { --way-text: 40rem; }
 .way :is(.ok-alert, .ok-card, .ok-section) { max-width: var(--way-text); }
 .way .ok-alert { margin: 0 0 var(--ok-sp-3); }
+.way .ok-card { margin-bottom: var(--ok-sp-6); }
 .way ol { margin: var(--ok-sp-4) 0; padding-inline-start: 1.25rem; }
 .way li { margin: var(--ok-sp-2) 0; overflow-wrap: anywhere; }
 .way p { overflow-wrap: anywhere; }
@@ -12,9 +13,10 @@
 .way-people { margin: 0; padding: 0; list-style: none; }
 .way-people > li { margin: 0; padding: var(--ok-sp-4) 0; border-top: 1px solid var(--ok-line); }
 .way-people small { display: block; color: var(--ok-fg-2); font-size: var(--ok-t-small); }
-.way-people form { grid-template-columns: minmax(0, 1fr) auto auto; margin-top: var(--ok-sp-2); }
+.way-people form { display: flex; flex-wrap: wrap; margin-top: var(--ok-sp-2); }
+.way-people .ok-input { flex: 1; width: auto; }
 @media (max-width: 37.5rem) {
   .way-do .ok-btn { width: 100%; }
-  .way-people form { grid-template-columns: minmax(0, 1fr) auto; }
-  .way-people .ok-input { grid-column: 1 / -1; }
+  .way-people .ok-input { flex-basis: 100%; }
+  .way-people .ok-btn { flex: 1; }
 }

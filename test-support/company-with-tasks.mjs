@@ -17,7 +17,7 @@ import { justInstalled } from "./just-installed.mjs";
 
 const APP = "plane-tasks", MINE = /^\/(?:api\/)?tareas(?:\/|$)/, KEY = /^\/(?:api\/)?tareas\/_key\//;
 const { salida } = JSON.parse(readFileSync(new URL("../deploy/plane-tasks/oiksys-modulo.json", import.meta.url), "utf8")).servidor;
-export const [luciaThere, mateoThere] = [uuid(2, 1), uuid(2, 2)], [bookshop, cafe] = [uuid(3, 1), uuid(3, 2)];
+export const [ownerThere, memberThere] = [uuid(2, 1), uuid(2, 2)], [bookshop, cafe] = [uuid(3, 1), uuid(3, 2)];
 
 /** Prepares the installation and gives what starts a company in it, as justInstalled(). */
 export const companyWithTasks = async (t, options = {}) => withTasks(t, await justInstalled(t, { ...options, applications: [APP], outside: { [APP]: "https://plane.example.test/demo" } }));
@@ -73,7 +73,7 @@ export async function firstTasks(api, grants) {
 }
 /** Tasks for each day of this week, of one person or both. */
 export function someTasks(day = (n) => new Date(Date.now() + n * 86400_000).toISOString().slice(0, 10)) {
-  const mine = [luciaThere], his = [mateoThere], members = { [luciaThere]: 20, [mateoThere]: 15 };
+  const mine = [ownerThere], his = [memberThere], members = { [ownerThere]: 20, [memberThere]: 15 };
   return { [bookshop]: { members, tasks: [task(1, { name: "Revisar el presupuesto de la estantería", assignees: mine, target_date: day(0), state: "En curso", priority: "high" }), task(2, { name: "Pedir las fotos nuevas", assignees: mine, target_date: day(2) }),
     task(3, { name: "Llamar al transportista", assignees: his, target_date: day(0) }), task(4, { name: "Factura de noviembre", assignees: mine, target_date: day(-1), priority: "urgent" }), task(5, { name: "Ya está hecha", assignees: mine, state: "Hecha" })] },
   [cafe]: { members, tasks: [task(20, { name: "Cartel de Reyes", assignees: [...mine, ...his], target_date: day(4), priority: "medium" }), task(21, { name: "Ideas para la primavera", assignees: mine })] } };
@@ -81,7 +81,7 @@ export function someTasks(day = (n) => new Date(Date.now() + n * 86400_000).toIS
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const closers = [], start = await companyWithTasks({ after: (fn) => closers.push(fn) });
-  const people = [{ id: luciaThere, name: "Lucía", email: "lucia@example.test", key: "plane_api_lucia" }, { id: mateoThere, name: "Mateo", email: "mateo@example.test", key: "plane_api_mateo" }];
+  const people = [{ id: ownerThere, name: "Lucía", email: "lucia@example.test", key: "plane_api_lucia" }, { id: memberThere, name: "Mateo", email: "mateo@example.test", key: "plane_api_mateo" }];
   const company = await start({ port: Number(process.env.PORT ?? 4397), host: process.env.HOST, projects: someTasks(), people });
   console.log(`A company with Tareas: ${company.address}/  (its owner; the other person, /__entrar?quien=empleado. The keys: plane_api_lucia and plane_api_mateo. Stop with Ctrl+C)`);
   const stop = async () => { await company.close(); for (const close of closers) await close(); process.exit(0); };

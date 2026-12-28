@@ -22,7 +22,7 @@ const jwk = { ...publicKey.export({ format: "jwk" }), kid: "test" }, NOW = Date.
 const MARKED = "plane_api_marked_1234567890", PATCHES = { state: "terminar", assignees: "pasar" };
 const people = [{ id: olgaThere, name: "Olga", email: "olga@example.test", key: MARKED }, { id: olgaThere, name: "Olga", email: "olga@example.test", key: "key-olga-2" }, { id: hugoThere, name: "Hugo", email: "hugo@example.test", key: "key-hugo" },
   { id: adaThere, name: "Ada", email: "ada@example.test", key: "key-ada" }, { id: botThere, name: "Bot", email: "bot@example.test", key: "key-bot" }];
-const SALIDA = {
+const DECLARED = {
   programa: "Plane",
   rutas: [
     { metodo: "GET", ruta: "/api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/", accion: "leer" },
@@ -40,7 +40,7 @@ function passFor(person, at, more = {}, { key = privateKey, head = {} } = {}) {
   return text + "." + sign("RSA-SHA256", Buffer.from(text), key).toString("base64url");
 }
 /** An installed way out. `address` changes the outside, `salida` what is declared. */
-async function installed(t, { address, salida = SALIDA, perMinute = 1000, wait } = {}) {
+async function installed(t, { address, salida = DECLARED, perMinute = 1000, wait } = {}) {
   const world = { clock: NOW, asked: [], portal: null, team: new Map([olga, hugo, ada].map((id, n) => [id, { member_type: "team", role: id === ada ? "admin" : "member", permisos: { "plane-tasks": { leer: "*" } }, agents_generation: generation(n + 1) }])),
     may: { leer: { cl_mill: mill, cl_bakery: bakery } } };
   world.team.set(guest, { member_type: "client", role: null, permisos: {}, agents_generation: generation(9) });
@@ -59,8 +59,8 @@ async function installed(t, { address, salida = SALIDA, perMinute = 1000, wait }
     const person = url.pathname.startsWith("/permisos/v1/personas/") ? url.pathname.split("/").at(-1) : url.searchParams.get("persona"), one = world.team.get(person) ?? { member_type: null, role: null, permisos: {}, agents_generation: null };
     if (url.pathname.startsWith("/permisos/v1/personas/")) return say({ schema_version: "oiksys.permisos.v1", user_id: person, ...one });
     assert.deepEqual([url.pathname, url.searchParams.get("app"), url.searchParams.get("con")], ["/permisos/v1/clientes", "plane-tasks", "proyectos"]);
-    const proyectos = (person in world.may ? world.may[person] : world.may)[url.searchParams.get("accion")] ?? {};
-    return say({ todos: true, clientes: Object.keys(proyectos), proyectos });
+    const projects = (person in world.may ? world.may[person] : world.may)[url.searchParams.get("accion")] ?? {};
+    return say({ todos: true, clientes: Object.keys(projects), proyectos: projects });
   }));
   world.folder = mkdtempSync(join(tmpdir(), "way-out-"));
   t.after(() => rmSync(world.folder, { recursive: true, force: true }));
@@ -280,7 +280,7 @@ test("a key does not go to a place that cannot show who it is", async (t) => {
     portal.closeAllConnections(); portal.close(); console.log(JSON.stringify(said));`;
   const passes = Object.fromEntries(Object.keys(addresses).map((name) => [name, passFor(olga, Date.now(), { aud: "clave:plane-tasks" })]));
   const { promisify } = await import("node:util"), { execFile } = await import("node:child_process");
-  const { stdout } = await promisify(execFile)(process.execPath, ["--input-type=module", "-e", program], { env: { PATH: process.env.PATH, NODE_EXTRA_CA_CERTS: join(dir, "ca.pem"), GIVEN: JSON.stringify({ jwk, salida: SALIDA, addresses, passes, person: olga, generation: generation(1) }) } });
+  const { stdout } = await promisify(execFile)(process.execPath, ["--input-type=module", "-e", program], { env: { PATH: process.env.PATH, NODE_EXTRA_CA_CERTS: join(dir, "ca.pem"), GIVEN: JSON.stringify({ jwk, salida: DECLARED, addresses, passes, person: olga, generation: generation(1) }) } });
   assert.deepEqual(JSON.parse(stdout), { good: 200, other: 503, expired: 503, alone: 503 });
   assert.deepEqual(got, { good: 1, other: 0, expired: 0, alone: 0 }, "nobody else got a request");
 });
@@ -395,7 +395,7 @@ test("whoever disconnects has no key here, also with Plane down, and knows wheth
 for (const [how, change, back] of [
   ["removed", (world) => end(world, olga, { member_type: null, permisos: {} }), { member_type: "team" }], ["whose sign-in is withdrawn", (world) => end(world, olga), {}], ["who recovers a lost phone", (world) => end(world, olga), {}],
 ]) test(`a person ${how} has neither key nor name, also if it is undone before the round`, async (t) => {
-  const permisos = { "plane-tasks": { leer: "*" } };
+  const everything = { "plane-tasks": { leer: "*" } };
   for (const undone of [false, true]) {
     const world = await installed(t);
     await world.ready();
@@ -403,14 +403,14 @@ for (const [how, change, back] of [
     assert.equal((await world.out(olga, mill, { pass })).status, 200);
     change(world);
     if (undone) {
-      Object.assign(world.team.get(olga), { ...back, permisos });
+      Object.assign(world.team.get(olga), { ...back, permisos: everything });
       assert.deepEqual(said(await world.out()), [409, "no_key"]);
     } else {
       const { status } = await world.out();
       assert.ok([403, 409].includes(status));
       await world.way.round();
     }
-    Object.assign(world.team.get(olga), { ...back, permisos });
+    Object.assign(world.team.get(olga), { ...back, permisos: everything });
     assert.deepEqual([world.keys(), world.lines(), world.keep.row(olga).state], [[], [[olga, "access_ended"]], "ended"], how);
     assert.deepEqual([(await world.ask("/_account")).body, (await world.me()).body.named], [{ user_id: olga, account: olgaThere, state: "ended", until: null }, null]);
     assert.deepEqual(said(await world.connect(olga, MARKED)), [409, "account_not_named"], "they have to be named again");
@@ -545,7 +545,7 @@ test("the addresses of the key: who may use each one, and what is written down o
   for (const file of ["page.js", "page.css", "es.mjs"]) assert.equal((await world.ask("/tareas/_key/" + file)).status, 200);
   assert.equal((await world.ask("/tareas/_key/way-out.mjs")).status, 404);
   const { body: me } = await world.me(ada);
-  assert.deepEqual([me.schema_version, me.program, me.create, me.steps, me.administers, (await world.me()).body.administers], ["oiksys.way-out.v1", "Plane", world.plane.address + "/settings/profile/api-tokens/", SALIDA.clave.pasos, true, false]);
+  assert.deepEqual([me.schema_version, me.program, me.create, me.steps, me.administers, (await world.me()).body.administers], ["oiksys.way-out.v1", "Plane", world.plane.address + "/settings/profile/api-tokens/", DECLARED.clave.pasos, true, false]);
 
   await world.connect(olga, MARKED);
   await world.ready();

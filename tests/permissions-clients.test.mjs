@@ -267,8 +267,7 @@ test("with con=proyectos, the current project of each client that this person ma
   await put([{ kind: "rol", role: "paid", app: "anuncios", action: "leer", clients: [P1, ARCH] }]);
   assert.deepEqual((await (await ask()).json()).proyectos, { [A]: P2 });
   assert.deepEqual((await (await ask({ persona: GUEST })).json()).proyectos, {});
-  const client = (await registry.list?.(OWNER))?.clients?.find(({ id }) => id === A) ?? { version: 2 };
-  assert.equal((await registry.update(OWNER, A, { version: client.version, plane_project_id: null }, async () => true)).plane_project_id, null);
+  await registry.update(OWNER, A, { version: 2, plane_project_id: null }, async () => true);
   assert.deepEqual((await (await ask()).json()).proyectos, {});
   // The answer of today does not change, and nothing else is taken.
   assert.equal("proyectos" in await (await ask({ con: "proyectos" }).then(() => get({ persona: PAID, app: "anuncios", accion: "leer" }))).json(), false);

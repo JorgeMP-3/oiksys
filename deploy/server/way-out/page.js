@@ -28,7 +28,8 @@ async function change(url, method, body) {
     return response.ok ? { said } : { code: said.error?.code };
   } catch { return { code: "other" }; }
 }
-const alert = (text, look = "is-warn") => el("p", { class: `ok-alert ${look}`.trim(), role: "status" }, text);
+const alert = (text, look = "is-warn", ...more) => el("p", { class: `ok-alert ${look}`, role: "status" }, el("span", {}, text, ...more));
+const there = (me, look) => el("a", { class: look, href: me.create, target: "_blank", rel: "noopener noreferrer" }, t.open(me.program));
 const failed = (me, code) => alert((Object.hasOwn(t.errors, code) ? t.errors[code] : t.errors.other)(me.program), "is-bad");
 /** Does something once, with its button waiting, and paints how everything is left. */
 async function press(form, work, note) {
@@ -41,7 +42,7 @@ async function press(form, work, note) {
 function connecting(me) {
   const input = el("input", { class: "ok-input way-key", id: "way-key", type: "text", autocomplete: "off", autocapitalize: "none", autocorrect: "off", spellcheck: "false", required: true });
   document.addEventListener("oiksys:session-ended", () => { input.value = ""; }, { once: true });
-  return [el("ol", {}, ...me.steps.map((step) => el("li", {}, step))), el("a", { class: "ok-btn", href: me.create, target: "_blank", rel: "noopener noreferrer" }, t.open(me.program)),
+  return [el("ol", {}, ...me.steps.map((step) => el("li", {}, step))), there(me, "ok-btn"),
     el("form", { onsubmit(event) {
       event.preventDefault();
       const key = input.value.trim();
@@ -52,12 +53,11 @@ function connecting(me) {
 function mine(me) {
   const lost = el("p", {}, me.state === "ended" ? t.ended(me.program) : t.noName.text(me.program), me.administers ? " " + t.noName.own : null);
   if (["not_named", "ended"].includes(me.state)) return el("section", { class: "ok-card" }, lost);
-  const connected = me.state === "connected";
+  const connected = me.state === "connected", cut = me.state === "named" ? null : el("button", { type: "button", class: "ok-btn", onclick: (event) => press(event.currentTarget.closest("div"), () => change(API + "me", "DELETE"), t.gone) }, t.disconnect);
   return el("section", { class: "ok-card" }, el("p", {}, t.account(me.program, me.named)), connected ? el("p", {}, t.connected(me.since, me.until)) : null, me.state === "refused" ? alert(t.refused(me.program)) : null,
     ...(connected ? [] : connecting(me)), el("p", { class: "ok-meta" }, t.about(me.program)),
     connected ? el("div", { class: "way-do" }, el("a", { class: "ok-btn is-primary", href: `/${path}/` }, t.go),
-      el("button", { type: "button", class: "ok-btn", onclick(event) { const card = event.currentTarget.closest("section"); card.replaceChildren(el("p", {}, t.account(me.program, me.named)), ...connecting(me)); card.querySelector("a").focus(); } }, t.change)) : null,
-    me.state === "named" ? null : el("div", { class: "way-do" }, el("button", { type: "button", class: "ok-btn", onclick: (event) => press(event.currentTarget.closest("div"), () => change(API + "me", "DELETE"), t.gone) }, t.disconnect)));
+      el("button", { type: "button", class: "ok-btn", onclick(event) { const card = event.currentTarget.closest("section"); card.replaceChildren(el("p", {}, t.account(me.program, me.named)), ...connecting(me)); card.querySelector("a").focus(); } }, t.change), cut) : cut ? el("div", { class: "way-do" }, cut) : null);
 }
 function team(me, { people, pending }, users) {
   const names = new Map(users.map((one) => [one.id, one.display_name])), known = new Map(people.map((one) => [one.user_id, one])), nameOf = (id) => names.get(id) ?? t.team.someone;
@@ -79,7 +79,7 @@ async function load(note = () => null) {
   try {
     const me = await read(API + "me");
     const others = me.administers ? await Promise.all([read(API + "people"), read("/api/admin/people")]).then(([list, { users }]) => team(me, list, users), () => [alert(t.team.unread)]) : [];
-    const above = [note(me), ...me.pending.map((one) => alert(t.pending(me.program, one.at)))];
+    const above = [note(me), ...me.pending.map((one) => alert(t.pending(me.program, one.at) + " ", "is-warn", there(me, "ok-link")))];
     host.replaceChildren(el("div", { class: "ok-ph" }, el("div", { class: "ok-ph-main" }, el("h1", { class: "ok-h1" }, t.title(me.program)))), ...above.filter(Boolean), mine(me), ...others.filter(Boolean));
   } catch {
     host.replaceChildren(el("div", { class: "ok-state", role: "alert" }, el("p", {}, t.unread), el("button", { type: "button", class: "ok-btn", onclick: () => load() }, t.retry)));

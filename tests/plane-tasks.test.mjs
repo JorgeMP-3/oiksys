@@ -31,8 +31,8 @@ async function company(t, { projects, can = { [olga]: ["cl_a"] }, linked = { cl_
     if (url.pathname === "/identity/v1/me") { const { sub } = JSON.parse(Buffer.from(req.headers["x-oiksys-identity"].split(".")[1], "base64url")); return say({ user: { id: sub, member_type: "team" }, authorization_version: "v1" }); }
     if (url.pathname.startsWith("/permisos/v1/personas/")) return say({ permisos: world.granted ? { "plane-tasks": { leer: world.granted } } : {} });
     assert.deepEqual([url.pathname, url.searchParams.get("app"), url.searchParams.get("accion"), url.searchParams.get("con"), req.headers.authorization], ["/permisos/v1/clientes", "plane-tasks", "leer", "proyectos", "Bearer service"]);
-    const clientes = world.can[person] ?? [];
-    return say({ clientes, proyectos: Object.fromEntries(clientes.filter((id) => world.linked[id]).map((id) => [id, world.linked[id]])) });
+    const open = world.can[person] ?? [];
+    return say({ clientes: open, proyectos: Object.fromEntries(open.filter((id) => world.linked[id]).map((id) => [id, world.linked[id]])) });
   }));
   const own = await listening(t, createServer(planeTasks({ app: "plane-tasks", issuer: ORIGIN, jwk, authorization: "Bearer service", outside: "https://plane.example.test/demo", base: portal + "/", wayOut: await standInWayOut(t, world.plane, world.accounts) + "/", now: () => world.clock, ...(reader ? { reader: planeReader({ now: () => world.clock, ...reader }) } : {}) })));
   world.ask = async (path, { person = olga, method = "GET", pass = {} } = {}) => {

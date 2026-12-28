@@ -7,6 +7,7 @@
 .tar-list small { grid-column: 1; color: var(--ok-fg-2); font-size: var(--ok-t-small); overflow-wrap: anywhere; }
 .tar-list time, .tar-list span { font-size: var(--ok-t-small); color: var(--ok-fg-2); white-space: nowrap; }
 .tar-list .is-late { color: var(--ok-bad, var(--ok-fg)); font-weight: 600; }
+.tar-foot { margin: var(--ok-sp-5) 0 0; font-size: var(--ok-t-small); }
 .tar-one { max-width: 40rem; }
 .tar-one h2 { margin: var(--ok-sp-4) 0; font: 600 var(--ok-t-lead) / 1.35 var(--ok-font); overflow-wrap: anywhere; }
 .tar-one dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--ok-sp-2) var(--ok-sp-4); margin: 0 0 var(--ok-sp-5); }

@@ -24,7 +24,7 @@ async function read(path) {
 }
 const written = (day) => new Date(day + "T12:00:00Z").toLocaleDateString("es-ES", { timeZone: "UTC", day: "numeric", month: "long" });
 const dueOf = ({ due }, today) => (!due ? t.noDue : due === today ? t.dueToday : (due < today ? t.late : t.due)(written(due)));
-const joined = (clients, names) => new Intl.ListFormat("es", { type: "conjunction" }).format(clients.map((id) => names.get(id) ?? t.hidden));
+const joined = (clients, names) => new Intl.ListFormat("es", { type: "conjunction" }).format(new Set(clients.map((id) => names.get(id) ?? t.hidden)));
 const head = (...body) => host.replaceChildren(el("div", { class: "ok-ph" }, el("div", { class: "ok-ph-main" }, el("h1", { class: "ok-h1" }, t.title))), ...body.filter((one) => one != null));
 const alert = (text, look = "is-warn", ...more) => el("p", { class: `ok-alert ${look}`.trim(), role: "status" }, text, ...more);
 const state = ({ title, text, go }) => el("div", { class: "ok-state" }, el("b", {}, title), el("p", {}, text), go ? el("a", { class: "ok-btn is-primary", href: KEY }, go) : null);
@@ -33,17 +33,18 @@ function drawList({ list, names }, ...notes) {
   if (list.waiting) return head(state(t.waiting[list.waiting]));
   if (list.state !== "connected") return head(...notes, state(t.states[list.state]));
   const row = (one) => el("li", {}, el("a", { href: "?item=" + encodeURIComponent(one.id) }, el("b", {}, one.title), el(one.due ? "time" : "span", { datetime: one.due, class: one.due && one.due < list.today ? "is-late" : null }, dueOf(one, list.today)),
-    el("small", {}, [names.get(one.client) ?? t.hidden, one.state, one.priority === "none" ? "" : t.priority[one.priority]].filter(Boolean).join(" · "))));
+    el("small", {}, [names.get(one.client), one.state, one.priority === "none" ? "" : t.priority[one.priority]].filter(Boolean).join(" · "))));
   // «There are none» is only said when everything was read.
   const whole = !list.unread.length && !list.outside.length;
   head(...notes, list.renew ? alert(t.renew(list.renew) + " ", "", el("a", { class: "ok-link", href: KEY }, t.renewDo)) : null,
     list.unread.length ? alert(t.missing(joined(list.unread, names))) : null, list.outside.length ? alert(t.outside(joined(list.outside, names))) : null, list.unlinked.length ? alert(t.unlinked(list.unlinked.length), "") : null,
-    list.items.length ? el("p", {}, t.count(list.items.length)) : whole ? el("p", {}, t.none) : null, list.items.length ? el("ul", { class: "tar-list" }, ...list.items.map(row)) : null);
+    list.items.length ? el("p", {}, t.count(list.items.length)) : whole ? el("p", {}, t.none) : null, list.items.length ? el("ul", { class: "tar-list" }, ...list.items.map(row)) : null,
+    el("p", { class: "tar-foot" }, el("a", { class: "ok-link", href: KEY }, t.connection)));
 }
 function drawOne({ one, names }, ...notes) {
   const field = (name, value) => [el("dt", {}, name), el("dd", {}, value)];
   head(...notes, el("article", { class: "tar-one" }, el("a", { class: "ok-link", href: "/tareas/" }, t.all), el("h2", {}, one.title), one.open ? null : alert(t.closed, ""),
-    el("dl", {}, ...field(t.fields.client, names.get(one.client) ?? t.hidden), ...field(t.fields.due, dueOf(one, one.today)), ...field(t.fields.state, one.state), ...field(t.fields.priority, t.priority[one.priority] ?? one.priority)),
+    el("dl", {}, ...(names.has(one.client) ? field(t.fields.client, names.get(one.client)) : []), ...field(t.fields.due, dueOf(one, one.today)), ...field(t.fields.state, one.state), ...field(t.fields.priority, t.priority[one.priority] ?? one.priority)),
     el("a", { class: "ok-btn is-primary", href: one.url, rel: "noopener noreferrer" }, t.open), el("p", {}, t.openAbout)));
 }
 

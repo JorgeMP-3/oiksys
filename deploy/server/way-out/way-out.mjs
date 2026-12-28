@@ -15,8 +15,8 @@ const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 's
 const part = (text) => JSON.parse(Buffer.from(text, "base64url"));
 
 /** The routes that the manifest declares, as they are looked for: `{espacio}` is of the accepted address, and `{proyecto}` is taken out. */
-function routesOf(rutas, workspace) {
-  return rutas.map(({ metodo, ruta, accion }) => ({ method: metodo, action: accion, path: new RegExp("^" + ruta.split("/").map((piece) =>
+function routesOf(declared, workspace) {
+  return declared.map(({ metodo, ruta, accion }) => ({ method: metodo, action: accion, path: new RegExp("^" + ruta.split("/").map((piece) =>
     piece === "{espacio}" ? workspace : piece === "{proyecto}" ? "(?<project>[A-Za-z0-9_-]{1,64})" : piece === "*" ? "[A-Za-z0-9_-]{1,64}" : piece.replace(/[^\w-]/g, "\\$&")).join("/") + "$") }));
 }
 /** So many at a time; the rest wait in the order they came. */
