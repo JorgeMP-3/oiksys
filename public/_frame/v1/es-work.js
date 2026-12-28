@@ -17,7 +17,7 @@ export default catalogue({
     views: { mine: "Te toca", arrived: "Avisos" },
     groups: { first: "Lo primero", today: "Hoy", week: "Esta semana", later: "Más adelante", undated: "Sin fecha", shared: "Con otros clientes" },
     // Whose things are seen. Two with the same name are told apart by the end of their reference.
-    reading: "Leyendo el resto…", which: { all: "Todos los clientes", label: "Ver lo de un cliente", ref: (end) => ` · ref. ${end}`, unsure: agree(" · no se sabe cuál de ellos", " · no se sabe cuál de ellas") },
+    reading: "Leyendo el resto…", which: { one: "Lo de un cliente", unread: phrase`El cliente ${agree("elegido", "elegida")}`, all: "Todos los clientes", label: "Ver lo de un cliente", ref: (end) => ` · ref. ${end}`, unsure: agree(" · no se sabe cuál de ellos", " · no se sabe cuál de ellas") },
     sources: { tasks: "Tarea", pieces: "Pieza", reception: "Recepción", ads: "Anuncios", offers: "Ofertas", notifications: "Plane", agents: "Agente", clients: "Cliente", ready: "Piezas" },
     facts: { client: "Cliente", due: "Para", who: "Lleva", from: "Escribe", channel: "Canal", format: "Formato", author: "Autoría", since: "Espera desde", from_: "Desde", received: "Llegó", code: "En Plane" },
     nobody: "Nadie", urgent: "Urgente", team: "Del equipo", theTeam: "El equipo", untitled: "Revisa en Plane", late: (day) => `${day}, con retraso`, lateMark: "Con retraso", noClient: "Sin cliente",
@@ -73,7 +73,7 @@ export default catalogue({
     figures: "Anuncios, últimos 30 días.", synthetic: "Datos de ejemplo",
     figuresDown: "Anuncios no responde: la lista va sin cifras.", total: (currency) => (currency ? `Total en ${currency}` : "Total"), totalOf: (n, failed) => (n === 1 ? phrase`Anuncios de un cliente` : phrase`Anuncios de ${n} clientes`) + (failed ? `, ${failed === 1 ? "falta" : "faltan"} ${failed}` : ""),
     otherGroups: (names, n) => phrase`${n > 3 ? phrase`${n} clientes` : names} ${n > 1 ? "tienen" : "tiene"} también cifras en otra moneda, o contadas de otra forma, que no salen junto a su nombre. Están en ${n > 1 ? "sus fichas" : "su ficha"}.`,
-    totalApart: "No hay un total: las cifras no se cuentan igual en todos los clientes.", units: { leads: "leads", cpl: "por lead" }, noFigures: "Sin anuncios", figuresFailed: "Anuncios no responde", missing: { link: (clients) => `Sin tu cuenta de Plane no sale lo que te toca allí${clients ? ", y puede faltar algún cliente" : ""}.`, down: "Plane no responde: puede faltar algún cliente." },
+    totalApart: "No hay un total: las cifras no se cuentan igual en todos los clientes.", units: { leads: "leads", cpl: "por lead" }, noFigures: "Sin anuncios", figuresFailed: "Anuncios no responde", missing: { link: (clients) => (clients ? phrase`Sin tu cuenta de Plane no sale lo que te toca allí, y puede faltar algún cliente.` : "Sin tu cuenta de Plane no sale lo que te toca allí."), down: "Plane no responde: puede faltar algún cliente." },
     empty: ["Todavía no ves ningún cliente", `Aparecen aquí cuando alguien te da acceso. Si falta ${agree("alguno", "alguna")}, pídeselo a {who}.`], emptyNew: ["Todavía no hay clientes", "Para empezar, pulsa «Nuevo cliente»."],
     unseen: (n) => (n === 1 ? phrase`Hay un cliente y no ${agree("lo", "la")} ves` : phrase`Hay ${n} clientes y no ves ${agree("ninguno", "ninguna")}`), toPermissions: "Abrir Permisos",
     // `own`: they may give it to themselves. `apart`: what Plane says of them is not known, and with it they could see them too.

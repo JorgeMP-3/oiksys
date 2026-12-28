@@ -19,8 +19,8 @@ export function createHome({ sources, send, address, timeZone, calm = () => fals
   let state = { ...place(), sources: Object.fromEntries(Object.keys(sources).map((id) => [id, { kind: "loading", rows: [] }])), together: false,
     busy: new Set(), problems: new Map(), done: null, gone: null, focus: null, read: null,
     // `only`: the client whose things are seen in «Te toca», by its key in `clientsIn`. `came`: it changes when the list has changed by itself.
-    // `clients`: the ones of this person, once the page has read them.
-    only: "", came: 0, clients: [] };
+    // `clients`: the ones of this person, or null while the page does not know them.
+    came: 0, clients: null };
   let whole_ = listsOf([], { now: now(), timeZone }), lists = whole_;
   const ofOne = (all) => (state.only ? { ...all, mine: onlyOf(all.mine, state.only, state.clients) } : all);
   /** Whether a source has not answered yet: the list is not whole. */
@@ -33,12 +33,15 @@ export function createHome({ sources, send, address, timeZone, calm = () => fals
     const { only, clients } = state;
     state = { ...state, ...change };
     if (change.sources) whole_ = listsOf(rows(), { now: now(), timeZone });
-    // With nothing left of that client, everything is seen again: an empty list would say that there is nothing to do.
-    if (state.only && !waits() && !held().length && !flat(ofOne(whole_), "mine").length) state = { ...state, only: "", came: state.came + 1 };
+    // With nothing left of that client, everything is seen again: an empty list would say that there is nothing to do. What
+    // could not be read may be of that one: the list stays of it, says what is missing, and has its things when they are back.
+    if (state.only && !waits() && !held().length && !lacks().missing.length && !flat(ofOne(whole_), "mine").length) state = { ...state, only: kept(""), came: state.came + 1 };
     if (change.sources || state.only !== only || state.clients !== clients) lists = ofOne(whole_);
     inFront();
     for (const tell of listeners) tell();
   };
+  /** The client goes in the address of this same place, so that whoever goes to its page and comes back finds the list as it was. */
+  const kept = (only) => { const query = addressOf(address.search(), { view: state.view, open: state.open, only }); if (query !== address.search()) address.replace(query); return only; };
   const with_ = (map, key, value) => { const copy = new Map(map); value == null ? copy.delete(key) : copy.set(key, value); return copy; };
   const rows = () => Object.values(state.sources).flatMap((source) => source.rows);
   // What each source has answered, also while its rows are held.
@@ -234,11 +237,16 @@ export function createHome({ sources, send, address, timeZone, calm = () => fals
     /** The two lists, with what is of one client when somebody has asked for it, or `whole`. */
     lists: (whole = false) => (whole ? whole_ : lists),
     /** What is of one client in «Te toca», or of all of them. Whoever asks for it sees what came late too. */
-    choose: (only) => set({ only, ...letIn() }),
-    know: (clients) => set({ clients }),
+    choose: (only) => set({ only: kept(only), ...letIn() }),
+    know: (clients) => set({ clients, ...(state.only ? { came: state.came + 1 } : {}) }),
     subscribe(tell) { listeners.add(tell); return () => listeners.delete(tell); },
     /** The address changed under the page (Back, Forward). */
-    moved: () => { set({ ...place(), ...letIn(), done: null, gone: null }); stillThere(); },
+    moved: () => {
+      const to = place();
+      // One that is only a name is not in the address: it stays chosen.
+      set({ ...to, only: to.only || (addressOf("", { only: state.only }) ? "" : state.only), ...letIn(), done: null, gone: null });
+      stillThere();
+    },
     dismiss: () => set({ done: null, gone: null }),
     /** How many things are left in this view. Null when there may be more that is not here. */
     left: () => (state.only || lacks().again.length || (state.view === "mine" && told().some(isShort)) ? null : flat(lists, state.view).length),
@@ -252,7 +260,7 @@ export function createHome({ sources, send, address, timeZone, calm = () => fals
     urgent: () => (state.view === "mine" ? Math.min(pressing().filter((row) => row.urgency !== "late").length, waiting()) : 0),
     show: () => { const seen = new Set(flat(lists, state.view).map((row) => row.key)), first = flat(withHeld(), state.view).find((row) => !seen.has(row.key)); set({ ...letIn(), ...(first ? { focus: { key: first.key, at: Date.now() } } : {}) }); },
     /** Puts the focus on the first row of «Te toca» that is one of these, also when it is one that came late. */
-    point: (is) => { const first = state.view === "mine" && !state.open && flat(listsOf([...rows(), ...held()], { now: now(), timeZone }), "mine").find(is); if (first) set({ only: "", ...letIn(), focus: { key: first.key, at: Date.now() } }); },
+    point: (is) => { const first = state.view === "mine" && !state.open && flat(listsOf([...rows(), ...held()], { now: now(), timeZone }), "mine").find(is); if (first) set({ only: kept(""), ...letIn(), focus: { key: first.key, at: Date.now() } }); },
     /** The network is back: what could not be read is asked for again. */
     back: track(() => Promise.all(Object.keys(state.sources).filter((id) => state.sources[id].kind === "down").map((id) => load(id)))),
     /** Everything in the lists, for the search box. */

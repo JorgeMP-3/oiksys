@@ -243,8 +243,12 @@ After it, «Hoy», «Esta semana», «Más adelante» and «Sin fecha». A row t
 **The list can be only of one client**, once every source has answered, when it has more than six things of two clients or more.
 What is also of other clients goes apart, «Con otros clientes». The number of «Te toca» is then of what is seen. A client is its
 identifier: two with the same name are two, and each says the end of its reference («ref. 2081»), here, in the list of Clientes and
-on its page. What a source sends with only that name is of neither, and says that nobody knows of which. With nothing left of that client,
-the whole list comes back. While a source has not answered, the same place says «Leyendo el resto…».
+on its page. What a source sends with only that name is of neither, and says that nobody knows of which. For that Inicio reads
+[their clients](oiksys-bff-my-clients-v1.md), whoever they are; while it does not have them, what comes with only a name is not given to a client with that name.
+The client is in the address, `?cliente=cl_…`: Back, from its page too, a refresh and a copied link lead to the same list. One that is known only by
+its name is chosen all the same and is not in the address. With nothing left of that client the whole list comes back, but not while
+something could not be read: the list stays of that client, without rows if it has none, and says what is missing. While a source has not answered, the same
+place says «Leyendo el resto…».
 
 **On a phone a row is its title and one line**, and the whole row opens. Only what is done there, «Visto», has a button.
 

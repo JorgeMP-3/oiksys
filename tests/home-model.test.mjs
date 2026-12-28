@@ -106,6 +106,8 @@ test("two clients with the same name come apart, with what tells them apart, and
   assert.deepEqual(onlyOf([{ id: "today", rows: [of("a", SOL), of("c", { id: null, name: "Hotel Sol" })] }], CL(1), [SOL, OTHER])[0].rows.map(({ key }) => key), ["a"]);
   // With one client of that name, a source that knows only the name is of that one.
   assert.deepEqual(clientsIn([{ id: "today", rows: [of("a", SOL), of("c", { id: null, name: "Hotel Sol" })] }]).map(({ name, ref, n }) => [name, ref, n]), [["Hotel Sol", "", 2]]);
+  // Without the list of their clients nobody knows whether another one has that name.
+  assert.deepEqual(clientsIn([{ id: "today", rows: [of("a", SOL), of("c", { id: null, name: "Hotel Sol" }), of("d", { id: null, name: "Mar" })] }], null).map(({ name, n, unsure }) => [name, n, unsure]), [["Hotel Sol", 1, false], ["Hotel Sol", 1, true], ["Mar", 1, false]]);
 });
 
 test("what is also of other clients is said apart, and before the rest when it cannot wait", () => {
@@ -151,10 +153,13 @@ test("a signal leads to its own list in Resumen, which opens with the permission
   for (const id of ["ready", "alerts", "offer_alerts"]) assert.ok(summary.includes(`id="ok-b-${id}"`), id);
 });
 
-test("the address says the view and the open row, and keeps what it does not know", () => {
-  assert.deepEqual(placeOf(addressOf("?otra=1", { view: "arrived", open: "tasks:t1" })), { view: "arrived", open: "tasks:t1" });
+test("the address says the view, the open row and the client, and keeps what it does not know", () => {
+  assert.deepEqual(placeOf(addressOf("?otra=1", { view: "arrived", open: "tasks:t1", only: "cl_1" })), { view: "arrived", open: "tasks:t1", only: "cl_1" });
+  assert.equal(addressOf("?cliente=cl_1", { view: "mine", open: "tasks:t1" }), "?cliente=cl_1&abre=tasks%3At1", "a row that opens takes the client with it");
+  assert.equal(addressOf("?cliente=cl_1", { view: "mine", only: "" }), "");
+  assert.equal(addressOf("", { view: "mine", only: "Hotel Sol" }), "", "no name goes in the address");
   assert.equal(addressOf("?otra=1&abre=x&ver=llegado", { view: "mine" }), "?otra=1");
-  assert.deepEqual(placeOf("?ver=tarde"), { view: "mine", open: null });
+  assert.deepEqual(placeOf("?ver=tarde&cliente=Hotel"), { view: "mine", open: null, only: "" });
 });
 
 test("the example agency answers rows that can be drawn, and the workshop has none of its applications", () => {

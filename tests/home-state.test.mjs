@@ -331,6 +331,45 @@ test("the list can be only of one client, also what came late, and it is whole a
   assert.deepEqual([keys().length, home.state().only], [3, ""], "an empty list would say that there is nothing to do");
 });
 
+test("the client that was chosen is in the address, so that its page and Back lead to the same list", async () => {
+  const one = { id: "cl_1", name: "Uno" }, other = { id: "cl_2", name: "Dos" }, by = (...rows) => ({ pieces: async () => rows.map(([id, client]) => task(id, null, { client })), agents: async () => [] });
+  const { home, rows, query } = await setup({ sources: by(["a", one], ["b", other], ["c", { id: null, name: "Tres" }]) });
+  home.choose("cl_1");
+  assert.equal(query(), "?cliente=cl_1");
+  home.go({ open: "first:a" });
+  assert.equal(query(), "?cliente=cl_1&abre=first%3Aa");
+  home.go({ open: null });
+  // Its page is another page: whoever comes back opens this one from the start.
+  const back = await setup({ search: query(), sources: by(["a", one], ["b", other]) });
+  assert.deepEqual([back.home.state().only, back.rows()], ["cl_1", ["a"]]);
+  home.choose("");
+  assert.deepEqual([query(), rows().length], ["", 3]);
+  // No name goes in the address. It stays chosen all the same when a row is closed with Back.
+  home.choose("Tres");
+  home.moved();
+  assert.deepEqual([query(), home.state().only, rows()], ["", "Tres", ["c"]]);
+  // One that has nothing here leaves the address too, and what is not a reference is not looked at.
+  const none = await setup({ search: "?cliente=cl_9&ver=llegado", sources: by(["a", one]) });
+  assert.deepEqual([none.home.state().only, none.query(), none.rows()], ["", "?ver=llegado", ["a"]]);
+  assert.equal((await setup({ search: "?cliente=Uno", sources: by(["a", one]) })).home.state().only, "");
+});
+
+test("the client stays chosen while its things cannot be read, and has them when they are back", async () => {
+  const one = { id: "cl_1", name: "Uno" }, other = { id: "cl_2", name: "Dos" };
+  let down = false, mine = [task("a", null, { client: one })];
+  const { home, rows, query } = await setup({ sources: { pieces: async () => { if (down) throw Object.assign(new Error("down"), { status: 503 }); return mine; }, agents: async () => [task("b", null, { client: other })] } });
+  home.choose("cl_1");
+  down = true;
+  await home.fresh(true);
+  assert.deepEqual([home.state().only, rows(), home.lacks().missing, query(), home.left()], ["cl_1", [], ["pieces"], "?cliente=cl_1", null], "nothing of it, and nobody else's in its place");
+  down = false;
+  await home.fresh();
+  assert.deepEqual([home.state().only, rows()], ["cl_1", ["a"]]);
+  mine = [];
+  await home.fresh();
+  assert.deepEqual([home.state().only, rows(), query()], ["", ["b"], ""], "everything was read, and there is nothing of it");
+});
+
 test("what waits behind the line is late one by one: a row on screen that changes its group is not among them", async () => {
   const link = (href) => (href ? "https://plane.example" + href : null), at = "2026-12-20T08:00:00Z";
   const plan = (...items) => taskRows({ schema_version: "nexo-plan.v1", state: "available", sources: {}, more: false, day: "2026-12-25", timezone: "Europe/Madrid", items }, { link });
