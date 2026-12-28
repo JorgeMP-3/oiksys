@@ -330,13 +330,13 @@ export const end = (page, id) => page.evaluate(async id => {
 }, id);
 
 // The owner invites somebody and they open their account, each in a browser of their own.
-export async function invite(browser, owner, name, email) {
+export async function invite(browser, owner, name, email, role = "member") {
   const page = await owner.context().newPage(), form = page.locator(".adm-inv-form");
   page.setDefaultTimeout(60000);
   await page.goto(portal + "/equipo/#altas");
   await form.locator('[name="nombre"]').fill(name);
   await form.locator('[name="correo"]').fill(email);
-  await form.locator("select").selectOption("member");
+  await form.locator("select").selectOption(role);
   await form.locator("button").click();
   await page.locator(".adm-inv-list li").filter({ hasText: email }).waitFor();
   await page.close();
