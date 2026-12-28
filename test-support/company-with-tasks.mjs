@@ -19,10 +19,10 @@ const APP = "plane-tasks", MINE = /^\/(?:api\/)?tareas(?:\/|$)/, KEY = /^\/(?:ap
 const { salida } = JSON.parse(readFileSync(new URL("../deploy/plane-tasks/oiksys-modulo.json", import.meta.url), "utf8")).servidor;
 export const [ownerThere, memberThere] = [uuid(2, 1), uuid(2, 2)], [bookshop, cafe] = [uuid(3, 1), uuid(3, 2)];
 
-/** Prepares the installation and gives what starts a company in it, as justInstalled(). */
-export const companyWithTasks = async (t, options = {}) => withTasks(t, await justInstalled(t, { ...options, applications: [APP], outside: { [APP]: "https://plane.example.test/demo" } }));
+/** Prepares the installation and gives what starts a company in it, as justInstalled(). `beside`: another application of `deploy/`, that is installed and has its credential but does not run. */
+export const companyWithTasks = async (t, { beside, ...options } = {}) => withTasks(t, await justInstalled(t, { ...options, applications: [APP, ...(beside ? [beside] : [])], outside: { [APP]: "https://plane.example.test/demo" } }), beside);
 
-async function withTasks(t, start) {
+async function withTasks(t, start, beside) {
   const { createIdentitySigner, IDENTITY_ISSUER } = await import("../src/identity/jwt.mjs"), { parseServices, tokenHash } = await import("../src/permissions.mjs"), { PUBLIC_ORIGIN } = await import("../src/oauth-client.mjs"), { applicationOf } = await import("../src/modules.mjs");
   /** `projects`, `people`: the ones of the invented Plane. `now`: the clock of the application and of the way out. */
   return async ({ projects = {}, people = [], ...more } = {}) => {
@@ -55,10 +55,11 @@ async function withTasks(t, start) {
       res.writeHead(answer.status, { ...headers, "cache-control": "private, no-store" }).end(Buffer.from(await answer.arrayBuffer()));
       return true;
     }
-    const services = parseServices(JSON.stringify({ [APP]: { token_sha256: tokenHash(token), apps: [APP] } }));
+    const other = randomBytes(40).toString("hex"), service = (name, secret) => ({ [name]: { token_sha256: tokenHash(secret), apps: [name] } });
+    const services = parseServices(JSON.stringify({ ...service(APP, token), ...(beside ? service(beside, other) : {}) }));
     // Both come through the gateway of the application, and the portal looks for the peer by the application.
     const company = await start({ ...more, serve, config: { identity: { signer, isInternalRequest: async (req, purpose) => purpose === applicationOf(purpose) }, permissions: { services } } });
-    return { ...company, plane, keep, received, signer, authorization: "Bearer " + token, keys: () => readdirSync(folder), round: () => way?.round(),
+    return { ...company, plane, keep, received, signer, authorization: "Bearer " + token, besides: "Bearer " + other, keys: () => readdirSync(folder), round: () => way?.round(),
       close: async () => { await company.close(); for (const { server } of [app, out]) { server.closeAllConnections(); await new Promise((resolve) => server.close(resolve)); } rmSync(folder, { recursive: true, force: true }); } };
   };
 }

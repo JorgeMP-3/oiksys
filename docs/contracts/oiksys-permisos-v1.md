@@ -241,7 +241,8 @@ GET /internal/permisos/v1/clientes?persona=<user_id>&app=<app>&accion=<action>
   `version` of the panel.
 - Somebody unknown, removed or a guest gets 200 with none.
 - **With `con=proyectos`** there is also `proyectos`, `{"cl_…": "<uuid>"}`: the project of Plane that each client of `clientes` has
-  now. One without a project is not there. Neither are the projects that it had before. Any other value of `con` is 400.
+  now. One without a project is not there. Neither are the projects that it had before. **Only an installed application that
+  [goes out](oiksys-way-out-v1.md) may ask for it, and for itself:** any other gets 403 `app_forbidden`. Any other value of `con` is 400.
 
 The three answers, and that of an agent, carry a strong `ETag`, `"<hash of the body>"`, and are 304 with the same
 `If-None-Match`. Whatever is between the portal and the service leaves it as it is: with a weak one (`W/"…"`) the connector

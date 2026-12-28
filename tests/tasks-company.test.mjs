@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { after, test } from "node:test";
 import { bookshop, cafe, companyWithTasks, firstTasks, ownerThere, memberThere, someTasks } from "../test-support/company-with-tasks.mjs";
 
-const start = await companyWithTasks({ after }), APP = "plane-tasks", KEY = "clave:plane-tasks";
+const BESIDE = "appointments", start = await companyWithTasks({ after }, { beside: BESIDE }), APP = "plane-tasks", KEY = "clave:plane-tasks";
 const people = [{ id: ownerThere, name: "Lucía", email: "lucia@example.test", key: "plane_api_lucia" }, { id: memberThere, name: "Mateo", email: "mateo@example.test", key: "plane_api_marked" }];
 const grant = (user_id, clients, action = "leer") => ({ kind: "persona", user_id, app: APP, action, clients });
 
@@ -62,12 +62,17 @@ test("each pass is good at its own addresses and at no other, and whoever has no
 });
 
 test("the portal says the project of each client and until when a key is good, and only to an application that goes out", { timeout: 60_000 }, async (t) => {
-  const { owner, member, company } = await opened(t), [a, b] = await firstTasks(owner.api, (first) => [grant(owner.id, "*"), grant(member.id, [first])]);
+  const { owner, member, company, set } = await opened(t), [a, b] = await firstTasks(owner.api, (first) => [grant(owner.id, "*"), grant(member.id, [first])]);
   const ask = (query, authorization = company.authorization) => member.internal("/internal/permisos/v1/clientes?" + new URLSearchParams({ app: APP, accion: "leer", ...query }), { authorization });
   assert.deepEqual((await ask({ persona: owner.id, con: "proyectos" })).body.proyectos, { [a]: bookshop, [b]: cafe });
   assert.deepEqual((await ask({ persona: member.id, con: "proyectos" })).body.proyectos, { [a]: bookshop });
   assert.deepEqual((await ask({ persona: member.id, con: "proyectos", accion: "terminar" })).body.proyectos, {});
   assert.equal("proyectos" in (await ask({ persona: member.id })).body, false);
+  // Citas is installed too, and does not go out: what it may ask is what it always could, and not where the clients are outside.
+  await set([{ ...grant(member.id, [a]), app: BESIDE }]);
+  const asBeside = (more) => ask({ persona: member.id, app: BESIDE, ...more }, company.besides), plain = await asBeside();
+  assert.deepEqual([plain.status, plain.body.clientes, "proyectos" in plain.body], [200, [a], false]);
+  for (const more of [{ con: "proyectos" }, { con: "proyectos", app: APP }]) { const { status, body } = await asBeside(more); assert.deepEqual([status, body], [403, { error: { code: "app_forbidden" } }]); }
   const one = async () => (await member.internal("/internal/permisos/v1/personas/" + member.id, { authorization: company.authorization })).body;
   const before = await one();
   assert.match(before.agents_generation, /^[0-9a-f-]{36}$/);
@@ -107,7 +112,7 @@ test("the portal signs the pass of the key only for an application that goes out
   writeFileSync(file, generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey.export({ type: "pkcs8", format: "pem" }), { mode: 0o600 });
   const env = { OIKSYS_IDENTITY_KEY_FILE: file, OIKSYS_IDENTITY_KID: "installation", OIKSYS_IDENTITY_PEERS: JSON.stringify({ proxy: ["10.0.0.1"], [APP]: ["10.0.0.2"] }) };
   const { signer, isInternalRequest } = await loadIdentityConfig(env, () => {});
-  assert.deepEqual([...signer.modules].sort(), [KEY, APP]);
+  assert.deepEqual([...signer.modules].sort(), [BESIDE, KEY, APP], "Citas has no pass of the key");
   assert.ok(signer.allowsMember(KEY, "team") && !signer.allowsMember(KEY, "client"));
   const from = (ip) => ({ socket: { remoteAddress: ip }, headers: {} });
   assert.deepEqual([await isInternalRequest(from("10.0.0.2"), APP), await isInternalRequest(from("10.0.0.3"), APP), await isInternalRequest(from("10.0.0.2"), KEY)], [true, false, false]);
