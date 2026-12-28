@@ -6,7 +6,7 @@ import { LOGIN, PLANE } from "./installation.js?v=asset-cache-1411";
 import { clientText, invited, phrase } from "./words.js?v=asset-cache-1411";
 export const ROLES_URL = "/api/admin/roles", IDENTITIES_URL = "/api/admin/identities", MATRIX_URL = "/roles.json";
 export const CLIENTS_URL = "/api/admin/clients", CONFIG_URL = "/api/admin/config", AUDIT_URL = "/api/admin/audit", ACCESS_URL = "/api/admin/access";
-export const PERMISSIONS_URL = "/api/admin/permisos";
+export const PERMISSIONS_URL = "/api/admin/permisos", AGENTS_URL = "/api/admin/agents";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const uuid = value => typeof value === "string" && UUID.test(value);
 
@@ -20,6 +20,7 @@ export const TABS = [
   { id: "jev", label: "Análisis de anuncios", selector: "[data-jev]" },
   { id: "acceso", label: "Roles y secciones", selector: "[data-access]" },
   { id: "permisos", label: "Permisos", selector: "[data-permisos]" },
+  { id: "agentes", label: ES.agents.tab, selector: "[data-agents]" },
   { id: "registro", label: "Registro", selector: "[data-audit]" },
 ];
 export function pickTab(hash, present) {
@@ -40,6 +41,27 @@ export function parseRoles(body) {
     name: typeof u.display_name === "string" && u.display_name && !u.display_name.includes("@") ? u.display_name : "Sin nombre",
     role: typeof u.role === "string" ? u.role : null, owner: u.is_owner === true, guest: u.is_guest === true,
     proposed: typeof u.proposal?.proposed_role === "string" ? u.proposal.proposed_role : null }));
+}
+
+// The agents of everybody (oiksys.admin-agents.v1). An answer that is not understood is an error, never «there are none».
+export function parseAgents(body) {
+  if (body?.schema_version !== "oiksys.admin-agents.v1" || !Array.isArray(body.agents)) throw new Error("schema");
+  const t = ES.agents, date = seconds => Number.isSafeInteger(seconds) ? new Date(seconds * 1000) : null;
+  return body.agents.map(one => {
+    if (!uuid(one?.id) || typeof one.program !== "string" || typeof one.connected !== "boolean" || !uuid(one.person?.id) || !one.areas) throw new Error("schema");
+    return { id: one.id, program: one.program, connected: one.connected, personId: one.person.id, person: one.person.display_name || t.noName,
+      origin: one.verified === true ? t.backed(one.goes_to) : one.goes_to ? t.elsewhere(one.goes_to) : t.onDevice,
+      since: date(one.created_at), last: date(one.last_used_at), ended: date(one.ended_at), may: agentMay(one), why: t.why[one.ended_by] ?? "" };
+  });
+}
+// What its person allowed. The part of the portal itself has no name of its own when there is nothing else beside it.
+export function agentMay({ areas, allow_delete }) {
+  const t = ES.agents.may, names = ES.agents.areas(BRAND), list = new Intl.ListFormat("es");
+  const at = level => Object.keys(names).filter(area => areas[area] === level), read = at("read"), write = at("write");
+  if (!read.length && !write.length) return t.nothing;
+  const alone = [...read, ...write].join() === "mcp";
+  const said = alone ? [write.length ? t.write : t.read] : [read.length && t.readIn(list.format(read.map(area => names[area]))), write.length && t.writeIn(list.format(write.map(area => names[area])))];
+  return [...said, write.length && allow_delete === true && t.erase].filter(Boolean).join(" · ");
 }
 
 // GET /api/admin/identities gives a row per link; here one per person is enough: their state and whether they have

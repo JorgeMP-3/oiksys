@@ -9,35 +9,12 @@ import test from "node:test";
 import { loadAgentsConfig } from "../src/config.mjs";
 import { migrate } from "../src/db.mjs";
 import { createBffServer } from "../src/server.mjs";
+import { AGENTS, connector } from "../test-support/connected-agents.mjs";
 import { testDb } from "../test-support/pg.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
 
-const ISSUER = "https://id.test/", ORIGIN = "https://oiksys.example", TOKEN = "t".repeat(40), ADDRESS = "https://oiksys.example/mcp";
+const ISSUER = "https://id.test/", ORIGIN = "https://oiksys.example", { token: TOKEN, address: ADDRESS } = AGENTS;
 const AREAS = { plane: "none", anuncios: "none", crm: "none", tableros: "none", mcp: "read" };
-
-/** The connector of the contract, in memory. `fails` decides what happens to each request: "down" or "lost" (done, and nobody hears it). */
-function connector() {
-  const state = { connections: [], fails: () => null, asked: [] };
-  const answer = (status, body) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
-  state.fetch = async (url, { method, headers, body, redirect }) => {
-    const { origin, pathname } = new URL(url), path = pathname.replace("/internal/connections/v1/", "");
-    assert.equal(origin, "http://connector:8000");
-    assert.equal(headers.authorization, "Bearer " + TOKEN);
-    assert.equal(redirect, "manual");
-    state.asked.push(method + " " + path);
-    const failure = state.fails(method, path);
-    if (failure === "down") throw new TypeError("fetch failed");
-    if (failure && failure !== "lost") return failure;
-    const list = connections => answer(200, { schema_version: "oiksys.agent-connections.v1", connections });
-    if (method === "GET") return list(path === "all" ? state.connections : state.connections.filter(one => "people/" + one.person_id === path));
-    const { person_id, by } = JSON.parse(body), one = state.connections.find(found => path === found.id + "/end" && found.person_id === person_id);
-    if (!one) return answer(404, { error: { code: "not_found" } });
-    if (one.ended_at === null) Object.assign(one, { ended_at: 1_800_000_500, ended_by: by });
-    if (failure === "lost") throw new TypeError("terminated");
-    return answer(200, { schema_version: "oiksys.agent-connections.v1", connection: one });
-  };
-  return state;
-}
 
 async function company(t, { on = true } = {}) {
   const db = await testDb(t), wire = connector(), people = {};
@@ -52,7 +29,7 @@ async function company(t, { on = true } = {}) {
   }
   const config = { key: randomBytes(32), secret: "s".repeat(40), ownerIds: [people.owner], matrix, workspace: "demo", dist: await tempDir(t, "agents-"),
     membershipMode: "1", clientsPanel: "1", oidc: { signIn: false, client: { issuer: ISSUER } },
-    agents: on ? { origin: "http://connector:8000", token: TOKEN, address: ADDRESS } : null };
+    agents: on ? AGENTS : null };
   const server = createBffServer(config, { db, fetchImpl: wire.fetch });
   server.listen(0, "127.0.0.1"); await once(server, "listening");
   t.after(() => { server.closeAllConnections(); return new Promise(done => server.close(done)); });
@@ -64,13 +41,7 @@ async function company(t, { on = true } = {}) {
       ...(method === "GET" ? {} : { origin: ORIGIN, "x-csrf-token": own.csrf }), ...headers } });
     return { status: response.status, body: await response.json() };
   };
-  const connect = async (who, own = {}) => {
-    const [{ agents_generation }] = await db.query("SELECT agents_generation FROM oiksys_users WHERE id=$1", [people[who]]);
-    const one = { id: randomUUID(), person_id: people[who], agents_generation, program: "Claude Code", verified: false, goes_to: null, areas: { ...AREAS },
-      allow_delete: false, created_at: 1_800_000_000, last_used_at: 1_800_000_100, ended_at: null, ended_by: null, ...own };
-    wire.connections.push(one);
-    return one;
-  };
+  const connect = (who, own) => wire.connect(db, people[who], own);
   const record = async () => (await ask("owner", "/api/admin/audit")).body.entries.filter(entry => entry.kind === "agente")
     .map(entry => [entry.action, entry.actor.display_name, entry.program, entry.target.display_name]);
   return { db, wire, people, ask, connect, record, base };
@@ -98,7 +69,7 @@ test("whoever administers sees everybody's, with whose each one is, and ends any
   const one = await connect("marta"), two = await connect("luis", { program: "Codex" });
   const { body } = await ask("owner", "/api/admin/agents");
   assert.equal(body.schema_version, "oiksys.admin-agents.v1");
-  assert.deepEqual(body.agents.map(agent => [agent.id, agent.person]), [[one.id, { id: people.marta, display_name: "Marta", active: true }], [two.id, { id: people.luis, display_name: "Luis", active: true }]]);
+  assert.deepEqual(body.agents.map(agent => [agent.id, agent.person]), [[two.id, { id: people.luis, display_name: "Luis", active: true }], [one.id, { id: people.marta, display_name: "Marta", active: true }]]);
   assert.equal((await ask("marta", "/api/admin/agents")).status, 403);
   assert.equal((await ask("marta", "/api/admin/agents/" + two.id, { method: "DELETE" })).status, 403);
   assert.equal(two.ended_at, null);
