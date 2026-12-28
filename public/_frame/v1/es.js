@@ -671,7 +671,7 @@ export default catalogue({
   profile: {
     pageTitle: "Mi perfil · {marca}",
     title: "Mi perfil",
-    lede: "Cómo quieres ver {marca}.",
+    lede: "Tu agente, tu rol y cómo ves {marca}.",
     look: "Aspecto",
     lookHint: "Se guarda en este navegador y se aplica al momento.",
     // Only for who signs in with an account of {marca} (session.login_propio), at the installation's own sign-in.
@@ -821,7 +821,7 @@ export default catalogue({
     title: "Mi agente",
     // The agents of the person (agents.js): connect one, see the ones they have and disconnect them.
     door: {
-      text: "Un agente es tu programa de inteligencia artificial. Entra en {marca} con tu cuenta y puede lo mismo que tú, nada más.",
+      text: "Un agente es tu programa de inteligencia artificial. Entra en {marca} con tu cuenta y nunca puede más que tú.",
       loading: "Cargando tus agentes…",
       down: "Los agentes no responden ahora. No podemos saber cuáles tienes conectados.",
       none: "No tienes ningún agente conectado.",
@@ -831,7 +831,7 @@ export default catalogue({
       paste: (program) => `Abre esta página en el ordenador donde usas ${program}. Copia esta línea, pégala en el terminal (en Windows, PowerShell) y pulsa Intro:`,
       steps: [
         "Se abre el navegador. Entra con tu cuenta si te lo pide y pulsa «Conectar». Te avisa de que nadie ha comprobado el programa: es normal si acabas de pegar la línea.",
-        "Vuelve aquí: tu agente sale en la lista. Para probarlo, pregúntale «¿Quién soy en {company}?».",
+        "El programa te dice en inglés que ya está. Cierra esa pestaña y vuelve aquí: tu agente sale en la lista. Para probarlo, pregúntale «¿Quién soy en {company}?».",
       ],
       check: "Ver si ya está conectado",
       arrived: (program) => `${program} ya está conectado.`,

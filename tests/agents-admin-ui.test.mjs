@@ -57,7 +57,7 @@ for (const { name, launch, context, wide } of browsers()) {
       const row = section.getByRole("row", { name: /Codex/ }), said = (await row.innerText()).replace(/\s+/g, " ");
       for (const part of ["Codex Nombre sin comprobar", "Mateo Lino", "Todavía no ha entrado", "Solo leer"]) assert.ok(said.includes(part), said);
       assert.match(await section.getByRole("row", { name: /Claude Code/ }).innerText(), /Lucía Roble \(tú\)/);
-      assert.match(await section.innerText(), /puede volver a conectarlo\. Para impedirlo, elige en Permisos a la persona y pon «No» en «Leer» de Agentes \(MCP\)\./);
+      assert.match(await section.innerText(), /puede volver a conectarlo\. Para impedirlo, elige en Permisos a la persona y pon «No» en «Leer» de Agentes\./);
       assert.doesNotMatch(said, /Acción/);
       await look("two");
 
@@ -111,7 +111,7 @@ for (const { name, launch, context, wide } of browsers()) {
       await wire.connect(db, ANA, { program: "Un programa con un nombre tan largo que no cabe en una línea del teléfono de nadie", verified: true, goes_to: host, areas: all, allow_delete: true });
       await go();
       assert.equal(await status.innerText(), "15 agentes conectados, de 2 personas.");
-      assert.match((await section.getByRole("row", { name: /tan largo/ }).innerText()).replace(/\s+/g, " "), new RegExp(`Comprobado\\. Está en ${host}.*Leer Plane y CRM · Leer y cambiar Anuncios y OikSys · Borrar`));
+      assert.match((await section.getByRole("row", { name: /tan largo/ }).innerText()).replace(/\s+/g, " "), new RegExp(`Comprobado\\. Está en ${host}.*Leer Plane y CRM · Leer y cambiar Anuncios · Borrar`));
       assert.equal(await section.getByRole("button", { name: /^Desconectar/ }).count(), 15);
       assert.equal(await section.evaluate((node) => node.scrollWidth <= node.clientWidth + 1), true, wide ? "on a computer" : "on a phone");
     });

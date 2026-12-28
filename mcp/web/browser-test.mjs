@@ -71,8 +71,9 @@ test('connection form preserves permission levels and sends CSRF protection', { 
   assert.match(text, /Nadie ha comprobado este programa\..*reconoces esa dirección\./);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'a long address widens the page');
   assert.equal(await page.evaluate(() => location.hash), '');
-  for (const label of ['Plane', 'Anuncios', 'CRM', 'Tableros', 'MCP']) assert.equal(await page.getByLabel(label, { exact: true }).count(), 1);
+  for (const label of ['Plane', 'Anuncios', 'CRM', 'Tableros', 'Agentes']) assert.equal(await page.getByLabel(label, { exact: true }).count(), 1);
   assert.equal(await page.getByRole('combobox').count(), 5);
+  assert.match(text, /Los permisos de tu panel siguen aplicándose a cada acción\./);
   await page.getByLabel('Plane', { exact: true }).selectOption('read');
   await page.getByRole('button', { name: 'Conectar' }).click();
   await page.getByText('Solicitud recibida').waitFor();
@@ -84,7 +85,7 @@ test('connection form preserves permission levels and sends CSRF protection', { 
   asking = { client_name: 'Claude Code', client_host: 'localhost', verified: false, redirect_host: 'localhost', areas: ['mcp'] };
   text = await open();
   assert.match(text, /Podrá leer lo mismo que puedes ver tú\. No podrá cambiar ni borrar nada\./);
-  assert.doesNotMatch(text, /Plane|Anuncios|CRM|Tableros|MCP|borrar, cuando/);
+  assert.doesNotMatch(text, /Plane|Anuncios|CRM|Tableros|MCP|Agentes|panel|borrar, cuando/);
   assert.equal(await page.getByRole('combobox').count() + await page.getByRole('checkbox').count(), 0);
   await page.getByRole('button', { name: 'Conectar' }).click();
   await page.getByText('Solicitud recibida').waitFor();

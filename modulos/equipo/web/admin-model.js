@@ -54,14 +54,14 @@ export function parseAgents(body) {
       since: date(one.created_at), last: date(one.last_used_at), ended: date(one.ended_at), may: agentMay(one), why: t.why[one.ended_by] ?? "" };
   });
 }
-// What its person allowed. The part of the portal itself has no name of its own when there is nothing else beside it.
+// What its person allowed. Nothing goes beyond `mcp`, which the connector asks for on every call.
 export function agentMay({ areas, allow_delete }) {
-  const t = ES.agents.may, names = ES.agents.areas(BRAND), list = new Intl.ListFormat("es");
-  const at = level => Object.keys(names).filter(area => areas[area] === level), read = at("read"), write = at("write");
-  if (!read.length && !write.length) return t.nothing;
-  const alone = [...read, ...write].join() === "mcp";
-  const said = alone ? [write.length ? t.write : t.read] : [read.length && t.readIn(list.format(read.map(area => names[area]))), write.length && t.writeIn(list.format(write.map(area => names[area])))];
-  return [...said, write.length && allow_delete === true && t.erase].filter(Boolean).join(" · ");
+  const t = ES.agents.may, names = ES.agents.apps, rank = area => ["none", "read", "write"].indexOf(areas[area] ?? "none"), top = rank("mcp");
+  if (top < 1) return t.nothing;
+  const at = level => Object.keys(names).filter(area => Math.min(rank(area), top) === level).map(area => names[area]), read = at(1), write = at(2);
+  const list = new Intl.ListFormat("es"), alone = !read.length && !write.length;
+  return [alone ? (top === 2 ? t.write : t.read) : read.length && t.readIn(list.format(read)), write.length && t.writeIn(list.format(write)),
+    (alone ? top === 2 : write.length) && allow_delete === true && t.erase].filter(Boolean).join(" · ");
 }
 
 // GET /api/admin/identities gives a row per link; here one per person is enough: their state and whether they have

@@ -99,7 +99,7 @@ async function page(browser, { width = 1280, theme = "light", admin = true, addi
     }
     if (url.pathname === "/api/admin/permisos") return route.fulfill({ json: { schema_version: "oiksys.permisos.v1", version: 4,
       apps: [{ id: "plane", label: "Plane", por_cliente: true }, { id: "anuncios", label: "Anuncios", por_cliente: true }, { id: "crm", label: "CRM", por_cliente: true },
-        { id: "tableros", label: "Tableros", por_cliente: true }, { id: "mcp", label: "Agentes (MCP)", por_cliente: false }],
+        { id: "tableros", label: "Tableros", por_cliente: true }, { id: "mcp", label: "Agentes", por_cliente: false }],
       actions: ["leer", "editar", "borrar"], roles: [{ id: "admin", label: "Administrador" }, { id: "paid", label: "Paid" }],
       templates: { paid: { plane: { leer: "*" }, anuncios: { leer: "*", editar: [NORTH, CL_NORTH] }, mcp: { leer: "*" } } },
       exceptions: { [BEA]: { anuncios: { leer: [], borrar: [] } } }, invalid: [{ user_id: BEA, app: "anuncios", action: "borrar" }],

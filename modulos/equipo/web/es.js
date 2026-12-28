@@ -24,7 +24,7 @@ export default {
       : `¿Reactivar a ${name}? Podrá volver a entrar con su cuenta.`,
   },
   directoryPermission: clientText("Permite ver el nombre y la referencia del cliente. El acceso a sus aplicaciones y proyectos se decide por separado."),
-  connectorPermission: "Lo que su agente puede hacer por el MCP, además de lo que dé cada aplicación. Sin esto, su agente no hace nada.",
+  connectorPermission: "Lo que puede hacer el agente de cada persona, además de lo que dé cada aplicación. Sin esto, su agente no hace nada.",
   agentPermissions: {
     mode: 'Por agente', agent: 'Agente', paused: ' · pausado', none: 'No hay agentes.',
     summary: 'Permisos propios del agente para consultar datos.',
@@ -35,7 +35,7 @@ export default {
   agents: {
     tab: "Agentes conectados",
     help: "Los programas, como Claude Code o Codex, que cada persona ha conectado para que trabajen por ella. Ninguno puede hacer más de lo que puede su persona.",
-    again: "Desconectar corta el agente en ese momento, pero su persona puede volver a conectarlo. Para impedirlo, elige en Permisos a la persona y pon «No» en «Leer» de Agentes (MCP).",
+    again: "Desconectar corta el agente en ese momento, pero su persona puede volver a conectarlo. Para impedirlo, elige en Permisos a la persona y pon «No» en «Leer» de Agentes.",
     loading: "Cargando los agentes…", retry: "Reintentar",
     unavailable: "Ahora no se puede saber qué agentes hay conectados: el servicio que los guarda no responde.",
     none: "Ahora no hay ningún agente conectado.",
@@ -44,7 +44,7 @@ export default {
     noName: "Sin nombre", you: " (tú)", never: "Todavía no ha entrado", noDate: "Sin fecha",
     onDevice: "Nombre sin comprobar", elsewhere: host => `Nombre sin comprobar. Está en ${host}`,
     backed: host => host ? `Comprobado. Está en ${host}` : "Su sitio está comprobado",
-    areas: brand => ({ plane: "Plane", anuncios: "Anuncios", crm: "CRM", tableros: "Tableros", mcp: brand }),
+    apps: { plane: "Plane", anuncios: "Anuncios", crm: "CRM", tableros: "Tableros" },
     may: { nothing: "Nada", read: "Solo leer", write: "Leer y cambiar", readIn: list => `Leer ${list}`, writeIn: list => `Leer y cambiar ${list}`, erase: "Borrar" },
     end: "Desconectar", endOf: (program, person) => `Desconectar ${program}, de ${person}`,
     confirm: (program, person) => `¿Desconectar ${program}, de ${person}? Se rechazará lo siguiente que pida. Su persona puede volver a conectarlo mientras tenga permiso.`,

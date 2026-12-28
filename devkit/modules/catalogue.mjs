@@ -8,9 +8,9 @@ export const BUILT_INS = [
   { id: "equipo", page: true },
   { id: "issues", page: true },
   { id: "correo" },
-  { id: "mcp", label: "Agentes (MCP)" },
+  { id: "mcp", label: "Agentes" },
   { id: "reception", actionOwner: true, label: "Recepción" },
-  { id: "agente", actionOwner: true, path: "agentes", label: "Agentes", actions: ["usar", "contexto", "crear", "administrar"] },
+  { id: "agente", actionOwner: true, path: "agentes", label: "Agentes de la empresa", actions: ["usar", "contexto", "crear", "administrar"] },
   { id: "clientes", label: "Clientes", perClient: true, actions: ["leer"] },
 ];
 

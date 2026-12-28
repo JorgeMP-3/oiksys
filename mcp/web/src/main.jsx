@@ -5,7 +5,7 @@ import '../../../public/_shell/v1/shell.css';
 import './style.css';
 import es from './es.js';
 
-const NAMES = { plane: 'Plane', anuncios: 'Anuncios', crm: 'CRM', tableros: 'Tableros', mcp: 'MCP' };
+const NAMES = { plane: 'Plane', anuncios: 'Anuncios', crm: 'CRM', tableros: 'Tableros', mcp: 'Agentes' };
 // Programs installed on the person's own computer receive the access there.
 const LOOPBACK = ['localhost', '127.0.0.1', '::1'];
 
@@ -17,7 +17,6 @@ function Requester({ name, goesTo, backedBy, verified }) {
     {verified
       ? <p className="requester">{here ? <>{es.saysItIs} {site}. {es.verifiedDevice}</> : <>{es.verified} {site}.</>}</p>
       : <p className="unverified"><strong>{es.unverified}</strong> {here ? es.unverifiedDevice : es.unverifiedSite}</p>}
-    <p>{es.ceiling}</p>
   </>;
 }
 
@@ -26,6 +25,7 @@ function Requester({ name, goesTo, backedBy, verified }) {
 function Allowed({ areas }) {
   if (!areas.some(area => area !== 'mcp')) return <><p>{es.onlyReads}</p><input type="hidden" name="mcp" value="read"/></>;
   return <>
+    <p>{es.ceiling}</p>
     {areas.map(id => <div className="field" key={id}><label htmlFor={id}>{NAMES[id]}</label><select id={id} name={id} defaultValue="none"><option value="none">Sin acceso</option><option value="read">Leer</option><option value="write">Leer y editar</option></select></div>)}
     <label><input type="checkbox" name="allow_delete" value="yes"/> Permitir borrar, cuando el panel también lo permita</label>
   </>;

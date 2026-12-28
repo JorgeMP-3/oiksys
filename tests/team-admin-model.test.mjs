@@ -4,7 +4,7 @@ import { BRAND } from "../modulos/equipo/web/marca.js";
 import { cellChoice, choiceValue, cellKey, effectiveScope, parsePermissions, parseRegistryClients, permissionChanges, permissionsLocked, permissionsOutcome, scopeKind, scopeLabel, setScope } from "../modulos/equipo/web/admin-model.js";
 import { deactivationMessage, parseDeactivations, LOGIN_ISSUER, linkBody, loginConfirmText, loginOutcome, parseSubject, shortSub, unlinkBody } from "../modulos/equipo/web/admin-model.js";
 import { ISSUER } from "../src/auth-oidc/client.mjs";
-import { CUT_NOW, accessChanges, accessOutcome, ownRowLocked, parseAccess, describe, parseAudit, PENDING, TABS, accountMessage, actor, configOutcome, parseClients, accountRows, confirmText, orderBody, orderOutcome, parseIdentities, parseMatrix, parseMe, parseRoles, pickTab, roleBody,
+import { CUT_NOW, agentMay, parseAgents, accessChanges, accessOutcome, ownRowLocked, parseAccess, describe, parseAudit, PENDING, TABS, accountMessage, actor, configOutcome, parseClients, accountRows, confirmText, orderBody, orderOutcome, parseIdentities, parseMatrix, parseMe, parseRoles, pickTab, roleBody,
   roleMessage, roleOutcome }
   from "../modulos/equipo/web/admin-model.js";
 
@@ -259,7 +259,7 @@ test("roles and sections (oiksys.access.v1): only what changes is sent, and the 
 // Permissions (oiksys.permisos.v1).
 const P1 = "66666666-6666-4666-8666-666666666666", P2 = "77777777-7777-4777-8777-777777777777";
 const permissionsBody = () => ({ schema_version: "oiksys.permisos.v1", version: 4,
-  apps: [{ id: "anuncios", label: "Anuncios", por_cliente: true }, { id: "mcp", label: "Agentes (MCP)", por_cliente: false }, { id: 7 }],
+  apps: [{ id: "anuncios", label: "Anuncios", por_cliente: true }, { id: "mcp", label: "Agentes", por_cliente: false }, { id: 7 }],
   actions: ["leer", "editar", "borrar", "otra"], roles: [{ id: "paid", label: "Paid" }, { id: "client", label: "Cliente" }, { id: "agile", label: "Agile" }],
   templates: { paid: { anuncios: { leer: "*", editar: [P1] }, mcp: { leer: "*", editar: [P1] } }, client: { anuncios: { leer: "*" } } },
   exceptions: { [B]: { anuncios: { editar: [P1, P2], leer: [] } }, "no-uuid": { anuncios: { leer: "*" } } },
@@ -338,9 +338,9 @@ test("audit: the changes of permissions are told in plain words", () => {
     { at: 2, kind: "permiso", action: "permission_changed", actor: { id: A, display_name: "Ana" }, target: null, scope: "rol", role: "paid", app: "anuncios", operation: "leer", before: null, after: "*" },
     { at: 1, kind: "permiso", action: "permission_changed", actor: { id: A, display_name: "Ana" }, target: { id: B, display_name: "Bea" }, scope: "persona", app: "mcp", operation: "editar", before: "*", after: null },
   ] });
-  const labels = { roles: new Map([["paid", "Paid"]]), apps: new Map([["anuncios", "Anuncios"], ["mcp", "Agentes (MCP)"]]) };
+  const labels = { roles: new Map([["paid", "Paid"]]), apps: new Map([["anuncios", "Anuncios"], ["mcp", "Agentes"]]) };
   assert.equal(describe(entries[0], labels), "Ana cambió la plantilla del rol Paid en Anuncios · Leer: nada → todos los clientes");
-  assert.equal(describe(entries[1], labels), "Ana cambió la excepción de Bea en Agentes (MCP) · Editar: todos los clientes → como su rol");
+  assert.equal(describe(entries[1], labels), "Ana cambió la excepción de Bea en Agentes · Editar: todos los clientes → como su rol");
   // A client is named, as in the rest of the page; one that is no longer in the registry keeps the start of its id.
   const some = { at: 1, kind: "permiso", action: "permission_changed", actor: { id: A, display_name: "Ana" }, target: null, scope: "rol", role: "paid", app: "clientes", operation: "leer", before: ["cl_one"], after: ["cl_one", "cl_two"] };
   assert.match(describe(some, { clients: new Map([["cl_one", "Café de la Plazuela"]]) }), /1 cliente: Café de la Plazuela → 2 clientes: Café de la Plazuela, cliente cl_two$/);
@@ -492,4 +492,21 @@ test('agent grant audit identifies the subject by name or stable ID', () => {
   const [parsed] = parseAudit({schema_version:'oiksys.audit.v1',entries:[entry]}).entries;
   assert.equal(describe(parsed), `Synthetic admin cambió los permisos del agente ${id} en plane · Leer: nada → todos los clientes`);
   assert.match(describe({...parsed,target:{id,name:'Synthetic agent'}}), /del agente Synthetic agent/);
+});
+
+test("what an agent may do: nothing goes beyond `mcp`, and an answer that is not understood is an error", () => {
+  const none = { plane: "none", anuncios: "none", crm: "none", tableros: "none", mcp: "none" }, may = (areas, allow_delete = false) => agentMay({ areas: { ...none, ...areas }, allow_delete });
+  assert.deepEqual([may({}), may({ plane: "write" }), may({ mcp: "read" }), may({ mcp: "read" }, true), may({ mcp: "write" }), may({ mcp: "write" }, true)],
+    ["Nada", "Nada", "Solo leer", "Solo leer", "Leer y cambiar", "Leer y cambiar · Borrar"]);
+  assert.equal(may({ plane: "read", anuncios: "write", crm: "read", mcp: "write" }, true), "Leer Plane y CRM · Leer y cambiar Anuncios · Borrar");
+  assert.equal(may({ plane: "write", mcp: "read" }, true), "Leer Plane");
+
+  const one = { id: A, program: "Codex", verified: false, goes_to: null, areas: { ...none, mcp: "read" }, allow_delete: false, created_at: 1_800_000_000, last_used_at: null,
+    connected: false, ended_at: null, ended_by: "access", person: { id: A, display_name: "", active: false } };
+  const read = (agents) => parseAgents({ schema_version: "oiksys.admin-agents.v1", agents });
+  assert.deepEqual(read([]), []);
+  const [parsed] = read([one]);
+  assert.deepEqual([parsed.person, parsed.last, parsed.ended, parsed.why], ["Sin nombre", null, null, "Su persona se dio de baja o recuperó su cuenta"]);
+  for (const wrong of [null, {}, { schema_version: "oiksys.admin-agents.v1" }, { schema_version: "oiksys.bff-agents.v1", agents: [] }]) assert.throws(() => parseAgents(wrong));
+  for (const change of [{ connected: undefined }, { person: null }, { program: 7 }, { id: "x" }, { areas: null }]) assert.throws(() => read([{ ...one, ...change }]), JSON.stringify(change));
 });
