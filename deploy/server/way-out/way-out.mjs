@@ -10,14 +10,14 @@ const no = (status, code) => { throw new Refused(status, code); };
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/, EMAIL = /^[^\s@]{1,64}@[^\s@]{1,189}$/, KEY = /^[\x21-\x7e]{1,255}$/;
 const PASS = 15_000, WAIT = 10_000, SHORT = 3000, PORTAL = 3000, MINUTE = 60_000, MOST = 4 * 1024 * 1024, AT_ONCE = 16;
 const TYPES = { html: "text/html; charset=utf-8", js: "text/javascript", mjs: "text/javascript", css: "text/css" };
-const files = new Map(["page.html", "page.js", "page.css", "es.mjs"].map((name) => [name === "page.html" ? "" : name, { type: TYPES[name.split(".").at(-1)], body: readFileSync(new URL(name, import.meta.url)) }]));
+const FILES = ["page.html", "page.js", "page.css", "es.mjs"].map((name) => [name, TYPES[name.split(".").at(-1)], readFileSync(new URL(name, import.meta.url), "utf8")]);
 const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 const part = (text) => JSON.parse(Buffer.from(text, "base64url"));
 
 /** The routes that the manifest declares, as they are looked for: `{espacio}` is of the accepted address, and `{proyecto}` is taken out. */
 function routesOf(rutas, workspace) {
   return rutas.map(({ metodo, ruta, accion }) => ({ method: metodo, action: accion, path: new RegExp("^" + ruta.split("/").map((piece) =>
-    piece === "{espacio}" ? workspace : piece === "{proyecto}" ? "(?<project>[A-Za-z0-9_-]{1,64})" : piece === "*" ? "[A-Za-z0-9_-]{1,64}" : piece).join("/") + "$") }));
+    piece === "{espacio}" ? workspace : piece === "{proyecto}" ? "(?<project>[A-Za-z0-9_-]{1,64})" : piece === "*" ? "[A-Za-z0-9_-]{1,64}" : piece.replace(/[^\w-]/g, "\\$&")).join("/") + "$") }));
 }
 /** So many at a time; the rest wait in the order they came. */
 function gate(most) {
@@ -47,6 +47,7 @@ function turns() {
 export function wayOut({ application, path, issuer, jwk, credential, address, salida, keep, base = "http://proxy:8081/internal/", wait = WAIT }) {
   const { now } = keep, publicKey = createPublicKey({ format: "jwk", key: jwk }), accepted = new URL(address), own = salida.rutas.some(({ ruta }) => ruta.includes("{espacio}"));
   const origin = accepted.origin, routes = routesOf(salida.rutas, own ? accepted.pathname.slice(1) : ""), { cabecera, quien, crear, pasos } = salida.clave;
+  const files = new Map(FILES.map(([name, type, body]) => [name === "page.html" ? "" : name, { type, body: body.replace("{{application}}", application) }]));
   const known = new Map(), checked = new Map(), room = gate(AT_ONCE), inTurn = turns();
 
   // ---- Who asks
@@ -74,7 +75,13 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
 
   async function portal(route, headers) {
     const response = await fetch(base + route, { headers, signal: AbortSignal.timeout(PORTAL) }).catch(() => no(503, "unavailable"));
-    if (!response.ok) { await response.body?.cancel(); no([401, 403].includes(response.status) && headers["X-Oiksys-Identity"] ? response.status : 503, response.status === 401 ? "authentication_required" : response.status === 403 ? "forbidden" : "unavailable"); }
+    if (!response.ok) {
+      await response.body?.cancel();
+      // With the pass of a person it is about them. With the credential of the application, it is that nobody could answer.
+      if (headers["X-Oiksys-Identity"] && response.status === 401) no(401, "authentication_required");
+      if (headers["X-Oiksys-Identity"] && response.status === 403) no(403, "forbidden");
+      no(503, "unavailable");
+    }
     return response.json().catch(() => no(503, "unavailable"));
   }
   const authorization = "Bearer " + credential;
@@ -96,8 +103,8 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
 
   // ---- The outside
 
-  async function outside(target, key, time) {
-    const response = await fetch(origin + target, { redirect: "manual", headers: { [cabecera]: key, accept: "application/json" }, signal: AbortSignal.timeout(time) }), chunks = [];
+  async function outside(target, key, time, accept = "application/json") {
+    const response = await fetch(origin + target, { redirect: "manual", headers: { accept, [cabecera]: key }, signal: AbortSignal.timeout(time) }), chunks = [];
     let size = 0;
     for await (const chunk of response.body ?? []) { if ((size += chunk.length) > MOST) throw Error("too large"); chunks.push(chunk); }
     return { status: response.status, type: response.headers.get("content-type") ?? "application/octet-stream", later: response.headers.get("retry-after"), body: Buffer.concat(chunks) };
@@ -120,7 +127,7 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
       if (said === null && row.state === "connected") keep.note(null, row.person, "refused");
       keep.state(row.person, said === null ? "refused" : "connected");
       return keep.row(row.person)?.state;
-    });
+    }).catch(() => row.state);
     checked.set(row.person, { at: now(), answer });
     return answer;
   }
@@ -139,8 +146,10 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
     return leftBehind(n, key);
   }
   async function leftBehind(n, key) {
-    if (n === null || (key !== null && await whose(key, SHORT) === null)) { if (n !== null) keep.forgive(n); return false; }
-    return true;
+    if (n === null) return false;
+    if (key === null || await whose(key, SHORT) !== null) return true;
+    // If this cannot be written, the line stays: it says too much, and never too little.
+    try { keep.forgive(n); return false; } catch { return true; }
   }
   /** The row of a person, once it is known that nothing has ended since it was named. */
   function alive(id, generation) {
@@ -185,8 +194,8 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
     if (row.state === "refused" && await looked(row, key) !== "connected") no(409, "no_key");
     const answer = await room(async () => {
       const left = wait - (now() - began);
-      if (left <= 0) no(503, "unavailable");
-      return outside(target, key, left).catch((error) => no(...(error.name === "TimeoutError" ? [504, "outside_timeout"] : [502, "outside_failed"])));
+      if (left <= 0) no(504, "outside_timeout");
+      return outside(target, key, left, req.headers.accept).catch((error) => no(...(error.name === "TimeoutError" ? [504, "outside_timeout"] : [502, "outside_failed"])));
     });
     // The outside says the same of a dead key and of a project where this person is not. Only it knows which one it is.
     if ([401, 403].includes(answer.status) && await looked(row, key) === "refused") no(409, "no_key");
@@ -217,9 +226,12 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
     if (said === undefined) refuse(503, "outside_unavailable");
     if (said === null) refuse(422, "key_refused");
     if (before.account ? said.id !== before.account : said.email !== before.email) refuse(409, "another_account");
-    if (keep.taken({ person: id, account: said.id })) refuse(409, "account_taken");
     // It has taken a while outside: whoever left meanwhile is not connected.
-    if (alive(id, (await person(id)).generation)?.state === "ended") no(409, "account_not_named");
+    const { may, generation } = await person(id);
+    if (!may) no(403, "forbidden");
+    if (alive(id, generation).state === "ended") no(409, "account_not_named");
+    // From here to the end there is no wait: of two people with the same account, one of them finds it taken.
+    if (keep.taken({ person: id, account: said.id })) refuse(409, "account_taken");
     const old = before.state === "named" ? null : keep.keyOf(before);
     if (old === key) { keep.state(id, "connected"); return false; }
     const n = old === null ? null : keep.leave(before, "replaced");
