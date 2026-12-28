@@ -142,7 +142,8 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     // A change half written goes with it, and the question says so.
     assert.equal(await page.getByText(/a medias también se pierde/).count(), 0);
     await write(page, "Cambiar: Cómo paga", "A 20 días");
-    await button(form(page), "Cerrar").click();
+    // On a computer there are two, and both close.
+    await button(form(page), "Cerrar").first().click();
     await closed(page);
     await button(block(page), "Borrar: Cómo paga").click();
     await form(page).getByText(/El cambio que tienes a medias también se pierde\./).waitFor();
