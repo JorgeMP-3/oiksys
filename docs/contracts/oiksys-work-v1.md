@@ -83,7 +83,7 @@ and `data.partial` names what is missing. A page with something missing is not a
 | `time_zone` | The one of the company, `installation.timeZone` of its [site.json](../../deploy/example/README.md#sitejson). **Today is the day it is there**, and not where the browser is: by it a row of Inicio with a day goes in its group and says «hoy» or «mañana», also beside its client in the list of Clientes. A source that says its own day, as the plan of Plane does, keeps it. The hour at which something arrived is the one of the browser | Inicio, Clientes |
 | `sources` | Which reads of Inicio exist for this person. The page asks for no other | Inicio |
 | `can` | What this person may do that does not depend on a row: `approve` (the session's `format_approvals`), `clients` (the registry: create, rename, archive), `tools` (creating a tool), `own_permissions` (changing the exceptions of their own: only an owner, [`oiksys-permisos-v1`](oiksys-permisos-v1.md)) | All |
-| `blocks` | The blocks of a client's page, in order: `ads`, `crm`, `studio`, `plan`, `webs`, and one `app:<nombre>` for each [installed application](#installed-applications) that gives one. `href` is where it is opened whole. `endpoint`, only in those of an application, is where it is read | Clientes |
+| `blocks` | The blocks of a client's page: `ads`, `crm`, `studio`, `plan`, `webs`, in this order, and one `app:<nombre>` for each [installed application](#installed-applications) that gives one. `href` is where it is opened whole. `endpoint`, only in those of an application, is where it is read | Clientes |
 | `notes` | Lines above the list of Inicio: `connect_plane` (the account has no link with Plane), `choose_role` (it can propose its role) | Inicio |
 | `guides` | `true` where the build wrote the sheets of the applications and the guides: with Plane, the mail and the passwords. Ayuda is in every company, and does not say it. Without it the search box offers none of them | All |
 | `news` | `true` where the installation has published news. Without it the search box does not offer that view | All |
@@ -300,8 +300,20 @@ same field. With `synthetic`, the list and the block say «Datos de ejemplo». W
 the order of Inicio, and how many more there are: what is theirs to do and, last, what has arrived. A client with nothing says nothing.
 A source that fails, whole or in part, is said once above the list, with «Reintentar»; one that has more than what is here, with a link to Inicio.
 Both pages read through `home-reads.js`, so a new source is in the two. Clientes asks for it two sources at a time, so that the
-next page does not wait for them, and not while a client is open: then the list has only the names. What it said is still
-there when the client is closed, while it is read again. After more than a minute away it is not: it starts empty.
+next page does not wait for them, also with a client open, because its page begins with it. The figures of the list are not
+asked for then: the list has only the names. What it said is still there when the client is closed, while it is read again. After
+more than a minute away it is not: it starts empty.
+
+**The page of a client begins with what waits for this person about it**, «Te toca», with everything Inicio has, in its order: five
+things and «Ver N más», and under them what has arrived. Each one opens in Inicio. Whoever has no source of rows has no such part.
+After it come what the company knows of the client (the block `context`, when the server gives it), what is of some days
+(`ads`, `crm`), under the choice of its period, and the rest in the order of `blocks`. With three parts or more, an index leads to each one, and on a phone it stays in sight.
+
+**What is missing is said on the first line of that page**, whichever part it is of, because a phone shows little of a long page:
+«Leyendo el resto…» while something has not answered, and «Falta por leer: tus tareas y CRM», with one «Reintentar» for all of it,
+when something could not be read, whole or in part. The index marks those parts too, and each block says it in its place. That line
+has the same height with it and without it: what is under it does not move. «No tienes nada pendiente de este cliente» is only said
+when every source has answered whole and none has more.
 **What the list leaves out is said above it:** that Anuncios did not answer, with «Reintentar»; that some client may be missing
 because the account has no link with Plane, with «Conectar con Plane» for whoever can do it (`plane_connectable` in the session);
 and which clients also have figures in another currency or counted in another way, which are on their page. The filter is there

@@ -737,23 +737,47 @@ test("what arrives with a client open is there when they come back to the list, 
   clients.open(null);
   assert.deepEqual(clients.workOf(ID(1)).map((row) => row.title), ["Entregar la barra"]);
 });
-test("with a client open nothing is asked for what goes beside the names, and the list asks for it two at a time", async () => {
+test("with a client open, what waits for this person is read, two at a time, and the figures wait for the list", async () => {
   const asked = [], waits = [], ask = (id) => () => { asked.push(id); return new Promise((done) => waits.push(() => done([]))); };
-  const { clients } = setup({ search: "?cliente=" + ID(1), work: { tasks: ask("tasks"), pieces: ask("pieces"), signals: ask("signals") } });
-  await clients.start();
-  await clients.fresh();
-  assert.deepEqual(asked, [], "a client is open");
-  clients.open(null);
+  const { clients } = setup({ search: "?cliente=" + ID(1), work: { tasks: ask("tasks"), pieces: ask("pieces"), signals: ask("signals") }, figures: async () => { asked.push("figures"); return { of: new Map(), totals: null }; } });
+  const started = clients.start();
+  await tick();
+  assert.deepEqual([asked, clients.workReading()], [["tasks", "pieces"], true]);
+  // Another client is opened before the rest: they are still two at a time, and what was read is not asked again.
+  clients.open(ID(2));
   await tick();
   assert.deepEqual(asked, ["tasks", "pieces"]);
-  // Another client is opened before the rest: what is left waits for the list to be back, and what was read is not asked again.
-  clients.open(ID(2));
   for (const answer of waits.splice(0)) answer();
   await tick();
-  assert.deepEqual(asked, ["tasks", "pieces"]);
+  assert.deepEqual([asked, clients.workReading()], [["tasks", "pieces", "signals"], true], "one that has not answered is not nothing");
+  for (const answer of waits.splice(0)) answer();
+  await started;
+  assert.equal(clients.workReading(), false);
   clients.open(null);
   await tick();
-  assert.deepEqual(asked, ["tasks", "pieces", "signals"]);
+  assert.deepEqual(asked, ["tasks", "pieces", "signals", "figures"]);
+});
+
+test("the page of a client knows which parts of what waits could not be read, and asks again only for those", async () => {
+  let down = true;
+  const asked = [], source = (id, answer) => async () => { asked.push(id); return answer(); }, fail = () => { throw Object.assign(new Error(), { status: 503 }); };
+  const { clients } = setup({ search: "?cliente=" + ID(1), work: { tasks: source("tasks", () => (down ? fail() : [{ key: "tasks:a", source: "tasks", kind: "work", client: { id: ID(1), name: "Uno" }, title: "Entregar la barra", due: "2026-01-02" }])), signals: source("signals", () => Object.assign([], down ? { missing: ["offers"] } : {})), pieces: source("pieces", () => []), agents: async () => { throw Object.assign(new Error(), { status: 403 }); } } });
+  await clients.start();
+  assert.deepEqual([clients.workLacks(), clients.workOf(ID(1)), clients.hasWork()], [["tasks", "offers"], [], true]);
+  down = false;
+  asked.length = 0;
+  const again = clients.readWork();
+  assert.deepEqual([clients.workReading(), clients.workLacks()], [true, []], "it says at once that it is reading");
+  await again;
+  assert.deepEqual([asked, clients.workLacks(), clients.workOf(ID(1)).map(({ title, label, late }) => [title, label, late])], [["tasks", "signals"], [], [["Entregar la barra", "Tarea", true]]]);
+});
+
+test("somebody without any source has nothing that waits, and it is not said that they are up to date", async () => {
+  for (const work of [{}, { tasks: async () => { throw Object.assign(new Error(), { status: 403 }); } }]) {
+    const { clients } = setup({ search: "?cliente=" + ID(1), work });
+    await clients.start();
+    assert.deepEqual([clients.hasWork(), clients.workReading(), clients.workLacks()], [false, false, []]);
+  }
 });
 
 test("without access to the adverts the list says so, which is not that they do not answer", async () => {

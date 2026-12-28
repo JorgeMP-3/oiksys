@@ -90,30 +90,33 @@ export function createClients({ reads, blocks, send, address, manages = false, f
     const { waits, problem, ...done } = state.done ?? {};
     if (waits) set({ done: has(done.of) ? done : { ...done, waits, problem: { kind: "unseen" } } });
   }
-  // What goes beside the names: the figures, and what waits for this person, each source alone, as in Inicio. With
-  // a client open the list has only the names (work.css), and none of it is asked for. Two at a time, so that the next page
-  // somebody opens does not wait for all of them. Only the last answer that was asked for counts.
-  const BESIDE = [...(figures ? ["figures"] : []), ...WORK], due = new Set(), hidden = () => state.chosen.kind !== "list";
+  // What waits for this person, each source alone, as in Inicio: the page of a client begins with it, and in the list it goes
+  // beside the names, with the figures. With a client open the list has only the names (work.css), and the figures are not
+  // asked for. Two at a time, so that the next page somebody opens does not wait for all of them. Only the last answer that
+  // was asked for counts.
+  const BESIDE = [...(figures ? ["figures"] : []), ...WORK], due = new Set(), lanes = new Map(), hidden = () => state.chosen.kind !== "list", next_ = () => [...due].find((id) => id !== "figures" || !hidden());
   async function readOne(id) {
     const still = last("beside " + id);
     if (id === "figures") return reads.figures(state.list.clients.filter((one) => !one.directoryOnly)).then(({ of, totals }) => still() && set({ figures: { kind: of.size ? "ready" : "absent", of, totals } }), (error) => still() && set({ figures: { kind: error?.status === 403 ? "denied" : "down", of: new Map() } }));
-    const answer = await reads.work[id]().then((rows) => { const { missing, partial, more, next } = about(rows); return { kind: "ready", rows, short: missing.length + partial.length > 0, more: more.length > 0 || Boolean(next) }; }, (error) => (isAbsent(error) ? { kind: "absent", rows: [] } : { kind: "down", rows: strict ? [] : state.work[id].rows }));
+    const answer = await reads.work[id]().then((rows) => { const { missing, partial, more, next } = about(rows); return { kind: "ready", rows, short: [...missing, ...partial], more: more.length > 0 || Boolean(next) }; }, (error) => (isAbsent(error) ? { kind: "absent", rows: [] } : { kind: "down", rows: strict ? [] : state.work[id].rows }));
     if (still()) set({ work: { ...state.work, [id]: answer } });
-  }
-  /** After a long while away, what has to wait for the list to be back does not keep what it said: it may be of nobody here any more. */
-  function drop() {
-    const has = (id) => due.has(id);
-    if (strict && due.size) set({ work: { ...state.work, ...Object.fromEntries(WORK.filter(has).map((id) => [id, { kind: "loading", rows: [] }])) }, ...(has("figures") ? { figures: { kind: "loading", of: new Map() } } : {}), together: state.together && !WORK.every(has) });
   }
   async function readBeside(ids = BESIDE) {
     for (const id of ids) due.add(id);
-    if (!due.size || hidden()) return drop();
+    // After a long while away, the figures, that have to wait for the list to be back, do not keep what they said: they may be of nobody here any more.
+    if (strict && hidden() && due.has("figures")) set({ figures: { kind: "loading", of: new Map() } });
+    if (!next_()) return;
     // All at once the first time: the lines do not come in one by one under the finger.
-    const show = () => state.together || set({ together: true }), limit = setTimeout(show, TOGETHER), next = async () => { for (const id of due) { if (hidden()) return drop(); due.delete(id); await readOne(id); } };
-    await Promise.all([next(), next()]);
+    const show = () => state.together || set({ together: true }), limit = setTimeout(show, TOGETHER), lane = () => {
+      if (lanes.size > 1 || !next_()) return;
+      const own = {};
+      lanes.set(own, (async () => { try { for (let id = next_(); id; id = next_()) { due.delete(id); await readOne(id); } } finally { lanes.delete(own); } })());
+    };
+    lane();
+    lane();
+    await Promise.all(lanes.values());
     clearTimeout(limit);
-    // With a client open too, when nothing is left to read: the list is then whole when they come back to it.
-    if (!due.size) show();
+    show();
   }
   async function start() {
     if (state.list.kind === "down") set({ list: { kind: "loading", clients: [] } });
@@ -327,7 +330,7 @@ export function createClients({ reads, blocks, send, address, manages = false, f
   const refused = async ({ kind }) => { if (["denied", "gone"].includes(kind)) await readList(true); };
 
   // A source that has not answered, or that says that a part of it is missing.
-  const unsure = (id) => state.work[id].kind === "down" || Boolean(state.work[id].short);
+  const unsure = (id) => state.work[id].kind === "down" || Boolean(state.work[id].short?.length);
   return {
     start: track(start), fresh, open, choosePeriod, filter, ask, again: seeNow, save: track(save), client, recover: track(recover),
     archived: track(async (on) => (on ? readArchived() : set({ archived: null }))),
@@ -339,7 +342,13 @@ export function createClients({ reads, blocks, send, address, manages = false, f
     /** What Inicio has for this person about a client, in its order. */
     workOf: (id) => (state.together ? beside.get(id) ?? [] : []),
     /** Whether something of that could not be read: what is missing is not said to be nothing. */
-    workDown: () => WORK.some(unsure), readWork: () => readBeside(WORK.filter(unsure)),
+    workDown: () => WORK.some(unsure),
+    /** Which parts, by the name each one has in `missingNames` (es-work.js). */
+    workLacks: () => [...new Set(WORK.filter(unsure).flatMap((id) => (state.work[id].kind === "down" ? [id] : state.work[id].short)))],
+    /** Reads again what could not be read. What was read of it stays meanwhile. */
+    readWork: () => { const again = WORK.filter(unsure); if (!again.length) return; set({ work: { ...state.work, ...Object.fromEntries(again.map((id) => [id, { ...state.work[id], kind: "loading", short: [] }])) } }); return readBeside(again); },
+    /** Whether a source has not answered yet, and whether this person has any. */
+    workReading: () => WORK.length > 0 && (!state.together || WORK.some((id) => state.work[id].kind === "loading")), hasWork: () => WORK.some((id) => state.work[id].kind !== "absent"),
     /** Whether a source has more than what it has given: the rest is where Inicio says. */
     workMore: () => WORK.some((id) => state.work[id].more),
     href: (id) => query({ cliente: id }) || "?",

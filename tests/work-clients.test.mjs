@@ -375,8 +375,8 @@ for (const { name, wide, launch, context } of browsers()) {
       await crm.locator("table").waitFor();
     });
 
-    open("an open client asks only for what is its own, and the list for the rest of Inicio when it is back", "/next/clientes/", async ({ page, origin }) => {
-      const asked = [], besideNames = /^\/api\/(sections\/(plan|paid|notifications)$|sections\/studio(\?mine=1)?$|inicio\/avisos|work\/v1\/later|anuncios\/v1\/clients(\/totals\?.*)?$)/;
+    open("an open client asks once for what waits for this person, and the list for its figures when it is back", "/next/clientes/", async ({ page, origin }) => {
+      const asked = [], figures = /^\/api\/anuncios\/v1\/clients(\/totals\?.*)?$/, besideNames = /^\/api\/(sections\/(plan|paid|notifications)$|sections\/studio(\?mine=1)?$|inicio\/avisos|work\/v1\/later|anuncios\/v1\/clients(\/totals\?.*)?$)/;
       page.on("request", (one) => { const { pathname, search } = new URL(one.url()); if (pathname.startsWith("/api/")) asked.push(pathname + search); });
       const href = await client(page, "Panadería Calamiga").getByRole("link").getAttribute("href");
       await page.goto("about:blank");
@@ -384,14 +384,17 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.goto(new URL(href, origin + "/next/clientes/").href);
       await page.waitForSelector('[data-block="ads"] .ok-figures');
       await page.waitForLoadState("networkidle");
-      // The pieces of Inicio, once: a piece of this client opens there only when Inicio has it, and in Plane when it does not.
-      assert.deepEqual(asked.filter((one) => besideNames.test(one)), ["/api/sections/studio"]);
-      assert.ok(asked.length <= 15, `an open client asks ${asked.length} times: ${asked.join(" ")}`);
+      // What waits is what Inicio reads, each source once: also the pieces, that the block of Piezas needs too.
+      const waits = asked.filter((one) => besideNames.test(one));
+      assert.ok(waits.includes("/api/sections/studio") && waits.includes("/api/sections/plan"), waits.join(" "));
+      assert.equal(new Set(waits).size, waits.length, waits.join(" "));
+      assert.deepEqual(waits.filter((one) => figures.test(one)), [], "the figures of the list are not on screen");
+      assert.ok(asked.length <= 21, `an open client asks ${asked.length} times: ${asked.join(" ")}`);
       asked.length = 0;
       await back(page, wide);
       await page.waitForSelector(".ok-client-n");
       await page.waitForLoadState("networkidle");
-      assert.ok(asked.some((one) => besideNames.test(one)), "now it says what Inicio says");
+      assert.ok(asked.some((one) => figures.test(one)), "now it says what Inicio says");
       assert.ok(asked.length <= 13, `the list asks ${asked.length} times: ${asked.join(" ")}`);
     });
 
@@ -473,6 +476,76 @@ for (const { name, wide, launch, context } of browsers()) {
       half = false;
       await block.getByRole("button", { name: "Reintentar" }).click();
       await block.getByText("Ninguna").waitFor();
+    });
+
+    /** The first line of the page is in sight without scrolling, over what waits. */
+    const firstLine = async (page, words) => {
+      const line = page.locator(".ok-now", { hasText: words });
+      await line.waitFor();
+      const box = await line.boundingBox(), first = await page.locator(".is-own li, .ok-block-wait, .is-mine > .ok-quiet").first().boundingBox();
+      assert.ok(box.y >= 0 && box.y + box.height <= Math.min(first.y + 1, 400), `${words}: ${JSON.stringify(box)} over ${JSON.stringify(first)}`);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
+      return line;
+    };
+
+    open("a client begins with what waits for this person, the same as Inicio, and each thing opens there", "/next/clientes/", async ({ page }) => {
+      await client(page, "Hotel Cala Surna").getByRole("link").click();
+      const own = page.locator('[data-block="mine"]'), first = own.locator("li a").first();
+      await first.waitFor();
+      await page.waitForLoadState("networkidle");
+      assert.equal(await page.locator(".ok-block-of").first().getAttribute("data-block"), "mine");
+      assert.equal(await page.locator(".ok-now").count(), 0, "with everything read, nothing is missing");
+      const n = Number(await own.locator("h3 span").innerText()), title = await first.innerText();
+      assert.ok(n > 0);
+      const more = own.getByRole("button", { name: /^Ver \d+ más$/ });
+      if (await more.count()) await more.click();
+      assert.equal(await own.locator(".is-own").first().locator("li").count(), n);
+      // The choice of the period goes with what it changes.
+      assert.ok((await page.getByRole("combobox", { name: "Periodo" }).boundingBox()).y > (await first.boundingBox()).y);
+      await first.click();
+      await page.waitForURL(/\/next\/\?abre=/);
+      assert.equal(await page.locator("#ok-panel-title").innerText(), title);
+    });
+
+    open("the page of a client says without scrolling that a part is still coming, and what waits does not move when it comes", "/next/clientes/", async ({ page }) => {
+      let arrive; const held = new Promise((done) => { arrive = done; });
+      await page.route("**/api/anuncios/v1/clients/*/crm?*", async (route) => { await held; await route.continue(); });
+      await client(page, "Hotel Cala Surna").getByRole("link").click();
+      await firstLine(page, "Leyendo el resto…");
+      const top = async () => (await page.locator(".is-own li").first().boundingBox()).y, before = await top();
+      arrive();
+      await page.locator('[data-block="crm"] table').waitFor();
+      await page.locator(".ok-now").waitFor({ state: "detached" });
+      assert.ok(Math.abs(await top() - before) <= 1, `${before} and ${await top()}`);
+    });
+
+    open("what waits and cannot be read is said on the first line, by its name, and never that there is nothing", "/next/clientes/", async ({ page }) => {
+      let down = true;
+      for (const url of ["**/api/sections/plan", "**/api/anuncios/v1/clients/*/crm?*"]) await page.route(url, (route) => (down ? route.fulfill({ status: 503, body: "{}" }) : route.continue()));
+      await page.reload();
+      await client(page, "Academia Trazal").getByRole("link").click();
+      const line = await firstLine(page, "Falta por leer: tus tareas y CRM.");
+      assert.equal(await page.getByText(/No tienes nada pendiente/).count(), 0);
+      assert.deepEqual(await page.locator(".ok-jump a[data-down]").evaluateAll((all) => all.map((one) => one.firstChild.textContent)), ["Te toca", "CRM"]);
+      down = false;
+      await line.getByRole("button", { name: "Reintentar" }).click();
+      await line.waitFor({ state: "detached" });
+      await page.locator('[data-block="mine"]').getByText(/No tienes nada pendiente de este cliente\.|Puede haber más de este cliente\.|^Tarea$/).first().waitFor();
+    });
+
+    open("the index of a client leads to each part, with its name in sight under what stays above", "/next/clientes/", async ({ page }) => {
+      await client(page, "Hotel Cala Surna").getByRole("link").click();
+      const index = page.getByRole("navigation", { name: "Ir a una parte" });
+      await index.waitFor();
+      await page.waitForLoadState("networkidle");
+      const address = page.url();
+      for (const part of ["Piezas", "Te toca"]) {
+        await index.getByRole("link", { name: part }).click();
+        const title = page.locator(".ok-block-of h3", { hasText: part }).first();
+        assert.ok(await title.evaluate((node) => node === document.activeElement), `the focus is in ${part}`);
+        assert.ok(await title.evaluate((node) => { const { left, top, height } = node.getBoundingClientRect(); return node.contains(document.elementFromPoint(left + 2, top + height / 2)); }), `${part} is not under anything`);
+      }
+      assert.equal(page.url(), address, "Back does not go through the parts");
     });
 
     open("a client says how many adverts go badly and how many are to be watched, also the ones it does not name", "/next/clientes/", async ({ page }) => {
