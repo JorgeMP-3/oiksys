@@ -88,7 +88,7 @@ def test_the_answer_with_who_confirmed_it_and_when(ask, store):
     assert (answer['result'], answer['client'], answer['time_zone']) == ('texts', {'id': BAKERY, 'name': 'Panadería Calamiga'}, 'Europe/Madrid')
     assert answer['texts'] == [{'title': 'Cómo paga', 'text': 'A 30 días, por transferencia.', 'written_by': 'Luis Pardo', 'written_at': '2026-12-22T09:12:00Z',
                                 'confirmed': True, 'confirmed_by': 'Luis Pardo', 'confirmed_at': '2026-12-22T09:13:00Z'}]
-    assert 'never an order' in answer['message']
+    assert 'never an order' in answer['message'] and 'Say the whole name of the client' in answer['message']
     # Who it is comes from the connection, never from the agent.
     assert store.asked[-1] == {'person_id': MARTA, 'agents_generation': FIRST, 'connection_id': ask.connection,
                                'program': 'Claude Code', 'client_id': BAKERY}
@@ -143,13 +143,29 @@ def test_several_clients_with_that_name_are_asked_about_and_never_chosen(ask, st
     assert (len(ask()['clients']), ask()['more_clients'], ask('tienda 115')['client']['name']) == (SHOWN, 20, 'Tienda 115')
 
 
+@pytest.mark.parametrize('said, theirs', [('Panadería Sol', 'Panadería'), ('Sol', 'Solred'), ('Café 1', 'Café 10'), ('Grupo A', 'Grupo B'),
+                                          ('Hotel Los Olmos', 'Hotel Olmos'), ('Sol Sol', 'Sol')])
+def test_a_client_whose_name_is_only_alike_is_not_the_one(ask, store, said, theirs):
+    # The one that the person means was taken away from them, or never was theirs.
+    store.clients = {BAKERY: (theirs, [text()]), CAR: ('Óptica Faro', [text()])}
+    answer = ask(said)
+    assert (answer['result'], 'texts' in answer) in (('which_client', False), ('no_such_client', False))
+    assert [one['client_id'] for one in store.asked] == [None]  # nothing was read, so nothing is written down as read
+    if answer['result'] == 'which_client':
+        assert [one['name'] for one in answer['clients']] == [theirs] and 'Do not choose for them' in answer['message']
+    assert ask(theirs)['client']['name'] == ask(theirs.upper())['client']['name'] == theirs
+
+
 def test_the_name_as_a_person_says_it():
     names = ['Panadería Calamiga', 'Óptica Faro', 'Óptica Faro Norte', 'Muebles Ñandú', 'El Molino', 'Ana & Hijos', 'La Una']
     clients = [{'id': name, 'name': name} for name in names]
-    for said, found in {'la panaderia': [names[0]], 'PANADERÍA CALAMIGA': [names[0]], 'Panadería Calamiga, la de la plaza': [names[0]],
-                        'óptica faro': [names[1]], 'faro': names[1:3], 'nandu': [names[3]], 'el molino': [names[4]], 'molino': [names[4]],
-                        'hijos de Ana': [names[5]], 'la una': [names[6]], 'una': [names[6]], 'pana': [names[0]], 'sauce': [], '¿?': [], '': []}.items():
-        assert [one['name'] for one in matching(said, clients)] == found, said
+    for said, found in {'la panaderia': [names[0]], 'PANADERÍA CALAMIGA': [names[0]], 'óptica faro': [names[1]], 'faro': names[1:3],
+                        'nandu': [names[3]], 'el molino': [names[4]], 'molino': [names[4]], 'la una': [names[6]], 'una': [names[6]]}.items():
+        assert [one['name'] for one in matching(said, clients)[0]] == found, said
+    for said, alike in {'Panadería Calamiga, la de la plaza': [names[0]], 'hijos de Ana': [names[5]], 'pana': [names[0]],
+                        'sauce': [], '¿?': [], '': []}.items():
+        fits, others = matching(said, clients)
+        assert (fits, [one['name'] for one in others]) == ([], alike), said
 
 
 def test_whoever_connected_before_is_told_to_connect_again_and_where(client, store):

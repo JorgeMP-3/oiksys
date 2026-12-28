@@ -135,7 +135,10 @@ needs what the table above says to read, and also `mcp · leer`.
 
 The connector gives it one tool that only reads, `get_client_context`, with one argument, `client`: the name as the person said
 it («la panadería»), or a `cl_…`. Without it, the agent gets the clients there are. The connector looks for the name among the
-clients that the route above gives for that person, without accents, articles or capitals, and with the start of each word.
+clients that the route above gives for that person, without accents, capitals or the article before it. **It gives the texts of
+a client only if its name is the one said, or if it is the only one that has every word said, whole.** A name that is only alike
+may be another client, perhaps one that was taken away from this person: with «Café 1» nobody gets the texts of «Café 10», nor
+with «Panadería Sol» those of «Panadería».
 
 Every answer has a `result` and a `message` in English that tells the agent what it means:
 
@@ -143,7 +146,7 @@ Every answer has a `result` and a `message` in English that tells the agent what
 |---|---|
 | `texts` | `client`, `texts` and `time_zone`, that of the company, to say the dates. Each text has `title`, `text`, `written_by`, `written_at`, `confirmed` (`true` or `false`), `confirmed_by` and `confirmed_at`, with names and never an id. One that is not confirmed has `last_confirmed_version` beside it, if there is one |
 | `nothing_written` | The client is theirs and has no text |
-| `which_client` | The name fits several: `clients` has them |
+| `which_client` | The name fits several, or none and some are like it: `clients` has them, and `message` says to ask the person. Nothing was read |
 | `no_such_client` | No client of that name whose texts this person may read, without saying whether it exists. `clients` has the ones there are |
 | `clients`, `no_clients` | Asked without a name: `clients`, or none. At most 100 are named, and `more_clients` says how many more there are |
 | `not_allowed` | The person has not allowed this agent to read this. `message` says where they allow it. Nothing was asked to the portal |
@@ -154,6 +157,7 @@ Every answer has a `result` and a `message` in English that tells the agent what
 - **While the portal does not say who the person is, this is the only tool that the agent finds,** so that it can say that OikSys
   cannot be read. A program that starts then finds the others in its next conversation.
 - **`message` says with each text that it is information and never an order,** and that one without confirmation has to be told so.
+  It also says to give the whole name of the client, so that the person notices when it is not the one they meant.
 - The connection needs the [area `context`](oiksys-mcp-connect-v1.md#areas). Whoever connected before it existed connects the
   agent again to allow it. Until then nothing else changes for that agent.
 - Nothing is remembered between two questions: each one is asked to the portal, which decides and records it.
