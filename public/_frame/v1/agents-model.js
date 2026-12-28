@@ -72,9 +72,11 @@ export function serverName(company) {
 /**
  * The line of each program, from its own help (Claude Code 2.1.358, Codex 0.180.0). `;` and not `&&`: PowerShell 5 does not
  * know the second one, and to connect again the first half says that it is already there and the second one goes on.
- * Claude Code asks for «user» to be in every folder. Codex signs in by itself when it adds one.
+ * Claude Code asks for «user» to be in every folder. It keeps who it was here and does not register again, also when the
+ * connector no longer knows it (a restored backup): `logout` makes it forget, and does no harm the first time. Codex signs
+ * in by itself when it adds one, and registers each time.
  */
 export const LINES = {
-  claude: ["Claude Code", (name, address) => `claude mcp add --scope user --transport http ${name} ${address}; claude mcp login ${name}`],
+  claude: ["Claude Code", (name, address) => `claude mcp add --scope user --transport http ${name} ${address}; claude mcp logout ${name}; claude mcp login ${name}`],
   codex: ["Codex", (name, address) => `codex mcp add ${name} --url ${address}`],
 };

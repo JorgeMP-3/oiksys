@@ -41,7 +41,7 @@ from plane_mcp.clients import (
 from plane_mcp.config import get_settings
 from plane_mcp.installation import PORTAL_ORIGIN
 from plane_mcp.db import _engine, get_session
-from plane_mcp.models import AgentConnection, OAuthCode, OAuthToken
+from plane_mcp.models import AgentConnection, OAuthClient, OAuthCode, OAuthToken
 from plane_mcp.models import User
 from plane_mcp.db import take_limit
 from plane_mcp.models import PendingAuthorization
@@ -410,6 +410,10 @@ def _token(form: dict, authorization: str | None) -> JSONResponse:
         return _oauth_error("invalid_target", "El recurso no es este servidor MCP")
     grant_type = form.get("grant_type")
     with Session(_engine) as session:
+        # A program registered after the backup that was restored, or purged since. Only this answer makes it forget who it
+        # was here and register again (RFC 6749, 5.2); with invalid_grant it comes back with the same client_id for ever.
+        if profile is None and session.get(OAuthClient, client_id) is None:
+            return _oauth_error("invalid_client", "Cliente desconocido", 401)
         if grant_type == "authorization_code":
             return _exchange_code(session, form, client_id)
         if grant_type == "refresh_token":

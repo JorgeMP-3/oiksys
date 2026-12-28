@@ -13,7 +13,7 @@ from sqlmodel import Session
 from plane_mcp import connect, tokens
 from plane_mcp.config import get_settings
 from plane_mcp.db import _engine
-from plane_mcp.models import PendingAuthorization
+from plane_mcp.models import OAuthClient, PendingAuthorization
 from plane_mcp.oiksys_permissions import PermissionSnapshot
 
 
@@ -52,6 +52,7 @@ def connect_fixture(monkeypatch, tmp_path):
             'redirect_uri': 'https://client.invalid/callback', 'state': 'estado'}
     with Session(_engine) as db:
         db.add(PendingAuthorization(id=tokens.digest(request), request_data=json.dumps(data), expires_at=int(time.time()) + 900))
+        db.add(OAuthClient(client_id='synthetic-client', kind='dcr', client_name='Synthetic', redirect_uris='[]'))
         db.commit()
     def sign(**changes):
         now = int(time.time())

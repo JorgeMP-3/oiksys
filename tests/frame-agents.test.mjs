@@ -58,7 +58,7 @@ test("what an agent may do names only what its person allowed, and never more th
 test("the line to paste has nothing that a terminal reads as something else", () => {
   assert.deepEqual(["Taller Veta", "Gestoría Alameda", "L'Àrea · 7", "株式会社", "Ñ", "a".repeat(60)].map(serverName), ["taller-veta", "gestoria-alameda", "l-area-7", "oiksys", "n", "a".repeat(40)]);
   const line = (id) => LINES[id][1]("taller-veta", "https://agentes.example/mcp");
-  assert.equal(line("claude"), "claude mcp add --scope user --transport http taller-veta https://agentes.example/mcp; claude mcp login taller-veta");
+  assert.equal(line("claude"), "claude mcp add --scope user --transport http taller-veta https://agentes.example/mcp; claude mcp logout taller-veta; claude mcp login taller-veta");
   assert.equal(line("codex"), "codex mcp add taller-veta --url https://agentes.example/mcp");
   for (const address of ["http://agentes.example/mcp", "https://agentes.example/mcp;id", "https://agentes.example/$(id)", "https://agentes.example/a b", "https://u:p@agentes.example/mcp", "https://agentes.example/mcp?x=1&y"])
     assert.equal(kind(200, answer({ address })), "down", address);

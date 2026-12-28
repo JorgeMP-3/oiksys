@@ -25,7 +25,8 @@ connector to be up. In code: a trigger for the first two, `endAgents(tx, person)
 
 [`oiksys.mcp-person.v1`](oiksys-mcp-person-v1.md) gives it as `agents_generation`. The connector asks and compares it on
 every request of an agent and before giving it any token. A connection made with another one, or with none, is ended there and
-then: 401, and `invalid_grant` to a renewal. If the portal does not answer, nothing is given and nothing is ended: each call is
+then: 401, and `invalid_grant` to a renewal. A program that the connector does not know, because it registered after the
+backup that was restored, gets 401 `invalid_client` there instead, which makes it register again. If the portal does not answer, nothing is given and nothing is ended: each call is
 denied and a renewal gets 503.
 
 `node bootstrap.mjs restored`, in the image of the portal, changes it for everybody. The installer runs it after a restore
