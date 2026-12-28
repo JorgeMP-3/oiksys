@@ -82,6 +82,8 @@
 
 {$PORTAL_SITE} {
 	import public
+	# Caddy keeps the translated request when it runs the error handler.
+	@initial expression `{http.error.status_code} == null`
 	import /etc/caddy/portal/*.caddy
 	@private path /internal /internal/* /healthz* /__* /auth/login
 	handle @private {
@@ -113,6 +115,7 @@
 	handle_errors 502 503 504 {
 		@unavailable vars_regexp {http.vars.unavailable} ^[a-z][a-z0-9-]+$
 		handle @unavailable {
+			import /etc/caddy/portal/*.caddy
 			rewrite * /_shell/no-disponible/{http.vars.unavailable}/?
 			reverse_proxy portal:8080 {
 				header_up Host {$PORTAL}
@@ -145,15 +148,31 @@
 {$LOGIN_SITE} {
 	import public
 	header Cache-Control "private, no-store"
+	# Caddy evaluates vars before request_header. Keep only the browser's
+	# CSRF proof across the public strip, never an identity header.
+	@submission {
+		method POST
+		path /api/v3/flows/executor/*
+	}
+	vars @submission flow_csrf {http.request.header.X-Authentik-CSRF}
 	@brand path /static/brand/logo.svg /static/fonts/archivo-latin-standard-5.3.0.woff2 /static/fonts/jetbrains-mono-latin-wght-5.3.0.woff2
 	handle @brand {
 		uri strip_prefix /static
 		root * /
 		file_server
 	}
-	@flows path_regexp ^/(if/flow|api/v3/flows/executor)/(company-login|company-activate|company-start|company-authorize)/$
+	# Invitations sent before the enrolment had a single page.
+	@earlier {
+		path /if/flow/company-start/
+		vars_regexp earlier {http.request.uri.query.next} ^/if/flow/company-activate/\?flow_token=(\w+)$
+	}
+	redir @earlier /if/flow/company-activate/?invitation_token={re.earlier.1}
+	# «Volver al portal» and «¿No eres tú?» lead here. The flow ends what was halfway and goes to the portal.
+	redir /flows/-/cancel/ /if/flow/company-cancel/
+	@flows path_regexp ^/(if/flow|api/v3/flows/executor)/(company-login|company-activate|company-authorize|company-cancel)/$
 	@public path /static/* /application/o/authorize/ /api/v3/root/config/ /api/v3/root/brands/current/ /api/v3/core/users/me/
 	handle @flows {
+		request_header @submission X-Authentik-CSRF {http.vars.flow_csrf}
 		import authentik
 	}
 	handle @public {

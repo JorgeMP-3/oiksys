@@ -1,6 +1,6 @@
 // Load the BFF in the workshop installation. Node's test runner isolates each test file in its own process.
 import assert from "node:assert/strict";
-import { randomBytes, randomUUID } from "node:crypto";
+import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { join } from "node:path";
 import { readFile, writeFile } from "node:fs/promises";
@@ -13,6 +13,7 @@ const { build } = await import("../src/build.mjs");
 const { loadConfig } = await import("../src/config.mjs");
 const { INSTALLATION, SITE, SERVICES, installationAddresses } = await import("../src/installation.mjs");
 const { IdentityMap } = await import("../src/auth-oidc/identity-map.mjs");
+const { OidcError } = await import("../src/auth-oidc/client.mjs");
 const { issueForInstallation } = await import("../src/auth-oidc/emergency.mjs");
 const { APPS, APP_ACTIONS, parseServices, tokenHash } = await import("../src/permissions.mjs");
 const { ClientRegistry } = await import("../src/clients.mjs");
@@ -200,7 +201,14 @@ test("own login checks the directory, owner MFA, current classification and per-
   const directory = permissions.apps.find(app => app.id === "clientes");
   assert.deepEqual(directory.actions.editar, { all: false, clients: [] });
   assert.deepEqual(directory.actions.borrar, { all: false, clients: [] });
-  const search = async text => (await (await get("/api/bff/v1/buscar?fuentes=clientes&q=" + text, employee)).json()).fuentes[0];
+  // The search gives up on a source after a second and says so. A busy machine is not what is tested here.
+  const search = async text => {
+    for (let left = 10; ; left--) {
+      const [source] = (await (await get("/api/bff/v1/buscar?fuentes=clientes&q=" + text, employee)).json()).fuentes;
+      if (source.estado === "ok") return source;
+      assert.ok(left, "the search never answered in time");
+    }
+  };
   assert.deepEqual((await search("First")).resultados, []);
   assert.equal((await search("Second")).resultados[0].url, "/next/clientes/?cliente=" + two.id);
   const connector = async (person, client) => {
@@ -223,6 +231,94 @@ test("own login checks the directory, owner MFA, current classification and per-
   await map.setStatus(worker, "disabled", owner);
   assert.equal((await get("/auth/session", employee)).status, 401);
   assert.deepEqual(external, []);
+});
+
+test("going on with an invitation closes the portal of whoever was here, and only the accounts service can ask for it", async t => {
+  const db = await testDb(t), config = await configFor(t), map = new IdentityMap({ db });
+  await map.firstOwner(issuer, "initial", owner);
+  const secret = await readFile(join(config.dist, "OIKSYS_OIDC_CLIENT_SECRET_FILE"), "utf8");
+  const server = createBffServer(config, { db, fetchImpl: async () => { throw new Error("external request"); } });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => { server.closeAllConnections(); return new Promise(resolve => server.close(resolve)); });
+  const get = (path, cookie = "") => fetch("http://127.0.0.1:" + server.address().port + path, { redirect: "manual", headers: { cookie } });
+  const open = async provider => "__Host-nexo=" + (await server.sessionStore.create({ provider, issuer, subject: "initial",
+    user: { id: owner }, name: "Olga", mfa: true })).cookie;
+  const sign = (state, key = secret) => createHmac("sha256", key).update("leave:" + state).digest("hex");
+  const leave = (state, proof) => "/auth/oidc/leave?" + new URLSearchParams({ state, proof });
+  const until = seconds => Math.floor(Date.now() / 1000) + seconds + "." + randomBytes(32).toString("base64url");
+  const here = await open("oidc"), elsewhere = await open("oidc"), state = until(300);
+
+  // Nobody else signs a person out with a link, and an old or altered one does nothing either.
+  const old = until(-1), other = until(300);
+  for (const path of ["/auth/oidc/leave", leave(state, ""), leave(state, sign(state, "x".repeat(32))), leave(other, sign(state)),
+    leave(old, sign(old)), leave("https://elsewhere.example/", sign("https://elsewhere.example/"))]) {
+    const refused = await get(path, here);
+    assert.deepEqual([refused.status, refused.headers.get("location"), refused.headers.getSetCookie()], [400, null, []]);
+  }
+  assert.equal((await get("/auth/session", here)).status, 200);
+
+  // A sign-in that the person before left halfway in another tab ends too.
+  const started = await get("/auth/oidc/login", here), flow = started.headers.get("set-cookie").split(";")[0];
+  const pending = new URL(started.headers.get("location")).searchParams.get("state");
+  const left = await get(leave(state, sign(state)), here + "; " + flow);
+  assert.equal(left.status, 303);
+  assert.equal(left.headers.get("location"), INSTALLATION.login + "/if/flow/company-activate/?" + new URLSearchParams({ state }));
+  assert.deepEqual(left.headers.getSetCookie().map(value => value.split(";")[0]), ["__Host-nexo=", "__Host-nexo-flow="]);
+  assert.equal((await get("/auth/session", here)).status, 401);
+  const back = "/auth/oidc/callback?" + new URLSearchParams({ state: pending, code: "example" });
+  assert.equal((await get("/auth/session", elsewhere)).status, 200, "their other devices stay as they were");
+
+  // Whoever comes back with it, or with one that a second tab replaced, reads what to do. Over somebody's open session
+  // they do not: that page would be the home of the other person.
+  const second = (await get("/auth/oidc/login")).headers.get("set-cookie").split(";")[0];
+  for (const cookie of [flow, second, ""]) {
+    const unfinished = await get(back, cookie);
+    assert.deepEqual([unfinished.status, unfinished.headers.get("location")], [303, "/?aviso=entrada-sin-acabar"]);
+    assert.deepEqual(unfinished.headers.getSetCookie().map(value => value.split(";")[0]), ["__Host-nexo-flow="]);
+  }
+  const over = await get(back, elsewhere + "; " + second);
+  assert.deepEqual([over.status, over.headers.get("location")], [400, null]);
+  assert.equal((await get("/auth/session", elsewhere)).status, 200);
+
+  // With no session, or with an emergency one that the accounts service never knew of, it ends the same way.
+  const emergency = await open("emergency");
+  for (const cookie of ["", emergency]) assert.equal((await get(leave(state, sign(state)), cookie)).status, 303);
+  assert.equal(await server.sessionStore.get(emergency.split("=")[1]), null);
+});
+
+test("an account that lost its access does not keep the browser for itself", async t => {
+  const db = await testDb(t), config = await configFor(t), map = new IdentityMap({ db }), sid = "a".repeat(64), orders = [];
+  await map.firstOwner(issuer, "initial", owner);
+  let claims, answer = async () => ({ ok: true });
+  config.oidc.client = { issuer, authorizationUrl: ({ state }) => "/callback?" + new URLSearchParams({ state }), exchange: async () => claims };
+  config.accountsGateway = { send: (...order) => { orders.push(order); return answer(); } };
+  const server = createBffServer(config, { db, fetchImpl: async () => { throw new Error("external request"); } });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => { server.closeAllConnections(); return new Promise(resolve => server.close(resolve)); });
+  const get = (path, cookie = "") => fetch("http://127.0.0.1:" + server.address().port + path, { redirect: "manual", headers: { cookie } });
+  async function login(subject) {
+    claims = { issuer, subject, name: "Lucía", mfa: true, sid };
+    const start = await get("/auth/oidc/login");
+    const state = new URL(start.headers.get("location"), "http://example.test").searchParams.get("state");
+    return get("/auth/oidc/callback?" + new URLSearchParams({ state, code: "example" }), start.headers.get("set-cookie").split(";")[0]);
+  }
+  assert.equal((await login("initial")).headers.get("location"), "/");
+  assert.deepEqual(orders, []);
+  for (const reply of [answer, async () => { throw new Error("iam_unavailable"); }]) {
+    answer = reply;
+    const refused = await login("stranger");
+    assert.deepEqual([refused.status, refused.headers.get("location")], [303, "/?aviso=sin-vinculo"]);
+    assert.ok(!refused.headers.getSetCookie().some(value => value.startsWith("__Host-nexo=")));
+    assert.deepEqual(orders.splice(0), [["logout", { subject: "stranger", sid }]]);
+  }
+
+  // When the accounts service does not answer the last request of a sign-in, the person can press «Entrar» again.
+  config.oidc.client.exchange = async () => { throw new OidcError(503); };
+  const unanswered = await login("initial");
+  assert.deepEqual([unanswered.status, unanswered.headers.get("location")], [303, "/?aviso=entrada-sin-acabar"]);
+  assert.ok(!unanswered.headers.getSetCookie().some(value => value.startsWith("__Host-nexo=")));
 });
 
 test("a guest invitation is never a team account, even before delivery or after a first sign-in", async t => {
@@ -376,7 +472,9 @@ test("an administrator cannot remove an owner or themselves, and reactivation ca
   assert.deepEqual(suspensions, [id, id, id]);
   const late = await fetch(base + "/auth/oidc/callback?" + new URLSearchParams({ state, code: "example" }),
     { redirect: "manual", headers: { cookie: started.headers.get("set-cookie").split(";")[0] } });
-  assert.equal(late.status, 401, "a sign-in started before the disable cannot finish after reactivation");
+  assert.deepEqual([late.status, late.headers.get("location")], [303, "/?aviso=entrada-sin-acabar"],
+    "a sign-in started before the disable cannot finish after reactivation");
+  assert.ok(!late.headers.getSetCookie().some(value => value.startsWith("__Host-nexo=")));
   for (const previous of [first, second]) {
     assert.equal(await server.sessionStore.active(previous.id), false);
     assert.equal((await inspect(previous)).status, 401);

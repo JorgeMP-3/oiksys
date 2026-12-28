@@ -5,8 +5,13 @@ already on the same private Tailscale network as the computer running **Tailscal
 reach the inbox can use the invitations. Use a network and a machine you trust, close the inbox as soon as
 you have the message and use a private browser window. Never enable Funnel.
 
+**Before opening the invitation**, have an authenticator app ready. If the QR code is on the same phone,
+press **Copiar la clave** under the code and paste it into the app's manual setup. Keep the key private.
+Ask the server operator to be available until the owner has signed in.
+
 1. On the computer run `tailscale serve status`. Choose three free ports and replace the example name below
-   with this machine's full Tailscale name. Keep the ports of other demos as they are.
+   with this machine's full Tailscale name. The local listeners also need free ports on `127.0.0.1`,
+   even when Serve and Docker run on one computer. Keep the ports of other demos as they are.
 2. On the lab server, use Compose with `!override` support (tested with 2.40.3). Run the following from the
    repository root. Confirm the owner's address. The two ports must be different and between 1024 and 65535.
 
@@ -39,9 +44,20 @@ you have the message and use a private browser window. Never enable Funnel.
    tailscale serve status
    ```
 
+   The computer that runs Serve may not resolve its own Tailscale name, depending on its DNS. A check from there then
+   fails with `Could not resolve host` although the phone can open the addresses. Give `curl` the address of the
+   machine, and it still verifies the certificate. Each line has to end in 200.
+
+   ```sh
+   name=school.music.ts.net
+   for page in 8471/auth/metodos 8472/if/flow/company-login/ 8473/; do
+     curl -sS -o /dev/null -w "$page %{http_code}\n" \
+       --resolve "$name:${page%%/*}:$(tailscale ip -4)" "https://$name:$page"
+   done
+   ```
+
    On the phone open the inbox at `https://school.music.ts.net:8473/` and tap **Activar mi cuenta** in the
    owner's message. Sign-in uses port 8472. Follow [First account and invitations](install.md#first-account-and-invitations).
-   On a single phone use **Copy Secret** under the QR code to set up the code in an authenticator app.
    The portal opens at `https://school.music.ts.net:8471/`. Use **Salir** and sign in again.
 
 5. Remove the inbox first. After the rehearsal remove just the other two addresses, close the tunnel and run
@@ -55,5 +71,28 @@ you have the message and use a private browser window. Never enable Funnel.
 
 The lab sends no Strict-Transport-Security header because that setting affects every port on the machine.
 Its portal cookies have distinct names, but all HTTPS services on the host can receive them. Use a separate
-browser profile for another Authentik installation on this name. Sign-in attempts through Serve share a
-source address and a password attempt limit. This mode is only for rehearsals.
+browser profile for another Authentik installation on this name. This mode is only for rehearsals.
+
+## If a rehearsal is interrupted
+
+- After **Continuar** there are 15 minutes to finish, in that same browser. Then the link no longer works. A stop and
+  start empties the temporary inbox. Before the owner's first sign-in, the operator can send a new invitation with
+  `sudo deploy/server/oiksys resend`. For an unfinished team or guest account, resend from **Administración → Altas y
+  bajas**. Use only the newest email.
+- Serve shares one source address across the lab. The first ten password submissions in a 60-second window
+  count across users, including successful attempts. Further attempts must wait until the window ends.
+  If a code is refused repeatedly, wait before trying a fresh one.
+- **Run all maintenance from a checkout that supports this lab** (one containing
+  `deploy/server/test/tailnet.yaml`). An older `oiksys update` can take the lab offline and publish ports 80
+  and 443 on every IPv4 interface. If this happens, run `sudo deploy/server/oiksys start` from the compatible
+  checkout and repeat `sudo python3 deploy/server/test/boundary.py` to verify the loopback bindings.
+
+## Automated checks
+
+On a fresh lab, install the repository's test dependencies and Playwright's WebKit for the test user.
+The browser must be able to reach both HTTPS addresses through Serve. Run
+`sudo node deploy/server/test/accounts.mjs --shared-browser` on the lab server with the first invitation unused.
+The test reads the private inbox directly. It uses the iPhone 13 profile and takes several people through one browser:
+two invitations at once, a sign-in and a recovery in the browser of somebody else, stopping at every page. After each
+one it checks in PostgreSQL whose password, device and sessions changed. It also works in a local lab with both `.test` names pointing to the server.
+Run `sudo sh deploy/server/test/headers.sh` to check header and cookie handling in a separate offline container.
