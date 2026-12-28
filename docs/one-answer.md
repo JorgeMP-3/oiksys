@@ -54,7 +54,9 @@ In the portal's PostgreSQL, so the backups already carry it:
 
 ## Parts
 
-Each is one assignment of about four hours, review included. **Five, the limit of the plan, with the button already cut.**
+Each is one assignment of about four hours. **Five, the limit of the plan, with the button already cut.**
+
+**Two reviews, not five.** One of parts 1 and 2 together, because they decide who reaches which client and what is kept, while 3 and 4 go on. One of the whole after part 5, on the joined version, with the consent area of part 4 in it. On 28 December four pieces of the base had a review each, of about an hour, each with a laboratory of its own, and the fault that mattered to the owner came out only when they were joined.
 
 | | Part | Files | What can be tried after it |
 |---|---|---|---|
