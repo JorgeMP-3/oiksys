@@ -32,9 +32,7 @@ sudo deploy/server/oiksys install portal.workshop.example id.workshop.example \
 
 `--owner-name` is how the lists of people name the owner. Without it they say **Propietario**. Port 587 is the default. Use `--smtp-port` to change it. Caddy obtains and renews public certificates automatically. The portal and accounts each own a separate database on the private PostgreSQL server. The first start applies hundreds of Authentik migrations. The installer checks both HTTPS names against the local proxy before reporting success. Open each address from outside the server too.
 
-All persistent state lives under `/var/lib/oiksys`, accessible only to root. Keep it on a protected disk. The installation has its own network, accounts and data. The `site` subdirectory holds the branding, public addresses and `roles.json` with three initial roles, **Administrador**, **Equipo** and **Invitado**. Leave Plane, the connector, the password manager and personal mail disconnected. Adding an integration later requires its own setup and credentials.
-
-If you later connect agents, check which consent page people will see. The [connector's own page](contracts/oiksys-mcp-connect-v1.md) shows both the program's identity and where the access will go. The older sign-in page in Plane receives the site associated with the program and its verification status, but never receives the destination of the redirect. It cannot show that destination. Changing this flow also requires work in Plane, outside this repository.
+All persistent state lives under `/var/lib/oiksys`, accessible only to root. Keep it on a protected disk. The installation has its own network, accounts and data. The `site` subdirectory holds the branding, public addresses and `roles.json` with three initial roles, **Administrador**, **Equipo** and **Invitado**. Leave Plane, the password manager and personal mail disconnected. Adding an integration later requires its own setup and credentials. People can connect their own agents once you open [the door for agents](#the-door-for-agents), which stays closed until you ask for it.
 
 ## First account and invitations
 
@@ -225,6 +223,58 @@ The command removes the page, API, server, gateway, network, active package and 
 Verify that both the page and health URL return 404. Restoring an older backup can reinstate the application and its
 grants. Repeat any later removals before opening the restored host to the team.
 
+## The door for agents
+
+People connect their own agent, such as Claude Code or Codex, to the company. The agent enters as that person and does
+nothing that they cannot do. **The door has a name of its own and is closed until you give it one.** While it is closed
+nothing of it runs, no address answers and no page speaks of it. It needs no application and no Plane.
+
+Point a third DNS name at the server, like the other two. Give it during the installation with
+`--agents agents.workshop.example`, or later on the running company:
+
+```sh
+sudo deploy/server/oiksys open-agents agents.workshop.example
+sudo deploy/server/oiksys status
+```
+
+The portal closes for a moment. The first time, the command also builds the connector, which takes a few minutes and
+needs network access. `status` says whether the door is open and where. The same command with another name asks you to
+close the door first.
+
+**Connect one.** On the computer of the person:
+
+```sh
+claude mcp add --transport http workshop https://agents.workshop.example/mcp
+claude mcp login workshop
+```
+
+```sh
+codex mcp add workshop --url https://agents.workshop.example/mcp
+codex mcp login workshop --oauth-client-registration dcr
+```
+
+The browser opens the portal, asks for the usual sign-in and shows the [consent page](contracts/oiksys-mcp-connect-v1.md):
+what the program calls itself, where the access goes and what it may do. Programs register by themselves, so the page
+warns that nobody has verified the name. Then ask the agent who it is in the company. It answers with `whoami`.
+
+**What ends a connection, for good.** Its person or an administrator ends it in the portal. «Dar de baja» and `recover`
+end all those of that person, and [restoring a backup](#back-up-and-restore) ends everybody's. The next call of that
+agent is refused, and so is renewing its access. To come back, the person connects again.
+
+**Close the door** with the following command. It ends every connection, removes the connector and leaves the rest of the
+company as it was. Opening it again starts from nothing.
+
+```sh
+sudo deploy/server/oiksys close-agents
+```
+
+If a command is interrupted, run `sudo deploy/server/oiksys start`. If the door does not answer, the portal stays open
+and the command says so: check the DNS name, `status` and `sudo docker logs oiksys-connector-1`, and then run `start`.
+
+**The connector has no way out to the internet.** It talks only to the portal, through the private network, and keeps its
+connections and keys under `/var/lib/oiksys/connector/`. A program that identifies itself with a page on the internet
+instead of registering cannot enter.
+
 ## Stop, start and check
 
 ```sh
@@ -254,7 +304,7 @@ Schedule a short outage. If outgoing events are enabled, pause the reader and sa
 sudo deploy/server/oiksys backup /root/workshop-01.tar.gz
 ```
 
-This stops the services, checks the release against its Git archive, checks the required installation files and PostgreSQL page checksums, writes a cold archive and reads it back before publishing it. It then restarts the services. A power cut during writing leaves no partial archive to move or clean up. Run `start` if maintenance was interrupted. It includes both databases, sessions, the exact source release, branding, certificates and secrets. **The archive is private and unencrypted.** Never email it, upload it to a ticket or put it in Git.
+This stops the services, checks the release against its Git archive, checks the required installation files and PostgreSQL page checksums, writes a cold archive and reads it back before publishing it. It then restarts the services. A power cut during writing leaves no partial archive to move or clean up. Run `start` if maintenance was interrupted. It includes both databases, sessions, the connections of agents, the exact source release, branding, certificates and secrets. **The archive is private and unencrypted.** Never email it, upload it to a ticket or put it in Git.
 
 The versioned inventory records every archived path, owner, mode and file digest. Restore checks it again, including SHA-256 contents, the gzip checksum and PostgreSQL page checksums, before starting services. Keep a separate trusted record of `sudo sha256sum /root/workshop-01.tar.gz` and compare it on the recovery host before restoring. The inventory detects accidental loss and damage. An operator who can rewrite the archive can also replace its inventory. Rehearse a restore on an isolated host and verify records in both databases. A file check cannot prove the application's data was correct before the backup.
 
@@ -274,7 +324,9 @@ The command refuses to overwrite an installation. If the terminal disconnects, r
 
 After a **power failure during restore**, keep traffic blocked. If `/var/lib/oiksys` exists on the previously empty host, run `sudo deploy/server/oiksys start` and check the restored accounts. Otherwise repeat `restore` with the original archive. An interrupted extraction can leave a private directory named `/var/lib/.oiksys-restore-…` containing credentials. Once the operation has stopped, remove only the temporary directory you have verified belongs to that attempt. Never delete the installed directory.
 
-If `restore` reports a startup failure, it takes the candidate down and frees the destination. Correct the cause and repeat `restore` with the original archive. It rebuilds the portal image from the archived release and needs network access to the pinned dependencies. Point the two names at the replacement and verify the owner, a restricted user, a guest and a disabled user. A restore returns **all** access decisions and sessions to their state at backup time. Reapply later removals before reopening traffic.
+If `restore` reports a startup failure, it takes the candidate down and frees the destination. Correct the cause and repeat `restore` with the original archive. It rebuilds the portal image from the archived release and needs network access to the pinned dependencies. Point the two names at the replacement and verify the owner, a restricted user, a guest and a disabled user. A restore returns the access decisions and sessions **of people** to their state at backup time. Reapply later removals before reopening traffic.
+
+**A restore ends every connection of an agent, also the good ones.** The archive cannot say who was cut after it was made. The connections end before the door answers anybody, also if the restore was interrupted and started again. Tell people that they have to connect their agents again.
 
 ## Update and return
 
@@ -293,7 +345,9 @@ sudo deploy/server/oiksys update
 
 **First update from a release before [PR 68](https://github.com/JorgeMP-3/oiksys/pull/68).** The backup restarts the old release, which invalidates unopened links. After updating, resend unfinished invitations from **Administración → Altas y bajas**. For an owner who has never signed in, run `sudo deploy/server/oiksys resend`. Repeat any outstanding `recover` with the registered address. Tell recipients to open only the latest message. A rollback to that older version can invalidate unopened links again.
 
-The image builds before the outage. A startup failure after the switch triggers a return to the previous release. Check sign-in, the revision in the source link and the account list. To return manually, run `sudo deploy/server/oiksys rollback`. It swaps the two releases. **Running rollback twice puts the newer version back.** Updates keep the current and previous portal image tags. Docker's shared build cache is left alone.
+The image builds before the outage. A startup failure after the switch triggers a return to the previous release. Check sign-in, the revision in the source link and the account list. To return manually, run `sudo deploy/server/oiksys rollback`. It swaps the two releases. **Running rollback twice puts the newer version back.** Updates keep the current and previous image tags of the portal and of the connector. Docker's shared build cache is left alone.
+
+**The door for agents** stays as it was. An update does not open it, and a company installed before it existed goes on with it closed until you run [`open-agents`](#the-door-for-agents). A rollback to a release without the door closes it and says so. When you return to one that has it, the door opens again at its name and everybody connects their agents again.
 
 Rollback retains data and additive database migrations. Changes to pinned infrastructure images need a separate migration plan. For an incompatible data change, restore the pre-update archive on an empty server and account for work since the backup.
 
@@ -331,7 +385,7 @@ Two machines take part, and they can be the same one. The **server** runs the in
 
 ### 1. Install
 
-On the server, from the root of the repository. `--lab` asks for no mail relay and needs nothing in the public DNS. It accepts two names ending in `.test`, as here, or the name of one machine in Tailscale with two ports. With that one the lab opens on a phone, and its steps are others: [Open a lab on a phone through Tailscale](tailnet-lab.md). The invented company has its logo in the repository.
+On the server, from the root of the repository. `--lab` asks for no mail relay and needs nothing in the public DNS. It accepts names ending in `.test`, as here, or the name of one machine in Tailscale with several ports. With that one the lab opens on a phone, and its steps are others: [Open a lab on a phone through Tailscale](tailnet-lab.md). The invented company has its logo in the repository.
 
 ```sh
 sudo deploy/server/oiksys install portal.workshop.test id.workshop.test \
@@ -339,6 +393,8 @@ sudo deploy/server/oiksys install portal.workshop.test id.workshop.test \
   --owner-name "Olga Ejemplo" --lab
 sudo python3 deploy/server/test/boundary.py
 ```
+
+To try [the door for agents](#the-door-for-agents) too, add `--agents agents.workshop.test`, and that name in the next step. The program of the agent has to trust the certificate of step 3: `NODE_EXTRA_CA_CERTS=lab-ca.crt` for Claude Code and `SSL_CERT_FILE=lab-ca.crt` for Codex. A lab in Tailscale does not need it.
 
 Type `owner@workshop.test` again when it asks for the owner's address. It is the only question. The first installation downloads the images and prepares the accounts database, which takes [several minutes](installation-rehearsal.md#resources). The terminal names each step when it begins and, when a step writes nothing for 30 seconds, says «Sigue en marcha». It ends with a line that starts with `Portal https://portal.workshop.test`. The second command checks the certificates, the public routes and the published ports.
 

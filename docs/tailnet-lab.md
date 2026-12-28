@@ -44,7 +44,19 @@ you have the message and use a private browser window. Never enable Funnel.
    On a single phone use **Copy Secret** under the QR code to set up the code in an authenticator app.
    The portal opens at `https://school.music.ts.net:8471/`. Use **Salir** and sign in again.
 
-5. Remove the inbox first. After the rehearsal remove just the other two addresses, close the tunnel and run
+5. **To connect agents,** open [their door](install.md#the-door-for-agents) at another free port of the same name, and
+   serve it like the others. `--agents school.music.ts.net:8474` in the installation does the same.
+
+   ```sh
+   sudo deploy/server/oiksys open-agents school.music.ts.net:8474
+   sudo python3 deploy/server/test/boundary.py
+   sudo tailscale serve --bg --https=8474 http://127.0.0.1:8474
+   ```
+
+   On a computer of the same private network, connect Claude Code or Codex to `https://school.music.ts.net:8474/mcp`.
+   They run there and not on the phone. The phone shows the connection and ends it.
+
+6. Remove the inbox first. After the rehearsal remove just the other two addresses, close the tunnel and run
    `sudo deploy/server/oiksys stop` on the server.
 
    ```sh
