@@ -140,7 +140,7 @@ export async function sharedBrowser(tools) {
   }
   // Authentik names this button in English. The theme puts ours.
   async function leave(page) {
-    const button = page.locator('a.pf-c-button[href="/flows/-/cancel/"]:visible');
+    const button = page.locator('a.pf-c-button[href^="/flows/-/cancel/"]:visible');
     assert.equal(await ours(button), JSON.stringify(copy.backToPortal));
     await button.click();
     await page.waitForURL(url => url.origin === origin);
