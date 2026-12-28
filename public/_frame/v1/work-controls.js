@@ -129,7 +129,7 @@ export function ask({ title, text = "", body, giveBack = () => true, closed }) {
   draw();
   document.body.append(box);
   box.showModal();
-  return { draw, close };
+  return { draw, close, open: () => box.open };
 }
 /** The cross of an open item, where there is room for it: on a phone the band has the way back. */
 export const closeButton = (click) => html`<span class="ok-panel-close">${button({ label: T.close, icon: "close", only: true, variant: "quiet", click })}</span>`;

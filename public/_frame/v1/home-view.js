@@ -152,7 +152,25 @@ export function mountHome(place, { home, data, read, notes = [], administrators 
   }
 
   // ── The open item ─────────────────────────────────────────────────────────
-  const askApprove = (row) => ask({ title: t.confirm.title(row.name), text: t.confirm.text, body: (shut) => askEnd(shut, button({ label: t.confirm.action, variant: "primary", click: () => { shut(); home.act("approve", row.key); } })) });
+  /**
+   * What is approved is what they saw when they were asked. If the page has lost the piece since then, it is read again
+   * first, and until it can be the question stays and says so. Closed meanwhile, nothing is sent.
+   */
+  function askApprove(row) {
+    const seen = home.approvalOf(row.key);
+    let said = null;
+    async function yes() {
+      if (said === "reading") return;
+      said = "reading";
+      question.draw();
+      const found = await home.reach(row.key);
+      if (!question.open()) return;
+      if (found === "unread") { said = found; return question.draw(); }
+      question.close();
+      if (found === "here") home.act("approve", row.key, seen);
+    }
+    const question = ask({ title: t.confirm.title(row.name), text: t.confirm.text, body: (shut) => html`${said === "unread" ? problemLine(t.confirm.unread) : said ? html`<p class="ok-ask-text" role="status">${T.loading}</p>` : nothing}${askEnd(shut, button({ label: t.confirm.action, variant: "primary", click: yes }))}` });
+  }
   function panel(row, view) {
     const state = home.state(), busy = state.busy.has(row.key), problem = state.problems.get(row.key), has = (id) => row.actions.includes(id);
     const main = ["approve", "seen"].find(has), page = clientPageOf(row.client?.id, PAGES.clients), clientOf = (one) => { const href = clientPageOf(one?.id, PAGES.clients); return href ? html`<a href=${href}>${one.name}</a>` : one?.name; }, close = () => home.go({ view, open: null }), said = row.source === "reception" || row.kind === "notice";

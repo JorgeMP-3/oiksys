@@ -219,6 +219,31 @@ test("a piece that changes while it is open is not approved unseen", async () =>
   assert.equal(home.find("pieces:e2").approval.version, "v2");
 });
 
+test("a yes to a piece that the page has lost reads it again before anything is sent, and says what it finds", async () => {
+  let now = async () => pieces("e1", "e2").map((row) => ({ ...row, approval: { ...row.approval, version: "v1" } }));
+  const { home, sent, rows } = await setup({ search: "?abre=pieces:e1", answers: [approved], sources: { pieces: () => now() } }), first = now;
+  assert.deepEqual([await home.reach("pieces:e1"), home.state().gone], ["here", null]);
+  // With the question open they are away for a long while, and the pieces cannot be read.
+  const seen = home.approvalOf("pieces:e1"), down = async () => { throw Object.assign(new Error("failed"), { status: 503 }); };
+  now = down;
+  await home.fresh(true);
+  assert.deepEqual([rows(), home.state().open], [[], null]);
+  assert.deepEqual([await home.reach("pieces:e1"), home.state().gone, sent.length], ["unread", null, 0], "nobody says that it is gone, and they may try again");
+  // Read by halves, it may be in the rest.
+  now = async () => Object.assign((await first()).slice(1), { partial: ["pieces"] });
+  assert.equal(await home.reach("pieces:e1"), "unread");
+  // It is read, and it has changed: what goes is what they saw, and the server compares it.
+  now = async () => (await first()).map((row) => ({ ...row, approval: { ...row.approval, version: "v2" } }));
+  assert.equal(await home.reach("pieces:e1"), "here");
+  assert.equal(await home.act("approve", "pieces:e1", seen), true);
+  assert.deepEqual([sent.map(([, body]) => body.items[0].version), rows(), home.state().done.action], [["v1"], ["e2"], "approve"]);
+  // Another person resolved it, or the pieces are not theirs any more.
+  assert.deepEqual([await home.reach("pieces:e1"), home.state().gone, home.state().done], ["gone", {}, null]);
+  now = async () => { throw Object.assign(new Error("denied"), { status: 403 }); };
+  await home.fresh(true);
+  assert.deepEqual([await home.reach("pieces:e2"), home.state().gone, sent.length], ["gone", { unsure: true }, 1]);
+});
+
 test("a piece that is of whoever wanted to approve it is not offered again, whatever is read later", async () => {
   const { home, sent } = await setup({ answers: [{ status: "error", error: { code: "author_cannot_approve" } }] });
   const said = () => { const row = home.find("pieces:e1"); return [row.actions, row.blocked]; }, theirs = [["openPlane"], "author"];

@@ -50,7 +50,9 @@ export function createHome({ sources, send, address, timeZone, calm = () => fals
   }
   // Whether there is more than what is here, in every source or in the one of a row: that row may be in the rest.
   const isShort = ([, { next, missing = [], partial = [], more = [] }]) => Boolean(next || missing.length || partial.length || more.length);
-  const partly = (key) => { const id = key.slice(0, key.indexOf(":")); return told().some((one) => one[0] === (["offers", "ads", "ready"].includes(id) ? "signals" : id) && isShort(one)); };
+  // The read that gives a row, also once the row is not here.
+  const readOf = (key) => { const id = key.slice(0, key.indexOf(":")); return ["offers", "ads", "ready"].includes(id) ? "signals" : id; };
+  const partly = (key) => told().some((one) => one[0] === readOf(key) && isShort(one));
   const find = (key) => rows().find((row) => row.key === key) ?? null;
   // The read a row came from: a row of Anuncios is `offers:…` or `ads:…`, and both come from `signals`.
   const sourceOf = (key) => { const id = key.slice(0, key.indexOf(":")); return state.sources[id] ? id : Object.keys(state.sources).find((one) => state.sources[one].rows.some((row) => row.key === key)); };
@@ -146,14 +148,32 @@ export function createHome({ sources, send, address, timeZone, calm = () => fals
     set({ ...next, ...said, ...(next.view === state.view ? {} : letIn()), ...(state.open && !next.open ? { focus: { key: state.open, at: Date.now() } } : {}) });
   }
 
-  /** Does an action on a row. The row stays, waiting, until the server says yes; if it says no, it stays with the reason. */
-  async function act(action, key) {
+  /** The approval that somebody has in front: the one of when they opened the row, or the one of the list. */
+  const approvalOf = (key) => (front?.key === key ? front.approval : find(key)?.approval);
+  /**
+   * The row of a question that has been answered with yes. The page may have lost it since it was asked: what could not be
+   * read when they came back does not stay. It is read again before anything is sent. "unread": that failed too, and they
+   * may try again. "gone": it is not here any more, and the list says it.
+   */
+  async function reach(key) {
+    const id = readOf(key), sure = () => state.sources[id]?.kind === "ready" && !partly(key);
+    if (!find(key) && state.sources[id] && !sure()) await load(id);
+    if (find(key)) return "here";
+    if (!sure() && state.sources[id]?.kind !== "absent") return "unread";
+    set({ done: null, gone: sure() ? {} : { unsure: true } });
+    return "gone";
+  }
+  /**
+   * Does an action on a row. The row stays, waiting, until the server says yes; if it says no, it stays with the reason.
+   * `seen`: the approval that they said yes to, when the row may have been read again since.
+   */
+  async function act(action, key, seen = approvalOf(key)) {
     const row = find(key);
     if (!row || state.busy.has(key)) return false;
     // Nobody knows whether the last one was saved: it is looked at before anything else is sent.
     if (state.problems.get(key)?.kind === "unknown") { await check(key); return false; }
     set({ busy: new Set([...state.busy, key]), problems: with_(state.problems, key, null), done: null, gone: null });
-    const result = await perform(send, action, front?.key === key ? { ...row, approval: front.approval } : row), busy = new Set(state.busy);
+    const result = await perform(send, action, seen ? { ...row, approval: seen } : row), busy = new Set(state.busy);
     busy.delete(key);
     if (!result.ok) {
       const { problem } = result;
@@ -209,7 +229,7 @@ export function createHome({ sources, send, address, timeZone, calm = () => fals
   }
 
   return {
-    start: track(start), load: track(load), fresh, go, act: track(act), check: track(check), find,
+    start: track(start), load: track(load), fresh, go, act: track(act), check: track(check), reach: track(reach), approvalOf, find,
     state: () => state, waits,
     /** The two lists, with what is of one client when somebody has asked for it, or `whole`. */
     lists: (whole = false) => (whole ? whole_ : lists),

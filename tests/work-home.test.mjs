@@ -143,6 +143,24 @@ for (const { name, wide, launch, context } of browsers()) {
       assert.equal(await focused(), "pieces:00000000-0000-4000-8000-000000000002");
     });
 
+    open("a yes to a piece that could not be read on coming back says so, and it can be tried again", "agency", `/next/?abre=${PIECE}`, async ({ page, writes }) => {
+      await page.locator(".ok-panel-do").getByRole("button", { name: "Aprobar" }).click();
+      const ask = page.getByRole("dialog"), yes = ask.getByRole("button", { name: "Aprobar" }), studio = "**/api/sections/studio";
+      await yes.waitFor();
+      await page.route(studio, (route) => route.fulfill({ status: 503, json: {} }));
+      // Away for more than a minute.
+      await page.evaluate(() => { const now = Date.now, set = (hidden) => { Object.defineProperty(document, "hidden", { configurable: true, get: () => hidden }); document.dispatchEvent(new Event("visibilitychange")); }; set(true); Date.now = () => now() + 61_000; set(false); Date.now = now; });
+      await page.waitForSelector(row(PIECE), { state: "detached" });
+      await page.locator(".ok-covered").waitFor({ state: "detached" });
+      await yes.click();
+      await ask.getByText("Ahora no se puede leer esta pieza, y no se ha aprobado.").waitFor();
+      assert.deepEqual([writes, await ask.isVisible()], [[], true]);
+      await page.unroute(studio);
+      await yes.click();
+      await page.locator(".ok-done").getByText("Aprobada").waitFor();
+      assert.deepEqual([writes, await ask.count()], [["/api/sections/studio/format-approvals"], 0]);
+    });
+
     open("a link to something already resolved opens the list as always, with one line that says it", "agency", "/next/?abre=tasks:t99", async ({ page }) => {
       const line = page.getByText("Esto ya no está pendiente.");
       await line.waitFor();

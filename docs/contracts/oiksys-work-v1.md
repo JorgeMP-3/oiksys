@@ -265,6 +265,9 @@ the whole list comes back. While a source has not answered, the same place says 
 - **While something is missing nothing is said to be finished:** neither «No tienes nada pendiente» nor «No queda nada», and a
   link to a row that is not here does not say that it was solved.
 - **«Aprobar» is not offered again after `author_cannot_approve`.** The piece says why, also when it is read again.
+- **A yes to «¿Aprobar…?» never ends in silence.** When the page has lost the piece since it asked, because it could not be read
+  on coming back, it reads it again before anything is sent. While it cannot, the question stays, says that nothing has been approved
+  and lets them try again. A piece that is not there any more is said in the list. What is sent is the approval they saw.
 - **A piece has the name of its execution** (`approval.execution_id`) in the address of Inicio, also when it can only be opened. The
   page of a client leads to it there when it is in what Inicio reads, and to Plane when it is not: in another page of the
   list, or not for this person.
