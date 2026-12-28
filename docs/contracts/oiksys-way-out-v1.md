@@ -128,7 +128,7 @@ The third delivery adds the accounts of the others, for whoever may receive a ta
 | `/var/lib/oiksys-keys/<application>/`, `/keys` in the container | One file for each person, with their key | **Never. It is outside the folder of the installation,** which is all that a copy takes, of any version of the installer |
 | `/var/lib/oiksys/way-out/<application>/accounts.db`, `/keep` in the container | Who is who, what is left to delete outside and the record | Yes, as the credential of the application |
 
-Only the container of the way out has them. `/var/lib/oiksys-keys` is of root, `0700`, and so is the folder of each application inside it. (S) the owner and the mode of both. A file is encrypted with AES-256-GCM. Its encryption key comes, through HKDF-SHA-256, from the service credential of the application. It is tied to the application, the address, the person and the account.
+Only the container of the way out has them. The installer makes `/var/lib/oiksys-keys` for root only, `0700`, and the folder of each application inside it for the user of the way out, `0700` too. (S) another user of the server cannot list either. A file is encrypted with AES-256-GCM. Its encryption key comes, through HKDF-SHA-256, from the service credential of the application. It is tied to the application, the address, the person and the account.
 
 | Who | Can they open a key |
 |---|---|
