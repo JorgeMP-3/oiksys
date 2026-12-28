@@ -196,6 +196,8 @@ export function createContext({ read, send, drafts, me, block, tell, uuid = () =
     return save();
   }
 
+  /** Which text it is, as it is in front: the same words can be another version, or be confirmed since. */
+  const state = (client, id) => { const text = block.get(client)?.texts?.find((one) => one.id === id); return text ? `${text.version} ${text.confirmed?.at ?? ""}` : null; };
   /** Confirms or deletes a text over the version in front. `is`: whether what there is now is what was asked for. */
   async function act(action, client, text, [address, method], is) {
     const { id, version, title } = text;
@@ -207,7 +209,9 @@ export function createContext({ read, send, drafts, me, block, tell, uuid = () =
     const now = yes(answer) ? null : await look(client), done = !now || (now.texts && is(now.texts.find((one) => one.id === id)));
     busy.delete(id);
     if (!done) {
-      problems.set(id, { action, kind: changeProblem(answer).kind });
+      const { kind } = changeProblem(answer), last = now.texts?.find((one) => one.id === id), other = last && last.version !== version;
+      // Somebody else has confirmed the same words meanwhile: the text says who, and there is nothing left to do.
+      if (action !== "confirmed" || other || !last?.confirmed) problems.set(id, { client, state: state(client, id), said: { action, kind: kind === "unknown" && other ? "changed" : kind } });
       return set();
     }
     const again = now ? null : learn(client, id, answer.body?.text ?? null);
@@ -228,7 +232,9 @@ export function createContext({ read, send, drafts, me, block, tell, uuid = () =
     /** What is half written of this client and not in front, by the id of its text. */
     halves: (client) => new Map([...halves(client)].filter(([id, half]) => worth(half) && !(open?.client === client && open.id === id))),
     drop: (client, id) => { forget(client, id); set(); },
-    busy: (id) => busy.get(id) ?? null, problem: (id) => problems.get(id) ?? null,
+    busy: (id) => busy.get(id) ?? null,
+    /** What was asked of a text and was not done, while that text is still the one it was said of. */
+    problem: (id) => { const one = problems.get(id); return one && one.state === state(one.client, id) ? one.said : null; },
     /** Where the focus goes after what has just been done, once: the title of that text, or the one of the block. */
     eyes: () => { const id = eyes; eyes = null; return id; },
     subscribe(heard) { listeners.add(heard); return () => listeners.delete(heard); },

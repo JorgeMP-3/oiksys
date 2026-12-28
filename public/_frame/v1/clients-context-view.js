@@ -56,7 +56,7 @@ export function contextView({ context, timeZone, textsOf, nameOf, denied, permis
 
   // ── The questions ──
   const question = ({ title, text, one, yes, run }) => ask({ title, text, body: (close) => html`${box(one.title, { text: one.text }, "")}${askEnd(close, button({ label: yes, variant: "primary", click: () => { close(); run(); } }))}` });
-  const remove = (client, text) => question({ title: K.remove.title(text.title), text: `${K.remove.text} ${K.remove.secret}`, one: { title: nameOf(client), text: text.text }, yes: K.remove.yes, run: () => context.remove(client, text) });
+  const remove = (client, text) => question({ title: K.remove.title(text.title), text: `${K.remove.text} ${context.halves(client).has(text.id) ? K.remove.half + " " : ""}${K.remove.secret}`, one: { title: nameOf(client), text: text.text }, yes: K.remove.yes, run: () => context.remove(client, text) });
   const drop = (client, own) => question({ title: K.drop.title, one: own, yes: K.drop.yes, run: () => context.drop(client, own.id) });
 
   // ── The form ──
@@ -67,12 +67,14 @@ export function contextView({ context, timeZone, textsOf, nameOf, denied, permis
     if (problem.kind === "changed") return html`${problemLine(words(whoOf(theirs?.written_by), when(theirs?.written_at)), nothing, "ok-known-problem")}${theirs ? box(K.problems.now, theirs, K.problems.over) : nothing}`;
     return problemLine(typeof words === "function" ? words(problem.over) : words, problem.kind === "gone" ? html`<button type="button" @click=${() => context.anew()}>${K.form.another}</button>` : nothing, "ok-known-problem");
   }
+  // The keyboard says «siguiente» in the title: it goes on to the text, and does not save.
+  const next = (event) => { if (event.key !== "Enter" || event.isComposing) return; event.preventDefault(); event.target.form.querySelector("textarea").focus(); };
   function fields(close) {
     const { client, id, version, title, text, problem, theirs, saving } = shown, texts = textsOf(client), before = texts.find((one) => one.id === id), bad = (...kinds) => (kinds.includes(problem?.kind) ? "true" : nothing);
     // Who may confirm comes with each text: of a client without any, it is not known yet.
     const about = !texts.length ? K.form.about.first : before?.confirmed ? K.form.about.confirmed : (before ? before.may?.confirm : texts.some((one) => one.may?.confirm)) ? K.form.about.you : K.form.about.other;
     return html`<form class="ok-fill" data-ok-kept novalidate @submit=${(event) => { event.preventDefault(); context.save(); }}>
-      <label><span>${K.form.title}</span><input type="text" autocomplete="off" enterkeyhint="next" ?autofocus=${!title} ?readonly=${saving} .value=${title} aria-invalid=${bad("noTitle", "longTitle")} aria-describedby=${problem ? "ok-known-problem" : nothing} @input=${(event) => context.type({ title: event.target.value })}></label>
+      <label><span>${K.form.title}</span><input type="text" autocomplete="off" enterkeyhint="next" ?autofocus=${!title} ?readonly=${saving} .value=${title} aria-invalid=${bad("noTitle", "longTitle")} aria-describedby=${problem ? "ok-known-problem" : nothing} @keydown=${next} @input=${(event) => context.type({ title: event.target.value })}></label>
       <label><span>${K.form.text}</span><textarea rows="6" ?autofocus=${Boolean(title)} ?readonly=${saving} .value=${text} placeholder=${K.form.example} aria-invalid=${bad("noText", "longText")} aria-describedby=${problem ? "ok-known-problem" : nothing} @input=${(event) => context.type({ text: event.target.value })}></textarea></label>
       ${why(shown)}
       <p class="ok-quiet">${about} ${K.form.keeps}</p>

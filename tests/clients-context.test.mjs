@@ -208,6 +208,38 @@ test("confirming and deleting over an older version, or without an answer, say w
   assert.deepEqual([one.texts(), one.told.at(-1)], [[], ["deleted", "Cómo paga"]]);
 });
 
+test("what is said of a confirmation that was not done goes with the text it was said of", async () => {
+  const store = company();
+  store.put(LUIS, "pays", PAYS);
+  const one = page(store), before = one.texts()[0], says = () => one.context.problem("pays")?.kind ?? null;
+  // The answer is lost and nothing can be read. When it can, it is confirmed, and nobody doubts it.
+  store.way.next = ["lost after"];
+  store.way.read = () => Object.assign(new Error("down"), { status: 503 });
+  await one.context.confirm(BAKERY, before);
+  assert.deepEqual([says(), one.texts()[0].confirmed], ["unknown", null]);
+  store.way.read = null;
+  one.fresh();
+  assert.deepEqual([says(), Boolean(one.texts()[0].confirmed)], [null, true]);
+  // Somebody else was first. It is not said beside what this person writes after that.
+  store.put(OTHER, "pays", { title: "Cómo paga", text: "A 60 días." }, 1);
+  await one.context.confirm(BAKERY, before);
+  one.fresh();
+  assert.equal(says(), "changed", "reading the same again does not take it away");
+  one.write({ text: "A 45 días." }, one.texts()[0]);
+  await one.context.save();
+  assert.deepEqual([says(), one.texts()[0].text], [null, "A 45 días."]);
+  // The confirmation does not arrive, and somebody else has confirmed the same words: the text says who.
+  store.answer(OTHER, "context/pays/confirm", { version: 3 }, "POST");
+  store.way.next = ["lost before"];
+  await one.context.confirm(BAKERY, one.texts()[0]);
+  assert.deepEqual([says(), one.texts()[0].confirmed.by.id, one.told.at(-1)[0]], [null, OTHER.id, "written"]);
+  // It does not arrive either, and somebody else has changed them.
+  store.put(OTHER, "pays", { title: "Cómo paga", text: "A 90 días." }, 3);
+  store.way.next = ["lost before"];
+  await one.context.confirm(BAKERY, one.texts()[0]);
+  assert.deepEqual([says(), one.texts()[0].text], ["changed", "A 90 días."]);
+});
+
 test("a reading asked for before a save does not take away what was saved, and leaving the form while it is saved loses nothing", async () => {
   const store = company(), one = page(store);
   let free;

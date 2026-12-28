@@ -129,6 +129,9 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     await block(page).getByText("Confirmado", { exact: true }).waitFor();
     await write(page, "Cambiar: Cómo paga", "A 15 días");
     await form(page).getByText(/deja de estar confirmado/).waitFor();
+    // The key that says «siguiente» goes on to the text, and saves nothing.
+    await form(page).locator("input").press("Enter");
+    assert.deepEqual([await page.evaluate(() => document.activeElement.tagName), await words(page).inputValue()], ["TEXTAREA", "A 15 días"]);
     await save(page);
     assert.match(await texts(page).first().innerText(), /Sin confirmar\s+A 15 días[\s\S]+Lo último confirmado\s+A 60 días\s+Lo confirmó Olga Ejemplo/);
     await button(block(page), "Borrar: Cómo paga").click();
@@ -136,7 +139,13 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     await button(form(page), "Cancelar").click();
     await closed(page);
     assert.equal(await texts(page).count(), 2);
+    // A change half written goes with it, and the question says so.
+    assert.equal(await page.getByText(/a medias también se pierde/).count(), 0);
+    await write(page, "Cambiar: Cómo paga", "A 20 días");
+    await button(form(page), "Cerrar").click();
+    await closed(page);
     await button(block(page), "Borrar: Cómo paga").click();
+    await form(page).getByText(/El cambio que tienes a medias también se pierde\./).waitFor();
     await button(form(page), "Borrar").click();
     await block(page).getByText(/^Olga Ejemplo borró un texto, hoy a las /).waitFor();
     assert.deepEqual(await texts(page).locator("h4").allInnerTexts(), ["Quién decide"]);

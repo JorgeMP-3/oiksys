@@ -32,7 +32,7 @@ export default catalogue({
   },
   // What was asked of a text and was not done.
   acted: { unknown: { confirmed: "No se sabe si se ha confirmado. Puedes pulsar otra vez.", deleted: "No se sabe si se ha borrado. Puedes pulsar otra vez." }, down: { confirmed: "No se ha confirmado.", deleted: "No se ha borrado." }, denied: "Ya no tienes permiso para esto.", changed: "Alguien lo ha cambiado antes. Esto es lo que hay ahora.", gone: "Alguien lo ha borrado antes." },
-  remove: { title: (title) => `¿Borrar «${title}»?`, text: "Se borra también lo que decía antes, y no se puede recuperar.", secret: "Si era una contraseña, cámbiala: las copias de seguridad la guardan un tiempo.", yes: "Borrar" },
+  remove: { title: (title) => `¿Borrar «${title}»?`, text: "Se borra también lo que decía antes, y no se puede recuperar.", half: "El cambio que tienes a medias también se pierde.", secret: "Si era una contraseña, cámbiala: las copias de seguridad la guardan un tiempo.", yes: "Borrar" },
   drop: { title: "¿Descartar lo que has escrito?", yes: "Descartar" },
   deleted: (who, when) => `${who} borró un texto, ${when}.`,
   did: { written: "Guardado", confirmed: "Confirmado", deleted: "Borrado" },
