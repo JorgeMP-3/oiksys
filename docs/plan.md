@@ -6,12 +6,9 @@ The owner accepted this on 28 December 2026. Production is off, and only the own
 
 ## Now
 
-| What | Ends when | Limit |
-|---|---|---|
-| **One installation trial** | A version with the security updates and the separate invitations, both joined on 28 December, is installed, updated, restored and taken back, and its two open doubts have an answer | 4 hours |
-| **Step 0. The door** | In a company without any application, the owner connects an agent, sees it in the portal and cuts it off | 12 hours |
+**The base is joined** since 28 December, 19:37: the security updates, the separate invitations, the installation trial and [the door for agents](https://github.com/JorgeMP-3/oiksys/pull/130). The last two wait for the owner to try them.
 
-**At the same time,** since 28 December in the evening, because the owner saw that doing one thing after another was too slow:
+These go on at the same time, because on 28 December the owner saw that doing one thing after another was too slow:
 
 | What | Ends when | Limit |
 |---|---|---|
@@ -42,6 +39,8 @@ Hours are of agents at work, review included. A limit is where the work stops an
 
 ## Waiting for the owner
 
+- **[The door for agents](https://github.com/JorgeMP-3/oiksys/issues/91):** whether it is good, and whether everybody in a company may connect an agent or only whoever gets the permission.
+- **[Installing OikSys](https://github.com/JorgeMP-3/oiksys/issues/89):** whether the invented music school, installed from zero, is good.
 - **[The sample of «One answer»](https://github.com/JorgeMP-3/oiksys/issues/91):** whether it is what they want.
 - **The trial:** who the three people are and when it starts, on which server, and where the copies and the mail go, which is spending.
 - **[Inicio, Clientes and Menú](https://github.com/JorgeMP-3/oiksys/issues/86):** whether they are good, and whether they go into `main`. It is asked again with the new interface in them.
