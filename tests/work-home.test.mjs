@@ -20,11 +20,73 @@ for (const { name, wide, launch, context } of browsers()) {
       await openOn(t, { browser, context, origin: `http://127.0.0.1:${server.address().port}`, path, ready: ".ok-row, .ok-none, .ok-panel" }, use);
     });
 
-    open("the first row and its button are seen without moving the page, and nothing overflows", "agency", "/next/", async ({ page }) => {
-      const box = await page.locator(".ok-row-do > :is(a, button)").first().boundingBox();
-      assert.ok(box.y + box.height < 844 - 56, `the button ends at ${box.y + box.height}`);
+    open("the first row is seen without moving the page, and nothing overflows", "agency", "/next/", async ({ page }) => {
+      const box = await (wide ? page.locator(".ok-row-do > :is(a, button)") : page.locator(".ok-row")).first().boundingBox();
+      assert.ok(box.y + box.height < 844 - 56, `it ends at ${box.y + box.height}`);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
       if (!wide) assert.ok(box.height >= 44, "a finger needs 44 px");
+    });
+
+    open("on a phone the whole row opens, in two lines or three, and only what is done there has a button", "agency", "/next/", async ({ page }) => {
+      await page.waitForLoadState("networkidle");
+      assert.equal(await page.locator(".ok-row-do").count() > 0, wide);
+      if (wide) return;
+      const high = await page.locator(".ok-row").evaluateAll((all) => all.map((one) => [one.offsetHeight, one.querySelector("b").getClientRects().length && Math.round(one.querySelector("b").offsetHeight / parseFloat(getComputedStyle(one.querySelector("b")).lineHeight))]));
+      assert.ok(high.every(([height, lines]) => height >= 44 && height <= (lines > 1 ? 76 : 58)), JSON.stringify(high));
+      await page.locator('[data-ok-view="arrived"]:visible').click();
+      const seen = page.locator(".ok-row-do").getByRole("button", { name: "Visto" }).first();
+      assert.ok((await seen.boundingBox()).height >= 44);
+      assert.equal(await page.locator(".ok-row-do a").count(), 0);
+    });
+
+    open("with many things of several clients the list can be only of one, and says which of two with the same name", "agency", "/next/", async ({ page }) => {
+      const id = (n) => "cl_" + String(n).padStart(26, "0"), items = Array.from({ length: 9 }, (_, i) => ({ id: "t" + i, title: "Tarea " + i, client: { id: id(1 + (i % 2)), name: "Hotel Cala Surna" }, href: "/demo/browse/" + i, source: { section: "hoy" } }));
+      let hold = null;
+      await nothingBut(page, { plan: () => ({ items }) });
+      await page.route("**/api/sections/paid", async (route) => { if (hold) await hold; await route.fulfill({ json: { schema_version: "nexo-paid.v1", alerts: [], offer_alerts: [], ready_to_publish: [] } }); });
+      let arrive; hold = new Promise((done) => { arrive = done; });
+      await page.reload();
+      await page.locator(".ok-whose", { hasText: "Leyendo el resto…" }).waitFor();
+      const choice = page.getByRole("combobox", { name: "Ver lo de un cliente" });
+      assert.equal(await choice.count(), 0, "until all of it is here nobody knows how many each one has");
+      arrive();
+      await choice.waitFor();
+      assert.deepEqual(await choice.locator("option").allInnerTexts(), ["Todos los clientes", "Hotel Cala Surna · ref. 0001 (5)", "Hotel Cala Surna · ref. 0002 (4)"]);
+      await choice.selectOption({ index: 2 });
+      await page.waitForFunction(() => document.querySelectorAll(".ok-row").length === 4);
+      assert.match(await page.locator(".ok-whose").innerText(), /ref\. 0002/);
+      assert.match(await page.locator('[data-ok-view="mine"]:visible').innerText(), /4/, "the number of the tab is of what is seen");
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
+      await choice.selectOption({ index: 0 });
+      await page.waitForFunction(() => document.querySelectorAll(".ok-row").length === 9);
+    }, { data: { sources: ["tasks", "signals"] } });
+
+    open("a page left open says what somebody else has done, without being touched", "agency", "/next/", async ({ page }) => {
+      const task = (id) => ({ id, title: "Tarea " + id, href: "/demo/browse/" + id, source: { section: "hoy" } });
+      let items = [task("a"), task("b")];
+      await page.clock.install();
+      await nothingBut(page, { plan: () => ({ items }) });
+      await page.goto(new URL("/next/?abre=tasks:b", page.url()).href);
+      await page.locator("#ok-panel-title", { hasText: "Tarea b" }).waitFor();
+      items = [task("a"), task("c")];
+      await page.clock.runFor(100_000);
+      assert.equal(await page.locator("#ok-panel-title").count(), 1, "it is not asked all the time");
+      await page.clock.runFor(40_000);
+      await page.getByText("Esto ya no está pendiente. Puede que alguien lo haya resuelto.").waitFor();
+      assert.deepEqual(await page.locator(".ok-row b").allInnerTexts(), ["Tarea a", "Tarea c"]);
+    }, { data: { sources: ["tasks"] } });
+
+    open("what has just been seen is said with its whole subject, however long it is", "agency", "/next/?ver=llegado", async ({ page }) => {
+      const title = "Informe semanal de la escapada Salina con las cifras de los tres formatos y lo que conviene cambiar antes del puente de enero";
+      await page.route("**/api/agentes/v2/notices*", async (route) => { const answer = await route.fetch(), body = await answer.json(), [first] = Object.values(body).find(Array.isArray); first.title = title; await route.fulfill({ response: answer, json: body }); });
+      await page.reload();
+      await page.locator(".ok-row", { hasText: title }).getByRole("button", { name: "Visto" }).click();
+      const said = page.locator(".ok-done p span").first();
+      await said.waitFor();
+      assert.equal(await said.innerText(), title);
+      assert.ok(await said.evaluate((one) => one.scrollWidth <= one.clientWidth + 1 && one.scrollHeight <= one.clientHeight + 1), "nothing of it is cut");
+      const line = await page.locator(".ok-done").boundingBox();
+      assert.ok(line.y > 0 && line.x + line.width <= page.viewportSize().width);
     });
 
     open("the arrows walk the rows, Enter opens one and Escape goes back to it", "agency", "/next/", async ({ page, focused }) => {
@@ -68,7 +130,7 @@ for (const { name, wide, launch, context } of browsers()) {
     });
 
     open("approving asks first, and then the piece leaves", "agency", "/next/", async ({ page, writes, focused }) => {
-      await page.locator(`${row(PIECE)} .ok-row-do`).getByRole("button", { name: "Revisar" }).click();
+      await (wide ? page.locator(`${row(PIECE)} .ok-row-do`).getByRole("button", { name: "Revisar" }) : page.locator(`${row(PIECE)} .ok-row-main`)).click();
       await page.locator(".ok-panel-do").getByRole("button", { name: "Aprobar" }).click();
       const ask = page.getByRole("dialog");
       await ask.waitFor();
@@ -180,19 +242,26 @@ for (const { name, wide, launch, context } of browsers()) {
     });
 
     open("a conversation opens in its application, and what lives in Plane opens beside the portal", "agency", "/next/", async ({ page }) => {
-      const talk = page.locator(".ok-row", { hasText: "¿Quedan plazas para la escapada Salina?" }).locator(".ok-row-do a"), task = page.locator(row("tasks:t1")).locator(".ok-row-do a");
-      assert.match(await talk.getAttribute("href"), /^\/reception\/#rcp_a{26}$/);
-      assert.deepEqual([await talk.getAttribute("target"), await task.getAttribute("target")], [null, "_blank"]);
+      const talk = page.locator(".ok-row", { hasText: "¿Quedan plazas para la escapada Salina?" }), task = page.locator(row("tasks:t1")), seen = [];
+      // On a phone the way there is in what the row opens.
+      for (const one of [talk, task]) {
+        if (!wide) await one.locator(".ok-row-main").click();
+        const link = wide ? one.locator(".ok-row-do a") : page.locator(".ok-panel-do a").first();
+        seen.push([await link.getAttribute("href"), await link.getAttribute("target")]);
+        if (!wide) { await page.goBack(); await page.locator(".ok-panel").waitFor({ state: "detached" }); }
+      }
+      assert.match(seen[0][0], /^\/reception\/#rcp_a{26}$/);
+      assert.deepEqual([seen[0][1], seen[1][1]], [null, "_blank"]);
       assert.equal(await page.getByRole("button", { name: /Más tarde|Hecho|Asignar|Pedir cambios|Nuevo pendiente/ }).count(), 0, "what does not exist yet is not offered");
     });
 
     open("a signal says whose it is, and leads to that client and to its list in Resumen", "agency", "/next/", async ({ page }) => {
       const links = () => page.locator(".ok-panel-do").getByRole("link").evaluateAll((all) => all.map((link) => [link.textContent.trim(), link.getAttribute("href").replace(/cl_\w+/, "cl_")]));
-      await page.locator(row("offers:o1")).getByRole("button", { name: "Ver" }).click();
+      await page.locator(`${row("offers:o1")} .ok-row-main`).click();
       assert.deepEqual(await links(), [["Abrir el cliente", "/next/clientes/?cliente=cl_"], ["Ver en Resumen", "/next/paid-media/#ok-b-offer_alerts"]]);
       // Several clients in one row: it leads to the list, and not to one of them.
       await page.keyboard.press("Escape");
-      await page.locator(row("ads:alerts")).getByRole("button", { name: "Ver" }).click();
+      await page.locator(`${row("ads:alerts")} .ok-row-main`).click();
       assert.deepEqual(await links(), [["Ver en Resumen", "/next/paid-media/#ok-b-alerts"]]);
     });
 
@@ -236,16 +305,17 @@ for (const { name, wide, launch, context } of browsers()) {
     });
 
     // Only with tasks: the mark does not come with the pieces.
-    open("what cannot wait says it over its client, and not in what is already late", "agency", "/next/", async ({ page }) => {
+    open("what cannot wait goes first and says why, in words too", "agency", "/next/", async ({ page }) => {
       const on = (days) => new Date(Date.now() + days * 864e5).toLocaleDateString("sv-SE", { timeZone: "Europe/Madrid" }), client = { id: "cl_00000000000000000000000001", name: "Hotel Cala Surna" };
       await nothingBut(page, { plan: () => ({ day: on(0), timezone: "Europe/Madrid", items: [["a", "Tarde", -2], ["b", "Hoy mismo", 0], ["c", "Tranquila", 0]].map(([id, title, days]) => ({ id, title, date: on(days), client, href: "/demo/browse/" + id, urgent: id !== "c", source: { section: "hoy" } })) }) });
       await page.reload();
       await page.waitForSelector(row("tasks:c"));
       const said = (id) => page.locator(`${row("tasks:" + id)} .ok-row-context`).evaluate((one) => [...one.children].filter((part) => !part.matches(".ok-row-when-in")).map((part) => part.textContent));
-      assert.deepEqual([await said("a"), await said("b"), await said("c")], [["Hotel Cala Surna"], ["Urgente", "Hotel Cala Surna"], ["Hotel Cala Surna"]]);
+      assert.deepEqual([await said("a"), await said("b"), await said("c")], [["Con retraso", "Hotel Cala Surna"], ["Urgente", "Hotel Cala Surna"], ["Hotel Cala Surna"]]);
+      assert.deepEqual(await page.locator(".ok-group").evaluateAll((all) => all.map((one) => [one.innerText.replace(/\s+/g, " "), one.hasAttribute("data-late")])), [["Lo primero 2", true], ["Hoy 1", false]]);
       const [mark, whose] = await page.locator(`${row("tasks:b")} .ok-row-context`).evaluate((one) => [...one.children].map((part) => ({ top: part.getBoundingClientRect().top, color: getComputedStyle(part).color })));
       assert.notEqual(mark.color, whose.color);
-      assert.equal(mark.top < whose.top, !wide, "on a phone it has its own line");
+      assert.equal(mark.top, whose.top, "in one line");
     }, { data: { sources: ["tasks"] } });
 
     open("a task that is not only of this person says whose it is behind its client, whole", "agency", "/next/", async ({ page }) => {
@@ -255,6 +325,7 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.waitForSelector(row("tasks:e"));
       const said = (id) => page.locator(`${row("tasks:" + id)} .ok-row-context`).evaluate((one) => [...one.children].map((part) => part.textContent));
       assert.deepEqual([await said("a"), await said("b"), await said("c"), await said("d")], [[client.name, "Del equipo"], [client.name], ["Del equipo"], [client.name, "Del equipo"]]);
+      await page.waitForLoadState("networkidle");
       assert.ok(await page.locator(`${row("tasks:a")} .ok-row-context`).evaluate((one) => { const [, whose] = one.children, { right } = whose.getBoundingClientRect(); return whose.scrollWidth <= whose.clientWidth && right <= one.closest(".ok-row-main").getBoundingClientRect().right + 1; }), "a long client leaves it its room");
       assert.deepEqual(await page.locator(".ok-row-whose").evaluateAll((all) => all.filter((one) => one.previousElementSibling && one.getClientRects()[0].left < one.parentElement.getBoundingClientRect().left + 8).length), 0, "no line begins with its dot");
       assert.match(await page.locator(`${row("tasks:e")} .ok-row-main`).ariaSnapshot(), /Tarea e Urgente Escuela de danza .* Rueda\s?· ?Del equipo/, "each word apart, also when it is read aloud");
@@ -290,10 +361,19 @@ for (const { name, wide, launch, context } of browsers()) {
         items = days.map((one, i) => task("t" + i, one));
         await page.reload();
         await page.waitForSelector(".ok-row");
+        await page.mouse.move(5, 5); // Somebody has begun to use it: nothing moves by itself any more.
+        await page.mouse.move(9, 9);
         arrive();
         await line.waitFor();
-        assert.equal(await line.innerText(), said);
+        assert.deepEqual([await line.innerText(), await line.evaluate((one) => one.hasAttribute("data-late"))], [said, /retraso/.test(said)]);
       }
+      // And with nobody there yet, it is the first thing they see.
+      items = [task("t0", -3), task("t1", 2)];
+      await page.reload();
+      await page.waitForSelector(".ok-row");
+      arrive();
+      await page.locator(row("tasks:t0")).waitFor();
+      assert.deepEqual([await page.locator(".ok-row b").first().innerText(), await line.count()], ["Tarea t0", 0]);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
     });
 
@@ -305,7 +385,7 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.route("**/api/sections/paid", async (route) => { await new Promise((done) => { arrive = done; }); await route.fulfill({ json: { schema_version: "nexo-paid.v1", alerts: [], offer_alerts: [{ state: "vencida", since: day, active_ads: 2, href: offer, work_item: { id: "o1", name: "Oferta de otoño" } }], ready_to_publish: [{ work_item: { name: "Cartel" } }] } }); });
       await page.reload();
       await page.waitForSelector(".ok-row");
-      assert.match(await page.locator(".ok-group").first().innerText(), /Con retraso/i);
+      assert.match(await page.locator(".ok-group").first().innerText(), /Lo primero/i);
       arrive();
       const line = page.locator(".is-late span");
       await line.waitFor();

@@ -230,13 +230,26 @@ offered to add the first one **only when the registry has no active client**. Wh
 cannot be read, it says that their clients could not be read. Where something else sends rows, the list of Inicio comes first, and
 this is said only with nothing in it.
 
+**«Lo primero» goes on top:** what is past its day, the oldest first, and then what somebody marked as urgent, whatever its day is.
+After it, «Hoy», «Esta semana», «Más adelante» and «Sin fecha». A row that is late says «Con retraso», in words and not only in red.
+
+**The list can be only of one client**, once every source has answered, when it has more than six things of two clients or more.
+What is also of other clients goes apart, «Con otros clientes». The number of «Te toca» is then of what is seen. A client is its
+identifier: two with the same name are two, and each says the end of its reference («ref. 2081»), here, in the list of Clientes and
+on its page. What a source sends with only that name is of neither, and says that nobody knows of which. With nothing left of that client,
+the whole list comes back. While a source has not answered, the same place says «Leyendo el resto…».
+
+**On a phone a row is its title and one line**, and the whole row opens. Only what is done there, «Visto», has a button.
+
+**A page left open is read again** two minutes after the last time, while it is in sight: what somebody else has done or undone does not stay.
+
 ### The plan, and what is not whole
 
 - **Every item of the plan is a row.** Those of `hoy` are tasks. Those of `paid` and `recepcion` say «Ofertas» and «Recepción», and
   open in Plane. One that `signals` or `reception` also has, with the same link, is said once, there. One without a title says
   «Revisa en Plane».
-- **What cannot wait says so, and what is not only theirs.** With `urgent: true`, «Urgente» over the client, but not in «Con
-  retraso», which already says why. With `scope: "shared"`, «Del equipo» behind the client; any other `scope` says nothing,
+- **What cannot wait says so, and what is not only theirs.** With `urgent: true`, «Urgente» before the client, but not
+  beside «Con retraso», which already says why. With `scope: "shared"`, «Del equipo» behind the client; any other `scope` says nothing,
   because the list is of this person. Both go with the row also when `signals` or `reception` says it.
 - **A date may have its hour.** `date` is a day or an instant. The instant is read in `timezone`, and what is late is counted
   from `day`: the zone and the day of the plan, not of the browser. In `recepcion` it is when it arrived, and nothing is late.
@@ -256,7 +269,8 @@ this is said only with nothing in it.
   page of a client leads to it there when it is in what Inicio reads, and to Plane when it is not: in another page of the
   list, or not for this person.
 - **A source that answers late moves nothing.** The rows it brings wait behind a line, «Hay 3 pendientes más», with «Ver». When some
-  of them are late the line says how many: «Hay 3 pendientes más, 1 con retraso».
+  of them are late or urgent the line says how many, in red the late ones: «Hay 3 pendientes más, 1 con retraso y 1 urgente». While nobody has touched the page, what
+  cannot wait does not stay behind that line: it goes to its place by itself, with the rest of what came with it.
 - `/next/#por-clasificar`, an address of the previous home, puts the focus on the first conversation without a client.
 
 ## 3. What a button asks for

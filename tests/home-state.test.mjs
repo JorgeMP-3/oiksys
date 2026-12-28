@@ -238,6 +238,41 @@ test("the old address of the conversations without a client leads to the first o
   assert.ok((await readFile(new URL("../public/_frame/v1/home.js", import.meta.url), "utf8")).includes(`"#${INBOX_ANCHOR}"`), "it is the one the links have");
 });
 
+/** One source at once and another one after the list is on screen. */
+async function slowly(first, held, { calm = () => false, view = "" } = {}) {
+  let come;
+  const home = createHome({ sources: { first: async () => first, held: () => new Promise((done) => { come = done; }) }, calm, now: () => new Date("2026-12-25T11:00:00Z"), send: async () => null, address: { search: () => view, push() {}, replace() {} } }), start = home.start();
+  await new Promise((done) => setTimeout(done, TOGETHER + 50));
+  assert.equal(home.waits(), true, "it is still being read");
+  come(held);
+  await start;
+  return home;
+}
+const task = (id, due, more) => ({ id, key: "first:" + id, source: "first", kind: "work", title: "Tarea " + id, people: [], actions: [], due, client: null, ...more });
+
+test("what cannot wait and comes late goes to its place by itself while nobody has touched the page, and what can wait does not", async () => {
+  const calm = () => true, keys = (home) => flat(home.lists(), "mine").map((row) => row.id), here = [task("a", "2026-12-25")];
+  const [late, urgent, quiet, touched] = await Promise.all([slowly(here, [task("b", "2026-12-20"), task("c", "2026-12-30")], { calm }), slowly(here, [task("b", "2027-02-01", { urgent: true })], { calm }), slowly(here, [task("b", "2026-12-30")], { calm }), slowly(here, [task("b", "2026-12-20"), task("c", "2027-02-01", { urgent: true }), task("d", "2026-12-30")])]);
+  assert.deepEqual([keys(late), late.late(), late.state().came], [["b", "a", "c"], 0, 1]);
+  assert.deepEqual([keys(urgent), urgent.late()], [["b", "a"], 0]);
+  assert.deepEqual([keys(quiet), quiet.late(), quiet.state().came], [["a"], 1, 0]);
+  assert.deepEqual([keys(touched), touched.late(), touched.overdue(), touched.urgent()], [["a"], 3, 1, 1], "under a finger nothing moves, and the line says why to press it");
+});
+
+test("the list can be only of one client, also what came late, and it is whole again when nothing is left of that one", async () => {
+  const one = { id: "cl_1", name: "Uno" }, other = { id: "cl_2", name: "Dos" }, home = await slowly([task("a", null, { client: one }), task("b", null, { client: other })], [task("c", null, { client: one })]);
+  const keys = () => flat(home.lists(), "mine").map((row) => row.id);
+  home.choose("cl_1");
+  assert.deepEqual([keys(), home.late(), home.left(), flat(home.lists(true), "mine").length], [["a", "c"], 0, null, 3], "how many are left of all of them is not said beside the ones of one");
+  // Whoever leads to a row of another client sees it.
+  home.point((row) => row.id === "b");
+  assert.deepEqual([home.state().only, home.state().focus.key], ["", "first:b"]);
+  home.choose("cl_2");
+  assert.deepEqual(keys(), ["b"]);
+  home.choose("cl_9");
+  assert.deepEqual([keys().length, home.state().only], [3, ""], "an empty list would say that there is nothing to do");
+});
+
 test("what waits behind the line is late one by one: a row on screen that changes its group is not among them", async () => {
   const link = (href) => (href ? "https://plane.example" + href : null), at = "2026-12-20T08:00:00Z";
   const plan = (...items) => taskRows({ schema_version: "nexo-plan.v1", state: "available", sources: {}, more: false, day: "2026-12-25", timezone: "Europe/Madrid", items }, { link });

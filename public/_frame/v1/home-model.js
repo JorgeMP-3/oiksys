@@ -9,12 +9,14 @@
 //   notice    somebody said something; «Visto» takes it off this person's list and nobody else's
 import { displayDate } from "../../display-dates.js";
 import { approvalsOf } from "../../format-candidates.js";
+import { CLIENT_ID, refsOf } from "./client-id.js";
 import { planeLink, readableReason, urgencyOf, URGENCY } from "./work-model.js";
 import T from "./es-work.js";
 
 const t = T.home;
-// By how urgent each one is.
-export const GROUPS = URGENCY;
+// What cannot wait, together and on top: what is past its day, and what somebody marked as urgent, whatever its day is.
+// After it, the rest by day.
+export const GROUPS = ["first", ...URGENCY.filter((id) => id !== "late")];
 export const VIEWS = ["mine", "arrived"];
 // Each view in the address: none is «Te toca».
 const VIEW_IN_ADDRESS = { mine: "", arrived: "llegado" };
@@ -256,7 +258,7 @@ const time = (value) => { const at = Date.parse(value ?? ""); return Number.isFi
 
 /**
  * The two lists of Inicio: a notice is in «Avisos», with the ones already read apart (`seen`); and the rest, in «Te
- * toca», by how urgent its day is. What waits for a person and has no day is for today.
+ * toca»: what cannot wait, and then by day. What waits for a person and has no day is for today.
  * @param {object[]} all  the rows of every source that answered, in any order
  * @param {{ now?: Date, timeZone?: string }} [o]  `timeZone`, the company's: today is its day, wherever this browser is. A row with a `today` of its own keeps it
  * @returns {{ mine: { id: string, rows: object[] }[], arrived: object[], seen: object[] }}
@@ -270,10 +272,48 @@ export function listsOf(all, { now = new Date(), timeZone } = {}) {
   // Each row carries the day it was compared with: whoever writes «hoy» beside it says the same as its group.
   const companyDay = localDay(now, timeZone);
   const mine = rows.filter((one) => one.kind !== "notice").map((one) => { const today = one.today ?? companyDay; return { ...one, today, urgency: one.due ? urgencyOf(one.due, { today }) : one.waits ? "today" : "undated" }; });
+  const byDay = (id) => mine.filter((one) => one.urgency === id).sort((a, b) => (a.due ?? "9") < (b.due ?? "9") ? -1 : (a.due ?? "9") > (b.due ?? "9") ? 1 : 0), days = URGENCY.map((id) => ({ id, rows: byDay(id) }));
   return {
-    mine: GROUPS.map((id) => ({ id, rows: mine.filter((one) => one.urgency === id).sort((a, b) => (a.due ?? "9") < (b.due ?? "9") ? -1 : (a.due ?? "9") > (b.due ?? "9") ? 1 : 0) })).filter((group) => group.rows.length),
+    // The oldest of what is late is the first of all.
+    mine: [{ id: "first", rows: days.flatMap(({ rows }) => rows.filter(cannotWait)) }, ...days.map(({ id, rows }) => ({ id, rows: rows.filter((one) => !cannotWait(one)) }))].filter((group) => group.rows.length),
     arrived: newest(rows.filter((one) => one.kind === "notice" && one.unread)), seen: newest(rows.filter((one) => one.kind === "notice" && !one.unread)),
   };
+}
+
+/** What goes first: a row past its day, or that somebody marked as urgent. */
+export const cannotWait = (one) => one.urgency === "late" || one.urgent;
+
+// Whose a row is: its client, or the ones of everything it brings together.
+const ownersOf = (row) => (row.client ? [row.client] : (row.ads ?? []).map((ad) => ad.client)).filter((one) => one?.id || one?.name);
+/**
+ * Which client each row is of, by one key. Not every source knows the identifier of OikSys: a name alone is of the client
+ * that has it here, and when two have it, of neither: `unsure`, which is said, and not given to one of them.
+ */
+function whose(groups) {
+  const names = new Map(), called = new Map(), known = ({ id }) => CLIENT_ID.test(id ?? "");
+  for (const one of groups.flatMap(({ rows }) => rows.flatMap(ownersOf))) if (known(one) && one.name) { names.set(one.id, one.name); called.set(one.name, new Set(called.get(one.name)).add(one.id)); }
+  const keyOf = (one) => { const same = called.get(one.name); return known(one) ? one.id : same?.size === 1 ? [...same][0] : one.name; };
+  return { names, unsure: (key) => called.get(key)?.size > 1, keysOf: (row) => new Set(ownersOf(row).map(keyOf).filter(Boolean)) };
+}
+/**
+ * The clients there is something of in «Te toca», by name, and how many things. Two with the same name come with `ref`,
+ * the end of their reference; what may be of either of them comes apart, `unsure`.
+ * @returns {{ id: string, name: string, n: number, ref: string, unsure: boolean }[]}
+ */
+export function clientsIn(groups) {
+  const { names, unsure, keysOf } = whose(groups), many = new Map();
+  for (const row of groups.flatMap(({ rows }) => rows)) for (const key of keysOf(row)) many.set(key, (many.get(key) ?? 0) + 1);
+  const all = [...many].map(([id, n]) => ({ id, name: names.get(id) ?? id, n, unsure: unsure(id) })).filter(({ name }) => !CLIENT_ID.test(name)), refs = refsOf(all);
+  return all.map((one) => ({ ...one, ref: refs.get(one.id) ?? "" })).sort((a, b) => a.name.localeCompare(b.name, "es") || Number(a.unsure) - Number(b.unsure) || (a.id < b.id ? -1 : 1));
+}
+/**
+ * The same groups with what is of one client. A row that is also of others goes apart (`shared`): its number is not of
+ * this one alone. It is on top, after what cannot wait, when it cannot wait either.
+ */
+export function onlyOf(groups, id) {
+  const { keysOf } = whose(groups), own = groups.map((group) => ({ ...group, rows: group.rows.filter((row) => keysOf(row).has(id)) })), alone = (row) => keysOf(row).size === 1;
+  const shared = { id: "shared", rows: own.flatMap((group) => group.rows.filter((row) => !alone(row))) }, theirs = own.map((group) => ({ ...group, rows: group.rows.filter(alone) })), top = (group) => group.id === "first";
+  return (shared.rows.some(cannotWait) ? [...theirs.filter(top), shared, ...theirs.filter((group) => !top(group))] : [...theirs, shared]).filter((group) => group.rows.length);
 }
 
 /**
@@ -295,6 +335,8 @@ export function byClient(lists, clients) {
   for (const row of lists.arrived) say(row, "arrived");
   return out;
 }
+/** The names that two clients of this person have, when something in Inicio says only the name: it is of one of them, and nobody knows of which. */
+export const unclear = (lists, clients) => new Set([...lists.mine.flatMap(({ rows }) => rows), ...lists.arrived].flatMap(ownersOf).filter(({ id, name }) => !id && clients.filter((one) => one.name === name).length > 1).map(({ name }) => name));
 
 /** A conversation that somebody has to say whose it is: where the old address `/next/#por-clasificar` leads. */
 export const toClassify = (row) => row.kind === "decision" && (row.source === "reception" || row.from === "reception");

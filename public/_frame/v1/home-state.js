@@ -2,7 +2,7 @@
 // with each row. No DOM and no React: whoever draws it subscribes (tests/home-state.test.mjs).
 // The view and the open row live in the address, so Back, a refresh and a copied link all lead to the same place.
 import T from "./es-work.js";
-import { about, DECIDES, isAbsent, listsOf, flat, mineToo, nextTo, placeOf, addressOf } from "./home-model.js";
+import { about, cannotWait, DECIDES, isAbsent, listsOf, flat, mineToo, nextTo, onlyOf, placeOf, addressOf } from "./home-model.js";
 import { onTheWay, perform, LEAVES, TOGETHER } from "./work-actions.js";
 
 /**
@@ -11,20 +11,30 @@ import { onTheWay, perform, LEAVES, TOGETHER } from "./work-actions.js";
  * @param {(url: string, body: object, method?: string) => Promise<{ status: number, body: any }>} o.send
  * @param {{ search: () => string, push: (query: string) => void, replace: (query: string) => void }} o.address
  * @param {string} [o.timeZone]  the company's: today is its day
+ * @param {() => boolean} [o.calm]  whether nobody has touched the page since it opened: there is no finger to surprise
  */
-export function createHome({ sources, send, address, timeZone, now = () => new Date() }) {
+export function createHome({ sources, send, address, timeZone, calm = () => false, now = () => new Date() }) {
   const { track, ended } = onTheWay();
   const listeners = new Set(), place = () => placeOf(address.search());
   let state = { ...place(), sources: Object.fromEntries(Object.keys(sources).map((id) => [id, { kind: "loading", rows: [] }])), together: false,
-    busy: new Set(), problems: new Map(), done: null, gone: null, focus: null, read: null };
-  let lists = listsOf([], { now: now(), timeZone });
+    busy: new Set(), problems: new Map(), done: null, gone: null, focus: null, read: null,
+    // `only`: the client whose things are seen in «Te toca», by its key in `clientsIn`. `came`: it changes when the list has changed by itself.
+    only: "", came: 0 };
+  let whole_ = listsOf([], { now: now(), timeZone }), lists = whole_;
+  const ofOne = (all) => (state.only ? { ...all, mine: onlyOf(all.mine, state.only) } : all);
+  /** Whether a source has not answered yet: the list is not whole. */
+  const waits = () => Object.values(state.sources).some((source) => source.kind === "loading");
   // The approval of the row that is open, as it was when they opened it. The lists are read again by themselves, and a
   // piece that changes meanwhile is not approved unseen: the server compares it and says no.
   let front = null;
   const inFront = () => { if (front?.key !== state.open) front = null; const approval = !front && state.open && find(state.open)?.approval; if (approval) front = { key: state.open, approval }; };
   const set = (change) => {
+    const { only } = state;
     state = { ...state, ...change };
-    if (change.sources) lists = listsOf(rows(), { now: now(), timeZone });
+    if (change.sources) whole_ = listsOf(rows(), { now: now(), timeZone });
+    // With nothing left of that client, everything is seen again: an empty list would say that there is nothing to do.
+    if (state.only && !waits() && !held().length && !flat(ofOne(whole_), "mine").length) state = { ...state, only: "", came: state.came + 1 };
+    if (change.sources || state.only !== only) lists = ofOne(whole_);
     inFront();
     for (const tell of listeners) tell();
   };
@@ -68,13 +78,17 @@ export function createHome({ sources, send, address, timeZone, now = () => new D
     const before = more ? state.sources[id].rows : [], from = more ? state.sources[id].next : null;
     set({ sources: { ...state.sources, [id]: { ...state.sources[id], kind: state.sources[id].rows.length ? "ready" : "loading" } } });
     const answer = await (more ? sources[id](from).then((found) => ({ ...answered(found, before), pages: (state.sources[id].pages ?? 1) + 1 })) : whole(id)).catch((error) => (more ? { ...state.sources[id], failed: true } : failed(error, state.sources[id].rows)));
-    set({ sources: { ...state.sources, [id]: first && pushes(answer) ? { kind: "held", rows: [], held: answer } : answer }, ...(answer.kind === "ready" ? { read: now() } : {}) });
+    // What cannot wait does not stay behind a line that somebody may not press: while nobody has touched anything, it goes to its place.
+    const late = first && pushes(answer), enters = late && state.view === "mine" && calm() && pressing(answer.rows).length > 0;
+    set({ sources: { ...(enters ? letIn().sources : null) ?? state.sources, [id]: late && !enters ? { kind: "held", rows: [], held: answer } : answer }, ...(answer.kind === "ready" ? { read: now() } : {}), ...(enters ? { came: state.came + 1 } : {}) });
     stillThere();
   }
   // What a slow source brings once the list is on screen does not push the rows that somebody is about to press: it is
   // held, and the page says how many there are until they ask to see them.
   const held = () => Object.values(state.sources).flatMap((source) => source.held?.rows ?? []);
-  const withHeld = (more = []) => listsOf([...rows(), ...held(), ...more], { now: now(), timeZone });
+  const withHeld = (more = []) => ofOne(listsOf([...rows(), ...held(), ...more], { now: now(), timeZone }));
+  /** What cannot wait of what came late: behind a line that only counts, nobody would hurry. It is looked at row by row: one that is on screen can change its group when another source brings it too. */
+  const pressing = (more) => { const seen = new Set(flat(lists, "mine").map((row) => row.key)); return flat(withHeld(more), "mine").filter((row) => !seen.has(row.key) && cannotWait(row)); };
   const pushes = (answer) => state.together && flat(lists, state.view).length > 0 && !answer.rows.some((row) => row.key === state.open) && flat(withHeld(answer.rows), state.view).length > flat(lists, state.view).length;
   const waiting = () => flat(withHeld(), state.view).length - flat(lists, state.view).length;
   const letIn = () => (held().length ? { sources: Object.fromEntries(Object.entries(state.sources).map(([id, source]) => [id, source.held ?? source])) } : {});
@@ -112,9 +126,11 @@ export function createHome({ sources, send, address, timeZone, now = () => new D
     const found = await Promise.all(ids.map(async (id) => {
       try { return await whole(id, before[id].pages); } catch (error) { return failed(error, strict ? [] : before[id].rows); }
     }));
+    const keys = () => flat(lists, state.view).map((row) => row.key).join(" "), seen = keys();
     // What the person has done meanwhile in a source is newer than what was read of it.
     const kept = ids.map((id, i) => [id, found[i]]).filter(([id]) => state.sources[id] === before[id] && !before[id].rows.some((row) => state.busy.has(row.key)));
     set({ sources: { ...state.sources, ...Object.fromEntries(kept) }, ...(kept.some(([, answer]) => answer.kind === "ready") ? { read: now() } : {}) });
+    if (keys() !== seen) set({ came: state.came + 1 });
     // Whether they may still see what they have just done, nobody says once it is in no list: it is not named any more.
     if (state.done && !find(state.done.key)) set({ done: null });
     stillThere();
@@ -193,31 +209,31 @@ export function createHome({ sources, send, address, timeZone, now = () => new D
 
   return {
     start: track(start), load: track(load), fresh, go, act: track(act), check: track(check), find,
-    state: () => state, lists: () => lists,
+    state: () => state, waits,
+    /** The two lists, with what is of one client when somebody has asked for it, or `whole`. */
+    lists: (whole = false) => (whole ? whole_ : lists),
+    /** What is of one client in «Te toca», or of all of them. Whoever asks for it sees what came late too. */
+    choose: (only) => set({ only, ...letIn() }),
     subscribe(tell) { listeners.add(tell); return () => listeners.delete(tell); },
     /** The address changed under the page (Back, Forward). */
     moved: () => { set({ ...place(), ...letIn(), done: null, gone: null }); stillThere(); },
     dismiss: () => set({ done: null, gone: null }),
     /** How many things are left in this view. Null when there may be more that is not here. */
-    left: () => (lacks().again.length || (state.view === "mine" && told().some(isShort)) ? null : flat(lists, state.view).length),
+    left: () => (state.only || lacks().again.length || (state.view === "mine" && told().some(isShort)) ? null : flat(lists, state.view).length),
     lacks,
     /** How many more wait in each view and have not come: conversations in «Te toca», what is unread in Plane in «Avisos». */
     beyond: () => Object.entries(state.sources).reduce((all, [id, { beyond = 0 }]) => { all[id === "reception" ? "mine" : "arrived"] += beyond; return all; }, { mine: 0, arrived: 0 }),
     /** How many rows of this view came late and wait to be seen, and showing them, with the focus in the first one. */
     late: waiting,
-    /** How many of those are past their day: behind a line that only counts, nobody would hurry. They are looked at one by one: a
-     * row that is on screen can change its group when another source brings it too. */
-    overdue() {
-      if (state.view !== "mine") return 0;
-      const seen = new Set(flat(lists, "mine").map((row) => row.key)), past = withHeld().mine.find(({ id }) => id === "late")?.rows ?? [];
-      return Math.min(past.filter((row) => !seen.has(row.key)).length, waiting());
-    },
+    /** How many of those are past their day, and how many more somebody marked as urgent. */
+    overdue: () => (state.view === "mine" ? Math.min(pressing().filter((row) => row.urgency === "late").length, waiting()) : 0),
+    urgent: () => (state.view === "mine" ? Math.min(pressing().filter((row) => row.urgency !== "late").length, waiting()) : 0),
     show: () => { const seen = new Set(flat(lists, state.view).map((row) => row.key)), first = flat(withHeld(), state.view).find((row) => !seen.has(row.key)); set({ ...letIn(), ...(first ? { focus: { key: first.key, at: Date.now() } } : {}) }); },
     /** Puts the focus on the first row of «Te toca» that is one of these, also when it is one that came late. */
-    point: (is) => { const first = state.view === "mine" && !state.open && flat(withHeld(), "mine").find(is); if (first) set({ ...letIn(), focus: { key: first.key, at: Date.now() } }); },
+    point: (is) => { const first = state.view === "mine" && !state.open && flat(listsOf([...rows(), ...held()], { now: now(), timeZone }), "mine").find(is); if (first) set({ only: "", ...letIn(), focus: { key: first.key, at: Date.now() } }); },
     /** The network is back: what could not be read is asked for again. */
     back: track(() => Promise.all(Object.keys(state.sources).filter((id) => state.sources[id].kind === "down").map((id) => load(id)))),
     /** Everything in the lists, for the search box. */
-    found: () => ["mine", "arrived"].flatMap((view) => flat(lists, view).map((row) => ({ title: row.title, url: addressOf("", { view, open: row.key }), context: T.home.views[view] }))),
+    found: () => ["mine", "arrived"].flatMap((view) => flat(whole_, view).map((row) => ({ title: row.title, url: addressOf("", { view, open: row.key }), context: T.home.views[view] }))),
   };
 }

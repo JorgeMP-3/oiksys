@@ -86,12 +86,15 @@ export function mountClients(place, { clients, blocks, data, costs, manages, con
   // Whom to ask for access. Without their names, «quien administra»; whoever administers too asks somebody else.
   const named = asking({ names: administrators, anyone: manages ? t.another : t.anyone, tell: () => draw() });
 
+  /** Two clients with the same name are told apart wherever their name is. */
+  const refOf = (id) => { const ref = clients.refOf(id); return ref ? html`<small class="ok-ref">${T.home.which.ref(ref)}</small>` : nothing; };
+
   // ── The list ──────────────────────────────────────────────────────────────
   function clientRow(one, open, known) {
     const own = known?.of.get(one.id), shown = own?.kind === "ready" ? own.figures : null, [next, ...rest] = clients.workOf(one.id);
     return html`<li class="ok-client" data-key=${one.id} ?data-open=${open}>
       <a class="ok-row-main" href=${clients.href(one.id)} aria-current=${open ? "true" : nothing} @click=${(event) => { if (plain(event)) { event.preventDefault(); clients.open(one.id); } }}>
-        <b>${one.name}</b>
+        <b>${one.name}${refOf(one.id)}</b>
         ${!known ? nothing : known.kind === "loading" ? html`<span class="ok-client-next">${"\u00a0"}</span>` : !shown ? html`<span class="ok-client-next">${own ? t.figuresFailed : t.noFigures}</span>` : html`
           <span class="ok-client-n"><i>${t.cols.spend} </i>${money(shown.spend, shown.currency)}</span>
           <span class="ok-client-n is-leads"><i>${t.cols.leads} </i>${count(shown.leads)}<em aria-hidden="true"> leads</em></span>
@@ -141,7 +144,7 @@ export function mountClients(place, { clients, blocks, data, costs, manages, con
       ${all.missing === "link" ? note(t.missing.link, ui.connect ? html`<a href=${ui.connect}>${t.connect}</a>` : nothing) : nothing}
       ${known.kind === "denied" && all.clients.length ? note(named(t.adsDenied)) : nothing}
       ${others.length ? note(t.otherGroups(new Intl.ListFormat("es").format(others.map((one) => one.name)), others.length)) : nothing}
-      ${clients.workMore() ? note(t.workMore, html`<a href=${PAGES.home}>${t.workWhere}</a>`) : nothing}
+      ${clients.workReading() && !clients.workDown() && clients.hasWork() && state.together ? note(t.workReading) : clients.workMore() ? note(t.workMore, html`<a href=${PAGES.home}>${t.workWhere}</a>`) : nothing}
       ${columns && shown.length ? html`<div class="ok-client-head" aria-hidden="true">${["client", "spend", "leads", "cpl", "change"].map((id) => html`<span>${t.cols[id]}</span>`)}</div>` : nothing}
       ${columns ? totals(known, state) : nothing}
       <ul class="ok-rows">${repeat(shown, (one) => one.id, (one) => clientRow(one, one.id === state.chosen.id, columns ? known : null))}</ul>
@@ -195,12 +198,13 @@ export function mountClients(place, { clients, blocks, data, costs, manages, con
   const period = () => html`<p class="ok-period"><label><span class="ok-sr">${t.choose}</span><span class="ok-select"><select @change=${(event) => clients.choosePeriod(event.target.value)}>${CLIENT_PERIODS.map((key) => html`<option value=${key} .selected=${key === clients.state().period.key}>${t.periods[key]}</option>`)}</select></span></label></p>`;
   /** What waits for this person about this client, as Inicio has it and in its order: each thing opens there. */
   function waiting(one, said) {
-    const rows = clients.workOf(one.id), mine = rows.filter((row) => row.place === "mine"), arrived = rows.filter((row) => row.place === "arrived"), sure = !clients.workReading() && !clients.workLacks().length;
+    const rows = clients.workOf(one.id), mine = rows.filter((row) => row.place === "mine"), arrived = rows.filter((row) => row.place === "arrived"), sure = !clients.workReading() && !clients.workLacks().length, unclear = clients.workUnclear(one);
     const some = (own, place) => { const few = ui.all.has(place) || own.length <= FEW + 1 ? own : own.slice(0, FEW); return html`<ul class="ok-todos is-own">${repeat(few, (row) => row.key, waitingRow)}</ul>${few.length === own.length ? nothing : html`<button class="ok-older" type="button" @click=${() => { ui.all.add(place); draw(); }}>${t.rest(own.length - few.length)}</button>`}`; };
     return html`<section class="ok-block-of is-mine" data-block="mine" aria-labelledby="ok-b-mine" aria-busy=${clients.workReading() ? "true" : nothing}>
       <header><h3 id="ok-b-mine" tabindex="-1">${T.home.views.mine}${mine.length ? html` <span>${mine.length}</span>` : nothing}</h3>${said}</header>
-      ${mine.length ? some(mine, "mine") : sure ? quiet(clients.workMore() ? t.workMoreOf : t.nothingWaits) : clients.workReading() ? html`<div class="ok-block-wait" aria-hidden="true"><i></i><i></i></div>` : quiet(t.nothingRead)}
+      ${mine.length ? some(mine, "mine") : sure && unclear ? nothing : sure ? quiet(clients.workMore() ? t.workMoreOf : t.nothingWaits) : clients.workReading() ? html`<div class="ok-block-wait" aria-hidden="true"><i></i><i></i></div>` : quiet(t.nothingRead)}
       ${arrived.length ? html`<div><h4>${T.home.views.arrived}</h4>${some(arrived, "arrived")}</div>` : nothing}
+      ${unclear ? html`<p class="ok-quiet">${t.workUnclear} <a href=${PAGES.home}>${t.workWhere}</a></p>` : nothing}
       ${mine.length && clients.workMore() ? html`<p class="ok-quiet">${t.workMoreOf} <a href=${PAGES.home}>${t.workWhere}</a></p>` : nothing}
     </section>`;
   }
@@ -228,7 +232,7 @@ export function mountClients(place, { clients, blocks, data, costs, manages, con
     const link = location.origin + location.pathname + clients.link(one.id), copy = (what, did) => navigator.clipboard.writeText(what).then(() => clients.tell(did, one.name), () => clients.tell(did === "link" ? "notCopied" : "notCopiedReference", what));
     return html`<article class="ok-panel is-client" aria-labelledby="ok-client-title" @keydown=${(event) => { if (event.key === "Escape" && !event.defaultPrevented && !/^(INPUT|SELECT)$/.test(event.target.tagName)) close(); }}>
       <header class="ok-client-top">
-        <h2 class="ok-panel-title" id="ok-client-title" tabindex="-1">${one.name}</h2>
+        <h2 class="ok-panel-title" id="ok-client-title" tabindex="-1">${one.name}${refOf(one.id)}</h2>
         ${menu({ title: T.more, items: [...(manages ? ["rename", "archive"] : []).map((id) => ({ id, label: t[id], run: () => clients.ask(id) })), { id: "link", label: t.link_, run: () => copy(link, "link") }, { id: "reference", label: t.reference, hint: one.id, run: () => copy(one.id, "reference") }], trigger: { label: T.more, icon: "dots", only: true, variant: "quiet" } })}
         ${closeButton(close)}
       </header>
