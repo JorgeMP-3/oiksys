@@ -1007,6 +1007,10 @@ class Installation(unittest.TestCase):
         with redirect_stdout(StringIO()):
             args.outside = "http://plane.example.test/demo"
             module.prepare(self.state, "test", args)
+        program = self.state / "release" / self.way_out.PROGRAM
+        program.unlink()
+        refused(good, "oiksys update")
+        program.touch()
         # One that goes nowhere has no address to accept.
         args.directory = self.state.parent / "cuts"
         args.digest = module.digest(module.manifest_bytes(args.directory), args.directory / "server")

@@ -1,8 +1,8 @@
 # The way out of an application, and the keys it uses: `oiksys.way-out.v1`
 
-> **State: under review, and nothing of it is built.** Written on 28 December 2026, before the code, because it keeps the keys of
-> people, and corrected that night after [its first review](https://github.com/JorgeMP-3/oiksys/pull/139#issuecomment-8160081056). Its first use is
-> [the tasks of Plane](oiksys-plane-tasks-v1.md). Until it is built, an installed application has [no way out to the network](oiksys-modulo-v1.md#package-for-the-standalone-server).
+> **State: the first delivery is built and its code is not reviewed yet.** The contract was written on 28 December 2026, before the
+> code, because it keeps the keys of people, and corrected that night after [its first review](https://github.com/JorgeMP-3/oiksys/pull/139#issuecomment-8160081056). Its first use is
+> [the tasks of Plane](oiksys-plane-tasks-v1.md). The code is in [`deploy/server/way-out`](../../deploy/server/way-out).
 
 An application of the standalone server that needs a program from outside, such as a task manager, declares it. Whoever installs
 it reads what it declares and accepts it. From then on, a small program of OikSys goes there for it: **the way out**. It is
@@ -161,7 +161,7 @@ Then the person, on their phone, opens the page of the key, `/<path>/_key/`:
 
 | Rule | How it is proved |
 |---|---|
-| `/<path>/_key/…` and `/api/<path>/_key/…` are of the way out, and the gateway takes them there. The portal checks the session, the `Origin` and the `X-CSRF-Token` before, as in every change. A manifest that uses `_key` in one of its addresses is refused, and another spelling of the address is 404 | (S) the application writes down everything it receives while a key is connected, and the marked key is not there |
+| `/<path>/_key/…` and `/api/<path>/_key/…` are of the way out, and the gateway takes them there. The portal checks the session, the `Origin` and the `X-CSRF-Token` before, as in every change. A manifest that uses `_key` in one of its addresses is refused, and any other spelling of `_key` gets no pass: 403 | (S) the application writes down everything it receives while a key is connected, and the marked key is not there |
 | **They have a pass of their own,** with `aud` `clave:<application>`. The way out takes no other one there, and does not take that one anywhere else. So the server of an application cannot name, cut or close anything with the pass that it gets | (T) a pass that the application received gets 401 in each address of section 8 |
 | **The proxy refuses, on every address of every application, a request with the header `Service-Worker`:** 403. A browser sends it when it looks for a script that a page wants to leave installed, and such a script could read a key days later, with no page of the application open. It is there from the first day, because one that was left before it would stay | (B) an application tries to leave one for its own path and one for `/`, also with `Service-Worker-Allowed`. Both fail, and a marked key that is then pasted reaches only the way out. Without the rule, the test fails |
 
@@ -238,9 +238,9 @@ All with the session of the portal. `<user_id>` is a person of OikSys. Errors ar
 
 | Route | Who | What it does |
 |---|---|---|
-| `GET /api/<path>/_key/me` | Each person | `{"schema_version": "oiksys.way-out.v1", "state", "named", "account", "since", "until", "pending"}`. `state` is `not_named`, `named`, `connected`, `refused` or `ended`, for whoever had a name and lost it: they have to be named again. `pending` has their lines of section 7 |
-| `PUT` of the same, `{"key"}` | Each person | [Connects](#5-how-a-key-arrives) |
-| `DELETE` of the same | Each person | Erases. 200 also if there was none |
+| `GET /api/<path>/_key/me` | Each person | `{"schema_version": "oiksys.way-out.v1", "state", "named", "account", "since", "until", "pending", "program", "create", "steps", "administers"}`. `state` is `not_named`, `named`, `connected`, `refused` or `ended`, for whoever had a name and lost it: they have to be named again. `pending` has their lines of section 7. The last four are for the page: the name of the program, where a key is made there, `clave.pasos`, and whether they administer |
+| `PUT` of the same, `{"key"}` | Each person | [Connects](#5-how-a-key-arrives). The answer is the one of `GET`, with `still_works`: whether the key that was there before still works outside, or nobody knows |
+| `DELETE` of the same | Each person | Erases. 200 also if there was none, with the same answer |
 | `GET /api/<path>/_key/people` | Whoever administers | Everybody with a named account, with `state`, `since` and `until`, and the whole list of section 7 |
 | `PUT /api/<path>/_key/people/<user_id>`, `{"account"}` | Whoever administers | Says which account they are. 409 `account_taken` |
 | `DELETE` of the same | Whoever administers | Cuts |
@@ -259,8 +259,8 @@ with its code, or erased with its reason, and a line closed. Never a key, a part
 | `devkit/modules/application.mjs`, `src/modules.mjs`, `oiksys-modulo-v1.md` | `servidor.salida`, and `outside` beside the roles |
 | `deploy/server/Caddyfile` | `Service-Worker` refused in every application, and the module `clave:<application>` for `_key` |
 | [PR 119](https://github.com/JorgeMP-3/oiksys/pull/119) | It writes the routes of the applications again and none leads to `/<path>/_key/`, which is a page of OikSys and goes outside the frame. Whichever goes in second adds it. In that frame the page of an application can only ask for the page of a client: it also has to be able to ask for `/<path>/_key/` and for an address that begins with the accepted one, or «Abrir en Plane» leads nowhere |
-| `deploy/server/applications.py`, `application.yaml`, `Gatewayfile`, `oiksys` | The container, its network, `_key`, `--outside`, the folder of the keys, and what `remove-app`, `restore`, `install` and `rollback` do in section 6 |
-| `deploy/server/way-out.mjs`, new | The program and its page |
+| `deploy/server/way_out.py`, new, `applications.py`, `application.yaml`, `Gatewayfile`, `oiksys` | The container, its network, `_key`, `--outside`, the folder of the keys, and what `remove-app`, `restore`, `install` and `rollback` do in section 6 |
+| `deploy/server/way-out/`, new | The program and its page |
 | `docs/install.md` | All of section 6 that whoever operates has to know |
 
 `deploy/server/cold.py` and the nightly copy do not change.

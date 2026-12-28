@@ -45,7 +45,7 @@ def describe(manifest, address=None):
     print(TEXT["key"].format(program=out["programa"]))
 
 
-def accept(manifest, address, lab):
+def accept(manifest, address, lab, release):
     """Refuses what cannot be accepted. The reader of the manifest checks the shape of the address (devkit/modules/application.mjs)."""
     declares = "salida" in manifest.get("servidor", {})
     if declares and not address:
@@ -54,6 +54,8 @@ def accept(manifest, address, lab):
         raise ValueError(TEXT["noWayOut"])
     if address and not address.startswith("https://") and not (lab and address.startswith("http://")):
         raise ValueError(TEXT["onlyHttps"])
+    if address and not supported(release):
+        raise ValueError(TEXT["updateFirst"])
 
 
 def private(folder):

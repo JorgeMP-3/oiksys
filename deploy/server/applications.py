@@ -240,7 +240,7 @@ def prepare(state, revision, args):
             return
         if name in policies or module.exists():
             raise ValueError("This name already belongs to an application.")
-        way_out.accept(manifest, args.outside, read(state / "settings.json")["LAB"] == "1")
+        way_out.accept(manifest, args.outside, read(state / "settings.json")["LAB"] == "1", state / "release")
         module.mkdir(parents=True)
         for directory in (module.parent, module):
             directory.chmod(0o755)
