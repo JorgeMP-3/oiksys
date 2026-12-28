@@ -266,6 +266,22 @@ test("with a form open, Webs fails on coming back after long: nothing is sent un
   }
 });
 
+test("an upload cancelled while Webs is read again is not sent", async () => {
+  const { webs, server, writes } = meanwhile({ query: "?web=quick" });
+  await webs.start();
+  await turn();
+  const web = webs.current();
+  server.down = 503;
+  await webs.fresh(true);
+  server.down = 0;
+  server.held = Promise.withResolvers();
+  let open = true;
+  const cancelled = webs.upload(web, { label: "v3", source: "upload", note: "" }, undefined, { still: () => open });
+  open = false;
+  server.held.resolve();
+  assert.deepEqual([await cancelled, writes], ["cancelled", []]);
+});
+
 test("coming back reads which webs there are; after long, what cannot be read again does not stay", async () => {
   const { webs, server, times } = meanwhile({ query: "?web=quick" }), slugs = () => webs.state.webs.map((web) => web.slug).sort();
   await webs.start();

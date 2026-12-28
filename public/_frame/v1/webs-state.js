@@ -400,10 +400,11 @@ export function createWebs({ read, send, session, ingest, address, together = TO
     if (version.sent) return version.sent.open ? "unknown" : "notSaved";
     if (web === current() && chosen() === version) decided(web, version, action);
   }
-  /** Uploads a version: `fields`, what its form says of it. */
-  async function upload(web, fields, body) {
+  /** Uploads a version: `fields`, what its form says of it. `still`, as when deciding. */
+  async function upload(web, fields, body, { still = () => true } = {}) {
     const unread = await back(web);
     if (unread) return unread;
+    if (!still()) return "cancelled";
     // The file whose answer was lost, by the name of its version: `false` once another one has been sent with that name.
     const files = web.files ??= new Map(), { label } = fields;
     if (files.has(label) && files.get(label) !== body) files.set(label, false);

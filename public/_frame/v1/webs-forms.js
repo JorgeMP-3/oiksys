@@ -193,7 +193,7 @@ export function forms(webs, data) {
         const missing = uploadProblem({ ...fields, files: packed && files }, web.versions);
         if (missing) return missing === "ref" ? t.missing.ref[source] : t.missing[missing];
         sent = fields;
-        const problem = await webs.upload(web, fields, packed.body);
+        const problem = await webs.upload(web, fields, packed.body, { still: box.active });
         if (problem === "unknown") doubted.add(fields.label);
         const late = problem === "exists" && doubted.has(fields.label) && !await webs.checkUpload(web, fields);
         if (problem && !late) { box.problem = problem; return problemText(problem); }
