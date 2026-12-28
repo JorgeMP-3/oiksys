@@ -1,6 +1,6 @@
 # A copy every night, outside the server
 
-Every night the server closes the portal for a few minutes, writes the whole company in one file, opens again, encrypts the file and sends it to another machine. The last fourteen stay there. If the server burns, the owner takes the one of last night to an empty server and goes on. What was written after that copy is lost.
+Every night the server closes the portal for about three minutes, writes the whole company in one file, opens again, encrypts the file and sends it to another machine. The last fourteen stay there. If the server burns, the owner takes the one of last night to an empty server and goes on. What was written after that copy is lost.
 
 | Who | Has | Can |
 |---|---|---|
@@ -46,7 +46,7 @@ sudo deploy/server/oiksys nightly set u000000-sub1@storage.workshop.example --po
   --key age1… --at 04:15 --fingerprint SHA256:…
 ```
 
-- `--at` is in the time of the company. **The portal closes at that hour,** so choose one at which nobody works. An hour that does not exist on the night when the clocks change is refused.
+- `--at` is in the time of the company. **The portal closes at that hour,** for 2 minutes 50 seconds and 3 minutes in the two that were measured, with an empty company on a busy machine. Choose one at which nobody works. An hour that does not exist on the night when the clocks change is refused.
 - `--fingerprint` comes from the page of whoever gives the place. Without it, the command shows what the machine answers and stops, so that you compare.
 - The first time it also shows **the key of this server** and stops, because the other machine does not know it yet. Add that line there and repeat the same command. In a Storage Box it is added from any computer with `echo 'THAT LINE' | ssh -p 23 LOGIN@MACHINE install-ssh-key`, which asks for the password of the sub-account.
 
