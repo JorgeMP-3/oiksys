@@ -32,6 +32,7 @@ The tests do not run by themselves when a change is pushed: that line is the evi
 | `devkit/ui/`, `devkit/client/`, `devkit/server/`, `devkit/catalogue/` or `devkit/base/` | `../devkit/devkit preparar .` inside `example/`, which keeps a copy |
 | The colours in `public/_shell/v1/shell.css` | `node devkit/scripts/tokens.mjs` |
 | A dependency | Its exact version, published at least 14 days ago, with a licence compatible with the AGPL. Say why it is needed |
+| The image of Authentik or PostgreSQL | What `rollback` will find: compare the migrations of both images, and the plan that an unopened invitation stores. Patches of Authentik have brought migrations |
 
 ## Portal database migrations
 

@@ -301,19 +301,25 @@ def door(release=None):
     return agents.address(json.loads(SETTINGS.read_text()), release or RELEASE)
 
 
-def build(destination=None):
-    """The image of the portal, and the connector's while the door for agents is open."""
-    destination = destination or RELEASE
-    images = {"oiksys-local": "deploy/server/Dockerfile"}
-    if door(destination):
-        images[agents.IMAGE] = "mcp/Dockerfile"
-    for name, file in images.items():
-        tag = name + ":" + revision(destination)
-        if subprocess.run(["docker", "image", "inspect", tag],
-                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode:
-            say("build" if name == "oiksys-local" else agents.TEXT["build"])
-            with (destination / "source.tar.gz").open("rb") as source:
-                run("docker", "build", "-t", tag, "-f", file, "-", stdin=source)
+def built(name, release):
+    return not subprocess.run(["docker", "image", "inspect", name + ":" + revision(release)],
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode
+
+
+def build_image(name, file, step, release):
+    if not built(name, release):
+        say(step)
+        with (release / "source.tar.gz").open("rb") as source:
+            run("docker", "build", "-t", name + ":" + revision(release), "-f", file, "-", stdin=source)
+
+
+def build(release=None):
+    build_image("oiksys-local", "deploy/server/Dockerfile", "build", release or RELEASE)
+
+
+def build_connector(release=None):
+    """It needs the network and takes minutes, so never while the portal is closed."""
+    build_image(agents.IMAGE, "mcp/Dockerfile", agents.TEXT["build"], release or RELEASE)
 
 
 def revision(destination=None):
@@ -391,6 +397,8 @@ def report_door(required):
     if not name:
         return
     try:
+        if not built(agents.IMAGE, RELEASE):
+            raise OperatorError(agents.TEXT["notBuilt"])
         check_site(json.loads(SETTINGS.read_text()), 60, agent=name)
         print(agents.TEXT["open"].format(name=name))
     except OperatorError as error:
@@ -423,6 +431,7 @@ def serve(timeout, mailbox):
             print("Could not start application", name, file=sys.stderr)
     if door():
         try:
+            build_connector()
             compose("up", "-d", "--no-deps", "connector")
         except subprocess.CalledProcessError:
             print("Could not start the door for agents", file=sys.stderr)
@@ -485,6 +494,11 @@ def change_door(name):
     elif not current:
         sys.exit(agents.TEXT["closed"])
     detach()
+    if name:
+        try:
+            build_connector()
+        except subprocess.CalledProcessError as error:
+            raise OperatorError(agents.TEXT["unchanged"]) from error
     marker = STATE / "maintenance"
     applications.store(marker, b"agents")
     flush_directory(STATE)
@@ -604,6 +618,20 @@ def restore(source):
             raise
 
 
+def pinned(path):
+    manifest = (path / "deploy/server/compose.yaml").read_text()
+    return re.findall(r"^\s*image: (\S+@sha256:[a-f0-9]{64})$", manifest, re.M)
+
+
+def series(path):
+    """The pinned images without the last number of their version: a patch reads the data of the others of its series.
+
+    PostgreSQL promises it for a major version. For Authentik, whoever changes the pin compares the migrations of both
+    images, because rollback opens the older one on the data of the newer. Anything else needs a migration of its own.
+    """
+    return sorted(re.sub(r"\.\d+(-[a-z]+)?@.*", r"\1", image) for image in pinned(path))
+
+
 def switch(rollback):
     previous = STATE / "previous"
     with tempfile.TemporaryDirectory(dir=STATE.parent) as folder:
@@ -617,17 +645,19 @@ def switch(rollback):
             sys.exit("Already running that revision.")
         if applications.installed(STATE):
             applications.require_support(candidate)
-        # A PostgreSQL major upgrade needs a separate data migration. Keep this command
-        # to compatible application releases, including additive portal migrations.
-        def infrastructure(path):
-            manifest = (path / "deploy/server/compose.yaml").read_text()
-            return sorted(re.findall(r"^\s*image: (.*@sha256:[a-f0-9]{64})$", manifest, re.M))
-        if infrastructure(candidate) != infrastructure(RELEASE):
+        if series(candidate) != series(RELEASE):
             sys.exit("Infrastructure versions differ. Use a migration plan.")
         config = json.loads(SETTINGS.read_text())
         if (tailnet_ports(config["LAB"] == "1", config["PORTAL"], config["LOGIN"])
                 and not (candidate / "deploy/server/test/tailnet.yaml").is_file()):
             sys.exit("This release cannot serve a Tailscale lab.")
+        # Download while the company is still open: if it fails, nothing has changed yet. Going back needs no network.
+        for image in pinned(candidate):
+            if subprocess.run(["docker", "image", "inspect", image], stdout=subprocess.DEVNULL,
+                              stderr=subprocess.DEVNULL).returncode:
+                run("docker", "pull", "-q", image, stdout=subprocess.DEVNULL)
+        if door(candidate) and not rollback:
+            build_connector(candidate)
         # A failed Compose invocation or interruption must leave a durable recovery tree.
         old = STATE / "recovery"
         marker = STATE / "maintenance"

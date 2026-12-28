@@ -20,6 +20,9 @@ function Requester({ name, goesTo, backedBy, verified }) {
   </>;
 }
 
+// On a shared computer it is whoever left the portal open. Without their name, it still says where the account comes from.
+const Account = ({ person }) => <p>{person ? <>{es.account} <strong>{person}</strong>.</> : es.accountHere} {es.notYours}</p>;
+
 // What the person allows. The connector says what this company has: with nothing but the agent itself, there is nothing
 // to choose, and it only reads.
 function Allowed({ areas }) {
@@ -43,7 +46,7 @@ function App() {
   }, []);
   if (error) return <div className="page"><h1>{es.failed}</h1><p role="alert">{error}</p></div>;
   if (!data) return <div className="page"><p>Comprobando tu sesión…</p></div>;
-  return <div className="page"><h1>Conectar a {data.marca}</h1><Requester name={data.client_name} goesTo={data.redirect_host} backedBy={data.client_host} verified={data.verified}/>
+  return <div className="page"><h1>Conectar a {data.marca}</h1><Account person={data.person}/><Requester name={data.client_name} goesTo={data.redirect_host} backedBy={data.client_host} verified={data.verified}/>
     <form method="post" action="/oauth/connect/consent"><input type="hidden" name="csrf" value={data.csrf}/>
       <Allowed areas={data.areas}/>
       <div className="actions"><Button type="submit" name="decision" value="deny">Cancelar</Button><Button type="submit" name="decision" value="allow" variant="primary">Conectar</Button></div>

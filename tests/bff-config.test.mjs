@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { generateKeyPairSync, randomBytes } from "node:crypto";
+import { generateKeyPairSync, randomBytes, randomUUID } from "node:crypto";
 import { cp, readFile, writeFile, chmod, symlink, link, rm, glob } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -182,7 +182,7 @@ test("after the last application is removed each independent service can still s
   await t.test("MCP connect signs no module passes", async () => {
     const { identity } = await loadConfig({ ...settings, OIKSYS_MCP_CONNECT: "1" });
     assert.deepEqual(identity.signer.modules, []);
-    assert.ok(identity.signer.mcpConnect({ userId: OWNER, request: randomBytes(32).toString("base64url") }));
+    assert.ok(identity.signer.mcpConnect({ userId: OWNER, agentsGeneration: randomUUID(), request: randomBytes(32).toString("base64url") }));
     for (const audience of ["cita", "crm"]) {
       assert.equal(identity.signer.allowsMember(audience, "team"), false);
       assert.throws(() => identity.signer.issue({ audience, startedAt: Date.now(), authorization_version: "a".repeat(64),

@@ -39,7 +39,7 @@ CENSUS_SCHEMA = {
     'pendingconsentcancellation': frozenset(('request_hash', 'request_encrypted', 'user_id', 'deadline',
         'state', 'final_result')),
     'consentcredential': frozenset(('connection_id', 'expires_at', 'renewal_id', 'expected_token_id', 'base_token_id')),
-    'connectconsent': frozenset(('request_id', 'user_id', 'csrf_hash', 'expires_at')),
+    'connectconsent': frozenset(('request_id', 'user_id', 'agents_generation', 'csrf_hash', 'expires_at')),
     'agentconnection': frozenset(('id', 'user_id', 'person_id', 'plane_generation', 'client_id', 'client_name',
         'created_at', 'last_used_at', 'revoked_at', 'levels', 'allow_delete', 'elicitation_declared',
         'plane_token_encrypted', 'plane_token_id', 'agents_generation', 'ended_by', 'expires_at', 'verified', 'goes_to')),
