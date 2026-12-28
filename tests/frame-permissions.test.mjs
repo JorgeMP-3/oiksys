@@ -117,7 +117,7 @@ test("«Lo que puedes ver y hacer» in a page: the table, the names on demand, t
     assert.deepEqual(page.calls().map((request) => [request.url, request.options.method ?? "GET", request.options.credentials, request.options.cache]),
       Object.values(URLS).map((url) => [url, "GET", "same-origin", "no-store"]));
     assert.deepEqual(page.rows(), [["Aplicación", "Ver", "Editar", "Borrar"], ["Plane", "Todos los clientes", "1 cliente", "No"], ["Anuncios", "3 clientes", "1 cliente", "No"],
-      ["CRM", "No", "No", "No"], ["Tableros", "Sí", "Sí", "No"], ["MCP de OikSys", "Sí", "No", "No"]]);
+      ["CRM", "No", "No", "No"], ["Tableros", "Sí", "Sí", "No"], ["Agentes", "Sí", "No", "No"]]);
     assert.deepEqual(page.details(), [["Clientes de Plane", "Editar: Beta Jardín"], ["Clientes de Anuncios", `Ver: Beta Jardín, Alfa Yoga, ${P.unnamed(1)}`, "Editar: Alfa Yoga"]]);
     assert.deepEqual(page.links(), [["/m/resumen/", "Resumen"], ["/m/sola/", "sola"]]);
     assert.ok(page.host.textContent.includes(P.tools.title + "ResumenLo de la semana."), page.host.textContent);
