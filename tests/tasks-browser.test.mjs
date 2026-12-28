@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import { bookshop, cafe, companyWithTasks, firstTasks, memberThere, ownerThere, someTasks } from "../test-support/company-with-tasks.mjs";
-import { browsers, openOn } from "../test-support/work-browser.mjs";
+import { apiOf, browsers, openOn } from "../test-support/work-browser.mjs";
 
 const start = await companyWithTasks({ after }), KEY = "/tareas/_key/";
 const people = [{ id: ownerThere, name: "Lucía", email: "lucia@example.test", key: "plane_api_owner" }, { id: memberThere, name: "Mateo", email: "mateo@example.test", key: "plane_api_member" }];
@@ -21,9 +21,9 @@ for (const { name, launch, context } of browsers()) {
       await openOn(t, { browser, context, origin: company.address, path: "/__entrar?quien=dueno", ready: "[data-ok-home]" }, async (tools) => {
         const { page, origin, api } = tools, { users } = (await api("/api/admin/people")).body, id = (who) => users.find((one) => one.display_name === who).id;
         const [owner, member] = [id("Lucía Roble"), id("Mateo Lino")], grant = (person, clients) => ({ kind: "persona", user_id: person, app: "plane-tasks", action: "leer", clients });
-        await firstTasks(api, (a) => [grant(owner, "*"), grant(member, [a])]);
+        const [first] = await firstTasks(api, (a) => [grant(owner, "*"), grant(member, [a])]);
         const name = (person, account) => api(`/api${KEY}people/${person}`, "PUT", { account }), connect = (key) => api(`/api${KEY}me`, "PUT", { key });
-        await use({ ...tools, company, owner, member, name, connect, go: async (path) => { await page.goto(origin + path); await page.locator("main:not([aria-busy])").waitFor(); }, enter: (who) => page.goto(`${origin}/__entrar?quien=${who}`) });
+        await use({ ...tools, company, owner, member, first, grant, name, connect, go: async (path) => { await page.goto(origin + path); await page.locator("main:not([aria-busy])").waitFor(); }, enter: (who) => page.goto(`${origin}/__entrar?quien=${who}`) });
       });
     });
     const field = (page) => page.getByLabel("Pega aquí la clave"), press = (page, name) => page.getByRole("button", { name, exact: true }).click(), alerts = (page) => page.locator(".way .ok-alert");
@@ -60,8 +60,8 @@ for (const { name, launch, context } of browsers()) {
       assert.equal(await wide(page), 0);
 
       await go("/next/");
-      const row = page.locator("[data-key]", { hasText: "Factura de noviembre" });
-      await row.getByRole("link", { name: /Abrir/ }).or(row.getByRole("button", { name: /Abrir/ })).first().click();
+      await page.locator(".ok-row", { hasText: "Factura de noviembre" }).locator(".ok-row-main").click();
+      await page.locator(".ok-panel").getByRole("link", { name: "Abrir", exact: true }).click();
       await page.locator(".tar-one").waitFor();
       assert.match(await said(page.locator(".tar-one")), /Factura de noviembre Cliente Librería Papel de Río Fecha Venció el .* Estado Por hacer Prioridad Urgente/);
       assert.equal(await page.getByRole("link", { name: "Abrir en Plane" }).getAttribute("href"), `${company.plane.address}/demo/projects/${bookshop}/issues/${company.plane.projects[bookshop].tasks[3].id}`);
@@ -102,6 +102,33 @@ for (const { name, launch, context } of browsers()) {
       await go("/tareas/");
       assert.match(await said(page.locator(".tar")), /Faltan tareas: no se han podido leer las de Café de la Plazuela\..*3 tareas abiertas/);
       assert.equal(await page.getByText("No tienes tareas abiertas").count(), 0);
+    });
+
+    open("with the page open, a failure takes nothing away, and whoever loses the permission or the client sees nothing more", async ({ page, origin, company, member, first, grant, connect, go, enter }) => {
+      // Whoever administers, in another browser.
+      const desk = await browser.newContext(context), other = await desk.newPage(), rule = apiOf(other), title = "Llamar al transportista", there = page.getByText(title);
+      try {
+        await other.goto(origin + "/__entrar?quien=dueno");
+        const set = async (...changes) => { const { version } = (await rule("/api/admin/permisos")).body; assert.equal((await rule("/api/admin/permisos", "PUT", { version, changes })).status, 200); };
+        const { id } = company.plane.projects[bookshop].tasks.find((one) => one.name === title), back = () => page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+        await enter("empleado");
+        for (const [path, lost] of [["/tareas/", grant(member, null)], [`/tareas/?item=${bookshop}.${id}`, grant(member, null)], ["/tareas/", { ...grant(member, []), app: "clientes" }]]) {
+          await set(grant(member, [first]), { ...grant(member, [first]), app: "clientes" });
+          await rule(`/api${KEY}people/${member}`, "PUT", { account: "mateo@example.test" });
+          await connect("plane_api_member");
+          await go(path);
+          await there.waitFor();
+          await page.route("**/api/tareas/v1/**", (route) => route.fulfill({ status: 503, json: {} }));
+          await back();
+          await page.getByText("No se han podido poner al día tus tareas").waitFor();
+          assert.equal(await there.count(), 1, "a failure is not a refusal");
+          await page.unroute("**/api/tareas/v1/**");
+          await set(lost);
+          await back();
+          await page.getByText("No tienes permiso para entrar en Tareas").waitFor();
+          assert.equal(await there.count(), 0);
+        }
+      } finally { await desk.close(); }
     });
   });
 }

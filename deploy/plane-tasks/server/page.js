@@ -57,7 +57,7 @@ async function look() {
   }
   return { list: await read(API + "lista"), names: await names };
 }
-/** `quiet`: it is read again by itself. Nothing moves if nothing has changed, and what is there stays if it cannot be read. */
+/** `quiet`: it is read again by itself. Nothing moves if nothing has changed, and what is there stays if it cannot be read, but not if it is refused. */
 async function load(quiet = false) {
   const mine = ++turn;
   if (!quiet) host.setAttribute("aria-busy", "true");
@@ -66,8 +66,14 @@ async function load(quiet = false) {
     if (mine !== turn || (quiet && text === shown)) return;
     shown = text;
     now.one ? drawOne(now) : drawList(now, now.gone ? alert(t.gone) : null);
-  } catch {
+  } catch (error) {
     if (mine !== turn) return;
+    // Refused is not a failure: what is there is no longer theirs to see. The portal says why, when the page is opened again.
+    if (quiet && shown && error.status >= 400 && error.status < 500 && error.status !== 429) {
+      host.setAttribute("aria-busy", "true");
+      host.replaceChildren(el("p", { class: "ok-loading", role: "status" }, t.loading));
+      return location.reload();
+    }
     if (quiet && shown) { if (!host.querySelector("[data-old]")) host.querySelector(".ok-ph")?.after(el("p", { class: "ok-alert is-warn", role: "status", "data-old": true }, t.old)); shown = "old"; return; }
     host.replaceChildren(el("div", { class: "ok-state", role: "alert" }, el("p", {}, t.unread), el("button", { type: "button", class: "ok-btn", onclick: () => load() }, t.retry)));
   }
