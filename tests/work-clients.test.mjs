@@ -299,6 +299,61 @@ for (const { name, wide, launch, context } of browsers()) {
       }
     });
 
+    open("with the letters twice as big, whoever archives a client reads what they did and can take it back, on a narrow screen too", "/next/clientes/", async ({ page }) => {
+      const line = page.locator(".ok-done"), id = await client(page, "Panadería Calamiga").getAttribute("data-key"), sideways = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      let saved = false;
+      // Nothing is kept: the first change is answered, and the answer of the second one is lost.
+      await page.route(`**${REGISTRY}/*`, (route) => {
+        if (route.request().method() !== "PATCH") return route.fallback();
+        if (saved) return route.abort();
+        saved = true;
+        return route.fulfill({ json: { id, name: "Panadería Calamiga", state: "archived", version: 99 } });
+      });
+      /** What is written in the notice: each text whole inside it, and none over another. */
+      const clear = (where) => page.evaluate((where) => {
+        const box = document.querySelector(".ok-done").getBoundingClientRect(), written = [...document.querySelectorAll(".ok-done :is(b, p > span, button, .ok-done-problem)")].map((node) => {
+          const range = document.createRange(), own = node.getBoundingClientRect();
+          range.selectNodeContents(node);
+          const text = range.getBoundingClientRect();
+          return { what: node.textContent.trim() || "×", left: Math.max(text.left, own.left), right: Math.min(text.right, own.right), top: Math.max(text.top, own.top), bottom: Math.min(text.bottom, own.bottom) };
+        });
+        return written.flatMap((one, i) => [
+          ...(one.left < box.left || one.right > Math.min(box.right, document.documentElement.clientWidth) || one.top < box.top || one.bottom > box.bottom ? [`${where}: «${one.what}» goes out`] : []),
+          ...(one.what.startsWith("Panadería") && one.right - one.left < 60 ? [`${where}: of the name, only ${one.right - one.left} px`] : []),
+          ...written.slice(i + 1).filter((two) => one.left < two.right && two.left < one.right && one.top < two.bottom && two.top < one.bottom).map((two) => `${where}: «${one.what}» over «${two.what}»`),
+        ]);
+      }, where);
+      for (const [width, height] of wide ? [[1440, 900], [1280, 860]] : [[390, 844], [320, 568]]) for (const letters of ["100%", "200%"]) {
+        const where = `${width} px, ${letters}`;
+        saved = false;
+        await page.setViewportSize({ width, height });
+        await page.goto(page.url().replace(/\/next\/clientes\/.*$/, "/next/clientes/"));
+        await client(page, "Panadería Calamiga").waitFor();
+        await page.evaluate((size) => { document.documentElement.style.fontSize = size; }, letters);
+        assert.equal(await sideways(), 0, `${where}, the list`);
+        await client(page, "Panadería Calamiga").getByRole("link").click();
+        await page.locator(".ok-client-top").waitFor();
+        assert.equal(await sideways(), 0, `${where}, the client`);
+        await page.locator(".ok-client-top").getByRole("button", { name: "Más acciones" }).click();
+        await page.getByRole(wide ? "menuitem" : "button", { name: "Archivar", exact: true }).click();
+        await page.locator(".ok-ask").getByRole("button", { name: "Archivar", exact: true }).click();
+        await line.getByText("Archivado").waitFor();
+        assert.deepEqual(await clear(`${where}, one sentence`), []);
+        // Its cross is at the end of the first line.
+        const [all, did, cross] = await Promise.all([line, line.getByText("Archivado"), line.getByRole("button", { name: "Cerrar" })].map((one) => one.boundingBox()));
+        assert.ok(all.x + all.width - cross.x - cross.width < 40 && Math.abs(cross.y + cross.height / 2 - did.y - did.height / 2) < 12, `${where}: the cross, ${JSON.stringify(cross)}, beside ${JSON.stringify(did)}`);
+        await line.getByRole("button", { name: "Deshacer" }).click();
+        await line.getByText("No se sabe si se ha guardado.").waitFor();
+        assert.deepEqual(await clear(`${where}, two sentences`), []);
+        await line.getByRole("button", { name: "Cerrar" }).click();
+        if (!wide) continue;
+        // The word of a company may be of forty letters.
+        await page.locator(".ok-band-action > span").evaluate((node) => { node.textContent = "Nuevo establecimiento hostelero certificado"; });
+        const add = await page.locator(".ok-band-action").evaluate((node) => ({ right: node.getBoundingClientRect().right, inside: node.scrollWidth <= node.clientWidth && node.scrollHeight <= node.clientHeight }));
+        assert.ok(add.right <= width && add.inside && await sideways() === 0, `${where}: the button that adds, ${JSON.stringify(add)}`);
+      }
+    });
+
     open("a client taken from somebody who does nothing leaves when they come back to the tab", "/next/clientes/", async ({ page }) => {
       await page.locator(".ok-row-main").first().click();
       const name = await page.locator("#ok-client-title").innerText();

@@ -3,7 +3,7 @@
 // filter and the period live in the address, so Back, a refresh and a copied link lead to the same place.
 import { blockFailure, chosenOf, clientOf, clientPeriodOf, clientsAddress, listFailure, listFilterOf, matching } from "./clients-model.js";
 import { about, activeIn, byClient, isAbsent, listsOf } from "./home-model.js";
-import { onTheWay, problemOf, TOGETHER } from "./work-actions.js";
+import { changeProblem, onTheWay, TOGETHER } from "./work-actions.js";
 
 const REGISTRY = "/api/admin/client-registry";
 
@@ -209,6 +209,26 @@ export function createClients({ reads, blocks, send, address, manages = false, f
   /** Whether the form that asked is still the open one: an answer that comes late touches no other. */
   const stays = ({ id }) => state.form?.id === id;
   const versionOf = async (id) => (await reads.registry()).find((one) => one.id === id) ?? null;
+  // What was sent about each client and got no answer. It may have been saved, and then the registry says to the next change
+  // that somebody was first: it was this person, and nobody else is to be named.
+  const doubts = new Map();
+  /** Whether what the registry has now there, its name or its state, is what this person sent. */
+  const theirs = (id, now, what) => (doubts.get(id) ?? []).some(({ version, change }) => version < now.version && change[what] === now[what]);
+  /** Changes a client over the version that this person was seeing: `body`, as it is once saved, or the `problem`, with what there is `now`. */
+  async function patch(id, version, change) {
+    const answer = await send(`${REGISTRY}/${encodeURIComponent(id)}`, { version, ...change }, "PATCH").catch(() => null);
+    const kept = (body) => { doubts.delete(id); return { body }; }, sent = doubts.get(id) ?? [];
+    if (answer && answer.status >= 200 && answer.status < 300) return kept(answer.body);
+    const problem = answer?.status === 400 ? { kind: "invalid" } : changeProblem(answer);
+    if (problem.kind === "unknown") doubts.set(id, [...sent, { version, change }]);
+    if (problem.kind !== "changed") return { problem };
+    const now = await versionOf(id).catch(() => null), [what, value] = Object.entries(change)[0];
+    if (!now) return { problem: !sent.length ? problem : { kind: sent.some((one) => one.change[what] === value) ? "unknown" : "unread" } };
+    if (now[what] === value && theirs(id, now, what)) return kept(now);
+    // This one was refused, so it is not saved twice: it goes over what they had changed themselves.
+    if (now.version > version && now.state === "active" && theirs(id, now, "name")) return patch(id, now.version, change);
+    return { problem, now };
+  }
   /** Opens a form. What is sent carries the version the person was seeing, so whoever changed it first is not undone.
    * `of`: the client it is about, with the last name it is known by, because the list may go. `given`: what the page wrote in it. */
   async function ask(kind) {
@@ -222,27 +242,26 @@ export function createClients({ reads, blocks, send, address, manages = false, f
     const now = await versionOf(one.id).catch(() => null);
     if (!stays(own)) return;
     if (now) named(one.id, now.name);
+    if (now?.state === "archived" && theirs(one.id, now, "state")) return saved({ ...own, kind: "archive" }, one, now);
     // What this page was showing is no longer so: it says it before anything is written over it.
-    const why = !now ? "unread" : now.state === "archived" ? "archived" : now.name !== one.name ? "renamed" : null;
-    say({ version: now?.version ?? null, ...(why ? { problem: { kind: why, name: now?.name } } : {}), ...(why === "renamed" && state.form.name === own.given ? { name: now.name, given: now.name } : {}) });
+    const other = now && now.name !== one.name, why = !now ? "unread" : now.state === "archived" ? "archived" : other && !theirs(one.id, now, "name") ? "renamed" : null;
+    say({ version: now?.version ?? null, ...(why ? { problem: { kind: why, name: now?.name } } : {}), ...(other && why !== "archived" && state.form.name === own.given ? { name: now.name, given: now.name } : {}) });
   }
   const named = (id, name) => set({ list: { ...state.list, clients: state.list.clients.map((other) => (other.id === id ? { ...other, name } : other)) }, ...(state.form?.of?.id === id ? { form: { ...state.form, of: { id, name } } } : {}) });
   const fold = (name) => name.trim().toLocaleLowerCase("es");
   /** Another with this name, before there are two: also what a lost answer may have created. */
   const twinOf = async (name) => { const same = (await reads.registry()).filter((one) => fold(one.name) === fold(name)); return same.find((one) => one.state !== "archived") ?? same[0] ?? null; };
   const say = (change) => set({ form: { ...state.form, ...change } });
-  const problem = async (answer, one) => {
-    if (!answer) return { kind: "unknown" };
-    if (answer.status !== 409) return answer.status === 400 ? { kind: "invalid" } : problemOf(answer.status, answer.body);
-    // Somebody was first: the name it has now, and its version for the next try.
-    const now = await versionOf(one?.id).catch(() => null);
-    return { kind: now?.state === "archived" ? "archived" : "changed", name: now?.name ?? null, version: now?.version ?? null };
-  };
+  async function register(name) {
+    const answer = await send(REGISTRY, { name }).catch(() => null);
+    if (answer && answer.status >= 200 && answer.status < 300) return { body: answer.body };
+    return { problem: answer?.status === 400 ? { kind: "invalid" } : changeProblem(answer) };
+  }
   async function save() {
     const own = state.form, { kind, version, of: one } = own, name = state.form.name.trim(), before = state.form.problem;
     if (state.form.saving) return;
     if (kind !== "archive" && !name) return say({ problem: { kind: "missing" } });
-    if (kind === "rename" && name === one.name) return say({ problem: { kind: "same" } });
+    if (kind === "rename" && name === one.name && !doubts.has(one.id)) return say({ problem: { kind: "same" } });
     say({ saving: true, problem: null });
     // Whoever has read that there is one and presses again wants another one.
     let unread = null;
@@ -253,9 +272,10 @@ export function createClients({ reads, blocks, send, address, manages = false, f
     if (unread) { say({ saving: false, problem: before?.kind === "unknown" ? before : unread }); return refused(unread); }
     if (twin && before?.kind === "unknown" && twin.state === "active") return saved(own, null, twin);
     if (twin) return say({ saving: false, problem: { kind: "repeated", name: twin.name, id: twin.id, archived: twin.state === "archived", version: twin.version } });
-    const answer = await (kind === "create" ? send(REGISTRY, { name }) : send(`${REGISTRY}/${encodeURIComponent(one.id)}`, { version: version ?? 0, ...(kind === "rename" ? { name } : { state: "archived" }) }, "PATCH")).catch(() => null);
-    if (answer && answer.status >= 200 && answer.status < 300) return saved(own, one, answer.body);
-    const why = await problem(answer, one);
+    const { body, problem, now } = await (kind === "create" ? register(name) : patch(one.id, version ?? 0, kind === "rename" ? { name } : { state: "archived" }));
+    if (!problem) return saved(own, one, body);
+    // Somebody was first: the name it has now, and its version for the next try.
+    const why = problem.kind === "changed" ? { kind: now?.state === "archived" ? "archived" : "changed", name: now?.name ?? null, version: now?.version ?? null } : problem;
     if (stays(own)) say({ saving: false, problem: why, version: why.version ?? version });
     // It was cancelled when it had already gone: only that nobody knows is worth saying.
     else if (why.kind === "unknown") set({ done: { of: one?.id, action: "unsure", title: name || one.name, undo: null, problem: why } });
@@ -285,20 +305,20 @@ export function createClients({ reads, blocks, send, address, manages = false, f
     if (state.busy.has(id)) return;
     const from = state.form?.id;
     set({ busy: new Set([...state.busy, id]), done: null });
-    const answer = await send(`${REGISTRY}/${encodeURIComponent(id)}`, { version, state: "active" }, "PATCH").catch(() => null), busy = new Set(state.busy), ok = answer?.status === 200;
+    const { problem } = await patch(id, version, { state: "active" }), busy = new Set(state.busy), ok = !problem;
     busy.delete(id);
-    set({ busy, form: state.form?.id === from ? null : state.form, done: { of: id, action: ok ? "recover" : "notRecovered", title: name, undo: null, ...(ok ? { waits: true } : { problem: answer ? problemOf(answer.status, answer.body) : { kind: "unknown" } }) } });
+    set({ busy, form: state.form?.id === from ? null : state.form, done: { of: id, action: ok ? "recover" : problem.kind === "unknown" ? "unsure" : "notRecovered", title: name, undo: null, ...(ok ? { waits: true } : { problem }) } });
     await Promise.all([readList(false, ok), state.archived && readArchived()]);
     if (ok && !state.form && has(id)) open(id);
   }
   async function undo() {
     if (!state.done?.undo) return;
-    const { id, ...change } = state.done.undo;
+    const { id, version, ...change } = state.done.undo;
     set({ done: { ...state.done, undo: null } });
-    const answer = await send(`${REGISTRY}/${encodeURIComponent(id)}`, change, "PATCH").catch(() => null);
-    if (answer?.status !== 200) return set({ done: { ...state.done, undo: { id, ...change }, problem: answer ? problemOf(answer.status, answer.body) : { kind: "unknown" } } });
+    const { body, problem } = await patch(id, version, change);
+    if (problem) return set({ done: { ...state.done, undo: { id, version, ...change }, problem } });
     set({ done: null });
-    if (change.name && answer.body?.name) named(id, answer.body.name);
+    if (change.name && body?.name) named(id, body.name);
     await readList(false, true);
     if (change.state) { if (!state.form && has(id)) open(id); if (state.archived) readArchived(); }
   }
