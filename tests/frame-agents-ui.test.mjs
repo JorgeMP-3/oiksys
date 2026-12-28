@@ -21,7 +21,8 @@ for (const { name, launch, context } of browsers()) {
       Object.assign(wire, { connections: [], fails: () => null, asked: [] });
       await openOn(t, { browser, context, origin: company.address, path: "/__entrar?quien=dueno", ready: "main" }, async (tools) => {
         const { page, origin } = tools, section = page.locator("#mi-agente"), said = section.getByRole("status");
-        const settled = () => page.locator("[data-ok-agents-list]:not([aria-busy])").waitFor({ state: "attached" });
+        // The section comes empty and hidden: it is ready when it has drawn an answer, and not only when it is not busy.
+        const settled = () => page.locator("[data-ok-agents-list]:not([aria-busy]) > .ok-form > *").first().waitFor();
         const go = async () => { await page.goto(origin + "/next/perfil/"); await settled(); };
         const button = (text) => section.getByRole("button", { name: text });
         /** The page at rest, in both colours: nothing goes out of it, and it names nothing that the company does not have. */
@@ -29,10 +30,15 @@ for (const { name, launch, context } of browsers()) {
           const { pageWidth, outside } = await page.evaluate(measureOverflow);
           assert.deepEqual([pageWidth <= context.viewport.width, outside], [true, []], what + ": nothing goes out on the right");
           assert.doesNotMatch(await section.innerText(), /Plane|Anuncios|CRM|Tableros|WhatsApp|MCP de|undefined|null|NaN|Invalid/);
-          if (captures) for (const colorScheme of ["light", "dark"]) {
+          if (!captures) return;
+          // As tall as the section: the bar of the phone stays at the foot, and not across the middle.
+          const { y, height } = await section.boundingBox();
+          await page.setViewportSize({ ...context.viewport, height: Math.max(context.viewport.height, Math.ceil(y + height + 120)) });
+          for (const colorScheme of ["light", "dark"]) {
             await page.emulateMedia({ colorScheme });
-            await page.screenshot({ path: join(captures, `${name.replace(", ", "-")}-${what}-${colorScheme}.png`), fullPage: true });
+            await page.screenshot({ path: join(captures, `${name.replace(", ", "-")}-${what}-${colorScheme}.png`) });
           }
+          await page.setViewportSize(context.viewport);
         };
         await use({ ...tools, go, look, section, said, button, settled });
       });

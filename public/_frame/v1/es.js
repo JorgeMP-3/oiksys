@@ -780,7 +780,7 @@ export default catalogue({
     // The same once the names of who administers are known ({who}: `admins`).
     ledeNamed: "Los permisos los da {who}. Esto es lo que se te aplica ahora.",
     app: "Aplicación",
-    apps: { clientes: "Lista de clientes", plane: "Plane", anuncios: "Anuncios", crm: "CRM", tableros: "Tableros", mcp: "MCP de {marca}" },
+    apps: { clientes: "Lista de clientes", plane: "Plane", anuncios: "Anuncios", crm: "CRM", tableros: "Tableros", mcp: "Agentes" },
     actions: { leer: "Ver", editar: "Editar", borrar: "Borrar" },
     scopes: { all: "Todos los clientes", none: "No", yes: "Sí", no: "No" },
     some: (n) => (n === 1 ? phrase`1 cliente` : phrase`${n} clientes`),
