@@ -176,6 +176,15 @@ test("the update does not open what is known of a client to whoever only reached
   assert.deepEqual([await may("clientes", "leer", workshop), await may("crm", "leer", workshop)], [true, true]);
 });
 
+test("an application taken away from a person does not count for their list, though their role has it", async t => {
+  const { db, store, listed, may, bakery, workshop } = await company(t), text = clients => JSON.stringify(clients);
+  await db.run("INSERT INTO permisos_rol VALUES ('paid','crm','leer',$1,$2,0)", [text([bakery]), LUIS]);
+  await db.run("INSERT INTO permisos_persona VALUES ($1,'crm','leer','[]',$2,0), ($1,'anuncios','leer',$3,$2,0)", [OTHER, LUIS, text([workshop])]);
+  await update(db);
+  assert.equal(await store.prepareList(), true);
+  assert.deepEqual([await listed(), await may("crm", "leer", bakery), await may("anuncios", "leer", workshop)], [[workshop], false, true]);
+});
+
 for (const seed of [1, 2, 3, 4, 6, 7]) test(`the update changes nothing that somebody reaches: every person, application, action and client (company ${seed})`, async t => {
   const db = await testDb(t), { people, asked } = await oldCompany(db, seed), old = await before(db), store = open(db);
   await update(db);

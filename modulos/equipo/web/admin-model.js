@@ -463,6 +463,24 @@ export function withinList(value, list, owners = new Map()) {
   for (const id of value) { const client = owners.get(id) ?? id; (listed.has(client) || !client.startsWith("cl_") ? kept : outside).push(id); }
   return { value: kept, outside };
 }
+// Who has a client in an application that is not in their list: it does not count there. Each role, and each person with
+// something of their own in one of the two, because the others have what their role has. «Todos» is all those of the list, so
+// it only counts here ("*") when the list is empty and it gives nothing.
+export function outsideList(draft, apps, people, owners) {
+  if (!apps.some(app => app.id === LIST)) return [];
+  const look = (kind, key, roleId) => {
+    const list = listOf(draft, kind, key, roleId), clients = new Set(), found = new Set();
+    for (const app of apps) if (app.por_cliente && app.id !== LIST) for (const action of app.actions) {
+      const given = kind === "rol" ? { value: draft.templates[key]?.[app.id]?.[action] ?? [] } : effectiveScope(draft, roleId, key, app.id, action);
+      if (kind === "persona" && given.source !== "persona" && !ownsList(draft, key)) continue;
+      if (given.value === "*") { if (!list.length) { clients.add("*"); found.add(app.label); } continue; }
+      for (const id of withinList(given.value, list, owners).outside) { clients.add(owners.get(id) ?? id); found.add(app.label); }
+    }
+    return clients.size ? [{ kind, key, clients: clients.has("*") ? ["*"] : [...clients], apps: [...found] }] : [];
+  };
+  return [...Object.keys(draft.templates).flatMap(role => look("rol", role)), ...people.flatMap(({ id, role }) => look("persona", id, role))];
+}
+export const ownsList = (draft, userId) => draft.exceptions[userId]?.[LIST]?.leer !== undefined;
 // names: Map(id → name of the project), if it is known. A client with no name shows with the start of its id.
 export function scopeLabel(value, names = new Map()) {
   if (value === "*") return clientText("todos los clientes");

@@ -21,8 +21,8 @@ const JEV_STATUS = { schema_version: "oiksys.jev-estado.v1", generado_en: "2026-
   resultado: { estado: "budget_exhausted", clientes: 8, agotadas: 2, fallidas: 0 } };
 const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".woff2": "font/woff2" };
 
-async function page(browser, { width = 1280, theme = "light", admin = true, additive = false, registryStatus = 200, agents = null } = {}) {
-  const p = await browser.newPage({ viewport: { width, height: 900 }, colorScheme: theme });
+async function page(browser, { width = 1280, theme = "light", admin = true, additive = false, registryStatus = 200, agents = null, phone = false } = {}) {
+  const p = await browser.newPage({ viewport: { width, height: 900 }, colorScheme: theme, isMobile: phone, hasTouch: phone });
   p.setDefaultTimeout(30_000);
   const errors = []; p.on("pageerror", error => errors.push(error.message));
   // State of the «BFF»: Bea active with a login. `write` decides what happens with the next write. `beaSub`: the sub of
@@ -43,7 +43,7 @@ async function page(browser, { width = 1280, theme = "light", admin = true, addi
     if (url.pathname === "/roles.json") return route.fulfill({ body: await readFile(new URL("../content/roles.json", import.meta.url)), contentType: "application/json" });
     if (url.pathname === "/api/admin/roles") return route.fulfill({ json: { users: [
       { id: ME, display_name: "Ana", role: "admin", is_owner: true, is_guest: false },
-      { id: BEA, display_name: "Bea", role: "paid", is_owner: false, is_guest: false }] } });
+      { id: BEA, display_name: "Bea", role: "paid", is_owner: false, is_guest: false }, ...(state.team ?? [])] } });
     if (url.pathname === "/api/admin/identities" && method === "GET") {
       const snapshot = state.bea;
       if (state.hold) await state.hold.shift()?.();
@@ -102,8 +102,8 @@ async function page(browser, { width = 1280, theme = "light", admin = true, addi
         { id: "tableros", label: "Tableros", por_cliente: true }, { id: "mcp", label: "Agentes", por_cliente: false },
         ...(state.registry ? [{ id: "clientes", label: "Clientes", por_cliente: true }] : [])], app_actions: { clientes: ["leer"] },
       actions: ["leer", "editar", "borrar"], roles: [{ id: "admin", label: "Administrador" }, { id: "paid", label: "Paid" }],
-      templates: state.registry ? { paid: { clientes: { leer: "*" }, anuncios: { leer: "*" } } } : { paid: { plane: { leer: "*" }, anuncios: { leer: "*", editar: [NORTH, CL_NORTH] }, mcp: { leer: "*" } } },
-      exceptions: state.registry ? {} : { [BEA]: { anuncios: { leer: [], borrar: [] } } }, invalid: state.registry ? [] : [{ user_id: BEA, app: "anuncios", action: "borrar" }],
+      templates: state.templates ?? (state.registry ? { paid: { clientes: { leer: "*" }, anuncios: { leer: "*" } } } : { paid: { plane: { leer: "*" }, anuncios: { leer: "*", editar: [NORTH, CL_NORTH] }, mcp: { leer: "*" } } }),
+      exceptions: state.exceptions ?? (state.registry ? {} : { [BEA]: { anuncios: { leer: [], borrar: [] } } }), invalid: state.registry ? [] : [{ user_id: BEA, app: "anuncios", action: "borrar" }],
       ...(state.herramientas ? { herramientas: [{ id: "11111111-1111-4111-8111-111111111111", nombre: "resumen-clientes", titulo: "Resumen de clientes", state: "published" }],
         herramientas_roles: { paid: { "11111111-1111-4111-8111-111111111111": true } }, herramientas_personas: {} } : {}) } });
     if (url.pathname === "/api/admin/audit") {
@@ -651,6 +651,48 @@ test("permissions: one client of forty is taken away with one tick, and each app
   await perm.getByRole("button", { name: "Guardar 1 cambio" }).click();
   await perm.getByText(/Guardado y registrado/).waitFor();
   assert.deepEqual(state.permisos, { version: 4, changes: [{ kind: "persona", user_id: BEA, app: "clientes", action: "leer", clients: all.slice(1) }] });
+  assert.deepEqual(errors, []);
+});
+
+for (const [width, theme, count] of [[1280, "light", 20], [390, "light", 20], [390, "dark", 1]]) test(`permissions: names who has a client outside their list, and who a change of the role does not reach (${count} at ${width}, ${theme})`, { skip: !browserModule }, async t => {
+  const { chromium } = await import(browserModule), browser = await chromium.launch({ headless: true });
+  t.after(() => browser.close());
+  const { p, state, errors } = await page(browser, { width, theme, phone: width < 500 });
+  state.registry = Array.from({ length: 40 }, (_, n) => ({ id: "cl_" + String(n + 10).padStart(26, "0"), name: ["Panadería Calamiga", "Taller Roble", "Hostal Las Balconadas"][n] ?? "Tienda " + (n + 10), state: "active", plane_history: [] }));
+  const all = state.registry.map(client => client.id), short = all.slice(0, 3), ids = Array.from({ length: count - 1 }, (_, n) => "00000000-0000-4000-8000-1" + String(n).padStart(11, "0"));
+  state.team = [...ids.map((id, n) => ({ id, display_name: ["Marta Ruiz", "José Antonio Fernández de la Vega", "Sol Taller"][n] ?? "Persona " + n, role: "paid", is_owner: false, is_guest: false })),
+    { id: "00000000-0000-4000-8000-200000000000", display_name: "Sin lista propia", role: "paid", is_owner: false, is_guest: false }];
+  state.templates = { admin: { clientes: { leer: short }, crm: { leer: [all[7]] } }, paid: { clientes: { leer: "*" }, anuncios: { leer: "*" } } };
+  state.exceptions = Object.fromEntries([BEA, ...ids].map((id, n) => [id, { clientes: { leer: short }, crm: { leer: [all[0], all[30], ...(n ? [] : all.slice(20, 25))] }, tableros: { leer: [all[1]] } }]));
+  await p.goto(ORIGIN + "/equipo/#permisos");
+  const perm = p.locator("[data-permisos]"), above = perm.locator("div > .adm-perm-told").first(), shot = async name => { if (captures) await p.screenshot({ path: join(captures, `permisos-${name}-${count}-${width}-${theme}.png`), fullPage: true }); };
+  const fits = async () => assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, "nothing moves sideways");
+  await above.getByText(`1 rol y ${count === 1 ? "1 persona" : count + " personas"} tienen en una aplicación algún cliente que no está en su lista «Clientes», y ahí no lo ven. Si deben verlo, márcalo en su lista.`).waitFor();
+  await shot("arriba"); await fits();
+  // Twenty are not read in a sentence: they open apart. One or two are there.
+  if (count > 5) { assert.equal(await above.getByRole("button").count(), 0); await above.getByText(`Ver quiénes son (${count + 1})`).click(); }
+  assert.equal(await above.getByRole("button").count(), count + 1);
+  assert.deepEqual(await above.locator("li").filter({ hasText: /Rol|Bea/ }).allInnerTexts().then(texts => texts.map(text => text.replace(/\s+/g, " "))), ["Rol Administrador Tienda 17, en CRM", "Bea Tienda 40, Tienda 30 y 4 más, en CRM"]);
+  await shot("arriba-abierto"); await fits();
+  await above.getByRole("button", { name: "Bea" }).click();
+  assert.deepEqual([await perm.getByLabel("Persona").inputValue(), await p.evaluate(() => document.activeElement.id)], [BEA, "perm-persona-clientes-leer"], "it leads to her list");
+  // The list of the role is about to change: before saving, who keeps their own.
+  await perm.getByRole("button", { name: "Por rol" }).click();
+  await perm.getByLabel("Rol").selectOption("paid");
+  const told = perm.locator("[data-app=clientes] .adm-perm-told");
+  assert.equal(await told.count(), 0, "nothing changes yet");
+  await perm.locator("#perm-rol-clientes-leer").selectOption("some");
+  await perm.locator("#perm-rol-clientes-leer-" + all[0]).uncheck();
+  await told.getByText(count === 1 ? "Este cambio no llega a 1 persona con este rol: tiene su propia lista y se queda como está. Si también es para ella, cambia la suya."
+    : `Este cambio no llega a ${count} personas con este rol: tienen su propia lista y se quedan como están. Si también es para ellas, cambia la de cada una.`).waitFor();
+  if (count > 5) await told.getByText(`Ver quiénes son (${count})`).click();
+  assert.equal(await told.getByRole("button").count(), count, "and not who has the one of the role");
+  await shot("rol"); await fits();
+  await told.getByRole("button", { name: "Bea" }).click();
+  await perm.locator("#perm-persona-clientes-leer-" + all[0]).uncheck();
+  await perm.getByRole("button", { name: "Guardar 2 cambios" }).click();
+  await perm.getByText(/Guardado y registrado/).waitFor();
+  assert.deepEqual(state.permisos.changes.map(change => [change.kind, change.app, change.clients.length]), [["rol", "clientes", 39], ["persona", "clientes", 2]]);
   assert.deepEqual(errors, []);
 });
 
