@@ -18,6 +18,8 @@ A proposal of 28 December 2026 for [the trial with three people](plan.md#next): 
 | **Somebody is told when it falls** | Nobody. With the database stopped, Docker marked the portal unhealthy and did nothing else, and the address that the installer checks, `/auth/metodos`, still said 200 [ran]. `status` gives the free disk only if there are applications (`applications.py:86`) [ran] | No |
 | **A person knows what to do when it fails** | «Contar un problema» is off (`oiksys:217`) and Ayuda sends them to the administrator. With the portal stopped people see a page that says only «502» [ran]. For three people, a message to the owner is enough | By the sheet |
 | **Only the owner changes administrators** | No. Any administrator can name another (`roles.mjs:99`, [ran] with a simulated database) or invite one (`invitations.mjs:108`), and give their own role every client (`permissions.mjs:181`). **If only the owner administers during the trial, nothing has to be built first** | By rule |
+| **A text can be deleted,** with its versions | Not built: it is in part 2 of [one answer](https://github.com/JorgeMP-3/oiksys/blob/JorgeMP-3/one-answer-plan/docs/one-answer.md). Until then, a password pasted by mistake stays | No |
+| **No application is installed, and no real client,** unless a client can be taken away in one place | Nothing stops somebody from installing one. Part 1 of one answer closes it | By rule |
 | **There is something worth asking** | An invented client gives nobody a reason to come back. Register the company itself as one more client, «La oficina»: who orders supplies, how holidays are asked for | Owner |
 
 ## Backups outside the server
