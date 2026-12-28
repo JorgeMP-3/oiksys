@@ -117,15 +117,16 @@ async function oldCompany(db, seed) {
     return some([...Array(3).fill('"*"'), "[]", ...Array(8).fill(JSON.stringify(list)), JSON.stringify([active[0], "nobody"]), JSON.stringify([active[0], app === "clientes" ? linked[0] : active[0]]), JSON.stringify(Array.from({ length: MAX_CLIENTS + 1 }, (_, i) => i ? "cl_" + String(i).padStart(26, "0") : active[0]))]);
   };
   const people = Array.from({ length: 14 }, (_, i) => person(i + 1)), names = MATRIX.roles.filter(role => role.id !== "client").map(role => role.id);
-  for (const role of [...names, "gone"]) for (const app of APPS) for (const action of actionsFor(app.id)) if (app.id !== "context" && next() < .3)
-    await db.run("INSERT INTO permisos_rol VALUES ($1,$2,$3,$4,$5,0)", [role, app.id, action, app.por_cliente ? scope(app.id) : some(['"*"', "[]"]), LUIS]);
+  // Half of them have little: whoever already has nearly every client would hide a name that opens and should not.
+  for (const role of [...names, "gone"]) { const often = some([.06, .06, .3, .3]); for (const app of APPS) for (const action of actionsFor(app.id)) if (next() < often)
+    await db.run("INSERT INTO permisos_rol VALUES ($1,$2,$3,$4,$5,0)", [role, app.id, action, app.por_cliente ? scope(app.id) : some(['"*"', "[]"]), LUIS]); }
   for (const [i, id] of people.entries()) {
     // The last three: somebody who left, a guest, and somebody who has not signed in yet.
     if (i < 13) await db.run("INSERT INTO identities (user_id, name, is_guest) VALUES ($1, 'Persona', $2)", [id, i === 12]);
     if (i === 11) await db.run("INSERT INTO oiksys_users VALUES ($1,NULL,'disabled',0)", [id]);
     if (i && next() < .8) await db.run("INSERT INTO role_assignments VALUES ($1,$2,$3,0)", [id, some(names), LUIS]);
     // Two in three have something of their own, and often only one thing.
-    if (next() < .67) { const often = some([.04, .1, .4]); for (const app of [...APPS, { id: "uninstalled" }]) for (const action of actionsFor(app.id)) if (app.id !== "context" && next() < often)
+    if (next() < .67) { const often = some([.04, .1, .4]); for (const app of [...APPS, { id: "uninstalled" }]) for (const action of actionsFor(app.id)) if (next() < often)
       await db.run("INSERT INTO permisos_persona VALUES ($1,$2,$3,$4,$5,0)", [id, app.id, action, app.por_cliente ? scope(app.id) : some(['"*"', "[]"]), LUIS]); }
   }
   return { people, asked: [null, ...all] };
@@ -157,7 +158,7 @@ async function update(db) {
   assert.deepEqual(await migrate(db), [40]);
 }
 
-for (const seed of [1, 2, 3]) test(`the update changes nothing that somebody reaches: every person, application, action and client (company ${seed})`, async t => {
+for (const seed of [1, 2, 3, 4]) test(`the update changes nothing that somebody reaches: every person, application, action and client (company ${seed})`, async t => {
   const db = await testDb(t), { people, asked } = await oldCompany(db, seed), old = await before(db), store = open(db);
   await update(db);
   assert.equal(await store.prepareList(), true);
@@ -167,6 +168,7 @@ for (const seed of [1, 2, 3]) test(`the update changes nothing that somebody rea
   const wrong = []; let compared = 0, allowed = 0;
   await store.snapshot(async tx => {
     for (const id of people) for (const { id: app, por_cliente } of APPS) {
+      // It always asked for the list too (oiksys.context.v1), so it opens nothing, and it is compared in its own tests.
       if (app === "context") continue;
       for (const action of actionsFor(app)) {
         for (const client of por_cliente ? asked : [null]) {
@@ -183,8 +185,16 @@ for (const seed of [1, 2, 3]) test(`the update changes nothing that somebody rea
     }
   });
   assert.deepEqual(wrong, []);
-  assert.ok(compared > 2000 && allowed > 200 && allowed < compared / 1.5, `${compared} questions, ${allowed} of them allowed`);
+  assert.ok(compared > 2000 && allowed > 100 && allowed < compared / 1.5, `${compared} questions, ${allowed} of them allowed`);
   t.diagnostic(`${compared} questions, ${allowed} of them allowed`);
+});
+
+test("a list that was too long to be read stays closed after the update", async t => {
+  const { db, store, listed, bakery } = await company(t), long = [bakery, ...Array.from({ length: MAX_CLIENTS }, (_, i) => "cl_" + String(i).padStart(26, "0"))];
+  await db.run("INSERT INTO permisos_persona VALUES ($1,'clientes','leer',$2,$1,0)", [OTHER, JSON.stringify(long)]);
+  await update(db);
+  assert.equal(await store.prepareList(), true);
+  assert.deepEqual(await listed(), []);
 });
 
 test("the lists are written once: cut half way nothing is kept, and what is taken away later does not come back", async t => {
