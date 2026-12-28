@@ -29,6 +29,7 @@ const names = (people) => people.map((person) => person.name).join(", ");
 export function mountHome(place, { home, data, read, notes = [], administrators = async () => null }) {
   const left = settling(place), at = heights();
   // What is only of this screen: their clients, where nothing sends rows yet or none is registered.
+  const ofPlane = ({ id }) => ["connect_plane", "connect_ask"].includes(id), unlinked = notes.some(ofPlane);
   const ui = { clients: null, registered: null, apart: false, tried: false, older: false, closed: new Set() }, seen = { open: null, focus: null, asked: false, rows: 0, came: 0 };
   const set = (change) => { Object.assign(ui, change); draw(); };
 
@@ -127,21 +128,21 @@ export function mountHome(place, { home, data, read, notes = [], administrators 
     // and there it would cover the first row: it is at the end, and stays in sight at the foot.
     const held = late ? html`<p class="ok-own-note is-late" ?data-foot=${!mine} role="status"><span ?data-late=${home.overdue() > 0}>${t.held[view](late, home.overdue(), home.urgent())}</span><button type="button" @click=${home.show}>${a.see}</button></p>` : nothing;
     // What this person can put right about their own account: one line above the list, with where it is done.
-    const gone = state.gone ? html`<p class="ok-own-note" role="status"><span>${state.gone.unsure ? t.unsure : t.gone}</span><button type="button" class="ok-note-close" aria-label=${T.close} @click=${home.dismiss}>${icon("close")}</button></p>` : nothing;
-    const own = mine ? notes.filter(({ id }) => !ui.closed.has(id)).map(({ id, href, what, close }) => {
+    // Without the link with Plane an empty list is not that there is nothing: that line is said then in «Avisos» too.
+    const own = mine || (none && !waiting && unlinked) ? notes.filter((one) => !ui.closed.has(one.id) && (mine || ofPlane(one))).map(({ id, href, what, close }) => {
       const [said, way, shut] = what ? t.notes[id](what) : t.notes[id];
       // The button that had the focus goes with its line: the title of the page takes it.
       if (close) return html`<p class="ok-own-note"><span>${said} <a href=${href}>${way}</a></span><button type="button" class="ok-note-close" aria-label=${shut} @click=${() => { close(); ui.closed.add(id); draw(); focusRow(null); }}>${icon("close")}</button></p>`;
       return html`<p class="ok-own-note"><span>${said}</span>${href ? html`<a href=${href}>${way}</a>` : nothing}</p>`;
     }) : nothing;
-    if (!state.together) return html`<section class="ok-list-area" aria-label=${t.views[view]} aria-busy="true">${gone}${own}${loading()}</section>`;
+    if (!state.together) return html`<section class="ok-list-area" aria-label=${t.views[view]} aria-busy="true">${own}${loading()}</section>`;
     return html`<section class="ok-list-area" aria-label=${t.views[view]} aria-busy=${String(waiting)} @keydown=${walk}>
-      ${gone}${own}
+      ${own}
       ${!navigator.onLine && state.read ? html`<p class="ok-problem is-list" role="status"><span>${t.offline(shortMoment(state.read))}</span></p>` : again.length ? listProblem([missing.length && t.missing(named(missing)), parts.length && t.partial(named(parts)), apps.length && t.incomplete(named(apps))].filter(Boolean).join(" "), () => again.forEach((id) => home.load(id))) : nothing}
       ${mine && further.length ? html`<p class="ok-own-note" role="status"><span>${further.length > 1 ? t.moreOfAll(new Intl.ListFormat("es").format(further.map(({ id }) => t.moreNames[id]))) : t.moreIn[further[0].id][0]}</span>${further.map(({ id, href }) => (href ? html`<a href=${href} target=${/^https?:/.test(href) ? "_blank" : nothing} rel=${/^https?:/.test(href) ? "noopener" : nothing}>${t.moreIn[id][1]}</a>` : nothing))}</p>` : nothing}
       ${mine ? held : nothing}
       ${mine ? repeat(lists.mine, ({ id }) => id, ({ id, rows: items }, i) => group(id, t.groups[id], items.length, rows(items, id), id === "first" && items.some((row) => row.urgency === "late"), i ? nothing : whose())) : none ? nothing : rows(flat(lists, view))}
-      ${!none ? nothing : waiting ? loading() : again.length || (mine && (further.length || sources.some(([, source]) => source.next))) ? nothing : unread ? listProblem(t.noClients, () => readClients()) : html`${empty(t.empty[view])}${mine ? start() : nothing}`}
+      ${!none ? nothing : waiting ? loading() : again.length || (mine && (further.length || sources.some(([, source]) => source.next))) ? nothing : unread ? listProblem(t.noClients, () => readClients()) : html`${unlinked ? nothing : empty(t.empty[view])}${mine ? start() : nothing}`}
       ${instead && ui.clients?.length
         ? group("clients", t.clients, ui.clients.length, html`<ul class="ok-rows">${ui.clients.map((one) => html`<li class="ok-client"><a class="ok-row-main" href=${clientPageOf(one.id, PAGES.clients)}><b>${one.name}</b></a></li>`)}</ul>`) : nothing}
       ${view !== "arrived" || !lists.seen.length ? nothing : ui.older ? group("seen", t.seen, lists.seen.length, rows(lists.seen)) : html`<button class="ok-older" type="button" @click=${() => set({ older: true })}>${t.seen} <span>${lists.seen.length}</span></button>`}
@@ -206,13 +207,13 @@ export function mountHome(place, { home, data, read, notes = [], administrators 
   // ── The page ──────────────────────────────────────────────────────────────
   // What comes by itself is not drawn under a finger.
   const draw = unmoved(place, () => {
-    const state = home.state(), { view, focus, done } = state, lists = home.lists(), found = state.open ? home.find(state.open) : null;
+    const state = home.state(), { view, focus, done, gone } = state, lists = home.lists(), found = state.open ? home.find(state.open) : null;
     const row = found && { ...found, ...flat(home.lists(true), "mine").find((one) => one.key === found.key) };
     const open = row ? row.key : null, opened = open !== seen.open;
     render(html`<div class="ok-split" ?data-side=${Boolean(open)}>
       ${list(view, state.open)}
       ${keyed(open, row ? panel(row, view) : nothing)}
-      ${doneLine({ done, name: done && a.did[done.action], dismiss: home.dismiss, left: t.left(home.left()) })}
+      ${/* What became of what they had in front is said in the same place, always in sight: the list may be scrolled far from its top. */ doneLine({ done: done ?? gone, name: done ? a.did[done.action] : gone?.unsure ? t.unsure : t.gone, dismiss: home.dismiss, left: done && !unlinked ? t.left(home.left()) : "" })}
     </div>`, place);
     // What is missing is said over the rows, and it comes and goes by itself.
     const rows = flat(lists, view).length, lacking = home.lacks().again.join(" ");

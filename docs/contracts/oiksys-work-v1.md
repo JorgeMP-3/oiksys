@@ -271,11 +271,14 @@ the whole list comes back. While a source has not answered, the same place says 
   list and the way there. With `next_cursor` in the adverts or in what is ready, the row says «Al menos N». When the older
   conversations do not come, the ones that were there stay, with «Reintentar».
 - **While something is missing nothing is said to be finished:** neither «No tienes nada pendiente» nor «No queda nada», and a
-  link to a row that is not here does not say that it was solved.
+  link to a row that is not here does not say that it was solved. **An account without its link with Plane** (`connect_plane` in
+  `notes`) is one of those cases: nothing asks Plane and nothing fails, and its things are missing all the same. Inicio says it
+  in its line, with an empty list also in «Avisos».
 - **«Aprobar» is not offered again after `author_cannot_approve`.** The piece says why, also when it is read again.
 - **A yes to «¿Aprobar…?» never ends in silence.** When the page has lost the piece since it asked, because it could not be read
   on coming back, it reads it again before anything is sent. While it cannot, the question stays, says that nothing has been approved
-  and lets them try again. A piece that is not there any more is said in the list. What is sent is the approval they saw.
+  and lets them try again. What is sent is the approval they saw. A piece that is not there any more is said at the foot of the page,
+  where what has just been done is said: in sight, however far the list is. The same goes for what closes by itself while it is read.
 - **A piece has the name of its execution** (`approval.execution_id`) in the address of Inicio, also when it can only be opened. The
   page of a client leads to it there when it is in what Inicio reads, and to Plane when it is not: in another page of the
   list, or not for this person.
@@ -339,9 +342,10 @@ After it come what the company knows of the client (the block `context`, when th
 «Leyendo el resto…» while something has not answered, and «Falta por leer: tus tareas y CRM», with one «Reintentar» for all of it,
 when something could not be read, whole or in part. The index marks those parts too, and each block says it in its place. That line
 has the same height with it and without it: what is under it does not move. «No tienes nada pendiente de este cliente» is only said
-when every source has answered whole and none has more.
-**What the list leaves out is said above it:** that Anuncios did not answer, with «Reintentar»; that some client may be missing
-because the account has no link with Plane, with «Conectar con Plane» for whoever can do it (`plane_connectable` in the session);
+when every source has answered whole and none has more, and never without the link with Plane: the first line of «Te toca» says then
+that what is there is missing, with «Conectar con Plane», or whom to ask, instead of «Reintentar».
+**What the list leaves out is said above it:** that Anuncios did not answer, with «Reintentar»; that, because the account
+has no link with Plane, what waits there is not beside the names and some client may be missing, with «Conectar con Plane» for whoever can do it (`plane_connectable` in the session);
 and which clients also have figures in another currency or counted in another way, which are on their page. The filter is there
 with more than four clients, and with any number while the address has `buscar`. On the page of a client, a list of Piezas with
 another page ends in «Y más en Piezas», and one that could not be read says it in its place.

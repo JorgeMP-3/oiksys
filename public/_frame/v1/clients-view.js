@@ -121,6 +121,7 @@ export function mountClients(place, { clients, blocks, data, costs, manages, con
     if (kind === "loading") return every.filter((one) => !one.directoryOnly).length > 1 ? totalRow({}) : nothing;
     return !all ? nothing : all.apart ? html`<p class="ok-list-note">${t.totalApart}</p>` : all.rows.map((row) => totalRow(row, { failed: all.failed, named: all.rows.length > 1 }));
   }
+  const unlinked = Boolean(data.notes?.includes("connect_plane"));
   const notRead = (said, again) => html`<p class="ok-problem is-list" role="alert"><span>${said}</span><button type="button" @click=${again}>${T.retry}</button></p>`;
   const note = (said, way = nothing) => html`<p class="ok-own-note" role="status"><span>${said}</span>${way}</p>`;
   const lacking = (n) => named(t.lacking(n, { own: data.can?.includes("own_permissions"), apart: Boolean(clients.state().list.missing) }));
@@ -141,7 +142,7 @@ export function mountClients(place, { clients, blocks, data, costs, manages, con
     return html`<section class="ok-list-area" aria-label=${T.titles.clients} ?data-figures=${columns} @keydown=${walk}>
       ${/* With few clients too when something is filtered: what was looked for can be read and taken away. */ (ui.filter ||= all.clients.length > 4 || Boolean(state.filter)) ? html`<p class="ok-filter"><label><span class="ok-sr">${t.filter}</span><input type="search" .value=${state.filter} maxlength=${FILTER_MAX} placeholder=${t.filter} autocomplete="off" spellcheck="false" @input=${(event) => clients.filter(event.target.value)}></label></p>` : nothing}
       ${lacks.length ? notRead(lacks.join(" "), again) : nothing}
-      ${all.missing === "link" ? note(t.missing.link, ui.connect ? html`<a href=${ui.connect}>${t.connect}</a>` : nothing) : nothing}
+      ${unlinked ? note(t.missing.link(all.missing === "link"), ui.connect ? html`<a href=${ui.connect}>${t.connect}</a>` : nothing) : nothing}
       ${known.kind === "denied" && all.clients.length ? note(named(t.adsDenied)) : nothing}
       ${others.length ? note(t.otherGroups(new Intl.ListFormat("es").format(others.map((one) => one.name)), others.length)) : nothing}
       ${clients.workMore() ? note(t.workMore, html`<a href=${PAGES.home}>${t.workWhere}</a>`) : nothing}
@@ -188,7 +189,7 @@ export function mountClients(place, { clients, blocks, data, costs, manages, con
     const again = () => { clients.readWork(); for (const { id } of down) clients.retry(id); };
     const said = names ? html`<span class="ok-now is-lacking" role="alert"><span>${t.lacks(names)}</span><button type="button" @click=${again}>${T.retry}</button></span>` : waits ? html`<span class="ok-now" role="status">${t.reading}</span>` : nothing;
     return html`${parts.length > 2 ? html`<nav class="ok-jump" aria-label=${t.jump}>${parts.map(({ id, label, down: bad }) => html`<a href="#ok-b-${id}" ?data-down=${bad} @click=${(event) => { event.preventDefault(); jump(id); }}>${label}${bad ? html`<span class="ok-sr">${t.unread}</span>` : nothing}</a>`)}</nav>` : nothing}
-      ${mine ? waiting(one, said) : said === nothing ? nothing : html`<p class="ok-now-line">${said}</p>`}
+      ${mine ? waiting(one, said) : html`${said === nothing ? nothing : html`<p class="ok-now-line">${said}</p>`}${away()}`}
       <div class="ok-blocks">${of((id) => KNOWN.includes(id))}${shown.some(({ id }) => DATED.includes(id)) ? period() : nothing}${of((id) => DATED.includes(id))}${of((id) => !KNOWN.includes(id) && !DATED.includes(id))}</div>`;
   }
   /** To a part of the page, with the focus in its name: whoever goes on with the keyboard goes on from there. */
@@ -198,13 +199,16 @@ export function mountClients(place, { clients, blocks, data, costs, manages, con
     title?.focus({ preventScroll: true });
   }
   const period = () => html`<p class="ok-period"><label><span class="ok-sr">${t.choose}</span><span class="ok-select"><select @change=${(event) => clients.choosePeriod(event.target.value)}>${CLIENT_PERIODS.map((key) => html`<option value=${key} .selected=${key === clients.state().period.key}>${t.periods[key]}</option>`)}</select></span></label></p>`;
+  /** Without the link of their account nobody asks Plane: it did not fail, and there is nothing to read again, but it is missing all the same. */
+  const away = () => (unlinked ? html`<p class="ok-quiet is-away">${t.link}${ui.connect === null ? " " + t.linkAsk : ui.connect ? html` <a href=${ui.connect}>${t.connect}</a>` : nothing}</p>` : nothing);
   /** What waits for this person about this client, as Inicio has it and in its order: each thing opens there. */
   function waiting(one, said) {
     const rows = clients.workOf(one.id), mine = rows.filter((row) => row.place === "mine"), arrived = rows.filter((row) => row.place === "arrived"), sure = !clients.workReading() && !clients.workLacks().length, unclear = clients.workUnclear(one);
     const some = (own, place) => { const few = ui.all.has(place) || own.length <= FEW + 1 ? own : own.slice(0, FEW); return html`<ul class="ok-todos is-own">${repeat(few, (row) => row.key, waitingRow)}</ul>${few.length === own.length ? nothing : html`<button class="ok-older" type="button" @click=${() => { ui.all.add(place); draw(); }}>${t.rest(own.length - few.length)}</button>`}`; };
     return html`<section class="ok-block-of is-mine" data-block="mine" aria-labelledby="ok-b-mine" aria-busy=${clients.workReading() ? "true" : nothing}>
       <header><h3 id="ok-b-mine" tabindex="-1">${T.home.views.mine}${mine.length ? html` <span>${mine.length}</span>` : nothing}</h3>${said}</header>
-      ${mine.length ? some(mine, "mine") : sure && unclear ? nothing : sure ? quiet(clients.workMore() ? t.workMoreOf : t.nothingWaits) : clients.workReading() ? html`<div class="ok-block-wait" aria-hidden="true"><i></i><i></i></div>` : quiet(t.nothingRead)}
+      ${away()}
+      ${mine.length ? some(mine, "mine") : sure && (unclear || unlinked) ? nothing : sure ? quiet(clients.workMore() ? t.workMoreOf : t.nothingWaits) : clients.workReading() ? html`<div class="ok-block-wait" aria-hidden="true"><i></i><i></i></div>` : quiet(t.nothingRead)}
       ${arrived.length ? html`<div><h4>${T.home.views.arrived}</h4>${some(arrived, "arrived")}</div>` : nothing}
       ${unclear ? html`<p class="ok-quiet">${t.workUnclear} <a href=${PAGES.home}>${t.workWhere}</a></p>` : nothing}
       ${mine.length && clients.workMore() ? html`<p class="ok-quiet">${t.workMoreOf} <a href=${PAGES.home}>${t.workWhere}</a></p>` : nothing}
@@ -240,7 +244,7 @@ export function mountClients(place, { clients, blocks, data, costs, manages, con
       </header>
       ${/* The list says it too, and on a phone it is not on screen: only one of them is (work.css). */ state.list.old ? notRead(t.old, () => clients.fresh()) : nothing}
       ${allBlocks(one)}
-      ${one.directoryOnly && has("ads", "crm", "studio", "plan", "webs") ? quiet(t.directoryOnly) : has("studio", "plan", "webs") && !one.plane ? !data.notes?.includes("connect_plane") ? quiet(t.noPlane) : ui.connect === null ? quiet(t.linkAsk) : html`<p class="ok-quiet">${t.link}${ui.connect ? html` <a href=${ui.connect}>${t.connect}</a>` : nothing}</p>` : nothing}
+      ${one.directoryOnly && has("ads", "crm", "studio", "plan", "webs") ? quiet(t.directoryOnly) : has("studio", "plan", "webs") && !one.plane && !unlinked ? quiet(t.noPlane) : nothing}
     </article>`;
   }
 
@@ -293,7 +297,7 @@ export function mountClients(place, { clients, blocks, data, costs, manages, con
     askWhatIsAsked(one);
   });
   clients.subscribe(draw);
-  if (data.notes?.includes("connect_plane")) connect().then((href) => { ui.connect = href; draw(); }, () => {});
+  if (unlinked) connect().then((href) => { ui.connect = href; draw(); }, () => {});
   enter(place);
   onNarrow(draw);
   draw();

@@ -294,7 +294,7 @@
 .ok-row > .ok-problem { position: relative; z-index: 1; grid-column: 2 / -1; margin-top: 0.5rem; }
 .ok-own-note { display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; padding: 0.75rem var(--ok-gutter); border-bottom: 1px solid var(--ok-hair); color: var(--ok-fg-2); font-size: var(--ok-t-small); }
 /* The room of a finger goes over the padding of the line, which does not grow. */
-.ok-own-note a, .ok-panel.is-client > .ok-quiet a { display: inline-flex; align-items: center; min-height: 2.75rem; margin-block: -0.75rem; color: var(--ok-link); font-weight: 500; }
+.ok-own-note a, .ok-quiet.is-away a { display: inline-flex; align-items: center; min-height: 2.75rem; margin-block: -0.75rem; color: var(--ok-link); font-weight: 500; }
 /* What came late: over the first name of the list, so that it moves nothing, and in sight wherever the list is. */
 .ok-own-note.is-late { position: sticky; z-index: 3; top: calc(var(--ok-head) + var(--ok-views-h)); flex-wrap: nowrap; align-items: center; justify-content: space-between; height: 2.75rem; margin-bottom: -2.75rem; padding-block: 0; background: var(--ok-surface); }
 .ok-own-note.is-late[data-foot] { top: auto; bottom: var(--ok-bar-h); margin-bottom: 0; border-top: 1px solid var(--ok-hair); border-bottom: 0; }
@@ -509,6 +509,7 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .ok-todos.is-own li a::after { content: ""; position: absolute; inset: 0; }
 .ok-todos.is-own li::after { content: ""; width: 0.4375rem; height: 0.4375rem; margin-right: 0.25rem; border: solid var(--ok-fg-3); border-width: 1.5px 1.5px 0 0; transform: rotate(45deg); }
 @media (hover: hover) { .ok-todos.is-own li:hover a { color: var(--ok-link); } }
+.ok-block-of.is-mine > .is-away { padding-bottom: 0.75rem; }
 .ok-block-of.is-mine > .ok-older { justify-self: start; margin: 0; }
 .ok-block-of.is-mine > div { margin-top: 1rem; }
 .ok-blocks > .ok-period { grid-column: 1 / -1; padding: 0 0 1rem; }

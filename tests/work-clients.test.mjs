@@ -607,19 +607,28 @@ for (const { name, wide, launch, context } of browsers()) {
     open("whoever can connect their account with Plane does it from here, and comes back", "/next/clientes/", async ({ page }) => {
       const list = page.url().split("?")[0], link = page.getByRole("link", { name: "Conectar con Plane" }), to = "/auth/plane/connect?next=%2Fnext%2Fclientes%2F";
       try {
+        const lacks = page.getByText("Sin tu cuenta de Plane no sale lo que te toca allí, y puede faltar algún cliente."), panel = page.locator(".ok-panel");
+        // Nobody asks Plane, so nothing has failed: what is there is missing all the same, and it is not said that nothing waits.
+        const missing = async () => {
+          await panel.locator('[data-block="mine"]').getByText("Tu cuenta no está conectada con Plane: faltan tus tareas y lo demás que haya allí de este cliente.").waitFor();
+          await page.waitForLoadState("networkidle");
+          assert.deepEqual([await panel.getByText("No tienes nada pendiente de este cliente.").count(), await panel.getByText(/conectada con Plane/).count()], [0, 1]);
+        };
         await page.goto(list + "?vinculo=falta&clientes=sin-plane");
-        await page.getByText("Sin tu cuenta de Plane puede faltar algún cliente.").waitFor();
+        await lacks.waitFor();
         assert.equal(await link.getAttribute("href"), to);
         await client(page, "Hotel Cala Surna").getByRole("link").click();
-        assert.equal(await page.locator(".ok-panel").getByRole("link", { name: "Conectar con Plane" }).getAttribute("href"), to);
+        await missing();
+        assert.equal(await panel.getByRole("link", { name: "Conectar con Plane" }).getAttribute("href"), to);
         await page.goto(list + "?vinculo=falta-admin");
-        await page.getByText("Sin tu cuenta de Plane puede faltar algún cliente.").waitFor();
+        await lacks.waitFor();
         await client(page, "Hotel Cala Surna").getByRole("link").click();
-        await page.locator(".ok-panel").getByText("Pídeselo a quien administra.").waitFor();
+        await missing();
+        await panel.getByText("Pídeselo a quien administra.").waitFor();
         assert.equal(await link.count(), 0);
         // With none in sight, that it is for lack of a permission is not known: they may be of one of them in Plane.
         await page.goto(list + "?vinculo=falta&clientes=vacio");
-        await page.getByText("Sin tu cuenta de Plane puede faltar algún cliente.").waitFor();
+        await lacks.waitFor();
         assert.equal(await link.getAttribute("href"), to);
         await page.locator(".ok-none").getByText("Sin Plane, hace falta permiso para verlos.").waitFor();
         assert.equal(await page.getByText("No tienes permiso").count(), 0);

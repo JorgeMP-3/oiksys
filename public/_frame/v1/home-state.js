@@ -101,7 +101,7 @@ export function createHome({ sources, send, address, timeZone, calm = () => fals
     if (!key || find(key) || kinds.includes("loading")) return;
     go({ open: null }, { replace: true });
     // What could not be read, or was read by halves, may still be waiting, and the list already says that something is missing.
-    if (!kinds.includes("down") && !partly(key)) set({ gone: {} });
+    if (!kinds.includes("down") && !partly(key)) set({ gone: {}, done: null });
   }
   async function start() {
     const show = () => state.together || set({ together: true }), limit = setTimeout(show, TOGETHER);
@@ -153,7 +153,7 @@ export function createHome({ sources, send, address, timeZone, calm = () => fals
   /**
    * The row of a question that has been answered with yes. The page may have lost it since it was asked: what could not be
    * read when they came back does not stay. It is read again before anything is sent. "unread": that failed too, and they
-   * may try again. "gone": it is not here any more, and the list says it.
+   * may try again. "gone": it is not here any more, and the page says it.
    */
   async function reach(key) {
     const id = readOf(key), sure = () => state.sources[id]?.kind === "ready" && !partly(key);
@@ -184,7 +184,7 @@ export function createHome({ sources, send, address, timeZone, calm = () => fals
         // What is said beside it is that it has changed: from here on, what is in front is what there is now.
         front = null;
         inFront();
-        if (!find(key)) set({ problems: with_(state.problems, key, null), gone: {} });
+        if (!find(key)) set({ problems: with_(state.problems, key, null), gone: {}, done: null });
       }
       if (problem.kind === "author" && find(key)) { refused.add(key); put(key, mineToo(row)); }
       // What the server refuses is not offered again, and whether they may still see the row is asked again.
@@ -198,13 +198,13 @@ export function createHome({ sources, send, address, timeZone, calm = () => fals
         if (state.sources[source].kind === "down" && find(key)) {
           put(key, null);
           if (state.open === key) go({ open: null }, { replace: true });
-          set({ problems: with_(state.problems, key, null), gone: { unsure: true } });
+          set({ problems: with_(state.problems, key, null), gone: { unsure: true }, done: null });
         }
       }
       return false;
     }
     const leaves = LEAVES.has(action), focus = leaves ? nextTo(flat(lists, state.view), key) : key, wasOpen = state.open === key;
-    set({ busy, focus: { key: focus, at: Date.now() }, done: { key, action, title: row.title } });
+    set({ busy, focus: { key: focus, at: Date.now() }, done: { key, action, title: row.title }, gone: null });
     // What has been seen stays, among the ones already read.
     if (action === "seen") put(key, { unread: false, actions: row.actions.filter((one) => one !== "seen") });
     else put(key, null);

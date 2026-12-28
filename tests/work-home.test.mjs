@@ -170,9 +170,51 @@ for (const { name, wide, launch, context } of browsers()) {
       assert.ok(await page.locator(row("tasks:t1")).isVisible());
       assert.ok(await page.getByRole("link", { name: /Te toca/ }).isVisible());
       assert.doesNotMatch(page.url(), /abre=/);
-      await page.locator(".ok-note-close").click();
+      await page.locator(".ok-done-close").click();
       await line.waitFor({ state: "detached" });
     });
+
+    /** The whole sentence is on the screen, with nothing over it. */
+    const inSight = async (page) => {
+      const line = page.getByText("Esto ya no está pendiente. Puede que alguien lo haya resuelto.");
+      await line.waitFor();
+      assert.deepEqual(await line.evaluate((one) => { const { top, bottom, left, height } = one.getBoundingClientRect(); return [top >= 0, bottom <= innerHeight, one.contains(document.elementFromPoint(left + 20, top + height / 2))]; }), [true, true, true]);
+    };
+    /** A list longer than the screen of a small phone, and moved, as whoever looks for something does. */
+    const moved = async (page) => {
+      if (!wide) await page.setViewportSize({ width: 390, height: 664 });
+      await page.evaluate(() => { scrollTo(0, 300); document.querySelector(".ok-list-area").scrollTop = 300; });
+    };
+
+    open("a yes to a piece that somebody else has approved meanwhile is answered in sight, also far down the list", "agency", "/next/", async ({ page }) => {
+      let approved = false;
+      await page.route("**/api/sections/studio", async (route) => { const answer = await route.fetch(), body = await answer.json(); if (approved) body.to_review = body.to_review.filter(({ approval }) => !PIECE.endsWith(approval?.execution_id)); await route.fulfill({ response: answer, json: body }); });
+      await page.route("**/format-approvals", (route) => route.fulfill({ status: 409, json: {} }));
+      await moved(page);
+      await page.locator(`${row(PIECE)} .ok-row-main`).click();
+      await page.locator(".ok-panel-do").getByRole("button", { name: "Aprobar" }).click();
+      approved = true;
+      await page.getByRole("dialog").getByRole("button", { name: "Aprobar" }).click();
+      await inSight(page);
+      assert.deepEqual([await page.getByRole("dialog").count(), await page.locator(".ok-panel").count(), await page.locator(row(PIECE)).count()], [0, 0, 0]);
+      if (!wide) assert.ok(await page.evaluate(() => scrollY) > 100, "the list stays where it was");
+    });
+
+    open("what closes by itself while it is being read is said in sight, also far down the list", "agency", "/next/", async ({ page }) => {
+      let items = Array.from({ length: 20 }, (_, i) => ({ id: "t" + i, title: "Tarea " + i, href: "/demo/browse/" + i, source: { section: "hoy" } }));
+      await page.clock.install();
+      await nothingBut(page, { plan: () => ({ items }) });
+      await page.reload();
+      await page.locator(row("tasks:t9")).waitFor();
+      await moved(page);
+      await page.locator(`${row("tasks:t9")} .ok-row-main`).click();
+      await page.locator("#ok-panel-title", { hasText: "Tarea 9" }).waitFor();
+      items = items.filter(({ id }) => id !== "t9");
+      await page.clock.runFor(100_000);
+      await page.clock.runFor(25_000);
+      await inSight(page);
+      assert.equal(await page.locator(".ok-panel").count(), 0);
+    }, { data: { sources: ["tasks"] } });
 
     open("«Visto» waits for the server and takes the notice to «Vistos», with the focus in its place", "agency", "/next/?ver=llegado", async ({ page, writes }) => {
       const own = page.locator(row(AGENT)), others = await page.locator(".ok-row").count();
@@ -458,7 +500,18 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.route("**/api/bff/v1/administrators", (route) => route.fulfill({ json: { schema_version: "oiksys.bff-administrators.v1", administrators: [{ name: "Irene Ejemplo" }] } }));
       await page.reload();
       await page.waitForSelector("[data-key^='reception:']");
-      await page.getByText("faltan tus tareas y tus avisos. Pídeselo a Irene Ejemplo.").waitFor();
+      const line = page.getByText("faltan tus tareas y tus avisos. Pídeselo a Irene Ejemplo.");
+      await line.waitFor();
+      // With nothing of the rest either, it is what there is to say in both lists, and never that nothing waits.
+      await nothingBut(page, {});
+      await page.route("**/api/agentes/v2/notices*", (route) => route.fulfill({ status: 404, json: {} }));
+      await page.reload();
+      await line.waitFor();
+      await page.waitForLoadState("networkidle");
+      assert.equal(await page.getByText("No tienes nada pendiente").count(), 0);
+      await page.locator('[data-ok-view="arrived"]:visible').click();
+      await line.waitFor();
+      assert.equal(await page.getByText("No ha llegado nada nuevo").count(), 0);
     }, { data: { sources: ["reception", "agents"], notes: ["connect_plane"] } });
 
     open("the first days say what has changed, until somebody closes it", "agency", "/next/", async ({ page }) => {
