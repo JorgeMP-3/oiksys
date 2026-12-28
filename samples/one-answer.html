@@ -1476,18 +1476,18 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .mu-strip button { min-height: 2.75rem; border: 0; background: none; color: #fff; font: 600 var(--ok-t-small) / 1.1 var(--ok-font); cursor: pointer; }
 .mu-strip button:focus-visible { outline: 2px solid #fff; outline-offset: -3px; }
 .mu-say button { padding: 0; text-decoration: underline; text-underline-offset: 0.2em; white-space: nowrap; }
-.mu-guide { padding: 0 1rem 0.625rem; font-size: 0.9375rem; line-height: 1.4; min-height: 3.6rem; }
+.mu-guide { position: sticky; z-index: 14; top: 0; padding: 0.25rem 1rem 0.5rem; font-size: 0.9375rem; line-height: 1.4; min-height: 3.375rem; }
 .mu-guide b { font-weight: 650; }
-.mu-who { position: sticky; z-index: 14; top: 0; display: grid; grid-template-columns: 1fr 1fr 1.6fr; gap: 1px; padding: 0 1rem 0.5rem; }
+.mu-who { position: sticky; z-index: 14; top: var(--mu-guide, 0px); display: grid; grid-template-columns: 1fr 1fr 1.6fr; gap: 1px; padding: 0 1rem 0.5rem; }
 .mu-who button { padding: 0 0.375rem; background: #383c47; }
 .mu-who button[aria-pressed="true"] { background: #fff; color: #0b0b0f; }
-@media (max-width: 59.99rem) { .ok-work { --ok-seen-top: 3.25rem; } }
+@media (max-width: 59.99rem) { .ok-work { --ok-seen-top: var(--mu-stays, 0px); } .ok-work .ok-writes { --ok-seen-top: 0px; } }
 @media (min-width: 60rem) {
   .mu-strip { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0 1.5rem; padding: 0.375rem 1.25rem; background: #23262e; }
   .mu-who { order: -1; position: static; grid-template-columns: repeat(3, auto); padding: 0; }
   .mu-who button { padding: 0 1rem; min-height: 2.25rem; }
-  .mu-guide { padding: 0; min-height: 0; }
-  .mu-say { padding: 0; }
+  .mu-guide { position: static; padding: 0; min-height: 0; }
+  .mu-say { order: 1; padding: 0; }
 }
 /* What the application does not have yet: whether a text is confirmed, and the text itself. */
 .mu-state { display: inline-flex; align-items: center; gap: 0.375rem; font-weight: 600; }
@@ -1510,7 +1510,7 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .mu-agent h1 { font: 650 1.375rem / 1.2 var(--ok-font); letter-spacing: -0.012em; outline: none; }
 .mu-agent header p { margin-top: 0.25rem; color: var(--ok-fg-3); font-size: var(--ok-t-small); }
 .mu-talk { flex: 1; display: grid; align-content: start; gap: 0.75rem; padding-block: 0.5rem 1rem; }
-.mu-talk > p { justify-self: end; max-width: 85%; padding: 0.625rem 0.875rem; background: var(--ok-accent-soft); color: var(--ok-on-accent-soft); }
+.mu-talk > p { scroll-margin-top: calc(var(--ok-seen-top, 0px) + 0.75rem); justify-self: end; max-width: 85%; padding: 0.625rem 0.875rem; background: var(--ok-accent-soft); color: var(--ok-on-accent-soft); }
 .mu-talk > div { justify-self: start; display: grid; gap: 0.5rem; max-width: 95%; padding: 0.75rem 0.875rem; border: 1px solid var(--ok-line); background: var(--ok-surface); overflow-wrap: anywhere; }
 .mu-talk q { font-weight: 600; quotes: "«" "»"; }
 .mu-from { padding-top: 0.5rem; border-top: 1px solid var(--ok-line); color: var(--ok-fg-3); font-size: var(--ok-t-small); }
@@ -1519,7 +1519,7 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .mu-asks > span { color: var(--ok-fg-3); font-size: var(--ok-t-small); }
 .mu-asks button { min-height: 2.75rem; padding: 0.5rem 0.75rem; border: 1px solid var(--ok-line-strong); border-radius: 2px; background: var(--ok-surface); color: var(--ok-fg); font: 500 0.9375rem / 1.3 var(--ok-font); text-align: left; cursor: pointer; }
 @media (min-width: 60rem) { .mu-agent { height: calc(100dvh - var(--ok-strip, 0px)); min-height: 0; overflow-y: auto; } }
-.ok-work .ok-bar:empty { display: none; }
+.ok-work .ok-bar:empty { display: none !important; }
 @media (max-width: 59.99rem) { .ok-work:has(.ok-bar:empty) { --ok-bar-h: 0px; } }
 </style>
 </head>
@@ -1593,7 +1593,7 @@ function guide() {
   if (!d.agentRead) return step(3, "Pulsa «Agente de Marta» y pregúntale cómo paga.");
   if (!d.edited) return step(4, "Vuelve a «Marta» y cambia el texto de la panadería.");
   if (!d.reconfirmed) return step(4, "Ha quedado sin confirmar. Entra como «Luis» y confírmalo.");
-  if (!d.taken) return step(5, "Como Luis, en la panadería, quítasela a Marta.");
+  if (!d.taken) return step(5, "Como Luis, en «Quién lo ve», quita la panadería a Marta.");
   if (!d.pageStopped) return step(5, "Pulsa «Marta» e intenta ver la panadería.");
   if (!d.agentStopped) return step(5, "Pregunta otra vez al agente de Marta.");
   if (!d.record) return step(6, "Entra como «Luis» y abre «Registro».");
@@ -1633,11 +1633,11 @@ function clientPage(who, id) {
   return `<article class="ok-panel is-client" aria-labelledby="title"><header class="ok-client-top"><h2 class="ok-panel-title" id="title" tabindex="-1">${nameOf(id)}</h2><span class="ok-panel-close">${btn(icon("close"), "back", 'aria-label="Cerrar"', "quiet is-icon")}</span></header>
     ${answer(who, id)}${who === "luis" ? access(id) : ""}</article>`;
 }
-const DID = { write: `escribió «${TOPIC}»`, edit: `cambió «${TOPIC}»`, confirm: `confirmó «${TOPIC}»`, read: `leyó «${TOPIC}»`, nothing: `preguntó «${TOPIC}»`, denied: "quiso verlo", take: "quitó el cliente a Marta Gil", give: "devolvió el cliente a Marta Gil" };
+const DID = { write: `escribió «${TOPIC}»`, edit: `cambió «${TOPIC}»`, confirm: `confirmó «${TOPIC}»`, read: `leyó «${TOPIC}»`, nothing: `preguntó «${TOPIC}»`, denied: "preguntó por el cliente", take: "quitó el cliente a Marta Gil", give: "devolvió el cliente a Marta Gil" };
 function record() {
   return `<section class="ok-list-area mu-log" aria-label="Registro"><p class="ok-list-note">Quién ha leído o escrito algo, y cuándo. No guarda lo que se habla con un agente.</p>
     ${!s.log.length ? '<div class="ok-none"><b>Todavía no hay nada</b><p>Aquí sale cada vez que alguien lee o escribe algo de un cliente.</p></div>' : `<ul class="ok-rows">${s.log.map((one) => `<li class="ok-row"><span class="ok-row-source">${icon(one.agent ? "agent" : "person")}</span>
-      <div class="ok-row-main"><b>${one.agent ? `El agente de ${PEOPLE[one.who].name}` : PEOPLE[one.who].name} ${DID[one.did]}</b><span class="ok-row-context"><span>${one.did === "nothing" ? "No había nada escrito · " : ""}${one.denied ? '<span data-warn>No recibió nada</span> · ' : ""}${nameOf(one.id)}, ${when(one.at)}${one.times > 1 ? `, ${one.times} veces` : ""}</span></span></div></li>`).join("")}</ul>`}</section>`;
+      <div class="ok-row-main"><b>${one.agent ? `El agente de ${PEOPLE[one.who].name}` : PEOPLE[one.who].name} ${one.denied && !one.agent ? "quiso ver el cliente" : DID[one.did]}</b><span class="ok-row-context"><span>${one.did === "nothing" ? "No había nada escrito · " : ""}${one.denied ? '<span data-warn>No recibió nada</span> · ' : ""}${nameOf(one.id)}, ${when(one.at)}${one.times > 1 ? `, ${one.times} veces` : ""}</span></span></div></li>`).join("")}</ul>`}</section>`;
 }
 function application(who) {
   const { page, open } = s.at[who], log = page === "record", sections = who === "luis" ? [["clients", "Clientes"], ["record", "Registro"]] : [["clients", "Clientes"]];
@@ -1651,13 +1651,13 @@ function application(who) {
 function agentPage() {
   return `<main class="mu-agent"><header><h1 class="ok-band-title" tabindex="-1">El agente de Marta</h1><p>Es otra aplicación, la que Marta ya use. OikSys solo le da la respuesta.</p></header>
     <div class="mu-talk" aria-live="polite">${s.talk.map((one) => `<p>${esc(one.ask)}</p><div>${one.say}</div>`).join("")}</div>
-    <div class="mu-asks"><span>${s.talk.length ? "Pregúntale otra vez:" : "Toca una pregunta:"}</span>${[BAKERY, "nortelia"].map((id) => `<button type="button" data-do="ask" data-id="${id}">¿Cómo paga ${nameOf(id)}?</button>`).join("")}</div></main>`;
+    <div class="mu-asks"><span>Toca una pregunta:</span>${[BAKERY, "nortelia"].map((id) => `<button type="button" data-do="ask" data-id="${id}">¿Cómo paga ${nameOf(id)}?</button>`).join("")}</div></main>`;
 }
 /** What the agent gets is what the page of Marta says at that moment, and it stays as it was said. */
 function agentSays(id) {
-  const fact = s.facts[id], name = nameOf(id), from = (text) => `<div class="mu-from">De dónde sale: OikSys, «${TOPIC}» de ${name}. ${text}<button type="button" data-do="source" data-id="${id}">Abrir la página</button></div>`;
+  const fact = s.facts[id], name = nameOf(id), from = (text) => `<div class="mu-from">${text ? `De dónde sale: OikSys, «${TOPIC}» de ${name}. ${text}` : ""}<button type="button" data-do="source" data-id="${id}">Abrir la página</button></div>`;
   if (!sees("marta", id)) { note("marta", true, "denied", id, true); if (id === BAKERY) s.done.agentStopped = true; return `<span>No encuentro ${name} entre tus clientes. Si lo necesitas, pídeselo a Luis Pardo.</span>`; }
-  if (!fact) { note("marta", true, "nothing", id); return `<span>Nadie ha escrito cómo paga ${name}, y no me lo voy a inventar. Si lo sabes, escríbelo en su página.</span>${from("")}`; }
+  if (!fact) { note("marta", true, "nothing", id); return `<span>Nadie ha escrito cómo paga ${name}, y no me lo voy a inventar. Si lo sabes, escríbelo en su página.</span>${from()}`; }
   note("marta", true, "read", id);
   if (id === BAKERY && s.done.martaRead) s.done.agentRead = true;
   const wrote = `Lo escribió ${PEOPLE[fact.by].name}, ${when(fact.at)}.`;
@@ -1677,7 +1677,7 @@ function ask({ title, text = "", body, yes, run, writes = false }) {
   document.body.append(box);
   box.showModal();
   const field = box.querySelector("textarea");
-  if (field) { field.focus(); field.setSelectionRange(field.value.length, field.value.length); }
+  if (field) { field.addEventListener("input", () => { box.querySelector(".ok-problem").hidden = true; }); field.focus(); field.setSelectionRange(field.value.length, field.value.length); }
 }
 function write(who, id) {
   const fact = s.facts[id];
@@ -1735,12 +1735,14 @@ function show(still = false, end = false) {
   document.body.toggleAttribute("data-ok-open", Boolean(open));
   $("#guide").innerHTML = guide();
   $("#who").innerHTML = [["luis", "Luis"], ["marta", "Marta"], ["agent", "Agente de Marta"]].map(([id, label]) => `<button type="button" data-do="as" data-id="${id}" aria-pressed="${s.as === id}">${label}</button>`).join("");
+  const at = scrollY, inside = $("#app .ok-panel")?.scrollTop ?? 0;
   $("#app").innerHTML = agent ? agentPage() : application(s.as);
   measure();
-  if (end) { const said = $(".mu-talk > p:last-of-type"); said.scrollIntoView({ block: "center" }); }
-  else if (!still) { scrollTo(0, 0); ($("#title") ?? $("#app .ok-band-title"))?.focus({ preventScroll: true }); }
+  if (end) { const said = $(".mu-talk > p:last-of-type"); said.scrollIntoView({ block: "start" }); }
+  else if (still) { scrollTo(0, at); if ($("#app .ok-panel")) $("#app .ok-panel").scrollTop = inside; }
+  else { scrollTo(0, 0); ($("#title") ?? $("#app .ok-band-title"))?.focus({ preventScroll: true }); }
 }
-const measure = () => { const strip = [...$(".mu-strip").children].reduce((sum, one) => sum + one.offsetHeight, 0), box = $(".mu-strip").offsetHeight; document.body.style.setProperty("--ok-strip", `${box || strip}px`); };
+const measure = () => { const [, tall, who] = [...$(".mu-strip").children].map((one) => one.offsetHeight), set = (name, px) => document.body.style.setProperty(name, `${px}px`); set("--mu-guide", tall); set("--mu-stays", tall + who); const strip = [...$(".mu-strip").children].reduce((sum, one) => sum + one.offsetHeight, 0), box = $(".mu-strip").offsetHeight; document.body.style.setProperty("--ok-strip", `${box || strip}px`); };
 addEventListener("resize", measure);
 const dark = matchMedia("(prefers-color-scheme: dark)");
 const system = () => { let own = null; try { own = localStorage.getItem(KEY + "-modo"); } catch { /* a private window */ } document.documentElement.dataset.okMode = own ?? (dark.matches ? "dark" : "light"); };
