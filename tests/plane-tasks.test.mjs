@@ -79,6 +79,8 @@ test("what Inicio gets can be drawn, and what is not a task is in the group of t
   assert.deepEqual(await rows(world), { today: ["Para hoy"], undated: ["Sin día", "Tarea sin nombre"] });
   world.clock += 31_000; world.plane.fault = ({ project: one }) => (one === bakery ? 500 : null);
   assert.deepEqual(await rows(world, true), { today: ["Faltan tareas: no se ha podido leer todo de Plane", "Para hoy"], undated: ["Sin día", "Tarea sin nombre"] });
+  world.clock += 31_000; world.plane.fault = ({ project: one }) => (one === bakery ? 403 : null);
+  assert.deepEqual(await rows(world, true), { today: ["Para hoy"], undated: ["Sin día", "Tarea sin nombre"] }, "one project is closed to them: nobody knows what there is, and they cannot solve it");
   world.clock += 31_000; world.plane.fault = () => 403;
   assert.deepEqual(await rows(world, true), { today: ["Plane no te deja ver ninguno de tus proyectos"] }, "never an empty list");
   world.plane.fault = () => null; world.accounts[olga].until = "2027-01-05T10:00:00Z";
@@ -110,6 +112,8 @@ test("the page is told why there is nothing, one case for each row of the contra
   assert.equal((await world.ask("/api/tareas/v1/lista")).status, 403);
   const page = await world.ask("/tareas/");
   assert.deepEqual([page.status, page.headers.get("location")], [302, "/_shell/sin-acceso/plane-tasks/"]);
+  world.granted = ["cl_a"];
+  assert.match(await (await world.ask("/tareas/")).text(), /<meta name="referrer" content="same-origin">/, "without it Plane refuses the sign-in of whoever opens a task in a new tab of Safari");
 });
 
 test("of a large project only the open tasks are read, one page after another, and six projects at a time", async (t) => {

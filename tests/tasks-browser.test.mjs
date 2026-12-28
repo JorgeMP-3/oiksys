@@ -21,9 +21,9 @@ for (const { name, launch, context } of browsers()) {
       await openOn(t, { browser, context, origin: company.address, path: "/__entrar?quien=dueno", ready: "[data-ok-home]" }, async (tools) => {
         const { page, origin, api } = tools, { users } = (await api("/api/admin/people")).body, id = (who) => users.find((one) => one.display_name === who).id;
         const [owner, member] = [id("Lucía Roble"), id("Mateo Lino")], grant = (person, clients) => ({ kind: "persona", user_id: person, app: "plane-tasks", action: "leer", clients });
-        const [first] = await firstTasks(api, (a) => [grant(owner, "*"), grant(member, [a])]);
+        const [first, second] = await firstTasks(api, (a) => [grant(owner, "*"), grant(member, [a])]);
         const name = (person, account) => api(`/api${KEY}people/${person}`, "PUT", { account }), connect = (key) => api(`/api${KEY}me`, "PUT", { key });
-        await use({ ...tools, company, owner, member, first, grant, name, connect, go: async (path) => { await page.goto(origin + path); await page.locator("main:not([aria-busy])").waitFor(); }, enter: (who) => page.goto(`${origin}/__entrar?quien=${who}`) });
+        await use({ ...tools, company, owner, member, first, second, grant, name, connect, go: async (path) => { await page.goto(origin + path); await page.locator("main:not([aria-busy])").waitFor(); }, enter: (who) => page.goto(`${origin}/__entrar?quien=${who}`) });
       });
     });
     const field = (page) => page.getByLabel("Pega aquí la clave"), press = (page, name) => page.getByRole("button", { name, exact: true }).click(), alerts = (page) => page.locator(".way .ok-alert");
@@ -102,6 +102,17 @@ for (const { name, launch, context } of browsers()) {
       await go("/tareas/");
       assert.match(await said(page.locator(".tar")), /Faltan tareas: no se han podido leer las de Café de la Plazuela\..*3 tareas abiertas/);
       assert.equal(await page.getByText("No tienes tareas abiertas").count(), 0);
+    });
+
+    open("with one project closed by Plane, the page of that client does not say that nothing is pending", async ({ page, company, owner, second, name, connect, go }) => {
+      await name(owner, "lucia@example.test");
+      await connect("plane_api_owner");
+      company.plane.fault = ({ project }) => (project === cafe ? 403 : null);
+      await go("/next/clientes/?cliente=" + second);
+      await page.getByText("Falta por leer: Tareas.", { exact: true }).waitFor();
+      assert.doesNotMatch(await said(page.locator("main")), /nada pendiente/);
+      await go("/tareas/");
+      await page.getByText("En Plane no estás en el proyecto de Café de la Plazuela.").waitFor();
     });
 
     open("with the page open, a failure takes nothing away, and whoever loses the permission or the client sees nothing more", async ({ page, origin, company, member, first, grant, connect, go, enter }) => {

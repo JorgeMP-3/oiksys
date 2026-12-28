@@ -67,7 +67,7 @@ clients, with each of the four combinations; (P) the same, and somebody without 
 | The key | One row, «Conecta tu cuenta de Plane» | The way to the page of the key |
 | The key, because Plane no longer accepts it | One row, «Vuelve a conectar con Plane» | The same, and that it may have expired |
 | A client without a project | Nothing | How many of their clients have none, to everybody, and that whoever administers links them |
-| The person, in the project of Plane | Nothing of that client | «En Plane no estás en el proyecto de…». A project that does not exist gives the same: Plane answers 403 to both |
+| The person, in the project of Plane | No row of that client, and `incomplete` | «En Plane no estás en el proyecto de…». A project that does not exist gives the same: Plane answers 403 to both |
 | The person, in **every** project of Plane | One row, «Plane no te deja ver ninguno de tus proyectos» | Which clients, and that whoever administers Plane has to add them |
 | A client, for a project of Plane | Nothing | Nothing, to anybody, also with the permission for every client. A project of the company itself needs a client in the registry |
 | Tasks, with everything read | No rows | «No tienes tareas abiertas» |
@@ -115,10 +115,10 @@ If any of the three cannot be read: 503, and nothing is asked of Plane. *Proved:
 | It answers everything | The rows |
 | Nothing could be read | 503. Inicio says that the application could not be read, never that there is nothing |
 | Part could be read: a project failed, 429, the time or the forty requests ended | What was read, and **a row in «Hoy», «Faltan tareas: no se ha podido leer todo de Plane»**. The page says of which clients |
-| 401 or 403 to some projects | If the key still works, the person is not in them. Otherwise, there is no key |
+| 401 or 403 to some projects | If the key still works, the person is not in them, and the answer is `incomplete`. Otherwise, there is no key |
 | 403 to every project | **A row, never an empty list.** The way out checks a key once a minute at most, so a key that has just died also looks like this for up to a minute |
 
-**`"incomplete": true`** beside `items` says that the rows are good and that this person may have more open tasks. It comes when a project could not be read, with more than 200 tasks, with a key that was never put or no longer works, when Plane closes every project, and when nobody has said which account is theirs. The row that says why stays; the last case has none, because the page of «Tareas» already says who can solve it. It does not come when the key only has to be renewed, nor to whoever has no clients. Without it, the answer is whole.
+**`"incomplete": true`** beside `items` says that the rows are good and that this person may have more open tasks. It comes when a project could not be read, with more than 200 tasks, with a key that was never put or no longer works, when Plane closes one of the projects or all of them, and when nobody has said which account is theirs. The row that says why stays. The last case has none, nor has one closed project among others, because the page of «Tareas» already says who can solve it. The flag is of the whole answer, so with one project closed every client of this person says that something may be missing. It does not come when the key only has to be renewed, nor to whoever has no clients. Without it, the answer is whole.
 
 `GET /api/tareas/v1/tarea?item=<project>.<task>` opens one. It reads it from Plane at that moment, never from memory, and it has to be of this person. Its page has the title, the client,
 the day, the state, the priority and «Abrir en Plane». Any other task is 404, also if it exists. Two weeks before the key is a year old, a row says that it has to be renewed.
