@@ -76,7 +76,7 @@ export function nextLabel(versions) {
 
 /** What is missing in a form before it is sent, or null. The server checks all of it again. */
 export const newWebProblem = ({ name, slug, source, repository }) => (!name.trim() ? "name" : !SLUG.test(slug) || ["api", "auth", "shell", "aplicaciones", "healthz", "admin"].includes(slug) ? "slug" : source === "github" && !REPOSITORY.test(repository.trim()) ? "repository" : null);
-export function uploadProblem({ files, label, source, ref }, versions) {
+export function uploadProblem({ files, label, source, ref }, versions = []) {
   if (!files?.length) return "file";
   if (!LABEL.test(label)) return "label";
   if (versions.some((version) => version.label === label)) return "exists";

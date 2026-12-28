@@ -7,7 +7,7 @@ import { websGuidePage } from "../src/render-frame-sheets.mjs";
 import W from "../public/_frame/v1/es-webs.js";
 import T from "../public/_frame/v1/es.js";
 import { createWebs } from "../public/_frame/v1/webs-state.js";
-import { grouped, stateOf, unsure } from "../public/_frame/v1/webs-model.js";
+import { grouped, stateOf, unsure, uploadProblem } from "../public/_frame/v1/webs-model.js";
 
 const version = { label: "v1", state: "propuesta" }, ALL = { can_read: true, can_add: true, can_admin: true, can_decide: true, can_upload: true, can_publish: true };
 const names = ["quick", "slow", "third"].map((slug) => ({ id: slug, slug, name: slug, project_id: null }));
@@ -121,7 +121,8 @@ function meanwhile({ query = "", versions = ["v2", "v1"], ...own } = {}) {
     return answer;
   };
   const send = async (url, body) => { writes.push(url); return !url.endsWith("/decisions") ? { status: 403, body: {} } : { status: 200, body: { version: { label: url.split("/")[5], state: body.state }, decision: { id: 1, from_state: body.expected_state, to_state: body.state, comment: body.comment } } }; };
-  const webs = createWebs({ read, session: async () => ({ user: { projects: [] } }), send, together: 20, address: { search: () => query, push: (next) => { query = next; }, replace: (next) => { query = next; } } });
+  const ingest = async (url) => { writes.push(url); return { status: 201, body: { version: { label: new URL(url, "http://localhost").searchParams.get("label"), state: "propuesta" } } }; };
+  const webs = createWebs({ read, session: async () => ({ user: { projects: [] } }), send, ingest, together: 20, address: { search: () => query, push: (next) => { query = next; }, replace: (next) => { query = next; } } });
   const times = (url) => asked.filter((one) => one === url).length, decide = () => webs.decide(webs.current(), webs.chosen(), "aprobada", "Texto", "propuesta");
   // The browser's own Back: the address has changed already.
   const go = (to) => { query = to; webs.moved(); };
@@ -214,6 +215,25 @@ test("if it cannot be known whether there is a newer version nothing is sent, an
   assert.equal(writes.length, 1);
 });
 
+// The list, the web or both: the form is over the page, and what it holds is from before leaving.
+test("with a form open, Webs fails on coming back after long: nothing is sent until it can be read, and that is not said to be a no", async () => {
+  for (const what of [["down"], ["fails"], ["down", "fails"]]) for (const then of ["the same", "a newer one", "a no"]) {
+    const { webs, server, writes, upload } = meanwhile({ query: "?web=quick" }), set = (status) => { for (const one of what) server[one] = status; };
+    await webs.start();
+    await turn();
+    const web = webs.current(), version = webs.chosen(), fields = { label: "v3", source: "upload", note: "", files: [1] };
+    const press = async () => [await webs.decide(web, version, "aprobada", "Texto", "propuesta", { last: "v2" }), uploadProblem(fields, web.versions) ?? await webs.upload(web, fields)];
+    set(503);
+    await webs.fresh(true);
+    assert.deepEqual([webs.settled(web, version), await press(), writes], [true, ["down", "down"], []], `${what}, still down`);
+    set(then === "a no" ? 403 : 0);
+    if (then === "a newer one") upload("v3");
+    const [said, sent] = { "the same": [[undefined, undefined], ["decisions", "ingest"]], "a newer one": [["newer", "exists"], []], "a no": [["gone", "gone"], []] }[then];
+    assert.deepEqual([await press(), writes.map((url) => /(decisions|ingest)/.exec(url)[0])], [said, sent], `${what}, ${then}`);
+    if (then === "the same") assert.deepEqual([webs.state.kind, version.state, web.versions.map(({ label }) => label)], ["ready", "aprobada", ["v3", "v2", "v1"]]);
+  }
+});
+
 test("coming back reads which webs there are; after long, what cannot be read again does not stay", async () => {
   const { webs, server, times } = meanwhile({ query: "?web=quick" }), slugs = () => webs.state.webs.map((web) => web.slug).sort();
   await webs.start();
@@ -299,6 +319,7 @@ function unheard() {
   };
   const ingest = async (path) => {
     const query = new URLSearchParams(path.split("?")[1]), version = { label: query.get("label"), state: "propuesta", source: { type: query.get("source_type"), ...(query.has("source_ref") ? { ref: query.get("source_ref") } : {}) }, decisions: [] };
+    if (now.versions.some(({ label }) => label === version.label)) return { ...answer({ error: { code: "version_exists" } }), status: 409 };
     if (now.saves) now.versions.unshift(version);
     return answer({ version: value(version) });
   };
@@ -383,6 +404,21 @@ test("an upload, a new web and a key whose answer was lost are said until they c
   assert.equal(web.keyLost, true, "no read says which key there is");
   now.lost = false;
   assert.deepEqual([(await webs.key(web, "DELETE")).problem, web.keyLost], [undefined, false]);
+});
+
+// The first one arrives when the page has already said that it was not saved, and the server keeps it.
+test("a file that is sent with the name of another that got no answer is never said to be the one that was uploaded", async () => {
+  for (const lost of [false, true]) for (const same of [true, false]) {
+    const { webs, now, opened } = unheard(), fields = { label: "v2", source: "upload", note: "La portada" }, first = new Blob(["primera"]), second = same ? first : new Blob(["segunda"]);
+    await opened();
+    const web = webs.current();
+    now.saves = false; // Not yet.
+    assert.deepEqual([await webs.upload(web, fields, first), await webs.checkUpload(web, fields)], ["unknown", "notSaved"]);
+    now.versions.unshift({ label: "v2", state: "propuesta", source: { type: "upload", ref: "La portada" }, decisions: [] });
+    now.lost = lost;
+    assert.equal(await webs.upload(web, fields, second), lost ? "unknown" : "exists");
+    assert.equal(await webs.checkUpload(web, fields), same ? undefined : "exists", `the ${same ? "same" : "corrected"} file, ${lost ? "without" : "with"} an answer`);
+  }
 });
 
 test("whoever uploaded a version reads on coming back that somebody discarded it, and why", async () => {

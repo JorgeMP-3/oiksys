@@ -9,7 +9,7 @@ import { COMMENT_MAX, NAME_MAX, NOTE_MAX, formatBytes, slugOf, newWebBody, newWe
 
 const option = (value, label) => html`<option value=${value}>${label}</option>`;
 const note = (text) => html`<p class="ok-fill-note">${text}</p>`;
-export const problemText = (code) => W.problems[code] ?? W.upload.problems[code] ?? T.problems[code] ?? T.problems.down;
+export const problemText = (code) => W.problems[code] ?? W.upload.problems[code] ?? W.upload.missing[code] ?? T.problems[code] ?? T.problems.down;
 const quote = (decision) => decision ? html`<p class="ok-said-text">${decision.comment}</p>` : nothing;
 
 export function forms(webs, data) {
@@ -55,7 +55,7 @@ export function forms(webs, data) {
       box.looking = false;
       if (!problem) { if (open) close(); return saved(open); }
       if (!open) return;
-      Object.assign(box, { problem, blocked: problem !== "notSaved", error: problemText(problem) });
+      Object.assign(box, { problem, blocked: !["notSaved", "exists"].includes(problem), error: problemText(problem) });
       box.redraw();
     };
     const gone = () => Boolean(web && webs.lost(web));
@@ -196,7 +196,7 @@ export function forms(webs, data) {
         const problem = await webs.upload(web, fields, packed.body);
         if (problem === "unknown") doubted.add(fields.label);
         const late = problem === "exists" && doubted.has(fields.label) && !await webs.checkUpload(web, fields);
-        if (problem && !late) { box.problem = problem; return problem === "exists" ? t.missing.exists : problemText(problem); }
+        if (problem && !late) { box.problem = problem; return problemText(problem); }
         // The list says the space in use to whoever administers.
         if (webs.state.caps.can_admin) webs.readAdmin();
         if (!box.active()) return;
@@ -249,7 +249,7 @@ export function forms(webs, data) {
     },
     async upload(web, { label, fields }) {
       const problem = await webs.checkUpload(web, fields), title = W.comparison(web.name, label);
-      problem ? told(problem, title, web) : webs.done("upload", title, web);
+      problem && problem !== "exists" ? told(problem, title, web) : webs.done(problem ?? "upload", title, web);
     },
     async web(sent) {
       const problem = await webs.checkNew(sent);

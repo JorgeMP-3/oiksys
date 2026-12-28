@@ -339,13 +339,25 @@ export function createWebs({ read, send, session, ingest, address, together = TO
     return answer.body ? { value: answer.body } : { problem: "unknown" };
   }
   /** A web that this person can no longer see: what the page has read of it goes, also from what is open over the page. */
-  const lost = (web) => Boolean(web.gone || (state.kind === "ready" && !state.webs.includes(web)));
+  const lost = (web) => Boolean(web.gone || state.kind === "denied" || (state.kind === "ready" && !state.webs.includes(web)));
   /** Until it is known which version is the last one, and what has been decided of this one, nothing can be decided. */
-  const settled = (web, version) => !web.checking && Boolean(version.decisions) && !unsettled(version);
+  const settled = (web, version) => !web.checking && Boolean(version?.decisions) && !unsettled(version);
+  /**
+   * Whoever comes back after long with a form open may find that Webs failed right then, and the page has kept nothing of it
+   * (`fresh`). It is read again before anything is sent. Until it can be, that is a failure and not a no: "down", to try again.
+   */
+  async function back(web) {
+    if (state.kind !== "ready") await start();
+    if (state.kind === "ready" && !lost(web) && !web.versions) await again(web);
+    return lost(web) ? "gone" : state.kind === "ready" && web.versions ? undefined : "down";
+  }
   /** `last`: the label of the last version, as the person has been told. `still`: whether they have not cancelled it meanwhile. */
   async function decide(web, version, action, comment, expected, { last = web.versions?.[0]?.label, still = () => true } = {}) {
     if (web.gone) return "gone";
-    if (!web.caps.can_decide || !settled(web, version) || !DECISIONS.includes(action) || web !== current()) return "denied";
+    if (!settled(web, version) || !DECISIONS.includes(action)) return "denied";
+    const unread = await back(web);
+    if (unread) return unread;
+    if (!web.caps.can_decide || web !== current()) return "denied";
     if (chosen() !== version) return "newer";
     if (!comment.trim() || comment.length > COMMENT_MAX) return "invalid";
     // The page may have been open for hours. Whoever decides knows first of any version that was uploaded meanwhile.
@@ -390,12 +402,17 @@ export function createWebs({ read, send, session, ingest, address, together = TO
   }
   /** Uploads a version: `fields`, what its form says of it. */
   async function upload(web, fields, body) {
+    const unread = await back(web);
+    if (unread) return unread;
+    // The file whose answer was lost, by the name of its version: `false` once another one has been sent with that name.
+    const files = web.files ??= new Map(), { label } = fields;
+    if (files.has(label) && files.get(label) !== body) files.set(label, false);
     const { value, problem } = await write(api(web) + "/ingest?" + uploadQuery(fields), body, "gzip", web);
-    if (problem === "unknown") { web.lost = losing(web.lost, { label: fields.label, fields }, ({ label }) => label === fields.label); draw(); }
+    if (problem === "unknown") { if (!files.has(label)) files.set(label, body); web.lost = losing(web.lost, { label: fields.label, fields }, ({ label }) => label === fields.label); draw(); }
     if (!problem) uploaded(web, value.version);
     return problem;
   }
-  /** The same for an upload. It is theirs if it says of itself what they said. */
+  /** The same for an upload. It is theirs if it says of itself what they said; and "exists" if they sent two files with that name, because no read says which one is there. */
   async function checkUpload(web, fields) {
     const said = uploadQuery(fields), there = () => web.all?.some(({ label, source }) => label === fields.label && source?.type === said.get("source_type") && (source.ref ?? "") === (said.get("source_ref") ?? ""));
     if (!there()) {
@@ -403,7 +420,7 @@ export function createWebs({ read, send, session, ingest, address, together = TO
       show(web);
       draw();
     }
-    return there() ? undefined : "notSaved";
+    return !there() ? "notSaved" : web.files?.get(fields.label) === false ? "exists" : undefined;
   }
   async function create(body) {
     const { value, problem } = await write(api(), body, "POST", null);
