@@ -18,11 +18,11 @@ from sqlalchemy import delete, update
 from sqlmodel import select
 
 from plane_mcp import tokens
+from plane_mcp.agent_connections import AREAS
 from plane_mcp.config import decrypt, encrypt
 from plane_mcp.installation import MCP_ORIGIN
 from plane_mcp.models import AgentConnection, ConsentDelivery, ConsentOutbox, ConsentCredential, ConnectConsent, OAuthCode, OAuthToken, PendingAuthorization, PendingConsentCancellation
 
-AREAS = ('plane', 'anuncios', 'crm', 'tableros', 'mcp')
 VERSION = re.compile(r'^[A-Za-z0-9._-]{1,64}$')
 
 

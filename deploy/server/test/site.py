@@ -1015,6 +1015,14 @@ class Installation(unittest.TestCase):
         services = module.read(self.state / "identity/services")
         self.assertEqual(set(services), {"mcp"})
         self.assertEqual((services["mcp"]["scopes"], services["mcp"]["apps"]), (["identidad:person"], ["clientes", "mcp"]))
+        # Only what the release that starts knows: with one word more, its portal would not start.
+        (self.state / "release/src").mkdir(exist_ok=True)
+        (self.state / "release/src/context.mjs").touch()
+        module.configure(self.state, "test", self.ops["door"]())
+        self.assertEqual(module.read(self.state / "identity/services")["mcp"], {**services["mcp"], "scopes": ["identidad:person", "context:read"]})
+        (self.state / "release/src/context.mjs").unlink()
+        module.configure(self.state, "test", self.ops["door"]())
+        self.assertEqual(module.read(self.state / "identity/services"), services)
         own = self.state / "connector/secrets"
         self.assertEqual(services["mcp"]["token_sha256"], hashlib.sha256((own / "portal").read_bytes()).hexdigest())
         self.assertEqual(module.read(own / "portal-keys.json"), {"keys": [module.read(self.state / "identity/public.jwk")]})

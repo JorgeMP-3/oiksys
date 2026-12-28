@@ -77,7 +77,7 @@ for (const { name, launch, context } of browsers()) {
       const theirs = await wire.connect(db, ANA, { program: "De otra persona" });
       await go();
       const text = await section.innerText();
-      for (const part of [/Claude Code/, /Nombre sin comprobar/, /ayer, \d{1,2}:\d{2}/, /Solo ver, y nunca más que tú\. No puede cambiar ni borrar nada\./, /Un dispositivo/]) assert.match(text, part);
+      for (const part of [/Claude Code/, /Nombre sin comprobar/, /ayer, \d{1,2}:\d{2}/, /Lo que sabemos: ver\. No puede cambiar ni borrar nada\./, /Un dispositivo/]) assert.match(text, part);
       assert.doesNotMatch(text, /De otra persona/);
       await button(/^Desconectar Claude Code/).click();
       assert.match(await section.innerText(), /¿Desconectar Claude Code\? Dejará de entrar en OikSys y no se puede deshacer\./);

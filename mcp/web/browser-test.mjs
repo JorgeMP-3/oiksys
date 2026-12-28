@@ -20,7 +20,7 @@ test('connection form preserves permission levels and sends CSRF protection', { 
       assert.deepEqual(JSON.parse(Buffer.concat(chunks)), { assertion: 'sintetica' });
       if (asking.refused) return res.writeHead(asking.refused).end('{}');
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      return res.end(JSON.stringify({ marca: 'Marca sintética', client_name: 'Asistente sintético', areas: ['plane', 'anuncios', 'crm', 'tableros', 'mcp'], ...asking, csrf: 'csrf-sintetico' }));
+      return res.end(JSON.stringify({ marca: 'Marca sintética', client_name: 'Asistente sintético', areas: ['plane', 'anuncios', 'crm', 'tableros', 'context', 'mcp'], ...asking, csrf: 'csrf-sintetico' }));
     }
     if (req.method === 'POST' && req.url === '/oauth/connect/consent') {
       const chunks = []; for await (const chunk of req) chunks.push(chunk);
@@ -72,8 +72,9 @@ test('connection form preserves permission levels and sends CSRF protection', { 
   assert.match(text, /Nadie ha comprobado este programa\..*reconoces esa dirección\./);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'a long address widens the page');
   assert.equal(await page.evaluate(() => location.hash), '');
-  for (const label of ['Plane', 'Anuncios', 'CRM', 'Tableros', 'Agentes']) assert.equal(await page.getByLabel(label, { exact: true }).count(), 1);
-  assert.equal(await page.getByRole('combobox').count(), 5);
+  for (const label of ['Plane', 'Anuncios', 'CRM', 'Tableros', 'Lo que sabemos de cada cliente', 'Agentes']) assert.equal(await page.getByLabel(label, { exact: true }).count(), 1);
+  assert.equal(await page.getByRole('combobox').count(), 6);
+  assert.deepEqual(await page.getByLabel('Lo que sabemos de cada cliente').getByRole('option').allInnerTexts(), ['Sin acceso', 'Leer'], 'an agent only reads it');
   assert.match(text, /Los permisos de tu panel siguen aplicándose a cada acción\./);
   await page.getByLabel('Plane', { exact: true }).selectOption('read');
   await page.getByRole('button', { name: 'Conectar' }).click();
@@ -83,7 +84,7 @@ test('connection form preserves permission levels and sends CSRF protection', { 
   assert.equal(origin, `http://127.0.0.1:${server.address().port}`, 'the connector refuses a form without its exact origin');
 
   // A company without applications: nothing to choose and nothing named that it does not have.
-  asking = { person: 'Persona Sintética', client_name: 'Claude Code', client_host: 'localhost', verified: false, redirect_host: 'localhost', areas: ['mcp'] };
+  asking = { person: 'Persona Sintética', client_name: 'Claude Code', client_host: 'localhost', verified: false, redirect_host: 'localhost', areas: ['context', 'mcp'] };
   text = await open();
   assert.match(text, /El agente entrará con la cuenta de Persona Sintética\. Si no es la tuya, cancela y sal del portal antes de conectar\./);
   assert.match(text, /Podrá leer lo mismo que puedes ver tú\. No podrá cambiar ni borrar nada\./);
@@ -91,7 +92,7 @@ test('connection form preserves permission levels and sends CSRF protection', { 
   assert.equal(await page.getByRole('combobox').count() + await page.getByRole('checkbox').count(), 0);
   await page.getByRole('button', { name: 'Conectar' }).click();
   await page.getByText('Solicitud recibida').waitFor();
-  assert.deepEqual(Object.fromEntries(submitted), { csrf: 'csrf-sintetico', mcp: 'read', decision: 'allow' });
+  assert.deepEqual(Object.fromEntries(submitted), { csrf: 'csrf-sintetico', context: 'read', mcp: 'read', decision: 'allow' });
 
   // Who may not connect one is told so, and whom to ask. It is not the same as an error.
   for (const [refused, said] of [[403, /no tiene permiso para conectar un agente\. Pídeselo a quien administra/], [503, /No se pudo comprobar tu sesión/]]) {

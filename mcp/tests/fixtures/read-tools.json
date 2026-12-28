@@ -4234,6 +4234,40 @@
     }
   },
   {
+    "name": "get_client_context",
+    "description": "Read what the company knows of one of its clients: how they pay, whom to call, what was agreed, with who confirmed it and when. Call it before you answer anything about a client. `client` is the name as the person said it, or a cl_… id; without it, you get the clients there are. Read it again for each question, because it changes.",
+    "inputSchema": {
+      "properties": {
+        "client": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Client"
+        }
+      },
+      "title": "get_client_contextArguments",
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": true,
+      "title": "get_client_contextDictOutput",
+      "type": "object"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "list_notifications",
     "description": "Read notifications in permitted projects; follow next_cursor with the same filters. Notifications without a verifiable project are omitted. Native work-read consent applies; no notification is marked read.",
     "inputSchema": {
