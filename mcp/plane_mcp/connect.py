@@ -17,7 +17,8 @@ from sqlalchemy import delete, update
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session
 
-from plane_mcp import branding, tokens
+from plane_mcp import installation, tokens
+from plane_mcp.agent_connections import ALONE, AREAS, offered
 from plane_mcp.clients import LOOPBACK_HOSTS
 from plane_mcp.config import get_settings
 from plane_mcp.installation import PORTAL_ORIGIN
@@ -26,10 +27,9 @@ from plane_mcp.models import AgentConnection, ConnectAssertion, ConnectConsent, 
 from plane_mcp.oiksys_identity import IdentityClient
 from plane_mcp.oiksys_permissions import PermissionClient
 from plane_mcp.oauth import _with_params
-from plane_mcp.pages import BUILT, HEADERS
+from plane_mcp.pages import BUILT, CONSENT_HEADERS, HEADERS
 
 router = APIRouter()
-AREAS = ('plane', 'anuncios', 'crm', 'tableros', 'mcp')
 TOKEN = re.compile(r'^[A-Za-z0-9_-]{43}$')
 
 
@@ -103,6 +103,18 @@ async def person_profile(person):
         return await identity.person(person)
 
 
+async def may_connect(person):
+    """Who they are and whether they may connect an agent: only the team, and only with the permission to read through
+    one (oiksys.permisos.v1). The answer is None if the portal does not give it."""
+    profile = await person_profile(person)
+    if not profile:
+        return None, None
+    if profile.member_type != 'team':
+        return profile, False
+    snapshot = await permitted(person)
+    return profile, None if snapshot is None else snapshot.scopes.get('mcp', {}).get('leer') == '*'
+
+
 @router.get('/oauth/connect/receive')
 async def receive_page():
     if not active():
@@ -110,7 +122,7 @@ async def receive_page():
     page = BUILT / 'index.html'
     if not page.is_file():
         return error(503)
-    return FileResponse(page, headers=HEADERS)
+    return FileResponse(page, headers=CONSENT_HEADERS)
 
 
 @router.post('/oauth/connect/receive')
@@ -137,9 +149,12 @@ async def receive(request: Request):
                 or session.get(ConnectAssertion, claims['jti']) is not None
                 or session.get(ConnectConsent, pending.id) is not None):
             return error()
-    snapshot = await permitted(claims['sub'])
-    if snapshot is None:
-        return error(503)
+    if get_settings().principal_mode == 'person':
+        may = (await may_connect(claims['sub']))[1]
+    else:
+        may = None if await permitted(claims['sub']) is None else True
+    if not may:
+        return error(503 if may is None else 403)
     now = int(time.time())
     with Session(_engine) as session:
         pending = session.get(PendingAuthorization, tokens.digest(request_id))
@@ -160,9 +175,9 @@ async def receive(request: Request):
             return error()
         data = json.loads(pending.request_data)
     # The redirect was checked against the registered ones when the request was stored: the access goes there.
-    return JSONResponse({'marca': branding.NAME, 'client_name': data['client_name'], 'client_host': data['client_host'],
+    return JSONResponse({'marca': installation.COMPANY, 'client_name': data['client_name'], 'client_host': data['client_host'],
                          'verified': data['verified'] is True, 'redirect_host': urlsplit(data['redirect_uri']).hostname,
-                         'csrf': csrf}, headers=HEADERS)
+                         'areas': list(offered()), 'csrf': csrf}, headers=HEADERS)
 
 
 @router.post('/oauth/connect/consent')
@@ -180,7 +195,11 @@ async def consent(request: Request):
         return error()
     if form.get('allow_delete') not in (None, 'yes'):
         return error()
-    levels = {area: form.get(area) for area in AREAS}
+    areas = offered()
+    # What this company does not have cannot be asked for: it stays as not allowed.
+    if any(form.get(area, 'none') != 'none' for area in AREAS if area not in areas) or areas == ALONE and form.get('allow_delete'):
+        return error()
+    levels = {area: form.get(area) if area in areas else 'none' for area in AREAS}
     with Session(_engine) as session:
         pending = session.get(PendingAuthorization, tokens.digest(request_id))
         consent = session.get(ConnectConsent, tokens.digest(request_id))
@@ -224,14 +243,14 @@ async def consent(request: Request):
             response = HTMLResponse('<!doctype html><html lang="es"><head><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=' + safe_target + '"></head><body><a href="' + safe_target + '">Volver al asistente</a></body></html>', headers={**HEADERS, 'Refresh': '0;url=' + target})
             response.delete_cookie('__Host-mcp-connect', path='/', secure=tokens.issuer().startswith('https://'), httponly=True, samesite='lax')
             return response
-        if form.get('decision') != 'allow' or any(form.get(area) not in ('none', 'read', 'write') for area in AREAS):
+        if form.get('decision') != 'allow' or any(level not in ('none', 'read', 'write') for level in levels.values()):
             return error()
         person_id = consent.user_id
     profile = None
     if get_settings().principal_mode == 'person':
-        profile = await person_profile(person_id)
-        if not profile:
-            return error(503)
+        profile, may = await may_connect(person_id)
+        if not may:
+            return error(503 if may is None else 403)
     if (get_settings().connect_outbox_enabled and levels['plane'] != 'none'
             and (profile is None or profile.plane_user_id)):
         from plane_mcp import consent_flow
@@ -243,10 +262,6 @@ async def consent(request: Request):
             return error(503)
     if get_settings().principal_mode != 'person':
         return error(503)
-    snapshot = await permitted(person_id)
-    if not profile or not snapshot:
-        return error(503)
-    levels = {area: form[area] for area in AREAS}
     if not profile.plane_user_id:
         levels['plane'] = 'none'
     elif levels['plane'] != 'none':
@@ -285,7 +300,7 @@ async def consent(request: Request):
         session.commit()
     target = _with_params(data['redirect_uri'], code=oauth_code, state=data['state'], iss=tokens.issuer())
     safe_target = escape(target, quote=True)
-    note = '' if profile.plane_user_id else '<p>Plane no está conectado; esta conexión no incluye Plane.</p>'
+    note = '' if profile.plane_user_id or not installation.PLANE else '<p>Plane no está conectado; esta conexión no incluye Plane.</p>'
     response = HTMLResponse('<!doctype html><html lang="es"><head><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=' + safe_target + '"></head><body>' + note + '<a href="' + safe_target + '">Volver al asistente</a></body></html>', headers={**HEADERS, 'Refresh': '0;url=' + target})
     response.delete_cookie('__Host-mcp-connect', path='/', secure=tokens.issuer().startswith('https://'), httponly=True, samesite='lax')
 

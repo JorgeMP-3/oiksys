@@ -17,7 +17,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlmodel import Session, select
 from starlette.concurrency import run_in_threadpool
 
-from plane_mcp import tokens
+from plane_mcp import installation, tokens
 from plane_mcp.config import get_settings
 from plane_mcp.db import _engine
 from plane_mcp.models import AgentConnection, OAuthCode, OAuthToken
@@ -27,8 +27,21 @@ from plane_mcp.oiksys_permissions import _uuid
 router = APIRouter()
 SCHEMA = 'oiksys.agent-connections.v1'
 AREAS = ('plane', 'anuncios', 'crm', 'tableros', 'mcp')
+ALONE = ('mcp',)
 KEPT = timedelta(days=30)  # how long an ended connection stays in the list
 MAX_BODY = 1024
+
+
+def offered():
+    """The areas this company has something in, to consent to and to tell the agent about. `mcp` is the agent itself, so
+    it is always there, and alone in a company without applications. With Plane they are all offered."""
+    if installation.PLANE:
+        return AREAS
+    settings = get_settings()
+    catalogue = settings.capability_tools == '1'  # the reads of the applications, whichever they are
+    present = {'anuncios': bool(settings.anuncios_tool_set) or catalogue, 'crm': bool(settings.crm_providers) or catalogue,
+               'tableros': catalogue, 'mcp': True}
+    return tuple(area for area in AREAS if present.get(area))
 
 
 # --- Is it still valid? -----------------------------------------------------------------------------------------------

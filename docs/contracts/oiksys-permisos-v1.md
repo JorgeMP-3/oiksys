@@ -34,9 +34,11 @@ A permission is **an application and an action, with a scope of clients**.
 1. Whoever is unknown, removed or not classified, and whoever is a guest: **no**.
 2. The person's own exception for that application and action. It **replaces** what the role says, to give more or less,
    and does not follow later changes of the role. One that cannot be read is a no, and does not fall back to the role.
-3. The template of the person's role today. In an application of the installation, neither an exception nor a template
+3. The template of the person's role today. **Every role starts with `mcp · leer`,** and so does somebody of the team without
+   a role yet: they may connect an agent of their own, to read. It opens no data, because the agent still needs what its
+   person has in each application. It is taken away like any other. In an application of the installation, neither an exception nor a template
    counts if the role is not one of those that it admits.
-4. Otherwise, **no**. A new role starts with nothing.
+4. Otherwise, **no**. A new role starts with nothing else.
 
 A question about a client is a yes with `"*"` or with that client in the list. A question without a client is a yes only
 with `"*"`.
@@ -74,6 +76,7 @@ Only whoever administers (`can_manage_roles`).
  "action_labels": {},
  "agent_apps": ["plane", "anuncios", "crm", "tableros"],
  "roles": [{"id": "paid", "label": "Paid"}],
+ "team_default": {"mcp": {"leer": "*"}},
  "templates": {"paid": {"anuncios": {"leer": "*", "editar": ["cl_…"]}}},
  "exceptions": {"<user_id>": {"anuncios": {"borrar": []}}},
  "invalid": [{"user_id": "<user_id>", "app": "crm", "action": "leer"}],
@@ -81,6 +84,7 @@ Only whoever administers (`can_manage_roles`).
  "agent_grants": {"ag_…": {"anuncios": {"leer": ["cl_…"]}}}}
 ```
 
+- `team_default` is what every role starts with. `templates` already has it, until somebody takes it away.
 - `app_actions` replaces `actions` for the applications it names. `action_labels` has the names of the actions of the
   applications of the installation.
 - `invalid` lists the exceptions that cannot be read. They deny until somebody saves them again.
@@ -95,7 +99,7 @@ Only whoever administers (`can_manage_roles`).
 {"kind": "agente", "agent_id": "ag_…", "app": "anuncios", "action": "leer", "clients": ["cl_…"]}
 ```
 
-`"clients": null` removes the row: a role goes back to nothing, and a person to what their role says. It is accepted for
+`"clients": null` leaves a role with nothing there, and a person with what their role says. It is accepted for
 any person, also one who left.
 
 | Answer | When |
@@ -173,7 +177,7 @@ GET /internal/permisos/v1/comprobar?persona=<user_id>&app=<app>&accion=<action>&
 {"schema_version": "oiksys.permisos.v1", "permitido": true, "fuente": "rol"}
 ```
 
-`fuente` is who decided: `persona`, `rol` or `ninguna`.
+`fuente` is who decided: `persona`, `rol`, which includes what every role starts with, or `ninguna`.
 
 **Which clients**, to draw a list without asking one by one. It does not open any of them: that is `comprobar`. Only for
 an application by client.

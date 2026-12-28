@@ -10,9 +10,10 @@ from uuid import uuid4
 import pytest
 from sqlmodel import Session, select
 
-from plane_mcp import consent_outbox, consent_proof, consent_worker, plane_credentials, tokens
+from plane_mcp import connect, consent_outbox, consent_proof, consent_worker, plane_credentials, tokens
 from plane_mcp.config import get_settings
 from plane_mcp.db import _engine
+from test_connect import ALLOWED
 from plane_mcp.models import AgentConnection, ConsentDelivery, ConsentOutbox, ConnectConsent, OAuthCode, PendingAuthorization
 
 
@@ -54,6 +55,9 @@ def flow(monkeypatch):
     monkeypatch.setattr(consent_outbox, 'deliver', deliver)
     monkeypatch.setattr(consent_proof, 'acquire', proof)
     monkeypatch.setattr(plane_credentials, 'issue', issue)
+    async def permitted(_):
+        return ALLOWED
+    monkeypatch.setattr(connect, 'permitted', permitted)
     form = {'csrf': csrf, 'decision': 'allow', 'plane': 'read', 'anuncios': 'none',
             'crm': 'write', 'tableros': 'none', 'mcp': 'write', 'allow_delete': 'yes'}
     return request, form, person, plane, calls, issue
@@ -136,7 +140,7 @@ def test_person_mode_binds_the_current_plane_generation(client, flow, monkeypatc
     monkeypatch.setattr(get_settings(), 'principal_mode', 'person')
     async def profile(value):
         assert value == person
-        return SimpleNamespace(plane_user_id=plane, generation='generation-synthetic', agents_generation='agents-synthetic')
+        return SimpleNamespace(member_type='team', plane_user_id=plane, generation='generation-synthetic', agents_generation='agents-synthetic')
     portal_says(monkeypatch, profile)
     assert post(client, request, form).status_code == 303
     with Session(_engine) as db:
@@ -152,7 +156,7 @@ def test_person_mode_rejects_mismatched_plane_profile(client, flow, monkeypatch)
     request, form, _, _, calls, _ = flow
     monkeypatch.setattr(get_settings(), 'principal_mode', 'person')
     async def profile(_):
-        return SimpleNamespace(plane_user_id=str(uuid4()), generation='generation-synthetic', agents_generation='agents-synthetic')
+        return SimpleNamespace(member_type='team', plane_user_id=str(uuid4()), generation='generation-synthetic', agents_generation='agents-synthetic')
     portal_says(monkeypatch, profile)
     assert post(client, request, form).status_code == 503
     assert calls == []

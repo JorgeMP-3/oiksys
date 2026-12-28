@@ -50,7 +50,7 @@ def test_denied_deletion_explains_the_consent_in_one_language(fake):
         invoke(fake, 'delete_work_item', workspace_slug='demo', project_id=P, work_item_id=I)
     message = str(caught.value)
     assert 'does not allow agents to delete' in message
-    assert 'Reconnect from Plane' in message and 'El usuario' not in message
+    assert 'connects this agent again' in message and 'El usuario' not in message
     assert not fake.requests
 
 

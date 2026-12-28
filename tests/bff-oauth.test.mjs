@@ -1135,7 +1135,7 @@ test("permissions (oiksys.permisos.v1): the panel reads and writes with CSRF, it
   const put=(cookie,token,body,origin=PUBLIC_ORIGIN)=>f.authenticated(cookie,"/api/admin/permisos",{method:"PUT",headers:{origin,"x-csrf-token":token,"content-type":"application/json"},body:JSON.stringify(body)});
   const read=await (await f.authenticated(owner.cookie,"/api/admin/permisos")).json();
   assert.equal(read.schema_version,"oiksys.permisos.v1"); assert.equal(read.version,0);
-  assert.deepEqual(read.templates,{}); assert.deepEqual(read.exceptions,{});
+  assert.ok(Object.values(read.templates).every(own=>JSON.stringify(own)==='{"mcp":{"leer":"*"}}')); assert.deepEqual(read.exceptions,{});
   const change={kind:"persona",user_id:MEMBER,app:"anuncios",action:"leer",clients:"*"};
   assert.equal((await put(owner.cookie,"otro",{version:0,changes:[change]})).status,403,"without CSRF");
   assert.equal((await put(owner.cookie,csrf,{version:0,changes:[change]},"https://otro.example")).status,403,"another Origin");
