@@ -17,11 +17,12 @@ portal decides who may see and end them.** It needs no application installed.
 
 ## The generation of a person
 
-`oiksys_users.agents_generation` is a random UUID. A connection keeps the one its person had when it was accepted, and is
-valid only while it is still the same. The portal changes it in the same transaction as the act that ends the access: a
-removal, a withdrawn sign-in, a recovery, or the restore of the whole installation. That is why none of them needs the
-connector to be up. In code: a trigger for the first two, `endAgents(tx, person)` and `endAllAgents(db)` of
-`src/agents-generation.mjs` for the others.
+`oiksys_users.agents_generation` is a random UUID. A connection keeps the one the portal signed when it said who the
+person was, never the one of the moment they press «Conectar», and is valid only while it is still the same. So a
+consent page that was open before the access ended, or an assertion signed before it, connects nothing afterwards. The
+portal changes it in the same transaction as the act that ends the access: a removal, a withdrawn sign-in, a recovery,
+or the restore of the whole installation. That is why none of them needs the connector to be up. In code: a trigger for
+the first two, `endAgents(tx, person)` and `endAllAgents(db)` of `src/agents-generation.mjs` for the others.
 
 [`oiksys.mcp-person.v1`](oiksys-mcp-person-v1.md) gives it as `agents_generation`. The connector asks and compares it on
 every request of an agent and before giving it any token. A connection made with another one, or with none, is ended there and
