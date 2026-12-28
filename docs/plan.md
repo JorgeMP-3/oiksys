@@ -6,12 +6,9 @@ The owner accepted this on 28 December 2026. Production is off, and only the own
 
 ## Now
 
-| What | Ends when | Limit |
-|---|---|---|
-| **One installation trial** | A version with the security updates and the separate invitations, both joined on 28 December, is installed, updated, restored and taken back, and its two open doubts have an answer | 4 hours |
-| **Step 0. The door** | In a company without any application, the owner connects an agent, sees it in the portal and cuts it off | 12 hours |
+**The base is joined** since 28 December, 19:37: the security updates, the separate invitations, the installation trial and [the door for agents](https://github.com/JorgeMP-3/oiksys/pull/130). The owner accepted the door that evening: everybody in a company may connect an agent, unless the permission is taken from them. The installation waits for the owner to try it.
 
-**At the same time,** since 28 December in the evening, because the owner saw that doing one thing after another was too slow:
+These go on at the same time, because on 28 December the owner saw that doing one thing after another was too slow:
 
 | What | Ends when | Limit |
 |---|---|---|
@@ -23,7 +20,7 @@ The owner accepted this on 28 December 2026. Production is off, and only the own
 | **For the trial: a notice when it falls** | Turning off the server, stopping the database and filling the disk each reach the owner | 4 hours |
 | **Application: tasks of Plane** | The owner sees on the phone their tasks of a Plane that nobody has modified, finishes one, and hands one to somebody else. [The plan](plane-plan.md) | 32 hours. The first part, seeing them, by 29 December at 14:00 |
 
-The two of the trial start when a place becomes free. After them, in this order: the tool that gives the answer to an agent, taking a client away in one place, and the barrier of the applications from outside. **Taking a client away has to be in before any application or any real client enters a company in use.** Until then, the permission to read clients stops both ways of reading.
+The two of the trial start when a place becomes free. After them, in this order: the tool that gives the answer to an agent, and the barrier of the applications from outside. Taking a client away in one place [is built](contracts/oiksys-permisos-v1.md#the-list-clientes-is-the-limit): it has to be in use before any application or any real client enters a company.
 
 On 28 December the owner chose all the changes of [the better interface](https://github.com/JorgeMP-3/oiksys/issues/108). The ones for Inicio, Clientes and Menú are being built. The ones for Piezas and Plan are kept for when those pages [move out of the portal](core.md). Finishing a task and handing it to somebody else come with the tasks of Plane, which the owner accepted that evening. They start after the work of the night, with invented tasks, and only their contract can go before.
 
@@ -42,6 +39,7 @@ Hours are of agents at work, review included. A limit is where the work stops an
 
 ## Waiting for the owner
 
+- **[Installing OikSys](https://github.com/JorgeMP-3/oiksys/issues/89):** whether the invented music school, installed from zero, is good.
 - **[The sample of «One answer»](https://github.com/JorgeMP-3/oiksys/issues/91):** whether it is what they want.
 - **The trial:** who the three people are and when it starts, on which server, and where the copies and the mail go, which is spending.
 - **[Inicio, Clientes and Menú](https://github.com/JorgeMP-3/oiksys/issues/86):** whether they are good, and whether they go into `main`. It is asked again with the new interface in them.

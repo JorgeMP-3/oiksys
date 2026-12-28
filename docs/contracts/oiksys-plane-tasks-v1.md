@@ -157,7 +157,7 @@ large invented project, measured once: how long it takes, and whether 1,000 for 
 
 ## 4. Taking a client away
 
-Nothing has to be done here when [it is built](https://github.com/JorgeMP-3/oiksys/blob/JorgeMP-3/clients-limit/docs/clients-limit.md): the portal will leave that client out of `clientes`, and this application asks on every request. An
+Nothing has to be done here: the portal leaves a client that is not in [the list «Clientes»](oiksys-permisos-v1.md#the-list-clientes-is-the-limit) out of `clientes`, and this application asks on every request. An
 archived client leaves in the same way. **It has to be in before a real client enters.** *Proved:* (T) the client disappears from the answer of the portal, and its tasks from the next request, also with the memory of 30 seconds full.
 
 ## 5. What a key of Plane can do

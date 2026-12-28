@@ -170,7 +170,7 @@ test("the BFF, without building anything: only the fonts carry the permission of
   const { mkdir, writeFile } = await import("node:fs/promises"), { request } = await import("node:http"), { once } = await import("node:events");
   const dist = await tempDir(t, "tool-fonts-"), matrix = JSON.parse(await readFile(join(root, "content/roles.json"), "utf8"));
   const fail = () => { throw new Error("unexpected database access"); };
-  const db = { query: fail, run: fail, tx: async fn => fn({ query: async () => [{ mode: "0" }] }) };
+  const db = { query: fail, run: fail, tx: async fn => fn({ query: async () => [{ mode: "0", done_at: 0 }], run: async () => ({ changes: 0 }) }) };
   const server = createBffServer({ dist, key: Buffer.alloc(32), secret: "s".repeat(48), matrix, ownerIds: ["00000000-0000-4000-8000-000000000001"],
     workspace: "demo", tools: { dir: join(dist, "tools") } }, { db });
   const cookie = "synthetic-session";

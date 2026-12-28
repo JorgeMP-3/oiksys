@@ -24,7 +24,7 @@ Below is how that is carried out. Another agent [tried to prove the first versio
 | Piece | What it does | What it does not do | Today |
 |---|---|---|---|
 | **Portal** | Shows and manages the other eight, on a phone and on a computer | Work that belongs to an application | Inicio, Clientes, Menú and Ayuda have the new design |
-| **People and permissions** | One account each. Who may do what, on which clients | Trust a check made by somebody else | Built. An administrator can still give themselves everything, and taking a client away in one place leaves the permissions of its applications |
+| **People and permissions** | One account each. Who may do what, on which clients | Trust a check made by somebody else | Built. Taking a client away from «Clientes» takes it from every application. An administrator can still give themselves everything |
 | **Clients** | One list, with the company's own word, that every application uses | Be a sales program | Built. Without applications, the page of a client is blank |
 | **Context** | What the company knows, who confirmed it and when | Copy the data of an application | Not started |
 | **Tools** | The list of what can be read or done, which application does it and who may | Do the work itself | A technical catalogue, with no screen. The connector ignores the applications a company installs, such as Citas |
@@ -51,7 +51,7 @@ If Marta stops looking after the bakery, the next question gets nothing, from he
 
 1. **Context and skills share one store,** the portal's PostgreSQL. Both are texts with a scope, an author, a confirmation and earlier versions. Permissions are then checked on each read, and nothing has to be copied to another program. It replaces the plan to join BookStack, and costs an editor of our own.
 2. **Context has permissions of its own:** read, edit and confirm. Seeing the name of a client is not enough to read what is known about it. The first scope is one client. One role and the whole company come with the skills.
-3. **Taking a client away takes it away everywhere at once,** in every application. Today each one has to be closed apart.
+3. **Taking a client away takes it away everywhere at once,** in every application by client: the list «Clientes» is [the limit of all of them](contracts/oiksys-permisos-v1.md#the-list-clientes-is-the-limit). The projects of Plane, the webs and the agents of the company are still apart.
 4. **Only the owner changes what administrators may do,** before anybody else administers.
 5. **A confirmation belongs to one version.** An edited answer is unconfirmed until somebody confirms it again.
 6. **What an agent reads is information, never an order,** also when another agent writes it. Only a person publishes a skill.

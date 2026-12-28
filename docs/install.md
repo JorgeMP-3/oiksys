@@ -43,7 +43,7 @@ All persistent state lives under `/var/lib/oiksys`, accessible only to root. Kee
 - Opening an invitation or a recovery link leaves any session of that browser alone. **Continuar** closes it, in the portal too, before asking for a password. Whoever stops there and opens the portal reaches the sign-in. Use a private window to keep both sessions.
 - Each page says whose account it is. A browser holds one enrolment or sign-in at a time. If another invitation or the sign-in page is opened in another tab, the first one goes back to its first page when used, says that it has to start again and saves nothing typed until then. They delete the entry they had already added to their code app, because the key is new. If the other person presses **Continuar** or signs in, the enrolment that was halfway ends and its link no longer works: send them another one.
 - Invitation and recovery links expire in 24 hours and work once: **Continuar** spends them. From then on the person has 15 minutes to finish in that same browser, where the same message also opens the enrolment again. After that time, or in another browser, the page says that the link no longer works. Resend it from **Administración → Altas y bajas**, or repeat `recover`. On a shared computer, do not leave before you have signed in: during those 15 minutes, whoever sits down there could go on with your enrolment. If you must, press **¿No eres tú?** or close the private window, and ask for another link. Unopened links survive a restart of the delivery service. Before the owner's first sign-in, `sudo deploy/server/oiksys resend` sends a new link and invalidates the old one.
-- Nobody sees a client until somebody gives that permission, not even the owner who registered it. Inicio starts with **Añade tu primer cliente**. Then open **Administración → Permisos** and choose **Clientes → Leer**, by role or by person, for all the clients or some of them.
+- Nobody sees a client until somebody gives that permission, not even the owner who registered it. Inicio starts with **Añade tu primer cliente**. Then open **Administración → Permisos** and choose **Clientes → Leer**, by role or by person, for all the clients or some of them. **This list is the limit of every application by client:** nobody has in one a client that is not here, so taking it from here takes it from all of them at once. To take one from somebody who has all, choose **Algunos clientes** and untick it. From then on, a client that is registered later has to be ticked for them.
 - Open **Administración → Altas y bajas** at `/equipo/#altas`. Enter a name, address and the least privileged role needed. Press **Invitar**. The person receives their own invitation, which stops working when they finish. The same second factor is required for every role. Confirm delivery in the invitation list. You can resend or cancel an unfinished invitation.
 - Choose **Invitado** directly for a guest. **Clasificación de personas** changes an existing account between **Equipo** and **Invitada** on its next request.
 - Use **Dar de baja** and confirm. The portal closes the person's sessions and asks Authentik to sign them out and invalidate any unfinished enrolment. If Authentik is unavailable, the portal keeps the person disabled and retries. Reactivation waits for confirmation. It requires a fresh sign-in or, for an unfinished enrolment, a new invitation link. The account and audit history remain.
@@ -95,12 +95,6 @@ Replace the placeholder with the administrator's ID. Keep the link private. The 
 ## Install a reviewed application
 
 This section is for a package that comes from outside. **Citas comes with OikSys and has [its own steps](#citas-the-first-application).**
-
-**Wait before you do this in a company in use.** [Rule 3 of the Core](core.md#proposed-rules) has to be built before the
-first application, or the first real client, enters one: taking a client away from a person takes it away everywhere at once.
-Today each application keeps its own permission. Taking `Clientes → Leer` away closes
-[what is known of that client](contracts/oiksys-context-v1.md), and leaves it open in every application that was given it.
-Until then, add applications only where the clients are invented.
 
 Use only a [reviewed package](contracts/oiksys-modulo-v1.md#package-for-the-standalone-server) trusted as much as the
 portal. **Its page runs on the portal's origin and can act with the visitor's session.** Review the whole package,
@@ -173,8 +167,9 @@ sudo deploy/server/oiksys status
 
 `--roles` says which roles may be given a permission in it. **At this point nobody can open it**, the owner included.
 Register at least one client, open **Administración → Permisos** and give, to a role or to a person, for all the clients or
-some of them, what each one needs. While the company has no client, whoever has the permission opens Citas and reads that
-one is missing, and who can register it.
+some of them, what each one needs. **«Clientes → Leer» goes in every row:** without it they cannot open Citas, and the page of
+permissions says so. While the company has no client, whoever has both opens Citas and reads that one is missing, and who can
+register it.
 
 | What they do | What to give |
 |---|---|
@@ -182,8 +177,8 @@ one is missing, and who can register it.
 | Note them, move them to another day or time and cancel them | Also **Citas → Apuntar y anular citas** |
 | Say that somebody has arrived, on the day of the appointment | Also **Citas → Decir que ha llegado** |
 
-Give the same clients in every row. Citas keeps the identifier of a client and never its name, which the portal adds for
-whoever may read it. **Without «Clientes → Leer», an appointment says «Sin nombre».**
+Citas keeps the identifier of a client and never its name, which the portal adds. Taking a client out of «Clientes → Leer» takes
+its appointments away too, whatever Citas still says.
 
 Reload the page as one of them. **Citas** is in the menu. Note an appointment for today with **Nueva cita** and check whose it is
 there and in Inicio. Then sign in as somebody without the permission. Citas is not in their menu, Inicio says nothing of it and
@@ -330,6 +325,8 @@ sudo deploy/server/oiksys smtp --smtp-host smtp.workshop.example \
 
 ## Back up and restore
 
+**For a copy every night, encrypted and on another machine, see [its own guide](nightly-copy.md).** What follows is one copy made by hand, for example before an update.
+
 Schedule a short outage. If outgoing events are enabled, pause the reader and save its cursor with the backup. Use a fresh path on a local encrypted Linux volume outside the installation. The filesystem must allow anonymous temporary files (`O_TMPFILE`) and hard links, as ext4 does. Keep a protected copy on another machine.
 
 ```sh
@@ -339,6 +336,8 @@ sudo deploy/server/oiksys backup /root/workshop-01.tar.gz
 This stops the services, checks the release against its Git archive, checks the required installation files and PostgreSQL page checksums, writes a cold archive and reads it back before publishing it. It then restarts the services. A power cut during writing leaves no partial archive to move or clean up. Run `start` if maintenance was interrupted. It includes both databases, sessions, the connections of agents, the exact source release, branding, certificates and secrets. **The archive is private and unencrypted.** Never email it, upload it to a ticket or put it in Git.
 
 The versioned inventory records every archived path, owner, mode and file digest. Restore checks it again, including SHA-256 contents, the gzip checksum and PostgreSQL page checksums, before starting services. Keep a separate trusted record of `sudo sha256sum /root/workshop-01.tar.gz` and compare it on the recovery host before restoring. The inventory detects accidental loss and damage. An operator who can rewrite the archive can also replace its inventory. Rehearse a restore on an isolated host and verify records in both databases. A file check cannot prove the application's data was correct before the backup.
+
+`restore -` takes the archive from a pipe instead of a file, without leaving it on the disk. The [nightly copy](nightly-copy.md#when-the-server-burns) comes back this way.
 
 Only the complete cold archive is supported. It keeps the PostgreSQL cluster identifier and transaction numbers used by the [outgoing event cursor](contracts/oiksys-bff-event-outbox-v1.md#recovery). If the reader advanced after the backup, reconcile it with the restored registry before resuming. Once the restored counter passes the reader's transaction ID, a newer cursor can silently skip events.
 
@@ -385,6 +384,8 @@ Rollback retains data and additive database migrations. `update` and `rollback` 
 
 **Update that brings Authentik 2026.8.7 and PostgreSQL 18.7.** The installer of an earlier release refuses these images, so run `update` and `rollback` from the checkout of the new one. Going back loses nothing written since the update: both versions of Authentik have the same migrations and PostgreSQL reads the same files. Authentik then logs «Unsupported downgrade detected» once, and starts. Going back also brings back the published faults, so use it only until the cause is corrected. No index needs rebuilding.
 
+**The list «Clientes» is the limit of every application** from the release that brings database migration 40. The first start writes in each list the clients that each role and person already reached, so nobody loses or gains one in an application, nor what is known of one. The log of **Administración** shows those changes as «La actualización del portal». **A rollback to a release before it gives back what was only taken from the list,** because that release does not look at it. Before you roll back, take those clients from each application too, and shorten any list of more than 500 clients: that release cannot read it, and closes «Clientes» to whoever has it. **The lists are not written again when you update a second time.** What is given in an application meanwhile, also after an update that fails and returns by itself, needs its client in the list: the command says so when it goes back, and afterwards **Permisos** says above which roles and people have a client in an application that is not in their list. Whoever was given **Todos los clientes** in an application has then those of their list, and **Permisos** names them only if that list is empty.
+
 **The door for agents** stays as it was, and an update disconnects nobody. The images of the connector are kept like those of the portal. An update does not open the door, and a company installed before it existed goes on with it closed until you run [`open-agents`](#the-door-for-agents). A rollback to a release without the door closes it and says so. When you return to one that has it, the door opens again at its name and everybody connects their agents again.
 
 If a migration differs from the recorded database history, setup names the changed SQL file and stops. Restore the original file in the release and put the intended change in a new migration. Leave the database fingerprints intact.
@@ -407,7 +408,7 @@ From then on a key publishes only while the person who made it may publish, and 
    ```
 
 2. **After.** Each of them signs in and presses «Conectar con Plane». Then publish once with each key: the same one has to work.
-3. **If somebody cannot,** an owner, or somebody else who may publish, opens that web, «Gestionar clave de publicación», and generates another. The earlier one stops, so put the new one where the publication runs.
+3. **If somebody cannot,** an owner, or somebody else who may publish, opens that web, «Clave de publicación», and generates another. The earlier one stops, so put the new one where the publication runs.
 
 The answer to a refused upload says which of these it is: `token_waits_for_plane` is step 2 and `token_without_permission` is step 3, with a sentence in Spanish.
 

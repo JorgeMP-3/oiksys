@@ -137,6 +137,8 @@ export async function applications({ admin, employee, guest, origin, newPage, cl
   const role = { kind: "rol", role: "admin", app: "cuts", action: "leer", clients: [first] };
   const person = { kind: "persona", user_id: user, app: "cuts", action: "leer", clients: [second] };
   await grant(role, { ...role, action: "editar" }, person);
+  assert.equal((await request(employee, list)).status, 403, "an application reaches no client without the list «Clientes»");
+  await grant({ ...role, app: "clientes" }, { ...person, app: "clientes" });
   const write = { method: "POST", write: true, body: {} };
   assert.equal((await request(admin, list, { method: "POST" })).status, 403);
   assert.equal((await request(employee, list, write)).status, 403);

@@ -145,7 +145,7 @@ for (const { name, launch, context } of browsers()) {
       assert.deepEqual([await asks("lista"), await asks("inicio"), await asks("cliente?client=cl_1")], [403, 403, 403]);
 
       await enter("dueno", "/next/");
-      await put([all("leer"), { ...all("leer"), role: "admin" }]);
+      await put([all("leer"), { ...all("leer"), role: "admin" }, all("leer", "clientes"), { ...all("leer", "clientes"), role: "admin" }]);
       await page.goto(origin + "/citas/");
       await waits.waitFor();
       assert.match(await said(waits), /^Primero hace falta un cliente .* no hay ninguno en activo\. Regístralo en Clientes y vuelve a Citas\. Ir a Clientes$/);

@@ -1,5 +1,6 @@
 // Spanish interface text for agent permissions and their audit entries.
 import { agree, clientText, phrase } from "./words.js?v=asset-cache-1411";
+const few = names => names.slice(0, 2).join(names.length > 2 ? ", " : " y ") + (names.length > 2 ? ` y ${names.length - 2} más` : "");
 export default {
   classification: {
     owner: "Equipo · Propietario",
@@ -16,6 +17,7 @@ export default {
     clientInvalid: "Escribe un nombre de hasta 200 caracteres sin dirección de correo.",
     clientFailed: "No se pudo confirmar el alta. Revisa el registro antes de volver a intentarlo.",
     registryHelp: clientText(agree("Quien tiene acceso a todos los clientes verá también los nuevos. Guarda los cambios de permisos antes de añadir uno.", "Quien tiene acceso a todos los clientes verá también las nuevas. Guarda los cambios de permisos antes de añadir una.")),
+    directoryPermission: clientText("El límite de las demás aplicaciones: ninguna da un cliente que no esté aquí. Los agentes de la empresa van aparte."),
     help: "Solo quien está en el equipo puede tener un rol. Las personas sin clasificar entran como invitadas.",
     clients: "Aquí decides si las personas invitadas pueden entrar.",
     fixed: "En Ajustes puedes elegir qué roles administran el portal.",
@@ -23,7 +25,32 @@ export default {
       ? `¿Dar de baja a ${name}? Se cerrarán sus sesiones.`
       : `¿Reactivar a ${name}? Podrá volver a entrar con su cuenta.`,
   },
-  directoryPermission: clientText("Permite ver el nombre y la referencia del cliente. El acceso a sus aplicaciones y proyectos se decide por separado."),
+  directoryPermission: clientText("El límite de las demás aplicaciones: ninguna da un cliente que no esté aquí. Sus proyectos de Plane, las webs y los agentes de la empresa van aparte."),
+  // The list «Clientes» as the limit. `label` is the name of that row, and `names` the clients that it does not have.
+  limit: {
+    later: clientText(agree("Los clientes que se creen después y los archivados que se recuperen no entran solos: hay que marcarlos.", "Los clientes que se creen después y las archivadas que se recuperen no entran solas: hay que marcarlas.")),
+    empty: label => phrase`No da ningún cliente: la lista «${label}» está vacía.`,
+    all: (label, count) => count === 1 ? phrase`Solo el cliente de «${label}».` : phrase`Solo los ${count} clientes de «${label}».`,
+    outside: (label, names) => {
+      const shown = names.slice(0, 3).join(", ") + (names.length > 3 ? ` y ${names.length - 3} más` : "");
+      return names.length === 1 ? `Aquí no vale para ${shown}: no está en «${label}».` : `Aquí no vale para ${shown}: no están en «${label}».`;
+    },
+    // Above the permissions: how many roles and people have a client in an application that is not in their list.
+    given: (label, roles, people) => {
+      const many = roles + people > 1, who = [roles && (roles === 1 ? "1 rol" : `${roles} roles`), people && (people === 1 ? "1 persona" : `${people} personas`)].filter(Boolean).join(" y ");
+      return `${who} ${many ? "tienen" : "tiene"} ` + phrase`en una aplicación algún cliente que no está en su lista «${label}», y ahí ` + (many ? agree("no lo ven. Si se les quitó a propósito, está bien así. Si deben verlo, márcalo en su lista.", "no la ven. Si se les quitó a propósito, está bien así. Si deben verla, márcala en su lista.")
+        : agree("no lo ve. Si se le quitó a propósito, está bien así. Si debe verlo, márcalo en su lista.", "no la ve. Si se le quitó a propósito, está bien así. Si debe verla, márcala en su lista."));
+    },
+    role: label => `Rol ${label}`,
+    where: (clients, apps) => `${few(clients)}, en ${few(apps)}`,
+    // In the list of a role that is about to change: the people of that role to whom the change does not reach.
+    own: people => people === 1 ? "Este cambio no llega a 1 persona con este rol: tiene su propia lista y se queda como está. Si también es para ella, cambia la suya."
+      : `Este cambio no llega a ${people} personas con este rol: tienen su propia lista y se quedan como están. Si también es para ellas, cambia la de cada una.`,
+    ownUnknown: "Ahora no se puede saber qué personas con este rol tienen su propia lista. A ellas no les llega este cambio.",
+    see: count => `Ver quiénes son (${count})`,
+    tooMany: (max, all) => phrase`No se ha guardado: en una lista caben hasta ${max} clientes. Elige «${all}» o acorta la lista.`,
+    tooBig: "No se ha guardado: son demasiados cambios de una vez. Hazlos por partes.",
+  },
   connectorPermission: "Lo que puede hacer el agente de cada persona, además de lo que dé cada aplicación. Sin esto, su agente no hace nada.",
   agentPermissions: {
     mode: 'Por agente', agent: 'Agente', paused: ' · pausado', none: 'No hay agentes.',
@@ -61,6 +88,8 @@ export default {
   // The log. An order run on the server names nobody: the person who runs it is not in the directory.
   audit: {
     host: "Quien administra el servidor",
+    // The lists that the update wrote so that nobody lost anything (docs/contracts/oiksys-permisos-v1.md).
+    update: "La actualización del portal",
     identity: {
       recovery_requested: "pidió recuperar la cuenta de", recovery_sent: "envió un enlace de recuperación a",
       enrollment_factor_optional_by_role: "invitó sin exigir segundo factor, por su rol, a",

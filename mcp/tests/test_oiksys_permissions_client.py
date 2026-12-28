@@ -39,6 +39,37 @@ def test_wildcard_snapshots_keep_supported_grants_and_ignore_other_applications(
     asyncio.run(scenario())
 
 
+def test_a_person_with_the_longest_list_is_read_and_one_beyond_the_limit_is_denied_and_logged(caplog):
+    async def scenario():
+        ids = ['cl_' + format(n, '026d') for n in range(10_001)]
+        given = {}
+
+        def respond(_request):
+            return httpx.Response(200, headers={'etag': '"current"'}, json={'schema_version': 'oiksys.permisos.v1',
+                'user_id': PERSON, 'member_type': 'team', 'role': 'paid', 'permisos': given})
+
+        async with httpx.AsyncClient(base_url='http://proxy:8081', transport=httpx.MockTransport(respond)) as http:
+            permissions = PermissionClient(http)
+            # What the portal answers for a list of 1,000: the same one in every application and action that has «all».
+            given.update({app: {action: ids[:1000] for action in ('leer', 'editar', 'borrar')} for app in ('plane', 'anuncios', 'crm', 'tableros')})
+            given.update({'clientes': {'leer': ids[:1000]}, 'context': {'leer': ids[:1000]}, 'mcp': {'leer': '*'}})
+            photo = await permissions.snapshot(PERSON)
+            assert photo.scopes['crm']['borrar'] == photo.scopes['clientes']['leer'] == frozenset(ids[:1000])
+            assert 'context' not in photo.scopes
+            assert not caplog.records
+            # Beyond what is taken here, everything is denied, and the log says why without saying who.
+            given['crm']['leer'] = ids
+            assert await permissions.snapshot(PERSON) is None
+            given['crm']['leer'] = ids[:1000]
+            given['context'] = {'leer': [client for client in ids for _ in range(20)]}
+            assert await permissions.snapshot(PERSON) is None
+            assert [record.levelname for record in caplog.records] == ['WARNING', 'WARNING']
+            assert '10001 clients in crm' in caplog.text and 'bytes' in caplog.text
+            assert PERSON not in caplog.text and ids[5] not in caplog.text
+
+    asyncio.run(scenario())
+
+
 def test_resolution_cache_revalidation_and_closed_failure():
     async def scenario():
         now = [0.0]
