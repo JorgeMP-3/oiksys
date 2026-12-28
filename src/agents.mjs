@@ -3,7 +3,7 @@
 import { UUID } from "./roles.mjs";
 
 const SCHEMA = "oiksys.agent-connections.v1", LEVELS = ["none", "read", "write"];
-const AREAS = ["plane", "anuncios", "crm", "tableros", "mcp"], ENDINGS = ["person", "administrator", "access", "program", "expired"];
+const AREAS = ["plane", "anuncios", "crm", "tableros", "context", "mcp"], ENDINGS = ["person", "administrator", "access", "program", "expired"];
 const fail = (status, code) => { throw Object.assign(new Error(code), { status, code }); };
 const unavailable = () => fail(503, "agents_unavailable");
 const text = value => typeof value === "string" && value.length <= 300;

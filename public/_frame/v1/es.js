@@ -853,6 +853,7 @@ export default catalogue({
       may: "Puede",
       // With no application among what the person allowed, and each application by its name otherwise.
       alone: { read: "Solo ver, y nunca más que tú. No puede cambiar ni borrar nada.", write: "Ver y cambiar, y nunca más que tú. No puede borrar nada.", delete: "Ver, cambiar y borrar, y nunca más que tú." },
+      known: "Lo que sabemos",
       levels: { read: "ver", write: "ver y cambiar", delete: "ver, cambiar y borrar" },
       asYou: "Nunca más que tú.",
       onlyReads: "No puede cambiar ni borrar nada.",

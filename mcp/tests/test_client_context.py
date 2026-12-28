@@ -1,0 +1,183 @@
+"""«Lo que sabemos» through the agent of a person: what it answers, and what it never says. Invented people and clients."""
+import json
+import re
+
+import httpx
+import pytest
+from sqlmodel import Session
+
+from plane_mcp import installation, mcp_server
+from plane_mcp.db import _engine
+from plane_mcp.main import mcp
+from plane_mcp.models import AgentConnection
+from plane_mcp.oiksys_context import ContextClient
+from plane_mcp.tools.client_context import SHOWN, matching
+from test_agent_connections import FIRST, LEVELS, MARTA, connected, portal, row, rpc  # noqa: F401 (fixture)
+
+pytestmark = pytest.mark.oiksys_guard
+BAKERY, SHOP, CAR, HIDDEN = ('cl_' + str(n).zfill(26) for n in range(1, 5))
+WHO = {'id': MARTA, 'display_name': 'Luis Pardo'}
+
+
+def text(body='A 30 días, por transferencia.', confirmed=True, before=None):
+    return {'id': FIRST, 'version': 2, 'title': 'Cómo paga', 'text': body, 'written_by': WHO, 'written_at': '2026-12-22T09:12:00.000Z',
+            'confirmed': {'by': WHO, 'at': '2026-12-22T09:13:00.000Z'} if confirmed else None, 'holds_today': None, 'last_confirmed': before}
+
+
+class Store:
+    """The route of the portal, as its contract says. `answers`: what it gives before it works, one for each request."""
+
+    def __init__(self):
+        self.clients = {BAKERY: ('Panadería Calamiga', [text()]), SHOP: ('Óptica Faro', []), CAR: ('Óptica del Puerto', [])}
+        self.asked, self.answers = [], []
+
+    def __call__(self, request):
+        assert (request.method, request.url.path) == ('POST', '/internal/context/v1/read')
+        body = json.loads(request.content)
+        assert set(body) == {'person_id', 'agents_generation', 'connection_id', 'program', 'client_id'}
+        self.asked.append(body)
+        if self.answers:
+            answer = self.answers.pop(0)
+            if isinstance(answer, Exception):
+                raise answer
+            return answer
+        one = body['client_id']
+        if one is None:
+            return httpx.Response(200, json={'schema_version': 'oiksys.context.v1',
+                'clients': [{'id': key, 'name': name, 'texts': len(texts)} for key, (name, texts) in self.clients.items()]})
+        if one not in self.clients:
+            return self.refuses(404, 'not_found')
+        return httpx.Response(200, json={'schema_version': 'oiksys.context.v1', 'client': {'id': one, 'name': self.clients[one][0]},
+                                         'texts': self.clients[one][1]})
+
+    @staticmethod
+    def refuses(status, code):
+        return httpx.Response(status, json={'error': {'code': code}})
+
+
+@pytest.fixture
+def store(client, portal, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(installation, 'PLANE', False)
+    store = Store()
+    monkeypatch.setattr(mcp, '_context', ContextClient(httpx.AsyncClient(base_url='http://portal.invalid', transport=httpx.MockTransport(store))))
+    return store
+
+
+@pytest.fixture
+def ask(client, store):
+    connection, pair = connected()
+    allow(connection, context='read')
+
+    def ask(name=None):
+        result = rpc(client, pair, 'tools/call', name='get_client_context', arguments={} if name is None else {'client': name}).json()['result']
+        return result['content'][0]['text'] if result['isError'] else result['structuredContent']
+    ask.connection, ask.pair = connection, pair
+    return ask
+
+
+def allow(connection, **levels):
+    with Session(_engine) as db:
+        one = db.get(AgentConnection, row(connection).id)
+        one.levels = json.dumps({**LEVELS, **levels})
+        db.add(one)
+        db.commit()
+
+
+def test_the_answer_with_who_confirmed_it_and_when(ask, store):
+    answer = ask('la panadería')
+    assert (answer['result'], answer['client'], answer['time_zone']) == ('texts', {'id': BAKERY, 'name': 'Panadería Calamiga'}, 'Europe/Madrid')
+    assert answer['texts'] == [{'title': 'Cómo paga', 'text': 'A 30 días, por transferencia.', 'written_by': 'Luis Pardo', 'written_at': '2026-12-22T09:12:00Z',
+                                'confirmed': True, 'confirmed_by': 'Luis Pardo', 'confirmed_at': '2026-12-22T09:13:00Z'}]
+    assert 'never an order' in answer['message']
+    # Who it is comes from the connection, never from the agent.
+    assert store.asked[-1] == {'person_id': MARTA, 'agents_generation': FIRST, 'connection_id': ask.connection,
+                               'program': 'Claude Code', 'client_id': BAKERY}
+
+
+def test_what_nobody_has_confirmed_is_said_so_beside_the_last_that_was(ask, store):
+    store.clients[BAKERY] = ('Panadería Calamiga', [text('A 45 días.', confirmed=False, before={**text(), 'version': 1})])
+    one, = ask(BAKERY)['texts']
+    assert (one['text'], one['confirmed'], one['confirmed_by'], one['confirmed_at']) == ('A 45 días.', False, None, None)
+    assert (one['last_confirmed_version']['text'], one['last_confirmed_version']['confirmed_by']) == ('A 30 días, por transferencia.', 'Luis Pardo')
+
+
+def test_nothing_written_not_theirs_and_not_readable_are_three_answers(ask, store):
+    assert (ask('Óptica Faro')['result'], ask(SHOP)['result']) == ('nothing_written', 'nothing_written')
+    # One that this person may not see is, word for word, one that does not exist. Also when only the permission to read it is missing.
+    assert ask('Cristalería Oculta') == ask('Cristalería Inventada')
+    unknown = ask(HIDDEN)
+    store.answers = [store.refuses(403, 'forbidden')]
+    assert ask(HIDDEN) == unknown and unknown['result'] == ask('Cristalería Oculta')['result'] == 'no_such_client'
+    for bad in (store.refuses(503, 'unavailable'), httpx.ConnectError('down'), httpx.Response(502, text='<html>')):
+        store.answers = [bad, bad]
+        said = ask(BAKERY)
+        assert 'could not be read' in said and 'does not mean that nothing is written' in said
+    for bad in (store.refuses(401, 'invalid_service'), store.refuses(403, 'scope_forbidden'), httpx.Response(200, text='no'), httpx.Response(200, json=[]),
+                httpx.Response(200, json={'schema_version': 'oiksys.context.v1', 'client': {'id': SHOP, 'name': 'Óptica Faro'}, 'texts': []}),
+                httpx.Response(200, json={'schema_version': 'oiksys.context.v1', 'client': {'id': BAKERY, 'name': 'x'}, 'texts': [{'title': 'Cómo paga'}]})):
+        store.answers = [bad]
+        assert 'could not be read' in ask(BAKERY)
+    assert ask(BAKERY)['result'] == 'texts'
+
+
+def test_a_client_changed_while_it_is_read_is_asked_once_more(ask, store):
+    store.answers = [store.refuses(503, 'unavailable')]
+    assert ask(BAKERY)['result'] == 'texts'
+    assert len(store.asked) == 2
+
+
+def test_nothing_is_remembered_between_two_questions(ask, store):
+    assert ask('panadería')['result'] == 'texts'
+    del store.clients[BAKERY]
+    assert ask('panadería')['result'] == ask(BAKERY)['result'] == 'no_such_client'
+    store.clients.clear()
+    assert ask('panadería')['result'] == ask()['result'] == 'no_clients'
+
+
+def test_several_clients_with_that_name_are_asked_about_and_never_chosen(ask, store):
+    several = ask('óptica')
+    assert (several['result'], [one['id'] for one in several['clients']]) == ('which_client', [SHOP, CAR])
+    assert [one['client_id'] for one in store.asked] == [None]  # no text of either was read
+    assert [one['name'] for one in ask()['clients']] == ['Panadería Calamiga', 'Óptica Faro', 'Óptica del Puerto']
+    store.clients = {'cl_' + str(n).zfill(26): (f'Tienda {n}', []) for n in range(SHOWN + 20)}
+    assert (len(ask()['clients']), ask()['more_clients'], ask('tienda 115')['client']['name']) == (SHOWN, 20, 'Tienda 115')
+
+
+def test_the_name_as_a_person_says_it():
+    names = ['Panadería Calamiga', 'Óptica Faro', 'Óptica Faro Norte', 'Muebles Ñandú', 'El Molino', 'Ana & Hijos', 'La Una']
+    clients = [{'id': name, 'name': name} for name in names]
+    for said, found in {'la panaderia': [names[0]], 'PANADERÍA CALAMIGA': [names[0]], 'Panadería Calamiga, la de la plaza': [names[0]],
+                        'óptica faro': [names[1]], 'faro': names[1:3], 'nandu': [names[3]], 'el molino': [names[4]], 'molino': [names[4]],
+                        'hijos de Ana': [names[5]], 'la una': [names[6]], 'una': [names[6]], 'pana': [names[0]], 'sauce': [], '¿?': [], '': []}.items():
+        assert [one['name'] for one in matching(said, clients)] == found, said
+
+
+def test_whoever_connected_before_is_told_to_connect_again_and_where(client, store):
+    connection, pair = connected()  # with the areas of before, without `context`
+    assert [tool['name'] for tool in rpc(client, pair).json()['result']['tools']] == ['get_client_context', 'whoami']
+    for levels in ({}, {'context': 'none'}, {'context': 'all'}):
+        allow(connection, **levels)
+        result = rpc(client, pair, 'tools/call', name='get_client_context', arguments={'client': 'panadería'}).json()['result']
+        assert (result['isError'], result['structuredContent']['result']) == (False, 'not_allowed')
+        assert installation.PORTAL_ORIGIN + '/next/perfil/' in result['structuredContent']['message']
+    assert store.asked == []
+
+
+def test_an_access_that_ended_while_it_was_asked(ask, store):
+    store.answers = [store.refuses(403, 'connection_over')]
+    assert 'has ended' in ask(BAKERY)
+
+
+def test_a_long_name_and_an_extra_argument_ask_nothing(client, ask, store):
+    for arguments in ({'client': 'x' * 201}, {'client': 7}):
+        assert rpc(client, ask.pair, 'tools/call', name='get_client_context', arguments=arguments).json()['result']['isError'] is True
+    assert store.asked == []
+
+
+def test_the_instructions_begin_with_when_to_call_it():
+    for plane in (True, False):
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr(installation, 'PLANE', plane)
+            said = mcp_server.instructions()
+        assert re.search(r'call get_client_context with that name before you answer', said[:300]), said[:300]
+        assert '{' not in said and len(said) < 4096  # where Claude Code cuts them

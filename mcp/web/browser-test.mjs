@@ -20,7 +20,7 @@ test('connection form preserves permission levels and sends CSRF protection', { 
       assert.deepEqual(JSON.parse(Buffer.concat(chunks)), { assertion: 'sintetica' });
       if (asking.refused) return res.writeHead(asking.refused).end('{}');
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      return res.end(JSON.stringify({ marca: 'Marca sintética', client_name: 'Asistente sintético', areas: ['plane', 'anuncios', 'crm', 'tableros', 'mcp'], ...asking, csrf: 'csrf-sintetico' }));
+      return res.end(JSON.stringify({ marca: 'Marca sintética', client_name: 'Asistente sintético', areas: ['plane', 'anuncios', 'crm', 'tableros', 'context', 'mcp'], ...asking, csrf: 'csrf-sintetico' }));
     }
     if (req.method === 'POST' && req.url === '/oauth/connect/consent') {
       const chunks = []; for await (const chunk of req) chunks.push(chunk);
@@ -83,7 +83,7 @@ test('connection form preserves permission levels and sends CSRF protection', { 
   assert.equal(origin, `http://127.0.0.1:${server.address().port}`, 'the connector refuses a form without its exact origin');
 
   // A company without applications: nothing to choose and nothing named that it does not have.
-  asking = { person: 'Persona Sintética', client_name: 'Claude Code', client_host: 'localhost', verified: false, redirect_host: 'localhost', areas: ['mcp'] };
+  asking = { person: 'Persona Sintética', client_name: 'Claude Code', client_host: 'localhost', verified: false, redirect_host: 'localhost', areas: ['context', 'mcp'] };
   text = await open();
   assert.match(text, /El agente entrará con la cuenta de Persona Sintética\. Si no es la tuya, cancela y sal del portal antes de conectar\./);
   assert.match(text, /Podrá leer lo mismo que puedes ver tú\. No podrá cambiar ni borrar nada\./);

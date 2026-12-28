@@ -8,6 +8,7 @@ export default {
   goesTo: 'El acceso será para',
   thisDevice: 'El acceso será para un programa de este dispositivo.',
   ceiling: 'Los permisos de tu panel siguen aplicándose a cada acción.',
+  known: 'Lo que sabemos de cada cliente',
   onlyReads: 'Podrá leer lo mismo que puedes ver tú. No podrá cambiar ni borrar nada.',
   notAllowed: 'Tu cuenta no tiene permiso para conectar un agente. Pídeselo a quien administra el portal.',
   verified: 'Comprobado: el programa es de',
