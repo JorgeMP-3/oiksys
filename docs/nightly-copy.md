@@ -59,7 +59,7 @@ It ends with «Cada noche a las…» only after it has written, read and deleted
 sudo deploy/server/oiksys nightly now
 ```
 
-It ends with «Última copia buena» and the name of the file. **It is not finished until the owner has opened it.** On the owner's computer, fetch it with the main account. In a Storage Box, write the folder of the sub-account before `oiksys`. Then take the key out of the password manager, not from another place, and paste it when asked:
+It ends with «Última copia buena» and the name of the file. **It is not finished until the owner has opened it.** On the owner's computer, fetch it with the main account. In a Storage Box, write the folder of the sub-account before `oiksys`. Then take the key out of the password manager, not from another place, and paste it when asked. **Paste one line at a time:** pasted whole, in some terminals the key ends up in the history.
 
 ```sh
 sftp -P 23 LOGIN@MACHINE:oiksys/NAME .
@@ -70,6 +70,8 @@ unset KEY
 
 Do the same with the key typed from the paper. A letter copied wrong is only found this way. Repeat it twice a year and whenever the key changes.
 
+**If you change the key, keep the old one too,** in the password manager and on paper, while any copy made with it remains there. The new one does not open them.
+
 ## What happens every night
 
 1. It looks for the other machine. **If it does not answer, the portal does not even close.**
@@ -77,7 +79,7 @@ Do the same with the key typed from the paper. A letter copied wrong is only fou
 3. It closes the portal, checks the database, writes the file, reads it back and opens the portal again.
 4. It encrypts and sends. If the network fails it tries again for half an hour, with the portal open.
 5. It brings back what arrived and compares it with what was sent. Only then does it have a name there and count as a copy.
-6. It deletes the ones of this server beyond the last fourteen, counting also those made with `nightly now`. **If the one of tonight fails, it deletes nothing.** It never touches another file, nor the copies of another server.
+6. It deletes the ones of this server beyond the last fourteen, counting also those made with `nightly now`. **If the one of tonight fails, it deletes nothing.** It never touches another file, nor the copies of another server. **If the clock of this server was wrong some night, it deletes nothing** until the dates in the names agree again with the order in which they arrived. `status` says so and what to do, because meanwhile the other machine fills up.
 
 `sudo deploy/server/oiksys status` says when the last good copy was made and, if the last night failed, why. The details are in `sudo journalctl -u oiksys-nightly`. **With [the notice](fall-notice.md) on, the owner gets a mail** when the last good copy is more than 26 hours old. Without it nobody is told: look at `status` once a week.
 
@@ -96,14 +98,14 @@ A portal that somebody has stopped stays stopped, and that night counts as faile
 ## When the server burns
 
 1. **An empty server** with [the same programs](install.md#install). Point the names of the company at it when it works.
-2. **The name of the copy says the version.** In `oiksys-20270114T041502Z-0123456789ab-c0ffee.tar.gz.age` it is `0123456789ab`. On the new server, as root:
+2. **The owner sends the program, from their computer.** The name of the copy says the version: in `oiksys-20270114T041502Z-0123456789ab-c0ffee.tar.gz.age` it is `0123456789ab`. The repository is private and that computer already gets into it, so the new server needs no login of GitHub. If the code is not there yet, begin with the first line. This is enough to restore. The next `update` needs the code with its history, as in [the installation](install.md#install).
 
    ```sh
    git clone https://github.com/JorgeMP-3/oiksys.git
-   cd oiksys && git switch --detach 0123456789ab
+   git -C oiksys archive 0123456789ab | ssh root@NEW-SERVER 'mkdir -p oiksys && tar -xf - -C oiksys'
    ```
 
-3. **The owner, from their computer,** fetches the copy as in step 4 and sends it already open through SSH. The key does not leave the computer, and the open copy is not written in any file of either machine.
+3. **The owner sends the copy,** also from there. Fetch it as in step 4. It is opened on that computer and enters the new server through SSH, so the key does not leave the computer. One line at a time here too.
 
    ```sh
    printf 'Key: '; read -rs KEY; echo
@@ -111,12 +113,14 @@ A portal that somebody has stopped stays stopped, and that night counts as faile
    unset KEY
    ```
 
+   If it is cut halfway, repeat the last lines. **What was cut leaves the whole company open in a folder that only root can read,** `/var/lib/.oiksys-restore-…`, and nothing else removes it. When the restore has finished, on the new server: `rm -rf /var/lib/.oiksys-restore-*`.
+
 4. **Sign in.** Then read [what a restore brings back](install.md#back-up-and-restore): agents have to be connected again, and whoever was removed after the copy has to be removed again.
 5. **Turn on the copies of the new server,** with step 3. A restored company sends none until then, so that a rehearsal never mixes its copies with the real ones. The new server never deletes the ones of the old one. When there are fourteen new ones, the owner deletes those by hand.
 
 ## For whoever builds on it
 
-Everything is in `/var/lib/oiksys-nightly/`, outside the installation, so that no copy carries the way into the place of the copies. `last.json` is what `status` reads:
+Everything is in `/var/lib/oiksys-nightly/`, outside the installation, so that no copy carries the way into the place of the copies. `last.json` is what `status` reads. **A notice goes by the age of `good.taken`, not by `failed`.** With the disk full, or if the program does not start, the file stays as the last good night left it, with `failed` in `null`. A `good.taken` in the future is not good news either: the clock was wrong, and nobody knows of when that copy is.
 
 | Field | What it says |
 |---|---|
@@ -124,7 +128,7 @@ Everything is in `/var/lib/oiksys-nightly/`, outside the installation, so that n
 | `good.arrived`, `good.name`, `good.bytes` | When it had arrived whole, its name and its size |
 | `began`, `ended` | The last run. Without `ended`, it is still going or was cut |
 | `failed` | Why the last run left no copy, in Spanish, or `null` |
-| `pruning` | Why the ones left over could not be deleted, or `null` |
+| `pruning` | Why the ones left over were not deleted, or `null` |
 
 Three units of systemd: `oiksys-nightly.timer`, `oiksys-nightly.service` and `oiksys-reopen.service`. They run the program of the installed release. After a `rollback` to a release without it, no copy leaves until you update again, and the command says so.
 
