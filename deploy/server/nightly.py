@@ -132,9 +132,9 @@ def sftp(place, *orders):
 
 
 def there(place):
-    """The names in the folder of the copies, which is made if it is missing."""
-    lines = sftp(place, "-mkdir " + place["folder"], f"ls -1 {place['folder']}")
-    return {line.strip().rsplit("/", 1)[-1] for line in lines if not line.startswith("sftp>")}
+    """The names in the folder of the copies, in the order in which they arrived. It is made if it is missing."""
+    lines = sftp(place, "-mkdir " + place["folder"], f"ls -1tr {place['folder']}")
+    return [line.strip().rsplit("/", 1)[-1] for line in lines if not line.startswith("sftp>")]
 
 
 def patiently(action, pauses):
@@ -168,9 +168,16 @@ def deliver(place, file, name):
 
 
 def surplus(names, identifier, new):
-    """What this server left there and is no longer kept. Never the one that has just arrived, whatever its date says."""
-    own = re.compile(rf"oiksys-\d{{8}}T\d{{6}}Z-[0-9a-f]{{12}}-{identifier}\.tar\.gz\.age")
-    return sorted(name for name in names if own.fullmatch(name) and name != new)[:-(KEEP - 1)]
+    """What this server left there and is no longer kept, from its names in the order in which they arrived.
+
+    The dates in the names come from the clock of this server, and the order from the other machine. When they do not
+    agree, the clock was wrong some night, and nobody knows here which copies are the last ones: none is deleted.
+    """
+    ours = re.compile(rf"oiksys-\d{{8}}T\d{{6}}Z-[0-9a-f]{{12}}-{identifier}\.tar\.gz\.age")
+    own = [name for name in names if ours.fullmatch(name)]
+    if len(own) > KEEP and (own != sorted(own) or own[-1] != new):
+        raise Failure("dates", count=len(own))
+    return own[:-KEEP]
 
 
 # One night
@@ -318,7 +325,10 @@ def recognise(place, expected):
     if expected not in keys:
         listed = "\n".join(f"  {name} ({line.split()[1]})" for name, line in keys.items())
         sys.exit(TEXT["fingerprint"].format(host=place["host"], keys=listed))
-    store(path("known_hosts"), (keys[expected] + "\n").encode())
+    # Beside the others: until the new place has been tried, the copies still go to the one of before.
+    others = path("known_hosts").read_text().splitlines() if path("known_hosts").exists() else []
+    lines = [line for line in others if line.split()[0] != keys[expected].split()[0]] + [keys[expected]]
+    store(path("known_hosts"), ("\n".join(lines) + "\n").encode())
 
 
 def skipped(at, zone):
@@ -497,8 +507,9 @@ def tell(state):
     good = night.get("good")
     if good:
         age = now() - datetime.fromisoformat(good["taken"])
-        print(TEXT["late" if age > LATE else "good"].format(when=when(good["taken"]), hours=int(age.total_seconds() // 3600),
-                                                           name=good["name"], megabytes=round(good["bytes"] / 1024 ** 2, 1)))
+        kind = "ahead" if age < timedelta(minutes=-5) else "late" if age > LATE else "good"
+        print(TEXT[kind].format(when=when(good["taken"]), hours=max(0, int(age.total_seconds() // 3600)),
+                                name=good["name"], megabytes=round(good["bytes"] / 1024 ** 2, 1)))
     else:
         print(TEXT["none"])
     if night.get("pruning"):

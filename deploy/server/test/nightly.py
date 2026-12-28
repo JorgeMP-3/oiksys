@@ -100,18 +100,22 @@ class Night(unittest.TestCase):
         self.start("host")
 
     def start(self, key):
-        config = self.work / "sshd_config"
-        config.write_text(f"Port {self.port}\nListenAddress 127.0.0.1\nHostKey {self.work / key}\nPidFile none\n"
-                          f"AuthorizedKeysFile {self.authorised}\nStrictModes no\nUsePAM no\nPermitRootLogin yes\n"
+        self.sshd = self.machine(key, self.port, self.authorised)
+
+    def machine(self, key, port, authorised):
+        """Another machine, which only gives SFTP and opens in the folder of the copies."""
+        config = self.work / f"sshd_config-{port}"
+        config.write_text(f"Port {port}\nListenAddress 127.0.0.1\nHostKey {self.work / key}\nPidFile none\n"
+                          f"AuthorizedKeysFile {authorised}\nStrictModes no\nUsePAM no\nPermitRootLogin yes\n"
                           f"PasswordAuthentication no\nPerSourcePenalties no\nSubsystem sftp internal-sftp\n"
                           f"ForceCommand internal-sftp -d {self.there}\n")
         Path("/run/sshd").mkdir(exist_ok=True)
-        self.sshd = subprocess.Popen([shutil.which("sshd") or "/usr/sbin/sshd", "-D", "-f", config], stderr=subprocess.DEVNULL)
-        self.addCleanup(self.stop)
+        sshd = subprocess.Popen([shutil.which("sshd") or "/usr/sbin/sshd", "-D", "-f", config], stderr=subprocess.DEVNULL)
+        self.addCleanup(lambda: (sshd.kill(), sshd.wait()))
         for _ in range(100):
             with socket.socket() as probe:
-                if not probe.connect_ex(("127.0.0.1", self.port)):
-                    return
+                if not probe.connect_ex(("127.0.0.1", port)):
+                    return sshd
             time.sleep(0.05)
         self.fail("The SSH server did not start")
 
@@ -146,11 +150,27 @@ class Night(unittest.TestCase):
     def names(self):
         return sorted(os.listdir(self.there / "oiksys"))
 
+    def arrived(self, name):
+        """The next copy arrived a minute after the one before, by the clock of the other machine."""
+        self.arrivals = getattr(self, "arrivals", 0) + 1
+        moment = time.time() - 9000 + 60 * self.arrivals
+        os.utime(self.there / "oiksys" / name, (moment, moment))
+
+    def night(self, *date):
+        """A whole night on that date, by the clock of this server."""
+        before = set(self.names())
+        with patch.object(nightly, "now", return_value=nightly.datetime(*date, 3, tzinfo=nightly.timezone.utc)):
+            self.assertIn("ha llegado entera", self.order("run"))
+        new, = set(self.names()) - before
+        self.arrived(new)
+        return new
+
     def fill(self, count):
         """As many good copies as that, of earlier nights."""
         names = [f"oiksys-202612{day:02}T023000Z-{'b' * 12}-{self.id}.tar.gz.age" for day in range(1, count + 1)]
         for name in names:
             (self.there / "oiksys" / name).write_text(name)
+            self.arrived(name)
         return names
 
     def status(self):
@@ -218,14 +238,69 @@ class Night(unittest.TestCase):
             self.assertIn("Otra operación del instalador", self.order("run"))
         self.assertEqual(self.events, ["closed", "open"])
 
-    def test_a_clock_that_runs_late_does_not_take_away_the_copy_that_has_just_arrived(self):
+    def test_nights_with_the_clock_behind_delete_nothing_also_once_it_is_right_until_somebody_mends_it(self):
+        self.ready()
+        everything = self.fill(14)
+        wrong = [self.night(2020, 1, day) for day in range(1, 6)]
+        self.assertRegex(self.status(), "(?s)última copia buena.*no se ha borrado ninguna.*ya hay 19. Pon el reloj en hora")
+        everything += wrong + [self.night(2027, 1, day) for day in range(1, 4)]
+        self.assertEqual(self.names(), sorted(everything))
+        self.assertIn("ya hay 22", self.status())
+        # The owner takes away by hand the ones whose date is not true. The rest goes on by itself.
+        for name in wrong:
+            (self.there / "oiksys" / name).unlink()
+        new = self.night(2027, 1, 4)
+        self.assertEqual(self.names(), [*everything[4:14], *everything[19:], new])
+        self.assertNotIn("no se ha borrado ninguna", self.status())
+
+    def test_nights_with_the_clock_ahead_do_not_push_out_the_ones_that_come_after(self):
         self.ready()
         earlier = self.fill(14)
-        with patch.object(nightly, "now", return_value=nightly.datetime(2020, 1, 1, tzinfo=nightly.timezone.utc)):
-            self.order("run")
-        new, = set(self.names()) - set(earlier)
-        self.assertIn("-20200101T", new)
-        self.assertEqual(self.names(), sorted([new, *earlier[1:]]))
+        # Meanwhile the dates go in order, and the oldest are the right ones to delete.
+        ahead = [self.night(2028, 1, day) for day in range(1, 7)]
+        self.assertEqual(self.names(), [*earlier[6:], *ahead])
+        self.assertIn("Atención: la última copia buena dice ser del 06/01/2028 04:00", self.status())
+        self.assertNotRegex(self.status(), "hace -")
+        right = [self.night(2027, 1, day) for day in range(1, 13)]
+        self.assertEqual(self.names(), sorted([*earlier[6:], *ahead, *right]))
+        self.assertIn("ya hay 26", self.status())
+        # Also when that date has come, and those names no longer say anything strange by themselves.
+        after = self.night(2028, 1, 7)
+        self.assertEqual(len(self.names()), 27)
+        for name in ahead:
+            (self.there / "oiksys" / name).unlink()
+        last = self.night(2028, 1, 8)
+        self.assertEqual(self.names(), [*right, after, last])
+
+    def test_a_date_that_does_not_fit_is_seen_also_if_the_other_machine_says_no_order(self):
+        names = [f"oiksys-202701{day:02}T030000Z-{'b' * 12}-abcdef.tar.gz.age" for day in range(1, 17)]
+        self.assertEqual(nightly.surplus(names, "abcdef", names[-1]), names[:2])
+        for new in (names[0], names[7]):
+            with self.assertRaisesRegex(nightly.Failure, "No se borra ninguna"):
+                nightly.surplus(names, "abcdef", new)
+        self.assertEqual(nightly.surplus(names[:14], "abcdef", names[0]), [])
+
+    def test_beginning_to_move_to_another_machine_does_not_stop_the_copies_to_this_one(self):
+        self.ready()
+        with socket.socket() as free:
+            free.bind(("127.0.0.1", 0))
+            port = free.getsockname()[1]
+        known = self.work / "known-there"
+        known.touch()
+        self.machine("stranger", port, known)
+
+        def move():
+            return self.order("set", "root@127.0.0.1", "--port", str(port), "--folder", "second", "--key", self.public, "--at", "05:00",
+                              "--fingerprint", nightly.fingerprint((self.work / "stranger.pub").read_text().split()[1]))
+
+        self.assertIn("no ha dejado entrar", move())
+        self.assertEqual(nightly.read("settings.json")["port"], self.port)
+        self.assertIn("ha llegado entera", self.order("run"))
+        self.assertEqual(len(self.names()), 1)
+        known.write_text((self.work / "nightly/ssh-key.pub").read_text())
+        self.assertIn("Cada noche a las 05:00", move())
+        self.assertIn("ha llegado entera", self.order("run"))
+        self.assertEqual((len(self.names()), len(os.listdir(self.there / "second"))), (1, 1))
 
     def test_without_the_other_machine_the_portal_does_not_close_and_the_last_good_one_is_still_known(self):
         self.ready()
@@ -301,7 +376,8 @@ class Night(unittest.TestCase):
         with patch.object(nightly, "sftp", no_deleting):
             self.assertIn("ha llegado entera", self.order("run"))
         self.assertEqual(len(self.names()), 15)
-        self.assertIn("no se han podido borrar las que sobran", self.status())
+        self.assertIn("no se ha borrado ninguna de las que sobran", self.status())
+        time.sleep(1.1)
         self.order("run")
         self.assertEqual(len(self.names()), 14)
         self.assertNotIn("las que sobran", self.status())
@@ -403,6 +479,7 @@ class Night(unittest.TestCase):
                     self.assertEqual((before or {}).get("good"), nightly.read("last.json").get("good"))
         # The last one was cut when its copy had already arrived.
         self.assertEqual(len(self.names()), 15)
+        time.sleep(1.1)
         self.order("run")
         self.assertEqual(len(self.names()), 14)
 
