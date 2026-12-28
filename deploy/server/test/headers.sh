@@ -12,11 +12,14 @@ docker run --rm --network none \
     -v "$PWD/Caddyfile:/fixture:ro" -v "$PWD/test/portal.caddy:/etc/caddy/portal/lab.caddy:ro" "$image" sh -ec '
     cp /fixture /tmp/Caddyfile
     mkdir -p /etc/caddy/applications
-    echo "import application concert music /api/music/status 1 /api/music/v1/home" > /etc/caddy/applications/concert.caddy
+    printf "%s\n" "import key concert music" "import application concert music /api/music/status 1 /api/music/v1/home" > /etc/caddy/applications/concert.caddy
     echo "
     :8080, :9000 {
         respond /internal/auth/v1/verify 200
         respond /music/ 503
+        respond /music/_key/ 503
+        respond /api/music/_key/me 503
+        respond /_shell/no-disponible/concert/ \"unavailable:{header.Cookie}\"
         header Set-Cookie __Host-nexo=sample
         respond /music/new \"application:{header.Cookie}\"
         respond \"seen:{header.X-Authentik-CSRF}|{header.X-Authentik-Username}|{header.X-Authentik-Groups}|{header.X-Authentik-CSRF-Other}\"
@@ -58,4 +61,22 @@ docker run --rm --network none \
     grep -q " 503 " /tmp/headers
     if grep -qi "set-cookie:" /tmp/headers; then exit 1; fi
     echo "The application received no cookie and set none, with an answer and without one."
+
+    # No application leaves a script installed, wherever it says that it is.
+    for path in "$door/music/a.js" "$door/api/music/a" "$portal/api/music/status" "$portal/api/music/v1/home" "$portal/music/_key/page.js"; do
+        if wget -qS -O/dev/null --header="Service-Worker: script" "$path" 2>/tmp/headers; then echo "$path gives a worker"; exit 1; fi
+        grep -q " 403 " /tmp/headers
+    done
+    echo "No address of an application gives a script to leave installed."
+
+    # The page of the key is of OikSys and outside the frame. When it does not answer, the unavailable page receives the
+    # already translated request. Its response still needs the lab prefix, exactly once. What the page asks keeps its error.
+    wget -qS -O/tmp/body --header="$own" "$portal/music/_key/" 2>/tmp/headers
+    grep -q "unavailable:.*__Host-nexo=own" /tmp/body
+    if grep -q "other" /tmp/body; then exit 1; fi
+    test "$(grep -ic "set-cookie:" /tmp/headers)" = 1
+    grep -qi "set-cookie: __Host-lab-8471-nexo=sample" /tmp/headers
+    ! wget -qS -O/tmp/body --header="$own" "$portal/api/music/_key/me" 2>/tmp/headers
+    grep -q " 503 " /tmp/headers
+    echo "Unavailable page of the key received only the lab session and set only a port-specific cookie."
 '

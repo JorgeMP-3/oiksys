@@ -1,14 +1,17 @@
 // OikSys frame v1 · the page of an installed application: the frame of every page and, in the place of its content, the
 // application, in a frame of the browser with an origin of its own (docs/application-barrier.md). Somebody unknown wrote
 // what is in there. Nothing it says is believed: it can move inside its own addresses, ask for the page of a client, leave
-// a note for itself and say that something is wrong, which is then asked of the portal.
+// a note for itself and say that something is wrong, which is then asked of the portal. One that goes out to a program
+// (oiksys.way-out.v1) can also ask for the page of its key and for an address of that program.
 import { ask } from "./session.js";
 import { drafts, ended, startFrame } from "./work-frame.js";
 import T from "./es-work.js";
 
 const place = document.querySelector("[data-ok-application]");
-const { okApplication: path, okId: id, okDoor: door, okSandbox: sandbox, okTitle: title } = place.dataset;
+const { okApplication: path, okId: id, okDoor: door, okSandbox: sandbox, okTitle: title, okOutside: outside = "" } = place.dataset;
 const LONGEST = 2000, NOTES = 25_000, CLIENT = /^\/next\/clientes\/(?:\?cliente=cl_[0-9a-hjkmnp-tv-z]{26})?$/;
+// The page where a person puts their key is of OikSys and never in the frame. So nothing of an application is seen with that address above it.
+const KEY = `/${path}/_key/`, OF_KEY = /^\/[^/]+\/_key(?:\/|$)/i;
 const here = () => location.pathname + location.search + location.hash;
 // The look goes in the name of the frame, which its first script reads before anything is painted (oiksys-frame.v1, «The bridge»).
 function look() {
@@ -27,7 +30,19 @@ function keep(notes) {
 function own(at) {
   if (typeof at !== "string" || at.length > LONGEST || !at.startsWith(`/${path}/`)) return null;
   const url = new URL(at, location.origin);
-  return url.origin === location.origin && url.pathname.startsWith(`/${path}/`) && !/%|\/\//.test(url.pathname) ? url.pathname + url.search + url.hash : null;
+  return url.origin === location.origin && url.pathname.startsWith(`/${path}/`) && !/%|\/\//.test(url.pathname) && !OF_KEY.test(url.pathname) ? url.pathname + url.search + url.hash : null;
+}
+
+/**
+ * Where an application may take this tab, out of its own addresses, or null. Outside, only what begins with the address that
+ * whoever installed it accepted, which the server wrote in this page: `to` is read as the browser would, and nothing in it goes up.
+ */
+function wayTo(to) {
+  if (typeof to !== "string" || to.length > LONGEST) return null;
+  if (CLIENT.test(to) || (outside && to === KEY)) return to;
+  if (!outside || !URL.canParse(to)) return null;
+  const url = new URL(to), accepted = new URL(outside), folder = accepted.pathname.replace(/\/$/, "");
+  return url.origin === accepted.origin && !url.username && !url.password && (url.pathname === folder || url.pathname.startsWith(folder + "/")) && !/\.\.|%(?:2e|2f|5c)/i.test(url.pathname) ? url.href : null;
 }
 
 let frame = null;
@@ -68,7 +83,8 @@ addEventListener("message", ({ source, data }) => {
   // However many times it says it, the portal is asked once and then left alone for a while.
   if (what === "ended") return void (asking ??= ended().finally(() => setTimeout(() => { asking = null; }, 5000)));
   if (what === "keep") return page && data.page === page ? keep(data.notes) : undefined;
-  if (what === "open" && typeof data.at === "string" && CLIENT.test(data.at)) return location.assign(data.at);
+  // In this same tab: a new one, opened by a page that nobody has touched, is what a phone refuses.
+  if (what === "open") { const to = wayTo(data.at); return to ? location.assign(to) : undefined; }
   if (!at) return;
   if (what === "here") { arrived(at, String(data.page)); frame.contentWindow.postMessage({ oiksys: "look", ...look() }, "*"); }
   else if (data.page !== page) return;

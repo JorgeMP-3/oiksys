@@ -8,13 +8,17 @@
 # as seen by the portal. The application itself only joins its private network.
 (upstream) {
 	header_up -*
+	import patient {$TIMEOUT}
+}
+
+(patient) {
 	transport http {
 		# A connection that is kept closes by itself after TIMEOUT without use, or when the application closes it. A
 		# request that leaves at that moment is lost, and a write is not sent again by itself: each one opens its own.
 		keepalive off
-		dial_timeout {$TIMEOUT}
-		response_header_timeout {$TIMEOUT}
-		read_timeout {$TIMEOUT}
+		dial_timeout {args[0]}
+		response_header_timeout {args[0]}
+		read_timeout {args[0]}
 		# Ten megabytes for each answer if it is not said.
 		max_response_header 64KiB
 	}
@@ -27,6 +31,18 @@
 			import upstream
 		}
 		@verified header_regexp X-Oiksys-Identity .+
+		# The page of the key and what it asks are of the way out. The application does not see them.
+		@key {
+			header_regexp X-Oiksys-Identity .+
+			path_regexp ^/(?:api/)?[^/]+/_key/
+		}
+		reverse_proxy @key way-out:8082 {
+			header_up -*
+			import patient 25s
+			header_up X-Oiksys-Identity {http.request.header.X-Oiksys-Identity}
+			header_up Content-Type {http.request.header.Content-Type}
+			header_up Accept {http.request.header.Accept}
+		}
 		reverse_proxy @verified {$APP}:8080 {
 			import upstream
 			header_up X-Oiksys-Identity {http.request.header.X-Oiksys-Identity}

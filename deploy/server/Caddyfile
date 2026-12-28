@@ -93,6 +93,51 @@
 	}
 }
 
+# The key of a person, at the gateway of its application, with a pass of its own (docs/contracts/oiksys-way-out-v1.md). It is a
+# page of OikSys: it goes outside the frame, and nothing of the application is in it.
+(key) {
+	@key-{args[0]} path_regexp ^/(?:api/)?{args[1]}/_key/
+	handle @key-{args[0]} {
+		route {
+			import no-worker key-{args[0]}
+			import ask-portal clave:{args[0]}
+			header Cache-Control "private, no-store"
+			@key-page-{args[0]} {
+				method GET HEAD
+				not path /api/*
+			}
+			vars @key-page-{args[0]} unavailable {args[0]}
+			reverse_proxy gateway-{args[0]}:8080 {
+				header_up -Cookie
+				header_up -Authorization
+				header_up -X-CSRF-Token
+				header_down -Set-Cookie
+				header_down -X-Oiksys-*
+				header_down -Cache-Control
+				# A live gateway can itself report an unreachable way out.
+				@down status 502 503 504
+				handle_response @down {
+					error @key-page-{args[0]} 503
+					copy_response
+				}
+				transport http {
+					keepalive off
+					# A key that arrives is shown to the outside program, and so is the one before.
+					dial_timeout 25s
+					response_header_timeout 25s
+					read_timeout 25s
+				}
+			}
+		}
+	}
+}
+
+# A script that a page leaves installed goes on seeing the requests of others when it is no longer open. No application has one.
+(no-worker) {
+	@worker-{args[0]} header Service-Worker *
+	respond @worker-{args[0]} 403
+}
+
 # One installed application. Its name, its path, its health check, how long to wait for it, and the lists it gives to the
 # portal, or a path nobody has.
 (application) {
@@ -101,6 +146,7 @@
 		route {
 			vars door {re.door-{args[0]}.1}
 			import behind-door {vars.door}
+			import no-worker app-{args[0]}
 			# Its page has an origin of its own, so the browser asks before each write.
 			@ask-{args[0]} method OPTIONS
 			handle @ask-{args[0]} {
@@ -146,11 +192,14 @@
 	# Whether it is alive, for the menu and for whoever installs it. Anybody may ask, and nothing it writes is given.
 	@health-{args[0]} expression `{http.request.orig_method} == 'GET' && {http.request.orig_uri} == '{args[2]}'`
 	handle @health-{args[0]} {
-		reverse_proxy gateway-{args[0]}:8080 {
-			import ask-application {args[0]} {args[3]}s
-			handle_response {
-				header Cache-Control "private, no-store"
-				respond "" {rp.status_code}
+		route {
+			import no-worker health-{args[0]}
+			reverse_proxy gateway-{args[0]}:8080 {
+				import ask-application {args[0]} {args[3]}s
+				handle_response {
+					header Cache-Control "private, no-store"
+					respond "" {rp.status_code}
+				}
 			}
 		}
 	}
@@ -169,6 +218,7 @@
 				X-Content-Type-Options nosniff
 				-X-Oiksys-*
 			}
+			import no-worker list-{args[0]}
 			import ask-portal {args[0]}
 			reverse_proxy gateway-{args[0]}:8080 {
 				import ask-application {args[0]} {args[3]}s
@@ -231,6 +281,17 @@
 			respond @denied `<!doctype html><meta charset="utf-8"><title>OikSys</title><script>parent.postMessage({ oiksys: "denied" }, "*")</script>` 403
 			respond @page `<!doctype html><meta charset="utf-8"><title>OikSys</title><script>parent.postMessage({ oiksys: "down" }, "*")</script>` 503
 			respond 503
+		}
+		# The page of the key, which is not in a frame. What it asks keeps its error, and the pass does not go to the portal.
+		@unavailable vars_regexp {http.vars.unavailable} ^[a-z][a-z0-9-]+$
+		handle @unavailable {
+			import /etc/caddy/portal/*.caddy
+			rewrite * /_shell/no-disponible/{http.vars.unavailable}/?
+			reverse_proxy portal:8080 {
+				header_up Host {$PORTAL}
+				header_up -X-Oiksys-*
+				header_down -X-Oiksys-*
+			}
 		}
 		handle {
 			respond {err.status_code}

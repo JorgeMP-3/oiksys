@@ -43,9 +43,12 @@ export function doorPolicy(at) {
 }
 
 const esc = text => String(text).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-/** Its page of the build, with the application in it. The frame is made by application.js, which knows the look. */
+/**
+ * Its page of the build, with the application in it. The frame is made by application.js, which knows the look. `outside`: the
+ * address of the program it goes out to, that whoever installed it accepted (oiksys.way-out.v1). Without one it opens nothing outside.
+ */
 export const applicationInFrame = (html, app, door) => html.replaceAll("[[title]]", () => esc(app.label)).replaceAll("[[application]]", () => esc(app.id))
-  .replace("<!--ok:box-->", () => `<div class="ok-application" data-ok-application="${esc(app.path ?? app.id)}" data-ok-id="${esc(app.id)}" data-ok-door="${DOORS}${door}" data-ok-sandbox="${SANDBOX}" data-ok-title="${esc(app.label)}"></div>`);
+  .replace("<!--ok:box-->", () => `<div class="ok-application" data-ok-application="${esc(app.path ?? app.id)}" data-ok-id="${esc(app.id)}" data-ok-door="${DOORS}${door}" data-ok-sandbox="${SANDBOX}" data-ok-title="${esc(app.label)}"${app.outside ? ` data-ok-outside="${esc(app.outside)}"` : ""}></div>`);
 
 // What a frame is given in place of a page that did not come: the portal refuses it (`look`), or the proxy writes that the
 // application does not answer (`down`) or refuses it itself (`denied`). The page around it finds out what has happened: an

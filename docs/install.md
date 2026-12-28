@@ -189,6 +189,42 @@ Appointments of more than 730 days ago are deleted. To take the application away
 An installation that already has Citas gets the one of a new release in two steps, and its appointments stay: first
 [`update`](#update-and-return), and then `update-app appointments deploy/appointments`, as [below](#update-an-application).
 
+### Tareas, the tasks of Plane
+
+The release also brings **Tareas**, in `deploy/plane-tasks`: each person sees the open tasks they have in your Plane, in Inicio and in
+`/tareas/`, and opens them there. Its identifier is `plane-tasks`. It was made for Plane Community 1.5.1, which nobody has to modify. It is the first
+application that [goes out](contracts/oiksys-way-out-v1.md) of the installation, so whoever installs it says to which address and accepts it:
+
+```sh
+deploy/server/oiksys review-app deploy/plane-tasks
+sudo deploy/server/oiksys backup /root/before-tareas.tar.gz
+printf 'Reviewed digest of Tareas? '
+read -r REVIEWED_SHA256
+sudo deploy/server/oiksys add-app deploy/plane-tasks --digest "$REVIEWED_SHA256" --roles admin member \
+  --outside https://plane.example.test/demo
+```
+
+`--outside` is the address of Plane with its workspace, `https://` and without a final `/`. **It cannot be changed later:** the application is
+taken out and installed again, and everybody connects again. `review-app` writes everything that may go there.
+
+Then, in this order:
+
+1. In **Clientes**, each client needs its project of Plane.
+2. In **Administración → Permisos**, whoever is going to see their tasks needs **Tareas → Ver mis tareas** and **Clientes → Leer**, for the same clients.
+   A client that is not in their list «Clientes» gives no tasks, and the same page says who is missing one. The other two permissions do nothing yet.
+3. In **Tareas → Tu conexión con Plane**, whoever administers writes the e-mail that each person has in Plane. They need the first permission too.
+4. Each person opens the same page on their phone, makes a key in Plane with the steps it shows, and pastes it.
+
+**Each person sees only what Plane also lets them see.** Someone who is not in a project there reads that they have to ask for it.
+
+**The first visit to Plane 1.5.1 may stay blank.** Its web server gives 300 files a minute to each address, and a browser that comes for the first
+time asks for between 318 and 394. It opens when it is loaded again a minute later. The people of an office share the address, and so the limit.
+Whoever runs that Plane can avoid it without modifying it, with a cache for `/assets/` in the proxy in front of it: the names of those files change with what they have.
+
+The keys are in `/var/lib/oiksys-keys`, outside the installation, and **no copy has them**. Whoever has root on this server can open them. OikSys can delete
+its copy of a key and not the key: when somebody leaves, the page of the connection says which ones may still work in Plane, and they
+are deleted there.
+
 ### Recover from a full disk
 
 An application cannot fill it: the size of its data is set, and was taken when it was installed.
@@ -239,6 +275,8 @@ sudo deploy/server/oiksys remove-app cuts --keep-data
 ```
 
 The command removes the page, API, server, gateway, network, active package and credential. The audit history remains.
+For an application that goes out, it also deletes the keys of the people and first writes who had one, on the screen and in a private file
+under `/var/lib/oiksys/retired/`: those keys go on working in the other program until they are deleted there.
 Verify that both the page and health URL return 404. Restoring an older backup can reinstate the application and its
 grants. Repeat any later removals before opening the restored host to the team.
 
@@ -335,7 +373,7 @@ A logical restore with `pg_dump` and `pg_restore` onto a new cluster can put new
 
 Leave a failed restore offline and restore the complete cold archive on an empty server. Never recreate the checkpoint by hand.
 
-**When moving**, block traffic before the final backup and run `sudo deploy/server/oiksys stop` **after** it finishes. A backup restarts the services. Keep the old server offline during cutover. On an empty server with the same prerequisites and hostnames, copy the trusted archive over a private channel, keep it mode 600 and run the same installer version that created the backup.
+**When moving**, block traffic before the final backup and run `sudo deploy/server/oiksys stop` **after** it finishes. A backup restarts the services. Keep the old server offline during cutover, and once the new one works delete `/var/lib/oiksys-keys` in the old one: the keys of the people stayed there. On an empty server with the same prerequisites and hostnames, copy the trusted archive over a private channel, keep it mode 600 and run the same installer version that created the backup.
 
 ```sh
 sudo deploy/server/oiksys restore /root/workshop-01.tar.gz
@@ -348,6 +386,10 @@ After a **power failure during restore**, keep traffic blocked. If `/var/lib/oik
 If `restore` reports a startup failure, it takes the candidate down and frees the destination. Correct the cause and repeat `restore` with the original archive. It rebuilds the portal image from the archived release and needs network access to the pinned dependencies. Point the two names at the replacement and verify the owner, a restricted user, a guest and a disabled user. A restore returns the access decisions and sessions **of people** to their state at backup time. Reapply later removals before reopening traffic.
 
 **A restore ends every connection of an agent, also the good ones.** The archive cannot say who was cut after it was made. The connections end before the door answers anybody, also if the restore was interrupted and started again. Tell people that they have to connect their agents again.
+
+**A restore also disconnects everybody from the programs that an application goes out to,** such as Plane, because the keys are in no copy. Whoever administers writes
+again which account each person has, and each person connects. The command writes until what day and hour the copy knew of the keys. For the ones connected later, each person
+looks in the other program for the ones called «OikSys» and deletes them.
 
 ## Update and return
 

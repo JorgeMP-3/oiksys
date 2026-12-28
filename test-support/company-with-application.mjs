@@ -56,7 +56,11 @@ export async function companyWith(t, application, { now, dist } = {}) {
   });
   /** What a browser that has signed in keeps. */
   const signedIn = async (person) => ({ name: cookies, value: await portal.signIn(person), domain: "localhost", path: "/", httpOnly: true, sameSite: "Lax" });
-  const grant = (user, action, clients) => portal.server.db.run(`INSERT INTO permisos_persona VALUES ($1,'cita',$2,$3,$4,0)`, [user, action, JSON.stringify(clients), OWNER]);
+  // The list «Clientes» is the limit of every application by client, so whoever is given one also needs it there.
+  const grant = async (user, action, clients, listed = clients) => {
+    for (const [app, what, which] of [["cita", action, clients], ["clientes", "leer", listed]]) await portal.server.db.run(`INSERT INTO permisos_persona VALUES ($1,$2,$3,$4,$5,0)
+      ON CONFLICT (user_id, app, action) DO UPDATE SET clients=EXCLUDED.clients`, [user, app, what, JSON.stringify(which), OWNER]);
+  };
   /** The application stops answering, or answers again. */
   const down = (is) => { off = is; };
   return { ...portal, address, down, asked, signedIn, grant, signer, OWNER, ANA, BEA, GUEST, me: (pass) => portal.request("/internal/identity/v1/me", null, { headers: { "x-oiksys-identity": pass } }).then((answer) => answer.json()) };

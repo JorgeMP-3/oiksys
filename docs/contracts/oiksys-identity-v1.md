@@ -77,6 +77,9 @@ The portal identifies each application by its own gateway on the front network. 
 
 - The person has to be of the team in a full module and in an application of the installation. There they also need a
   permission of the application, looked at each time, and a role it admits.
+- **`/<path>/_key/` and `/api/<path>/_key/` are of nobody but the way out.** They have a pass of their own, `clave:<application>`,
+  for the same people as the application, through the same gateway, and with the same checks of the permission and in `/me`. The
+  pass of the application is refused there, that one is refused everywhere else, and so is any other spelling of `_key`.
 - `/agentes/` also needs a sign-in with the second factor from whoever has `agente · administrar`.
 - The portal gives the same pass to the requests of one session and module while it has at least 3 seconds left, and
   never makes it longer. Signing out, a removal, and a change of classification or of who administers count on the next
@@ -91,7 +94,7 @@ already has. It never looks for a key where the JWT says.
 |---|---|
 | Header | `alg: "RS256"`, `typ: "oiksys.identity.v1+jwt"`, `kid` |
 | `iss` | The public origin of the portal |
-| `aud` | The module, or `herramienta:<uuid>` for a full module. A module refuses the pass of another |
+| `aud` | The module, or `herramienta:<uuid>` for a full module. `clave:<application>` for [the page of the key](oiksys-way-out-v1.md#5-how-a-key-arrives) of an application that goes out, and only at its addresses. A module refuses the pass of another |
 | `sub` | The OikSys ID of the person, a UUID that never changes |
 | `member_type` | `team` or `client`, a guest. The module checks it too |
 | `email`, `email_verified`, `language` | Always `null`, `false` and `"es"` |

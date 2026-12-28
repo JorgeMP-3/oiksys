@@ -41,8 +41,13 @@ test("the proxy writes the same policy and the same pages as the portal, and it 
   // What a request keeps on its way to the application, and what its answer keeps on the way back: in the proxy of the tests, the same.
   const gateway = await readFile("deploy/server/Gatewayfile", "utf8"), front = gateway.slice(gateway.indexOf("\n:8080 {"), gateway.indexOf("\n:8081 {"));
   assert.match(gateway, /\(upstream\) \{\s+header_up -\*\n/);
-  assert.equal(front.match(/reverse_proxy /g).length, front.match(/import upstream\n/g).length);
-  assert.deepEqual([...front.matchAll(/header_up (\S+) \{http\.request\.header\.(\S+)\}/g)].map(([, to, from]) => [to.toLowerCase(), from.toLowerCase()]), ["x-oiksys-identity", ...PASSED].map((name) => [name, name]));
+  // The health check, the page of the key, which is of OikSys, and the application.
+  const ways = front.split("reverse_proxy ").slice(1);
+  assert.deepEqual(ways.map((way) => /^@\w+/.exec(way)[0]), ["@health", "@key", "@verified"]);
+  for (const [i, way] of ways.entries()) {
+    assert.match(way, /import upstream\n|header_up -\*\n/);
+    assert.deepEqual([...way.matchAll(/header_up (\S+) \{http\.request\.header\.(\S+)\}/g)].map(([, to, from]) => [to.toLowerCase(), from.toLowerCase()]), i ? ["x-oiksys-identity", ...PASSED].map((name) => [name, name]) : []);
+  }
   assert.deepEqual(/include (Accept-Ranges .*)/.exec(caddy)[1].toLowerCase().split(" ").sort(), [...KEPT].sort());
 });
 
@@ -50,9 +55,8 @@ test("two people and two clients: each door is of its person, and the applicatio
   const company = await companyWith(t, silent), { request, server, ANA, BEA, OWNER, GUEST } = company, db = server.db;
   const clients = ["cl_00000000000000000000000000", "cl_00000000000000000000000001"];
   for (const [i, id] of clients.entries()) await db.run("INSERT INTO oiksys_clients VALUES ($1,$2,'active',1,1,1)", [id, "Cliente " + i]);
-  await company.grant(ANA, "leer", clients);
+  await company.grant(ANA, "leer", clients, [clients[0]]);
   await company.grant(BEA, "leer", [clients[1]]);
-  await db.run("INSERT INTO permisos_persona VALUES ($1,'clientes','leer',$2,$3,0)", [ANA, JSON.stringify([clients[0]]), OWNER]);
   const [ana, bea, owner, guest] = await Promise.all([ANA, BEA, OWNER, GUEST].map((id) => company.signIn(id)));
   const page = async (cookie, path = "/citas/", headers = {}) => request(path, cookie, { headers });
   const doorOf = async (cookie) => { const answer = await page(cookie); assert.equal(answer.status, 200); const html = await answer.text(), door = /data-ok-door="(\/_app\/[^"]+)"/.exec(html)[1]; assert.ok(answer.headers.get("content-security-policy").includes(`frame-src https://portal.example${door}/;`) || answer.headers.get("content-security-policy").includes(`${door}/;`)); return door; };
@@ -72,8 +76,8 @@ test("two people and two clients: each door is of its person, and the applicatio
   assert.notEqual(his, hers);
   const pass = async (door) => { const answer = await verify(door + "/citas/", inFrame); assert.equal(answer.status, 204); assert.equal(answer.headers.get("set-cookie"), null); return answer.headers.get("x-oiksys-identity"); };
   const anaMe = await company.me(await pass(his)), beaMe = await company.me(await pass(hers));
-  assert.deepEqual(anaMe.clientes, [{ id: clients[0], nivel: "read", nombre: "Cliente 0" }, { id: clients[1], nivel: "read" }], "the name of a client only when this person sees it in Clientes");
-  assert.deepEqual(beaMe.clientes, [{ id: clients[1], nivel: "read" }]);
+  assert.deepEqual(anaMe.clientes, [{ id: clients[0], nivel: "read", nombre: "Cliente 0" }], "nothing of a client that this person does not see in Clientes");
+  assert.deepEqual(beaMe.clientes, [{ id: clients[1], nivel: "read", nombre: "Cliente 1" }]);
   await company.grant(OWNER, "leer", "*");
   const ownerPass = await pass(await doorOf(owner)), ownerMe = await company.me(ownerPass);
   assert.deepEqual([ownerMe.capabilities, ownerMe.clients, ownerMe.user.email], [{ manage_people: false, see_clients: false }, [], null], "it is not told who administers");
@@ -128,4 +132,23 @@ test("an application that asks without end is stopped, and only it", { timeout: 
   assert.equal((await request("/auth/session", ana)).status, 200);
   time += 1000;
   assert.equal((await verify(his)).status, 204);
+});
+
+test("what its server asks of the portal says nothing of the company, nor of what this person has outside it", async (t) => {
+  const { createPermissionsService, parseServices, tokenHash } = await import("../src/permissions.mjs"), { createServer } = await import("node:http"), { once } = await import("node:events");
+  const token = "t".repeat(40), person = "00000000-0000-4000-8000-000000000001", nothing = { query: async () => [] }, time = Date.now();
+  const store = { db: nothing, snapshot: (read) => read(nothing), person: async () => ({ member_type: "team", role: "admin", permisos: { cita: { leer: "*" }, clientes: { leer: "*" } } }), clients: async () => ({ clientes: [] }) };
+  const answers = createPermissionsService({ store, services: parseServices(JSON.stringify({ cita: { token_sha256: tokenHash(token), apps: ["cita"] } })), isProxy: async () => true, now: () => time });
+  const server = createServer(answers).listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => server.close());
+  const ask = async (path) => { const answer = await fetch(`http://127.0.0.1:${server.address().port}/internal/permisos/v1/${path}`, { headers: { authorization: "Bearer " + token } }); return [answer.status, await answer.json()]; };
+  const clients = (more) => ask("clientes?" + new URLSearchParams({ persona: person, app: "cita", accion: "leer", ...more }));
+  assert.deepEqual(await ask("personas/" + person), [200, { schema_version: "oiksys.permisos.v1", user_id: person, member_type: "team", permisos: { cita: { leer: "*" } } }]);
+  assert.equal((await clients())[0], 200);
+  // The projects of the clients in Plane are only for one that goes out.
+  assert.deepEqual([await clients({ con: "proyectos" }), await clients({ app: "clientes" })], [[403, { error: { code: "forbidden" } }], [403, { error: { code: "app_forbidden" } }]]);
+  let said = 0;
+  for (let i = 0; i < 310 && said !== 429; i++) [said] = await clients();
+  assert.equal(said, 429, "and it does not hold up the others");
 });

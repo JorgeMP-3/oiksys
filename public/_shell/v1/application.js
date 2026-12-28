@@ -64,8 +64,9 @@
   const here = (target) => !target || target.toLowerCase() === "_self";
   function go(event, to) {
     if (!mine(to)) {
-      // The page of a client, in the portal. The page around it knows no other address to go to.
-      if (to.origin === portal && !to.pathname.startsWith("/_app/")) { event.preventDefault(); tell("open", { at: to.pathname + to.search }); }
+      // The page of a client, the one of the key, or the accepted program outside. The portal knows which ones, and goes to no other.
+      event.preventDefault();
+      if (!to.pathname.startsWith("/_app/")) tell("open", { at: to.origin === portal ? to.pathname + to.search : to.href });
       return;
     }
     event.preventDefault();
@@ -78,7 +79,10 @@
   }
   addEventListener("click", (event) => {
     const link = event.composedPath().find((node) => node.localName === "a" && node.hasAttribute?.("href"));
-    if (link && plain(event) && here(link.target) && !link.hasAttribute("download") && /^https?:$/.test(link.protocol)) go(event, new URL(link.href));
+    if (!link || !plain(event) || link.hasAttribute("download") || !/^https?:$/.test(link.protocol)) return;
+    // No window opens from here. What goes out of the application goes in this tab, whatever its link says.
+    const to = new URL(link.href);
+    if (here(link.target) || !mine(to)) go(event, to);
   });
   // A form that only asks, as a search, is a link that is written.
   addEventListener("submit", (event) => {

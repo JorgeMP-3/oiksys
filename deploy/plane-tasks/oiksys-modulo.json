@@ -1,0 +1,40 @@
+{
+  "schema": "oiksys-modulo.v1",
+  "nombre": "plane-tasks",
+  "tipo": "aplicacion",
+  "version": "1.0.0",
+  "titulo": "Tareas",
+  "descripcion": "Tus tareas de Plane, para verlas aquí y abrirlas allí.",
+  "ruta": "/tareas/",
+  "dueno": { "nombre": "OikSys", "correo": "tareas@oiksys.example" },
+  "capacidades": [],
+  "permisos": [],
+  "datos_propios": { "base": "SQLite", "que": "Quién ha terminado o pasado cada tarea desde OikSys, y cuándo", "datos_personales": true, "retencion_dias": 730 },
+  "publicacion": { "nivel": "general" },
+  "servidor": { "salud": "/api/tareas/salud", "protegida": "/api/tareas/v1/lista", "timeout_s": 12, "salida": {
+    "programa": "Plane",
+    "rutas": [
+      { "metodo": "GET", "ruta": "/api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/", "accion": "leer" },
+      { "metodo": "GET", "ruta": "/api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/*/", "accion": "leer" },
+      { "metodo": "GET", "ruta": "/api/v1/workspaces/{espacio}/projects/{proyecto}/states/", "accion": "terminar" },
+      { "metodo": "GET", "ruta": "/api/v1/workspaces/{espacio}/projects/{proyecto}/project-members-lite/", "accion": "pasar" },
+      { "metodo": "PATCH", "ruta": "/api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/*/", "campos": { "state": "terminar", "assignees": "pasar" } }
+    ],
+    "clave": {
+      "de": "persona", "cabecera": "X-Api-Key",
+      "quien": { "ruta": "/api/v1/users/me/", "id": "id", "nombre": "display_name", "correo": "email",
+        "rechazo": { "detail": "Given API token is not valid" } },
+      "crear": "/settings/profile/api-tokens/",
+      "pasos": [
+        "Abre Plane con el botón de abajo y entra con tu cuenta. Si se queda en blanco, espera un minuto y recarga la página.",
+        "Pulsa «Agregar token de acceso». Así llama Plane a la clave.",
+        "En «Título» escribe «OikSys». En «Set expiration date» elige «1 year». Pulsa «Generar token».",
+        "Toca la clave que sale y queda copiada. Plane solo la enseña esa vez.",
+        "Plane descarga además un archivo con la clave dentro. Si el móvil te pregunta, di que no. Si ya está descargado, bórralo.",
+        "Vuelve aquí, pégala y pulsa «Conectar»."
+      ]
+    }
+  } },
+  "acceso": { "por_cliente": true, "acciones": { "leer": "Ver mis tareas", "terminar": "Terminar mis tareas", "pasar": "Pasar mis tareas a otra persona" } },
+  "interfaz": { "menu": true, "inicio": "/api/tareas/v1/inicio" }
+}

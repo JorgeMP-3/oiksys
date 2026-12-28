@@ -110,12 +110,12 @@ async function isolation() {
  * The application that attacks (attempt/README.md), installed beside «cuts» and opened by who administers and by somebody of
  * the team. What it says of its own page and server, where it can really look for the others, and what arrived outside.
  */
-async function attack({ people: [admin, employee, guest], origin, cli, grant, client, session, park }) {
+async function attack({ people: [admin, employee, guest], origin, cli, grant, session, park }) {
   const path = "deploy/server/test/attempt", arrived = [];
   const digest = cli("review-app", path).match(/^SHA-256 ([0-9a-f]{64})$/m)[1];
   cli("add-app", path, "--digest", digest, "--roles", "admin", "member", "--data", "64M");
   await park();
-  await grant(...["admin", "member"].map(role => ({ kind: "rol", role, app: "intruso", action: "leer", clients: [client] })));
+  await grant(...["admin", "member"].map(role => ({ kind: "rol", role, app: "intruso", action: "leer", clients: "*" })));
   const outside = createServer((request, response) => { arrived.push(request.url); response.writeHead(200, { "access-control-allow-origin": "*" }).end("lab"); });
   outside.listen(0, "0.0.0.0");
   await once(outside, "listening");
@@ -245,7 +245,7 @@ export async function applications({ admin, employee, guest, origin, newPage, cl
 
   step("the application that attacks");
   await park();
-  await attack({ people, origin, cli, grant, client: first, session, park });
+  await attack({ people, origin, cli, grant, session, park });
   await verify(readAgain);
 
   step("application failure");
