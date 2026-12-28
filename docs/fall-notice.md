@@ -51,7 +51,8 @@ Repeat `watch set` whenever you like, with a new key: it puts the same three rig
 |---|---|---|
 | The server is off, without network, or its calls stop | **8 to 10 minutes** after | A restart takes a few minutes, and a call can get lost |
 | The server is on and the database, the sign-in, the portal or its certificate fails | **5 to 8 minutes** after | What restarts by itself is back before |
-| The installer has it closed: a copy, an update, a backup, a restore | After **30 minutes** closed | It closes on purpose. The nightly copy needs up to three minutes, and an update that fails and goes back, about twenty |
+| The installer has it closed: a copy, an update, a backup | After **30 minutes** closed | It closes on purpose. The nightly copy needs up to three minutes, and an update that fails and goes back, some more |
+| A restore on the same server | **8 to 10 minutes** after its data is moved away | The program that calls is part of what is being restored |
 | Little disk is left, for five minutes | **5 to 8 minutes** after | An update takes room and gives it back |
 | The last good copy is more than 26 hours old, the same limit as in `status`, or has a date to come | Within two minutes | The one of tonight has two hours to arrive |
 
