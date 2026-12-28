@@ -11,6 +11,7 @@ import { createDirectoryService } from "../src/directory.mjs";
 import { RoleStore } from "../src/roles.mjs";
 import { IdentityMap } from "../src/auth-oidc/identity-map.mjs";
 import { testDb } from "../test-support/pg.mjs";
+import { wholeList } from "../test-support/whole-list.mjs";
 
 const matrix = JSON.parse(await readFile(new URL("../content/roles.json", import.meta.url), "utf8"));
 const ISSUER = "https://id.oiksys.test/application/o/oiksys-app/", OTHER_ISSUER = "https://otro.oiksys.test/o/";
@@ -39,6 +40,7 @@ async function setup(t) {
     [GUEST, "Cliente", true], [DEACTIVATED, "De baja", false], [NO_MAIL, "sin@correo.test", false], [FOREIGN, "Otro emisor", false]])
     await roles.seen({ id, display_name: name, is_guest });
   await db.run("INSERT INTO role_assignments VALUES ($1, 'paid', $2, 0)", [PAID, OWNER]);
+  await wholeList(db, { roles: ["paid"], people: [OWNER, NO_ROLE, DEACTIVATED, NO_MAIL, FOREIGN] });
   // All with a native link; the verified address, from their last login.
   for (const id of [OWNER, PAID, NO_ROLE, GUEST, DEACTIVATED, NO_MAIL, FOREIGN]) {
     const issuer = id === FOREIGN ? OTHER_ISSUER : ISSUER;

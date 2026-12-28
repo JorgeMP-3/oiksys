@@ -20,6 +20,7 @@ import { INTERNAL_ORIGIN } from "../src/oauth-client.mjs";
 import { testDb } from "../test-support/pg.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
 import { available, migrate, splitStatements } from "../src/db.mjs";
+import { wholeList } from "../test-support/whole-list.mjs";
 
 const matrix = JSON.parse(await readFile(new URL("../content/roles.json", import.meta.url), "utf8"));
 const vectors = JSON.parse(await readFile(new URL("../modulos/eventos/vectores-firma.json", import.meta.url), "utf8"));
@@ -53,6 +54,7 @@ async function people(t) {
   for (const [id, name, is_guest] of [[OWNER, "Propietaria", false], [ANA, "Ana", false], [BEA, "Bea", false], [NOBODY, "Nadie", false], [GUEST, "Cliente", true]])
     await roles.seen({ id, display_name: name, is_guest });
   for (const id of [ANA, BEA, NOBODY]) await db.run("INSERT INTO role_assignments VALUES ($1, 'paid', $2, 0)", [id, OWNER]);
+  await wholeList(db, { roles: ["paid"] });
   const permissions = new PermissionsStore(db, matrix, roles, () => NOW);
   const as = tx => roles.effective({ id: OWNER, is_guest: false }, tx).then(me => me.can_manage_roles ? me : null);
   const owner = { id: OWNER, is_owner: true, role: "admin", can_manage_roles: true };

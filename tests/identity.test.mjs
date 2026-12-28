@@ -14,6 +14,7 @@ import { createPeerCheck, loadIdentitySigner } from '../src/identity/config.mjs'
 import { PermissionsStore } from '../src/permissions.mjs';
 import { RoleStore } from '../src/roles.mjs';
 import { ClientRegistry } from '../src/clients.mjs';
+import { wholeList } from '../test-support/whole-list.mjs';
 
 const USER = '11111111-1111-4111-8111-111111111111';
 const CLIENT = '22222222-2222-4222-8222-222222222222';
@@ -315,6 +316,7 @@ test('a local-only session receives its actual panel grant without Plane tokens'
   const inactive = await registry.create(USER, { name: 'Synthetic archived' }, async () => true);
   await registry.update(USER, inactive.id, { version: inactive.version, state: 'archived' }, async () => true);
   await f.db.run("INSERT INTO permisos_persona VALUES ($1, 'anuncios', 'leer', '\"*\"', $1, 0)", [USER]);
+  await wholeList(f.db, { people: [USER] });
   f.source.user = { id: USER, plane_role: null, projects: [], is_guest: false };
   const response = await f.request('/internal/auth/v1/verify', f.authHeaders);
   assert.equal(response.status, 204);

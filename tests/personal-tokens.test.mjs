@@ -9,6 +9,7 @@ import { readFile } from 'node:fs/promises';
 import { once } from 'node:events';
 import { tempDir } from '../test-support/tmp.mjs';
 import { ClientRegistry } from '../src/clients.mjs';
+import { wholeList } from '../test-support/whole-list.mjs';
 
 test('personal token storage never stores the secret and enforces ownership, expiry and the active limit', async t => {
   const db = await testDb(t);
@@ -55,6 +56,7 @@ test('token-only kit reads bind assertions to the token, enforce versions and st
   const clientB = await registry.create(person, { name: 'Synthetic B', plane_project_id: '22222222-2222-4222-8222-222222222222' }, async () => true);
   await db.run("INSERT INTO permisos_persona (user_id,app,action,clients,updated_by,updated_at) VALUES ($1,'anuncios','leer',$2,$1,0),($3,'anuncios','leer',$4,$3,0)",
     [person, JSON.stringify(['11111111-1111-4111-8111-111111111111']), otherPerson, JSON.stringify(['22222222-2222-4222-8222-222222222222'])]);
+  await wholeList(db, { people: [person, otherPerson] });
   const otherToken = await tokens.create(otherPerson);
   const cap = (id, version, owner, access = 'persona') => ({ id, version, dueno: owner, contrato: 'test.v1', documento: 'https://example.test/test', tipo: 'lectura', acceso: access, visibilidad: 'equipo', estabilidad: 'estable', datos_personales: false, por_cliente: false, permisos: access === 'propio' ? [] : ['anuncios:leer'] });
   const operation = c => ({ get: { operationId: c.id, summary: 'Synthetic', 'x-oiksys-capacidad': c } });

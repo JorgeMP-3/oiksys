@@ -456,8 +456,8 @@ export class PermissionsStore {
       if (!mark) throw new Error("clients_list_missing");
       return mark.done_at === null;
     };
-    if (!await waiting(this.db)) return false;
     return this.db.tx(async tx => {
+      if (!await waiting(tx)) return false;
       await this.lock(tx);
       if (!await waiting(tx)) return false;
       const owners = await projectOwners(tx), templates = await this.templates(tx), { tree: exceptions, invalid } = await this.exceptionRows(tx);

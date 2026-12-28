@@ -26,6 +26,7 @@ import { PermissionsStore, parseServices, tokenHash } from "../src/permissions.m
 import { RoleStore } from "../src/roles.mjs";
 import { SettingsStore } from "../src/admin-settings.mjs";
 import { SessionStore } from "../src/session-store.mjs";
+import { wholeList } from "../test-support/whole-list.mjs";
 
 const ISSUER = "https://id.oiksys.test/application/o/oiksys-app/";
 const CALLBACK = "https://oiksys.example/auth/oidc/callback";
@@ -1896,6 +1897,7 @@ test('catalogue BFF reads accept an OIDC-only team person and panel cl_ scope', 
   await f.db.run('INSERT INTO oiksys_plane_owners VALUES ($1, $2, 0)', [project, a]);
   await f.db.run('INSERT INTO oiksys_client_plane_links (client_id, link_version, project_id, valid_from, actor) VALUES ($1, 1, $2, 0, $3)', [a, project, OWNER]);
   await f.db.run("INSERT INTO permisos_persona VALUES ($1, 'anuncios', 'leer', $2, $3, 0)", [id, JSON.stringify([project]), OWNER]);
+  await wholeList(f.db, { people: [id] });
   const cookie = f.sessionCookie(await (await f.login()).callback());
   const call = path => f.request(path, { headers: { cookie } });
   const session = await call('/auth/session');
@@ -1939,6 +1941,7 @@ test('my clients answers an OIDC-only session by the panel alone, with no Plane 
   await f.db.run('INSERT INTO oiksys_client_plane_links (client_id, link_version, project_id, valid_from, actor) VALUES ($1, 1, $2, 0, $3)', [a, project, OWNER]);
   await f.db.run("INSERT INTO permisos_persona VALUES ($1, 'anuncios', 'leer', $2, $3, 0)", [id, JSON.stringify([a]), OWNER]);
   await f.db.run("INSERT INTO permisos_persona VALUES ($1, 'crm', 'leer', $2, $3, 0)", [id, JSON.stringify([b]), OWNER]);
+  await f.db.run("INSERT INTO permisos_persona VALUES ($1, 'clientes', 'leer', $2, $3, 0)", [id, JSON.stringify([a, b]), OWNER]);
   const cookie = f.sessionCookie(await (await f.login()).callback());
   const session = await (await f.request('/auth/session', { headers: { cookie } })).json();
   assert.equal(session.plane_connected, false);
@@ -1965,7 +1968,7 @@ for (const down of ['network', 'nexo'])
       await db.run("INSERT INTO oiksys_clients VALUES ($1, $2, 'active', 1, 0, 0)", [client, name]);
     await db.run('INSERT INTO oiksys_plane_owners VALUES ($1, $2, 0)', [project, a]);
     await db.run('INSERT INTO oiksys_client_plane_links (client_id, link_version, project_id, valid_from, actor) VALUES ($1, 1, $2, 0, $3)', [a, project, OWNER]);
-    await db.run("INSERT INTO permisos_persona VALUES ($1, 'crm', 'leer', $2, $3, 0)", [PLANE, JSON.stringify([b]), OWNER]);
+    await db.run("INSERT INTO permisos_persona VALUES ($1, 'crm', 'leer', $2, $3, 0), ($1, 'clientes', 'leer', $2, $3, 0)", [PLANE, JSON.stringify([b]), OWNER]);
     planeAs.projects = [{ id: project, name: 'A', identifier: 'A', role: 15 }];
     const cookie = sessionCookie(await (await login()).callback());
     assert.equal((await connect(cookie)).status, 303);

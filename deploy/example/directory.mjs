@@ -35,16 +35,22 @@ export async function directory(server) {
     clients.push(await registry.create(OWNER, { name, plane_project_id: PROJECTS[i]?.id ?? null }, async () => true,
       () => newClientId(Buffer.alloc(16, i + 1))));
   }
+  const give = (role, app, scope) => db.run("INSERT INTO permisos_rol VALUES ($1,$2,'leer',$3,$4,0)", [role, app, JSON.stringify(scope), OWNER]);
   for (const role of MATRIX.roles.filter(role => role.id !== "client")) {
+    let list = null;
     for (const section of MATRIX.sections) {
       const app = section.href?.split("/")[1];
       if (!CLIENT_MODULES.includes(app) || role.access[section.id] !== "full") continue;
       const all = app === "crm" && MATRIX.administrators.includes(role.id);
       const scope = all ? "*" : clients.slice(0, role.id === "agile" ? 1 : role.id === "paid" ? 2 : 3).map(client => client.id);
-      await db.run("INSERT INTO permisos_rol VALUES ($1,$2,'leer',$3,$4,0)", [role.id, app, JSON.stringify(scope), OWNER]);
+      await give(role.id, app, scope);
+      if (list !== "*") list = scope;
     }
+    // The list «Clientes» is the limit of every application by client: each role has the clients of its applications.
+    if (list) await give(role.id, "clientes", list);
     await db.run("INSERT INTO permisos_herramientas_rol SELECT $1,id,true,$2,0 FROM tool_registry", [role.id, OWNER]);
   }
-  await db.run("INSERT INTO permisos_persona VALUES ($1,'anuncios','leer',$2,$3,0)", [ids.paz, JSON.stringify([clients[0].id]), OWNER]);
+  for (const app of ["clientes", "anuncios"])
+    await db.run("INSERT INTO permisos_persona VALUES ($1,$2,'leer',$3,$4,0)", [ids.paz, app, JSON.stringify([clients[0].id]), OWNER]);
   return clients;
 }

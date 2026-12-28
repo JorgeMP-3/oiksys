@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { testDb } from "../test-support/pg.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
 import { manifest, put } from "../test-support/appointment-application.mjs";
+import { wholeList } from "../test-support/whole-list.mjs";
 
 test("a personal token gets no pass for an application the person may not use", async t => {
   const dir = await tempDir(t, "token-application-"), matrix = JSON.parse(await readFile("deploy/example/roles.json", "utf8"));
@@ -55,9 +56,11 @@ test("a personal token gets no pass for an application the person may not use", 
 
   const read = () => { pass = me = null; return fetch(base + "/api/kit/v1/capacidades/cita.lista/1", { headers: { authorization: "Bearer " + token.token } }).then(r => r.status); };
   const grant = action => db.run(`INSERT INTO permisos_persona (user_id,app,action,clients,updated_by,updated_at) VALUES ($1,'cita',$2,'"*"',$3,0)`, [person, action, owner]);
+  await wholeList(db, { people: [person] });
   await grant("leer");
   assert.deepEqual([await read(), pass], [403, null], "the application does not admit their role");
   await db.run("DELETE FROM permisos_persona");
+  await wholeList(db, { people: [person] });
   await db.run("INSERT INTO role_assignments VALUES ($1,'admin',$2,0)", [person, owner]);
   await grant("confirmar");
   assert.deepEqual([await read(), pass], [403, null], "they may use it, but not make this read");
