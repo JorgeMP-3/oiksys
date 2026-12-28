@@ -1,12 +1,12 @@
 // Tareas in a company just installed: the real portal, the real way out and the real application, with an invented Plane. What
 // the portal gives to the way out (docs/contracts/oiksys-way-out-v1.md, section 9), and that a key only passes where it has to.
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { generateKeyPairSync, randomUUID } from "node:crypto";
 import { join } from "node:path";
-import { tmpdir } from "node:os";
 import { after, test } from "node:test";
 import { bookshop, cafe, companyWithTasks, firstTasks, ownerThere, memberThere, someTasks } from "../test-support/company-with-tasks.mjs";
+import { tempDir } from "../test-support/tmp.mjs";
 
 const BESIDE = "appointments", start = await companyWithTasks({ after }, { beside: BESIDE }), APP = "plane-tasks", KEY = "clave:plane-tasks";
 const people = [{ id: ownerThere, name: "Lucía", email: "lucia@example.test", key: "plane_api_lucia" }, { id: memberThere, name: "Mateo", email: "mateo@example.test", key: "plane_api_marked" }];
@@ -106,8 +106,7 @@ test("a person connects, sees what is theirs, and the application never sees the
 });
 
 test("the portal signs the pass of the key only for an application that goes out, through the peer it already has", async (t) => {
-  const { loadIdentityConfig } = await import("../src/identity/config.mjs"), dir = mkdtempSync(join(tmpdir(), "identity-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const { loadIdentityConfig } = await import("../src/identity/config.mjs"), dir = await tempDir(t, "identity-");
   const file = join(dir, "signing");
   writeFileSync(file, generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey.export({ type: "pkcs8", format: "pem" }), { mode: 0o600 });
   const env = { OIKSYS_IDENTITY_KEY_FILE: file, OIKSYS_IDENTITY_KID: "installation", OIKSYS_IDENTITY_PEERS: JSON.stringify({ proxy: ["10.0.0.1"], [APP]: ["10.0.0.2"] }) };

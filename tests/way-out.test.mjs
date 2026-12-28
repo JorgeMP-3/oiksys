@@ -3,10 +3,9 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { generateKeyPairSync, randomUUID, sign } from "node:crypto";
-import { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { createServer as createSecureServer } from "node:https";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
@@ -14,6 +13,7 @@ import { gzipSync } from "node:zlib";
 import { DAY, openKeep, RECORD, YEAR } from "../deploy/server/way-out/keep.mjs";
 import { repeated, wayOut } from "../deploy/server/way-out/way-out.mjs";
 import { inventedPlane, listening, task, uuid } from "../test-support/invented-plane.mjs";
+import { tempDir } from "../test-support/tmp.mjs";
 
 const [olga, hugo, ada, guest] = [1, 2, 3, 4].map((n) => uuid(1, n)), [olgaThere, hugoThere, adaThere, botThere] = [1, 2, 3, 4].map((n) => uuid(2, n));
 const [mill, bakery, archived, nobody] = [1, 2, 3, 4].map((n) => uuid(3, n)), generation = (n) => uuid(8, n);
@@ -62,8 +62,7 @@ async function installed(t, { address, salida = DECLARED, perMinute = 1000, wait
     const projects = (person in world.may ? world.may[person] : world.may)[url.searchParams.get("accion")] ?? {};
     return say({ todos: true, clientes: Object.keys(projects), proyectos: projects });
   }));
-  world.folder = mkdtempSync(join(tmpdir(), "way-out-"));
-  t.after(() => rmSync(world.folder, { recursive: true, force: true }));
+  world.folder = await tempDir(t, "way-out-");
   world.db = new DatabaseSync(":memory:");
   world.start = async ({ credential = CREDENTIAL, at = (address ?? world.plane.address) + "/demo" } = {}) => {
     world.keep = openKeep({ folder: world.folder, db: world.db, credential, application: "plane-tasks", address: at, now: () => world.clock });
@@ -309,8 +308,7 @@ test("whoever is cut while a request waits its turn does not go out any more", a
 });
 
 test("a key does not go to a place that cannot show who it is", async (t) => {
-  const dir = mkdtempSync(join(tmpdir(), "way-out-tls-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const dir = await tempDir(t, "way-out-tls-");
   const openssl = (...args) => execFileSync("openssl", args, { cwd: dir, stdio: "pipe" });
   openssl("req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", "ca.key", "-out", "ca.pem", "-days", "2", "-subj", "/CN=Invented");
   const made = (name, alt, ...dates) => {
