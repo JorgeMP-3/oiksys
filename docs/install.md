@@ -239,9 +239,10 @@ sudo deploy/server/oiksys open-agents agents.workshop.example
 sudo deploy/server/oiksys status
 ```
 
-The portal closes for a moment. The first time, the command also builds the connector, which takes a few minutes and
-needs network access. `status` says whether the door is open and where. The same command with another name asks you to
-close the door first.
+The first time, the command builds the connector, which takes a few minutes and needs network access. The portal stays
+open meanwhile. If the build fails, the command says so and changes nothing. After it, the portal closes for about
+half a minute. `status` says whether the door is open and where. The same command with another name asks you to close
+the door first.
 
 **Connect one.** «Mi perfil» gives each person the line to paste in a terminal of their computer. For this company:
 
@@ -266,8 +267,9 @@ company as it was. Opening it again starts from nothing.
 sudo deploy/server/oiksys close-agents
 ```
 
-If a command is interrupted, run `sudo deploy/server/oiksys start`. If the door does not answer, the portal stays open
-and the command says so: check the DNS name, `status` and `sudo docker logs oiksys-connector-1`, and then run `start`.
+If a command is interrupted, run `sudo deploy/server/oiksys start`. If the door does not answer, or the connector is
+missing and cannot be built, the portal opens all the same and the command says so. Check the network, the DNS name,
+`status` and `sudo docker logs oiksys-connector-1`, and then run `start`.
 
 **The connector has no way out to the internet.** It talks only to the portal, through the private network, and keeps its
 connections and keys under `/var/lib/oiksys/connector/`. A program that identifies itself with a page on the internet
@@ -508,6 +510,7 @@ The owner opens their account, connects Claude Code and Codex on the consent pag
 the name of the owner. It ends one of them and checks that its next call and the renewal of its access are refused while
 the others go on. With `--restore` it goes back to a backup made before that, kills the restore at four points, starts it
 again each time and calls the door all along with the earlier connections. None of them may come back. With
-`--close` it closes the door, is killed half way, and opens it again. With `--application` it also installs [Citas](#citas-the-first-application) and takes it away, and the door has to stay as it was.
+`--close` it closes the door, is killed half way, and opens it again. With `--application` it also installs [Citas](#citas-the-first-application) and takes it away, and the door has to stay as it was. With `--removed` it
+invites a second person, removes them with a page of consent open and presses it afterwards, which may not connect.
 
 `sh deploy/server/test/door.sh` needs only Docker and checks, with the real Caddy, what the address of the agents lets through.

@@ -95,7 +95,8 @@ export async function enroll(browser, email) {
 }
 
 // What the person does when a program asks to connect: sign in if they had not, read who asks and press «Conectar».
-export async function approve(page, address, { areas = {}, email } = {}) {
+// `meanwhile` happens with the page of consent open and before pressing.
+export async function approve(page, address, { areas = {}, email, meanwhile } = {}) {
   assert.ok(address.startsWith(door + "/oauth/authorize?"));
   const tab = await page.context().newPage(), steps = [];
   tab.setDefaultTimeout(60000);
@@ -122,6 +123,7 @@ export async function approve(page, address, { areas = {}, email } = {}) {
     assert.ok(!tab.url().includes("assertion"));
     for (const [area, level] of Object.entries(areas)) await tab.locator("select#" + area).selectOption(level);
     await read();
+    await meanwhile?.();
     await allow.click();
     await tab.waitForURL(url => url.origin !== door, { timeout: 15000 }).catch(() => {});
     await tab.waitForTimeout(500);
@@ -253,8 +255,8 @@ export class Client {
       code_challenge: createHash("sha256").update(verifier).digest("base64url"), code_challenge_method: "S256", resource: door + "/mcp" });
     let code;
     await page.context().route("http://127.0.0.1:9/**", route => { code = new URL(route.request().url()).searchParams.get("code"); return route.fulfill({ body: "ok" }); });
-    await approve(page, door + "/oauth/authorize?" + query, options);
-    assert.ok(code, "No code came back");
+    const steps = await approve(page, door + "/oauth/authorize?" + query, options);
+    assert.ok(code, "No code came back." + steps.at(-1));
     const answer = await this.token({ grant_type: "authorization_code", code, redirect_uri: back, code_verifier: verifier });
     assert.equal(answer.status, 200);
     this.tokens = answer.value;
@@ -325,6 +327,25 @@ export const end = (page, id) => page.evaluate(async id => {
   return (await fetch("/api/bff/v1/agents/" + id, { method: "DELETE", headers: { "x-csrf-token": csrf_token } })).status;
 }, id);
 
+// The owner invites somebody and they open their account, each in a browser of their own.
+async function invite(browser, owner, name, email) {
+  const page = await owner.context().newPage(), form = page.locator(".adm-inv-form");
+  page.setDefaultTimeout(60000);
+  await page.goto(portal + "/equipo/#altas");
+  await form.locator('[name="nombre"]').fill(name);
+  await form.locator('[name="correo"]').fill(email);
+  await form.locator("select").selectOption("member");
+  await form.locator("button").click();
+  await page.locator(".adm-inv-list li").filter({ hasText: email }).waitFor();
+  await page.close();
+  return enroll(browser, email);
+}
+const order = (page, body) => page.evaluate(async body => {
+  const { csrf_token } = await (await fetch("/auth/session")).json();
+  return (await fetch("/api/admin/identities", { method: "POST", body: JSON.stringify(body),
+    headers: { "content-type": "application/json", "x-csrf-token": csrf_token } })).status;
+}, body);
+
 const REFUSED = "401";
 /** The answers of the door to a call with each token, or that nobody answers. */
 export const knockWith = (...clients) => async () => Promise.all(clients.map(client =>
@@ -392,6 +413,23 @@ async function rehearse() {
     console.log("Pasting the line again after the cut connects it again");
     assert.equal((await good.whoami()).status, 200, "The others go on");
     assert.ok((await programs[1].ask(model)).answer.join().includes(NAMES.owner), "The others go on");
+
+    if (options.includes("--removed")) {
+      const sol = await invite(browser, owner, "Sol Taller", "sol@workshop.test");
+      const id = await sol.evaluate(async () => (await (await fetch("/auth/session")).json()).user.id);
+      const theirs = await new Client("Una de Sol").connect(sol), late = new Client("Una con la página ya abierta");
+      assert.equal((await theirs.whoami()).value.display_name, "Sol Taller");
+      const removedAndBack = async () => { for (const orden of ["desactivar", "activar"]) assert.equal(await order(owner, { orden, user_id: id }), 200); };
+      const said = await late.connect(sol, { meanwhile: removedAndBack }).then(() => assert.fail("A page opened before the removal connected an agent"), error => error.message);
+      assert.match(said, /^No code came back/);
+      await cuts("«Dar de baja», also after activating them again", [theirs], []);
+      console.log("A page of consent opened before «Dar de baja» connects nobody afterwards. It says:", said.replace(/^No code came back\.\s*reads: /, ""));
+      await sol.context().clearCookies();
+      await late.connect(sol, { email: "sol@workshop.test" });
+      assert.equal((await late.whoami()).value.display_name, "Sol Taller");
+      assert.deepEqual(await knockWith(good, bad)(), ["200", "200"], "The others go on");
+      console.log("They sign in and connect again, and the agents of the others went on all along");
+    }
 
     if (options.includes("--close")) {
       const closing = new Set();
