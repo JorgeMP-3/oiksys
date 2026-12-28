@@ -1,5 +1,6 @@
 // What the consent page says about where the access goes, who the program says it is and whether that is verified.
 export default {
+  failed: 'No se ha podido conectar',
   asks: 'solicita acceso.',
   goesTo: 'El acceso será para',
   thisDevice: 'El acceso será para un programa de este dispositivo.',

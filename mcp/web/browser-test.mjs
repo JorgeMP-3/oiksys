@@ -96,5 +96,6 @@ test('connection form preserves permission levels and sends CSRF protection', { 
     await page.goto('about:blank');
     await page.goto(`http://127.0.0.1:${server.address().port}/oauth/connect/receive#assertion=sintetica`);
     assert.match(await page.getByRole('alert').innerText(), said);
+    assert.equal(await page.getByRole('heading').innerText(), 'No se ha podido conectar');
   }
 });

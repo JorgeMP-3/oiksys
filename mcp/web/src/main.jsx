@@ -41,7 +41,7 @@ function App() {
       .then(r => r.ok ? r.json() : Promise.reject(r)).then(setData)
       .catch(r => setError(r?.status === 403 ? es.notAllowed : 'No se pudo comprobar tu sesión. Vuelve a conectar desde tu asistente.'));
   }, []);
-  if (error) return <div className="page"><p role="alert">{error}</p></div>;
+  if (error) return <div className="page"><h1>{es.failed}</h1><p role="alert">{error}</p></div>;
   if (!data) return <div className="page"><p>Comprobando tu sesión…</p></div>;
   return <div className="page"><h1>Conectar a {data.marca}</h1><Requester name={data.client_name} goesTo={data.redirect_host} backedBy={data.client_host} verified={data.verified}/>
     <form method="post" action="/oauth/connect/consent"><input type="hidden" name="csrf" value={data.csrf}/>

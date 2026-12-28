@@ -21,7 +21,7 @@ const JEV_STATUS = { schema_version: "oiksys.jev-estado.v1", generado_en: "2026-
   resultado: { estado: "budget_exhausted", clientes: 8, agotadas: 2, fallidas: 0 } };
 const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".woff2": "font/woff2" };
 
-async function page(browser, { width = 1280, theme = "light", admin = true, additive = false, registryStatus = 200 } = {}) {
+async function page(browser, { width = 1280, theme = "light", admin = true, additive = false, registryStatus = 200, agents = null } = {}) {
   const p = await browser.newPage({ viewport: { width, height: 900 }, colorScheme: theme });
   p.setDefaultTimeout(30_000);
   const errors = []; p.on("pageerror", error => errors.push(error.message));
@@ -38,7 +38,8 @@ async function page(browser, { width = 1280, theme = "light", admin = true, addi
     if (!admin && url.pathname.startsWith("/api/admin/")) return route.fulfill({ status: 403, json: { error: { code: "forbidden" } } });
     if (url.pathname === "/auth/session") return route.fulfill({ json: { authenticated: true, user: { id: ME, display_name: "Ana", role: admin ? "admin" : "paid", is_owner: admin, is_guest: false, can_manage_roles: admin,
       projects: [{ id: NORTH, name: "Óptica Nortelia", identifier: "NOR" }, { id: SOUTH, name: "Hotel del Sur", identifier: "SUR" }],
-      ...(additive ? { clientes: [{ id: CL_ARCHIVED, nombre: "Wrong source", nivel: "read" }] } : {}) }, csrf_token: "csrf-ui" } });
+      ...(additive ? { clientes: [{ id: CL_ARCHIVED, nombre: "Wrong source", nivel: "read" }] } : {}) }, csrf_token: "csrf-ui", ...(agents ? { capabilities: { agents: true } } : {}) } });
+    if (url.pathname === "/api/admin/agents" && agents) return route.fulfill({ json: { schema_version: "oiksys.admin-agents.v1", agents } });
     if (url.pathname === "/roles.json") return route.fulfill({ body: await readFile(new URL("../content/roles.json", import.meta.url)), contentType: "application/json" });
     if (url.pathname === "/api/admin/roles") return route.fulfill({ json: { users: [
       { id: ME, display_name: "Ana", role: "admin", is_owner: true, is_guest: false },
@@ -476,6 +477,25 @@ for (const registryStatus of [403, 503]) for (const additive of [false, true])
     assert.equal(await perm.getByText("Óptica Nortelia").count(), 0);
     assert.deepEqual(errors, []);
   });
+
+test("«Agentes conectados» arrives with the session, in its place, and the address opens it", { skip: !browserModule }, async t => {
+  const { chromium } = await import(browserModule);
+  const browser = await chromium.launch(); t.after(() => browser.close());
+  const { p, errors } = await page(browser, { agents: [{ id: GEN, program: "Codex", verified: false, goes_to: null, allow_delete: false, created_at: 1_800_000_000,
+    last_used_at: null, connected: true, ended_at: null, ended_by: null, areas: { plane: "read", anuncios: "none", crm: "none", tableros: "none", mcp: "read" }, person: { id: BEA, display_name: "Bea", active: true } }] });
+  await p.goto(ORIGIN + "/equipo/#agentes");
+  await p.locator("[data-agents]").getByText("1 agente conectado, de 1 persona.").waitFor();
+  const chosen = () => p.getByRole("tab", { selected: true }).innerText();
+  assert.deepEqual((await p.getByRole("tab").allInnerTexts()).slice(-3), ["Permisos", "Agentes conectados", "Registro"]);
+  assert.deepEqual([await chosen(), await p.getByRole("tabpanel").count()], ["Agentes conectados", 1]);
+  await p.getByRole("tab", { selected: true }).focus();
+  for (const [key, tab] of [["ArrowRight", "Registro"], ["ArrowLeft", "Agentes conectados"], ["ArrowLeft", "Permisos"]]) { await p.keyboard.press(key); assert.equal(await chosen(), tab); }
+  // Without the address, it does not take the place of the tab that was open.
+  await p.goto("about:blank"); await p.goto(ORIGIN + "/equipo/");
+  await p.getByRole("tab", { name: "Agentes conectados" }).waitFor();
+  assert.equal(await chosen(), "Personas");
+  assert.deepEqual(errors, []);
+});
 
 test("Plane down and nobody in OikSys: the error «No se ha podido consultar Plane» with Reintentar, not «Nadie»", { skip: !browserModule }, async t => {
   const { chromium } = await import(browserModule);
