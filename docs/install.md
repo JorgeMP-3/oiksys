@@ -63,7 +63,7 @@ sudo deploy/server/oiksys company --name "Green Workshop" --logo /root/new-logo.
 They follow the same rules as in [Install](#install). `--client-noun cliente clientes m` goes back to the usual word.
 
 - **What changes.** The portal, the sign-in pages and the next invitations. Accounts, permissions, sessions, clients and the records of the applications stay as they are. Whoever has a page open reads the old word until they load another.
-- **How long it takes.** The new pages are written while everybody goes on working. If they cannot be written, nothing changes and the command says so. Then the portal and the sign-in close until the services start again. It took between 29 and 46 seconds in test installations with Citas.
+- **How long it takes.** The new pages are written while everybody goes on working. If they cannot be written, nothing changes and the command says so. Then the portal and the sign-in close until the services start again. It took between 29 and 72 seconds in test installations, the longest on a busy machine.
 - **With [the door for agents](#the-door-for-agents) open,** it closes and opens with them. Its connections stay, and the consent page says the new name.
 - **If it does not open,** the command puts back what there was. If it is interrupted after closing the portal, `sudo deploy/server/oiksys start` does it. Then repeat the command.
 - **What it does not change.** The names of the roles and what people wrote. An application from outside says its own words. Citas follows the word from the release that introduced it: if yours is older, [update it](#citas-the-first-application).
