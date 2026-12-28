@@ -377,21 +377,42 @@ async function rehearse() {
       console.log("Citas was added and taken away, and the door is as it was");
     }
 
-    const folder = await mkdtemp("/var/lib/oiksys-test-"), archive = folder + "/before.tar.gz";
-    if (options.includes("--restore")) cli("backup", archive);
-
     const { agents: mine } = await agents(owner);
     assert.equal(mine.filter(one => one.connected).length, 4);
     for (const name of [/^claude/i, /^codex/i]) assert.ok(mine.some(one => name.test(one.program)), "The portal says which program each one is");
     for (const one of [mine.find(one => /^claude/i.test(one.program)), mine.find(one => one.program === bad.name)]) assert.equal(await end(owner, one.id), 200);
     await cuts("ended by its person", [bad], [programs[0]]);
+    await bad.connect(owner);
     assert.equal((await programs[0].connect(owner)).status, 0, "The same line, pasted again, connects it again");
     assert.ok((await programs[0].ask(model)).answer.join().includes(NAMES.owner));
     console.log("Pasting the line again after the cut connects it again");
     assert.equal((await good.whoami()).status, 200, "The others go on");
     assert.ok((await programs[1].ask(model)).answer.join().includes(NAMES.owner), "The others go on");
 
+    if (options.includes("--close")) {
+      const closing = new Set();
+      await cut(["close-agents"], () => JSON.parse(readFileSync(STATE + "/settings.json", "utf8")).AGENTS === "");
+      cli("start");
+      for (const answer of await knockWith(good)()) closing.add(answer);
+      assert.ok(!closing.has("200") && !running().includes("connector"), "Closed, also if it was cut half way");
+      assert.equal(await owner.evaluate(async () => (await fetch("/api/bff/v1/agents")).status), 404);
+      assert.equal(await owner.evaluate(async () => (await fetch("/auth/session")).status), 200, "The rest of the company goes on");
+      cli("open-agents", settings.AGENTS);
+      await cuts("after closing the door, killed half way, and opening it again", [good], programs);
+      for (const client of [good, bad]) await client.connect(owner);
+      for (const program of programs) assert.equal((await program.connect(owner)).status, 0);
+    }
+
     if (options.includes("--restore")) {
+      const folder = await mkdtemp("/var/lib/oiksys-test-"), archive = folder + "/before.tar.gz";
+      assert.deepEqual(await knockWith(good, bad)(), ["200", "200"], "The backup carries connections that work");
+      cli("backup", archive);
+      // These register after the copy, so the door that comes back has never heard of them.
+      const late = await Promise.all(Object.entries(paths).map(([kind, path]) => Program.create(kind, path)));
+      programs.push(...late);
+      for (const program of late) assert.equal((await program.connect(owner)).status, 0);
+      const { agents: now } = await agents(owner);
+      assert.equal(await end(owner, now.find(one => one.connected && one.program === bad.name).id), 200);
       cli("stop");
       renameSync(STATE, folder + "/original");
       const heard = await restoreCut(archive, knockWith(good, bad));
@@ -399,7 +420,11 @@ async function rehearse() {
       await cuts("after restoring a backup made before, killed at " + POINTS.length + " points", [good, bad], programs);
       const again = await new Client("Una nueva").connect(owner);
       assert.equal((await again.whoami()).value.display_name, NAMES.owner);
-      console.log("A new connection works. The original stays in", folder);
+      for (const program of programs) {
+        const { status, says } = await program.connect(owner);
+        assert.ok(status === 0 && (await program.ask(model)).answer.join().includes(NAMES.owner), "Pasting the line again after the restore: " + program.kind + (late.includes(program) ? ", registered after the copy: " : ": ") + says);
+      }
+      console.log("Everybody connects again with the same line. The original stays in", folder);
     }
   } finally {
     await browser.close();
