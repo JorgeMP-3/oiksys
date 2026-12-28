@@ -52,7 +52,7 @@
   },
   "trial": "Esto es una prueba. OikSys funciona.\nEn un minuto llega el correo con UP.",
   "off": "Si este servidor se cae, no se avisa a nadie. Se elige quién avisa con oiksys watch set.",
-  "pause": "Este servidor ya no llama. A los diez minutos de silencio, {host} escribirá que no funciona. Para evitarlo, pausa allí los tres avisos.",
+  "pause": "Este servidor ya no llama. A los diez minutos de silencio, {host} escribirá que OikSys no funciona. Para evitarlo, pausa allí ese aviso.",
   "calls": "Si este servidor se cae, avisa {host}. Se le llama cada {every} minutos. La última llamada llegó hace {minutes} min.",
   "late": "Atención: la última llamada llegó a {host} hace {minutes} min. {reason}",
   "never": "Atención: todavía no ha llegado ninguna llamada a {host}. {reason}",
@@ -60,7 +60,7 @@
   "chosen": "Desde ahora, si este servidor se cae, {host} escribe al dueño. Pruébalo con oiksys watch test y pregúntale si le han llegado los dos correos.",
   "noCopy": "De la copia de cada noche no se avisará hasta que se active con oiksys nightly set.",
   "waits": "Esta versión no sabe llamar a {host}, y en diez minutos escribirá que OikSys no funciona. No volverá a llamar hasta que se instale una que sepa.",
-  "silent": "El portal está abierto, pero la llamada que avisa si se cae no ha llegado. {reason}",
+  "silent": "Atención: si este servidor se cae, puede que no se avise a nadie. La llamada que dice que todo funciona no ha llegado. {reason}",
   "trialSent": "Al dueño le llega ahora un correo con DOWN en el asunto. Espera medio minuto.",
   "trialEnds": "Y ahora otro con UP. Si no le llegan los dos, que mire en el correo no deseado.",
   "notNow": "Ahora no se puede probar: la última llamada no dijo que todo funciona. Mira oiksys status.",
@@ -73,6 +73,7 @@
   "failures": {
     "unreachable": "No se ha podido llegar al sitio que avisa ({detail}).",
     "answer": "El sitio que avisa ha contestado {code}. Si es 404, borraron allí el aviso: repite oiksys watch set.",
+    "ignored": "El sitio que avisa no ha hecho caso de la llamada.",
     "keyRefused": "Healthchecks no acepta esa clave ({code}). Tiene que ser la que puede escribir, y quedar sitio para tres avisos.",
     "noMail": "Ese proyecto de Healthchecks no tiene ningún correo al que escribir. Añade el del dueño en Integrations y repite la orden.",
     "stranger": "Esa dirección no contesta como Healthchecks."

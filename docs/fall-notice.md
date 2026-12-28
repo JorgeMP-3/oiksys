@@ -83,7 +83,7 @@ Healthchecks writes the mail, and it has no other language. In Spanish: the name
 
 When a company moves for good, run `watch set` on the new server and delete the three of the old one in Healthchecks. A clone of the whole disk does carry the settings: run `watch off` in it before anything else.
 
-`sudo deploy/server/oiksys watch off` stops the calls. Pause the three checks in Healthchecks first, or it writes ten minutes later that OikSys has fallen.
+`sudo deploy/server/oiksys watch off` stops the calls. Then pause the check «OikSys» in Healthchecks before ten minutes, or it writes that OikSys has fallen. Pausing it while the server still calls does nothing. To turn it on again, repeat `watch set`. `oiksys stop` is told like any other fall.
 
 ## What it does not see
 

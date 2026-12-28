@@ -59,6 +59,8 @@ class Place(BaseHTTPRequestHandler):
                 value = {"ping_url": f"{place.address}/ping/secret-{spec['slug']}"}
         elif place.down:
             code = 503
+        elif place.ignores:
+            value = "OK (rate limited)"
         else:
             place.calls.append((self.path.split("/")[2], not self.path.endswith("/fail"), body))
             place.agents.add(self.headers["User-Agent"])
@@ -80,7 +82,7 @@ class Watch(unittest.TestCase):
         self.settings(LAB="1")
         for name in ("units", "copies", "seen"):
             (self.work / name).mkdir()
-        self.place = SimpleNamespace(calls=[], checks={}, keys=[], agents=set(), redirect=None, down=False,
+        self.place = SimpleNamespace(calls=[], checks={}, keys=[], agents=set(), redirect=None, down=False, ignores=False,
                                      channels=[{"id": "mail-1", "kind": "email"}, {"id": "phone", "kind": "sms"}])
         server = ThreadingHTTPServer(("127.0.0.1", 0), Place)
         server.place = self.place
@@ -296,7 +298,10 @@ class Watch(unittest.TestCase):
         self.assertIn("Atención", said)
         self.assertIn("503", said)
         self.assertNotIn("secret", said)
-        self.place.down = False
+        self.place.down, self.place.ignores = False, True
+        self.minutes += 2
+        self.assertIn("no ha hecho caso", self.order("run"))
+        self.place.ignores = False
         self.after(2)
         self.minutes += 11
         self.assertIn("Mira systemctl status", self.status())
@@ -385,6 +390,10 @@ class Watch(unittest.TestCase):
         self.assertEqual((file.stat().st_mode & 0o777, watch.FOLDER.stat().st_mode & 0o777), (0o400, 0o700))
         self.assertNotIn(KEY, file.read_text())
 
+    def test_turning_it_on_while_nothing_works_says_that_nobody_would_be_told(self):
+        self.up.discard("portal")
+        self.assertIn("puede que no se avise a nadie", self.order("set", self.place.address))
+
     def test_what_cannot_work_is_said_and_nothing_is_kept(self):
         for change, text in ((dict(key="x" * 32), "no acepta esa clave"), (dict(key="a b"), "no tiene la forma"),
                              (dict(channels=[]), "ningún correo"), (dict(redirect="http://127.0.0.1:1/"), "302")):
@@ -415,7 +424,7 @@ class Watch(unittest.TestCase):
 
     def test_off_says_that_the_place_will_write(self):
         self.ready()
-        self.assertIn("pausa allí los tres avisos", self.order("off"))
+        self.assertIn("pausa allí ese aviso", self.order("off"))
         self.assertIn(["--quiet", "disable", "--now", "oiksys-watch.timer"], self.systemctl)
         self.assertIn("no se avisa a nadie", self.order("run"))
         self.assertEqual(self.place.calls, [])

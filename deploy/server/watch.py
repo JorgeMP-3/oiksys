@@ -107,7 +107,10 @@ def ask(address, body=None, key=None):
 def call(address, well, text):
     for pause in (*RETRY, None):
         try:
-            return ask(address + ("" if well else "/fail"), text.encode())
+            # A call that the place ignores, for example because there are too many, can also answer 200.
+            if ask(address + ("" if well else "/fail"), text.encode()).strip() != b"OK":
+                raise Failure("ignored")
+            return
         except Failure:
             if pause is None:
                 raise
@@ -289,7 +292,8 @@ def choose(host, args):
                                                  "host": parse.urlsplit(place).hostname}) + "\n").encode(), True, os.getuid())
     flush_directory(FOLDER)
     arrange(host.release)
-    if start():
+    # Until the first call that says that all is well, the place does not miss any.
+    if start() or not (read(FOLDER, "last.json") or {}).get("works", {}).get("well"):
         sys.exit(TEXT["silent"].format(reason=why_not()))
     print(TEXT["chosen"].format(host=parse.urlsplit(place).hostname))
     if copy_age() is None:
