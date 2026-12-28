@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createHome } from "../public/_frame/v1/home-state.js";
 import { answersRead, createAnswers, createAsking, lineOf, requestRows, TOLD } from "../public/_frame/v1/requests.js";
+import Q from "../public/_frame/v1/es-requests.js";
 
 const BEA = { id: "bea", display_name: "Bea Ejemplo" }, OLGA = { id: "olga", display_name: "Olga Ejemplo" }, LUIS = { id: "luis", display_name: "Luis Pardo" };
 const HOTEL = { id: "cl_hotel", name: "Hotel Cala Surna" }, AT = "2026-12-28T20:40:00.000Z", NOW = Date.parse("2026-12-29T09:00:00.000Z"), SCHEMA = "oiksys.requests.v1";
@@ -86,13 +87,16 @@ test("Inicio lists what this person can take further, and for a week the answers
     mine: [{ ...base, id: "d", your_turn: false }, { ...base, id: "e", state: "answered", answered }, { ...base, id: "f", state: "answered", answered }, { ...base, id: "g", state: "answered", answered: { ...answered, at: new Date(NOW - TOLD).toISOString() } }] };
   const rows = requestRows(body, { me: "olga", read: (id) => id === "f", now: NOW });
   assert.deepEqual(rows.map(({ key, kind, title, context, waits, unread }) => [key, kind, title, context, waits ?? false, unread]), [
-    ["requests:a", "decision", ASKED, "Hotel Cala Surna · Pregunta Bea Ejemplo", true, false], ["requests:c", "decision", ASKED, "Hotel Cala Surna · Falta aprobar la respuesta", true, false]]);
+    ["requests:a", "decision", ASKED, "Hotel Cala Surna · Pregunta Bea Ejemplo", true, false], ["requests:c", "decision", ASKED, "Hotel Cala Surna · Hay una respuesta sin aprobar", true, false]]);
   assert.deepEqual(requestRows(body, { me: "bea", read: (id) => id === "f", now: NOW }).slice(2).map(({ key, kind, context, unread }) => [key, kind, context, unread]), [
     ["requests:e", "notice", "Hotel Cala Surna · Contesta Olga Ejemplo", true], ["requests:f", "notice", "Hotel Cala Surna · Contesta Olga Ejemplo", false]]);
   assert.deepEqual([rows.more, requestRows({ ...body, more_to_answer: 3 }, { me: "olga", read: () => false, now: NOW }).more], [[], [{ id: "requests" }]]);
   // An answer of another shape could not be read: it is not that nobody asks anything.
   for (const other of [null, {}, { ...body, schema_version: "other" }, { ...body, mine: null }]) assert.throws(() => requestRows(other, { me: "olga", read: () => false }), { status: 502 });
   assert.deepEqual([lineOf("  ¿Cómo paga? "), lineOf("Uno\nDos"), lineOf("Uno.\nDos"), lineOf("x".repeat(200), 10)], ["¿Cómo paga?", "Uno…", "Uno…", "xxxxxxxxxx…"]);
+  // Who can answer: each name once, and whoever has none, or the same one, is counted.
+  assert.deepEqual([["Ana"], ["Ana", "Luis", "Eva"], ["Ana", "Luis", "Eva", "León"], ["Ana", "Ana"], ["Ana", "", ""], ["", ""]].map((all) => Q.ask.names(all)), ["Ana", "Ana, Luis o Eva", "Ana, Luis y 2 más", "Ana y 1 más", "Ana y 2 más", "alguien del equipo"]);
+  assert.equal(Q.ask.names([""], "Administración"), "Administración");
 });
 
 test("a question is answered in two steps, and nothing is approved before it has been in front", async () => {

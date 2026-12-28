@@ -4,11 +4,17 @@ import { catalogue, phrase } from "./client-words.js";
 
 const letters = (n) => (n === 1 ? "sobra 1 letra" : `sobran ${n} letras`);
 const people = (n) => (n === 1 ? "1 persona" : `${n} personas`);
+const someone = "alguien del equipo";
+// Whoever has never signed in may have no name, and two people may have the same one: each name is said once and the rest are counted.
+const names = (all, nobody = someone) => {
+  const known = [...new Set(all.filter(Boolean))], shown = known.length === all.length && all.length <= 3 ? known : known.slice(0, 2), rest = all.length - shown.length;
+  return !shown.length ? nobody : rest ? `${shown.join(", ")} y ${rest} más` : new Intl.ListFormat("es", { type: "disjunction" }).format(shown);
+};
 
 export default catalogue({
-  someone: "alguien del equipo",
+  someone,
   // The rows of Inicio. The title is the question.
-  row: { question: "Pregunta", answered: "Respuesta", asks: (who) => `Pregunta ${who}`, waits: "Falta aprobar la respuesta", answers: (who) => `Contesta ${who}` },
+  row: { question: "Pregunta", answered: "Respuesta", asks: (who) => `Pregunta ${who}`, waits: "Hay una respuesta sin aprobar", answers: (who) => `Contesta ${who}` },
   asked: (who, when, program) => `${who}${program ? `, con su agente (${program})` : ""}, ${when}`, by: "Pregunta",
   down: "No se ha podido leer la pregunta.", gone: "Esto ya no está pendiente.",
   // What is already written, before answering.
@@ -43,7 +49,7 @@ export default catalogue({
   // Asking, from the page of the client.
   ask: {
     open: "Preguntar", more: "Preguntar otra cosa", title: (client) => (client ? `Preguntar sobre ${client}` : "Preguntar"), question: "¿Qué necesitas saber?", example: "Por ejemplo: ¿cómo paga?", whom: "¿A quién?",
-    names: (all) => (all.length > 3 ? `${all.slice(0, 2).join(", ")} y ${all.length - 2} más` : new Intl.ListFormat("es", { type: "disjunction" }).format(all)),
+    names,
     reading: "Buscando quién puede contestar…", none: phrase`Ahora nadie más puede contestar sobre este cliente.`, areasDown: "No se ha podido leer quién puede contestar.",
     about: "Lo que contesten se queda en «Lo que sabemos», y lo leerá quien ya puede leerlo. No escribas contraseñas.", send: "Preguntar", sending: "Preguntando…",
     problems: {

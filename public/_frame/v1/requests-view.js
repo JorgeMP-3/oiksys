@@ -122,7 +122,7 @@ export function answersView({ answers, me, timeZone, close }) {
  * @param {{ asking: ReturnType<typeof import("./requests.js").createAsking>, timeZone?: string, nameOf: (client: string) => string }} o
  */
 export function askingView({ asking, timeZone, nameOf }) {
-  const when = (iso) => momentOf(iso, Date.now(), timeZone), namesOf = (people) => Q.ask.names(people.map(({ display_name: name }) => name || Q.someone));
+  const when = (iso) => momentOf(iso, Date.now(), timeZone), namesOf = (people, nobody) => Q.ask.names(people.map(({ display_name: name }) => name), nobody);
   /** Which question of theirs a text answers, under it. */
   const under = (text, client) => asking.of(client).answered.filter(({ answered }) => answered.text_id === text.id).map(({ question }) => quiet(Q.own.answers(lineOf(question))));
   function own(client) {
@@ -145,7 +145,7 @@ export function askingView({ asking, timeZone, nameOf }) {
     if (areas.kind === "loading") return html`<p class="ok-quiet" role="status">${Q.ask.reading}</p>`;
     if (areas.kind === "down") return problemLine(Q.ask.areasDown, retry(() => asking.areas()));
     if (!areas.list.length) return quiet(Q.ask.none);
-    return areas.list.map((one) => html`<label class="ok-pick"><input type="radio" name="ok-whom" .checked=${one.id === area} ?disabled=${busy} @change=${() => asking.type({ area: one.id })}><span>${one.people?.length ? namesOf(one.people) : one.name}${one.people?.length ? html`<small>${one.name}</small>` : nothing}</span></label>`);
+    return areas.list.map((one) => html`<label class="ok-pick"><input type="radio" name="ok-whom" .checked=${one.id === area} ?disabled=${busy} @change=${() => asking.type({ area: one.id })}><span>${namesOf(one.people ?? [], one.name)}${one.people?.some(({ display_name: name }) => name) ? html`<small>${one.name}</small>` : nothing}</span></label>`);
   }
   function fields({ question, areas, area, busy, problem }, shut) {
     const none = areas.kind === "ready" && !areas.list.length;
