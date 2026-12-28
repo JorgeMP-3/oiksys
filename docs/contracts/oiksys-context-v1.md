@@ -41,12 +41,16 @@ fields shown.
 | `DELETE /api/bff/v1/clients/<client>/context/<id>` | `{"version"}` | Deletes the text and all its versions. It cannot be undone |
 
 `<client>` is a `cl_…`. `<id>` is a UUID, and **the page makes it for a new text,** once for each form
-(`crypto.randomUUID()`). So a save whose answer was lost is sent again as it was, and there are never two.
+(`crypto.randomUUID()`), so a save that is sent twice never makes two.
 
 `version` is the last one the person has seen. If there is a later one, nothing is written: 409.
 
+**A save whose answer was lost is sent again as it was, and answers 200.** Whenever the title and the text are already those
+of the last version, the answer is that text as it is, whatever `version` comes: nothing is written and the confirmation
+stays. It is the same for a new text and for a change, and when somebody presses save without having changed anything.
+
 `title` has from 1 to 80 characters, in one line. `text` has from 1 to 2,000, and may have several lines. Spaces around them
-are removed. Saving exactly what was there is not a change: it makes no version and the confirmation stays.
+are removed.
 
 ```json
 {"schema_version": "oiksys.context.v1",
@@ -79,16 +83,17 @@ Deleting answers 200 with `{"schema_version", "deleted": {"by", "at"}}`.
 | Answer | When |
 |---|---|
 | 400 `invalid_request` | Parameters, an `<id>` that is not a UUID, a field missing, extra or badly formed |
-| 401 `authentication_required` | No session |
-| 403 `forbidden` | A guest. Whoever may see the client and not read what is known of it. Whoever may read and not do that |
-| 403 `csrf_failed` | A write without its origin or its CSRF |
+| 401 | No session |
+| 403 `forbidden` | A guest, or a write without its origin or its CSRF. Whoever may see the client and not read what is known of it. Whoever may read and not do that |
 | 404 `not_found` | The client does not exist, is archived or is not for this person, without saying which. The text does not exist, was deleted or is of another client |
 | 405, 413, 415 | Another method, a body of more than 16 KiB, a body that is not JSON |
-| 409 `version_conflict`, with `version` | There is a later version, and that is its number. Read it again before writing |
+| 409 `version_conflict`, with `version` | There is a later version, with something else, and that is its number. Read it again before writing |
 | 503 | It cannot be read or kept. It never means that nothing is written |
 
-Errors are `{"error": {"code": "…"}}`, and `version` goes beside `error`. On `GET`, 403 `forbidden` to somebody of the team
-means that only the permission is missing: a page can say where it is given. A `DELETE` that is repeated answers 404.
+Errors are `{"error": {"code": "…"}}`, and `version` goes beside `error`. What the portal refuses before it looks at the client
+(no session, a guest who may not enter, `Origin` or CSRF) is `{"error": "…"}`, as in its other routes, so a page goes by the
+status. On `GET`, 403 to somebody of the team means that only the permission is missing: the page can say where it is given.
+A `DELETE` that is repeated answers 404.
 
 ## For the agent of a person
 
