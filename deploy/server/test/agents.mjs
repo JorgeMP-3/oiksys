@@ -419,7 +419,7 @@ async function rehearse() {
       const id = await sol.evaluate(async () => (await (await fetch("/auth/session")).json()).user.id);
       const theirs = await new Client("Una de Sol").connect(sol), late = new Client("Una con la página ya abierta");
       assert.equal((await theirs.whoami()).value.display_name, "Sol Taller");
-      const removedAndBack = async () => { for (const orden of ["desactivar", "activar"]) assert.equal(await order(owner, { orden, user_id: id }), 200); };
+      const removedAndBack = async () => { for (const next of ["desactivar", "activar"]) assert.equal(await order(owner, { orden: next, user_id: id }), 200); };
       const said = await late.connect(sol, { meanwhile: removedAndBack }).then(() => assert.fail("A page opened before the removal connected an agent"), error => error.message);
       assert.match(said, /^No code came back/);
       await cuts("«Dar de baja», also after activating them again", [theirs], []);
