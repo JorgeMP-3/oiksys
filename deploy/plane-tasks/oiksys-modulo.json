@@ -27,9 +27,10 @@
       "crear": "/settings/profile/api-tokens/",
       "pasos": [
         "Abre Plane con el botón de abajo y entra con tu cuenta.",
-        "Crea una clave nueva. Ponle de nombre «OikSys» y elige que dure un año.",
-        "Copia la clave que te enseña. Solo la enseña esa vez.",
-        "Plane descarga además un archivo con la clave dentro. Bórralo.",
+        "Pulsa «Agregar token de acceso». Así llama Plane a la clave.",
+        "En «Título» escribe «OikSys». En «Set expiration date» elige «1 year». Pulsa «Generar token».",
+        "Toca la clave que sale y queda copiada. Plane solo la enseña esa vez.",
+        "Plane descarga además un archivo con la clave dentro. Si el móvil te pregunta, di que no. Si ya está descargado, bórralo.",
         "Vuelve aquí, pégala y pulsa «Conectar»."
       ]
     }
