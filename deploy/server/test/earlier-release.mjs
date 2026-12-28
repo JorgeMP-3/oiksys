@@ -2,6 +2,7 @@
 //
 //   node deploy/server/test/earlier-release.mjs company   fills a lab just installed from the earlier release, and stops it
 //   node deploy/server/test/earlier-release.mjs trial     updates it to this commit, goes back, updates again, copies and restores
+//   node deploy/server/test/earlier-release.mjs look      takes the pictures again, of the company as it is now
 //
 // What each person finds is read before the first change and compared after every step. accounts.mjs --applications
 // updates an installation to a copy of itself; this one crosses two real releases. How to run it: earlier-release.md.
@@ -186,20 +187,30 @@ const ask = (host, path) => new Promise((done) => {
   }).on("timeout", function () { this.destroy(); }).on("error", (error) => done({ status: error.code, body: "" }));
 });
 
+// What the accounts service writes by itself while it works, and what the installer writes again, with new names, in each
+// start: of these last ones, `rules` compares what they say.
+const MOVES = new Set(["tasks_schedules_schedule", "tasks_task", "tasks_tasklog", "tasks_workerstatus", "events_event", "providers_oauth2_accesstoken", "policies_reputation_reputation",
+  "policies_policybinding", "policies_policybindingmodel", "flows_flowstagebinding"].map((name) => "authentik public.authentik_" + name)
+  .concat("authentik public.django_postgres_cache_cacheentry", "authentik public.django_channels_postgres_groupchannel"));
+const RULES = `SELECT f.slug, s.name, fb."order", fb.evaluate_on_plan, fb.re_evaluate_policies, p.name AS policy, b."order" AS turn, b.enabled, b.negate, b.failure_result, b.timeout
+  FROM authentik_flows_flowstagebinding fb JOIN authentik_flows_flow f ON f.flow_uuid=fb.target_id JOIN authentik_flows_stage s ON s.stage_uuid=fb.stage_id
+  LEFT JOIN authentik_policies_policybinding b ON b.target_id=fb.policybindingmodel_ptr_id LEFT JOIN authentik_policies_policy p ON p.policy_uuid=b.policy_id`;
 /** What is stored, table by table, without a browser: how many rows and what they say. */
 function inside() {
   const sql = (database, text) => run("docker", "exec", "oiksys-postgres-1", "psql", "-U", "postgres", "-d", database, "-v", "ON_ERROR_STOP=1", "-tAc", text);
   const read = (database) => sql(database, "SELECT quote_ident(schemaname) || '.' || quote_ident(tablename) FROM pg_tables WHERE schemaname NOT IN ('pg_catalog','information_schema') ORDER BY 1").split("\n");
   const sums = (database) => sql(database, read(database).map((table) => `SELECT '${database} ${table} ' || count(*) || ' ' || md5(coalesce(string_agg(t::text, '|' ORDER BY t::text), '')) FROM ${table} t`).join(" UNION ALL "));
+  const rules = sql("authentik", `SELECT 'sign-in rules ' || count(*) || ' ' || md5(string_agg(t::text, '|' ORDER BY t::text)) FROM (${RULES}) t`);
   const book = run("docker", "exec", `oiksys-app-${APP}-1`, "node", "-e", `const { DatabaseSync } = require("node:sqlite"); const db = new DatabaseSync("/data/appointments.db", { readOnly: true });
     for (const table of ["visits", "cancelled"]) { const all = db.prepare("SELECT * FROM " + table + " ORDER BY id").all(); console.log("citas " + table + " " + all.length + " " + require("node:crypto").createHash("md5").update(JSON.stringify(all)).digest("hex")); }`);
   const files = run("sh", "-c", `cd ${STATE} && find site secrets applications/*/server applications/*/credential release/revision previous/revision -type f | sort | xargs sha256sum`).split("\n").map((line) => { const [sum, name] = line.split(/\s+/); return `file ${name} 1 ${sum}`; });
-  return Object.fromEntries([...sums("bff").split("\n"), ...sums("authentik").split("\n"), ...book.split("\n"), ...files].map((line) => { const parts = line.split(" "); return [parts.slice(0, 2).join(" "), parts.slice(2).join(" ")]; }));
+  return Object.fromEntries([...sums("bff").split("\n"), ...sums("authentik").split("\n"), rules, ...book.split("\n"), ...files].map((line) => { const parts = line.split(" "); return [parts.slice(0, 2).join(" "), parts.slice(2).join(" ")]; }));
 }
 const count = (all, name) => Number(all[name]?.split(" ")[0]);
 
 /** What only a person can judge (earlier-release.md), on a computer and on an iPhone. */
-const LOOK = {
+const SIGN_IN = "/auth/oidc/login", LOOK = {
+  nobody: { entrada: "/", cuentas: SIGN_IN },
   owner: { inicio: "/next/", clientes: "/next/clientes/", citas: "/citas/", ayuda: "/next/guias/", perfil: "/next/perfil/", administracion: "/equipo/#altas", permisos: "/equipo/#permisos" },
   sol: { inicio: "/next/", clientes: "/next/clientes/", citas: "/citas/", ayuda: "/next/guias/", perfil: "/next/perfil/" },
   luz: { inicio: "/", citas: "/citas/" },
@@ -207,17 +218,20 @@ const LOOK = {
 async function look(label, pages) {
   at("pictures: " + label);
   mkdirSync(PICTURES, { recursive: true });
+  const nobody = await newPage();
   await Promise.all(Object.entries(LOOK).map(async ([who, places]) => {
-    const page = pages[who];
+    const page = pages[who] ?? nobody;
     for (const [name, path] of Object.entries(places)) for (const [size, viewport] of [["computer", { width: 1440, height: 960 }], ["iphone", devices["iPhone 13"].viewport]]) {
       await page.setViewportSize(viewport);
-      await go(page, path);
+      await page.goto("about:blank"); // Administración reads which tab it is only when it loads.
+      if (path === SIGN_IN) { await again(() => page.goto(origin + path)); await passwords(page).first().waitFor(); } else await go(page, path);
       await page.evaluate(() => document.fonts.ready);
       await page.waitForTimeout(800);
       await page.screenshot({ path: `${PICTURES}${label}-${who}-${name}-${size}.png` });
     }
     await page.setViewportSize({ width: 1440, height: 960 });
   }));
+  await nobody.context().close();
 }
 
 // ---- The company
@@ -418,13 +432,21 @@ async function trial() {
   assert.equal(revision(), next);
   const after = inside(), different = [...new Set([...Object.keys(before), ...Object.keys(after)])].filter((name) => before[name] !== after[name]);
   for (const name of different) console.log("DIFFERENT", name, "rows", before[name]?.split(" ")[0], "->", after[name]?.split(" ")[0]);
-  tell(`inside the restored copy: ${Object.keys(before).length} tables and files, ${different.length} different: ${different.join(", ") || "none"}`);
+  assert.deepEqual(different.filter((name) => !MOVES.has(name)), [], "Something is not as it was in the copy");
+  tell(`inside the restored copy: ${Object.keys(before).length} tables and files as they were, but ${different.length} that the accounts service or the installer write by themselves`);
   tell(`inside: ${count(after, "bff public.oiksys_users")} people, ${count(after, "authentik public.authentik_stages_authenticator_totp_totpdevice")} phones, ${count(after, "citas visits")} appointments`);
   const status = (await get(owner, "/auth/session")).status;
   tell(`after the restoration the browsers ${status === 200 ? "are still signed in" : "have to sign in again"} (${status})`);
   if (status !== 200) { at("sign in again, with the same password and phone"); await Promise.all(Object.keys(PEOPLE).map(async (who) => { await pages[who].context().close(); pages[who] = await comeBack(people[who]); })); }
   await same("restored in an empty place", next);
   await look("2-restored", pages);
+}
+async function lookAgain() {
+  const { people } = JSON.parse(readFileSync(KEPT + "/company.json", "utf8")), pages = {};
+  await Promise.all(["owner", "sol", "luz"].map(async (who) => { pages[who] = await comeBack(people[who]); }));
+  await look("look", pages);
+  const all = inside();
+  tell(`${revision().slice(0, 8)}: ${Object.keys(all).length} tables and files, ${count(all, "sign-in rules")} sign-in rules`);
 }
 function installedDigest() {
   // The installer keeps the manifest and the server of an application apart.
@@ -435,8 +457,8 @@ function installedDigest() {
 }
 
 try {
-  const order = { company, trial }[process.argv[2]];
-  assert.ok(order, "Say company or trial");
+  const order = { company, trial, look: lookAgain }[process.argv[2]];
+  assert.ok(order, "Say company, trial or look");
   await order();
   assert.equal(external.size, 0, "A page asked for something outside");
   if (reloaded) tell(`${reloaded} pages were loaded again because Docker changed the network under the browser of this server`);

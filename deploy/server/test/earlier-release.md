@@ -4,7 +4,7 @@
 
 ## Run it
 
-Two checkouts on the lab host, with the test dependencies and Chromium of the [README](../../../README.md#test-it) in the new one:
+It takes about 25 minutes. Two checkouts on the lab host, with the test dependencies and Chromium of the [README](../../../README.md#test-it) in the new one:
 
 ```sh
 git worktree add --detach ../earlier EARLIER_COMMIT
@@ -12,6 +12,7 @@ git worktree add --detach ../earlier EARLIER_COMMIT
   owner@workshop.test deploy/server/test/workshop.svg --owner-name "Olmo Ejemplo" --lab)
 sudo node deploy/server/test/earlier-release.mjs company   # fills it and stops it: the moment for a snapshot of the host
 sudo node deploy/server/test/earlier-release.mjs trial     # from here on it can be repeated from that snapshot
+sudo node deploy/server/test/earlier-release.mjs look      # the pictures again, of the company as it is
 ```
 
 `company` leaves an owner, two members, a guest, five clients (one archived), Citas with permissions for one member and four appointments, another logo and an invitation that nobody has opened. The earlier release has to be able to host applications (from [PR 76](https://github.com/JorgeMP-3/oiksys/pull/76)).
@@ -31,10 +32,10 @@ Look at the pictures of `0-earlier`, `1-updated` and `2-restored`, each one at t
 | Owner | **Citas**, `/citas/` | The week, «Nueva cita» within reach of the thumb, and the menu around it |
 | Owner | Ayuda, `/next/guias/` | It names only what this company has. No «Contar un problema» |
 | Owner | Administración, `/equipo/#altas` and `#permisos` | Who has come in and who has not. The permissions of Citas, by their names |
-| Member (Sol) | **Inicio**, Clientes, Citas | Two clients and three appointments. Dark, as she chose: is everything readable? |
+| Member (Sol) | **Inicio**, Clientes, Citas | Two clients and only their appointments. «Mover» and «Anular» only in those of Nogal. Change to dark in the menu under the name: is everything readable? |
 | Member (Sol) | Mi perfil, `/next/perfil/` | Her name, her role and the way out |
 | Guest (Luz) | `/` and `/citas/` | A page of her own, with no menu of the team. The refusal says whom to ask |
-| Nobody | **The sign-in** | The new logo, in the portal and in the accounts page. Spanish everywhere |
+| Nobody | **The entry**, `/`, and **the sign-in** it opens | The green logo of «Taller Verde», which is only in these two pages. Spanish everywhere |
 | Nobody | **An invitation**, from the mail to Inicio | On an iPhone: the keyboard does not cover the button, and the key can be copied without a second phone |
 
-And on all of them: the logo is the green one of «Taller Verde», no text in English, nothing that moves by itself, and nothing that stays loading.
+And on all of them: no text in English, nothing that moves by itself, and nothing that stays loading. **The browser of the rehearsal is on the server,** where Docker changes the network after each command and Chromium drops what it was loading. A page of the rehearsal that stays empty right after a command is that, and the script loads it again.
