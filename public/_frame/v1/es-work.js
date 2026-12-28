@@ -17,7 +17,7 @@ export default catalogue({
     views: { mine: "Te toca", arrived: "Avisos" },
     groups: { first: "Lo primero", today: "Hoy", week: "Esta semana", later: "Más adelante", undated: "Sin fecha", shared: "Con otros clientes" },
     // Whose things are seen. Two with the same name are told apart by the end of their reference.
-    reading: "Leyendo el resto…", which: { all: "Todos los clientes", label: "Ver lo de un cliente", ref: (end) => ` · ref. ${end}`, unsure: agree(" · no se sabe cuál de ellos", " · no se sabe cuál de ellas") },
+    reading: "Leyendo el resto…", which: { one: "Lo de un cliente", unread: "El cliente elegido", all: "Todos los clientes", label: "Ver lo de un cliente", ref: (end) => ` · ref. ${end}`, unsure: agree(" · no se sabe cuál de ellos", " · no se sabe cuál de ellas") },
     sources: { tasks: "Tarea", pieces: "Pieza", reception: "Recepción", ads: "Anuncios", offers: "Ofertas", notifications: "Plane", agents: "Agente", clients: "Cliente", ready: "Piezas" },
     facts: { client: "Cliente", due: "Para", who: "Lleva", from: "Escribe", channel: "Canal", format: "Formato", author: "Autoría", since: "Espera desde", from_: "Desde", received: "Llegó", code: "En Plane" },
     nobody: "Nadie", urgent: "Urgente", team: "Del equipo", theTeam: "El equipo", untitled: "Revisa en Plane", late: (day) => `${day}, con retraso`, lateMark: "Con retraso", noClient: "Sin cliente",

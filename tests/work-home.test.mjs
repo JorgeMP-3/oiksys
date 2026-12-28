@@ -61,6 +61,46 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.waitForFunction(() => document.querySelectorAll(".ok-row").length === 9);
     }, { data: { sources: ["tasks", "signals"] } });
 
+    open("the client that was chosen is still there on coming back, also while its things cannot be read, and whoever registers no client is told which of two it is", "agency", "/next/", async ({ page }) => {
+      const id = (n) => "cl_" + String(n).padStart(26, "0"), [hotel, shop, twin] = ["Hotel Cala Surna", "Óptica Nortelia", "Óptica Nortelia"].map((name, i) => ({ id: id(i + 1), name }));
+      const items = [...Array.from({ length: 9 }, (_, i) => (i % 2 ? shop : hotel)), { name: shop.name }].map((client, i) => ({ id: "t" + i, title: "Tarea " + i, client, href: "/demo/browse/" + i, source: { section: "hoy" } }));
+      const choice = page.getByRole("combobox", { name: "Ver lo de un cliente" }), label = page.locator(".ok-whose"), rows = (n) => page.waitForFunction((n) => document.querySelectorAll(".ok-row").length === n, n);
+      let down = false;
+      await nothingBut(page, { plan: () => (down ? 503 : { items }) });
+      await page.route("**/api/bff/v1/my-clients", (route) => route.fulfill(down ? { status: 503, json: {} } : { json: { schema_version: "oiksys.bff-my-clients.v1", plane_membership_known: true, clients: [hotel, shop, twin] } }));
+      await page.reload();
+      await choice.waitFor();
+      const [, , one, unsure] = await choice.locator("option").allInnerTexts();
+      assert.deepEqual([one, /^Óptica Nortelia · no se sabe .+ \(1\)$/.test(unsure)], ["Óptica Nortelia · ref. 0002 (4)", true], "the other one has nothing here, and what comes with the name may be of it");
+      await choice.selectOption(hotel.id);
+      await rows(5);
+      assert.equal(new URL(page.url()).searchParams.get("cliente"), hotel.id);
+      // Into a row and back, and to another page and back.
+      await page.locator(`${row("tasks:t0")} .ok-row-main`).click();
+      await page.locator("#ok-panel-title").waitFor();
+      await page.goBack();
+      await page.locator("#ok-panel-title").waitFor({ state: "detached" });
+      await rows(5);
+      await page.goto("about:blank");
+      await page.goBack();
+      await rows(5);
+      await label.getByText(hotel.name).first().waitFor();
+      // Away for more than a minute, and nothing can be read: it is still of one, and nobody else's things take their place.
+      down = true;
+      await page.evaluate(() => { const now = Date.now, set = (hidden) => { Object.defineProperty(document, "hidden", { configurable: true, get: () => hidden }); document.dispatchEvent(new Event("visibilitychange")); }; set(true); Date.now = () => now() + 61_000; set(false); Date.now = now; });
+      await label.getByText("El cliente elegido").first().waitFor();
+      const line = page.locator(".ok-problem.is-list");
+      assert.match(await line.innerText(), /^No se han podido leer tus tareas\./);
+      assert.deepEqual([await page.locator(".ok-row").count(), await page.getByText(hotel.name).count(), await page.getByText(NOTHING).count(), await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)], [0, 0, 0, 0]);
+      down = false;
+      await line.getByRole("button", { name: "Reintentar" }).click();
+      await rows(5);
+      await label.getByText(hotel.name).first().waitFor();
+      await choice.selectOption("");
+      await rows(10);
+      assert.equal(new URL(page.url()).searchParams.has("cliente"), false);
+    }, { data: { sources: ["tasks"], can: ["approve"] } });
+
     open("a page left open says what somebody else has done, without being touched", "agency", "/next/", async ({ page }) => {
       const task = (id) => ({ id, title: "Tarea " + id, href: "/demo/browse/" + id, source: { section: "hoy" } });
       let items = [task("a"), task("b")];

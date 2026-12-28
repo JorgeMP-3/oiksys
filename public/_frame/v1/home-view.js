@@ -36,8 +36,10 @@ export function mountHome(place, { home, data, read, notes = [], administrators 
   // Where nothing sends rows yet: this company has none of the applications that would.
   // Their agents only bring notices.
   const bare = () => Object.entries(home.state().sources).every(([id, { kind }]) => id === "agents" || kind === "absent");
-  // With something to list, the clients are only asked for by whoever may register the first one.
-  const wanted = () => bare() || data.can?.includes("clients");
+  // Whether the list can be of one client: with little, one look is enough.
+  const several = () => clientsIn(home.lists(true).mine, home.state().clients).length > 1 && countOf(home.lists()) > MANY;
+  // With something to list, the clients are asked for by whoever may register the first one, and to choose one of them.
+  const wanted = () => bare() || data.can?.includes("clients") || Boolean(home.state().only) || several();
   const whom = asking({ names: administrators, anyone: T.clients.another, tell: () => draw() });
   let reading = 0;
   /**
@@ -46,13 +48,12 @@ export function mountHome(place, { home, data, read, notes = [], administrators 
    * With `sure`, nothing stays that could not be read again.
    */
   async function readClients(sure = false) {
-    if (!wanted()) return;
     const mine = ++reading, late = () => mine !== reading;
     const found = await read("/api/bff/v1/my-clients").then(({ clients, plane_membership_known: known }) => ({ clients: clients.map(({ id, name }) => ({ id, name })), known }))
       .catch((error) => ({ clients: [403, 404].includes(error?.status) ? [] : null, failed: true }));
     if (late()) return;
     const asks = !found.failed && !found.clients.length && data.can?.includes("clients");
-    if (found.clients || sure) home.know(found.clients ?? []);
+    if (found.clients || sure) home.know(found.failed ? null : found.clients);
     // The clients that were there stay. That there was none does not: it is no longer known.
     set({ tried: true, clients: found.clients ?? (!sure && ui.clients?.length ? ui.clients : null), apart: Boolean(data.plane) && found.known === false,
       registered: !asks ? null : Number.isInteger(ui.registered) ? ui.registered : "loading" });
@@ -110,11 +111,15 @@ export function mountHome(place, { home, data, read, notes = [], administrators 
    * every source has answered nobody knows how many each one has, and what the line says is that the rest is still coming.
    */
   function whose() {
-    const { only, clients } = home.state(), all = clientsIn(home.lists(true).mine, clients), chosen = all.find(({ id }) => id === only);
-    if (!only && home.waits()) return html`<p class="ok-whose is-reading" role="status">${t.reading}</p>`;
-    if (!only && (all.length < 2 || countOf(home.lists()) <= MANY)) return nothing;
+    const { only, clients } = home.state(), all = clientsIn(home.lists(true).mine, clients), chosen = all.find(({ id }) => id === only), reading = html`<p class="ok-whose is-reading" role="status">${t.reading}</p>`;
+    if (!chosen && home.waits()) return reading;
+    if (!only && !several()) return nothing;
+    // Which of two with the same name each one is, and whose is what comes with a name alone, only the list of their clients knows.
+    if (!chosen && !ui.tried) return reading;
+    // What is of the chosen one could not be read. Its name is said while this person is known to have that client.
+    const name = chosen?.name ?? (only ? clients?.find(({ id }) => id === only)?.name ?? t.which.unread : t.which.all);
     const which = (one) => (one.unsure ? t.which.unsure : one.ref ? t.which.ref(one.ref) : "");
-    return html`<label class="ok-whose" ?data-on=${Boolean(only)}><span aria-hidden="true">${chosen?.name ?? t.which.all}</span>${chosen && which(chosen) ? html`<span aria-hidden="true">${which(chosen)}</span>` : nothing}<select aria-label=${t.which.label} @change=${(event) => home.choose(event.target.value)}><option value="" .selected=${!only}>${t.which.all}</option>${all.map((one) => html`<option value=${one.id} .selected=${one.id === only}>${one.name}${which(one)} (${one.n})</option>`)}</select></label>`;
+    return html`<label class="ok-whose" ?data-on=${Boolean(only)}><span aria-hidden="true">${name}</span>${chosen && which(chosen) ? html`<span aria-hidden="true">${which(chosen)}</span>` : nothing}<select aria-label=${t.which.label} @change=${(event) => home.choose(event.target.value)}><option value="" .selected=${!only}>${t.which.all}</option>${only && !chosen ? html`<option value=${only} .selected=${true}>${name}</option>` : nothing}${all.map((one) => html`<option value=${one.id} .selected=${one.id === only}>${one.name}${which(one)} (${one.n})</option>`)}</select></label>`;
   }
   const listProblem = (said, retry) => html`<p class="ok-problem is-list" role="alert"><span>${said}</span><button type="button" @click=${retry}>${T.retry}</button></p>`;
   function list(view, open) {
@@ -141,6 +146,7 @@ export function mountHome(place, { home, data, read, notes = [], administrators 
       ${!navigator.onLine && state.read ? html`<p class="ok-problem is-list" role="status"><span>${t.offline(shortMoment(state.read))}</span></p>` : again.length ? listProblem([missing.length && t.missing(named(missing)), parts.length && t.partial(named(parts)), apps.length && t.incomplete(named(apps))].filter(Boolean).join(" "), () => again.forEach((id) => home.load(id))) : nothing}
       ${mine && further.length ? html`<p class="ok-own-note" role="status"><span>${further.length > 1 ? t.moreOfAll(new Intl.ListFormat("es").format(further.map(({ id }) => t.moreNames[id]))) : t.moreIn[further[0].id][0]}</span>${further.map(({ id, href }) => (href ? html`<a href=${href} target=${/^https?:/.test(href) ? "_blank" : nothing} rel=${/^https?:/.test(href) ? "noopener" : nothing}>${t.moreIn[id][1]}</a>` : nothing))}</p>` : nothing}
       ${mine ? held : nothing}
+      ${mine && state.only && none ? html`<section aria-labelledby="ok-g-only"><h2 class="ok-group" id="ok-g-only">${t.which.one}</h2>${whose()}</section>` : nothing}
       ${mine ? repeat(lists.mine, ({ id }) => id, ({ id, rows: items }, i) => group(id, t.groups[id], items.length, rows(items, id), id === "first" && items.some((row) => row.urgency === "late"), i ? nothing : whose())) : none ? nothing : rows(flat(lists, view))}
       ${!none ? nothing : waiting ? loading() : again.length || (mine && (further.length || sources.some(([, source]) => source.next))) ? nothing : unread ? listProblem(t.noClients, () => readClients()) : html`${unlinked ? nothing : empty(t.empty[view])}${mine ? start() : nothing}`}
       ${instead && ui.clients?.length
