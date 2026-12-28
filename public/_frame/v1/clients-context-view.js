@@ -1,0 +1,103 @@
+// OikSys frame v1 · «Lo que sabemos» in the page of a client, drawn: each text with who wrote it and who confirmed it, its form
+// and its questions. What is half written and what became of each thing is decided before (clients-context.js).
+import { html, nothing } from "./lib/lit-html.js";
+import { repeat } from "./lib/directives/repeat.js";
+import T from "./es-work.js";
+import K from "./es-context.js";
+import { ask, askEnd, button, icon, linkButton, problemLine } from "./work-controls.js";
+import { momentOf } from "./clients-context.js";
+
+const quiet = (text) => html`<p class="ok-quiet">${text}</p>`;
+const whoOf = (person) => person?.display_name || K.someone;
+// Longer than this it is read as a text, and not as an answer.
+const LONG = 160;
+// What the head of the page, and the bar of a phone with what has just been done over it, may cover.
+const HEAD = 150;
+
+/**
+ * @param {{ context: ReturnType<typeof import("./clients-context.js").createContext>, timeZone?: string, textsOf: (client: string) => object[], nameOf: (client: string) => string, denied: () => string, permissions: string | null }} o
+ *   denied: whom to ask for the permission, in words. permissions: where it is given
+ * @returns {{ block: (answer: object, client: string) => unknown, follow: () => void }}  `follow`, after drawing the page: the form opens and closes as its state says
+ */
+export function contextView({ context, timeZone, textsOf, nameOf, denied, permissions }) {
+  const when = (iso) => momentOf(iso, Date.now(), timeZone);
+
+  // ── The texts ──
+  const box = (name, one, said) => html`<div class="ok-known-before"><span class="ok-quiet">${name}</span>${one.title ? html`<b>${one.title}</b>` : nothing}<span class="ok-known-text">${one.text}</span>${said ? html`<span class="ok-quiet">${said}</span>` : nothing}</div>`;
+  const half = (client, id, said, own) => html`<div class="ok-known-half"><p>${said}${own.problem?.kind === "unknown" ? " " + K.half.unknown : nothing}</p>
+    ${own.saving ? html`<span class="ok-quiet" role="status">${K.busy.saving}</span>` : html`${button({ label: K.acts.go, about: own.title, click: () => context.resume(client, id) })}${button({ label: K.acts.drop, about: own.title, variant: "quiet", click: () => drop(client, own) })}`}</div>`;
+  function textOf(text, client, own) {
+    const { confirmed, last_confirmed: last, may = {} } = text, doing = context.busy(text.id), problem = context.problem(text.id);
+    const why = problem && (typeof K.acted[problem.kind] === "string" ? K.acted[problem.kind] : (K.acted[problem.kind] ?? K.acted.down)[problem.action]);
+    const acts = [
+      may.confirm && !confirmed && button({ label: doing === "confirmed" ? K.busy.confirmed : K.acts.confirm, about: text.title, variant: "primary", disabled: Boolean(doing), click: () => context.confirm(client, text) }),
+      may.edit && !own && button({ label: K.acts.edit, about: text.title, disabled: Boolean(doing), click: () => context.write(client, text) }),
+      may.delete && button({ label: doing === "deleted" ? K.busy.deleted : K.acts.remove, about: text.title, variant: "quiet", disabled: Boolean(doing), click: () => remove(client, text) }),
+    ].filter(Boolean);
+    return html`<article class="ok-known" aria-labelledby="ok-k-${text.id}" aria-busy=${doing ? "true" : nothing}>
+      <header><h4 id="ok-k-${text.id}" tabindex="-1">${text.title}</h4><span class="ok-known-state" ?data-confirmed=${confirmed}>${icon(confirmed ? "check" : "waits")}${confirmed ? K.state.confirmed : K.state.not}</span></header>
+      <p class="ok-known-text" ?data-long=${text.text.length > LONG}>${text.text}</p>
+      ${quiet(`${K.wrote(whoOf(text.written_by), when(text.written_at))} ${confirmed ? K.confirmed(whoOf(confirmed.by), when(confirmed.at)) : may.confirm ? K.waits.you : K.waits.other}`)}
+      ${last ? box(K.before, { title: last.title === text.title ? "" : last.title, text: last.text }, K.confirmed(whoOf(last.confirmed?.by), when(last.confirmed?.at))) : nothing}
+      ${why ? problemLine(why) : nothing}
+      ${own ? half(client, text.id, K.half.change, own) : nothing}
+      ${acts.length ? html`<div class="ok-known-do">${acts}</div>` : nothing}
+    </article>`;
+  }
+  function block(answer, client) {
+    if (answer.kind === "denied") return html`${quiet(denied())}${permissions ? html`<div class="ok-known-do">${linkButton({ label: K.denied.open, href: permissions })}</div>` : nothing}`;
+    const { texts, writes, deleted: [gone] } = answer, halves = context.halves(client), loose = [...halves].filter(([id]) => !texts.some((one) => one.id === id)), first = !texts.length && !loose.length;
+    return html`${repeat(texts, ({ id }) => id, (text) => textOf(text, client, halves.get(text.id)))}
+      ${first ? html`<div class="ok-known-first"><h4>${K.empty.title}</h4><p>${writes ? K.empty.write : K.empty.read}</p></div>` : nothing}
+      ${loose.map(([id, own]) => half(client, id, K.half.new(own.title.trim()), own))}
+      ${writes && !loose.some(([, own]) => !own.version) ? html`<div class="ok-known-do">${button(first ? { label: K.acts.first, variant: "primary", click: () => context.write(client, null, K.first) } : { label: K.acts.more, click: () => context.write(client) })}</div>` : nothing}
+      ${gone ? quiet(K.deleted(whoOf(gone.by), when(gone.at))) : nothing}`;
+  }
+
+  // ── The questions ──
+  const question = ({ title, text, one, yes, run }) => ask({ title, text, body: (close) => html`${box(one.title, { text: one.text }, "")}${askEnd(close, button({ label: yes, variant: "primary", click: () => { close(); run(); } }))}` });
+  const remove = (client, text) => question({ title: K.remove.title(text.title), text: `${K.remove.text} ${K.remove.secret}`, one: { title: nameOf(client), text: text.text }, yes: K.remove.yes, run: () => context.remove(client, text) });
+  const drop = (client, own) => question({ title: K.drop.title, one: own, yes: K.drop.yes, run: () => context.drop(client, own.id) });
+
+  // ── The form ──
+  let form = null, shown = null, said = null;
+  function why({ problem, theirs }) {
+    if (!problem) return nothing;
+    const words = K.problems[problem.kind] ?? K.problems.down;
+    if (problem.kind === "changed") return html`${problemLine(words(whoOf(theirs?.written_by), when(theirs?.written_at)), nothing, "ok-known-problem")}${theirs ? box(K.problems.now, theirs, K.problems.over) : nothing}`;
+    return problemLine(typeof words === "function" ? words(problem.over) : words, problem.kind === "gone" ? html`<button type="button" @click=${() => context.anew()}>${K.form.another}</button>` : nothing, "ok-known-problem");
+  }
+  function fields(close) {
+    const { client, id, version, title, text, problem, theirs, saving } = shown, texts = textsOf(client), before = texts.find((one) => one.id === id), bad = (...kinds) => (kinds.includes(problem?.kind) ? "true" : nothing);
+    const about = before?.confirmed ? K.form.about.confirmed : (before ? before.may?.confirm : texts.some((one) => one.may?.confirm)) ? K.form.about.you : K.form.about.other;
+    return html`<form class="ok-fill" data-ok-kept novalidate @submit=${(event) => { event.preventDefault(); context.save(); }}>
+      <label><span>${K.form.title}</span><input type="text" autocomplete="off" enterkeyhint="next" ?autofocus=${!title} ?readonly=${saving} .value=${title} aria-invalid=${bad("noTitle", "longTitle")} aria-describedby=${problem ? "ok-known-problem" : nothing} @input=${(event) => context.type({ title: event.target.value })}></label>
+      <label><span>${K.form.text}</span><textarea rows="6" ?autofocus=${Boolean(title)} ?readonly=${saving} .value=${text} placeholder=${K.form.example} aria-invalid=${bad("noText", "longText")} aria-describedby=${problem ? "ok-known-problem" : nothing} @input=${(event) => context.type({ text: event.target.value })}></textarea></label>
+      ${why(shown)}
+      <p class="ok-quiet">${about} ${K.form.keeps}</p>
+      <div class="ok-ask-end">${button({ label: T.close, click: close })}${button({ label: saving ? K.busy.saving : theirs && version ? K.form.mine : K.form.save, type: "submit", variant: "primary", disabled: saving })}</div>
+    </form>`;
+  }
+  function follow() {
+    const now = context.form();
+    if (now) {
+      shown = now;
+      if (form) form.draw();
+      else {
+        // It says that it has closed a moment later, when another one may be open.
+        const own = form = ask({ title: () => (shown.version ? K.form.edit(shown.was.title) : K.form.new(nameOf(shown.client))), body: fields, closed: () => { if (form === own) { form = null; context.close(); } } });
+      }
+      if (now.problem && now.problem !== said) {
+        const dialog = document.querySelector(".ok-ask:has([data-ok-kept])"), field = dialog?.querySelector("[aria-invalid]");
+        field ? field.focus() : dialog?.querySelector("#ok-known-problem")?.scrollIntoView({ block: "nearest" });
+      }
+      said = now.problem;
+    } else if (form) { const own = form; form = said = null; own.close(); }
+    const eyes = document.getElementById(context.eyes() ?? "");
+    eyes?.focus({ preventScroll: true });
+    // What is in sight already stays where it is.
+    const { top = 0, bottom = 0 } = eyes?.getBoundingClientRect() ?? {};
+    if (eyes && (top < HEAD || bottom > innerHeight - HEAD)) eyes.scrollIntoView({ block: "center" });
+  }
+  return { block, follow };
+}

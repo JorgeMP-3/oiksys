@@ -57,6 +57,7 @@ const KNOWN = {
   "the menu and its button": ["menú y un", "o en el tuyo si lo has cambiado", "Púlsalo, al pie del menú", "lo que no pongas en él"],
   "the notice of the space": ["el propietario puede ajustarlo en «Permisos y espacio»"],
   "a problem": ["Contar un problema y seguirlo"],
+  "a text of what is known": ["Escríbelo sin copiar", "Alguien lo ha cambiado antes y no se ha podido leer", "cópialo antes de cerrar"],
   "OikSys": ["Instalarlo en un", "Ponerlo en claro o en oscuro"],
   "the assistants, their connectors and their plugins": ["conectores: cada uno se añade", "conectarlo a", "tres conectores. Cada uno", "Ninguno te pide una clave", "habilitar antes", "habilitado antes", "ve lo mismo que tú", "Añádelo una vez", "ya lo ofrece, elígelo", "Termina de añadirlo", "Para usarlo, escribe", "y elígelo", "Para cortarlo", "actívalo solo", "Añádelo a tu asistente", "sigue conectado", "Instala estos en tu ordenador"],
   "a change, a plan, a file": ["compártelo con el remoto", "hasta que lo confirmes", "sin descargarlos", "Subirlos es una decisión"],

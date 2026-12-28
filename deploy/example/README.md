@@ -1,6 +1,6 @@
 # The example company
 
-Everything here is invented. `pnpm start` runs [`server.mjs`](server.mjs): the real server of the portal, with a PostgreSQL that lives in memory, and made-up answers for the applications that are not in this repository. It contacts nobody and keeps nothing, not even who had signed in: each start begins again as the owner.
+Everything here is invented. `pnpm start` runs [`server.mjs`](server.mjs): the real server of the portal, with a PostgreSQL that lives in memory, and made-up answers for the applications that are not in this repository. It contacts nobody and keeps nothing, not even who had signed in: each start begins again as the owner. To find again the clients that people add and what they write of them, give it a folder: `OIKSYS_EXAMPLE_DATA_DIR=../example-data pnpm start`.
 
 It opens with the look of OikSys. That of the company is in Mi perfil → Aspecto, and `theme` in `site.json` chooses the one everybody meets first. In the corner of the menu, and in the bar of a phone, the company is written under OikSys by its `name`.
 
@@ -60,6 +60,16 @@ On a phone: [the same page at 390 px](../../docs/images/example-tool-mobile.png)
 ## Try the publication command
 
 [Publish, update and withdraw a new kit tool](../herramientas/README.md#try-it-with-the-example-company) in this example with an optional, private Unix socket.
+
+## What the company knows of a client
+
+«Lo que sabemos», in the page of a client, with three people. Each address signs in as one of them:
+
+| Address | What they may do |
+|---|---|
+| `/next/clientes/?rol=admin` (also `management` and `administration`) | Write, confirm and delete |
+| `/next/clientes/?rol=accounts` | Only read |
+| `/next/clientes/?rol=paid`, or any other role | Nothing: the page does not say that it is there |
 
 ## Look at other situations
 

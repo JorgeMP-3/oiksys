@@ -1,0 +1,180 @@
+// «Lo que sabemos», in the page of a client, as three people use it: one who writes and confirms, one who only reads and one
+// without the permission. With the real store behind, in Safari on a phone (WebKit) and in Chromium on a computer. What the
+// store decides is in tests/context.test.mjs, and each answer that can be lost, in tests/clients-context.test.mjs.
+import assert from "node:assert/strict";
+import { join } from "node:path";
+import { after, before, describe, test } from "node:test";
+import { startExample } from "../deploy/example/server.mjs";
+import { tempDir } from "../test-support/tmp.mjs";
+import { OWNER } from "../test-support/tools.mjs";
+import { browsers, openOn } from "../test-support/work-browser.mjs";
+
+const LIST = "/next/clientes/", ENGINES = browsers().filter(({ name }) => ["webkit, phone", "chromium, computer"].includes(name));
+const NAMES = { [OWNER]: "Olga Ejemplo" };
+const dataDir = join(await tempDir({ after }, "context-page-"), "data");
+let demo;
+const start = () => startExample({ port: 0, signIn: true, person: OWNER, names: NAMES, dataDir });
+before(async () => { demo = await start(); });
+after(() => demo?.close());
+
+const block = (page) => page.locator('[data-block="context"]'), form = (page) => page.locator(".ok-ask"), words = (page) => form(page).locator("textarea"), texts = (page) => block(page).locator(".ok-known");
+const button = (at, name, exact = true) => at.getByRole("button", { name, exact });
+/** The page of a client, once its block says something. */
+async function client(page, name) {
+  await page.locator(".ok-client a", { hasText: name }).click();
+  await block(page).locator(".ok-known, .ok-known-half, .ok-known-first, .ok-problem").first().waitFor();
+}
+const closed = (page) => form(page).waitFor({ state: "detached" });
+async function write(page, opener, text, title) {
+  await button(block(page), opener).click();
+  if (title) await form(page).locator("input").fill(title);
+  await words(page).fill(text);
+}
+const save = async (page, name = "Guardar") => { await button(form(page), name).click(); await closed(page); };
+
+for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: launch ? false : "the engine is not installed" }, () => {
+  let browser;
+  // Both use the same company, each with its own clients.
+  const [BAKERY, OPTICIAN] = wide ? ["Panadería Calamiga", "Gimnasio Ritmara"] : ["Hotel Cala Surna", "Óptica Nortelia"];
+  before(async () => { browser = await launch(); });
+  after(() => browser?.close());
+  const open = (title, role, use) => test(title, { timeout: 90_000 }, (t) => openOn(t, { browser, context, origin: demo.address, path: `${LIST}?rol=${role}`, ready: ".ok-client" }, use));
+
+  open("who administers writes how a client pays, finds it again and confirms it", "admin", async ({ page }) => {
+    await client(page, BAKERY);
+    await block(page).getByText("Aún no hay nada escrito").waitFor();
+    await write(page, "Escribir cómo paga", "A 30 días.\nLa factura, a compras.");
+    await save(page);
+    await block(page).getByText("Falta confirmarlo.").waitFor();
+    assert.equal(await page.evaluate(() => document.activeElement.textContent), "Cómo paga", "the focus goes to what has just been written");
+    await page.reload();
+    await texts(page).waitFor();
+    assert.match(await texts(page).innerText(), /Sin confirmar\s+A 30 días\.\nLa factura, a compras\./);
+    await button(block(page), "Confirmar: Cómo paga").click();
+    await block(page).getByText(/^Lo escribió Olga Ejemplo, .+ Lo confirmó Olga Ejemplo, hoy a las \d\d:\d\d\.$/).waitFor();
+    assert.equal(await block(page).getByText("Confirmado", { exact: true }).count(), 1);
+    // It goes before any figure, and second in the index.
+    assert.deepEqual((await page.locator(".ok-blocks > *").evaluateAll((all) => all.map((one) => one.dataset.block ?? one.className))).slice(0, 2), ["context", "ok-period"]);
+    assert.equal(await page.locator(".ok-jump a").nth(1).innerText(), "Lo que sabemos");
+  });
+
+  open("whoever may only read sees the text, who wrote it and who confirmed it, and no button", "accounts", async ({ page }) => {
+    await client(page, BAKERY);
+    assert.match(await block(page).innerText(), /Confirmado\s+A 30 días\.\nLa factura, a compras\.\s+Lo escribió Olga Ejemplo, .+ Lo confirmó Olga Ejemplo, /);
+    assert.equal(await block(page).getByRole("button").count(), 0);
+  });
+
+  open("whoever has no permission has no block, and nothing says that it failed", "paid", async ({ page }) => {
+    const refused = page.waitForResponse((answer) => answer.url().endsWith("/context"));
+    await page.locator(".ok-client a", { hasText: "Óptica Nortelia" }).click();
+    assert.equal((await refused).status(), 403);
+    await page.waitForLoadState("networkidle");
+    assert.deepEqual([await block(page).count(), await page.getByText("Lo que sabemos").count()], [0, 0]);
+  });
+
+  open("what is half written stays: the page loaded again, no network, going back and Escape", "admin", async ({ page }) => {
+    await client(page, OPTICIAN);
+    await write(page, "Escribir cómo paga", "A 45 días");
+    await page.reload();
+    await words(page).waitFor();
+    assert.equal(await words(page).inputValue(), "A 45 días");
+    await page.context().setOffline(true);
+    await button(form(page), "Guardar").click();
+    await form(page).getByText(/no se sabe si se ha guardado/).waitFor();
+    assert.equal(await words(page).inputValue(), "A 45 días");
+    await page.context().setOffline(false);
+    await words(page).press("Escape");
+    await closed(page);
+    await block(page).getByText("Tienes a medias «Cómo paga». No se sabe si se guardó.").waitFor();
+    await button(block(page), "Seguir escribiendo: Cómo paga").click();
+    await page.goBack();
+    await closed(page);
+    await client(page, OPTICIAN);
+    await button(block(page), "Seguir escribiendo: Cómo paga").click();
+    await save(page);
+    assert.deepEqual([await texts(page).count(), await block(page).locator(".ok-known-half").count()], [1, 0]);
+  });
+
+  open("the store keeps it and the answer is lost: it is found, and it is there once", "admin", async ({ page }) => {
+    await client(page, OPTICIAN);
+    await page.route("**/context/*", async (route) => { if (route.request().method() !== "PUT") return route.continue(); await route.fetch(); await route.abort(); });
+    await write(page, "Escribir otra cosa", "Elena, la dueña.", "Quién decide");
+    await save(page);
+    assert.deepEqual(await texts(page).locator("h4").allInnerTexts(), ["Cómo paga", "Quién decide"]);
+  });
+
+  open("two people change the same text: the second one sees what the other wrote and keeps their own", "admin", async ({ page, api }) => {
+    await client(page, OPTICIAN);
+    await write(page, "Cambiar: Cómo paga", "A 60 días");
+    const at = `/api/bff/v1/clients/${new URL(page.url()).searchParams.get("cliente")}/context`, [{ id, version }] = (await api(at)).body.texts;
+    // The other one does it from another place, with another session.
+    const other = await browser.newContext(context), theirs = await other.newPage();
+    await theirs.goto(`${demo.address}${LIST}?rol=management`);
+    await client(theirs, OPTICIAN);
+    await write(theirs, "Cambiar: Cómo paga", "A 90 días");
+    await save(theirs);
+    await other.close();
+    await button(form(page), "Guardar").click();
+    await form(page).getByText(/^Mientras escribías, Luis Pardo lo ha cambiado, hoy a las /).waitFor();
+    assert.deepEqual([await form(page).locator(".ok-known-before .ok-known-text").innerText(), await words(page).inputValue()], ["A 90 días", "A 60 días"]);
+    assert.equal((await api(at)).body.texts[0].text, "A 90 días", "nothing is written over it yet");
+    await save(page, "Guardar lo mío");
+    const [now] = (await api(at)).body.texts;
+    assert.deepEqual([now.id, now.version, now.text], [id, version + 2, "A 60 días"]);
+  });
+
+  open("a change takes the confirmation off, and deleting says which text it is and that it does not come back", "admin", async ({ page }) => {
+    await client(page, OPTICIAN);
+    await button(block(page), "Confirmar: Cómo paga").click();
+    await block(page).getByText("Confirmado", { exact: true }).waitFor();
+    await write(page, "Cambiar: Cómo paga", "A 15 días");
+    await form(page).getByText(/deja de estar confirmado/).waitFor();
+    await save(page);
+    assert.match(await texts(page).first().innerText(), /Sin confirmar\s+A 15 días[\s\S]+Lo último confirmado\s+A 60 días\s+Lo confirmó Olga Ejemplo/);
+    await button(block(page), "Borrar: Cómo paga").click();
+    assert.match(await form(page).innerText(), new RegExp(`¿Borrar «Cómo paga»\\?[\\s\\S]+no se puede recuperar[\\s\\S]+${OPTICIAN}\\s+A 15 días`));
+    await button(form(page), "Cancelar").click();
+    await closed(page);
+    assert.equal(await texts(page).count(), 2);
+    await button(block(page), "Borrar: Cómo paga").click();
+    await button(form(page), "Borrar").click();
+    await block(page).getByText(/^Olga Ejemplo borró un texto, hoy a las /).waitFor();
+    assert.deepEqual(await texts(page).locator("h4").allInnerTexts(), ["Quién decide"]);
+  });
+
+  open("still loading, nothing written and not read are three things", "admin", async ({ page }) => {
+    let free, down = false;
+    await page.route("**/context", async (route) => { if (down) return route.fulfill({ status: 503, json: { error: "request_failed" } }); await new Promise((go) => { free = go; }); await route.continue(); });
+    await page.locator(".ok-client a", { hasText: "Academia Trazal" }).click();
+    await page.locator('[data-block="context"][aria-busy="true"]').waitFor();
+    assert.doesNotMatch(await block(page).innerText(), /nada escrito|No se ha podido/);
+    free();
+    await block(page).getByText("Aún no hay nada escrito").waitFor();
+    down = true;
+    await page.reload();
+    await block(page).getByText("No se ha podido leer lo que sabemos de este cliente.").waitFor();
+    assert.equal(await block(page).getByText("Aún no hay nada escrito").count(), 0);
+    await page.unroute("**/context");
+    await button(block(page), "Reintentar").click();
+    await block(page).getByText("Aún no hay nada escrito").waitFor();
+  });
+});
+
+const engine = ENGINES.find((one) => one.launch);
+test("a client that is only a name has it too, and all of it is there after another start", { skip: engine ? false : "the engine is not installed", timeout: 90_000 }, async (t) => {
+  const browser = await engine.launch(), look = (role, use) => openOn(t, { browser, context: engine.context, origin: demo.address, path: `${LIST}?rol=${role}`, ready: ".ok-client" }, use);
+  t.after(() => browser.close());
+  await look("admin", async ({ page, api }) => {
+    assert.equal((await api("/api/admin/client-registry", "POST", { name: "La oficina" })).status, 201);
+    await page.reload();
+    await client(page, "La oficina");
+    await write(page, "Escribir cómo paga", "No paga: es la nuestra.");
+    await save(page);
+  });
+  await demo.close();
+  demo = await start();
+  await look("admin", async ({ page }) => {
+    await client(page, "La oficina");
+    assert.match(await texts(page).innerText(), /No paga: es la nuestra\./);
+  });
+});
