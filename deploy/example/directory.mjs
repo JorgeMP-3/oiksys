@@ -35,7 +35,7 @@ export async function directory(server) {
     clients.push(await registry.create(OWNER, { name, plane_project_id: PROJECTS[i]?.id ?? null }, async () => true,
       () => newClientId(Buffer.alloc(16, i + 1))));
   }
-  const give = (role, app, scope) => db.run("INSERT INTO permisos_rol VALUES ($1,$2,'leer',$3,$4,0)", [role, app, JSON.stringify(scope), OWNER]);
+  const give = (role, app, scope, action = "leer") => db.run("INSERT INTO permisos_rol VALUES ($1,$2,$3,$4,$5,0)", [role, app, action, JSON.stringify(scope), OWNER]);
   for (const role of MATRIX.roles.filter(role => role.id !== "client")) {
     let list = null;
     for (const section of MATRIX.sections) {
@@ -48,6 +48,8 @@ export async function directory(server) {
     }
     // The list «Clientes» is the limit of every application by client: each role has the clients of its applications.
     if (list) await give(role.id, "clientes", list);
+    // «Lo que sabemos»: who administers writes and confirms, Cuentas only reads, and nobody else has it.
+    for (const action of MATRIX.administrators.includes(role.id) ? ["leer", "editar", "confirmar"] : role.id === "accounts" ? ["leer"] : []) await give(role.id, "context", list, action);
     await db.run("INSERT INTO permisos_herramientas_rol SELECT $1,id,true,$2,0 FROM tool_registry", [role.id, OWNER]);
   }
   for (const app of ["clientes", "anuncios"])

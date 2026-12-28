@@ -2,81 +2,20 @@
 // agent of a person, in an invented company. One command plays it, against a real PostgreSQL with OIKSYS_TEST_PG_URL:
 // `node --test --test-global-setup=test-support/tmp.mjs tests/context.test.mjs`
 import assert from "node:assert/strict";
-import { randomBytes, randomUUID } from "node:crypto";
-import { once } from "node:events";
+import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
-import { tempDir } from "../test-support/tmp.mjs";
 
 process.env.OIKSYS_INSTALLATION_DIR = fileURLToPath(new URL("../deploy/workshop/", import.meta.url));
-const { INSTALLATION } = await import("../src/installation.mjs"), { MATRIX } = await import("../src/installation-roles.mjs");
-const { IdentityMap } = await import("../src/auth-oidc/identity-map.mjs"), { parseServices, tokenHash } = await import("../src/permissions.mjs");
-const { createBffServer } = await import("../src/server.mjs"), { testDb } = await import("../test-support/pg.mjs");
+const { parseServices } = await import("../src/permissions.mjs"), { DAY, READ, company: invented } = await import("../test-support/context-company.mjs");
 
 const [OWNER, READER, OTHER, GUEST] = [1, 2, 3, 4].map(n => `00000000-0000-4000-8000-00000000000${n}`);
 const NAMES = { [OWNER]: "Luis Pardo", [READER]: "Marta Gil", [OTHER]: "Ana Olmo", [GUEST]: "Clara Prado" };
-const DAY = 86_400_000, MISSING = "cl_" + "0".repeat(26), READ = "/internal/context/v1/read";
+const MISSING = "cl_" + "0".repeat(26);
 const PAYS = { title: "Cómo paga", text: "A 30 días, por transferencia." }, LATER = { ...PAYS, text: "A 45 días, por transferencia." };
 
-/** Luis is the owner, Marta and Ana are of the team and Clara is a guest. Nobody has a permission, and there is no client. */
-async function company(t) {
-  const db = await testDb(t), issuer = INSTALLATION.loginIssuer, connector = randomBytes(32).toString("hex"), other = randomBytes(32).toString("hex");
-  const clock = { now: Date.parse("2026-11-12T10:00:00Z") }, map = new IdentityMap({ db }), sessions = new Map();
-  await map.firstOwner(issuer, "s-" + OWNER, OWNER);
-  for (const [id, name] of Object.entries(NAMES)) {
-    if (id !== OWNER) {
-      await db.run("INSERT INTO oiksys_users VALUES ($1,NULL,'active',0)", [id]);
-      await map.bind(db, issuer, "s-" + id, id, OWNER);
-      await db.run("INSERT INTO local_membership VALUES ($1,$2)", [id, id === GUEST ? "client" : "team"]);
-    }
-    await db.run("INSERT INTO identities VALUES ($1,$2,true)", [id, name]);
-  }
-  const server = createBffServer({ key: randomBytes(32), dist: await tempDir(t, "context-"), ownerIds: [OWNER], matrix: MATRIX, membershipMode: "1", clientsPanel: "1",
-    oidc: { signIn: true, client: { issuer } }, identity: { signer: {}, isInternalRequest: async (req, peer) => peer === "proxy" && req.headers["x-peer"] === "proxy" },
-    permissions: { services: parseServices(JSON.stringify({ mcp: { token_sha256: tokenHash(connector), apps: ["*"], scopes: ["context:read"] }, crm: { token_sha256: tokenHash(other), apps: ["*"] } })) } },
-  { db, now: () => clock.now, fetchImpl: async () => { throw new Error("external request"); } });
-  assert.ok(await server.membershipReady);
-  server.listen(0, "127.0.0.1"); await once(server, "listening");
-  t.after(() => { server.closeAllConnections(); return new Promise(resolve => server.close(resolve)); });
-  const base = "http://127.0.0.1:" + server.address().port;
-  const answer = async response => ({ status: response.status, body: await response.json(), stored: response.headers.get("cache-control") });
-  async function session(id) {
-    if (!sessions.has(id)) sessions.set(id, await server.sessionStore.create({ provider: "oidc", issuer, subject: "s-" + id, user: { id }, name: NAMES[id], mfa: true }, 7 * DAY));
-    return sessions.get(id);
-  }
-  /** What a page does, with the session of that person. */
-  async function as(id, method, path, body, headers = {}) {
-    const { cookie, csrf } = await session(id), writes = method !== "GET";
-    return answer(await fetch(base + path, { method, headers: { cookie: "__Host-nexo=" + cookie, ...(writes ? { origin: INSTALLATION.origin, "x-csrf-token": csrf, "content-type": "application/json" } : {}), ...headers },
-      ...(writes ? { body: typeof body === "string" ? body : JSON.stringify(body) } : {}) }));
-  }
-  /** What the connector does for an agent of that person. */
-  async function agent(id, client, { connection = randomUUID(), program = "Claude Code", token = connector, headers = {}, method = "POST", path = READ, ...own } = {}) {
-    const [{ agents_generation }] = await db.query("SELECT agents_generation FROM oiksys_users WHERE id=$1", [id]);
-    return answer(await fetch(base + path, { method, headers: { authorization: "Bearer " + token, "x-peer": "proxy", "content-type": "application/json", ...headers },
-      ...(method === "GET" ? {} : { body: JSON.stringify({ person_id: id, agents_generation, connection_id: connection, program, client_id: client, ...own }) }) }));
-  }
-  /** Luis gives and takes away in Permisos: `give(READER, client, "clientes.leer", …)` leaves her with those of the two applications and no other. */
-  async function give(id, client, ...allowed) {
-    const { version } = (await as(OWNER, "GET", "/api/admin/permisos")).body;
-    const changes = ["clientes.leer", "context.leer", "context.editar", "context.confirmar"].map(one => { const [app, action] = one.split(".");
-      return { kind: "persona", user_id: id, app, action, clients: allowed.includes(one) ? [client] : [] }; });
-    const saved = await as(OWNER, "PUT", "/api/admin/permisos", { version, changes });
-    assert.equal(saved.status, 200, JSON.stringify(saved.body));
-  }
-  async function client(name) {
-    const made = await as(OWNER, "POST", "/api/admin/client-registry", { name });
-    assert.equal(made.status, 201);
-    return made.body.id;
-  }
-  const at = (one, id = "", rest = "") => `/api/bff/v1/clients/${one}/context${id && "/" + id}${rest}`;
-  const page = (id, one) => as(id, "GET", at(one));
-  const write = (id, one, text, version, words = PAYS) => as(id, "PUT", at(one, text), { version, ...words });
-  const confirm = (id, one, text, version) => as(id, "POST", at(one, text, "/confirm"), { version });
-  const remove = (id, one, text, version) => as(id, "DELETE", at(one, text), { version });
-  const records = () => db.query("SELECT person_id, connection_id, program, client_id, versions, at FROM oiksys_context_reads ORDER BY id");
-  return { db, server, clock, as, agent, give, client, at, page, write, confirm, remove, records, base };
-}
+/** Luis is the owner, Marta and Ana are of the team and Clara is a guest. */
+const company = t => invented(t, { names: NAMES, guests: [GUEST] });
 const ALL = ["clientes.leer", "context.leer", "context.editar", "context.confirmar"], READS = ALL.slice(0, 2);
 const refused = ({ status, body }) => [status, body.error?.code ?? body.error];
 const without = ({ may, ...text }) => text;

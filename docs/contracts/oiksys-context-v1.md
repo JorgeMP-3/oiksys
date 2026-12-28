@@ -24,6 +24,10 @@ Nobody has them until somebody gives them, not even an owner.
 - **The author of a text is whoever wrote its first version,** also when others changed it later. If changing it were enough,
   anybody who may edit could delete what somebody else wrote. Whoever pastes a password in the text of another person asks
   its author or an owner to delete it.
+- **[An approved request](oiksys-requests-v1.md#approving) writes here too.** Whoever approves needs `context · confirmar`, and
+  confirms it. As `replaces`, it asks `context · editar` of whoever approves, now. As `new`, it asks it, now, of whoever approves or of
+  whoever wrote the draft, who is the author. As `still_right`, it asks for `context · confirmar` alone. `written_at` is when the draft
+  was written.
 - An archived client gives nothing to anybody, and its texts stay kept.
 - **Taking `clientes · leer` away on a client stops the next request,** in the portal and through the agent. What was already
   read cannot be taken back.
@@ -43,7 +47,8 @@ fields shown.
 `<client>` is a `cl_…`. `<id>` is a UUID, and **the page makes it for a new text,** once for each form
 (`crypto.randomUUID()`), so a save that is sent twice never makes two.
 
-`version` is the last one the person has seen. If there is a later one, nothing is written: 409.
+`version` is the last one the person has seen. If there is a later one, nothing is written: 409. **The number says which version is
+the last, and not `written_at`:** the words of an approved request may be older than the ones they replace.
 
 **A save whose answer was lost is sent again as it was, and answers 200.** Whenever the title and the text are already those
 of the last version, the answer is that text as it is, whatever `version` comes: nothing is written and the confirmation

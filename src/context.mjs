@@ -11,26 +11,29 @@ export const CONTEXT_SCHEMA = "oiksys.context.v1", MAX_TITLE = 80, MAX_TEXT = 20
 export class ContextError extends Error {
   constructor(status, code, extra = {}) { super(code); this.status = status; this.code = code; this.extra = extra; }
 }
-const fail = (status, code, extra) => { throw new ContextError(status, code, extra); };
-const invalid = () => fail(400, "invalid_request");
+export const fail = (status, code, extra) => { throw new ContextError(status, code, extra); };
+export const invalid = () => fail(400, "invalid_request");
 
-// Whether somebody may confirm what they wrote themselves is a decision of the owner, and this is its only place.
+// Whether somebody may confirm what they wrote themselves is a decision of the owner, and this is its only place. With
+// `false`, a request needs two people to be answered (`can_be_answered`): `answers` in requests.mjs asks here too.
 const CONFIRMS_OWN = true;
-const mayConfirm = (access, person, writtenBy) => access.confirm && (CONFIRMS_OWN || writtenBy !== person);
+export const mayConfirm = (access, person, writtenBy) => access.confirm && (CONFIRMS_OWN || writtenBy !== person);
 
-const exactly = (body, keys) => {
+export const exactly = (body, keys) => {
   if (!body || typeof body !== "object" || Array.isArray(body) || Object.keys(body).sort().join() !== [...keys].sort().join()) invalid();
 };
+// What a text admits besides its letters: a title is one line, and a text keeps its lines and its tabs.
+export const LINES = /[\n\t\p{Zl}\p{Zp}]/gu;
 const seen = value => Number.isInteger(value) && value >= 0 && value < 2 ** 31 ? value : invalid();
 // With something that can be seen, and without control characters: a text keeps its lines and its tabs, a title has neither.
 const SEEN = /[^\p{Cc}\p{Cf}\p{Z}\p{Default_Ignorable_Code_Point}\u2800]/u;
-function plain(value, max, allowed) {
+export function plain(value, max, allowed) {
   if (typeof value !== "string") invalid();
   const text = value.replaceAll("\r\n", "\n").trim();
   if (!SEEN.test(text) || text.length > max || !text.isWellFormed() || /[\p{Cc}\p{Zl}\p{Zp}]/u.test(text.replace(allowed, ""))) invalid();
   return text;
 }
-const iso = at => new Date(Number(at)).toISOString();
+export const iso = at => new Date(Number(at)).toISOString();
 
 export class ContextStore {
   constructor(db, permissions, now = Date.now, timeZone = TIME_ZONE) {
@@ -97,22 +100,27 @@ export class ContextStore {
 
   // The three writes take the transaction of whoever calls and check the permission in it, under the lock that the changes of
   // permissions, roles and clients take: what was allowed when it began is still allowed when it is written.
-  async write(tx, person, owner, clientId, id, { version, title, text }) {
+  async write(tx, person, owner, clientId, id, change) {
     await this.permissions.lock(tx);
-    const access = await this.access(tx, person, clientId), [last] = await this.texts(tx, clientId, id);
+    const access = await this.access(tx, person, clientId);
     if (!access.edit) fail(403, "forbidden");
-    // The same words again are the save whose answer was lost, or a save of nothing: the confirmation stays.
-    if (!last || last.view.title !== title || last.view.text !== text) {
-      const at = this.now();
-      if (last && last.view.version !== version) fail(409, "version_conflict", { version: last.view.version });
-      if (!last) {
-        // Deleted, of another client, or never written: only a new one starts here, and what was deleted does not come back.
-        if (version !== 0 || (await tx.query("SELECT 1 FROM oiksys_context_deletions WHERE id=$1", [id])).length
-          || !await tx.run("INSERT INTO oiksys_context VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING", [id, clientId, person, at])) fail(404, "not_found");
-      }
-      await tx.run("INSERT INTO oiksys_context_versions VALUES ($1, $2, $3, $4, $5, $6)", [id, version + 1, title, text, person, at]);
-    }
+    await this.keep(tx, person, clientId, id, change, this.now());
     return this.one(tx, access, person, owner, clientId, id);
+  }
+  /** Keeps the words with their author and says which version they are. **It asks for no permission:** the caller holds the lock and has
+   * asked. There are two: `write`, and the approval of a request (oiksys.requests.v1), where the author and the moment are those of the draft. */
+  async keep(tx, author, clientId, id, { version, title, text }, at) {
+    const [last] = await this.texts(tx, clientId, id);
+    // The same words again are the save whose answer was lost, or a save of nothing: the confirmation stays.
+    if (last && last.view.title === title && last.view.text === text) return last.view.version;
+    if (last && last.view.version !== version) fail(409, "version_conflict", { version: last.view.version });
+    if (!last) {
+      // Deleted, of another client, or never written: only a new one starts here, and what was deleted does not come back.
+      if (version !== 0 || (await tx.query("SELECT 1 FROM oiksys_context_deletions WHERE id=$1", [id])).length
+        || !await tx.run("INSERT INTO oiksys_context VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING", [id, clientId, author, at])) fail(404, "not_found");
+    }
+    await tx.run("INSERT INTO oiksys_context_versions VALUES ($1, $2, $3, $4, $5, $6)", [id, version + 1, title, text, author, at]);
+    return version + 1;
   }
   async confirm(tx, person, owner, clientId, id, { version }) {
     await this.permissions.lock(tx);
@@ -178,7 +186,7 @@ export async function handleContext(store, { path, search, method, body, identit
   if (!UUID.test(text)) invalid();
   const id = text.toLowerCase(), given = await body();
   exactly(given, method === "PUT" ? ["version", "title", "text"] : ["version"]);
-  const change = { version: seen(given.version), ...(method === "PUT" ? { title: plain(given.title, MAX_TITLE, ""), text: plain(given.text, MAX_TEXT, /[\n\t\p{Zl}\p{Zp}]/gu) } : {}) };
+  const change = { version: seen(given.version), ...(method === "PUT" ? { title: plain(given.title, MAX_TITLE, ""), text: plain(given.text, MAX_TEXT, LINES) } : {}) };
   return store.db.tx(async tx => {
     await store.permissions.lock(tx);
     const me = await authorized(tx) ?? fail(403, "forbidden");

@@ -5,6 +5,7 @@ import { sectionName } from "../public/_frame/v1/menu-model.js";
 import PAGES from "../public/_frame/v1/pages.js";
 import T from "../public/_frame/v1/es.js";
 import W from "../public/_frame/v1/es-work.js";
+import K from "../public/_frame/v1/es-context.js";
 import H from "../public/_frame/v1/es-help.js";
 import words from "./person-menu.es.mjs";
 
@@ -89,6 +90,8 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
   if (gallery) can.push("tools");
   // Only an owner gives themselves a permission (src/permissions.mjs): anybody else is told who can.
   if (user.is_owner === true) can.push("own_permissions");
+  // What the company knows of a client. The store checks it on every read, client by client, so nothing here remembers a yes.
+  blocks.push({ id: "context", label: K.name });
   for (const id of ["ads", "crm", "studio", "plan", "webs"]) {
     if (!index.has(id) || (!linked && ["studio", "plan"].includes(id))) continue;
     const { label, href } = index.get(id);
