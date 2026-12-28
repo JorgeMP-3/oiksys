@@ -207,7 +207,8 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     await fields.first().fill("Inventado");
     await fields.first().focus();
     await keyboard(page, STRIPS[0]);
-    await Promise.all([page.waitForRequest((one) => one.method() === "POST"), pressLate(page, save)]);
+    // Until it has been cut: a page that is closed before lets it go, and the next browser finds that client already there.
+    await Promise.all([page.waitForEvent("requestfailed", (one) => one.method() === "POST"), pressLate(page, save)]);
     assert.equal(writes.length, 1, writes.join());
   }, SIDE);
 });
