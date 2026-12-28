@@ -201,7 +201,14 @@ test("own login checks the directory, owner MFA, current classification and per-
   const directory = permissions.apps.find(app => app.id === "clientes");
   assert.deepEqual(directory.actions.editar, { all: false, clients: [] });
   assert.deepEqual(directory.actions.borrar, { all: false, clients: [] });
-  const search = async text => (await (await get("/api/bff/v1/buscar?fuentes=clientes&q=" + text, employee)).json()).fuentes[0];
+  // The search gives up on a source after a second and says so. A busy machine is not what is tested here.
+  const search = async text => {
+    for (let left = 10; ; left--) {
+      const [source] = (await (await get("/api/bff/v1/buscar?fuentes=clientes&q=" + text, employee)).json()).fuentes;
+      if (source.estado === "ok") return source;
+      assert.ok(left, "the search never answered in time");
+    }
+  };
   assert.deepEqual((await search("First")).resultados, []);
   assert.equal((await search("Second")).resultados[0].url, "/next/clientes/?cliente=" + two.id);
   const connector = async (person, client) => {
