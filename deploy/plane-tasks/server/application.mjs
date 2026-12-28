@@ -101,7 +101,8 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
       : [unread.length || items.length > ROWS ? say("faltan", t.home.missing, items.length > ROWS && !unread.length ? t.home.more(items.length) : t.home.missingAbout) : null,
         all ? say("fuera", t.home.outside, t.home.outsideAbout) : null, renew ? say("renovar", t.home.renew(renew), t.home.renewAbout) : null].filter(Boolean);
     // Each of these rows, except the one of the renewal, is there because this person may have more tasks than the ones that follow.
-    const incomplete = said.some(({ id }) => id !== "aviso.renovar");
+    // Without a name in Plane nobody knows, and there is no row: they cannot solve it, and the page says who can.
+    const incomplete = (state === "not_named" && !waiting) || said.some(({ id }) => id !== "aviso.renovar");
     return { schema_version: "oiksys-work.v1", ...(incomplete ? { incomplete } : {}), items: [...said, ...items.slice(0, ROWS).map(({ id, title, due, client, state: context, revision }) => ({ id, title, due, client: { id: client }, context, revision }))] };
   }
   const linked = (task) => { const [project, id] = task.id.split("."); return { ...task, url: `${outside}/projects/${project}/issues/${id}` }; };

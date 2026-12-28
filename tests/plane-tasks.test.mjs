@@ -88,7 +88,7 @@ test("what Inicio gets can be drawn, and what is not a task is in the group of t
     assert.deepEqual(await rows(world, true), { today: [said] }, state);
   }
   world.accounts[olga].state = "not_named";
-  assert.deepEqual(await rows(world), {}, "there is nothing that this person can do");
+  assert.deepEqual(await rows(world, true), {}, "there is nothing that this person can do, and nobody knows what they have");
   world.accounts[olga].state = "connected"; world.can[olga] = [];
   assert.deepEqual(await rows(world), {}, "nor without clients");
   world.can[olga] = ["cl_a"]; world.clock += 31_000;

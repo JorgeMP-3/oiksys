@@ -117,7 +117,7 @@ If any of the three cannot be read: 503, and nothing is asked of Plane. *Proved:
 | 401 or 403 to some projects | If the key still works, the person is not in them. Otherwise, there is no key |
 | 403 to every project | **A row, never an empty list.** The way out checks a key once a minute at most, so a key that has just died also looks like this for up to a minute |
 
-**`"incomplete": true`** beside `items` says that the rows are good and that this person may have more open tasks. It comes when a project could not be read, with more than 200 tasks, with a key that was never put or no longer works, and when Plane closes every project. The row that says why stays. It does not come when the key only has to be renewed, nor when Inicio says nothing: no clients, or nobody has said which account is theirs. Without it, the answer is whole.
+**`"incomplete": true`** beside `items` says that the rows are good and that this person may have more open tasks. It comes when a project could not be read, with more than 200 tasks, with a key that was never put or no longer works, when Plane closes every project, and when nobody has said which account is theirs. The row that says why stays; the last case has none, because the page of «Tareas» already says who can solve it. It does not come when the key only has to be renewed, nor to whoever has no clients. Without it, the answer is whole.
 
 `GET /api/tareas/v1/tarea?item=<project>.<task>` opens one. It reads it from Plane at that moment, never from memory, and it has to be of this person. Its page has the title, the client,
 the day, the state, the priority and «Abrir en Plane». Any other task is 404, also if it exists. Two weeks before the key is a year old, a row says that it has to be renewed.

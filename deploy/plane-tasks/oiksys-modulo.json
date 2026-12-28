@@ -26,7 +26,7 @@
         "rechazo": { "detail": "Given API token is not valid" } },
       "crear": "/settings/profile/api-tokens/",
       "pasos": [
-        "Abre Plane con el botón de abajo y entra con tu cuenta.",
+        "Abre Plane con el botón de abajo y entra con tu cuenta. Si se queda en blanco, espera un minuto y recarga la página.",
         "Pulsa «Agregar token de acceso». Así llama Plane a la clave.",
         "En «Título» escribe «OikSys». En «Set expiration date» elige «1 year». Pulsa «Generar token».",
         "Toca la clave que sale y queda copiada. Plane solo la enseña esa vez.",
