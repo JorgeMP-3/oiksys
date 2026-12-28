@@ -79,7 +79,7 @@ async def personal(server, arguments, call, person=None):
     if 'user_id' in data:  # the person of OikSys, who may have no Plane account
         if person is None or data['user_id'] != person.user_id:
             raise ToolError('Unable to read personal identity')
-        return result({key: data[key] for key in ('user_id', 'display_name', 'member_type', 'role', 'permissions',
+        return result({key: data[key] for key in ('user_id', 'display_name', 'member_type', 'role', 'permissions', 'questions_waiting', 'message',
                                                  *(('plane',) if installation.PLANE else ()))
                        if key in data})
     if data.get('id') != call.user_id:

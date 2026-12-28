@@ -548,6 +548,8 @@ test("what an agent may do: nothing goes beyond `mcp`, and an answer that is not
   assert.equal(may({ plane: "read", anuncios: "write", crm: "read", mcp: "write" }, true), "Leer Plane y CRM · Leer y cambiar Anuncios · Borrar");
   assert.equal(may({ plane: "write", mcp: "read" }, true), "Leer Plane");
   assert.equal(may({ context: "read", mcp: "read" }), "Leer lo que sabemos");
+  assert.equal(may({ context: "write", mcp: "write" }), "Leer lo que sabemos, preguntar a otras áreas y preparar respuestas");
+  assert.equal(may({ context: "write", plane: "write", crm: "read", mcp: "write" }), "Leer CRM · Leer lo que sabemos, preguntar a otras áreas y preparar respuestas · Leer y cambiar Plane");
 
   const one = { id: A, program: "Codex", verified: false, goes_to: null, areas: { ...none, mcp: "read" }, allow_delete: false, created_at: 1_800_000_000, last_used_at: null,
     connected: false, ended_at: null, ended_by: "access", person: { id: A, display_name: "", active: false } };

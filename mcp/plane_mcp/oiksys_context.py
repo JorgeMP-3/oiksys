@@ -24,14 +24,34 @@ class Over(Exception):
     """The access with which the agent was connected has ended."""
 
 
+def who(connection):
+    """The four fields with which the portal knows for whom an agent asks. Never an argument of the agent."""
+    return {'person_id': connection.person_id, 'agents_generation': connection.agents_generation,
+            'connection_id': str(UUID(connection.id)), 'program': connection.client_name}
+
+
+def said(version):
+    """What an agent needs of a version of a text, with its confirmation in words that cannot be read in two ways."""
+    confirmed = version['confirmed']
+    return {'title': str(version['title']), 'text': str(version['text']),
+            'written_by': version['written_by']['display_name'] or None, 'written_at': version['written_at'],
+            'confirmed': confirmed is not None,
+            'confirmed_by': confirmed and (confirmed['by']['display_name'] or None), 'confirmed_at': confirmed and confirmed['at']}
+
+
+def text(one):
+    """A text as the agent gets it, with its `id`, to ask about it, and the last version that somebody confirmed."""
+    before = one['last_confirmed']
+    return {'id': str(one['id']), **said(one), **({'last_confirmed_version': said(before)} if before else {})}
+
+
 class ContextClient:
     def __init__(self, http: httpx.AsyncClient):
         self._http = http
 
     async def read(self, connection, client_id=None):
         """The texts of one client, or the clients whose texts the person may read. `connection` says who it is."""
-        body = {'person_id': connection.person_id, 'agents_generation': connection.agents_generation,
-                'connection_id': str(UUID(connection.id)), 'program': connection.client_name, 'client_id': client_id}
+        body = {**who(connection), 'client_id': client_id}
         # A client renamed or archived while it is read gives one 503, and asking again works.
         for last in (False, True):
             try:
@@ -63,21 +83,9 @@ class ContextClient:
                 return [{'id': str(one['id']), 'name': str(one['name']), 'texts': int(one['texts'])} for one in body['clients']]
             if body['client']['id'] != client_id:
                 raise self._fault('another client')
-            return {'client': {'id': client_id, 'name': str(body['client']['name'])}, 'texts': [self._text(one) for one in body['texts']]}
+            return {'client': {'id': client_id, 'name': str(body['client']['name'])}, 'texts': [text(one) for one in body['texts']]}
         except (ValueError, TypeError, KeyError, AttributeError, RecursionError):
             raise self._fault('an answer that is not understood') from None
-
-    @staticmethod
-    def _text(one):
-        """What an agent needs of a text, with its confirmation in words that cannot be read in two ways."""
-        def said(version):
-            confirmed = version['confirmed']
-            return {'title': str(version['title']), 'text': str(version['text']),
-                    'written_by': version['written_by']['display_name'] or None, 'written_at': version['written_at'],
-                    'confirmed': confirmed is not None,
-                    'confirmed_by': confirmed and (confirmed['by']['display_name'] or None), 'confirmed_at': confirmed and confirmed['at']}
-        before = one['last_confirmed']
-        return {**said(one), **({'last_confirmed_version': said(before)} if before else {})}
 
     @staticmethod
     def _fault(reason):

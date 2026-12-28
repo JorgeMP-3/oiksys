@@ -35,7 +35,8 @@ from plane_mcp.installation import COMPANY
 from plane_mcp.oiksys_identity import IdentityClient, Unavailable
 from plane_mcp.oiksys_permissions import PermissionClient, _uuid, _client_id
 from plane_mcp.oiksys_context import ContextClient
-from plane_mcp.oiksys_tool_policies import POLICIES, PROJECT_SCOPED, OPTIONAL_PROJECT, CRM_SERVICE_TOOLS, DYNAMIC_TOOLS
+from plane_mcp.oiksys_requests import RequestsClient
+from plane_mcp.oiksys_tool_policies import POLICIES, PORTAL_DECIDES, PROJECT_SCOPED, OPTIONAL_PROJECT, CRM_SERVICE_TOOLS, DYNAMIC_TOOLS
 from plane_mcp import agent_connections, oiksys_listings, anuncios, events, capabilities, delegated_plane, agent_principal, agent_assertion
 from plane_mcp.action_scope import current_projects, action_projects, clickup_filter
 from plane_mcp.clickup_core.clients import owners
@@ -55,6 +56,8 @@ CLIENTS = (
     "What {company} knows of its clients is here. When the person names a customer, a shop or another company, or asks how one "
     "pays, whom to call or what was agreed, call get_client_context with that name as `client` before you answer, also if they do not mention "
     "{brand}. Call it again for each question, because what is written changes. "
+    "If the answer is not written there, say so and ask the area that can answer with ask_area. A person approves the answer later, so it does not come in this conversation. "
+    "When the person asks what waits for them or what became of a question, call my_requests. Draft an answer with draft_answer; you never approve one. "
 )
 INSTRUCTIONS = (
     CLIENTS +
@@ -108,10 +111,10 @@ def instructions():
 
 
 def offered(name):
-    """Whether this company has what a tool is about. Without applications, who the person is and what is known of a client."""
+    """Whether this company has what a tool is about. Without applications, who the person is, what is known of a client and the questions between areas."""
     areas = agent_connections.offered()
-    if name in ('whoami', 'get_client_context') or areas == agent_connections.ALONE:
-        return name in ('whoami', 'get_client_context')
+    if name == 'whoami' or name in PORTAL_DECIDES or areas == agent_connections.ALONE:
+        return name == 'whoami' or name in PORTAL_DECIDES
     return ('plane' if name == 'mi_dia' else POLICIES.get(name, ('mcp',))[0]) in areas
 
 
@@ -450,8 +453,7 @@ class CompactMCPServer(MCPServer):
             elif listing:
                 person, photo, scope = await bridge.authorize_listing(call, name)
                 permitted = person is not None and photo is not None and scope is not None
-            elif name == 'get_client_context':
-                # The portal decides who may read on each of its requests, and the tool tells an outage from a refusal.
+            elif name in PORTAL_DECIDES:
                 person, permitted = None, True
             else:
                 person, permitted = await bridge.authorize(call, name, arguments)
@@ -652,7 +654,7 @@ class PlaneMCP:
                                   required_scopes=[tokens.SCOPE], validate_token_resource=True))
         self.server._oiksys_bridge = self
         self.server.middleware.append(elicitation.remember_capability)
-        self._identity = self._permissions = self._context = self._capabilities = None
+        self._identity = self._permissions = self._context = self._requests = self._capabilities = None
         self._principal_counts = {'match': 0, 'mismatch': 0, 'unresolved': 0}
         self._crm_http = None
         self._target = None
@@ -674,7 +676,8 @@ class PlaneMCP:
                     headers={'Authorization': 'Bearer ' + settings.oiksys_crm_token},
                     trust_env=False, follow_redirects=False)
             if settings.oiksys_bff_url and settings.oiksys_bff_token:
-                self._identity, self._permissions, self._context = IdentityClient(http), PermissionClient(http), ContextClient(http)
+                self._identity, self._permissions = IdentityClient(http), PermissionClient(http)
+                self._context, self._requests = ContextClient(http), RequestsClient(http)
                 if settings.capability_tools == '1':
                     self._capabilities = capabilities.Client(http)
             self._target = target
@@ -685,7 +688,7 @@ class PlaneMCP:
                     await self._crm_http.aclose()
                     self._crm_http = None
                 self._target = None
-                self._identity = self._permissions = self._context = self._capabilities = None
+                self._identity = self._permissions = self._context = self._requests = self._capabilities = None
 
     async def agent_call(self, server, access, name, arguments, context=None):
         """One OikSys agent call (oiksys.agents.v2 §5); every failure is one opaque denial."""

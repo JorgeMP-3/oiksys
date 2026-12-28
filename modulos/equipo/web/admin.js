@@ -758,6 +758,7 @@ async function permissions(section, me, session, notice = "", pending = false) {
       const row = el("div", "adm-perm-app"), head = el("div", "adm-perm-name"); row.dataset.app = app.id;
       head.append(el("h3", "adm-perm-t", app.label));
       if (APP_NOTE[app.id]) head.append(el("p", "adm-help", APP_NOTE[app.id]));
+      if (app.id === "mcp" && read.apps.some(other => other.id !== "mcp" && ES.agents.apps[other.id])) head.append(el("p", "adm-help", ES.connectorOpensMore));
       row.append(head);
       for (const action of mode === "agente" ? ["leer"] : (app.actions ?? read.actions)) row.append(cell(mode, key, app, action, locked));
       // The list of a role is about to change: whoever has one of their own keeps it, and is named before saving.
