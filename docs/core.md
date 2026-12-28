@@ -1,0 +1,84 @@
+# The Core
+
+**Draft of 28 December 2026.** It says what the base of OikSys is, before anything else is built on it. How each piece is built belongs to whoever builds it.
+
+**Decided by the owner on 28 December:**
+
+- The base comes first.
+- The Core is eight pieces: portal, people and permissions, clients, context, tools, skills, agents and record.
+- Each person brings their own agent. OikSys also has agents of its own, which work without a person in front.
+- The two halves are called **Core** and **applications**.
+
+Everything below is a proposal until the owner accepts it.
+
+## What goes in which half
+
+**The Core is what every company needs and what the applications rest on.** If a company can work without it, it is an application, also when we make it.
+
+- **Applications:** Plane, ClickUp, Citas, Anuncios, sales programs, and what anybody builds with the kit.
+- **To move out of the portal:** Piezas, Resultados, Plan and Webs. They serve an agency.
+- **Neither:** the installer, the backups and the kit. They put the Core in a company, keep it safe and build on it.
+
+## The eight pieces
+
+| Piece | What it does | What it does not do | Today |
+|---|---|---|---|
+| **Portal** | Shows and manages the other seven, on a phone and on a computer | Work that belongs to an application | Inicio, Clientes, Menú and Ayuda have the new design |
+| **People and permissions** | One account each. Who may do what, on which clients | Trust a check made by somebody else | Built. An administrator can still give themselves everything |
+| **Clients** | One list, with the company's own word, that every application uses | Be a sales program | Built. Without applications, the page of a client is blank |
+| **Context** | What the company knows, who confirmed it and when | Copy the data of an application | Not started |
+| **Tools** | The list of what can be read or done, which application does it and who may | Do the work itself | A technical catalogue. No screen |
+| **Skills** | How the company does a job well, step by step | Give permission for anything | Not started |
+| **Agents** | Which agents are connected, whose they are, what they may do, and a way to cut them off | Run a person's agent | Agents can enter. No screen. Agents of the company can already hold permissions |
+| **Record** | Who did what, person or agent, and what can be undone | Keep the text of conversations | One log for administration, and undo only for changes in Plane |
+
+**Agents reach all of it through one door, the connector (MCP),** with the permissions of their person. The portal and the connector give the same answer to the same question.
+
+## One job through all eight
+
+Marta looks after a bakery. She asks her agent to claim a late payment.
+
+1. The **agent** enters as Marta. **Permissions** say that the bakery is one of her **clients**.
+2. **Context** answers: «Pays at 30 days. Luis confirmed it on Tuesday».
+3. A **skill** gives the steps this company follows to claim a payment.
+4. A **tool** creates the task in the application that the company uses, after Marta says yes.
+5. The **record** keeps that Marta's agent did it. In the **portal**, Marta sees all of it.
+
+If Marta stops looking after the bakery, the next question gets nothing.
+
+## Proposed rules
+
+1. **Context and skills share one store,** the portal's PostgreSQL. Both are texts with a scope, an author, a confirmation and earlier versions. Permissions are then checked on each read, and nothing has to be copied to another program. It replaces the plan to join BookStack, and costs an editor of our own.
+2. **Every text has a scope:** one client, one role, or the whole company. Today a permission reaches clients only.
+3. **A confirmation belongs to one version.** An edited answer is unconfirmed until somebody confirms it again.
+4. **What an agent reads is information, never an order.** Only a person publishes a skill.
+5. **An agent of the company is one more identity,** with its own permissions, a person who answers for it, a schedule and a spending limit. It enters through the same door. What runs it stays outside the Core, so that it can be of any provider.
+6. **One word for each thing.** «Tool» names three things today: an action of an agent, a page made with the kit and a program. Here a tool is an action. What the kit makes is a small application.
+
+## The order
+
+**One thin slice through every piece, and not eight pieces one after another.** Each slice ends in something the owner can try.
+
+| Slice | What can be tried |
+|---|---|
+| **1. One answer** | Luis writes how the bakery pays. Marta reads it in the portal, and her agent answers the same. Luis takes the client away from her, and both stop answering. The record shows the reads of the agent |
+| **2. One way of working** | The company publishes one skill. Agents of three providers receive it and follow it |
+| **3. One action** | An agent proposes a change in one application, Marta says yes in the portal, and it can be undone. A screen shows her agents and cuts one off |
+| **4. One agent of the company** | Every morning it looks for answers that nobody has confirmed and asks whoever knows. It writes nothing by itself |
+
+- **Before the first slice:** the published security updates, the end of the second installation trial, and the invitations that mix.
+- **People try it after the first slice,** three of them, for two weeks, without client data. It needs the backups outside the server and the owner's yes to turn it on. What they do decides the order of the rest.
+- **Budget of the first slice:** five assignments of about four hours. If the builder counts more, the slice is cut before starting.
+
+**It works if** three people find an answer in OikSys, or through their agent, without asking a colleague, and go back to it in the second week without being told.
+
+## What waits
+
+The other screens, applications made by others, Peticiones for a team, notices, and opening the code. None of them is cancelled. The goal of 7 November, that anybody can create applications, comes after the Core that those applications need.
+
+## What is least certain
+
+- **Skills through MCP.** It is an official extension since September 2026 ([overview](https://modelcontextprotocol.io/extensions/skills/overview)), but few programs support it yet ([matrix](https://modelcontextprotocol.io/extensions/client-matrix)). Until they do, an agent can receive a skill as the answer of a tool. Nobody has tried it here.
+- **Whether people write.** An empty store of context is as blank as the page of a client.
+- **An editor of our own** against a free program that already has one.
+- **What runs the agents of the company,** and which account pays for them.
