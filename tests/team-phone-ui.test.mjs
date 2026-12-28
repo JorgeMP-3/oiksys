@@ -35,7 +35,7 @@ const API = {
   "/api/admin/access": { schema_version: "oiksys.access.v1", version: 7, sections: [{ id: "home", label: "Inicio", editable: true }, { id: "administration", label: "Administración", editable: false }],
     roles: [{ id: "admin", label: "Administrador" }, { id: "paid", label: "Paid Media" }], access: { admin: { home: "full", administration: "full" }, paid: { home: "full", administration: "none" } } },
   "/api/admin/permisos": { schema_version: "oiksys.permisos.v1", version: 4,
-    apps: [{ id: "plane", label: "Plane", por_cliente: true }, { id: "anuncios", label: "Anuncios", por_cliente: true }, { id: "mcp", label: "Agentes (MCP)", por_cliente: false }],
+    apps: [{ id: "plane", label: "Plane", por_cliente: true }, { id: "anuncios", label: "Anuncios", por_cliente: true }, { id: "mcp", label: "Agentes", por_cliente: false }],
     actions: ["leer", "editar", "borrar"], roles: [{ id: "admin", label: "Administrador" }, { id: "paid", label: "Paid Media" }],
     templates: { paid: { plane: { leer: "*" }, anuncios: { leer: "*" }, mcp: { leer: "*" } } }, exceptions: {}, invalid: [] },
   "/api/admin/audit": { schema_version: "oiksys.audit.v1", next: null, entries: [] },

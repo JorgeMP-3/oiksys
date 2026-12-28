@@ -13,9 +13,9 @@ test("the agency adds only directory reads and preserves the other grants and ag
     { id: "anuncios", label: "Anuncios", por_cliente: true },
     { id: "crm", label: "CRM", por_cliente: true },
     { id: "tableros", label: "Tableros", por_cliente: true },
-    { id: "mcp", label: "Agentes (MCP)", por_cliente: false },
+    { id: "mcp", label: "Agentes", por_cliente: false },
     { id: "reception", label: "Recepción", por_cliente: false },
-    { id: "agente", label: "Agentes", por_cliente: false },
+    { id: "agente", label: "Agentes de la empresa", por_cliente: false },
     { id: "clientes", label: "Clientes", por_cliente: true },
   ]);
   assert.deepEqual(ACTIONS, ["leer", "editar", "borrar"]);

@@ -1,4 +1,4 @@
-// OikSys frame v1 · My profile: the frame (page.js) and, in «Mi agente», the person's access to the WhatsApp
+// OikSys frame v1 · My profile: the frame (page.js) and, in «Mi agente», the person's agents (agents.js) and their access to the WhatsApp
 // agent: GET /api/whatsapp-binding says whether there is a number to accept or revoke, POST does it. The part is
 // omitted when there is nothing to show.
 // And «Lo que puedes ver y hacer»: the person's own permissions and tools, read only (my-permissions, my-tools).
@@ -64,6 +64,11 @@ if (session) {
     part.hidden = false;
   });
 }
+
+// ── My agents ───────────────────────────────────────────────────────────────────────────────────────────────────
+// Only where the session says that these routes exist for this person: the door is open and they are of the team.
+const agentsHost = session?.capabilities?.agents === true && document.querySelector("[data-ok-agents]");
+if (agentsHost) import("./agents.js").then(({ mountAgents }) => mountAgents({ host: agentsHost, session, askAdministrators }));
 
 const API = "/api/whatsapp-binding", t = T.agent.whatsapp, host = session && document.querySelector("[data-ok-whatsapp]");
 
