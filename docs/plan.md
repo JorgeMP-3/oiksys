@@ -1,6 +1,6 @@
 # The plan
 
-**What for:** people and their agents work from one place, with the same permissions, on the programs a company already uses. **The base comes first:** [the Core](core.md), eight pieces that every company needs. Applications rest on it.
+**What for:** people and their agents work from one place, with the same permissions, on the programs a company already uses. **The base comes first:** [the Core](core.md), nine pieces that every company needs. Applications rest on it.
 
 The owner accepted this on 28 December 2026. Production is off, and only the owner turns it on.
 
@@ -19,7 +19,8 @@ Hours are of agents at work, review included. A limit is where the work stops an
 
 1. **One answer.** What the company knows of a client, the same in the portal and through an agent. It starts when the owner has tried the door, and is counted then.
 2. **A trial with three people,** two weeks, without client data. Before it: backups outside the server, that only the owner changes administrators, and the owner's yes to turn it on.
-3. **One skill, one action and one agent of the company,** in the order that the trial asks for. [Each step](core.md#the-order) ends in something the owner can try.
+3. **One request.** The agent of a person asks the agent of another, a person approves, and the answer is kept. It can be built while the trial goes on.
+4. **One skill, one action and one agent of the company,** in the order that the trial asks for. [Each step](core.md#the-order) ends in something the owner can try.
 
 **It works if** those three people find an answer without asking a colleague, and go back to it in the second week without being told.
 
@@ -36,7 +37,7 @@ None of this is cancelled. It waits for the base.
 - [The other screens](https://github.com/JorgeMP-3/oiksys/issues/87) and [the better interface](https://github.com/JorgeMP-3/oiksys/issues/108).
 - [Applications made by anybody](https://github.com/JorgeMP-3/oiksys/issues/85), the goal of 7 November. They need the Core first.
 - [Plane, ClickUp](https://github.com/JorgeMP-3/oiksys/issues/94) and [notices](https://github.com/JorgeMP-3/oiksys/issues/90).
-- [Peticiones](https://github.com/JorgeMP-3/oiksys/issues/88) with a team, and [opening the code](https://github.com/JorgeMP-3/oiksys/issues/96).
+- [Opening the code](https://github.com/JorgeMP-3/oiksys/issues/96).
 
 ## Where the rest is
 
