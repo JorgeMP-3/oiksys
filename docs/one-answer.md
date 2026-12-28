@@ -1,6 +1,6 @@
 # One answer: what the company knows of a client
 
-**Plan of step 1 of [the Core](core.md#the-order), 28 December 2026. Not built.** It starts when the owner has tried the door.
+**Plan of step 1 of [the Core](core.md#the-order), 28 December 2026. Not built.** Its store started on 28 December, in the evening.
 
 Luis writes how the bakery pays. Marta reads it in the portal, and her agent answers the same. Luis takes the client away from her, and both stop. The record says which agent read it.
 
@@ -56,7 +56,9 @@ In the portal's PostgreSQL, so the backups already carry it:
 
 Each is one assignment of about four hours. **Five, the limit of the plan, with the button already cut.**
 
-**Two reviews, not five.** One of parts 1 and 2 together, because they decide who reaches which client and what is kept, while 3 and 4 go on. One of the whole after part 5, on the joined version, with the consent area of part 4 in it. On 28 December four pieces of the base had a review each, of about an hour, each with a laboratory of its own, and the fault that mattered to the owner came out only when they were joined.
+**The order is 2, 3, 4, 1 and 5.** The first trial has one client and no application, so part 1 protects nobody yet, and the permission to read clients already stops both ways of reading. It has to be in before any application or any real client enters a company in use. Part 2 also deletes a text with its versions, by whoever wrote it or an owner, because three people will write real texts. The block of part 3 never takes in the work of another branch on the same page.
+
+**Two reviews, not five.** One of part 2, because it decides who reaches what and what is kept, while 3 and 4 go on. Part 1 has its own when it comes, because it is access. One of the whole at the end, on the joined version, with the consent area of part 4 in it. On 28 December four pieces of the base had a review each, of about an hour, each with a laboratory of its own, and the fault that mattered to the owner came out only when they were joined.
 
 | | Part | Files | What can be tried after it |
 |---|---|---|---|
