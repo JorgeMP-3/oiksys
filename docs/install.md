@@ -222,7 +222,8 @@ Then, in this order:
 
 1. In **Clientes**, each client needs its project of Plane.
 2. In **Administración → Permisos**, whoever is going to see their tasks needs **Tareas → Ver mis tareas** and **Clientes → Leer**, for the same clients.
-   A client that is not in their list «Clientes» gives no tasks, and the same page says who is missing one. The other two permissions do nothing yet.
+   A client that is not in their list «Clientes» gives no tasks, and the same page says who is missing one. With **Terminar mis tareas** as well, they finish theirs from Inicio.
+   «Pasar mis tareas a otra persona» does nothing yet.
 3. In **Tareas → Tu conexión con Plane**, whoever administers writes the e-mail that each person has in Plane. They need the first permission too.
 4. Each person opens the same page on their phone, makes a key in Plane with the steps it shows, and pastes it.
 
@@ -235,6 +236,10 @@ Whoever runs that Plane can avoid it without modifying it, with a cache for `/as
 The keys are in `/var/lib/oiksys-keys`, outside the installation, and **no copy has them**. Whoever has root on this server can open them. OikSys can delete
 its copy of a key and not the key: when somebody leaves, the page of the connection says which ones may still work in Plane, and they
 are deleted there.
+
+An installation that already has Tareas gets the one of a new release in this order: **first the portal,** with [`update`](#update-and-return), and then
+`update-app plane-tasks deploy/plane-tasks`, as [below](#update-an-application). The other way round, a portal of before does not understand all that the new one answers: Inicio says
+«No se ha podido leer Tareas» to whoever something is missing for, until the portal is updated. The page of Tareas works meanwhile, and nothing is lost.
 
 ### Recover from a full disk
 

@@ -60,7 +60,7 @@ A contract says what one piece promises to another: the address, the fields, the
 | [`oiksys-modulo-v1`](oiksys-modulo-v1.md) | The file that describes a tool or application | In force |
 | [`oiksys-caja-v1`](oiksys-caja-v1.md) | The box where a tool runs | Off: `OIKSYS_BFF_HERRAMIENTAS` |
 | [`oiksys-way-out-v1`](oiksys-way-out-v1.md) | How an installed application reaches a program outside, and the keys of people that it needs there | First delivery built, not reviewed |
-| [`oiksys-plane-tasks-v1`](oiksys-plane-tasks-v1.md) | The tasks of a person in Plane: seeing, finishing and handing over | Seeing: built, not reviewed. The rest: not built |
+| [`oiksys-plane-tasks-v1`](oiksys-plane-tasks-v1.md) | The tasks of a person in Plane: seeing, finishing and handing over | Seeing: built and reviewed. Finishing: built, not reviewed. Handing over: not built |
 
 ## Agents and events
 

@@ -163,7 +163,8 @@ and `dueno` as above, and:
   key](oiksys-way-out-v1.md#5-how-a-key-arrives).
 - In `roles.json`, beside its `roles`, one with `salida` has `outside`, the address that whoever installs accepted. Without it, or
   with one that does not fit what it declares, the application is left out.
-- `interfaz` also takes `inicio` and `cliente`, two such addresses, and `busqueda`, a list of its actions without repeats.
+- `interfaz` also takes `inicio` and `cliente`, two such addresses, and `busqueda`, a list of its actions without repeats. `inicio` also gets a `POST` when its rows
+  [can be finished in Inicio](oiksys-work-v1.md#finishing-a-row-of-an-application).
   [Installed applications](oiksys-work-v1.md#installed-applications) says what the first two answer. The portal asks for them only with
   `"menu": true`, because a row opens the page, and for whoever has an action called `leer`. `cliente` also needs `por_cliente`.
   `busqueda` is reserved: nothing reads it yet.
