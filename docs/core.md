@@ -1,15 +1,15 @@
 # The Core
 
-**Draft of 28 December 2026.** It says what the base of OikSys is, before anything else is built on it. How each piece is built belongs to whoever builds it.
+**Accepted by the owner on 28 December 2026.** It says what the base of OikSys is, before anything else is built on it. How each piece is built belongs to whoever builds it.
 
-**Decided by the owner on 28 December:**
+**In the owner's own terms:**
 
 - The base comes first.
 - The Core is eight pieces: portal, people and permissions, clients, context, tools, skills, agents and record.
 - Each person brings their own agent. OikSys also has agents of its own, which work without a person in front.
 - The two halves are called **Core** and **applications**.
 
-Everything below is a proposal until the owner accepts it. Another agent [tried to prove the first version wrong](https://github.com/JorgeMP-3/oiksys/pull/124#issuecomment-8152351401), and step 0 and rules 2, 3, 4 and 8 come from there.
+Below is how that is carried out. Another agent [tried to prove the first version wrong](https://github.com/JorgeMP-3/oiksys/pull/124#issuecomment-8152351401), and step 0 and rules 2, 3, 4 and 8 come from there.
 
 ## What goes in which half
 

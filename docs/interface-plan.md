@@ -2,7 +2,7 @@
 
 This design study records the interface proposed on 25 December 2026. Its descriptions of existing screens and dependencies refer to the examples examined that day. The owner decides which changes to adopt after trying the prototype.
 
-See [the product plan](plan.md#compare-the-screens) for current priorities and alternatives. A screen in this study does not commit the product to importing an application. The [research](interface-research.md) explains the choices and the [technical comparison](interface-foundation.md) weighs implementation options.
+See [the product plan](https://github.com/JorgeMP-3/oiksys/blob/cd154b9c/docs/plan.md#compare-the-screens) for current priorities and alternatives. A screen in this study does not commit the product to importing an application. The [research](interface-research.md) explains the choices and the [technical comparison](interface-foundation.md) weighs implementation options.
 
 **In short**
 
@@ -506,7 +506,7 @@ Each piece is reviewed by an agent of another program, and used by one that has 
 | | Views without Plane. #14 does not offer them | So that there too each person can arrange their menu. Until then it is that of the role |
 | **Live services** | A real Plane, to approve for real. HTTPS, to put it on the screen of an iPhone | The proposal does not need it |
 | **Manifest** | The [application contract](contracts/oiksys-modulo-v1.md#installation-applications) reserves entries for Inicio, client pages and search. Consuming them in the frame is a separate change | Avoid hard-coding every integration |
-| **Optional services** | Show «Clasificar», «Visto» and «Contar un problema» only with an authorised service behind each action | The [product decision](plan.md#applications-and-integrations) determines which services to support |
+| **Optional services** | Show «Clasificar», «Visto» and «Contar un problema» only with an authorised service behind each action | The [product decision](open-points.md#applications-and-integrations) determines which services to support |
 | Outside this repository | The additions to Plane: to read, for A and B2; to write, for C and E | They are asked for apart |
 
 ## 8. What the owner decides, and what is least certain
