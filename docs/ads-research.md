@@ -8,7 +8,7 @@ Each claim links to what was read. «Supposed» marks what was not checked. Earl
 
 ## 1. What we already had
 
-`modulos/anuncios`: 1,027 files, about 51,000 lines of Python, 44,000 of screens and 55,000 of tests. It has a wall of adverts with charts, verdicts, advice from AI models, emails, reports and proposals.
+`modulos/anuncios`: 1,027 files, about 51,000 lines of Python, 44,000 of screens and 55,000 of tests.
 
 **It only knew Meta.** It [refuses any other provider](https://github.com/JorgeMP-3/oiksys-app/blob/545391e03937bc64eb822f751509a314e9862642/modulos/anuncios/anuncios/ingesta.py#L161), and it never called Meta itself: another program, the gateway, [sent it the figures](https://github.com/JorgeMP-3/oiksys-app/blob/545391e03937bc64eb822f751509a314e9862642/docs/contracts/oiksys-ads-ingesta-v1.md). OikSys no longer has that program. For Google there is nothing to bring back.
 
@@ -19,7 +19,7 @@ Each claim links to what was read. «Supposed» marks what was not checked. Earl
 | **The screens** | No | Most are [copied from our modified Plane](https://github.com/JorgeMP-3/oiksys-app/blob/545391e03937bc64eb822f751509a314e9862642/modulos/anuncios/web-react/README.md), with a layer of adapters. The new design is another |
 | **AI readers, emails, sales-program reports, writing in Meta** | No | They hang from the gateway, from timers of the old server or from the needs of car dealers. Writing in Meta was [only a document](https://github.com/JorgeMP-3/oiksys-app/blob/545391e03937bc64eb822f751509a314e9862642/docs/contracts/oiksys-ads-escritura-v1.md) |
 
-Bringing all of it back would cost several times the recommendation (supposed, from its size and those ties), and would still lack Google.
+Bringing all of it back would cost several times more (supposed, from its size and those ties), and would still lack Google.
 
 ## 2. What others have made
 
@@ -33,7 +33,7 @@ Repositories, releases and source opened on 28 December. Meta's connector has no
 | **[OpenADS](https://github.com/RapidWombat-com/OpenADS)** | AGPL-3.0. 0.3.0. One month old, one author | Yes for Meta and Google | Clean and honest with figures. Only installs on Cloudflare, and keeps no history |
 | **[dlt](https://github.com/dlt-hub/verified-sources)**, copies data | Apache-2.0. 1.34, 22 Dec | Yes | Its Meta and Google parts say «tested only once» |
 
-**None can be used as it is.** The two dashboards, Braidscope and OpenADS, bring their own sign-in, so taking a client away in OikSys would not take it away there. Neither says that a campaign goes badly. Google's connector and OpenADS are good examples to read while building.
+**None can be used as it is.** The two dashboards, Braidscope and OpenADS, bring their own sign-in, so taking a client away in OikSys would not take it away there. Neither says that a campaign goes badly.
 
 **The official connectors do not replace the application either.** An agent connected straight to Meta does not pass through the permissions or the record of OikSys.
 
@@ -51,7 +51,7 @@ Left out: [Madison](https://github.com/zernio-dev/madison), whose data passes th
 | **Upkeep** | Versions last [about a year](https://developers.facebook.com/documentation/ads-commerce/marketing-api/marketing-api-changelog) | [About a year](https://developers.google.com/google-ads/api/docs/sunset-dates), two updates a year at most |
 | **Price** | None mentioned in the pages read | None mentioned in the pages read |
 
-**If many companies install OikSys,** each should create its own application at Meta and its own project at Google. This is our reading: the pages say nothing of a product that others install. Then each reads only its own accounts, no key is shared, and OikSys needs no approval. The cost is a guided setup for each. One shared application would make OikSys responsible for the review and for everybody's data. **An agency that reads its clients' accounts is in the harder case at Meta.**
+**If many companies install OikSys,** each should create its own application at Meta and its own project at Google. This is our reading: the pages say nothing of a product that others install. Then each reads only its own accounts, no key is shared, and OikSys needs no approval. The cost is a guided setup for each. **An agency that reads its clients' accounts is in the harder case at Meta.**
 
 ## 4. How to tell that a campaign goes badly
 
@@ -72,17 +72,17 @@ Left out: [Madison](https://github.com/zernio-dev/madison), whose data passes th
 | Twice the target | found 22% | 76% | 98% |
 | Three times | found 66% | 93% | 100% |
 
-So with little money the honest answer is often «not known yet». Judging the whole campaign gives an answer sooner than each advert. The test is kind to the engine: it uses the same idea of chance. Of the adverts on target, 5% are called «spending without results» when they reach three times the target.
+So with little money the honest answer is often «not known yet». Judging the whole campaign gives an answer sooner than each advert. The test is kind to the engine: it uses the same idea of chance. It also warns too early at times: of the adverts on target, 5% have no result after spending what three should cost.
 
 **What has to change:** it judges adverts, not campaigns. It only counts contacts («leads»), in Meta's words. Its three business lines are those of car dealers. The old gateway [read again the last 7 days](https://github.com/JorgeMP-3/oiksys-app/blob/545391e03937bc64eb822f751509a314e9862642/docs/plan/anuncios-inventario.md), but Meta [corrects figures for 28](https://developers.facebook.com/documentation/ads-commerce/marketing-api/insights/best-practices). Google asks to wait [two weeks or two cycles of conversion](https://support.google.com/google-ads/answer/13020501), whichever is longer, after changing how it bids.
 
-**What needs an AI:** why it goes badly, looking at the picture and the text, and what to try. It should explain the verdict and never change it. The agent each person already has can do it, at no cost to OikSys.
+**What needs an AI:** why it goes badly, looking at the picture and the text, and what to try. It explains the verdict and never changes it. The agent that each person already has can do it.
 
 ## 5. What we would do
 
 **A small application, like [Citas](../deploy/appointments):** one page for the phone with the worst first, one sentence with the reason, a chart per campaign, and the same answer for agents. It only reads.
 
-**One obstacle, in the Core.** Today an installed application has [no way out to the Internet](contracts/oiksys-modulo-v1.md#package-for-the-standalone-server), and the contract offers no place for a key of Meta or Google. That protects the company and should stay as the normal case. This needs an exception: only to the addresses that an application declares, with a key the owner puts in the server.
+**One obstacle, in the Core.** Today an installed application has [no way out to the Internet](contracts/oiksys-modulo-v1.md#package-for-the-standalone-server), and the contract offers no place for a key of Meta or Google. That should stay as the normal case. This needs an exception: only to the addresses that an application declares, with a key the owner puts in the server.
 
 | Step | Assignments of about 4 hours | Ends when |
 |---|---|---|
@@ -93,7 +93,7 @@ So with little money the honest answer is often «not known yet». Judging the w
 | **5. Reading Google** | 1 | The same, for Google |
 | **6. Agents** | 1 | An agent and the page give the same answer |
 
-**Six to eight in total,** supposed. Only step 1 is needed to decide on the rest. Steps 3 and 6 touch the Core, and [the connector does not see installed applications yet](core.md#the-nine-pieces), so they wait for it.
+**Six to eight in total,** supposed. Step 1 is enough to decide on the rest. Steps 3 and 6 touch the Core, and [the connector does not see installed applications yet](core.md#the-nine-pieces), so they wait for it.
 
 **Running cost:** no fee found at Meta or Google. It fits in the server OikSys already has (supposed). No AI is paid for. Somebody updates the versions once or twice a year.
 
