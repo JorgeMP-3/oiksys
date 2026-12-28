@@ -61,6 +61,18 @@ Allow only the intended field. On conflict or timeout reload before retrying.
   write after withdrawal. Both reads and writes failed after 16 seconds
   (`docs/contracts/oiksys-permisos-v1.md:196` allows 15 seconds).
   Require fresh checks here.
+- **Run on 28 December.** In an isolated guest, adapted
+  `0d087f46:trial/run.py` with a disposable Node caller, two invented
+  members of one private project, personal keys and a stock 1.5.1 worker.
+  `python3 -B trial/run.py pass` checked live OikSys Plane grants for the
+  project, mapped the filtered API results to Inicio's `taskRows` and
+  changed one task. Open rows for A/B went **1/0 → 0/1 after A handed
+  it over → 0/0 after B finished it**. Read-back confirmed each editor.
+  `docker exec -i api python manage.py shell` showed A on assignment
+  changes and B on state in `IssueActivity`. Removing B's read grant
+  blocked the next list and reopen through the caller. The task stayed done.
+  Identity and key setup were fixtures. No installed adapter, actual
+  phone, sign-in or agent handover was tested.
 
 ## Operating proposal and owner decisions
 
