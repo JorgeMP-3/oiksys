@@ -52,6 +52,7 @@ import { myPieces } from "./my-pieces.mjs";
 import { myClients } from "./my-clients.mjs";
 import { createPersonalTokens } from "./personal-tokens.mjs";
 import { Agents, agentsRoute, connectorClient, handleAgents } from "./agents.mjs";
+import { ContextError, ContextStore, contextRoute, createContextService, handleContext } from "./context.mjs";
 import { administrators } from "./administrators.mjs";
 import { createPlaneIdentityService } from "./identity/resolve-plane.mjs";
 import { ConsentBindings, createBindingResolver } from "./mcp-consent-binding.mjs";
@@ -190,6 +191,10 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   // peer «proxy» of the identity of the modules: it arrives through the internal listener.
   const permissions = new PermissionsStore(db, config.matrix, roles, now, noun);
   const permissionsService = createPermissionsService({ store: permissions, services: config.permissions?.services ?? null,
+    isProxy: config.identity?.isInternalRequest ?? null });
+  // What the company knows of a client (oiksys.context.v1): the page and the agent of a person ask the same store.
+  const context = new ContextStore(db, permissions, now);
+  const contextService = createContextService({ store: context, services: config.permissions?.services ?? null,
     isProxy: config.identity?.isInternalRequest ?? null });
   const agents = config.agents ? new Agents({ db, permissions, address: config.agents.address, now,
     client: connectorClient({ ...config.agents, fetchImpl }) }) : null;
@@ -899,6 +904,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     if (identityHandler && await identityHandler(req, res)) return;
     if (req.url?.split("?")[0] === "/internal/client-registry/v1/clients") return internalRegistry(req, res);
     if (await permissionsService(req, res)) return;
+    if (await contextService(req, res)) return;
     if (await directoryService(req, res)) return;
     if (await jevService(req, res)) return;
     if (await outboxService(req, res)) return;
@@ -1257,6 +1263,18 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
               authorized: async tx => Boolean(await currentActor(tx, roles, identity, session.id, now(),
                 () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now })))) }));
           } catch (error) { throw [400, 403, 404, 405, 503].includes(error.status) ? new OAuthError(error.status, error.code) : error; }
+        }
+        if (contextRoute(path)) {
+          if (session.tokens.provider === "sonda") throw new OAuthError(403, "forbidden");
+          res.setHeader("Cache-Control", "private, no-store");
+          try {
+            return json(res, 200, await handleContext(context, { path, search: url.search, method: req.method, identity, body: () => requestBody(req),
+              authorized: tx => currentPerson(tx, roles, identity, session.id, now(), () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now }))) }));
+          } catch (error) {
+            if (error instanceof ContextError || (error instanceof OAuthError && [400, 413, 415].includes(error.status)))
+              return json(res, error.status, { error: { code: error instanceof ContextError ? error.code : error.status === 400 ? "invalid_request" : error.code }, ...error.extra });
+            throw error;
+          }
         }
         if (path === "/api/bff/v1/clientes") {
           if (req.method !== "GET") throw new OAuthError(405, "method_not_allowed");

@@ -19,12 +19,12 @@ checks its own permission on every request.
 
 - There is one entry for each built-in application of `oiksys.permisos.v1`, also without any permission, except the
   private service `agente`. An application of the installation appears only for the roles it admits, with its own actions,
-  its name in `label` and the name of each action in `action_labels`.
+  its name in `label` and the name of each action in `action_labels`. `context` comes in the same way, with `leer`, `editar`
+  and `confirmar`, and for everybody.
 - **By client** (`per_client: true`): `all` says that the permission is for every client, and `clients` lists the active
   clients it opens, also with `all: true`. The names are in [`bff.my-clients@1`](oiksys-bff-my-clients-v1.md).
 - **Not by client:** `all` says whether they may, and `clients` is always empty.
-- `clientes` only has `leer`. Its `editar` and `borrar` are always empty. `context` also has `confirmar`, and its `borrar` is
-  always empty.
+- `clientes` only has `leer`. Its `editar` and `borrar` are always empty.
 - It carries no name, address, identifier or role of the person, nor where each permission comes from.
 
 401 without a session, 403 for a guest, 400 with parameters, 405 with another method, and 503 if the person, their role,
