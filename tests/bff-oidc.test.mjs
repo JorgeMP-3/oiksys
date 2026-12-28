@@ -2181,7 +2181,7 @@ for (const replacement of [false, true]) test(`MCP handoff rejects an OIDC ancho
   const path = () => '/auth/mcp/connect?request=' + randomBytes(32).toString('base64url');
   assert.equal((await f.request(path(), { headers: { cookie } })).status, 302);
   let between = false, unlinked = false;
-  f.hold.stall = text => { if (text === "SELECT id FROM oiksys_users WHERE id=$1 AND status='active'") between = true; return null; };
+  f.hold.stall = text => { if (text === "SELECT id, agents_generation FROM oiksys_users WHERE id=$1 AND status='active'") between = true; return null; };
   f.hold.txStall = async () => {
     if (between) {
       between = false;

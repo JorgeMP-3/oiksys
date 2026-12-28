@@ -13,7 +13,7 @@ from sqlmodel import Session, select
 from plane_mcp import connect, consent_outbox, consent_proof, consent_worker, plane_credentials, tokens
 from plane_mcp.config import get_settings
 from plane_mcp.db import _engine
-from test_connect import ALLOWED
+from test_connect import AGENTS, ALLOWED
 from plane_mcp.models import AgentConnection, ConsentDelivery, ConsentOutbox, ConnectConsent, OAuthClient, OAuthCode, PendingAuthorization
 
 
@@ -34,8 +34,8 @@ def flow(monkeypatch):
             'state': 'synthetic-state', 'code_challenge': 'a' * 43}
     with Session(_engine) as db:
         db.add(PendingAuthorization(id=tokens.digest(request), request_data=json.dumps(data), expires_at=int(time.time()) + 900))
-        db.add(ConnectConsent(request_id=tokens.digest(request), user_id=person, csrf_hash=tokens.digest(csrf),
-                              expires_at=int(time.time()) + 900))
+        db.add(ConnectConsent(request_id=tokens.digest(request), user_id=person, agents_generation=AGENTS,
+                              csrf_hash=tokens.digest(csrf), expires_at=int(time.time()) + 900))
         db.add(OAuthClient(client_id='agent', kind='dcr', client_name='Synthetic', redirect_uris='[]'))
         db.commit()
     async def deliver(factory, receipt_id, *_):
@@ -141,7 +141,7 @@ def test_person_mode_binds_the_current_plane_generation(client, flow, monkeypatc
     monkeypatch.setattr(get_settings(), 'principal_mode', 'person')
     async def profile(value):
         assert value == person
-        return SimpleNamespace(member_type='team', plane_user_id=plane, generation='generation-synthetic', agents_generation='agents-synthetic')
+        return SimpleNamespace(member_type='team', plane_user_id=plane, generation='generation-synthetic', agents_generation=AGENTS)
     portal_says(monkeypatch, profile)
     assert post(client, request, form).status_code == 303
     with Session(_engine) as db:
@@ -149,7 +149,36 @@ def test_person_mode_binds_the_current_plane_generation(client, flow, monkeypatc
         connection = db.get(AgentConnection, record.connection_id)
         assert connection.person_id == person
         assert connection.plane_generation == 'generation-synthetic'
-        assert connection.agents_generation == 'agents-synthetic'
+        assert connection.agents_generation == AGENTS
+
+
+@pytest.mark.parametrize('ends', ['before the credential of Plane', 'while Plane answers'])
+def test_with_plane_an_access_that_ends_half_way_leaves_nothing_valid(client, flow, monkeypatch, ends):
+    from test_connect import portal_says
+    request, form, _, plane, calls, issue = flow
+    monkeypatch.setattr(get_settings(), 'principal_mode', 'person')
+    now, asked = [AGENTS], []
+    async def profile(_):
+        asked.append(now[0])
+        if ends.startswith('before') and len(asked) == 1:
+            now[0] = str(uuid4())  # just after the consent has checked it
+            return SimpleNamespace(member_type='team', plane_user_id=plane, generation='generation-synthetic', agents_generation=AGENTS)
+        return SimpleNamespace(member_type='team', plane_user_id=plane, generation='generation-synthetic', agents_generation=now[0])
+    async def ending(*args):
+        now[0] = str(uuid4())
+        return await issue(*args)
+    portal_says(monkeypatch, profile)
+    if ends.startswith('while'):
+        monkeypatch.setattr(plane_credentials, 'issue', ending)
+    answer = post(client, request, form)
+    with Session(_engine) as db:
+        kept = [connection.agents_generation for connection in db.exec(select(AgentConnection)).all()]
+        codes = db.exec(select(OAuthCode)).all()
+    if ends.startswith('before'):
+        assert (answer.status_code, calls, kept, codes) == (503, [], [], [])
+    else:
+        # It is born with the one of before, which is not valid any more: its code gives no token.
+        assert (answer.status_code, kept) == (303, [AGENTS]) and now[0] != AGENTS
 
 
 def test_person_mode_rejects_mismatched_plane_profile(client, flow, monkeypatch):
@@ -157,7 +186,7 @@ def test_person_mode_rejects_mismatched_plane_profile(client, flow, monkeypatch)
     request, form, _, _, calls, _ = flow
     monkeypatch.setattr(get_settings(), 'principal_mode', 'person')
     async def profile(_):
-        return SimpleNamespace(member_type='team', plane_user_id=str(uuid4()), generation='generation-synthetic', agents_generation='agents-synthetic')
+        return SimpleNamespace(member_type='team', plane_user_id=str(uuid4()), generation='generation-synthetic', agents_generation=AGENTS)
     portal_says(monkeypatch, profile)
     assert post(client, request, form).status_code == 503
     assert calls == []
