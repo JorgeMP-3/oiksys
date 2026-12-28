@@ -81,7 +81,7 @@ If Marta stops looking after the bakery, the next question gets nothing, from he
 
 ## What waits
 
-The other screens, applications made by others, notices, and opening the code. None of them is cancelled. The goal of 7 November, that anybody can create applications, comes after the Core that those applications need.
+Most of the other screens, most of what applications made by others need, notices, and opening the code. [The plan](plan.md) says which parts go on beside the Core. None of them is cancelled. The goal of 7 November, that anybody can create applications, comes after the Core that those applications need.
 
 ## What is least certain
 
