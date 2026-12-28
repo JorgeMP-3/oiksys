@@ -231,6 +231,16 @@ Read on 28 December 2026 in the published source of Plane, tag `v1.5.1`, commit 
 | A project of 2,400 tasks with 400 open | Whole in 6 to 8 seconds, two pages. By pages of 1,000 and in the order they were created it never fitted: 6 to 9 seconds for each page. About 400 open tasks in one project is what fits on a machine as busy as that one; with more, the list says that it is incomplete |
 | The first visit of a browser to the page of Plane | 318 files the page of the keys and 394 the way in, and Plane gives 300 a minute to each address: it stays blank until it is loaded again a minute later. A cache for `/assets/` in front of Plane avoids it |
 
+**Finishing, seen on 29 December** on another company installed for it, with the same Plane, a workspace of its own and three invented people:
+
+| What | What was seen |
+|---|---|
+| A task finished from Inicio on a phone (WebKit) | 1.4 seconds. It leaves the list and does not come back after loading again. In Plane it is in «Hecho», changed by whoever pressed, and so says its history |
+| Somebody who may only see | There is no button, and asking directly gets 403. The same as whoever loses the permission with the page open |
+| Two people who finish the same task at once | One does it, and the other gets 409 `changed`. In Plane there is one change |
+| Plane out of reach | 503 in a tenth of a second, and nothing was sent |
+| Tareas updated before the portal, which is the wrong order | Whoever has tasks sees them, without a button. Whoever something is missing for reads «No se ha podido leer Tareas». Asking directly gets 503, and nothing leaves. Once the portal is updated everything works, with the same accounts connected |
+
 **Seen running,** by whoever made the plan, on 26 and 28 December: the author of a hand-over and of a finish is the owner of the key; the list ignores the filter by person; a permission kept in memory lets a change through.
 
 **Only supposed. Step 1 settles each one:**

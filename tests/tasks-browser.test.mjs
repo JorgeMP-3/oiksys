@@ -124,7 +124,8 @@ for (const { name, launch, context } of browsers()) {
       await name(owner, "lucia@example.test");
       await connect("plane_api_owner");
     };
-    const rowOf = (page, title) => page.locator(".ok-row", { hasText: title }), panel = (page) => page.locator(".ok-panel"), openRow = async (page, title) => { await rowOf(page, title).locator(".ok-row-main").click(); await panel(page).getByText(title).first().waitFor(); };
+    // The list takes no touch for a quarter of a second after a row has left it (`settling`, work-controls.js).
+    const rowOf = (page, title) => page.locator(".ok-row", { hasText: title }), panel = (page) => page.locator(".ok-panel"), openRow = async (page, title) => { await page.waitForTimeout(300); await rowOf(page, title).locator(".ok-row-main").click(); await panel(page).getByText(title).first().waitFor(); };
     const finish = async (page) => { await panel(page).getByRole("button", { name: "Terminar", exact: true }).click(); await page.getByRole("dialog").getByRole("button", { name: "Terminar", exact: true }).click(); };
 
     open("a task is finished from Inicio, asking first, and it does not come back", async (tools) => {
