@@ -189,6 +189,7 @@ class ConnectAssertion(SQLModel, table=True):
 class ConnectConsent(SQLModel, table=True):
     request_id: str = Field(primary_key=True)
     user_id: str
+    agents_generation: str | None = None  # the one the portal signed: the connection keeps it. None, from before: refused
     csrf_hash: str
     expires_at: int
 

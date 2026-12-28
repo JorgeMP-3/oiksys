@@ -967,10 +967,12 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
         const session = await authenticated(req, res);
         const linked = session.tokens.provider === OIDC || session.tokens.oidc;
         const [person] = await db.query(linked
-          ? "SELECT id FROM oiksys_users WHERE id=$1 AND status='active'"
-          : "SELECT id FROM oiksys_users WHERE plane_user_id=$1 AND status='active' AND plane_link_generation IS NOT NULL",
+          ? "SELECT id, agents_generation FROM oiksys_users WHERE id=$1 AND status='active'"
+          : "SELECT id, agents_generation FROM oiksys_users WHERE plane_user_id=$1 AND status='active' AND plane_link_generation IS NOT NULL",
           [session.user.id]);
-        if (!person || !await store.active(session.id)) throw new OAuthError(401, "identity_changed");
+        // After reading the generation: if the access ended before, it is already the next one, and this session cannot
+        // have it. A withdrawn sign-in leaves its session in the table, so its anchor is asked again too.
+        if (!person || !await store.active(session.id) || !await anchorHolds(session.tokens)) throw new OAuthError(401, "identity_changed");
         const assertion = consentStore ? await consentHandoffAssertion({ db, personId: person.id, sessionId: session.id,
           pending, resolver: consentResolver, now, signer: config.identity.signer.mcpConnect,
           anchor: async tx => {
@@ -980,7 +982,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
               "SELECT 1 FROM oiksys_users WHERE id=$1 AND plane_user_id=$2 AND status='active' AND plane_link_generation IS NOT NULL",
               [person.id, session.user.id])).length === 1;
           } })
-          : config.identity.signer.mcpConnect({ userId: person.id, request: pending.request, now: now() });
+          : config.identity.signer.mcpConnect({ userId: person.id, agentsGeneration: person.agents_generation, request: pending.request, now: now() });
         res.setHeader("set-cookie", cookie(MCP_FLOW, "", 0));
         return res.writeHead(302, { location: INSTALLATION.mcp + "/oauth/connect/receive#assertion=" + assertion }).end();
       }

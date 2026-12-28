@@ -39,8 +39,14 @@ Open them in this order: Plane, the portal, the connector.
    `jti` is used once, also with several instances and after a restart. If anything fails there is no consent.
    With `OIKSYS_MCP_PRINCIPAL=person` it also asks the portal, here and again when the person accepts, who they are and
    what they may do: a guest, or somebody without `mcp · leer` ([`oiksys.permisos.v1`](oiksys-permisos-v1.md)), gets 403,
-   and an answer that does not come is 503.
-   The page receives `marca` (the name of the company), `client_name`, `client_host`, `verified`, `redirect_host`, `areas` and `csrf`. **Anybody can
+   and an answer that does not come is 503. **An access that ended since the assertion was signed connects nothing:** if
+   `agents_generation` is not the current one of the person, it is 400 here and again when they accept, also if they are
+   active again. If it ends after that last check, the connection keeps the generation that was signed, and it is over
+   before its first token ([`oiksys.agent-connections.v1`](oiksys-agent-connections-v1.md#the-generation-of-a-person)).
+   The page receives `marca` (the name of the company), `person`, `client_name`, `client_host`, `verified`, `redirect_host`,
+   `areas` and `csrf`. `person` is the name of whose account the agent enters with, and the page says it first: on a
+   shared computer it is whoever left the portal open. It is `null` where the connector does not ask who they are
+   (`OIKSYS_MCP_PRINCIPAL=plane`), and then the page says that it is the account open in this browser. **Anybody can
    register a program with any name,** also one that comes back to this device, whose name is shown as it gives it. So the
    page always says two things apart:
 
@@ -65,9 +71,13 @@ Open them in this order: Plane, the portal, the connector.
 | `iss` | `PORTAL` |
 | `aud` | `oiksys-mcp-connect` |
 | `sub` | UUID of the OikSys person, not of Plane |
+| `agents_generation` | UUID: the generation of that person when the portal checked their session. If their access ends before the portal signs, it signs nothing |
 | `request` | The pending request |
 | `jti` | Random UUID |
 | `iat`, `nbf`, `exp` | Whole seconds, `nbf=iat`, 60 s at most, without leeway |
+
+These and no others: one that is missing or left over is refused. The portal and the connector of an installation come from
+the same release. While one of them is still the previous one, nobody can connect an agent and nothing else changes.
 
 ### Areas
 

@@ -104,10 +104,11 @@ export function createIdentitySigner({ privateKey, kid, modules = IDENTITY_MODUL
       claimsValid(claims, Math.floor(now / 1000), audiences);
       return { token: signed(claims), claims };
     },
-    mcpConnect({ userId, request, now = Date.now() }) {
-      check(UUID.test(userId) && typeof request === 'string' && /^[A-Za-z0-9_-]{43}$/.test(request));
+    // The generation says up to when the person's accesses are good: the connector gives it to the connection (oiksys.mcp-connect.v1).
+    mcpConnect({ userId, agentsGeneration, request, now = Date.now() }) {
+      check(UUID.test(userId) && UUID.test(agentsGeneration) && typeof request === 'string' && /^[A-Za-z0-9_-]{43}$/.test(request));
       const at = Math.floor(now / 1000);
-      return signed({ iss: IDENTITY_ISSUER, aud: 'oiksys-mcp-connect', sub: userId, request,
+      return signed({ iss: IDENTITY_ISSUER, aud: 'oiksys-mcp-connect', sub: userId, agents_generation: agentsGeneration, request,
         iat: at, nbf: at, exp: at + 60, jti: randomUUID() }, 'oiksys.mcp-connect.v1+jwt');
     },
     planeCredential({ userId, request, connectionId, workspace, linkIssuer, linkSubject, planeUserId, linkId, now = Date.now() }) {

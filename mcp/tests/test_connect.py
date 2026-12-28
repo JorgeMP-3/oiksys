@@ -56,7 +56,8 @@ def connect_fixture(monkeypatch, tmp_path):
         db.commit()
     def sign(**changes):
         now = int(time.time())
-        claims = {'iss': 'https://oiksys.example', 'aud': 'oiksys-mcp-connect', 'sub': str(uuid4()), 'request': request,
+        claims = {'iss': 'https://oiksys.example', 'aud': 'oiksys-mcp-connect', 'sub': str(uuid4()),
+                  'agents_generation': AGENTS, 'request': request,
                   'iat': now, 'nbf': now, 'exp': now + 60, 'jti': str(uuid4()), **changes}
         return jwt.encode(claims, key, algorithm='RS256', headers={'typ': 'oiksys.mcp-connect.v1+jwt', 'kid': 'sintetica'})
     return request, sign
@@ -71,6 +72,7 @@ def test_assertion_csrf_and_one_use(client, connect_fixture):
     assert response.status_code == 200
     assert response.headers['cache-control'] == 'no-store'
     assert response.json()['client_name'] == 'Asistente sintético'
+    assert response.json()['person'] is None  # nobody has said the name: the page does not invent one
     assert client.post('/oauth/connect/receive', json={'assertion': assertion}, headers=headers).status_code == 400
     assert client.post('/oauth/connect/consent', data={'csrf': 'invalid', 'decision': 'deny'}, headers=headers).status_code == 403
     assert client.post('/oauth/connect/consent', data={'csrf': response.json()['csrf'], 'decision': 'deny'}).status_code == 403

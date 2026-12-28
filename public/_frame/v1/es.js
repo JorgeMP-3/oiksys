@@ -672,7 +672,9 @@ export default catalogue({
   profile: {
     pageTitle: "Mi perfil · {marca}",
     title: "Mi perfil",
-    lede: "Tu agente, tu rol y cómo ves {marca}.",
+    lede: "Tu rol y cómo ves {marca}.",
+    // Where there is something of agents: the door is open, or the company has the guides to connect one.
+    ledeAgents: "Tu agente, tu rol y cómo ves {marca}.",
     look: "Aspecto",
     lookHint: "Se guarda en este navegador y se aplica al momento.",
     // Only for who signs in with an account of {marca} (session.login_propio), at the installation's own sign-in.

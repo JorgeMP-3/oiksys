@@ -177,12 +177,18 @@ for (const { name, launch, context } of browsers()) {
       await go();
       await section.getByText(/Tu cuenta no tiene permiso para conectar un agente\. Pídeselo a/).waitFor();
       assert.match(await section.innerText(), /Nada ahora\. Tu cuenta no tiene permiso para usar agentes\./);
+      const permissions = page.locator("[data-ok-permissions]:not([aria-busy])"), lede = page.locator("[data-ok-profile-lede]");
+      await permissions.waitFor();
+      assert.match(await permissions.innerText(), /Agentes/);
+      assert.match(await lede.innerText(), /^Tu agente, tu rol/);
       assert.deepEqual([await section.locator("code").count(), await button(/^Desconectar/).count()], [0, 1]);
       await answers("**/auth/session", (body) => { delete body.capabilities.agents; });
       wire.asked.length = 0;
       await page.goto(origin + "/next/perfil/");
       await page.locator("[data-ok-role-form]:not([aria-busy])").waitFor();
       assert.deepEqual([await section.isVisible(), wire.asked], [false, []]);
+      await permissions.waitFor();
+      assert.doesNotMatch(await page.locator("main").innerText(), /agente/i, "neither its sentence nor the permissions name what nobody can connect");
       await page.unrouteAll();
       await page.goto(origin + "/__entrar?quien=invitado");
       await page.goto(origin + "/next/perfil/");
