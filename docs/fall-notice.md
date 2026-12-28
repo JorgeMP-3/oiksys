@@ -20,7 +20,10 @@ Give it to the owner on the day it is turned on. The mails say the same.
 > 4. Espera diez minutos. Cuando vuelva te llegará otro correo, con UP en el asunto.
 > 5. Si no llega, reenvía este correo a quien lo instaló.
 >
-> **«DOWN | Disco de OikSys…»: queda poco sitio.** Todavía funciona. Reenvíalo hoy a quien lo instaló, y no apagues ni reinicies el servidor.
+> **«DOWN | Disco de OikSys…»: queda poco sitio, o ninguno.** Con el disco lleno nadie puede iniciar sesión.
+>
+> 1. Llama hoy a quien lo instaló y reenvíale este correo. Al final está cuánto queda. Si alguien ya no puede entrar, llama ahora mismo.
+> 2. No apagues ni reinicies el servidor. Así no se gana sitio, y OikSys puede no volver a abrir.
 >
 > **«DOWN | Copia de OikSys…»: no consta una copia buena de anoche.** Funciona, y esta noche lo intenta otra vez. Si mañana por la mañana no ha llegado el correo con UP, reenvíalo a quien lo instaló.
 >
@@ -51,16 +54,16 @@ Repeat `watch set` whenever you like, with a new key: it puts the same three rig
 | What happens | The mail arrives | Why not before |
 |---|---|---|
 | The server is off, without network, or its calls stop | **8 to 10 minutes** after | A restart takes a few minutes, and a call can get lost |
-| The server is on and the database, the sign-in, the portal or its certificate fails | **5 to 8 minutes** after | What restarts by itself is back before |
+| The server is on and the database, the sign-in, the portal or its certificate fails, or the disk is full | **5 to 8 minutes** after | What restarts by itself is back before |
 | The installer has it closed: a copy, an update, a backup | After **30 minutes** closed | It closes on purpose. The nightly copy needs up to three minutes, and an update that fails and goes back, some more |
 | It comes and goes, or the server restarts again and again | When it has not worked for **20 minutes of the last hour** | A restart, an update and a copy within the same hour take less |
-| A restore on the same server | **8 to 10 minutes** after its data is moved away | The program that calls is part of what is being restored |
+| A restore on the same server | **10 minutes** after `restore` begins, if it is not over by then. The mail says not to restart the server | The program that calls is part of what is being restored |
 | Little disk is left, for five minutes | **5 to 8 minutes** after | An update takes room and gives it back |
 | The last good copy is more than 26 hours old, the same limit as in `status`, or has a date to come | Within two minutes | The one of tonight has two hours to arrive |
 
 It works again: within two minutes, as soon as people can sign in. If it had been off, that is after the portal has opened, not when the server starts. If it was coming and going, or it is the second time within an hour, when it has gone well for **15 minutes**: otherwise there would be two mails each time.
 
-**Little disk** is less than 3 GB plus four times the last nightly copy: an update and that copy still fit. It counts on the fullest of the disks that the company uses. While the nightly copy is being made, only the 3 GB count: the copy has already taken its room, and gives it back. A disk that was already short stays so.
+**Little disk** is less than 3 GB plus four times the last nightly copy: an update and that copy still fit. It counts on the fullest of the disks that the company uses. While the nightly copy is being made, only the 3 GB count: the copy has already taken its room, and gives it back. A disk that was already short stays so. **A full disk** is less than 16 MB where the data is. Every container goes on saying that it is well, and whoever has a session may get in for a while, but nobody can sign in. So it is told as a fall, in a second mail. A restart leaves everybody out.
 
 They are three notices because Healthchecks writes only when one changes. In a single one, a copy that is late since the night would hide that the server fell at noon.
 
@@ -87,6 +90,8 @@ Healthchecks writes the mail, and it has no other language. In Spanish: the name
 When a company moves for good, run `watch set` on the new server and delete the three of the old one in Healthchecks. A clone of the whole disk does carry the settings: run `watch off` in it before anything else.
 
 `sudo deploy/server/oiksys watch off` stops the calls. Then pause the check «OikSys» in Healthchecks before ten minutes, or it writes that OikSys has fallen. Pausing it while the server still calls does nothing. To turn it on again, repeat `watch set`. `oiksys stop` is told like any other fall.
+
+**For a restore on the same server,** begin it as soon as the data is moved away: the calls have stopped, and until `restore` begins the mail would ask to restart the server. If the owner already has a mail from before, tell them not to restart it.
 
 ## What it does not see
 

@@ -897,6 +897,8 @@ def main():
         elif args.action not in ("install", "start", "smtp", "stop") or (
                 not RELEASE.exists() and args.action not in ("install", "start")):
             sys.exit(TEXT["continueInstall"])
+    if args.action == "restore" and not STATE.exists():
+        watch.before_restore()
     if args.action == "restore" and str(args.archive) == "-":
         args.archive = nightly.received(STATE.parent)
     if args.action in ("backup", "restore", "update", "rollback"):
