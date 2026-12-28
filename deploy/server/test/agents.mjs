@@ -17,7 +17,11 @@ assert.equal(settings.LAB, "1");
 const portal = "https://" + settings.PORTAL, login = "https://" + settings.LOGIN;
 const door = "https://" + settings.AGENTS, NAME = "workshop";
 
-export const cli = (...args) => execFileSync("deploy/server/oiksys", args, { stdio: "pipe", encoding: "utf8" });
+export const cli = (...args) => {
+  const { status, stdout, stderr } = spawnSync("deploy/server/oiksys", args, { encoding: "utf8" });
+  assert.equal(status, 0, "oiksys " + args[0] + ": " + stderr?.trim().split("\n").slice(-3).join("\n"));
+  return stdout;
+};
 const sql = text => execFileSync("docker", ["exec", "oiksys-postgres-1", "psql", "-U", "postgres", "-d", "bff",
   "-v", "ON_ERROR_STOP=1", "-tAc", text], { stdio: "pipe", encoding: "utf8" }).trim();
 
