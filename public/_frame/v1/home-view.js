@@ -148,7 +148,7 @@ export function mountHome(place, { home, data, read, notes = [], administrators 
       ${mine ? held : nothing}
       ${mine && state.only && none ? html`<section aria-labelledby="ok-g-only"><h2 class="ok-group" id="ok-g-only">${t.which.one}</h2>${whose()}</section>` : nothing}
       ${mine ? repeat(lists.mine, ({ id }) => id, ({ id, rows: items }, i) => group(id, t.groups[id], items.length, rows(items, id), id === "first" && items.some((row) => row.urgency === "late"), i ? nothing : whose())) : none ? nothing : rows(flat(lists, view))}
-      ${!none ? nothing : waiting ? loading() : again.length || (mine && (further.length || sources.some(([, source]) => source.next))) ? nothing : unread ? listProblem(t.noClients, () => readClients()) : html`${unlinked ? nothing : empty(t.empty[view])}${mine ? start() : nothing}`}
+      ${!none ? nothing : waiting ? loading() : again.length || (mine && (further.length || sources.some(([, source]) => source.next))) ? nothing : unread ? listProblem(t.noClients, () => readClients()) : html`${unlinked ? nothing : empty(mine && home.lacking().length ? t.unseen(named(home.lacking())) : t.empty[view])}${mine ? start() : nothing}`}
       ${instead && ui.clients?.length
         ? group("clients", t.clients, ui.clients.length, html`<ul class="ok-rows">${ui.clients.map((one) => html`<li class="ok-client"><a class="ok-row-main" href=${clientPageOf(one.id, PAGES.clients)}><b>${one.name}</b></a></li>`)}</ul>`) : nothing}
       ${view !== "arrived" || !lists.seen.length ? nothing : ui.older ? group("seen", t.seen, lists.seen.length, rows(lists.seen)) : html`<button class="ok-older" type="button" @click=${() => set({ older: true })}>${t.seen} <span>${lists.seen.length}</span></button>`}
@@ -178,12 +178,17 @@ export function mountHome(place, { home, data, read, notes = [], administrators 
     }
     const question = ask({ title: t.confirm.title(row.name), text: t.confirm.text, body: (shut) => html`${said === "unread" ? problemLine(t.confirm.unread) : said ? html`<p class="ok-ask-text" role="status">${T.loading}</p>` : nothing}${askEnd(shut, button({ label: t.confirm.action, variant: "primary", click: yes }))}` });
   }
+  /** What an application finishes from here is of everybody and does not come back: it is asked first. What they say yes to is the row as it was when they were asked. */
+  function askFinish(row) {
+    const { finish } = row, question = ask({ title: t.finish.title(finish.label, row.title), text: [finish.about, t.finish.text].filter(Boolean).join(" "),
+      body: (shut) => askEnd(shut, button({ label: finish.label, variant: "primary", click: () => { question.close(); home.act("finish", row.key, finish); } })) });
+  }
   function panel(row, view) {
     const state = home.state(), busy = state.busy.has(row.key), problem = state.problems.get(row.key), has = (id) => row.actions.includes(id);
-    const main = ["approve", "seen"].find(has), page = clientPageOf(row.client?.id, PAGES.clients), clientOf = (one) => { const href = clientPageOf(one?.id, PAGES.clients); return href ? html`<a href=${href}>${one.name}</a>` : one?.name; }, close = () => home.go({ view, open: null }), said = row.source === "reception" || row.kind === "notice";
+    const main = ["approve", "seen", "finish"].find(has), page = clientPageOf(row.client?.id, PAGES.clients), clientOf = (one) => { const href = clientPageOf(one?.id, PAGES.clients); return href ? html`<a href=${href}>${one.name}</a>` : one?.name; }, close = () => home.go({ view, open: null }), said = row.source === "reception" || row.kind === "notice";
     const rest = has("openPlane") && row.href ? [{ id: "plane", label: a.openPlane, icon: "out", href: row.href, out: true }] : [];
     const own = [
-      main ? button({ label: a[main], variant: "primary", disabled: busy, click: main === "approve" ? () => askApprove(row) : () => home.act(main, row.key) }) : nothing,
+      main ? button({ label: main === "finish" ? row.finish.label : a[main], variant: "primary", disabled: busy, click: main === "approve" ? () => askApprove(row) : main === "finish" ? () => askFinish(row) : () => home.act(main, row.key) }) : nothing,
       has("see") && page ? linkButton({ label: a.openClient, href: page, variant: "primary" }) : nothing,
       has("see") ? linkButton({ label: a.openSummary, href: row.href, variant: page ? undefined : "primary" }) : nothing,
       has("open") && row.href ? linkButton({ label: a.open, href: row.href }) : nothing,
@@ -219,7 +224,7 @@ export function mountHome(place, { home, data, read, notes = [], administrators 
     render(html`<div class="ok-split" ?data-side=${Boolean(open)}>
       ${list(view, state.open)}
       ${keyed(open, row ? panel(row, view) : nothing)}
-      ${/* What became of what they had in front is said in the same place, always in sight: the list may be scrolled far from its top. */ doneLine({ done: done ?? gone, name: done ? a.did[done.action] : gone?.unsure ? t.unsure : t.gone, dismiss: home.dismiss, left: done && !unlinked ? t.left(home.left()) : "" })}
+      ${/* What became of what they had in front is said in the same place, always in sight: the list may be scrolled far from its top. */ doneLine({ done: done ?? gone, name: done ? done.past ?? a.did[done.action] : gone?.unsure ? t.unsure : t.gone, dismiss: home.dismiss, left: done && !unlinked ? t.left(home.left()) : "" })}
     </div>`, place);
     // What is missing is said over the rows, and it comes and goes by itself.
     const rows = flat(lists, view).length, lacking = home.lacks().again.join(" ");

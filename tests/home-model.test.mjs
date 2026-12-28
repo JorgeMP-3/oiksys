@@ -273,8 +273,8 @@ test("Inicio reads the first page of the pieces, and says that there are more to
 // The rows of the applications of the installation (oiksys-work.v1, «Installed applications»).
 const VISITS = { id: "visits", label: "Citas", icon: "apps", href: "/visits/", home: "/api/visits/v1/home" }, sentBy = (...items) => applicationRows({ schema_version: "oiksys-work.v1", items }, VISITS);
 test("a row of an application opens in it, goes with its day and is beside its client with the identifier alone", () => {
-  const rows = sentBy({ id: "a/b", title: "09:15 · Clase", due: "2026-12-25", client: { id: "cl_1" }, href: "https://evil.example/", completion: { label: "Ha llegado", past: "Apuntado" }, revision: 0 }, { id: "c", title: "Taller", due: null, client: null });
-  assert.deepEqual(rows.map(({ key, label, href, actions, client, due }) => [key, label, href, actions, client, due]), [["app:visits:a/b", "Citas", "/visits/?item=a%2Fb", ["open"], { id: "cl_1", name: "" }, "2026-12-25"], ["app:visits:c", "Citas", "/visits/?item=c", ["open"], null, null]], "what is done, is done in the application");
+  const rows = sentBy({ id: "a/b", title: "09:15 · Clase", due: "2026-12-25", client: { id: "cl_1" }, href: "https://evil.example/", revision: 0 }, { id: "c", title: "Taller", due: null, client: null });
+  assert.deepEqual(rows.map(({ key, label, href, actions, client, due }) => [key, label, href, actions, client, due]), [["app:visits:a/b", "Citas", "/visits/?item=a%2Fb", ["open"], { id: "cl_1", name: "" }, "2026-12-25"], ["app:visits:c", "Citas", "/visits/?item=c", ["open"], null, null]], "a revision alone offers nothing");
   assert.deepEqual(listsOf(rows, { now }).mine.map((group) => [group.id, group.rows.map((one) => one.title)]), [["today", ["09:15 · Clase"]], ["undated", ["Taller"]]]);
   assert.deepEqual(byClient(listsOf(rows, { now }), [{ id: "cl_1", name: "Uno" }]).get("cl_1").map((one) => one.title), ["09:15 · Clase"]);
   // With a field that is not what the contract says, nothing of that answer is believed: a day that does not exist is not «Sin fecha».
@@ -310,5 +310,19 @@ test("an application says that its answer is not whole, and its rows are good al
   const items = [{ id: "a", title: "Clase" }], read = (more) => applicationRows({ schema_version: "oiksys-work.v1", items, ...more }, VISITS), partial = (more) => read(more).partial;
   assert.deepEqual([partial({ incomplete: true }), partial({ incomplete: false }), partial({})], [["app:visits"], [], []]);
   assert.deepEqual(read({ incomplete: true }).map((one) => one.title), ["Clase"]);
-  for (const incomplete of [null, 1, 0, "true", "", {}, []]) assert.throws(() => read({ incomplete }), { status: 502 }, JSON.stringify(incomplete));
+  for (const incomplete of [null, 1, 0, "true", "", {}, [""], ["cl_1", 7], [null]]) assert.throws(() => read({ incomplete }), { status: 502 }, JSON.stringify(incomplete));
+});
+
+test("of which clients something will not come is known, and it is not said of the others", () => {
+  const read = (incomplete) => { const { partial, lacking } = applicationRows({ schema_version: "oiksys-work.v1", items: [], incomplete }, VISITS); return [partial, lacking]; };
+  assert.deepEqual([read(["cl_1", "cl_2"]), read([]), read(true), read(false)], [[[], ["cl_1", "cl_2"]], [[], []], [["app:visits"], []], [[], []]]);
+});
+
+test("a row is finished in Inicio only when the application says how", () => {
+  const completion = { label: "Terminar", past: "Terminada", about: "Queda terminada para todo el equipo." }, good = { id: "a", title: "Clase", revision: "2026-12-28T10:00:00.000001Z", completion };
+  const [one, plain] = sentBy(good, { id: "b", title: "Taller", revision: 3, completion: null });
+  assert.deepEqual([one.actions, one.finish, plain.actions, plain.finish], [["finish", "open"], { url: VISITS.home, revision: good.revision, ...completion }, ["open"], undefined]);
+  assert.deepEqual(sentBy({ ...good, revision: 0, completion: { label: "Ha llegado", past: "Apuntada" } })[0].finish, { url: VISITS.home, revision: 0, label: "Ha llegado", past: "Apuntada", about: "" });
+  for (const wrong of [{ revision: undefined }, { revision: "" }, { revision: 1.5 }, { revision: "x".repeat(201) }, { completion: true }, { completion: {} }, { completion: { ...completion, label: " " } }, { completion: { ...completion, label: "x".repeat(41) } },
+    { completion: { ...completion, past: 7 } }, { completion: { ...completion, past: "x".repeat(61) } }, { completion: { ...completion, about: "x".repeat(161) } }, { completion: { ...completion, about: "" } }]) assert.throws(() => sentBy({ ...good, ...wrong }), { status: 502 }, JSON.stringify(wrong));
 });
