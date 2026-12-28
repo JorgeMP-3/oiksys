@@ -34,7 +34,7 @@ class Installation(unittest.TestCase):
         self.setup.__globals__.update(STATE=self.state, SITE=self.site, SETTINGS=self.state / "settings.json",
                                       RELEASE=self.state / "release", LOCK=Path(work.name) / "lock")
         self.args = SimpleNamespace(lab=True, name="Taller Azul", owner="owner@workshop.test", owner_name="Olmo Ejemplo",
-                                    portal="portal.workshop.test", login="id.workshop.test",
+                                    portal="portal.workshop.test", login="id.workshop.test", agents=None,
                                     logo=SERVER / "test/workshop.svg", time_zone="Atlantic/Canary")
         confirmation = patch("builtins.input", return_value=self.args.owner)
         self.confirm = confirmation.start()
@@ -172,6 +172,13 @@ class Installation(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 self.setup(self.args)
             self.assertFalse(self.state.exists())
+        self.args.portal = "portal.workshop.test"
+        # An application's page runs on the portal's address, so the door never shares it.
+        for agents in (self.args.portal, self.args.login, "agents.workshop.example", "agents.workshop.test/mcp"):
+            self.args.agents = agents
+            with self.subTest(agents=agents), self.assertRaises(SystemExit):
+                self.setup(self.args)
+            self.assertFalse(self.state.exists())
 
     def test_only_the_lab_accepts_a_shared_tailnet_name_and_two_canonical_ports(self):
         machine = "school.music.ts.net"
@@ -182,6 +189,16 @@ class Installation(unittest.TestCase):
             self.args.login = login
             with self.subTest(login=login), self.assertRaises(SystemExit):
                 self.setup(self.args)
+        # The door for agents is a third port of the same machine.
+        self.args.login = machine + ":8452"
+        for agents in (":8451", ":8452", ":1023", "", "/mcp"):
+            self.args.agents = machine + agents
+            with self.subTest(agents=agents), self.assertRaises(SystemExit):
+                self.setup(self.args)
+        self.args.agents = "agents.school.test"
+        with self.assertRaises(SystemExit):
+            self.setup(self.args)
+        self.args.agents = None
         for lab, host in [(False, machine), (True, "school.test"), (True, "bad-.music.ts.net"),
                           (True, "school.music.ts.net.example"), (True, "school.example")]:
             self.args.lab = lab
@@ -341,13 +358,13 @@ class Installation(unittest.TestCase):
     def installation(self):
         with patch("os.chown"):
             self.setup(self.args)
-        self.setup.__globals__.update(compose=lambda *args: None, start=lambda: None)
+        self.setup.__globals__.update(compose=lambda *args, **options: None, start=lambda: None)
         release = self.state / "release"
         server = release / "deploy/server"
         server.mkdir(parents=True)
         for name in ("compose.yaml", "Caddyfile", "init.sql", "Dockerfile", "bootstrap.mjs", "iam/configure.py",
                      "iam/invitations.py", "iam/theme.css", "iam/es.json", "test/lab.yaml", "test/tailnet.yaml",
-                     "test/portal.caddy"):
+                     "test/portal.caddy", "connector.yaml"):
             (server / name).parent.mkdir(exist_ok=True)
             (server / name).write_bytes((SERVER / name).read_bytes())
         (release / "revision").write_text("a" * 40)
@@ -460,7 +477,7 @@ class Installation(unittest.TestCase):
         self.addCleanup(os.umask, os.umask(0o077))
         calls = []
         self.setup.__globals__.update(open=mock_open(), detach=lambda: calls.append("detach"),
-                                      restore=lambda archive: calls.append(archive))
+                                      restore=lambda archive: calls.append(archive), report_door=lambda required: None)
         with patch("sys.argv", ["oiksys", "restore", "copy.tar.gz"]):
             self.ops["main"]()
         self.assertEqual(calls, ["detach", Path("copy.tar.gz")])
@@ -563,8 +580,12 @@ class Installation(unittest.TestCase):
         original = subprocess.check_output
 
         def node(command):
-            self.assertEqual(command[-1], "routes")
             directory = command[command.index("-v") + 1].split(":")[0]
+            if command[-2:] == ["key", "new"]:
+                target = next(part for part in command if part.endswith(":/identity"))
+                (Path(target.split(":")[0]) / "signing").write_text("key")
+                return json.dumps({"kty": "RSA", "kid": "installation", "n": secrets.token_hex(8)}).encode()
+            self.assertEqual(command[-1], "routes")
             return original(["node", SERVER / "application.mjs", "routes"],
                             env={**os.environ, "OIKSYS_INSTALLATION_DIR": directory}, stderr=subprocess.PIPE)
 
@@ -884,6 +905,291 @@ class Installation(unittest.TestCase):
         self.assertIn("respond 404", withdrawn)
         self.assertEqual(set(module.policy(self.site)), {"reserve"})
 
+    def door(self):
+        """A company whose door for agents is open, without starting any service."""
+        self.args.agents = "agents.workshop.test"
+        module, args = self.application_host()
+        (self.state / "release/deploy/server/connector.yaml").touch()
+        self.setup.__globals__.update(revision=lambda: "test")
+        return module, args
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_the_door_for_agents_has_its_keys_without_any_application(self, chown, fchown):
+        module, _args = self.door()
+        self.assertEqual(module.configure(self.state, "test", self.ops["door"]()), [])
+        site = module.read(self.site / "site.json")
+        self.assertEqual(site["mcpUrl"], "https://agents.workshop.test/mcp")
+        services = module.read(self.state / "identity/services")
+        self.assertEqual(set(services), {"mcp"})
+        self.assertEqual((services["mcp"]["scopes"], services["mcp"]["apps"]), (["identidad:person"], ["clientes", "mcp"]))
+        own = self.state / "connector/secrets"
+        self.assertEqual(services["mcp"]["token_sha256"], hashlib.sha256((own / "portal").read_bytes()).hexdigest())
+        self.assertEqual(module.read(own / "portal-keys.json"), {"keys": [module.read(self.state / "identity/public.jwk")]})
+        overlay = module.read(self.state / module.OVERLAY)
+        self.assertEqual(set(overlay["services"]), {"portal"})
+        self.assertEqual(json.loads(overlay["services"]["portal"]["environment"]["OIKSYS_IDENTITY_PEERS"]), {"proxy": ["proxy"]})
+        values = [file.read_bytes() for file in own.iterdir()]
+        self.assertEqual(len(values), len(set(values)))
+        for file in own.iterdir():
+            self.assertEqual(file.stat().st_mode & 0o777, 0o400, file.name)
+        # The connector and the portal are different users: each one can only read its own files.
+        self.assertEqual({call.args[1:] for call in fchown.call_args_list}, {(10001, 10001), (1000, 1000)})
+        check = self.ops["cold"].check_applications
+        check(self.state)
+        for file in (own / "encryption-key", own / "portal", own / "connections", own / "portal-keys.json",
+                     self.state / "identity/connections", self.state / "identity/services", self.site / "site.json"):
+            before = file.read_bytes()
+            file.chmod(0o600)
+            for damaged in (b"", b"{}"):
+                if file.name == "encryption-key" and damaged:
+                    continue
+                file.write_bytes(damaged)
+                with self.subTest(file=file.name, damaged=damaged), self.assertRaises((ValueError, KeyError)):
+                    check(self.state)
+            file.write_bytes(before)
+        check(self.state)
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_an_application_comes_and_goes_and_the_door_stays_as_it_was(self, *_):
+        module, args = self.door()
+        state = self.state
+        door = self.ops["door"]()
+        module.configure(state, "test", door)
+        (state / "end-agents").unlink()
+
+        def files():
+            return {str(file.relative_to(state)): file.read_bytes() for folder in ("identity", "connector")
+                    for file in (state / folder).rglob("*") if file.is_file()}
+
+        before, overlay = files(), module.read(state / module.OVERLAY)
+        module.prepare(state, "test", args)
+        module.apply(state, lambda *cmd: None)
+        module.configure(state, "test", door)
+        self.ops["cold"].check_applications(state)
+        self.assertEqual(set(module.read(state / "identity/services")), {"mcp", "cuts"})
+        self.assertEqual({k: v for k, v in files().items() if k != "identity/services"},
+                         {k: v for k, v in before.items() if k != "identity/services"})
+        module.prepare(state, "test", SimpleNamespace(action="remove-app", id="cuts"))
+        with patch("subprocess.run"), redirect_stdout(StringIO()):
+            module.apply(state, lambda *cmd: None)
+        module.configure(state, "test", door)
+        self.ops["cold"].check_applications(state)
+        self.assertEqual(files(), before)
+        self.assertEqual(module.read(state / module.OVERLAY), overlay)
+        self.assertFalse((state / "end-agents").exists(), "nobody has to connect again because of an application")
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_closing_the_door_or_a_release_without_it_leaves_the_company_as_before(self, *_):
+        module, _args = self.door()
+        state, agents = self.state, self.ops["agents"]
+        module.configure(state, "test", self.ops["door"]())
+        (state / "end-agents").unlink()
+        key = (state / "connector/secrets/encryption-key").read_bytes()
+
+        def closed():
+            self.assertIsNone(self.ops["door"]())
+            self.assertEqual(module.configure(state, "test", self.ops["door"]()), [])
+            self.assertNotIn("mcpUrl", module.read(self.site / "site.json"))
+            for name in ("identity", module.OVERLAY):
+                self.assertFalse((state / name).exists())
+            self.ops["cold"].check_applications(state)
+
+        def opened_again():
+            module.configure(state, "test", self.ops["door"]())
+            self.assertEqual(module.read(self.site / "site.json")["mcpUrl"], "https://agents.workshop.test/mcp")
+            self.assertEqual((state / "connector/secrets/encryption-key").read_bytes(), key)
+            # Somebody can have left meanwhile, and nobody told the connector.
+            self.assertTrue((state / "end-agents").exists())
+            (state / "end-agents").unlink()
+
+        manifest = state / "release/deploy/server/connector.yaml"
+        manifest.unlink()
+        closed()
+        manifest.touch()
+        opened_again()
+        agents.change(state / "settings.json", "")
+        closed()
+        agents.change(state / "settings.json", "agents.workshop.test")
+        opened_again()
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_an_address_written_by_hand_is_not_touched_while_the_door_was_never_opened(self, *_):
+        module, _args = self.application_host()
+        file = self.site / "site.json"
+        file.write_text(json.dumps({**module.read(file), "mcpUrl": "https://mcp.workshop.example/mcp"}))
+        module.configure(self.state, "test", self.ops["door"]())
+        self.assertEqual(module.read(file)["mcpUrl"], "https://mcp.workshop.example/mcp")
+        self.assertNotIn("AGENTS", module.read(self.state / "settings.json"))
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_the_door_adds_its_manifest_only_while_it_is_open(self, *_):
+        for portal, login, name, extra in (
+                ("portal.workshop.test", "id.workshop.test", "agents.workshop.test", []),
+                ("school.music.ts.net:8451", "school.music.ts.net:8452", "school.music.ts.net:8453", ["test/connector-tailnet.yaml"])):
+            with self.subTest(portal=portal):
+                if self.state.exists():
+                    shutil.rmtree(self.state)
+                self.args.portal, self.args.login = portal, login
+                self.setup(self.args)
+                manifest = self.state / "release/deploy/server/connector.yaml"
+                manifest.parent.mkdir(parents=True)
+                manifest.touch()
+                self.setup.__globals__["revision"] = lambda: "test"
+
+                def files(**options):
+                    with patch("subprocess.run") as run:
+                        self.ops["compose"]("up", **options)
+                    command = run.call_args.args[0]
+                    return [part for previous, part in zip(command, command[1:]) if previous == "-f"], run.call_args.kwargs["env"]
+
+                closed, env = files()
+                self.assertFalse([file for file in closed if "connector" in file])
+                self.assertEqual(env["AGENTS"], "")
+                self.assertEqual([file for file in files(connector=True)[0] if "connector" in file], ["connector.yaml"])
+                self.ops["agents"].change(self.state / "settings.json", name)
+                opened, env = files()
+                self.assertEqual(opened, closed + ["connector.yaml"] + extra)
+                self.assertEqual(env["AGENTS"], name)
+                self.assertEqual(env.get("AGENTS_PORT"), "8453" if extra else None)
+                manifest.unlink()
+                self.assertEqual(files()[0], closed)
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_nothing_opens_until_every_earlier_connection_has_ended(self, *_):
+        self.door()
+        state = self.state
+        calls = []
+
+        def compose(*args, **_options):
+            calls.append(" ".join(args))
+            if "restored" in args and len(calls) < 3:
+                raise InterruptedError()
+
+        self.setup.__globals__["compose"] = compose
+        self.ops["agents"].end_earlier(state)
+        with self.assertRaises(InterruptedError):
+            self.ops["serve"]("1", False)
+        self.assertTrue((state / "end-agents").exists(), "a cut leaves it to be done again")
+        self.assertIn("restored", calls[-1])
+        self.ops["serve"]("1", False)
+        restored = max(n for n, call in enumerate(calls) if "restored" in call)
+        opened = [n for n, call in enumerate(calls) if call.startswith("up") and ("proxy" in call or "connector" in call)]
+        self.assertEqual(len(opened), 2)
+        self.assertLess(restored, min(opened))
+        self.assertFalse((state / "end-agents").exists())
+        calls.clear()
+        self.ops["serve"]("1", False)
+        self.assertNotIn("restored", " ".join(calls))
+
+    def test_a_restore_ends_the_connections_of_the_copy_also_when_it_is_cut(self):
+        self.args.agents = "agents.workshop.test"
+        target = self.installation()
+        module = self.ops["applications"]
+        with patch("os.chown"), patch("os.fchown"):
+            keys = self.state / "identity"
+            keys.mkdir()
+            (keys / "signing").write_text("key")
+            (keys / "public.jwk").write_text(json.dumps({"kid": "installation"}))
+            module.configure(self.state, "a" * 40, self.ops["door"]())
+        (self.state / "end-agents").unlink()
+        (self.state / "connector/state/mcp.sqlite3").write_text("connections")
+        with redirect_stdout(StringIO()):
+            self.ops["backup"](target)
+        with tarfile.open(target) as archive:
+            self.assertNotIn("data/end-agents", archive.getnames())
+        self.state.rename(self.state.parent / "original")
+        seen = []
+
+        def cut():
+            # What a power cut would leave on the disk as soon as the installation has its name.
+            self.assertTrue((self.state / "end-agents").exists())
+            self.assertEqual((self.state / "connector/state/mcp.sqlite3").read_text(), "connections")
+            seen.append("start")
+            raise InterruptedError()
+
+        self.setup.__globals__["start"] = cut
+        with self.assertRaises(InterruptedError):
+            self.ops["restore"](target)
+        self.assertEqual(seen, ["start"])
+        self.assertFalse(self.state.exists())
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_opening_and_closing_finish_after_a_cut_at_any_step(self, *_):
+        self.door()
+        state, settings = self.state, self.state / "settings.json"
+        done = []
+        self.setup.__globals__.update(detach=lambda: None, clean_images=lambda: None, compose=lambda *args, **options: None)
+
+        for name in ("agents.workshop.test", None):
+            for step in ("change", "compose", "rebuild"):
+                with self.subTest(name=name, step=step):
+                    def cut(*args, **options):
+                        raise InterruptedError()
+                    place = patch.object(self.ops["agents"], "change", cut) if step == "change" else \
+                        patch.dict(self.setup.__globals__, {step: cut})
+                    before = "" if name else "agents.workshop.test"
+                    self.ops["agents"].change(settings, before)
+                    with place, redirect_stdout(StringIO()), self.assertRaises(InterruptedError):
+                        self.ops["change_door"](name)
+                    self.assertEqual((state / "maintenance").read_text(), "agents")
+                    self.assertEqual(json.loads(settings.read_text())["AGENTS"], before if step == "change" else name or "")
+                    with patch.dict(self.setup.__globals__, rebuild=lambda: done.append(self.ops["door"]())), \
+                            redirect_stdout(StringIO()):
+                        self.ops["repair"]()
+                    self.assertFalse((state / "maintenance").exists())
+                    self.assertEqual(done[-1], (before or None) if step == "change" else name)
+
+    @patch("os.chown")
+    def test_the_door_asks_for_a_release_that_has_it_and_for_one_name_at_a_time(self, _chown):
+        self.setup(self.args)
+        (self.state / "release/deploy/server").mkdir(parents=True)
+        self.setup.__globals__["detach"] = self.fail
+        with self.assertRaisesRegex(SystemExit, "oiksys update"):
+            self.ops["change_door"]("agents.workshop.test")
+        (self.state / "release/deploy/server/connector.yaml").touch()
+        with self.assertRaisesRegex(SystemExit, "cerrada"):
+            self.ops["change_door"](None)
+        with self.assertRaisesRegex(ValueError, "different"):
+            self.ops["change_door"](self.args.portal)
+        self.ops["agents"].change(self.state / "settings.json", "agents.workshop.test")
+        with self.assertRaisesRegex(SystemExit, "agents.workshop.test.*close-agents"):
+            self.ops["change_door"]("other.workshop.test")
+        self.assertFalse((self.state / "maintenance").exists())
+
+    @patch("os.chown")
+    def test_a_silent_door_never_makes_the_portal_fail(self, _chown):
+        self.args.agents = "agents.workshop.test"
+        self.setup(self.args)
+        (self.state / "release/deploy/server").mkdir(parents=True)
+        (self.state / "release/deploy/server/connector.yaml").touch()
+        silent = self.ops["OperatorError"]("silent")
+        with patch.dict(self.setup.__globals__, check_site=MagicMock(side_effect=silent)), \
+                redirect_stderr(StringIO()) as errors:
+            self.ops["report_door"](False)
+            self.assertIn("silent", errors.getvalue())
+            with self.assertRaises(self.ops["OperatorError"]):
+                self.ops["report_door"](True)
+
+    @patch("os.chown")
+    def test_the_relay_and_the_door_change_the_same_settings_without_losing_each_other(self, _chown):
+        self.setup(self.args)
+        settings = self.state / "settings.json"
+        self.ops["save_relay"](self.state / ".mail-a", json.loads(settings.read_text()), b"")
+        self.ops["point"](self.state / "mail", ".mail-a")
+        self.ops["point"](settings, "mail/settings.json")
+        self.ops["agents"].change(settings, "agents.workshop.test")
+        self.assertTrue(settings.is_symlink())
+        self.assertEqual(json.loads(settings.read_text())["AGENTS"], "agents.workshop.test")
+        self.assertEqual(json.loads(settings.read_text())["PORTAL"], self.args.portal)
+        self.assertEqual(settings.stat().st_mode & 0o777, 0o600)
+
     @patch("os.chown")
     def test_bootstrap(self, _chown):
         mask = os.umask(0o077)
@@ -904,6 +1210,7 @@ class Installation(unittest.TestCase):
         self.assertEqual(site["installation"]["timeZone"], "Atlantic/Canary")
         self.assertIs(site["installation"]["secondFactor"], False)
         self.assertFalse({"mcpUrl", "correoUrl", "vaultUrl", "workspaceSlug"}.intersection(site))
+        self.assertNotIn("AGENTS", json.loads((self.state / "settings.json").read_text()))
         revision = "a" * 40
         out = self.state / "dist"
         # The installer builds the pages inside its production image. Copy the build

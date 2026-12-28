@@ -16,7 +16,11 @@ try {
   const issuer = config.oidc.client.issuer;
   const [owner] = await db.query(`SELECT u.status, i.subject FROM oiksys_users u
     LEFT JOIN oiksys_identities i ON i.user_id=u.id AND i.issuer=$2 WHERE u.id=$1`, [id, issuer]);
-  if (!owner && (action === 'resend' || action === 'status') &&
+  if (action === 'restored') {
+    // An agent holds the generation its person had when it connected. After this none of those made until now is valid,
+    // and the connector does not have to be running to know it (oiksys.agent-connections.v1).
+    await db.query('UPDATE oiksys_users SET agents_generation=gen_random_uuid()');
+  } else if (!owner && (action === 'resend' || action === 'status') &&
       !(await db.query('SELECT 1 FROM oiksys_users LIMIT 1')).length) {
     console.warn(text.continueInstall);
     if (action === 'resend') process.exitCode = 1;
