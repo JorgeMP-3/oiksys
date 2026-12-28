@@ -23,7 +23,8 @@ checks its own permission on every request.
 - **By client** (`per_client: true`): `all` says that the permission is for every client, and `clients` lists the active
   clients it opens, also with `all: true`. The names are in [`bff.my-clients@1`](oiksys-bff-my-clients-v1.md).
 - **Not by client:** `all` says whether they may, and `clients` is always empty.
-- `clientes` only has `leer`. Its `editar` and `borrar` are always empty.
+- `clientes` only has `leer`. Its `editar` and `borrar` are always empty. `context` also has `confirmar`, and its `borrar` is
+  always empty.
 - It carries no name, address, identifier or role of the person, nor where each permission comes from.
 
 401 without a session, 403 for a guest, 400 with parameters, 405 with another method, and 503 if the person, their role,

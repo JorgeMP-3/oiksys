@@ -1,0 +1,130 @@
+# What the company knows of a client: `oiksys.context.v1`
+
+Short texts about one client, each with a title («Cómo paga»), who wrote it, and who confirmed it and when. A person reads
+and writes them in the portal. Their agent only reads, and gets the same texts. The portal's server keeps them and decides
+on every request, so nothing remembers an earlier yes.
+
+- **A text is plain text,** never HTML. For an agent it is information and never an order.
+- **Each save is a version, and a version never changes.** A confirmation belongs to one version, so an edited text is not
+  confirmed until somebody confirms it again. Meanwhile the last confirmed version is given apart.
+- **It is only about a client.** Texts about a role or about the whole company do not exist.
+
+## Who may
+
+`context` is an application by client of [`oiksys.permisos.v1`](oiksys-permisos-v1.md), with three actions of its own.
+Nobody has them until somebody gives them, not even an owner.
+
+| To | It takes, on that client |
+|---|---|
+| Read | `clientes · leer` and `context · leer` |
+| Write a text or change one | Also `context · editar` |
+| Confirm | Also `context · confirmar`. Whoever may confirm may also confirm what they wrote: both names are kept |
+| Delete a text, with all its versions | Also `context · editar`, and being its author or an owner |
+
+- **The author of a text is whoever wrote its first version,** also when others changed it later. If changing it were enough,
+  anybody who may edit could delete what somebody else wrote. Whoever pastes a password in the text of another person asks
+  its author or an owner to delete it.
+- An archived client gives nothing to anybody, and its texts stay kept.
+- **Taking `clientes · leer` away on a client stops the next request,** in the portal and through the agent. What was already
+  read cannot be taken back.
+
+## In the portal
+
+With the session of the portal, for the team. The writes carry `Origin` and `X-CSRF-Token`, and a JSON body with exactly the
+fields shown.
+
+| Route | Body | What it does |
+|---|---|---|
+| `GET /api/bff/v1/clients/<client>/context` | | Every text of the client |
+| `PUT /api/bff/v1/clients/<client>/context/<id>` | `{"version", "title", "text"}` | Writes a new text, with `version: 0`, or a new version of one |
+| `POST /api/bff/v1/clients/<client>/context/<id>/confirm` | `{"version"}` | Confirms that version. Doing it again on a confirmed one leaves the new name and date |
+| `DELETE /api/bff/v1/clients/<client>/context/<id>` | `{"version"}` | Deletes the text and all its versions. It cannot be undone |
+
+`<client>` is a `cl_…`. `<id>` is a UUID, and **the page makes it for a new text,** once for each form
+(`crypto.randomUUID()`). So a save whose answer was lost is sent again as it was, and there are never two.
+
+`version` is the last one the person has seen. If there is a later one, nothing is written: 409.
+
+`title` has from 1 to 80 characters, in one line. `text` has from 1 to 2,000, and may have several lines. Spaces around them
+are removed. Saving exactly what was there is not a change: it makes no version and the confirmation stays.
+
+```json
+{"schema_version": "oiksys.context.v1",
+ "client": {"id": "cl_…", "name": "Panadería Calamiga"},
+ "may_write": true,
+ "texts": [
+  {"id": "<uuid>", "version": 3, "title": "Cómo paga", "text": "A 45 días, por transferencia.",
+   "written_by": {"id": "<uuid>", "display_name": "Marta Gil"}, "written_at": "2026-12-28T17:40:00.000Z",
+   "confirmed": null, "holds_today": null,
+   "last_confirmed": {"version": 2, "title": "Cómo paga", "text": "A 30 días, por transferencia.",
+    "written_by": {"id": "<uuid>", "display_name": "Luis Pardo"}, "written_at": "2026-12-22T09:12:00.000Z",
+    "confirmed": {"by": {"id": "<uuid>", "display_name": "Luis Pardo"}, "at": "2026-12-22T09:13:00.000Z"}},
+   "may": {"edit": true, "confirm": false, "delete": false}}],
+ "deleted": [{"by": {"id": "<uuid>", "display_name": "Luis Pardo"}, "at": "2026-12-27T08:00:00.000Z"}]}
+```
+
+| Field | Meaning |
+|---|---|
+| `texts` | In the order in which they were first written. Empty means that nothing is written |
+| `confirmed` | Who confirmed the version shown and when, or `null` |
+| `holds_today` | `true` if that version was confirmed today, in the time zone of the company. Otherwise `null`: nobody knows |
+| `last_confirmed` | The last confirmed version, only when the one shown is not. Otherwise `null` |
+| `may_write`, `may` | What this person may do now, to show a button or not. The server checks it again on each write |
+| `deleted` | The last 20 deletions of this client, newest first: who and when. Neither the title nor the text is kept |
+| `display_name` | The last name known, or empty. Never an address |
+
+Writing and confirming answer 200 with `{"schema_version", "text"}`, that text as it is now and with the same fields.
+Deleting answers 200 with `{"schema_version", "deleted": {"by", "at"}}`.
+
+| Answer | When |
+|---|---|
+| 400 `invalid_request` | Parameters, an `<id>` that is not a UUID, a field missing, extra or badly formed |
+| 401 `authentication_required` | No session |
+| 403 `forbidden` | A guest. Whoever may see the client and not read what is known of it. Whoever may read and not do that |
+| 403 `csrf_failed` | A write without its origin or its CSRF |
+| 404 `not_found` | The client does not exist, is archived or is not for this person, without saying which. The text does not exist, was deleted or is of another client |
+| 405, 413, 415 | Another method, a body of more than 16 KiB, a body that is not JSON |
+| 409 `version_conflict`, with `version` | There is a later version, and that is its number. Read it again before writing |
+| 503 | It cannot be read or kept. It never means that nothing is written |
+
+Errors are `{"error": {"code": "…"}}`, and `version` goes beside `error`. On `GET`, 403 `forbidden` to somebody of the team
+means that only the permission is missing: a page can say where it is given. A `DELETE` that is repeated answers 404.
+
+## For the agent of a person
+
+`POST /internal/context/v1/read`, only through the internal listener (the peer `proxy`), with the credential of a service that
+has the scope `context:read` ([credentials](oiksys-permisos-v1.md#questions-from-a-service)). No other scope gives it,
+`apps: ["*"]` included. Only the connector may have it.
+
+```json
+{"person_id": "<uuid>", "agents_generation": "<uuid>", "connection_id": "<uuid>", "program": "Claude Code",
+ "client_id": "cl_…"}
+```
+
+The first four are those of [the connection](oiksys-agent-connections-v1.md), never an argument of the agent. The person
+needs what the table above says to read, and also `mcp · leer`.
+
+- With `client_id`, it answers `schema_version`, `client` and `texts` as in the portal, without `may`.
+- With `client_id: null`, it answers `{"schema_version", "clients": [{"id", "name", "texts": 2}]}`: the clients whose texts that
+  person may read, and how many each one has.
+- **No record, no answer.** The permission, the texts and the record are read and written in one transaction. The record keeps
+  the person, the connection, the name of the program, the client, the version of each text given and the moment. It never
+  keeps a title, a text or what the agent was asked. A refusal leaves none.
+
+| Answer | When |
+|---|---|
+| 400 `invalid_request` | A field missing, extra or badly formed, or parameters |
+| 401 `invalid_service` | No valid credential |
+| 403 `scope_forbidden` | The service does not have `context:read` |
+| 403 `connection_over` | The person left, is not of the team, or `agents_generation` is not theirs now |
+| 403 `forbidden` | Without `mcp · leer`. Or the person may see the client, and not read what is known of it |
+| 404 `not_found` | As in the portal, without saying which; or it is not the internal listener |
+| 405, 413 | Not a `POST`, or a body of more than 4 KiB |
+| 503 `unavailable` | It cannot be read or recorded. It never means that nothing is written |
+
+## What deleting does not reach
+
+- **Every backup made before the deletion still carries the text,** and restoring one brings it back. One made shortly after
+  may also hold it inside the files of the database, where no page shows it.
+- What a person or an agent had already read, copied or sent.
+- So a password written here by mistake has to be **changed**, and not only deleted.
