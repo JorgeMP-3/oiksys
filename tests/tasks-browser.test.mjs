@@ -10,7 +10,7 @@ const people = [{ id: ownerThere, name: "Lucía", email: "lucia@example.test", k
 const said = async (place) => (await place.innerText()).replace(/\s+/g, " ").trim();
 const wide = (page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
-for (const { name, launch, context } of browsers()) {
+for (const { name, wide: computer, launch, context } of browsers()) {
   describe(name, { skip: launch ? false : "the engine is not installed" }, () => {
     let browser;
     before(async () => { browser = await launch(); });
@@ -152,6 +152,31 @@ for (const { name, launch, context } of browsers()) {
       assert.equal(await panel(page).getByRole("button", { name: "Terminar" }).count(), 0);
       const { items } = (await api("/api/tareas/v1/inicio")).body, { id, revision, completion } = items.find((one) => one.title === "Cartel de Reyes"), { status, body } = await api("/api/tareas/v1/inicio", "POST", { id, revision, done: true });
       assert.deepEqual([completion, status, body.error.code, sent()], [undefined, 403, "forbidden", 1]);
+    });
+
+    /** Two quick presses in the middle of a button, as many people do, with so many milliseconds between them. */
+    const twice = async (page, button, between) => { const { x, y, width, height } = await button.boundingBox(), at = [x + width / 2, y + height / 2], press = () => (computer ? page.mouse.click(...at) : page.touchscreen.tap(...at)); await press(); if (between) await page.waitForTimeout(between); await press(); };
+    open("two quick presses on «Terminar» open the question and leave it there; two in it finish the task once, and open nothing of what was under it", async (tools) => {
+      const { page, company, go } = tools, sent = () => company.plane.asked.filter(({ method }) => method === "PATCH").length;
+      await finishes(tools);
+      await go("/next/");
+      for (const [n, title, between] of [[1, "Factura de noviembre", 0], [2, "Pedir las fotos nuevas", 180]]) {
+        await openRow(page, title);
+        await twice(page, panel(page).getByRole("button", { name: "Terminar", exact: true }), between);
+        await page.waitForTimeout(600);
+        assert.deepEqual([await page.getByRole("dialog").count(), sent()], [1, n - 1], `${between} ms`);
+        await twice(page, page.getByRole("dialog").getByRole("button", { name: "Terminar", exact: true }), between);
+        await page.locator(".ok-done", { hasText: "Terminada" }).getByText(title).waitFor();
+        assert.deepEqual([new URL(page.url()).pathname, sent()], ["/next/", n], `${between} ms`);
+      }
+      // One that is not in the same moment is for what is there.
+      await openRow(page, "Revisar el presupuesto de la estantería");
+      await panel(page).getByRole("button", { name: "Terminar", exact: true }).click();
+      await page.waitForTimeout(600);
+      await page.getByRole("dialog").getByRole("button", { name: "Cancelar" }).click();
+      await page.waitForTimeout(600);
+      await panel(page).getByRole("link", { name: "Abrir", exact: true }).click();
+      await page.waitForURL(/\/tareas\//);
     });
 
     open("a task that could not be finished says why, and what nobody knows is looked at", async (tools) => {

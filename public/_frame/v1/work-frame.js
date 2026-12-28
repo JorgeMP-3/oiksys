@@ -1,6 +1,7 @@
 // OikSys frame v1 · what every page of the application shares once it is on screen: the person's menu, light and dark,
 // the search box, signing out, and not leaving anything of one person for the next. The menu, the name and the title
 // are already in the document (src/frame-person.mjs); nothing here draws them again.
+import { onePress } from "./twice.js";
 import PAGES from "./pages.js";
 import { read as get } from "./dom.js";
 import { ask, draftsOf, forget, keepPlace, openSession } from "./session.js";
@@ -367,5 +368,5 @@ function health() {
 }
 
 /** @param {{ own?: () => { title: string, url: string, context: string }[] }} [o]  what this page has in its own list, for the search box */
-export function startFrame({ own } = {}) { openSession(over); person(); search(own); guard(); menuConnection(); health(); returned(renew); keyboard(); }
+export function startFrame({ own } = {}) { openSession(over); person(); search(own); guard(); menuConnection(); health(); returned(renew); keyboard(); onePress(); }
 export { PAGES, T };
