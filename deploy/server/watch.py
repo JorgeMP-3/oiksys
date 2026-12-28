@@ -41,6 +41,8 @@ HOUR, MISSED, STEADY = 60 * 60, 20 * 60, 15 * 60
 NIGHT = 6 * 60 * 60
 # Room to work: an update, and the database meanwhile. To it goes what the nightly copy asks for.
 ROOM = 3 * 1024 ** 3
+# The database writes in pieces of this size. Without room for one it goes on answering, but nobody can sign in.
+FULL = 16 * 1024 ** 2
 # Only the first of the three speaks by its silence. This is the longest that the place takes.
 YEAR = 365 * 24 * 3600
 RETRY = (5, 15)
@@ -133,6 +135,8 @@ def works(host):
     """Why nobody can work now, or None."""
     if not (host.state / "settings.json").exists():
         return "missing"
+    if shutil.disk_usage(host.state).free < FULL:
+        return "full"
     try:
         seen = subprocess.run(["docker", "ps", "--filter", "name=^/oiksys-", "--format", "{{.Names}} {{.Status}}"],
                               capture_output=True, text=True, timeout=20, check=True).stdout.splitlines()
@@ -425,6 +429,23 @@ def after_start(release):
         reason = error
     if reason:
         print(TEXT["silent"].format(reason=reason), file=sys.stderr)
+
+
+def before_restore():
+    """The program that calls is part of what is put back, so the calls stop: what is said now is what the mail shows."""
+    place, last, now = read(FOLDER, "settings.json"), remembered(), time.time()
+    told = last.get("works")
+    if not place or not place["on"] or not told:
+        return
+    # A little before the ten minutes the place may have written, and a good call would say that it is back.
+    well = told["well"] and 0 <= now - told["at"] < SILENCE - EVERY / 2
+    # Without network or room the restore goes on all the same.
+    with suppress(Failure, OSError):
+        call(place["calls"]["works"], well, TEXT["well"]["restoring"])
+        last["works"] = {"well": well, "at": now}
+        SEEN.mkdir(mode=0o700, exist_ok=True)
+        write(SEEN, "last.json", last)
+        write(FOLDER, "last.json", last)
 
 
 def test():
