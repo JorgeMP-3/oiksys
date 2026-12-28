@@ -1,0 +1,280 @@
+// What the company knows of a client (docs/contracts/oiksys-context-v1.md): the whole story over HTTP, by the portal and by the
+// agent of a person, in an invented company. One command plays it, against a real PostgreSQL with OIKSYS_TEST_PG_URL:
+// `node --test --test-global-setup=test-support/tmp.mjs tests/context.test.mjs`
+import assert from "node:assert/strict";
+import { randomBytes, randomUUID } from "node:crypto";
+import { once } from "node:events";
+import { fileURLToPath } from "node:url";
+import test from "node:test";
+import { tempDir } from "../test-support/tmp.mjs";
+
+process.env.OIKSYS_INSTALLATION_DIR = fileURLToPath(new URL("../deploy/workshop/", import.meta.url));
+const { INSTALLATION } = await import("../src/installation.mjs"), { MATRIX } = await import("../src/installation-roles.mjs");
+const { IdentityMap } = await import("../src/auth-oidc/identity-map.mjs"), { parseServices, tokenHash } = await import("../src/permissions.mjs");
+const { createBffServer } = await import("../src/server.mjs"), { testDb } = await import("../test-support/pg.mjs");
+
+const [OWNER, READER, OTHER, GUEST] = [1, 2, 3, 4].map(n => `00000000-0000-4000-8000-00000000000${n}`);
+const NAMES = { [OWNER]: "Luis Pardo", [READER]: "Marta Gil", [OTHER]: "Ana Olmo", [GUEST]: "Clara Prado" };
+const DAY = 86_400_000, MISSING = "cl_" + "0".repeat(26), READ = "/internal/context/v1/read";
+const PAYS = { title: "Cómo paga", text: "A 30 días, por transferencia." }, LATER = { ...PAYS, text: "A 45 días, por transferencia." };
+
+/** Luis is the owner, Marta and Ana are of the team and Clara is a guest. Nobody has a permission, and there is no client. */
+async function company(t) {
+  const db = await testDb(t), issuer = INSTALLATION.loginIssuer, connector = randomBytes(32).toString("hex"), other = randomBytes(32).toString("hex");
+  const clock = { now: Date.parse("2026-11-12T10:00:00Z") }, map = new IdentityMap({ db }), sessions = new Map();
+  await map.firstOwner(issuer, "s-" + OWNER, OWNER);
+  for (const [id, name] of Object.entries(NAMES)) {
+    if (id !== OWNER) {
+      await db.run("INSERT INTO oiksys_users VALUES ($1,NULL,'active',0)", [id]);
+      await map.bind(db, issuer, "s-" + id, id, OWNER);
+      await db.run("INSERT INTO local_membership VALUES ($1,$2)", [id, id === GUEST ? "client" : "team"]);
+    }
+    await db.run("INSERT INTO identities VALUES ($1,$2,true)", [id, name]);
+  }
+  const server = createBffServer({ key: randomBytes(32), dist: await tempDir(t, "context-"), ownerIds: [OWNER], matrix: MATRIX, membershipMode: "1", clientsPanel: "1",
+    oidc: { signIn: true, client: { issuer } }, identity: { signer: {}, isInternalRequest: async (req, peer) => peer === "proxy" && req.headers["x-peer"] === "proxy" },
+    permissions: { services: parseServices(JSON.stringify({ mcp: { token_sha256: tokenHash(connector), apps: ["*"], scopes: ["context:read"] }, crm: { token_sha256: tokenHash(other), apps: ["*"] } })) } },
+  { db, now: () => clock.now, fetchImpl: async () => { throw new Error("external request"); } });
+  assert.ok(await server.membershipReady);
+  server.listen(0, "127.0.0.1"); await once(server, "listening");
+  t.after(() => { server.closeAllConnections(); return new Promise(resolve => server.close(resolve)); });
+  const base = "http://127.0.0.1:" + server.address().port;
+  const answer = async response => ({ status: response.status, body: await response.json(), stored: response.headers.get("cache-control") });
+  async function session(id) {
+    if (!sessions.has(id)) sessions.set(id, await server.sessionStore.create({ provider: "oidc", issuer, subject: "s-" + id, user: { id }, name: NAMES[id], mfa: true }, 7 * DAY));
+    return sessions.get(id);
+  }
+  /** What a page does, with the session of that person. */
+  async function as(id, method, path, body, headers = {}) {
+    const { cookie, csrf } = await session(id), writes = method !== "GET";
+    return answer(await fetch(base + path, { method, headers: { cookie: "__Host-nexo=" + cookie, ...(writes ? { origin: INSTALLATION.origin, "x-csrf-token": csrf, "content-type": "application/json" } : {}), ...headers },
+      ...(writes ? { body: typeof body === "string" ? body : JSON.stringify(body) } : {}) }));
+  }
+  /** What the connector does for an agent of that person. */
+  async function agent(id, client, { connection = randomUUID(), program = "Claude Code", token = connector, headers = {}, method = "POST", path = READ, ...own } = {}) {
+    const [{ agents_generation }] = await db.query("SELECT agents_generation FROM oiksys_users WHERE id=$1", [id]);
+    return answer(await fetch(base + path, { method, headers: { authorization: "Bearer " + token, "x-peer": "proxy", "content-type": "application/json", ...headers },
+      ...(method === "GET" ? {} : { body: JSON.stringify({ person_id: id, agents_generation, connection_id: connection, program, client_id: client, ...own }) }) }));
+  }
+  /** Luis gives and takes away in Permisos: `give(READER, client, "clientes.leer", …)` leaves her with those of the two applications and no other. */
+  async function give(id, client, ...allowed) {
+    const { version } = (await as(OWNER, "GET", "/api/admin/permisos")).body;
+    const changes = ["clientes.leer", "context.leer", "context.editar", "context.confirmar"].map(one => { const [app, action] = one.split(".");
+      return { kind: "persona", user_id: id, app, action, clients: allowed.includes(one) ? [client] : [] }; });
+    const saved = await as(OWNER, "PUT", "/api/admin/permisos", { version, changes });
+    assert.equal(saved.status, 200, JSON.stringify(saved.body));
+  }
+  async function client(name) {
+    const made = await as(OWNER, "POST", "/api/admin/client-registry", { name });
+    assert.equal(made.status, 201);
+    return made.body.id;
+  }
+  const at = (one, id = "", rest = "") => `/api/bff/v1/clients/${one}/context${id && "/" + id}${rest}`;
+  const page = (id, one) => as(id, "GET", at(one));
+  const write = (id, one, text, version, words = PAYS) => as(id, "PUT", at(one, text), { version, ...words });
+  const confirm = (id, one, text, version) => as(id, "POST", at(one, text, "/confirm"), { version });
+  const remove = (id, one, text, version) => as(id, "DELETE", at(one, text), { version });
+  const records = () => db.query("SELECT person_id, connection_id, program, client_id, versions, at FROM oiksys_context_reads ORDER BY id");
+  return { db, server, clock, as, agent, give, client, at, page, write, confirm, remove, records, base };
+}
+const ALL = ["clientes.leer", "context.leer", "context.editar", "context.confirmar"], READS = ALL.slice(0, 2);
+const refused = ({ status, body }) => [status, body.error?.code ?? body.error];
+const without = ({ may, ...text }) => text;
+
+test("the story: Luis writes and confirms, Marta and her agent read the same, and both stop on the very next request", async t => {
+  const f = await company(t), bakery = await f.client("Panadería Calamiga"), id = randomUUID(), when = new Date(f.clock.now).toISOString();
+  await f.give(OWNER, bakery, ...ALL); await f.give(READER, bakery, ...READS);
+  assert.deepEqual((await f.page(READER, bakery)).body, { schema_version: "oiksys.context.v1", client: { id: bakery, name: "Panadería Calamiga" }, may_write: false, texts: [], deleted: [] });
+
+  assert.equal((await f.write(OWNER, bakery, id, 0)).status, 200);
+  const confirmed = await f.confirm(OWNER, bakery, id, 1), luis = { id: OWNER, display_name: "Luis Pardo" };
+  assert.deepEqual(confirmed.body, { schema_version: "oiksys.context.v1", text: { id, version: 1, ...PAYS, written_by: luis, written_at: when, confirmed: { by: luis, at: when },
+    holds_today: true, last_confirmed: null, may: { edit: true, confirm: true, delete: true } } });
+
+  const seen = await f.page(READER, bakery), told = await f.agent(READER, bakery);
+  assert.deepEqual([seen.status, told.status, seen.stored, told.stored], [200, 200, "private, no-store", "private, no-store"]);
+  assert.deepEqual(seen.body.texts, [{ ...confirmed.body.text, may: { edit: false, confirm: false, delete: false } }]);
+  assert.deepEqual(told.body, { schema_version: "oiksys.context.v1", client: seen.body.client, texts: seen.body.texts.map(without) });
+  assert.deepEqual((await f.agent(READER, null)).body, { schema_version: "oiksys.context.v1", clients: [{ id: bakery, name: "Panadería Calamiga", texts: 1 }] });
+
+  // One change takes the client away. What she may do with the texts stays given, and opens nothing by itself.
+  const { version } = (await f.as(OWNER, "GET", "/api/admin/permisos")).body, before = (await f.records()).length;
+  assert.equal((await f.as(OWNER, "PUT", "/api/admin/permisos", { version, changes: [{ kind: "persona", user_id: READER, app: "clientes", action: "leer", clients: [] }] })).status, 200);
+  const [page, agent] = [await f.page(READER, bakery), await f.agent(READER, bakery)];
+  assert.deepEqual([page.status, page.body], [404, { error: { code: "not_found" } }]);
+  assert.deepEqual([agent.status, agent.body], [page.status, page.body]);
+  assert.equal((await f.records()).length, before, "a refusal leaves no record");
+  assert.deepEqual((await f.agent(READER, null)).body.clients, []);
+  assert.equal((await f.page(OWNER, bakery)).body.texts.length, 1);
+
+  await f.give(READER, bakery, "clientes.leer");
+  assert.deepEqual([refused(await f.page(READER, bakery)), refused(await f.agent(READER, bakery))], [[403, "forbidden"], [403, "forbidden"]]);
+});
+
+test("who may: each permission alone, an owner without them, a guest, and a client that is archived, hidden or does not exist", async t => {
+  const f = await company(t), bakery = await f.client("Panadería Calamiga"), hidden = await f.client("Hostal Las Balconadas"), id = randomUUID(), own = randomUUID();
+  const four = async person => [await f.page(person, bakery), await f.write(person, bakery, id, 1, LATER), await f.confirm(person, bakery, id, 1), await f.remove(person, bakery, id, 9)].map(one => one.status);
+  assert.deepEqual(await four(OWNER), [404, 404, 404, 404], "an owner has nothing until it is given");
+  await f.give(OWNER, bakery, "clientes.leer");
+  assert.deepEqual(await four(OWNER), [403, 403, 403, 403]);
+  await f.give(OWNER, bakery, ...ALL);
+  await f.write(OWNER, bakery, id, 0);
+
+  for (const [allowed, expected, may] of [
+    [[], [404, 404, 404, 404]],
+    [ALL.slice(1), [404, 404, 404, 404]],
+    [["clientes.leer"], [403, 403, 403, 403]],
+    [["clientes.leer", "context.editar"], [403, 403, 403, 403]],
+    [["clientes.leer", "context.confirmar"], [403, 403, 403, 403]],
+    [READS, [200, 403, 403, 403], { edit: false, confirm: false, delete: false }],
+    [[...READS, "context.confirmar"], [200, 403, 200, 403], { edit: false, confirm: true, delete: false }],
+    [[...READS, "context.editar"], [200, 200, 403, 403], { edit: true, confirm: false, delete: false }],
+  ]) {
+    await f.give(OTHER, bakery, ...allowed);
+    assert.deepEqual(await four(OTHER), expected, allowed.join(" ") || "nothing");
+    assert.equal((await f.agent(OTHER, bakery)).status, expected[0], "her agent, with " + (allowed.join(" ") || "nothing"));
+    const { body } = await f.page(OTHER, bakery);
+    if (may) assert.deepEqual([body.may_write, body.texts[0].may], [may.edit, may]);
+  }
+  // The text of another is not hers to delete, although she changed it. What she wrote first is, and an owner deletes any.
+  f.clock.now += 1000;
+  await f.write(OTHER, bakery, own, 0, { title: "Quién decide", text: "Los pedidos, Rosa." });
+  assert.equal((await f.write(OWNER, bakery, own, 1, { title: "Quién decide", text: "Los pedidos, Rosa. El resto, su hermano." })).status, 200);
+  assert.deepEqual((await f.page(OTHER, bakery)).body.texts.map(text => text.may.delete), [false, true]);
+  assert.deepEqual([(await f.remove(OTHER, bakery, own, 2)).status, (await f.remove(OWNER, bakery, id, 2)).status], [200, 200]);
+
+  assert.deepEqual(refused(await f.page(GUEST, bakery)), [403, "forbidden"]);
+  assert.deepEqual(refused(await f.agent(GUEST, bakery)), [403, "connection_over"]);
+  assert.equal((await fetch(f.base + f.at(bakery))).status, 401);
+
+  // Hidden, archived and invented give the same words by each way, so nobody finds out which one it is.
+  const archived = await f.client("Café de la Plazuela");
+  await f.give(OWNER, archived, ...ALL); await f.give(OTHER, archived, ...ALL);
+  assert.equal((await f.write(OTHER, archived, randomUUID(), 0)).status, 200);
+  assert.equal((await f.as(OWNER, "PATCH", "/api/admin/client-registry/" + archived, { version: 1, state: "archived" })).status, 200);
+  for (const one of [hidden, archived, MISSING, "cl_no"]) {
+    for (const got of [await f.page(OTHER, one), await f.write(OTHER, one, randomUUID(), 0), await f.confirm(OTHER, one, own, 1), await f.remove(OTHER, one, own, 1), await f.agent(OTHER, one)])
+      assert.deepEqual([got.status, got.body], [404, { error: { code: "not_found" } }], one);
+  }
+});
+
+test("the agent of somebody who left, of an earlier generation or without the door reads nothing", async t => {
+  const f = await company(t), bakery = await f.client("Panadería Calamiga");
+  await f.give(READER, bakery, ...READS);
+  assert.equal((await f.agent(READER, bakery)).status, 200);
+  assert.deepEqual(refused(await f.agent(READER, bakery, { agents_generation: randomUUID() })), [403, "connection_over"]);
+  const { version } = (await f.as(OWNER, "GET", "/api/admin/permisos")).body;
+  assert.equal((await f.as(OWNER, "PUT", "/api/admin/permisos", { version, changes: [{ kind: "persona", user_id: READER, app: "mcp", action: "leer", clients: [] }] })).status, 200);
+  assert.deepEqual([refused(await f.agent(READER, bakery)), refused(await f.agent(READER, null))], [[403, "forbidden"], [403, "forbidden"]]);
+  assert.equal((await f.page(READER, bakery)).status, 200, "the portal does not ask for the door of the agents");
+  await f.db.run("UPDATE oiksys_users SET status='disabled' WHERE id=$1", [READER]);
+  assert.deepEqual(refused(await f.agent(READER, bakery)), [403, "connection_over"]);
+  assert.equal((await f.records()).length, 1);
+});
+
+test("the version: editing takes the confirmation off, an earlier one is not confirmed, and a repeated save writes nothing", async t => {
+  const f = await company(t), bakery = await f.client("Panadería Calamiga"), hostel = await f.client("Hostal Las Balconadas"), id = randomUUID();
+  await f.give(OWNER, bakery, ...ALL);
+  const first = await f.write(OWNER, bakery, id, 0);
+  assert.deepEqual((await f.write(OWNER, bakery, id, 0, { title: " Cómo paga ", text: PAYS.text + "\r\n" })).body, first.body, "the save whose answer was lost");
+  await f.confirm(OWNER, bakery, id, 1);
+  f.clock.now += DAY;
+  const next = (await f.page(OWNER, bakery)).body.texts[0];
+  assert.deepEqual([next.holds_today, next.confirmed.at], [null, "2026-11-12T10:00:00.000Z"], "yesterday it held; today nobody knows");
+  assert.deepEqual((await f.write(OWNER, bakery, id, 1)).body.text, next, "a save without a change leaves the confirmation");
+
+  const edited = (await f.write(OWNER, bakery, id, 1, LATER)).body.text;
+  assert.deepEqual([edited.version, edited.confirmed, edited.holds_today], [2, null, null]);
+  const { id: _, may, last_confirmed, holds_today, ...one } = next;
+  assert.deepEqual(edited.last_confirmed, one);
+  for (const late of [await f.confirm(OWNER, bakery, id, 1), await f.write(OWNER, bakery, id, 1), await f.remove(OWNER, bakery, id, 1)])
+    assert.deepEqual([late.status, late.body], [409, { error: { code: "version_conflict" }, version: 2 }]);
+  assert.deepEqual((await f.page(OWNER, bakery)).body.texts, [edited], "nothing of the three was written");
+  const again = (await f.confirm(OWNER, bakery, id, 2)).body.text;
+  assert.deepEqual([again.confirmed.by.id, again.holds_today, again.last_confirmed], [OWNER, true, null]);
+
+  // Deleted with all it said. Its address does not serve again, and neither does it serve for another client.
+  const gone = await f.remove(OWNER, bakery, id, 2), deletion = { by: { id: OWNER, display_name: "Luis Pardo" }, at: "2026-11-13T10:00:00.000Z" };
+  assert.deepEqual(gone.body, { schema_version: "oiksys.context.v1", deleted: deletion });
+  for (const late of [await f.remove(OWNER, bakery, id, 2), await f.confirm(OWNER, bakery, id, 2), await f.write(OWNER, bakery, id, 0), await f.write(OWNER, bakery, id, 2)])
+    assert.deepEqual(refused(late), [404, "not_found"]);
+  const { texts, deleted } = (await f.page(OWNER, bakery)).body;
+  assert.deepEqual([texts, deleted], [[], [deletion]]);
+  for (const table of ["oiksys_context", "oiksys_context_versions", "oiksys_context_confirmations"])
+    assert.equal((await f.db.query(`SELECT count(*)::int AS n FROM ${table}`))[0].n, 0, table);
+  const other = randomUUID();
+  await f.write(OWNER, bakery, other, 0); await f.give(OWNER, hostel, ...ALL);
+  assert.deepEqual([refused(await f.write(OWNER, hostel, other, 0)), refused(await f.confirm(OWNER, hostel, other, 1))], [[404, "not_found"], [404, "not_found"]]);
+  await assert.rejects(f.db.run("UPDATE oiksys_context_versions SET body='x'"), /append_only/);
+});
+
+test("the record: without it there is no answer, and two agents of Marta are told apart", async t => {
+  const f = await company(t), bakery = await f.client("Panadería Calamiga"), id = randomUUID(), claude = randomUUID(), codex = randomUUID();
+  await f.give(OWNER, bakery, ...ALL); await f.give(READER, bakery, ...READS);
+  await f.write(OWNER, bakery, id, 0); await f.confirm(OWNER, bakery, id, 1);
+  await f.agent(READER, bakery, { connection: claude });
+  await f.write(OWNER, bakery, id, 1, LATER);
+  f.clock.now += 60_000;
+  await f.agent(READER, bakery, { connection: codex, program: "Codex" });
+  const rows = await f.records();
+  assert.deepEqual(rows, [
+    { person_id: READER, connection_id: claude, program: "Claude Code", client_id: bakery, versions: JSON.stringify([[id, 1]]), at: f.clock.now - 60_000 },
+    { person_id: READER, connection_id: codex, program: "Codex", client_id: bakery, versions: JSON.stringify([[id, 2], [id, 1]]), at: f.clock.now }]);
+  assert.doesNotMatch(JSON.stringify(rows), /paga|transferencia/);
+
+  await f.db.run("ALTER TABLE oiksys_context_reads ADD CONSTRAINT full_disk CHECK (false) NOT VALID");
+  for (const client of [bakery, null]) {
+    const got = await f.agent(READER, client);
+    assert.deepEqual([got.status, got.body], [503, { error: { code: "unavailable" } }]);
+  }
+  await f.db.run("ALTER TABLE oiksys_context_reads DROP CONSTRAINT full_disk");
+  assert.equal((await f.agent(READER, bakery)).status, 200);
+  for (const change of ["UPDATE oiksys_context_reads SET program='x'", "DELETE FROM oiksys_context_reads"]) await assert.rejects(f.db.run(change), /append_only/);
+});
+
+test("only the connector asks for an agent, and a badly made request changes nothing", async t => {
+  const f = await company(t), bakery = await f.client("Panadería Calamiga"), id = randomUUID();
+  await f.give(OWNER, bakery, ...ALL);
+  const other = value => f.agent(OWNER, bakery, value);
+  assert.deepEqual(refused(await other({ headers: { "x-peer": "" } })), [404, "not_found"]);
+  assert.deepEqual(refused(await other({ token: "x".repeat(64) })), [401, "invalid_service"]);
+  assert.deepEqual(refused(await other({ method: "GET" })), [405, "method_not_allowed"]);
+  assert.deepEqual(refused(await other({ program: "x".repeat(5000) })), [413, "body_too_large"]);
+  for (const bad of [{ path: READ + "?x=1" }, { extra: 1 }, { person_id: "luis" }, { connection: "one" }, { program: "" }, { program: null }, { client_id: 3 }, { client_id: undefined }])
+    assert.deepEqual(refused(await other(bad)), [400, "invalid_request"], JSON.stringify(bad));
+  for (const name of ["crm", "agente"]) assert.throws(() => parseServices(JSON.stringify({ [name]: { token_sha256: "a".repeat(64), apps: ["*"], scopes: ["context:read"] } })));
+
+  const put = (body, headers) => f.as(OWNER, "PUT", f.at(bakery, id), body, headers);
+  for (const bad of [null, [], {}, { version: 0 }, { version: 0, ...PAYS, more: 1 }, { version: "0", ...PAYS }, { version: -1, ...PAYS }, { version: 0, ...PAYS, title: " " }, { version: 0, ...PAYS, title: "a\nb" },
+    { version: 0, ...PAYS, title: "x".repeat(81) }, { version: 0, ...PAYS, text: "x".repeat(2001) }, { version: 0, ...PAYS, text: "a\u0000b" }, "{"])
+    assert.deepEqual(refused(await put(bad)), [400, "invalid_request"], JSON.stringify(bad));
+  assert.deepEqual(refused(await put({ version: 0, title: "x", text: "x".repeat(17_000) })), [413, "body_too_large"]);
+  assert.equal((await put({ version: 0, ...PAYS }, { "content-type": "text/plain" })).status, 415);
+  assert.equal((await put({ version: 0, ...PAYS }, { origin: "https://other.example" })).status, 403);
+  assert.equal((await put({ version: 0, ...PAYS }, { "x-csrf-token": "x" })).status, 403);
+  assert.equal((await f.as(OWNER, "PUT", f.at(bakery, "one"), { version: 0, ...PAYS })).status, 400);
+  assert.equal((await f.as(OWNER, "GET", f.at(bakery) + "?x=1")).status, 400);
+  assert.deepEqual([(await f.as(OWNER, "POST", f.at(bakery), {})).status, (await f.as(OWNER, "GET", f.at(bakery, id))).status, (await f.as(OWNER, "PUT", f.at(bakery, id, "/confirm"), {})).status], [405, 405, 405]);
+  assert.deepEqual((await f.page(OWNER, bakery)).body.texts, []);
+  assert.equal((await put({ version: 0, title: "x".repeat(80), text: "Dos líneas:\n\t" + "ñ".repeat(1987) })).status, 200);
+});
+
+const real = { skip: !process.env.OIKSYS_TEST_PG_URL && "needs OIKSYS_TEST_PG_URL (several connections)" };
+test("with several connections: a write that waits for a change of permissions obeys it, and of two saves one is refused", real, async t => {
+  const f = await company(t), bakery = await f.client("Panadería Calamiga"), id = randomUUID();
+  await f.give(OWNER, bakery, ...ALL); await f.give(OTHER, bakery, ...ALL);
+  await f.write(OWNER, bakery, id, 0);
+  let waiting;
+  await f.db.tx(async tx => {
+    await f.server.permisosStore.lock(tx);
+    await tx.run("UPDATE permisos_persona SET clients='[]' WHERE user_id=$1 AND app='clientes'", [OTHER]);
+    waiting = [f.write(OTHER, bakery, id, 1, LATER), f.confirm(OTHER, bakery, id, 1), f.remove(OTHER, bakery, id, 1)];
+    assert.equal(await Promise.race([...waiting.map(one => one.then(() => "answered")), new Promise(resolve => setTimeout(resolve, 500, "waits"))]), "waits");
+  });
+  assert.deepEqual((await Promise.all(waiting)).map(one => one.status), [404, 404, 404]);
+  const both = await Promise.all([f.write(OWNER, bakery, id, 1, LATER), f.write(OWNER, bakery, id, 1, { ...PAYS, text: "Al contado." })]);
+  assert.deepEqual(both.map(one => one.status).sort(), [200, 409]);
+  const twice = randomUUID(), saved = await Promise.all([f.write(OWNER, bakery, twice, 0), f.write(OWNER, bakery, twice, 0)]);
+  assert.deepEqual(saved.map(one => [one.status, one.body.text.version]), [[200, 1], [200, 1]]);
+  assert.equal((await f.page(OWNER, bakery)).body.texts.length, 2);
+});

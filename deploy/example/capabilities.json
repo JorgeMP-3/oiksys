@@ -710,7 +710,8 @@
                                 "tableros",
                                 "mcp",
                                 "reception",
-                                "clientes"
+                                "clientes",
+                                "context"
                               ]
                             },
                             "per_client": {
