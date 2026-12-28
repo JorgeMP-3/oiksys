@@ -15,7 +15,7 @@ export const fail = (status, code, extra) => { throw new ContextError(status, co
 export const invalid = () => fail(400, "invalid_request");
 
 // Whether somebody may confirm what they wrote themselves is a decision of the owner, and this is its only place. With
-// `false`, a request needs two people to be answered (`can_be_answered`): `answering` in requests.mjs asks here too.
+// `false`, a request needs two people to be answered (`can_be_answered`): `answers` in requests.mjs asks here too.
 const CONFIRMS_OWN = true;
 export const mayConfirm = (access, person, writtenBy) => access.confirm && (CONFIRMS_OWN || writtenBy !== person);
 

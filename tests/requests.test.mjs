@@ -480,7 +480,7 @@ test("back and forward: a release without requests changes, deletes and archives
   const before = await rows();
   await f.give(OWNER, f.bakery, ...ALL);
   for (const who of [ASKER, ANSWERER, OWNER]) {
-    for (const got of [await f.see(who, later), await f.ask(who, later, f.bakery), await f.draft(who, later), await f.discard(who, later, randomUUID()), await f.approve(who, later, last), await f.drop(who, later)]) assert.deepEqual(told(got), NOBODY);
+    for (const got of [await f.see(who, later), await f.ask(who, later, f.bakery), await f.ask(who, later, f.bakery, { question: "¿Otra cosa?" }), await f.draft(who, later), await f.discard(who, later, randomUUID()), await f.approve(who, later, last), await f.drop(who, later)]) assert.deepEqual(told(got), NOBODY);
     const { mine, to_answer } = (await f.list(who)).body;
     assert.equal([...mine, ...to_answer].some(one => one.id === later), false);
   }

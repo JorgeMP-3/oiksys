@@ -39,7 +39,7 @@ A contract says what one piece promises to another: the address, the fields, the
 | [`oiksys-bff-clientes-v1`](oiksys-bff-clientes-v1.md) | The clients whose ads a person can see | In force |
 | [`oiksys-bff-my-clients-v1`](oiksys-bff-my-clients-v1.md) | Every client a person can see | In force |
 | [`oiksys-context-v1`](oiksys-context-v1.md) | What the company knows of a client: reading, writing, confirming and deleting it, and what the agent of a person gets | In force |
-| [`oiksys-requests-v1`](oiksys-requests-v1.md) | Asking another area something about a client, and approving the answer, which becomes one more text of the context | Under review. Not built |
+| [`oiksys-requests-v1`](oiksys-requests-v1.md) | Asking another area something about a client, and approving the answer, which becomes one more text of the context | In force, only its routes: no page and no tools for an agent yet |
 | [`oiksys-bff-my-permissions-v1`](oiksys-bff-my-permissions-v1.md) | What I may do | In force |
 | [`oiksys-bff-my-pieces-v1`](oiksys-bff-my-pieces-v1.md) | My pieces of design work | Needs Plane |
 | [`oiksys-bff-my-tools-v1`](oiksys-bff-my-tools-v1.md) | The tools I may open | In force |

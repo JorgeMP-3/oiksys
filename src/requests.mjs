@@ -21,7 +21,7 @@ const sameWords = (row, { title, text }) => row.draft_title === title && row.dra
 /** Stands for every text of a client, with its words: it changes when one is written, changed or deleted, and also when a backup
  * brings back the same version with others. */
 const known = (clientId, texts) => createHash("sha256").update(JSON.stringify([clientId, texts.map(({ view }) => [view.id, view.version, view.title, view.text]).sort()])).digest("base64url");
-const reads = one => one.may("clientes", "leer") && one.may("context", "leer");
+const writes = (crowd, person) => crowd.some(one => one.id === person && one.may("context", "editar"));
 const NO_DRAFT = "draft_id=NULL, draft_title=NULL, draft_text=NULL, drafted_by=NULL, drafted_connection=NULL, drafted_program=NULL, drafted_at=NULL";
 const refusedAsUnknown = error => { if (error instanceof ContextError) fail(404, "not_found"); throw error; };
 
@@ -36,29 +36,27 @@ export class RequestStore {
     const role = (await this.permissions.person(person, tx))?.role;
     return this.areas.has(role) ? role : null;
   }
-  /** The areas that can answer about a client, without counting whoever asks: somebody confirms what somebody writes.
-   * `drafter`: whoever wrote the draft that waits, who counts as somebody who writes also when they are of another area since. */
-  async answering(tx, clientId, asker, only = null, drafter = null) {
-    const people = (await tx.query("SELECT user_id FROM role_assignments WHERE $1::text IS NULL OR role=$1", [only])).map(row => row.user_id);
-    const found = (await this.permissions.among([...people, ...this.permissions.roles.owners, drafter].filter(id => id && id !== asker), clientId, tx)).filter(reads);
-    const confirm = (one, area) => one.role === area && one.may("context", "confirmar"), write = (one, area) => (one.role === area || one.id === drafter) && one.may("context", "editar");
-    return [...this.areas.keys()].filter(area => (!only || area === only)
-      && found.some(who => confirm(who, area) && found.some(author => write(author, area) && mayConfirm({ confirm: true }, who.id, author.id))));
+  /** Of these people, those who read what is known of that client now, with what they may do there. */
+  async readers(tx, clientId, people) {
+    return (await this.permissions.among(people, clientId, tx)).filter(one => one.may("clientes", "leer") && one.may("context", "leer"));
   }
-  /** Whether this person may write about that client now: what the context asks to write. */
-  async writes(tx, person, clientId) {
-    const [one] = await this.permissions.among([person], clientId, tx);
-    return one !== undefined && reads(one) && one.may("context", "editar");
+  /** The same, of the people of an area or, without one, of everybody. `also`: one more, of any area. Asking the permissions of many
+   * people is what takes longest here, so each request does it once at most. */
+  async crowd(tx, clientId, area = null, also = null) {
+    const rows = await tx.query(area === null ? "SELECT user_id FROM identities UNION SELECT user_id FROM role_assignments" : "SELECT user_id FROM role_assignments WHERE role=$1", area === null ? [] : [area]);
+    return this.readers(tx, clientId, [...rows.map(row => row.user_id), ...this.permissions.roles.owners, also].filter(Boolean));
+  }
+  /** Whether an area can answer, without counting whoever asks: somebody confirms what somebody writes. `drafter`: whoever wrote the
+   * draft that waits, who counts as somebody who writes also when they are of another area since. */
+  answers(crowd, area, asker, drafter = null) {
+    const others = crowd.filter(one => one.id !== asker);
+    return this.areas.has(area) && others.some(who => who.role === area && who.may("context", "confirmar")
+      && others.some(author => (author.role === area || author.id === drafter) && author.may("context", "editar") && mayConfirm({ confirm: true }, who.id, author.id)));
   }
   /** Which of the three ways to approve somebody has now, with the draft there is and the texts of the client. */
-  async choices(tx, me, { row, may, access }, texts) {
+  choices(me, { row, may, access }, texts, drafterWrites) {
     const mine = author => may.approves && row.answered_by === null && mayConfirm(access, me.id, author), words = row.draft_id !== null && mine(row.drafted_by);
-    return { new: words && (access.edit || await this.writes(tx, row.drafted_by, row.client_id)), replaces: words && access.edit && texts.length > 0,
-      still_right: texts.some(one => mine(one.writtenBy)) };
-  }
-  async readers(tx, clientId) {
-    const people = await tx.query("SELECT user_id FROM identities UNION SELECT user_id FROM role_assignments");
-    return (await this.permissions.among([...people.map(row => row.user_id), ...this.permissions.roles.owners], clientId, tx)).filter(reads).length;
+    return { new: words && (access.edit || drafterWrites), replaces: words && access.edit && texts.length > 0, still_right: texts.some(one => mine(one.writtenBy)) };
   }
 
   /** The request and what this person may do with it. One that is not for them is the same refusal as one that does not exist.
@@ -81,19 +79,22 @@ export class RequestStore {
     const wanted = ids.filter(Boolean);
     return new Set(wanted.length ? (await tx.query("SELECT id FROM oiksys_context WHERE id = ANY($1)", [wanted])).map(row => row.id) : []);
   }
-  async one(tx, me, id) {
+  /** `crowd`: the people of the area, when whoever calls has them already. */
+  async one(tx, me, id, crowd = null) {
     const found = await this.open(tx, me, id), { row, may, access } = found, answered = row.answered_by !== null;
     const [text] = answered ? await this.context.texts(tx, row.client_id, row.text_id) : [];
     const [gone] = answered && !text ? await tx.query("SELECT person, at FROM oiksys_context_deletions WHERE id=$1", [row.text_id]) : [];
     const who = await this.context.people(tx, [row.asked_by, row.drafted_by, row.answered_by, gone?.person]);
-    const texts = may.approves && !answered ? await this.context.texts(tx, row.client_id) : [], approve = await this.choices(tx, me, found, texts);
+    const approves = may.approves && !answered, texts = approves ? await this.context.texts(tx, row.client_id) : [];
+    if (!answered) crowd ??= approves ? await this.crowd(tx, row.client_id) : await this.crowd(tx, row.client_id, row.area, row.drafted_by);
+    const approve = this.choices(me, found, texts, approves && writes(crowd, row.drafted_by));
     return { ...this.base(row, access.client, who, await this.existing(tx, [row.about])),
       draft: row.draft_id && may.words ? { id: row.draft_id, title: row.draft_title, text: row.draft_text } : null,
       answer: answered ? { by: who(row.answered_by), at: iso(row.answered_at), choice: row.choice, version: row.text_version,
         text: text?.view ?? null, deleted: gone ? { by: who(gone.person), at: iso(gone.at) } : null } : null,
-      can_be_answered: answered ? null : (await this.answering(tx, row.client_id, row.asked_by, row.area, row.drafted_by)).length > 0,
+      can_be_answered: answered ? null : this.answers(crowd, row.area, row.asked_by, row.drafted_by),
       may: { draft: may.draft, discard: may.discard, approve, delete: may.delete },
-      ...(Object.values(approve).includes(true) ? { review: { known: known(row.client_id, texts), readers: await this.readers(tx, row.client_id), texts: texts.map(one => one.view) } } : {}) };
+      ...(Object.values(approve).includes(true) ? { review: { known: known(row.client_id, texts), readers: crowd.length, texts: texts.map(one => one.view) } } : {}) };
   }
 
   /** `after`: where each list goes on, `[asked_at, id]` of the last one that was given, or null to start. */
@@ -119,7 +120,8 @@ export class RequestStore {
   async areasFor(me, clientId) {
     return this.permissions.snapshot(async tx => {
       await this.context.access(tx, me.id, clientId);
-      return { schema_version: REQUESTS_SCHEMA, areas: (await this.answering(tx, clientId, me.id)).map(id => ({ id, name: this.areas.get(id) })) };
+      const crowd = await this.crowd(tx, clientId);
+      return { schema_version: REQUESTS_SCHEMA, areas: [...this.areas].filter(([id]) => this.answers(crowd, id, me.id)).map(([id, name]) => ({ id, name })) };
     });
   }
 
@@ -130,17 +132,19 @@ export class RequestStore {
   async ask(tx, me, id, { client_id: clientId, area, question, about }) {
     await this.context.access(tx, me.id, clientId);
     const [row] = await tx.query("SELECT * FROM oiksys_requests WHERE id=$1", [id]);
+    let crowd = null;
     if (row) {
       if (row.asked_by !== me.id || row.deleted_at !== null || row.kind !== KIND) fail(404, "not_found");
       if (row.client_id !== clientId || row.area !== area || row.question !== question || row.about !== about) fail(409, "different_request");
     } else {
       if (about !== null && !(await tx.query("SELECT 1 FROM oiksys_context WHERE id=$1 AND client_id=$2", [about, clientId])).length) fail(404, "not_found");
-      if (!(await this.answering(tx, clientId, me.id, area)).length) fail(409, "cannot_be_answered");
+      crowd = await this.crowd(tx, clientId, area);
+      if (!this.answers(crowd, area, me.id)) fail(409, "cannot_be_answered");
       await tx.run("INSERT INTO oiksys_requests (id, kind, client_id, area, question, about, asked_by, asked_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
         [id, KIND, clientId, area, question, about, me.id, this.now()]);
       await this.log(tx, me, id, "asked");
     }
-    return this.one(tx, me, id);
+    return this.one(tx, me, id, crowd);
   }
   async draft(tx, me, id, { draft_id: seen, title, text }) {
     const { row, may } = await this.open(tx, me, id);
@@ -177,7 +181,7 @@ export class RequestStore {
       return this.one(tx, me, id);
     }
     if (row.draft_id !== seen) fail(409, "draft_changed");
-    if (choice === "new" && !access.edit && !await this.writes(tx, row.drafted_by, row.client_id)) fail(403, "forbidden");
+    if (choice === "new" && !access.edit && !writes(await this.readers(tx, row.client_id, [row.drafted_by]), row.drafted_by)) fail(403, "forbidden");
     const texts = await this.context.texts(tx, row.client_id), target = texts.find(one => one.view.id === textId)?.view;
     if (known(row.client_id, texts) !== saw) fail(409, "context_changed");
     if (choice !== "new" && !target) fail(404, "not_found");
