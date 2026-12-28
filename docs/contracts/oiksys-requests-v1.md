@@ -240,15 +240,14 @@ Marta, who answers; Pedro, of her area, who writes and does not confirm; Inés, 
 | Two people approve at once: one text. A write that waits for a change of permissions obeys it. An approval cut half way leaves nothing | `with several connections` |
 | An area that cannot answer is neither offered nor accepted, and `can_be_answered` follows it both ways | `an area that can answer` |
 | Deleting erases the words in the row, and the log only grows and has none | `what stays` |
-| A release before, and this one again, on the same data | `back and forward` |
+| What a release without requests does with the same data, and a `kind` that this one does not know | `back and forward` |
 
 ## Not in this version
 
 - **What only the owner of the company decides.** Proposed, and as written here: who approves is anybody of the area who may
   confirm for that client, and there are only questions. If it were one named person for each area, that is a setting and one
   more condition in the rule of approving, and these tables do not change. The same if nobody could confirm what they wrote: it is
-  one rule, in the context. For assignments and problems, `kind` is already
-  there; a due date would be one more column.
+  one rule, in the context. For assignments and problems, `kind` is already there; a due date would be one more column.
 - **Returning an answer** because something is missing, and what two agents do when they do not agree.
 - **A limit of requests a day.** Nothing stops a person from asking a thousand.
 - **The agents.** When one reads a request, that read will be recorded, as with the context.

@@ -1,5 +1,6 @@
-// What people write in the example company and has to be there after another start, and after another version: its clients
-// what is known of them and what was asked about them, in one file of the folder in OIKSYS_EXAMPLE_DATA_DIR. The rest begins again as new.
+// What people write in the example company and has to be there after another start, and after another version: its clients,
+// what is known of them and what was asked about them, in one file of the folder in OIKSYS_EXAMPLE_DATA_DIR. The rest begins
+// again as new.
 import { mkdir, open, readFile, rename } from "node:fs/promises";
 import { join } from "node:path";
 
