@@ -667,7 +667,7 @@ for (const [width, theme, count] of [[1280, "light", 20], [390, "light", 20], [3
   await p.goto(ORIGIN + "/equipo/#permisos");
   const perm = p.locator("[data-permisos]"), above = perm.locator("div > .adm-perm-told").first(), shot = async name => { if (captures) await p.screenshot({ path: join(captures, `permisos-${name}-${count}-${width}-${theme}.png`), fullPage: true }); };
   const fits = async () => assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, "nothing moves sideways");
-  await above.getByText(`1 rol y ${count === 1 ? "1 persona" : count + " personas"} tienen en una aplicación algún cliente que no está en su lista «Clientes», y ahí no lo ven. Si deben verlo, márcalo en su lista.`).waitFor();
+  await above.getByText(`1 rol y ${count === 1 ? "1 persona" : count + " personas"} tienen en una aplicación algún cliente que no está en su lista «Clientes», y ahí no lo ven. Si se les quitó a propósito, está bien así. Si deben verlo, márcalo en su lista.`).waitFor();
   await shot("arriba"); await fits();
   // Twenty are not read in a sentence: they open apart. One or two are there.
   if (count > 5) { assert.equal(await above.getByRole("button").count(), 0); await above.getByText(`Ver quiénes son (${count + 1})`).click(); }

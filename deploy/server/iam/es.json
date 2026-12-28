@@ -29,7 +29,7 @@
   "confirmOwner": "Vuelve a escribir el correo del propietario: ",
   "wrongOwner": "Los correos no coinciden. Comprueba la dirección y repite la instalación.",
   "continueInstall": "La instalación está a medias. Ejecuta oiksys start para terminarla.",
-  "listsAside": "Esta versión no mira la lista «Clientes» cuando se da una aplicación. Hasta que vuelvas a actualizar, lo que des en una aplicación márcalo también en «Clientes»: si no, se pierde con la próxima actualización. Después, «Administración → Permisos» dice a quién le falta.",
+  "listsAside": "Esta versión no mira la lista «Clientes» cuando se da una aplicación. Hasta que vuelvas a actualizar, lo que des en una aplicación márcalo también en «Clientes»: si no, se pierde con la próxima actualización. Después, «Administración → Permisos» dice a quién le falta, pero no lo dice de quien tenga ahí «Todos los clientes»: esas personas compruébalas una a una.",
   "backupFailed": "No se ha podido comprobar o guardar la copia. Revisa la instalación, el espacio y el disco de destino.",
   "backupReady": "Copia privada comprobada y guardada en",
   "incomplete": "La copia está incompleta o no se ha podido comprobar. Usa una copia completa con inventario.",

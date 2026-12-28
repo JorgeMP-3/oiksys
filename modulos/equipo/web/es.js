@@ -38,8 +38,8 @@ export default {
     // Above the permissions: how many roles and people have a client in an application that is not in their list.
     given: (label, roles, people) => {
       const many = roles + people > 1, who = [roles && (roles === 1 ? "1 rol" : `${roles} roles`), people && (people === 1 ? "1 persona" : `${people} personas`)].filter(Boolean).join(" y ");
-      return `${who} ${many ? "tienen" : "tiene"} ` + phrase`en una aplicación algún cliente que no está en su lista «${label}», y ahí ` + (many ? agree("no lo ven. Si deben verlo, márcalo en su lista.", "no la ven. Si deben verla, márcala en su lista.")
-        : agree("no lo ve. Si debe verlo, márcalo en su lista.", "no la ve. Si debe verla, márcala en su lista."));
+      return `${who} ${many ? "tienen" : "tiene"} ` + phrase`en una aplicación algún cliente que no está en su lista «${label}», y ahí ` + (many ? agree("no lo ven. Si se les quitó a propósito, está bien así. Si deben verlo, márcalo en su lista.", "no la ven. Si se les quitó a propósito, está bien así. Si deben verla, márcala en su lista.")
+        : agree("no lo ve. Si se le quitó a propósito, está bien así. Si debe verlo, márcalo en su lista.", "no la ve. Si se le quitó a propósito, está bien así. Si debe verla, márcala en su lista."));
     },
     role: label => `Rol ${label}`,
     where: (clients, apps) => `${few(clients)}, en ${few(apps)}`,
