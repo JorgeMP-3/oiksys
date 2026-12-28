@@ -330,7 +330,7 @@ export const end = (page, id) => page.evaluate(async id => {
 }, id);
 
 // The owner invites somebody and they open their account, each in a browser of their own.
-async function invite(browser, owner, name, email) {
+export async function invite(browser, owner, name, email) {
   const page = await owner.context().newPage(), form = page.locator(".adm-inv-form");
   page.setDefaultTimeout(60000);
   await page.goto(portal + "/equipo/#altas");
