@@ -396,6 +396,51 @@ class Installation(unittest.TestCase):
             self.ops["switch"](True)
         self.assertFalse((self.state / "maintenance").exists())
 
+    def test_update_and_rollback_take_a_patch_of_the_same_series_and_nothing_else(self):
+        self.installation()
+        previous = self.state / "previous"
+        shutil.copytree(self.state / "release", previous)
+        (previous / "revision").write_text("b" * 40)
+        manifest = previous / "deploy/server/compose.yaml"
+        original = manifest.read_text()
+        self.setup.__globals__.update(compose=self.fail, rebuild=lambda: None)
+        other = "@sha256:" + "0" * 64
+        for pattern, image in ((r"postgres:[^@\s]+@\S+", "postgres:19.1-alpine"),
+                               (r"(?<=goauthentik/)server:\S+", "server:2026.11.1"),
+                               (r"(?<=goauthentik/)server:\S+", "server:2027.8.5"),
+                               (r"caddy:\S+", "caddy:2.12.0-alpine"),
+                               (r"caddy:\S+", "caddy:2.11.9"),
+                               (r"caddy:\S+", "other/caddy:2.11.9-alpine")):
+            with self.subTest(image=image):
+                manifest.write_text(re.sub(pattern, image + other, original))
+                self.assertIn(image + other, manifest.read_text())
+                with self.assertRaisesRegex(SystemExit, "migration plan"):
+                    self.ops["switch"](True)
+                self.assertFalse((self.state / "maintenance").exists())
+        patched = original
+        for pattern, image in ((r"postgres:[^@\s]+@\S+", "postgres:18.99-alpine"),
+                               (r"(?<=goauthentik/)server:\S+", "server:2026.8.99"),
+                               (r"caddy:\S+", "caddy:2.11.99-alpine")):
+            patched = re.sub(pattern, image + other, patched)
+        manifest.write_text(patched)
+        # A download that fails leaves the company open and on its release.
+        missing = SimpleNamespace(returncode=1)
+        failed = subprocess.CalledProcessError(1, ["docker", "pull"])
+        with patch("subprocess.run", return_value=missing), patch.dict(self.setup.__globals__, run=MagicMock(side_effect=failed)), \
+                self.assertRaises(subprocess.CalledProcessError):
+            self.ops["switch"](True)
+        self.assertEqual(self.ops["revision"](), "a" * 40)
+        self.assertFalse((self.state / "maintenance").exists())
+        # What is already on this machine is not asked for again: going back works without network.
+        stopped = []
+        self.setup.__globals__["compose"] = lambda *args: stopped.append(args)
+        with patch("subprocess.run", return_value=SimpleNamespace(returncode=0)), \
+                patch.dict(self.setup.__globals__, run=self.fail):
+            self.ops["switch"](True)
+        self.assertEqual(stopped, [("down",)])
+        self.assertEqual(self.ops["revision"](), "b" * 40)
+        self.assertEqual(self.ops["revision"](previous), "a" * 40)
+
     def test_backup_rejects_missing_state_before_publication(self):
         target = self.installation()
         for name in ("release/deploy/server/compose.yaml", "secrets/key", "site/public/brand/logo.svg",
