@@ -81,7 +81,7 @@ Do the same with the key typed from the paper. A letter copied wrong is only fou
 
 `sudo deploy/server/oiksys status` says when the last good copy was made and, if the last night failed, why. The details are in `sudo journalctl -u oiksys-nightly`. **Nobody is told yet when a night fails:** until there is a notice, look at `status` once a week.
 
-If the server is turned off or the run is killed halfway, the portal opens again by itself, also after a restart, and that night counts as failed. No unencrypted copy is left on the disk: until it is encrypted it has no name, and Linux drops it with the program. If the server was off at that hour, there is no copy until the following night.
+If the server is turned off or the run is killed halfway, the portal opens again by itself, also after a restart, and that night counts as failed. If it cannot, it tries again every minute: `sudo journalctl -u oiksys-reopen` says why. No unencrypted copy is left on the disk: until it is encrypted it has no name, and Linux drops it with the program. If the server was off at that hour, there is no copy until the following night.
 
 A portal that somebody has stopped stays stopped, and that night counts as failed. `sudo deploy/server/oiksys nightly off` ends the copies, for example in a server that the company has left. Those already sent stay.
 

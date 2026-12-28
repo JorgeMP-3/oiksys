@@ -410,6 +410,8 @@ def arrange(state, release):
         print(TEXT["waits"], file=sys.stderr)
         return
     program = release / "deploy/server/oiksys"
+    # The one that opens has no limit of starts. Every run that fails starts it, also with the portal open, and those
+    # count: with a limit, a few nights without network tried by hand left the portal closed after the next cut.
     units = {
         SERVICE + ".service": f"""[Unit]
 Description=Nightly copy of OikSys
@@ -436,8 +438,7 @@ WantedBy=timers.target
         REOPEN + ".service": f"""[Unit]
 Description=Open OikSys again if a copy was cut
 After=docker.service
-StartLimitIntervalSec=1h
-StartLimitBurst=5
+StartLimitIntervalSec=0
 
 [Service]
 Type=oneshot
