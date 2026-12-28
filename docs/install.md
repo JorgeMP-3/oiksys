@@ -241,16 +241,11 @@ The portal closes for a moment. The first time, the command also builds the conn
 needs network access. `status` says whether the door is open and where. The same command with another name asks you to
 close the door first.
 
-**Connect one.** On the computer of the person:
+**Connect one.** «Mi perfil» gives each person the line to paste in a terminal of their computer. For this company:
 
 ```sh
-claude mcp add --transport http workshop https://agents.workshop.example/mcp
-claude mcp login workshop
-```
-
-```sh
-codex mcp add workshop --url https://agents.workshop.example/mcp
-codex mcp login workshop --oauth-client-registration dcr
+claude mcp add --scope user --transport http blue-workshop https://agents.workshop.example/mcp; claude mcp login blue-workshop
+codex mcp add blue-workshop --url https://agents.workshop.example/mcp
 ```
 
 The browser opens the portal, asks for the usual sign-in and shows the [consent page](contracts/oiksys-mcp-connect-v1.md):
