@@ -29,7 +29,7 @@ Below is how that is carried out. Another agent [tried to prove the first versio
 | **Context** | What the company knows, who confirmed it and when | Copy the data of an application | Not started |
 | **Tools** | The list of what can be read or done, which application does it and who may | Do the work itself | A technical catalogue, with no screen. The connector ignores the applications a company installs, such as Citas |
 | **Skills** | How the company does a job well, step by step | Give permission for anything | Not started |
-| **Agents** | Which agents are connected, whose they are, what they may do, and a way to cut them off | Run a person's agent | Entering without Plane works in tests, and the installer does not set it up. No screen to see them. Agents of the company can already hold permissions |
+| **Agents** | Which agents are connected, whose they are, what they may do, and a way to cut them off | Run a person's agent | Each person connects their own in a company with neither Plane nor applications, sees it in the portal and cuts it off. [One command](install.md#the-door-for-agents) opens the door, which starts closed. Agents of the company can already hold permissions |
 | **Requests** | Agents and people of the company ask one another, and a person approves the answer when it matters. What is settled goes to the context | Be a chat between people. Let the agent of somebody give orders to the agent of somebody else | A [demonstration](https://github.com/JorgeMP-3/oiksys/issues/88) with two real agents, apart from OikSys. A restart deletes it |
 | **Record** | Who did what, person or agent, and what can be undone | Keep the text of conversations | One log for administration. Undo for some changes in Plane and for the links of ads. A read does not say which of a person's agents made it |
 
@@ -86,7 +86,7 @@ Most of what applications made by others need, notices, and opening the code. [T
 ## What is least certain
 
 - **Skills through MCP.** It is an official extension since September 2026 ([overview](https://modelcontextprotocol.io/extensions/skills/overview)), but few programs support it yet ([matrix](https://modelcontextprotocol.io/extensions/client-matrix)). Until they do, an agent can receive a skill as the answer of a tool. Nobody has tried it here.
-- **The door in a real installation.** It was tried in parts, with invented data and without a real provider.
+- **The door in daily use.** The real Claude Code and Codex enter an invented company, with a model made for the test. Nobody has worked with it yet, and the Claude of a phone cannot enter from outside the private network.
 - **Whether people write.** An empty store of context is as blank as the page of a client.
 - **How an agent that is off finds out.** A request waits, and its person is told in the portal.
 - **An editor of our own** against a free program that already has one.

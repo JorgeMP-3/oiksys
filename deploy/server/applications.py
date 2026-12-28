@@ -10,23 +10,13 @@ import stat
 import subprocess
 import tempfile
 import zoneinfo
-from durable import flush_directory, flush_filesystem
+import agents
+from durable import flush_directory, flush_filesystem, store
 
 MANIFEST = "oiksys-modulo.json"
 OPERATOR = "deploy/server/application.mjs"
 OVERLAY = "applications.json"
 GATEWAY_MODE = "com.docker.network.bridge.gateway_mode_ipv4"
-
-
-def store(path, content, private=False):
-    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as stream:
-        stream.write(content)
-        os.fchmod(stream.fileno(), 0o400 if private else 0o644)
-        if private:
-            os.fchown(stream.fileno(), 1000, 1000)
-        stream.flush()
-        os.fsync(stream.fileno())
-    Path(stream.name).replace(path)
 
 
 def read(path):
@@ -424,25 +414,35 @@ def identity(state, revision):
     return folder
 
 
-def configure(state, revision):
+def configure(state, revision, door=None):
     """Only trusted, validated route fields enter Caddy or Compose. No package supplies deployment code."""
     # Also without applications: the portal takes its day from there, and does not start with a zone that does not exist.
     zone = time_zone(state / "site")
+    agents.publish(state, door)
     names = installed(state)
-    if not names and not policy(state / "site"):
-        (state / OVERLAY).unlink(missing_ok=True)
-        for folder in (state / "routes", state / "identity"):
-            if folder.exists():
-                shutil.rmtree(folder)
-        return []
-    require_support(state / "release")
-    routes = catalogue(state / "site", revision, names)
-    keys = identity(state, revision)
+    applied = bool(names or policy(state / "site"))
     rules = state / "routes"
-    rules.mkdir(exist_ok=True)
+    if not applied:
+        if rules.exists():
+            shutil.rmtree(rules)
+        if not door:
+            (state / OVERLAY).unlink(missing_ok=True)
+            if (state / "identity").exists():
+                shutil.rmtree(state / "identity")
+            return []
+    routes = []
+    if applied:
+        require_support(state / "release")
+        routes = catalogue(state / "site", revision, names)
+        rules.mkdir(exist_ok=True)
+    keys = identity(state, revision)
     peers = {"proxy": ["proxy"]}
     credentials, networks, lines = {}, {}, []
-    services = {"proxy": {"volumes": [f"{rules}:/etc/caddy/applications:ro"]}}
+    services = {"proxy": {"volumes": [f"{rules}:/etc/caddy/applications:ro"]}} if applied else {}
+    if door:
+        credentials[agents.SERVICE] = agents.configure(state, keys)
+    else:
+        (keys / "connections").unlink(missing_ok=True)
     for route in routes:
         name, path, timeout = route["id"], route["path"], route["timeout"]
         pages = f" /{path} /{path}/*" if route["page"] else ""
@@ -476,6 +476,7 @@ def configure(state, revision):
         "volumes": [f"{keys}:/identity:ro"],
     }
     store(keys / "services", json.dumps(credentials).encode(), private=True)
-    store(rules / "routes.caddy", "".join(lines).encode())
+    if applied:
+        store(rules / "routes.caddy", "".join(lines).encode())
     store(state / OVERLAY, json.dumps({"networks": networks, "services": services}).encode())
     return routes

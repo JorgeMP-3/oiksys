@@ -60,7 +60,19 @@ Ask the server operator to be available until the owner has signed in.
    owner's message. Sign-in uses port 8472. Follow [First account and invitations](install.md#first-account-and-invitations).
    The portal opens at `https://school.music.ts.net:8471/`. Use **Salir** and sign in again.
 
-5. Remove the inbox first. After the rehearsal remove just the other two addresses, close the tunnel and run
+5. **To connect agents,** open [their door](install.md#the-door-for-agents) at another free port of the same name, and
+   serve it like the others. `--agents school.music.ts.net:8474` in the installation does the same.
+
+   ```sh
+   sudo deploy/server/oiksys open-agents school.music.ts.net:8474
+   sudo python3 deploy/server/test/boundary.py
+   sudo tailscale serve --bg --https=8474 http://127.0.0.1:8474
+   ```
+
+   On a computer of the same private network, connect Claude Code or Codex to `https://school.music.ts.net:8474/mcp`.
+   They run there and not on the phone. The phone shows the connection and ends it.
+
+6. Remove the inbox first. After the rehearsal remove just the other two addresses, close the tunnel and run
    `sudo deploy/server/oiksys stop` on the server.
 
    ```sh

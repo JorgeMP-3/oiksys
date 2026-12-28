@@ -82,10 +82,14 @@ test('scope accepts unique client IDs and UUIDs, with only global grants for non
 test("permissions: a person's exception comes before their role, and with neither it is denied; guests and deactivated people get nothing", async t => {
   const { db, store, put } = await setup(t);
   assert.deepEqual((await store.check(PAID, "anuncios", "leer", C1)), { permitido: false, fuente: "ninguna" }, "nothing is given from the start");
+  // Except one thing, which opens no data by itself: the team may connect an agent, to read. A guest may not.
+  assert.deepEqual([await store.check(PAID, "mcp", "leer"), await store.check(OTHER, "mcp", "leer"), await store.check(GUEST, "mcp", "leer")],
+    [{ permitido: true, fuente: "rol" }, { permitido: true, fuente: "rol" }, { permitido: false, fuente: "ninguna" }]);
+  assert.deepEqual([await store.check(PAID, "mcp", "editar"), await store.check(PAID, "mcp", "borrar")], Array(2).fill({ permitido: false, fuente: "ninguna" }));
   assert.equal((await put(owner, 0, [
     { kind: "rol", role: "paid", app: "anuncios", action: "leer", clients: "*" },
     { kind: "rol", role: "paid", app: "anuncios", action: "editar", clients: [C1] },
-    { kind: "rol", role: "paid", app: "mcp", action: "leer", clients: "*" },
+    { kind: "rol", role: "paid", app: "mcp", action: "editar", clients: "*" },
   ])).status, 200);
   assert.deepEqual(await store.check(PAID, "anuncios", "leer", C2), { permitido: true, fuente: "rol" });
   assert.deepEqual(await store.check(PAID, "anuncios", "leer"), { permitido: true, fuente: "rol" }, "\"*\" is valid with no client");
@@ -105,7 +109,7 @@ test("permissions: a person's exception comes before their role, and with neithe
   assert.deepEqual(await store.check(PAID, "anuncios", "leer", C1), { permitido: false, fuente: "persona" });
   assert.deepEqual(await store.check(OTHER, "crm", "borrar", C2), { permitido: true, fuente: "persona" });
   const paid = await store.person(PAID);
-  assert.deepEqual(paid.permisos, { anuncios: { editar: [C1, C2] }, mcp: { leer: "*" } }, "what was removed is not listed as granted");
+  assert.deepEqual(paid.permisos, { anuncios: { editar: [C1, C2] }, mcp: { leer: "*", editar: "*" } }, "what was removed is not listed as granted");
   assert.equal(paid.role, "paid");
 
   // null goes back to the template.
@@ -122,7 +126,9 @@ test("permissions: a person's exception comes before their role, and with neithe
 
   // Rows that are no longer valid grant nothing.
   await db.run("INSERT INTO permisos_rol VALUES ('agile', 'grapheus', 'leer', '\"*\"', $1, 0), ('agile', 'anuncios', 'leer', '[\"roto\"]', $1, 0)", [OWNER]);
-  assert.deepEqual((await store.templates()).agile, undefined);
+  assert.deepEqual((await store.templates()).agile, { mcp: { leer: "*" } });
+  await db.run("INSERT INTO permisos_rol VALUES ('agile', 'mcp', 'leer', '[\"roto\"]', $1, 0)", [OWNER]);
+  assert.deepEqual((await store.templates()).agile, { mcp: { leer: [] } }, "one that cannot be read does not leave the default standing");
 });
 
 test("permissions: an exception that cannot be read denies instead of falling back to the role, shows in the panel and can be repaired", async t => {
@@ -135,7 +141,7 @@ test("permissions: an exception that cannot be read denies instead of falling ba
   await db.run("INSERT INTO permisos_persona VALUES ($1, 'anuncios', 'leer', '[\"no-es-un-id\"]', $2, 0)", [PAID, OWNER]);
   assert.deepEqual(await store.check(PAID, "anuncios", "leer", C1), { permitido: false, fuente: "persona" }, "it denies: the template does not apply");
   assert.deepEqual(await store.check(PAID, "anuncios", "leer"), { permitido: false, fuente: "persona" });
-  assert.deepEqual((await store.person(PAID)).permisos, {}, "nor among those in force");
+  assert.deepEqual((await store.person(PAID)).permisos, { mcp: { leer: "*" } }, "nor among those in force");
   const read = (await store.read(owner)).body;
   assert.deepEqual(read.invalid, [{ user_id: PAID, app: "anuncios", action: "leer" }]);
   assert.deepEqual(read.exceptions[PAID].anuncios.leer, []);
@@ -151,14 +157,16 @@ test("permissions: an exception that cannot be read denies instead of falling ba
 
 test("permissions: a «No» for one person in the MCP is saved and removes what the role gives", async t => {
   const { store, put } = await setup(t);
-  assert.equal((await put(owner, 0, [{ kind: "rol", role: "paid", app: "mcp", action: "leer", clients: "*" }])).status, 200);
+  assert.equal((await put(owner, 0, [{ kind: "rol", role: "paid", app: "mcp", action: "leer", clients: null }])).status, 200);
+  assert.deepEqual(await store.check(PAID, "mcp", "leer"), { permitido: false, fuente: "rol" }, "for a role, null is nothing, also here");
+  assert.deepEqual((await put(owner, 1, [{ kind: "rol", role: "paid", app: "mcp", action: "leer", clients: "*" }])).body, { version: 2 });
   assert.deepEqual(await store.check(PAID, "mcp", "leer"), { permitido: true, fuente: "rol" });
-  assert.deepEqual((await put(owner, 1, [{ kind: "persona", user_id: PAID, app: "mcp", action: "leer", clients: [] }])).body, { version: 2 });
+  assert.deepEqual((await put(owner, 2, [{ kind: "persona", user_id: PAID, app: "mcp", action: "leer", clients: [] }])).body, { version: 3 });
   assert.deepEqual(await store.check(PAID, "mcp", "leer"), { permitido: false, fuente: "persona" });
   assert.deepEqual((await store.person(PAID)).permisos, {}, "nor among those in force");
   assert.deepEqual((await store.read(owner)).body.exceptions[PAID].mcp.leer, []);
   // null goes back to the template.
-  assert.deepEqual((await put(owner, 2, [{ kind: "persona", user_id: PAID, app: "mcp", action: "leer", clients: null }])).body, { version: 3 });
+  assert.deepEqual((await put(owner, 3, [{ kind: "persona", user_id: PAID, app: "mcp", action: "leer", clients: null }])).body, { version: 4 });
   assert.deepEqual(await store.check(PAID, "mcp", "leer"), { permitido: true, fuente: "rol" });
 });
 
@@ -187,7 +195,9 @@ test("permissions: the PUT validates, versions, audits and lets nobody give perm
 
   const read = (await store.read(owner)).body;
   assert.equal(read.schema_version, "oiksys.permisos.v1"); assert.equal(read.version, 3);
-  assert.deepEqual(read.templates, { paid: { anuncios: { leer: "*" } } });
+  const start = { mcp: { leer: "*" } };
+  assert.deepEqual(read.team_default, start);
+  assert.deepEqual(read.templates, { ...Object.fromEntries(read.roles.map(r => [r.id, start])), paid: { ...start, anuncios: { leer: "*" } } });
   assert.deepEqual(read.exceptions, { [PAID]: { crm: { leer: [C1] } }, [OWNER]: { crm: { leer: "*" } } });
   assert.ok(!read.roles.some(r => r.id === "client"));
   assert.equal((await store.read({ can_manage_roles: false })).status, 403);
@@ -228,7 +238,7 @@ test("permissions: the service API asks for a credential, gives each service onl
   const all = await get(`/internal/permisos/v1/personas/${PAID}`, tokens.mcp);
   assert.equal(all.status, 200); assert.equal(all.headers.get("cache-control"), "private, no-cache");
   assert.deepEqual(await all.json(), { schema_version: "oiksys.permisos.v1", user_id: PAID, member_type: "team", role: "paid",
-    permisos: { anuncios: { leer: [C1] }, mcp: { editar: "*" } } });
+    permisos: { anuncios: { leer: [C1] }, mcp: { leer: "*", editar: "*" } } });
   const etag = all.headers.get("etag");
   assert.equal((await get(`/internal/permisos/v1/personas/${PAID}`, tokens.mcp, { "if-none-match": etag })).status, 304);
   const mine = await (await get(`/internal/permisos/v1/personas/${PAID}`, tokens.anuncios)).json();
@@ -341,7 +351,7 @@ test("permissions: withdrawing is valid for anybody and grants nothing; what was
   const { db, roles, store, put } = await setup(t);
   const SEED = "00000000-0000-4000-8000-0000000000a6", OTHER_ID = "00000000-0000-4000-8000-0000000000a7";
   await db.run("INSERT INTO oiksys_users VALUES ($1, $1, 'active', 0), ($2, '00000000-0000-4000-8000-0000000000b7', 'active', 0)", [SEED, OTHER_ID]);
-  const retire = user_id => ({ kind: "persona", user_id, app: "mcp", action: "leer", clients: null });
+  const retire = user_id => ({ kind: "persona", user_id, app: "mcp", action: "editar", clients: null });
   // With nothing to withdraw, 200 with no change or audit: guest, different ids, with no own login or unknown.
   for (const id of [GUEST, OTHER_ID, "00000000-0000-4000-8000-0000000000ff"])
     assert.deepEqual((await put(owner, 0, [retire(id)])).body, { version: 0 }, id);
@@ -351,7 +361,7 @@ test("permissions: withdrawing is valid for anybody and grants nothing; what was
   await roles.seen({ id: SEED, display_name: "Invitada", is_guest: true });
   assert.deepEqual((await put(owner, await store.version(), [retire(SEED)])).body, { version: 2 }, "there was nothing left");
   await roles.seen({ id: SEED, display_name: "Ahora equipo", is_guest: false });
-  assert.deepEqual(await store.check(SEED, "mcp", "leer"), { permitido: false, fuente: "ninguna" });
+  assert.deepEqual(await store.check(SEED, "mcp", "editar"), { permitido: false, fuente: "ninguna" });
 });
 
 // Withdrawing from the guest what was given in advance and a PUT queue on the permissions lock, and the withdrawal

@@ -73,6 +73,9 @@ test("a company without Plane: only what the person has, never a «No» about an
   const seen = view(body(app("plane", true, none), app("clientes", true, { all: false, clients: ["cl_a"] }), app("mcp", false, none)));
   assert.deepEqual(seen.rows.map(({ id, cells }) => [id, cells[0].names]), [["clientes", ["Alfa Yoga"]]]);
   assert.deepEqual([view(body(app("plane", true, none))).kind, view(body(app("plane", true, none))).rows], ["ready", []]);
+  // Everybody of the team may read through an agent, and it is said only where one can be connected.
+  const reads = { permissions: body(app("clientes", true, { all: true, clients: [] }), app("mcp", false, { all: true, clients: [] })), tools: { status: 404 }, clients: { status: 200, body: CLIENTS }, alone: true };
+  assert.deepEqual([true, false].map((agents) => permissionsView({ ...reads, agents }).rows.map(({ id }) => id)), [["clientes", "mcp"], ["clientes"]]);
   const html = profilePage({ site: { installation: { name: "Taller Ejemplo" } }, lockup: "<svg></svg>", local: true });
   assert.match(html, /data-ok-permissions-section/);
 });
@@ -117,7 +120,7 @@ test("«Lo que puedes ver y hacer» in a page: the table, the names on demand, t
     assert.deepEqual(page.calls().map((request) => [request.url, request.options.method ?? "GET", request.options.credentials, request.options.cache]),
       Object.values(URLS).map((url) => [url, "GET", "same-origin", "no-store"]));
     assert.deepEqual(page.rows(), [["Aplicación", "Ver", "Editar", "Borrar"], ["Plane", "Todos los clientes", "1 cliente", "No"], ["Anuncios", "3 clientes", "1 cliente", "No"],
-      ["CRM", "No", "No", "No"], ["Tableros", "Sí", "Sí", "No"], ["MCP de OikSys", "Sí", "No", "No"]]);
+      ["CRM", "No", "No", "No"], ["Tableros", "Sí", "Sí", "No"], ["Agentes", "Sí", "No", "No"]]);
     assert.deepEqual(page.details(), [["Clientes de Plane", "Editar: Beta Jardín"], ["Clientes de Anuncios", `Ver: Beta Jardín, Alfa Yoga, ${P.unnamed(1)}`, "Editar: Alfa Yoga"]]);
     assert.deepEqual(page.links(), [["/m/resumen/", "Resumen"], ["/m/sola/", "sola"]]);
     assert.ok(page.host.textContent.includes(P.tools.title + "ResumenLo de la semana."), page.host.textContent);

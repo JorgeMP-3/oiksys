@@ -21,6 +21,13 @@ class PersonProfile:
     display_name: str
     plane_user_id: str | None
     generation: str | None
+    # A connection is valid only while its person keeps the generation it was accepted with
+    # (oiksys.agent-connections.v1). None never matches.
+    agents_generation: str | None = None
+
+
+class Unavailable(Exception):
+    """The portal has not said who the person is: neither yes nor no."""
 
 
 class IdentityClient:
@@ -32,6 +39,13 @@ class IdentityClient:
 
     async def person(self, user_id, *, fresh=False):
         """Read the current person; never authorize from an expired response."""
+        try:
+            return await self.current(user_id, fresh=fresh)
+        except Unavailable:
+            return None
+
+    async def current(self, user_id, *, fresh=False):
+        """The person now, None if the portal says that there is no such active person, or Unavailable."""
         user_id = _uuid(user_id)
         if not user_id:
             return None
@@ -43,6 +57,9 @@ class IdentityClient:
         try:
             response = await self._http.get('/internal/identity/v1/people/' + user_id + '/mcp',
                                             follow_redirects=False, timeout=3.0)
+            if response.status_code == 404:
+                self._people.pop(user_id, None)
+                return None
             if response.status_code != 200 or len(response.content) > 4096:
                 raise ValueError('person unavailable')
             body = response.json()
@@ -51,6 +68,9 @@ class IdentityClient:
                     or body.get('member_type') not in ('team', 'client')
                     or not isinstance(body.get('display_name'), str) or len(body['display_name']) > 512):
                 raise ValueError('invalid person')
+            agents_generation = _uuid(body.get('agents_generation'))
+            if not agents_generation:
+                raise ValueError('invalid generation')
             plane = body.get('plane')
             if plane is None:
                 plane_id = generation = None
@@ -62,10 +82,10 @@ class IdentityClient:
                 raise ValueError('invalid Plane link')
             if self._clock() >= started + MAX_AGE:
                 raise ValueError('expired person')
-            person = PersonProfile(user_id, body['member_type'], body['display_name'], plane_id, generation)
+            person = PersonProfile(user_id, body['member_type'], body['display_name'], plane_id, generation, agents_generation)
         except (httpx.HTTPError, ValueError, TypeError, RecursionError):
             self._people.pop(user_id, None)
-            return None
+            raise Unavailable() from None
         self._people[user_id] = (person, started + MAX_AGE)
         self._people.move_to_end(user_id)
         if len(self._people) > MAX_ENTRIES:

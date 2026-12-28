@@ -7,7 +7,7 @@ from mcp_types import CallToolResult, TextContent
 
 from plane_mcp.config import get_settings
 from plane_mcp.oiksys_permissions import _uuid
-from plane_mcp import anuncios
+from plane_mcp import anuncios, installation
 from plane_mcp.clickup_core.clients import owners
 
 CATALOGS = {'list_projects': 'plane', 'list_project_favorites': 'plane', 'list_analysis_clients': 'anuncios'}
@@ -70,12 +70,18 @@ def cursor_encode(name, base, call, etag, revision, native, skip):
     return cipher().encrypt(encoded.ljust(2048, b' ')).decode()
 
 
-async def personal(server, arguments, call):
+async def personal(server, arguments, call, person=None):
     base = arguments_for(PERSONAL, arguments)
     value = await server._call_authorized(PERSONAL, base)
     if not isinstance(value, CallToolResult) or value.is_error or not isinstance(value.structured_content, dict):
         raise ToolError('Unable to read personal identity')
     data = value.structured_content
+    if 'user_id' in data:  # the person of OikSys, who may have no Plane account
+        if person is None or data['user_id'] != person.user_id:
+            raise ToolError('Unable to read personal identity')
+        return result({key: data[key] for key in ('user_id', 'display_name', 'member_type', 'role', 'permissions',
+                                                 *(('plane',) if installation.PLANE else ()))
+                       if key in data})
     if data.get('id') != call.user_id:
         raise ToolError('Unable to read personal identity')
     own = {key: data[key] for key in ('id', 'display_name', 'first_name', 'last_name', 'email', 'avatar') if key in data}
