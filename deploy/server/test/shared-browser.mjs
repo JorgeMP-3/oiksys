@@ -91,6 +91,31 @@ export async function sharedBrowser(tools) {
       await page.goBack({ waitUntil: "commit" });
     }
   }
+  // Lose one of the answers between «Continuar» and the password, with the cookies it brought. The ones before it arrive.
+  async function loseAnswer(page, number) {
+    const context = page.context();
+    let answers = 0, lost;
+    const done = new Promise(resolve => { lost = resolve; });
+    const watched = url => url.pathname.startsWith("/api/v3/flows/executor/") || url.pathname === "/auth/oidc/leave";
+    await page.route(watched, async route => {
+      const portal = route.request().url().startsWith(origin);
+      if (portal && ++answers < number) return route.continue();
+      let cookies = await context.cookies(), reply = await route.fetch({ maxRedirects: 0 });
+      // The browser follows these by itself, and each one can bring cookies.
+      while (!portal && ++answers < number && reply.status() === 302) {
+        cookies = await context.cookies();
+        reply = await context.request.get(new URL(reply.headers().location, login).href, { maxRedirects: 0 });
+      }
+      if (answers < number) return route.fulfill({ response: reply });
+      await context.clearCookies();
+      await context.addCookies(cookies);
+      await page.unroute(watched);
+      await route.fulfill({ status: 503 });
+      lost();
+    });
+    await press(page);
+    await done;
+  }
   // What the page tells them to ask for: the owner sends it again from «Altas y bajas», on another computer.
   async function resend(email) {
     const office = await newPage();
@@ -367,6 +392,38 @@ export async function sharedBrowser(tools) {
   await form(recovery);
   changed(luz);
   await signIn(recovery, luz, password[luz], await seedOf(recovery));
+
+  step("the person goes on after losing any of the answers to «Continuar»");
+  for (const number of [1, 2, 3, 4, 5, 6]) {
+    cli("recover", luz);
+    known = factors();
+    const phone = await newPage();
+    await follow(phone, luz);
+    await first(phone, luz);
+    await loseAnswer(phone, number);
+    await phone.reload();
+    // The second one brings the new session. Without it the link is still good, and they start again.
+    if (number === 2) {
+      await first(phone, luz);
+      await press(phone);
+    }
+    await choose(phone, luz);
+    const another = await newPage();
+    await follow(another, luz);
+    await dead(another);
+    await another.context().close();
+    await type(phone, password[luz]);
+    await scan(phone, luz);
+    if (number === 6) {
+      await confirm(phone);
+      await form(phone);
+      changed(luz);
+      seeds[luz] = await seedOf(phone);
+    }
+    await phone.context().close();
+  }
+  await recovery.goto(origin + "/auth/oidc/login");
+  await signIn(recovery, luz, password[luz], seeds[luz]);
 
   step("somebody without access any more leaves the browser free for the others");
   database(`DELETE FROM oiksys_identities WHERE subject='${subject(luz)}'`);

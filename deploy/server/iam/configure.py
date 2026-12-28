@@ -102,8 +102,8 @@ if plan.get("key") and plan["invitation_token"] == link:
     started = http.session["company_started"] = dict(link=link, key=plan["key"])
 elif http.user.is_authenticated:
     started = {}
-key = started["key"] if link and started.get("link") == link else link
-grant = FlowToken.objects.filter(key=key or "", flow__slug="company-activate", user__is_active=True).first()
+keys = [link, started["key"]] if link and started.get("link") == link else [link]
+grant = FlowToken.objects.filter(key__in=keys, flow__slug="company-activate", user__is_active=True).first()
 # Finishing deletes the link. The first sign-in ends it even if that last step was lost.
 if grant and grant.user.last_login and (
         grant.user.last_login.timestamp() > grant.user.attributes.get("grant", {}).get("recovery", 0)):
@@ -141,30 +141,28 @@ if http.method == "POST":
     http.session["company_again"] = str(grant.user.uuid)
 return True
 """
-# Spend the link. If two browsers press at once only one changes the key, and the other finds a dead link. Nobody has
-# finished with this grant, so a factor confirmed here belongs to an attempt that was abandoned.
-LEAVE = TAB + f"""
+# Signing out replaces the session, and only its answer brings the browser the new one. If that answer is lost, so is all
+# that the session kept. So this step only prepares the key, and the next request, which already comes with the new
+# session, spends the link. Whoever starts again with a link they had spent has nobody to sign out, and keeps the session.
+LEAVE = TAB + """
 import secrets
-from datetime import timedelta
-from django.utils.timezone import now
-from authentik.core.models import Token
-from authentik.stages.authenticator_totp.models import TOTPDevice
-if not mine:
+if not mine or grant.key != link:
     return False
 plan["key"] = secrets.token_urlsafe(48)
-if not Token.objects.filter(pk=grant.pk, key=grant.key).update(
-        key=plan["key"], expires=now() + timedelta(minutes={MINUTES})):
-    del plan["key"]
-    return False
-TOTPDevice.objects.filter(user=grant.user).delete()
 return True
 """
 # The portal keeps its own session in this browser, and only its own address can remove that cookie. Go there and back
 # before asking for a password. The signature leaves out addresses that Authentik did not make.
+# This is also the step that spends the link. If two browsers press at once only one changes the key, and the other finds
+# a dead link. Nobody has finished with this grant, so a factor confirmed here belongs to an attempt that was abandoned.
 PORTAL_SESSION = TAB + f"""
 import hashlib, hmac, secrets, time
+from datetime import timedelta
 from urllib.parse import urlencode
+from django.utils.timezone import now
+from authentik.core.models import Token
 from authentik.providers.oauth2.models import OAuth2Provider
+from authentik.stages.authenticator_totp.models import TOTPDevice
 if mine and address.get("state"):
     plan["portal_closed"] = True
     plan["redirect_stage_target"] = "/if/flow/company-activate/?" + urlencode(dict(invitation_token=link))
@@ -172,6 +170,12 @@ if mine and address.get("state"):
 if not mine or plan.get("portal_closed"):
     plan.pop("redirect_stage_target", None)
     return False
+plan.setdefault("key", grant.key)
+if plan["key"] == link or not Token.objects.filter(pk=grant.pk, key__in=[link, plan["key"]]).update(
+        key=plan["key"], expires=now() + timedelta(minutes={MINUTES})):
+    del plan["key"]
+    return False
+TOTPDevice.objects.filter(user=grant.user).delete()
 plan["state"] = str(int(time.time()) + 300) + "." + secrets.token_urlsafe(32)
 key = OAuth2Provider.objects.get(name={CLIENT!r}).client_secret.encode()
 proof = hmac.new(key, ("leave:" + plan["state"]).encode(), hashlib.sha256).hexdigest()
