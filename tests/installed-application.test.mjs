@@ -168,7 +168,7 @@ test("one folder adds and removes a real menu entry, scoped grants, health and a
   assert.deepEqual(await directory(), listed);
   assert.equal((await verify(ana)).status, 403);
   assert.equal((await write([{ ...grant, action: "borrar" }])).status, 400);
-  assert.equal((await write([grant, { ...grant, user_id: BEA }, { ...grant, user_id: OWNER, action: "confirmar", clients: "*" },
+  assert.equal((await write([grant, { ...grant, user_id: BEA }, { ...grant, user_id: OWNER, action: "confirmar", clients: "*" }, { ...grant, user_id: OWNER, app: "clientes", clients: "*" },
     { kind: "agente", agent_id: agent, app: "cita", action: "leer", clients: [clients[0]] }])).status, 200);
   assert.equal((await store.checkAgent(agent, "cita", "leer", clients[0])).permitido, true);
   assert.equal((await store.check(ANA, "cita", "leer", clients[1])).permitido, false);

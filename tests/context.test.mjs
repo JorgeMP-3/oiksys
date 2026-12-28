@@ -246,7 +246,9 @@ test("only the connector asks for an agent, and a badly made request changes not
 
   const put = (body, headers) => f.as(OWNER, "PUT", f.at(bakery, id), body, headers);
   for (const bad of [null, [], {}, { version: 0 }, { version: 0, ...PAYS, more: 1 }, { version: "0", ...PAYS }, { version: -1, ...PAYS }, { version: 0, ...PAYS, title: " " }, { version: 0, ...PAYS, title: "a\nb" },
-    { version: 0, ...PAYS, title: "x".repeat(81) }, { version: 0, ...PAYS, text: "x".repeat(2001) }, { version: 0, ...PAYS, text: "a\u0000b" }, "{"])
+    { version: 0, ...PAYS, title: "x".repeat(81) }, { version: 0, ...PAYS, text: "x".repeat(2001) }, { version: 0, ...PAYS, text: "a\u0000b" },
+    // Nobody can see these: a zero-width space, a filler letter and an empty Braille cell.
+    { version: 0, ...PAYS, title: "\u200b" }, { version: 0, ...PAYS, text: " \u200b\u3164\n\u2800" }, "{"])
     assert.deepEqual(refused(await put(bad)), [400, "invalid_request"], JSON.stringify(bad));
   assert.deepEqual(refused(await put({ version: 0, title: "x", text: "x".repeat(17_000) })), [413, "body_too_large"]);
   assert.equal((await put({ version: 0, ...PAYS }, { "content-type": "text/plain" })).status, 415);

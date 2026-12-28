@@ -14,8 +14,10 @@ export class ApiError extends Error {
 }
 const error = (status, code) => new ApiError(status, code);
 
-/** Can the person do `action` in `app` for the client? As in oiksys.permisos.v1: "*" or the list of clients. */
+/** Can the person do `action` in `app` for the client? As in oiksys.permisos.v1: "*" or the list of clients, and always
+ * within the clients of the person, which is the list `clientes`. */
 export function can(person, app, action, client) {
+  if (app !== "clientes" && !can(person, "clientes", "leer", client)) return false;
   const scope = person.permissions?.[app]?.[action];
   return scope === "*" || (Array.isArray(scope) && client !== undefined && scope.includes(client.alias));
 }

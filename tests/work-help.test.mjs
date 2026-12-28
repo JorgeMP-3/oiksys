@@ -77,6 +77,55 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.locator(".ok-panel-title", { hasText: "Ordenar tu menú" }).waitFor();
     });
 
+    open("while the session has not said whose some answers are, the list says that it is not whole, and a search does not say that there is nothing", "/next/guias/", async ({ page }) => {
+      let letGo;
+      const held = new Promise((done) => { letGo = done; }), nothing = page.getByText("Nada con esas palabras"), area = page.locator(".ok-list-area"), menu = row(page, "Ordenar tu menú"), session = "**/auth/session";
+      await page.route(session, async (route) => { await held; await route.continue(); });
+      await page.goto(new URL("/next/guias/", page.url()).href);
+      await row(page, "Ponerlo en claro o en oscuro").waitFor();
+      assert.deepEqual([await area.getAttribute("aria-busy"), await menu.count()], ["true", 0]);
+      const search = page.getByRole("searchbox", { name: "Buscar en la ayuda" });
+      await search.fill("ordenar tu menú");
+      await area.locator(".ok-wait").waitFor();
+      assert.equal(await nothing.count(), 0);
+      letGo();
+      await menu.waitFor();
+      assert.deepEqual([await area.getAttribute("aria-busy"), await search.inputValue()], [null, "ordenar tu menú"]);
+      // It could not be read: nobody knows whether that one is for them, and it can be asked for again.
+      await page.unroute(session);
+      await page.route(session, (route) => route.abort());
+      await page.goto(new URL("/next/guias/?buscar=ordenar+tu+men%C3%BA", page.url()).href);
+      await area.getByText("No se ha podido comprobar si tienes esa guía").waitFor();
+      assert.deepEqual([await area.getAttribute("aria-busy"), await nothing.count()], [null, 0]);
+      await page.unroute(session);
+      await area.getByRole("button", { name: "Reintentar" }).click();
+      await menu.waitFor();
+      await search.fill("palabra inventada");
+      await nothing.waitFor();
+    });
+
+    open("when the server has written the page without the tools, nobody is told that the answer about them is gone", "/next/guias/", async ({ page }) => {
+      const at = (query) => new URL("/next/guias/" + query, page.url()).href, unknown = page.getByText("No se ha podido comprobar si tienes esa guía");
+      // As when they have taken more than its second.
+      await page.route((url) => url.pathname === "/next/guias/", async (route) => {
+        const answer = await route.fetch(), body = (await answer.text()).replace(/(id="ok-data">)([^<]+)/, (all, tag, text) => { const own = JSON.parse(text); return tag + JSON.stringify({ ...own, partial: ["tools"], catalogue: own.catalogue.map((group) => (group.id === "tools" ? { ...group, items: [] } : group)) }).replaceAll("<", "\\u003c"); });
+        await route.fulfill({ response: answer, body });
+      });
+      await page.goto(at("?abrir=herramienta"));
+      await unknown.waitFor();
+      await page.goto(at("?buscar=abrir+una+herramienta+del+equipo"));
+      await unknown.waitFor();
+      assert.equal(await page.getByText("Nada con esas palabras").count(), 0);
+      // What does not depend on them is said as always.
+      await page.goto(at("?abrir=nada"));
+      await page.getByText("Esa guía ya no está").waitFor();
+      await page.goto(at("?abrir=herramienta"));
+      await unknown.waitFor();
+      await page.unrouteAll();
+      await page.getByRole("button", { name: "Reintentar" }).click();
+      await page.locator(".ok-panel-title", { hasText: "Abrir una herramienta del equipo" }).waitFor();
+    });
+
     open("what is sent carries the token of the session, and when the session has ended nothing of it stays nor is asked for again", "/next/guias/", async ({ page }) => {
       const token = await page.evaluate(async () => (await (await fetch("/auth/session")).json()).csrf_token), sent = [];
       const over = { status: 401, json: { error: "authentication_required" } };
@@ -268,7 +317,7 @@ for (const { name, launch, context, wide } of browsers().filter(({ name }) => ["
       await go("/next/guias/?tipo=incidencias");
       await panel(page).locator(".ok-panel-title", { hasText: "Contar un problema y seguirlo" }).waitFor();
       assert.equal(new URL(page.url()).search, "?abrir=problema");
-      const menu = row(page, "Ordenar tu menú"), all = async (views) => { change("/auth/session", ({ views: before, ...own }) => ({ ...own, ...(views ? { views } : {}) })); const answered = page.waitForResponse("**/auth/session"); await go("/next/guias/"); await (await answered).finished(); };
+      const menu = row(page, "Ordenar tu menú"), all = async (views) => { change("/auth/session", ({ views: before, ...own }) => ({ ...own, ...(views ? { views } : {}) })); await go("/next/guias/"); await page.locator(".ok-list-area:not([aria-busy])").waitFor(); };
       await all(true);
       await menu.waitFor();
       await all(false);
@@ -462,6 +511,37 @@ for (const { name, launch, context, wide } of browsers().filter(({ name }) => ["
       await page.unroute("**/api/issues/admin");
       await panel(page).getByRole("button", { name: "Reintentar" }).click();
       await unread.waitFor({ state: "detached" });
+    });
+
+    open("what was saved though its answer was lost is not said to be unsaved, nor somebody else's", "admin", async ({ page, go }) => {
+      const save = panel(page).getByRole("button", { name: "Guardar permisos" }), enters = panel(page).getByLabel("Puede entrar en Problemas"), other = panel(page).getByLabel("OIKSYS", { exact: true }), saved = page.locator(".ok-done", { hasText: "Permisos guardados" });
+      const says = (text) => panel(page).getByRole("alert").getByText(text).waitFor();
+      /** The module saves the next one, and what is between answers with a failure. What there is cannot be read either. */
+      const lost = async () => {
+        await page.route("**/api/issues/admin", (route) => route.fulfill({ status: 503, json: { error: "unavailable" } }));
+        await page.route("**/api/issues/admin/user", async (route) => { await route.fetch(); await route.fulfill({ status: 502, body: "" }); }, { times: 1 });
+        await save.click();
+        await says("No se sabe si se ha guardado.");
+      };
+      await go("/next/guias/?ver=problemas&abrir=persona-p-ana");
+      await save.waitFor();
+      const before = await other.isChecked(), entered = await enters.isChecked();
+      await other.setChecked(!before);
+      await lost();
+      await page.unroute("**/api/issues/admin");
+      await save.click();
+      await saved.waitFor();
+      assert.deepEqual([await other.isChecked(), await panel(page).getByRole("alert").count()], [!before, 0]);
+      // Something else is saved after it. It leaves the person as they were, for the rest.
+      await other.setChecked(before);
+      await lost();
+      await enters.setChecked(!entered);
+      await save.click();
+      await says("Puede ser por tu cambio anterior.");
+      await page.unroute("**/api/issues/admin");
+      await panel(page).getByRole("button", { name: "Reintentar" }).click();
+      await says("Se guardó tu cambio anterior, y este no. Mira lo que hay ahora y vuelve a intentarlo.");
+      assert.deepEqual([await other.isChecked(), await enters.isChecked()], [before, !entered]);
     });
 
     open("the problem that was open goes when it is not theirs to read, whatever the rest answers", "ok", async ({ page, change, go }) => {

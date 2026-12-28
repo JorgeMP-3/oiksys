@@ -9,6 +9,7 @@ import { PermissionsStore, createPermissionsService, parseServices, tokenHash } 
 import { ClientRegistry } from "../src/clients.mjs";
 import { RoleStore } from "../src/roles.mjs";
 import { testDb } from "../test-support/pg.mjs";
+import { wholeList } from "../test-support/whole-list.mjs";
 
 const matrix = JSON.parse(await readFile(new URL("../content/roles.json", import.meta.url), "utf8"));
 const OWNER = "00000000-0000-4000-8000-000000000001", PAID = "00000000-0000-4000-8000-000000000002";
@@ -22,6 +23,7 @@ async function setup(t) {
   const db = await testDb(t), roles = new RoleStore(db, matrix, [OWNER]);
   for (const [id, name] of [[OWNER, "Propietaria"], [PAID, "Paid"]]) await roles.seen({ id, display_name: name, is_guest: false });
   await db.run("INSERT INTO role_assignments VALUES ($1, 'paid', $2, 0)", [PAID, OWNER]);
+  await wholeList(db, { roles: ["paid"] });
   const store = new PermissionsStore(db, matrix, roles, () => 1000);
   const as = tx => roles.effective({ id: OWNER, is_guest: false }, tx).then(me => me.can_manage_roles ? me : null);
   const put = async changes => {

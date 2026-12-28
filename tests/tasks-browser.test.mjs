@@ -20,8 +20,8 @@ for (const { name, launch, context } of browsers()) {
       t.after(company.close);
       await openOn(t, { browser, context, origin: company.address, path: "/__entrar?quien=dueno", ready: "[data-ok-home]" }, async (tools) => {
         const { page, origin, api } = tools, { users } = (await api("/api/admin/people")).body, id = (who) => users.find((one) => one.display_name === who).id;
-        const [owner, member] = [id("Lucía Roble"), id("Mateo Lino")], grant = (person, app, clients) => ({ kind: "persona", user_id: person, app, action: "leer", clients });
-        await firstTasks(api, (a) => [grant(owner, "plane-tasks", "*"), grant(owner, "clientes", "*"), grant(member, "plane-tasks", [a]), grant(member, "clientes", [a])]);
+        const [owner, member] = [id("Lucía Roble"), id("Mateo Lino")], grant = (person, clients) => ({ kind: "persona", user_id: person, app: "plane-tasks", action: "leer", clients });
+        await firstTasks(api, (a) => [grant(owner, "*"), grant(member, [a])]);
         const name = (person, account) => api(`/api${KEY}people/${person}`, "PUT", { account }), connect = (key) => api(`/api${KEY}me`, "PUT", { key });
         await use({ ...tools, company, owner, member, name, connect, go: async (path) => { await page.goto(origin + path); await page.locator("main:not([aria-busy])").waitFor(); }, enter: (who) => page.goto(`${origin}/__entrar?quien=${who}`) });
       });

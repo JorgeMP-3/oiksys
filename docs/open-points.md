@@ -25,6 +25,11 @@ Before activation, an operator who neither wrote nor reviewed these changes must
 
 The [permissions contract](contracts/oiksys-permisos-v1.md) lets the `admin` role edit its own template. An administrator can therefore grant themselves every client. Owner-only changes would require updating the contract, the portal and the checks for direct and role-based grants together.
 
+What is [known of a client](contracts/oiksys-context-v1.md) leaves two small points from its [review](https://github.com/JorgeMP-3/oiksys/pull/138#issuecomment-8160011064):
+
+- **The time of a 404** tells a client that is hidden from one that is archived or does not exist, by a few milliseconds. Whoever once had the client could learn that it is still active.
+- **An old permission of an installed application called `context`** would open the texts. The release before admits that name and keeps the permissions of applications that are gone. None is known.
+
 A [full application's page](one-file-per-module.md) runs on the portal's origin and can act with the visitor's session. Manifest permissions limit its server. Until separate origins are available, restrict installation to code trusted as much as the portal. Review each release and verify that the proxy strips cookies and authorisation headers before forwarding requests to modules.
 
 ### During a trial
@@ -60,6 +65,8 @@ Integrate Events before applications that depend on it. Give each selected appli
 - **Retire obsolete settings.** [Configuration](../src/config.mjs) validates 18 binary switches and two modes that also accept `sombra`. The [renamed settings](../src/settings.mjs) use `OIKSYS_…`. This is the last release accepting their `NEXO_…` aliases. The new name wins when both are set. Use the startup warnings to migrate installations. Keep separate [opt-ins](contracts/oiksys-caja-v1.md) for tools, full modules and writes, including human confirmation for team actions. A directory enables nothing by itself.
 - **Use client IDs consistently.** [Permissions](contracts/oiksys-permisos-v1.md) and the [registry](contracts/oiksys-client-registry-v1.md) accept Plane project UUIDs outside `clientes`. Current and former projects identify the same client. Unlinked UUIDs match themselves or a wildcard. Migrate stored grants, connector and callers to `cl_…`, resolve unmapped grants explicitly and compare access before and after. Version both contracts before rejecting UUIDs.
 - **Strengthen tests.** Require error matchers in `throws` and `rejects`, starting with identity, consent and permissions. Investigate load-sensitive search, connection closure after 413, 415 or 429 and the sign-in timeout. Exercise an older server against an upgraded database. Consider automatic runs in local containers.
+- **Close the portal for less during a backup.** In three copies on 28 December it was closed for 73, 170 and about 180 seconds, and 53, 122 and about 124 of them went in opening again, nearly all waiting for the accounts service. Starting only the database, the portal and the proxy, it answered 13 seconds after everything had stopped. That was measured, not built.
+  The price is about a minute more in which nobody can sign in, while whoever has a session goes on. What they would see is not checked. It changes `serve` in `deploy/server/oiksys`, which start, update and restore use too.
 - **Simplify maintenance.** Split [server routes](../src/server.mjs) by area without changing responses. Choose existing JavaScript and Python linters and schedule broad formatting separately. Revisit the connector's single SQLite file only if more than one instance is needed. Keep the existing kit commands unless the owner chooses to maintain English aliases as well.
 
 ## Before publication

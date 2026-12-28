@@ -8,7 +8,7 @@
       "member_type": "team",
       "role": "paid",
       "clients": ["norte", "sur", "levante", "centro"],
-      "permissions": { "anuncios": { "leer": "*", "editar": ["norte"] }, "crm": { "leer": ["norte"] }, "plane": { "leer": "*" } }
+      "permissions": { "clientes": { "leer": "*" }, "anuncios": { "leer": "*", "editar": ["norte"] }, "crm": { "leer": ["norte"] }, "plane": { "leer": "*" } }
     },
     {
       "alias": "bruno",
@@ -16,7 +16,7 @@
       "member_type": "team",
       "role": "accounts",
       "clients": ["norte"],
-      "permissions": { "anuncios": { "leer": ["norte"] } }
+      "permissions": { "clientes": { "leer": ["norte"] }, "anuncios": { "leer": ["norte"] } }
     },
     {
       "alias": "carla",

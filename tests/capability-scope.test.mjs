@@ -126,6 +126,9 @@ before(async () => {
     { kind: 'persona', user_id: ANA, app: 'anuncios', action: 'leer', clients: [c.A] },
     { kind: 'persona', user_id: ANA, app: 'crm', action: 'leer', clients: [c.B] },
     { kind: 'persona', user_id: CAROL, app: 'anuncios', action: 'leer', clients: '*' },
+    // The list «Clientes» is the limit of every application by client (oiksys.permisos.v1).
+    { kind: 'persona', user_id: ANA, app: 'clientes', action: 'leer', clients: [c.A, c.B] },
+    { kind: 'persona', user_id: CAROL, app: 'clientes', action: 'leer', clients: '*' },
   ] }, tx => server.roleStore.effective({ id: OWNER, is_guest: false }, tx))).status, 200);
   // A row the panel would never write: a "*" exception on a guest. It must grant nothing.
   await db.run("INSERT INTO permisos_persona VALUES ($1,'anuncios','leer',$2,$3,$4)", [GUEST, JSON.stringify('*'), OWNER, NOW]);

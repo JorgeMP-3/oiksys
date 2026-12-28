@@ -68,7 +68,7 @@ export async function firstTasks(api, grants) {
   const yes = ({ status, body }, what) => { if (![200, 201].includes(status)) throw Error(what + " " + status + " " + JSON.stringify(body)); return body; };
   const [a, b] = [yes(await api("/api/admin/client-registry", "POST", { name: "Librería Papel de Río", plane_project_id: bookshop }), "client"), yes(await api("/api/admin/client-registry", "POST", { name: "Café de la Plazuela", plane_project_id: cafe }), "client")];
   const { version } = (await api("/api/admin/permisos")).body;
-  yes(await api("/api/admin/permisos", "PUT", { version, changes: grants(a.id, b.id) }), "permisos");
+  yes(await api("/api/admin/permisos", "PUT", { version, changes: grants(a.id, b.id).flatMap((one) => [one, { ...one, app: "clientes" }]) }), "permisos");
   return [a.id, b.id];
 }
 /** Tasks for each day of this week, of one person or both. */
