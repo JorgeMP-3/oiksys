@@ -5,11 +5,12 @@
       "todo": [
         "Si el asunto dice UP: OikSys ya funciona. No tienes que hacer nada.",
         "",
-        "Si dice DOWN: OikSys no funciona. Antes de llamar a nadie:",
-        "1. Abre OikSys en el móvil. Si entras, funciona, y lo que falla es este aviso. Díselo sin prisa a quien lo instaló.",
-        "2. Si no entras, lee el final de este correo, debajo de «Last Ping Body». Si no dice otra cosa, ve a la web donde alquilas el servidor. Si está apagado, enciéndelo. Si está encendido, reinícialo una sola vez. No toques nada que diga reinstalar o borrar.",
-        "3. Espera diez minutos. Cuando vuelva te llegará otro correo, con UP en el asunto.",
-        "4. Si no llega, reenvía este correo a quien lo instaló."
+        "Si dice DOWN: OikSys no funciona, o no para todos. Antes de llamar a nadie, lee el final de este correo, debajo de «Last Ping Body»:",
+        "1. Si pone «No reinicies el servidor», reenvía este correo a quien lo instaló. No hagas nada más.",
+        "2. Si pone «todo funciona», cierra OikSys en el móvil y ábrelo otra vez. Si se abre, lo que falla es este aviso. Díselo sin prisa a quien lo instaló.",
+        "3. Si pone otra cosa, o no se abre, ve a la web donde alquilas el servidor. Si está apagado, enciéndelo. Si está encendido, reinícialo una sola vez. No toques nada que diga reinstalar o borrar.",
+        "4. Espera diez minutos. Cuando vuelva te llegará otro correo, con UP en el asunto.",
+        "5. Si no llega, reenvía este correo a quien lo instaló."
       ]
     },
     "disk": {
@@ -40,18 +41,19 @@
     "copy": "La copia está al día."
   },
   "troubles": {
-    "missing": "El servidor está encendido,\npero OikSys no está instalado en él.",
+    "missing": "El servidor está encendido,\npero OikSys no está instalado en él.\nNo reinicies el servidor.\nAvisa a quien lo instaló.",
     "docker": "El servidor está encendido,\npero Docker no contesta.",
     "database": "El servidor está encendido,\npero la base de datos no contesta.",
-    "accounts": "El servidor está encendido,\npero no se puede iniciar sesión.",
+    "accounts": "El servidor está encendido, pero no se\npuede iniciar sesión. Quien ya estaba\ndentro puede seguir. Los demás no\npueden entrar.",
     "portal": "El servidor está encendido,\npero el portal no contesta.",
     "address": "El servidor está encendido, pero la\ndirección de OikSys no contesta bien.\nPuede ser su certificado.",
-    "long": "Una copia o un cambio de versión tiene\ncerrado OikSys desde hace media hora.\nEsta vez no reinicies el servidor.\nAvisa a quien lo instaló.",
+    "long": "Una copia o un cambio de versión tiene\ncerrado OikSys desde hace media hora.\nNo reinicies el servidor.\nAvisa a quien lo instaló.",
+    "unsteady": "OikSys se para una y otra vez,\naunque a ratos funcione.\nNo reinicies el servidor.\nAvisa a quien lo instaló.",
     "disk": "Quedan {free} GB libres en el disco.\nHacen falta {needed} GB para trabajar.",
     "copy": "La última copia buena es de hace\n{hours} horas.",
     "ahead": "La última copia tiene una fecha que\ntodavía no ha llegado. Puede que el\nreloj del servidor estuviera mal."
   },
-  "trial": "Esto es una prueba. OikSys funciona.\nEn un minuto llega el correo con UP.",
+  "trial": "Esto es una prueba. No hagas nada.\nOikSys funciona, y en un minuto llega\nel correo con UP.",
   "off": "Si este servidor se cae, no se avisa a nadie. Se elige quién avisa con oiksys watch set.",
   "pause": "Este servidor ya no llama. A los diez minutos de silencio, {host} escribirá que OikSys no funciona. Para evitarlo, pausa allí ese aviso.",
   "calls": "Si este servidor se cae, avisa {host}. Se le llama cada {every} minutos. La última llamada llegó hace {minutes} min.",

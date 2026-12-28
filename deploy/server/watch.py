@@ -34,6 +34,11 @@ EVERY = 2 * 60
 SILENCE = 10 * 60
 # What a trouble lasts before it is told: what comes back by itself, and what the installer closes on purpose.
 PATIENCE, CLOSED = 5 * 60, 30 * 60
+# What comes and goes never lasts. It is told when it has missed this much of the last hour, and that it is back when it
+# has gone well for a while. A restart, an update and a copy within the same hour miss less.
+HOUR, MISSED, STEADY = 60 * 60, 20 * 60, 15 * 60
+# After this long the system stops a nightly copy, see TimeoutStartSec there.
+NIGHT = 6 * 60 * 60
 # Room to work: an update, and the database meanwhile. To it goes what the nightly copy asks for.
 ROOM = 3 * 1024 ** 3
 # Only the first of the three speaks by its silence. This is the longest that the place takes.
@@ -79,6 +84,11 @@ def write(folder, name, value):
     part = folder / (name + ".part")
     part.write_text(json.dumps(value) + "\n")
     part.replace(folder / name)
+
+
+def remembered():
+    """What was said and seen. With the disk full only the one in memory is right, and a restart leaves the other."""
+    return read(SEEN, "last.json") or read(FOLDER, "last.json") or {}
 
 
 def uptime():
@@ -157,10 +167,19 @@ def disk(host, told):
         folders.append(Path(subprocess.check_output(["docker", "info", "-f", "{{.DockerRootDir}}"], text=True,
                                                     stderr=subprocess.DEVNULL, timeout=20).strip()))
     free = min(shutil.disk_usage(folder).free for folder in folders if folder.exists())
-    # The nightly copy asks for up to four times the last one, see check_space there.
-    needed = ROOM + 4 * ((nightly.read("last.json") or {}).get("good") or {}).get("bytes", 0)
+    # The nightly copy asks for up to four times the last one, see check_space there. While it is being made it has that
+    # room already, and gives it back. That does not mend a disk that was short before.
+    night = nightly.read("last.json") or {}
+    needed = ROOM + (0 if copying(night) and not told else 4 * (night.get("good") or {}).get("bytes", 0))
     # Once told, it takes some more to say that it is over, or a disk at the edge would write all day.
     return free, needed, free < needed + (ROOM // 3 if told else 0)
+
+
+def copying(night):
+    """Whether tonight's copy is being made. One that was cut looks the same, but not for ever."""
+    if not night.get("began") or night.get("ended"):
+        return False
+    return 0 <= time.time() - datetime.fromisoformat(night["began"]).timestamp() < NIGHT
 
 
 def copy_age():
@@ -193,22 +212,55 @@ def lasting(name, trouble, limit):
     return bool(trouble) and uptime() - seen[name] >= limit
 
 
-def look(host, last):
-    """What each of the three says now: whether it is well, and its text. The one that is not there says nothing."""
-    says, limit = {}, CLOSED if busy(host.lock) else PATIENCE
-    trouble, told = works(host), last.get("works")
-    over = lasting("works", trouble, limit)
+def missed(last, now, trouble, held):
+    """Add to `last` what was lost since the look before, and say whether it is too much for an hour."""
+    gap = now - last.get("looked", now)
+    lost = [one for one in last.get("lost", []) if 0 <= now - one[0] < HOUR]
+    if not 0 <= gap < SILENCE:
+        # The place has already told a silence like this one. Or somebody has changed the clock.
+        lost, last["bad"] = [], now
+    elif trouble or gap > 1.5 * EVERY:
+        # Without looks the server was off, also if all is well now.
+        lost.append([now, gap, held])
+        last["bad"] = now
+    last.update(looked=now, lost=lost)
+    return sum(gap for _, gap, held in lost if not held) >= MISSED or sum(gap for _, gap, _ in lost) > CLOSED
+
+
+def is_down(told, now):
+    """Whether the last mail of the owner says that nothing works: this said so, or was silent for too long."""
+    return bool(told) and (not told["well"] or not 0 <= now - told["at"] < SILENCE)
+
+
+def company(host, last):
+    """What to say of the company, or None to say nothing."""
+    now, held, trouble, told = time.time(), busy(host.lock), works(host), last.get("works")
+    # The minutes that the installer had it closed do not count for the shorter wait, and all count for the longer one.
+    over = [lasting("works", trouble and not held, PATIENCE), lasting("closed", trouble, CLOSED)]
+    often = missed(last, now, trouble, held)
+    if trouble and (any(over) or told and not told["well"] and not last.get("unsteady")):
+        return False, TEXT["troubles"]["long" if held and any(over) else trouble]
+    if often and last["bad"] == now or is_down(told, now) and now - last.get("back", 0) < HOUR:
+        last["unsteady"] = True
+    if last.get("unsteady") and now - last.get("bad", 0) < STEADY:
+        # To say each time that it is back would write all day.
+        return False, TEXT["troubles"]["unsteady"]
     if not trouble:
-        says["works"] = True, TEXT["well"]["works"]
-    elif over or told and not told["well"]:
-        says["works"] = False, TEXT["troubles"]["long" if over and limit == CLOSED else trouble]
-    elif told and 0 <= time.time() - told["at"] < SILENCE - EVERY / 2:
+        return True, TEXT["well"]["works"]
+    if told and 0 <= now - told["at"] < SILENCE - EVERY / 2:
         # It has just stopped. Without this the place would write too soon. After a longer silence it has already
         # written, and to say now that all is well would send the owner the mail that it is back.
-        says["works"] = True, TEXT["well"]["waiting"]
+        return True, TEXT["well"]["waiting"]
+
+
+def look(host, last):
+    """What each of the three says now: whether it is well, and its text. The one that is not there says nothing."""
+    says = {}
+    if said := company(host, last):
+        says["works"] = said
     told = last.get("disk")
     free, needed, low = disk(host, told and not told["well"])
-    over = lasting("disk", low, limit)
+    over = lasting("disk", low, CLOSED if busy(host.lock) else PATIENCE)
     if not low:
         says["disk"] = True, TEXT["well"]["disk"]
     elif over or told and not told["well"]:
@@ -230,19 +282,24 @@ def run(host):
     if not place or not place["on"]:
         sys.exit(TEXT["off"])
     SEEN.mkdir(mode=0o700, exist_ok=True)
-    last = read(FOLDER, "last.json") or {}
-    failed = None
+    last, failed = remembered(), None
     for name, (well, text) in look(host, last).items():
         if not well:
             print(text, flush=True)
         try:
             call(place["calls"][name], well, text)
-            last[name] = {"well": well, "at": time.time()}
         except Failure as error:
             failed = str(error)
+            if name == "works":
+                last["bad"] = time.time()
             break
+        now = time.time()
+        if name == "works" and well and is_down(last.get(name), now):
+            last.update(back=now, lost=[], unsteady=False)
+        last[name] = {"well": well, "at": now}
     last["failed"] = failed
     # The calls have left by now, which is what matters if the disk is full.
+    write(SEEN, "last.json", last)
     write(FOLDER, "last.json", last)
     if failed:
         sys.exit(failed)
@@ -299,7 +356,8 @@ def choose(host, args):
     store(FOLDER / "settings.json", (json.dumps({"id": identifier, "on": True, "calls": calls,
                                                  "host": parse.urlsplit(place).hostname}) + "\n").encode(), True, os.getuid())
     # What was said to an earlier place is not known in this one.
-    (FOLDER / "last.json").unlink(missing_ok=True)
+    for folder in (SEEN, FOLDER):
+        (folder / "last.json").unlink(missing_ok=True)
     flush_directory(FOLDER)
     arrange(host.release)
     # Until the first call that says that all is well, the place does not miss any.

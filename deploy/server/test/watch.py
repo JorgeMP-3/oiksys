@@ -28,10 +28,15 @@ import watch
 KEY = "hcw_" + "k" * 32
 SERVICES = ("postgres", "login", "portal", "proxy")
 GIGABYTE = 1024 ** 3
+# Made once: each one reads all the certificates of the system.
+OPENER = watch.request.build_opener(watch.Straight)
 
 
 class Place(BaseHTTPRequestHandler):
     """What this needs of Healthchecks: its API to make checks, and its calls."""
+    # Each answer in one piece. In several, each call waits 40 ms.
+    wbufsize = -1
+
     def do_GET(self):
         self.answer()
 
@@ -94,6 +99,7 @@ class Watch(unittest.TestCase):
         self.minutes, self.up, self.free = 0, set(SERVICES), 100 * GIGABYTE
         self.answers = lambda: None
         self.docker = True
+        self.owner_reads, self.heard = "UP", 0
         self.start = datetime.now(timezone.utc).replace(microsecond=0)
         self.host = watch.Host(self.state, SERVER.parents[1], self.work / "lock", lambda: self.answers())
         for target, name, value in (
@@ -103,7 +109,7 @@ class Watch(unittest.TestCase):
                 (watch.time, "time", lambda: self.start.timestamp() + self.minutes * 60),
                 (watch.shutil, "disk_usage", lambda _: SimpleNamespace(free=self.free)),
                 (watch.nightly, "FOLDER", self.work / "copies"), (watch.getpass, "getpass", lambda _: self.key),
-                (watch.sys.stdin, "isatty", lambda: True)):
+                (watch.sys.stdin, "isatty", lambda: True), (watch.request, "build_opener", lambda _: OPENER)):
             change = patch.object(target, name, value)
             change.start()
             self.addCleanup(change.stop)
@@ -146,6 +152,7 @@ class Watch(unittest.TestCase):
     def ready(self):
         self.assertIn("127.0.0.1 escribe al dueño", self.order("set", self.place.address))
         self.id = watch.read(watch.FOLDER, "settings.json")["id"]
+        self.owner_reads, self.heard = "UP", self.minutes
         self.place.calls.clear()
 
     def after(self, minutes, name="works"):
@@ -182,6 +189,8 @@ class Watch(unittest.TestCase):
                 self.assertEqual(first, 8)
                 self.up, self.docker, self.answers = set(SERVICES), True, lambda: None
                 self.assertEqual(self.after(2)[0], [True])
+                # Another one within the hour would not be the first.
+                self.after(62)
 
     def test_what_the_installer_closes_on_purpose_is_not_told_until_half_an_hour(self):
         self.ready()
@@ -193,13 +202,79 @@ class Watch(unittest.TestCase):
             self.assertEqual(self.after(4)[1], 2)
             self.assertIn("media hora", self.text)
 
+    # What comes and goes
+
+    def mails(self, minutes, state):
+        """The mails about the company that so many minutes bring, and at which one. `state` says how the server is at each
+        look: "well", "broken", "closed" by the installer, or "off"."""
+        sent = []
+        for minute in range(2, minutes + 1, 2):
+            self.minutes += 2
+            now = state(minute)
+            if self.owner_reads == "UP" and self.minutes - self.heard >= 10:
+                self.owner_reads = "DOWN"
+                sent.append(("DOWN", minute))
+            if now == "off":
+                self.restart(0)
+                continue
+            self.up = set(SERVICES) if now == "well" else {"postgres", "login", "proxy"}
+            self.place.calls.clear()
+            with open(self.host.lock, "w") as installer:
+                if now == "closed":
+                    fcntl.flock(installer, fcntl.LOCK_EX)
+                self.order("run")
+            for slug, well, text in self.place.calls:
+                if slug.endswith("-works"):
+                    self.heard, self.text, word = self.minutes, text, "UP" if well else "DOWN"
+                    if word != self.owner_reads:
+                        self.owner_reads = word
+                        sent.append((word, minute))
+        return sent
+
+    def test_what_comes_and_goes_is_told_once_and_that_it_is_back_when_it_lasts(self):
+        for name, state in (("the portal, six minutes down and two up", lambda minute: "broken" if minute % 8 else "well"),
+                            ("a server that restarts and never opens", lambda minute: "broken" if minute % 6 else "off"),
+                            ("a server that restarts and opens each time", lambda minute: "off" if minute % 8 else "well")):
+            with self.subTest(name):
+                self.ready()
+                (self.word, first), *more = self.mails(120, state)
+                self.assertEqual((self.word, more), ("DOWN", []))
+                self.assertTrue(18 <= first <= 30, first)
+                self.assertIn("una y otra vez", " ".join(self.text.split()))
+                (self.word, back), *more = self.mails(120, lambda _: "well")
+                self.assertEqual((self.word, more), ("UP", []))
+                self.assertTrue(14 <= back <= 18, back)
+
+    def test_a_restart_an_update_and_a_copy_within_an_hour_bring_no_mail(self):
+        self.ready()
+        hour = {**dict.fromkeys((2, 4, 6), "off"), **dict.fromkeys((8, 10), "broken"),
+                **dict.fromkeys((20, 22, 24, 26), "closed"), 28: "broken", **dict.fromkeys((40, 42), "closed"), 44: "broken"}
+        for _ in range(3):
+            self.assertEqual(self.mails(60, lambda minute: hour.get(minute, "well")), [])
+
+    def test_only_the_second_fall_within_an_hour_waits_to_say_that_it_is_back(self):
+        self.ready()
+        fall = lambda minute: "broken" if minute <= 20 else "well"
+        self.assertEqual(self.mails(40, fall), [("DOWN", 8), ("UP", 22)])
+        self.assertEqual(self.mails(120, fall), [("DOWN", 8), ("UP", 36)])
+        self.assertEqual(self.mails(40, fall), [("DOWN", 8), ("UP", 22)])
+        # Longer falls, one after another, are not a mail each.
+        self.mails(62, lambda _: "well")
+        self.assertEqual(self.mails(180, lambda minute: "broken" if minute % 10 else "well"),
+                         [("DOWN", 8), ("UP", 10), ("DOWN", 18)])
+
+    def test_the_restart_that_the_mail_asks_for_is_answered_at_once(self):
+        self.ready()
+        self.assertEqual(self.mails(40, lambda minute: "well" if minute > 34 else "off" if minute in (28, 30) else "broken"),
+                         [("DOWN", 8), ("UP", 36)])
+
     def test_an_operation_that_was_cut_does_not_keep_the_longer_wait(self):
         self.ready()
         with open(self.host.lock, "w") as installer:
             fcntl.flock(installer, fcntl.LOCK_EX)
             self.up.discard("portal")
             self.after(8)
-        self.assertEqual(self.after(2)[0], [False])
+        self.assertEqual(self.after(10)[1], 8)
 
     def test_looking_never_holds_back_the_installer(self):
         with open(self.host.lock, "w") as installer:
@@ -230,10 +305,38 @@ class Watch(unittest.TestCase):
         self.free = needed + GIGABYTE
         self.assertEqual(self.after(10, "disk")[1], 2)
 
-    def copy(self, hours, size=1):
+    def test_the_room_of_the_copy_that_is_being_made_is_not_missing(self):
+        self.ready()
+        size = int(1.9 * GIGABYTE)
+        ago = lambda hours: (datetime.fromtimestamp(watch.time.time(), timezone.utc) - timedelta(hours=hours)).isoformat()
+        self.free = 12 * GIGABYTE
+        self.copy(20, size, began=ago(20), ended=ago(19))
+        self.assertEqual(self.after(4, "disk")[0], [True, True])
+        self.free = int(10.1 * GIGABYTE)
+        self.copy(20, size, began=ago(0), ended=None)
+        self.assertEqual(self.after(60, "disk")[0], [True] * 30)
+        self.free = 12 * GIGABYTE
+        self.copy(0, size, began=ago(1), ended=ago(0))
+        self.assertEqual(self.after(10, "disk")[0], [True] * 5)
+        # A disk that is really short is told, before the copy, meanwhile and after one that was cut.
+        self.free = int(10.1 * GIGABYTE)
+        self.assertEqual(self.after(10, "disk")[1], 2)
+        self.copy(20, size, began=ago(0), ended=None)
+        self.assertEqual(self.after(10, "disk")[0], [False] * 5, "the copy does not mend it")
+        self.free = 12 * GIGABYTE
+        self.assertEqual(self.after(2, "disk")[0], [True])
+        self.free = int(2.9 * GIGABYTE)
+        self.assertEqual(self.after(10, "disk")[1], 2)
+        self.free = 12 * GIGABYTE
+        self.after(2, "disk")
+        self.free = int(10.1 * GIGABYTE)
+        self.copy(20, size, began=ago(7), ended=None)
+        self.assertEqual(self.after(10, "disk")[1], 2)
+
+    def copy(self, hours, size=1, **night):
         taken = (datetime.fromtimestamp(watch.time.time(), timezone.utc) - timedelta(hours=hours)).isoformat()
         (watch.nightly.FOLDER / "settings.json").write_text('{"on": true}')
-        (watch.nightly.FOLDER / "last.json").write_text(json.dumps({"good": {"taken": taken, "bytes": size}}))
+        (watch.nightly.FOLDER / "last.json").write_text(json.dumps({"good": {"taken": taken, "bytes": size}, **night}))
 
     def test_a_copy_is_late_when_status_says_so_and_hides_nothing_else(self):
         self.ready()
@@ -266,7 +369,8 @@ class Watch(unittest.TestCase):
 
     def restart(self, minutes):
         self.minutes += minutes
-        (watch.SEEN / "seen.json").unlink(missing_ok=True)
+        for file in watch.SEEN.iterdir():
+            file.unlink()
 
     def test_a_restart_is_not_told_and_what_came_before_it_does_not_count(self):
         self.ready()
@@ -327,6 +431,7 @@ class Watch(unittest.TestCase):
             with self.assertRaises(OSError):
                 self.after(2)
         self.assertTrue(self.place.calls)
+        self.assertEqual(watch.remembered()["looked"], watch.time.time(), "what was seen is not lost")
 
     def status(self):
         output = StringIO()
@@ -384,6 +489,20 @@ class Watch(unittest.TestCase):
         # The mail shows it without folding its lines.
         for text in (*watch.TEXT["well"].values(), *watch.TEXT["troubles"].values(), watch.TEXT["trial"]):
             self.assertLessEqual(max(map(len, text.splitlines())), 40, text)
+
+    def test_the_steps_of_the_mail_do_not_call_a_fall_a_false_alarm(self):
+        well, troubles = watch.TEXT["well"], watch.TEXT["troubles"]
+        said = {**troubles, "waiting": well["waiting"], "trial": watch.TEXT["trial"]}
+        # The steps look for these words, and the mail shows each line apart.
+        self.assertIn("todo funciona", well["works"])
+        self.assertEqual([name for name, text in said.items() if "todo funciona" in " ".join(text.split())], [])
+        self.assertEqual({name for name, text in said.items() if "No reinicies el servidor" in text},
+                         {"missing", "long", "unsteady"})
+
+    def test_the_page_of_the_owner_has_the_steps_of_the_mail(self):
+        page = (SERVER.parents[1] / "docs/fall-notice.md").read_text().replace("**", "")
+        for step in watch.TEXT["checks"]["works"]["todo"][3:]:
+            self.assertIn(f"> {step}\n", page)
 
     # Turning it on
 

@@ -12,12 +12,13 @@ Give it to the owner on the day it is turned on. The mails say the same.
 >
 > El asunto empieza por una palabra en inglés. **UP** es que ya está bien: no hagas nada. **DOWN** es que algo va mal:
 >
-> **«DOWN | OikSys…»: no funciona.**
+> **«DOWN | OikSys…»: no funciona, o no para todos.** Antes de llamar a nadie, lee el final de este correo, debajo de «Last Ping Body»:
 >
-> 1. Abre OikSys en el móvil. Si entras, funciona, y lo que falla es el aviso. Díselo sin prisa a quien lo instaló.
-> 2. Si no entras, lee el final del correo, debajo de «Last Ping Body». Si no dice otra cosa, ve a la web donde alquilas el servidor. Si está apagado, enciéndelo. Si está encendido, reinícialo **una sola vez**. No toques nada que diga reinstalar o borrar.
-> 3. Espera diez minutos a que llegue el correo con UP.
-> 4. Si no llega, reenvía el primero a quien lo instaló.
+> 1. Si pone «No reinicies el servidor», reenvía este correo a quien lo instaló. No hagas nada más.
+> 2. Si pone «todo funciona», cierra OikSys en el móvil y ábrelo otra vez. Si se abre, lo que falla es este aviso. Díselo sin prisa a quien lo instaló.
+> 3. Si pone otra cosa, o no se abre, ve a la web donde alquilas el servidor. Si está apagado, enciéndelo. Si está encendido, reinícialo **una sola vez**. No toques nada que diga reinstalar o borrar.
+> 4. Espera diez minutos. Cuando vuelva te llegará otro correo, con UP en el asunto.
+> 5. Si no llega, reenvía este correo a quien lo instaló.
 >
 > **«DOWN | Disco de OikSys…»: queda poco sitio.** Todavía funciona. Reenvíalo hoy a quien lo instaló, y no apagues ni reinicies el servidor.
 >
@@ -43,7 +44,7 @@ sudo deploy/server/oiksys watch test
 
 The first one makes three checks there, with their texts and times, and calls them. The second one sends a mail with DOWN and, half a minute later, another with UP. **It is not finished until the owner says that both arrived,** and not in the spam. Then delete the API key there.
 
-Repeat `watch set` whenever you like, with a new key: it puts the same three right. `sudo deploy/server/oiksys status` says when the last call arrived.
+Repeat `watch set` whenever you like, with a new key: it puts the same three right. Do it too after an update that changes the steps of the mail: Healthchecks keeps the ones of the last `watch set`. `sudo deploy/server/oiksys status` says when the last call arrived.
 
 ## When each mail arrives
 
@@ -52,13 +53,14 @@ Repeat `watch set` whenever you like, with a new key: it puts the same three rig
 | The server is off, without network, or its calls stop | **8 to 10 minutes** after | A restart takes a few minutes, and a call can get lost |
 | The server is on and the database, the sign-in, the portal or its certificate fails | **5 to 8 minutes** after | What restarts by itself is back before |
 | The installer has it closed: a copy, an update, a backup | After **30 minutes** closed | It closes on purpose. The nightly copy needs up to three minutes, and an update that fails and goes back, some more |
+| It comes and goes, or the server restarts again and again | When it has not worked for **20 minutes of the last hour** | A restart, an update and a copy within the same hour take less |
 | A restore on the same server | **8 to 10 minutes** after its data is moved away | The program that calls is part of what is being restored |
 | Little disk is left, for five minutes | **5 to 8 minutes** after | An update takes room and gives it back |
 | The last good copy is more than 26 hours old, the same limit as in `status`, or has a date to come | Within two minutes | The one of tonight has two hours to arrive |
 
-It works again: within two minutes, as soon as people can sign in. If it had been off, that is after the portal has opened, not when the server starts.
+It works again: within two minutes, as soon as people can sign in. If it had been off, that is after the portal has opened, not when the server starts. If it was coming and going, or it is the second time within an hour, when it has gone well for **15 minutes**: otherwise there would be two mails each time.
 
-**Little disk** is less than 3 GB plus four times the last nightly copy: an update and that copy still fit. It counts on the fullest of the disks that the company uses.
+**Little disk** is less than 3 GB plus four times the last nightly copy: an update and that copy still fit. It counts on the fullest of the disks that the company uses. While the nightly copy is being made, only the 3 GB count: the copy has already taken its room, and gives it back. A disk that was already short stays so.
 
 They are three notices because Healthchecks writes only when one changes. In a single one, a copy that is late since the night would hide that the server fell at noon.
 
@@ -89,6 +91,7 @@ When a company moves for good, run `watch set` on the new server and delete the 
 ## What it does not see
 
 - **The way in from outside.** It looks from the server itself. If the name of the company expires or a firewall closes, the portal works there and nobody can enter.
+- **Short stops.** Less than 20 minutes in an hour, and none of five on end, sends no mail.
 - **Each application,** the mail of the invitations and the door for agents.
 - **Healthchecks itself.** If it stops, nobody writes. `status` says when a call did not arrive.
 
@@ -105,7 +108,7 @@ It was tried with version 5.0.3, from its image. The mails and the calls of 5.1 
 | In `/var/lib/oiksys-watch/` | What it has |
 |---|---|
 | `settings.json` | The three addresses, the machine that gets them and whether it is on |
-| `last.json` | For `works`, `disk` and `copy`: whether the last call that arrived said that it was well (`well`), and when (`at`). `failed`, why the last one did not arrive |
+| `last.json` | For `works`, `disk` and `copy`: whether the last call that arrived said that it was well (`well`), and when (`at`). `failed`, why the last one did not arrive. Of the company also: the last look (`looked`), what was missed in the last hour (`lost`: when, seconds, and whether the installer had it closed), the last time that something was wrong (`bad`), the last time that the owner heard that it is back (`back`), and whether it comes and goes (`unsteady`). There is a second one in `/run/oiksys-watch/`, which is the one that counts until a restart, because the disk can be full |
 
 When something has just stopped, the calls go on, and say that it does not answer since a moment ago. If the server had been silent for so long that the owner already has the mail, it says nothing until people can sign in: otherwise they would hear that it is back before it is.
 
