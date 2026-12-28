@@ -113,7 +113,7 @@ test("the page is told why there is nothing, one case for each row of the contra
   const page = await world.ask("/tareas/");
   assert.deepEqual([page.status, page.headers.get("location")], [302, "/_shell/sin-acceso/plane-tasks/"]);
   world.granted = ["cl_a"];
-  assert.match(await (await world.ask("/tareas/")).text(), /<meta name="referrer" content="same-origin">/, "without it Plane refuses the sign-in of whoever opens a task in a new tab of Safari");
+  assert.match((await world.ask("/tareas/")).body, /<meta name="referrer" content="same-origin">/, "without it Plane refuses the sign-in of whoever opens a task in a new tab of Safari");
 });
 
 test("of a large project only the open tasks are read, one page after another, and six projects at a time", async (t) => {
