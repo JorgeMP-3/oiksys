@@ -106,11 +106,14 @@ export async function approve(page, address, { areas = {}, email } = {}) {
   const read = async () => steps.push("  reads: " + (await tab.locator("body").innerText()).replace(/\s+/g, " ").trim().slice(0, 420));
   try {
     await tab.goto(address);
-    const allow = tab.locator('button[value="allow"]'), field = tab.locator('input[autocomplete="username"]:visible, input[name="uidField"]:visible').first();
-    await allow.or(field).first().waitFor();
-    if (await field.isVisible()) {
+    const allow = tab.locator('button[value="allow"]'), enter = tab.locator("[data-ok-login]:visible").first();
+    await allow.or(enter).first().waitFor();
+    if (await enter.isVisible()) {
+      // Nobody has signed in here: the front page of the portal, its «Entrar», the usual sign-in and back to the program.
       assert.ok(email, "The person had to sign in");
       await read();
+      await enter.click();
+      await tab.waitForURL(url => url.origin === login);
       await signIn(tab, email, url => url.origin === door);
     }
     await allow.waitFor();
