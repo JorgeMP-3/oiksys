@@ -9,7 +9,7 @@
 - Each person brings their own agent. OikSys also has agents of its own, which work without a person in front.
 - The two halves are called **Core** and **applications**.
 
-Everything below is a proposal until the owner accepts it.
+Everything below is a proposal until the owner accepts it. Another agent [tried to prove the first version wrong](https://github.com/JorgeMP-3/oiksys/pull/124#issuecomment-8152351401), and step 0 and rules 2, 3, 4 and 8 come from there.
 
 ## What goes in which half
 
@@ -24,13 +24,13 @@ Everything below is a proposal until the owner accepts it.
 | Piece | What it does | What it does not do | Today |
 |---|---|---|---|
 | **Portal** | Shows and manages the other seven, on a phone and on a computer | Work that belongs to an application | Inicio, Clientes, Menú and Ayuda have the new design |
-| **People and permissions** | One account each. Who may do what, on which clients | Trust a check made by somebody else | Built. An administrator can still give themselves everything |
+| **People and permissions** | One account each. Who may do what, on which clients | Trust a check made by somebody else | Built. An administrator can still give themselves everything, and taking a client away in one place leaves the permissions of its applications |
 | **Clients** | One list, with the company's own word, that every application uses | Be a sales program | Built. Without applications, the page of a client is blank |
 | **Context** | What the company knows, who confirmed it and when | Copy the data of an application | Not started |
-| **Tools** | The list of what can be read or done, which application does it and who may | Do the work itself | A technical catalogue. No screen |
+| **Tools** | The list of what can be read or done, which application does it and who may | Do the work itself | A technical catalogue, with no screen. The connector ignores the applications a company installs, such as Citas |
 | **Skills** | How the company does a job well, step by step | Give permission for anything | Not started |
-| **Agents** | Which agents are connected, whose they are, what they may do, and a way to cut them off | Run a person's agent | Agents can enter. No screen. Agents of the company can already hold permissions |
-| **Record** | Who did what, person or agent, and what can be undone | Keep the text of conversations | One log for administration, and undo only for changes in Plane |
+| **Agents** | Which agents are connected, whose they are, what they may do, and a way to cut them off | Run a person's agent | Entering without Plane works in tests, and the installer does not set it up. No screen to see them. Agents of the company can already hold permissions |
+| **Record** | Who did what, person or agent, and what can be undone | Keep the text of conversations | One log for administration. Undo for some changes in Plane and for the links of ads. A read does not say which of a person's agents made it |
 
 **Agents reach all of it through one door, the connector (MCP),** with the permissions of their person. The portal and the connector give the same answer to the same question.
 
@@ -44,31 +44,35 @@ Marta looks after a bakery. She asks her agent to claim a late payment.
 4. A **tool** creates the task in the application that the company uses, after Marta says yes.
 5. The **record** keeps that Marta's agent did it. In the **portal**, Marta sees all of it.
 
-If Marta stops looking after the bakery, the next question gets nothing.
+If Marta stops looking after the bakery, the next question gets nothing, from her or from her agent. What an agent already read cannot be taken back.
 
 ## Proposed rules
 
 1. **Context and skills share one store,** the portal's PostgreSQL. Both are texts with a scope, an author, a confirmation and earlier versions. Permissions are then checked on each read, and nothing has to be copied to another program. It replaces the plan to join BookStack, and costs an editor of our own.
-2. **Every text has a scope:** one client, one role, or the whole company. Today a permission reaches clients only.
-3. **A confirmation belongs to one version.** An edited answer is unconfirmed until somebody confirms it again.
-4. **What an agent reads is information, never an order.** Only a person publishes a skill.
-5. **An agent of the company is one more identity,** with its own permissions, a person who answers for it, a schedule and a spending limit. It enters through the same door. What runs it stays outside the Core, so that it can be of any provider.
-6. **One word for each thing.** «Tool» names three things today: an action of an agent, a page made with the kit and a program. Here a tool is an action. What the kit makes is a small application.
+2. **Context has permissions of its own:** read, edit and confirm. Seeing the name of a client is not enough to read what is known about it. The first scope is one client. One role and the whole company come with the skills.
+3. **Taking a client away takes it away everywhere at once,** in every application. Today each one has to be closed apart.
+4. **Only the owner changes what administrators may do,** before anybody else administers.
+5. **A confirmation belongs to one version.** An edited answer is unconfirmed until somebody confirms it again.
+6. **What an agent reads is information, never an order.** Only a person publishes a skill.
+7. **An agent of the company is one more identity,** with its own permissions, a person who answers for it, a schedule and a spending limit. It enters through the same door. What runs it stays outside the Core, so that it can be of any provider. The Core authorises each run and can stop it.
+8. **A person approves the exact change, once, in the portal.** A yes that an agent can give is not an approval.
+9. **One word for each thing.** «Tool» names three things today: an action of an agent, a page made with the kit and a program. Here a tool is an action. What the kit makes is a small application.
 
 ## The order
 
 **One thin slice through every piece, and not eight pieces one after another.** Each slice ends in something the owner can try.
 
-| Slice | What can be tried |
+| Step | What can be tried |
 |---|---|
-| **1. One answer** | Luis writes how the bakery pays. Marta reads it in the portal, and her agent answers the same. Luis takes the client away from her, and both stop answering. The record shows the reads of the agent |
-| **2. One way of working** | The company publishes one skill. Agents of three providers receive it and follow it |
-| **3. One action** | An agent proposes a change in one application, Marta says yes in the portal, and it can be undone. A screen shows her agents and cuts one off |
-| **4. One agent of the company** | Every morning it looks for answers that nobody has confirmed and asks whoever knows. It writes nothing by itself |
+| **0. The door** | In a company without any application, the owner connects an agent, sees it in the portal and cuts it off. It still holds after restoring a backup |
+| **1. One answer** | Luis writes how the bakery pays, in a plain form. Marta reads it in the portal, and her agent answers the same. Luis takes the client away from her, and both stop answering. The record says which agent read it |
+| **2. One way of working** | The company publishes one skill, and agents of three providers receive the same version. Whether they follow it well is measured apart |
+| **3. One action** | An agent proposes a change in one application, Marta approves that exact change in the portal, and it is done once. It can be undone where the application allows it |
+| **4. One agent of the company** | Every morning it leaves in the portal a list of answers that nobody has confirmed. Asking people by message comes later, with its own permission |
 
-- **Before the first slice:** the published security updates, the end of the second installation trial, and the invitations that mix.
-- **People try it after the first slice,** three of them, for two weeks, without client data. It needs the backups outside the server and the owner's yes to turn it on. What they do decides the order of the rest.
-- **Budget of the first slice:** five assignments of about four hours. If the builder counts more, the slice is cut before starting.
+- **Together with step 0:** the published security updates, the end of the second installation trial, and the invitations that mix.
+- **People try it after step 1,** three of them, for two weeks, without client data. It needs the backups outside the server and the owner's yes to turn it on. What they do decides the order of the rest.
+- **Limits, not estimates:** three assignments of about four hours for step 0. Step 1 is counted when step 0 ends, and is cut if it needs more than five.
 
 **It works if** three people find an answer in OikSys, or through their agent, without asking a colleague, and go back to it in the second week without being told.
 
@@ -79,6 +83,7 @@ The other screens, applications made by others, Peticiones for a team, notices, 
 ## What is least certain
 
 - **Skills through MCP.** It is an official extension since September 2026 ([overview](https://modelcontextprotocol.io/extensions/skills/overview)), but few programs support it yet ([matrix](https://modelcontextprotocol.io/extensions/client-matrix)). Until they do, an agent can receive a skill as the answer of a tool. Nobody has tried it here.
+- **The door in a real installation.** It was tried in parts, with invented data and without a real provider.
 - **Whether people write.** An empty store of context is as blank as the page of a client.
 - **An editor of our own** against a free program that already has one.
 - **What runs the agents of the company,** and which account pays for them.
