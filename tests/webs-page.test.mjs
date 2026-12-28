@@ -35,6 +35,7 @@ for (const { name, launch, context } of browsers().filter(({ name }) => ["chromi
     });
 
     open("webs that took long and wait for a decision are told over the list, move nothing, and «Ver» puts them first", "management", async ({ page, origin }) => {
+      await page.removeLocatorHandler(page.locator(".is-late button")); // Here nobody asks to see them.
       const wait = Promise.withResolvers(), added = ["tarda-uno", "tarda-dos"];
       await answer(page, "/api/webs", (body) => ({ ...body, webs: [...body.webs, ...added.map((slug) => ({ ...body.webs[0], id: slug, slug, name: `Página ${slug}` }))] }));
       for (const slug of added) await page.route(`**/api/webs/${slug}`, async (route) => { await wait.promise; const own = await route.fetch({ url: origin + "/api/webs/escapada-salina" }); return route.fulfill({ response: own }); });
