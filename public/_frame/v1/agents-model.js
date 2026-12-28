@@ -11,9 +11,12 @@ const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const ADDRESS = /^https:\/\/[a-z0-9.-]+(?::\d+)?\/[\w./~-]*$/i;
 const moment = (value) => value === null || (Number.isSafeInteger(value) && value >= 0);
 
-// Any program can say any name. What cannot be seen in it, or turns the text around it, goes; and a name of nothing else is
-// still an agent that can be disconnected.
-const named = (program) => program.replace(/\s+/g, " ").replace(/\p{C}/gu, "").trim() || t.unnamed;
+// Any program can say any name. What cannot be seen in it, or turns the text around it, goes, and so does what is too long to
+// read; and a name of nothing else is still an agent that can be disconnected.
+const named = (program) => {
+  const letters = [...program.replace(/\s+/g, " ").replace(/\p{C}/gu, "").trim()];
+  return letters.length > 80 ? letters.slice(0, 79).join("") + "…" : letters.join("") || t.unnamed;
+};
 
 /** An agent of the answer, or null when it is not as the contract says. */
 export function agentOf(value) {

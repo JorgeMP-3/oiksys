@@ -22,9 +22,10 @@ export function mountAgents({ host, session, askAdministrators }) {
   show(true);
   const say = (text, look = "", focus = false) => { said.className = `ok-alert ${look}`.trim(); said.textContent = text; said.hidden = !text; if (text && focus) said.focus(); };
 
-  // `known`: the ones connected the last time the server said. `doubt`: the one whose end is not known yet. `held`: the
-  // person is being asked, or an end is on its way, and nothing is drawn under their hand.
-  let run = 0, known = null, doubt = null, held = false, chosen = Object.keys(LINES)[0];
+  // `known`: the ones connected the last time the server said, and `shown`, that answer. `doubt`: the one whose end is not
+  // known yet. `question`: closes the one that is open; while there is one, or an end is on its way, nothing that nobody
+  // asked for is drawn under the person's hand. `another`: the fold of connecting one more.
+  let run = 0, known = null, shown = "", doubt = null, question = null, another = null, chosen = Object.keys(LINES)[0];
 
   async function send(url, options = {}) {
     try {
@@ -39,7 +40,7 @@ export function mountAgents({ host, session, askAdministrators }) {
     if (!quiet) { list.setAttribute("aria-busy", "true"); body.replaceChildren(loadingRows(t.loading)); }
     const view = agentsView(await send(AGENTS));
     // A read that nobody asked for draws nothing over a question that was opened meanwhile.
-    if (mine !== run || (quiet && !asked && held)) return;
+    if (mine !== run || (quiet && !asked && question)) return;
     list.removeAttribute("aria-busy");
     show(view.kind !== "hidden");
     if (view.kind === "hidden") return body.replaceChildren();
@@ -50,7 +51,10 @@ export function mountAgents({ host, session, askAdministrators }) {
     }
     const fresh = known && view.connected.filter((one) => !known.has(one.id));
     known = new Set(view.connected.map((one) => one.id));
-    draw(view);
+    // The same answer leaves the page as the person has it, with what they had open.
+    const same = quiet && shown === JSON.stringify(view);
+    shown = JSON.stringify(view);
+    if (!same) draw(view, another?.open === true && !fresh?.length);
     if (doubt) {
       // Only a list that has arrived says how it ended.
       const { id, program } = doubt;
@@ -68,24 +72,22 @@ export function mountAgents({ host, session, askAdministrators }) {
     // The server has said it: whatever the next read says, or if it does not arrive, this one has ended.
     doubt = null;
     await load();
-    if (known) say(t.done(agent.program), "is-good", true);
+    if (!host.hidden) say(t.done(agent.program), "is-good", true);
   }
 
   function agentRow(agent, may) {
     const since = when(agent.since);
     const first = el("p", {}, button(t.end, () => choose(true), "", { "aria-label": t.endOf(agent.program, since) }));
-    const yes = button(t.confirm, () => { if (yes.disabled) return; yes.disabled = no.disabled = true; say(""); end(agent); }, " is-primary"), no = button(t.cancel, () => choose(false), " is-quiet");
+    const yes = button(t.confirm, () => { if (yes.disabled) return; yes.disabled = no.disabled = true; yes.textContent = t.ending; say(""); end(agent); }, " is-primary"), no = button(t.cancel, () => choose(false), " is-quiet");
     const asking = el("div", { class: "ok-form", role: "group", "aria-label": t.endOf(agent.program, since), hidden: true }, el("p", { text: t.ask(agent.program) }), el("p", {}, yes, " ", no));
     // One question at a time: another one that was open closes.
     const choose = (open) => {
-      if (open) for (const other of body.querySelectorAll("[data-ok-agent-asking]")) other.dispatchEvent(new Event("ok-close"));
-      held = open;
-      asking.toggleAttribute("data-ok-agent-asking", open);
+      if (open) question?.();
+      question = open ? () => choose(false) : null;
       asking.hidden = !open;
       first.hidden = open;
       (open ? no : first.children[0]).focus();
     };
-    asking.addEventListener("ok-close", () => { asking.hidden = true; first.hidden = false; asking.toggleAttribute("data-ok-agent-asking", false); });
     return el("li", { class: "ok-item" }, el("div", { class: "ok-block" },
       el("div", { class: "ok-item-title" }, agent.program, !agent.verified && " ", !agent.verified && el("span", { class: "ok-badge is-warn", text: t.unverified })),
       el("dl", { class: "ok-facts" }, ...fact(t.may, mayDo(agent, may)), ...fact(t.since, since),
@@ -93,7 +95,8 @@ export function mountAgents({ host, session, askAdministrators }) {
       first, asking));
   }
 
-  function connectPart({ address, may, connected }) {
+  function connectPart({ address, may, connected }, open) {
+    another = null;
     const title = connected.length ? t.another : t.connect;
     if (!may) {
       const denied = el("p", { text: t.denied });
@@ -105,31 +108,31 @@ export function mountAgents({ host, session, askAdministrators }) {
     const choose = (id) => {
       chosen = id;
       for (const [other, node] of choices) node.setAttribute("aria-pressed", String(other === id));
-      const [label, line] = LINES[id], [paste, ...rest] = t.steps(label), code = el("code", { text: line(name, address) });
+      const [label, line] = LINES[id], code = el("code", { text: line(name, address) });
       const copy = button(T.connect.copy, async () => {
         try { await navigator.clipboard.writeText(code.textContent); copy.textContent = T.connect.copied; } catch { copy.textContent = T.connect.copyFailed; getSelection()?.selectAllChildren(code); }
         setTimeout(() => { copy.textContent = T.connect.copy; }, 2000);
       });
-      steps.replaceChildren(el("li", {}, paste, el("div", { class: "ok-copy" }, code, copy)), ...rest.map((text) => el("li", { text })));
+      steps.replaceChildren(el("li", {}, t.paste(label), el("div", { class: "ok-copy" }, code, copy)), ...t.steps.map((text) => el("li", { text })));
     };
     choose(chosen);
-    const parts = [el("div", { class: "ok-field" }, el("span", { class: "ok-field-label", text: t.which }), el("div", { class: "ok-seg", role: "group", "aria-label": t.which }, ...choices.map(([, node]) => node))),
+    const parts = [el("div", { class: "ok-form-row" }, el("div", { class: "ok-field" }, el("span", { class: "ok-field-label", text: t.which }), el("div", { class: "ok-seg", role: "group", "aria-label": t.which }, ...choices.map(([, node]) => node)))),
       steps, el("p", {}, button(t.check, () => load({ quiet: true, asked: true })))];
-    return connected.length ? el("details", { class: "ok-card ok-more" }, el("summary", { text: title }), el("div", { class: "ok-block" }, ...parts))
-      : el("div", { class: "ok-card ok-block" }, el("h3", { class: "ok-label", text: title }), ...parts);
+    if (connected.length) return another = el("details", { class: "ok-card ok-more", open }, el("summary", { text: title }), el("div", { class: "ok-block" }, ...parts));
+    return el("div", { class: "ok-card ok-block" }, el("h3", { class: "ok-label", text: title }), ...parts);
   }
 
-  function draw(view) {
-    held = false;
+  function draw(view, open) {
+    question = null;
     const rows = view.connected.map((agent) => agentRow(agent, view.may));
     const connected = rows.length > 0 && el("div", { class: "ok-card ok-block" }, el("h3", { class: "ok-label", text: t.list }), el("ul", { class: "ok-list is-plain" }, ...rows), fold(rows, FIRST, T.frame.rest),
       view.connected.some((agent) => !agent.verified) && el("p", { class: "ok-hint", text: t.unverifiedNote }));
     const ended = view.ended.length > 0 && el("details", { class: "ok-more" }, el("summary", { text: t.ended(view.ended.length) }), el("ul", { class: "ok-list is-plain" }, ...view.ended.map((agent) => el("li", { class: "ok-item" },
       el("div", {}, el("b", { class: "ok-item-title", text: agent.program }), el("p", { text: [t.endedBy[agent.by] ?? t.endedOther, agent.ended !== null && when(agent.ended)].filter(Boolean).join(" · ") }))))));
-    body.replaceChildren(...[!rows.length && el("p", { text: t.none }), connected, connectPart(view), ended].filter(Boolean));
+    body.replaceChildren(...[!rows.length && el("p", { text: t.none }), connected, connectPart(view, open), ended].filter(Boolean));
   }
 
   // Whoever comes back from saying yes in another tab finds their agent here, without asking for it.
-  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && known && !held) load({ quiet: true }); });
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && known && !question) load({ quiet: true }); });
   return load();
 }

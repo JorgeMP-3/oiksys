@@ -463,7 +463,7 @@ ${local ? "" : `<div class="ok-section" data-ok-profile-plane hidden></div>
 <section class="ok-section" data-ok-personal-tokens hidden></section>`}
 ${!guides && !door ? "" : `<section class="ok-section" id="mi-agente" aria-labelledby="ok-s-agent"${guides ? "" : " data-ok-agents-only hidden"}>
 <h2 class="ok-h2" id="ok-s-agent">${esc(a.title)}</h2>
-${door ? `<div data-ok-agents="${esc(installation(site).name)}" hidden><p class="ok-meta">${esc(a.door.text)}</p><div class="ok-form" data-ok-agents-list></div></div>` : ""}
+${door ? `<div class="ok-form" data-ok-agents="${esc(installation(site).name)}" hidden><p class="ok-meta">${esc(a.door.text)}</p><div data-ok-agents-list></div></div>` : ""}
 ${!guides ? "" : `<div class="ok-form">
 <div class="ok-card ok-block">
 <h3 class="ok-label">${esc(a.connect)}</h3>

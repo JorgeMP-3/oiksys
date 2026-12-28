@@ -640,6 +640,10 @@
 /* An address to copy, with its button (the connector guides). */
 .ok .ok-copy { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ok-sp-3); margin: 0 0 var(--ok-sp-6); }
 .ok .ok-copy code { padding: var(--ok-sp-2) var(--ok-sp-3); border: 1px solid var(--ok-line); border-radius: var(--ok-r-ctl); background: var(--ok-surface-2); font: var(--ok-t-body) var(--ok-font-num); overflow-wrap: anywhere; }
+/* «Mi agente» (Mi perfil): a program gives any name, as long as it likes, and the line to paste goes inside a step. */
+.ok [data-ok-agents] { overflow-wrap: anywhere; }
+.ok [data-ok-agents] .ok-block { grid-template-columns: minmax(0, 1fr); }
+.ok [data-ok-agents] .ok-copy { margin: var(--ok-sp-2) 0 var(--ok-sp-3); }
 .ok .ok-prose pre { padding: var(--ok-sp-2) var(--ok-sp-3); overflow-x: auto; border-radius: var(--ok-r-ctl); background: var(--ok-surface-2); }
 .ok .ok-prose pre code { padding: 0; background: none; }
 
