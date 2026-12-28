@@ -14,7 +14,7 @@ from sqlmodel import Session, select
 from plane_mcp import connect, tokens
 from plane_mcp.config import get_settings
 from plane_mcp.db import _engine
-from plane_mcp.models import AgentConnection, OAuthToken, User
+from plane_mcp.models import AgentConnection, OAuthClient, OAuthToken, User
 from plane_mcp.oiksys_identity import IdentityClient
 from plane_mcp.oiksys_permissions import PermissionClient
 
@@ -72,6 +72,7 @@ def connected(person=MARTA, generation=FIRST, name='Claude Code', **more):
     with Session(_engine) as db:
         subject = 'person:' + person
         db.add(db.get(User, subject) or User(id=subject))
+        db.add(db.get(OAuthClient, 'agent') or OAuthClient(client_id='agent', kind='dcr', client_name=name, redirect_uris='[]'))
         connection = AgentConnection(user_id=subject, person_id=person, client_id='agent', client_name=name,
             levels=json.dumps(LEVELS), allow_delete=False, agents_generation=generation, verified=True, **more)
         db.add(connection)
@@ -127,6 +128,21 @@ def test_a_new_generation_refuses_the_next_call_and_the_renewal_for_good(client,
     portal.people[MARTA] = FIRST  # not even with the old one back
     assert whoami(client, pair).status_code == 401
     assert whoami(client, other).status_code == 200
+
+
+def test_a_program_that_a_restored_backup_does_not_know_is_told_to_register_again(client, portal):
+    connection, pair = connected()
+    portal.people[MARTA] = SECOND
+    known = renew(client, pair)
+    assert (known.status_code, known.json()['error']) == (400, 'invalid_grant')
+    with Session(_engine) as db:
+        db.delete(db.get(AgentConnection, UUID(connection).hex))
+        db.delete(db.get(OAuthClient, 'agent'))
+        db.commit()
+    for form in ({'grant_type': 'refresh_token', 'refresh_token': pair.refresh_token},
+                 {'grant_type': 'authorization_code', 'code': 'synthetic', 'code_verifier': 'v' * 43}):
+        unknown = client.post('/oauth/token', data={'client_id': 'agent', 'resource': tokens.resource_url(), **form})
+        assert (unknown.status_code, unknown.json()['error']) == (401, 'invalid_client')
 
 
 def test_somebody_removed_is_refused_while_they_are_out(client, portal):

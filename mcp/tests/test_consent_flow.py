@@ -14,7 +14,7 @@ from plane_mcp import connect, consent_outbox, consent_proof, consent_worker, pl
 from plane_mcp.config import get_settings
 from plane_mcp.db import _engine
 from test_connect import ALLOWED
-from plane_mcp.models import AgentConnection, ConsentDelivery, ConsentOutbox, ConnectConsent, OAuthCode, PendingAuthorization
+from plane_mcp.models import AgentConnection, ConsentDelivery, ConsentOutbox, ConnectConsent, OAuthClient, OAuthCode, PendingAuthorization
 
 
 @pytest.fixture
@@ -36,6 +36,7 @@ def flow(monkeypatch):
         db.add(PendingAuthorization(id=tokens.digest(request), request_data=json.dumps(data), expires_at=int(time.time()) + 900))
         db.add(ConnectConsent(request_id=tokens.digest(request), user_id=person, csrf_hash=tokens.digest(csrf),
                               expires_at=int(time.time()) + 900))
+        db.add(OAuthClient(client_id='agent', kind='dcr', client_name='Synthetic', redirect_uris='[]'))
         db.commit()
     async def deliver(factory, receipt_id, *_):
         with factory() as db:

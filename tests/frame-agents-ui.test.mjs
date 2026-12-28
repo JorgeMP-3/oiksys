@@ -51,7 +51,7 @@ for (const { name, launch, context } of browsers()) {
       await go();
       assert.match(await section.innerText(), /No tienes ningún agente conectado\./);
       const line = section.locator("code");
-      assert.equal(await line.innerText(), `claude mcp add --scope user --transport http gestoria-alameda ${AGENTS.address}; claude mcp login gestoria-alameda`);
+      assert.equal(await line.innerText(), `claude mcp add --scope user --transport http gestoria-alameda ${AGENTS.address}; claude mcp logout gestoria-alameda; claude mcp login gestoria-alameda`);
       await look("none");
       await button("Codex").click();
       assert.equal(await line.innerText(), `codex mcp add gestoria-alameda --url ${AGENTS.address}`);
