@@ -36,8 +36,9 @@ OVER = f'The access with which this agent was connected has ended. The person co
 
 
 def words(text):
-    plain = unicodedata.normalize('NFKD', text.casefold())
-    return re.findall(r'\w+', ''.join(letter for letter in plain if not unicodedata.combining(letter)))
+    plain = ''.join(letter for letter in unicodedata.normalize('NFKD', text.casefold()) if not unicodedata.combining(letter))
+    # «S.L.», «S. L.» and «SL» are one word, and none of its letters is a word of the name.
+    return re.findall(r'\w+', re.sub(r'(?<!\w)([^\W\d_])[./]\s?(?=[^\W\d_](?!\w))', r'\1', plain))
 
 
 def matching(name, clients):
@@ -48,11 +49,13 @@ def matching(name, clients):
     def bare(own):
         return bare(own[1:]) if len(own) > 1 and own[0] in ARTICLES else own
     said, named = words(name), [(client, words(client['name'])) for client in clients]
-    asked = Counter(bare(said))
+    asked, phrase = Counter(bare(said)), f' {" ".join(bare(said))} '
     if not asked:
         return [], []
+    # A letter or a digit alone says which one it is, and only beside its word: «Grupo Y» is not «Grupo Ramos y Faro».
+    together = any(len(word) == 1 for word in asked)
     exact = [client for client, own in named if own == said]
-    return (exact or [client for client, own in named if asked <= Counter(own)],
+    return (exact or [client for client, own in named if asked <= Counter(own) and (not together or phrase in f' {" ".join(own)} ')],
             [client for client, own in named if own and (all(any(word.startswith(one) for word in own) for one in asked)
                                                          or set(bare(own)) <= set(said))])
 

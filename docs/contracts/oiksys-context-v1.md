@@ -136,7 +136,8 @@ needs what the table above says to read, and also `mcp · leer`.
 The connector gives it one tool that only reads, `get_client_context`, with one argument, `client`: the name as the person said
 it («la panadería»), or a `cl_…`. Without it, the agent gets the clients there are. The connector looks for the name among the
 clients that the route above gives for that person, without accents, capitals or the article before it. **It gives the texts of
-a client only if its name is the one said, or if it is the only one that has every word said, whole.** A name that is only alike
+a client only if its name is the one said, or if it is the only one that has every word said, whole.** «S.L.» and «SL» are the
+same word, and a letter or a digit alone counts only beside its word: «Grupo A» is not «Grupo B S.A.». A name that is only alike
 may be another client, perhaps one that was taken away from this person: with «Café 1» nobody gets the texts of «Café 10», nor
 with «Panadería Sol» those of «Panadería».
 

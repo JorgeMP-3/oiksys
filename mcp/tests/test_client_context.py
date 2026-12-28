@@ -144,7 +144,10 @@ def test_several_clients_with_that_name_are_asked_about_and_never_chosen(ask, st
 
 
 @pytest.mark.parametrize('said, theirs', [('Panadería Sol', 'Panadería'), ('Sol', 'Solred'), ('Café 1', 'Café 10'), ('Grupo A', 'Grupo B'),
-                                          ('Hotel Los Olmos', 'Hotel Olmos'), ('Sol Sol', 'Sol')])
+                                          ('Hotel Los Olmos', 'Hotel Olmos'), ('Sol Sol', 'Sol'),
+                                          ('Grupo A', 'Grupo B S.A.'), ('Taller L', 'Taller Norte, S.L.'), ('Taller S', 'Taller S. L.'),
+                                          ('Muebles Norte, S.A.', 'Muebles Norte, S.L.'), ('Grupo Y', 'Grupo Ramos y Faro'),
+                                          ('Café 1', 'Café Central 1')])
 def test_a_client_whose_name_is_only_alike_is_not_the_one(ask, store, said, theirs):
     # The one that the person means was taken away from them, or never was theirs.
     store.clients = {BAKERY: (theirs, [text()]), CAR: ('Óptica Faro', [text()])}
@@ -166,6 +169,14 @@ def test_the_name_as_a_person_says_it():
                         'sauce': [], '¿?': [], '': []}.items():
         fits, others = matching(said, clients)
         assert (fits, [one['name'] for one in others]) == ([], alike), said
+
+
+def test_the_letters_of_the_kind_of_company_are_one_word():
+    for name, all_said in {'Muebles Norte, S.L.': ['Muebles Norte SL', 'muebles norte s. l.', 'Muebles Norte S.L', 'Muebles Norte'],
+                           'Muebles Sur SA': ['Muebles Sur, S.A.'], 'Grupo B, S.A.': ['Grupo B', 'el Grupo B', 'Grupo B SA'],
+                           'Ramos y Faro, S.L.U.': ['Ramos y Faro', 'Ramos y Faro SLU'], 'J. A. Prado': ['J.A. Prado', 'JA Prado']}.items():
+        for said in all_said:
+            assert matching(said, [{'name': name}, {'name': 'Óptica Faro'}])[0] == [{'name': name}], (said, name)
 
 
 def test_whoever_connected_before_is_told_to_connect_again_and_where(client, store):
