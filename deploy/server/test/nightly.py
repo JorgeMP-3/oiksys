@@ -439,6 +439,10 @@ class Night(unittest.TestCase):
         said = self.choose()
         self.assertIn("no ha dejado entrar", said)
         self.assertIn((self.work / "nightly/ssh-key.pub").read_text().strip(), said)
+        self.stop()
+        said = self.choose()
+        self.assertIn("No se ha podido llegar", said)
+        self.assertNotIn("ssh-ed25519", said)
         self.assertEqual((nightly.read("settings.json"), self.systemctl), (None, []))
         self.assertIn("Ninguna copia sale de este servidor", self.status())
 

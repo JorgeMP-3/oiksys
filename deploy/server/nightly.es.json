@@ -24,11 +24,11 @@
   "badHour": "Escribe la hora como 04:15.",
   "skipped": "A las {at} no hay copia la noche del cambio de hora de {zone}, porque esa hora no existe. Elige otra.",
   "fingerprint": "Comprueba primero que {host} es la máquina que crees. Ha enseñado estas huellas:\n{keys}\nBusca la suya donde la publica quien te da el sitio. Si es una de estas, repite la orden con --fingerprint y la huella. Si no, no sigas.",
-  "authorise": "Si la otra máquina no conoce todavía a este servidor, añade allí esta clave pública y repite la orden:",
+  "authorise": "Es lo normal la primera vez: todavía no lo conoce. Añade allí esta clave pública y repite la orden:",
   "pipe": "Con «restore -» la copia tiene que llegar por una tubería: age -d ... | ssh ... oiksys restore -",
   "failures": {
     "unreachable": "No se ha podido llegar a {host} ({detail}).",
-    "refused": "{host} no ha dejado entrar a este servidor. Comprueba que tiene su clave pública.",
+    "refused": "{host} no ha dejado entrar a este servidor.",
     "stranger": "{host} no ha enseñado la huella de siempre. Averigua por qué antes de volver a elegir el sitio con oiksys nightly set.",
     "rejected": "{host} no ha aceptado una orden ({detail}). Comprueba su espacio y los permisos de la carpeta.",
     "changed": "Lo que hay en {host} no es igual que lo que se envió.",

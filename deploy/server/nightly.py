@@ -60,7 +60,7 @@ class Failure(Exception):
     """Why a copy did not leave, for the owner. `final` when trying again cannot change it."""
     def __init__(self, reason, final=False, **values):
         super().__init__(TEXT["failures"][reason].format(**values))
-        self.final = final
+        self.reason, self.final = reason, final
 
 
 def arguments(commands):
@@ -394,7 +394,8 @@ def choose(host, args):
         recognise(place, args.fingerprint)
         try_place(place)
     except Failure as error:
-        sys.exit(f"{error}\n\n{TEXT['authorise']}\n\n{public}")
+        # The only one that adding the key there puts right.
+        sys.exit(f"{error}\n\n{TEXT['authorise']}\n\n{public}" if error.reason == "refused" else str(error))
     write("settings.json", place)
     arrange(host.state, host.release)
     print(TEXT["chosen"].format(at=place["at"], zone=zone, **{key: place[key] for key in ("user", "host", "folder")}))
