@@ -58,6 +58,10 @@ services:
   login:
     <<: *iam
     command: [server]
+    environment:
+      <<: *settings
+      GUNICORN_CMD_ARGS: --worker-class=lifecycle.patient.Worker
+    volumes: ["./patient.py:/lifecycle/patient.py:ro"]
     networks: [accounts, login]
     healthcheck:
       test: [CMD, ak, healthcheck]
