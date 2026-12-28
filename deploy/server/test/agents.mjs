@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { createHash, createHmac, randomBytes } from "node:crypto";
-import { existsSync, readdirSync, renameSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, renameSync } from "node:fs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { createServer } from "node:http";
 import { setTimeout as wait } from "node:timers/promises";
@@ -345,6 +345,22 @@ async function rehearse() {
       assert.equal((await client.renew()).status, 200);
       assert.equal((await client.whoami()).status, 200);
     }
+    if (options.includes("--application")) {
+      // What the door keeps of its own, and what both ends share.
+      const kept = () => ["identity/services", "identity/connections", "site/site.json", "connector/secrets/portal", "connector/secrets/portal-keys.json", "connector/secrets/encryption-key"]
+        .map(file => createHash("sha256").update(readFileSync(STATE + "/" + file)).digest("hex"));
+      const before = kept(), digest = cli("review-app", "deploy/appointments").match(/\b[0-9a-f]{64}\b/)[0];
+      cli("add-app", "deploy/appointments", "--digest", digest, "--roles", "admin", "member");
+      assert.equal(await owner.evaluate(async () => (await fetch("/citas/")).status), 403, "Installed, and closed until somebody gives the permission");
+      assert.deepEqual(await knockWith(good, bad)(), ["200", "200"], "Adding an application disconnects nobody");
+      cli("remove-app", "appointments", "--keep-data");
+      assert.equal(await owner.evaluate(async () => (await fetch("/citas/")).status), 404);
+      assert.deepEqual(kept(), before, "Taking an application away leaves the door as it was");
+      assert.deepEqual(await knockWith(good, bad)(), ["200", "200"]);
+      for (const program of programs) assert.ok((await program.ask(model)).answer.join().includes(NAMES.owner), program.kind + " goes on");
+      console.log("Citas was added and taken away, and the door is as it was");
+    }
+
     const folder = await mkdtemp("/var/lib/oiksys-test-"), archive = folder + "/before.tar.gz";
     if (options.includes("--restore")) cli("backup", archive);
 
