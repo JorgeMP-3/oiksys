@@ -62,7 +62,7 @@ clients, with each of the four combinations; (P) the same, and somebody without 
 |---|---|---|
 | The permission `leer` | Nothing | [«Sin acceso»](oiksys-shell-v1.md#sin-acceso) |
 | Any client for this person | Nothing | [Why, as in Citas](oiksys-work-v1.md#installed-applications) |
-| The account, not named | Nothing, and [`incomplete`](#seeing-step-1) with their clients | That whoever administers has to say which one it is, and the way to the page of the key |
+| The account, not named | One row, «Tus tareas de Plane aún no están conectadas» | That whoever administers has to say which one it is, and the way to the page of the key |
 | The account, because it [ended](oiksys-way-out-v1.md#6-how-a-key-ends): a cut, a recovered phone, a restored copy | One row, «Vuelve a conectar con Plane» | The same as the one before |
 | The key | One row, «Conecta tu cuenta de Plane» | The way to the page of the key |
 | The key, because Plane no longer accepts it | One row, «Vuelve a conectar con Plane» | The same, and that it may have expired |
@@ -102,7 +102,7 @@ If any of the three cannot be read: 503, and nothing is asked of Plane. *Proved:
 - Inicio gets 200 tasks at most, the first ones by day. With more, the row that says that tasks are missing says how many there are, and the page has them all.
 - The page «Tareas» reads again by itself every minute and when somebody comes back to it. **When that reading fails, what it shows stays, with a line that says so. When it is refused, nothing stays:** it empties and opens again, and the portal says why. Refused is any 4xx except 429.
 - What was read stays 30 seconds in memory, for that person, and is only used with a permission and a key that have just been asked about. A change made from OikSys
-  forgets that project for everybody, so a task handed over leaves one list and enters the other at once. What is changed in Plane can take those 30 seconds.
+  forgets that project for everybody from the moment it is sent, and nothing that began to be read before is kept. So a task handed over leaves one list and enters the other at once. What is changed in Plane can take those 30 seconds.
 
 ```json
 { "schema_version": "oiksys-work.v1",
@@ -127,7 +127,7 @@ list of the clients that it is about, so that only their pages say it:
 | Plane closes one of the projects, or several | Their clients | None: this person cannot solve it, and the page «Tareas» says who can |
 | Plane closes all of them | All their clients | «Plane no te deja ver ninguno de tus proyectos» |
 | The key was never put, or no longer works | All their clients | «Conecta tu cuenta de Plane», «Vuelve a conectar con Plane» |
-| Nobody has said which account is theirs | All their clients | None: the page «Tareas» says who can |
+| Nobody has said which account is theirs | All their clients | «Tus tareas de Plane aún no están conectadas». The page «Tareas» says who can |
 | There are more than 200 tasks | All their clients | The one that says how many there are |
 
 It does not come when the key only has to be renewed, nor to whoever has no clients. Without it, the answer is whole.
@@ -141,17 +141,17 @@ large invented project, measured once: how long it takes, and whether 1,000 for 
 ### Finishing (step 2)
 
 `POST /api/tareas/v1/inicio`, `{"id", "revision", "done": true}`: [the address and the body of any application that lets a row be finished in Inicio](oiksys-work-v1.md#finishing-a-row-of-an-application), which also says what the page answers to each case.
-Each task of a client where this person has `terminar` carries `completion`, «Terminar» and «Terminada». The rows that are not a task never do. After the three things above:
+Each task of a client where this person has `terminar` carries `completion`: «Terminar», «Terminada» and «Queda terminada en Plane para todo el equipo, con tu nombre.» The rows that are not a task never do. After the three things above:
 
 | Order | What it checks | Otherwise |
 |---|---|---|
 | 1 | Plane, now: the task is of this project, open, and has this account among its `assignees` | 404, or 409 `changed` if it is already finished |
 | 2 | Its `updated_at` is the `revision` that the person saw | 409 `changed`, with the row as it is now |
-| 3 | The project has **one** state in the group `completed` | 409 `only_inside`: it is finished in Plane |
+| 3 | The project, whose states are read before the task, has **one** in the group `completed` | 409 `only_inside`: it is finished in Plane |
 | 4 | The portal, last of all: `clientes` with `terminar` and `con=proyectos` has this project | 403 `forbidden`. The way out asks the same again |
-| 5 | Less than 5 seconds have passed. Then `PATCH {"state"}`, once, waiting 4 seconds | 503 `unavailable`: it was not sent |
+| 5 | Less than 5 seconds have passed since the request arrived. Then `PATCH {"state"}`, once, waiting 4 seconds | 503 `unavailable`: it was not sent |
 | 6 | Plane has not refused it. With a 4xx nothing was saved | 403 `forbidden`, if Plane says that one; 503 `unavailable`, with any other |
-| 7 | Whatever else Plane has answered, or nothing, it reads the task again, waiting 2 seconds: it is in that state | 502 `result_unknown` |
+| 7 | Whatever else Plane or the way out have answered, or nothing, it reads the task again, waiting 2 seconds: it is in that state | 502 `result_unknown` |
 
 ### Handing over (step 3)
 
@@ -172,7 +172,8 @@ Each task of a client where this person has `terminar` carries `completion`, «T
 
 *Proved, for 2 and 3:* (T) each row; the permission withdrawn after the task was read; Plane that saves and does not answer; Plane that saves something else; two changes at the same time. (P) the name of each person in the history of Plane.
 
-**One gap stays.** Plane has no way of saying «only if nobody has changed it». Between the last reading and the change there are some milliseconds in which somebody else could change that task, and the last one wins.
+**One gap stays.** Plane has no way of saying «only if nobody has changed it», so the `revision` cannot be compared in the same write. Between the last reading of the task and the change there are normally some milliseconds, **and up to 9 seconds if everything is slow.**
+A task that somebody hands over, cancels or rewrites in that moment is finished all the same, with the name of whoever pressed. It is put right in Plane, by opening it again, and its history says who finished it. The states of the project are read before the task, and not after, to make it shorter.
 
 ## 4. Taking a client away
 

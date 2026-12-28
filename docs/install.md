@@ -210,6 +210,10 @@ The keys are in `/var/lib/oiksys-keys`, outside the installation, and **no copy 
 its copy of a key and not the key: when somebody leaves, the page of the connection says which ones may still work in Plane, and they
 are deleted there.
 
+An installation that already has Tareas gets the one of a new release in this order: **first the portal,** with [`update`](#update-and-return), and then
+`update-app plane-tasks deploy/plane-tasks`, as [below](#update-an-application). The other way round, a portal of before does not understand all that the new one answers: Inicio says
+«No se ha podido leer Tareas» to whoever something is missing for, until the portal is updated. The page of Tareas works meanwhile, and nothing is lost.
+
 ### Recover from a full disk
 
 1. Check both space and inodes with `df -h /var/lib/oiksys` and `df -i /var/lib/oiksys`. If an application is
