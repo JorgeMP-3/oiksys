@@ -21,7 +21,6 @@
 (visitor) {
 	{$TLS}
 	header {
-		Referrer-Policy no-referrer
 		X-Content-Type-Options nosniff
 		{$HSTS:Strict-Transport-Security max-age=31536000}
 		-Server
@@ -39,6 +38,8 @@
 
 (public) {
 	import visitor
+	# The connector sends its own. With this one its consent form would arrive without an origin.
+	header >Referrer-Policy no-referrer
 	# Only the connector reads it: an agent carries its token there.
 	request_header -Authorization
 }

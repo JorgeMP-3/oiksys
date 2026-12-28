@@ -425,7 +425,7 @@ def serve(timeout, mailbox):
             compose("up", "-d", "--no-deps", "connector")
         except subprocess.CalledProcessError:
             print("Could not start the door for agents", file=sys.stderr)
-    elif agents.supported(RELEASE):
+    elif agents.supported(RELEASE) and (STATE / "connector").exists():
         compose("rm", "-sf", "connector", connector=True)
 
 

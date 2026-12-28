@@ -158,7 +158,8 @@ const kinds = {
     login: ["mcp", "login", NAME],
     logout: ["mcp", "logout", NAME],
     turn: model => ({ args: ["-p", "¿Quién soy en la empresa?", "--allowedTools", "mcp__" + NAME + "__whoami"],
-      env: { ANTHROPIC_BASE_URL: "http://127.0.0.1:" + model.port, ANTHROPIC_API_KEY: "invented", ENABLE_TOOL_SEARCH: "false" } }),
+      env: { ANTHROPIC_BASE_URL: "http://127.0.0.1:" + model.port, ANTHROPIC_API_KEY: "invented", ENABLE_TOOL_SEARCH: "false",
+        MCP_CONNECTION_NONBLOCKING: "0" } }), // The tools of the company, there since the first turn.
   },
   codex: {
     env: home => ({ ...basic(home), CODEX_HOME: home }),
@@ -176,8 +177,10 @@ export class Program {
   static async create(kind, path) {
     return Object.assign(new Program(), { kind, path, home: await mkdtemp("/var/tmp/agent-" + kind + "-"), ...kinds[kind] });
   }
-  start(args, extra = {}) {
-    const child = spawn(this.path, args, { cwd: this.home, env: { ...this.env(this.home), BROWSER: "/bin/true", ...extra }, stdio: ["pipe", "pipe", "pipe"] });
+  // Claude Code only signs in from a terminal. A wide one, so that the address comes in one line.
+  start(args, extra = {}, terminal = false) {
+    const command = terminal ? ["script", ["-qfec", "stty cols 4000; exec " + [this.path, ...args].join(" "), "/dev/null"]] : [this.path, args];
+    const child = spawn(...command, { cwd: this.home, env: { ...this.env(this.home), BROWSER: "/bin/true", ...extra }, stdio: ["pipe", "pipe", "pipe"] });
     const run = { child, output: "" };
     for (const stream of [child.stdout, child.stderr]) stream.on("data", chunk => { run.output += chunk; });
     run.end = new Promise(done => child.on("close", status => done({ status, output: clean(run.output) })));
@@ -190,7 +193,7 @@ export class Program {
     let run = this.start(this.add);
     const address = () => clean(run.output).match(/https:\/\/\S+\/oauth\/authorize\?\S+/)?.[0];
     // Codex signs in by itself when it adds a server that asks for it. Claude Code waits to be told.
-    if (this.kind === "claude") { run.child.stdin.end(); await run.end; run = this.start(this.login); }
+    if (this.kind === "claude") { run.child.stdin.end(); await run.end; run = this.start(this.login, {}, true); }
     for (let i = 0; i < 100 && !address() && run.child.exitCode === null; i++) await wait(200);
     if (!address()) { const { output } = await run.end; throw Error(this.kind + " gave no address: " + output.slice(0, 600)); }
     const consent = await approve(page, address(), areas);
