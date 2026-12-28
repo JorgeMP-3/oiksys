@@ -1,0 +1,155 @@
+"""The way out of an application (docs/contracts/oiksys-way-out-v1.md): its container, its folders and what whoever operates reads.
+
+The keys of the people are outside the folder of the installation, which is all that a copy takes.
+"""
+from contextlib import closing
+import datetime
+import json
+import os
+from pathlib import Path
+import shutil
+import sqlite3
+import subprocess
+from durable import flush_directory, store
+
+KEYS = Path("/var/lib/oiksys-keys")
+# Under the installation, and in its copies: who is who, what is left to delete outside and the record. Without a single key.
+KEEP = "way-out"
+PROGRAM = "deploy/server/way-out/index.mjs"
+# The user of its container (application.yaml).
+USER = 1000
+LEFT, LEFT_FOLDER = "keys-left.txt", "-keys"
+TEXT = json.loads(Path(__file__).with_name("way-out.es.json").read_text())
+
+
+def service(name):
+    return "way-out-" + name
+
+
+def names(policies):
+    """The installed applications that go out: the ones with an accepted address."""
+    return sorted(name for name, policy in policies.items() if "outside" in policy)
+
+
+def supported(release):
+    return (release / PROGRAM).is_file()
+
+
+def describe(manifest, address=None):
+    """What whoever installs reads before accepting it."""
+    out = manifest["servidor"]["salida"]
+    print(TEXT["goes"].format(program=out["programa"], address=address or TEXT["noAddress"]))
+    for route in out["rutas"]:
+        needs = route["accion"] if "accion" in route else ", ".join(f"{field}: {action}" for field, action in route["campos"].items())
+        print(f"  {route['metodo']} {route['ruta']} ({needs})")
+    print(TEXT["key"].format(program=out["programa"]))
+
+
+def accept(manifest, address, lab, release):
+    """Refuses what cannot be accepted. The reader of the manifest checks the shape of the address (devkit/modules/application.mjs)."""
+    declares = "salida" in manifest.get("servidor", {})
+    if declares and not address:
+        raise ValueError(TEXT["needsAddress"])
+    if address and not declares:
+        raise ValueError(TEXT["noWayOut"])
+    if address and not address.startswith("https://") and not (lab and address.startswith("http://")):
+        raise ValueError(TEXT["onlyHttps"])
+    if address and not supported(release):
+        raise ValueError(TEXT["updateFirst"])
+
+
+def private(folder):
+    folder.mkdir(mode=0o700, exist_ok=True)
+    folder.chmod(0o700)
+    os.chown(folder, USER, USER)
+
+
+def folders(state, name):
+    """Root goes in alone, and each way out only sees its own."""
+    KEYS.mkdir(mode=0o700, exist_ok=True)
+    KEYS.chmod(0o700)
+    (state / KEEP).mkdir(mode=0o700, exist_ok=True)
+    keys, keep = KEYS / name, state / KEEP / name
+    private(keys)
+    private(keep)
+    return keys, keep
+
+
+def configure(state, name, address, network, keys):
+    """The service of one way out. It is on the network of its application and on one of its own, the only one with exit."""
+    own, keep = folders(state, name)
+    return {
+        "extends": {"file": "application.yaml", "service": "way-out"},
+        "environment": {"OIKSYS_APPLICATION": name, "OIKSYS_ORIGIN": "https://${PORTAL}", "OIKSYS_OUTSIDE": address},
+        "networks": {network: {"aliases": ["way-out"]}, "out-" + name: {}},
+        "volumes": [f"{state}/site/modules/{name}/oiksys-modulo.json:/run/application.json:ro",
+                    f"{state}/applications/{name}/credential:/run/secrets/service:ro",
+                    f"{keys}/public.jwk:/run/identity.jwk:ro", f"{own}:/keys", f"{keep}:/keep"],
+    }
+
+
+def read(state, name, query):
+    file = state / KEEP / name / "accounts.db"
+    if not file.is_file():
+        return []
+    with closing(sqlite3.connect(file)) as db:
+        return db.execute(query).fetchall()
+
+
+def day(at):
+    return datetime.datetime.fromtimestamp(at / 1000).strftime("%d/%m/%Y %H:%M")
+
+
+def write_left(state, name, folder):
+    """Who had a key, before it is erased: erasing it here does not end it outside. Gives the lines, which are also in `folder`."""
+    rows = read(state, name, "SELECT email, since FROM people WHERE state IN ('connected', 'refused') UNION SELECT email, at FROM outside ORDER BY 1, 2")
+    if not rows:
+        return []
+    lines = [TEXT["left"].format(name=name), *(f"  {email} · {day(at)}" for email, at in rows)]
+    folder.mkdir(parents=True, exist_ok=True)
+    store(folder / LEFT, ("\n".join(lines) + "\n").encode())
+    flush_directory(folder)
+    return lines
+
+
+def erase(state, name):
+    for folder in (KEYS / name, state / KEEP / name):
+        if folder.exists():
+            shutil.rmtree(folder)
+            flush_directory(folder.parent)
+
+
+def empty():
+    """An installation that begins, new or from a copy, has no keys. They would be of another one."""
+    if KEYS.exists():
+        for folder in KEYS.iterdir():
+            shutil.rmtree(folder) if folder.is_dir() and not folder.is_symlink() else folder.unlink()
+        flush_directory(KEYS)
+
+
+def warn_restored(state):
+    """A copy only knows of the keys that there were when it was made."""
+    for folder in sorted((state / KEEP).glob("*")):
+        rounds = read(state, folder.name, "SELECT at FROM rounds")
+        print(TEXT["restored"].format(name=folder.name, at=day(rounds[0][0]) if rounds else TEXT["neverLooked"]))
+
+
+def warn_door(state, policies):
+    """Opening the door for agents ends every connection of before, and these ones too: whoever opens it knows it first."""
+    for name in names(policies):
+        manifest = json.loads((state / "site/modules" / name / "oiksys-modulo.json").read_text())
+        print(TEXT["door"].format(name=manifest["titulo"], program=manifest["servidor"]["salida"]["programa"]))
+
+
+def show_left(state):
+    """What an application taken out left valid outside, until whoever operates deletes its list. The data that the application wrote
+    are next to it: only the folder that write_left() makes is read."""
+    for file in sorted((state / "retired").glob("*" + LEFT_FOLDER + "/" + LEFT)):
+        print(file.read_text().rstrip())
+        print(TEXT["forget"].format(file=file))
+
+
+def status(name):
+    container = "oiksys-" + service(name) + "-1"
+    result = subprocess.run(["docker", "inspect", "-f", "{{.State.Status}}", container], capture_output=True, text=True)
+    print(TEXT["status"].format(phase=result.stdout.strip() if not result.returncode else TEXT["missing"]))

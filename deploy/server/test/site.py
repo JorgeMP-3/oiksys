@@ -16,6 +16,8 @@ import tempfile
 import time
 from types import SimpleNamespace
 import unittest
+from contextlib import closing
+import sqlite3
 from unittest.mock import MagicMock, mock_open, patch
 
 
@@ -33,6 +35,8 @@ class Installation(unittest.TestCase):
         self.setup = self.ops["setup"]
         self.setup.__globals__.update(STATE=self.state, SITE=self.site, SETTINGS=self.state / "settings.json",
                                       RELEASE=self.state / "release", LOCK=Path(work.name) / "lock")
+        self.way_out = self.ops["way_out"]
+        self.way_out.KEYS = Path(work.name) / "keys"
         self.args = SimpleNamespace(lab=True, name="Taller Azul", owner="owner@workshop.test", owner_name="Olmo Ejemplo",
                                     portal="portal.workshop.test", login="id.workshop.test", agents=None,
                                     logo=SERVER / "test/workshop.svg", time_zone="Atlantic/Canary")
@@ -684,7 +688,7 @@ class Installation(unittest.TestCase):
         docker = patch("subprocess.check_output", side_effect=node)
         docker.start()
         self.addCleanup(docker.stop)
-        args = SimpleNamespace(action="add-app", directory=self.state.parent / "cuts", roles=["admin", "member"])
+        args = SimpleNamespace(action="add-app", directory=self.state.parent / "cuts", roles=["admin", "member"], outside=None)
         shutil.copytree(SERVER / "test/cuts", args.directory)
         args.digest = module.digest(module.manifest_bytes(args.directory), args.directory / "server")
         return module, args
@@ -996,6 +1000,244 @@ class Installation(unittest.TestCase):
         self.assertIn("/api/cortes/* /cortes /cortes/*", withdrawn)
         self.assertIn("respond 404", withdrawn)
         self.assertEqual(set(module.policy(self.site)), {"reserve"})
+
+    def going_out(self):
+        """A company with an application that goes out, just installed, and somebody connected in it."""
+        module, args = self.application_host()
+        program = self.state / "release" / self.way_out.PROGRAM
+        program.parent.mkdir(parents=True)
+        program.touch()
+        args.directory, args.outside = REPO / "deploy/plane-tasks", "https://plane.example.test/demo"
+        args.digest = module.digest(module.manifest_bytes(args.directory), args.directory / "server")
+        return module, args
+
+    def connected(self, *people, state="connected"):
+        """What the way out leaves (deploy/server/way-out/keep.mjs)."""
+        name = "plane-tasks"
+        with closing(sqlite3.connect(self.state / "way-out" / name / "accounts.db")) as db, db:
+            db.executescript("""CREATE TABLE IF NOT EXISTS people (person TEXT, email TEXT, state TEXT, since INTEGER);
+                CREATE TABLE IF NOT EXISTS outside (n INTEGER PRIMARY KEY, email TEXT, at INTEGER); CREATE TABLE IF NOT EXISTS rounds (one INTEGER, at INTEGER);""")
+            for person in people:
+                db.execute("INSERT INTO people VALUES (?, ?, ?, 1798455600000)", (person, person + "@example.test", state))
+                (self.way_out.KEYS / name / person).write_text("marked key")
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_an_application_only_goes_out_to_an_accepted_address(self, *_):
+        module, args = self.going_out()
+        before = (self.site / "roles.json").read_bytes()
+        good, settings = args.outside, self.state / "settings.json"
+
+        def refused(address, reason, **more):
+            with patch.object(args, "outside", address), redirect_stderr(StringIO()), self.assertRaisesRegex(ValueError, reason, msg=address):
+                module.prepare(self.state, "test", args)
+            self.assertEqual((self.site / "roles.json").read_bytes(), before)
+            self.assertEqual(module.installed(self.state), [])
+            self.assertFalse(self.way_out.KEYS.exists())
+
+        refused(None, "--outside")
+        refused("", "--outside")
+        for address in ("https://plane.example.test", "https://plane.example.test/demo/more", "https://plane.example.test/demo?a=b", "https://somebody@plane.example.test/demo", "https://10.0.0.1/demo"):
+            refused(address, "allowed roles")
+        refused("ftp://plane.example.test/demo", "https://")
+        lab = json.loads(settings.read_text())
+        self.assertEqual(lab["LAB"], "1")
+        settings.write_text(json.dumps({**lab, "LAB": "0"}))
+        refused("http://plane.example.test/demo", "https://")
+        settings.write_text(json.dumps(lab))
+        with redirect_stdout(StringIO()):
+            args.outside = "http://plane.example.test/demo"
+            module.prepare(self.state, "test", args)
+        program = self.state / "release" / self.way_out.PROGRAM
+        program.unlink()
+        refused(good, "oiksys update")
+        program.touch()
+        # One that goes nowhere has no address to accept.
+        args.directory = self.state.parent / "cuts"
+        args.digest = module.digest(module.manifest_bytes(args.directory), args.directory / "server")
+        refused(good, "Quita --outside")
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_the_way_out_has_its_own_network_and_its_keys_are_outside_every_copy(self, *_):
+        module, args = self.going_out()
+        state, keys, calls = self.state, self.way_out.KEYS, []
+        with redirect_stdout(StringIO()) as output:
+            self.way_out.describe(module.read(args.directory / module.MANIFEST))
+            module.prepare(state, "test", args)
+        for text in ("https://plane.example.test/demo", "GET /api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/ (leer)", "(state: terminar, assignees: pasar)", "su propia clave de Plane"):
+            self.assertIn(text, output.getvalue())
+        module.apply(state, lambda *cmd: calls.append(cmd))
+        identity = state / "identity"
+        identity.mkdir()
+        for file in ("signing", "public.jwk"):
+            (identity / file).write_text("placeholder")
+        module.configure(state, "test")
+        self.ops["cold"].check_applications(state)
+        overlay = module.read(state / module.OVERLAY)
+        services, networks = overlay["services"], overlay["networks"]
+        app, out = services["app-plane-tasks"], services["way-out-plane-tasks"]
+        self.assertEqual((app["networks"], app["environment"]["OIKSYS_OUTSIDE"]), (["app-plane-tasks"], args.outside))
+        self.assertFalse([mount for mount in app["volumes"] if "/keys" in mount or "way-out" in mount])
+        self.assertEqual(out["networks"], {"app-plane-tasks": {"aliases": ["way-out"]}, "out-plane-tasks": {}})
+        self.assertIs(networks["app-plane-tasks"]["internal"], True)
+        self.assertEqual(networks["out-plane-tasks"], {})
+        self.assertIn(f"{keys}/plane-tasks:/keys", out["volumes"])
+        self.assertFalse(keys.is_relative_to(state))
+        for folder in (keys, keys / "plane-tasks", state / "way-out", state / "way-out/plane-tasks"):
+            self.assertEqual(folder.stat().st_mode & 0o777, 0o700, folder)
+        self.assertEqual(module.read(identity / "services")["plane-tasks"].keys(), {"token_sha256", "apps"})
+        self.assertNotIn("way-out", services["portal"]["environment"]["OIKSYS_IDENTITY_PEERS"])
+        lines = (state / "routes/routes.caddy").read_text().splitlines()
+        self.assertEqual(lines[0], "import key plane-tasks tareas")
+        self.assertTrue(lines[1].startswith("import application plane-tasks tareas "))
+        self.assertEqual(module.services(state, "plane-tasks"), ["gateway-plane-tasks", "app-plane-tasks", "way-out-plane-tasks"])
+        # The address cannot change, and going back to a release without this stops before anything does.
+        old = state / "previous" / module.OPERATOR
+        old.parent.mkdir(parents=True)
+        old.touch()
+        (state / "previous/revision").write_text("older")
+        self.setup.__globals__.update(revision=lambda path=None: "older" if path else "test", compose=lambda *cmd: self.fail("Something stopped"))
+        with self.assertRaisesRegex(ValueError, "no way out for plane-tasks"):
+            self.ops["switch"](True)
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_taking_it_out_says_who_had_a_key_before_erasing_them_also_when_it_is_cut(self, *_):
+        module, args = self.going_out()
+        state, keys = self.state, self.way_out.KEYS
+        with redirect_stdout(StringIO()):
+            module.prepare(state, "test", args)
+        module.apply(state, lambda *cmd: None)
+        identity = state / "identity"
+        identity.mkdir()
+        for file in ("signing", "public.jwk"):
+            (identity / file).write_text("placeholder")
+        module.configure(state, "test")
+        self.connected("olga", "hugo")
+        self.connected("ada", state="named")
+        calls = []
+        module.prepare(state, "test", SimpleNamespace(action="remove-app", id="plane-tasks"))
+        said = []
+        for cut in ("before erasing", "after erasing", None):
+            erase = self.way_out.erase
+
+            def interrupted(*of):
+                if cut == "before erasing":
+                    raise InterruptedError()
+                shutil.rmtree(keys / "plane-tasks", ignore_errors=True)
+                if cut:
+                    raise InterruptedError()
+                erase(*of)
+
+            with patch("subprocess.run") as run, patch.object(self.way_out, "erase", interrupted), redirect_stdout(StringIO()) as output:
+                if cut:
+                    with self.assertRaises(InterruptedError):
+                        module.apply(state, lambda *cmd: calls.append(cmd))
+                else:
+                    module.apply(state, lambda *cmd: calls.append(cmd))
+                if run.call_args:
+                    self.assertIn("oiksys_out-plane-tasks", run.call_args.args[0])
+            said.append(output.getvalue())
+        for text in said:
+            self.assertIn("olga@example.test", text)
+            self.assertIn("hugo@example.test", text)
+            self.assertNotIn("ada@example.test", text)
+        self.assertIn(("rm", "-sf", "proxy", "portal", "gateway-plane-tasks", "way-out-plane-tasks", "app-plane-tasks"), calls)
+        lists = list((state / "retired").glob("*/keys-left.txt"))
+        self.assertEqual(len(lists), 1)
+        self.assertIn("olga@example.test", lists[0].read_text())
+        self.assertFalse((keys / "plane-tasks").exists() or (state / "way-out/plane-tasks").exists())
+        self.assertFalse([file for file in state.rglob("*") if file.is_file() and b"marked key" in file.read_bytes()])
+        module.configure(state, "test")
+        self.assertFalse((state / module.OVERLAY).exists())
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_whoever_opens_the_door_for_agents_reads_first_that_every_key_ends(self, *_):
+        module, args = self.going_out()
+        (self.state / "release/deploy/server/connector.yaml").touch()
+        output, steps = StringIO(), []
+
+        def step(name):
+            return lambda *_args, **_more: steps.append((name, output.getvalue()))
+
+        self.setup.__globals__.update({name: step(name) for name in ("detach", "build_connector", "compose", "rebuild")})
+        with redirect_stdout(output):
+            self.ops["change_door"]("agents.workshop.test")
+        self.assertEqual([said for _, said in steps], [""] * 4, "without an application that goes out there is nothing to say")
+        self.ops["agents"].change(self.state / "settings.json", "")
+        with redirect_stdout(StringIO()):
+            module.prepare(self.state, "test", args)
+        module.apply(self.state, lambda *cmd: None)
+        steps.clear()
+        with redirect_stdout(output):
+            self.ops["change_door"]("agents.workshop.test")
+        self.assertEqual([name for name, _ in steps], ["detach", "build_connector", "compose", "rebuild"])
+        self.assertRegex(steps[0][1], "termina también la conexión de cada persona con Plane, que usa Tareas")
+        # Again at the same name, or closing it: nobody is disconnected.
+        for name in ("agents.workshop.test", None):
+            steps.clear()
+            output.seek(0)
+            output.truncate()
+            with redirect_stdout(output):
+                self.ops["change_door"](name)
+            self.assertNotIn("Plane", output.getvalue())
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_each_start_shows_the_keys_left_until_the_list_is_deleted(self, *_):
+        module, args = self.going_out()
+        with redirect_stdout(StringIO()):
+            module.prepare(self.state, "test", args)
+        module.apply(self.state, lambda *cmd: None)
+        with patch("os.chown"):
+            self.way_out.folders(self.state, "plane-tasks")
+        self.connected("olga")
+        module.prepare(self.state, "test", SimpleNamespace(action="remove-app", id="plane-tasks"))
+        with patch("subprocess.run"), redirect_stdout(StringIO()):
+            module.apply(self.state, lambda *cmd: None)
+        (self.state / "dist").mkdir()
+        self.setup.__globals__.update({name: lambda *_args, **_more: None for name in ("clean_relay", "build", "compose", "serve", "check_site", "flush_filesystem", "door")},
+                                      revision=lambda *_: "test")
+        file, = (self.state / "retired").glob("*/keys-left.txt")
+        # The data of an application can have a file of the same name, and be anything.
+        own = self.state / "retired/plane-tasks-0123456789abcdef"
+        own.mkdir()
+        (own / "keys-left.txt").write_bytes(b"\xff\xfe not text")
+        for there in (True, True, False):
+            if not there:
+                file.unlink()
+            with redirect_stdout(StringIO()) as output:
+                self.ops["start"]()
+            self.assertEqual("olga@example.test" in output.getvalue(), there)
+            self.assertEqual(str(file) in output.getvalue(), there)
+
+    def test_an_installation_that_begins_has_no_key_of_another(self):
+        target = self.installation()
+        keys, tasks = self.way_out.KEYS, self.state / "way-out/plane-tasks"
+        with patch("os.chown"):
+            self.way_out.folders(self.state, "plane-tasks")
+        self.connected("olga")
+        with closing(sqlite3.connect(tasks / "accounts.db")) as db, db:
+            db.execute("INSERT INTO rounds VALUES (1, 1798455600000)")
+        with redirect_stdout(StringIO()):
+            self.ops["backup"](target)
+        with tarfile.open(target) as archive:
+            self.assertIn("data/way-out/plane-tasks/accounts.db", archive.getnames())
+            self.assertFalse([item for item in archive if item.isfile() and b"marked key" in archive.extractfile(item).read()])
+        self.state.rename(self.state.parent / "original")
+        seen = []
+
+        def start():
+            seen.append(sorted(keys.rglob("*")))
+
+        self.setup.__globals__["start"] = start
+        with redirect_stdout(StringIO()) as output:
+            self.ops["restore"](target)
+        self.assertEqual(seen, [[]])
+        self.assertIn(self.way_out.day(1798455600000), output.getvalue())
+        self.assertIn("«OikSys»", output.getvalue())
 
     def door(self):
         """A company whose door for agents is open, without starting any service."""

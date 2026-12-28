@@ -11,6 +11,7 @@ import subprocess
 import tempfile
 import zoneinfo
 import agents
+import way_out
 from durable import flush_directory, flush_filesystem, store
 
 MANIFEST = "oiksys-modulo.json"
@@ -44,6 +45,11 @@ def time_zone(site):
     return known_zone(read(site / "site.json")["installation"].get("timeZone", "Europe/Madrid"))
 
 
+def services(state, name):
+    """What runs for one application: its gateway, itself and, if it goes out, its way out."""
+    return ["gateway-" + name, "app-" + name, *([way_out.service(name)] if name in way_out.names(policy(state / "site")) else [])]
+
+
 def installed(state):
     return [p.name for p in (state / "applications").glob("*")]
 
@@ -66,6 +72,8 @@ def status(state):
         if result.returncode:
             print("  No container found. Run oiksys start.")
             continue
+        if name in way_out.names(policy(state / "site")):
+            way_out.status(name)
         phase, code, oom = result.stdout.split()
         if phase != "running":
             print(f"  {phase}, exit {code}." + (" Memory limit exceeded." if oom == "true" else ""))
@@ -77,10 +85,14 @@ def status(state):
         print(f"Free on the installation filesystem: {shutil.disk_usage(state).free // 1024} KiB.")
 
 
-def require_support(release):
+def require_support(release, site=None):
     if not (release / OPERATOR).is_file():
         raise ValueError("This release cannot host applications. Use a compatible release or retire "
                          "the installed applications first with remove-app --keep-data.")
+    going = way_out.names(policy(site)) if site else []
+    if going and not way_out.supported(release):
+        raise ValueError("This release has no way out for " + ", ".join(going) + ". Use a compatible release or retire "
+                         "it first with remove-app --keep-data.")
 
 
 def require_isolation():
@@ -108,7 +120,8 @@ def catalogue(site, revision, names):
         "oiksys-local:" + revision, "node", OPERATOR, "routes"]))
     if set(names) != {route["id"] for route in routes} or set(names) != set(policy(site)):
         raise ValueError("Check the application manifest, route and allowed roles.")
-    if len(routes) > 128:
+    # The page of the keys of an application with a way out has an audience of its own.
+    if len(routes) + sum("outside" in route for route in routes) > 128:
         raise ValueError("The portal signer supports at most 128 application audiences.")
     for route in routes:
         # The source download belongs to Caddy and is not in the portal's reserved list.
@@ -165,6 +178,8 @@ def review(directory):
         raise ValueError("Expected an application manifest.")
     print("Application pages share the portal origin and can act with the visitor's session.")
     print(json.dumps({key: manifest.get(key) for key in ("nombre", "titulo", "version", "dueno")}))
+    if "salida" in manifest.get("servidor", {}):
+        way_out.describe(manifest)
     print("SHA-256", digest(content, directory / "server"))
 
 
@@ -180,7 +195,7 @@ def copy_server(source, target):
 
 def prepare(state, revision, args):
     """Check a complete candidate before interrupting any running service."""
-    require_support(state / "release")
+    require_support(state / "release", state / "site")
     time_zone(state / "site")
     pending = state / ".application-change"
     if pending.exists():
@@ -225,11 +240,12 @@ def prepare(state, revision, args):
             return
         if name in policies or module.exists():
             raise ValueError("This name already belongs to an application.")
+        way_out.accept(manifest, args.outside, read(state / "settings.json")["LAB"] == "1", state / "release")
         module.mkdir(parents=True)
         for directory in (module.parent, module):
             directory.chmod(0o755)
         store(module / MANIFEST, content)
-        policies[name] = {"roles": args.roles}
+        policies[name] = {"roles": args.roles, **({"outside": args.outside} if args.outside else {})}
         names.append(name)
     else:
         name = args.id
@@ -248,7 +264,10 @@ def prepare(state, revision, args):
             data.mkdir()
             os.chown(data, 1000, 1000)
         store(package / "credential", secrets.token_hex(40).encode(), private=True)
-    store(pending / "plan", json.dumps({"id": name, "add": adding, "path": route["path"],
+        if "outside" in route:
+            way_out.describe(manifest, route["outside"])
+    # The name of the retired folder is chosen once: a change that is cut and resumed leaves one.
+    store(pending / "plan", json.dumps({"id": name, "add": adding, "path": route["path"], "retired": name + "-" + secrets.token_hex(8),
                                         "page": route["page"], "digest": args.digest if adding else None}).encode())
     # The maintenance marker must never point to a partly written package.
     flush_filesystem(pending)
@@ -294,29 +313,37 @@ def apply(state, compose, recovering=False):
         # Before the overlay exists the new application has never been live.
         retire = not plan["add"] and (not cancelled or (
             (state / OVERLAY).exists() and "app-" + name in read(state / OVERLAY)["services"]))
-        targets = ["gateway-" + name, "app-" + name] if retire else []
+        running = read(state / OVERLAY)["services"] if (state / OVERLAY).exists() else {}
+        going = [way_out.service(name)] if way_out.service(name) in running else []
+        targets = ["gateway-" + name, *going, "app-" + name] if retire else []
         compose("rm", "-sf", "proxy", "portal", *targets)
         if retire:
             compose("up", "-d", "--wait", "--wait-timeout", "180", "postgres")
             compose("run", "--rm", "--no-deps", "-T", "portal", "node", OPERATOR, "revoke", name)
             # Even a targeted Compose run can create every network of the old project.
-            subprocess.run(["docker", "network", "rm", "--force", "oiksys_app-" + name], check=True)
+            subprocess.run(["docker", "network", "rm", "--force", "oiksys_app-" + name, *(["oiksys_out-" + name] if going else [])], check=True)
         store(stopped, b"")
         flush_directory(pending)
     if plan["add"]:
         if not package.exists():
+            # Nothing of an earlier application with this name is of this one.
+            way_out.erase(state, name)
             (pending / "package").rename(package)
         if not module.exists():
             module.parent.mkdir(exist_ok=True)
             module.parent.chmod(0o755)
             (pending / "site/modules" / name).rename(module)
     else:
+        retired = state / "retired"
+        destination = retired / plan.get("retired", name + "-" + secrets.token_hex(8))
         if (package / "data").exists():
-            retired = state / "retired"
             retired.mkdir(exist_ok=True)
-            destination = retired / (name + "-" + secrets.token_hex(8))
             (package / "data").rename(destination)
             print("Private data retained at", destination)
+        # Written before it is erased, so a cut in between says it again and never loses it.
+        for line in way_out.write_left(state, name, destination.with_name(destination.name + way_out.LEFT_FOLDER)):
+            print(line)
+        way_out.erase(state, name)
         for folder in (package, module):
             if folder.exists():
                 shutil.rmtree(folder)
@@ -432,7 +459,7 @@ def configure(state, revision, door=None):
             return []
     routes = []
     if applied:
-        require_support(state / "release")
+        require_support(state / "release", state / "site")
         routes = catalogue(state / "site", revision, names)
         rules.mkdir(exist_ok=True)
     keys = identity(state, revision)
@@ -446,6 +473,9 @@ def configure(state, revision, door=None):
     for route in routes:
         name, path, timeout = route["id"], route["path"], route["timeout"]
         pages = f" /{path} /{path}/*" if route["page"] else ""
+        # Before the application: whichever comes first in the file is the one that answers.
+        if "outside" in route:
+            lines.append(f"import key {name} {path}\n")
         lines.append(f"import application {name} {path} {route['health']} {timeout}{pages}\n")
         package = state / "applications" / name
         token = (package / "credential").read_bytes()
@@ -469,6 +499,10 @@ def configure(state, revision, door=None):
             "environment": {"OIKSYS_APPLICATION": name, "OIKSYS_ORIGIN": "https://${PORTAL}", "TZ": zone},
             "networks": [app], "volumes": mounts,
         }
+        if "outside" in route:
+            services[app]["environment"]["OIKSYS_OUTSIDE"] = route["outside"]
+            networks["out-" + name] = {}
+            services[way_out.service(name)] = way_out.configure(state, name, route["outside"], app, keys)
     services["portal"] = {
         "environment": {"OIKSYS_IDENTITY_PEERS": json.dumps(peers), "OIKSYS_IDENTITY_KID": "installation",
                         "OIKSYS_IDENTITY_KEY_FILE": "/identity/signing",
