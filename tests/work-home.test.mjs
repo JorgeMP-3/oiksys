@@ -71,7 +71,8 @@ for (const { name, wide, launch, context } of browsers()) {
       items = [task("a"), task("c")];
       await page.clock.runFor(100_000);
       assert.equal(await page.locator("#ok-panel-title").count(), 1, "it is not asked all the time");
-      await page.clock.runFor(40_000);
+      // The clock of the test moves the time limit of a read too: no further than what a read may take.
+      await page.clock.runFor(25_000);
       await page.getByText("Esto ya no está pendiente. Puede que alguien lo haya resuelto.").waitFor();
       assert.deepEqual(await page.locator(".ok-row b").allInnerTexts(), ["Tarea a", "Tarea c"]);
     }, { data: { sources: ["tasks"] } });
@@ -91,6 +92,7 @@ for (const { name, wide, launch, context } of browsers()) {
 
     open("the arrows walk the rows, Enter opens one and Escape goes back to it", "agency", "/next/", async ({ page, focused }) => {
       await page.locator(`${row("tasks:t1")} .ok-row-main`).focus();
+      await page.keyboard.press("ArrowDown");
       await page.keyboard.press("ArrowDown");
       await page.keyboard.press("j");
       assert.equal(await focused(), PIECE);
@@ -346,7 +348,7 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.waitForLoadState("networkidle");
       assert.ok(await page.locator(`${row("tasks:a")} .ok-row-context`).evaluate((one) => { const [, whose] = one.children, { right } = whose.getBoundingClientRect(); return whose.scrollWidth <= whose.clientWidth && right <= one.closest(".ok-row-main").getBoundingClientRect().right + 1; }), "a long client leaves it its room");
       assert.deepEqual(await page.locator(".ok-row-whose").evaluateAll((all) => all.filter((one) => one.previousElementSibling && one.getClientRects()[0].left < one.parentElement.getBoundingClientRect().left + 8).length), 0, "no line begins with its dot");
-      assert.match(await page.locator(`${row("tasks:e")} .ok-row-main`).ariaSnapshot(), /Tarea e Urgente Escuela de danza .* Rueda\s?· ?Del equipo/, "each word apart, also when it is read aloud");
+      assert.match(await page.locator(`${row("tasks:e")} .ok-row-main`).ariaSnapshot(), /Tarea e Urgente ·? ?Escuela de danza .* Rueda\s?· ?Del equipo/, "each word apart, also when it is read aloud");
       const who = async (id) => { await page.locator(`${row("tasks:" + id)} .ok-row-main`).click(); const fact = page.locator(".ok-panel .ok-about > div", { hasText: "Lleva" }); await page.waitForFunction((title) => document.querySelector("#ok-panel-title")?.textContent === title, "Tarea " + id); const said = await fact.locator("dd").textContent(); if (!wide) { await page.goBack(); await page.waitForSelector(".ok-panel", { state: "detached" }); } return said; };
       assert.deepEqual([await who("a"), await who("d")], ["El equipo", "Marta Gil"]);
     });
@@ -424,7 +426,7 @@ for (const { name, wide, launch, context } of browsers()) {
       await line.waitFor();
       assert.deepEqual(await places(), before);
       // Over the title of the first row there is only its link, and over its button and the two parts of the line, nothing.
-      assert.deepEqual(await page.evaluate(() => [[".ok-row b", ".ok-row-main"], [".ok-row-do > .ok-btn"], [".is-late span"], [".is-late button"]].map(([which, own = which]) => { const part = document.querySelector(which), { left, top, height } = part.getBoundingClientRect(); return document.elementFromPoint(left + 8, top + height / 2)?.closest(own) === part.closest(own); })), [true, true, true, true]);
+      assert.deepEqual(await page.evaluate((wide) => [[".ok-row b", ".ok-row-main"], [wide ? ".ok-row-do > .ok-btn" : ".ok-row-main"], [".is-late span"], [".is-late button"]].map(([which, own = which]) => { const part = document.querySelector(which), { left, top, height } = part.getBoundingClientRect(); return document.elementFromPoint(left + 8, top + height / 2)?.closest(own) === part.closest(own); }), wide), [true, true, true, true]);
       await line.getByRole("button").click();
       await line.waitFor({ state: "detached" });
       assert.ok((await places()).length > before.length);

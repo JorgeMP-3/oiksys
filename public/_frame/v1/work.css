@@ -403,8 +403,9 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 @container ok-list (max-width: 17rem) {
   .ok-row { grid-template-columns: 1.125rem minmax(0, 1fr); row-gap: 0.5rem; }
   .ok-row-do { grid-column: 2; justify-self: start; }
+  .is-low .ok-row-main b { -webkit-line-clamp: none; }
   .ok-work .is-low .ok-row-context { display: block; }
-  .ok-work .is-low .ok-row-context > span { white-space: normal; }
+  .ok-work .is-low .ok-row-context > span { white-space: normal; overflow-wrap: anywhere; }
 }
 /* With room, a row is one line: what it is, whose it is, when and what to do. */
 @container ok-list (min-width: 56.25rem) {
@@ -780,16 +781,16 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 
 /* ── What has just been done ────────────────────────────────────────────── */
 .ok-done-place { position: fixed; z-index: 30; inset: auto 0 var(--ok-bar-h); container: ok-done / inline-size; }
-.ok-done { --ink: #0b0b0f; --paper: #ffffff; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.25rem 1rem; padding: 0.5rem 0.5rem 0.5rem 1rem; background: var(--ink); color: var(--paper); font-size: var(--ok-t-small); }
+.ok-done { --ink: #0b0b0f; --paper: #ffffff; --press: 2.75rem; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 0.25rem 1rem; padding: 0.5rem 0.5rem 0.5rem 1rem; background: var(--ink); color: var(--paper); font-size: var(--ok-t-small); }
 [data-ok-mode="dark"] .ok-done { --ink: #262932; box-shadow: 0 -1px 0 var(--ok-line-strong); }
-/* What it is about goes under what has been done where there is no room left for a few letters of it. */
-.ok-done > p:first-child { display: flex; flex-wrap: wrap; align-items: center; gap: 0.125rem 0.5rem; min-width: 0; overflow-wrap: anywhere; }
+/* What it is about goes under what has been done where there is no room left for a few letters of it. The first line is level with its buttons, however many lines there are. */
+.ok-done > p:first-child { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.125rem 0.5rem; min-width: 0; padding-block: calc((var(--press) - 1lh) / 2); overflow-wrap: anywhere; }
 /* Whole, however long it is: which one of several it was is what somebody looks for in it. */
 .ok-done > p:first-child > span { flex: 1 1 5rem; min-width: 0; color: rgb(255 255 255 / 0.76); }
 .ok-done b { font-weight: var(--ok-strong); }
 /* Beside what has been done, whatever else is said under it. */
 .ok-done > div { display: flex; grid-column: 2; grid-row: 1; align-items: center; }
-.ok-done button { display: grid; place-items: center; min-height: 2.75rem; padding: 0 0.75rem; border: 0; background: none; color: inherit; font: var(--ok-strong) var(--ok-t-small) / 1 var(--ok-font); cursor: pointer; }
+.ok-done button { display: grid; place-items: center; min-height: var(--press); padding: 0 0.75rem; border: 0; background: none; color: inherit; font: var(--ok-strong) var(--ok-t-small) / 1 var(--ok-font); cursor: pointer; }
 @media (hover: hover) { .ok-done button:hover { background: rgb(255 255 255 / 0.12); } }
 .ok-work .ok-done button:focus-visible { outline-color: currentColor; outline-offset: -3px; }
 /* Who gets it: on a phone, under what has been done and its button. */
@@ -800,7 +801,7 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
   .ok-done > div { display: contents; }
   .ok-done > div > button { grid-column: 1 / -1; justify-self: start; margin-left: -0.75rem; }
   .ok-done > div > .ok-done-close { grid-column: 2; grid-row: 1; align-self: start; margin-left: 0; }
-  .ok-done > p:first-child { align-self: start; padding-top: 0.75rem; }
+  .ok-done > p:first-child { padding-bottom: 0; }
   .ok-done > p:first-child > span { flex: 1 0 100%; }
 }
 /* With something open the menu leaves the foot of a phone: it goes there, or over the buttons of what is open. */
@@ -812,14 +813,13 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 }
 @media (min-width: 60rem) {
   .ok-done-place { left: 14rem; }
-  .ok-done { padding-left: var(--ok-gutter); }
-  .ok-done button { min-height: 2.25rem; }
+  .ok-done { --press: 2.25rem; padding-left: var(--ok-gutter); }
   /* All on one line, where there is room for it with the letters there are. */
   @container ok-done (min-width: 40rem) {
     .ok-done { grid-template-columns: fit-content(60%) minmax(0, 1fr) auto; }
     .ok-done > div { grid-column: 3; }
-    .ok-done-more { grid-column: 2; grid-row: 1; padding: 0; }
-    .ok-done-problem { grid-column: 2; grid-row: 1; justify-self: end; margin: 0; padding: 0; border: 0; }
+    .ok-done-more, .ok-done-problem { grid-column: 2; grid-row: 1; padding: calc((var(--press) - 1lh) / 2) 0; }
+    .ok-done-problem { justify-self: end; margin: 0; border: 0; }
   }
 }
 
