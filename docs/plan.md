@@ -6,7 +6,7 @@ The owner accepted this on 28 December 2026. Production is off, and only the own
 
 ## Now
 
-**The base is joined** since 28 December, 19:37: the security updates, the separate invitations, the installation trial and [the door for agents](https://github.com/JorgeMP-3/oiksys/pull/130). The last two wait for the owner to try them.
+**The base is joined** since 28 December, 19:37: the security updates, the separate invitations, the installation trial and [the door for agents](https://github.com/JorgeMP-3/oiksys/pull/130). The owner accepted the door that evening: everybody in a company may connect an agent, unless the permission is taken from them. The installation waits for the owner to try it.
 
 These go on at the same time, because on 28 December the owner saw that doing one thing after another was too slow:
 
@@ -39,7 +39,6 @@ Hours are of agents at work, review included. A limit is where the work stops an
 
 ## Waiting for the owner
 
-- **[The door for agents](https://github.com/JorgeMP-3/oiksys/issues/91):** whether it is good, and whether everybody in a company may connect an agent or only whoever gets the permission.
 - **[Installing OikSys](https://github.com/JorgeMP-3/oiksys/issues/89):** whether the invented music school, installed from zero, is good.
 - **[The sample of «One answer»](https://github.com/JorgeMP-3/oiksys/issues/91):** whether it is what they want.
 - **The trial:** who the three people are and when it starts, on which server, and where the copies and the mail go, which is spending.

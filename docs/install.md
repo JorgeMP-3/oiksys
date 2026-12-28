@@ -312,6 +312,8 @@ sudo deploy/server/oiksys smtp --smtp-host smtp.workshop.example \
 
 ## Back up and restore
 
+**For a copy every night, encrypted and on another machine, see [its own guide](nightly-copy.md).** What follows is one copy made by hand, for example before an update.
+
 Schedule a short outage. If outgoing events are enabled, pause the reader and save its cursor with the backup. Use a fresh path on a local encrypted Linux volume outside the installation. The filesystem must allow anonymous temporary files (`O_TMPFILE`) and hard links, as ext4 does. Keep a protected copy on another machine.
 
 ```sh
@@ -321,6 +323,8 @@ sudo deploy/server/oiksys backup /root/workshop-01.tar.gz
 This stops the services, checks the release against its Git archive, checks the required installation files and PostgreSQL page checksums, writes a cold archive and reads it back before publishing it. It then restarts the services. A power cut during writing leaves no partial archive to move or clean up. Run `start` if maintenance was interrupted. It includes both databases, sessions, the connections of agents, the exact source release, branding, certificates and secrets. **The archive is private and unencrypted.** Never email it, upload it to a ticket or put it in Git.
 
 The versioned inventory records every archived path, owner, mode and file digest. Restore checks it again, including SHA-256 contents, the gzip checksum and PostgreSQL page checksums, before starting services. Keep a separate trusted record of `sudo sha256sum /root/workshop-01.tar.gz` and compare it on the recovery host before restoring. The inventory detects accidental loss and damage. An operator who can rewrite the archive can also replace its inventory. Rehearse a restore on an isolated host and verify records in both databases. A file check cannot prove the application's data was correct before the backup.
+
+`restore -` takes the archive from a pipe instead of a file, without leaving it on the disk. The [nightly copy](nightly-copy.md#when-the-server-burns) comes back this way.
 
 Only the complete cold archive is supported. It keeps the PostgreSQL cluster identifier and transaction numbers used by the [outgoing event cursor](contracts/oiksys-bff-event-outbox-v1.md#recovery). If the reader advanced after the backup, reconcile it with the restored registry before resuming. Once the restored counter passes the reader's transaction ID, a newer cursor can silently skip events.
 
@@ -391,7 +395,7 @@ From then on a key publishes only while the person who made it may publish, and 
    ```
 
 2. **After.** Each of them signs in and presses «Conectar con Plane». Then publish once with each key: the same one has to work.
-3. **If somebody cannot,** an owner, or somebody else who may publish, opens that web, «Gestionar clave de publicación», and generates another. The earlier one stops, so put the new one where the publication runs.
+3. **If somebody cannot,** an owner, or somebody else who may publish, opens that web, «Clave de publicación», and generates another. The earlier one stops, so put the new one where the publication runs.
 
 The answer to a refused upload says which of these it is: `token_waits_for_plane` is step 2 and `token_without_permission` is step 3, with a sentence in Spanish.
 

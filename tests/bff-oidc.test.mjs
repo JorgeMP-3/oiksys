@@ -137,6 +137,8 @@ async function fixture(t, { oidc = true, entrada = true, identity = false, plane
     } };
     const server = createBffServer({ ...config, ...overrides }, { db: gated, fetchImpl: planeFetch, now: () => Date.now() + hold.offset, ...testOptions });
     server.listen(0, "127.0.0.1"); await once(server, "listening"); t.after(() => close(server));
+    // It writes the lists of clients when it starts, in a transaction of its own: a stall that a test sets now is not for that one.
+    await server.membershipReady;
     const origin = `http://127.0.0.1:${server.address().port}`;
     return Object.assign((path, options = {}) => fetch(origin + path, { redirect: "manual", ...options }), { origin });
   }

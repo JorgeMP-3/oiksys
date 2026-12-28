@@ -53,7 +53,7 @@ export function createHelp({ read, send, address, drafts, offered, projects = {}
   const load = (how) => inTurn(() => readList(how));
   // What the page has read is not of who reads it: it goes as soon as they cannot see it, whatever the rest answers.
   /** What only who administers sees, the names in what was just done and the boxes changed there included. */
-  const ofAdmin = () => (people.clear(), dropped.clear(), { admin: null, team: null, adminDown: false, picked: null, problem: null, ...(state.done && state.done.action !== "tell" ? { done: null } : {}) });
+  const ofAdmin = () => (people.clear(), dropped.clear(), doubts.clear(), { admin: null, team: null, adminDown: false, picked: null, problem: null, ...(state.done && state.done.action !== "tell" ? { done: null } : {}) });
   /** The open one is not theirs to read: it goes, and an answer that was on its way does not bring it back. */
   const gone = () => { run++; set({ item: { key: state.open, kind: "gone" } }); };
   /** `me`: what this person may do now. What it does not include leaves the list and the page. */
@@ -95,6 +95,8 @@ export function createHelp({ read, send, address, drafts, offered, projects = {}
   const people = new Map(), dropped = new Set();
   /** `asks`: the readings asked for. `shown`: the last of them that came. `known`: how many had been asked for when something was last known. */
   let asks = 0, shown = 0, known = 0;
+  /** How many had been asked for when they last came back to the page: those say how it was before they left. */
+  let since = 0;
   const learn = (user) => { if (!(people.get(user.id)?.revision > user.revision)) people.set(user.id, user); known = asks; };
   /** What was read, with what is known of each person. */
   const withKnown = (admin) => admin && { ...admin, users: [...people.values()], pending: admin.pending?.filter(({ email }) => !dropped.has(email)) };
@@ -107,14 +109,18 @@ export function createHelp({ read, send, address, drafts, offered, projects = {}
     // They administered when it was asked for, and do not any more.
     if (!state.me?.admin) return false;
     if (!admin) { if (mine > shown) set({ adminDown: true, ...(sure === true ? { admin } : {}) }); return false; }
+    // They came back, and what was asked for then has failed: one of before does not say how it is now.
+    const before = mine <= since && state.adminDown;
+    if (before && !state.admin) return false;
     const newest = mine > known, has = (id, revision) => admin.users.some((user) => user.id === id && user.revision >= revision);
     if (newest) { people.clear(); dropped.clear(); }
     const missing = ({ of }) => !newest && !has(of.id, of.revision + 1), told = nowRead(missing);
     // One that lacks something that is known already does not say that all has been read.
-    const whole = [...people.values()].every(({ id, revision }) => has(id, revision)) && !told.problem?.unread && !told.done?.problem.unread;
+    const whole = !before && [...people.values()].every(({ id, revision }) => has(id, revision)) && !told.problem?.unread && !told.done?.problem.unread;
     admin.users.forEach(learn);
     set({ ...told, ...(whole ? { adminDown: false } : {}), admin: withKnown(mine > shown || !state.admin ? admin : state.admin) });
     shown = Math.max(shown, mine);
+    settle();
     if (!state.team) await loadTeam();
     return true;
   }
@@ -131,6 +137,7 @@ export function createHelp({ read, send, address, drafts, offered, projects = {}
   /** Reads again when they come back to the tab. What they are writing stays whatever answers: it is theirs. */
   async function fresh(sure = false) {
     if (state.busy && !sure) return;
+    since = asks;
     if (sure) set({ done: null });
     await load({ quiet: true, sure });
     if (sure && state.item?.kind !== "gone") await openItem();
@@ -202,37 +209,70 @@ export function createHelp({ read, send, address, drafts, offered, projects = {}
   }
 
   // ── What who administers does ──
-  const wentWrong = (answer) => { const problem = problemOf(answer.status, answer.body); return problem.kind === "down" ? { ...problem, said: sentence(answer) } : problem; };
+  /** Without an answer, or with a failure on the way, it may have been saved all the same. */
+  const unsure = (answer) => !answer || answer.status >= 500;
+  const wentWrong = (answer) => { const problem = unsure(answer) ? { kind: "unknown" } : problemOf(answer.status, answer.body); return ["down", "unknown"].includes(problem.kind) ? { ...problem, said: sentence(answer) } : problem; };
   const where = () => `${state.view} ${state.open}`;
   let turns = 0;
   /** The last thing pressed of each person, and whether it has had its yes. */
   const pressed = new Map();
+  /** What was sent and nobody knows whether it was saved. The first reading with something newer of that person says it. */
+  const doubts = new Set();
+  /** Whether what there is now is what was asked for. `null`: nothing newer than what it was asked over has been read. */
+  function became({ body, there }) {
+    if (!state.admin) return null;
+    const { pending } = state.admin;
+    if (body.email) return !pending || pending.some(({ email }) => email === body.email) ? null : true;
+    const user = userOf(body.id);
+    return user?.revision > body.revision ? there(user) : null;
+  }
+  /** What is known now of what was in doubt takes the place of the doubt, where it was being said: it was saved, or it was not and why. */
+  function settle() {
+    for (const one of doubts) { const is = became(one); if (is !== null) { doubts.delete(one); one.own.ok = is; } }
+    const { problem, done } = state, ends = ({ asked }) => asked && became(asked);
+    const refused = ({ action, of, earlier, asked }) => ({ action, of, kind: "changed", ...(asked.before.some(({ own }) => own.ok) ? { mine: true } : {}), ...(earlier ? { earlier } : {}) });
+    if (problem && ends(problem) === true) set({ problem: null, picked: left(problem.of.id), done: done ?? { action: problem.action, title: problem.asked.title, ...(problem.earlier ? { earlier: true } : {}) } });
+    else if (problem && ends(problem) === false) set({ problem: refused(problem) });
+    if (!done?.problem) return;
+    const { problem: said, ...rest } = done;
+    if (ends(said) === true) set({ done: rest, picked: left(said.of.id) });
+    else if (ends(said) === false) set({ done: { ...rest, problem: refused(said) } });
+  }
   /**
    * `yes`: what is known already from the yes, before it is read again. The answer is said where it was asked for. If they
    * are looking at something else when it comes, it goes in the line of what was done, with `whole`: whose it is, so that
    * nobody takes it for what they have in front. If something else of the same person was pressed after it, it says that it
    * is of the one before (`earlier`), and a yes says nothing once the one after it has had its own.
+   * `there`: whether a person is as this leaves them. If nobody knows whether one was saved and the next is refused, the
+   * one that got in the way may be their own (`mine`): somebody else is not said to have changed it.
    */
-  async function act(action, path, body, title, { whole = title, yes = () => ({}) } = {}) {
+  async function act(action, path, body, title, { whole = title, yes = () => ({}), there = () => true } = {}) {
     if (state.busy) return false;
     const from = where(), turn = ++turns, whose = body.id ?? body.email, own = { ok: false };
     pressed.set(whose, own);
     set({ busy: action, problem: null, done: null });
-    const answer = await send(API + path, body).catch(() => null), ok = answer?.status >= 200 && answer.status < 300;
+    const answer = await send(API + path, body).catch(() => null), answered = answer?.status >= 200 && answer.status < 300;
+    const before = [...doubts].filter((one) => one.whose === whose), asked = { whose, body, title, there, own, before }, again = before.length > 0 && [404, 409].includes(answer?.status);
     // What was being read before the answer may not have what it says.
     known = asks;
     // Somebody else had changed it: what there is now is read first, and then it is said to look at it. If it cannot be read, that is said.
-    const unread = answer?.status === 409 && !await loadAdmin() && !(userOf(body.id)?.revision > body.revision);
+    const unread = (again || answer?.status === 409) && !await loadAdmin() && !(userOf(body.id)?.revision > body.revision);
+    // What was in doubt was this same thing: it is saved, though the second time it is refused.
+    const ok = answered || (again && became(asked) === true);
+    // It went over what those would have changed: none of them was saved, and none can be now.
+    if (answered) for (const one of before) doubts.delete(one);
+    if (unsure(answer) && state.me?.admin) doubts.add(asked);
     own.ok = ok;
     const here = where() === from, after = pressed.get(whose), earlier = after !== own;
-    const problem = ok ? null : { action, of: body, ...(answer ? wentWrong(answer) : { kind: "unknown" }), ...(unread ? { unread } : {}), ...(earlier ? { earlier } : {}) };
+    const problem = ok ? null : { action, of: body, ...wentWrong(answer), ...(unread ? { unread } : {}), ...(again && (unread || before.some((one) => one.own.ok)) ? { mine: true } : {}), ...(unsure(answer) || (again && unread) ? { asked } : {}), ...(earlier ? { earlier } : {}) };
     // Another one pressed meanwhile is still waiting for its own, and what is said of it stays. Whoever does not administer any more is told no names.
-    set({ ...(turn === turns ? { busy: null, problem: null } : {}), ...(ok ? yes() : {}),
+    set({ ...(turn === turns ? { busy: null, problem: null } : {}), ...(answered ? yes() : ok ? { picked: left(body.id) } : {}),
       ...(!state.me?.admin || (ok && earlier && after.ok) ? {} : problem && here && !(earlier && state.problem) ? { problem } : { done: { action, title: here ? title : whole, ...(earlier ? { earlier } : {}), ...(problem ? { problem } : {}) } }) });
-    if (ok) await loadAdmin();
+    // After a doubt too: what there is now may say whether it was saved.
+    if (answered || unsure(answer)) await loadAdmin();
     // The permission has changed: what they may see now is asked.
     else if (answer?.status === 403) await load({ quiet: true });
-    return ok;
+    return own.ok;
   }
   const userOf = (id) => state.admin?.users.find((user) => user.id === id) ?? null;
   // The boxes of a person: as they are, read again and again, with the ones changed here over them. What somebody else
@@ -245,16 +285,22 @@ export function createHelp({ read, send, address, drafts, offered, projects = {}
     if (on === has(userOf(id), box)) boxes.delete(box); else boxes.set(box, on);
     set({ picked: { id, boxes } });
   }
+  /** The boxes changed here that still are not as there is now: of the others there is nothing to save. */
+  function left(id) {
+    const { picked } = state, user = userOf(id), boxes = picked?.id === id && user ? new Map([...picked.boxes].filter(([box, on]) => on !== has(user, box))) : picked?.boxes;
+    return boxes?.size ? { id: picked.id, boxes } : null;
+  }
   /** What was sent over what there was of a person is, with the yes, the next one of them. What has been read since then has it already. */
   const agreed = (user, change) => { learn({ ...user, ...change, revision: user.revision + 1 }); return { admin: withKnown(state.admin) }; };
   function allow(id) {
-    const user = userOf(id), { label, revision } = user, { picked } = state, now = { active: ticked(id), createRepos: state.admin.repositories.filter((repo) => ticked(id, repo)) };
-    return act("person", "admin/user", { id, label, revision, ...now }, label, { yes: () => ({ ...agreed(user, now), ...(state.picked === picked ? { picked: null } : {}) }) });
+    const user = userOf(id), { label, revision } = user, { picked } = state, { repositories } = state.admin, now = { active: ticked(id), createRepos: repositories.filter((repo) => ticked(id, repo)) };
+    return act("person", "admin/user", { id, label, revision, ...now }, label, { yes: () => ({ ...agreed(user, now), ...(state.picked === picked ? { picked: null } : {}) }),
+      there: (one) => [ENTERS, ...repositories].every((box) => has(one, box) === has(now, box)) });
   }
   /** `said`: how it is said in their own page. `whole`: anywhere else, with whose it is. */
   function reading(action, id, item, allow, said, whole) {
     const user = userOf(id), { repo, number } = item, others = user.grants.filter((one) => keyOf(one) !== keyOf(item));
-    return act(action, "admin/grant", { id, revision: user.revision, repo, number, allow }, said, { whole, yes: () => agreed(user, { grants: allow ? [...others, { repo, number }] : others }) });
+    return act(action, "admin/grant", { id, revision: user.revision, repo, number, allow }, said, { whole, yes: () => agreed(user, { grants: allow ? [...others, { repo, number }] : others }), there: (one) => one.grants.some((other) => keyOf(other) === keyOf(item)) === allow });
   }
   const grant = (id, item, allow) => reading(allow ? "grant" : "revoke", id, item, allow, refOf(item), `${userOf(id).label} · ${refOf(item)}`);
 

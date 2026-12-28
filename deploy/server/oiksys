@@ -26,6 +26,7 @@ sys.dont_write_bytecode = True
 import cold
 import agents
 import applications
+import nightly
 from addresses import HOST, tailnet_ports
 from durable import flush_directory, flush_filesystem
 
@@ -475,6 +476,7 @@ def start():
     serve("120", config["LAB"] == "1")
     check_site(config)
     marker.unlink(missing_ok=True)
+    nightly.after_start(STATE, RELEASE)
     print("Portal https://" + config["PORTAL"] + " · " + revision())
     return routes
 
@@ -560,9 +562,8 @@ def check_database():
             "--check", "-D", "/var/lib/postgresql/18/docker")
 
 
-def backup(target):
-    if target.resolve().is_relative_to(STATE) or target.exists():
-        sys.exit("Choose a new backup file outside the installation.")
+def closed(write):
+    """Write a copy with the company closed and its data at rest. It opens again also when that fails."""
     clean_relay()
     marker = STATE / "maintenance"
     marker.write_text("backup")
@@ -570,12 +571,18 @@ def backup(target):
         compose("down")
         check_database()
         try:
-            cold.publish(STATE, target)
+            write()
         except (ValueError, KeyError, OSError, tarfile.TarError, EOFError) as error:
             raise OperatorError(TEXT["backupFailed"]) from error
     finally:
         serve("300", json.loads(SETTINGS.read_text())["LAB"] == "1")
         marker.unlink()
+
+
+def backup(target):
+    if target.resolve().is_relative_to(STATE) or target.exists():
+        sys.exit("Choose a new backup file outside the installation.")
+    closed(lambda: cold.publish(STATE, target))
     print(TEXT["backupReady"], target)
 
 
@@ -824,6 +831,7 @@ def main():
     remove.add_argument("id")
     remove.add_argument("--keep-data", required=True, action="store_true",
                         help="retain data privately under /var/lib/oiksys/retired")
+    nightly.arguments(commands)
     for action in ("start", "stop", "status", "resend", "update", "rollback"):
         commands.add_parser(action)
     args = parser.parse_args()
@@ -833,6 +841,10 @@ def main():
     if os.getuid() != 0:
         sys.exit("Run as root.")
     os.umask(0o077)
+    if args.action == "nightly":
+        # It takes the lock by itself, and only while the portal is closed.
+        nightly.main(nightly.Host(STATE, RELEASE, LOCK, closed, repair, revision, say), args)
+        return
     lock = open(LOCK, "a")
     try:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -869,6 +881,8 @@ def main():
         elif args.action not in ("install", "start", "smtp", "stop") or (
                 not RELEASE.exists() and args.action not in ("install", "start")):
             sys.exit(TEXT["continueInstall"])
+    if args.action == "restore" and str(args.archive) == "-":
+        args.archive = nightly.received(STATE.parent)
     if args.action in ("backup", "restore", "update", "rollback"):
         detach()
     if args.action == "install":
@@ -886,6 +900,7 @@ def main():
         backup(args.archive)
     elif args.action == "restore":
         restore(args.archive)
+        nightly.status(STATE)
     elif args.action in ("update", "rollback"):
         try:
             switch(args.action == "rollback")
@@ -904,6 +919,7 @@ def main():
         if args.action == "stop":
             compose("stop")
             return
+        nightly.status(STATE)
         compose("ps", "--all")
         applications.status(STATE)
         print(agents.TEXT["open"].format(name=door()) if door() else agents.TEXT["closed"])

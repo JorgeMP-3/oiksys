@@ -11,6 +11,7 @@ import { frameRoute } from "../src/frame-entry.mjs";
 import PAGES, { TRAY_ALL_QUERY } from "../public/_frame/v1/pages.js";
 import { filtersOf, opening } from "../public/_frame/v1/pieces-model.js";
 import { planAddress, planState } from "../public/_frame/v1/plan-model.js";
+import { placeOf as websPlace } from "../public/_frame/v1/webs-model.js";
 import { SECTIONS, trayView } from "../public/_frame/v1/tray-model.js";
 import { aloneOf, totalsOf, FILTER_MAX, ADS_SHOWN, CLIENT_PERIODS, attentionOf, commonPeriodOf, coverageOf, clientPeriodOf, clientsAddress, listFilterOf, adsDatesOf, crmCostsOf, clientWebsOf, publishedWebOf, planClientPageOf, figureColumns, periodOf, adsBlockOf, adsOf, blockFailure, chosenOf, clientOf, clientPageOf, crmBlockOf, everyDenied, listFailure, listFigures, matching, membershipNotice, myClientsOf, planBlockOf, studioBlockOf } from "../public/_frame/v1/clients-model.js";
 import { clientsPage } from "../src/render-frame.mjs";
@@ -114,8 +115,8 @@ test("the addresses the contract lets a module link are pages of the portal, and
   assert.equal(trayView(TRAY_ALL_QUERY), "all");
   says(row(PAGES.tray, TRAY_ALL_QUERY), SECTIONS.map(({ anchor }) => `#${anchor}\``));
   const source = (file) => readFile(new URL(`../${file}`, import.meta.url), "utf8");
-  assert.ok((await source("public/_frame/v1/webs.js")).includes('new URLSearchParams(location.search).get("web")'));
-  assert.ok((await source("public/webs.js")).includes('new URLSearchParams(location.search).get("webs") === "admin"'));
+  assert.deepEqual([websPlace("?web=demo&version=v2&con=v1"), websPlace("?webs=admin").kind], [{ kind: "web", web: "demo", version: "v2", compare: "v1" }, "admin"]);
+  says(row(PAGES.webs, "?web"), ["version=", "con=", "?webs=admin"]);
   // The news and the issues lead to Ayuda, and the browser keeps what followed the «#».
   assert.equal(frameRoute(PAGES.noticias, { live: true, search: "?tipo=crm" }).location, `${PAGES.guias}?tipo=crm&ver=novedades`);
   assert.equal(frameRoute(PAGES.incidencias, { live: true }).location, `${PAGES.guias}?ver=problemas`);
