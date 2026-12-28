@@ -2,6 +2,7 @@
 // a real database, in an invented company. What is done by hand here goes by the routes of the portal, as in requests.test.mjs.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 
@@ -198,4 +199,9 @@ test("a permission that is being taken away while the area is read is seen, also
     await f.db.run("UPDATE oiksys_users SET status='active' WHERE id=$1", [ANSWERER]);
     await f.db.run("UPDATE oiksys_requests SET draft_id=NULL, draft_title=NULL, draft_text=NULL, drafted_by=NULL, drafted_at=NULL, drafted_connection=NULL, drafted_program=NULL");
   }
+});
+
+test("the proxy of an installed company lets each of these actions through, and nothing else beside them", async () => {
+  const proxy = await readFile(new URL("../deploy/server/Caddyfile", import.meta.url), "utf8");
+  assert.deepEqual(proxy.match(/\/internal\/requests\/\S+/g).sort(), ACTIONS.map(action => "/internal/requests/v1/" + action).sort());
 });
