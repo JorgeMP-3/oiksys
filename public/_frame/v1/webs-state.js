@@ -100,11 +100,11 @@ export function createWebs({ read, send, session, ingest, address, together = TO
     if (web.versions) show(web);
     draw();
   }
-  /** A web that has just been created, or that is in the list since: in it from now on, also in one that was asked for before. */
-  function created(value) {
+  /** A web that has just been created, or that is in the list since: in it from now on, also in one that was asked for before. `late`: where it waits. */
+  function created(value, late = false) {
     const web = known.get(value.slug) ?? {};
     known.set(value.slug, web);
-    Object.assign(web, value, { caps: {}, reading: true, late: false, gone: false, created: ++clock });
+    Object.assign(web, value, { caps: {}, reading: true, late, gone: false, created: ++clock });
     state.webs = [web, ...state.webs.filter((one) => one !== web)];
     state.lost = state.lost.filter(({ slug }) => slug !== value.slug);
     again(web);
@@ -210,13 +210,13 @@ export function createWebs({ read, send, session, ingest, address, together = TO
     const order = webs.values(), worker = async () => { for (const web of order) { await versions(web); if (!now()) return; then(web); } };
     return Promise.all(Array.from({ length: 4 }, worker));
   }
-  /** What a list says once there is one on screen: what may be done, and which webs there are. */
-  function learnList(list, began) {
+  /** What a list says once there is one on screen: what may be done, and which webs there are. Those of others wait at the end; `mine` was asked for. */
+  function learnList(list, began, mine) {
     if (list.capabilities?.can_read !== true) throw Object.assign(new Error(), { status: 403 });
     may(state, allowed(list.capabilities), began);
     if (state.kind !== "ready") return;
     for (const web of state.webs) if (!(web.created > began) && !list.webs.some(({ slug }) => slug === web.slug)) refused(web);
-    for (const value of list.webs) if (SLUG.test(value.slug) && typeof value.name === "string" && !state.webs.some(({ slug }) => slug === value.slug) && !(known.get(value.slug)?.gone > began)) created(value);
+    for (const value of [...list.webs].reverse()) if (SLUG.test(value.slug) && typeof value.name === "string" && !state.webs.some(({ slug }) => slug === value.slug) && !(known.get(value.slug)?.gone > began)) created(value, value.slug !== mine && "new");
     state.lost = unanswered(state.lost, began, () => false);
   }
   /**
@@ -299,8 +299,8 @@ export function createWebs({ read, send, session, ingest, address, together = TO
     draw();
     if (web) details(web);
   }
-  /** Those that came late and have been read go with their own. Only when the person does something: nothing moves under a finger. */
-  const settle = () => { for (const web of state.webs) web.late &&= web.reading; };
+  /** Those that came late, or are new, and have been read go with their own. Only when the person does something: nothing moves under a finger. */
+  const settle = () => { for (const web of state.webs) web.late = web.reading && web.late; };
   function open(where, replace = false) {
     const query = href(where);
     if (query !== address.search()) address[replace ? "replace" : "push"](query);
@@ -432,7 +432,7 @@ export function createWebs({ read, send, session, ingest, address, together = TO
     const there = () => state.webs.some((web) => web.slug === slug && web.name === name), began = clock;
     if (!there()) {
       if (state.kind !== "ready") await start();
-      else try { learnList(await read(api()), began); } catch (error) { if (unavailable(error)) Object.assign(state, { kind: "denied", webs: [], caps: {}, done: null }); draw(); return unavailable(error) ? "denied" : "unknown"; }
+      else try { learnList(await read(api()), began, slug); } catch (error) { if (unavailable(error)) Object.assign(state, { kind: "denied", webs: [], caps: {}, done: null }); draw(); return unavailable(error) ? "denied" : "unknown"; }
       draw();
       if (state.kind !== "ready") return state.kind === "denied" ? "denied" : "unknown";
     }

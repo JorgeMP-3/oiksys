@@ -7,7 +7,7 @@ import { websGuidePage } from "../src/render-frame-sheets.mjs";
 import W from "../public/_frame/v1/es-webs.js";
 import T from "../public/_frame/v1/es.js";
 import { createWebs } from "../public/_frame/v1/webs-state.js";
-import { grouped, stateOf, unsure, uploadProblem } from "../public/_frame/v1/webs-model.js";
+import { grouped, stateOf, unsure, uploadProblem, waiting } from "../public/_frame/v1/webs-model.js";
 
 const version = { label: "v1", state: "propuesta" }, ALL = { can_read: true, can_add: true, can_admin: true, can_decide: true, can_upload: true, can_publish: true };
 const names = ["quick", "slow", "third"].map((slug) => ({ id: slug, slug, name: slug, project_id: null }));
@@ -51,6 +51,38 @@ test("whoever asks to see those that took long gets the ones that have been read
   await turn();
   webs.settle();
   assert.deepEqual([slugs(webs), webs.current()], [[["propuesta", ["quick", "slow"]], ["late", ["third"]]], undefined]);
+});
+
+test("the webs that others create meanwhile move no row on coming back: they wait at the end until the person does something", async () => {
+  const { webs, server } = meanwhile(), add = (slug) => { server.names = [{ id: slug, slug, name: slug, project_id: null }, ...server.names]; };
+  await webs.start();
+  const own = ["propuesta", ["quick", "slow"]];
+  assert.deepEqual(slugs(webs), [own]);
+  for (const [sure, ...slugs] of [[false, "fourth"], [true, "fifth", "sixth"]]) { slugs.forEach(add); await webs.fresh(sure); await turn(); }
+  assert.deepEqual(slugs(webs), [own, ["new", ["fourth", "fifth", "sixth"]]], "each one under those that were there");
+  const said = () => { const { held, more } = waiting(webs.state.webs); return [held.map((web) => web.slug), more]; };
+  assert.deepEqual(said(), [["sixth", "fifth", "fourth"], true]);
+  webs.settle();
+  assert.deepEqual([slugs(webs), said()], [[["propuesta", ["sixth", "fifth", "fourth", "quick", "slow"]]], [[], true]], "and then they go as in the server, from the newest");
+});
+
+test("the web that the person creates, or asks for with «Comprobar», goes to its place at once", async () => {
+  const { webs, server } = meanwhile(), sixth = { id: "sixth", slug: "sixth", name: "sixth", project_id: null };
+  await webs.start();
+  server.names = [sixth, ...server.names];
+  assert.equal(await webs.checkNew(sixth), undefined);
+  webs.created({ ...sixth, id: "seventh", slug: "seventh", name: "seventh" });
+  await turn();
+  assert.deepEqual(slugs(webs), [["propuesta", ["seventh", "sixth", "quick", "slow"]]]);
+});
+
+test("«más» is said only when another web already waits for this person", async () => {
+  const web = (late, state = "propuesta", can_decide = true) => ({ late, caps: { can_decide }, versions: [{ state }] });
+  const said = (...webs) => { const { held, more } = waiting(webs); return W.held(held.length, more); };
+  assert.equal(said(web("new"), web(false, "aprobada"), web(false, "propuesta", false)), "Hay 1 web que espera tu decisión");
+  assert.equal(said(web(true), web(false)), "Hay 1 web más que espera tu decisión");
+  assert.equal(said(web(true), web("new"), web(true, "aprobada")), "Hay 2 webs que esperan tu decisión");
+  assert.equal(said(web(true), web("new"), web(false)), "Hay 2 webs más que esperan tu decisión");
 });
 
 test("the web of the address is asked for first, and opens when it arrives", async () => {

@@ -54,6 +54,23 @@ for (const { name, launch, context } of browsers().filter(({ name }) => ["chromi
       assert.deepEqual([await heads.filter({ hasText: "Han tardado" }).count(), await page.evaluate(() => document.activeElement.closest(".ok-row")?.dataset.key)], [0, "tarda-uno"]);
     });
 
+    open("a web that somebody creates meanwhile moves no row on coming back, and «Ver» puts it first", "management", async ({ page, origin }) => {
+      await page.removeLocatorHandler(page.locator(".is-late button")); // Here nobody asks to see it.
+      await page.goto(origin + "/next/webs/");
+      const heads = page.locator(".is-webs .ok-group"), rows = page.locator(".is-webs .ok-row"), note = page.locator(".ok-own-note.is-late"), keys = () => rows.evaluateAll((all) => all.map((one) => [one.dataset.key, Math.round(one.getBoundingClientRect().top)]));
+      await page.locator("[data-key=escapada-salina]").waitFor();
+      const before = await keys();
+      await answer(page, "/api/webs", (body) => ({ ...body, webs: [{ ...body.webs[0], id: "recien", slug: "recien", name: "Recién creada" }, ...body.webs] }));
+      await page.route("**/api/webs/recien", async (route) => route.fulfill({ response: await route.fetch({ url: origin + "/api/webs/escapada-salina" }) }));
+      await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+      await note.getByText("Hay 1 web más que espera tu decisión").waitFor();
+      assert.deepEqual((await keys()).slice(0, -1), before, "no row has moved");
+      assert.match(await heads.last().innerText(), /^Nuevas/);
+      await note.getByRole("button", { name: "Ver" }).click();
+      await note.waitFor({ state: "detached" });
+      assert.deepEqual([await rows.first().getAttribute("data-key"), await rows.count(), await heads.filter({ hasText: "Nuevas" }).count()], ["recien", before.length + 1, 0]);
+    });
+
     open("whoever goes back while a decision is being saved is told when it was not, and what they wrote waits for them", "management", async ({ page, origin }) => {
       const ui = page.locator(".ok-panel"), box = page.locator("dialog[open]"), row = page.locator("[data-key=escapada-salina]"), text = "Falta el teléfono en la portada.";
       const press = (where, name) => where.getByRole("button", { name, exact: true }).click();

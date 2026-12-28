@@ -57,9 +57,15 @@ export function laterSettings(known, said) {
 /** Something was decided of it, its answer was lost and its state has not been read since. */
 export const unsure = (version) => Boolean(version?.sent?.open && !version.sent.read);
 export const stateOf = (web) => (web.reading ? "reading" : !web.versions ? "unread" : !web.versions.length ? "empty" : unsure(web.versions[0]) ? "unsure" : STATES.includes(web.versions[0].state) ? web.versions[0].state : "unread");
-/** What waits for somebody goes first. */
+/** What waits for somebody goes first. The new ones of others go last, each one under those that came before it, where they move no row (webs-state.js). */
 export function grouped(webs) {
-  return ["unsure", "propuesta", "empty", "aprobada", "descartada", "unread", "late"].map((id) => ({ id, webs: webs.filter((web) => (web.late ? "late" : stateOf(web)) === id) })).filter((group) => group.webs.length);
+  const of = (id) => webs.filter((web) => (web.late === "new" ? "new" : web.late ? "late" : stateOf(web)) === id);
+  return [...["unsure", "propuesta", "empty", "aprobada", "descartada", "unread", "late"].map((id) => ({ id, webs: of(id) })), { id: "new", webs: of("new").reverse() }].filter((group) => group.webs.length);
+}
+/** What waits for whoever decides and is still at the end (`held`), and whether there is `more` of it, in its place. */
+export function waiting(webs) {
+  const mine = webs.filter((web) => web.caps.can_decide && stateOf(web) === "propuesta"), held = mine.filter((web) => web.late);
+  return { held, more: held.length < mine.length };
 }
 const plainText = (text) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 export const matching = (webs, text) => { const wanted = plainText(text.trim()); return wanted ? webs.filter((web) => plainText(web.name).includes(wanted)) : webs; };

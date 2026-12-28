@@ -6,7 +6,7 @@ import { repeat } from "./lib/directives/repeat.js";
 import { button, closeButton, doneLine, empty, focusRow, icon, loading, menu, onNarrow, plain, problemLine, walk } from "./work-controls.js";
 import { PAGES, T } from "./work-frame.js";
 import { longMoment, shortMoment } from "./work-dates.js";
-import { DECISIONS, formatBytes, grouped, matching, previewUrl, stateOf, unsure } from "./webs-model.js";
+import { DECISIONS, formatBytes, grouped, matching, previewUrl, stateOf, unsure, waiting } from "./webs-model.js";
 import { forms } from "./webs-forms.js";
 import { administration, identity, storage } from "./webs-admin.js";
 import W from "./es-webs.js";
@@ -67,14 +67,13 @@ export function mountWebs(host, webs, data) {
     const { kind, caps, webs: all, filter } = state;
     if (kind === "loading") return html`<section class="ok-list-area" aria-busy="true">${loading()}</section>`;
     if (kind !== "ready") return html`<section class="ok-list-area">${kind === "down" ? newDoubts() : nothing}${empty(W[kind], kind === "down" ? retry : nothing)}</section>`;
-    const shown = matching(all, filter), groups = grouped(shown);
-    // What waits for whoever decides is not left at the end because it took long. It says so over the first name of the list, as in Inicio, and moves no row.
-    const held = shown.filter((web) => web.late && web.caps.can_decide && stateOf(web) === "propuesta");
+    const shown = matching(all, filter), groups = grouped(shown), { held, more } = waiting(shown);
+    // What waits for whoever decides is not left at the end because it took long or is new. It says so over the first name of the list, as in Inicio, and moves no row.
     return html`<section class="ok-list-area" aria-label=${W.list} @keydown=${walk}>
       ${newDoubts()}
-      ${all.length > 4 || filter ? html`<p class="ok-filter"><input type="search" aria-label=${W.filter} placeholder=${W.filter} maxlength="120" spellcheck="false"
+      ${all.filter((web) => web.late !== "new").length > 4 || filter ? html`<p class="ok-filter"><input type="search" aria-label=${W.filter} placeholder=${W.filter} maxlength="120" spellcheck="false"
         .value=${filter} @input=${(e) => { state.filter = e.target.value; draw(); }}></p>` : nothing}
-      ${held.length ? html`<p class="ok-own-note is-late" role="status"><span>${W.held(held.length)}</span><button type="button" @click=${() => { webs.settle(); focusRow(held[0].slug); }}>${T.actions.see}</button></p>` : nothing}
+      ${held.length ? html`<p class="ok-own-note is-late" role="status"><span>${W.held(held.length, more)}</span><button type="button" @click=${() => { webs.settle(); focusRow(held[0].slug); }}>${T.actions.see}</button></p>` : nothing}
       ${repeat(groups, (group) => group.id, ({ id, webs: items }) => html`
         <h2 class="ok-group">${id === "propuesta" && caps.can_decide ? W.mine : W.groups[id]}<span>${items.length}</span></h2>
         <ul class="ok-rows">${repeat(items, (web) => web.slug, row)}</ul>`)}
