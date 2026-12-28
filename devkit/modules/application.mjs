@@ -31,6 +31,42 @@ const builtInTitles = new Set([...BUILT_INS.flatMap(m => [m.id, m.label].filter(
 
 export const availableName = name => id(name) && !reserved.has(name);
 
+// What an application needs from outside (oiksys.way-out.v1, section 1). The routes are whole: what is not written here does not go out.
+const outRoute = (value, fixed) => typeof value === "string" && value.length <= 200 && /^(?:\/(?:[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*|\{espacio\}|\{proyecto\}|\*))+\/?$/.test(value)
+  && value.split("{proyecto}").length === (fixed ? 1 : 2) && value.split("{espacio}").length <= 2 && (!fixed || !/[{*]/.test(value));
+const field = value => typeof value === "string" && /^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(value) && !Object.hasOwn(Object.prototype, value);
+function wayOut(out, actions) {
+  const at = "servidor.salida";
+  fields(out, at, ["programa", "rutas", "clave"]);
+  check(plain(out.programa, 60) && !/oiksys|nexo/i.test(out.programa), at + ".programa");
+  check(Array.isArray(out.rutas) && out.rutas.length >= 1 && out.rutas.length <= 20, at + ".rutas");
+  for (const route of out.rutas) {
+    const reads = route?.metodo === "GET";
+    fields(route, at + ".rutas", ["metodo", "ruta", reads ? "accion" : "campos"]);
+    check(["GET", "POST", "PUT", "PATCH", "DELETE"].includes(route.metodo) && outRoute(route.ruta), at + ".rutas");
+    check(reads ? actions.includes(route.accion) : object(route.campos) && Object.keys(route.campos).length > 0
+      && Object.entries(route.campos).every(([name, action]) => field(name) && actions.includes(action)), at + ".rutas");
+  }
+  check(new Set(out.rutas.map(route => route.metodo + route.ruta)).size === out.rutas.length, at + ".rutas");
+  const key = out.clave;
+  fields(key, at + ".clave", ["de", "cabecera", "quien", "crear", "pasos"]);
+  check(key.de === "persona", at + ".clave.de");
+  check(typeof key.cabecera === "string" && /^[A-Za-z][A-Za-z0-9-]{0,63}$/.test(key.cabecera)
+    && !/^(?:accept|connection|content-.*|cookie|expect|host|keep-alive|te|trailer|transfer-encoding|upgrade)$/i.test(key.cabecera), at + ".clave.cabecera");
+  fields(key.quien, at + ".clave.quien", ["ruta", "id", "nombre", "correo"]);
+  check(outRoute(key.quien.ruta, true) && [key.quien.id, key.quien.nombre, key.quien.correo].every(field), at + ".clave.quien");
+  check(outRoute(key.crear, true), at + ".clave.crear");
+  check(unique(key.pasos, step => plain(step, 280), 6) && key.pasos.length, at + ".clave.pasos");
+  return out;
+}
+/** Whether whoever installs may accept this address for what is declared. The installer only takes `http:` in a rehearsal. */
+export function outsideAddress(value, out) {
+  const found = typeof value === "string" && value.length <= 200 && /^(https?:\/\/([a-z0-9-]+(?:\.[a-z0-9-]+)*)(?::[1-9]\d{0,4})?)(\/[A-Za-z0-9_-]{1,64})?$/.exec(value);
+  // A name and not a number: with a number there is no certificate that says whose it is.
+  if (!found || /(?:^|\.)\d+$/.test(found[2]) || !URL.canParse(value) || new URL(value).origin !== found[1]) return false;
+  return Boolean(found[3]) === out.rutas.some(({ ruta }) => ruta.includes("{espacio}"));
+}
+
 export function application(m) {
   fields(m, "", ["schema", "nombre", "titulo", "descripcion", "tipo", "ruta", "version", "dueno",
     "capacidades", "permisos", "datos_propios", "publicacion", "servidor", "acceso", "interfaz"]);
@@ -67,9 +103,11 @@ export function application(m) {
   const path = typeof m.ruta === "string" && m.ruta.slice(1, -1);
   check(availableName(path) && m.ruta === "/" + path + "/", "ruta");
   const endpoint = url => typeof url === "string" && url.startsWith("/api" + m.ruta)
-    && url.length <= 200 && /^\/api\/[a-z0-9-]+(?:\/[a-z0-9_-]+)+$/.test(url);
+    && url.length <= 200 && /^\/api\/[a-z0-9-]+(?:\/[a-z0-9_-]+)+$/.test(url)
+    // That one is never of the application, but of the page of the key (oiksys.way-out.v1, section 5).
+    && url.split("/")[3] !== "_key";
   const server = m.servidor;
-  fields(server, "servidor", ["salud", "protegida", "timeout_s"]);
+  fields(server, "servidor", ["salud", "protegida", "timeout_s"], ["salida"]);
   check(endpoint(server.salud), "servidor.salud");
   check(endpoint(server.protegida) && server.protegida !== server.salud, "servidor.protegida");
   check(Number.isInteger(server.timeout_s) && server.timeout_s >= 1 && server.timeout_s <= 60, "servidor.timeout_s");
@@ -80,6 +118,10 @@ export function application(m) {
   const actions = Object.keys(labels);
   for (const action of actions) check(/^[a-z][a-z0-9-]{0,31}$/.test(action) && !Object.hasOwn(Object.prototype, action)
     && plain(labels[action], 60), "acceso.acciones." + JSON.stringify(action));
+  if ("salida" in server) {
+    wayOut(server.salida, actions);
+    check(m.acceso.por_cliente, "acceso.por_cliente");
+  }
   const ui = m.interfaz;
   fields(ui, "interfaz", ["menu"], ["inicio", "cliente", "busqueda"]);
   check(typeof ui.menu === "boolean", "interfaz.menu");
@@ -87,12 +129,12 @@ export function application(m) {
   if ("cliente" in ui) check(m.acceso.por_cliente && endpoint(ui.cliente), "interfaz.cliente");
   if ("busqueda" in ui) check(unique(ui.busqueda, a => actions.includes(a)), "interfaz.busqueda");
   return { id: m.nombre, label: m.titulo, path, page: ui.menu, perClient: m.acceso.por_cliente,
-    actions, labels, health: server.salud, protected: server.protegida, timeout: server.timeout_s, manifest: m };
+    actions, labels, health: server.salud, protected: server.protegida, timeout: server.timeout_s, wayOut: server.salida ?? null, manifest: m };
 }
 
 function readApplication(dir, name, policy, matrix) {
   const field = "roles.json applications." + name;
-  fields(policy, field, ["roles"], ["agents"]);
+  fields(policy, field, ["roles"], ["agents", "outside"]);
   check(unique(policy.roles, r => r !== "client" && matrix.roles.some(role => role.id === r)), field + ".roles");
   check(!("agents" in policy) || typeof policy.agents === "boolean", field + ".agents");
   const folder = join(dir, "modules", name), file = join(folder, "oiksys-modulo.json");
@@ -107,7 +149,9 @@ function readApplication(dir, name, policy, matrix) {
   check(!matrix.sections.some(s => s.href?.split("/")[1] === app.path), "ruta");
   check(!matrix.sections.some(s => s.status === "module" && titleKey(s.label) === titleKey(app.label)), "titulo");
   check(!policy.agents || (app.perClient && app.actions.includes("leer")), field + ".agents");
-  return { ...app, roles: policy.roles, agent: policy.agents === true };
+  // It goes out with an address that somebody accepted, or it is not installed. Without anything declared, there is no address to accept.
+  check(app.wayOut ? outsideAddress(policy.outside, app.wayOut) : !("outside" in policy), field + ".outside");
+  return { ...app, roles: policy.roles, agent: policy.agents === true, outside: policy.outside ?? null };
 }
 
 // The installation is an allowlist. Only open a file after validating its directory
