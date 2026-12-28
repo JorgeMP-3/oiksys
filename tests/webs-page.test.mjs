@@ -54,6 +54,24 @@ for (const { name, launch, context } of browsers().filter(({ name }) => ["chromi
       assert.deepEqual([await heads.filter({ hasText: "Han tardado" }).count(), await page.evaluate(() => document.activeElement.closest(".ok-row")?.dataset.key)], [0, "tarda-uno"]);
     });
 
+    open("the only web that waits for a decision took long: it is told without covering the name of another group", "management", async ({ page, origin }) => {
+      await page.removeLocatorHandler(page.locator(".is-late button")); // Here nobody asks to see it.
+      const wait = Promise.withResolvers();
+      await page.route("**/api/webs/escapada-salina", async (route) => { await wait.promise; return route.continue(); });
+      await page.goto(origin + "/next/webs/");
+      const head = page.locator(".is-webs .ok-group").first(), note = page.locator(".ok-own-note.is-late"), top = () => head.evaluate((one) => Math.round(one.getBoundingClientRect().top));
+      await page.locator(".is-webs .ok-group", { hasText: "Han tardado en responder" }).waitFor();
+      const before = [await head.innerText(), await top()];
+      wait.resolve();
+      await note.getByText("Hay 1 web que espera tu decisión").waitFor();
+      assert.deepEqual([await head.innerText(), await top()], before, "nothing has moved");
+      assert.ok(await head.evaluate((one) => { const { left, top, height } = one.getBoundingClientRect(); return one.contains(document.elementFromPoint(left + 4, top + height / 2)); }), "the name of the first group is in sight");
+      assert.ok(await note.evaluate((one) => { const { top, bottom } = one.getBoundingClientRect(); return top >= 0 && bottom <= innerHeight; }), "and so is what waits");
+      await note.getByRole("button", { name: "Ver" }).click();
+      await note.waitFor({ state: "detached" });
+      assert.match(await head.innerText(), /^Esperan tu decisión/);
+    });
+
     open("a web that somebody creates meanwhile moves no row on coming back, and «Ver» puts it first", "management", async ({ page, origin }) => {
       await page.removeLocatorHandler(page.locator(".is-late button")); // Here nobody asks to see it.
       await page.goto(origin + "/next/webs/");

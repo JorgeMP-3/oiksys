@@ -68,12 +68,14 @@ export function mountWebs(host, webs, data) {
     if (kind === "loading") return html`<section class="ok-list-area" aria-busy="true">${loading()}</section>`;
     if (kind !== "ready") return html`<section class="ok-list-area">${kind === "down" ? newDoubts() : nothing}${empty(W[kind], kind === "down" ? retry : nothing)}</section>`;
     const shown = matching(all, filter), groups = grouped(shown), { held, more } = waiting(shown);
-    // What waits for whoever decides is not left at the end because it took long or is new. It says so over the first name of the list, as in Inicio, and moves no row.
+    // What waits for whoever decides is not left at the end because it took long or is new. It is said over the name of those that
+    // already wait for them; if the list begins with others, at the foot, so that none of them seems to be it. It moves no row.
+    const first = groups[0]?.id === "propuesta", note = held.length ? html`<p class="ok-own-note is-late" ?data-foot=${!first} role="status"><span>${W.held(held.length, more)}</span><button type="button" @click=${() => { webs.settle(); focusRow(held[0].slug); }}>${T.actions.see}</button></p>` : nothing;
     return html`<section class="ok-list-area" aria-label=${W.list} @keydown=${walk}>
       ${newDoubts()}
       ${all.filter((web) => web.late !== "new").length > 4 || filter ? html`<p class="ok-filter"><input type="search" aria-label=${W.filter} placeholder=${W.filter} maxlength="120" spellcheck="false"
         .value=${filter} @input=${(e) => { state.filter = e.target.value; draw(); }}></p>` : nothing}
-      ${held.length ? html`<p class="ok-own-note is-late" role="status"><span>${W.held(held.length, more)}</span><button type="button" @click=${() => { webs.settle(); focusRow(held[0].slug); }}>${T.actions.see}</button></p>` : nothing}
+      ${first ? note : nothing}
       ${repeat(groups, (group) => group.id, ({ id, webs: items }) => html`
         <h2 class="ok-group">${id === "propuesta" && caps.can_decide ? W.mine : W.groups[id]}<span>${items.length}</span></h2>
         <ul class="ok-rows">${repeat(items, (web) => web.slug, row)}</ul>`)}
@@ -82,6 +84,7 @@ export function mountWebs(host, webs, data) {
         ${caps.can_admin ? html`<a href=${webs.href({ admin: true })} @click=${select(() => open({ admin: true }))}>${W.admin}</a>` : nothing}
         <a href=${guide}>${W.guide}</a>${caps.can_admin && state.admin !== undefined ? storage(state.admin) : nothing}
       </footer>
+      ${first ? nothing : note}
     </section>`;
   }
 
