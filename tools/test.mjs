@@ -2,7 +2,7 @@
 // Every test of OikSys with one command: pnpm test. Some parts: pnpm test portal kit.
 //
 //     start       the portal and the example tool are built, and start.test.mjs opens them in a real browser
-//     portal      tests/, with a real PostgreSQL when Docker is there
+//     portal      tests/, with a real PostgreSQL when Docker is there, and the application that attacks (deploy/server/test/attempt)
 //     connector   mcp/, inside its own image; its widgets, in a real browser
 //     kit         devkit/, creating and checking whole tools
 //     example     example/, with its own dependencies

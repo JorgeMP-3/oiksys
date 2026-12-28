@@ -142,7 +142,7 @@ test("the portal takes the package as it is, and offers it in Inicio and beside 
   await writeFile(join(dir, "roles.json"), JSON.stringify({ ...roles, applications: { appointments: { roles: roles.roles.map((role) => role.id).filter((one) => one !== "client") } } }));
   const out = execFileSync(process.execPath, ["--input-type=module", "-e", `import { ROUTES, INSTALLED } from "./src/modules.mjs"; console.log(JSON.stringify([ROUTES, INSTALLED.get("appointments").manifest.interfaz]))`],
     { cwd: new URL("..", import.meta.url), encoding: "utf8", env: { ...process.env, OIKSYS_INSTALLATION_DIR: dir } });
-  assert.deepEqual(JSON.parse(out.trim().split("\n").at(-1)), [[{ id: "appointments", path: "citas", page: true, health: "/api/citas/salud", protected: "/api/citas/v1/lista", timeout: 5 }],
+  assert.deepEqual(JSON.parse(out.trim().split("\n").at(-1)), [[{ id: "appointments", path: "citas", page: true, health: "/api/citas/salud", protected: "/api/citas/v1/lista", timeout: 5, lists: ["/api/citas/v1/inicio", "/api/citas/v1/cliente"] }],
     { menu: true, inicio: "/api/citas/v1/inicio", cliente: "/api/citas/v1/cliente" }]);
 });
 

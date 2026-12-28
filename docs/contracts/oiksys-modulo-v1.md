@@ -151,15 +151,18 @@ and `dueno` as above, and:
 | `permisos` | yes | Up to 50 `app:acción`, sorted and without repeats. It is not compared with `capacidades` |
 | `publicacion` | yes | `{"nivel": "personal"\|"grupo"\|"general"}`; with `grupo`, also `"roles"`, from 1 to 50 without repeats, each `^[a-z][a-z0-9_-]{0,40}$` and not `client` |
 | `datos_propios` | yes | `null`, or what its server keeps: `{"base", "que", "datos_personales", "retencion_dias"}`, with 1 to 60 characters, 1 to 280, a boolean and a whole number from 1 |
-| `servidor` | yes | `{"salud", "protegida", "timeout_s"}`: two different addresses (below), the first the only one without a pass, and a whole number of seconds from 1 to 60 |
+| `servidor` | yes | `{"salud", "protegida", "timeout_s"}`: two different addresses (below), the first the only one without a pass, and a whole number of seconds from 1 to 60. Also `salida`, if it needs [a program from outside](oiksys-way-out-v1.md#1-what-an-application-declares), and then `por_cliente` has to be `true` |
 | `acceso` | yes | `{"por_cliente", "acciones"}`: whether its permissions are by client, and from 1 to 32 actions, `^[a-z][a-z0-9-]{0,31}$`, each with its name in Spanish of 1 to 60 characters: `{"leer": "Leer"}` |
 | `interfaz` | yes | `{"menu"}`: whether it has a page. With `false` it is only an API |
 
 - `capacidades`, `permisos` and `publicacion` only inform: they register nothing and give nothing.
-- `acceso` limits what the server of the application answers. It does not limit its page, which runs under the portal's
-  own address and [can do what the person who opens it can](../one-file-per-module.md#what-you-are-trusting).
+- `acceso` says what the server of the application has to ask before it answers. Its page can ask only that server, wherever it
+  is opened from ([how it is kept apart](../application-barrier.md)).
 - An address of the application is `/api/<path>/` and one or more segments of
-  `a-z`, `0-9`, `_` and `-`, without a final `/`, 200 characters at most.
+  `a-z`, `0-9`, `_` and `-`, without a final `/`, 200 characters at most. The first segment is not `_key`, which is of [the page of the
+  key](oiksys-way-out-v1.md#5-how-a-key-arrives).
+- In `roles.json`, beside its `roles`, one with `salida` has `outside`, the address that whoever installs accepted. Without it, or
+  with one that does not fit what it declares, the application is left out.
 - `interfaz` also takes `inicio` and `cliente`, two such addresses, and `busqueda`, a list of its actions without repeats.
   [Installed applications](oiksys-work-v1.md#installed-applications) says what the first two answer. The portal asks for them only with
   `"menu": true`, because a row opens the page, and for whoever has an action called `leer`. `cliente` also needs `por_cliente`.
@@ -172,36 +175,47 @@ and `dueno` as above, and:
 
 ### Package for the standalone server
 
-The [installer](../install.md#install-a-reviewed-application) takes a directory containing the existing
+The [installer](../install.md#install-an-application) takes a directory containing the existing
 `oiksys-modulo.json` and a self-contained `server/` tree of regular files and directories. Its entry point is
 `server/index.mjs`. No new fields are required by the manifest. Other installations may supply a different runtime.
 The standalone server reserves the page path `/source/` for the release archive.
 
-- `review-app` fingerprints exactly the files installed. `add-app` requires the reviewer's `--digest` and checks
+- `review-app` fingerprints exactly the files installed. `add-app` requires that `--digest` and checks
   the staged copy before publication. As in the kit's [bundleDigest](../../src/tool-registry.mjs), hash the
   manifest then the files under `server/` in depth-first order, sorting names by UTF-16 code unit. For each file
   feed SHA-256 the UTF-8 bytes of `JSON.stringify([relativePath, byteLength])`, a newline and the raw bytes.
   Paths use `/` relative to the package root. Other top-level entries and empty directories are not installed.
 - The installer runs `node /server/index.mjs` with Node 24 from the installed release. The working directory is
-  `/server`, user and group 1000. Listen on port 8080 on all IPv4 interfaces. Serve the original public paths.
+  `/server`. It has a user and a group of its own, that no other application has. Listen on port 8080 on all IPv4 interfaces. Serve the original public paths.
   Bundle dependencies and assets locally. There are no install scripts, external downloads or outgoing Internet access.
+  One that declares `salida` asks [`http://way-out:8082`](oiksys-way-out-v1.md#3-what-happens-with-each-request), and has the accepted address in `OIKSYS_OUTSIDE` to write links.
+- No application leaves a script installed in the browser: the proxy answers 403 to a request with the header `Service-Worker`.
 - The filesystem is read-only except for temporary space and, when `datos_propios` is set, a private, persistent
   `/data` directory. Put the application's own database there. Each application implements its declared retention.
-  The container has 256 MiB of memory, half a CPU and at most 64 processes or threads. The default installation
-  shares disk space with PostgreSQL without a per-application quota.
+  The container has 256 MiB of memory without swap, half a CPU and at most 64 processes or threads.
+- `/data` is a disk of a fixed size, 1 GB unless `add-app --data` says another. When it is full, writing fails with `ENOSPC` in this
+  application and in no other: answer that it could not be saved. `status` says how much is used, and `grow-app` gives more.
 - `TZ` is the time zone of the company (`installation.timeZone`): today, on the server, is its day.
 - `OIKSYS_APPLICATION` is the audience and `OIKSYS_ORIGIN` the issuer. Verify the
   [signed pass](oiksys-identity-v1.md#the-pass) with the public JWK in `/run/identity.jwk`.
   The proxy forwards the pass, method, URI, body, content type and Accept. It drops browser credentials and
-  other browser headers, strips response cookies and marks responses private and non-cacheable.
+  other browser headers.
+- **Of an answer, the browser gets the status, the body and these headers:** `Content-Type`, `Content-Length`, `Content-Encoding`,
+  `Content-Language`, `Content-Disposition`, `Content-Range`, `Accept-Ranges`, `ETag`, `Last-Modified`, `Retry-After`, and `Location` when it is a path of its own.
+  All the others are written by the proxy: answers are private and not stored, and the policy of the page is
+  [the one of every application](oiksys-shell-v1.md#an-application-in-its-frame). A 502, 503 or 504 has no body, and 64 KiB of headers is the most.
+- Its page asks through its door. With the session of the browser, the portal reads only `interfaz.inicio` and `interfaz.cliente`, always with `GET`,
+  and takes the answer for JSON.
 - Use `http://proxy:8081/internal/identity/v1/me` with that pass. For
   [permission checks](oiksys-permisos-v1.md#questions-from-a-service) use `http://proxy:8081/internal/permisos/v1/`
   with the bearer credential in `/run/secrets/service`. It covers only this application. Check the exact action
   and client on each request. Deny when identity or permissions cannot be verified. An empty `clientes` is not yet a
   no: [how to tell it from having no permission](oiksys-work-v1.md#installed-applications).
-- **An application learns the identifier of a client, never its name.** Its rows in Inicio may go
-  [without it](oiksys-work-v1.md#installed-applications), and its page can read the names of the clients that the visitor sees in
-  [`/api/bff/v1/my-clients`](oiksys-bff-my-clients-v1.md). [Citas](../../deploy/appointments) does both.
+- **The name of a client comes with [`/me`](oiksys-identity-v1.md#me),** only of those that whoever asks sees in Clientes: keep the
+  identifier, and not the name. Rows in Inicio may go [without it](oiksys-work-v1.md#installed-applications).
+  [Citas](../../deploy/appointments) does both.
+- **It can ask the portal 300 questions at once and 100 a second.** After that it gets a 429 until it asks less. What a person asks through one
+  door has its own limit, 300 at once and 50 a second, which the page of nobody who works in it reaches.
 - The exact health GET must answer 200 without a pass. Return no private data. The installer checks for 401 without
   a session on the protected address. `timeout_s` limits upstream connection, response header and idle read times.
   The gateway opens a connection for each request and does not keep it, so that no request leaves through one that is

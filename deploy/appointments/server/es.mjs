@@ -4,7 +4,7 @@ const { clientText = (text) => text, agree = (masculine) => masculine } = global
 const refused = clientText("Ya no puedes apuntar citas de ese cliente. Lo da quien administra, en Permisos.");
 
 export default {
-  title: "Citas", make: "Nueva cita", loading: "Cargando las citas…", home: "Volver a Inicio",
+  title: "Citas", make: "Nueva cita", loading: "Cargando las citas…",
   previous: "Semana anterior", next: "Semana siguiente", today: "Hoy", none: "No hay citas esta semana.", noneToday: "Hoy no hay citas.",
   row: (time, reason) => `${time} · ${reason}`, visit: (day, time, reason) => `${day} · ${time} · ${reason}`,
   last: "Última cita", coming: "Próxima cita", hidden: "Sin nombre",
@@ -29,11 +29,8 @@ export default {
   since: (name, at) => `La cita de ${name} ha cambiado: ahora es ${at}.`, away: (name) => `La cita de ${name} ya no está en la semana que ves.`,
   retry: "Reintentar", unknown: "Esa cita ya no está.",
   // Who may see appointments and has no client yet: the company has none, or none of this person's is active.
-  anyone: "quien administra", another: "otra persona que administra",
   waiting: {
-    company: { title: clientText("Primero hace falta un cliente"), own: clientText(agree("Cada cita es con un cliente de la empresa, y no hay ninguno en activo. Regístralo en Clientes y vuelve a Citas.", "Cada cita es con un cliente de la empresa, y no hay ninguna en activo. Regístrala en Clientes y vuelve a Citas.")),
-      others: (who) => `${clientText("Cada cita es con un cliente de la empresa")}, y no hay ${agree("ninguno", "ninguna")} en activo. Pide a ${who} que ${agree("lo registre", "la registre")}: después, las citas salen aquí.`, go: clientText("Ir a Clientes"), href: "/next/clientes/" },
-    person: { title: clientText("No tienes ningún cliente en activo"), own: clientText(agree("Los clientes que tienes en Citas ya no están en activo. Puedes darte otros en Permisos.", "Los clientes que tienes en Citas ya no están en activo. Puedes darte otras en Permisos.")),
-      others: (who) => `${clientText("Los clientes que tienes en Citas ya no están en activo")}. Si necesitas ${agree("otros, pídeselos", "otras, pídeselas")} a ${who}.`, go: "Ir a Permisos", href: "/equipo/#permisos" },
+    company: { title: clientText("Primero hace falta un cliente"), about: clientText(agree("Cada cita es con un cliente de la empresa, y no hay ninguno en activo. Los registra quien administra, en Clientes. Después, las citas salen aquí.", "Cada cita es con un cliente de la empresa, y no hay ninguna en activo. Las registra quien administra, en Clientes. Después, las citas salen aquí.")), go: clientText("Ir a Clientes"), href: "/next/clientes/" },
+    person: { title: clientText("No tienes ningún cliente en activo"), about: clientText(agree("Los clientes que tienes en Citas ya no están en activo. Si necesitas otros, pídeselos a quien administra.", "Los clientes que tienes en Citas ya no están en activo. Si necesitas otras, pídeselas a quien administra.")) },
   },
 };

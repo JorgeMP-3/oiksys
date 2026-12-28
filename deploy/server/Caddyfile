@@ -44,23 +44,69 @@
 	request_header -Authorization
 }
 
-(application) {
-	@app-{args[0]} path /api/{args[1]} /api/{args[1]}/* {args[4:]}
-	handle @app-{args[0]} {
+# Everything of an installed application reaches the browser with these, whatever it answered (docs/application-barrier.md).
+# They are written last (defer), also over an error, a redirection or an early answer: nothing before can take them away.
+# {args[0]}: the door, the only address its page can use. It is the same policy as doorPolicy() in src/applications.mjs.
+(behind-door) {
+	header {
+		defer
+		Content-Security-Policy "default-src 'none'; script-src https://{$PORTAL}{args[0]}/ https://{$PORTAL}/_shell/v1/ 'unsafe-inline' 'unsafe-eval' blob:; style-src https://{$PORTAL}{args[0]}/ https://{$PORTAL}/_shell/v1/ https://{$PORTAL}/styles.css https://{$PORTAL}/_frame/v1/tokens.css https://{$PORTAL}/_frame/v1/frame.css 'unsafe-inline'; img-src https://{$PORTAL}{args[0]}/ data: blob:; font-src https://{$PORTAL}{args[0]}/ https://{$PORTAL}/brand/ https://{$PORTAL}/_frame/v1/fonts/ data:; media-src https://{$PORTAL}{args[0]}/ data: blob:; connect-src https://{$PORTAL}{args[0]}/; worker-src blob:; frame-src 'none'; object-src 'none'; form-action https://{$PORTAL}{args[0]}/; base-uri https://{$PORTAL}{args[0]}/; frame-ancestors https://{$PORTAL}; sandbox allow-scripts allow-forms allow-downloads"
+		Access-Control-Allow-Origin null
+		Cache-Control "private, no-store"
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		Connection-Allowlist (response-origin)
+		X-DNS-Prefetch-Control off
+		-Set-Cookie
+		-Link
+		-Refresh
+		-Clear-Site-Data
+		-X-Oiksys-*
+	}
+}
+
+# The session of whoever asks, and whether they may use this application. {args[0]}: its name.
+(ask-portal) {
+	forward_auth portal:8080 {
+		uri /internal/auth/v1/verify
+		header_up Host {$PORTAL}
+		header_up X-Oiksys-Module {args[0]}
+		copy_headers X-Oiksys-Identity
+	}
+}
+
+# {args[0]}: its name. {args[1]}: how long to wait for it.
+(ask-application) {
+	header_up -Cookie
+	header_up -Authorization
+	header_up -X-CSRF-Token
+	# None of its headers go on by themselves: copy_response would send them all. Each answer names below what it keeps.
+	header_down -*
+	transport http {
+		# As in Gatewayfile: a write must not leave through a connection that is closing.
+		keepalive off
+		dial_timeout {args[1]}
+		response_header_timeout {args[1]}
+		read_timeout {args[1]}
+		# Ten megabytes for each answer if it is not said.
+		max_response_header 64KiB
+	}
+}
+
+# The key of a person, at the gateway of its application, with a pass of its own (docs/contracts/oiksys-way-out-v1.md). It is a
+# page of OikSys: it goes outside the frame, and nothing of the application is in it.
+(key) {
+	@key-{args[0]} path_regexp ^/(?:api/)?{args[1]}/_key/
+	handle @key-{args[0]} {
 		route {
-			@check-{args[0]} expression `{http.request.orig_method} != 'GET' || {http.request.orig_uri} != '{args[2]}'`
-			forward_auth @check-{args[0]} portal:8080 {
-				uri /internal/auth/v1/verify
-				header_up Host {$PORTAL}
-				header_up X-Oiksys-Module {args[0]}
-				copy_headers X-Oiksys-Identity
-			}
+			import no-worker key-{args[0]}
+			import ask-portal clave:{args[0]}
 			header Cache-Control "private, no-store"
-			@page-{args[0]} {
+			@key-page-{args[0]} {
 				method GET HEAD
 				not path /api/*
 			}
-			vars @page-{args[0]} unavailable {args[0]}
+			vars @key-page-{args[0]} unavailable {args[0]}
 			reverse_proxy gateway-{args[0]}:8080 {
 				header_up -Cookie
 				header_up -Authorization
@@ -68,18 +114,119 @@
 				header_down -Set-Cookie
 				header_down -X-Oiksys-*
 				header_down -Cache-Control
-				# A live gateway can itself report an unreachable application.
+				# A live gateway can itself report an unreachable way out.
 				@down status 502 503 504
 				handle_response @down {
-					error @page-{args[0]} 503
+					error @key-page-{args[0]} 503
 					copy_response
 				}
 				transport http {
-					# As in Gatewayfile: a write must not leave through a connection that is closing.
 					keepalive off
-					dial_timeout {args[3]}s
-					response_header_timeout {args[3]}s
-					read_timeout {args[3]}s
+					# A key that arrives is shown to the outside program, and so is the one before.
+					dial_timeout 25s
+					response_header_timeout 25s
+					read_timeout 25s
+				}
+			}
+		}
+	}
+}
+
+# A script that a page leaves installed goes on seeing the requests of others when it is no longer open. No application has one.
+(no-worker) {
+	@worker-{args[0]} header Service-Worker *
+	respond @worker-{args[0]} 403
+}
+
+# One installed application. Its name, its path, its health check, how long to wait for it, and the lists it gives to the
+# portal, or a path nobody has.
+(application) {
+	@door-{args[0]} path_regexp door-{args[0]} ^(/_app/[A-Za-z0-9_-]{80})(?:/api)?/{args[1]}(?:/.*)?$
+	handle @door-{args[0]} {
+		route {
+			vars door {re.door-{args[0]}.1}
+			import behind-door {vars.door}
+			import no-worker app-{args[0]}
+			# Its page has an origin of its own, so the browser asks before each write.
+			@ask-{args[0]} method OPTIONS
+			handle @ask-{args[0]} {
+				header Access-Control-Allow-Methods "GET, HEAD, POST, PUT, PATCH, DELETE"
+				header Access-Control-Allow-Headers *
+				header Access-Control-Max-Age 600
+				respond 204
+			}
+			import ask-portal {args[0]}
+			uri strip_prefix {vars.door}
+			reverse_proxy gateway-{args[0]}:8080 {
+				import ask-application {args[0]} {args[3]}s
+				@down status 502 503 504
+				handle_response @down {
+					error "the application does not answer" 503
+				}
+				# Whoever may not read it gets the page of the portal that says so, and names who can give the permission.
+				@denied status 403
+				handle_response @denied {
+					@page-{args[0]} header Sec-Fetch-Dest iframe
+					error @page-{args[0]} "whoever asks may not read it" 403
+					copy_response_headers {
+						include Content-Encoding Content-Length Content-Type
+					}
+					copy_response
+				}
+				handle_response {
+					copy_response_headers {
+						include Accept-Ranges Content-Disposition Content-Encoding Content-Language Content-Length Content-Range Content-Type ETag Last-Modified Retry-After
+					}
+					# It can only send its page to another address of its own, written as an address is: a browser takes a tab out
+					# of «.⇥.» and reads «..».
+					@inside-{args[0]} {
+						vars_regexp {rp.header.Location} ^(?:/api)?/{args[1]}(?:[/?#][!-\[\]-~]*)?$
+						not vars_regexp {rp.header.Location} (?i)\.\.|%2e
+					}
+					header @inside-{args[0]} Location {vars.door}{rp.header.Location}
+					copy_response
+				}
+			}
+		}
+	}
+	# Whether it is alive, for the menu and for whoever installs it. Anybody may ask, and nothing it writes is given.
+	@health-{args[0]} expression `{http.request.orig_method} == 'GET' && {http.request.orig_uri} == '{args[2]}'`
+	handle @health-{args[0]} {
+		route {
+			import no-worker health-{args[0]}
+			reverse_proxy gateway-{args[0]}:8080 {
+				import ask-application {args[0]} {args[3]}s
+				handle_response {
+					header Cache-Control "private, no-store"
+					respond "" {rp.status_code}
+				}
+			}
+		}
+	}
+	# What the portal itself reads of it, with the session: always data, never a page.
+	@list-{args[0]} {
+		method GET
+		path {args[4:]}
+	}
+	handle @list-{args[0]} {
+		route {
+			header {
+				defer
+				Content-Type "application/json; charset=utf-8"
+				Content-Security-Policy "default-src 'none'; sandbox"
+				Cache-Control "private, no-store"
+				X-Content-Type-Options nosniff
+				-X-Oiksys-*
+			}
+			import no-worker list-{args[0]}
+			import ask-portal {args[0]}
+			reverse_proxy gateway-{args[0]}:8080 {
+				import ask-application {args[0]} {args[3]}s
+				handle_response {
+					copy_response_headers {
+						include Content-Length Content-Encoding
+					}
+					copy_response
 				}
 			}
 		}
@@ -116,9 +263,26 @@
 		respond 404
 	}
 	import /etc/caddy/applications/*.caddy
-	# Only an authenticated application page sets this variable. Preserve
-	# API errors and do not send the application's signed pass to the portal.
-	handle_errors 502 503 504 {
+	# A door of an application that is not here any more, or no door at all.
+	handle /_app/* {
+		respond 404
+	}
+	handle_errors 403 502 503 504 {
+		# The page around the frame says it, in the words of the portal: that it does not answer, or that they have no access.
+		@behind vars_regexp {vars.door} ^/_app/
+		handle @behind {
+			import behind-door {vars.door}
+			@page header Sec-Fetch-Dest iframe
+			header @page Content-Type "text/html; charset=utf-8"
+			@denied {
+				header Sec-Fetch-Dest iframe
+				expression {err.status_code} == 403
+			}
+			respond @denied `<!doctype html><meta charset="utf-8"><title>OikSys</title><script>parent.postMessage({ oiksys: "denied" }, "*")</script>` 403
+			respond @page `<!doctype html><meta charset="utf-8"><title>OikSys</title><script>parent.postMessage({ oiksys: "down" }, "*")</script>` 503
+			respond 503
+		}
+		# The page of the key, which is not in a frame. What it asks keeps its error, and the pass does not go to the portal.
 		@unavailable vars_regexp {http.vars.unavailable} ^[a-z][a-z0-9-]+$
 		handle @unavailable {
 			import /etc/caddy/portal/*.caddy

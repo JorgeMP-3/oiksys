@@ -8,7 +8,7 @@ This is the promise to modules, tools and whoever installs OikSys. How each page
 
 ## What a page links
 
-This is for a page that the proxy serves directly: a module. **A [tool](oiksys-caja-v1.md) runs in a box that blocks these files,** all but the fonts: it links `shell.css` and `pre.js` of [`oiksys-shell.v1`](oiksys-shell-v1.md), and the menu stays outside, in the page around it.
+This is for a page that the proxy serves directly: a module of the product, as Administración. **A [tool](oiksys-caja-v1.md) runs in a box that blocks these files,** all but the fonts: it links `shell.css` and `pre.js` of [`oiksys-shell.v1`](oiksys-shell-v1.md), and the menu stays outside, in the page around it. **An [installed application](oiksys-shell-v1.md#an-application-in-its-frame) runs in a closed frame too:** it may link `tokens.css` and `frame.css`, whose fonts come with them, and no script of this folder.
 
 | File | What it is |
 |---|---|
@@ -71,7 +71,7 @@ A page that links the shell ([`oiksys-shell.v1`](oiksys-shell-v1.md)), as the to
 - **What does not.** The content of the page and its scripts, the rest of the sizes and spacing, the colours of the series of a chart (`--ox-chart-1` to `-5`) and any colour written by hand.
 - **All or nothing.** If the menu cannot be put, nothing of it stays: the page goes on alone, with `data-shell-error` on its host and a link to `/`. A session that is not there or cannot be read, and a guest, are as in [a page of a module](#a-page-of-a-module).
 - **With the search on,** the top bar also shows on wide screens, and the content starts 3.5 rem lower.
-- **Inside the box of a tool** there is no storage and no menu, so the portal gives the look in the name of the browser frame, exactly `ok:frame=next;theme=<theme>;mode=light|dark` ([`oiksys-caja.v1`](oiksys-caja-v1.md)). With any other name the tool keeps the values of the shell. The name is read once: a theme or a mode changed with the tool open reaches it on the next load.
+- **Inside the box of a tool** there is no storage and no menu, so the portal gives the look in the name of the browser frame, exactly `ok:frame=next;theme=<theme>;mode=light|dark` ([`oiksys-caja.v1`](oiksys-caja-v1.md)). With any other name the tool keeps the values of the shell. The name is read once: a theme or a mode changed with the tool open reaches it on the next load. To an installed application the portal gives the same name, followed by `;kept=` and what that page had kept, and its script tells it of a change at once ([`oiksys-shell.v1`](oiksys-shell-v1.md#an-application-in-its-frame)).
 
 ### The stand-in pages
 

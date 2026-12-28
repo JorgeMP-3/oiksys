@@ -9,6 +9,7 @@ import re
 import tarfile
 import agents
 import applications
+import storage
 from addresses import tailnet_ports
 
 INVENTORY = ".backup-v1.json"
@@ -118,7 +119,7 @@ def check_applications(root):
         manifest = applications.read(root / "site/modules" / name / applications.MANIFEST)
         require(manifest["nombre"] == name and (package / "server/index.mjs").is_file())
         if manifest["datos_propios"] is not None:
-            require((package / "data").is_dir())
+            require((package / storage.IMAGE).is_file())
         with (package / "credential").open("rb") as stream:
             require(services[name] == {"apps": [name], "token_sha256": digest(stream)})
 

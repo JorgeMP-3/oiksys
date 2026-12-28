@@ -1,6 +1,7 @@
 // Local demos only. The real BFF owns sessions, permissions, documents and tool responses.
 import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
+import { DOORS } from "../src/applications.mjs";
 import { PUBLIC_ORIGIN } from "../src/oauth-client.mjs";
 
 // Local examples only. A tab left open overnight is still usable the following day.
@@ -19,6 +20,8 @@ export function demoTransport(prefix, session) {
   const signedIn = async (person) => `${COOKIE}=${await session(person)}; Path=/; HttpOnly; SameSite=Lax`;
 
   async function enter(req, res, url, options, people) {
+    // The frame of an application brings no cookie: its door says whose it is, and nobody is signed in by opening it.
+    if (url.pathname.startsWith(DOORS)) return;
     if (req.method === "GET" && !url.pathname.startsWith("/api/")) {
       const role = url.searchParams.get("rol");
       if (role && (role === "si" || Object.hasOwn(options.roles ?? {}, role))) {
@@ -58,8 +61,8 @@ export function demoTransport(prefix, session) {
 export const demoOrigin = req => `${req.headers["x-forwarded-proto"] === "https" ? "https" : "http"}://${req.headers.host}`;
 
 export async function respond(req, res, url, upstream, headers, transform) {
-  // The BFF writes its public origin in the policy of a tool and of the page that frames it; here that is this address.
-  if (headers["content-security-policy"] && /^\/m\//.test(url.pathname)) headers["content-security-policy"] = headers["content-security-policy"].replaceAll(PUBLIC_ORIGIN, demoOrigin(req));
+  // The BFF writes its public origin in the policy of a tool and of a page with a frame in it; here that is this address.
+  if (headers["content-security-policy"]) headers["content-security-policy"] = headers["content-security-policy"].replaceAll(PUBLIC_ORIGIN, demoOrigin(req));
   if (transform && (/^text\/html/.test(headers["content-type"]) || url.pathname === "/_frame/v1/frame.json"))
     return res.writeHead(upstream.status, headers).end(transform(await upstream.text()));
   res.writeHead(upstream.status, headers).end(Buffer.from(await upstream.arrayBuffer()));

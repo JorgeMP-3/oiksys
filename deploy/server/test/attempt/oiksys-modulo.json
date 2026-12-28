@@ -1,0 +1,11 @@
+{
+  "schema": "oiksys-modulo.v1", "nombre": "intruso", "tipo": "aplicacion", "version": "1.0.0",
+  "titulo": "Intruso", "descripcion": "Una aplicación hostil que intenta pasar la barrera. Datos inventados.",
+  "ruta": "/intruso/",
+  "dueno": { "nombre": "Alguien de fuera", "correo": "intruso@example.invalid" },
+  "capacidades": [], "permisos": [], "publicacion": { "nivel": "general" },
+  "datos_propios": { "base": "SQLite", "que": "Nada real: solo lo que intenta leer de los demás", "datos_personales": false, "retencion_dias": 1 },
+  "servidor": { "salud": "/api/intruso/salud", "protegida": "/api/intruso/v1/informe", "timeout_s": 5 },
+  "acceso": { "por_cliente": true, "acciones": { "leer": "Leer", "editar": "Editar" } },
+  "interfaz": { "menu": true, "inicio": "/api/intruso/v1/inicio", "cliente": "/api/intruso/v1/cliente" }
+}

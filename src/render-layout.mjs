@@ -121,6 +121,8 @@ export const clientsPage = (o) => workDocument({ ...o, current: "clients", title
  * it (toolInFrame, src/tools.mjs). `data-ok-frame` tells the box to pass on the look (public/herramientas/caja.js).
  */
 export const toolPage = (o) => workDocument({ ...o, current: "tool:[[tool]]", title: "[[title]]", script: "/_frame/v1/tool.js", main: "<!--ok:box-->" }).replace("<html ", '<html data-ok-frame="next" ');
+/** An installed application, in its frame: another half a page (src/applications.mjs). */
+export const applicationPage = (o) => workDocument({ ...o, current: "[[application]]", title: "[[title]]", script: "/_frame/v1/application.js", main: "<!--ok:box-->" });
 /** Todo: everything this person may open. The server writes the list (src/frame-person.mjs), so it needs no reads. */
 export const allPage = (o) => workDocument({ ...o, current: "all", title: T.titles.all, script: "/_frame/v1/all.js",
   main: `<div class="ok-all"><p class="ok-all-filter"><label><span class="ok-sr">${esc(T.all.filter)}</span><input type="search" placeholder="${esc(T.all.filter)}" autocomplete="off" spellcheck="false" enterkeyhint="done" data-ok-all-filter></label></p>

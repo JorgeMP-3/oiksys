@@ -14,5 +14,6 @@ There is no published version yet, so there are no older versions to support: fi
 - **Every piece checks again.** The portal signs a pass that lasts 15 seconds and serves one application only. The application checks the pass and asks for the permission itself.
 - **An agent never has more than its person.** Each action of the connector needs what the person allowed that agent, what the person may do in OikSys and what the application admits.
 - **A tool made by the team runs in a closed box:** without the session, without network and reading only what it declared.
+- **An installed application is kept apart,** whoever made it: its page in a frame with an origin of its own, and its server in a network, a disk and a user of its own. It has what it was given. [What that does not stop](docs/application-barrier.md#what-it-does-not-stop) is written too.
 
 [How it is built](docs/architecture.md) explains each one and links its contract. The tests try to break them, but **nobody from outside has reviewed the security of OikSys yet**. See the [checks before activation](docs/open-points.md#before-activation) and [access decisions](docs/open-points.md#access-decisions).

@@ -81,6 +81,11 @@ Ask the server operator to be available until the owner has signed in.
    sudo tailscale serve --https=8471 off
    ```
 
+**An installed application is kept apart here as on a real server:** its page has an origin of its own that does not come from the
+name or the port, and its server the same network, disk and user. What protects less in this mode is around it. Every program at
+another port of this name shares its cookies with the portal, which an installed application cannot do. So do not leave something of somebody unknown at
+another port while you rehearse.
+
 The lab sends no Strict-Transport-Security header because that setting affects every port on the machine.
 Its portal cookies have distinct names, but all HTTPS services on the host can receive them. Use a separate
 browser profile for another Authentik installation on this name. This mode is only for rehearsals.

@@ -1,6 +1,6 @@
 // OikSys frame v1 · what waits for this person: one read per source, each with its own permission, and the server says in
 // the page which ones there are. Inicio lists them and Clientes says them beside each client, so the two say the same.
-import { about, agentRows, applicationRows, clientRows, incomingReader, notificationRows, pieceRows, planeLink, signalRows, taskRows } from "./home-model.js";
+import { MOST, about, agentRows, applicationRows, clientRows, incomingReader, notificationRows, pieceRows, planeLink, signalRows, taskRows } from "./home-model.js";
 import { parseAgentNotices } from "../../agent-notices.js";
 
 /**
@@ -28,7 +28,7 @@ export function homeReads({ data, read, pages }) {
   };
   // The applications of the installation that send rows: the server says which ones, and where each is asked (oiksys-work-v1.md).
   for (const app of data.catalogue?.find((group) => group.id === "applications")?.items ?? []) if (app.home) READS["app:" + app.id] = async () => {
-    const rows = applicationRows(await read(app.home), app);
+    const rows = applicationRows(await read(app.home, { most: MOST.bytes }), app);
     // An application may know a client only by its identifier. The portal writes the names of those this person sees.
     const unnamed = rows.filter(({ client }) => client?.id && !client.name);
     if (unnamed.length) {

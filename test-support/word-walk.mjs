@@ -88,12 +88,16 @@ const tight = ([forms, long]) => {
 const kind = (url) => url.pathname + "?" + [...url.searchParams].map(([key, value]) => (key === "ver" ? key + "=" + value : key)).sort().join("&");
 
 const people = { locale: "es-ES", timezoneId: "Europe/Madrid", reducedMotion: "reduce" }, enter = (role, origin) => new URL(`/next/?rol=${role}`, origin);
+/** What `look` says of the page and, where there is one, of the application in its frame, which is a document of its own. */
+const documents = (page) => page.frames().filter((one) => one === page.mainFrame() || new URL(one.url()).pathname.startsWith("/_app/"));
+const everywhere = async (page, look, given) => (await Promise.all(documents(page).map((one) => one.evaluate(look, given)))).flat();
+const busy = async (page) => (await everywhere(page, (busy) => document.querySelectorAll(busy).length, BUSY)).some(Boolean);
 /** Until nothing says that it is loading. A source of an example that never answers is not waited for: `late` is told. */
 async function settle(page, late) {
   const quiet = () => page.waitForLoadState("networkidle", { timeout: 8_000 }).catch(late);
   await quiet();
-  if (await page.locator(BUSY).count() === 0) return;
-  await page.waitForFunction((busy) => !document.querySelector(busy), BUSY, { timeout: 3_000 }).catch(late);
+  if (!await busy(page)) return;
+  await Promise.all(documents(page).map((one) => one.waitForFunction((busy) => !document.querySelector(busy), BUSY, { timeout: 3_000 }))).catch(late);
   await quiet();
 }
 const tabs = (page) => page.locator('[role="tab"]:visible').all();
@@ -114,7 +118,7 @@ async function walk(browser, origin, role) {
   const fits = async (page, where) => {
     for (const [width, height] of [[390, 844], [1440, 900]]) {
       await page.setViewportSize({ width, height });
-      if (width === 1440 || await page.waitForFunction(() => innerWidth === 390, null, { timeout: 20_000 })) for (const what of await page.evaluate(tight, [`${noun.plural}|${noun.singular}`, LONG])) narrow.push({ role, where: `${where} at ${width}`, text: what });
+      if (width === 1440 || await Promise.all(documents(page).map((one) => one.waitForFunction(() => innerWidth <= 390, null, { timeout: 20_000 })))) for (const what of await everywhere(page, tight, [`${noun.plural}|${noun.singular}`, LONG])) narrow.push({ role, where: `${where} at ${width}`, text: what });
     }
   };
   /** What waits behind a button: its menu, each dialog of it, and the one of the page. Nothing of what is asked there is sent. */
@@ -147,8 +151,8 @@ async function walk(browser, origin, role) {
   }
   async function open(page, url) {
     const at = kind(url), read = async (where) => {
-      for (const text of await page.evaluate(texts)) said.push({ role, where, text });
-      if (await page.evaluate((word) => [...document.querySelectorAll("main")].some((main) => new RegExp(word, "iu").test(main.textContent)), noun.plural)) worded.add(url.href);
+      for (const text of await everywhere(page, texts)) said.push({ role, where, text });
+      if ((await everywhere(page, (word) => [...document.querySelectorAll("main")].some((main) => new RegExp(word, "iu").test(main.textContent)), noun.plural)).some(Boolean)) worded.add(url.href);
     };
     await page.goto(url.href);
     await settled(page, at);
@@ -172,7 +176,7 @@ async function walk(browser, origin, role) {
 /** The pages that say the word, with the longest one, in the engine of the iPhone: what does not fit in a field may move a page that stays still in the other one. */
 async function onPhone(browser, origin, { role, worded, narrow }) {
   const context = await browser.newContext({ viewport: { width: 390, height: 664 }, isMobile: true, hasTouch: true, ...people });
-  const look = async (page, where) => { for (const text of await page.evaluate(tight, [`${noun.plural}|${noun.singular}`, LONG])) narrow.push({ role, where: `${where} on an iPhone`, text }); };
+  const look = async (page, where) => { for (const text of await everywhere(page, tight, [`${noun.plural}|${noun.singular}`, LONG])) narrow.push({ role, where: `${where} on an iPhone`, text }); };
   await three(context, [enter(role, origin), ...worded.map((href) => new URL(href))], async (page, url) => {
     await page.goto(url.href);
     await settle(page, () => {});

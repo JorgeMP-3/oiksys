@@ -1,6 +1,8 @@
-const BURST = 10, REFILL_PER_MS = 5 / 1000, IDLE_MS = 2000, MAX_SESSIONS = 10000;
+const MAX_SESSIONS = 10000;
 
-export function searchRateLimit(now = Date.now) {
+/** Says yes to `burst` at once and to `perSecond` after that, for each identifier. */
+export function searchRateLimit(now = Date.now, { burst: BURST = 10, perSecond = 5 } = {}) {
+  const REFILL_PER_MS = perSecond / 1000, IDLE_MS = BURST / REFILL_PER_MS;
   const sessions = new Map();
   return id => {
     const time = now();

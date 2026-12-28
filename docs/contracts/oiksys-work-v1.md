@@ -110,7 +110,7 @@ again.** Nothing it sends is taken for HTML, nor for a link.
   Each item needs an `id` and a `title`, in text and not empty, and no other item may have that `id`. The rest is optional. `due` is `YYYY-MM-DD` or `null`:
   the day says in which group it goes, by [the day of the company](#data), and without one it is «Sin fecha». The row opens the page of the application with `?item=<id>`. An answer with
   something else, such as a `due` that is not a day or a `client` without `id` and `name`, is not believed by halves: Inicio says that
-  the application could not be read. A text that is too long is cut with «…»: 200 characters in
+  the application could not be read. The same with more than 500 items or 512 KB. A text that is too long is cut with «…»: 200 characters in
   `title` and in the name, 120 in `context` and 2,000 in `text`.
 - **An answer that is not whole says so.** Beside `items` it may carry `"incomplete": true`: the rows that come are good, and others of
   this person may be missing, because the application could not read everything or because this person has to do something first. Without
@@ -119,19 +119,17 @@ again.** Nothing it sends is taken for HTML, nor for a link.
   chosen and when the answer comes late. The page of a client says «Falta por leer: Tareas» on its first line and not that nothing is
   pending, and the list of Clientes says it over the names. «Reintentar» asks the application again. Why it is so, and where it is
   solved, is said by the application, in a row of its own if it wants one.
-- **The name of the client** may be missing. An application of the [standalone server](oiksys-modulo-v1.md#package-for-the-standalone-server)
-  only learns identifiers. Inicio then writes it, also first in the line under the title, from the clients
+- **The name of the client** may be missing, and it is better so: an application keeps the identifier. Inicio then writes it, also first in the line under the title, from the clients
   [this person sees](oiksys-bff-my-clients-v1.md). Of any other, or while that list cannot be read, the row is there without a name.
 - **A row leaves Inicio when the application stops sending it,** and only then. Inicio keeps nothing of it, and asks again each time
   somebody comes back to the tab. An item may already carry `revision` and `completion: { label, past }`, to be finished in Inicio.
   This version reads neither: it is finished in the application.
 - **`interfaz.cliente`** becomes `endpoint` on a block `app:<nombre>`. A GET with `?client=<cl_…>` returns
   `{ "schema_version": "oiksys-work.v1", "client_id": "cl_…", "items": [{ "label": "Próxima cita", "text": "28 dic · 17:30 · Clase de piano" }] }`.
-  With another client than the one asked for it is an error. Without items, or with a 403 or a 404, there is no block. Its link opens the page of the
+  With another client than the one asked for it is an error, and so are more than 50 items or 512 KB. Of each `label` 80 characters are shown, and of each `text`, 500. Without items, or with a 403 or a 404, there is no block. Its link opens the page of the
   application with the same `?client=`, and there the application shows what the block says of that client.
 - **Whoever opens its page without permission gets a page.** The menu has the application for anybody with one of its permissions, also without
-  `leer`. It sends whoever may not read to [«Sin acceso»](oiksys-shell-v1.md#sin-acceso), `/_shell/sin-acceso/<nombre>/`, with a 302. Any other
-  request gets the 403 in JSON.
+  `leer`. The application answers 403 to whoever may not read, and the portal shows [«Sin acceso»](oiksys-shell-v1.md#sin-acceso) in its place.
 - **Having no client is not having no permission.** `clientes` of [the pass](oiksys-identity-v1.md) only has the active clients of the person, so it is
   also empty the first day of a company and when all of theirs have been archived. An application whose permissions are by client that receives it empty
   asks [everything this person may do](oiksys-permisos-v1.md#questions-from-a-service):

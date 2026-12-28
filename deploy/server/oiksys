@@ -27,6 +27,7 @@ import cold
 import agents
 import applications
 import nightly
+import way_out
 from addresses import HOST, tailnet_ports
 from durable import flush_directory, flush_filesystem
 
@@ -236,6 +237,7 @@ def setup(args, initial_revision=None):
             with (Path(directory) / file).open("rb") as stream:
                 os.fsync(stream.fileno())
         flush_directory(directory)
+    way_out.empty()
     staging.rename(STATE)
     flush_directory(STATE.parent)
 
@@ -359,7 +361,8 @@ def check_site(config, timeout=90, route=None, agent=None):
     deadline = time.monotonic() + timeout
     checks = [("PORTAL", "/auth/metodos", 200), ("LOGIN", "/if/flow/company-login/", 200)]
     if route:
-        checks = [("PORTAL", route["protected"], 401), ("PORTAL", route["health"], 200)]
+        # Through a door that opens nothing: the portal is asked, and refuses.
+        checks = [("PORTAL", "/_app/" + "A" * 80 + route["protected"], 401), ("PORTAL", route["health"], 200)]
     if agent:
         checks = [(agents.SETTING, "/.well-known/oauth-protected-resource/mcp", 200)]
     for service, path, status in checks:
@@ -374,7 +377,7 @@ def check_site(config, timeout=90, route=None, agent=None):
                     conn.sock = context.wrap_socket(conn.sock, server_hostname=name)
                 if route:
                     conn.sock.settimeout(route["timeout"] + 1)
-                conn.request("GET", path, headers={"Host": name})
+                conn.request("GET", path, headers={"Host": name, "Sec-Fetch-Dest": "empty"})
                 if conn.getresponse().status == status:
                     break
             except (OSError, HTTPException):
@@ -426,8 +429,9 @@ def serve(timeout, mailbox):
     compose("up", "-d", "--wait", "--wait-timeout", timeout, "proxy", *(["mailbox"] if mailbox else []))
     for name in applications.installed(STATE):
         try:
-            compose("up", "-d", "--no-deps", "gateway-" + name, "app-" + name)
-        except subprocess.CalledProcessError:
+            applications.attach(STATE, name)
+            compose("up", "-d", "--no-deps", *applications.services(STATE, name))
+        except (subprocess.CalledProcessError, ValueError, OSError):
             print("Could not start application", name, file=sys.stderr)
     if door():
         try:
@@ -478,6 +482,7 @@ def start():
     marker.unlink(missing_ok=True)
     nightly.after_start(STATE, RELEASE)
     print("Portal https://" + config["PORTAL"] + " · " + revision())
+    way_out.show_left(STATE)
     return routes
 
 
@@ -493,6 +498,8 @@ def change_door(name):
             sys.exit(agents.TEXT["closeFirst"].format(name=current))
     elif not current:
         sys.exit(agents.TEXT["closed"])
+    if name and not current:
+        way_out.warn_door(STATE, applications.policy(SITE))
     detach()
     if name:
         try:
@@ -569,6 +576,7 @@ def closed(write):
     marker.write_text("backup")
     try:
         compose("down")
+        applications.detach(STATE)
         check_database()
         try:
             write()
@@ -605,14 +613,18 @@ def restore(source):
         # It goes in with the installation: a restore that is cut and started again still ends them.
         agents.end_earlier(candidate)
         flush_filesystem(candidate)
+        # Before the copy is in place, so that nothing starts with a key that it does not know of.
+        way_out.empty()
         candidate.rename(STATE)
         try:
             flush_directory(STATE.parent)
             check_database()
             start()
+            way_out.warn_restored(STATE)
         except BaseException:
             try:
                 compose("down")
+                applications.detach(STATE)
             finally:
                 STATE.rename(candidate)
             raise
@@ -654,7 +666,7 @@ def switch(rollback):
         if revision(candidate) == revision():
             sys.exit("Already running that revision.")
         if applications.installed(STATE):
-            applications.require_support(candidate)
+            applications.require_support(candidate, SITE)
         if series(candidate) != series(RELEASE):
             sys.exit("Infrastructure versions differ. Use a migration plan.")
         config = json.loads(SETTINGS.read_text())
@@ -827,6 +839,12 @@ def main():
         action.add_argument("directory", type=Path)
         action.add_argument("--digest", required=True, help="SHA-256 recorded by the reviewer")
     add.add_argument("--roles", required=True, nargs="+", help="eligible team roles, no grants")
+    add.add_argument("--data", default=applications.storage.DEFAULT, metavar="SIZE",
+                     help="room for its data, as 512M or 2G. It cannot take more")
+    grow = commands.add_parser("grow-app", help="give more room to the data of an application")
+    grow.add_argument("id")
+    grow.add_argument("size", help="the new total, as 2G")
+    add.add_argument("--outside", help="the address of the program it goes out to, if it declares one")
     remove = commands.add_parser("remove-app", help="retire an application and revoke its grants")
     remove.add_argument("id")
     remove.add_argument("--keep-data", required=True, action="store_true",
@@ -891,9 +909,11 @@ def main():
         change_relay(args)
     elif args.action in ("add-app", "update-app", "remove-app"):
         if args.action != "remove-app":
-            print("Application pages share the portal origin and can act with the visitor's session.")
+            print(applications.NOTICE)
         detach()
         change_application(args)
+    elif args.action == "grow-app":
+        applications.grow(STATE, compose, args.id, args.size)
     elif args.action in ("open-agents", "close-agents"):
         change_door(getattr(args, "name", None))
     elif args.action == "backup":
@@ -918,6 +938,7 @@ def main():
     else:
         if args.action == "stop":
             compose("stop")
+            applications.detach(STATE)
             return
         nightly.status(STATE)
         compose("ps", "--all")

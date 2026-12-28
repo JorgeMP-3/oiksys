@@ -9,7 +9,7 @@ const reasons = new Map([
   ["ERR_PACKAGE_PATH_NOT_EXPORTED", "Package does not export the requested path."],
   ["ERR_INVALID_PACKAGE_CONFIG", "Invalid package configuration."],
   ["ERR_SQLITE_ERROR", "SQLite operation failed. Check the database and storage."],
-  ["EACCES", "Permission denied. Check access for UID 1000."],
+  ["EACCES", "Permission denied. Only /data and /tmp can be written."],
   ["EROFS", "Write to the read-only filesystem. Use /data for persistent writes."],
   ["ENOENT", "File or directory missing."],
   ["ENOSPC", "No space left on the device."],

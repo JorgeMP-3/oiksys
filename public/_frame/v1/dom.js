@@ -104,8 +104,8 @@ export function fold(rows, first, label, opened) {
 
 // Reads JSON from the same origin with the person's session. A failure carries its HTTP status, the BFF's code and,
 // when the BFF names one, the address where the person can fix it (`connect`: plane-link.js checks it before use).
-export async function read(url, { timeout = 15_000 } = {}) {
-  const response = await ask(url, { signal: AbortSignal.timeout(timeout) });
+export async function read(url, { timeout = 15_000, most } = {}) {
+  const response = await ask(url, { signal: AbortSignal.timeout(timeout), most });
   if (!response.ok) {
     // The BFF names what went wrong in { error: { code } }; a page may need it (a report too large to read).
     const error = await response.json().then((body) => body?.error, () => undefined);

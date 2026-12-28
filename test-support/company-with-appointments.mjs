@@ -1,5 +1,5 @@
 // A company just installed that also has Citas (deploy/appointments): the real portal, the real server of Citas and, between
-// them, what the gateway of the standalone server does with an application (deploy/server/Caddyfile and Gatewayfile). To look
+// them, what the proxy of the standalone server does with an application (application-door.mjs). To look
 // at it: `PORT=4396 node test-support/company-with-appointments.mjs`.
 import { generateKeyPairSync, randomBytes } from "node:crypto";
 import { once } from "node:events";
@@ -10,35 +10,27 @@ import { appointments } from "../deploy/appointments/server/application.mjs";
 import { book, localDay } from "../deploy/appointments/server/book.mjs";
 import { justInstalled } from "./just-installed.mjs";
 
-const APP = "appointments", MINE = /^\/(?:api\/)?citas(?:\/|$)/;
+const APP = "appointments";
 
 /** Prepares the installation and gives what starts a company in it, as justInstalled(). */
 export const companyWithAppointments = async (t, options = {}) => withAppointments(await justInstalled(t, { ...options, applications: [APP] }));
 
 /** What starts a company, as `start` does, with Citas beside it. Its installation already has the application. `day`: today, for its server. */
 export async function withAppointments(start) {
-  const { createIdentitySigner, IDENTITY_ISSUER } = await import("../src/identity/jwt.mjs"), { parseServices, tokenHash } = await import("../src/permissions.mjs"), { PUBLIC_ORIGIN } = await import("../src/oauth-client.mjs");
+  const { createIdentitySigner, IDENTITY_ISSUER } = await import("../src/identity/jwt.mjs"), { parseServices, tokenHash } = await import("../src/permissions.mjs"), { ROUTES } = await import("../src/modules.mjs");
+  const { applicationDoor } = await import("./application-door.mjs"), { demoOrigin } = await import("../deploy/demo.mjs");
   return async ({ day = localDay, ...more } = {}) => {
     const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 }), signer = createIdentitySigner({ privateKey: privateKey.export({ type: "pkcs8", format: "pem" }), kid: "test-key", modules: { [APP]: ["team"] } });
     const token = randomBytes(32).toString("base64url"), visits = book(new DatabaseSync(":memory:"), { retention: 30, day });
-    let answers = null;
+    let answers = null, door = null;
     const server = createServer((req, res) => answers(req, res));
     server.listen(0, "127.0.0.1");
     await once(server, "listening");
-    const own = "http://127.0.0.1:" + server.address().port;
-    async function serve(req, res, { url, base, cookie }) {
-      if (!MINE.test(url.pathname)) return false;
+    async function serve(req, res, { base, cookie }) {
       // The portal answers the application at its own address, which is not known before.
       answers ??= appointments({ app: APP, issuer: IDENTITY_ISSUER, jwk: signer.jwk, authorization: "Bearer " + token, visits, base: base + "/internal/" });
-      const kept = (names) => Object.fromEntries(names.flatMap((name) => (req.headers[name] ? [[name, req.headers[name]]] : [])));
-      const writes = !["GET", "HEAD"].includes(req.method), pass = await fetch(base + "/internal/auth/v1/verify", { redirect: "manual", headers: { cookie, "x-oiksys-module": APP, "x-forwarded-method": req.method, "x-forwarded-uri": req.url,
-        ...kept(["accept", "x-csrf-token", "sec-fetch-mode", "sec-fetch-site"]), ...(writes ? { origin: PUBLIC_ORIGIN } : {}) } });
-      const chunks = [];
-      if (writes) for await (const chunk of req) chunks.push(chunk);
-      const answer = pass.status !== 204 ? pass : await fetch(own + req.url, { method: req.method, redirect: "manual", ...(writes ? { body: Buffer.concat(chunks) } : {}), headers: { "x-oiksys-identity": pass.headers.get("x-oiksys-identity"), ...kept(["accept", "content-type"]) } });
-      const headers = Object.fromEntries([...answer.headers].filter(([name]) => ["content-type", "content-security-policy", "location", "x-content-type-options"].includes(name)));
-      res.writeHead(answer.status, { ...headers, "cache-control": "private, no-store" }).end(Buffer.from(await answer.arrayBuffer()));
-      return true;
+      door ??= applicationDoor(ROUTES.find(({ id }) => id === APP), { portal: base, application: "http://127.0.0.1:" + server.address().port });
+      return door(req, res, { origin: demoOrigin(req), cookie });
     }
     const services = parseServices(JSON.stringify({ [APP]: { token_sha256: tokenHash(token), apps: [APP] } }));
     const company = await start({ ...more, serve, config: { identity: { signer, isInternalRequest: async () => true }, permissions: { services } } });

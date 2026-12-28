@@ -1,22 +1,25 @@
 # Add an application to an installation
 
-An application owns a server. An administrator reviews it as code, runs it behind the installation's proxy
-and chooses its audience. The portal only reads a data file at startup. It never imports code from that folder.
-For a tool built with the kit see [the tool contract](contracts/oiksys-modulo-v1.md).
+An application owns a server. The portal only reads a data file at startup, and never imports code from that folder.
+Whoever runs the installation puts it behind the proxy and chooses who may use it. For a tool built with the kit see
+[the tool contract](contracts/oiksys-modulo-v1.md).
+
+**To make one,** read [its page](contracts/oiksys-shell-v1.md#an-application-in-its-frame), [its server](contracts/oiksys-modulo-v1.md#package-for-the-standalone-server)
+and [what it may put in Inicio and beside a client](contracts/oiksys-work-v1.md#installed-applications), with
+[Citas](../deploy/appointments) at hand. **To install one,** the [operator's guide](install.md#install-an-application).
 
 ## What you are trusting
 
-**An application is trusted as much as the portal itself.** Its page is served under the portal's own address, so to a
-browser both are the same site. A script of that page can ask the portal for anything as the person who has it open:
-their clients, their permissions and, if they administer, everything in Administración.
+**An application has what it is given and nothing else,** also when nobody knows who made it. Its page is in a closed frame and its
+server in a network of its own: neither reaches the other applications, the session of whoever opens it or the permissions
+([how, and what it does not stop](application-barrier.md)). What is left to trust it with is
 
-- The `acceso` of its manifest and the permissions you grant limit what its **server** answers. They do not limit its
-  **page**.
-- So review its code as you would the portal's, the page and its packages included, and each new version again. Install
-  only what your own company makes or has reviewed.
-- A page made by somebody you do not trust that much goes in as a [tool of the kit](contracts/oiksys-caja-v1.md), which
-  runs in a closed frame. An application from outside the company needs an address of its own, which this version does
-  not give.
+- **what is written in it,** and the names of the clients on which somebody has a permission in it. It can keep them for ever, lose them or show them wrong;
+- **what it shows inside its frame.** It can ask for a password there, and it would be a lie: OikSys never does.
+
+So look at who made it and at what it says it keeps (`datos_propios`), and give the permissions one client at a time if that is enough.
+On the standalone server all this is there. **An operator with a proxy of their own has to do what [ours](../deploy/server/Caddyfile) does**: without it
+there is no barrier, and the page can do what whoever opens it can.
 
 ## Run on the standalone server
 
@@ -24,14 +27,14 @@ Put the manifest below beside a self-contained `server/index.mjs` in a reviewed 
 [package contract](contracts/oiksys-modulo-v1.md#package-for-the-standalone-server) describes its runtime, private
 storage and identity files. See [Citas](../deploy/appointments), which also puts rows in Inicio and a block
 on the page of a client, or the [small lab application](../deploy/server/test/cuts), with different names for its
-permissions and its paths. The reviewer runs `deploy/server/oiksys review-app ./cita`
-and records the SHA-256 separately. Set `REVIEWED_SHA256` to that approved value when installing.
+permissions and its paths. Whoever receives the package runs `deploy/server/oiksys review-app ./cita`
+and records the SHA-256 separately. Set `REVIEWED_SHA256` to that value when installing.
 
 ```sh
 sudo deploy/server/oiksys add-app /root/cita --digest "$REVIEWED_SHA256" --roles admin member
 ```
 
-The [operator's guide](install.md#install-a-reviewed-application) covers grants, checks and retirement.
+The [operator's guide](install.md#install-an-application) covers grants, checks and retirement.
 The installer reads `ROUTES` in the installed portal image and generates Caddy and Compose configuration.
 Only the manifest goes into the portal's installation folder. The application runs separately and gets only
 its own service credential, public verification key and, when declared, its own data directory.
@@ -100,13 +103,14 @@ Read `ROUTES` from [the module catalogue](../src/modules.mjs) with the installat
 node --input-type=module -e 'import { ROUTES } from "./src/modules.mjs"; console.log(JSON.stringify(ROUTES))'
 ```
 
-Each entry has `id` (identity audience), `path` (one segment), `page`, `health`, `protected` and `timeout`
-(seconds). The operator also supplies service credentials and the proxy peer. The identity
+Each entry has `id` (identity audience), `path` (one segment), `page`, `health`, `protected`, `timeout`
+(seconds) and `lists` (the addresses the portal reads itself). The operator also supplies service credentials and the proxy peer. The identity
 service uses the application ID as its default DNS peer. The installer can override it with an explicit
-`OIKSYS_IDENTITY_PEERS` entry. Forward `/api/<path>/` and, for a page, `/<path>/`. The proxy strips identity
-headers, lets only the exact health GET through unauthenticated, and asks the portal's
-[verify endpoint](contracts/oiksys-identity-v1.md) for all other requests. Probe the protected URL without
-a session and expect 401. The [standalone generator](../deploy/server/applications.py) uses a separate gateway
+`OIKSYS_IDENTITY_PEERS` entry. Forward to the application `/_app/<door>/api/<path>/` and `/_app/<door>/<path>/` without the first two
+segments, its `lists` and the exact health GET. Everything else, `/<path>/` too, is the portal's. The proxy strips identity
+headers, lets only the health GET through unauthenticated, asks the portal's
+[verify endpoint](contracts/oiksys-identity-v1.md#an-application-of-the-installation) for all other requests, and writes the headers of
+each answer itself. Probe the protected URL behind any door, `/_app/` and 80 letters, and expect 401. The [standalone generator](../deploy/server/applications.py) uses a separate gateway
 as the trusted peer of each application. This repository's example supplies no upstream server for Citas.
 
 **The proxy removes `Cookie` and `Authorization` before it passes a request on to the application.** Asking the portal
@@ -120,7 +124,7 @@ moment. It prints the names of the headers that arrive, never their values:
 node -e 'require("node:http").createServer((q, r) => { console.log(Object.keys(q.headers).sort().join(" ")); r.end(); }).listen(8080)'
 ```
 
-Open the page of the application in a browser where you are signed in. The line must have `x-oiksys-identity` and must
+Open Inicio in a browser where you are signed in, with an application that gives it a list. The line must have `x-oiksys-identity` and must
 have neither `cookie` nor `authorization`. Repeat it with one address of its API, and each time the proxy changes.
 
 ## Compatibility

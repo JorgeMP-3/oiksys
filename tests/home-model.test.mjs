@@ -304,6 +304,9 @@ test("an answer with something that cannot be a row is not believed by halves", 
   for (const bad of [null, "x", {}, { title: "Sin nombre" }, { id: 7, title: "Luna" }, { id: "a", title: " " }, { id: "ok", title: "Otra" }]) assert.throws(() => sentBy(good, bad), { status: 502 }, JSON.stringify(bad));
   for (const value of [null, {}, { schema_version: "oiksys-work.v1" }, { schema_version: "oiksys-work.v2", items: [] }]) assert.throws(() => applicationRows(value, VISITS), { status: 502 });
   assert.deepEqual([...sentBy()], []);
+  const many = (n) => sentBy(...Array.from({ length: n }, (_, id) => ({ id: "n" + id, title: "Clase" }))).length;
+  assert.equal(many(500), 500);
+  assert.throws(() => many(501), { status: 502 }, "nor one without end");
 });
 
 test("an application says that its answer is not whole, and its rows are good all the same", () => {

@@ -300,8 +300,10 @@ export function withGuard(html) {
 }
 // CSP of the page of the shell that frames it: that of the shell with a single change, the frame can only load (and
 // navigate inside) the folder of that tool. So the frame cannot go to another place with data in the URL.
-export function toolPageCsp(cspShell, origin, name) {
-  const frame = `frame-src ${origin}/m/${name}/`, parts = cspShell.split(";").map(d => d.trim()).filter(d => d && !/^child-src\b/.test(d));
+export const toolPageCsp = (cspShell, origin, name) => framingCsp(cspShell, `${origin}/m/${name}/`);
+/** The same for any other page of the portal with a frame in it: `folder`, the only address the frame can be at. */
+export function framingCsp(cspShell, folder) {
+  const frame = `frame-src ${folder}`, parts = cspShell.split(";").map(d => d.trim()).filter(d => d && !/^child-src\b/.test(d));
   const i = parts.findIndex(d => /^frame-src\b/.test(d));
   if (i < 0) parts.push(frame); else parts[i] = frame;
   return parts.join("; ");

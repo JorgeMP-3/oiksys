@@ -260,3 +260,20 @@ test("clients: the pair of versions follows the effective scope: role, deactivat
   assert.ok((await db.query("SELECT count(*)::int AS n FROM permisos_cambios"))[0].n > 0);
   await assert.rejects(db.run("DELETE FROM permisos_cambios"), "it is only added to");
 });
+
+test("with con=proyectos, the current project of each client that this person may see, and of no other", async t => {
+  const { get, put, registry, A, B, SIN, ARCH } = await setup(t), ask = more => get({ persona: PAID, app: "anuncios", accion: "leer", con: "proyectos", ...more });
+  await put([{ kind: "rol", role: "paid", app: "anuncios", action: "leer", clients: "*" }]);
+  const body = await (await ask()).json();
+  assert.deepEqual([sorted(body.clientes), body.proyectos], [sorted([A, B, SIN]), { [A]: P2, [B]: P3 }], "not the one it had before, nor the one of an archived client");
+  await put([{ kind: "rol", role: "paid", app: "anuncios", action: "leer", clients: [P1, ARCH] }]);
+  assert.deepEqual((await (await ask()).json()).proyectos, { [A]: P2 });
+  assert.deepEqual((await (await ask({ persona: GUEST })).json()).proyectos, {});
+  await registry.update(OWNER, A, { version: 2, plane_project_id: null }, async () => true);
+  assert.deepEqual((await (await ask()).json()).proyectos, {});
+  // The answer of today does not change, and nothing else is taken.
+  assert.equal("proyectos" in await (await ask({ con: "proyectos" }).then(() => get({ persona: PAID, app: "anuncios", accion: "leer" }))).json(), false);
+  for (const con of ["", "nombres", "proyectos,nombres"]) assert.equal((await ask({ con })).status, 400);
+  const twice = new URLSearchParams([["persona", PAID], ["app", "anuncios"], ["accion", "leer"], ["con", "proyectos"], ["con", "proyectos"]]);
+  assert.equal((await get(twice)).status, 400);
+});

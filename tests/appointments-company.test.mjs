@@ -1,4 +1,4 @@
-// Citas in a company just installed, with the real portal: what somebody reads when the answer to «Guardar cita» is lost, what
+// Citas in a company just installed, in its frame inside the real portal: what somebody reads when the answer to «Guardar cita» is lost, what
 // they read before the company has any client, and which day is today for a phone that is far away.
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
@@ -6,6 +6,8 @@ import { companyWithAppointments, firstDay } from "../test-support/company-with-
 import { browsers, openOn } from "../test-support/work-browser.mjs";
 
 const start = await companyWithAppointments({ after }), TODAY = "2026-12-28", LIST = "**/api/citas/v1/lista";
+// Citas is in its frame, inside the page of the portal: what is looked for in it is looked for there.
+const inside = (page) => page.frameLocator(".ok-stage iframe"), within = (page, look, given) => inside(page).locator("body").evaluate((node, [code, given]) => eval(`(${code})`)(given), [look.toString(), given]);
 const said = async (place) => (await place.innerText()).replace(/\s+/g, " ").trim();
 const all = (action, app = "appointments") => ({ kind: "rol", role: "member", app, action, clients: "*" });
 
@@ -23,7 +25,7 @@ for (const { name, wide, launch, context } of browsers()) {
       });
     });
 
-    const week = (page) => page.locator(".cit-day li"), box = (page) => page.getByRole("dialog"), note = (page) => page.locator(".cit .ok-alert");
+    const week = (page) => inside(page).locator(".cit-day li"), box = (page) => inside(page).getByRole("dialog"), note = (page) => inside(page).locator(".cit .ok-alert");
     const on = (time) => `el lunes 28 de diciembre a las ${time}`;
     /** The other person, with a client and everything they need in Citas, writing an appointment at nine. */
     async function writing({ page, client, put, enter }) {
@@ -33,16 +35,17 @@ for (const { name, wide, launch, context } of browsers()) {
       await write(page, "09:00");
     }
     async function write(page, time) {
-      await page.getByRole("button", { name: "Nueva cita" }).click();
-      await page.getByLabel("Quién viene").selectOption({ label: "Coral del Puerto" });
-      await page.getByLabel("Día").fill(TODAY);
-      await page.getByLabel("Hora").fill(time);
-      await page.getByLabel("Para qué").fill("Primera clase");
+      await inside(page).getByRole("button", { name: "Nueva cita" }).click();
+      await inside(page).getByLabel("Quién viene").selectOption({ label: "Coral del Puerto" });
+      await inside(page).getByLabel("Día").fill(TODAY);
+      await inside(page).getByLabel("Hora").fill(time);
+      await inside(page).getByLabel("Para qué").fill("Primera clase");
     }
     /** From now on, `lost(route)` says what happens to each request that saves; undefined, nothing. */
     const losing = (page, lost) => page.route(LIST, async (route) => { if (route.request().method() !== "POST" || await lost(route) === undefined) await route.fallback(); });
-    // The server does what it was asked, and nobody is told.
-    const unheard = async (route) => { await route.fetch(); await route.abort(); return true; };
+    // The server does what it was asked, and nobody is told. What the browser adds by itself is not in what is caught.
+    const heard = (route) => route.fetch({ headers: { ...route.request().headers(), origin: "null", "sec-fetch-dest": "empty", "sec-fetch-site": "cross-site" } });
+    const unheard = async (route) => { await heard(route); await route.abort(); return true; };
     const save = (page) => box(page).getByRole("button", { name: "Guardar cita" }).click();
     const kept = (company) => company.visits.list({ from: TODAY, reads: { has: () => true }, can: { edit: new Set(), arrive: new Set() }, person: "" }).items.map(({ time }) => time);
 
@@ -51,20 +54,20 @@ for (const { name, wide, launch, context } of browsers()) {
       let times = 0;
       await losing(page, (route) => (++times === 1 ? unheard(route) : undefined));
       await save(page);
-      await page.locator(".cit-day li[aria-current]").waitFor();
+      await inside(page).locator(".cit-day li[aria-current]").waitFor();
       assert.match(await said(week(page)), /^09:00 Coral del Puerto Primera clase/);
       assert.deepEqual([times, kept(company), await box(page).count(), await note(page).isVisible()], [2, ["09:00"], 0, false]);
     });
 
-    open("while nobody knows whether it was saved nothing else can be written, and whoever closes reads how it is", async ({ page, company, focused, ...more }) => {
+    open("while nobody knows whether it was saved nothing else can be written, and whoever closes reads how it is", async ({ page, company, ...more }) => {
       await writing({ page, ...more });
       let down = true;
       await losing(page, (route) => (down ? unheard(route) : undefined));
       await save(page);
       await box(page).getByText(/no se sabe si la cita se ha guardado/).waitFor();
       assert.equal(await box(page).getByText("Prueba otra vez").count(), 0);
-      for (const label of ["Quién viene", "Día", "Hora", "Para qué"]) assert.equal(await page.getByLabel(label).isDisabled(), true, label);
-      assert.match(await focused(), /is-primary/, "the focus stays in the dialog");
+      for (const label of ["Quién viene", "Día", "Hora", "Para qué"]) assert.equal(await inside(page).getByLabel(label).isDisabled(), true, label);
+      assert.match(await within(page, () => document.activeElement.className), /is-primary/, "the focus stays in the dialog");
       // Asked again and lost again, it says the same.
       await box(page).getByRole("button", { name: "Reintentar" }).click();
       await box(page).getByRole("button", { name: "Guardando…" }).waitFor();
@@ -82,7 +85,7 @@ for (const { name, wide, launch, context } of browsers()) {
     open("whoever closes before the answer comes cannot write it twice: another is not begun until it is known", async ({ page, company, ...more }) => {
       await writing({ page, ...more });
       let times = 0, release;
-      const held = new Promise((done) => { release = done; }), again = page.getByRole("button", { name: "Nueva cita" });
+      const held = new Promise((done) => { release = done; }), again = inside(page).getByRole("button", { name: "Nueva cita" });
       await losing(page, async (route) => { if (++times > 1) return undefined; await held; return unheard(route); });
       await save(page);
       await box(page).getByRole("button", { name: "Cerrar" }).click();
@@ -102,7 +105,7 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.goto(origin + "/next/");
       await page.goto(origin + "/citas/");
       await note(page).getByText(`La cita está guardada: es ${on("09:00")}.`).waitFor();
-      assert.deepEqual([kept(company), await page.locator(".cit-day li[aria-current]").count()], [["09:00"], 1]);
+      assert.deepEqual([kept(company), await inside(page).locator(".cit-day li[aria-current]").count()], [["09:00"], 1]);
       await page.reload();
       await week(page).waitFor();
       assert.equal(await note(page).isVisible(), false);
@@ -116,9 +119,9 @@ for (const { name, wide, launch, context } of browsers()) {
       let down = true;
       await page.route("**/api/citas/v1/lista?*", (route) => (down ? route.abort() : route.fallback()));
       await page.keyboard.press("Escape");
-      await page.getByText("No se sabe si se ha guardado y no se han podido leer las citas.").waitFor();
+      await inside(page).getByText("No se sabe si se ha guardado y no se han podido leer las citas.").waitFor();
       down = false;
-      await page.getByRole("button", { name: "Reintentar" }).click();
+      await inside(page).getByRole("button", { name: "Reintentar" }).click();
       await note(page).getByText("Esa cita no está apuntada.").waitFor();
       assert.deepEqual([kept(company), await week(page).count()], [[], 0]);
     });
@@ -139,20 +142,19 @@ for (const { name, wide, launch, context } of browsers()) {
     });
 
     open("whoever may see appointments before there is a client reads what is missing and what they can do; whoever may not reads nothing of it", async ({ page, client, put, enter, api, origin }) => {
-      const waits = page.locator(".cit .ok-state"), denied = async (who) => { await enter(who, "/citas/"); await page.waitForURL("**/_shell/sin-acceso/appointments/"); assert.doesNotMatch(await page.locator("main").innerText(), /client|agenda|citas de/i); };
+      const waits = inside(page).locator(".cit .ok-state"), denied = async (who) => { await enter(who, "/citas/"); await page.waitForURL("**/_shell/sin-acceso/appointments/"); assert.doesNotMatch(await page.locator("main").innerText(), /client|agenda|citas de/i); };
       const asks = async (path) => (await api("/api/citas/v1/" + path)).status;
       await denied("empleado");
-      assert.deepEqual([await asks("lista"), await asks("inicio"), await asks("cliente?client=cl_1")], [403, 403, 403]);
+      assert.deepEqual([await asks("inicio"), await asks("cliente?client=cl_1"), await asks("lista")], [403, 403, 404], "and what is only for its page is not there");
 
       await enter("dueno", "/next/");
       await put([all("leer"), { ...all("leer"), role: "admin" }, all("leer", "clientes"), { ...all("leer", "clientes"), role: "admin" }]);
       await page.goto(origin + "/citas/");
       await waits.waitFor();
-      assert.match(await said(waits), /^Primero hace falta un cliente .* no hay ninguno en activo\. Regístralo en Clientes y vuelve a Citas\. Ir a Clientes$/);
+      assert.match(await said(waits), /^Primero hace falta un cliente .* no hay ninguno en activo\. Los registra quien administra, en Clientes\. Después, las citas salen aquí\. Ir a Clientes$/);
       assert.equal(await waits.getByRole("link").getAttribute("href"), "/next/clientes/");
       await enter("empleado", "/citas/");
-      await waits.getByText("Pide a Lucía Roble que lo registre").waitFor();
-      assert.equal(await waits.getByRole("link").count(), 0);
+      await waits.getByText("Primero hace falta un cliente").waitFor();
       const { status, body } = await api("/api/citas/v1/inicio");
       assert.deepEqual([status, body], [200, { schema_version: "oiksys-work.v1", items: [] }]);
 
@@ -162,18 +164,18 @@ for (const { name, wide, launch, context } of browsers()) {
       await client("Ajedrez Norte");
       await put([{ ...all("leer"), clients: [id] }]);
       await enter("empleado", "/citas/");
-      await page.getByText("Hoy no hay citas.").waitFor();
+      await inside(page).getByText("Hoy no hay citas.").waitFor();
       await enter("dueno", "/next/");
       assert.equal((await api("/api/admin/client-registry/" + id, "PATCH", { version, state: "archived" })).status, 200);
       await enter("empleado", "/citas/");
       await waits.getByText("No tienes ningún cliente en activo").waitFor();
-      // The names come a moment after the sentence, which is already there without them.
-      await waits.getByText(/pídeselos a Lucía Roble\.$/).waitFor();
-      assert.doesNotMatch(await page.locator("body").innerText(), /Ajedrez/);
+      await waits.getByText(/pídeselos a quien administra\.$/).waitFor();
+      assert.equal(await waits.getByRole("link").count(), 0);
+      assert.doesNotMatch(await inside(page).locator("body").innerText() + await page.locator("body").innerText(), /Ajedrez/);
     });
 
-    const NEXT = "2027-01-05", title = (page) => page.locator(".cit-week h2"), id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
-    const comeBack = (page) => page.evaluate(() => { dispatchEvent(new Event("focus")); });
+    const NEXT = "2027-01-05", title = (page) => inside(page).locator(".cit-week h2"), id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+    const comeBack = (page) => within(page, () => { dispatchEvent(new Event("focus")); });
     /** A client with these appointments, `[day, time]`, that somebody else noted, and the other person with everything in Citas. */
     async function booked({ company, client, put }, ...times) {
       const { id: one } = await client("Coral del Puerto");
@@ -187,7 +189,7 @@ for (const { name, wide, launch, context } of browsers()) {
       await booked(tools, [TODAY, "09:00"]);
       await enter("empleado", "/citas/");
       const moving = async (time, to, at) => {
-        await page.getByRole("button", { name: `Mover: Coral del Puerto, ${time}` }).click();
+        await inside(page).getByRole("button", { name: `Mover: Coral del Puerto, ${time}` }).click();
         assert.equal(await box(page).getByRole("heading").innerText(), "Mover la cita de Coral del Puerto");
         assert.deepEqual([await box(page).getByLabel("Hora").inputValue(), await box(page).locator("select, [name=reason]").count()], [time, 0]);
         await box(page).getByLabel("Día").fill(to);
@@ -198,7 +200,7 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.route("**/api/citas/v1/mover", (route) => { times += 1; return answer(route); });
       // The first answer is lost: asked again, it was moved once, and its week is the one on screen.
       await moving("09:00", NEXT, "17:30");
-      await page.locator(".cit-day li[aria-current]").waitFor();
+      await inside(page).locator(".cit-day li[aria-current]").waitFor();
       assert.deepEqual([await title(page).innerText(), times, on(TODAY), on(NEXT)], ["4 – 10 de enero de 2027", 2, [], ["17:30"]]);
       assert.match(await said(week(page)), /^17:30 Coral del Puerto Clase 1/);
       assert.equal(await note(page).isVisible(), false);
@@ -213,7 +215,7 @@ for (const { name, wide, launch, context } of browsers()) {
       }
       // Somebody else moved it before.
       answer = (route) => route.fallback();
-      await page.getByRole("button", { name: /^Mover: / }).click();
+      await inside(page).getByRole("button", { name: /^Mover: / }).click();
       company.visits.move({ id: id(1), revision: 1, date: NEXT, time: "18:00" });
       await box(page).getByLabel("Hora").fill("19:00");
       await box(page).getByRole("button", { name: "Guardar cambio" }).click();
@@ -238,7 +240,7 @@ for (const { name, wide, launch, context } of browsers()) {
       assert.deepEqual([await place.count(), await inSight(place)], [1, true], "in sight: " + text);
     }
     const crowded = (tools) => booked(tools, ...Array.from({ length: 15 }, (_, n) => [TODAY, String(n + 8).padStart(2, "0") + ":00"]));
-    const press = (page, what) => page.getByRole("button", { name: `${what}: Coral del Puerto, 23:43` }).click();
+    const press = (page, what) => inside(page).getByRole("button", { name: `${what}: Coral del Puerto, 23:43` }).click();
     async function change(page) {
       await press(page, "Mover");
       await box(page).getByLabel("Hora").fill("23:50");
@@ -278,11 +280,12 @@ for (const { name, wide, launch, context } of browsers()) {
         await act(page);
         await reads(note(page), says);
         const beside = now() && !foot ? 1 : 0;
-        assert.deepEqual([await page.locator(`li[data-id="${sent.id}"] .ok-alert`).count(), await page.locator("li .ok-alert").count()], [beside, beside], "beside its appointment, and no other: " + says);
+        assert.deepEqual([await inside(page).locator(`li[data-id="${sent.id}"] .ok-alert`).count(), await inside(page).locator("li .ok-alert").count()], [beside, beside], "beside its appointment, and no other: " + says);
         answer = null;
         then(others);
         await comeBack(page);
-        await page.waitForFunction((many) => document.querySelectorAll(".cit-day li").length === many, kept(company).length);
+        const many = kept(company).length;
+        await Promise.all([week(page).nth(many - 1).waitFor(), week(page).nth(many).waitFor({ state: "detached" })]);
         if (next) await reads(note(page), next);
         else await note(page).waitFor({ state: "detached" });
         if (now()?.arrived_by) others.arrive(false);
@@ -301,7 +304,7 @@ for (const { name, wide, launch, context } of browsers()) {
     tell("what came of a new appointment is read where the person is, and does not stay when it is no longer so", [
       { act: closing(noteLast), answer: unheard, says: `La cita está guardada: es ${on("23:43")}.`, then: ({ cancel }) => cancel(), next: AWAY },
       { act: comingBack(noteLast), foot: true, answer: unheard, says: `La cita está guardada: es ${on("23:43")}.`, then: ({ move }) => move("08:05"), next: since("08:05") },
-      { act: noteLast, answer: async (route, { cancel }) => { if ((await route.fetch()).status() === 201) cancel(); return route.fallback(); }, says: "La cita se guardó y después alguien la anuló. Ya no está.", then: ({ another }) => another(), next: "La cita se guardó y después alguien la anuló. Ya no está." },
+      { act: noteLast, answer: async (route, { cancel }) => { if ((await heard(route)).status() === 201) cancel(); return route.fallback(); }, says: "La cita se guardó y después alguien la anuló. Ya no está.", then: ({ another }) => another(), next: "La cita se guardó y después alguien la anuló. Ya no está." },
       { act: closing(noteLast), answer: cut, says: "Esa cita no está apuntada.", then: ({ note: late }) => late(), next: `La cita está guardada: es ${on("23:43")}.` },
     ].map((one) => ({ ...one, fresh: true })));
 
@@ -327,35 +330,17 @@ for (const { name, wide, launch, context } of browsers()) {
       { act: held(noteLast), answer: slowly, says: REFUSED, fresh: true, path: "/citas/?item=" + id(1), then: ({ another }) => another(), next: REFUSED },
     ]);
 
-    open("what is said is in sight also when the frame comes after the week", async (tools) => {
-      const { page, company, enter } = tools;
+    open("the last appointment of the day, opened from the page of its client, is in sight", async (tools) => {
+      const { page, company, enter } = tools, open = inside(page).locator("li[aria-current]");
       await crowded(tools);
       company.visits.make({ id: id(99), client: company.visits.find(id(1)).client, date: TODAY, time: "23:43", reason: "Clase" }, OTHER);
-      await enter("empleado", "/citas/");
-      await page.route("**/api/citas/v1/mover", cut);
-      let release;
-      await page.route("**/_frame/v1/frame.json", async (route) => { await new Promise((done) => { release = done; }); await route.fallback(); });
-      const framed = page.locator(".ok-app .cit"), says = `El cambio no se ha guardado: la cita es ${on("23:43")}.`;
-      await change(page);
-      await unsure(page);
-      await page.reload({ waitUntil: "commit" });
-      await reads(note(page), says);
-      assert.equal(await framed.count(), 0);
-      release();
-      await framed.waitFor();
-      await reads(note(page), says);
-      // Opened from the page of its client, the same.
-      await page.goto("about:blank");
-      await page.goto(`${tools.origin}/citas/?item=${id(99)}`, { waitUntil: "commit" });
-      const open = page.locator("li[aria-current]");
+      await enter("empleado", "/citas/?item=" + id(99));
       await open.waitFor();
-      release();
-      await framed.waitFor();
       assert.equal(await inSight(open), true);
     });
 
     open("what comes by itself is read at the foot, and nothing moves under whoever is reading", async (tools) => {
-      const { page, company, enter } = tools, row = page.locator(`li[data-id="${id(8)}"]`), LIST_READ = "**/api/citas/v1/lista?*";
+      const { page, company, enter } = tools, row = inside(page).locator(`li[data-id="${id(8)}"]`), LIST_READ = "**/api/citas/v1/lista?*";
       await crowded(tools);
       await enter("empleado", "/citas/");
       await row.waitFor();
@@ -382,7 +367,7 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.route("**/api/citas/v1/*", cut);
       for (const [act, says] of [[cancelLast, "No se sabe si se ha guardado y no se han podido leer las citas."], [arrive, "No se sabe si se ha guardado y no se han podido leer las citas."]]) {
         await act(page);
-        await reads(page.locator(".cit .ok-state p"), says);
+        await reads(inside(page).locator(".cit .ok-state p"), says);
         await page.unroute("**/api/citas/v1/*");
         await comeBack(page);
         await reads(note(page), act === arrive ? "No se ha podido guardar. Prueba otra vez." : `La cita no se ha anulado: es ${on("23:43")}.`);
@@ -394,13 +379,13 @@ for (const { name, wide, launch, context } of browsers()) {
       const { page, enter } = tools;
       await booked(tools, [NEXT, "10:00"], [NEXT, "11:00"]);
       await enter("empleado", "/citas/");
-      await page.getByText("Hoy no hay citas.").waitFor();
+      await inside(page).getByText("Hoy no hay citas.").waitFor();
       assert.equal(await title(page).innerText(), "28 de diciembre de 2026 – 3 de enero de 2027");
-      const arrows = () => Promise.all(["Semana anterior", "Semana siguiente"].map(async (name) => { const { x, y } = await page.getByRole("button", { name }).boundingBox(); return [Math.round(x), Math.round(y)]; }));
+      const arrows = () => Promise.all(["Semana anterior", "Semana siguiente"].map(async (name) => { const { x, y } = await inside(page).getByRole("button", { name }).boundingBox(); return [Math.round(x), Math.round(y)]; }));
       const [before, next] = await arrows();
       assert.equal(before[1], next[1], "a long name does not part the arrows");
-      await page.getByRole("button", { name: "Semana siguiente" }).click();
-      await page.getByRole("button", { name: "Anular: Coral del Puerto, 10:00" }).click();
+      await inside(page).getByRole("button", { name: "Semana siguiente" }).click();
+      await inside(page).getByRole("button", { name: "Anular: Coral del Puerto, 10:00" }).click();
       await box(page).getByRole("button", { name: "Anular", exact: true }).click();
       await week(page).getByText("10:00").waitFor({ state: "detached" });
       await week(page).getByText("11:00").waitFor();
@@ -411,7 +396,7 @@ for (const { name, wide, launch, context } of browsers()) {
       const { page, enter } = tools, one = await booked(tools, [NEXT, "10:00"]);
       await enter("empleado", "/next/clientes/?cliente=" + one);
       await page.locator('a[href^="/citas/?"]').first().click();
-      await page.locator(".cit-day li[aria-current]").waitFor();
+      await inside(page).locator(".cit-day li[aria-current]").waitFor();
       assert.deepEqual([await title(page).innerText(), await week(page).count()], ["4 – 10 de enero de 2027", 1]);
     });
 
@@ -421,12 +406,12 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.clock.install();
       await enter("empleado", "/citas/");
       await week(page).first().waitFor();
-      await page.evaluate(() => { document.querySelector(".cit-day li").mark = true; });
+      await within(page, () => { document.querySelector(".cit-day li").mark = true; });
       await Promise.all([page.waitForResponse((response) => response.url().includes("/api/citas/v1/lista")), comeBack(page)]);
       await page.waitForLoadState("networkidle");
-      assert.equal(await page.evaluate(() => document.querySelector(".cit-day li").mark === true), true, "nothing has changed");
+      assert.equal(await within(page, () => document.querySelector(".cit-day li").mark === true), true, "nothing has changed");
       // Somebody moves the first one while this person is on a button of the second.
-      const last = page.getByRole("button", { name: "Anular: Coral del Puerto, 18:00" });
+      const last = inside(page).getByRole("button", { name: "Anular: Coral del Puerto, 18:00" });
       await last.focus();
       company.visits.move({ id: id(1), revision: 0, date: TODAY, time: "16:30" });
       await comeBack(page);
@@ -454,7 +439,7 @@ for (const { name, wide, launch, context } of browsers()) {
       company.visits.cancel({ id: id(1), revision: 0 });
       await comeBack(page);
       await page.waitForLoadState("networkidle");
-      assert.deepEqual([await page.getByLabel("Hora").inputValue(), await week(page).count()], ["09:30", 1]);
+      assert.deepEqual([await inside(page).getByLabel("Hora").inputValue(), await week(page).count()], ["09:30", 1]);
     });
 
     // In one session, one after another: the pass that Citas receives is still the one of before the client.
@@ -463,13 +448,13 @@ for (const { name, wide, launch, context } of browsers()) {
       await client("Coral del Puerto");
       await put(mine);
       await page.goto(origin + "/citas/");
-      await page.getByText("Hoy no hay citas.").waitFor();
+      await inside(page).getByText("Hoy no hay citas.").waitFor();
       await client("Ajedrez Norte");
       await page.reload();
-      await page.getByRole("button", { name: "Nueva cita" }).click();
-      await page.getByLabel("Quién viene").selectOption({ label: "Ajedrez Norte" });
-      await page.getByLabel("Hora").fill("10:00");
-      await page.getByLabel("Para qué").fill("Prueba");
+      await inside(page).getByRole("button", { name: "Nueva cita" }).click();
+      await inside(page).getByLabel("Quién viene").selectOption({ label: "Ajedrez Norte" });
+      await inside(page).getByLabel("Hora").fill("10:00");
+      await inside(page).getByLabel("Para qué").fill("Prueba");
       await save(page);
       await week(page).getByText("Ajedrez Norte").waitFor();
     });
@@ -477,13 +462,13 @@ for (const { name, wide, launch, context } of browsers()) {
     open("the first click after registering the first client opens the agenda", async ({ page, client, put, origin }) => {
       await put(mine);
       await page.goto(origin + "/citas/");
-      await page.getByText("Primero hace falta un cliente").waitFor();
-      await page.getByRole("link", { name: "Ir a Clientes" }).click();
+      await inside(page).getByText("Primero hace falta un cliente").waitFor();
+      await inside(page).getByRole("link", { name: "Ir a Clientes" }).click();
       await page.waitForURL("**/next/clientes/");
       await client("Coral del Puerto");
       await page.goto(origin + "/citas/");
-      await page.getByRole("button", { name: "Nueva cita" }).click();
-      await page.getByLabel("Quién viene").selectOption({ label: "Coral del Puerto" });
+      await inside(page).getByRole("button", { name: "Nueva cita" }).click();
+      await inside(page).getByLabel("Quién viene").selectOption({ label: "Coral del Puerto" });
     });
 
     open("an owner without the permission reads where they give it to themselves, and anybody else, whom to ask", async ({ page, enter, origin }) => {
@@ -505,8 +490,8 @@ for (const { name, wide, launch, context } of browsers()) {
       await client("Ajedrez Norte");
       await put([{ ...all("leer"), clients: [id] }, all("editar"), all("leer", "clientes")]);
       await enter("empleado", "/citas/");
-      await page.getByRole("button", { name: "Nueva cita" }).click();
-      assert.deepEqual(await page.getByLabel("Quién viene").locator("option").allTextContents(), ["Elige a alguien", "Coral del Puerto"]);
+      await inside(page).getByRole("button", { name: "Nueva cita" }).click();
+      assert.deepEqual(await inside(page).getByLabel("Quién viene").locator("option").allTextContents(), ["Elige a alguien", "Coral del Puerto"]);
     });
 
     open("today is the day of the company in Inicio and in Clientes, wherever the phone is", async ({ page, client, put, enter, company }) => {

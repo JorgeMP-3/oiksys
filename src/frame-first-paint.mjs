@@ -48,9 +48,9 @@ export function firstPaintPre(framePre) {
 // oiksys-frame.v1 · first paint. Theme and mode are set as on a page of the frame (its own pre.js, put here by the
 // build) and the module's light or dark follows. In a team tool, which runs in a frame without storage, the box says
 // them in the frame's name (oiksys-caja.v1), read only there (a framed document whose storage is closed) and only in
-// its exact form.
+// its exact form. The page of an installed application has more behind it (oiksys-shell.v1).
 let boxed = null;
-try { localStorage.getItem("ok:theme"); } catch { if (globalThis.parent !== globalThis) boxed = /^ok:frame=next;theme=(${themes.join("|")});mode=(light|dark)$/.exec(String(globalThis.name)); }
+try { localStorage.getItem("ok:theme"); } catch { if (globalThis.parent !== globalThis) boxed = /^ok:frame=next;theme=(${themes.join("|")});mode=(light|dark)(?:;kept=|$)/.exec(String(globalThis.name)); }
 if (root.dataset.okFrame === "next" || boxed) {
   root.dataset.okLook = "next";
 ${framePre}

@@ -72,30 +72,39 @@ sudo docker exec oiksys-portal-1 node src/auth-oidc/emergency.mjs <administrator
 
 Replace the placeholder with the administrator's ID. Keep the link private. The reference lets the operator revoke the link or close its session. The proxy accepts the emergency exchange at `POST /auth/callback` and keeps Plane login and its browser callback closed.
 
-## Install a reviewed application
+## Install an application
 
-Use only a [reviewed package](contracts/oiksys-modulo-v1.md#package-for-the-standalone-server) trusted as much as the
-portal. **Its page runs on the portal's origin and can act with the visitor's session.** Review the whole package,
-including its browser code, dependencies, licence and data retention. Provide its corresponding source to users as
+An application may come from anybody. **It has what it is given and nothing else:** it does not reach the other applications,
+the session of whoever opens it or the permissions, and it cannot fill the disk of the others. It needs no domain, certificate,
+port or account. Read [what that does not stop](application-barrier.md#what-it-does-not-stop) before the first one, in short:
+
+- **what is written in it, it has,** and with it the names of the clients you give it. Nobody can take that back later;
+- **it draws what it likes inside its frame.** OikSys never asks for a password there. Tell the team.
+
+So look at who made it, and at the licence and the data it says it keeps. Provide its corresponding source to users as
 required by its licence. The portal source download covers the release, not packages added later.
 
-During review, record the name, version, owner and SHA-256 printed by this command. It needs neither root nor
-Docker and does not execute the package. Keep the approved digest separately from the package.
+Put the package in a directory of its own and run this. It needs neither root nor Docker and does not execute anything of it. It
+prints the name, version, owner and SHA-256. Compare the SHA-256 with the one its author gives, and keep it apart from the package:
+it is what says later that the files are the same ones.
 
 ```sh
 deploy/server/oiksys review-app ./cuts
 ```
 
 Take a [backup](#back-up-and-restore) and schedule a short interruption to the portal. Use the installer matching the
-running release. Docker must support isolated internal bridges (`gateway_mode_ipv4=isolated`, tested on Engine 29).
-Set `REVIEWED_SHA256` to the 64 characters from the **reviewer's record**. Computing a fresh digest on delivery
-would approve any changes made since review. With a reviewed package whose manifest says `"nombre": "cuts"`,
+running release. Docker must support isolated internal bridges (`gateway_mode_ipv4=isolated`, tested on Engine 29), and the
+server needs loop devices and `e2fsprogs`, which an ordinary Linux server has. The installer says which one is missing.
+Set `REVIEWED_SHA256` to the 64 characters you kept. With a package whose manifest says `"nombre": "cuts"`,
 `"ruta": "/cortes/"` and `"menu": true` in `interfaz`, run
 
 ```sh
 sudo deploy/server/oiksys add-app /root/cuts --digest "$REVIEWED_SHA256" --roles admin member
 sudo deploy/server/oiksys status
 ```
+
+Its data gets a disk of 1 GB. To give it another size, add for example `--data 5G`. The whole size is taken from the server at once,
+and as much again has to be free, for its updates.
 
 Before stopping the portal, the installer checks the copied files against the digest, validates the manifest and
 eligible team roles, flushes the package to disk and tests that Docker creates a bridge without a host gateway.
@@ -105,39 +114,45 @@ actions to roles or people and select their clients. Reload the menu, open **Cor
 person's access too. Guests cannot enter. An API-only application has no menu entry.
 
 If a probe fails after publication, the application stays installed. Run `status` to see stopped containers,
-exit codes, memory failures and the last recognized error, such as a missing import. Check bundled dependencies,
+exit codes, memory failures and the last recognized error, such as a missing import. The application can write that line too: it is
+what it says of itself. Check bundled dependencies,
 port 8080, the health path and timeout. Retry `start` or retire the application. The runtime keeps only fixed
 diagnostic messages in a bounded log. It discards standard output, standard error and gateway logs. Reproduce
-unrecognized errors offline with test data. While the application or its gateway is down, authorized visitors see
-the portal's retry page and API calls still return errors.
+unrecognized errors offline with test data. While the application or its gateway is down, whoever opens it sees the menu and, in the
+place of the application, that it is not available, with a button to try again.
 
 After an interrupted installation run `sudo deploy/server/oiksys start`. It rechecks the pending package.
 If files are missing or the digest differs, it cancels the installation, withdraws any published routes and grants,
 retains private data under `/var/lib/oiksys/retired/` and brings the portal back without that application.
-Resolve the cause and obtain the reviewed files again before retrying `add-app`.
+Resolve the cause and obtain the same files again before retrying `add-app`.
 
-The private installation stores each package and, when declared, its database under
-`/var/lib/oiksys/applications/<id>/`. Stop, start, backup, restore, update and rollback include installed
+The private installation stores each package under `/var/lib/oiksys/applications/<id>/` and, when it keeps data, its disk: one
+file, `data.img`, mounted at `/run/oiksys/data/<id>`. Stop, start, backup, restore, update and rollback include installed
 applications. Portal updates and rollbacks change the portal release
 and Node runtime, retaining application code and data. A switch to a release without application support requires
 retiring all applications first. Check compatibility and
 the application's own records after recovery. Keep backups private, including those from before a removal.
 
-**Disk space is shared with PostgreSQL.** There is no automatic quota on `/data`. An application can fill the
-filesystem and interrupt the whole installation. Monitor free space and retention before enabling writes.
-`status` reports each installed package's disk use including data and the free space on the installation
-filesystem. Account for backups and retired data separately. Use filesystem quotas where available.
+**When its disk is full, only that application stops saving.** `status` says how much of it each one uses. To give it more, which
+closes only that application for a moment:
+
+```sh
+sudo deploy/server/oiksys grow-app cuts 5G
+```
+
+It can grow and not shrink. The disks of the applications, the backups and the retired data take their room from the same server:
+`status` also says what is left free there.
 
 ### Citas, the first application
 
 The release brings one application ready to install, in `deploy/appointments`. **Citas** says who comes each day, at what
 time and what for. Its identifier is `appointments` and its page `/citas/`. It has no dependencies outside Node.js.
-Whoever reviews the release reviews this directory with it and records its digest. Then, from the checkout of that release,
+Its digest is that of the release you have. From the checkout of that release,
 
 ```sh
 deploy/server/oiksys review-app deploy/appointments
 sudo deploy/server/oiksys backup /root/before-citas.tar.gz
-printf 'Reviewed digest of Citas? '
+printf 'SHA-256 of Citas? '
 read -r REVIEWED_SHA256
 sudo deploy/server/oiksys add-app deploy/appointments --digest "$REVIEWED_SHA256" --roles admin member
 sudo deploy/server/oiksys status
@@ -155,8 +170,8 @@ register it.
 | Note them, move them to another day or time and cancel them | Also **Citas → Apuntar y anular citas** |
 | Say that somebody has arrived, on the day of the appointment | Also **Citas → Decir que ha llegado** |
 
-Citas keeps the identifier of a client and never its name, which the portal adds. Taking a client out of «Clientes → Leer» takes
-its appointments away too, whatever Citas still says.
+Citas keeps the identifier of a client and never its name, which the portal tells it each time. Taking a client out of «Clientes → Leer»
+takes its appointments away too, whatever Citas still says.
 
 Reload the page as one of them. **Citas** is in the menu. Note an appointment for today with **Nueva cita** and check whose it is
 there and in Inicio. Then sign in as somebody without the permission. Citas is not in their menu, Inicio says nothing of it and
@@ -174,15 +189,52 @@ Appointments of more than 730 days ago are deleted. To take the application away
 An installation that already has Citas gets the one of a new release in two steps, and its appointments stay: first
 [`update`](#update-and-return), and then `update-app appointments deploy/appointments`, as [below](#update-an-application).
 
+### Tareas, the tasks of Plane
+
+The release also brings **Tareas**, in `deploy/plane-tasks`: each person sees the open tasks they have in your Plane, in Inicio and in
+`/tareas/`, and opens them there. Its identifier is `plane-tasks`. It was made for Plane Community 1.5.1, which nobody has to modify. It is the first
+application that [goes out](contracts/oiksys-way-out-v1.md) of the installation, so whoever installs it says to which address and accepts it:
+
+```sh
+deploy/server/oiksys review-app deploy/plane-tasks
+sudo deploy/server/oiksys backup /root/before-tareas.tar.gz
+printf 'Reviewed digest of Tareas? '
+read -r REVIEWED_SHA256
+sudo deploy/server/oiksys add-app deploy/plane-tasks --digest "$REVIEWED_SHA256" --roles admin member \
+  --outside https://plane.example.test/demo
+```
+
+`--outside` is the address of Plane with its workspace, `https://` and without a final `/`. **It cannot be changed later:** the application is
+taken out and installed again, and everybody connects again. `review-app` writes everything that may go there.
+
+Then, in this order:
+
+1. In **Clientes**, each client needs its project of Plane.
+2. In **Administración → Permisos**, whoever is going to see their tasks needs **Tareas → Ver mis tareas** and **Clientes → Leer**, for the same clients.
+   A client that is not in their list «Clientes» gives no tasks, and the same page says who is missing one. The other two permissions do nothing yet.
+3. In **Tareas → Tu conexión con Plane**, whoever administers writes the e-mail that each person has in Plane. They need the first permission too.
+4. Each person opens the same page on their phone, makes a key in Plane with the steps it shows, and pastes it.
+
+**Each person sees only what Plane also lets them see.** Someone who is not in a project there reads that they have to ask for it.
+
+**The first visit to Plane 1.5.1 may stay blank.** Its web server gives 300 files a minute to each address, and a browser that comes for the first
+time asks for between 318 and 394. It opens when it is loaded again a minute later. The people of an office share the address, and so the limit.
+Whoever runs that Plane can avoid it without modifying it, with a cache for `/assets/` in the proxy in front of it: the names of those files change with what they have.
+
+The keys are in `/var/lib/oiksys-keys`, outside the installation, and **no copy has them**. Whoever has root on this server can open them. OikSys can delete
+its copy of a key and not the key: when somebody leaves, the page of the connection says which ones may still work in Plane, and they
+are deleted there.
+
 ### Recover from a full disk
 
-1. Check both space and inodes with `df -h /var/lib/oiksys` and `df -i /var/lib/oiksys`. If an application is
-   still filling the disk, stop just its container, for example `sudo docker stop oiksys-app-cuts-1`.
+An application cannot fill it: the size of its data is set, and was taken when it was installed.
+
+1. Check both space and inodes with `df -h /var/lib/oiksys` and `df -i /var/lib/oiksys`.
 2. Make room **before** running `start` or `remove-app`. Extend the filesystem or move an old backup to another
    private disk and verify the copy before freeing the original. Check the retention policy before disposing of
    archived data. Leave the live databases, credentials, maintenance markers and `.application-change` intact.
    Allow room for PostgreSQL, the portal rebuild and any pending data copy.
-3. Correct the source of growth or apply a storage limit before reopening writes. Run
+3. Correct the source of growth before reopening writes. Run
    `sudo deploy/server/oiksys start`, then `sudo deploy/server/oiksys status`. Check the portal, records and
    any writes attempted while full. If recovery returned to the previous version, check the available space
    before attempting the update again.
@@ -193,8 +245,8 @@ Use `update-app` for a correction that preserves the manifest apart from `versio
 grants, roles, routes, service credential and stored records. Changing what a grant means or how data is stored
 requires a separate migration plan. Removing and reinstalling would start with empty storage and no grants.
 
-Back up the installation. Allow room for another copy of the application's data. Review the new directory as
-above and set `REVIEWED_SHA256` to the new digest from the reviewer. On the running installation, use
+Back up the installation. Allow room for another copy of the application's disk. Look at the new directory as
+above and set `REVIEWED_SHA256` to its new digest. On the running installation, use
 
 ```sh
 sudo deploy/server/oiksys update-app cuts /root/cuts-v2 --digest "$REVIEWED_SHA256"
@@ -214,15 +266,17 @@ the records with two team accounts. `rollback` changes the portal release only.
 
 ### Remove an application
 
-**The following command revokes all its grants and keeps its data.** It moves the data to a new private directory
-under `/var/lib/oiksys/retired/` and prints the path. Set a retention and disposal date for that directory and for
-old backups. Reinstalling starts with fresh storage and no grants. The installer never reattaches retired data.
+**The following command revokes all its grants and keeps its data.** It moves its disk to `/var/lib/oiksys/retired/`, a file
+that ends in `.img`, and prints the path. Set a retention and disposal date for it and for
+old backups. To read it, mount it apart, `sudo mount -o loop,ro,nodev,nosuid,noexec <file> /mnt`. Reinstalling starts with fresh storage and no grants. The installer never reattaches retired data.
 
 ```sh
 sudo deploy/server/oiksys remove-app cuts --keep-data
 ```
 
 The command removes the page, API, server, gateway, network, active package and credential. The audit history remains.
+For an application that goes out, it also deletes the keys of the people and first writes who had one, on the screen and in a private file
+under `/var/lib/oiksys/retired/`: those keys go on working in the other program until they are deleted there.
 Verify that both the page and health URL return 404. Restoring an older backup can reinstate the application and its
 grants. Repeat any later removals before opening the restored host to the team.
 
@@ -319,7 +373,7 @@ A logical restore with `pg_dump` and `pg_restore` onto a new cluster can put new
 
 Leave a failed restore offline and restore the complete cold archive on an empty server. Never recreate the checkpoint by hand.
 
-**When moving**, block traffic before the final backup and run `sudo deploy/server/oiksys stop` **after** it finishes. A backup restarts the services. Keep the old server offline during cutover. On an empty server with the same prerequisites and hostnames, copy the trusted archive over a private channel, keep it mode 600 and run the same installer version that created the backup.
+**When moving**, block traffic before the final backup and run `sudo deploy/server/oiksys stop` **after** it finishes. A backup restarts the services. Keep the old server offline during cutover, and once the new one works delete `/var/lib/oiksys-keys` in the old one: the keys of the people stayed there. On an empty server with the same prerequisites and hostnames, copy the trusted archive over a private channel, keep it mode 600 and run the same installer version that created the backup.
 
 ```sh
 sudo deploy/server/oiksys restore /root/workshop-01.tar.gz
@@ -332,6 +386,10 @@ After a **power failure during restore**, keep traffic blocked. If `/var/lib/oik
 If `restore` reports a startup failure, it takes the candidate down and frees the destination. Correct the cause and repeat `restore` with the original archive. It rebuilds the portal image from the archived release and needs network access to the pinned dependencies. Point the two names at the replacement and verify the owner, a restricted user, a guest and a disabled user. A restore returns the access decisions and sessions **of people** to their state at backup time. Reapply later removals before reopening traffic.
 
 **A restore ends every connection of an agent, also the good ones.** The archive cannot say who was cut after it was made. The connections end before the door answers anybody, also if the restore was interrupted and started again. Tell people that they have to connect their agents again.
+
+**A restore also disconnects everybody from the programs that an application goes out to,** such as Plane, because the keys are in no copy. Whoever administers writes
+again which account each person has, and each person connects. The command writes until what day and hour the copy knew of the keys. For the ones connected later, each person
+looks in the other program for the ones called «OikSys» and deletes them.
 
 ## Update and return
 

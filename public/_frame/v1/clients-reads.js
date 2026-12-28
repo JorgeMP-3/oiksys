@@ -2,6 +2,7 @@
 // exists today, and each owner checks its own permission. What the answers mean is in clients-model.js. No DOM here.
 import { batchAnswers, batchMissing } from "./inicio-model.js";
 import { ADS_SHOWN, adsBlockOf, adsDatesOf, adsOf, attentionOf, clientWebsOf, commonPeriodOf, crmBlockOf, crmCostsOf, currentMonth, everyDenied, listFigures, merge, monthName, myClientsOf, membershipNotice, periodOf, planBlockOf, publishedWebOf, studioBlockOf, totalsOf } from "./clients-model.js";
+import { MOST, cut } from "./home-model.js";
 import T from "./es-work.js";
 
 const ADS = "/api/anuncios/v1", ADS_PERIOD = "last_30_days", PLAN_PAGES = 20, SLOW = 65_000;
@@ -83,9 +84,9 @@ export function clientReads({ read, link, blocks = [], work = { sources: {} }, s
   for (const { id: key, endpoint } of blocks) {
     if (!key.startsWith("app:") || !endpoint) continue;
     BLOCKS[key] = { read: async (client) => {
-      const body = await read(`${endpoint}?client=${id(client)}`);
-      if (body?.schema_version !== "oiksys-work.v1" || body.client_id !== client.id || !Array.isArray(body.items) || body.items.some((item) => typeof item?.label !== "string" || typeof item.text !== "string")) throw failed(502, "application_invalid");
-      return body.items.length ? { kind: "ready", items: body.items } : { kind: "omit" };
+      const body = await read(`${endpoint}?client=${id(client)}`, { most: MOST.bytes });
+      if (body?.schema_version !== "oiksys-work.v1" || body.client_id !== client.id || !Array.isArray(body.items) || body.items.length > MOST.about || body.items.some((item) => typeof item?.label !== "string" || typeof item.text !== "string")) throw failed(502, "application_invalid");
+      return body.items.length ? { kind: "ready", items: body.items.map(({ label, text }) => ({ label: cut(label, 80), text: cut(text, 500) })) } : { kind: "omit" };
     } };
   }
   return {

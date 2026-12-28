@@ -1,6 +1,7 @@
 // Only session identifiers in the browser; tokens encrypted in PostgreSQL (database bff).
 import { createCipheriv, createDecipheriv, createHash, createHmac, hkdfSync, randomBytes, timingSafeEqual } from "node:crypto";
 import PAGES, { TRAY_ALL_QUERY } from "../public/_frame/v1/pages.js";
+import { placeInside } from "./applications.mjs";
 
 export const randomToken = () => randomBytes(32).toString("base64url");
 export const tokenHash = value => createHash("sha256").update(value).digest("hex");
@@ -10,6 +11,9 @@ export function equalSecret(left, right) {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
+/** 12 bytes of nonce, 32 of session and 16 of tag. Sixty bytes are eighty characters with none to spare: one way of writing each. */
+const DOOR = /^[A-Za-z0-9_-]{80}$/;
+
 export class SessionStore {
   constructor({ db, key, now = Date.now, ttl = 8 * 3600_000 }) {
     if (!Buffer.isBuffer(key) || key.length !== 32) throw new Error("La clave externa debe contener 32 bytes");
@@ -18,6 +22,29 @@ export class SessionStore {
     this.ttl = ttl;
     this.encryptionKey = Buffer.from(hkdfSync("sha256", key, Buffer.alloc(0), "nexo-tokens-v1", 32));
     this.signingKey = Buffer.from(hkdfSync("sha256", key, Buffer.alloc(0), "nexo-flow-v1", 32));
+    this.doorKey = Buffer.from(hkdfSync("sha256", key, Buffer.alloc(0), "oiksys-application-door-v1", 32));
+    this.doorNonceKey = Buffer.from(hkdfSync("sha256", key, Buffer.alloc(0), "oiksys-application-door-nonce-v1", 32));
+  }
+  // The page of an installed application has an origin of its own, so the browser sends it no cookie: the address it is
+  // opened at says the session (docs/application-barrier.md). It opens one application and lives as long as the session.
+  // The same session and application always give the same one, so that going back or reloading finds it: that is why the
+  // nonce comes from both and is not random. It says nothing to whoever reads it, not even the identifier of the session.
+  applicationDoor(id, application) {
+    const nonce = createHmac("sha256", this.doorNonceKey).update(id + "\0" + application).digest().subarray(0, 12);
+    const cipher = createCipheriv("aes-256-gcm", this.doorKey, nonce);
+    cipher.setAAD(Buffer.from(application));
+    return Buffer.concat([nonce, cipher.update(Buffer.from(id, "hex")), cipher.final(), cipher.getAuthTag()]).toString("base64url");
+  }
+  /** The identifier of the session a door belongs to, or null. Whether that session is still open is asked apart. */
+  applicationSession(door, application) {
+    if (typeof door !== "string" || !DOOR.test(door)) return null;
+    const bytes = Buffer.from(door, "base64url");
+    try {
+      const cipher = createDecipheriv("aes-256-gcm", this.doorKey, bytes.subarray(0, 12));
+      cipher.setAAD(Buffer.from(application));
+      cipher.setAuthTag(bytes.subarray(-16));
+      return Buffer.concat([cipher.update(bytes.subarray(12, -16)), cipher.final()]).toString("hex");
+    } catch { return null; }
   }
   encrypt(value, id) {
     const iv = randomBytes(12), cipher = createCipheriv("aes-256-gcm", this.encryptionKey, iv);
@@ -147,9 +174,10 @@ export class SessionStore {
   }
 }
 
-// Check the local return path on both sides of sign-in. Bandeja's canonical Todo URL is the only query allowed.
+// Check the local return path on both sides of sign-in. The only queries allowed are Bandeja's canonical Todo URL and
+// those of a place inside an installed application, whose page is always the portal's own (applications.mjs).
 export function safeNext(value) {
-  if (value === PAGES.tray + TRAY_ALL_QUERY) return value;
+  if (value === PAGES.tray + TRAY_ALL_QUERY || placeInside(value)) return value;
   return typeof value === "string" && value.length <= 200 && /^\/(?:[a-z0-9-]+\/)*[a-z0-9-]+\/?$/.test(value)
     && !/^\/shell\/?$/.test(value) ? value : null;
 }

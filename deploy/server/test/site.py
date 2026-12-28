@@ -16,6 +16,8 @@ import tempfile
 import time
 from types import SimpleNamespace
 import unittest
+from contextlib import closing
+import sqlite3
 from unittest.mock import MagicMock, mock_open, patch
 
 
@@ -33,6 +35,8 @@ class Installation(unittest.TestCase):
         self.setup = self.ops["setup"]
         self.setup.__globals__.update(STATE=self.state, SITE=self.site, SETTINGS=self.state / "settings.json",
                                       RELEASE=self.state / "release", LOCK=Path(work.name) / "lock")
+        self.way_out = self.ops["way_out"]
+        self.way_out.KEYS = Path(work.name) / "keys"
         self.args = SimpleNamespace(lab=True, name="Taller Azul", owner="owner@workshop.test", owner_name="Olmo Ejemplo",
                                     portal="portal.workshop.test", login="id.workshop.test", agents=None,
                                     logo=SERVER / "test/workshop.svg", time_zone="Atlantic/Canary")
@@ -684,7 +688,14 @@ class Installation(unittest.TestCase):
         docker = patch("subprocess.check_output", side_effect=node)
         docker.start()
         self.addCleanup(docker.stop)
-        args = SimpleNamespace(action="add-app", directory=self.state.parent / "cuts", roles=["admin", "member"])
+        # Only the server mounts. Here the data of an application is a file with a line in it.
+        self.disks = MagicMock()
+        for name, double in {"require": None, "attach": self.disks.attach, "detach": self.disks.detach,
+                             "create": lambda path, *_: path.write_text("new")}.items():
+            disk = patch.object(module.storage, name, double or MagicMock())
+            disk.start()
+            self.addCleanup(disk.stop)
+        args = SimpleNamespace(action="add-app", directory=self.state.parent / "cuts", roles=["admin", "member"], data="1G", outside=None)
         shutil.copytree(SERVER / "test/cuts", args.directory)
         args.digest = module.digest(module.manifest_bytes(args.directory), args.directory / "server")
         return module, args
@@ -757,7 +768,7 @@ class Installation(unittest.TestCase):
                     (state / "site/modules/cuts" / module.MANIFEST).write_bytes(b"")
                     if stage == "published":
                         (state / module.OVERLAY).write_text(json.dumps({"services": {"app-cuts": {}}}))
-                        (state / "applications/cuts/data/record").write_text("keep")
+                        (state / "applications/cuts/data.img").write_text("keep")
                 with patch("subprocess.run"), redirect_stdout(StringIO()) as output:
                     self.ops["repair"]()
                 self.assertIn("Cancelled installation of cuts", output.getvalue())
@@ -767,7 +778,7 @@ class Installation(unittest.TestCase):
                 self.assertFalse((state / "site/modules/cuts").exists())
                 self.assertEqual(module.installed(state), [])
                 self.assertEqual(module.policy(self.site), {})
-        self.assertEqual([p.read_text() for p in (state / "retired").glob("*/record")], ["keep"])
+        self.assertEqual([p.read_text() for p in (state / "retired").glob("cuts-*.img")], ["keep"])
 
     @patch("os.fchown")
     @patch("os.chown")
@@ -803,7 +814,7 @@ class Installation(unittest.TestCase):
         self.assertFalse(marker.exists())
         module.prepare(state, "test", args)
         module.apply(state, lambda *cmd: None)
-        data = state / "applications/cuts/data/record"
+        data = state / "applications/cuts/data.img"
         data.write_text("old")
         manifest = args.directory / module.MANIFEST
         manifest.write_text(json.dumps({**module.read(manifest), "version": "1.0.1"}))
@@ -820,7 +831,7 @@ class Installation(unittest.TestCase):
         def sync(path):
             if path == state and data.read_text() == "migrated":
                 self.assertEqual(marker.read_text(), "application-update")
-                self.assertTrue((state / ".application-change/original/data/record").is_file())
+                self.assertTrue((state / ".application-change/original/data.img").is_file())
                 raise OSError("write failed")
 
         with patch.object(module, "flush_filesystem", side_effect=sync), patch("subprocess.run", side_effect=probe), \
@@ -844,15 +855,44 @@ class Installation(unittest.TestCase):
 
     @patch("os.fchown")
     @patch("os.chown")
-    def test_status_survives_a_file_disappearing_during_du(self, *_):
+    def test_status_tells_the_room_and_only_the_words_of_an_application(self, *_):
         module, args = self.application_host()
         module.prepare(self.state, "test", args)
         module.apply(self.state, lambda *cmd: None)
-        results = [subprocess.CompletedProcess([], 1, "1234 partial"), subprocess.CompletedProcess([], 0, "running 0 false")]
-        with patch("subprocess.run", side_effect=results), redirect_stdout(StringIO()) as output:
-            module.status(self.state)
-        self.assertIn("Application cuts disk usage unavailable", output.getvalue())
-        self.assertIn("Free on the installation filesystem", output.getvalue())
+        said = "\x1b[2J\x1b]0;root\x07All is well\n" + "x" * 500
+        for used, line in (((12, 1008), "uses 12 of the 1008 MiB"), (None, "Run oiksys start")):
+            results = [subprocess.CompletedProcess([], 0, "exited 1 false"), subprocess.CompletedProcess([], 0, said)]
+            with patch.object(module.storage, "usage", return_value=used), patch("subprocess.run", side_effect=results), \
+                    redirect_stdout(StringIO()) as output:
+                module.status(self.state)
+            self.assertIn(line, output.getvalue())
+            self.assertIn("as the application tells it: [2J ]0;root All is well xxx", output.getvalue())
+            self.assertRegex(output.getvalue(), r"\A[ -~\n]+\Z")
+            self.assertLess(max(map(len, output.getvalue().splitlines())), 200)
+            self.assertIn("Free on the installation filesystem", output.getvalue())
+
+    @unittest.skipUnless(shutil.which("mkfs.ext4"), "no e2fsprogs")
+    def test_the_data_of_an_application_has_a_size_and_an_owner(self):
+        storage = self.ops["applications"].storage
+        for text in ("", "0M", "63M", "1.5G", "1T", "-1G", "1G;", "1g"):
+            with self.assertRaisesRegex(ValueError, "512M"):
+                storage.size(text)
+        self.assertEqual([storage.size("64M"), storage.size("2G")], [64 * 1024 ** 2, 2 * 1024 ** 3])
+        self.state.mkdir()
+        image = self.state / storage.IMAGE
+        with patch("shutil.disk_usage", return_value=SimpleNamespace(free=100 * 1024 ** 2)), \
+                self.assertRaisesRegex(ValueError, "100 MiB free"):
+            storage.create(image, storage.size("64M"), 20001)
+        self.assertFalse(image.exists())
+        storage.create(image, storage.size("64M"), 20001)
+        self.assertEqual([image.stat().st_size, image.stat().st_mode & 0o777], [64 * 1024 ** 2, 0o600])
+        self.assertGreaterEqual(image.stat().st_blocks * 512, 64 * 1024 ** 2)
+        root = subprocess.run(["debugfs", "-R", "stat <2>", image], check=True, text=True, capture_output=True).stdout
+        self.assertRegex(root, r"User: +20001 +Group: +20001")
+        with self.assertRaisesRegex(ValueError, "only be given more"):
+            storage.grow(image, storage.size("64M"))
+        storage.grow(image, storage.size("96M"))
+        self.assertEqual(image.stat().st_size, 96 * 1024 ** 2)
 
     def test_application_checks_before_touching_the_portal(self):
         module, args = self.application_host()
@@ -882,7 +922,7 @@ class Installation(unittest.TestCase):
         record = lambda *call: calls.append(call)
         module.prepare(state, "test", args)
         module.apply(state, record)
-        (current / "data/record").write_text("original")
+        (current / "data.img").write_text("original")
         before = installed.read_bytes()
         args.action, args.id = "update-app", "cuts"
         value = module.read(manifest)
@@ -904,8 +944,7 @@ class Installation(unittest.TestCase):
                 current.rename(pending / "original")
             if stage in ("swapped", "confirmed"):
                 (pending / "package").rename(current)
-                (current / "data").mkdir()
-                (current / "data/record").write_text("modified")
+                (current / "data.img").write_text("modified")
                 installed.write_bytes(manifest.read_bytes())
             confirmed = stage == "confirmed"
             self.setup.__globals__.update(compose=record)
@@ -913,7 +952,7 @@ class Installation(unittest.TestCase):
             with redirect_stdout(StringIO()):
                 self.ops["repair"]()
             self.assertEqual(installed.read_bytes(), manifest.read_bytes() if confirmed else before)
-            self.assertEqual((current / "data/record").read_text(), "modified" if confirmed else "original")
+            self.assertEqual((current / "data.img").read_text(), "modified" if confirmed else "original")
             self.assertFalse(pending.exists())
             self.assertFalse((state / "maintenance").exists())
         self.assertNotIn("revoke", str(calls))
@@ -958,7 +997,7 @@ class Installation(unittest.TestCase):
         module.apply(state, record)
         module.configure(state, "test")
         self.ops["cold"].check_applications(state)
-        self.assertIn("import application reserve reservas /api/reservas/salud 2\n",
+        self.assertIn("import application reserve reservas /api/reservas/salud 2 /_none\n",
                       (state / "routes/routes.caddy").read_text())
         started = module.read(state / module.OVERLAY)["services"]
         self.assertEqual([started["app-" + name]["environment"]["TZ"] for name in ("cuts", "reserve")], ["Atlantic/Canary"] * 2)
@@ -976,12 +1015,12 @@ class Installation(unittest.TestCase):
         services = module.read(keys / "services")
         self.assertEqual(set(services), {"cuts", "reserve"})
         self.assertNotEqual(services["cuts"]["token_sha256"], services["reserve"]["token_sha256"])
-        data = state / "applications/cuts/data"
+        data = state / "applications/cuts/data.img"
         data.rename(state / "saved")
         with self.assertRaises(ValueError):
             self.ops["cold"].check_applications(state)
         (state / "saved").rename(data)
-        (data / "example").write_text("one")
+        data.write_text("one")
         module.prepare(state, "test", SimpleNamespace(action="remove-app", id="cuts"))
         with patch("subprocess.run"), redirect_stdout(StringIO()):
             module.apply(state, record)
@@ -990,12 +1029,250 @@ class Installation(unittest.TestCase):
         self.ops["cold"].check_applications(state)
         self.assertEqual(len([c for c in calls if "revoke" in c]), 1)
         self.assertEqual(module.read(keys / "services"), {"reserve": services["reserve"]})
-        self.assertEqual([p.read_text() for p in (state / "retired").glob("*/example")], ["one"])
+        self.assertEqual([p.read_text() for p in (state / "retired").glob("cuts-*.img")], ["one"])
         self.assertNotIn("cuts", (state / module.OVERLAY).read_text())
         withdrawn = (state / "caddy/withdrawn/cortes.caddy").read_text()
         self.assertIn("/api/cortes/* /cortes /cortes/*", withdrawn)
         self.assertIn("respond 404", withdrawn)
         self.assertEqual(set(module.policy(self.site)), {"reserve"})
+
+    def going_out(self):
+        """A company with an application that goes out, just installed, and somebody connected in it."""
+        module, args = self.application_host()
+        program = self.state / "release" / self.way_out.PROGRAM
+        program.parent.mkdir(parents=True)
+        program.touch()
+        args.directory, args.outside = REPO / "deploy/plane-tasks", "https://plane.example.test/demo"
+        args.digest = module.digest(module.manifest_bytes(args.directory), args.directory / "server")
+        return module, args
+
+    def connected(self, *people, state="connected"):
+        """What the way out leaves (deploy/server/way-out/keep.mjs)."""
+        name = "plane-tasks"
+        with closing(sqlite3.connect(self.state / "way-out" / name / "accounts.db")) as db, db:
+            db.executescript("""CREATE TABLE IF NOT EXISTS people (person TEXT, email TEXT, state TEXT, since INTEGER);
+                CREATE TABLE IF NOT EXISTS outside (n INTEGER PRIMARY KEY, email TEXT, at INTEGER); CREATE TABLE IF NOT EXISTS rounds (one INTEGER, at INTEGER);""")
+            for person in people:
+                db.execute("INSERT INTO people VALUES (?, ?, ?, 1798455600000)", (person, person + "@example.test", state))
+                (self.way_out.KEYS / name / person).write_text("marked key")
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_an_application_only_goes_out_to_an_accepted_address(self, *_):
+        module, args = self.going_out()
+        before = (self.site / "roles.json").read_bytes()
+        good, settings = args.outside, self.state / "settings.json"
+
+        def refused(address, reason, **more):
+            with patch.object(args, "outside", address), redirect_stderr(StringIO()), self.assertRaisesRegex(ValueError, reason, msg=address):
+                module.prepare(self.state, "test", args)
+            self.assertEqual((self.site / "roles.json").read_bytes(), before)
+            self.assertEqual(module.installed(self.state), [])
+            self.assertFalse(self.way_out.KEYS.exists())
+
+        refused(None, "--outside")
+        refused("", "--outside")
+        for address in ("https://plane.example.test", "https://plane.example.test/demo/more", "https://plane.example.test/demo?a=b", "https://somebody@plane.example.test/demo", "https://10.0.0.1/demo"):
+            refused(address, "allowed roles")
+        refused("ftp://plane.example.test/demo", "https://")
+        lab = json.loads(settings.read_text())
+        self.assertEqual(lab["LAB"], "1")
+        settings.write_text(json.dumps({**lab, "LAB": "0"}))
+        refused("http://plane.example.test/demo", "https://")
+        settings.write_text(json.dumps(lab))
+        with redirect_stdout(StringIO()):
+            args.outside = "http://plane.example.test/demo"
+            module.prepare(self.state, "test", args)
+        program = self.state / "release" / self.way_out.PROGRAM
+        program.unlink()
+        refused(good, "oiksys update")
+        program.touch()
+        # One that goes nowhere has no address to accept.
+        args.directory = self.state.parent / "cuts"
+        args.digest = module.digest(module.manifest_bytes(args.directory), args.directory / "server")
+        refused(good, "Quita --outside")
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_the_way_out_has_its_own_network_and_its_keys_are_outside_every_copy(self, *_):
+        module, args = self.going_out()
+        state, keys, calls = self.state, self.way_out.KEYS, []
+        with redirect_stdout(StringIO()) as output:
+            self.way_out.describe(module.read(args.directory / module.MANIFEST))
+            module.prepare(state, "test", args)
+        for text in ("https://plane.example.test/demo", "GET /api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/ (leer)", "(state: terminar, assignees: pasar)", "su propia clave de Plane"):
+            self.assertIn(text, output.getvalue())
+        module.apply(state, lambda *cmd: calls.append(cmd))
+        identity = state / "identity"
+        identity.mkdir()
+        for file in ("signing", "public.jwk"):
+            (identity / file).write_text("placeholder")
+        module.configure(state, "test")
+        self.ops["cold"].check_applications(state)
+        overlay = module.read(state / module.OVERLAY)
+        services, networks = overlay["services"], overlay["networks"]
+        app, out = services["app-plane-tasks"], services["way-out-plane-tasks"]
+        self.assertEqual((app["networks"], app["environment"]["OIKSYS_OUTSIDE"]), (["app-plane-tasks"], args.outside))
+        self.assertFalse([mount for mount in app["volumes"] if "/keys" in mount or "way-out" in mount])
+        self.assertEqual(out["networks"], {"app-plane-tasks": {"aliases": ["way-out"]}, "out-plane-tasks": {}})
+        self.assertIs(networks["app-plane-tasks"]["internal"], True)
+        self.assertEqual(networks["out-plane-tasks"], {})
+        self.assertIn(f"{keys}/plane-tasks:/keys", out["volumes"])
+        self.assertFalse(keys.is_relative_to(state))
+        for folder in (keys, keys / "plane-tasks", state / "way-out", state / "way-out/plane-tasks"):
+            self.assertEqual(folder.stat().st_mode & 0o777, 0o700, folder)
+        self.assertEqual(module.read(identity / "services")["plane-tasks"].keys(), {"token_sha256", "apps"})
+        self.assertNotIn("way-out", services["portal"]["environment"]["OIKSYS_IDENTITY_PEERS"])
+        lines = (state / "routes/routes.caddy").read_text().splitlines()
+        self.assertEqual(lines[0], "import key plane-tasks tareas")
+        self.assertTrue(lines[1].startswith("import application plane-tasks tareas "))
+        self.assertEqual(module.services(state, "plane-tasks"), ["gateway-plane-tasks", "app-plane-tasks", "way-out-plane-tasks"])
+        # The address cannot change, and going back to a release without this stops before anything does.
+        old = state / "previous" / module.OPERATOR
+        old.parent.mkdir(parents=True)
+        old.touch()
+        (state / "previous/revision").write_text("older")
+        self.setup.__globals__.update(revision=lambda path=None: "older" if path else "test", compose=lambda *cmd: self.fail("Something stopped"))
+        with self.assertRaisesRegex(ValueError, "no way out for plane-tasks"):
+            self.ops["switch"](True)
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_taking_it_out_says_who_had_a_key_before_erasing_them_also_when_it_is_cut(self, *_):
+        module, args = self.going_out()
+        state, keys = self.state, self.way_out.KEYS
+        with redirect_stdout(StringIO()):
+            module.prepare(state, "test", args)
+        module.apply(state, lambda *cmd: None)
+        identity = state / "identity"
+        identity.mkdir()
+        for file in ("signing", "public.jwk"):
+            (identity / file).write_text("placeholder")
+        module.configure(state, "test")
+        self.connected("olga", "hugo")
+        self.connected("ada", state="named")
+        calls = []
+        module.prepare(state, "test", SimpleNamespace(action="remove-app", id="plane-tasks"))
+        said = []
+        for cut in ("before erasing", "after erasing", None):
+            erase = self.way_out.erase
+
+            def interrupted(*of):
+                if cut == "before erasing":
+                    raise InterruptedError()
+                shutil.rmtree(keys / "plane-tasks", ignore_errors=True)
+                if cut:
+                    raise InterruptedError()
+                erase(*of)
+
+            with patch("subprocess.run") as run, patch.object(self.way_out, "erase", interrupted), redirect_stdout(StringIO()) as output:
+                if cut:
+                    with self.assertRaises(InterruptedError):
+                        module.apply(state, lambda *cmd: calls.append(cmd))
+                else:
+                    module.apply(state, lambda *cmd: calls.append(cmd))
+                if run.call_args:
+                    self.assertIn("oiksys_out-plane-tasks", run.call_args.args[0])
+            said.append(output.getvalue())
+        for text in said:
+            self.assertIn("olga@example.test", text)
+            self.assertIn("hugo@example.test", text)
+            self.assertNotIn("ada@example.test", text)
+        self.assertIn(("rm", "-sf", "proxy", "portal", "gateway-plane-tasks", "way-out-plane-tasks", "app-plane-tasks"), calls)
+        lists = list((state / "retired").glob("*/keys-left.txt"))
+        self.assertEqual(len(lists), 1)
+        self.assertIn("olga@example.test", lists[0].read_text())
+        self.assertFalse((keys / "plane-tasks").exists() or (state / "way-out/plane-tasks").exists())
+        self.assertFalse([file for file in state.rglob("*") if file.is_file() and b"marked key" in file.read_bytes()])
+        module.configure(state, "test")
+        self.assertFalse((state / module.OVERLAY).exists())
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_whoever_opens_the_door_for_agents_reads_first_that_every_key_ends(self, *_):
+        module, args = self.going_out()
+        (self.state / "release/deploy/server/connector.yaml").touch()
+        output, steps = StringIO(), []
+
+        def step(name):
+            return lambda *_args, **_more: steps.append((name, output.getvalue()))
+
+        self.setup.__globals__.update({name: step(name) for name in ("detach", "build_connector", "compose", "rebuild")})
+        with redirect_stdout(output):
+            self.ops["change_door"]("agents.workshop.test")
+        self.assertEqual([said for _, said in steps], [""] * 4, "without an application that goes out there is nothing to say")
+        self.ops["agents"].change(self.state / "settings.json", "")
+        with redirect_stdout(StringIO()):
+            module.prepare(self.state, "test", args)
+        module.apply(self.state, lambda *cmd: None)
+        steps.clear()
+        with redirect_stdout(output):
+            self.ops["change_door"]("agents.workshop.test")
+        self.assertEqual([name for name, _ in steps], ["detach", "build_connector", "compose", "rebuild"])
+        self.assertRegex(steps[0][1], "termina también la conexión de cada persona con Plane, que usa Tareas")
+        # Again at the same name, or closing it: nobody is disconnected.
+        for name in ("agents.workshop.test", None):
+            steps.clear()
+            output.seek(0)
+            output.truncate()
+            with redirect_stdout(output):
+                self.ops["change_door"](name)
+            self.assertNotIn("Plane", output.getvalue())
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_each_start_shows_the_keys_left_until_the_list_is_deleted(self, *_):
+        module, args = self.going_out()
+        with redirect_stdout(StringIO()):
+            module.prepare(self.state, "test", args)
+        module.apply(self.state, lambda *cmd: None)
+        with patch("os.chown"):
+            self.way_out.folders(self.state, "plane-tasks")
+        self.connected("olga")
+        module.prepare(self.state, "test", SimpleNamespace(action="remove-app", id="plane-tasks"))
+        with patch("subprocess.run"), redirect_stdout(StringIO()):
+            module.apply(self.state, lambda *cmd: None)
+        (self.state / "dist").mkdir()
+        self.setup.__globals__.update({name: lambda *_args, **_more: None for name in ("clean_relay", "build", "compose", "serve", "check_site", "flush_filesystem", "door")},
+                                      revision=lambda *_: "test")
+        file, = (self.state / "retired").glob("*/keys-left.txt")
+        # The data of an application can have a file of the same name, and be anything.
+        own = self.state / "retired/plane-tasks-0123456789abcdef"
+        own.mkdir()
+        (own / "keys-left.txt").write_bytes(b"\xff\xfe not text")
+        for there in (True, True, False):
+            if not there:
+                file.unlink()
+            with redirect_stdout(StringIO()) as output:
+                self.ops["start"]()
+            self.assertEqual("olga@example.test" in output.getvalue(), there)
+            self.assertEqual(str(file) in output.getvalue(), there)
+
+    def test_an_installation_that_begins_has_no_key_of_another(self):
+        target = self.installation()
+        keys, tasks = self.way_out.KEYS, self.state / "way-out/plane-tasks"
+        with patch("os.chown"):
+            self.way_out.folders(self.state, "plane-tasks")
+        self.connected("olga")
+        with closing(sqlite3.connect(tasks / "accounts.db")) as db, db:
+            db.execute("INSERT INTO rounds VALUES (1, 1798455600000)")
+        with redirect_stdout(StringIO()):
+            self.ops["backup"](target)
+        with tarfile.open(target) as archive:
+            self.assertIn("data/way-out/plane-tasks/accounts.db", archive.getnames())
+            self.assertFalse([item for item in archive if item.isfile() and b"marked key" in archive.extractfile(item).read()])
+        self.state.rename(self.state.parent / "original")
+        seen = []
+
+        def start():
+            seen.append(sorted(keys.rglob("*")))
+
+        self.setup.__globals__["start"] = start
+        with redirect_stdout(StringIO()) as output:
+            self.ops["restore"](target)
+        self.assertEqual(seen, [[]])
+        self.assertIn(self.way_out.day(1798455600000), output.getvalue())
+        self.assertIn("«OikSys»", output.getvalue())
 
     def door(self):
         """A company whose door for agents is open, without starting any service."""

@@ -5,9 +5,8 @@ import { readFileSync } from "node:fs";
 import { Refused } from "./book.mjs";
 
 const TYPES = { html: "text/html; charset=utf-8", js: "text/javascript", mjs: "text/javascript", css: "text/css" };
-const files = new Map([["/citas/", "page.html"], ["/citas/page.js", "page.js"], ["/citas/page.css", "page.css"], ["/citas/es.mjs", "es.mjs"], ["/citas/frame-link.js", "frame-link.js"]]
+const files = new Map([["/citas/", "page.html"], ["/citas/page.js", "page.js"], ["/citas/page.css", "page.css"], ["/citas/es.mjs", "es.mjs"]]
   .map(([path, name]) => [path, { type: TYPES[name.split(".").at(-1)], body: readFileSync(new URL(name, import.meta.url)) }]));
-const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 
 // The gateway waits five seconds for an answer (`timeout_s`). The questions to the portal of one request share what there is
 // before that: on a busy machine one of them can take more than two, and what is not answered was not saved.
@@ -40,7 +39,9 @@ export function appointments({ app, issuer, jwk, authorization, visits, base = "
     const [me, { clientes }] = await Promise.all([portal("identity/v1/me", { "X-Oiksys-Identity": token }, signal), clientsFor(pass.sub, "leer", signal)]);
     if (me.user?.id !== pass.sub || me.user.member_type !== "team" || me.authorization_version !== pass.authorization_version) throw new Refused(403, "forbidden");
     const reads = new Set(clientes);
-    return { person: pass.sub, reads, waiting: reads.size ? null : await waitsFor(pass.sub, signal) };
+    // The portal says the names of the ones this person sees in Clientes. They are only told to whoever asks, and never kept.
+    const names = Object.fromEntries(me.clientes.flatMap(({ id, nombre }) => (nombre && reads.has(id) ? [[id, nombre]] : [])));
+    return { person: pass.sub, reads, names, waiting: reads.size ? null : await waitsFor(pass.sub, signal) };
   }
   const clientsFor = (person, action, signal) => portal("permisos/v1/clientes?" + new URLSearchParams([["persona", person], ["app", app], ["accion", action]]), { authorization }, signal);
   /**
@@ -69,7 +70,7 @@ export function appointments({ app, issuer, jwk, authorization, visits, base = "
     throw new Refused(422, "invalid_request");
   }
 
-  async function answer(req, url, { person, reads, waiting }, signal) {
+  async function answer(req, url, { person, reads, names, waiting }, signal) {
     const path = url.pathname.slice("/api/citas/v1/".length), reading = req.method === "GET", ask = url.searchParams;
     if (!["lista", "inicio", "cliente", "anular", "mover"].includes(path) || !url.pathname.startsWith("/api/citas/v1/")) throw new Refused(404, "not_found");
     if (reading) {
@@ -82,7 +83,7 @@ export function appointments({ app, issuer, jwk, authorization, visits, base = "
       if (path === "inicio") return [200, visits.home({ reads, can })];
       if (path !== "lista") throw new Refused(405, "method_not_allowed");
       const item = ask.has("item") ? visits.find(ask.get("item")) : ask.has("client") ? visits.ofClient(ask.get("client")) : null, seen = item && reads.has(item.client) ? item : null;
-      return [200, { ...visits.list({ from: seen?.date ?? ask.get("desde") ?? visits.today(), days: Number(ask.get("dias") ?? 7), reads, can, person }), item: seen?.id ?? null, editable: [...can.edit].filter((id) => reads.has(id)), waiting }];
+      return [200, { ...visits.list({ from: seen?.date ?? ask.get("desde") ?? visits.today(), days: Number(ask.get("dias") ?? 7), reads, can, person }), item: seen?.id ?? null, editable: [...can.edit].filter((id) => reads.has(id)), names, waiting }];
     }
     if (req.method !== "POST" || path === "cliente") throw new Refused(405, "method_not_allowed");
     const body = await bodyOf(req);
@@ -102,14 +103,11 @@ export function appointments({ app, issuer, jwk, authorization, visits, base = "
     const url = new URL(req.url, "http://application"), file = files.get(url.pathname), signal = AbortSignal.timeout(LIMIT);
     try {
       if (req.url === "/api/citas/salud" && req.method === "GET") return json(200, { ok: true });
-      // Whoever opens the page without permission gets a page (docs/contracts/oiksys-work-v1.md).
-      const opens = url.pathname === "/citas/" && ["GET", "HEAD"].includes(req.method);
-      const who = await whoAsks(req.headers["x-oiksys-identity"], signal).catch((error) => { if (opens && error.status === 403) return null; throw error; });
-      if (!who) return res.writeHead(302, { location: `/_shell/sin-acceso/${app}/` }).end();
+      const who = await whoAsks(req.headers["x-oiksys-identity"], signal);
       if (!url.pathname.startsWith("/api/")) {
         if (!file) return json(404, { error: { code: "not_found" } });
         if (!["GET", "HEAD"].includes(req.method)) return json(405, { error: { code: "method_not_allowed" } });
-        return res.writeHead(200, { "content-type": file.type, "content-security-policy": CSP, "x-content-type-options": "nosniff" }).end(file.body);
+        return res.writeHead(200, { "content-type": file.type }).end(file.body);
       }
       return json(...await answer(req, url, who, signal));
     } catch (error) {
