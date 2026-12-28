@@ -1,10 +1,10 @@
 // The door for agents, with the real programs. Run only on a disposable lab host with the door open and the owner's
 // invitation unused: docs/install.md, "Rehearse the door for agents". It never prints a link, a code or a token.
 import assert from "node:assert/strict";
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { createHash, createHmac, randomBytes } from "node:crypto";
-import { existsSync } from "node:fs";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { existsSync, readdirSync, renameSync } from "node:fs";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { createServer } from "node:http";
 import { setTimeout as wait } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
@@ -251,8 +251,119 @@ export class Client {
   }
 }
 
-export { chromium, sql, portal, login, door, settings, wait, existsSync, writeFile };
+// ---- A restore on an empty host, killed at four points and started again each time
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
-  // The sequence goes here once every part has been seen working.
+const running = () => execFileSync("docker", ["ps", "--format", "{{.Names}}"], { encoding: "utf8" });
+const POINTS = [
+  ["while the archive is being unpacked", "restore", () => !existsSync(STATE) && readdirSync("/var/lib").some(name => name.startsWith(".oiksys-restore-")
+    && existsSync("/var/lib/" + name + "/oiksys/settings.json"))],
+  ["just after the company is in its place", "restore", () => existsSync(STATE + "/end-agents")],
+  ["while the connections are being ended", "start", () => existsSync(STATE + "/end-agents") && /oiksys-portal-run/.test(running())],
+  ["just after they have ended", "start", () => existsSync(STATE) && !existsSync(STATE + "/end-agents")],
+];
+
+// kill -9 of the installer and of whatever it is running, as a power cut would leave it.
+async function cut(args, reached) {
+  const child = spawn("deploy/server/oiksys", args, { stdio: "ignore", detached: true });
+  while (!reached()) {
+    assert.equal(child.exitCode, null, "It finished before the cut");
+    await wait(20);
+  }
+  spawnSync("pkill", ["-9", "-f", "deploy/server/oiksys " + args[0]]);
+  spawnSync("pkill", ["-9", "-f", "docker.compose|tar --numeric-owner"]);
+  await wait(500);
 }
+
+/** `knock` calls the door with the tokens of before. It has to be refused, or find nobody, all the time. */
+export async function restoreCut(archive, knock) {
+  const heard = new Set();
+  let listening = true;
+  const listener = (async () => { while (listening) { for (const answer of await knock()) heard.add(answer); await wait(200); } })();
+  try {
+    for (const [when, action, reached] of POINTS) {
+      await cut(action === "restore" ? ["restore", archive] : ["start"], reached);
+      console.log("Killed", when);
+      // The guide says to remove what an interrupted extraction leaves before repeating it.
+      if (!existsSync(STATE)) for (const name of readdirSync("/var/lib")) if (name.startsWith(".oiksys-restore-")) await rm("/var/lib/" + name, { recursive: true });
+    }
+    cli("start");
+    await wait(3000);
+  } finally { listening = false; await listener; }
+  return [...heard];
+}
+
+export { chromium, sql, portal, login, door, settings, wait };
+
+/** What the portal says and does with the agents, with the session and the headers of its own pages. */
+export const agents = page => page.evaluate(async () => (await fetch("/api/bff/v1/agents")).json().catch(() => null));
+export const end = (page, id) => page.evaluate(async id => {
+  const { csrf_token } = await (await fetch("/auth/session")).json();
+  return (await fetch("/api/bff/v1/agents/" + id, { method: "DELETE", headers: { "x-csrf-token": csrf_token } })).status;
+}, id);
+
+const REFUSED = "401";
+/** The answers of the door to a call with each token, or that nobody answers. */
+export const knockWith = (...clients) => async () => Promise.all(clients.map(client =>
+  client.call("tools/call", { name: "whoami", arguments: {} }).then(answer => String(answer.status), () => "nobody")));
+
+async function rehearse() {
+  const [, , ...options] = process.argv;
+  const paths = { claude: process.env.CLAUDE, codex: process.env.CODEX };
+  for (const [kind, path] of Object.entries(paths)) assert.ok(path && existsSync(path), "Say where the real " + kind + " is, in " + kind.toUpperCase());
+  const browser = await chromium.launch(), model = await scriptedModel();
+  const programs = await Promise.all(Object.entries(paths).map(([kind, path]) => Program.create(kind, path)));
+  let owner;
+  const cuts = async (label, clients, real) => {
+    assert.deepEqual(new Set(await knockWith(...clients)()), new Set([REFUSED]), label);
+    for (const client of clients) assert.deepEqual(await client.renew(), { status: 400, error: "invalid_grant" }, label);
+    for (const program of real) {
+      const { answer, output } = await program.ask(model);
+      assert.ok(!answer.join().includes(NAMES.owner), label + ": " + program.kind + " still answers. " + output.slice(0, 200));
+    }
+    console.log("Refused, and so is renewing:", label);
+  };
+  const NAMES = { owner: settings.OWNER_NAME };
+  try {
+    owner = await enroll(browser, settings.FIRST_ADMIN);
+    for (const program of programs) {
+      const { status, says } = await program.connect(owner);
+      assert.equal(status, 0, says);
+      const { answer, output } = await program.ask(model);
+      assert.ok(answer.join().includes(NAMES.owner), program.kind + " does not know who it is: " + answer + output.slice(0, 400));
+      console.log(program.kind, "connected through", door, "and whoami says", NAMES.owner);
+    }
+    const good = await new Client("Una que sigue").connect(owner), bad = await new Client("Una que se corta").connect(owner);
+    for (const client of [good, bad]) {
+      assert.equal((await client.whoami()).value.display_name, NAMES.owner);
+      assert.equal((await client.renew()).status, 200);
+      assert.equal((await client.whoami()).status, 200);
+    }
+    const folder = await mkdtemp("/var/lib/oiksys-test-"), archive = folder + "/before.tar.gz";
+    if (options.includes("--restore")) cli("backup", archive);
+
+    const { connections } = await agents(owner);
+    assert.equal(connections.filter(one => !one.ended_at).length, 4);
+    const claude = connections.find(one => /claude/i.test(one.program));
+    for (const one of [claude, connections.find(one => one.program === bad.name)]) assert.equal(await end(owner, one.id), 200);
+    await cuts("ended by its person", [bad], [programs[0]]);
+    assert.equal((await good.whoami()).status, 200, "The others go on");
+    assert.ok((await programs[1].ask(model)).answer.join().includes(NAMES.owner), "The others go on");
+
+    if (options.includes("--restore")) {
+      cli("stop");
+      renameSync(STATE, folder + "/original");
+      const heard = await restoreCut(archive, knockWith(good, bad));
+      assert.deepEqual(heard.filter(answer => !["nobody", REFUSED, "502", "503"].includes(answer)), [], "Somebody came in during the restore");
+      await cuts("after restoring a backup made before, killed at " + POINTS.length + " points", [good, bad], programs);
+      const again = await new Client("Una nueva").connect(owner);
+      assert.equal((await again.whoami()).value.display_name, NAMES.owner);
+      console.log("A new connection works. The original stays in", folder);
+    }
+  } finally {
+    await browser.close();
+    model.close();
+    for (const program of programs) await program.remove();
+  }
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1]).href) await rehearse();
