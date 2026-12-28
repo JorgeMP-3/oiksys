@@ -109,8 +109,8 @@ export async function sharedBrowser(tools) {
       if (answers < number) return route.fulfill({ response: reply });
       await context.clearCookies();
       await context.addCookies(cookies);
-      await page.unroute(watched);
       await route.fulfill({ status: 503 });
+      await page.unroute(watched);
       lost();
     });
     await press(page);
