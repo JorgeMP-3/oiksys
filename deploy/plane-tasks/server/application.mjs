@@ -12,7 +12,7 @@ const files = new Map([["/tareas/", "page.html"], ["/tareas/page.js", "page.js"]
 const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 
 // The gateway waits twelve seconds (`timeout_s`): two for who asks and eight for Plane leave room for a busy machine.
-const WHO = 3000, RENEW = 14 * 86400_000;
+const WHO = 3000, READ = 8000, RENEW = 14 * 86400_000;
 // A change leaves in the first five, or it does not; then it waits four for Plane and two to look at the task again.
 const TIMES = { before: 5000, change: 4000, after: 2000 };
 // Inicio is one screen. With more than these, the first ones by day, and a row says that there are more.
@@ -138,38 +138,81 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
     try { const body = size > 8192 ? null : JSON.parse(Buffer.concat(chunks)); if (body && typeof body === "object" && !Array.isArray(body)) return body; } catch { /* the same as a body of another shape */ }
     throw new Refused(422, "invalid_request");
   }
-  /** Finishes a task («Finishing», in the contract, says why in this order). `left()`, what there is of the time in which it may still leave. */
-  async function finish({ id: item, revision, done }, who, account, left) {
-    if (typeof item !== "string" || typeof revision !== "string" || done !== true) throw new Refused(422, "invalid_request");
-    const { client, project, id } = taskNamed(item, who);
+  const gone = (person, task) => new Refused(404, record.handedOver({ person, ...task }) ? "handed_over" : "not_found");
+  const onProject = async (person, action, { client, project }, end) => (await clientsFor(person, action, end)).proyectos?.[client] === project;
+  /**
+   * Changes a task («Finishing» and «Handing over», in the contract, say why in this order). `prepare` reads what this change needs, and gives
+   * `against(task)`, why it cannot be, `asks()`, what else is asked at the very end, and `body`, `is` and `receiver`, of what is sent.
+   * `left()`, what there is of the time in which it may still leave.
+   */
+  async function changeTask({ item, revision }, action, who, account, left, prepare) {
+    if (typeof item !== "string" || typeof revision !== "string") throw new Refused(422, "invalid_request");
+    const named = taskNamed(item, who), { client, project, id } = named;
     if (account.state !== "connected") throw new Refused(409, "no_key");
     const ask = asker(who.token), end = AbortSignal.timeout(Math.max(1, Math.round(left())));
-    // The states go first: the task is read as late as it can be.
-    const states = await reader.endings({ project, ask, end }), task = await reader.one({ account: account.account, client, project, id, ask, end });
+    // What is needed goes first: the task is read as late as it can be.
+    const change = await prepare({ ...named, ask, end }), task = await reader.one({ account: account.account, client, project, id, ask, end });
     // What they had in front is no longer so, and neither is what is kept of theirs: the page reads it again now.
-    if (!task?.open || task.revision !== revision) { reader.forget({ person: who.person, account: account.account }, project); throw task ? new Refused(409, "changed") : new Refused(404, "not_found"); }
-    if (states.length !== 1) throw new Refused(409, "only_inside");
-    if ((await clientsFor(who.person, "terminar", end)).proyectos?.[client] !== project) throw new Refused(403, "forbidden");
+    if (!task?.open || task.revision !== revision) { reader.forget({ person: who.person, account: account.account }, project); throw task ? new Refused(409, "changed") : gone(who.person, named); }
+    const why = change.against(task);
+    if (why) throw new Refused(409, why);
+    const [mine, theirs] = await Promise.all([onProject(who.person, action, named, end), change.asks?.(end) ?? null]);
+    if (!mine) throw new Refused(403, "forbidden");
+    if (theirs) throw new Refused(409, theirs);
     if (left() <= 0) throw new Refused(503, "unavailable");
-    const ended = record.sent({ person: who.person, action: "terminar", client, project, task: id });
-    const said = await reader.change({ project, id, body: { state: states[0] }, ask, times, is: ({ state }) => state === states[0] });
+    const ended = record.sent({ person: who.person, action, client, project, task: id, receiver: change.receiver });
+    const said = await reader.change({ project, id, body: change.body, ask, times, is: change.is });
     ended(said instanceof Refused ? "refused" : said);
     if (said === "unknown") throw new Refused(502, "result_unknown");
     if (said !== "done") throw said;
     return { done: true };
   }
+  /** Finishes a task. */
+  function finish({ id: item, revision, done }, who, account, left) {
+    if (done !== true) throw new Refused(422, "invalid_request");
+    return changeTask({ item, revision }, "terminar", who, account, left, async ({ project, ask, end }) => {
+      const states = await reader.endings({ project, ask, end });
+      return { against: () => (states.length === 1 ? null : "only_inside"), body: { state: states[0] }, is: ({ state }) => state === states[0] };
+    });
+  }
+  /** The other people of OikSys who may have a task of this project in Plane, with their account and the name they have there. */
+  async function connected({ project, ask, end }, { person, token }) {
+    const [members, { accounts }] = await Promise.all([reader.members({ project, ask, end }), read(wayOut + "_accounts", { "X-Oiksys-Identity": token }, end)]);
+    return accounts.filter((one) => one.user_id !== person && members.has(one.account)).map((one) => ({ id: one.user_id, account: one.account, name: members.get(one.account) || t.nameless }));
+  }
+  /** Hands a task over to `to`, a person of OikSys. */
+  function hand({ item, revision, to }, who, account, left) {
+    if (typeof to !== "string") throw new Refused(422, "invalid_request");
+    return changeTask({ item, revision }, "pasar", who, account, left, async (named) => {
+      const receiver = (await connected(named, who)).find(({ id }) => id === to), theirs = [receiver?.account];
+      return { against: (task) => (task.shared ? "shared" : receiver ? null : "cannot_receive"), receiver: to, body: { assignees: theirs }, is: ({ assignees }) => JSON.stringify(assignees) === JSON.stringify(theirs),
+        // Without this client, it would leave one list and appear in none.
+        asks: async (end) => (await onProject(to, "leer", named, end) ? null : "cannot_receive") };
+    });
+  }
+  /** Who can receive a task, by their name in Plane. Nothing else of them goes to the page. */
+  async function receivers(item, who, account, end) {
+    const named = taskNamed(item, who);
+    if (account.state !== "connected") throw new Refused(409, "no_key");
+    if (!await onProject(who.person, "pasar", named, end)) throw new Refused(403, "forbidden");
+    const some = await connected({ ...named, ask: asker(who.token), end }, who), sees = await Promise.all(some.map(({ id }) => onProject(id, "leer", named, end)));
+    return { people: some.filter((_, n) => sees[n]).map(({ id, name }) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name, "es") || a.id.localeCompare(b.id)) };
+  }
 
   async function answer(req, url, who, account, left) {
     const path = url.pathname.startsWith("/api/tareas/v1/") ? url.pathname.slice("/api/tareas/v1/".length) : "";
-    if (!["inicio", "lista", "tarea"].includes(path)) throw new Refused(404, "not_found");
+    if (!["inicio", "lista", "tarea", "personas", "pasar"].includes(path)) throw new Refused(404, "not_found");
     if (path === "inicio" && req.method === "POST") { const body = await bodyOf(req); return inTurn(body.id, () => finish(body, who, account, left)); }
-    if (req.method !== "GET") throw new Refused(405, "method_not_allowed");
+    if (path === "pasar" && req.method === "POST") { const body = await bodyOf(req); return inTurn(body.item, () => hand(body, who, account, left)); }
+    if (req.method !== "GET" || path === "pasar") throw new Refused(405, "method_not_allowed");
+    if (path === "personas") return receivers(url.searchParams.get("item") ?? "", who, account, AbortSignal.timeout(READ));
     if (path === "tarea") {
-      const { client, project, id } = taskNamed(url.searchParams.get("item") ?? "", who);
+      const one = taskNamed(url.searchParams.get("item") ?? "", who);
       if (account.state !== "connected") throw new Refused(409, "no_key");
-      const task = await reader.one({ account: account.account, client, project, id, ask: asker(who.token) });
-      if (!task) throw new Refused(404, "not_found");
-      return { ...linked(named(task)), today: localDay(new Date(now())) };
+      // Without knowing whether they may hand it over, it is not offered.
+      const [task, may] = await Promise.all([reader.one({ account: account.account, ...one, ask: asker(who.token) }), onProject(who.person, "pasar", one, AbortSignal.timeout(WHO)).catch(() => false)]);
+      if (!task) throw gone(who.person, one);
+      return { ...linked(named(task)), hand: may && task.open, today: localDay(new Date(now())) };
     }
     // Without knowing where they may finish, none is offered.
     const [tasks, finishes] = await Promise.all([tasksOf(who, account), path === "inicio" ? clientsFor(who.person, "terminar", AbortSignal.timeout(WHO)).then(({ clientes }) => new Set(clientes), () => new Set()) : null]);

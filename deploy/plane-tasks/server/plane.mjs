@@ -27,7 +27,7 @@ function taskOf(one, project, account) {
   if (typeof one?.id !== "string" || !Array.isArray(one.assignees) || (one.state !== null && typeof one.state?.group !== "string")) missing("unread");
   if (!one.assignees.includes(account)) return null;
   return { id: `${project}.${one.id}`, title: String(one.name ?? "").trim(), due: DAY.test(one.target_date) ? one.target_date : null, state: one.state?.name ?? "",
-    priority: one.priority ?? "none", open: !CLOSED.has(one.state?.group), revision: one.updated_at };
+    priority: one.priority ?? "none", open: !CLOSED.has(one.state?.group), shared: one.assignees.length > 1, revision: one.updated_at };
 }
 
 /** What Plane answered, once it is known that it was Plane. `code`, only when the way out answered instead of it. */
@@ -140,6 +140,14 @@ export function planeReader({ now = Date.now, time = TIME } = {}) {
       return results.filter(({ group }) => group === "completed").map(({ id }) => id);
     } catch (error) { throw refusal(error); }
   }
+  /** Who may have a task of a project in Plane, by account, with the name they have there. Plane also lists who is no longer in it, with `is_active`. */
+  async function members({ project, ask, end }) {
+    try {
+      const { results, next_page_results: more } = bodyOf(await ask(`${project}/project-members-lite/?per_page=1000`, end).catch(() => missing("unread"))) ?? {};
+      if (!Array.isArray(results) || more || !results.every((one) => typeof one?.id === "string")) missing("unread");
+      return new Map(results.filter((one) => one.is_active === true && one.is_bot === false && one.role >= 15).map((one) => [one.id, String(one.display_name ?? "").trim()]));
+    } catch (error) { throw refusal(error); }
+  }
   /**
    * Sends a change of a task, once, and says what became of it: `done`, `unknown`, or the refusal: nothing was saved. `is(task)`: whether the task,
    * as Plane has it afterwards, is as it was asked. What Plane answers to the change is not enough, and nor is that nothing came: it is looked at.
@@ -159,5 +167,5 @@ export function planeReader({ now = Date.now, time = TIME } = {}) {
   }
   /** What this person had read of a project is no longer so. Of the others nothing is touched: nobody has asked yet whether this one may change anything. */
   function forget(who, project) { const key = keyOf(who, project); kept.delete(key); forgotten.set(key, {}); }
-  return { list, one, endings, change, forget };
+  return { list, one, endings, members, change, forget };
 }

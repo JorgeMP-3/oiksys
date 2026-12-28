@@ -1,5 +1,5 @@
 // Tareas and the page of its key in a browser, on a computer and on a phone, in a company just installed: the first day, from
-// saying which account each person has to seeing a task in Inicio and finishing it, and what is read when something is missing.
+// saying which account each person has to seeing a task in Inicio, finishing it and handing it over, and what is read when something is missing.
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import { bookshop, cafe, companyWithTasks, firstTasks, memberThere, ownerThere, someTasks } from "../test-support/company-with-tasks.mjs";
@@ -233,6 +233,49 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       await finish(page);
       await panel(page).getByText("Ya no tienes permiso para esto.").waitFor();
       assert.deepEqual([await panel(page).getByRole("button", { name: "Terminar" }).count(), sent(), tasks[0].state], [0, 1, "En curso"]);
+    });
+
+    open("a task that is only of one person is handed over from its page, and it is in the list of the other one", async ({ page, company, api, owner, member, grant, name, connect, go, enter }) => {
+      const { tasks } = company.plane.projects[bookshop], title = "Revisar el presupuesto de la estantería", here = `/tareas/?item=${bookshop}.${tasks[0].id}`, sent = () => company.plane.asked.filter(({ method }) => method === "PATCH").length;
+      const { version } = (await api("/api/admin/permisos")).body, question = page.getByRole("dialog"), start = page.getByRole("button", { name: "Pasar a otra persona", exact: true });
+      assert.equal((await api("/api/admin/permisos", "PUT", { version, changes: [{ ...grant(owner, "*"), action: "pasar" }] })).status, 200);
+      await name(owner, "lucia@example.test"); await name(member, "mateo@example.test");
+      await connect("plane_api_owner");
+      await go(here);
+      await start.click();
+      await question.getByText("Nadie más puede recibirla todavía.").waitFor();
+      assert.equal(await question.getByRole("button", { name: "Pasar" }).isDisabled(), true);
+      await question.getByRole("button", { name: "Cancelar" }).click();
+      assert.deepEqual([await question.count(), sent()], [0, 0]);
+      // The other one connects their account. Whoever may only see has no way to hand theirs over.
+      await enter("empleado"); await connect("plane_api_member");
+      await go(`/tareas/?item=${bookshop}.${tasks[2].id}`);
+      assert.deepEqual([await page.getByRole("link", { name: "Abrir en Plane" }).count(), await start.count()], [1, 0]);
+      await enter("dueno"); await go(here);
+      await start.click();
+      await question.getByLabel("Persona").selectOption({ label: "Mateo" });
+      assert.match(await said(question), /¿A quién le pasas «Revisar el presupuesto de la estantería»\?.*Sale de tu lista y entra en la suya\./);
+      assert.equal(await wide(page), 0);
+      // Nobody knows what became of it: it is said with the task as it is in Plane now, and not that it was handed over.
+      company.plane.fault = ({ method }) => (method === "PATCH" ? 500 : null);
+      await question.getByRole("button", { name: "Pasar", exact: true }).click();
+      await page.getByText("No se sabe si se ha pasado.").waitFor();
+      assert.deepEqual([await question.count(), await start.count(), tasks[0].assignees], [0, 1, [ownerThere]]);
+      company.plane.fault = () => null;
+      await start.click();
+      await question.getByLabel("Persona").selectOption({ label: "Mateo" });
+      await twice(page, question.getByRole("button", { name: "Pasar", exact: true }), 100);
+      await page.getByText(`«${title}» es ahora de Mateo.`).waitFor();
+      assert.deepEqual([new URL(page.url()).search, await page.locator(".tar-list", { hasText: title }).count(), sent(), tasks[0].assignees], ["", 0, 2, [memberThere]]);
+      await go(here);
+      await page.getByText("Esa tarea ya no es tuya: se la has pasado a otra persona.").waitFor();
+      // One of several people is not handed over from here.
+      const shared = company.plane.projects[cafe].tasks[0];
+      await go(`/tareas/?item=${cafe}.${shared.id}`);
+      await page.getByText("Esta tarea es de varias personas. Quién la lleva se cambia en Plane.").waitFor();
+      assert.equal(await start.count(), 0);
+      await enter("empleado"); await go("/next/");
+      await rowOf(page, title).waitFor();
     });
 
     open("with one project closed and no tasks in the other, Inicio does not say that nothing is pending", async (tools) => {

@@ -204,6 +204,15 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
     if (state === "refused") { const key = keep.keyOf(row); if (key !== null) looked(row, key); }
     return { user_id: id, account: row?.account ?? null, state, until: row?.until ? new Date(row.until).toISOString() : null };
   }
+  /** Everybody who has connected their account and whose access goes on, each with it: who may be given something of this program. */
+  async function accounts(pass) {
+    await account(pass);
+    const some = gate(AT_ONCE), all = await Promise.all(keep.rows().filter(({ state }) => state === "connected").map(({ person: id }) => some(async () => {
+      const { may, generation } = await person(id), row = may ? alive(id, generation) : null;
+      return row?.state === "connected" ? [{ user_id: id, account: row.account }] : [];
+    })));
+    return { accounts: all.flat() };
+  }
   /**
    * The body of a change: `{ text, actions }`. Only declared fields, and one at least: without any there would be no permission to ask
    * for. It goes out written again from what was checked, and not as it came.
@@ -346,6 +355,7 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
     try {
       if (/^\/(?:api\/)?[a-z0-9-]+\/_key\//.test(route)) out = route.startsWith(`/${path}/_key/`) || route.startsWith(`/api/${path}/_key/`) ? await keyPage(req, route) : no(404, "not_found");
       else if (route === "/_account" && req.method === "GET") out = json(200, await account(passOf(req, application)));
+      else if (route === "/_accounts" && req.method === "GET") out = json(200, await accounts(passOf(req, application)));
       else if (route.startsWith("/out/")) { const { status, type, body, later } = await goOut(req, passOf(req, application), closed.signal); out = { status, type, body, headers: later ? { "retry-after": later } : {} }; }
       else no(404, "not_found");
     } catch (error) {
