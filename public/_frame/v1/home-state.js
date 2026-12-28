@@ -231,7 +231,19 @@ export function createHome({ sources, send, address, timeZone, calm = () => fals
     set({ problems: with_(state.problems, key, said ? null : { kind: "notSaved", action }), ...(said ? { gone: null, done: { key, action: said, title: row.title } } : {}) });
   }
 
+  /** A row that has been finished in a panel of its own (requests.js): it leaves as the ones that are finished here, and what is left is read again. */
+  function finished(key, action) {
+    const row = find(key), focus = nextTo(flat(lists, state.view), key), wasOpen = state.open === key;
+    if (!row) return load(readOf(key));
+    set({ done: { key, action, title: row.title }, gone: null });
+    put(key, null);
+    if (wasOpen) go({ open: null }, { replace: true });
+    set({ focus: { key: focus, at: Date.now() } });
+    return load(readOf(key));
+  }
+
   return {
+    finished: track(finished),
     start: track(start), load: track(load), fresh, go, act: track(act), check: track(check), reach: track(reach), approvalOf, find,
     state: () => state, waits,
     /** The two lists, with what is of one client when somebody has asked for it, or `whole`. */

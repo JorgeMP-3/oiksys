@@ -229,9 +229,23 @@ something sent twice leaves nothing. No page shows it yet.
   on being a text like any other. After the next update they are there as they were, and if the texts changed meanwhile,
   approving asks to look again.
 
+## In the pages
+
+- **It is asked from «Lo que sabemos»,** in the page of the client, by whoever reads it. They choose among people, with the name of
+  their role under them. Their questions that wait stay there, with who can answer them, and can be withdrawn.
+- **It is answered in «Te toca»** of [Inicio](oiksys-work-v1.md), by whoever has `your_turn`. The question opens in a panel of its own, which
+  first shows what is already written. Writing the answer and approving it are two steps, also for the same person: the button
+  «Aprobar» comes after the exact text, the client, how many people may read it and what is already written. When there is more than one way to
+  approve, none is chosen beforehand.
+- **Whoever asked is told in «Avisos»,** for seven days since it was answered. That it has been read is noted in that browser only, so
+  another one says it again. In the page of the client, the text says which question of theirs it answers, those same days.
+- **Nothing is sent again by itself.** What is half written stays in that tab, and when no answer came the page says that it is not known
+  whether it was kept: pressing again repeats nothing.
+
 ## What proves it
 
-In `tests/requests.test.mjs`, over HTTP, on the real portal and a real PostgreSQL. The invented people are Lucía, who asks;
+What the pages do is in `tests/requests-page.test.mjs`, in a browser and with the real store, and in `tests/requests-state.test.mjs`, one
+answer lost at a time. The rest, in `tests/requests.test.mjs`, over HTTP, on the real portal and a real PostgreSQL. The invented people are Lucía, who asks;
 Marta, who answers; Pedro, of her area, who writes and does not confirm; Inés, who reads that client; and Hugo, without it.
 
 | Rule | Test |

@@ -1,0 +1,368 @@
+// A question about a client, without a browser: what whoever asks and whoever answers have in front when an answer is lost, when
+// somebody else was first and when they may no longer. The store is a small one that follows docs/contracts/oiksys-requests-v1.md;
+// the real one has tests/requests.test.mjs, and the pages, tests/requests-page.test.mjs.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { createHome } from "../public/_frame/v1/home-state.js";
+import { answersRead, createAnswers, createAsking, lineOf, requestRows, TOLD } from "../public/_frame/v1/requests.js";
+
+const BEA = { id: "bea", display_name: "Bea Ejemplo" }, OLGA = { id: "olga", display_name: "Olga Ejemplo" }, LUIS = { id: "luis", display_name: "Luis Pardo" };
+const HOTEL = { id: "cl_hotel", name: "Hotel Cala Surna" }, AT = "2026-12-28T20:40:00.000Z", NOW = Date.parse("2026-12-29T09:00:00.000Z"), SCHEMA = "oiksys.requests.v1";
+const ASKED = "¿Cómo paga?", SAID = { title: ASKED, text: "A 30 días." }, tick = () => new Promise((done) => setTimeout(done));
+const no = (status, code) => ({ status, body: { error: { code } } });
+
+/** One question and the texts of the hotel. `way.next`: what happens to the next write: "lost before", "lost after" or an answer. */
+function company({ may = { edit: true, confirm: true } } = {}) {
+  const way = { next: [], writes: [], reads: [], refuse: null }, all = new Map(), texts = [];
+  let n = 0;
+  const known = () => texts.map(({ id, text }) => id + text).join(" ");
+  const view = (one, who) => {
+    const asked = one.asked_by.id === who.id, open = !one.answered, draft = one.draft && (may.confirm || one.draft.by.id === who.id) && !asked ? one.draft : null, words = Boolean(open && draft && may.confirm && !asked);
+    const approve = { new: words, replaces: words && may.edit && texts.length > 0, still_right: open && may.confirm && !asked && texts.length > 0 };
+    return { id: one.id, kind: "question", state: one.answered ? "answered" : one.draft ? "drafted" : "waiting", client: HOTEL, area: { id: "admin", name: "Administrador" }, question: one.question, about: null, asked_by: one.asked_by, asked_at: AT,
+      drafted_by: one.draft?.by ?? null, drafted_at: one.draft ? AT : null, draft: draft && { id: draft.id, title: draft.title, text: draft.text }, can_be_answered: open ? true : null,
+      answer: one.answered ? { by: one.answered.by, at: AT, choice: one.answered.choice, version: 1, text: texts.find(({ id }) => id === one.answered.text_id) ?? null, deleted: null } : null,
+      may: { draft: open && may.edit && !asked && (!one.draft || Boolean(draft)), discard: Boolean(open && one.draft && may.confirm && !asked), approve, delete: asked },
+      ...(Object.values(approve).includes(true) ? { review: { known: known(), readers: 4, texts: [...texts] } } : {}) };
+  };
+  const listed = (one) => { const { draft, can_be_answered, may, answer, review, ...rest } = view(one, OLGA); return { ...rest, your_turn: false, answered: one.answered ? { by: one.answered.by, at: AT, text_id: one.answered.text_id } : null, can_answer: one.answered ? [] : [OLGA] }; };
+  function write(who, url, body, method) {
+    const [, id, step] = /requests\/([^/]+)(?:\/(\w+))?$/.exec(url), one = all.get(id), kept = () => ({ status: 200, body: { schema_version: SCHEMA, request: view(all.get(id), who) } });
+    if (method === "PUT" && !step) {
+      if (one && one.question !== body.question) return no(409, "different_request");
+      if (!one) all.set(id, { id, question: body.question, asked_by: who, draft: null, answered: null });
+      return kept();
+    }
+    if (!one) return no(404, "not_found");
+    if (method === "DELETE" && !step) { all.delete(id); return { status: 200, body: { schema_version: SCHEMA, deleted: true } }; }
+    if (one.answered) return step === "approve" && one.answered.by.id === who.id && one.answered.draft_id === body.draft_id ? kept() : no(409, "already_answered");
+    if (step === "draft" && method === "PUT") {
+      if (one.draft?.by.id === who.id && one.draft.title === body.title && one.draft.text === body.text) return kept();
+      if ((one.draft?.id ?? null) !== body.draft_id) return no(409, "draft_changed");
+      one.draft = { id: `draft-${++n}`, title: body.title, text: body.text, by: who };
+      return kept();
+    }
+    if ((one.draft?.id ?? null) !== body.draft_id) return no(409, "draft_changed");
+    if (step === "draft") { one.draft = null; return kept(); }
+    if (body.known !== known()) return no(409, "context_changed");
+    if (body.choice === "new") texts.push({ id: `text-${++n}`, title: one.draft.title, text: one.draft.text });
+    if (body.choice === "replaces") Object.assign(texts.find(({ id }) => id === body.text_id), { title: one.draft.title, text: one.draft.text });
+    Object.assign(one, { answered: { by: who, choice: body.choice, draft_id: body.draft_id, text_id: body.text_id ?? texts.at(-1).id }, draft: null });
+    return kept();
+  }
+  const as = (who, tab) => ({
+    drafts: { get: (key) => tab.get(key) ?? null, set: (key, value) => (value ? tab.set(key, value) : tab.delete(key)) },
+    read: async (url) => {
+      way.reads.push(url);
+      const status = way.refuse?.(url);
+      if (status) throw Object.assign(new Error("refused"), { status });
+      if (url.endsWith("/request-areas")) return { schema_version: SCHEMA, areas: way.areas ?? [{ id: "admin", name: "Administrador", people: [OLGA] }, { id: "management", name: "Gerencia", people: [LUIS] }] };
+      if (url.includes("?client=")) return { schema_version: SCHEMA, mine: [...all.values()].map(listed), more_mine: 0, to_answer: [] };
+      const one = all.get(url.split("/").at(-1));
+      if (!one) throw Object.assign(new Error("not found"), { status: 404 });
+      return { schema_version: SCHEMA, request: view(one, who) };
+    },
+    send: async (url, body, method) => {
+      way.writes.push(`${method} ${url.split("/").slice(5).join("/")}`);
+      const turn = way.next.shift();
+      if (turn === "lost before" || typeof turn === "object") { if (turn === "lost before") throw new Error("lost"); return turn; }
+      const answer = write(who, url, body, method);
+      if (turn === "lost after") throw new Error("lost");
+      return structuredClone(answer);
+    } });
+  return { way, all, texts, as, write, ask: (id = "one", question = ASKED) => write(BEA, `/api/bff/v1/requests/${id}`, { question }, "PUT") };
+}
+/** The panel of Olga, with one question open. */
+async function panel(store, tab = new Map(), who = OLGA) {
+  const done = [], left = [], told = [], answers = createAnswers({ ...store.as(who, tab), finished: (...what) => done.push(what), left: (id) => left.push(id), told: (id) => told.push(id) });
+  answers.open("one");
+  await tick();
+  return { answers, tab, done, left, told, now: () => answers.state(), write: (text = SAID.text) => { answers.write(); answers.type({ text }); return answers.draft(); } };
+}
+
+test("Inicio lists what this person can take further, and for a week the answers to what they asked", () => {
+  const base = { state: "waiting", client: HOTEL, question: ASKED, asked_by: BEA, asked_at: AT, drafted_by: null, drafted_at: null, answered: null, your_turn: true }, answered = { by: OLGA, at: AT, text_id: "t" };
+  const body = { schema_version: SCHEMA, more_to_answer: 0, to_answer: [{ ...base, id: "a" }, { ...base, id: "b", your_turn: false }, { ...base, id: "c", state: "drafted", drafted_by: OLGA, drafted_at: AT }],
+    mine: [{ ...base, id: "d", your_turn: false }, { ...base, id: "e", state: "answered", answered }, { ...base, id: "f", state: "answered", answered }, { ...base, id: "g", state: "answered", answered: { ...answered, at: new Date(NOW - TOLD).toISOString() } }] };
+  const rows = requestRows(body, { me: "olga", read: (id) => id === "f", now: NOW });
+  assert.deepEqual(rows.map(({ key, kind, title, context, waits, unread }) => [key, kind, title, context, waits ?? false, unread]), [
+    ["requests:a", "decision", ASKED, "Hotel Cala Surna · Pregunta Bea Ejemplo", true, false], ["requests:c", "decision", ASKED, "Hotel Cala Surna · Falta aprobar la respuesta", true, false]]);
+  assert.deepEqual(requestRows(body, { me: "bea", read: (id) => id === "f", now: NOW }).slice(2).map(({ key, kind, context, unread }) => [key, kind, context, unread]), [
+    ["requests:e", "notice", "Hotel Cala Surna · Contesta Olga Ejemplo", true], ["requests:f", "notice", "Hotel Cala Surna · Contesta Olga Ejemplo", false]]);
+  assert.deepEqual([rows.more, requestRows({ ...body, more_to_answer: 3 }, { me: "olga", read: () => false, now: NOW }).more], [[], [{ id: "requests" }]]);
+  // An answer of another shape could not be read: it is not that nobody asks anything.
+  for (const other of [null, {}, { ...body, schema_version: "other" }, { ...body, mine: null }]) assert.throws(() => requestRows(other, { me: "olga", read: () => false }), { status: 502 });
+  assert.deepEqual([lineOf("  ¿Cómo paga? "), lineOf("Uno\nDos"), lineOf("Uno.\nDos"), lineOf("x".repeat(200), 10)], ["¿Cómo paga?", "Uno…", "Uno…", "xxxxxxxxxx…"]);
+});
+
+test("a question is answered in two steps, and nothing is approved before it has been in front", async () => {
+  const store = company();
+  store.ask();
+  const one = await panel(store);
+  assert.deepEqual([one.now().request.state, one.now().place], ["waiting", null]);
+  one.answers.write();
+  assert.deepEqual([one.now().form.title, one.now().form.text], [ASKED, ""], "the question is the title");
+  await one.answers.draft();
+  assert.deepEqual([one.now().form.problem.kind, store.way.writes], ["noText", []]);
+  one.answers.type({ text: "x".repeat(2003) });
+  await one.answers.draft();
+  assert.deepEqual(one.now().form.problem, { kind: "longText", over: 3 });
+  one.answers.type({ text: " A 30 días.\r\n" });
+  assert.equal(one.now().form.problem, null);
+  await one.answers.draft();
+  assert.deepEqual([one.now().form, one.now().request.draft.text, one.now().place, one.done, one.tab.size, one.answers.eyes()], [null, "A 30 días.", { choice: "new", text_id: null }, [], 0, "ok-kept"]);
+  await one.answers.approve();
+  assert.deepEqual([one.done, store.texts.map(({ title, text }) => ({ title, text }))], [[["one", "answered"]], [SAID]]);
+  assert.deepEqual(store.way.writes, ["PUT one/draft", "POST one/approve"]);
+});
+
+test("whoever only writes sends it, and it leaves their list", async () => {
+  const store = company({ may: { edit: true, confirm: false } });
+  store.ask();
+  const one = await panel(store);
+  await one.write();
+  assert.deepEqual([one.done, one.left], [[["one", "drafted"]], []]);
+});
+
+test("an answer that never came, before or after it was kept: it says so, and pressing again repeats nothing", async () => {
+  for (const lost of ["lost before", "lost after"]) {
+    const store = company();
+    store.ask();
+    const one = await panel(store);
+    store.way.next.push(lost);
+    await one.write();
+    assert.deepEqual([one.now().form.problem.kind, one.now().form.text, one.tab.size], ["unknown", SAID.text, 1], lost);
+    await tick();
+    assert.equal(store.way.writes.length, 1, "nothing is sent again by itself");
+    await one.answers.draft();
+    assert.deepEqual([one.now().form, one.now().request.draft.id], [null, "draft-1"], lost);
+    store.way.next.push(lost);
+    await one.answers.approve();
+    assert.deepEqual([one.now().problem, one.done], ["unknown", []], lost);
+    await one.answers.approve();
+    assert.deepEqual([one.done, store.texts.length], [[["one", "answered"]], 1], lost);
+  }
+});
+
+test("somebody else writes the answer meanwhile: theirs is in front, and one's own is still there", async () => {
+  const store = company();
+  store.ask();
+  const one = await panel(store);
+  one.answers.write();
+  one.answers.type({ text: "A 60 días." });
+  store.write(LUIS, "/requests/one/draft", { draft_id: null, title: ASKED, text: "A 90 días." }, "PUT");
+  await one.answers.draft();
+  assert.deepEqual([one.now().form.problem.kind, one.now().form.text, one.now().request.draft.text, one.now().request.drafted_by], ["draft", "A 60 días.", "A 90 días.", LUIS]);
+  one.answers.type({ text: "A 60." });
+  assert.equal(one.now().form.problem.kind, "draft", "what somebody else wrote is still said");
+  await one.answers.draft();
+  assert.deepEqual([one.now().form, one.now().request.draft.text], [null, "A 60."]);
+});
+
+test("what is known changes while it is looked at: nothing is approved, and where it goes is chosen again", async () => {
+  const store = company();
+  store.ask();
+  const one = await panel(store);
+  await one.write();
+  store.texts.push({ id: "pays", title: "Cómo paga", text: "A 15 días." });
+  await one.answers.approve();
+  assert.deepEqual([one.now().problem, one.now().place, one.now().request.review.texts.length, one.done], ["context", null, 1, []]);
+  await one.answers.approve();
+  assert.deepEqual([one.now().problem, store.way.writes.length], ["choice", 2], "with two ways, none is taken for granted");
+  one.answers.choose("replaces", "pays");
+  await one.answers.look();
+  assert.deepEqual(one.now().place, { choice: "replaces", text_id: "pays" }, "with the same in front, what they chose stays");
+  await one.answers.approve();
+  assert.deepEqual([one.done, store.texts], [[["one", "answered"]], [{ id: "pays", ...SAID }]]);
+});
+
+test("a text that is there may already answer, and a draft that is not worth it is thrown away", async () => {
+  const store = company();
+  store.ask();
+  store.texts.push({ id: "pays", title: "Cómo paga", text: "A 15 días." });
+  const one = await panel(store);
+  await one.write("Otra cosa.");
+  await one.answers.discard();
+  assert.deepEqual([one.now().request.state, one.now().busy, one.done], ["waiting", null, []]);
+  await one.answers.approve({ choice: "still_right", text_id: "pays" });
+  assert.deepEqual([one.done, store.texts.map(({ text }) => text)], [[["one", "answered"]], ["A 15 días."]]);
+});
+
+test("somebody was first, or they may no longer: the list is read again, and what was being written can still be copied", async () => {
+  const store = company();
+  store.ask();
+  const one = await panel(store), other = await panel(store, new Map(), LUIS);
+  await one.write();
+  await other.answers.look();
+  await one.answers.approve();
+  await other.answers.approve();
+  assert.deepEqual([other.left, other.done, store.texts.length], [["one"], [], 1]);
+  const late = company();
+  late.ask();
+  const two = await panel(late);
+  two.answers.write();
+  two.answers.type({ text: "Casi acabado." });
+  late.all.clear();
+  await two.answers.draft();
+  assert.deepEqual([two.now().form.problem.kind, two.now().form.text, two.left], ["gone", "Casi acabado.", []]);
+  await two.answers.look();
+  assert.equal(two.now().form.text, "Casi acabado.");
+  two.answers.close();
+  assert.deepEqual([two.now().form, two.left], [null, ["one"]]);
+});
+
+test("what cannot be read says so and is asked for again, and what comes late is not of the question that is open now", async () => {
+  const store = company();
+  store.ask();
+  store.ask("two", "¿Quién decide?");
+  store.way.refuse = () => 503;
+  const one = await panel(store);
+  assert.deepEqual([one.now().kind, one.left], ["down", []]);
+  store.way.refuse = null;
+  await one.answers.look();
+  assert.equal(one.now().kind, "ready");
+  // Back from another tab it could not be read again: with `sure`, what was there does not stay.
+  store.way.refuse = () => 503;
+  await one.answers.look();
+  assert.equal(one.now().kind, "ready");
+  await one.answers.look(true);
+  assert.deepEqual([one.now().kind, one.now().request], ["down", null]);
+  store.way.refuse = null;
+  one.answers.look();
+  one.answers.open("two");
+  await tick();
+  assert.equal(one.now().request.question, "¿Quién decide?");
+  // Theirs, answered: they have read it.
+  store.write(OLGA, "/requests/one/draft", { draft_id: null, ...SAID }, "PUT");
+  store.write(OLGA, "/requests/one/approve", { draft_id: "draft-1", known: "", choice: "new", text_id: null }, "POST");
+  const bea = await panel(store, new Map(), BEA);
+  assert.deepEqual([bea.now().request.answer.text.text, bea.told], [SAID.text, ["one"]]);
+});
+
+let made = 0;
+/** The page of the hotel, as Bea has it. */
+function page(store, tab = new Map()) {
+  const done = [], told = [], asking = createAsking({ ...store.as(BEA, tab), done: (...what) => done.push(what), told: (id) => told.push(id), uuid: () => `id-${++made}`, now: () => NOW });
+  return { asking, tab, done, told, fill: async (question = ASKED, area = "admin") => { asking.ask(HOTEL.id); await tick(); asking.type({ question }); if (area) asking.type({ area }); } };
+}
+
+test("a question is asked once, to one of the areas that can answer, and is there with the others", async () => {
+  const store = company(), one = page(store);
+  await one.asking.seen(HOTEL.id, { kind: "ready", texts: [] });
+  await one.fill("", null);
+  assert.deepEqual([one.asking.form().area, one.asking.form().areas.list.length], [null, 2]);
+  await one.asking.submit();
+  assert.equal(one.asking.form().problem.kind, "noQuestion");
+  one.asking.type({ question: ASKED });
+  await one.asking.submit();
+  assert.equal(one.asking.form().problem.kind, "noArea");
+  one.asking.type({ area: "admin" });
+  assert.equal(one.asking.form().problem, null);
+  await one.asking.submit();
+  assert.deepEqual([one.asking.form(), one.done, one.tab.size, one.asking.of(HOTEL.id).waiting.map(({ question, can_answer: people }) => [question, people])], [null, [["asked", ASKED, HOTEL.id]], 0, [[ASKED, [OLGA]]]]);
+  assert.equal(store.way.reads.filter((url) => url.endsWith("/request-areas")).length, 1, "the areas are asked for once");
+  assert.equal(one.asking.eyes(), "ok-q-" + [...store.all.keys()][0]);
+  // The block says the same thing again when the page is drawn: it is not read each time.
+  const block = { kind: "ready", texts: [] }, reads = () => store.way.reads.length;
+  await one.asking.seen(HOTEL.id, block);
+  const before = reads();
+  one.asking.seen(HOTEL.id, block);
+  assert.equal(reads(), before);
+});
+
+test("a question whose answer is lost is asked again with its own name, also after loading the page again", async () => {
+  const store = company(), one = page(store);
+  await one.fill();
+  store.way.next.push("lost after");
+  await one.asking.submit();
+  await tick();
+  assert.deepEqual([one.asking.form().problem.kind, one.asking.form().question, store.way.writes.length], ["unknown", ASKED, 1]);
+  const again = page(store, one.tab);
+  assert.equal(again.asking.half(HOTEL.id), true);
+  again.asking.ask(HOTEL.id);
+  await tick();
+  assert.deepEqual([again.asking.form().question, again.asking.form().area], [ASKED, "admin"]);
+  await again.asking.submit();
+  assert.deepEqual([store.all.size, again.asking.form(), again.tab.size], [1, null, 0]);
+  // With other words it is another question, and they know that the first one was sent.
+  const two = page(store);
+  await two.fill("¿Quién decide?");
+  store.way.next.push("lost after");
+  await two.asking.submit();
+  two.asking.type({ question: "¿Quién firma?" });
+  await two.asking.submit();
+  assert.deepEqual([two.asking.form().problem.kind, store.all.size], ["different", 2]);
+  await two.asking.submit();
+  assert.deepEqual([two.asking.form(), store.all.size], [null, 3]);
+});
+
+test("an area that can no longer answer is chosen again, and with one alone there is nothing to choose", async () => {
+  const store = company(), one = page(store);
+  await one.fill();
+  store.way.next.push(no(409, "cannot_be_answered"));
+  store.way.areas = [{ id: "management", name: "Gerencia", people: [LUIS] }];
+  await one.asking.submit();
+  assert.deepEqual([one.asking.form().problem.kind, one.asking.form().question, one.asking.form().area], ["area", ASKED, "management"]);
+  store.way.refuse = (url) => url.endsWith("/request-areas") && 503;
+  one.asking.close();
+  one.asking.ask(HOTEL.id);
+  await tick();
+  assert.deepEqual([one.asking.form().areas.kind, one.asking.form().problem], ["down", null]);
+  store.way.refuse = (url) => url.endsWith("/request-areas") && 403;
+  await one.asking.areas();
+  assert.equal(one.asking.form().problem.kind, "denied");
+});
+
+test("one's own questions: withdrawn, answered, and what could not be read is not that there are none", async () => {
+  const store = company(), one = page(store);
+  store.ask();
+  store.ask("two", "¿Quién decide?");
+  await one.asking.load(HOTEL.id);
+  const [, two] = one.asking.of(HOTEL.id).waiting;
+  store.way.next.push("lost before");
+  await one.asking.withdraw(HOTEL.id, two);
+  assert.deepEqual([one.asking.problem("two"), one.asking.of(HOTEL.id).waiting.length], ["unknown", 2]);
+  store.way.next.push("lost after");
+  await one.asking.withdraw(HOTEL.id, two);
+  await one.asking.withdraw(HOTEL.id, two);
+  assert.deepEqual([one.asking.problem("two"), one.asking.of(HOTEL.id).waiting.map(({ id }) => id), one.done], [null, ["one"], [["withdrawn", "¿Quién decide?", HOTEL.id]]]);
+  store.write(OLGA, "/requests/one/draft", { draft_id: null, ...SAID }, "PUT");
+  store.write(OLGA, "/requests/one/approve", { draft_id: "draft-1", known: "", choice: "new", text_id: null }, "POST");
+  store.way.refuse = () => 503;
+  await one.asking.load(HOTEL.id);
+  assert.deepEqual([one.asking.of(HOTEL.id).kind, one.asking.of(HOTEL.id).waiting.length], ["down", 1]);
+  store.way.refuse = null;
+  await one.asking.load(HOTEL.id);
+  assert.deepEqual([one.asking.of(HOTEL.id).waiting, one.asking.of(HOTEL.id).answered.map(({ answered }) => answered.text_id)], [[], [store.texts[0].id]]);
+  // Without the client nothing of it stays.
+  store.way.refuse = () => 404;
+  await one.asking.load(HOTEL.id);
+  assert.deepEqual([one.asking.of(HOTEL.id).kind, one.asking.of(HOTEL.id).answered], ["ready", []]);
+});
+
+test("what is answered in its panel leaves the list, which goes on with the next one and is read again", async () => {
+  const base = { state: "waiting", client: HOTEL, asked_by: BEA, asked_at: AT, drafted_by: null, drafted_at: null, answered: null, your_turn: true };
+  let left = ["one", "two"], query = "?abre=requests:one", reads = 0;
+  const rows = () => requestRows({ schema_version: SCHEMA, mine: [], more_to_answer: 0, to_answer: left.map((id) => ({ ...base, id, question: id })) }, { me: "olga", read: () => false, now: NOW });
+  const home = createHome({ sources: { requests: async () => { reads++; return rows(); } }, send: async () => { throw new Error("nothing is sent from the list"); }, address: { search: () => query, push: (to) => { query = to; }, replace: (to) => { query = to; } } });
+  await home.start();
+  left = ["two"];
+  await home.finished("requests:one", "answered");
+  const { open, done, gone, focus } = home.state();
+  assert.deepEqual([open, query, done, gone, focus.key, reads], [null, "", { key: "requests:one", action: "answered", title: "one" }, null, "requests:two", 2]);
+  // Somebody answered it before: the list no longer has it, and says that it does not wait.
+  home.go({ open: "requests:two" });
+  left = [];
+  await home.load("requests");
+  assert.deepEqual([home.state().open, home.state().gone, home.state().done], [null, {}, null]);
+});
+
+test("which answers have been read is of each person, in this browser, and only the last ones", () => {
+  const kept = new Map(), store = { getItem: (key) => kept.get(key) ?? null, setItem: (key, value) => kept.set(key, value) }, bea = answersRead("bea", store);
+  assert.deepEqual([bea.has("x"), bea.add("x"), bea.has("x"), bea.add("x"), answersRead("olga", store).has("x")], [false, true, true, false, false]);
+  for (let n = 0; n < 120; n++) bea.add("n" + n);
+  assert.deepEqual([JSON.parse([...kept.values()][0]).length, bea.has("x"), bea.has("n119")], [100, false, true]);
+  // A browser that keeps nothing, or something that is not ours.
+  assert.equal(answersRead("bea", { getItem: () => "{", setItem: () => { throw new Error("full"); } }).add("x"), true);
+  assert.equal(answersRead("bea", { getItem: () => { throw new Error("private"); } }).has("x"), false);
+});

@@ -815,6 +815,15 @@ test("somebody without any source has nothing that waits, and it is not said tha
   }
 });
 
+test("with nothing but the questions of the others, there is a part for what waits only when one is of that client", async () => {
+  const one = { key: "requests:a", source: "requests", kind: "decision", waits: true, client: { id: ID(1), name: "Uno" }, title: "¿Cómo paga?" };
+  const { clients } = setup({ search: "?cliente=" + ID(1), work: { requests: async () => [one] } });
+  await clients.start();
+  assert.deepEqual([clients.hasWork(), clients.workOf(ID(1)).map(({ title, label }) => [title, label])], [true, [["¿Cómo paga?", "Pregunta"]]]);
+  clients.open(ID(2));
+  assert.equal(clients.hasWork(), false);
+});
+
 test("without access to the adverts the list says so, which is not that they do not answer", async () => {
   for (const [status, kind] of [[403, "denied"], [503, "down"]]) {
     const { clients } = setup({ figures: async () => { throw Object.assign(new Error(), { status }); } });

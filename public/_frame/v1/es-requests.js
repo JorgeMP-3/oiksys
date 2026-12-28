@@ -1,0 +1,64 @@
+// OikSys frame v1 · the Spanish text of a question about a client: asking it from the page of that client, and answering it in
+// Inicio (requests-view.js). What it shares with the other screens (Cerrar, Reintentar) is in es-work.js.
+import { catalogue, phrase } from "./client-words.js";
+
+const letters = (n) => (n === 1 ? "sobra 1 letra" : `sobran ${n} letras`);
+const people = (n) => (n === 1 ? "1 persona" : `${n} personas`);
+
+export default catalogue({
+  someone: "alguien del equipo",
+  // The rows of Inicio. The title is the question.
+  row: { question: "Pregunta", answered: "Respuesta", asks: (who) => `Pregunta ${who}`, waits: "Falta aprobar la respuesta", answers: (who) => `Contesta ${who}` },
+  asked: (who, when, program) => `${who}${program ? `, con su agente (${program})` : ""}, ${when}`, by: "Pregunta",
+  down: "No se ha podido leer la pregunta.", gone: "Esto ya no está pendiente.",
+  // What is already written, before answering.
+  known: { name: "Ya está escrito", none: phrase`De este cliente no hay nada escrito todavía.`, answers: "Esto ya lo contesta", only: "Si nada de esto lo contesta, lo escribirá otra persona." },
+  write: "Escribir la respuesta", resume: "Seguir escribiendo",
+  form: {
+    title: (who) => `Contestar a ${who}`, name: "Título", text: "Respuesta", example: "Por ejemplo: a 30 días, por transferencia.", look: "Ver cómo queda", looking: "Guardando…",
+    about: "Todavía no lo lee nadie: antes se aprueba.", keeps: "Si cierras, se queda a medias en esta pestaña. No escribas contraseñas.",
+  },
+  // What is approved, word by word.
+  kept: {
+    name: "Esto es lo que se guardará", wrote: (who, when, program) => `Lo escribió ${program ? `el agente de ${who} (${program})` : who}, ${when}.`, yours: (when, program) => (program ? `Lo escribió tu agente (${program}), ${when}.` : `Lo escribiste tú, ${when}.`),
+    where: (client, n) => `Quedará en «Lo que sabemos» de ${client}, confirmado con tu nombre. Hoy lo pueden leer ${people(n)}.`,
+    place: "¿Dónde va?", another: "Como un texto más", instead: (title) => `En lugar de «${title}»`, now: "Ahora dice:",
+    stuck: phrase`Esta respuesta no se puede aprobar: quien la escribió ya no puede escribir de este cliente, y tú tampoco. Descártala.`,
+    approve: "Aprobar", approving: "Aprobando…", change: "Cambiar", discard: "Descartar", discarding: "Descartando…",
+  },
+  discard: { title: "¿Descartar esta respuesta?", text: "La pregunta vuelve a esperar.", yes: "Descartar" },
+  answer: { new: (who, when) => `Contestó ${who}, ${when}.`, still_right: (who, when) => `${who} dice que ya estaba escrito, ${when}.`, deleted: (who, when) => `${who} borró después lo que contestaba, ${when}.`, open: (client) => `Abrir ${client}` },
+  problems: {
+    noTitle: "Escribe un título.", noText: "Escribe la respuesta.", longTitle: (n) => `El título es muy largo: ${letters(n)}.`, longText: (n) => `La respuesta es muy larga: ${letters(n)}.`,
+    invalid: "Ese texto no se puede guardar: tiene algún carácter que no se ve. Escríbelo sin copiar y pegar.",
+    unknown: "No ha llegado la respuesta y no se sabe si se ha guardado. Lo que has escrito sigue aquí. Pulsa otra vez: no saldrá repetido.", down: "No se ha guardado. Lo que has escrito sigue aquí.",
+    denied: "Ya no tienes permiso para contestar esto. Lo que has escrito sigue aquí: cópialo antes de cerrar.", gone: "Esta pregunta ya no está pendiente. Lo que has escrito sigue aquí: cópialo antes de cerrar.",
+    draft: (who) => `Mientras escribías, ${who} ha escrito otra respuesta. Lo tuyo sigue aquí. Si sigues, queda en su lugar.`,
+  },
+  // What was asked of an answer and was not done.
+  acted: {
+    choice: "Elige dónde va.", unknown: "No se sabe si se ha guardado. Puedes pulsar otra vez: no saldrá repetido.", down: "No se ha guardado.", invalid: "No se ha guardado.", denied: "Ya no tienes permiso para esto.",
+    draft: "Alguien ha cambiado la respuesta mientras la mirabas. Esto es lo que hay ahora.", context: phrase`Mientras lo mirabas ha cambiado lo que está escrito de este cliente. Míralo otra vez antes de aprobar.`,
+  },
+  // Asking, from the page of the client.
+  ask: {
+    open: "Preguntar", more: "Preguntar otra cosa", title: (client) => (client ? `Preguntar sobre ${client}` : "Preguntar"), question: "¿Qué necesitas saber?", example: "Por ejemplo: ¿cómo paga?", whom: "¿A quién?",
+    names: (all) => (all.length > 3 ? `${all.slice(0, 2).join(", ")} y ${all.length - 2} más` : new Intl.ListFormat("es", { type: "disjunction" }).format(all)),
+    reading: "Buscando quién puede contestar…", none: phrase`Ahora nadie más puede contestar sobre este cliente.`, areasDown: "No se ha podido leer quién puede contestar.",
+    about: "Lo que contesten se queda en «Lo que sabemos», y lo leerá quien ya puede leerlo. No escribas contraseñas.", send: "Preguntar", sending: "Preguntando…",
+    problems: {
+      noQuestion: "Escribe la pregunta.", longQuestion: (n) => `La pregunta es muy larga: ${letters(n)}.`, noArea: "Elige a quién se lo preguntas.", invalid: "Esa pregunta no se puede enviar: tiene algún carácter que no se ve. Escríbela sin copiar y pegar.",
+      unknown: "No ha llegado la respuesta y no se sabe si se ha enviado. Lo que has escrito sigue aquí. Pulsa «Preguntar» otra vez: no saldrá repetida.", down: "No se ha enviado. Lo que has escrito sigue aquí.",
+      denied: "Ya no tienes permiso para preguntar esto. Lo que has escrito sigue aquí: cópialo antes de cerrar.", gone: "Ya no ves este cliente. Lo que has escrito sigue aquí: cópialo antes de cerrar.",
+      area: "Ahí ya no puede contestar nadie. Elige otra vez.", different: "La pregunta de antes sí se envió, y está en «Lo que sabemos». Si envías esta, serán dos.",
+    },
+  },
+  // One's own questions, in the page of the client.
+  own: {
+    waiting: "Esperando respuesta", drafted: "Falta aprobar la respuesta", said: (when, program) => (program ? `Lo preguntó tu agente (${program}), ${when}.` : `Lo preguntaste ${when}.`), who: (names) => `Lo puede contestar ${names}.`, nobody: "Ahora no lo puede contestar nadie.",
+    withdraw: "Retirar", withdrawing: "Retirando…", answers: (question) => `Contesta a tu pregunta: «${question}»`, deleted: (question, who) => `${who} contestó a «${question}», y después se borró.`,
+    down: "No se han podido leer tus preguntas.", more: (n) => (n === 1 ? "Hay otra pregunta tuya más antigua." : `Hay ${n} preguntas tuyas más antiguas.`),
+    acted: { unknown: "No se sabe si se ha retirado. Puedes pulsar otra vez.", down: "No se ha retirado." },
+  },
+  withdraw: { title: "¿Retirar esta pregunta?", text: "Se borra también lo que alguien haya empezado a contestar.", yes: "Retirar" },
+});

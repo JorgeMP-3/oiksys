@@ -24,9 +24,10 @@ const names = (people) => people.map((person) => person.name).join(", ");
 
 /**
  * @param {Element} place
- * @param {{ home: object, data: object, read: (url: string) => Promise<any>, notes?: { id: string, href?: string, what?: string, close?: () => void }[] }} o
+ * @param {{ home: object, data: object, read: (url: string) => Promise<any>, notes?: { id: string, href?: string, what?: string, close?: () => void }[], panels?: Record<string, { panel: (row: object) => unknown, follow: () => void }> }} o
+ *   panels: the sources whose rows have a panel of their own
  */
-export function mountHome(place, { home, data, read, notes = [], administrators = async () => null }) {
+export function mountHome(place, { home, data, read, notes = [], panels = {}, administrators = async () => null }) {
   const left = settling(place), at = heights();
   // What is only of this screen: their clients, where nothing sends rows yet or none is registered.
   const ofPlane = ({ id }) => ["connect_plane", "connect_ask"].includes(id), unlinked = notes.some(ofPlane);
@@ -34,8 +35,8 @@ export function mountHome(place, { home, data, read, notes = [], administrators 
   const set = (change) => { Object.assign(ui, change); draw(); };
 
   // Where nothing sends rows yet: this company has none of the applications that would.
-  // Their agents only bring notices.
-  const bare = () => Object.entries(home.state().sources).every(([id, { kind }]) => id === "agents" || kind === "absent");
+  // Their agents only bring notices, and what people ask each other comes from no application.
+  const bare = () => Object.entries(home.state().sources).every(([id, { kind }]) => ["agents", "requests"].includes(id) || kind === "absent");
   // Whether the list can be of one client: with little, one look is enough.
   const several = () => clientsIn(home.lists(true).mine, home.state().clients).length > 1 && countOf(home.lists()) > MANY;
   // With something to list, the clients are asked for by whoever may register the first one, and to choose one of them.
@@ -218,7 +219,7 @@ export function mountHome(place, { home, data, read, notes = [], administrators 
     const open = row ? row.key : null, opened = open !== seen.open;
     render(html`<div class="ok-split" ?data-side=${Boolean(open)}>
       ${list(view, state.open)}
-      ${keyed(open, row ? panel(row, view) : nothing)}
+      ${keyed(open, row ? (panels[row.source]?.panel ?? panel)(row, view) : nothing)}
       ${/* What became of what they had in front is said in the same place, always in sight: the list may be scrolled far from its top. */ doneLine({ done: done ?? gone, name: done ? a.did[done.action] : gone?.unsure ? t.unsure : t.gone, dismiss: home.dismiss, left: done && !unlinked ? t.left(home.left()) : "" })}
     </div>`, place);
     // What is missing is said over the rows, and it comes and goes by itself.
@@ -231,6 +232,7 @@ export function mountHome(place, { home, data, read, notes = [], administrators 
     if (opened && open) place.querySelector(".ok-panel-title")?.focus({ preventScroll: true });
     if (focus !== seen.focus && focus && !state.open) focusRow(focus.key, opened);
     Object.assign(seen, { open, focus });
+    for (const own of Object.values(panels)) own.follow();
     // Their clients, once the rows are in sight. That nothing sends rows may be known later, with a slow source.
     if (!state.together || seen.asked || !wanted()) return;
     seen.asked = true;
@@ -241,5 +243,5 @@ export function mountHome(place, { home, data, read, notes = [], administrators 
   for (const change of ["online", "offline"]) addEventListener(change, draw);
   onNarrow(draw);
   draw();
-  return { again: (sure) => seen.asked && readClients(sure) };
+  return { draw, again: (sure) => seen.asked && readClients(sure) };
 }
