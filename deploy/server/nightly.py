@@ -20,6 +20,7 @@ import shutil
 import subprocess
 import sys
 import time
+from typing import Callable, NamedTuple
 from zoneinfo import ZoneInfo
 import applications
 import cold
@@ -42,6 +43,17 @@ SSH = ("BatchMode=yes", "StrictHostKeyChecking=yes", "GlobalKnownHostsFile=/dev/
        "IdentityAgent=none", "UpdateHostKeys=no", "LogLevel=ERROR", "ConnectTimeout=20", "ServerAliveInterval=15",
        "ServerAliveCountMax=4")
 HELD = []
+
+
+class Host(NamedTuple):
+    """What the installer lends to this: where things are, and its own ways of closing, repairing and telling."""
+    state: Path
+    release: Path
+    lock: Path
+    closed: Callable
+    repair: Callable
+    revision: Callable
+    say: Callable
 
 
 class Failure(Exception):
