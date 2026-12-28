@@ -523,10 +523,14 @@ for (const { name, wide, launch, context } of browsers()) {
       let down = true;
       for (const url of ["**/api/sections/plan", "**/api/anuncios/v1/clients/*/crm?*"]) await page.route(url, (route) => (down ? route.fulfill({ status: 503, body: "{}" }) : route.continue()));
       await page.reload();
+      await client(page, "Hotel Cala Surna").getByRole("link").click();
+      await firstLine(page, "Falta por leer: tus tareas y CRM.");
+      assert.deepEqual(await page.locator(".ok-jump a[data-down]").evaluateAll((all) => all.map((one) => one.getAttribute("href"))), ["#ok-b-mine", "#ok-b-crm"]);
+      // One of whom nothing else is known: its page is too short to have an index.
+      await page.goBack();
       await client(page, "Academia Trazal").getByRole("link").click();
       const line = await firstLine(page, "Falta por leer: tus tareas y CRM.");
       assert.equal(await page.getByText(/No tienes nada pendiente/).count(), 0);
-      assert.deepEqual(await page.locator(".ok-jump a[data-down]").evaluateAll((all) => all.map((one) => one.firstChild.textContent)), ["Te toca", "CRM"]);
       down = false;
       await line.getByRole("button", { name: "Reintentar" }).click();
       await line.waitFor({ state: "detached" });

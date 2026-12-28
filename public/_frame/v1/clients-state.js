@@ -43,17 +43,20 @@ export function createClients({ reads, blocks, send, address, manages = false, f
   let reason = null, owed = false;
   /** What the registry had said is of before, also what it has not answered yet. */
   const unsaid = () => { last("registered"); return { registered: null }; };
+  let newest;
+  const readList = (...how) => (newest = askList(...how));
   /**
    * With `sure`, what cannot be read again is not left on screen either: somebody has just been told no. With `wrote`, this
    * person has just changed something, and until a list comes the one on screen is of before: whichever read fails says so,
-   * also one that overtook the first. What somebody is writing is theirs, and no failure takes it from them.
+   * also one that overtook the first. What somebody is writing is theirs, and no failure takes it from them. One that was
+   * overtaken ends with the one that overtook it: whoever has just created a client needs the list to open it.
    */
-  async function readList(sure = false, wrote = false) {
+  async function askList(sure = false, wrote = false) {
     const still = last("list");
     if (wrote) { owed = true; set(unsaid()); }
     try {
       const found = await reads.clients();
-      if (!still()) return true;
+      if (!still()) return newest.then(() => true);
       owed = false;
       set({ list: { kind: "ready", ...found } });
       // Only a list that has answered says that a client is no longer theirs, or its name of now.
@@ -63,7 +66,7 @@ export function createClients({ reads, blocks, send, address, manages = false, f
       reason = why();
       return true;
     } catch (error) {
-      if (!sure && !still()) return true;
+      if (!sure && !still()) return newest.then(() => true);
       const kind = listFailure(error), gone = sure || kind === "denied";
       // A list with somebody in it stays. An empty one says that there is nobody, and that is no longer known.
       if (gone || !state.list.clients.length) {
