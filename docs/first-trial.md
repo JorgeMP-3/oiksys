@@ -12,7 +12,7 @@ A proposal of 28 December 2026 for [the trial with three people](plan.md#next): 
 |---|---|---|
 | **It installs** | Yes, with invented names and a lab certificate [ran]. Never with a public one | Part |
 | **It updates** | `oiksys:530` refuses a security correction of the accounts service, the database or the proxy. The branch `security-updates` (`1f180f41`) lets it in | Join it |
-| **It restores** | On another machine, in 96 seconds ([rehearsal](installation-rehearsal.md#recovery) of 25 December). With the door, everybody then connects their agent again | Yes |
+| **It restores** | From an encrypted copy, on the same machine with its data moved away: 98 seconds, and both addresses answered [ran]. On another machine, with people signing in: [rehearsal](installation-rehearsal.md#recovery) of 25 December. With the door, everybody then connects their agent again | Yes |
 | **People sign in** | Password and phone code, for everyone, again every 8 hours (`iam/configure.py:123-125`). Two invitations in one browser can mix until [116](https://github.com/JorgeMP-3/oiksys/pull/116) is in. A lost phone needs somebody with root on the server (`oiksys:759`) | Part |
 | **Mail arrives** | Only invitations and recoveries, through a relay to be contracted (`iam/invitations.py:73`). Tried only with test inboxes | No |
 | **Somebody is told when it falls** | Nobody. With the database stopped, Docker marked the portal unhealthy and did nothing else, and the address that the installer checks, `/auth/metodos`, still said 200 [ran]. `status` gives the free disk only if there are applications (`applications.py:86`) [ran] | No |
