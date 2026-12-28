@@ -1,8 +1,9 @@
 // OikSys frame v1 · Clients: the list of the person's clients and, with ?cliente=<cl_…>, one of them beside it. What it
 // reads is in clients-reads.js, what it remembers in clients-state.js, and clients-view.js draws it.
-import { data, session, read, send, band, returned, said, startFrame, PAGES, T } from "./work-frame.js";
+import { data, session, read, send, drafts, band, returned, said, startFrame, PAGES, T } from "./work-frame.js";
 import { createClients } from "./clients-state.js";
 import { clientReads } from "./clients-reads.js";
+import { createContext } from "./clients-context.js";
 import { homeReads } from "./home-reads.js";
 import { planeLink } from "./work-model.js";
 import { connectHref } from "./plane-link.js";
@@ -16,8 +17,10 @@ const address = { search: () => location.search, push: (query) => history.pushSt
 // The notices of the agents are of no client.
 const work = homeReads({ data, read, pages: PAGES });
 delete work.sources.agents;
-const reads = clientReads({ read, blocks, work, link: (href) => planeLink(href, { plane: data.plane, workspace: data.workspace }), session: { installed: { plane: Boolean(data.plane) }, plane_connected: !(data.notes ?? []).includes("connect_plane") } });
+const reads = clientReads({ read, blocks, work, manages, link: (href) => planeLink(href, { plane: data.plane, workspace: data.workspace }), session: { installed: { plane: Boolean(data.plane) }, plane_connected: !(data.notes ?? []).includes("connect_plane") } });
 const clients = createClients({ reads, blocks, send, address, manages, figures: has("ads"), timeZone: data.time_zone, done: said(() => clients.state().done) });
+const context = createContext({ read, send, drafts, me: data.person?.id ?? "", tell: (...did) => clients.tell(...did),
+  block: { get: (id) => clients.said(id, "context"), put: (id, answer) => clients.say(id, "context", answer), again: async (id) => clients.client()?.id === id && clients.retry("context"), gone: () => clients.fresh() } });
 
 const top = band({ onAction: () => clients.ask("create"), onBack: () => clients.open(null) });
 const show = () => {
@@ -28,12 +31,13 @@ const show = () => {
   document.title = one ? `${one.name} · ${T.titles.clients} · OikSys` : `${T.titles.clients} · OikSys`;
 };
 clients.subscribe(show);
+clients.subscribe(() => context.seen(clients.client()?.id));
 show();
 top.offer(manages);
 addEventListener("popstate", clients.moved);
 returned(clients.fresh);
-clients.start();
-mountClients(document.querySelector("[data-ok-clients]"), { clients, data, blocks, costs: reads.costs, manages,
+clients.start().then(() => { if (clients.client()) context.back(clients.client().id); });
+mountClients(document.querySelector("[data-ok-clients]"), { clients, context, data, blocks, costs: reads.costs, manages,
   // Nobody asks themselves.
   administrators: async () => namedSentence("{who}", (await readAdministrators()).filter((name) => name !== data.person?.name), T.clients.admins),
   // Whether they can connect their account by themselves, only the session knows.

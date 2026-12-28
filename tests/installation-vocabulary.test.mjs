@@ -143,7 +143,7 @@ test("a masculine word that stands alone names something else, and not the clien
     import { CLIENT_NOUN } from "./src/installation.mjs";
     import { known, standsAlone, textsOf } from "./test-support/agreement.mjs";
     globalThis.oiksysWords = { clientText, phrase, agree, invited };
-    const files = ["public/_frame/v1/es.js", "public/_frame/v1/es-work.js", "public/_frame/v1/es-help.js", "public/_frame/v1/es-webs.js", "src/person-menu.es.mjs", "modulos/equipo/web/es.js", "deploy/appointments/server/es.mjs"], found = { read: 0, left: [] };
+    const files = ["public/_frame/v1/es.js", "public/_frame/v1/es-work.js", "public/_frame/v1/es-help.js", "public/_frame/v1/es-webs.js", "public/_frame/v1/es-context.js", "src/person-menu.es.mjs", "modulos/equipo/web/es.js", "deploy/appointments/server/es.mjs"], found = { read: 0, left: [] };
     for (const file of files) {
       const { default: all } = await import("./" + file);
       // Each page has its part of the catalogue. The ones that never speak of the clients are not looked at.

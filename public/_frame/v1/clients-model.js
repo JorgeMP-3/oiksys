@@ -352,6 +352,9 @@ export function planClientPageOf(project, clients, base) {
 }
 
 const SHORT = ["studio", "plan", "webs", "reception"];
+/** Whether a block says something also of a client that this person only has in the list: what is written of it, and the applications. */
+export const ofAnyClient = (id) => id === "context" || id.startsWith("app:");
+
 /**
  * On a computer two short blocks share a row. The ones left without a pair take it whole, so that their line is as long
  * as the others.
