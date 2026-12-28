@@ -15,7 +15,7 @@ const STATE = "/var/lib/oiksys", AUTHORITY = STATE + "/caddy/caddy/pki/authoriti
 const settings = JSON.parse(await readFile(STATE + "/settings.json", "utf8"));
 assert.equal(settings.LAB, "1");
 const portal = "https://" + settings.PORTAL, login = "https://" + settings.LOGIN;
-const door = "https://" + settings.AGENTS, NAME = "workshop";
+const door = "https://" + settings.AGENTS, NAME = "taller-azul";
 
 export const cli = (...args) => {
   const { status, stdout, stderr } = spawnSync("deploy/server/oiksys", args, { encoding: "utf8" });
@@ -52,7 +52,8 @@ function code(seed) {
 const submit = page => page.locator('button[type="submit"]:visible').last().click();
 const secrets = new Map();
 
-export async function signIn(page, email) {
+const inside = url => url.origin === portal && !url.pathname.startsWith("/auth/");
+export async function signIn(page, email, arrived = inside) {
   const { password, seed } = secrets.get(email);
   if (!page.url().startsWith(login)) await page.goto(portal + "/auth/oidc/login");
   const passwords = page.locator('input[type="password"]:visible');
@@ -65,7 +66,7 @@ export async function signIn(page, email) {
   await wait(31000 - Date.now() % 30000); // A code works once.
   await verification.fill(code(seed));
   await submit(page);
-  await page.waitForURL(url => url.origin === portal && !url.pathname.startsWith("/auth/"));
+  await page.waitForURL(arrived);
 }
 
 export async function enroll(browser, email) {
@@ -93,20 +94,35 @@ export async function enroll(browser, email) {
   return page;
 }
 
-// What the person does when a program asks to connect: read who asks and press «Conectar».
-export async function approve(page, address, areas = {}) {
+// What the person does when a program asks to connect: sign in if they had not, read who asks and press «Conectar».
+export async function approve(page, address, { areas = {}, email } = {}) {
   assert.ok(address.startsWith(door + "/oauth/authorize?"));
-  const tab = await page.context().newPage();
+  const tab = await page.context().newPage(), steps = [];
+  const names = new Map([[portal, "portal"], [login, "sign-in"], [door, "door"]]);
+  tab.on("framenavigated", frame => {
+    const url = URL.canParse(frame.url()) ? new URL(frame.url()) : null;
+    if (frame === tab.mainFrame() && url?.host) steps.push((names.get(url.origin) ?? "the program, at " + url.hostname) + " " + url.pathname);
+  });
+  const read = async () => steps.push("  reads: " + (await tab.locator("body").innerText()).replace(/\s+/g, " ").trim().slice(0, 420));
   try {
     await tab.goto(address);
-    await tab.locator('button[value="allow"]').waitFor();
+    const allow = tab.locator('button[value="allow"]'), field = tab.locator('input[autocomplete="username"]:visible, input[name="uidField"]:visible').first();
+    await allow.or(field).first().waitFor();
+    if (await field.isVisible()) {
+      assert.ok(email, "The person had to sign in");
+      await read();
+      await signIn(tab, email, url => url.origin === door);
+    }
+    await allow.waitFor();
     assert.equal(new URL(tab.url()).origin, door);
     assert.ok(!tab.url().includes("assertion"));
     for (const [area, level] of Object.entries(areas)) await tab.locator("select#" + area).selectOption(level);
-    const text = await tab.locator(".page").innerText();
-    await tab.locator('button[value="allow"]').click();
+    await read();
+    await allow.click();
     await tab.waitForURL(url => url.origin !== door, { timeout: 15000 }).catch(() => {});
-    return { text, back: tab.url() };
+    await tab.waitForTimeout(500);
+    await read();
+    return steps;
   } finally { await tab.close(); }
 }
 
@@ -152,7 +168,7 @@ export async function scriptedModel() {
   return { port: server.address().port, tools, take: () => seen.splice(0), close: () => server.close() };
 }
 
-// ---- The real programs, each with an empty configuration of its own
+// ---- The real programs, each with an empty configuration of its own. `line` is the one that «Mi perfil» gives to paste.
 
 // A lab in Tailscale has a public certificate. The other one signs its own.
 const own = !settings.PORTAL.includes(":");
@@ -162,18 +178,14 @@ const basic = home => ({ PATH: process.env.PATH, HOME: home, TERM: "dumb", LANG:
 const kinds = {
   claude: {
     env: home => ({ ...basic(home), CLAUDE_CONFIG_DIR: home, CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1" }),
-    add: ["mcp", "add", "--scope", "user", "--transport", "http", NAME, door + "/mcp"],
-    login: ["mcp", "login", NAME],
-    logout: ["mcp", "logout", NAME],
+    line: `claude mcp add --scope user --transport http ${NAME} ${door}/mcp; claude mcp login ${NAME}`,
     turn: model => ({ args: ["-p", "¿Quién soy en la empresa?", "--allowedTools", "mcp__" + NAME + "__whoami"],
       env: { ANTHROPIC_BASE_URL: "http://127.0.0.1:" + model.port, ANTHROPIC_API_KEY: "invented", ENABLE_TOOL_SEARCH: "false",
         MCP_CONNECTION_NONBLOCKING: "0" } }), // The tools of the company, there since the first turn.
   },
   codex: {
     env: home => ({ ...basic(home), CODEX_HOME: home }),
-    add: ["mcp", "add", NAME, "--url", door + "/mcp"],
-    login: ["mcp", "login", NAME],
-    logout: ["mcp", "logout", NAME],
+    line: `codex mcp add ${NAME} --url ${door}/mcp`,
     turn: model => ({ args: ["exec", "--skip-git-repo-check", "-c", 'model="scripted"', "-c", 'model_provider="scripted"',
       "-c", 'model_providers.scripted={name="scripted",base_url="http://127.0.0.1:' + model.port + '/v1",wire_api="responses"}',
       "-c", "mcp_servers." + NAME + '.default_tools_approval_mode="approve"', "¿Quién soy en la empresa?"], env: {} }),
@@ -185,10 +197,8 @@ export class Program {
   static async create(kind, path) {
     return Object.assign(new Program(), { kind, path, home: await mkdtemp("/var/tmp/agent-" + kind + "-"), ...kinds[kind] });
   }
-  // Claude Code only signs in from a terminal. A wide one, so that the address comes in one line.
-  start(args, extra = {}, terminal = false) {
-    const command = terminal ? ["script", ["-qfec", "stty cols 4000; exec " + [this.path, ...args].join(" "), "/dev/null"]] : [this.path, args];
-    const child = spawn(...command, { cwd: this.home, env: { ...this.env(this.home), BROWSER: "/bin/true", ...extra }, stdio: ["pipe", "pipe", "pipe"] });
+  run(command, args, extra = {}) {
+    const child = spawn(command, args, { cwd: this.home, env: { ...this.env(this.home), BROWSER: "/bin/true", ...extra }, stdio: ["pipe", "pipe", "pipe"] });
     const run = { child, output: "" };
     for (const stream of [child.stdout, child.stderr]) stream.on("data", chunk => { run.output += chunk; });
     run.end = new Promise(done => child.on("close", status => done({ status, output: clean(run.output) })));
@@ -196,22 +206,21 @@ export class Program {
     run.end.then(() => clearTimeout(limit));
     return run;
   }
-  // The address the program prints is opened in the browser of the person, on this same machine.
-  async connect(page, areas) {
-    let run = this.start(this.add);
+  // The line of the portal, pasted in a terminal: Claude Code signs in from nowhere else. A wide one, so that the address
+  // comes whole. It is opened in the browser of the person, on this same machine.
+  async connect(page, options) {
+    const run = this.run("script", ["-qfec", `stty cols 4000; ${this.kind}() { "$PROGRAM" "$@"; }; ${this.line}`, "/dev/null"], { PROGRAM: this.path, SHELL: "/bin/bash" });
     const address = () => clean(run.output).match(/https:\/\/\S+\/oauth\/authorize\?\S+/)?.[0];
-    // Codex signs in by itself when it adds a server that asks for it. Claude Code waits to be told.
-    if (this.kind === "claude") { run.child.stdin.end(); await run.end; run = this.start(this.login, {}, true); }
-    for (let i = 0; i < 100 && !address() && run.child.exitCode === null; i++) await wait(200);
+    for (let i = 0; i < 150 && !address() && run.child.exitCode === null; i++) await wait(200);
     if (!address()) { const { output } = await run.end; throw Error(this.kind + " gave no address: " + output.slice(0, 600)); }
-    const consent = await approve(page, address(), areas);
+    const steps = await approve(page, address(), options);
     const { status, output } = await run.end;
-    return { status, consent: consent.text, says: output.replace(/https:\/\/\S+/g, "(address)").trim() };
+    return { status, steps, says: output.replace(/https:\/\/\S+/g, "(address)").trim() };
   }
   // The answer is what the program itself hands over to the model after calling the tool.
   async ask(model) {
     const { args, env } = this.turn(model);
-    const run = this.start(args, env);
+    const run = this.run(this.path, args, env);
     run.child.stdin.end();
     const { status, output } = await run.end;
     return { status, answer: model.take(), output: output.trim() };
@@ -231,7 +240,7 @@ export class Client {
     return { status: response.status, value };
   }
   token(fields) { return this.post("/oauth/token", new URLSearchParams({ client_id: this.id, resource: door + "/mcp", ...fields })); }
-  async connect(page, areas) {
+  async connect(page, options) {
     const back = "http://127.0.0.1:9/callback", verifier = randomBytes(32).toString("base64url");
     const { value } = await this.post("/oauth/register", JSON.stringify({ client_name: this.name, redirect_uris: [back],
       grant_types: ["authorization_code", "refresh_token"], response_types: ["code"], token_endpoint_auth_method: "none" }), { "content-type": "application/json" });
@@ -240,7 +249,7 @@ export class Client {
       code_challenge: createHash("sha256").update(verifier).digest("base64url"), code_challenge_method: "S256", resource: door + "/mcp" });
     let code;
     await page.context().route("http://127.0.0.1:9/**", route => { code = new URL(route.request().url()).searchParams.get("code"); return route.fulfill({ body: "ok" }); });
-    await approve(page, door + "/oauth/authorize?" + query, areas);
+    await approve(page, door + "/oauth/authorize?" + query, options);
     assert.ok(code, "No code came back");
     const answer = await this.token({ grant_type: "authorization_code", code, redirect_uri: back, code_verifier: verifier });
     assert.equal(answer.status, 200);
@@ -336,9 +345,12 @@ async function rehearse() {
   const NAMES = { owner: settings.OWNER_NAME };
   try {
     owner = await enroll(browser, settings.FIRST_ADMIN);
+    // The first one finds nobody signed in, as on a computer where the person has never opened the portal.
+    await owner.context().clearCookies();
     for (const program of programs) {
-      const { status, says } = await program.connect(owner);
+      const { status, steps, says } = await program.connect(owner, { email: settings.FIRST_ADMIN });
       assert.equal(status, 0, says);
+      console.log([program.line.replaceAll(door, "https://ADDRESS"), ...steps, "ends with: " + says.split("\n").filter(Boolean).pop()].join("\n    "));
       const { answer, output } = await program.ask(model);
       assert.ok(answer.join().includes(NAMES.owner), program.kind + " does not know who it is: " + answer + output.slice(0, 400));
       console.log(program.kind, "connected through", door, "and whoami says", NAMES.owner);
@@ -373,6 +385,9 @@ async function rehearse() {
     for (const name of [/^claude/i, /^codex/i]) assert.ok(mine.some(one => name.test(one.program)), "The portal says which program each one is");
     for (const one of [mine.find(one => /^claude/i.test(one.program)), mine.find(one => one.program === bad.name)]) assert.equal(await end(owner, one.id), 200);
     await cuts("ended by its person", [bad], [programs[0]]);
+    assert.equal((await programs[0].connect(owner)).status, 0, "The same line, pasted again, connects it again");
+    assert.ok((await programs[0].ask(model)).answer.join().includes(NAMES.owner));
+    console.log("Pasting the line again after the cut connects it again");
     assert.equal((await good.whoami()).status, 200, "The others go on");
     assert.ok((await programs[1].ask(model)).answer.join().includes(NAMES.owner), "The others go on");
 
