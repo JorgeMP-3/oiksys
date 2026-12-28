@@ -75,7 +75,7 @@ export default {
   audit: {
     host: "Quien administra el servidor",
     // The lists that the update wrote so that nobody lost anything (docs/contracts/oiksys-permisos-v1.md).
-    update: "La actualización de OikSys",
+    update: "La actualización del portal",
     identity: {
       recovery_requested: "pidió recuperar la cuenta de", recovery_sent: "envió un enlace de recuperación a",
       enrollment_factor_optional_by_role: "invitó sin exigir segundo factor, por su rol, a",

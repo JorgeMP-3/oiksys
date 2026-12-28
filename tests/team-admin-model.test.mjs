@@ -388,7 +388,7 @@ test("permissions: the list «Clientes» is the limit, and the page says at that
   assert.deepEqual([permissionsOutcome(400, { error: "too_many_clients", max: 1000 }).settled, permissionsOutcome(413, null).settled], [true, true]);
   const { entries: [entry] } = parseAudit({ schema_version: "oiksys.audit.v1", entries: [{ at: 1, kind: "permiso", action: "permission_changed", actor: { id: "bff:clients-list", display_name: null },
     target: null, scope: "rol", role: "paid", app: "clientes", operation: "leer", before: null, after: [A] }] });
-  assert.match(describe(entry, { clients: new Map([[A, "Norte"]]) }), /^La actualización de OikSys cambió la plantilla del rol paid en clientes · Leer: nada → 1 cliente: Norte$/);
+  assert.match(describe(entry, { clients: new Map([[A, "Norte"]]) }), /^La actualización del portal cambió la plantilla del rol paid en clientes · Leer: nada → 1 cliente: Norte$/);
 });
 
 // Linking a login.
