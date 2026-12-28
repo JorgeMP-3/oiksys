@@ -30,6 +30,7 @@ from plane_mcp.models import AgentConnection, AgentAction, ToolAudit, DelegatedR
 from plane_mcp.plane import call_api
 from plane_mcp.presentation import output_dates
 from plane_mcp.config import get_settings
+from plane_mcp import installation
 from plane_mcp.installation import COMPANY
 from plane_mcp.oiksys_identity import IdentityClient
 from plane_mcp.oiksys_permissions import PermissionClient, _uuid, _client_id
@@ -75,6 +76,12 @@ INSTRUCTIONS = (
     "con fields={}, expected_revision y la procedencia original con status=confirmed, sin by/at. "
     "get_offer_legal devuelve solo el texto y estado del backend. Headline y legal son literales de su plantilla; nunca los redactes. No publiques un legal con descuadres sin revisar."
 )
+# For a company without Plane. An agent is told only about what its company has.
+WITHOUT_PLANE = (
+    "{brand} is the way into {company} for its people and their agents. Start with whoami: it says who the person is and "
+    "what they may do. You act for that person and never have more than they have. A refusal is final: do not try "
+    "another identity. If something is not among your tools, say that it is not available here. "
+)
 # MCP annotations describe effects, not authorization; POLICIES independently enforces permissions.
 READ = ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False)
 WRITE = ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False)
@@ -84,8 +91,19 @@ UNDO = ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=
 
 
 def instructions():
-    text = INSTRUCTIONS if get_settings().crm_providers else INSTRUCTIONS.replace(CRM_INSTRUCTIONS, '')
+    if installation.PLANE:
+        text = INSTRUCTIONS if get_settings().crm_providers else INSTRUCTIONS.replace(CRM_INSTRUCTIONS, '')
+    else:
+        text = (WITHOUT_PLANE + (CRM_INSTRUCTIONS if get_settings().crm_providers else '')).strip()
     return text.replace('{brand}', branding.NAME).replace('{company}', COMPANY)
+
+
+def offered(name):
+    """Whether this company has what a tool is about. Without applications, only who the person is."""
+    areas = agent_connections.offered()
+    if name == 'whoami' or areas == agent_connections.ALONE:
+        return name == 'whoami'
+    return ('plane' if name == 'mi_dia' else POLICIES.get(name, ('mcp',))[0]) in areas
 
 
 class TokenVerifier:
@@ -135,7 +153,8 @@ class CompactMCPServer(MCPServer):
     async def list_resources(self):
         if _service_principal(get_access_token()):
             return []
-        return await super().list_resources()
+        areas = agent_connections.offered()
+        return [resource for resource in await super().list_resources() if apps.AREA.get(str(resource.uri), 'mcp') in areas]
 
     async def list_resource_templates(self):
         if _service_principal(get_access_token()):
@@ -218,6 +237,8 @@ class CompactMCPServer(MCPServer):
         enabled_ads = get_settings().anuncios_tool_set
 
         def visible(name):
+            if not offered(name):
+                return False
             if name in anuncios.READS | anuncios.WRITES and name not in enabled_ads:
                 return False
             # Undo gets its final permission from the record of the action, on each call.
@@ -327,7 +348,7 @@ class CompactMCPServer(MCPServer):
                 result = await self._call_authorized(name, arguments, context)
                 result_status = 'ok'
                 return result
-            if (name == 'get_project_status' or (name in anuncios.READS | anuncios.WRITES and not anuncios.enabled(name))
+            if (name == 'get_project_status' or not offered(name) or (name in anuncios.READS | anuncios.WRITES and not anuncios.enabled(name))
                     or (name in CRM_SERVICE_TOOLS and not get_settings().crm_providers)):
                 result_status = 'denied'
                 raise ToolError('Permission denied')
@@ -1038,7 +1059,7 @@ class PlaneMCP:
             return delegated
         value = get_access_token()
         if value is None or not value.subject or not value.claims:
-            raise ToolError('Reconnect your Plane account')
+            raise ToolError('Connect this agent again')
         return AgentCall(user_id=value.claims.get('plane_user_id', value.subject), auth_version=int(value.claims['auth_version']),
                          connection_id=str(value.claims['connection_id']), client_id=value.client_id,
                          person_id=value.claims.get('person_id'))

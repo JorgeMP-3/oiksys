@@ -283,9 +283,9 @@ const person = value => value && typeof value.id === "string"
   ? { id: value.id, name: typeof value.display_name === "string" && value.display_name && !value.display_name.includes("@") ? value.display_name : "" } : null;
 export function parseAudit(body) {
   if (body?.schema_version !== "oiksys.audit.v1" || !Array.isArray(body.entries)) throw new Error("schema");
-  const entries = body.entries.filter(e => Number.isInteger(e?.at) && ["rol", "ajuste", "acceso", "permiso", "identidad", "invitacion", "adopted_resend", "mfa", "membresia", "cliente"].includes(e.kind) && typeof e.action === "string")
+  const entries = body.entries.filter(e => Number.isInteger(e?.at) && ["rol", "ajuste", "acceso", "permiso", "identidad", "invitacion", "adopted_resend", "mfa", "membresia", "cliente", "agente"].includes(e.kind) && typeof e.action === "string")
     .map(e => ({ at: e.at, kind: e.kind, action: e.action, actor: person(e.actor), target: person(e.target), key: e.key, before: e.before, after: e.after,
-      role: e.role, section: e.section, scope: e.scope, app: e.app, operation: e.operation,
+      role: e.role, section: e.section, scope: e.scope, app: e.app, operation: e.operation, program: typeof e.program === "string" ? e.program : "",
       client: e.kind === "cliente" && typeof e.client?.name === "string" ? e.client.name : "" }));
   return { entries, next: typeof body.next === "string" && body.next ? body.next : null };
 }
@@ -300,6 +300,7 @@ export function describe(entry, labels = {}) {
     const member = value => ({ team: "equipo", client: "invitada", null: "sin clasificar" })[value] ?? "sin clasificar";
     return `${who(entry.actor)} cambió la clasificación de ${who(entry.target)}: ${member(entry.before)} → ${member(entry.after)}`;
   }
+  if (entry.kind === "agente" && Object.hasOwn(ES.audit.agent, entry.action)) return ES.audit.agent[entry.action](who(entry.actor), entry.program, who(entry.target));
   if (entry.kind === "rol") return `${who(entry.actor)} cambió el rol de ${who(entry.target)}: ${role(entry.before)} → ${role(entry.after)}`;
   if (entry.kind === "ajuste")
     return `${who(entry.actor)} cambió «${labels.settings?.get(entry.key) ?? entry.key}»: ${shown(entry.before, role)} → ${shown(entry.after, role)}`;
@@ -406,6 +407,7 @@ export function parsePermissions(body) {
   return { version: body.version, apps, actions, roles, agents, agent_grants: scopes(body.agent_grants, agents.map(a => a.agent_id), apps.filter(a => a.agent).map(a => ({ ...a, actions: ["leer"] })), ["leer"]), herramientas: tools,
     herramientas_roles: toolScopes(body.herramientas_roles, roles.map(r => r.id)),
     herramientas_personas: toolScopes(body.herramientas_personas, toolPeople),
+    team_default: scopes({ team: body.team_default }, ["team"], apps, actions).team,
     templates: scopes(body.templates, roles.map(r => r.id), apps, actions), exceptions: scopes(body.exceptions, people, apps, actions),
     // Exceptions that the BFF does not understand: today they deny. They are repaired on saving that target.
     invalid: new Set((Array.isArray(body.invalid) ? body.invalid : []).filter(i => uuid(i?.user_id) && typeof i.app === "string" && typeof i.action === "string")
@@ -438,7 +440,8 @@ export function scopeLabel(value, names = new Map()) {
 export function effectiveScope(draft, roleId, userId, app, action) {
   const own = draft.exceptions[userId]?.[app]?.[action];
   if (own !== undefined) return { value: own, source: "persona" };
-  const template = roleId ? draft.templates[roleId]?.[app]?.[action] : undefined;
+  // Somebody of the team without a role yet has what every role starts with.
+  const template = (roleId ? draft.templates[roleId] : draft.team_default)?.[app]?.[action];
   return template !== undefined ? { value: template, source: "rol" } : { value: [], source: "ninguna" };
 }
 export const SOURCE_LABEL = { persona: "Excepción", rol: "Del rol", ninguna: "Sin dar" };

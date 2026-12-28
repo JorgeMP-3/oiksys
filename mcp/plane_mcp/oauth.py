@@ -215,7 +215,7 @@ async def authorize(request: Request):
         return fail("invalid_target", "El recurso no es este servidor MCP")
     # Unknown scopes are ignored (RFC 6749 §3.3): the real permission is decided by the user's settings, not by the
     # token.
-    identity = client_identity(client, redirect_uri)
+    identity = client_identity(client, redirect_uri, warned=get_settings().connect_enabled and not profile)
     if any(len(str(v)) > 2048 for v in q.values()):
         return fail("invalid_request", "Authorization parameter too long")
     bridge_state = secrets.token_urlsafe(32)

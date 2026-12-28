@@ -40,6 +40,10 @@ export default {
       recovery_requested: "pidió recuperar la cuenta de", recovery_sent: "envió un enlace de recuperación a",
       enrollment_factor_optional_by_role: "invitó sin exigir segundo factor, por su rol, a",
     },
+    agent: {
+      agent_ended: (who, program, person) => `${who} desconectó ${program}, el agente de ${person}`,
+      agent_end_requested: (who, program, person) => `${who} pidió desconectar ${program}, el agente de ${person}. El conector no lo confirmó`,
+    },
     emailSet: name => `Se actualizó el correo de ${name} al entrar`,
     emailCleared: name => `Se quitó el correo de ${name} al entrar`,
     probe: { probe_created: "Se abrió una sesión de prueba de un módulo", probe_expired: "Caducó una sesión de prueba de un módulo",

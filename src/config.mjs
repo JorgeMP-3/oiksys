@@ -12,7 +12,7 @@ import { parseSecrets } from "./events.mjs";
 import { OidcClient, ISSUER as OIDC_ISSUER, INTERNAL_ORIGIN as OIDC_INTERNAL_ORIGIN } from "./auth-oidc/client.mjs";
 import { AccountsGateway } from "./auth-oidc/accounts-gateway.mjs";
 import { PlaneOidcLink, PLANE_ISSUER } from "./plane-oidc-link.mjs";
-import { INSTALLATION, SERVICES, installationFile } from "./installation.mjs";
+import { INSTALLATION, SERVICES, SITE, installationFile } from "./installation.mjs";
 import { BUILT_IN_IDS, INSTALLED } from "./modules.mjs";
 import { availableName } from "../devkit/modules/application.mjs";
 import { currentSettings } from "./settings.mjs";
@@ -167,6 +167,21 @@ export async function loadMcpConsentBindingConfig(env, { identity, permissions, 
   } finally { await handle.close(); }
 }
 
+// The agents people have connected (oiksys.agent-connections.v1): off until the address of the connector, its credential
+// and the two settings of connecting an agent are there.
+export async function loadAgentsConfig(env, { ready, others = [] } = {}) {
+  const { OIKSYS_AGENTS_ORIGIN: origin, OIKSYS_AGENTS_TOKEN_FILE: path } = env;
+  if (!origin && !path) return null;
+  if (!origin || !path) throw new Error("OIKSYS_AGENTS_ORIGIN and OIKSYS_AGENTS_TOKEN_FILE go together");
+  let url = null;
+  try { url = new URL(origin); } catch { /* invalid below */ }
+  if (!url || !["http:", "https:"].includes(url.protocol) || url.origin !== origin) throw new Error("Invalid OIKSYS_AGENTS_ORIGIN");
+  const file = await privateFile(path), token = file.data.toString("utf8").trim();
+  if (others.includes(file.identity)) throw new Error("Each private file must be a different file");
+  if (!/^[\x21-\x7e]{32,512}$/.test(token)) throw new Error("Invalid credential in OIKSYS_AGENTS_TOKEN_FILE");
+  return ready ? { origin, token, address: SITE.mcpUrl } : null;
+}
+
 export async function loadWhatsAppBindingConfig(env, { identity, others = [] } = {}) {
   if (![undefined, '', '0', '1'].includes(env.OIKSYS_BFF_WHATSAPP_BINDING)) throw new Error('Invalid WhatsApp binding flag');
   if (env.OIKSYS_BFF_WHATSAPP_BINDING !== '1') return null;
@@ -247,6 +262,7 @@ export async function loadConfig(env = process.env) {
   const planeLink = await loadPlaneLinkConfig(env, { oidc, workspace }, loaded.map(file => file.identity));
   const mcpConsentBinding = await loadMcpConsentBindingConfig(env, { identity, permissions, planeLink, oidc });
   const whatsappBinding = await loadWhatsAppBindingConfig(env, { identity, others: loaded.map(file => file.identity) });
+  const agents = await loadAgentsConfig(env, { ready: mcpConnect && mcpPerson, others: loaded.map(file => file.identity) });
   const delegationProxyKey = async () => {
     try { const proxy = await privateFile('/run/oiksys-delegation/proxy-key');
       return [whatsappBinding?.keyIdentity, ...loaded.map(file => file.identity)].includes(proxy.identity) ? null : proxy.data.toString('utf8').trim();
@@ -258,7 +274,7 @@ export async function loadConfig(env = process.env) {
   const tools = loadToolsConfig(env);
   if (![undefined, '0', '1'].includes(env.OIKSYS_BFF_TOKEN_PERSONAL)) throw new Error('Invalid OIKSYS_BFF_TOKEN_PERSONAL');
   const personalTokens = env.OIKSYS_BFF_TOKEN_PERSONAL === '1';
-  return { personalTokens, personCacheTtl, homeTiming, whatsappBinding, delegationProxyKey, adoptedResend, membershipMode: SERVICES.plane ? env.OIKSYS_BFF_MIEMBRO_LOCAL ?? '0' : '1', identity, oidc, accountsGateway, permissions, clientRegistry, clientsPanel, planeLink, planeAutolink, events, eventsOutbox, capabilities, search, views, tools, mcpConnect, mcpPerson, mcpConsentBinding, websDir: env.OIKSYS_WEBS_DIR ?? "/srv/nexo/webs", formatApprovalsEnabled, key, secret, ownerIds, host, port, workspace,
+  return { agents, personalTokens, personCacheTtl, homeTiming, whatsappBinding, delegationProxyKey, adoptedResend, membershipMode: SERVICES.plane ? env.OIKSYS_BFF_MIEMBRO_LOCAL ?? '0' : '1', identity, oidc, accountsGateway, permissions, clientRegistry, clientsPanel, planeLink, planeAutolink, events, eventsOutbox, capabilities, search, views, tools, mcpConnect, mcpPerson, mcpConsentBinding, websDir: env.OIKSYS_WEBS_DIR ?? "/srv/nexo/webs", formatApprovalsEnabled, key, secret, ownerIds, host, port, workspace,
     database: await loadDatabaseConfig(env), slot: env.OIKSYS_SLOT ?? null, version: env.OIKSYS_VERSION ?? null,
     dist: builtPortal(env.OIKSYS_DIST_DIR),
     matrix: MATRIX };

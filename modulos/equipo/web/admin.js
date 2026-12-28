@@ -607,7 +607,7 @@ async function permissions(section, me, session, notice = "", pending = false) {
   }
   const names = new Map(projects.map(p => [p.id, p.name]));
   const roleName = new Map(read.roles.map(r => [r.id, r.label]));
-  const draft = structuredClone({ templates: read.templates, exceptions: read.exceptions, agent_grants: read.agent_grants, herramientas_roles: read.herramientas_roles, herramientas_personas: read.herramientas_personas }), editable = Boolean(me) && !pending;
+  const draft = structuredClone({ team_default: read.team_default, templates: read.templates, exceptions: read.exceptions, agent_grants: read.agent_grants, herramientas_roles: read.herramientas_roles, herramientas_personas: read.herramientas_personas }), editable = Boolean(me) && !pending;
   // Cells in «Algunos clientes», even if none is ticked yet: like this they do not return to «Nada» on painting again.
   const openSome = new Set();
   permissionsView.role = read.roles.some(r => r.id === permissionsView.role) ? permissionsView.role : read.roles[0]?.id ?? null;
