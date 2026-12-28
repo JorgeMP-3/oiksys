@@ -18,6 +18,7 @@ import sys
 import tarfile
 import tempfile
 import time
+import unicodedata
 import uuid
 
 SERVER = Path(__file__).resolve().parent
@@ -40,6 +41,7 @@ SETTINGS = STATE / "settings.json"
 # Whoever holds it writes in it what it is doing, for whoever asks from another terminal.
 LOCK = Path("/run/lock/oiksys.lock")
 QUIET = 30
+COMPANY = ".company-change"
 STARTED = time.monotonic()
 TEXT = json.loads((SERVER / "iam/es.json").read_text())
 
@@ -152,6 +154,36 @@ def preflight():
         sys.exit("Use Compose v2 with --wait-timeout.")
 
 
+def company_name(name):
+    if not re.fullmatch(r"[^\W_][\w .·-]{0,59}", name) or "_" in name:
+        sys.exit("Start the company name with a letter or digit. Use up to 60 letters, digits, "
+                 "spaces, dots, middle dots or hyphens.")
+    return name
+
+
+def company_logo(path):
+    try:
+        logo = path.read_text().strip()
+    except (OSError, UnicodeError):
+        sys.exit("Cannot read the logo. Check the path, permissions and UTF-8 encoding.")
+    if not logo.startswith("<svg ") or len(logo) > 250000:
+        sys.exit("Supply a trusted, self-contained SVG beginning with <svg .")
+    return logo
+
+
+def client_noun(words):
+    """The rules of installation.clientNoun (docs/contracts/installation-vocabulary.md), before anything is written."""
+    *forms, gender = words
+    for form in forms:
+        parts = re.split("[ -]", form)
+        if len(form) > 40 or not all(parts) or {unicodedata.category(letter) for part in parts for letter in part} != {"Ll"}:
+            sys.exit("Write the singular and the plural of the word for a client in lower case, up to 40 letters each, "
+                     "with single spaces or hyphens between words.")
+    if gender not in ("m", "f"):
+        sys.exit("Say the gender of the word for a client with m or f, after the singular and the plural.")
+    return dict(zip(("singular", "plural", "gender"), words))
+
+
 def setup(args, initial_revision=None):
     if STATE.exists():
         sys.exit("Installation already exists. Use start to resume.")
@@ -161,18 +193,12 @@ def setup(args, initial_revision=None):
         sys.exit(str(error))
     if not re.fullmatch(r"[a-z0-9._%+-]+@" + HOST, args.owner):
         sys.exit("Invalid first administrator address.")
-    if not re.fullmatch(r"[^\W_][\w .·-]{0,59}", args.name) or "_" in args.name:
-        sys.exit("Start the company name with a letter or digit. Use up to 60 letters, digits, "
-                 "spaces, dots, middle dots or hyphens.")
+    company_name(args.name)
+    noun = {"clientNoun": client_noun(args.client_noun)} if args.client_noun else {}
     if not re.fullmatch(r"[^\x00-\x1f@]{0,150}", args.owner_name):
         sys.exit("Use up to 150 characters for the owner's name, without an address.")
     applications.known_zone(args.time_zone)
-    try:
-        logo = args.logo.read_text().strip()
-    except (OSError, UnicodeError):
-        sys.exit("Cannot read the logo. Check the path, permissions and UTF-8 encoding.")
-    if not logo.startswith("<svg ") or len(logo) > 250000:
-        sys.exit("Supply a trusted, self-contained SVG beginning with <svg .")
+    logo = company_logo(args.logo)
     try:
         confirmed = input(TEXT["confirmOwner"])
     except EOFError:
@@ -223,7 +249,7 @@ def setup(args, initial_revision=None):
         "title": "{company} {MARCA}", "issuesEnabled": False,
         "installation": {"origin": "https://" + args.portal, "login": "https://" + args.login,
                          "name": args.name, "logo": "/brand/logo.svg", "theme": "oiksys",
-                         "timeZone": args.time_zone,
+                         "timeZone": args.time_zone, **noun,
                          # Nobody changes their own second factor here: recover does it.
                          "secondFactor": False},
     })
@@ -246,10 +272,11 @@ def setup(args, initial_revision=None):
 def install(args):
     if (STATE / "installing").exists():
         settings = json.loads(SETTINGS.read_text())
-        name = json.loads((SITE / "site.json").read_text())["installation"]["name"]
-        if (settings["PORTAL"], settings["LOGIN"], settings["FIRST_ADMIN"], settings["LAB"], name,
-                settings.get(agents.SETTING)) != (
-                args.portal, args.login, args.owner, "1" if args.lab else "0", args.name, args.agents):
+        site = json.loads((SITE / "site.json").read_text())["installation"]
+        noun = client_noun(args.client_noun) if args.client_noun else None
+        if (settings["PORTAL"], settings["LOGIN"], settings["FIRST_ADMIN"], settings["LAB"], site["name"],
+                site.get("clientNoun"), settings.get(agents.SETTING)) != (
+                args.portal, args.login, args.owner, "1" if args.lab else "0", args.name, noun, args.agents):
             sys.exit(TEXT["continueInstall"])
     else:
         setup(args, head())
@@ -329,7 +356,7 @@ def revision(destination=None):
     return ((destination or RELEASE) / "revision").read_text().strip()
 
 
-def compose(*args, initializing=False, connector=False):
+def compose(*args, initializing=False, connector=False, **options):
     config = {agents.SETTING: "", **json.loads(SETTINGS.read_text())}
     config.update(STATE=str(STATE), REVISION=revision(), PG_FOLDER=".postgres" if initializing else "postgres")
     files = ["-f", "compose.yaml"]
@@ -348,7 +375,7 @@ def compose(*args, initializing=False, connector=False):
     overlay = STATE / applications.OVERLAY
     if overlay.is_file():
         files.extend(["-f", str(overlay)])
-    run("docker", "compose", *files, *args, cwd=RELEASE / "deploy/server", env={**os.environ, **config})
+    return run("docker", "compose", *files, *args, cwd=RELEASE / "deploy/server", env={**os.environ, **config}, **options)
 
 
 class OperatorError(Exception):
@@ -442,6 +469,15 @@ def serve(timeout, mailbox):
         compose("rm", "-sf", "connector", connector=True)
 
 
+def write_pages(site, folder):
+    """Build the pages of a site in an empty folder, with no network and no service."""
+    say("pages")
+    os.chown(folder, 1000, 1000)
+    run("docker", "run", "--rm", "--network=none", "-e", "OIKSYS_SOURCE_REVISION=" + revision(),
+        "-v", f"{site}:/site:ro",
+        "-v", f"{folder}:/output", "oiksys-local:" + revision(), "node", "deploy/server/build-site.mjs", "/output/dist")
+
+
 def start():
     clean_relay()
     marker = STATE / "installing"
@@ -457,12 +493,8 @@ def start():
             *(["mailbox"] if config["LAB"] == "1" else []))
     dist = STATE / "dist"
     if not dist.exists():
-        say("pages")
         with tempfile.TemporaryDirectory(dir=STATE) as folder:
-            os.chown(folder, 1000, 1000)
-            run("docker", "run", "--rm", "--network=none", "-e", "OIKSYS_SOURCE_REVISION=" + revision(),
-                "-v", f"{SITE}:/site:ro",
-                "-v", f"{folder}:/output", "oiksys-local:" + revision(), "node", "deploy/server/build-site.mjs", "/output/dist")
+            write_pages(SITE, folder)
             (Path(folder) / "dist").rename(dist)
     say("owner")
     try:
@@ -562,6 +594,80 @@ def change_application(args=None):
         print("Application ready:", added)
 
 
+def close_company():
+    # The accounts and the connector take the name when they start. The proxy and the portal keep the folders they started with.
+    compose("rm", "-sf", "proxy", "portal", "invitations", *(["connector"] if door() else []))
+
+
+def return_company():
+    """Go back to the company that was open before the change."""
+    original = STATE / COMPANY / "original"
+    close_company()
+    if original.exists():
+        if SITE.exists():
+            shutil.rmtree(SITE)
+        original.rename(SITE)
+        flush_directory(STATE)
+    rebuild()
+
+
+def finish_company():
+    (STATE / "maintenance").unlink()
+    flush_directory(STATE)
+    shutil.rmtree(STATE / COMPANY)
+
+
+def change_company(args):
+    """Change what the company is called and what it calls its clients. Its accounts, permissions and data stay."""
+    if args.name is None and args.logo is None and args.client_noun is None:
+        sys.exit("Say what changes with --name, --logo or --client-noun.")
+    changes = {}
+    if args.name is not None:
+        changes["name"] = company_name(args.name)
+    if args.client_noun is not None:
+        changes["clientNoun"] = client_noun(args.client_noun)
+    logo = company_logo(args.logo) if args.logo else None
+    detach()
+    pending = STATE / COMPANY
+    if pending.exists():
+        shutil.rmtree(pending)
+    (pending / "pages").mkdir(parents=True)
+    site = pending / "site"
+    shutil.copytree(SITE, site)
+    settings = json.loads((site / "site.json").read_text())
+    settings["installation"].update(changes)
+    write_json(site / "site.json", settings)
+    if logo:
+        for name in ("logo.svg", "favicon.svg"):
+            (site / "public/brand" / name).write_text(logo)
+    # Everybody goes on working until the new pages are whole.
+    try:
+        write_pages(site, pending / "pages")
+        # The pages say which word they were written with. An older release writes them without looking at it.
+        if args.client_noun and not (pending / "pages/dist/client-noun.json").exists():
+            raise OperatorError(TEXT["companyOlder"])
+        flush_filesystem(pending)
+    except BaseException:
+        shutil.rmtree(pending)
+        print(TEXT["companyUnchanged"], file=sys.stderr)
+        raise
+    applications.store(STATE / "maintenance", b"company")
+    flush_directory(STATE)
+    try:
+        close_company()
+        SITE.rename(pending / "original")
+        site.rename(SITE)
+        shutil.rmtree(STATE / "dist")
+        (pending / "pages/dist").rename(STATE / "dist")
+        start()
+    except BaseException:
+        print(TEXT["companyReturns"], file=sys.stderr)
+        return_company()
+        finish_company()
+        raise
+    finish_company()
+
+
 def check_database():
     # The pinned PostgreSQL 18 image enables page checksums at initdb. This
     # read-only check also refuses a cluster that was not shut down cleanly.
@@ -572,6 +678,9 @@ def check_database():
 def closed(write):
     """Write a copy with the company closed and its data at rest. It opens again also when that fails."""
     clean_relay()
+    # With no operation to recover, a change of the company still here was discarded or is already finished.
+    if (STATE / COMPANY).exists():
+        shutil.rmtree(STATE / COMPANY)
     marker = STATE / "maintenance"
     marker.write_text("backup")
     try:
@@ -649,7 +758,12 @@ def went_back(newer):
     """
     rule = "src/migrations/40_clients_list.sql"
     if (newer / rule).is_file() and not (RELEASE / rule).is_file():
-        print(TEXT["listsAside"], flush=True)
+        noun = json.loads((SITE / "site.json").read_text())["installation"].get("clientNoun")
+        # A release from before the word of the company goes on saying «Clientes».
+        if not noun or not (RELEASE / "public/_frame/v1/client-words.js").is_file():
+            noun = {"plural": "clientes", "gender": "m"}
+        everyone = ("Todas las " if noun["gender"] == "f" else "Todos los ") + noun["plural"]
+        print(TEXT["listsAside"].format(clients=noun["plural"].capitalize(), everyone=everyone), flush=True)
 
 
 def switch(rollback):
@@ -736,6 +850,11 @@ def repair():
     if marker.is_file() and marker.read_text() == "application":
         change_application()
         return
+    if marker.is_file() and marker.read_text() == "company":
+        print(TEXT["companyReturns"], flush=True)
+        return_company()
+        finish_company()
+        return
     print("Recovering an interrupted operation. The last confirmed release will start.", flush=True)
     if old.exists():
         # Also recognize releases interrupted before maintenance markers were introduced.
@@ -760,6 +879,17 @@ def repair():
         rebuild()
     marker.unlink(missing_ok=True)
     clean_images()
+
+
+def sign_ins():
+    """The shell of the accounts writes its own start on both outputs. The answer is the last line."""
+    try:
+        said = compose("exec", "-T", "invitations", "ak", "shell", "-c", "import runpy; runpy.run_path('/app/status.py')",
+                       stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    except subprocess.CalledProcessError as error:
+        print(error.stdout + error.stderr, file=sys.stderr)
+        raise
+    print(said.stdout.splitlines()[-1])
 
 
 def detach():
@@ -818,6 +948,12 @@ def main():
     installer.add_argument("--time-zone", default="Europe/Madrid", help="where the company's day begins and ends")
     installer.add_argument("--agents", help="a third name, for the door through which people connect their agents")
     installer.add_argument("--lab", action="store_true")
+    company = commands.add_parser("company", help="change the name, the logo or the word for a client")
+    company.add_argument("--name")
+    company.add_argument("--logo", type=Path)
+    for action in (installer, company):
+        action.add_argument("--client-noun", nargs=3, metavar=("SINGULAR", "PLURAL", "GENDER"),
+                            help="what the company calls its clients, in lower case, and m or f: alumno alumnos m")
     for action in (installer, commands.add_parser("smtp")):
         action.add_argument("--smtp-host")
         action.add_argument("--smtp-user")
@@ -835,7 +971,7 @@ def main():
     update.add_argument("id")
     for action in (add, update):
         action.add_argument("directory", type=Path)
-        action.add_argument("--digest", required=True, help="SHA-256 recorded by the reviewer")
+        action.add_argument("--digest", help="SHA-256 recorded by the reviewer. Not for an application of the release")
     add.add_argument("--roles", required=True, nargs="+", help="eligible team roles, no grants")
     add.add_argument("--outside", help="the address of the program it goes out to, if it declares one")
     remove = commands.add_parser("remove-app", help="retire an application and revoke its grants")
@@ -907,6 +1043,8 @@ def main():
         install(args)
     elif args.action == "smtp":
         change_relay(args)
+    elif args.action == "company":
+        change_company(args)
     elif args.action in ("add-app", "update-app", "remove-app"):
         if args.action != "remove-app":
             print("Application pages share the portal origin and can act with the visitor's session.")
@@ -948,8 +1086,7 @@ def main():
             compose("exec", "-T", "portal", "node", "bootstrap.mjs", "status")
         if args.action == "status" and (RELEASE / "deploy/server/iam/status.py").exists() and subprocess.check_output(
                 ["docker", "ps", "-q", "--filter", "name=^/oiksys-invitations-1$"]).strip():
-            compose("exec", "-T", "invitations", "ak", "shell", "-c",
-                    "import runpy; runpy.run_path('/app/status.py')")
+            sign_ins()
         return
     if args.action not in ("resend", "recover"):
         report_door(args.action in ("install", "open-agents"))
