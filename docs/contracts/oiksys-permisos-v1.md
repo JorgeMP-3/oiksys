@@ -77,7 +77,8 @@ clients that somebody only reached in an application appear from then on in thei
 answers 503 `membership_unavailable` to everything until it can.
 
 [What is known of a client](oiksys-context-v1.md) already asked for the list, so nobody gains it with a longer one: where the
-list grows, the permissions of `context` are cut, in the same step, to the clients that were in the list before. About a client
+list grows, the permissions of `context` are cut, in the same step, to the clients that were in the list before. Whoever had
+all in `context` is left with those by name: one that is added to the list later is given to them in both. About a client
 that is new in the list, that person gets 403 instead of 404: they see that it exists, and nothing of what is known.
 
 ### A client has two identifiers

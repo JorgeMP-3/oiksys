@@ -29,16 +29,16 @@ def connection(levels):
                            client_name='Synthetic', levels=levels, allow_delete=True)
 
 
-@pytest.mark.parametrize('area', ['plane', 'anuncios', 'crm', 'tableros', 'mcp'])
+@pytest.mark.parametrize('area', ['plane', 'anuncios', 'crm', 'tableros', 'context', 'mcp'])
 def test_each_v2_ceiling_denies_only_its_own_area(area, monkeypatch):
     monkeypatch.setattr(get_settings(), 'consent_areas_v2_enabled', True)
-    selected = {key: 'write' for key in ('plane', 'anuncios', 'crm', 'tableros', 'mcp')}
+    selected = {key: 'write' for key in ('plane', 'anuncios', 'crm', 'tableros', 'context', 'mcp')}
     selected[area] = 'none'
     with Session(_engine) as db:
         db.add(connection(json.dumps(selected)))
         db.commit()
         consent = permissions.effective_permissions(db, CALL.user_id, CALL.connection_id)
-        aliases = {'plane': 'work', 'anuncios': 'analysis', 'crm': 'crm', 'tableros': 'tableros', 'mcp': 'mcp'}
+        aliases = {'plane': 'work', 'anuncios': 'analysis', 'crm': 'crm', 'tableros': 'tableros', 'context': 'context', 'mcp': 'mcp'}
         for key, name in aliases.items():
             if key == area:
                 with pytest.raises(permissions.PermissionDenied):

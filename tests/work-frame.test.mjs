@@ -48,9 +48,11 @@ for (const { name, launch, context } of browsers(["computer"])) {
       await page.waitForSelector(".ok-row");
       await page.keyboard.press("/");
       await page.keyboard.type("bandeja");
-      await page.getByRole("option", { name: /Bandeja/ }).waitFor();
+      // Inicio has the names of its clients too, in the choice of one of them.
+      const found = page.getByRole("listbox");
+      await found.getByRole("option", { name: /Bandeja/ }).waitFor();
       await page.locator("[data-ok-search-input]").fill("calamiga");
-      await page.getByRole("option", { name: /Panadería Calamiga/ }).click();
+      await found.getByRole("option", { name: /Panadería Calamiga/ }).click();
       await page.waitForFunction(() => document.querySelector("#ok-client-title")?.textContent === "Panadería Calamiga");
       // A page found by the name it had before says the one of today, and opens.
       await page.keyboard.press("/");

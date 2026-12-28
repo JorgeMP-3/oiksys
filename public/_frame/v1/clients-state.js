@@ -2,7 +2,8 @@
 // went wrong. No DOM and no React: whoever draws it subscribes (tests/clients-state.test.mjs). The open client, the
 // filter and the period live in the address, so Back, a refresh and a copied link lead to the same place.
 import { blockFailure, chosenOf, clientOf, clientPeriodOf, clientsAddress, listFailure, listFilterOf, matching } from "./clients-model.js";
-import { about, activeIn, byClient, isAbsent, listsOf } from "./home-model.js";
+import { about, activeIn, byClient, isAbsent, listsOf, unclear } from "./home-model.js";
+import { refsOf } from "./client-id.js";
 import { changeProblem, onTheWay, TOGETHER } from "./work-actions.js";
 
 const REGISTRY = "/api/admin/client-registry";
@@ -23,13 +24,13 @@ export function createClients({ reads, blocks, send, address, manages = false, f
   const listeners = new Set(), answers = new Map(), runs = new Map();
   const place = () => { const search = address.search(); return { chosen: chosenOf(search), period: clientPeriodOf(search) }; };
   const WORK = Object.keys(reads.work ?? {}), unread = () => Object.fromEntries(WORK.map((id) => [id, { kind: "loading", rows: [] }]));
-  let beside = new Map();
+  let beside = new Map(), same = new Set(), refs = new Map();
   let state = { ...place(), filter: listFilterOf(address.search()), list: { kind: "loading", clients: [] }, figures: { kind: figures ? "loading" : "absent", of: new Map() }, work: unread(), together: false, archived: null, registered: null,
     // Whoever may no longer change it is not offered to take it back.
     busy: new Set(), form: null, done: done && !manages ? { ...done, undo: null } : done, focus: null };
   const set = (change) => {
     state = { ...state, ...change };
-    if (change.work || change.list) beside = byClient(listsOf(Object.values(state.work).flatMap((source) => source.rows), { timeZone }), state.list.clients);
+    if (change.work || change.list) { const lists = listsOf(Object.values(state.work).flatMap((source) => source.rows), { timeZone }), { clients } = state.list; beside = byClient(lists, clients); same = unclear(lists, clients); refs = refsOf(clients); }
     for (const tell of listeners) tell();
   };
   const query = (changes) => { const params = new URLSearchParams(address.search()); for (const [name, value] of Object.entries(changes)) value ? params.set(name, value) : params.delete(name); const text = params.toString(); return text ? "?" + text : ""; };
@@ -344,6 +345,10 @@ export function createClients({ reads, blocks, send, address, manages = false, f
     retry: (id) => readBlock(client(), id), readFigures: () => readBeside(["figures"]),
     /** What Inicio has for this person about a client, in its order. */
     workOf: (id) => (state.together ? beside.get(id) ?? [] : []),
+    /** Whether something waits that is of this client or of another one with the same name: the source says only the name. */
+    workUnclear: ({ name }) => state.together && same.has(name),
+    /** The end of the reference of a client, when another one has the same name. */
+    refOf: (id) => refs.get(id) ?? "",
     /** Whether something of that could not be read: what is missing is not said to be nothing. */
     workDown: () => WORK.some(unsure),
     /** Which parts, by the name each one has in `missingNames` (es-work.js). */

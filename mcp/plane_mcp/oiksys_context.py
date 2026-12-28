@@ -1,0 +1,86 @@
+"""What the company knows of a client, asked to the portal for the agent of a person (oiksys.context.v1).
+
+The portal decides on every read and writes down who asked, so nothing here is remembered: not the texts, and not an
+earlier yes."""
+import logging
+from uuid import UUID
+
+import httpx
+
+SCHEMA = 'oiksys.context.v1'
+PATH = '/internal/context/v1/read'
+MAX_ANSWER = 4_000_000
+
+
+class Unreadable(Exception):
+    """Nobody knows what is written: it is never the same as «nothing»."""
+
+
+class NotTheirs(Exception):
+    """The client does not exist, is archived or is not for this person. The portal does not say which."""
+
+
+class Over(Exception):
+    """The access with which the agent was connected has ended."""
+
+
+class ContextClient:
+    def __init__(self, http: httpx.AsyncClient):
+        self._http = http
+
+    async def read(self, connection, client_id=None):
+        """The texts of one client, or the clients whose texts the person may read. `connection` says who it is."""
+        body = {'person_id': connection.person_id, 'agents_generation': connection.agents_generation,
+                'connection_id': str(UUID(connection.id)), 'program': connection.client_name, 'client_id': client_id}
+        # A client renamed or archived while it is read gives one 503, and asking again works.
+        for last in (False, True):
+            try:
+                response = await self._http.post(PATH, json=body, follow_redirects=False, timeout=5.0)
+            except httpx.HTTPError as error:
+                reason = type(error).__name__
+            else:
+                if response.status_code < 500:
+                    return self._answer(response, client_id)
+                reason = response.status_code
+            if last:
+                raise self._fault(reason)
+
+    def _answer(self, response, client_id):
+        try:
+            if len(response.content) > MAX_ANSWER:
+                raise self._fault(f'{len(response.content)} bytes')
+            body = response.json()
+            if response.status_code in (403, 404):
+                code = body['error']['code']
+                if code in ('not_found', 'forbidden'):
+                    raise NotTheirs()
+                if code == 'connection_over':
+                    raise Over()
+                raise self._fault(code)
+            if response.status_code != 200 or body['schema_version'] != SCHEMA:
+                raise self._fault(response.status_code)
+            if client_id is None:
+                return [{'id': str(one['id']), 'name': str(one['name']), 'texts': int(one['texts'])} for one in body['clients']]
+            if body['client']['id'] != client_id:
+                raise self._fault('another client')
+            return {'client': {'id': client_id, 'name': str(body['client']['name'])}, 'texts': [self._text(one) for one in body['texts']]}
+        except (ValueError, TypeError, KeyError, AttributeError, RecursionError):
+            raise self._fault('an answer that is not understood') from None
+
+    @staticmethod
+    def _text(one):
+        """What an agent needs of a text, with its confirmation in words that cannot be read in two ways."""
+        def said(version):
+            confirmed = version['confirmed']
+            return {'title': str(version['title']), 'text': str(version['text']),
+                    'written_by': version['written_by']['display_name'] or None, 'written_at': version['written_at'],
+                    'confirmed': confirmed is not None,
+                    'confirmed_by': confirmed and (confirmed['by']['display_name'] or None), 'confirmed_at': confirmed and confirmed['at']}
+        before = one['last_confirmed']
+        return {**said(one), **({'last_confirmed_version': said(before)} if before else {})}
+
+    @staticmethod
+    def _fault(reason):
+        # Whoever administers finds why here. Neither the person nor the client.
+        logging.getLogger(__name__).warning('context_unreadable: %s', reason)
+        return Unreadable()

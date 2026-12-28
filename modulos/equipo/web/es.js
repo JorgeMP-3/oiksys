@@ -71,7 +71,7 @@ export default {
     noName: "Sin nombre", you: " (tú)", never: "Todavía no ha entrado", noDate: "Sin fecha",
     onDevice: "Nombre sin comprobar", elsewhere: host => `Nombre sin comprobar. Está en ${host}`,
     backed: host => host ? `Comprobado. Está en ${host}` : "Su sitio está comprobado",
-    apps: { plane: "Plane", anuncios: "Anuncios", crm: "CRM", tableros: "Tableros" },
+    apps: { plane: "Plane", anuncios: "Anuncios", crm: "CRM", tableros: "Tableros", context: "lo que sabemos" },
     may: { nothing: "Nada", read: "Solo leer", write: "Leer y cambiar", readIn: list => `Leer ${list}`, writeIn: list => `Leer y cambiar ${list}`, erase: "Borrar" },
     end: "Desconectar", endOf: (program, person) => `Desconectar ${program}, de ${person}`,
     confirm: (program, person) => `¿Desconectar ${program}, de ${person}? Se rechazará lo siguiente que pida. Su persona puede volver a conectarlo mientras tenga permiso.`,

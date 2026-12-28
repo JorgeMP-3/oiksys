@@ -1,7 +1,8 @@
 // The rows of Inicio, from what each source answers: which button each one may have, and in which list it is.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { addressOf, agentRows, applicationRows, byClient, countOf, flat, inboxRows, incomingReader, listsOf, nextTo, notificationRows, pieceRows, placeOf, receptionRows, signalRows, taskRows } from "../public/_frame/v1/home-model.js";
+import { addressOf, agentRows, applicationRows, byClient, clientsIn, countOf, flat, inboxRows, incomingReader, listsOf, nextTo, notificationRows, pieceRows, placeOf, receptionRows, signalRows, taskRows, onlyOf, unclear } from "../public/_frame/v1/home-model.js";
+import { refsOf } from "../public/_frame/v1/client-id.js";
 import { homeReads } from "../public/_frame/v1/home-reads.js";
 import PAGES from "../public/_frame/v1/pages.js";
 import { longDay, shortDay } from "../public/_frame/v1/work-dates.js";
@@ -78,11 +79,50 @@ test("work, decisions and signals are yours; what somebody said has arrived", ()
   const rows = [...tasks(...[["a", "2026-12-24"], ["b", "2026-12-25"], ["c", null], ["d", "2027-02-01"]].map(([id, date]) => ({ id, title: id, date }))), ...pieceRows(studio({ what: "format", work_item: { name: "Banner" }, approval: approvalOf("e") }), { link, approves: true }),
     ...agentRows([{ id: "n1", title: "Listo", created_at: "2026-12-25T08:00:00Z", read: false }, { id: "n2", title: "Visto", created_at: "2026-12-24T08:00:00Z", read: true }])];
   const lists = listsOf(rows, { now });
-  assert.deepEqual(lists.mine.map((group) => [group.id, group.rows.map((row) => row.id)]), [["late", ["a"]], ["today", ["b", "e"]], ["later", ["d"]], ["undated", ["c"]]]);
+  assert.deepEqual(lists.mine.map((group) => [group.id, group.rows.map((row) => row.id)]), [["first", ["a"]], ["today", ["b", "e"]], ["later", ["d"]], ["undated", ["c"]]]);
   assert.deepEqual([lists.arrived, lists.seen].map((part) => part.map((row) => row.id)), [["n1"], ["n2"]]);
   assert.equal(countOf(lists), 5);
   assert.equal(nextTo(flat(lists, "mine"), "tasks:a"), "tasks:b");
   assert.equal(nextTo(flat(lists, "mine"), "tasks:c"), "tasks:d", "the last one leaves the focus in the one before");
+});
+
+test("what cannot wait goes first: the oldest of what is late, and then what is urgent, whatever its day is", () => {
+  const rows = tasks({ id: "a", title: "Hoy", date: "2026-12-25" }, { id: "b", title: "Urge en enero", date: "2027-01-20", urgent: true }, { id: "c", title: "Ayer", date: "2026-12-24" }, { id: "d", title: "Hace una semana", date: "2026-12-18", urgent: true }, { id: "e", title: "Urge sin fecha", urgent: true });
+  const { mine } = listsOf(rows, { now });
+  assert.deepEqual(mine.map((group) => [group.id, group.rows.map((row) => row.id)]), [["first", ["d", "c", "b", "e"]], ["today", ["a"]]]);
+  assert.equal(countOf({ mine }), 5, "each thing is once");
+});
+
+const CL = (n) => "cl_" + String(n).padStart(26, "0"), of = (key, ...clients) => (clients.length === 1 ? { key, client: clients[0] } : { key, client: null, ads: clients.map((client) => ({ client })) });
+const SOL = { id: CL(1), name: "Hotel Sol" }, OTHER = { id: CL(2), name: "Hotel Sol" }, MAR = { id: null, name: "Mar" };
+
+test("two clients with the same name come apart, with what tells them apart, and what may be of either is of neither", () => {
+  const groups = [{ id: "today", rows: [of("a", SOL), of("b", OTHER), of("c", { id: null, name: "Hotel Sol" }), of("d", MAR), of("e", { id: CL(3), name: "" }), of("f", SOL, MAR)] }];
+  assert.deepEqual(clientsIn(groups).map(({ name, ref, n, unsure }) => [name, ref, n, unsure]), [["Hotel Sol", "0001", 2, false], ["Hotel Sol", "0002", 1, false], ["Hotel Sol", "", 1, true], ["Mar", "", 2, false]]);
+  const keys = (id) => onlyOf(groups, id).map((group) => [group.id, group.rows.map((row) => row.key)]);
+  assert.deepEqual([keys(CL(1)), keys(CL(2)), keys("Hotel Sol"), keys("Mar")], [[["today", ["a"]], ["shared", ["f"]]], [["today", ["b"]]], [["today", ["c"]]], [["today", ["d"]], ["shared", ["f"]]]]);
+  // The other one may have nothing here: with the clients of this person at hand, it is told apart all the same.
+  assert.deepEqual(clientsIn([{ id: "today", rows: [of("a", SOL), of("c", { id: null, name: "Hotel Sol" })] }], [SOL, OTHER]).map(({ ref, n, unsure }) => [ref, n, unsure]), [["0001", 1, false], ["", 1, true]]);
+  assert.deepEqual(onlyOf([{ id: "today", rows: [of("a", SOL), of("c", { id: null, name: "Hotel Sol" })] }], CL(1), [SOL, OTHER])[0].rows.map(({ key }) => key), ["a"]);
+  // With one client of that name, a source that knows only the name is of that one.
+  assert.deepEqual(clientsIn([{ id: "today", rows: [of("a", SOL), of("c", { id: null, name: "Hotel Sol" })] }]).map(({ name, ref, n }) => [name, ref, n]), [["Hotel Sol", "", 2]]);
+  // Without the list of their clients nobody knows whether another one has that name.
+  assert.deepEqual(clientsIn([{ id: "today", rows: [of("a", SOL), of("c", { id: null, name: "Hotel Sol" }), of("d", { id: null, name: "Mar" })] }], null).map(({ name, n, unsure }) => [name, n, unsure]), [["Hotel Sol", 1, false], ["Hotel Sol", 1, true], ["Mar", 1, false]]);
+});
+
+test("what is also of other clients is said apart, and before the rest when it cannot wait", () => {
+  const groups = [{ id: "first", rows: [{ ...of("a", SOL), urgent: true }, { ...of("b", SOL, MAR), urgency: "late" }] }, { id: "today", rows: [of("c", SOL)] }];
+  assert.deepEqual(onlyOf(groups, CL(1)).map((group) => [group.id, group.rows.map((row) => row.key)]), [["first", ["a"]], ["shared", ["b"]], ["today", ["c"]]]);
+});
+
+test("the end of a reference is as long as it takes to be different", () => {
+  const long = (end) => "cl_" + end.padStart(26, "7");
+  assert.deepEqual([...refsOf([{ id: long("a1234"), name: "Sol" }, { id: long("b1234"), name: "sol " }, { id: long("c9999"), name: "Mar" }, { id: "otra", name: "Mar" }]).values()], ["a1234", "b1234"]);
+});
+
+test("a name that two clients have, with nothing else, is said to be unclear", () => {
+  const lists = { mine: [{ id: "today", rows: [of("a", { id: null, name: "Hotel Sol" }), of("b", MAR)] }], arrived: [] };
+  assert.deepEqual([...unclear(lists, [SOL, OTHER, { id: CL(4), name: "Mar" }])], ["Hotel Sol"]);
 });
 
 test("the adverts that go badly are one row, and it says whose each one is", () => {
@@ -113,10 +153,13 @@ test("a signal leads to its own list in Resumen, which opens with the permission
   for (const id of ["ready", "alerts", "offer_alerts"]) assert.ok(summary.includes(`id="ok-b-${id}"`), id);
 });
 
-test("the address says the view and the open row, and keeps what it does not know", () => {
-  assert.deepEqual(placeOf(addressOf("?otra=1", { view: "arrived", open: "tasks:t1" })), { view: "arrived", open: "tasks:t1" });
+test("the address says the view, the open row and the client, and keeps what it does not know", () => {
+  assert.deepEqual(placeOf(addressOf("?otra=1", { view: "arrived", open: "tasks:t1", only: "cl_1" })), { view: "arrived", open: "tasks:t1", only: "cl_1" });
+  assert.equal(addressOf("?cliente=cl_1", { view: "mine", open: "tasks:t1" }), "?cliente=cl_1&abre=tasks%3At1", "a row that opens takes the client with it");
+  assert.equal(addressOf("?cliente=cl_1", { view: "mine", only: "" }), "");
+  assert.equal(addressOf("", { view: "mine", only: "Hotel Sol" }), "", "no name goes in the address");
   assert.equal(addressOf("?otra=1&abre=x&ver=llegado", { view: "mine" }), "?otra=1");
-  assert.deepEqual(placeOf("?ver=tarde"), { view: "mine", open: null });
+  assert.deepEqual(placeOf("?ver=tarde&cliente=Hotel"), { view: "mine", open: null, only: "" });
 });
 
 test("the example agency answers rows that can be drawn, and the workshop has none of its applications", () => {
@@ -184,7 +227,7 @@ test("what the plan brings from the offers and from the conversations is a row t
   assert.deepEqual(rows.map((one) => [one.title, one.label ?? "Tarea", one.due, one.actions]), [["Cosa hoy", "Tarea", null], ["Cosa paid", "Ofertas", "2026-12-20"], ["Cosa recepcion", "Recepción", null], ["Repetida", "Tarea", null]].map((own) => [...own, ["openPlane"]]));
   assert.equal(new Set(rows.map((one) => one.key)).size, 4, "each one has its own address");
   const mine = (all) => listsOf(all, { now }).mine.map((group) => [group.id, group.rows.map((one) => one.title)]);
-  assert.deepEqual(mine(rows), [["late", ["Cosa paid"]], ["today", ["Cosa recepcion"]], ["undated", ["Cosa hoy", "Repetida"]]], "the day a message arrived is not a deadline");
+  assert.deepEqual(mine(rows), [["first", ["Cosa paid"]], ["today", ["Cosa recepcion"]], ["undated", ["Cosa hoy", "Repetida"]]], "the day a message arrived is not a deadline");
   const inbox = inboxRows({ schema_version: "nexo-recepcion.v1", items: [{ id: "m1", title: "Mensaje", href: "/demo/recepcion" }] }, { link });
   assert.deepEqual(mine([...rows, ...paid({ offer_alerts: [offer] }), ...inbox]).flatMap(([, titles]) => titles).sort(), ["Cosa hoy", "Mensaje", "Oferta ha caducado y sus anuncios siguen", "Repetida"], "its own source knows more of it");
   // Another matter of the same work: a piece to review is not the offer that has to be renewed.
@@ -195,10 +238,10 @@ test("what the plan brings from the offers and from the conversations is a row t
 
 test("a date with its hour is read in the zone of the plan, against its own day", () => {
   const read = (date, more) => { const [row] = taskRows(plan([from("hoy", { id: "a", date, reason: "Vence 2026-12-25T10:00:00Z" })], more), { link }), [group] = listsOf([row], { now: new Date("2026-12-26T11:00:00Z") }).mine; return [row.due, row.hour, group.id]; };
-  assert.deepEqual(read("2026-12-25T10:00:00Z", { day: "2026-12-26" }), ["2026-12-25", "11:00", "late"]);
+  assert.deepEqual(read("2026-12-25T10:00:00Z", { day: "2026-12-26" }), ["2026-12-25", "11:00", "first"]);
   assert.deepEqual(read("2026-12-25T23:30:00Z", { day: "2026-12-26" }), ["2026-12-26", "00:30", "today"], "half past midnight in Madrid");
   assert.deepEqual(read("2026-12-25T23:30:00Z", { day: "2026-12-25", timezone: "America/Los_Angeles" }), ["2026-12-25", "15:30", "today"], "in the browser it is already the 26th");
-  assert.deepEqual(read("2026-12-25", { timezone: "Nowhere/None", day: null }), ["2026-12-25", "", "late"], "a zone nobody knows does not take the list down");
+  assert.deepEqual(read("2026-12-25", { timezone: "Nowhere/None", day: null }), ["2026-12-25", "", "first"], "a zone nobody knows does not take the list down");
   assert.equal(taskRows(plan([from("hoy", { reason: "Vence 2026-12-25T10:00:00Z" })]), { link })[0].body, "Vence 25 dic 2026, 11:00");
 });
 
@@ -252,7 +295,7 @@ test("today is the day of the company, and a row says it as its group does", () 
   assert.deepEqual(said("America/Los_Angeles").slice(0, 3), ["later", "mañana", "mañana"]);
   // And the other way: a quarter past seven in the evening of Bogota, read in Tokyo, where that day is already over.
   const evening = (timeZone) => { const [group] = listsOf([{ ...rows[0], due: "2026-12-26" }], { now: new Date("2026-12-27T00:15:00Z"), timeZone }).mine; return [group.id, shortDay(group.rows[0].due, group.rows[0].today)]; };
-  assert.deepEqual([evening("America/Bogota"), evening("Asia/Tokyo")], [["today", "hoy"], ["late", "ayer"]]);
+  assert.deepEqual([evening("America/Bogota"), evening("Asia/Tokyo")], [["today", "hoy"], ["first", "ayer"]]);
   assert.deepEqual(said("America/Los_Angeles", [{ ...rows[0], today: "2026-12-28" }]).slice(0, 3), ["today", "hoy", "hoy"], "a source that says its own day keeps it");
 });
 
@@ -260,5 +303,12 @@ test("an answer with something that cannot be a row is not believed by halves", 
   const good = { id: "ok", title: "Bien" };
   for (const bad of [null, "x", {}, { title: "Sin nombre" }, { id: 7, title: "Luna" }, { id: "a", title: " " }, { id: "ok", title: "Otra" }]) assert.throws(() => sentBy(good, bad), { status: 502 }, JSON.stringify(bad));
   for (const value of [null, {}, { schema_version: "oiksys-work.v1" }, { schema_version: "oiksys-work.v2", items: [] }]) assert.throws(() => applicationRows(value, VISITS), { status: 502 });
-  assert.deepEqual(sentBy(), []);
+  assert.deepEqual([...sentBy()], []);
+});
+
+test("an application says that its answer is not whole, and its rows are good all the same", () => {
+  const items = [{ id: "a", title: "Clase" }], read = (more) => applicationRows({ schema_version: "oiksys-work.v1", items, ...more }, VISITS), partial = (more) => read(more).partial;
+  assert.deepEqual([partial({ incomplete: true }), partial({ incomplete: false }), partial({})], [["app:visits"], [], []]);
+  assert.deepEqual(read({ incomplete: true }).map((one) => one.title), ["Clase"]);
+  for (const incomplete of [null, 1, 0, "true", "", {}, []]) assert.throws(() => read({ incomplete }), { status: 502 }, JSON.stringify(incomplete));
 });

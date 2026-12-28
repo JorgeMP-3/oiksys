@@ -81,10 +81,16 @@ the same release. While one of them is still the previous one, nobody can connec
 
 ### Areas
 
-`plane`, `anuncios`, `crm`, `tableros` and `mcp`, each `none`, `read` or `write`, plus one box for deleting that only
-counts in areas with `write`. **Only what the company has is offered:** `areas` names them, and one that is not there, or
-deleting where nothing can be written, is refused. In a company without applications that is `mcp` alone, there is
-nothing to choose, and the page says that the agent can only read. On each call the connector checks the ceiling, the `mcp` permission and the permission of
+`plane`, `anuncios`, `crm`, `tableros`, `context` and `mcp`, each `none`, `read` or `write`, plus one box for deleting that only
+counts in areas with `write`. `context` is [what is known of a client](oiksys-context-v1.md#what-the-agent-gets), and it is never
+`write`: an agent only reads it. **Only what the company has is offered:** `areas` names them, and one that is not there, or
+deleting where nothing can be written, is refused. In a company without applications those are `context` and `mcp`, there is
+nothing to choose, and the page says that the agent can only read.
+
+**A connection keeps what was accepted.** One from before an area existed does not have it, and what needs it answers so, with
+where to connect the agent again.
+
+On each call the connector checks the ceiling, the `mcp` permission and the permission of
 the app and the client in `oiksys.permisos.v1`; the API that answers checks its own again. If identity, the link or the
 panel is missing, it is denied. A cut in the panel applies at once, without reconnecting.
 
@@ -111,7 +117,7 @@ workspace and deadline. The connector never says who the person is: it only name
 **Receipts.** `RS256`, `typ=oiksys.mcp-consent-receipt.v1+jwt`, `iss=CONNECTOR`, `aud=oiksys-bff-mcp-consent`, 300 s at
 most. Both carry `receipt_id`, `request`, `connection_id`, `decision`, `accepted_at`, `iat` and `exp`. The accepted one
 adds `consent_version` and `consent_hash`; the completed one, `completed_at`. The hash is the SHA-256 of
-`{"areas":{…five areas…},"consent_version":"…"}`, with sorted keys, no spaces and no final newline, where each area is
+`{"areas":{…six areas…},"consent_version":"…"}`, with sorted keys, no spaces and no final newline, where each area is
 `{"allow_delete":bool,"level":"none|read|write"}`.
 
 **Nothing is lost and nothing comes back to life:**
