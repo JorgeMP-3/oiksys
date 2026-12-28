@@ -10,12 +10,16 @@ import { OWNER } from "../test-support/tools.mjs";
 import { browsers, openOn } from "../test-support/work-browser.mjs";
 
 const LIST = "/next/clientes/", ENGINES = browsers().filter(({ name }) => ["webkit, phone", "chromium, computer"].includes(name));
+// When to give up, and not how long it should take: the whole suite runs several of these at once.
+const LIMIT = 240_000;
 const NAMES = { [OWNER]: "Olga Ejemplo" };
 const dataDir = join(await tempDir({ after }, "context-page-"), "data");
-let demo;
-const start = () => startExample({ port: 0, signIn: true, person: OWNER, names: NAMES, dataDir });
-before(async () => { demo = await start(); });
-after(() => demo?.close());
+// One start after another. A test that is cut can leave one on its way: the end waits for it and closes it, and no other begins.
+let demo = null, turn = Promise.resolve(), over = false;
+const stop = async () => { const last = demo; demo = null; await last?.close(); };
+const start = () => (turn = turn.then(async () => { await stop(); if (!over) demo = await startExample({ port: 0, signIn: true, person: OWNER, names: NAMES, dataDir }); }));
+before(start);
+after(async () => { over = true; await turn.catch(() => {}); await stop(); });
 
 const block = (page) => page.locator('[data-block="context"]'), form = (page) => page.locator(".ok-ask"), words = (page) => form(page).locator("textarea"), texts = (page) => block(page).locator(".ok-known");
 const button = (at, name, exact = true) => at.getByRole("button", { name, exact });
@@ -38,7 +42,7 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
   const [BAKERY, OPTICIAN] = wide ? ["Panadería Calamiga", "Gimnasio Ritmara"] : ["Hotel Cala Surna", "Óptica Nortelia"];
   before(async () => { browser = await launch(); });
   after(() => browser?.close());
-  const open = (title, role, use) => test(title, { timeout: 90_000 }, (t) => openOn(t, { browser, context, origin: demo.address, path: `${LIST}?rol=${role}`, ready: ".ok-client" }, use));
+  const open = (title, role, use) => test(title, { timeout: LIMIT }, (t) => openOn(t, { browser, context, origin: demo.address, path: `${LIST}?rol=${role}`, ready: ".ok-client" }, use));
 
   open("who administers writes how a client pays, finds it again and confirms it", "admin", async ({ page }) => {
     await client(page, BAKERY);
@@ -171,7 +175,7 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
 });
 
 const engine = ENGINES.find((one) => one.launch);
-test("a client that is only a name has it too, and all of it is there after another start", { skip: engine ? false : "the engine is not installed", timeout: 90_000 }, async (t) => {
+test("a client that is only a name has it too, and all of it is there after another start", { skip: engine ? false : "the engine is not installed", timeout: LIMIT }, async (t) => {
   const browser = await engine.launch(), look = (role, use) => openOn(t, { browser, context: engine.context, origin: demo.address, path: `${LIST}?rol=${role}`, ready: ".ok-client" }, use);
   t.after(() => browser.close());
   await look("admin", async ({ page, api }) => {
@@ -181,8 +185,7 @@ test("a client that is only a name has it too, and all of it is there after anot
     await write(page, "Escribir cómo paga", "No paga: es la nuestra.");
     await save(page);
   });
-  await demo.close();
-  demo = await start();
+  await start();
   await look("admin", async ({ page }) => {
     await client(page, "La oficina");
     assert.match(await texts(page).innerText(), /No paga: es la nuestra\./);
