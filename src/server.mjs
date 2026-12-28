@@ -178,7 +178,6 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   });
   const db = instrumentDb(injected ?? connect(config.database));
   const membership = new Membership(db, SERVICES.plane ? config.membershipMode ?? '0' : '1', undefined, config.ownerIds);
-  const membershipReady = membership.prepare().then(() => true, () => false);
   const store = new SessionStore({ db, key: config.key, now });
   const personalTokens = createPersonalTokens(db, now);
   const settings = new SettingsStore(db, config.matrix, now, noun);
@@ -190,6 +189,8 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   // Permissions by person (oiksys.permisos.v1). The API for services only exists with credentials and with the
   // peer «proxy» of the identity of the modules: it arrives through the internal listener.
   const permissions = new PermissionsStore(db, config.matrix, roles, now, noun);
+  // Nobody is answered before both are ready: who is of the team, and the lists that limit each application.
+  const membershipReady = membership.prepare().then(() => permissions.prepareList()).then(() => true, () => false);
   const permissionsService = createPermissionsService({ store: permissions, services: config.permissions?.services ?? null,
     isProxy: config.identity?.isInternalRequest ?? null });
   // What the company knows of a client (oiksys.context.v1): the page and the agent of a person ask the same store.
@@ -1721,7 +1722,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
           if (!["GET", "PUT"].includes(req.method)) throw new OAuthError(405, "method_not_allowed");
           if (url.search) throw new OAuthError(400, "invalid_request");
           if (req.method === "GET") { const result = await permissions.read(identity, publishedTools); return json(res, result.status, result.body); }
-          const body = await requestBody(req, 65536);
+          const body = await requestBody(req, 262144);
           const result = await permissions.update(identity, body, tx => currentActor(tx, roles, identity, session.id, now(),
             () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now }))), publishedTools);
           return json(res, result.status, result.body);

@@ -16,7 +16,10 @@ export const actionsFor = id => APP_ACTIONS[id] ?? ACTIONS;
 // data, because in each application an agent only has what its person has there. A guest is not of the team.
 export const TEAM_DEFAULT = Object.freeze({ mcp: { leer: "*" } });
 const byDefault = (appId, action) => TEAM_DEFAULT[appId]?.[action] !== undefined;
-export const MAX_CLIENTS = 500;
+// The list «Clientes» is the limit of the others, so whoever has every client but one needs a longer one. One that was
+// written longer than this (prepareList) still counts, but nobody saves another until it is shorter.
+export const MAX_CLIENTS = 500, MAX_LISTED = 1000;
+const most = appId => appId === "clientes" ? MAX_LISTED : MAX_CLIENTS;
 const AGENT_ID = /^ag_[a-z2-7]{20}$/;
 const app = id => APPS.find(a => a.id === id);
 async function publishedTools(registry) {
@@ -31,19 +34,25 @@ async function publishedTools(registry) {
 const validClient = (appId, id) => typeof id === "string" && (CLIENT_ID.test(id) || (appId !== "clientes" && UUID.test(id)));
 
 // Return a normalized scope or undefined if the grant is invalid.
-export function scope(appId, clients) {
+export function scope(appId, clients, max = most(appId)) {
   const target = app(appId);
   if (!target) return undefined;
   if (clients === "*") return "*";
   // [] is «taken away» in any app, also in those that are not by client (MCP): an exception that takes away is stored
   // and denies; null, instead, returns to the template.
   if (Array.isArray(clients) && clients.length === 0) return [];
-  if (!target.por_cliente || !Array.isArray(clients) || clients.length > MAX_CLIENTS
+  if (!target.por_cliente || !Array.isArray(clients) || clients.length > max
     || clients.some(c => !validClient(appId, c))) return undefined;
   const out = [...new Set(clients.map(c => c.toLowerCase()))].sort();
   return out.length === clients.length ? out : undefined;
 }
-function stored(appId, text) { try { return scope(appId, JSON.parse(text)); } catch { return undefined; } }
+function stored(appId, text) { try { return scope(appId, JSON.parse(text), appId === "clientes" ? Infinity : MAX_CLIENTS); } catch { return undefined; } }
+const LIMITED = APPS.filter(a => a.por_cliente && a.id !== "clientes");
+// An application of the installation only counts for the roles it admits.
+const admits = (appId, role) => !INSTALLED.has(appId) || INSTALLED.get(appId).roles.includes(role);
+const projectOwners = async handle => new Map((await handle.query("SELECT project_id::text AS project, client_id FROM oiksys_plane_owners")).map(row => [row.project, row.client_id]));
+// Who signs in the log the lists that the update wrote.
+export const LIST_WRITER = "bff:clients-list";
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 function put(tree, key, appId, action, value) { ((tree[key] ??= {})[appId] ??= {})[action] = value; }
 
@@ -153,6 +162,8 @@ export class PermissionsStore {
         if (seen.has(key)) return invalid;
         seen.add(key); clean.push({ kind: c.kind, subject, herramienta: c.herramienta, permitido: c.permitido }); continue;
       }
+      // Said apart from the other faults: it is what somebody can run into without doing anything wrong.
+      if (Array.isArray(c?.clients) && c.clients.length > most(c.app)) return { status: 400, body: { error: "too_many_clients", max: most(c.app) } };
       if (c?.kind === "agente") {
         if (["editar", "borrar"].includes(c.action)) return { status: 400, body: { error: "agent_action_not_enabled" } };
         if (typeof c.agent_id !== "string" || !AGENT_ID.test(c.agent_id) || !AGENT_APPS.includes(c.app) || c.action !== "leer") return invalid;
@@ -410,14 +421,76 @@ export class PermissionsStore {
     const template = role ? (await this.templates(handle, role))[role] ?? {} : TEAM_DEFAULT, own = (await this.exceptions(handle, id))[id] ?? {};
     const permissions = {}, sources = {};
     for (const { id: appId } of APPS) for (const action of actionsFor(appId)) {
-      if (INSTALLED.has(appId) && !INSTALLED.get(appId).roles.includes(role)) continue;
+      if (!admits(appId, role)) continue;
       const fromPerson = own[appId]?.[action], value = fromPerson !== undefined ? fromPerson : template[appId]?.[action];
       if (value === undefined) continue;
       ((sources[appId] ??= {})[action] = fromPerson !== undefined ? "persona" : "rol");
       // [] is «taken away»: it decides, but nothing is granted.
       if (value === "*" || value.length) ((permissions[appId] ??= {})[action] = value);
     }
+    await this.withinList(permissions, handle);
     return { member_type: "team", role: role ?? null, permisos: permissions, sources };
+  }
+  // The list «Clientes» is the limit of every application by client: each may give less than the list, never more. So one
+  // change takes a client away everywhere, also from the applications that are given later. The project of a client counts
+  // as that client. One that belongs to nobody is in no list: it goes on where it was given by itself, and not with "*".
+  async withinList(permissions, handle) {
+    const list = permissions.clientes?.leer ?? [];
+    if (list === "*") return;
+    const listed = new Set(list);
+    let owners = null;
+    for (const { id } of LIMITED) for (const [action, value] of Object.entries(permissions[id] ?? {})) {
+      if (value !== "*" && !owners && value.some(client => !CLIENT_ID.test(client))) owners = await projectOwners(handle);
+      const kept = value === "*" ? list : value.filter(client => { const known = CLIENT_ID.test(client) ? client : owners.get(client); return !known || listed.has(known); });
+      if (kept.length) { permissions[id][action] = kept; continue; }
+      delete permissions[id][action];
+      if (!Object.keys(permissions[id]).length) delete permissions[id];
+    }
+  }
+  // Once in the life of a company, when the portal starts with this rule for the first time (migration 40), before it answers
+  // anybody. It writes in each list the clients that the role, or the person, already reached in some application, so that
+  // everybody goes on reaching the same. In one transaction, with its audit, under the lock of every change of permissions.
+  async prepareList() {
+    const waiting = async handle => {
+      const [mark] = await handle.query("SELECT done_at FROM oiksys_clients_list");
+      if (!mark) throw new Error("clients_list_missing");
+      return mark.done_at === null;
+    };
+    if (!await waiting(this.db)) return false;
+    return this.db.tx(async tx => {
+      await this.lock(tx);
+      if (!await waiting(tx)) return false;
+      const owners = await projectOwners(tx), templates = await this.templates(tx), { tree: exceptions, invalid } = await this.exceptionRows(tx);
+      // Until today a list of more than MAX_CLIENTS was not read, and denied. It does not open names now.
+      const read = value => Array.isArray(value) && value.length > MAX_CLIENTS ? [] : value ?? [];
+      const reached = (role, given) => {
+        const out = new Set();
+        // `context` always asked for the list too: what is outside it was not reached.
+        for (const { id } of [{ id: "clientes" }, ...LIMITED]) if (id !== "context" && admits(id, role)) for (const action of actionsFor(id)) {
+          const value = id === "clientes" ? read(given(id, action)) : given(id, action) ?? [];
+          if (value === "*") return "*";
+          for (const client of value) { const known = CLIENT_ID.test(client) ? client : owners.get(client); if (known) out.add(known); }
+        }
+        return [...out].sort();
+      };
+      const clean = [], lists = {}, add = (kind, subject, clients) => clean.push({ kind, subject, app: "clientes", action: "leer", clients });
+      for (const { id: role } of this.editable) {
+        const now = templates[role].clientes?.leer ?? [];
+        lists[role] = reached(role, (app, action) => templates[role][app]?.[action]);
+        if (!same(lists[role], now)) add("rol", role, lists[role]);
+      }
+      // Whoever has something of their own is counted by itself, whatever their account is today: with only the list of the
+      // role, the names of what was taken from them would open.
+      for (const [id, own] of Object.entries(exceptions)) {
+        if (!Object.keys(own).some(app => app === "clientes" || LIMITED.some(one => one.id === app))) continue;
+        const { role } = await this.roles.effective({ id, is_guest: false }, tx), template = role ? templates[role] ?? {} : TEAM_DEFAULT;
+        const list = reached(role, (app, action) => own[app]?.[action] ?? template[app]?.[action]);
+        if (!same(list, own.clientes?.leer ?? lists[role] ?? [])) add("persona", id, list);
+      }
+      await this.write(tx, LIST_WRITER, clean, templates, exceptions, invalid);
+      await tx.run("UPDATE oiksys_clients_list SET done_at=$1", [this.now()]);
+      return true;
+    });
   }
   async snapshot(callback) {
     return this.db.tx(async tx => { await tx.query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"); return callback(tx); });
