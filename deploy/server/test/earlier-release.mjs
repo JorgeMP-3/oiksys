@@ -34,7 +34,7 @@ const PEOPLE = {
 };
 const LATER = { email: "nube@workshop.test", name: "Nube Taller", role: "member" };
 
-let step = "start";
+let step = "start", made = day(0); // The day of the company: the trial can be another one.
 const said = [], tell = (line) => { said.push(line); console.log("RESULT " + line); };
 const at = (label) => { step = label; console.log(new Date().toISOString().slice(11, 19), label); };
 
@@ -52,6 +52,7 @@ async function newPage() {
   });
   const page = await context.newPage();
   opened.push(page);
+  page.on("requestfailed", (request) => { if (/NETWORK_CHANGED/.test(request.failure()?.errorText)) dropped.get(page)?.push(new URL(request.url()).pathname); });
   page.setDefaultTimeout(60_000); // A busy machine has taken 20 seconds to answer a password.
   return page;
 }
@@ -61,7 +62,22 @@ async function again(read) {
     try { return await read(); } catch (error) { if (!/net::ERR_|Failed to fetch|interrupted by another/.test(error.message) || attempt > 8) throw error; await wait(1000); }
   }
 }
-const go = async (page, path, ready = "main") => { const answer = await again(() => page.goto(origin + path)); await page.locator(ready).first().waitFor(); return answer; };
+/**
+ * This browser is on the server. When Docker changes the networks, Chromium drops what it was loading (ERR_NETWORK_CHANGED), and a
+ * page that loses its script stays empty and says nothing. People are on another machine: load it again, and count it.
+ */
+const dropped = new WeakMap();
+let reloaded = 0;
+async function go(page, path, ready = "main") {
+  for (let attempt = 0; ; attempt++) {
+    dropped.set(page, []);
+    const answer = await again(() => page.goto(origin + path, { waitUntil: "load" }));
+    if (!dropped.get(page).length || attempt > 5) { await page.locator(ready).first().waitFor(); return answer; }
+    reloaded++;
+    console.log("Loaded again, the network of the server changed:", path, dropped.get(page).join(" "));
+    await wait(1000);
+  }
+}
 const evaluate = (page, path, method, body) => page.evaluate(async ({ path, method, body }) => {
   const headers = method === "GET" ? {} : { "content-type": "application/json", "x-csrf-token": (await (await fetch("/auth/session")).json()).csrf_token };
   const answer = await fetch(path, { method, headers, ...(body && { body: JSON.stringify(body) }) });
@@ -148,7 +164,7 @@ const rows = (list, ...keys) => list.map((one) => Object.fromEntries(keys.map((k
 async function finds(who, page) {
   const { user } = (await get(page, "/auth/session")).data ?? {}, found = { session: { owner: user?.is_owner, role: user?.role, guest: user?.is_guest, name: user?.display_name } };
   found.profile = (await get(page, "/api/profile")).data?.profile ?? null;
-  const visits = await get(page, `/api/citas/v1/lista?desde=${day(-3)}&dias=31`);
+  const visits = await get(page, `/api/citas/v1/lista?desde=${made}&dias=31`);
   found.appointments = visits.status === 200 ? rows(visits.data.items, "id", "client", "date", "time", "reason", "arrived") : visits.status;
   if (who === "luz") return found;
   // On screen, not in an answer: it is what this person reads.
@@ -248,7 +264,7 @@ async function company() {
   assert.deepEqual([found.owner.clients.length, found.sol.clients.length, found.mar.clients.length], [4, 2, 1], "Clients on screen");
   assert.deepEqual([found.owner.appointments.length, found.sol.appointments.length, found.mar.appointments, found.luz.appointments], [4, 3, 403, 403]);
   await park(pages);
-  writeFileSync(KEPT + "/company.json", JSON.stringify({ people, clients, found, logos: await logos(), revision: revision() }), { mode: 0o600 });
+  writeFileSync(KEPT + "/company.json", JSON.stringify({ people, clients, found, logos: await logos(), revision: revision(), made }), { mode: 0o600 });
   await operator("stop", INSTALLED, "stop");
   tell(`the company is ready in ${revision().slice(0, 8)}: 4 people, 1 invitation not opened, 5 clients (1 archived), 4 appointments, its logo`);
 }
@@ -306,6 +322,7 @@ function broken() {
 
 async function trial() {
   const kept = JSON.parse(readFileSync(KEPT + "/company.json", "utf8")), { people, clients } = kept, earlier = kept.revision, next = run("git", "-C", REPO, "rev-parse", "HEAD");
+  made = kept.made;
   assert.notEqual(earlier, next);
   assert.equal(revision(), earlier, "Go back to the photo of the company first");
   await must("start", INSTALLED, "start");
@@ -323,8 +340,11 @@ async function trial() {
     await park(pages);
     tell(`${label}: the four find what they had, without signing in again`);
   }
-  // The appointments are of the days around the one of the company: `finds` reads from three days ago.
   await same("the earlier release", earlier);
+  at("an appointment for the day of the trial");
+  await go(owner, "/next/");
+  await send(owner, "/api/citas/v1/lista", { id: randomUUID(), client: clients.Nogal, date: day(0), time: "23:55", reason: "La de hoy" }, 201);
+  expected = await everybody(pages);
   // The link lasts a day, and the photo may be older.
   at("send again the invitation that nobody has opened");
   await go(owner, "/next/");
@@ -345,12 +365,12 @@ async function trial() {
   console.log("Citas", manifest(`${STATE}/site/modules/${APP}`).version);
   at("what the new release adds: today's appointment in Inicio and in the client");
   await go(owner, "/next/");
-  await owner.locator("main").getByText(/Primera clase/).first().waitFor();
+  await owner.locator("main").getByText(/La de hoy/).first().waitFor();
   at("work in the new release");
   await send(owner, "/api/citas/v1/lista", { id: randomUUID(), client: clients.Nogal, date: day(3), time: "12:15", reason: "Apuntada en la nueva" }, 201);
   await send(owner, "/api/admin/client-registry", { name: "Librería Tilo" }, 201);
   expected = await everybody(pages);
-  assert.deepEqual([expected.owner.appointments.length, expected.owner.clients.length], [kept.found.owner.appointments.length + 1, kept.found.owner.clients.length + 1]);
+  assert.deepEqual([expected.owner.appointments.length, expected.owner.clients.length], [kept.found.owner.appointments.length + 2, kept.found.owner.clients.length + 1]);
   await look("1-updated", pages);
   await park(pages);
 
@@ -379,7 +399,7 @@ async function trial() {
   at("without Citas");
   for (const page of [owner, pages.sol]) assert.equal((await get(page, "/api/citas/v1/lista")).status, 404);
   await go(owner, "/next/");
-  assert.equal(await owner.getByText(/Primera clase/).count(), 0);
+  assert.equal(await owner.getByText(/La de hoy/).count(), 0);
   assert.ok(readdirSync(STATE + "/retired").some((name) => name.startsWith(APP + "-") && existsSync(`${STATE}/retired/${name}/appointments.db`)));
   await park(pages);
   await must("put Citas in again", NEW, "add-app", CITAS, "--digest", digest(CITAS), "--roles", "admin", "member");
@@ -419,6 +439,7 @@ try {
   assert.ok(order, "Say company or trial");
   await order();
   assert.equal(external.size, 0, "A page asked for something outside");
+  if (reloaded) tell(`${reloaded} pages were loaded again because Docker changed the network under the browser of this server`);
   console.log("\nALL DONE\n" + said.join("\n"));
 } catch (error) {
   // Never the address: it may have the key of an invitation.
