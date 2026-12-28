@@ -1,0 +1,217 @@
+# The tasks of Plane in OikSys: `oiksys.plane-tasks.v1`
+
+> **State: under review, and nothing of it is built.** Written on 28 December 2026. The owner decided what it does: a person sees
+> their tasks, finishes one and hands one over, each with their own account of Plane, so that the change carries their name.
+> [The plan](../plane-plan.md) says why. How the key is kept and erased is in
+> [`oiksys.way-out.v1`](oiksys-way-out-v1.md), and this document only adds what is of Plane.
+
+It is an [application of the installation](oiksys-modulo-v1.md#installation-applications), like [Citas](../../deploy/appointments), for **Plane
+Community 1.5.1 as its authors publish it**. The Core knows nothing of it: a company without Plane does not install it, and `installation.plane`
+is not used. It comes in three steps: **1**, see; **2**, finish; **3**, hand over. This document covers the three, so that the key is not
+opened again for the last two.
+
+**How it is proved:** (T) `tests/plane-tasks.test.mjs`, with an invented Plane; (S) on an installed server; (P) with Plane 1.5.1. What the way out refuses is proved without this application, in its own contract.
+
+## 1. The application
+
+| Field of the manifest | Value |
+|---|---|
+| `nombre`, `ruta`, `titulo` | `plane-tasks`, `/tareas/`, «Tareas» |
+| `acceso` | By client. `leer`, «Ver mis tareas»; `terminar`, «Terminar mis tareas»; `pasar`, «Pasar mis tareas a otra persona» |
+| `interfaz` | A page, and `inicio`. No block on the page of a client |
+| `servidor.timeout_s` | 12. A reading ends in 8, and Inicio waits 15 |
+| `datos_propios` | SQLite: who finished or handed over each task from OikSys, and when. 730 days |
+| `capacidades` | None. Neither an agent nor a tool uses it |
+
+Whoever installs gives the address of Plane with its workspace. [The way out](oiksys-way-out-v1.md#1-what-an-application-declares) has these routes, under `/api/v1/workspaces/{espacio}/projects/{proyecto}/`:
+
+| Route | For | Action it needs | Step |
+|---|---|---|---|
+| `GET work-items/` and `GET work-items/*/` | The tasks | `leer` | 1 |
+| `GET states/` | Which state is «done» | `terminar` | 2 |
+| `GET project-members-lite/` | Who can receive a task | `pasar` | 3 |
+| `PATCH work-items/*/`, only `state` and `assignees` | Finishing and handing over | `terminar` for `state`, `pasar` for `assignees` | 2 and 3 |
+
+The three permissions and all the routes are declared from step 1, because [an update cannot change the manifest](../install.md#update-an-application). Until its step comes,
+an action answers 404 and nothing on the page offers it. **In step 1 it is the way out that sends no change,** also if this application asked for one.
+
+## 2. Who is who
+
+| What | Who says it, and where | Where it is kept |
+|---|---|---|
+| **A person and an account of Plane** | Whoever administers names the account, and the key of the person proves it: [how a key arrives](oiksys-way-out-v1.md#5-how-a-key-arrives). One account for each person, and one person for each account | In the way out |
+| **A client and a project** | Whoever administers, in the [registry of clients](oiksys-client-registry-v1.md), where it already is: one project for each client, and a project is of one client for ever | Only in the registry. The application keeps no copy |
+
+The application cannot read the registry, and should not: it has the names of every client. It asks which projects are of the clients that
+this person may read, with a parameter that [`permisos/v1/clientes`](oiksys-permisos-v1.md#the-three-questions) does not have yet:
+
+```text
+GET /internal/permisos/v1/clientes?persona=<user_id>&app=plane-tasks&accion=leer&con=proyectos
+{…the answer of today…, "proyectos": {"cl_…": "<uuid of its current project>"}}
+```
+
+Only clients that are in `clientes` appear, and one without a project does not. Without `con` the answer is the one of today.
+
+**OikSys and Plane both have to say yes.** OikSys says which clients. Plane, with the key of the person, says in which projects they are. *Proved:* (T) two people and two
+clients, with each of the four combinations; (P) the same, and somebody without permission sees nothing of the project.
+
+### What is answered when one is missing
+
+| Missing | In Inicio | On the page «Tareas» |
+|---|---|---|
+| The permission `leer` | Nothing | [«Sin acceso»](oiksys-shell-v1.md#sin-acceso) |
+| Any client for this person | Nothing | [Why, as in Citas](oiksys-work-v1.md#installed-applications) |
+| The account, not named | Nothing | That whoever administers has to say which one it is, and the way to the page of the key |
+| The account, because it [ended](oiksys-way-out-v1.md#6-how-a-key-ends): a cut, a recovered phone, a restored copy | One row, «Vuelve a conectar con Plane» | The same as the one before |
+| The key | One row, «Conecta tu cuenta de Plane» | The way to the page of the key |
+| The key, because Plane no longer accepts it | One row, «Vuelve a conectar con Plane» | The same, and that it may have expired |
+| A client without a project | Nothing | How many of their clients have none, to everybody, and that whoever administers links them |
+| The person, in the project of Plane | Nothing of that client | «En Plane no estás en el proyecto de…». A project that does not exist gives the same: Plane answers 403 to both |
+| The person, in **every** project of Plane | One row, «Plane no te deja ver ninguno de tus proyectos» | Which clients, and that whoever administers Plane has to add them |
+| A client, for a project of Plane | Nothing | Nothing, to anybody, also with the permission for every client. A project of the company itself needs a client in the registry |
+| Tasks, with everything read | No rows | «No tienes tareas abiertas» |
+
+**Every row of Inicio that is not a task has the day of today,** in the zone of the company, so it is in «Hoy» and not at the end, with what has no day. *With step 2,* whoever administers has another one, «Hay claves por borrar en Plane», while
+[the list of keys that still work there](oiksys-way-out-v1.md#7-what-is-still-valid-outside-and-who-finds-out) has a line.
+
+*Proved:* (T) one case for each row of the table; and each row of Inicio goes through `applicationRows` and `listsOf`, with a task for today and one without a day, and is in the group of today.
+
+## 3. Each operation
+
+**This application keeps no permission.** Each request asks the portal, and a change asks again when everything else has been checked. The run of
+26 December saw why: a permission in memory let a change through after it was withdrawn. The way out asks by itself, and keeps the yes of a reading, never the one of a change, [for 15 seconds at most](oiksys-way-out-v1.md#who-asks-and-for-what).
+
+### What every request does first
+
+1. It checks the [pass](oiksys-identity-v1.md#the-pass) and refuses one with `canal`: 403.
+2. At the same time, it asks the portal `/me`, for the session and the team, and `clientes` with `con=proyectos`, for the clients and their projects; and the way out `_account`, for the account and its key.
+3. A client or a project that is not in that answer does not exist: 404.
+
+If any of the three cannot be read: 503, and nothing is asked of Plane. *Proved:* (T) each one down, and a permission withdrawn between two readings.
+
+### Seeing (step 1)
+
+`GET /api/tareas/v1/inicio` gives the rows of [Inicio](oiksys-work-v1.md#installed-applications), and `GET /api/tareas/v1/lista` the same with the state, the priority and what could not be read.
+
+- For each project it reads `work-items/` with `per_page=1000`, `expand=state`, `order_by=-created_at` and only the fields it uses, page by page. The description is not asked for.
+- **It keeps the ones that have this account among their `assignees` and are not in a state of the groups `completed` or `cancelled`.** Plane ignores a filter by person in that list, so the application does it.
+- The different identifiers that came have to be as many as `total_count`. If they are not, because something moved between two pages, it reads that project again, once. If they still are not, that project is incomplete. *One gap stays:* in a project of more than one page, if a task that had been read leaves and another comes in during those seconds, the count is the same, and one can be missing until the next reading.
+- Six requests at a time, forty at most and 8 seconds for everything. Plane allows 60 a minute to each key.
+- Inicio gets 200 tasks at most, the first ones by day. With more, the row that says that tasks are missing says how many there are, and the page has them all.
+- What was read stays 30 seconds in memory, for that person, and is only used with a permission and a key that have just been asked about. A change made from OikSys
+  forgets that project for everybody, so a task handed over leaves one list and enters the other at once. What is changed in Plane can take those 30 seconds.
+
+```json
+{ "schema_version": "oiksys-work.v1",
+  "items": [{ "id": "<project>.<task>", "title": "Revisar el presupuesto", "due": "2026-12-30",
+              "client": { "id": "cl_…" }, "context": "En curso", "revision": "2026-12-28T17:00:00Z" }] }
+```
+
+| What Plane does | What is said |
+|---|---|
+| It answers everything | The rows |
+| Nothing could be read | 503. Inicio says that the application could not be read, never that there is nothing |
+| Part could be read: a project failed, 429, the time or the forty requests ended | What was read, and **a row in «Hoy», «Faltan tareas: no se ha podido leer todo de Plane»**. The page says of which clients. Inicio has no other way yet to say that an application is incomplete |
+| 401 or 403 to some projects | If the key still works, the person is not in them. Otherwise, there is no key |
+| 403 to every project | **A row, never an empty list.** The way out checks a key once a minute at most, so a key that has just died also looks like this for up to a minute |
+
+`GET /api/tareas/v1/tarea?item=<project>.<task>` opens one. It reads it from Plane at that moment, never from memory, and it has to be of this person. Its page has the title, the client,
+the day, the state, the priority and «Abrir en Plane». Any other task is 404, also if it exists. Two weeks before the key is a year old, a row says that it has to be renewed.
+
+*Proved:* (T) each row of the table; a project of 2,500 tasks with one of the person on each page; tasks shared, finished, cancelled and of others; between two pages, a task created, and one archived while another comes back; a key that dies between its check and the reading. (P) a
+large invented project, measured once: how long it takes, and whether 1,000 for each page is right.
+
+### Finishing (step 2)
+
+`POST /api/tareas/v1/terminar`, `{"item", "revision"}`. After the three things above:
+
+| Order | What it checks | Otherwise |
+|---|---|---|
+| 1 | Plane, now: the task is of this project, open, and has this account among its `assignees` | 404, or 409 `changed` if it is already finished |
+| 2 | Its `updated_at` is the `revision` that the person saw | 409 `changed`, with the row as it is now |
+| 3 | The project has **one** state in the group `completed` | 409 `state_unclear`: it is finished in Plane |
+| 4 | The portal, last of all: `clientes` with `terminar` and `con=proyectos` has this project | 403 `forbidden`. The way out asks the same again |
+| 5 | Less than 5 seconds have passed. Then `PATCH {"state"}`, once, waiting 4 seconds | 503 `unavailable`: it was not sent |
+| 6 | It reads the task again, waiting 2 seconds: it is in that state | 502 `result_unknown` |
+
+### Handing over (step 3)
+
+`GET /api/tareas/v1/personas?item=` gives who can receive it, and `POST /api/tareas/v1/pasar`, `{"item", "revision", "to"}`, hands it over. It is the same, with these differences:
+
+- In 1, the task has to be **only** of this person. Plane replaces the whole list of people, so one of several would take it from the others: 409 `shared`.
+- In 3, `to` is another person of OikSys, who has connected their account and is, in Plane, an active member of the project with role 15 or 20, and not a bot. Plane also lists those who are no longer active, with `is_active`. Otherwise 409 `cannot_receive`.
+- In 4, two questions: `pasar` for whoever hands it over, and **`leer`, with this client, for whoever receives it.** Without the second, it would leave one list and appear in none.
+- In 5, `PATCH {"assignees": ["<account>"]}`. In 6, that is the only one there.
+- The names are the ones of Plane. Its answer has e-mails, and they are never sent to the page.
+
+### What is said of a change, and what is recorded
+
+- **`result_unknown` is not a no.** The page says that nobody knows whether it was saved, and reads again. Neither the application nor the way out sends it twice. *With step 3:* a hand-over whose answer was lost is no longer theirs when the page reads it again, and that 404 has to say «ya no es tuya», from the line that was recorded.
+- One line before sending and another with the result: the moment, the person, the action, the client, the project, the task, who receives it, and `sent`, `done`, `refused` or `unknown`. Never the title.
+  One that stays in `sent` is an unknown one. If it cannot be written, the change is not sent. A reading is not recorded.
+- The author is the owner of the key, in the task and in its history. Plane writes the history a little later, in another process.
+
+*Proved, for 2 and 3:* (T) each row; the permission withdrawn after the task was read; Plane that saves and does not answer; Plane that saves something else; two changes at the same time. (P) the name of each person in the history of Plane.
+
+**One gap stays.** Plane has no way of saying «only if nobody has changed it». Between the last reading and the change there are some milliseconds in which somebody else could change that task, and the last one wins.
+
+## 4. Taking a client away
+
+Nothing has to be done here when [it is built](https://github.com/JorgeMP-3/oiksys/blob/JorgeMP-3/clients-limit/docs/clients-limit.md): the portal will leave that client out of `clientes`, and this application asks on every request. An
+archived client leaves in the same way. **It has to be in before a real client enters.** *Proved:* (T) the client disappears from the answer of the portal, and its tasks from the next request, also with the memory of 30 seconds full.
+
+## 5. What a key of Plane can do
+
+**Everything its owner can,** in every workspace of that Plane: there are no keys with fewer permissions. By its public addresses it can also create, change and delete
+projects, tasks, comments, files, labels and states, and, if they administer, invite people and take them out. What keeps ours from doing more:
+
+| Limit | Where it is | How it is proved |
+|---|---|---|
+| The five routes of section 1, and one workspace | Way out | (T) every other public route of 1.5.1, taken from its source, gets 403 `not_declared` |
+| Only the projects of the clients of that person, each with the action it needs. In step 1, no change | Way out | (T) [its own cases](oiksys-way-out-v1.md#who-asks-and-for-what) |
+| In a change, only `state` and `assignees` | Way out | (T) a title, a description, a date |
+| One of the two at a time, and never both | Application | (T) |
+| Only while that person is asking | Way out | (T) |
+
+**OikSys cannot delete a key in Plane.** That needs the session of its owner, and somebody who administers Plane cannot delete the one of another. So:
+
+- **Whoever disconnects** deletes it in Plane, in the settings of their profile, «Tokens de acceso personal»: the one they called «OikSys».
+- **For somebody who has left,** whoever administers takes them out of the workspace in Plane. That closes all its projects to their key, which stays valid for their own account and any other workspace of theirs. **If they are invited again, the old key works again.**
+
+The sentences of the page of the key say four things: call it «OikSys», choose one year, copy it, and **delete the file that Plane downloads by itself, which has the key in it.**
+
+## 6. What was looked at, and what is supposed
+
+Read on 28 December 2026 in the published source of Plane, tag `v1.5.1`, commit `cefbcbce`. Paths are from `apps/api/plane/` unless they begin with `apps/web/`.
+
+| Read in the source | Where |
+|---|---|
+| A key has an owner and, optionally, a day on which it ends. No permissions of its own, and it is kept there as it is, not as a hash | `db/models/api.py:19` |
+| It works while it is active, has not expired and its owner is active. It goes in `X-Api-Key` | `api/middleware/api_authentication.py:29` |
+| Making, listing and deleting keys needs the session of their owner, not a key. A key cannot know when it ends | `app/views/api.py:20`, `app/views/base.py:74` |
+| **A key that no longer works gets 403, the same as a project where one is not a member** | The same class declares no header, and Django REST framework 3.18.3 then turns the 401 into 403 (`views.py`, `handle_exception`) |
+| 60 requests a minute for each key. `API_KEY_RATE_LIMIT` changes it, and is a setting | `api/rate_limit.py:14`, `settings/common.py:163` |
+| Plane writes down each request made with a key for 14 days: address, body and the first 10,240 characters of the answer. The header of the key is crossed out | `middleware/logger.py:125`, `settings/common.py:514` |
+| The list of tasks leaves out archived ones, drafts and what waits for triage. 1,000 for each page at most. It has no filter by person | `db/models/issue.py:92`, `utils/paginator.py:125`, `api/views/issue.py:390` |
+| `project-members-lite` also gives those who are no longer active, and the e-mails | `api/serializers/member.py` |
+| Reading a task needs to be an active member of the project, and changing it, role 15 or 20. A guest only gets what they created, unless the project says otherwise, so their list here is as short as there | `app/permissions/project.py:135`, `api/views/issue.py:199` |
+| A change has no condition, and `assignees` replaces the whole list. Whoever receives has to be an active member with role 15 or more | `api/views/issue.py:838`, `api/serializers/issue.py:267`, `:131` |
+| Taking somebody out of the workspace closes its projects to them and does not touch their keys | `app/views/workspace/member.py:173` |
+| A task opens at `/<workspace>/projects/<project>/issues/<task>` | `apps/web/app/routes/core.ts:145` |
+| When a key is made, the page downloads a file with it. It offers a week, a month, three months, a year, another day or never | `apps/web/components/api-token/modal/create-token-modal.tsx:52`, `form.tsx:40` |
+
+**Seen running** on 28 December, with stand-ins and not with Plane: a second network gives a container the way out, and the one of the application goes on closed, also after Docker and the server restart. Docker 29.1.3. (S) repeats it on an installed server.
+
+**Seen running,** by whoever made the plan, on 26 and 28 December: the author of a hand-over and of a finish is the owner of the key; the list ignores the filter by person; a permission kept in memory lets a change through.
+
+**Only supposed. Step 1 settles each one:**
+
+| Supposed | If it is not so |
+|---|---|
+| Plane answers 403 to a dead key, as its source says | Nothing: 401 and 403 are treated the same |
+| A page of 1,000 tasks comes well within the 8 seconds. Plane asks its database once more for each task | Smaller pages. If it still does not fit, the list is incomplete and says so, and step 1 is not done |
+| On an iPhone, Plane lets a key be made and copied, and the file it downloads can be found and deleted | The key is made on a computer, once |
+
+## 7. Not in this
+
+The agent of a person doing the same; tasks of several people; other fields; creating tasks; comments and files; several projects for one client; a single sign-in with Plane; other versions of Plane; ClickUp.
