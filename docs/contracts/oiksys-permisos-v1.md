@@ -77,7 +77,8 @@ clients that somebody only reached in an application appear from then on in thei
 answers 503 `membership_unavailable` to everything until it can.
 
 [What is known of a client](oiksys-context-v1.md) already asked for the list, so nobody gains it with a longer one: where the
-list grows, the permissions of `context` are cut, in the same step, to the clients that were in the list before. About a client
+list grows, the permissions of `context` are cut, in the same step, to the clients that were in the list before. Whoever had
+all in `context` is left with those by name: one that is added to the list later is given to them in both. About a client
 that is new in the list, that person gets 403 instead of 404: they see that it exists, and nothing of what is known.
 
 ### A client has two identifiers
@@ -210,6 +211,9 @@ GET /internal/permisos/v1/personas/<user_id>
   it does not understand what it reads of one that it does know, it throws away the whole answer and denies. The connector
   does this for people and for agents.
 
+- **An application that [goes out](oiksys-way-out-v1.md) also gets `agents_generation`,** the UUID that changes when the access of this person ends,
+  or `null` if nobody has that `<user_id>`. The keys it keeps are good for one generation. No other service gets it.
+
 `member_type` is `client` for a guest and `null` for somebody unknown, removed or not classified, both with empty
 `permisos`.
 
@@ -237,6 +241,9 @@ GET /internal/permisos/v1/clientes?persona=<user_id>&app=<app>&accion=<action>
   somebody's scope: a permission, a role or the state of a person. The same pair is the same list. It is not the
   `version` of the panel.
 - Somebody unknown, removed or a guest gets 200 with none.
+- **With `con=proyectos`** there is also `proyectos`, `{"cl_…": "<uuid>"}`: the project of Plane that each client of `clientes` has
+  now. One without a project is not there. Neither are the projects that it had before. **Only an installed application that
+  [goes out](oiksys-way-out-v1.md) may ask for it, and for itself:** any other gets 403 `app_forbidden`. Any other value of `con` is 400.
 
 The three answers, and that of an agent, carry a strong `ETag`, `"<hash of the body>"`, and are 304 with the same
 `If-None-Match`. Whatever is between the portal and the service leaves it as it is: with a weak one (`W/"…"`) the connector

@@ -1,5 +1,5 @@
 import T from "../es.mjs";
-import { MODULE_PATHS, CLIENT_MODULES, INSTALLED } from "../modules.mjs";
+import { MODULE_PATHS, CLIENT_MODULES, INSTALLED, applicationOf } from "../modules.mjs";
 import { posix } from 'node:path';
 import { createHash } from 'node:crypto';
 import { equalSecret, safeNext } from '../session-store.mjs';
@@ -95,7 +95,8 @@ export function createIdentityHandler({ sessions, signer, authenticate, isIntern
   // `secondFactorHolder(userId)`: true when that person holds what the factor protects. Asked only after a refusal
   // on verify, so the browser learns that the factor is what is missing (`second_factor_required`, same 403) only from the
   // MFA branch and only if the person holds the grant. A lookup error or anything else keeps the generic refusal.
-  const checkApplication = async (id, user) => {
+  const checkApplication = async (audience, user) => {
+    const id = applicationOf(audience);
     if (INSTALLED.has(id) && await applicationAllowed?.(id, user) !== true) fail(403, 'module_forbidden');
   };
   const agentsGate = async (session, userId, hermes = false, visible = false) => {
@@ -129,10 +130,11 @@ export function createIdentityHandler({ sessions, signer, authenticate, isIntern
     if (!signer.allowsMember(module, value.user.member_type)) fail(403, 'module_forbidden');
     await checkApplication(module, value.user.id);
     // Installed applications only get registry IDs, never the person's Plane projects.
-    if (INSTALLED.has(module)) value.clients = [];
+    const application = applicationOf(module), installed = INSTALLED.has(application);
+    if (installed) value.clients = [];
     let shadow;
-    if (INSTALLED.has(module) || clientsPanel !== '0' || tool?.datos_propios.alcance === 'cliente') {
-      const mappedModule = tool?.datos_propios.alcance === 'cliente' ? tool.datos_propios.clientes_de : module;
+    if (installed || clientsPanel !== '0' || tool?.datos_propios.alcance === 'cliente') {
+      const mappedModule = tool?.datos_propios.alcance === 'cliente' ? tool.datos_propios.clientes_de : application;
       const mapped = CLIENT_MODULES.includes(mappedModule);
       const compute = async () => {
         if (!mapped) return { clientes: [] };
@@ -140,7 +142,7 @@ export function createIdentityHandler({ sessions, signer, authenticate, isIntern
         if (value.user.member_type === 'client') result.clientes = [];
         return result;
       };
-      if (clientsPanel === 'sombra' && !tool && !INSTALLED.has(module)) {
+      if (clientsPanel === 'sombra' && !tool && !installed) {
         if (mapped) shadow = compute;
       } else {
         const result = await compute();
@@ -190,14 +192,14 @@ export function createIdentityHandler({ sessions, signer, authenticate, isIntern
         // on. Only if nobody matches and some name did not resolve, 503; a failure never permits.
         let caller = false, unresolved = false;
         for (const module of signer.modules) {
-          try { if (await isInternalRequest(req, module) === true) { caller = true; break; } }
+          try { if (await isInternalRequest(req, applicationOf(module)) === true) { caller = true; break; } }
           catch (error) { if (error.status !== 503) throw error; unresolved = true; }
         }
         if (!caller) fail(unresolved ? 503 : 404, unresolved ? 'identity_unavailable' : 'not_found');
         try { claims = signer.verify(req.headers['x-oiksys-identity'], now()); }
         catch { fail(401, 'invalid_identity'); }
       }
-      if (await isInternalRequest(req, path === VERIFY ? 'proxy' : claims.aud) !== true) fail(404, 'not_found');
+      if (await isInternalRequest(req, path === VERIFY ? 'proxy' : applicationOf(claims.aud)) !== true) fail(404, 'not_found');
       if (target !== null && claims.aud !== 'equipo') fail(404, 'not_found');
       if (req.method !== 'GET') fail(405, 'method_not_allowed');
       // forward_auth preserves the original query; authority comes only from forwarded URI/session.
@@ -211,13 +213,17 @@ export function createIdentityHandler({ sessions, signer, authenticate, isIntern
         if (!own && !signer.modules.includes(module)) fail(403, 'module_forbidden');
         if (!['GET', 'HEAD', 'OPTIONS', 'POST', 'PUT', 'PATCH', 'DELETE'].includes(method)
           || typeof uri !== 'string' || uri.length > 8192 || /[\s\\]/.test(uri) || !uri.startsWith('/') || uri.startsWith('//')) fail(400, 'invalid_request');
-        const target = new URL(uri, IDENTITY_ISSUER);
+        const target = new URL(uri, IDENTITY_ISSUER), application = applicationOf(module);
         const rawPath = uri.split('?')[0];
         const toolName = own && rawPath === target.pathname && !rawPath.includes('//') && !rawPath.includes('%')
           ? /^\/api\/m\/([a-z][a-z0-9-]{1,30}[a-z0-9])\//.exec(rawPath)?.[1] : null;
-        if (target.origin !== IDENTITY_ISSUER || (own ? !toolName || !b2 : !new RegExp(`^/(?:api/)?${Object.hasOwn(MODULE_PATHS, module) ? MODULE_PATHS[module] : module}(?:/|$)`).test(target.pathname))) fail(own ? 404 : 403, own ? 'not_found' : 'module_forbidden');
-        if (INSTALLED.has(module) && (rawPath !== target.pathname || /%|\/\//.test(rawPath)
-          || (!INSTALLED.get(module).page && !rawPath.startsWith('/api/')))) fail(403, 'module_forbidden');
+        if (target.origin !== IDENTITY_ISSUER || (own ? !toolName || !b2 : !new RegExp(`^/(?:api/)?${Object.hasOwn(MODULE_PATHS, application) ? MODULE_PATHS[application] : application}(?:/|$)`).test(target.pathname))) fail(own ? 404 : 403, own ? 'not_found' : 'module_forbidden');
+        if (INSTALLED.has(application)) {
+          // The addresses of the key have their own pass, which is good nowhere else, and the one of the application is not good there.
+          const key = application !== module, place = rawPath.split('/')[rawPath.startsWith('/api/') ? 3 : 2];
+          if (rawPath !== target.pathname || /%|\/\//.test(rawPath) || (key ? !/^(?:\/api)?\/[^/]+\/_key\//.test(rawPath) : place?.toLowerCase() === '_key')
+            || (!key && !INSTALLED.get(application).page && !rawPath.startsWith('/api/'))) fail(403, 'module_forbidden');
+        }
         // The raw path first: the URL parser already resolved dot segments that the proxy cleans differently.
         if (module === 'agente' && (rawPath !== target.pathname || agentsPath(rawPath) === null)) fail(400, 'invalid_request');
         const cookies = (req.headers.cookie ?? '').split(';').filter(part => part.slice(0, part.indexOf('=')).trim() === '__Host-nexo');
@@ -232,10 +238,10 @@ export function createIdentityHandler({ sessions, signer, authenticate, isIntern
           await authenticate(req, res); // Run the BFF's invalid-session cleanup.
           fail(401, 'authentication_required');
         }
-        if (Object.hasOwn(IDENTITY_MODULES, module) && ['GET', 'HEAD'].includes(method)
+        if (Object.hasOwn(IDENTITY_MODULES, application) && ['GET', 'HEAD'].includes(method)
           && !target.pathname.startsWith('/api/')
           && (req.headers['sec-fetch-mode'] === 'navigate' || /(?:^|,)\s*text\/html\s*(?:;|,|$)/i.test(req.headers.accept ?? '')))
-          forbiddenLocation = `/_shell/sin-acceso/${module}/`;
+          forbiddenLocation = `/_shell/sin-acceso/${application}/`;
         if (!['GET', 'HEAD', 'OPTIONS'].includes(method)
           && (req.headers.origin !== IDENTITY_ISSUER || !equalSecret(req.headers['x-csrf-token'], local.csrf)
             || (req.headers['sec-fetch-site'] && req.headers['sec-fetch-site'] !== 'same-origin'))) fail(403, 'csrf_failed');
@@ -314,8 +320,9 @@ export function createIdentityHandler({ sessions, signer, authenticate, isIntern
         }
         const value = JSON.parse(row.body);
         await checkApplication(claims.aud, claims.sub);
-        if (INSTALLED.has(claims.aud) && CLIENT_MODULES.includes(claims.aud)) {
-          const live = new Set((await panelClients(claims.sub, claims.aud, [], false, false)).clientes);
+        const application = applicationOf(claims.aud);
+        if (INSTALLED.has(application) && CLIENT_MODULES.includes(application)) {
+          const live = new Set((await panelClients(claims.sub, application, [], false, false)).clientes);
           value.clientes = value.clientes.filter(client => live.has(client.id));
         }
         if (claims.aud.startsWith('herramienta:')) {

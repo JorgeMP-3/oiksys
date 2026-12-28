@@ -9186,6 +9186,787 @@
           }
         }
       },
+      "/api/bff/v1/clients/{client}/request-areas": {
+        "get": {
+          "operationId": "request.areas",
+          "summary": "The areas that can answer about a client",
+          "parameters": [
+            {
+              "name": "client",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^cl_[0-9a-hjkmnp-tv-z]{26}$"
+              }
+            }
+          ],
+          "security": [
+            {
+              "sesion": []
+            }
+          ],
+          "x-oiksys-sin-capacidad": "Each request is decided by the permission of the person on that client and by their area; it is for the pages of the portal, not a catalogue capability.",
+          "responses": {
+            "200": {
+              "description": "The areas, without counting this person",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "schema_version",
+                      "areas"
+                    ],
+                    "properties": {
+                      "schema_version": {
+                        "const": "oiksys.requests.v1"
+                      },
+                      "areas": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "id",
+                            "name"
+                          ],
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Invalid request"
+            },
+            "401": {
+              "description": "Authentication required"
+            },
+            "403": {
+              "description": "A guest, or without the permission for it"
+            },
+            "404": {
+              "description": "The request or the client does not exist or is not for this person, without saying which"
+            },
+            "405": {
+              "description": "Method not allowed"
+            },
+            "503": {
+              "description": "It cannot be read or kept: never an empty answer"
+            }
+          }
+        }
+      },
+      "/api/bff/v1/requests": {
+        "get": {
+          "operationId": "request.list",
+          "summary": "What a person asked and what their area has to answer",
+          "parameters": [
+            {
+              "name": "mine_after",
+              "in": "query",
+              "required": false,
+              "description": "Where that list goes on, as the answer before gave it",
+              "schema": {
+                "type": "string"
+              }
+            },
+            {
+              "name": "to_answer_after",
+              "in": "query",
+              "required": false,
+              "description": "Where that list goes on, as the answer before gave it",
+              "schema": {
+                "type": "string"
+              }
+            }
+          ],
+          "security": [
+            {
+              "sesion": []
+            }
+          ],
+          "x-oiksys-sin-capacidad": "Each request is decided by the permission of the person on that client and by their area; it is for the pages of the portal, not a catalogue capability.",
+          "responses": {
+            "200": {
+              "description": "Both lists, how many come after, and how to go on",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "schema_version",
+                      "mine",
+                      "more_mine",
+                      "next_mine",
+                      "to_answer",
+                      "more_to_answer",
+                      "next_to_answer"
+                    ],
+                    "properties": {
+                      "schema_version": {
+                        "const": "oiksys.requests.v1"
+                      },
+                      "mine": {
+                        "type": "array",
+                        "maxItems": 100,
+                        "items": {
+                          "$ref": "#/components/schemas/RequestListed"
+                        }
+                      },
+                      "more_mine": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "next_mine": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "to_answer": {
+                        "type": "array",
+                        "maxItems": 100,
+                        "items": {
+                          "$ref": "#/components/schemas/RequestListed"
+                        }
+                      },
+                      "more_to_answer": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "next_to_answer": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Invalid request"
+            },
+            "401": {
+              "description": "Authentication required"
+            },
+            "403": {
+              "description": "A guest, or without the permission for it"
+            },
+            "404": {
+              "description": "The request or the client does not exist or is not for this person, without saying which"
+            },
+            "405": {
+              "description": "Method not allowed"
+            },
+            "503": {
+              "description": "It cannot be read or kept: never an empty answer"
+            }
+          }
+        }
+      },
+      "/api/bff/v1/requests/{id}": {
+        "get": {
+          "operationId": "request.read",
+          "summary": "One request",
+          "parameters": [
+            {
+              "name": "id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          ],
+          "security": [
+            {
+              "sesion": []
+            }
+          ],
+          "x-oiksys-sin-capacidad": "Each request is decided by the permission of the person on that client and by their area; it is for the pages of the portal, not a catalogue capability.",
+          "responses": {
+            "200": {
+              "description": "The request as it is now",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "schema_version",
+                      "request"
+                    ],
+                    "properties": {
+                      "schema_version": {
+                        "const": "oiksys.requests.v1"
+                      },
+                      "request": {
+                        "$ref": "#/components/schemas/Request"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Invalid request"
+            },
+            "401": {
+              "description": "Authentication required"
+            },
+            "403": {
+              "description": "A guest, or without the permission for it"
+            },
+            "404": {
+              "description": "The request or the client does not exist or is not for this person, without saying which"
+            },
+            "405": {
+              "description": "Method not allowed"
+            },
+            "503": {
+              "description": "It cannot be read or kept: never an empty answer"
+            }
+          }
+        },
+        "put": {
+          "operationId": "request.ask",
+          "summary": "Ask an area something about a client",
+          "parameters": [
+            {
+              "name": "id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "client_id",
+                    "area",
+                    "question",
+                    "about"
+                  ],
+                  "properties": {
+                    "client_id": {
+                      "type": "string",
+                      "pattern": "^cl_[0-9a-hjkmnp-tv-z]{26}$"
+                    },
+                    "area": {
+                      "type": "string",
+                      "maxLength": 128
+                    },
+                    "question": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 1000
+                    },
+                    "about": {
+                      "oneOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "security": [
+            {
+              "sesion": []
+            }
+          ],
+          "x-oiksys-sin-capacidad": "Each request is decided by the permission of the person on that client and by their area; it is for the pages of the portal, not a catalogue capability.",
+          "responses": {
+            "200": {
+              "description": "The request as it is now",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "schema_version",
+                      "request"
+                    ],
+                    "properties": {
+                      "schema_version": {
+                        "const": "oiksys.requests.v1"
+                      },
+                      "request": {
+                        "$ref": "#/components/schemas/Request"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Invalid request"
+            },
+            "401": {
+              "description": "Authentication required"
+            },
+            "403": {
+              "description": "A guest, or without the permission for it"
+            },
+            "404": {
+              "description": "The request or the client does not exist or is not for this person, without saying which"
+            },
+            "405": {
+              "description": "Method not allowed"
+            },
+            "409": {
+              "description": "That area cannot answer, or the identifier is already another question"
+            },
+            "413": {
+              "description": "The body is too large"
+            },
+            "415": {
+              "description": "The body is not JSON"
+            },
+            "503": {
+              "description": "It cannot be read or kept: never an empty answer"
+            }
+          }
+        },
+        "delete": {
+          "operationId": "request.delete",
+          "summary": "Erase the question and its draft: whoever asked, or an owner who reads that client",
+          "parameters": [
+            {
+              "name": "id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          ],
+          "security": [
+            {
+              "sesion": []
+            }
+          ],
+          "x-oiksys-sin-capacidad": "Each request is decided by the permission of the person on that client and by their area; it is for the pages of the portal, not a catalogue capability.",
+          "responses": {
+            "200": {
+              "description": "Erased. The text that answered it stays",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "schema_version",
+                      "deleted"
+                    ],
+                    "properties": {
+                      "schema_version": {
+                        "const": "oiksys.requests.v1"
+                      },
+                      "deleted": {
+                        "const": true
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Invalid request"
+            },
+            "401": {
+              "description": "Authentication required"
+            },
+            "403": {
+              "description": "A guest, or without the permission for it"
+            },
+            "404": {
+              "description": "The request or the client does not exist or is not for this person, without saying which"
+            },
+            "405": {
+              "description": "Method not allowed"
+            },
+            "503": {
+              "description": "It cannot be read or kept: never an empty answer"
+            }
+          }
+        }
+      },
+      "/api/bff/v1/requests/{id}/draft": {
+        "put": {
+          "operationId": "request.draft",
+          "summary": "Write the draft of the answer or replace it",
+          "parameters": [
+            {
+              "name": "id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "draft_id",
+                    "title",
+                    "text"
+                  ],
+                  "properties": {
+                    "draft_id": {
+                      "oneOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "title": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80
+                    },
+                    "text": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 2000
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "security": [
+            {
+              "sesion": []
+            }
+          ],
+          "x-oiksys-sin-capacidad": "Each request is decided by the permission of the person on that client and by their area; it is for the pages of the portal, not a catalogue capability.",
+          "responses": {
+            "200": {
+              "description": "The request as it is now",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "schema_version",
+                      "request"
+                    ],
+                    "properties": {
+                      "schema_version": {
+                        "const": "oiksys.requests.v1"
+                      },
+                      "request": {
+                        "$ref": "#/components/schemas/Request"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Invalid request"
+            },
+            "401": {
+              "description": "Authentication required"
+            },
+            "403": {
+              "description": "A guest, or without the permission for it"
+            },
+            "404": {
+              "description": "The request or the client does not exist or is not for this person, without saying which"
+            },
+            "405": {
+              "description": "Method not allowed"
+            },
+            "409": {
+              "description": "There is another draft, or it is already answered"
+            },
+            "413": {
+              "description": "The body is too large"
+            },
+            "415": {
+              "description": "The body is not JSON"
+            },
+            "503": {
+              "description": "It cannot be read or kept: never an empty answer"
+            }
+          }
+        },
+        "delete": {
+          "operationId": "request.discard",
+          "summary": "Throw the draft away, so that another one can be written",
+          "parameters": [
+            {
+              "name": "id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "draft_id"
+                  ],
+                  "properties": {
+                    "draft_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "security": [
+            {
+              "sesion": []
+            }
+          ],
+          "x-oiksys-sin-capacidad": "Each request is decided by the permission of the person on that client and by their area; it is for the pages of the portal, not a catalogue capability.",
+          "responses": {
+            "200": {
+              "description": "The request as it is now",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "schema_version",
+                      "request"
+                    ],
+                    "properties": {
+                      "schema_version": {
+                        "const": "oiksys.requests.v1"
+                      },
+                      "request": {
+                        "$ref": "#/components/schemas/Request"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Invalid request"
+            },
+            "401": {
+              "description": "Authentication required"
+            },
+            "403": {
+              "description": "A guest, or without the permission for it"
+            },
+            "404": {
+              "description": "The request or the client does not exist or is not for this person, without saying which"
+            },
+            "405": {
+              "description": "Method not allowed"
+            },
+            "409": {
+              "description": "There is another draft, or it is already answered"
+            },
+            "413": {
+              "description": "The body is too large"
+            },
+            "415": {
+              "description": "The body is not JSON"
+            },
+            "503": {
+              "description": "It cannot be read or kept: never an empty answer"
+            }
+          }
+        }
+      },
+      "/api/bff/v1/requests/{id}/approve": {
+        "post": {
+          "operationId": "request.approve",
+          "summary": "Approve the answer, which becomes a text of the client",
+          "parameters": [
+            {
+              "name": "id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "draft_id",
+                    "known",
+                    "choice",
+                    "text_id"
+                  ],
+                  "properties": {
+                    "draft_id": {
+                      "oneOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "known": {
+                      "type": "string",
+                      "maxLength": 64
+                    },
+                    "choice": {
+                      "enum": [
+                        "new",
+                        "replaces",
+                        "still_right"
+                      ]
+                    },
+                    "text_id": {
+                      "oneOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "security": [
+            {
+              "sesion": []
+            }
+          ],
+          "x-oiksys-sin-capacidad": "Each request is decided by the permission of the person on that client and by their area; it is for the pages of the portal, not a catalogue capability.",
+          "responses": {
+            "200": {
+              "description": "The request as it is now",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "schema_version",
+                      "request"
+                    ],
+                    "properties": {
+                      "schema_version": {
+                        "const": "oiksys.requests.v1"
+                      },
+                      "request": {
+                        "$ref": "#/components/schemas/Request"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Invalid request"
+            },
+            "401": {
+              "description": "Authentication required"
+            },
+            "403": {
+              "description": "A guest, or without the permission for it"
+            },
+            "404": {
+              "description": "The request or the client does not exist or is not for this person, without saying which"
+            },
+            "405": {
+              "description": "Method not allowed"
+            },
+            "409": {
+              "description": "The draft or what is known of the client changed, or it is already answered"
+            },
+            "413": {
+              "description": "The body is too large"
+            },
+            "415": {
+              "description": "The body is not JSON"
+            },
+            "503": {
+              "description": "It cannot be read or kept: never an empty answer"
+            }
+          }
+        }
+      },
       "/internal/context/v1/read": {
         "post": {
           "operationId": "context.readForAgent",
@@ -10557,6 +11338,492 @@
                   "type": "null"
                 }
               ]
+            }
+          }
+        },
+        "RequestListed": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "kind",
+            "state",
+            "client",
+            "area",
+            "question",
+            "about",
+            "asked_by",
+            "asked_at",
+            "drafted_by",
+            "drafted_at"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "kind": {
+              "const": "question"
+            },
+            "state": {
+              "enum": [
+                "waiting",
+                "drafted",
+                "answered"
+              ]
+            },
+            "client": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "name"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^cl_[0-9a-hjkmnp-tv-z]{26}$"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            },
+            "area": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "name"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            },
+            "question": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            },
+            "about": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "asked_by": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "display_name"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "display_name": {
+                  "type": "string"
+                }
+              }
+            },
+            "asked_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "drafted_by": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "id",
+                    "display_name"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "display_name": {
+                      "type": "string"
+                    }
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "drafted_at": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        },
+        "Request": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "kind",
+            "state",
+            "client",
+            "area",
+            "question",
+            "about",
+            "asked_by",
+            "asked_at",
+            "drafted_by",
+            "drafted_at",
+            "draft",
+            "answer",
+            "can_be_answered",
+            "may"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "kind": {
+              "const": "question"
+            },
+            "state": {
+              "enum": [
+                "waiting",
+                "drafted",
+                "answered"
+              ]
+            },
+            "client": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "name"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^cl_[0-9a-hjkmnp-tv-z]{26}$"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            },
+            "area": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "name"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            },
+            "question": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            },
+            "about": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "asked_by": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "display_name"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "display_name": {
+                  "type": "string"
+                }
+              }
+            },
+            "asked_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "drafted_by": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "id",
+                    "display_name"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "display_name": {
+                      "type": "string"
+                    }
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "drafted_at": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "draft": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "id",
+                    "title",
+                    "text"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "title": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80
+                    },
+                    "text": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 2000
+                    }
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "answer": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "by",
+                    "at",
+                    "choice",
+                    "version",
+                    "text",
+                    "deleted"
+                  ],
+                  "properties": {
+                    "by": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "id",
+                        "display_name"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "display_name": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "choice": {
+                      "enum": [
+                        "new",
+                        "replaces",
+                        "still_right"
+                      ]
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "text": {
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/ContextText"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "deleted": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "by",
+                            "at"
+                          ],
+                          "properties": {
+                            "by": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": [
+                                "id",
+                                "display_name"
+                              ],
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "display_name": {
+                                  "type": "string"
+                                }
+                              }
+                            },
+                            "at": {
+                              "type": "string",
+                              "format": "date-time"
+                            }
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "can_be_answered": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "may": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "draft",
+                "discard",
+                "approve",
+                "delete"
+              ],
+              "properties": {
+                "draft": {
+                  "type": "boolean"
+                },
+                "discard": {
+                  "type": "boolean"
+                },
+                "approve": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "new",
+                    "replaces",
+                    "still_right"
+                  ],
+                  "properties": {
+                    "new": {
+                      "type": "boolean"
+                    },
+                    "replaces": {
+                      "type": "boolean"
+                    },
+                    "still_right": {
+                      "type": "boolean"
+                    }
+                  }
+                },
+                "delete": {
+                  "type": "boolean"
+                }
+              }
+            },
+            "review": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "known",
+                "readers",
+                "texts"
+              ],
+              "properties": {
+                "known": {
+                  "type": "string",
+                  "maxLength": 64
+                },
+                "readers": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "texts": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ContextText"
+                  }
+                }
+              },
+              "description": "Only for whoever has one of the three choices now"
             }
           }
         },

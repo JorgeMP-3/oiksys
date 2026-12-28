@@ -155,7 +155,11 @@ test("pnpm start:workshop serves the portal and enforces the workshop directory"
       viewport: mobile ? { width: 390, height: 844 } : { width: 1280, height: 850 } });
     const page = await context.newPage(), failures = [];
     page.on("pageerror", error => failures.push(error.message));
-    page.on("response", r => { if (r.status() >= 400) failures.push([r.status(), new URL(r.url()).pathname]); });
+    page.on("response", r => {
+      const { pathname } = new URL(r.url());
+      // Nobody may read what is known of a client until somebody gives it, not even the owner: the page asks, and is told so.
+      if (r.status() >= 400 && !(r.status() === 403 && /^\/api\/bff\/v1\/clients\/cl_[0-9a-z]{26}\/context$/.test(pathname))) failures.push([r.status(), pathname]);
+    });
     page.on("request", r => {
       const url = new URL(r.url());
       if (url.origin !== baseURL || /^\/api\/(sections|equipo|anuncios|reception|agentes)\//.test(url.pathname)) failures.push(url.pathname);

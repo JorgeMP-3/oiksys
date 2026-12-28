@@ -55,7 +55,7 @@ for (const { name, launch, context, wide } of browsers()) {
       await go();
       assert.equal(await status.innerText(), "2 agentes conectados, de 2 personas.");
       const row = section.getByRole("row", { name: /Codex/ }), said = (await row.innerText()).replace(/\s+/g, " ");
-      for (const part of ["Codex Nombre sin comprobar", "Mateo Lino", "Todavía no ha entrado", "Solo leer"]) assert.ok(said.includes(part), said);
+      for (const part of ["Codex Nombre sin comprobar", "Mateo Lino", "Todavía no ha entrado", "Leer lo que sabemos"]) assert.ok(said.includes(part), said);
       assert.match(await section.getByRole("row", { name: /Claude Code/ }).innerText(), /Lucía Roble \(tú\)/);
       assert.match(await section.innerText(), /puede volver a conectarlo\. Para impedirlo, elige en Permisos a la persona y pon «No» en «Leer» de Agentes\./);
       // It is there, where they are sent. With the door closed it is not: tools/start.test.mjs.
@@ -111,12 +111,12 @@ for (const { name, launch, context, wide } of browsers()) {
     });
 
     open("many, with long names and all that an agent can have", async ({ go, section, status }) => {
-      const host = "asistente-con-un-nombre-largo.example", all = { plane: "read", anuncios: "write", crm: "read", tableros: "none", mcp: "write" };
+      const host = "asistente-con-un-nombre-largo.example", all = { plane: "read", anuncios: "write", crm: "read", tableros: "none", context: "read", mcp: "write" };
       for (let i = 0; i < 14; i++) await wire.connect(db, i % 3 ? ANA : OWNER, { program: i % 2 ? "Codex" : "Claude Code" });
       await wire.connect(db, ANA, { program: "Un programa con un nombre tan largo que no cabe en una línea del teléfono de nadie", verified: true, goes_to: host, areas: all, allow_delete: true });
       await go();
       assert.equal(await status.innerText(), "15 agentes conectados, de 2 personas.");
-      assert.match((await section.getByRole("row", { name: /tan largo/ }).innerText()).replace(/\s+/g, " "), new RegExp(`Comprobado\\. Está en ${host}.*Leer Plane y CRM · Leer y cambiar Anuncios · Borrar`));
+      assert.match((await section.getByRole("row", { name: /tan largo/ }).innerText()).replace(/\s+/g, " "), new RegExp(`Comprobado\\. Está en ${host}.*Leer Plane, CRM y lo que sabemos · Leer y cambiar Anuncios · Borrar`));
       assert.equal(await section.getByRole("button", { name: /^Desconectar/ }).count(), 15);
       assert.equal(await section.evaluate((node) => node.scrollWidth <= node.clientWidth + 1), true, wide ? "on a computer" : "on a phone");
     });

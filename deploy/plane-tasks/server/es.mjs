@@ -1,0 +1,37 @@
+// The Spanish text of Tareas: what its page shows and what it puts in Inicio. In the page, a company with a word of its own for
+// its clients reads that one (docs/contracts/oiksys-shell-v1.md). What the server says has no such word.
+const { clientText = (text) => text, agree = (masculine) => masculine } = globalThis.oiksysWords ?? {};
+const day = (value) => new Date(value + "T12:00:00Z").toLocaleDateString("es-ES", { timeZone: "UTC", day: "numeric", month: "long" });
+
+export default {
+  untitled: "Tarea sin nombre",
+  // The rows of Inicio that are not a task.
+  home: {
+    connect: "Conecta tu cuenta de Plane", connectAbout: "Para ver aquí tus tareas",
+    again: "Vuelve a conectar con Plane", againAbout: "Hasta entonces no se ven tus tareas",
+    missing: "Faltan tareas: no se ha podido leer todo de Plane", missingAbout: "Ábrelo para ver de quién", more: (n) => `Tienes ${n} tareas abiertas. Ábrelo para verlas todas`,
+    outside: "Plane no te deja ver ninguno de tus proyectos", outsideAbout: "Ábrelo para ver qué hacer",
+    renew: (until) => `Renueva tu conexión con Plane antes del ${day(until)}`, renewAbout: "Después dejarás de ver tus tareas",
+  },
+  title: "Tareas", loading: "Cargando tus tareas…", all: "Todas mis tareas", retry: "Reintentar",
+  none: "No tienes tareas abiertas.", unread: "No se han podido leer tus tareas de Plane.", old: "No se han podido poner al día tus tareas. Puede haber cambiado algo.",
+  gone: "Esa tarea ya no está, o ya no es tuya.", hidden: clientText(agree("un cliente que no ves en Clientes", "una cliente que no ves en Clientes")), connection: "Tu conexión con Plane",
+  count: (n) => (n === 1 ? "1 tarea abierta" : `${n} tareas abiertas`), late: (on) => `Venció el ${on}`, due: (on) => `Vence el ${on}`, dueToday: "Vence hoy", noDue: "Sin fecha",
+  priority: { urgent: "Urgente", high: "Alta", medium: "Media", low: "Baja", none: "Sin prioridad" }, closed: "Ya no está abierta",
+  fields: { client: clientText("Cliente"), due: "Fecha", state: "Estado", priority: "Prioridad" }, open: "Abrir en Plane", openAbout: "Se abre Plane. Puede pedirte que entres.",
+  // What there is to say of what was read. `who`, the names, already joined.
+  missing: (who) => `Faltan tareas: no se han podido leer las de ${who}.`, outside: (who) => `En Plane no estás en el proyecto de ${who}. Pide a quien administra Plane que te añada.`,
+  unlinked: (n) => clientText(n === 1 ? agree("Uno de tus clientes no tiene proyecto en Plane. Lo enlaza quien administra, en Clientes.", "Una de tus clientes no tiene proyecto en Plane. La enlaza quien administra, en Clientes.") : `${n} de tus clientes no tienen proyecto en Plane. Los enlaza quien administra, en Clientes.`),
+  renew: (until) => `Tu conexión con Plane se acaba el ${day(until)}.`, renewDo: "Renovarla",
+  // Why there is nothing to read yet, and what to do about it.
+  states: {
+    not_named: { title: "Falta saber cuál es tu cuenta de Plane", text: "Pide a quien administra que diga cuál es la tuya. Después podrás conectarla.", go: "Ver la conexión" },
+    named: { title: "Conecta tu cuenta de Plane", text: "Tus tareas salen aquí en cuanto la conectes. Se hace una vez.", go: "Conectar" },
+    refused: { title: "Vuelve a conectar con Plane", text: "Plane ya no acepta tu clave. Puede haber caducado, o la has borrado allí.", go: "Conectar" },
+    ended: { title: "Vuelve a conectar con Plane", text: "Tu conexión se ha cerrado. Pide a quien administra que vuelva a decir cuál es tu cuenta.", go: "Ver la conexión" },
+  },
+  waiting: {
+    company: { title: clientText("Primero hace falta un cliente"), text: clientText(agree("Cada tarea es de un cliente de la empresa, y no hay ninguno en activo. Lo registra quien administra.", "Cada tarea es de un cliente de la empresa, y no hay ninguna en activo. La registra quien administra.")) },
+    person: { title: clientText("No tienes ningún cliente que ver aquí"), text: clientText("Los clientes que tienes en Tareas ya no están en activo, o faltan en tu lista de Clientes. Lo arregla quien administra, en Permisos.") },
+  },
+};

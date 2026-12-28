@@ -6,7 +6,7 @@ import { LINES, agentOf, agentsView, endedNow, mayDo, serverName } from "../publ
 import T from "../public/_frame/v1/es.js";
 import { profilePage } from "../src/render-frame.mjs";
 
-const ID = "00000000-0000-4000-8000-000000000001", READS = { plane: "none", anuncios: "none", crm: "none", tableros: "none", mcp: "read" };
+const ID = "00000000-0000-4000-8000-000000000001", READS = { plane: "none", anuncios: "none", crm: "none", tableros: "none", context: "none", mcp: "read" };
 const agent = (own = {}) => ({ id: ID, program: "Codex", verified: false, goes_to: null, areas: READS, allow_delete: false, created_at: 1_800_000_000, last_used_at: null,
   connected: true, ended_at: null, ended_by: null, ...own });
 const answer = (own = {}) => ({ schema_version: "oiksys.bff-agents.v1", address: "https://agentes.example/mcp", may_connect: true, agents: [agent()], ...own });
@@ -49,6 +49,7 @@ test("what an agent may do names only what its person allowed, and never more th
   assert.match(may({}), /No puede cambiar ni borrar nada/);
   assert.equal(may({ plane: "write", anuncios: "read", mcp: "write" }), "Plane: ver y cambiar · Anuncios: ver. Nunca más que tú.");
   assert.equal(may({ plane: "write", anuncios: "read", mcp: "write" }, true), "Plane: ver, cambiar y borrar · Anuncios: ver. Nunca más que tú.");
+  assert.equal(may({ context: "read" }), "Lo que sabemos: ver. No puede cambiar ni borrar nada.");
   // Every call also asks for `mcp`: with that one only to read, nothing can be changed.
   assert.equal(may({ plane: "write" }, true), "Plane: ver. No puede cambiar ni borrar nada.");
   assert.equal(may({ plane: "write", mcp: "none" }), T.agent.door.notAllowed);

@@ -49,7 +49,9 @@ const ROUTER_LINES = {
     "const PREFIX = \"/internal/jev/v1/\", SETTINGS_PATH = PREFIX + \"ajustes\", STATE_PATH = PREFIX + \"estado\";": "Service prefix: extracted by bffRoutes."
   },
   "identityRoutes": {
-    "|| (!INSTALLED.get(module).page && !rawPath.startsWith('/api/')))) fail(403, 'module_forbidden');": "Identity guard for API-only applications, without a new BFF endpoint.",
+    "const key = application !== module, place = rawPath.split('/')[rawPath.startsWith('/api/') ? 3 : 2];": "Which of the two passes of an installed application this address has: an identity guard, without a new BFF endpoint.",
+    "if (rawPath !== target.pathname || /%|\\/\\//.test(rawPath) || (key ? !/^(?:\\/api)?\\/[^/]+\\/_key\\//.test(rawPath) : place?.toLowerCase() === '_key')": "The addresses of the key and the rest, each with its own pass: an identity guard, without a new BFF endpoint.",
+    "|| (!key && !INSTALLED.get(application).page && !rawPath.startsWith('/api/'))) fail(403, 'module_forbidden');": "Identity guard for API-only applications, without a new BFF endpoint.",
     "? /^\\/api\\/m\\/([a-z][a-z0-9-]{1,30}[a-z0-9])\\//.exec(rawPath)?.[1] : null;": "B2 module identity is an internal guard, not a capability.",
     "const VERIFY = '/internal/auth/v1/verify', ME = '/internal/identity/v1/me', PROBE = '/internal/identity/v1/sonda';": "Signed identity and navigation guard: pending OpenAPI representation.",
     "const PERSON = '/internal/identity/v1/people/';": "Internal read of a signed identity: pending OpenAPI representation.",
@@ -66,6 +68,9 @@ const ROUTER_LINES = {
   "context": {
     'const ROUTE = /^\\/api\\/bff\\/v1\\/clients\\/([^/]+)\\/context(?:\\/([^/]+)(\\/confirm)?)?$/;': "What is known of a client, in the portal: extracted by bffRoutes.",
     'const READ = "/internal/context/v1/read";': "What is known of a client, for an agent: extracted by bffRoutes."
+  },
+  "requests": {
+    'const ROUTE = /^\\/api\\/bff\\/v1\\/(?:clients\\/([^/]+)\\/request-areas|requests(?:\\/([^/]+)(?:\\/(draft|approve))?)?)$/;': "One request: extracted by bffRoutes."
   },
   "eventos": {
     "export const RECEIVE_PATH = \"/internal/eventos/v1/recibir\";": "Signed webhook: pending OpenAPI representation."
@@ -113,10 +118,14 @@ function bffRoutes(routers) {
   assert.match(routers.agents, /if \(method !== \(id === null \? "GET" : "DELETE"\)\)/);
   for (const base of ['/api/bff/v1/agents', '/api/admin/agents']) { add('GET', base); add('DELETE', base + '/{id}'); }
   // What is known of a client: the methods of its three addresses, and the read for an agent.
-  assert.match(server, /if \(contextRoute\(path\)\) \{/);
+  assert.match(server, /if \(contextRoute\(path\) \|\| requestsRoute\(path\)\) \{/);
   const known = routers.context.match(/text === undefined \? \[([^\]]+)\] : confirming \? \[([^\]]+)\] : \[([^\]]+)\]/); assert.ok(known);
   ['', '/{id}/confirm', '/{id}'].forEach((rest, i) => { for (const m of known[i + 1].matchAll(/"([A-Z]+)"/g)) add(m[1], '/api/bff/v1/clients/{client}/context' + rest); });
   add(capture(routers.context, /req\.method !== "([A-Z]+)"/, 'method of the read for an agent'), capture(routers.context, /const READ = "([^"]+)"/, 'read for an agent'));
+  // One request: the areas and the lists are read, and the rest is of one of them.
+  const does = routers.requests.match(/const DOES = \{ draft: \{([^}]+)\}, approve: \{([^}]+)\}, request: \{([^}]+)\}, list: \{([^}]+)\} \};/); assert.ok(does);
+  ['requests/{id}/draft', 'requests/{id}/approve', 'requests/{id}', 'requests'].forEach((route, i) => { for (const m of does[i + 1].matchAll(/([A-Z]+):/g)) add(m[1], '/api/bff/v1/' + route); });
+  add('GET', '/api/bff/v1/clients/{client}/request-areas');
   const capabilitiesService = literal(server, 'match');
   assert.ok(capabilitiesService.test('/internal/capacidades/v1/personas/00000000-0000-4000-8000-000000000001'));
   const serviceStart = code.indexOf('async function capabilitiesService('), serviceEnd = code.indexOf('\n  }', serviceStart);
@@ -217,7 +226,7 @@ function bffRoutes(routers) {
   return found;
 }
 const readRouters = async () => Object.fromEntries(await Promise.all([
-  ['server', 'src/server.mjs'], ['profile', 'src/profile.mjs'], ['permisos', 'src/permissions.mjs'], ['agents', 'src/agents.mjs'], ['context', 'src/context.mjs'], ['directorio', 'src/directory.mjs'],
+  ['server', 'src/server.mjs'], ['profile', 'src/profile.mjs'], ['permisos', 'src/permissions.mjs'], ['agents', 'src/agents.mjs'], ['context', 'src/context.mjs'], ['requests', 'src/requests.mjs'], ['directorio', 'src/directory.mjs'],
   ['identity', 'src/identity/resolve-plane.mjs'], ['jev', 'src/jev.mjs'],
   ['identityRoutes', 'src/identity/routes.mjs'], ['eventos', 'src/events.mjs'], ['eventsOutbox', 'src/events-outbox.mjs'], ['webs', 'src/webs.mjs'],
 ].map(async ([name, file]) => [name, await read(file)])));
@@ -382,7 +391,7 @@ test('OpenAPI shows the example catalogue without restricting installations to i
 
 test('the contracts include the errors and the bodies of the existing writes', async () => {
   const spec = JSON.parse(await read('openapi/bff.v1.json'));
-  const excluded = new Set(['context.read', 'context.write', 'context.confirm', 'context.delete', 'context.readForAgent', 'agent.listOwn', 'agent.endOwn', 'agent.listAll', 'agent.endAny', 'personalToken.read', 'personalToken.listOwn', 'personalToken.create', 'personalToken.revokeOwn', 'personalToken.listAll', 'personalToken.revokeAny', 'agent-subject.read', 'agent-subject.write', 'bff.administrators', 'membership.list', 'membership.update', 'identidades.administrar', 'mfa.persona_editar', 'roles.persona_editar', 'invitaciones.crear', 'invitaciones.resend', 'invitaciones.cancel', 'invitaciones.retry', 'capacidades.disponibles', 'herramientas.menu', 'herramientas.acceso', 'csp.recibir', 'csp.consultar', 'readBffEventOutbox', 'search.find', 'adoptedEnrollments.list', 'adoptedEnrollments.resend', 'whatsapp.admin_list', 'whatsapp.admin_update', 'whatsapp.self_read', 'whatsapp.self_update', 'profile.patch_proposal']);
+  const excluded = new Set(['context.read', 'context.write', 'context.confirm', 'context.delete', 'context.readForAgent', 'request.areas', 'request.list', 'request.read', 'request.ask', 'request.draft', 'request.discard', 'request.approve', 'request.delete', 'agent.listOwn', 'agent.endOwn', 'agent.listAll', 'agent.endAny', 'personalToken.read', 'personalToken.listOwn', 'personalToken.create', 'personalToken.revokeOwn', 'personalToken.listAll', 'personalToken.revokeAny', 'agent-subject.read', 'agent-subject.write', 'bff.administrators', 'membership.list', 'membership.update', 'identidades.administrar', 'mfa.persona_editar', 'roles.persona_editar', 'invitaciones.crear', 'invitaciones.resend', 'invitaciones.cancel', 'invitaciones.retry', 'capacidades.disponibles', 'herramientas.menu', 'herramientas.acceso', 'csp.recibir', 'csp.consultar', 'readBffEventOutbox', 'search.find', 'adoptedEnrollments.list', 'adoptedEnrollments.resend', 'whatsapp.admin_list', 'whatsapp.admin_update', 'whatsapp.self_read', 'whatsapp.self_update', 'profile.patch_proposal']);
   const requiredBodies = {
     'permisos.administracion_editar': ['version', 'changes'],
     'acceso.administracion_editar': ['version', 'changes'],
