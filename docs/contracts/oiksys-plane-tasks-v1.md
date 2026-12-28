@@ -95,8 +95,9 @@ If any of the three cannot be read: 503, and nothing is asked of Plane. *Proved:
 
 - For each project it reads `work-items/` with `per_page=1000`, `expand=state`, `order_by=-created_at` and only the fields it uses, page by page. The description is not asked for.
 - **It keeps the ones that have this account among their `assignees` and are not in a state of the groups `completed` or `cancelled`.** Plane ignores a filter by person in that list, so the application does it.
-- The different identifiers that came have to be as many as `total_count`. If they are not, because something moved between two pages, it reads that project again, once. If they still are not, that project is incomplete.
+- The different identifiers that came have to be as many as `total_count`. If they are not, because something moved between two pages, it reads that project again, once. If they still are not, that project is incomplete. *One gap stays:* in a project of more than one page, if a task that had been read leaves and another comes in during those seconds, the count is the same, and one can be missing until the next reading.
 - Six requests at a time, forty at most and 8 seconds for everything. Plane allows 60 a minute to each key.
+- Inicio gets 200 tasks at most, the first ones by day. With more, the row that says that tasks are missing says how many there are, and the page has them all.
 - What was read stays 30 seconds in memory, for that person, and is only used with a permission and a key that have just been asked about. A change made from OikSys
   forgets that project for everybody, so a task handed over leaves one list and enters the other at once. What is changed in Plane can take those 30 seconds.
 

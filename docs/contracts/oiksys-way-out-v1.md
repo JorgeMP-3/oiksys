@@ -84,7 +84,7 @@ It has the private network of the application and one of its own with exit. The 
 | The pass has to be valid when it first arrives, and of this application. The same one serves until 15 seconds after that first arrival, because an answer of several pages outlives it | (T) one that arrives late; a known one, 14 and 16 seconds after it first arrived; one of another application, one with a bad signature, one of [the key](#8-addresses-of-the-key) |
 | A pass with `canal` opens no key: no tool, personal key or agent goes out with the key of a person. Nor does the one of a guest | (T) each kind of `canal`, and a guest |
 | **It asks the portal whether this person may do this action on this project,** with the credential of the application: `personas/<person>`, for the team and the [generation](#6-how-a-key-ends), and `clientes` with the `accion` of the route, or of each field, and `con=proyectos`. The project of the address has to be in that answer | (T) a PATCH with only `leer`; `assignees` with only `terminar`; a GET of a project of another client, of no client and of an archived one, also with `"*"`. The five get 403, and the invented Plane receives nothing |
-| It asks once for each pass in a reading, **and again before each change.** If the portal does not answer, no | (T) the permission is taken away between two requests of one pass: the change does not leave. At worst, somebody reads for 15 seconds what they could read just before |
+| It asks once for each pass **and action** in a reading, so that a yes to `leer` does not serve for a route that asks for `terminar`, **and again before each change.** If the portal does not answer, no | (T) the permission is taken away between two requests of one pass: the change does not leave. At worst, somebody reads for 15 seconds what they could read just before |
 | **In the first delivery it sends no change,** whatever is declared or granted: a method other than GET is 403 `not_declared`. It is written in the program, and is not a setting | (T) each declared change, by somebody with the three permissions |
 | It uses the key of the person of the pass, and there is no way to name another | (T) two people at once, a hundred times, with a program that says whose key came |
 
@@ -96,7 +96,7 @@ It does not ask `comprobar`. With `"*"`, that one says yes to a project of nobod
 |---|---|
 | The container of the application still has no route to the outside, and has neither the folders nor the memory of the way out | (S) from inside it: Plane, a public address and the server itself do not answer, no name from outside is looked up, and `/keys` does not exist. The same after Docker and the server restart |
 | The way out does not pass packets between its two networks (`net.ipv4.ip_forward=0`; Docker leaves it at 1), and listens only on the private one | (S) a container with root, in the network of the application and with the way out as its router: nothing it sends leaves the server |
-| Only a declared method, route and field. A route with `%`, `//`, `.` or `..` is refused. The body of a change is a JSON object of 16 KiB at most | (T) every other method on each route, one field more, and paths that try to leave |
+| Only a declared method, route and field. A route with `%`, `//`, `.` or `..` is refused. The body of a change is a JSON object of 16 KiB at most, with one declared field at least | (T) every other method on each route, one field more, and paths that try to leave |
 | It does not follow redirects, checks the certificate, and goes to no other address | (T) a program that redirects to another one that writes down what it gets; a certificate of another name, one that has expired and one that nobody signed: the key does not arrive |
 | 10 seconds and 4 MiB for each answer, counted once decompressed | (T) an answer that is small until it is opened |
 | 256 MiB of memory for its container, as an application, and 16 requests outside at a time for everybody. The next ones wait, within their 10 seconds | (S) forty answers of 4 MiB asked at once: it does not fall |
@@ -128,7 +128,7 @@ The third delivery adds the accounts of the others, for whoever may receive a ta
 | `/var/lib/oiksys-keys/<application>/`, `/keys` in the container | One file for each person, with their key | **Never. It is outside the folder of the installation,** which is all that a copy takes, of any version of the installer |
 | `/var/lib/oiksys/way-out/<application>/accounts.db`, `/keep` in the container | Who is who, what is left to delete outside and the record | Yes, as the credential of the application |
 
-Only the container of the way out has them. A file is encrypted with AES-256-GCM. Its encryption key comes, through HKDF-SHA-256, from the service credential of the application. It is tied to the application, the address, the person and the account.
+Only the container of the way out has them. `/var/lib/oiksys-keys` is of root, `0700`, and so is the folder of each application inside it. (S) the owner and the mode of both. A file is encrypted with AES-256-GCM. Its encryption key comes, through HKDF-SHA-256, from the service credential of the application. It is tied to the application, the address, the person and the account.
 
 | Who | Can they open a key |
 |---|---|
@@ -192,6 +192,8 @@ that only the identifier counts. **Naming an account always starts again,** also
 given,** `agents_generation`. The portal changes it when the access of somebody ends, and the way out compares it on each request, and when it starts, and once an hour. With another one, the key does not open, its
 file is erased, there is [one line in the list](#7-what-is-still-valid-outside-and-who-finds-out) and the account has to be named again. It is the same rule that ends the agents of a person, and coming back does not undo it. Their state is `ended` and not `not_named`, so that the application can say it.
 
+Becoming a guest or losing every permission does not change the generation: whoever gets it back before the hourly round keeps the key and the name, because the key opens nothing meanwhile.
+
 | When | What is erased | Who does it, and how soon | How it is proved |
 |---|---|---|---|
 | The person disconnects | The file | The way out, before it answers, also if the outside is down | (T) |
@@ -204,7 +206,7 @@ file is erased, there is [one line in the list](#7-what-is-still-valid-outside-a
 | A year has passed | The file | The hourly round. `until` says the day, so that the application can say it before | (T) with a clock |
 | The application is taken out, or its installation is cancelled | Its folder in `oiksys-keys`, and the credential that opened it | `remove-app`. **Before erasing,** it writes in the retired folder who had a key, and shows it. `start` shows it again while that file is there | (S) also cut after erasing |
 | A copy is restored | **There are no keys in it, and every name falls,** because [a restore changes the generation of everybody](https://github.com/JorgeMP-3/oiksys/pull/130). So whoever was cut after the copy does not come back | `restore` and `install` empty `oiksys-keys` before anything starts. Each key that the copy knew of is a line in the list, and the installer writes about the rest ([section 7](#7-what-is-still-valid-outside-and-who-finds-out)) | (S) copy, connect somebody else, cut another, restore: nobody is connected, nobody can connect until they are named, and the warning is written |
-| The door for agents opens after having been closed | The file and the name of everybody | The door changes the generation of everybody too | (S) |
+| The door for agents opens, **the first time too** | The file and the name of everybody | The door changes the generation of everybody. `open-agents` says so before it begins, if an application with a way out is installed | (S) opened for the first time, and closed and opened again: nobody is connected, and the text is shown |
 | The company moves to another server | The new one has no keys, as after any restore. **The old one keeps them, with the credential** | Whoever moves it deletes `/var/lib/oiksys-keys` there. `docs/install.md` says it in «When moving» | (S) the text is shown by `restore` |
 | The application, or OikSys, is updated | Nothing. No second copy is made either | | (S) |
 | OikSys goes back to a release without `salida` | It cannot: that release refuses the manifest. The application is taken out first | `rollback` stops before anything changes, and says so | (S) |
@@ -252,11 +254,11 @@ with its code, or erased with its reason, and a line closed. Never a key, a part
 | Piece | Change |
 |---|---|
 | [PR 130](https://github.com/JorgeMP-3/oiksys/pull/130) | It goes in first: the generation, and changing it after a restore, are its own |
-| `src/permissions.mjs`, `oiksys-permisos-v1.md` | `con=proyectos` in [`clientes`](oiksys-plane-tasks-v1.md#2-who-is-who), and `agents_generation` in `personas/<user_id>`, only for an application with `salida` |
-| `src/identity/`, `oiksys-identity-v1.md` | The `aud` `clave:<application>`, for the same people as the application and from the same gateway, which today can only be of one. With it `/me` goes on saying `manage_people` |
+| `src/permissions.mjs`, `oiksys-permisos-v1.md` | `con=proyectos` in [`clientes`](oiksys-plane-tasks-v1.md#2-who-is-who), and `agents_generation` in `personas/<user_id>`, only for an application with `salida`. It comes from the row of the person: `identity/services` has no new field, or no copy could be made. (S) a `backup` with the application installed |
+| `src/identity/`, `oiksys-identity-v1.md` | The `aud` `clave:<application>`, for the same people as the application and from the same gateway, which today can only be of one. With it `/me` goes on saying `manage_people`. **`src/identity/routes.mjs` looks at the permission only of what is in `INSTALLED`, and this `aud` is not there:** it has to be looked at as the application. (T) somebody of the team without any permission gets 403 at `_key` |
 | `devkit/modules/application.mjs`, `src/modules.mjs`, `oiksys-modulo-v1.md` | `servidor.salida`, and `outside` beside the roles |
 | `deploy/server/Caddyfile` | `Service-Worker` refused in every application, and the module `clave:<application>` for `_key` |
-| [PR 119](https://github.com/JorgeMP-3/oiksys/pull/119) | It writes the routes of the applications again and none leads to `/<path>/_key/`, which is a page of OikSys and goes outside the frame. Whichever goes in second adds it |
+| [PR 119](https://github.com/JorgeMP-3/oiksys/pull/119) | It writes the routes of the applications again and none leads to `/<path>/_key/`, which is a page of OikSys and goes outside the frame. Whichever goes in second adds it. In that frame the page of an application can only ask for the page of a client: it also has to be able to ask for `/<path>/_key/` and for an address that begins with the accepted one, or «Abrir en Plane» leads nowhere |
 | `deploy/server/applications.py`, `application.yaml`, `Gatewayfile`, `oiksys` | The container, its network, `_key`, `--outside`, the folder of the keys, and what `remove-app`, `restore`, `install` and `rollback` do in section 6 |
 | `deploy/server/way-out.mjs`, new | The program and its page |
 | `docs/install.md` | All of section 6 that whoever operates has to know |
