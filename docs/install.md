@@ -478,6 +478,8 @@ and two clients, a guest, immediate revocation, isolation, slow and failed respo
 recovery from a failed data migration, restart, backup and restore, portal upgrade, rollback and retirement.
 It moves the original installation and retains the private copy on the lab host.
 
+For a quick check without starting services, run `python3 deploy/server/test/site.py` after installing the repository's Node.js dependencies. It generates an isolated installation, checks file permissions and builds the standalone pages.
+
 For the rehearsal of [the door for agents](#the-door-for-agents), use a fresh disposable lab installed with `--agents`
 and leave the first invitation unused. The three names have to lead to the lab from the lab itself, and both programs
 have to be on it. They start with an empty configuration and talk to a model made for the test, so no account is needed.
@@ -492,4 +494,4 @@ the others go on. With `--restore` it goes back to a backup made before that, ki
 again each time and calls the door all along with the earlier connections. None of them may come back. With
 `--close` it closes the door, is killed half way, and opens it again. With `--application` it also installs [Citas](#citas-the-first-application) and takes it away, and the door has to stay as it was.
 
-For a quick check without starting services, run `python3 deploy/server/test/site.py` after installing the repository's Node.js dependencies. It generates an isolated installation, checks file permissions and builds the standalone pages. `sh deploy/server/test/door.sh` needs only Docker and checks, with the real Caddy, what the address of the agents lets through.
+`sh deploy/server/test/door.sh` needs only Docker and checks, with the real Caddy, what the address of the agents lets through.
