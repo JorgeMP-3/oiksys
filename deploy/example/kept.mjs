@@ -31,7 +31,8 @@ export async function keepWritten(db, folder) {
         const rows = kept.tables[table] ?? [];
         if (!rows.length) continue;
         const columns = Object.keys(rows[0]).filter((name) => !(NUMBERED.includes(table) && name === "id")).join(", ");
-        await tx.query(`INSERT INTO ${table} (${columns}) SELECT ${columns} FROM json_populate_recordset(null::${table}, $1::json) ORDER BY ${order} ${AGAIN[table] ?? ""}`, [JSON.stringify(rows)]);
+        // As text first: the driver of a real PostgreSQL writes as JSON what goes to a `json`, and this one is written already.
+        await tx.query(`INSERT INTO ${table} (${columns}) SELECT ${columns} FROM json_populate_recordset(null::${table}, $1::text::json) ORDER BY ${order} ${AGAIN[table] ?? ""}`, [JSON.stringify(rows)]);
       }
       await tx.query("UPDATE oiksys_client_registry SET revision = revision + 1");
     });
