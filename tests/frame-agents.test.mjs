@@ -67,11 +67,15 @@ test("the line to paste has nothing that a terminal reads as something else", ()
 test("a company without the door has nothing of it, and one with it and without applications names none", () => {
   const page = (site, more) => profilePage({ site: { installation: { name: "Taller Veta" }, ...site }, lockup: "", local: true, guides: false, ...more });
   assert.doesNotMatch(page({}), /mi-agente|data-ok-agents|Mi agente/);
+  // The sentence of the page names the agent only where there is something of it. With the door it is for the session to say.
+  const lede = (html) => html.match(/data-ok-profile-lede>([^<]*)</)[1];
+  assert.deepEqual([page({}), page({ mcpUrl: "https://agentes.example/mcp" }), page({}, { guides: true })].map(lede), [T.profile.lede, T.profile.lede, T.profile.ledeAgents]);
+  assert.doesNotMatch(T.profile.lede, /agente/i);
   const html = page({ mcpUrl: "https://agentes.example/mcp" }), section = html.slice(html.indexOf('id="mi-agente"'), html.indexOf('id="ok-s-role"'));
   assert.match(section, /^id="mi-agente" aria-labelledby="ok-s-agent" data-ok-agents-only hidden>/);
   assert.match(section, /data-ok-agents="Taller Veta" hidden>/);
   // The script looks for its own place: a hidden part of the section with the guides where the company has them.
-  assert.match(page({ mcpUrl: "https://agentes.example/mcp" }, { guides: true }), /id="mi-agente" aria-labelledby="ok-s-agent">/);
+  assert.match(page({ mcpUrl: "https://agentes.example/mcp" }, { guides: true }), /id="mi-agente" aria-labelledby="ok-s-agent" data-ok-agents-guides>/);
   const words = JSON.stringify(T.agent.door, (_, value) => (typeof value === "function" ? value("Codex", "ayer") : value)) + section;
   assert.doesNotMatch(words, /Plane|WhatsApp|Anuncios|CRM|Tableros|MCP|undefined/);
 });

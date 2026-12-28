@@ -59,7 +59,7 @@ test("the markup: «Tu rol» opens Mi perfil and the notice of Inicio comes out 
   assert.ok(profile.indexOf("<small><!--ok:role--></small>") > 0 && profile.indexOf("<small><!--ok:role--></small>") < profile.indexOf("data-ok-role-form"));
   assert.match(framePage({ site, lockup }), /<\/header>\s*<div data-ok-role-notice hidden><\/div>/);
   // The state of a missing Plane link comes first, hidden until the script knows it applies, and then the agents.
-  assert.match(profile, /<\/header>\n<div class="ok-section" data-ok-profile-plane hidden><\/div>\n<section class="ok-section" data-ok-personal-tokens hidden><\/section>\n<section class="ok-section" id="mi-agente" aria-labelledby="ok-s-agent">/);
+  assert.match(profile, /<\/header>\n<div class="ok-section" data-ok-profile-plane hidden><\/div>\n<section class="ok-section" data-ok-personal-tokens hidden><\/section>\n<section class="ok-section" id="mi-agente" aria-labelledby="ok-s-agent" data-ok-agents-guides>/);
   assert.match(profile, /<p class="ok-meta" data-ok-permissions-lede>Los permisos los da quien administra/);
 });
 

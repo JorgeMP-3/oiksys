@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { chromium, webkit } from "playwright-core";
+import { closeWhole } from "./close-whole.mjs";
 
 const SIZES = { computer: { viewport: { width: 1440, height: 900 } }, phone: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } };
 
@@ -23,7 +24,7 @@ export const apiOf = (page) => (url, method = "GET", body) => page.evaluate(asyn
  */
 export async function openOn(t, { browser, context, origin, path, ready }, use) {
   const own = await browser.newContext(context), page = await own.newPage(), said = [], writes = [];
-  t.after(() => own.close());
+  t.after(() => closeWhole(own));
   // When to give up, and not how long it should take: several of these run at once, on a machine with other work.
   page.setDefaultTimeout(20_000);
   // WebKit calls an error to a read that was cut because the page was left.

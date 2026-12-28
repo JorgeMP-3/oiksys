@@ -27,7 +27,7 @@ from plane_mcp.models import AgentConnection, ConnectAssertion, ConnectConsent, 
 from plane_mcp.oiksys_identity import IdentityClient
 from plane_mcp.oiksys_permissions import PermissionClient
 from plane_mcp.oauth import _with_params
-from plane_mcp.pages import BUILT, CONSENT_HEADERS, HEADERS
+from plane_mcp.pages import BUILT, CONSENT_HEADERS, HEADERS, error_page
 
 router = APIRouter()
 TOKEN = re.compile(r'^[A-Za-z0-9_-]{43}$')
@@ -41,11 +41,17 @@ def active():
     return get_settings().connect_enabled
 
 
-def origin(data, profile):
-    """What the portal shows of a connection, and the generation that keeps it valid (oiksys.agent-connections.v1)."""
+def origin(data, generation):
+    """What the portal shows of a connection, and the generation that keeps it valid (oiksys.agent-connections.v1): the
+    one the portal signed when it said who they were. If the access ended since, the connection is born over."""
     host = urlsplit(data['redirect_uri']).hostname
-    return {'agents_generation': profile.agents_generation, 'verified': data.get('verified') is True,
+    return {'agents_generation': generation, 'verified': data.get('verified') is True,
             'goes_to': None if host in LOOPBACK_HOSTS else host}
+
+
+def still_theirs(profile, generation):
+    """Whether the access of the person is the one the portal signed. If it ended, it has another generation for good."""
+    return generation is not None and profile.agents_generation == generation
 
 
 def state(request):
@@ -69,14 +75,14 @@ def assertion(value, request_id):
     if key.key_size < 2048:
         raise ValueError('invalid key')
     claims = jwt.decode(value, key, algorithms=['RS256'], issuer=PORTAL_ORIGIN, audience='oiksys-mcp-connect',
-                        options={'require': ['iss', 'aud', 'sub', 'request', 'iat', 'nbf', 'exp', 'jti']})
-    if (set(claims) != {'iss', 'aud', 'sub', 'request', 'iat', 'nbf', 'exp', 'jti'}
+                        options={'require': ['iss', 'aud', 'sub', 'agents_generation', 'request', 'iat', 'nbf', 'exp', 'jti']})
+    if (set(claims) != {'iss', 'aud', 'sub', 'agents_generation', 'request', 'iat', 'nbf', 'exp', 'jti'}
             or claims['aud'] != 'oiksys-mcp-connect' or claims['request'] != request_id
             or not all(type(claims[k]) is int for k in ('iat', 'nbf', 'exp'))
             or claims['iat'] != claims['nbf'] or claims['exp'] - claims['iat'] > 60
             or claims['exp'] <= claims['iat']):
         raise ValueError('invalid claims')
-    for name in ('sub', 'jti'):
+    for name in ('sub', 'agents_generation', 'jti'):
         if not isinstance(claims[name], str) or str(UUID(claims[name])) != claims[name]:
             raise ValueError('invalid uuid')
     return claims
@@ -149,12 +155,15 @@ async def receive(request: Request):
                 or session.get(ConnectAssertion, claims['jti']) is not None
                 or session.get(ConnectConsent, pending.id) is not None):
             return error()
+    profile = None
     if get_settings().principal_mode == 'person':
-        may = (await may_connect(claims['sub']))[1]
+        profile, may = await may_connect(claims['sub'])
     else:
         may = None if await permitted(claims['sub']) is None else True
     if not may:
         return error(503 if may is None else 403)
+    if profile and not still_theirs(profile, claims['agents_generation']):
+        return error()
     now = int(time.time())
     with Session(_engine) as session:
         pending = session.get(PendingAuthorization, tokens.digest(request_id))
@@ -165,6 +174,7 @@ async def receive(request: Request):
             session.exec(delete(ConnectAssertion).where(ConnectAssertion.expires_at <= now))
             session.add(ConnectAssertion(jti=claims['jti'], expires_at=claims['exp']))
             session.add(ConnectConsent(request_id=pending.id, user_id=claims['sub'],
+                                       agents_generation=claims['agents_generation'],
                                        csrf_hash=tokens.digest(csrf), expires_at=pending.expires_at))
             if get_settings().connect_outbox_enabled:
                 from plane_mcp.consent_outbox import prepare_cancellation
@@ -175,8 +185,9 @@ async def receive(request: Request):
             return error()
         data = json.loads(pending.request_data)
     # The redirect was checked against the registered ones when the request was stored: the access goes there.
-    return JSONResponse({'marca': installation.COMPANY, 'client_name': data['client_name'], 'client_host': data['client_host'],
-                         'verified': data['verified'] is True, 'redirect_host': urlsplit(data['redirect_uri']).hostname,
+    return JSONResponse({'marca': installation.COMPANY, 'person': profile.display_name if profile else None,
+                         'client_name': data['client_name'], 'client_host': data['client_host'], 'verified': data['verified'] is True,
+                         'redirect_host': urlsplit(data['redirect_uri']).hostname,
                          'areas': list(offered()), 'csrf': csrf}, headers=HEADERS)
 
 
@@ -245,12 +256,14 @@ async def consent(request: Request):
             return response
         if form.get('decision') != 'allow' or any(level not in ('none', 'read', 'write') for level in levels.values()):
             return error()
-        person_id = consent.user_id
+        person_id, generation = consent.user_id, consent.agents_generation
     profile = None
     if get_settings().principal_mode == 'person':
         profile, may = await may_connect(person_id)
         if not may:
             return error(503 if may is None else 403)
+        if not still_theirs(profile, generation):
+            return error_page('Tu acceso ha cambiado desde que se abrió esta página.')
     if (get_settings().connect_outbox_enabled and levels['plane'] != 'none'
             and (profile is None or profile.plane_user_id)):
         from plane_mcp import consent_flow
@@ -287,7 +300,7 @@ async def consent(request: Request):
         session.add(user)
         connection = AgentConnection(user_id=legacy_subject, person_id=person_id,
             plane_generation=profile.generation, client_id=data['client_id'], client_name=data['client_name'],
-            levels=json.dumps(levels), allow_delete=form.get('allow_delete') == 'yes', **origin(data, profile))
+            levels=json.dumps(levels), allow_delete=form.get('allow_delete') == 'yes', **origin(data, consent.agents_generation))
         session.add(connection)
         session.flush()
         oauth_code = tokens.issue_code(session, user=user, connection=connection,

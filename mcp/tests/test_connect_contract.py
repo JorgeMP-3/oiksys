@@ -24,8 +24,10 @@ def test_times_key_id_and_type(client, connect_fixture):
     assert post(client, sign(iat=now, nbf=now+1)) == 400                           # nbf != iat
     assert post(client, sign(extra='x')) == 400                                    # an extra claim
     assert post(client, sign(sub='no-uuid')) == 400
+    for generation in ('no-uuid', None, 7):
+        assert post(client, sign(agents_generation=generation)) == 400             # no generation that can be compared
     other = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-    claims = {'iss': 'https://oiksys.example', 'aud': 'oiksys-mcp-connect', 'sub': str(uuid4()), 'request': request,
+    claims = {'iss': 'https://oiksys.example', 'aud': 'oiksys-mcp-connect', 'sub': str(uuid4()), 'agents_generation': str(uuid4()), 'request': request,
               'iat': now, 'nbf': now, 'exp': now + 60, 'jti': str(uuid4())}
     assert post(client, jwt.encode(claims, other, algorithm='RS256', headers={'typ': 'oiksys.mcp-connect.v1+jwt', 'kid': 'sintetica'})) == 400
     assert post(client, jwt.encode(claims, other, algorithm='RS256', headers={'typ': 'oiksys.mcp-connect.v1+jwt', 'kid': 'otra'})) == 400

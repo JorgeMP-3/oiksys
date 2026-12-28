@@ -4,29 +4,22 @@ from email.message import EmailMessage
 from html import escape
 import hmac
 from http.server import BaseHTTPRequestHandler, HTTPServer
-from importlib import import_module
 import json
 import os
 from pathlib import Path
 import re
-import secrets
 import smtplib
 import ssl
 import sys
-from urllib.parse import quote
 import uuid
 
-from django.conf import settings
-from django.contrib.auth.models import AnonymousUser
 from django.db import close_old_connections, transaction
 from django.db.models import Q
-from django.test import RequestFactory
 from django.utils.timezone import now
 from authentik.brands.models import Brand
 from authentik.core.models import AuthenticatedSession, User
 from authentik.flows.models import FlowToken
-from authentik.flows.planner import FlowPlanner, PLAN_CONTEXT_PENDING_USER
-from authentik.flows.views.executor import QS_KEY_TOKEN
+from authentik.flows.planner import FlowPlan
 from authentik.providers.oauth2.id_token import hash_session_key
 from authentik.stages.authenticator_totp.models import TOTPDevice
 
@@ -97,26 +90,20 @@ def issue(user, request_id, recovery=False):
         return
     reset(user)
     expires = now() + timedelta(hours=24)
-    nonce = secrets.token_urlsafe(32)
-    user.attributes.update(delivery=request_id, grant={"nonce": nonce, "expires": expires.timestamp()})
+    user.attributes.update(delivery=request_id, grant={"expires": expires.timestamp()})
     if recovery:
         sign_out(user)
         user.attributes["grant"]["recovery"] = now().timestamp()
     user.save()
-    request = RequestFactory().get("/")
-    request.user = AnonymousUser()
-    request.session = import_module(settings.SESSION_ENGINE).SessionStore()
-    request.brand = Brand.objects.get(default=True)
-    flow = request.brand.flow_recovery
+    flow = Brand.objects.get(default=True).flow_recovery
     if not flow or flow.slug != "company-activate":
         raise RuntimeError("Activation not configured")
-    planner = FlowPlanner(flow)
-    planner.allow_empty_flows = True
-    plan = planner.plan(request, {PLAN_CONTEXT_PENDING_USER: user, "grant": nonce})
-    token = FlowToken.objects.create(identifier="invite-" + str(user.uuid), user=user, flow=flow,
-                                     _plan=FlowToken.pickle(plan), revoke_on_execution=True, expires=expires)
-    next_path = "/if/flow/company-activate/?" + QS_KEY_TOKEN + "=" + token.key
-    send(user.email, "https://" + os.environ["LOGIN"] + "/if/flow/company-start/?next=" + quote(next_path, safe=""))
+    # The flow reads this grant on every step, gives it another key when the person goes on and deletes it at the end.
+    # Resuming the plan of a token instead would spend the link on the first page and add to it whatever plan the
+    # browser already had.
+    token = FlowToken.objects.create(identifier="invite-" + str(user.uuid), user=user, flow=flow, expires=expires,
+                                     _plan=FlowToken.pickle(FlowPlan(flow.pk.hex)))
+    send(user.email, "https://" + os.environ["LOGIN"] + "/if/flow/company-activate/?invitation_token=" + token.key)
 
 
 @transaction.atomic

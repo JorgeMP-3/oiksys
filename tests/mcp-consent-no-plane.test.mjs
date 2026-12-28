@@ -21,13 +21,14 @@ async function fixture(t) {
     list: async () => [{ subject: SUBJECT, plane_user_id: planeUser, link_id: LINK, eligible: true }] };
   const resolver = createBindingResolver({ db, oidcIssuer: ISSUER, workspace: 'synthetic', plane });
   const args = { db, personId: id, sessionId: session.id, pending: { request: REQUEST, expires: NOW + 900_000 },
-    resolver, now: () => NOW, signer: ({ userId }) => 'signed-for-' + userId, anchor: async () => true };
-  return { db, map, id, planeUser, resolver, args };
+    resolver, now: () => NOW, signer: ({ userId, agentsGeneration }) => ['signed-for', userId, agentsGeneration].join(' '), anchor: async () => true };
+  const [{ agents_generation }] = await db.query('SELECT agents_generation FROM oiksys_users WHERE id=$1', [id]);
+  return { db, map, id, planeUser, resolver, args, expected: ['signed-for', id, agents_generation].join(' ') };
 }
 
 test('unlinked person receives an assertion but cannot obtain a Plane proof', async t => {
-  const { db, id, resolver, args } = await fixture(t);
-  assert.equal(await consentHandoffAssertion(args), 'signed-for-' + id);
+  const { db, resolver, args, expected } = await fixture(t);
+  assert.equal(await consentHandoffAssertion(args), expected);
   const [tombstone] = await db.query('SELECT state, final_kind, user_id FROM mcp_consent_bindings');
   assert.equal(tombstone.state, 'terminal');
   assert.equal(tombstone.final_kind, 'no_binding');
@@ -37,9 +38,9 @@ test('unlinked person receives an assertion but cannot obtain a Plane proof', as
 });
 
 test('linked person requires a durable binding before the assertion', async t => {
-  const { db, map, id, planeUser, args } = await fixture(t);
+  const { db, map, id, planeUser, args, expected } = await fixture(t);
   await map.linkPlane(id, planeUser, actor);
-  assert.equal(await consentHandoffAssertion(args), 'signed-for-' + id);
+  assert.equal(await consentHandoffAssertion(args), expected);
   const [binding] = await db.query('SELECT state, plane_user_id FROM mcp_consent_bindings');
   assert.equal(binding.state, 'pending');
   assert.equal(binding.plane_user_id, planeUser);
@@ -59,7 +60,7 @@ test('resolver failure, unknown or inactive person and stale session never count
 });
 
 test('link and assertion serialize in both orders', { skip: !process.env.OIKSYS_TEST_PG_URL && 'real PostgreSQL multiconnection required' }, async t => {
-  const { db, map, id, planeUser, args } = await fixture(t);
+  const { db, map, id, planeUser, args, expected } = await fixture(t);
   let release, locked;
   const blocked = new Promise(r => { release = r; });
   const acquired = new Promise(r => { locked = r; });
@@ -74,7 +75,7 @@ test('link and assertion serialize in both orders', { skip: !process.env.OIKSYS_
   await new Promise(r => setTimeout(r, 50));
   assert.equal(finished, false);
   release(); await linking;
-  assert.equal(await handoff, 'signed-for-' + id);
+  assert.equal(await handoff, expected);
   assert.equal((await db.query('SELECT state FROM mcp_consent_bindings'))[0].state, 'pending');
 
   const second = await map.createUser(ISSUER, 'second-synthetic', actor);

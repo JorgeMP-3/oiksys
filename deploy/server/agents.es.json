@@ -1,5 +1,7 @@
 {
   "build": "Preparando la puerta de los agentes. La primera vez tarda unos minutos.",
+  "unchanged": "No se ha podido preparar la puerta de los agentes. No se ha cambiado nada y el portal ha seguido abierto. Suele ser la conexión a internet: cuando vuelva, repite la orden.",
+  "notBuilt": "El portal está abierto, pero la puerta de los agentes no: no se ha podido preparar. Suele ser la conexión a internet: cuando vuelva, ejecuta oiksys start.",
   "open": "La puerta de los agentes está abierta en https://{name}/mcp",
   "closed": "La puerta de los agentes está cerrada. Se abre con oiksys open-agents y un nombre propio para ella.",
   "ended": "Las conexiones de agentes anteriores han terminado. Cada persona vuelve a conectar el suyo.",

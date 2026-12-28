@@ -69,6 +69,9 @@ def connection_door_columns(engine):
                            ('verified', 'BOOLEAN'), ('goes_to', 'TEXT')):
             if columns and name not in columns:
                 connection.exec_driver_sql(f'ALTER TABLE agentconnection ADD COLUMN {name} {kind}')
+        columns = {row[1] for row in connection.exec_driver_sql('PRAGMA table_info(connectconsent)')}
+        if columns and 'agents_generation' not in columns:
+            connection.exec_driver_sql('ALTER TABLE connectconsent ADD COLUMN agents_generation TEXT')
         connection.commit()
 
 

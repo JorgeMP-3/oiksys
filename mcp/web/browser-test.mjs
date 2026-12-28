@@ -64,6 +64,7 @@ test('connection form preserves permission levels and sends CSRF protection', { 
     assert.match(text, /El acceso será para un programa de este dispositivo\./);
     assert.match(text, /Nadie ha comprobado este programa\..*desde este dispositivo\./);
   }
+  assert.match(text, /El agente entrará con la cuenta que tiene abierto el portal en este navegador\. Si no es la tuya/, 'without a name it does not invent one');
   const long = `${'a'.repeat(60)}.${'b'.repeat(60)}.invalid`;
   asking = { client_host: long, verified: false, redirect_host: long };
   text = await open();
@@ -82,8 +83,9 @@ test('connection form preserves permission levels and sends CSRF protection', { 
   assert.equal(origin, `http://127.0.0.1:${server.address().port}`, 'the connector refuses a form without its exact origin');
 
   // A company without applications: nothing to choose and nothing named that it does not have.
-  asking = { client_name: 'Claude Code', client_host: 'localhost', verified: false, redirect_host: 'localhost', areas: ['mcp'] };
+  asking = { person: 'Persona Sintética', client_name: 'Claude Code', client_host: 'localhost', verified: false, redirect_host: 'localhost', areas: ['mcp'] };
   text = await open();
+  assert.match(text, /El agente entrará con la cuenta de Persona Sintética\. Si no es la tuya, cancela y sal del portal antes de conectar\./);
   assert.match(text, /Podrá leer lo mismo que puedes ver tú\. No podrá cambiar ni borrar nada\./);
   assert.doesNotMatch(text, /Plane|Anuncios|CRM|Tableros|MCP|Agentes|panel|borrar, cuando/);
   assert.equal(await page.getByRole('combobox').count() + await page.getByRole('checkbox').count(), 0);

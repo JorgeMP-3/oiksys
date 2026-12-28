@@ -974,10 +974,12 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
         const session = await authenticated(req, res);
         const linked = session.tokens.provider === OIDC || session.tokens.oidc;
         const [person] = await db.query(linked
-          ? "SELECT id FROM oiksys_users WHERE id=$1 AND status='active'"
-          : "SELECT id FROM oiksys_users WHERE plane_user_id=$1 AND status='active' AND plane_link_generation IS NOT NULL",
+          ? "SELECT id, agents_generation FROM oiksys_users WHERE id=$1 AND status='active'"
+          : "SELECT id, agents_generation FROM oiksys_users WHERE plane_user_id=$1 AND status='active' AND plane_link_generation IS NOT NULL",
           [session.user.id]);
-        if (!person || !await store.active(session.id)) throw new OAuthError(401, "identity_changed");
+        // After reading the generation: if the access ended before, it is already the next one, and this session cannot
+        // have it. A withdrawn sign-in leaves its session in the table, so its anchor is asked again too.
+        if (!person || !await store.active(session.id) || !await anchorHolds(session.tokens)) throw new OAuthError(401, "identity_changed");
         const assertion = consentStore ? await consentHandoffAssertion({ db, personId: person.id, sessionId: session.id,
           pending, resolver: consentResolver, now, signer: config.identity.signer.mcpConnect,
           anchor: async tx => {
@@ -987,7 +989,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
               "SELECT 1 FROM oiksys_users WHERE id=$1 AND plane_user_id=$2 AND status='active' AND plane_link_generation IS NOT NULL",
               [person.id, session.user.id])).length === 1;
           } })
-          : config.identity.signer.mcpConnect({ userId: person.id, request: pending.request, now: now() });
+          : config.identity.signer.mcpConnect({ userId: person.id, agentsGeneration: person.agents_generation, request: pending.request, now: now() });
         res.setHeader("set-cookie", cookie(MCP_FLOW, "", 0));
         return res.writeHead(302, { location: INSTALLATION.mcp + "/oauth/connect/receive#assertion=" + assertion }).end();
       }
@@ -1100,6 +1102,16 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
         res.setHeader("set-cookie", cookie(FLOW, store.signFlow({ ...flow, ...(next ? { next } : {}) }), 300));
         return res.writeHead(302, { location }).end();
       }
+      // The standalone accounts service sends here whoever goes on with an invitation, before asking for a password, and
+      // gets them back with the state it gave. Whoever stops there and opens the portal finds the way in, not the session
+      // of the person before.
+      if (signInOpen && !SERVICES.plane && path === "/auth/oidc/leave" && req.method === "GET") {
+        const state = url.searchParams.get("state");
+        if (!config.oidc.client.asksToLeave(state, url.searchParams.get("proof"), now())) throw new OAuthError(400, "invalid_request");
+        await cancelFlow(store.readFlow(cookies(req).get(FLOW)));
+        await endSession(await store.get(cookies(req).get(COOKIE)), res, true);
+        return res.writeHead(303, { location: INSTALLATION.login + "/if/flow/company-activate/?" + new URLSearchParams({ state }) }).end();
+      }
       if (signInOpen && path === "/auth/oidc/callback" && req.method === "GET") {
         const flow = store.readFlow(cookies(req).get(FLOW));
         res.setHeader("set-cookie", cookie(FLOW, "", 0));
@@ -1113,7 +1125,13 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
         if (flow.expires <= now() || await store.flowCancelled(flow.state)) throw new OAuthError(400, "login_cancelled");
         // With no link there is no session and nobody is added: an administrator gives it, never the address
         // (oiksys.identity.v1). The sign-in page explains it.
-        if (!person) return res.writeHead(303, { location: "/?aviso=sin-vinculo" }).end();
+        if (!person) {
+          // Their session in the accounts service would answer every later sign-in of this browser, whoever it is, and
+          // they have no way to sign out. End it. If the service does not answer, the next attempt tries again.
+          if (!SERVICES.plane && config.accountsGateway)
+            await config.accountsGateway.send("logout", { subject: claims.subject, sid: claims.sid ?? null }).catch(() => null);
+          return res.writeHead(303, { location: "/?aviso=sin-vinculo" }).end();
+        }
         const mode = await membership.current();
         const [directoryPerson] = mode === '1' ? [] : await db.query("SELECT is_guest FROM identities WHERE user_id=$1", [person.id]);
         const guest = mode === '1' ? await membership.resolve(person.id, null, db, false, mode) : directoryPerson ? Boolean(directoryPerson.is_guest) : null;
@@ -1891,6 +1909,12 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     } catch (error) {
       const status = error instanceof OAuthError && [400, 401, 403, 404, 405, 409, 413, 415, 429, 503].includes(error.status) ? error.status : 503;
       // Never log the URL/query, cookies, Basic, bearer, bodies or messages of the issuer.
+      // A sign-in that another tab replaced, that waited longer than FLOW_TTL or that the accounts service did not answer
+      // ends on the sign-in page, which says to press «Entrar» again. Not over an open session: that address would show
+      // the home page of somebody else.
+      if (!res.headersSent && signInOpen && !SERVICES.plane && [400, 401, 503].includes(status) && req.method === "GET"
+          && req.url.split("?")[0] === "/auth/oidc/callback" && !await store.get(cookies(req).get(COOKIE)).catch(() => true))
+        return res.writeHead(303, { location: "/?aviso=entrada-sin-acabar" }).end();
       if (!res.headersSent && req.url.startsWith("/api/webs")) json(res,status,{error:websError(error instanceof OAuthError ? error.code : "webs_unavailable")});
       else if (!res.headersSent && error instanceof OAuthError && NAMED_REASONS[error.code] === status) json(res, status, { error: { code: error.code } });
       else if (!res.headersSent && status === 409) json(res, status, { error: { code: error.code === "read_limit" ? "read_limit" : "read_conflict" } });
