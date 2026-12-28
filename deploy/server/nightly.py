@@ -213,7 +213,7 @@ def is_open():
 
 
 def archive_closed(host, good):
-    """The archive of the whole company, in a file without a name, and the moment it closed for it."""
+    """The archive of the whole company, in a file without a name, the moment it closed for it and its version."""
     with hold(host.lock, BUSY):
         if (host.state / "maintenance").exists() or (host.state / "recovery").exists() or (host.state / "installing").exists():
             raise Failure("halfway", final=True)
@@ -221,25 +221,26 @@ def archive_closed(host, good):
         if not is_open():
             raise Failure("stopped", final=True)
         check_space(host.state, good)
-        archive, taken = nameless(FOLDER), now()
+        # An update may begin as soon as this lets go of the lock.
+        archive, taken, version = nameless(FOLDER), now(), host.revision()[:12]
         host.say(TEXT["closing"])
         try:
             host.closed(lambda: cold.pack(host.state, archive))
         except BaseException:
             archive.close()
             raise
-        return archive, taken
+        return archive, taken, version
 
 
 def one_night(host, place, night):
     patiently(lambda: there(place), REACH)
-    archive, taken = archive_closed(host, night.get("good"))
+    archive, taken, version = archive_closed(host, night.get("good"))
     # Only printed: the installer is free again, and what its lock says belongs to whoever takes it now.
     print(TEXT["encrypting"], flush=True)
     with archive:
         file = encrypt(place["key"], archive)
     with file:
-        name = f"oiksys-{taken:%Y%m%dT%H%M%SZ}-{host.revision()[:12]}-{place['id']}.tar.gz.age"
+        name = f"oiksys-{taken:%Y%m%dT%H%M%SZ}-{version}-{place['id']}.tar.gz.age"
         print(TEXT["sending"], flush=True)
         patiently(lambda: deliver(place, file, name), SEND)
         night.update(good={"taken": taken.isoformat(), "arrived": now().isoformat(), "name": name,

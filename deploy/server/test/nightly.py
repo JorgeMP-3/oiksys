@@ -70,6 +70,7 @@ class Night(unittest.TestCase):
         (self.state / "site/site.json").write_text(json.dumps({"installation": {"timeZone": name}}))
 
     def closed(self, write):
+        self.assertTrue(self.locked())
         marker = self.state / "maintenance"
         marker.write_text("backup")
         self.events.append("closed")
@@ -78,6 +79,15 @@ class Night(unittest.TestCase):
         finally:
             self.events.append("open")
             marker.unlink()
+
+    def locked(self):
+        """Whether the run has the lock of the installer now. Another opening of the file cannot share it."""
+        with open(self.host.lock, "a") as other:
+            try:
+                nightly.fcntl.flock(other, nightly.fcntl.LOCK_EX | nightly.fcntl.LOCK_NB)
+                return False
+            except BlockingIOError:
+                return True
 
     def serve(self):
         with socket.socket() as free:
@@ -189,6 +199,24 @@ class Night(unittest.TestCase):
         self.order("run")
         self.assertEqual(len(set(self.names()) - set(others)), 14)
         self.assertNotIn(earlier[1], self.names())
+
+    def test_the_installer_is_free_while_it_sends_and_the_name_has_the_version_that_was_copied(self):
+        self.ready()
+        real, seen = nightly.deliver, []
+
+        def deliver(*args):
+            seen.append(self.locked())
+            self.host.revision = lambda: "c" * 40
+            return real(*args)
+
+        with patch.object(nightly, "deliver", deliver), patch.object(nightly, "encrypt", lambda *args, real=nightly.encrypt: (
+                setattr(self.host, "revision", lambda: "c" * 40), real(*args))[1]):
+            self.order("run")
+        self.assertEqual(seen, [False])
+        self.assertIn("a" * 12, self.names()[0])
+        with nightly.hold(self.host.lock):
+            self.assertIn("Otra operación del instalador", self.order("run"))
+        self.assertEqual(self.events, ["closed", "open"])
 
     def test_a_clock_that_runs_late_does_not_take_away_the_copy_that_has_just_arrived(self):
         self.ready()
