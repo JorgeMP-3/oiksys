@@ -399,6 +399,8 @@ class Watch(unittest.TestCase):
         self.assertNotIn(KEY, file.read_text())
 
     def test_turning_it_on_while_nothing_works_says_that_nobody_would_be_told(self):
+        self.ready()
+        self.after(2)
         self.up.discard("portal")
         self.assertIn("puede que no se avise a nadie", self.order("set", self.place.address))
 

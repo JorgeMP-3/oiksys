@@ -298,6 +298,8 @@ def choose(host, args):
     FOLDER.mkdir(mode=0o700, exist_ok=True)
     store(FOLDER / "settings.json", (json.dumps({"id": identifier, "on": True, "calls": calls,
                                                  "host": parse.urlsplit(place).hostname}) + "\n").encode(), True, os.getuid())
+    # What was said to an earlier place is not known in this one.
+    (FOLDER / "last.json").unlink(missing_ok=True)
     flush_directory(FOLDER)
     arrange(host.release)
     # Until the first call that says that all is well, the place does not miss any.
