@@ -2,6 +2,7 @@
 import json
 import secrets
 import time
+from contextlib import asynccontextmanager
 from uuid import uuid4
 
 import jwt
@@ -13,6 +14,22 @@ from plane_mcp import connect, tokens
 from plane_mcp.config import get_settings
 from plane_mcp.db import _engine
 from plane_mcp.models import PendingAuthorization
+
+
+AGENTS = '55555555-5555-4555-8555-555555555555'  # the generation of a person's agents
+
+
+def portal_says(monkeypatch, profile):
+    """What the portal answers when it is asked who somebody is: `profile(person)`, awaited on every request."""
+    class Identity:
+        async def current(self, person, *, fresh=False):
+            return await profile(person)
+        person = current
+
+    @asynccontextmanager
+    async def portal():
+        yield Identity()
+    monkeypatch.setattr(connect, 'portal', portal)
 
 
 @pytest.fixture
@@ -108,8 +125,8 @@ def test_person_connection_without_plane_survives_switch_and_never_uses_bridge(c
         db.commit()
     person_id = str(uuid4())
     async def profile(person):
-        return PersonProfile(person, 'team', 'Synthetic', None, None)
-    monkeypatch.setattr(connect, 'person_profile', profile)
+        return PersonProfile(person, 'team', 'Synthetic', None, None, AGENTS)
+    portal_says(monkeypatch, profile)
     client.cookies.set('__Host-mcp-connect', request, path='/')
     headers = {'Origin': tokens.issuer()}
     response = client.post('/oauth/connect/receive', json={'assertion': sign(sub=person_id)}, headers=headers)

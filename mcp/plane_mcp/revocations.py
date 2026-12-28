@@ -53,7 +53,7 @@ def reduce_consent(session, user_id, client_id, levels, allow_delete, *, exclude
                               for area in AREAS)
             deletes_reduced = previous.allow_delete and not allow_delete
         if reduced or deletes_reduced:
-            tokens.revoke_connection_tokens(session, connection.id)
+            tokens.revoke_connection_tokens(session, connection.id, 'person')  # they have just allowed it less
             affected.append(connection.id)
     affected.extend(row.id for row in session.exec(select(AgentConnection).where(
         identity, AgentConnection.client_id == client_id,

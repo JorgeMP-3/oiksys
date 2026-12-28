@@ -25,10 +25,11 @@ export function createMcpPersonService({ db, membership, enabled, services, isPr
       const person = path.slice(PREFIX.length, -4);
       if (url !== path || !UUID.test(person)) { error(res, 400, 'invalid_request'); return true; }
       const [row] = await db.query(`SELECT u.id, u.status, u.plane_user_id, u.plane_link_generation,
-        i.name, i.is_guest FROM oiksys_users u LEFT JOIN identities i ON i.user_id=u.id WHERE u.id=$1`, [person.toLowerCase()]);
+        u.agents_generation, i.name, i.is_guest FROM oiksys_users u LEFT JOIN identities i ON i.user_id=u.id WHERE u.id=$1`, [person.toLowerCase()]);
       if (!row || row.status !== 'active') { error(res, 404, 'not_found'); return true; }
       const guest = await membership.resolve(row.id, row.is_guest ?? null);
       if (guest !== true && guest !== false) { error(res, 503, 'unavailable'); return true; }
+      if (!UUID.test(row.agents_generation ?? '')) throw new Error('invalid_generation');
       let plane = null;
       if (row.plane_user_id !== null || row.plane_link_generation !== null) {
         if (!UUID.test(row.plane_user_id ?? '') || !UUID.test(row.plane_link_generation ?? '')) throw new Error('invalid_link');
@@ -37,7 +38,7 @@ export function createMcpPersonService({ db, membership, enabled, services, isPr
       // Names in the legacy snapshot can contain email addresses; the service contract excludes email.
       const name = typeof row.name === 'string' && !row.name.includes('@') ? row.name : '';
       reply(res, 200, { schema_version: 'oiksys.mcp-person.v1', user_id: row.id, status: 'active',
-        member_type: guest ? 'client' : 'team', display_name: name, plane });
+        member_type: guest ? 'client' : 'team', display_name: name, agents_generation: row.agents_generation, plane });
     } catch {
       if (!res.headersSent) error(res, 503, 'unavailable');
       else res.end();
