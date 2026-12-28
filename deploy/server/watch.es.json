@@ -27,7 +27,7 @@
       "todo": [
         "Si el asunto dice UP: la copia vuelve a estar al día. No tienes que hacer nada.",
         "",
-        "Si dice DOWN: anoche no salió la copia. OikSys funciona, pero si el servidor se rompiera hoy se perdería lo escrito desde la última.",
+        "Si dice DOWN: no consta una copia buena de anoche. OikSys funciona, pero si el servidor se rompiera hoy se perdería lo escrito desde la última.",
         "1. Hoy no hagas nada. Esta noche lo intenta otra vez.",
         "2. Si mañana por la mañana no te ha llegado el correo con UP, reenvía este a quien lo instaló."
       ]
@@ -48,7 +48,8 @@
     "address": "El servidor está encendido, pero la\ndirección de OikSys no contesta bien.\nPuede ser su certificado.",
     "long": "Una copia o un cambio de versión tiene\ncerrado OikSys desde hace media hora.\nEsta vez no reinicies el servidor.\nAvisa a quien lo instaló.",
     "disk": "Quedan {free} GB libres en el disco.\nHacen falta {needed} GB para trabajar.",
-    "copy": "La última copia buena es de hace\n{hours} horas."
+    "copy": "La última copia buena es de hace\n{hours} horas.",
+    "ahead": "La última copia tiene una fecha que\ntodavía no ha llegado. Puede que el\nreloj del servidor estuviera mal."
   },
   "trial": "Esto es una prueba. OikSys funciona.\nEn un minuto llega el correo con UP.",
   "off": "Si este servidor se cae, no se avisa a nadie. Se elige quién avisa con oiksys watch set.",

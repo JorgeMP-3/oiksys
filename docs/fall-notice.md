@@ -21,7 +21,7 @@ Give it to the owner on the day it is turned on. The mails say the same.
 >
 > **«DOWN | Disco de OikSys…»: queda poco sitio.** Todavía funciona. Reenvíalo hoy a quien lo instaló, y no apagues ni reinicies el servidor.
 >
-> **«DOWN | Copia de OikSys…»: anoche no salió la copia.** Funciona, y esta noche lo intenta otra vez. Si mañana por la mañana no ha llegado el correo con UP, reenvíalo a quien lo instaló.
+> **«DOWN | Copia de OikSys…»: no consta una copia buena de anoche.** Funciona, y esta noche lo intenta otra vez. Si mañana por la mañana no ha llegado el correo con UP, reenvíalo a quien lo instaló.
 >
 > **No pulses «Unsubscribe»**, al final de cada correo: dejarías de recibirlos. Guarda aquí la web donde alquilas el servidor y el teléfono de quien lo instaló: ______________
 
@@ -53,7 +53,7 @@ Repeat `watch set` whenever you like, with a new key: it puts the same three rig
 | The server is on and the database, the sign-in, the portal or its certificate fails | **5 to 8 minutes** after | What restarts by itself is back before |
 | The installer has it closed: a copy, an update, a backup, a restore | After **30 minutes** closed | It closes on purpose. The nightly copy needs up to three minutes, and an update that fails and goes back, about twenty |
 | Little disk is left, for five minutes | **5 to 8 minutes** after | An update takes room and gives it back |
-| The last good copy is more than 26 hours old, the same limit as in `status` | Within two minutes | The one of tonight has two hours to arrive |
+| The last good copy is more than 26 hours old, the same limit as in `status`, or has a date to come | Within two minutes | The one of tonight has two hours to arrive |
 
 It works again: within two minutes, as soon as people can sign in. If it had been off, that is after the portal has opened, not when the server starts.
 

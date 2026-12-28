@@ -164,7 +164,10 @@ def disk(host, told):
 
 
 def copy_age():
-    """How old the last good copy is, in seconds. Without any, since they were asked for. None if nobody did."""
+    """How old the last good copy is, in seconds. Without any, since they were asked for. None if nobody did.
+
+    Only by its date: `failed` says nothing of a night on which the program could not even begin.
+    """
     place = nightly.read("settings.json")
     if not place or not place["on"]:
         return None
@@ -212,8 +215,13 @@ def look(host, last):
         says["disk"] = False, TEXT["troubles"]["disk"].format(free=gigabytes(free), needed=gigabytes(needed))
     age = copy_age()
     if age is not None:
-        late = age > nightly.LATE.total_seconds()
-        says["copy"] = not late, (TEXT["troubles"]["copy"].format(hours=int(age // 3600)) if late else TEXT["well"]["copy"])
+        if age > nightly.LATE.total_seconds():
+            says["copy"] = False, TEXT["troubles"]["copy"].format(hours=int(age // 3600))
+        elif age < -PATIENCE:
+            # Made with the clock ahead: it would not be late until that day comes.
+            says["copy"] = False, TEXT["troubles"]["ahead"]
+        else:
+            says["copy"] = True, TEXT["well"]["copy"]
     return says
 
 

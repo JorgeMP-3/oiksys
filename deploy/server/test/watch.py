@@ -247,6 +247,14 @@ class Watch(unittest.TestCase):
         self.up.discard("postgres")
         self.assertEqual(self.after(10)[1], 8)
 
+    def test_a_copy_with_a_date_to_come_is_not_a_good_one(self):
+        self.ready()
+        self.copy(hours=-48)
+        self.assertEqual(self.after(2, "copy")[0], [False])
+        self.assertIn("todavía no ha llegado", " ".join(self.text.split()))
+        self.copy(hours=0)
+        self.assertEqual(self.after(2, "copy")[0], [True])
+
     def test_copies_asked_for_that_never_come_are_told_too(self):
         self.ready()
         (watch.nightly.FOLDER / "settings.json").write_text('{"on": true}')
