@@ -548,6 +548,17 @@ export class PermissionsStore {
     };
     return tx ? read(tx) : this.snapshot(read);
   }
+  /** Of these people, the active ones of the team: `[{ id, role, may(app, action) }]` about one client, by the rule of `check`
+   * and in the transaction of whoever calls. The registry is read once for all of them. */
+  async among(people, client, tx) {
+    const registry = await tx.query(REGISTRY), index = registryIndex(registry), listed = registry.some(row => row.id === client && row.state === "active");
+    // All of them at once: they go one after the other in the same connection, without waiting for each answer to send the next.
+    const found = await Promise.all([...new Set(people)].map(async id => [id, await this.person(id, tx)]));
+    return found.filter(([, person]) => person?.member_type === "team").map(([id, person]) => ({ id, role: person.role, may: (appId, action) => {
+      const granted = person.permisos[appId]?.[action];
+      return granted !== undefined && (appId !== "clientes" || listed) && clientAllowed(granted, client, index);
+    } }));
+  }
   // «Which clients may X see (or edit…) in the app P?»: the `cl_` of the active clients that their
   // scope opens, reduced with the bridge and the registry read in the same snapshot as the permissions, before anything
   // else (if it cannot be, 503). It carries the versions it was reduced with: the `revision` of the registry and that

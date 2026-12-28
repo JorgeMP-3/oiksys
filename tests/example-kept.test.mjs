@@ -21,7 +21,7 @@ async function start(t, folder) {
   return { db, registry, kept, store: new ContextStore(db, all) };
 }
 
-test("a client, a text with its versions, who confirmed it and a deletion are there after another start", async (t) => {
+test("a client, a text with its versions, who confirmed it, a deletion and what was asked are there after another start", async (t) => {
   const folder = join(await tempDir(t, "kept-"), "data"), one = await start(t, folder), pays = randomUUID(), gone = randomUUID();
   const office = await one.registry.create(LUIS, { name: "La oficina" }, async () => true), change = (store, work) => store.db.tx(work);
   await change(one.store, (tx) => one.store.write(tx, LUIS, true, office.id, pays, { version: 0, title: "Cómo paga", text: "A 30 días." }));
@@ -29,12 +29,17 @@ test("a client, a text with its versions, who confirmed it and a deletion are th
   await change(one.store, (tx) => one.store.write(tx, LUIS, true, office.id, pays, { version: 1, title: "Cómo paga", text: "A 45 días." }));
   await change(one.store, (tx) => one.store.write(tx, LUIS, true, BAKERY, gone, { version: 0, title: "Sobra", text: "Sobra." }));
   await change(one.store, (tx) => one.store.remove(tx, LUIS, true, BAKERY, gone, { version: 1 }));
+  const asked = randomUUID();
+  await one.db.run("INSERT INTO oiksys_requests (id, kind, client_id, area, question, asked_by, asked_at) VALUES ($1, 'question', $2, 'paid', '¿Cómo pagan?', $3, 5)", [asked, office.id, LUIS]);
+  for (const action of ["asked", "drafted"]) await one.db.run("INSERT INTO oiksys_request_log (request_id, action, person, at) VALUES ($1, $2, $3, 5)", [asked, action, LUIS]);
+  const requests = async ({ db }) => [await db.query("SELECT * FROM oiksys_requests"), await db.query("SELECT request_id, action, person, at FROM oiksys_request_log ORDER BY id")], questions = await requests(one);
   await Promise.all([one.kept.save(), one.kept.save()]);
   const before = [await one.store.page(LUIS, true, office.id), await one.store.page(LUIS, true, BAKERY)];
 
   const two = await start(t, folder);
   assert.deepEqual([await two.store.page(LUIS, true, office.id), await two.store.page(LUIS, true, BAKERY)], before);
   assert.equal(before[0].texts[0].last_confirmed.text, "A 30 días.");
+  assert.deepEqual([await requests(two), questions[1].map((row) => row.action)], [questions, ["asked", "drafted"]]);
   // And it goes on from there.
   await change(two.store, (tx) => two.store.confirm(tx, LUIS, true, office.id, pays, { version: 2 }));
   await two.kept.save();
