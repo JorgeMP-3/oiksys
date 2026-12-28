@@ -69,24 +69,32 @@ test("each person sees the open tasks they have, of the clients they may read an
 });
 
 test("what Inicio gets can be drawn, and what is not a task is in the group of today and before it", async (t) => {
-  const mine = { assignees: [olgaThere] }, rows = async (world) => {
-    const read = applicationRows(await world.home(olga), { id: "plane-tasks", href: "/tareas/", label: "Tareas", icon: "apps" }), groups = listsOf(read, { now: new Date(NOW), timeZone: "Europe/Madrid" }).mine;
+  const mine = { assignees: [olgaThere] }, rows = async (world, incomplete) => {
+    const said = await world.home(olga);
+    assert.equal(said.incomplete, incomplete, "whether this person may have more tasks");
+    const read = applicationRows(said, { id: "plane-tasks", href: "/tareas/", label: "Tareas", icon: "apps" }), groups = listsOf(read, { now: new Date(NOW), timeZone: "Europe/Madrid" }).mine;
     return Object.fromEntries(groups.map((group) => [group.id, group.rows.map(({ title }) => title)]));
   };
   const world = await company(t, { can: { [olga]: ["cl_a", "cl_b"] }, projects: { [mill]: project([task(1, { ...mine, name: "Para hoy", target_date: "2026-12-28" }), task(2, { ...mine, name: "Sin día" }), task(3, { ...mine, name: "  " })]), [bakery]: project([]) } });
   assert.deepEqual(await rows(world), { today: ["Para hoy"], undated: ["Sin día", "Tarea sin nombre"] });
   world.clock += 31_000; world.plane.fault = ({ project: one }) => (one === bakery ? 500 : null);
-  assert.deepEqual(await rows(world), { today: ["Faltan tareas: no se ha podido leer todo de Plane", "Para hoy"], undated: ["Sin día", "Tarea sin nombre"] });
+  assert.deepEqual(await rows(world, true), { today: ["Faltan tareas: no se ha podido leer todo de Plane", "Para hoy"], undated: ["Sin día", "Tarea sin nombre"] });
   world.clock += 31_000; world.plane.fault = () => 403;
-  assert.deepEqual(await rows(world), { today: ["Plane no te deja ver ninguno de tus proyectos"] }, "never an empty list");
+  assert.deepEqual(await rows(world, true), { today: ["Plane no te deja ver ninguno de tus proyectos"] }, "never an empty list");
   world.plane.fault = () => null; world.accounts[olga].until = "2027-01-05T10:00:00Z";
   assert.deepEqual((await rows(world)).today, ["Renueva tu conexión con Plane antes del 5 de enero", "Para hoy"]);
   for (const [state, said] of [["named", "Conecta tu cuenta de Plane"], ["refused", "Vuelve a conectar con Plane"], ["ended", "Vuelve a conectar con Plane"]]) {
     world.accounts[olga].state = state;
-    assert.deepEqual(await rows(world), { today: [said] }, state);
+    assert.deepEqual(await rows(world, true), { today: [said] }, state);
   }
   world.accounts[olga].state = "not_named";
   assert.deepEqual(await rows(world), {}, "there is nothing that this person can do");
+  world.accounts[olga].state = "connected"; world.can[olga] = [];
+  assert.deepEqual(await rows(world), {}, "nor without clients");
+  world.can[olga] = ["cl_a"]; world.clock += 31_000;
+  world.plane.projects[mill] = project(Array.from({ length: 201 }, (_, n) => task(n + 1, { ...mine, name: "Tarea" })));
+  assert.equal((await world.home(olga)).items.length, 202, "two hundred, the row that says it and the one of the renewal");
+  assert.deepEqual(Object.keys(await rows(world, true)), ["today", "undated"]);
 });
 
 test("the page is told why there is nothing, one case for each row of the contract", async (t) => {
