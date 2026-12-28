@@ -1,6 +1,7 @@
 """Apply a small, closed set of Authentik flows on the dedicated instance."""
 import json
 import os
+import re
 import time
 from pathlib import Path
 
@@ -21,6 +22,7 @@ from authentik.stages.password.models import PasswordStage
 from authentik.stages.prompt.models import Prompt, PromptStage
 from authentik.stages.redirect.models import RedirectStage
 from authentik.stages.user_login.models import UserLoginStage
+from authentik.stages.user_logout.models import UserLogoutStage
 from authentik.stages.user_write.models import UserWriteStage
 
 TEXT = json.loads(Path("/app/es.json").read_text())
@@ -43,6 +45,10 @@ from authentik.events.models import Event
 from authentik.policies.reputation.models import Reputation
 if request.http_request.method != "POST":
     return True
+if "uid_field" not in request.http_request.data:
+    # A code typed for a sign-in that another tab has replaced. The next stage says so and what to do.
+    request.context["flow_plan"].context["deny_message"] = {TEXT["signInAgain"]!r}
+    return False
 with transaction.atomic():
     counters = Reputation.objects.including_expired().select_for_update()
     counter, created = counters.get_or_create(ip=str(ak_client_ip), identifier="")
@@ -62,19 +68,144 @@ DENY_UNVERIFIED = """
 user = request.context.get("pending_user")
 return getattr(user, "backend", None) != "authentik.core.auth.InbuiltBackend"
 """
-# A consumed link can still have an open browser plan. Recheck it on every stage and submission.
-VALID = """
+# The portal can legitimately ask an authenticated user to sign in again.
+# Only a login opened directly lacks the provider's application context.
+# Say whose session is open: whoever reads this may have another account.
+DIRECT_LOGIN = f"""
+user = request.http_request.user
+if not user.is_authenticated or request.context.get("application"):
+    return False
+request.context["flow_plan"].context["deny_message"] = {TEXT["whoseSession"]!r}.format(email=user.email)
+return True
+"""
+# Once somebody goes on, how long an enrolment left halfway stays open in that browser. The first page says it too.
+MINUTES = 15
+# All the tabs of a browser share one Authentik session, and a session holds a single plan. Each request carries the
+# address of its own tab, and with it the invitation that the person has in front of them. Every step compares it with
+# the plan before showing or saving anything, so what they type can only reach that account.
+TAB = """
+from django.http import QueryDict
+from authentik.flows.models import FlowToken
+http = request.http_request
+plan = request.context["flow_plan"].context
+address = QueryDict(http.GET.get("query", ""))
+# Authentik hides this name in its record of events, as it does with everything called token.
+link = address.get("invitation_token")
+# The portal sends the browser back with the state of the plan. It never sees the link.
+if not link and address.get("state") and address["state"] == plan.get("state"):
+    link = plan["invitation_token"]
+# Going on spends the link: its grant takes another key, which only this browser has. It is in the plan, and in the
+# session in case another tab replaces the plan. Whoever goes on with another link leaves a new session here, and an
+# enrolment left halfway is of no use to anybody who has signed in.
+started = http.session.get("company_started", {})
+if plan.get("key") and plan["invitation_token"] == link:
+    started = http.session["company_started"] = dict(link=link, key=plan["key"])
+elif http.user.is_authenticated:
+    started = {}
+keys = [link, started["key"]] if link and started.get("link") == link else [link]
+grant = FlowToken.objects.filter(key__in=keys, flow__slug="company-activate", user__is_active=True).first()
+# Finishing deletes the link. The first sign-in ends it even if that last step was lost.
+if grant and grant.user.last_login and (
+        grant.user.last_login.timestamp() > grant.user.attributes.get("grant", {}).get("recovery", 0)):
+    grant = None
+mine = bool(grant) and plan.get("invitation_token") == link
+if mine:
+    plan["pending_user"] = grant.user
+"""
+# From the password on, nobody may be signed in here, neither in Authentik nor in the portal.
+INSIDE = TAB + """
+mine = mine and bool(plan.get("portal_closed")) and not http.user.is_authenticated
+"""
+MINE = "return mine"
+EXPIRED = TAB + f"""
+if grant:
+    return False
+message = {TEXT["reopen"]!r} if address.get("state") else {TEXT["expired"]!r}
+if http.user.is_authenticated:
+    message += " " + {TEXT["whoseSession"]!r}.format(email=http.user.email)
+plan["deny_message"] = message
+# The plan may be that of another tab. This page is not about its person.
+plan.pop("pending_user", None)
+return True
+"""
+# Start this tab again from its first page if the plan belongs to another invitation, if somebody has signed in since
+# or if it was lost. The page says so. Only a request with nothing typed in it may begin a new plan.
+OTHER = """
+if mine:
+    return False
+typed = http.method == "POST" and {"password", "code"} & set(http.data)
+if "invitation_token" not in plan and not typed:
+    plan.update(invitation_token=link, pending_user=grant.user)
+    return False
+if http.method == "POST":
+    http.session["company_again"] = str(grant.user.uuid)
+return True
+"""
+# Signing out replaces the session, and only its answer brings the browser the new one. If that answer is lost, so is all
+# that the session kept. So this step only prepares the key, and the next request, which already comes with the new
+# session, spends the link. Whoever starts again with a link they had spent has nobody to sign out, and keeps the session.
+LEAVE = TAB + """
+import secrets
+if not mine or grant.key != link:
+    return False
+plan["key"] = secrets.token_urlsafe(48)
+return True
+"""
+# The portal keeps its own session in this browser, and only its own address can remove that cookie. Go there and back
+# before asking for a password. The signature leaves out addresses that Authentik did not make.
+# This is also the step that spends the link. If two browsers press at once only one changes the key, and the other finds
+# a dead link. Nobody has finished with this grant, so a factor confirmed here belongs to an attempt that was abandoned.
+PORTAL_SESSION = TAB + f"""
+import hashlib, hmac, secrets, time
+from datetime import timedelta
+from urllib.parse import urlencode
 from django.utils.timezone import now
-user = request.context.get("pending_user")
-current = ak_user_by(pk=user.pk) if user else None
-if not current or not current.is_active:
+from authentik.core.models import Token
+from authentik.providers.oauth2.models import OAuth2Provider
+from authentik.stages.authenticator_totp.models import TOTPDevice
+if mine and address.get("state"):
+    plan["portal_closed"] = True
+    plan["redirect_stage_target"] = "/if/flow/company-activate/?" + urlencode(dict(invitation_token=link))
+    return True
+if not mine or plan.get("portal_closed"):
+    plan.pop("redirect_stage_target", None)
     return False
-grant = current.attributes.get("grant", {})
-if current.last_login and current.last_login.timestamp() > grant.get("recovery", 0):
+plan.setdefault("key", grant.key)
+if plan["key"] == link or not Token.objects.filter(pk=grant.pk, key__in=[link, plan["key"]]).update(
+        key=plan["key"], expires=now() + timedelta(minutes={MINUTES})):
+    del plan["key"]
     return False
-return (grant.get("expires", 0) > now().timestamp()
-        and grant.get("nonce") == request.context.get("grant")
-        and bool(request.context.get("grant")))
+TOTPDevice.objects.filter(user=grant.user).delete()
+plan["state"] = str(int(time.time()) + 300) + "." + secrets.token_urlsafe(32)
+key = OAuth2Provider.objects.get(name={CLIENT!r}).client_secret.encode()
+proof = hmac.new(key, ("leave:" + plan["state"]).encode(), hashlib.sha256).hexdigest()
+plan["redirect_stage_target"] = {PORTAL!r} + "/auth/oidc/leave?" + urlencode(dict(state=plan["state"], proof=proof))
+return True
+"""
+# The account is complete: from here on the link is worth nothing.
+DONE = INSIDE + """
+if mine:
+    grant.delete()
+    plan["finished"] = True
+return mine or bool(plan.get("finished") and plan.get("invitation_token") == link)
+"""
+# «¿No eres tú?» and «Volver al portal»: whoever leaves by them ends what was halfway in this browser. Opening this flow
+# has already replaced the plan.
+CANCEL = """
+from authentik.flows.models import FlowToken
+started = request.http_request.session.pop("company_started", None)
+if started:
+    FlowToken.objects.filter(key=started["key"], flow__slug="company-activate").delete()
+return True
+"""
+# Prompts show HTML. An address cannot carry any, and it is escaped all the same.
+ACCOUNT = f"""
+from django.utils.html import escape
+return {TEXT["account"]!r}.format(email="<strong>" + escape(user.email) + "</strong>")
+"""
+START = f"""
+again = http_request.session.get("company_again") == str(user.uuid)
+return ({TEXT["again"]!r} + "<br><br>" if again else "") + {TEXT["start"]!r}
 """
 
 
@@ -82,32 +213,63 @@ def stage(model, name, **values):
     return model.objects.update_or_create(name="company-" + name, defaults=values)[0]
 
 
-def flow(name, title, kind, stages, guard=None):
+def flow(name, title, kind, stages=()):
     slug = "company-" + name
     obj, _ = Flow.objects.update_or_create(slug=slug, defaults=dict(
         name=slug, title=title, designation=kind, background="",
         authentication="require_authenticated" if kind == "authorization" else "none"))
-    bindings = FlowStageBinding.objects.filter(target=obj)
-    if not guard:
-        bindings.delete()
+    if stages:
+        FlowStageBinding.objects.filter(target=obj).delete()
         for order, item in enumerate(stages, 1):
             FlowStageBinding.objects.create(target=obj, stage=item, order=order * 10)
-        return obj
-    # The activation plan stored with a mailed link references these bindings
-    # by ID. A restart during first installation must keep those references.
-    keep = []
-    deny = stage(DenyStage, "expired", deny_message=TEXT["expired"])
-    for order, item in enumerate(stages, 1):
-        for step, negate in [(deny, True), (item, False)]:
-            binding, _ = FlowStageBinding.objects.update_or_create(
-                target=obj, stage=step, order=order * 10 - int(negate),
-                defaults=dict(evaluate_on_plan=False, re_evaluate_policies=True, policy_engine_mode="all"))
-            policy, _ = PolicyBinding.objects.update_or_create(target=binding, policy=guard, order=0,
-                                                               defaults=dict(negate=negate, failure_result=False))
-            PolicyBinding.objects.filter(target=binding).exclude(pk=policy.pk).delete()
-            keep.append(binding.pk)
-    bindings.exclude(pk__in=keep).delete()
     return obj
+
+
+def policy(name, expression):
+    return ExpressionPolicy.objects.update_or_create(name="company-" + name, defaults=dict(expression=expression))[0]
+
+
+def activation(title, steps):
+    """Each step first refuses a dead link and then restarts a tab that the plan does not belong to."""
+    obj = flow("activate", title, "recovery")
+    expired = stage(DenyStage, "expired", deny_message=TEXT["reopen"]), policy("expired", EXPIRED)
+    restart = stage(DenyStage, "other")
+    keep = []
+    # The guards also follow the last step: a tab that loses it still ends in one of them.
+    for order, (item, rule, inside) in enumerate([*steps, (None, None, True)], 1):
+        other = policy("other-inside" if inside else "other", (INSIDE if inside else TAB) + OTHER)
+        # If a check fails to run, refuse. Never skip to the next step.
+        for offset, target, rule, invalid, failure in [
+                (-2, *expired, "retry", True), (-1, restart, other, "restart", False), (0, item, rule, "retry", False)]:
+            if not target:
+                continue
+            # A plan already open in a browser refers to these by ID, and a binding without policies lets everybody
+            # through. A restart of this service keeps them.
+            binding, _ = FlowStageBinding.objects.update_or_create(
+                target=obj, stage=target, order=order * 10 + offset, defaults=dict(
+                    evaluate_on_plan=False, re_evaluate_policies=True, policy_engine_mode="all",
+                    invalid_response_action=invalid))
+            bound, _ = PolicyBinding.objects.update_or_create(target=binding, policy=rule, order=0,
+                                                              defaults=dict(negate=False, failure_result=failure))
+            PolicyBinding.objects.filter(target=binding).exclude(pk=bound.pk).delete()
+            keep.append(binding.pk)
+    FlowStageBinding.objects.filter(target=obj).exclude(pk__in=keep).delete()
+    return obj
+
+
+def stage_policy(target, step, expression, failure):
+    rule, _ = ExpressionPolicy.objects.update_or_create(name=step.name, defaults=dict(expression=expression))
+    binding = FlowStageBinding.objects.get(target=target, stage=step)
+    binding.evaluate_on_plan = False
+    binding.re_evaluate_policies = True
+    binding.save()
+    PolicyBinding.objects.update_or_create(target=binding, policy=rule, order=0, defaults=dict(failure_result=failure))
+
+
+def prompt(name, key, order, kind="static", label="", text="", expression=False):
+    return Prompt.objects.update_or_create(name="company-" + name, defaults=dict(
+        field_key=key, label=label, type=kind, required=kind == "password", order=order,
+        initial_value=text, initial_value_expression=expression))[0]
 
 
 @transaction.atomic
@@ -124,44 +286,46 @@ def apply():
                    not_configured_action="deny", last_auth_threshold="seconds=0")
     session = stage(UserLoginStage, "session", remember_device="seconds=0", session_duration="hours=8")
     pause = stage(DenyStage, "pause", deny_message=TEXT["pause"])
-    login = flow("login", TEXT["signIn"].format(company=COMPANY), "authentication", [identify, pause, verify, session])
-    for step, expression, failure in [(identify, ALLOW_LOGIN, False), (pause, DENY_UNVERIFIED, True)]:
-        rule, _ = ExpressionPolicy.objects.update_or_create(name=step.name, defaults=dict(expression=expression))
-        binding = FlowStageBinding.objects.get(target=login, stage=step)
-        binding.evaluate_on_plan = False
-        binding.re_evaluate_policies = True
-        binding.save()
-        PolicyBinding.objects.create(target=binding, policy=rule, order=0, failure_result=failure)
+    signed_in = stage(DenyStage, "signed-in", deny_message=TEXT["alreadySignedIn"])
+    login = flow("login", TEXT["signIn"].format(company=COMPANY), "authentication",
+                 [signed_in, identify, pause, verify, session])
+    stage_policy(login, signed_in, DIRECT_LOGIN, True)
+    stage_policy(login, identify, ALLOW_LOGIN, False)
+    stage_policy(login, pause, DENY_UNVERIFIED, True)
     title = TEXT["activate"].format(company=COMPANY)
-    # A mail preview should not consume the one-time token.
+    account = prompt("account", "company_account", 0, text=ACCOUNT, expression=True)
+    # A mail preview or a second look changes nothing. This page is where the person agrees to sign out here.
     start = stage(PromptStage, "start")
-    start.fields.set([Prompt.objects.update_or_create(name="company-info", defaults=dict(
-        field_key="info", label="", type="static", required=False, order=0, initial_value=TEXT["start"]))[0]])
-    flow("start", title, "stage_configuration", [start])
-    prompt = stage(PromptStage, "choose")
-    fields = []
-    for order, (key, label) in enumerate([("password", "password"), ("password_repeat", "repeat")]):
-        field, _ = Prompt.objects.update_or_create(name="company-" + key, defaults=dict(
-            field_key=key, label=TEXT[label], type="password", required=True, order=order))
-        fields.append(field)
-    prompt.fields.set(fields)
-    policy, _ = PasswordPolicy.objects.update_or_create(name="company-length", defaults=dict(
+    start.fields.set([account, prompt("explain", "info", 1, text=START, expression=True)])
+    choose = stage(PromptStage, "choose")
+    choose.fields.set([account, prompt("password", "password", 1, "password", TEXT["password"]),
+                       prompt("password_repeat", "password_repeat", 2, "password", TEXT["repeat"])])
+    length, _ = PasswordPolicy.objects.update_or_create(name="company-length", defaults=dict(
         length_min=12, error_message=TEXT["tooShort"]))
-    prompt.validation_policies.set([policy])
+    choose.validation_policies.set([length])
     totp = stage(AuthenticatorTOTPStage, "totp", digits=6)
     save = stage(UserWriteStage, "save", user_creation_mode="never_create")
     # Require a fresh password + TOTP login. Setup alone never creates an SSO session.
     done = stage(RedirectStage, "done", mode="static", target_static=PORTAL + "/auth/oidc/login", keep_context=False)
-    guard, _ = ExpressionPolicy.objects.update_or_create(name="company-grant", defaults=dict(expression=VALID))
-    activate = flow("activate", title, "recovery", [prompt, totp, save, done], guard)
-    authorize = flow("authorize", COMPANY, "authorization", [])
+    portal = stage(RedirectStage, "portal", mode="static", target_static=PORTAL, keep_context=False)
+    mine = policy("mine", INSIDE + MINE)
+    activate = activation(title, [
+        (start, policy("start", TAB + MINE), False), (stage(UserLogoutStage, "leave"), policy("leave", LEAVE), False),
+        (portal, policy("portal", PORTAL_SESSION), False), (choose, mine, True), (totp, mine, True),
+        (save, mine, True), (done, policy("done", DONE), True)])
+    cancel = stage(RedirectStage, "cancel", mode="static", target_static=PORTAL, keep_context=False)
+    stage_policy(flow("cancel", COMPANY, "stage_configuration", [cancel]), cancel, CANCEL, False)
+    # Links used to have a first page in a flow of their own. The proxy takes them to this one.
+    Flow.objects.filter(slug="company-start").delete()
+    ExpressionPolicy.objects.filter(name="company-grant").delete()
+    authorize = flow("authorize", COMPANY, "authorization")
     brand = Brand.objects.select_for_update().get(default=True)
     brand.flow_authentication = login
     brand.flow_recovery = activate
     brand.branding_title = COMPANY
     brand.branding_logo = brand.branding_favicon = "/static/brand/logo.svg"
     brand.branding_default_flow_background = ""
-    brand.branding_custom_css = Path("/app/theme.css").read_text()
+    brand.branding_custom_css = re.sub(r"\{(\w+)\}", lambda name: TEXT[name[1]], Path("/app/theme.css").read_text())
     brand.attributes = {"settings": {"locale": "es", "theme": "light"}}
     brand.save()
     provider, _ = OAuth2Provider.objects.update_or_create(name=CLIENT, defaults=dict(

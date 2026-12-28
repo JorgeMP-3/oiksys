@@ -5,9 +5,10 @@ import { createHash, createHmac, randomBytes } from "node:crypto";
 import { mkdir, readFile } from "node:fs/promises";
 import { isDeepStrictEqual } from "node:util";
 import { setTimeout as wait } from "node:timers/promises";
-import { chromium } from "playwright-core";
+import { chromium, devices, webkit } from "playwright-core";
 import { firstClient } from "../../../test-support/first-client.mjs";
 import { rehearse } from "./recovery.mjs";
+import { sharedBrowser as walk } from "./shared-browser.mjs";
 import copy from "../iam/es.json" with { type: "json" };
 
 const settings = JSON.parse(await readFile("/var/lib/oiksys/settings.json", "utf8"));
@@ -16,13 +17,20 @@ const origin = "https://" + settings.PORTAL, login = "https://" + settings.LOGIN
 const pictures = "test-results/install";
 await mkdir(pictures, { recursive: true });
 
-async function invitation(email) {
+function mailboxOrigin() {
   // A restore or release switch recreates the private network.
   const mailbox = execFileSync("docker", ["inspect", "-f", "{{range.NetworkSettings.Networks}}{{.IPAddress}}{{end}}",
     "oiksys-mailbox-1"], { encoding: "utf8" }).trim();
+  return "http://" + mailbox + ":8025";
+}
+
+// Only the mail has them.
+const keys = new Set();
+async function invitation(email) {
+  const inbox = mailboxOrigin();
   // Synchronous operator commands can stop and restart Mailpit at the same
   // address before Node has processed the close of a pooled connection.
-  const api = async path => (await fetch("http://" + mailbox + ":8025/api/v1/" + path,
+  const api = async path => (await fetch(inbox + "/api/v1/" + path,
     { headers: { connection: "close" } })).json();
   for (let attempt = 0; attempt < 20; attempt++) {
     const { messages } = await api("messages");
@@ -30,9 +38,10 @@ async function invitation(email) {
     if (latest) {
       const { Text, HTML } = await api("message/" + latest.ID);
       const url = new URL(Text.match(/https:\/\/\S+/)[0]);
-      assert.ok(url.origin === login && url.pathname === "/if/flow/company-start/");
+      assert.ok(url.origin === login && url.pathname === "/if/flow/company-activate/" && url.searchParams.get("invitation_token"));
       assert.ok(HTML.includes("#0047ff") && HTML.includes(url.href));
       assert.ok(!/<img\b|\bsrc=|url\(/i.test(HTML));
+      keys.add(url.searchParams.get("invitation_token"));
       return url.href;
     }
     await wait(500);
@@ -41,63 +50,94 @@ async function invitation(email) {
 }
 
 // RFC 6238, using only the seed supplied to this browser during enrolment.
-function code(seed) {
+function code(seed, step) {
   const bits = [...seed.replace(/=+$/, "")].map(letter =>
     "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567".indexOf(letter).toString(2).padStart(5, "0")).join("");
   const key = Buffer.from(bits.match(/.{8}/g).map(s => parseInt(s, 2)));
   const counter = Buffer.alloc(8);
-  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30000)));
+  counter.writeBigUInt64BE(BigInt(step));
   const mac = createHmac("sha1", key).update(counter).digest();
   return String((mac.readUInt32BE(mac[19] & 15) & 0x7fffffff) % 1000000).padStart(6, "0");
 }
 
-const browser = await chromium.launch({ args: [
+// A code works once, and the service takes the next one too. Wait for the clock only when both are used.
+const used = new Map();
+async function nextCode(seed) {
+  const step = Math.max(Math.floor((Date.now() + 5000) / 30000), (used.get(seed) ?? 0) + 1);
+  used.set(seed, step);
+  await wait(Math.max(0, (step - 1) * 30000 - Date.now()));
+  return code(seed, step);
+}
+
+const sharedBrowser = process.argv.includes("--shared-browser");
+const browser = sharedBrowser ? await webkit.launch() : await chromium.launch({ args: [
   "--host-resolver-rules=MAP " + settings.PORTAL + " 127.0.0.1, MAP " + settings.LOGIN + " 127.0.0.1",
 ] });
 let step = "start";
 const pages = [];
 const external = new Set();
+// The last key that the accounts service showed in each page.
+const seeds = new WeakMap();
+async function seedOf(page) {
+  const seed = await seeds.get(page);
+  assert.ok(seed);
+  return seed;
+}
+function watch(page) {
+  pages.push(page);
+  // A machine short of memory has taken 20 seconds to answer a password. That is slow, not wrong.
+  page.setDefaultTimeout(60000);
+  page.on("pageerror", e => console.warn("Browser exception", e.name));
+  page.on("response", r => {
+    const url = new URL(r.url());
+    if (r.status() >= 400 && (url.origin === login || url.pathname.startsWith("/equipo/")))
+      console.warn("Response", url.pathname, r.status());
+    if (url.origin !== login || !url.pathname.includes("/executor/")) return;
+    const previous = seeds.get(page);
+    seeds.set(page, r.json().catch(() => null).then(value =>
+      value?.config_url ? new URL(value.config_url).searchParams.get("secret") : previous));
+  });
+  return page;
+}
+const newTab = async page => watch(await page.context().newPage());
 async function newPage() {
-  const context = await browser.newContext({ ignoreHTTPSErrors: true, locale: "es-ES",
-    viewport: { width: 1440, height: 960 } });
+  const context = await browser.newContext({ ignoreHTTPSErrors: !new URL(origin).port, locale: "es-ES",
+    ...(sharedBrowser ? devices["iPhone 13"] : { viewport: { width: 1440, height: 960 } }) });
   await context.route(/^https?:/, route => {
     const target = new URL(route.request().url()).origin;
     if (target === origin || target === login) return route.continue();
     external.add(target);
     return route.abort();
   });
-  const page = await context.newPage();
-  pages.push(page);
-  page.setDefaultTimeout(20000);
-  page.on("pageerror", e => console.warn("Browser exception", e.name));
-  page.on("response", r => {
-    const url = new URL(r.url());
-    if (r.status() >= 400 && (url.origin === login || url.pathname.startsWith("/equipo/")))
-      console.warn("Response", url.pathname, r.status());
-  });
-  return page;
+  return watch(await context.newPage());
 }
 
 const submit = async page => page.locator('button[type="submit"]:visible').last().click();
 const loginField = page => page.locator('input[name="uidField"]:visible, input[name="uid_field"]:visible, input[autocomplete="username"]:visible').first();
 
+async function follow(page, email) {
+  const link = await invitation(email);
+  if (!sharedBrowser) return page.goto(link);
+  // Click the actual message in this same tab, without publishing the inbox.
+  const message = mailboxOrigin() + "/view/latest.html?query=to:" + email;
+  await page.route(message, route => route.continue(), { times: 1 });
+  await page.goto(message);
+  const button = page.getByRole("link", { name: copy.button });
+  assert.ok(await button.getAttribute("href") === link);
+  await button.click();
+}
+
+let ownerSignsIn;
 async function enroll(email) {
   const page = await newPage();
   const password = randomBytes(24).toString("base64url");
-  let seed;
-  page.on("response", async r => {
-    const url = new URL(r.url());
-    if (url.origin === login && url.pathname.includes("/executor/")) {
-      const value = await r.json().catch(() => null);
-      if (value?.config_url) seed = new URL(value.config_url).searchParams.get("secret");
-    }
-  });
   step = "open invitation";
-  await page.goto(await invitation(email));
+  await follow(page, email);
+  await page.getByText(copy.account.replace("{email}", email)).waitFor();
   await submit(page);
   step = "choose password";
   const passwords = page.locator('input[type="password"]:visible');
-  if (email === settings.FIRST_ADMIN) {
+  if (!sharedBrowser && email === settings.FIRST_ADMIN) {
     step = "reject a short password in Spanish without a reload";
     await passwords.first().fill(password.slice(0, 8));
     await passwords.nth(1).fill(password.slice(0, 8));
@@ -112,13 +152,36 @@ async function enroll(email) {
   step = "enroll factor";
   const otp = page.locator('input[autocomplete="one-time-code"]:visible, input[name="code"]:visible');
   await otp.first().waitFor();
-  assert.ok(seed);
-  await otp.first().fill(code(seed));
+  const seed = await seedOf(page);
+  await otp.first().fill(await nextCode(seed));
   await submit(page);
+  await signIn(page, email, password, seed);
+  if (sharedBrowser && email === settings.FIRST_ADMIN) {
+    ownerSignsIn = page => signIn(page, email, password, seed);
+    await signOut(page);
+    await signIn(page, email, password, seed);
+    assert.equal((await session(page)).owner, true);
+    console.log("The owner signed out and back in after ordinary activation");
+    step = "reauthenticate the signed-in owner through the portal";
+    await page.goto(origin + "/auth/oidc/login?reauth=1");
+    await signIn(page, email, password, seed);
+    console.log("The signed-in owner confirmed the password and factor for the portal");
+  }
+  return page;
+}
+
+async function signIn(page, email, password, seed) {
   step = "sign in";
   const username = loginField(page);
+  const passwords = page.locator('input[type="password"]:visible');
   await username.waitFor();
-  if (email === settings.FIRST_ADMIN) {
+  const { port } = new URL(origin);
+  if (sharedBrowser && port) {
+    const names = (await page.context().cookies(origin)).map(cookie => cookie.name);
+    assert.ok(names.includes(`__Host-lab-${port}-nexo-flow`));
+    assert.ok(!names.includes("__Host-nexo-flow"));
+  }
+  if (!sharedBrowser && email === settings.FIRST_ADMIN) {
     // The enrolment has finished. Capture only the empty login form.
     assert.ok(!(await username.inputValue()) && !(await passwords.first().inputValue()));
     await page.evaluate(() => document.fonts.ready);
@@ -141,13 +204,16 @@ async function enroll(email) {
   await submit(page);
   step = "verify factor";
   await verification.waitFor();
-  await wait(31000 - Date.now() % 30000);
-  await verification.fill(code(seed));
+  await verification.fill(await nextCode(seed));
   await submit(page);
   step = "return to portal";
   await page.waitForURL(url => url.origin === origin && !url.pathname.startsWith("/auth/"));
   await page.waitForTimeout(750);
-  return page;
+  if (sharedBrowser && port) {
+    const names = (await page.context().cookies(origin)).map(cookie => cookie.name);
+    assert.ok(names.includes(`__Host-lab-${port}-nexo`));
+    assert.ok(!names.includes("__Host-nexo"));
+  }
 }
 
 const session = page => page.evaluate(async () => {
@@ -157,11 +223,16 @@ const session = page => page.evaluate(async () => {
 });
 
 // The menu under the person's own name, in the side column of a wide screen and at the top of a phone.
-const account = page => page.locator("[data-ok-who] > summary:visible").click();
+// Both are in sight until the styles of the page arrive.
+async function account(page) {
+  await page.waitForFunction(() => Array.from(document.querySelectorAll("[data-ok-who] > summary"))
+    .filter(node => node.getClientRects().length).length === 1);
+  await page.locator("[data-ok-who] > summary:visible").click();
+}
 
 const cli = (...args) => execFileSync("deploy/server/oiksys", args, { stdio: "pipe", encoding: "utf8" });
-const database = sql => execFileSync("docker", ["exec", "oiksys-postgres-1", "psql", "-U", "postgres",
-  "-d", "bff", "-v", "ON_ERROR_STOP=1", "-tAc", sql], { stdio: "pipe", encoding: "utf8" }).trim();
+const database = (sql, name = "bff") => execFileSync("docker", ["exec", "oiksys-postgres-1", "psql", "-U", "postgres",
+  "-d", name, "-v", "ON_ERROR_STOP=1", "-tAc", sql], { stdio: "pipe", encoding: "utf8", maxBuffer: 2 ** 28 }).trim();
 const order = (page, body) => page.evaluate(async body => {
   const { csrf_token } = await (await fetch("/auth/session")).json();
   return (await fetch("/api/admin/identities", { method: "POST", body: JSON.stringify(body),
@@ -226,7 +297,7 @@ async function protectOwner(owner, admin) {
   assert.equal((await exchange).status(), 200);
   // The fragment is cleared on the public entry page before it reloads at
   // the same address. Wait for the signed-in page, not just its URL.
-  await emergency.locator("[data-ok-who]:visible").waitFor();
+  await emergency.locator("[data-ok-who]:visible").first().waitFor();
   assert.equal((await session(emergency)).owner, true);
   assert.equal(await emergency.evaluate(async () => (await fetch("/auth/callback")).status), 404);
   console.log("The emergency link signed the owner in through Caddy");
@@ -283,7 +354,7 @@ async function signOut(admin) {
   await loginField(admin).waitFor();
   assert.equal(new URL(admin.url()).origin, login);
   assert.ok(!(await admin.locator('input[type="password"]:visible').first().inputValue()));
-  await admin.screenshot({ path: pictures + "/signed-out.png" });
+  if (!sharedBrowser) await admin.screenshot({ path: pictures + "/signed-out.png" });
   console.log("Sign-in required credentials again in the same browser");
 }
 
@@ -358,14 +429,18 @@ async function recover(admin, guest, id) {
 }
 
 async function check() {
-  await checkPasswordPolicy();
-  await restartDelivery(settings.FIRST_ADMIN);
+  if (!sharedBrowser) {
+    await checkPasswordPolicy();
+    await restartDelivery(settings.FIRST_ADMIN);
+  }
   const admin = await enroll(settings.FIRST_ADMIN);
   assert.deepEqual(await session(admin), { status: 200, owner: true, role: "admin", guest: false });
-  await firstClient(admin, { origin, name: "Nogal", step: label => { step = label; } });
-  console.log("The owner added the first client, read why it was not in sight, gave the permission and saw it");
+  if (!sharedBrowser) {
+    await firstClient(admin, { origin, name: "Nogal", step: label => { step = label; } });
+    console.log("The owner added the first client, read why it was not in sight, gave the permission and saw it");
+    await admin.locator('a[href="/equipo/"]:visible').first().click();
+  }
   step = "load accounts";
-  await admin.locator('a[href="/equipo/"]:visible').first().click();
   await admin.goto(origin + "/equipo/#altas");
   await admin.locator("[data-panel][data-local]").waitFor();
   await admin.locator(".adm-inv-form").waitFor();
@@ -388,6 +463,8 @@ async function check() {
     assert.ok(saved.expires_at > Date.now() && saved.expires_at <= Date.now() + 86400000);
     return saved;
   }
+  if (sharedBrowser) return walk({ admin, origin, login, copy, owner: settings.FIRST_ADMIN, invite, invitation, follow,
+    newPage, newTab, signIn, ownerSignsIn, signOut, session, nextCode, seedOf, database, cli, step: label => { step = label; } });
   const sol = await invite("Sol Taller", "sol@workshop.test", "member");
   await invite("Luz Visita", "luz@workshop.test", "client");
   step = "check guest classification before enrolment";
@@ -468,9 +545,18 @@ async function check() {
 
 try {
   await check();
+  step = "look for the links in the records";
+  const records = database("SELECT string_agg(context::text, ' ') FROM authentik_events_event", "authentik")
+    + ["login", "invitations", "proxy", "portal"].map(name => {
+      const { stdout, stderr } = spawnSync("docker", ["logs", `oiksys-${name}-1`], { encoding: "utf8", maxBuffer: 2 ** 28 });
+      return stdout + stderr;
+    }).join(" ");
+  assert.ok(records.includes("company-activate") && keys.size > 0);
+  for (const key of keys) assert.ok(!records.includes(key), "A record keeps the link of an invitation");
+  console.log("No event or log keeps the link of an invitation");
   assert.equal(external.size, 0, "A page requested an external resource");
 } catch (error) {
-  console.error("Failed at", step, error.name, error.cause?.code ?? "", error.stack?.match(/(?:accounts|applications).mjs:\d+/g)?.join(", "));
+  console.error("Failed at", step, error.name, error.cause?.code ?? "", error.stack?.match(/(?:accounts|applications|shared-browser).mjs:\d+/g)?.join(", "));
   for (const page of pages) {
     if (page.isClosed()) continue;
     console.error(new URL(page.url()).pathname, await page.title());
