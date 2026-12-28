@@ -1,0 +1,111 @@
+run	version	method	asked for	bytes
+agy-ext	v1	server/discover		262
+agy-ext	v2	server/discover		262
+agy-tool-short	v1	server/discover		412
+agy-tool-short	v1	tools/list		807
+agy-tool-short	v1	tools/call	{"name": "claim-late-payment"}	862
+agy-tool-short	v1	tools/call	{"file": "templates/message.md", "name": "claim-late-payment"}	315
+agy-tool-short	v2	server/discover		412
+agy-tool-short	v2	tools/list		807
+agy-tool-short	v2	tools/call	{"name": "claim-late-payment"}	896
+agy-tool-short	v2	tools/call	{"file": "templates/message.md", "name": "claim-late-payment"}	315
+agy-tool	v1	server/discover		225
+agy-tool	v1	tools/list		807
+agy-tool	v1	tools/call	{"name": "claim-late-payment"}	862
+agy-tool	v1	tools/call	{"file": "templates/message.md", "name": "claim-late-payment"}	315
+agy-tool	v2	server/discover		225
+agy-tool	v2	tools/list		807
+agy-tool	v2	tools/call	{"name": "claim-late-payment"}	896
+agy-tool	v2	tools/call	{"file": "templates/message.md", "name": "claim-late-payment"}	315
+claude-ext-instr	v1	server/discover		624
+claude-ext-instr	v1	resources/list		372
+claude-ext-instr	v1	resources/read	skill://claim-late-payment/SKILL.md	953
+claude-ext-instr	v1	resources/read	skill://claim-late-payment/templates/message.md	418
+claude-ext-instr	v2	server/discover		624
+claude-ext-instr	v2	resources/list		372
+claude-ext-list	v1	server/discover		682
+claude-ext-list	v1	resources/list		372
+claude-ext-list	v1	resources/read	skill://claim-late-payment/SKILL.md	953
+claude-ext-list	v1	resources/read	skill://claim-late-payment/templates/message.md	418
+claude-ext-list	v2	server/discover		682
+claude-ext-list	v2	resources/list		372
+claude-ext-list	v2	resources/read	skill://claim-late-payment/SKILL.md	987
+claude-ext-list	v2	resources/read	skill://claim-late-payment/templates/message.md	418
+claude-live	v1	server/discover		249
+claude-live	v1	tools/list		807
+claude-tool-short	v1	server/discover		436
+claude-tool-short	v1	tools/list		807
+claude-tool-short	v1	tools/call	{"name": "claim-late-payment"}	862
+claude-tool-short	v1	tools/call	{"name": "claim-late-payment", "file": "templates/message.md"}	315
+claude-tool-short	v2	server/discover		436
+claude-tool-short	v2	tools/list		807
+claude-tool-short	v2	tools/call	{"name": "claim-late-payment"}	896
+claude-tool-short	v2	tools/call	{"name": "claim-late-payment", "file": "templates/message.md"}	315
+claude-tool	v1	server/discover		249
+claude-tool	v1	tools/list		807
+claude-tool	v1	tools/call	{"name": "claim-late-payment"}	862
+claude-tool	v1	tools/call	{"name": "claim-late-payment", "file": "templates/message.md"}	315
+claude-tool	v2	server/discover		249
+claude-tool	v2	tools/list		807
+claude-tool	v2	tools/call	{"name": "claim-late-payment"}	896
+claude-tool	v2	tools/call	{"name": "claim-late-payment", "file": "templates/message.md"}	315
+claude-ui	v1	server/discover		286
+claude-ui	v1	resources/list		372
+codex-ask	v1	server/discover		225
+codex-ask	v1	tools/list		807
+codex-ext-instr	v1	server/discover		600
+codex-ext-instr	v1	tools/list		103
+codex-ext-instr	v2	server/discover		600
+codex-ext-instr	v2	tools/list		103
+codex-ext	v1	server/discover		262
+codex-ext	v1	tools/list		103
+codex-ext	v2	server/discover		262
+codex-ext	v2	tools/list		103
+codex-tool-b	v1	server/discover		225
+codex-tool-b	v1	tools/list		807
+codex-tool-b	v2	server/discover		225
+codex-tool-b	v2	tools/list		807
+codex-tool-instr	v1	server/discover		563
+codex-tool-instr	v1	tools/list		807
+codex-tool-instr	v1	tools/call	{"name": "claim-late-payment"}	862
+codex-tool-instr	v1	tools/call	{"name": "claim-late-payment", "file": "templates/message.md"}	315
+codex-tool-instr	v2	server/discover		563
+codex-tool-instr	v2	tools/list		807
+codex-tool-instr	v2	tools/call	{"name": "claim-late-payment"}	896
+codex-tool-instr	v2	tools/call	{"name": "claim-late-payment", "file": "templates/message.md"}	315
+codex-tool-short-b	v1	server/discover		412
+codex-tool-short-b	v1	tools/list		807
+codex-tool-short-b	v1	tools/call	{"name": "claim-late-payment"}	862
+codex-tool-short-b	v1	tools/call	{"name": "claim-late-payment", "file": "templates/message.md"}	315
+codex-tool-short-b	v2	server/discover		412
+codex-tool-short-b	v2	tools/list		807
+codex-tool-short-b	v2	tools/call	{"name": "claim-late-payment"}	896
+codex-tool-short-b	v2	tools/call	{"name": "claim-late-payment", "file": "templates/message.md"}	315
+codex-tool-short	v1	server/discover		412
+codex-tool-short	v1	tools/list		807
+codex-tool-short	v1	tools/call	{"name": "claim-late-payment"}	862
+codex-tool-short	v1	tools/call	{"name": "claim-late-payment", "file": "templates/message.md"}	315
+codex-tool-short	v2	server/discover		412
+codex-tool-short	v2	tools/list		807
+codex-tool-short	v2	tools/call	{"name": "claim-late-payment"}	896
+codex-tool-short	v2	tools/call	{"name": "claim-late-payment", "file": "templates/message.md"}	315
+codex-tool	v1	server/discover		225
+codex-tool	v1	tools/list		807
+codex-tool	v2	server/discover		225
+codex-tool	v2	tools/list		807
+live-none	v1	server/discover		249
+live-none	v1	tools/list		807
+live-none	v1	tools/call	{"name": "claim-late-payment"}	862
+live-none	v1	tools/call	{"name": "claim-late-payment", "file": "templates/message.md"}	315
+live-none	v2	tools/call	{"name": "claim-late-payment"}	896
+live-none	v2	tools/call	{"name": "claim-late-payment", "file": "templates/message.md"}	315
+live-short	v1	server/discover		436
+live-short	v1	tools/list		807
+live-short	v1	tools/call	{"name": "claim-late-payment"}	862
+live-short	v1	tools/call	{"name": "claim-late-payment", "file": "templates/message.md"}	315
+live-short	v2	tools/call	{"name": "claim-late-payment"}	896
+live-short	v2	tools/call	{"name": "claim-late-payment", "file": "templates/message.md"}	315
+codex-tool-short-c	v1	tools/call	{"name": "claim-late-payment"}	862
+codex-tool-short-c	v1	tools/call	{"name": "claim-late-payment", "file": "templates/message.md"}	315
+codex-tool-short-c	v2	tools/call	{"name": "claim-late-payment"}	896
+codex-tool-short-c	v2	tools/call	{"name": "claim-late-payment", "file": "templates/message.md"}	315
