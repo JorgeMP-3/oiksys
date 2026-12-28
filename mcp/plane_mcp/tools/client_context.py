@@ -39,14 +39,14 @@ def words(text):
 
 def matching(name, clients):
     """The clients that somebody may mean by that name, as a person says it: «la panadería»."""
-    said = words(name)
-    said = [word for word in said if word not in ARTICLES] or said
+    def telling(own):
+        return [word for word in own if word not in ARTICLES] or own
+    said, named = telling(words(name)), [(client, words(client['name'])) for client in clients]
     if not said:
         return []
-    named = [(client, words(client['name'])) for client in clients]
     return ([client for client, own in named if own == words(name)]
             or [client for client, own in named if all(any(word.startswith(one) for word in own) for one in said)]
-            or [client for client, own in named if own and all(word in said or word in ARTICLES for word in own)])
+            or [client for client, own in named if own and set(telling(own)) <= set(said)])
 
 
 def register(server, bridge):

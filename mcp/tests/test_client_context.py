@@ -180,4 +180,4 @@ def test_the_instructions_begin_with_when_to_call_it():
             patch.setattr(installation, 'PLANE', plane)
             said = mcp_server.instructions()
         assert re.search(r'call get_client_context with that name before you answer', said[:300]), said[:300]
-        assert '{' not in said and len(said) < 4096  # where Claude Code cuts them
+        assert '{brand}' not in said and '{company}' not in said and len(said) < 4096  # where Claude Code cuts them

@@ -72,8 +72,9 @@ test('connection form preserves permission levels and sends CSRF protection', { 
   assert.match(text, /Nadie ha comprobado este programa\..*reconoces esa dirección\./);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'a long address widens the page');
   assert.equal(await page.evaluate(() => location.hash), '');
-  for (const label of ['Plane', 'Anuncios', 'CRM', 'Tableros', 'Agentes']) assert.equal(await page.getByLabel(label, { exact: true }).count(), 1);
-  assert.equal(await page.getByRole('combobox').count(), 5);
+  for (const label of ['Plane', 'Anuncios', 'CRM', 'Tableros', 'Lo que sabemos de cada cliente', 'Agentes']) assert.equal(await page.getByLabel(label, { exact: true }).count(), 1);
+  assert.equal(await page.getByRole('combobox').count(), 6);
+  assert.deepEqual(await page.getByLabel('Lo que sabemos de cada cliente').getByRole('option').allInnerTexts(), ['Sin acceso', 'Leer'], 'an agent only reads it');
   assert.match(text, /Los permisos de tu panel siguen aplicándose a cada acción\./);
   await page.getByLabel('Plane', { exact: true }).selectOption('read');
   await page.getByRole('button', { name: 'Conectar' }).click();
@@ -91,7 +92,7 @@ test('connection form preserves permission levels and sends CSRF protection', { 
   assert.equal(await page.getByRole('combobox').count() + await page.getByRole('checkbox').count(), 0);
   await page.getByRole('button', { name: 'Conectar' }).click();
   await page.getByText('Solicitud recibida').waitFor();
-  assert.deepEqual(Object.fromEntries(submitted), { csrf: 'csrf-sintetico', mcp: 'read', decision: 'allow' });
+  assert.deepEqual(Object.fromEntries(submitted), { csrf: 'csrf-sintetico', context: 'read', mcp: 'read', decision: 'allow' });
 
   // Who may not connect one is told so, and whom to ask. It is not the same as an error.
   for (const [refused, said] of [[403, /no tiene permiso para conectar un agente\. Pídeselo a quien administra/], [503, /No se pudo comprobar tu sesión/]]) {
