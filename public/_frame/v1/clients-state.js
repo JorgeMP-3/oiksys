@@ -1,7 +1,7 @@
 // OikSys frame v1 · what Clientes remembers: the list, the open client, what each application answered about it, and what
 // went wrong. No DOM and no React: whoever draws it subscribes (tests/clients-state.test.mjs). The open client, the
 // filter and the period live in the address, so Back, a refresh and a copied link lead to the same place.
-import { blockFailure, chosenOf, clientOf, clientPeriodOf, clientsAddress, listFailure, listFilterOf, matching } from "./clients-model.js";
+import { blockFailure, chosenOf, clientOf, clientPeriodOf, clientsAddress, listFailure, listFilterOf, matching, ofAnyClient } from "./clients-model.js";
 import { about, activeIn, byClient, isAbsent, listsOf, unclear } from "./home-model.js";
 import { refsOf } from "./client-id.js";
 import { changeProblem, onTheWay, TOGETHER } from "./work-actions.js";
@@ -179,7 +179,7 @@ export function createClients({ reads, blocks, send, address, manages = false, f
   /** Reads a block again. What it said stays on screen meanwhile, and an answer that another one overtook is dropped. */
   async function readBlock(one, id) {
     const block = reads.block(id);
-    if (!block || (block.plane && !one.plane) || (one.directoryOnly && !id.startsWith("app:"))) return;
+    if (!block || (block.plane && !one.plane) || (one.directoryOnly && !ofAnyClient(id))) return;
     const key = keyOf(one, id), run = (runs.get(key) ?? 0) + 1;
     runs.set(key, run);
     if (!answers.has(key) || answers.get(key).kind === "down") { answers.set(key, { kind: "loading" }); set({}); }
@@ -338,10 +338,13 @@ export function createClients({ reads, blocks, send, address, manages = false, f
   return {
     start: track(start), fresh, open, choosePeriod, filter, ask, again: seeNow, save: track(save), client, recover: track(recover),
     archived: track(async (on) => (on ? readArchived() : set({ archived: null }))),
-    type: (name) => say({ name, problem: null }), closeForm: () => set({ form: null }), dismiss: () => set({ done: null }), tell: (action, title) => set({ done: { of: client()?.id, action, title } }),
+    type: (name) => say({ name, problem: null }), closeForm: () => set({ form: null }), dismiss: () => set({ done: null }), tell: (action, title, of = client()?.id) => set({ done: { of, action, title } }),
     undo: track(undo),
     state: () => state, shown: () => matching(state.list.clients, state.filter),
     answer: (id) => { const one = client(); return one ? answers.get(keyOf(one, id)) ?? null : null; },
+    /** What a block says of a client, open or not, and what the server has just said of it: what was asked for before that counts for nothing. */
+    said: (one, id) => answers.get(keyOf({ id: one }, id)) ?? null,
+    say(one, id, answer) { const key = keyOf({ id: one }, id); runs.set(key, (runs.get(key) ?? 0) + 1); answers.set(key, answer); set({}); },
     retry: (id) => readBlock(client(), id), readFigures: () => readBeside(["figures"]),
     /** What Inicio has for this person about a client, in its order. */
     workOf: (id) => (state.together ? beside.get(id) ?? [] : []),

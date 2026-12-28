@@ -1,6 +1,6 @@
 // The example company, running: the real BFF with Postgres in WASM, the portal built by `pnpm build` and invented
 // data in the shape Plane, Anuncios and the other modules answer. `pnpm start` signs its owner in; nothing leaves this
-// machine and nothing is kept when it stops.
+// machine, and nothing is kept when it stops but what OIKSYS_EXAMPLE_DATA_DIR asks for (kept.mjs).
 //
 // /__entrar?quien=ana|dueno|invitado signs another person in and /__salir signs out. Any page takes these switches,
 // which stay until they are changed; each one also accepts what the code beside it says:
@@ -22,6 +22,7 @@ import { currentMonth, monthName, shiftMonth } from "../../public/planner-model.
 import { packagedCatalogue } from "../../src/capabilities.mjs";
 import { CSP } from "../../src/serve.mjs";
 import { bff, toolManifest, publishTool, ANA, BEA, OWNER, GUEST } from "../../test-support/tools.mjs";
+import { keepWritten } from "./kept.mjs";
 import { accounts, directory, ids, members, names as directoryNames, projects, PROJECTS } from "./directory.mjs";
 import { writeFrame } from "../../src/frame-person.mjs";
 import { workRoutes } from "../work-routes.mjs";
@@ -266,7 +267,7 @@ let newsMode = "vacio", viewsMode = "no", publishedMode = "ok";
 const options = { signIn: false, person: ANA, roles: accounts };
 const PEOPLE = { ana: ANA, dueno: OWNER, invitado: GUEST };
 
-let transport, work, webs;
+let transport, work, webs, kept = null;
 function configure(page) {
   if (searchMode === "no") page.search = false;
   const { data } = page;
@@ -475,6 +476,8 @@ async function answer(req, res) {
     return res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(body));
   }
   const { upstream, headers } = await transport.forward(req, f.base);
+  // Before the page is told that it is kept.
+  if (kept && req.method !== "GET" && upstream.ok) await kept.save();
   if (await webs.after(req, res, url, upstream, headers)) return;
   // This address, as the browser wrote it: the proxy in front, if there is one, says whether it came by https.
   const mine = text => withOwnAddresses(webs.page(text, demoOrigin(req)), demoOrigin(req));
@@ -502,10 +505,11 @@ async function answer(req, res) {
 
 /**
  * Starts the example company and answers with its address and how to stop it.
- * @param {{ port?: number, host?: string, dist?: string, signIn?: boolean, person?: string, news?: string, views?: string, key?: Buffer, samples?: boolean }} [o]
+ * @param {{ port?: number, host?: string, dist?: string, signIn?: boolean, person?: string, news?: string, views?: string, key?: Buffer, dataDir?: string | null, samples?: boolean }} [o]
  *   dist: a portal already built; without it, one is built with a synthetic recording for every guide video.
+ *   dataDir: a folder where the clients and what is written of them are kept from one start to the next.
  */
-export async function startExample({ port = 4393, host = "127.0.0.1", dist = null, signIn = false, person = ANA, news = "vacio", views = "si", names, adminDir, samples = true } = {}) {
+export async function startExample({ port = 4393, host = "127.0.0.1", dist = null, signIn = false, person = ANA, news = "vacio", views = "si", names, adminDir, dataDir = null, samples = true } = {}) {
   const examples = new Set();
   const closers = [], t = { after: (fn) => closers.push(fn) };
   const personProjects = id => projectsMode !== "ninguno" && linkMode === "ok" ? projects(id) : [];
@@ -523,6 +527,7 @@ export async function startExample({ port = 4393, host = "127.0.0.1", dist = nul
   if (adminDir) closers.unshift(await exampleAdmin(adminDir, f));
   transport = demoTransport("oiksys-example", person => f.signIn(person, { ttl: DEMO_SESSION_MS }));
   const clients = await directory(f.server);
+  kept = dataDir ? await keepWritten(f.server.db, dataDir) : null;
   webs = await websDemo({ server: f.server, base: f.base, ids, projects: PROJECTS, owner: OWNER });
   work = workRoutes({ company: "agency", server: f.server, base: f.base, transport, clients, ids,
     configure, mode: sourceMode, extra: clientBlocks(clients) });
@@ -541,7 +546,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     if (!built) console.error("The example tool could not be built: /m/ejemplo/ shows a stand-in. Try: pnpm install --frozen-lockfile && pnpm build, in example/");
   }
   const port = Number(process.env.PORT ?? 4393), host = process.env.HOST ?? "127.0.0.1";
-  const example = await startExample({ port, host, dist, adminDir: process.env.OIKSYS_EXAMPLE_ADMIN_DIR, signIn: true, person: OWNER, views: "si", samples: false,
+  const example = await startExample({ port, host, dist, adminDir: process.env.OIKSYS_EXAMPLE_ADMIN_DIR, dataDir: process.env.OIKSYS_EXAMPLE_DATA_DIR || null, signIn: true, person: OWNER, views: "si", samples: false,
     names: { [OWNER]: "Olga Ejemplo", [ANA]: "Ana Ejemplo", [BEA]: "Bea Ejemplo", [GUEST]: "Cliente invitado" } });
   console.log(`OikSys is ready: ${example.address}/  (example company, invented data; stop with Ctrl+C)`);
   const stop = async () => { await example.close(); process.exit(0); };
