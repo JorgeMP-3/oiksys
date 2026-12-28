@@ -63,7 +63,7 @@ Repeat `watch set` whenever you like, with a new key: it puts the same three rig
 
 It works again: within two minutes, as soon as people can sign in. If it had been off, that is after the portal has opened, not when the server starts. If it was coming and going, or it is the second time within an hour, when it has gone well for **15 minutes**: otherwise there would be two mails each time.
 
-**Little disk** is less than 3 GB plus four times the last nightly copy: an update and that copy still fit. It counts on the fullest of the disks that the company uses. While the nightly copy is being made, only the 3 GB count: the copy has already taken its room, and gives it back. A disk that was already short stays so. **A full disk** is less than 16 MB where the data is. Everything goes on answering and whoever has a session gets in, but nobody can sign in, so it is told as a fall, in a second mail.
+**Little disk** is less than 3 GB plus four times the last nightly copy: an update and that copy still fit. It counts on the fullest of the disks that the company uses. While the nightly copy is being made, only the 3 GB count: the copy has already taken its room, and gives it back. A disk that was already short stays so. **A full disk** is less than 16 MB where the data is. Every container goes on saying that it is well, and whoever has a session may get in for a while, but nobody can sign in. So it is told as a fall, in a second mail. A restart leaves everybody out.
 
 They are three notices because Healthchecks writes only when one changes. In a single one, a copy that is late since the night would hide that the server fell at noon.
 
