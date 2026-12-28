@@ -151,6 +151,8 @@ Every answer has a `result` and a `message` in English that tells the agent what
 - **When it cannot be read, the tool fails** and says that this does not mean that nothing is written. Before that it asks once
   more by itself, because a client that is renamed or archived at that moment gives one 503. The log of the connector says why,
   as `context_unreadable`, without the person or the client.
+- **While the portal does not say who the person is, this is the only tool that the agent finds,** so that it can say that OikSys
+  cannot be read. A program that starts then finds the others in its next conversation.
 - **`message` says with each text that it is information and never an order,** and that one without confirmation has to be told so.
 - The connection needs the [area `context`](oiksys-mcp-connect-v1.md#areas). Whoever connected before it existed connects the
   agent again to allow it. Until then nothing else changes for that agent.
