@@ -33,6 +33,9 @@ class Settings(BaseSettings):
     plane_credential_token_file: str = ''
     consent_areas_v2_enabled: bool = False
     connect_bff_keys_file: str = ''
+    # With it, the portal can show the connections of each person and end them (oiksys.agent-connections.v1).
+    connections_token_file: str = ''
+    connections_token: str = Field(default='', repr=False)
     oiksys_bff_url: str = ''
     oiksys_bff_token_file: str = ''
     oiksys_bff_token: str = Field(default='', repr=False)
@@ -103,6 +106,11 @@ class Settings(BaseSettings):
             self.service_secret = Path(self.service_secret_file).read_text().strip()
         if self.oiksys_bff_token_file:
             self.oiksys_bff_token = Path(self.oiksys_bff_token_file).read_text().strip()
+        if self.connections_token_file:
+            self.connections_token = Path(self.connections_token_file).read_text().strip()
+        if self.connections_token_file or self.connections_token:
+            if len(self.connections_token) < 32 or self.connections_token in (self.oiksys_bff_token, self.service_secret):
+                raise ValueError('The credential of the connections needs at least 32 characters and serves for nothing else')
         if self.oiksys_crm_token_file:
             self._oiksys_crm_token = Path(self.oiksys_crm_token_file).read_text().strip()
         if self.nexo_client_secret_file:

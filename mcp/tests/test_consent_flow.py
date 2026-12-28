@@ -131,27 +131,28 @@ def test_cancellation_racing_plane_issue_never_completes_oauth(client, flow, mon
 
 
 def test_person_mode_binds_the_current_plane_generation(client, flow, monkeypatch):
-    from plane_mcp import connect
+    from test_connect import portal_says
     request, form, person, plane, _, _ = flow
     monkeypatch.setattr(get_settings(), 'principal_mode', 'person')
     async def profile(value):
         assert value == person
-        return SimpleNamespace(plane_user_id=plane, generation='generation-synthetic')
-    monkeypatch.setattr(connect, 'person_profile', profile)
+        return SimpleNamespace(plane_user_id=plane, generation='generation-synthetic', agents_generation='agents-synthetic')
+    portal_says(monkeypatch, profile)
     assert post(client, request, form).status_code == 303
     with Session(_engine) as db:
         record = db.get(ConsentDelivery, tokens.digest(request))
         connection = db.get(AgentConnection, record.connection_id)
         assert connection.person_id == person
         assert connection.plane_generation == 'generation-synthetic'
+        assert connection.agents_generation == 'agents-synthetic'
 
 
 def test_person_mode_rejects_mismatched_plane_profile(client, flow, monkeypatch):
-    from plane_mcp import connect
+    from test_connect import portal_says
     request, form, _, _, calls, _ = flow
     monkeypatch.setattr(get_settings(), 'principal_mode', 'person')
     async def profile(_):
-        return SimpleNamespace(plane_user_id=str(uuid4()), generation='generation-synthetic')
-    monkeypatch.setattr(connect, 'person_profile', profile)
+        return SimpleNamespace(plane_user_id=str(uuid4()), generation='generation-synthetic', agents_generation='agents-synthetic')
+    portal_says(monkeypatch, profile)
     assert post(client, request, form).status_code == 503
     assert calls == []

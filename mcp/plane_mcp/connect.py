@@ -3,6 +3,7 @@ import json
 import re
 import secrets
 import time
+from contextlib import asynccontextmanager
 from pathlib import Path
 from html import escape
 from urllib.parse import urlsplit
@@ -17,6 +18,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session
 
 from plane_mcp import branding, tokens
+from plane_mcp.clients import LOOPBACK_HOSTS
 from plane_mcp.config import get_settings
 from plane_mcp.installation import PORTAL_ORIGIN
 from plane_mcp.db import _engine
@@ -37,6 +39,13 @@ def error(status=400):
 
 def active():
     return get_settings().connect_enabled
+
+
+def origin(data, profile):
+    """What the portal shows of a connection, and the generation that keeps it valid (oiksys.agent-connections.v1)."""
+    host = urlsplit(data['redirect_uri']).hostname
+    return {'agents_generation': profile.agents_generation, 'verified': data.get('verified') is True,
+            'goes_to': None if host in LOOPBACK_HOSTS else host}
 
 
 def state(request):
@@ -80,11 +89,18 @@ async def permitted(person):
         return await PermissionClient(http).snapshot(person)
 
 
-async def person_profile(person):
+@asynccontextmanager
+async def portal():
+    """Who a person is now, asked to the portal."""
     settings = get_settings()
     async with httpx.AsyncClient(base_url=settings.oiksys_bff_url,
             headers={'Authorization': 'Bearer ' + settings.oiksys_bff_token}, trust_env=False) as http:
-        return await IdentityClient(http).person(person)
+        yield IdentityClient(http)
+
+
+async def person_profile(person):
+    async with portal() as identity:
+        return await identity.person(person)
 
 
 @router.get('/oauth/connect/receive')
@@ -256,7 +272,7 @@ async def consent(request: Request):
         session.add(user)
         connection = AgentConnection(user_id=legacy_subject, person_id=person_id,
             plane_generation=profile.generation, client_id=data['client_id'], client_name=data['client_name'],
-            levels=json.dumps(levels), allow_delete=form.get('allow_delete') == 'yes')
+            levels=json.dumps(levels), allow_delete=form.get('allow_delete') == 'yes', **origin(data, profile))
         session.add(connection)
         session.flush()
         oauth_code = tokens.issue_code(session, user=user, connection=connection,

@@ -51,7 +51,7 @@ def exercise_cli(tmp_path, monkeypatch, capsys, *, rows=(PLANE,), target=None, f
             return httpx.Response({'401': 401, '404': 404, '5xx': 503}[failure])
         if endpoint == 'reader':
             return httpx.Response(200, json={'schema_version': 'oiksys.mcp-person.v1', 'user_id': PERSON,
-                'status': 'active', 'member_type': 'team', 'display_name': 'Synthetic',
+                'status': 'active', 'member_type': 'team', 'display_name': 'Synthetic', 'agents_generation': GEN,
                 'plane': {'linked': True, 'plane_user_id': PERSON if mismatch else PLANE, 'generation': GEN}})
         return httpx.Response(200, headers={'etag': '"fixture"'}, json={'schema_version': 'oiksys.permisos.v1',
             'user_id': PERSON, 'member_type': 'team', 'permisos': {}, 'role': 'team'})

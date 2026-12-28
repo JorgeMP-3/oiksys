@@ -11,6 +11,7 @@ from pathlib import Path
 from plane_mcp.db import init_db
 from plane_mcp.oauth import router
 from plane_mcp.connect import router as connect_router, active as connect_active, error as connect_error
+from plane_mcp.agent_connections import router as connections_router
 from plane_mcp.mcp_server import PlaneMCP
 from plane_mcp import revocations, branding, project_status, delegated_plane, agent_principal
 from plane_mcp.nexo import router as nexo_router
@@ -133,6 +134,7 @@ async def restrict_service_principal(request, call_next):
 
 app.include_router(router)
 app.include_router(connect_router)
+app.include_router(connections_router)
 class ConnectAssets(StaticFiles):
     async def __call__(self, scope, receive, send):
         # The styles also dress the error page of /oauth/authorize (pages.py), which is there without this connection.
