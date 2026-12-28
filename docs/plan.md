@@ -20,7 +20,10 @@ The owner accepted this on 28 December 2026. Production is off, and only the own
 | **Core: take a client away in one place,** the first part of «One answer» | One change takes a client from a person in every application, and nobody else loses access | 4 hours |
 | **Application: Webs** | The owner looks at a web on the phone and approves it, and the page never says something that is not so | 3 hours |
 | **Application: each company's own word for its clients** | It is chosen when OikSys is installed, and can be changed later | 2 hours |
+| **Application: Inicio, Clientes and Menú, with the interface that the owner chose** | The owner goes through a morning of work on the phone in the new version | 4 hours |
 | **Applications from outside,** when the door is joined | An installed application cannot touch what is not its own | 4 hours |
+
+Then the screens that were left half done, one after another, each with its change of [the better interface](https://github.com/JorgeMP-3/oiksys/issues/108): Piezas and Buscar, Resultados and Plan, Administración and Mi perfil, and [the rest](https://github.com/JorgeMP-3/oiksys/issues/87). On 28 December the owner chose all the changes of the sample. Handing a task to somebody else waits until Plane allows it.
 
 The base goes first when the machine is short of memory or of places for tests.
 
@@ -38,7 +41,6 @@ Hours are of agents at work, review included. A limit is where the work stops an
 ## Waiting for the owner
 
 - **[Inicio, Clientes and Menú](https://github.com/JorgeMP-3/oiksys/issues/86):** whether they are good, and whether they go into `main`.
-- **[The better interface](https://github.com/JorgeMP-3/oiksys/issues/108):** which of its five changes go in. The other screens wait for this.
 - **The trial:** who the three people are and when it starts.
 - **The agents of the company,** when their step comes: which account pays for them.
 
@@ -46,7 +48,6 @@ Hours are of agents at work, review included. A limit is where the work stops an
 
 None of this is cancelled. It waits for the base.
 
-- [The other screens](https://github.com/JorgeMP-3/oiksys/issues/87), except Webs and the word for the clients.
 - The rest of [applications made by anybody](https://github.com/JorgeMP-3/oiksys/issues/85), the goal of 7 November: actions for agents, and installing from an address. They need the Core first.
 - [Plane, ClickUp](https://github.com/JorgeMP-3/oiksys/issues/94) and [notices](https://github.com/JorgeMP-3/oiksys/issues/90).
 - [Opening the code](https://github.com/JorgeMP-3/oiksys/issues/96).
