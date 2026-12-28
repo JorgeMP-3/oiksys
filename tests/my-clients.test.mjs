@@ -59,40 +59,48 @@ test('my clients: each rule alone lists a client, nothing else does, and two peo
   const f = await bff(t), { c } = f;
   assert.deepEqual(await f.list(ANA), [], 'no rule, no client');
   await f.grant(ANA, 'anuncios', [c.ads]);
+  assert.deepEqual(await f.list(ANA), [], 'an application by itself reaches no client: the list «Clientes» is its limit');
+  await f.grant(ANA, 'clientes', [c.ads]);
   assert.deepEqual(await f.list(ANA), [{ id: c.ads, name: 'Ads', plane_project_id: null }], 'only Ads · read');
-  await f.grant(ANA, 'anuncios', []); await f.grant(ANA, 'crm', [c.crm]);
+  await f.grant(ANA, 'anuncios', []); await f.grant(ANA, 'crm', [c.crm]); await f.grant(ANA, 'clientes', [c.crm]);
   assert.deepEqual(await f.list(ANA), [{ id: c.crm, name: 'Crm', plane_project_id: null }], 'only CRM · read');
-  await f.grant(ANA, 'crm', []); f.projects.set(ANA, [P(3)]);
+  await f.grant(ANA, 'crm', []); await f.grant(ANA, 'clientes', []); f.projects.set(ANA, [P(3)]);
   assert.deepEqual(await f.list(ANA), [{ id: c.plane, name: 'Plane', plane_project_id: P(3) }], 'only membership of the linked project');
   // Ana: Ads on ads, CRM on crm, member of P3. Bea: CRM on none only.
   await f.grant(ANA, 'anuncios', [c.ads]); await f.grant(ANA, 'crm', [c.crm]); await f.grant(BEA, 'crm', [c.none]);
+  await f.grant(ANA, 'clientes', [c.ads, c.crm]); await f.grant(BEA, 'clientes', [c.none]);
   assert.deepEqual((await f.list(ANA)).map(x => x.id).sort(), [c.ads, c.crm, c.plane].sort());
   assert.deepEqual(await f.list(BEA), [{ id: c.none, name: 'None', plane_project_id: null }]);
+  // Taken out of the list, the client goes from the application that still names it. The project of Plane is another source.
+  await f.grant(ANA, 'clientes', [c.ads]);
+  assert.deepEqual((await f.list(ANA)).map(x => x.id).sort(), [c.ads, c.plane].sort());
+  await f.grant(ANA, 'clientes', [c.ads, c.crm]);
   // Grants on another app do not list a client.
-  await f.grant(BEA, 'crm', []);
+  await f.grant(BEA, 'crm', []); await f.grant(BEA, 'clientes', []);
   const { version } = (await f.server.permisosStore.read({ id: OWNER, is_owner: true, role: 'admin', can_manage_roles: true })).body;
   await f.server.permisosStore.update({ id: OWNER, is_owner: true, role: 'admin', can_manage_roles: true }, { version, changes: [
     { kind: 'persona', user_id: BEA, app: 'tableros', action: 'leer', clients: '*' }, { kind: 'persona', user_id: BEA, app: 'plane', action: 'leer', clients: '*' },
     { kind: 'persona', user_id: BEA, app: 'anuncios', action: 'editar', clients: '*' }] }, tx => f.server.roleStore.effective({ id: OWNER, is_guest: false }, tx));
   assert.deepEqual(await f.list(BEA), [], 'Tableros, Plane panel or Ads · edit list nothing');
   // «All» in the panel lists every active client, still with no project ID without membership.
-  await f.grant(BEA, 'anuncios', '*');
+  await f.grant(BEA, 'anuncios', '*'); await f.grant(BEA, 'clientes', '*');
   const all = await f.list(BEA);
   assert.deepEqual(all.map(x => x.name), ['Ads', 'Bare', 'Crm', 'Moved', 'None', 'Plane']);
   assert.ok(all.every(x => x.plane_project_id === null));
 });
 
-test('a directory grant adds a client without disclosing its project or granting any application access', async t => {
+test('a client of the list alone is added without disclosing its project or granting any application access', async t => {
   const { c, grant, list, as, projects } = await bff(t);
   projects.set(ANA, [P(3)]);
+  await grant(ANA, 'clientes', [c.ads, c.crm]);
   await grant(ANA, 'crm', [c.crm]);
   await grant(ANA, 'anuncios', [c.ads]);
   const before = await list(ANA);
-  await grant(ANA, 'clientes', [c.moved, c.ads, c.archived]);
+  await grant(ANA, 'clientes', [c.moved, c.ads, c.crm, c.archived]);
   await grant(BEA, 'clientes', [c.bare]);
   const after = await list(ANA);
   assert.deepEqual(after.map(row => row.name), ['Ads', 'Crm', 'Moved', 'Plane']);
-  assert.deepEqual(after.filter(row => row.id !== c.moved), before, 'a duplicate grant leaves application visibility intact');
+  assert.deepEqual(after.filter(row => row.id !== c.moved), before, 'the clients of the applications stay as they were');
   assert.deepEqual(after.find(row => row.id === c.moved), { id: c.moved, name: 'Moved', plane_project_id: null, directory_only: true });
   assert.deepEqual(await list(BEA), [{ id: c.bare, name: 'Bare', plane_project_id: null, directory_only: true }]);
   assert.deepEqual((await (await as(BEA, '/api/bff/v1/clientes')).json()).clients, [], 'the Ads capability stays separate');
@@ -100,13 +108,15 @@ test('a directory grant adds a client without disclosing its project or granting
   assert.deepEqual(apps.find(app => app.id === 'clientes').actions, {
     leer: { all: false, clients: [c.bare] }, editar: { all: false, clients: [] }, borrar: { all: false, clients: [] }
   });
-  assert.ok(apps.filter(app => app.id !== 'clientes').every(app => !app.actions.leer.all && !app.actions.leer.clients.length));
+  // `mcp`: what the team has from the start, which reaches no client and no application by itself.
+  assert.ok(apps.filter(app => !['clientes', 'mcp'].includes(app.id)).every(app => !app.actions.leer.all && !app.actions.leer.clients.length));
   await grant(ANA, 'clientes', []);
-  assert.deepEqual(await list(ANA), before, 'revocation leaves all three pre-existing sources intact');
+  assert.deepEqual((await list(ANA)).map(row => row.name), ['Plane'], 'without the list, no application reaches a client; the project of Plane is another source');
 });
 
 test('my clients: plane_project_id only with membership of the current link, never through plane_history', async t => {
   const f = await bff(t), { c } = f;
+  await f.grant(ANA, 'clientes', [c.ads, c.moved, c.crm]);
   await f.grant(ANA, 'anuncios', [c.ads, c.moved]); await f.grant(ANA, 'crm', [c.crm]);
   assert.deepEqual(await f.list(ANA), [
     { id: c.ads, name: 'Ads', plane_project_id: null }, { id: c.crm, name: 'Crm', plane_project_id: null },
@@ -114,7 +124,7 @@ test('my clients: plane_project_id only with membership of the current link, nev
   f.projects.set(ANA, [P(1), P(2)]);
   assert.deepEqual((await f.list(ANA)).map(x => [x.name, x.plane_project_id]), [['Ads', P(1)], ['Crm', P(2)], ['Moved', null]]);
   // Membership of a project that is only in plane_history: neither a listing nor an ID.
-  f.projects.set(ANA, [P(6)]); await f.grant(ANA, 'anuncios', []); await f.grant(ANA, 'crm', []);
+  f.projects.set(ANA, [P(6)]); for (const app of ['anuncios', 'crm', 'clientes']) await f.grant(ANA, app, []);
   assert.deepEqual(await f.list(ANA), []);
   f.projects.set(ANA, [P(6), P(7)]);
   assert.deepEqual(await f.list(ANA), [{ id: c.moved, name: 'Moved', plane_project_id: P(7) }]);
@@ -125,9 +135,10 @@ test('my clients: plane_project_id only with membership of the current link, nev
 
 test('my clients: an inactive client is never listed, by any rule', async t => {
   const f = await bff(t), { c } = f;
+  await f.grant(ANA, 'clientes', '*');
   await f.grant(ANA, 'anuncios', '*'); await f.grant(ANA, 'crm', [c.archived]); f.projects.set(ANA, [P(5)]);
   assert.ok(!(await f.list(ANA)).some(x => x.id === c.archived));
-  await f.grant(ANA, 'anuncios', [c.archived]);
+  await f.grant(ANA, 'anuncios', [c.archived]); await f.grant(ANA, 'clientes', [c.archived]);
   assert.deepEqual(await f.list(ANA), []);
 });
 
@@ -152,6 +163,7 @@ test('my clients: 401, 403 guest, probe session refused, 400 with a parameter, 4
 
 test('my clients: 503 when any reading fails, never a partial list', async t => {
   const f = await bff(t), { c } = f, store = f.server.permisosStore, clients = store.clients.bind(store);
+  await f.grant(ANA, 'clientes', [c.ads, c.crm]);
   await f.grant(ANA, 'anuncios', [c.ads]); await f.grant(ANA, 'crm', [c.crm]); f.projects.set(ANA, [P(3)]);
   assert.equal((await f.list(ANA)).length, 3);
   for (const failing of ['anuncios', 'crm', 'clientes']) {
@@ -176,8 +188,8 @@ test('my clients: ordered by lowered name by code point, then by id', async t =>
   const ids = [];
   for (const name of ['Zeta', 'álava', 'Alava', 'alava', 'ALAVA', 'Ñora', 'nora'])
     ids.push({ name, id: (await registry.create(OWNER, { name }, ok)).id });
-  await f.grant(ANA, 'crm', ids.map(x => x.id));
-  const got = await f.list(ANA);
+  await f.grant(ANA, 'clientes', '*'); await f.grant(ANA, 'crm', ids.map(x => x.id));
+  const got = (await f.list(ANA)).filter(x => ids.some(y => y.id === x.id));
   const key = x => x.name.toLocaleLowerCase('es');
   const alava = ids.filter(x => key(x) === 'alava').map(x => x.id).sort();
   assert.deepEqual(got.map(x => x.id), [...alava, ids.find(x => x.name === 'nora').id, ids.find(x => x.name === 'Zeta').id,
@@ -186,7 +198,7 @@ test('my clients: ordered by lowered name by code point, then by id', async t =>
 
 test('my clients: private, no-store; schema_version; only id, name and plane_project_id', async t => {
   const f = await bff(t), { c } = f;
-  await f.grant(ANA, 'anuncios', [c.ads]); f.projects.set(ANA, [P(1)]);
+  await f.grant(ANA, 'clientes', [c.ads]); await f.grant(ANA, 'anuncios', [c.ads]); f.projects.set(ANA, [P(1)]);
   const r = await f.as(ANA);
   assert.equal(r.headers.get('cache-control'), 'private, no-store');
   const body = await r.json();

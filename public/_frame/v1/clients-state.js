@@ -2,8 +2,9 @@
 // went wrong. No DOM and no React: whoever draws it subscribes (tests/clients-state.test.mjs). The open client, the
 // filter and the period live in the address, so Back, a refresh and a copied link lead to the same place.
 import { blockFailure, chosenOf, clientOf, clientPeriodOf, clientsAddress, listFailure, listFilterOf, matching } from "./clients-model.js";
-import { about, activeIn, byClient, isAbsent, listsOf } from "./home-model.js";
-import { onTheWay, problemOf, TOGETHER } from "./work-actions.js";
+import { about, activeIn, byClient, isAbsent, listsOf, unclear } from "./home-model.js";
+import { refsOf } from "./client-id.js";
+import { changeProblem, onTheWay, TOGETHER } from "./work-actions.js";
 
 const REGISTRY = "/api/admin/client-registry";
 
@@ -23,13 +24,13 @@ export function createClients({ reads, blocks, send, address, manages = false, f
   const listeners = new Set(), answers = new Map(), runs = new Map();
   const place = () => { const search = address.search(); return { chosen: chosenOf(search), period: clientPeriodOf(search) }; };
   const WORK = Object.keys(reads.work ?? {}), unread = () => Object.fromEntries(WORK.map((id) => [id, { kind: "loading", rows: [] }]));
-  let beside = new Map();
+  let beside = new Map(), same = new Set(), refs = new Map();
   let state = { ...place(), filter: listFilterOf(address.search()), list: { kind: "loading", clients: [] }, figures: { kind: figures ? "loading" : "absent", of: new Map() }, work: unread(), together: false, archived: null, registered: null,
     // Whoever may no longer change it is not offered to take it back.
     busy: new Set(), form: null, done: done && !manages ? { ...done, undo: null } : done, focus: null };
   const set = (change) => {
     state = { ...state, ...change };
-    if (change.work || change.list) beside = byClient(listsOf(Object.values(state.work).flatMap((source) => source.rows), { timeZone }), state.list.clients);
+    if (change.work || change.list) { const lists = listsOf(Object.values(state.work).flatMap((source) => source.rows), { timeZone }), { clients } = state.list; beside = byClient(lists, clients); same = unclear(lists, clients); refs = refsOf(clients); }
     for (const tell of listeners) tell();
   };
   const query = (changes) => { const params = new URLSearchParams(address.search()); for (const [name, value] of Object.entries(changes)) value ? params.set(name, value) : params.delete(name); const text = params.toString(); return text ? "?" + text : ""; };
@@ -42,17 +43,20 @@ export function createClients({ reads, blocks, send, address, manages = false, f
   let reason = null, owed = false;
   /** What the registry had said is of before, also what it has not answered yet. */
   const unsaid = () => { last("registered"); return { registered: null }; };
+  let newest;
+  const readList = (...how) => (newest = askList(...how));
   /**
    * With `sure`, what cannot be read again is not left on screen either: somebody has just been told no. With `wrote`, this
    * person has just changed something, and until a list comes the one on screen is of before: whichever read fails says so,
-   * also one that overtook the first. What somebody is writing is theirs, and no failure takes it from them.
+   * also one that overtook the first. What somebody is writing is theirs, and no failure takes it from them. One that was
+   * overtaken ends with the one that overtook it: whoever has just created a client needs the list to open it.
    */
-  async function readList(sure = false, wrote = false) {
+  async function askList(sure = false, wrote = false) {
     const still = last("list");
     if (wrote) { owed = true; set(unsaid()); }
     try {
       const found = await reads.clients();
-      if (!still()) return true;
+      if (!still()) return newest.then(() => true);
       owed = false;
       set({ list: { kind: "ready", ...found } });
       // Only a list that has answered says that a client is no longer theirs, or its name of now.
@@ -62,7 +66,7 @@ export function createClients({ reads, blocks, send, address, manages = false, f
       reason = why();
       return true;
     } catch (error) {
-      if (!sure && !still()) return true;
+      if (!sure && !still()) return newest.then(() => true);
       const kind = listFailure(error), gone = sure || kind === "denied";
       // A list with somebody in it stays. An empty one says that there is nobody, and that is no longer known.
       if (gone || !state.list.clients.length) {
@@ -90,30 +94,33 @@ export function createClients({ reads, blocks, send, address, manages = false, f
     const { waits, problem, ...done } = state.done ?? {};
     if (waits) set({ done: has(done.of) ? done : { ...done, waits, problem: { kind: "unseen" } } });
   }
-  // What goes beside the names: the figures, and what waits for this person, each source alone, as in Inicio. With
-  // a client open the list has only the names (work.css), and none of it is asked for. Two at a time, so that the next page
-  // somebody opens does not wait for all of them. Only the last answer that was asked for counts.
-  const BESIDE = [...(figures ? ["figures"] : []), ...WORK], due = new Set(), hidden = () => state.chosen.kind !== "list";
+  // What waits for this person, each source alone, as in Inicio: the page of a client begins with it, and in the list it goes
+  // beside the names, with the figures. With a client open the list has only the names (work.css), and the figures are not
+  // asked for. Two at a time, so that the next page somebody opens does not wait for all of them. Only the last answer that
+  // was asked for counts.
+  const BESIDE = [...(figures ? ["figures"] : []), ...WORK], due = new Set(), lanes = new Map(), hidden = () => state.chosen.kind !== "list", next_ = () => [...due].find((id) => id !== "figures" || !hidden());
   async function readOne(id) {
     const still = last("beside " + id);
     if (id === "figures") return reads.figures(state.list.clients.filter((one) => !one.directoryOnly)).then(({ of, totals }) => still() && set({ figures: { kind: of.size ? "ready" : "absent", of, totals } }), (error) => still() && set({ figures: { kind: error?.status === 403 ? "denied" : "down", of: new Map() } }));
-    const answer = await reads.work[id]().then((rows) => { const { missing, partial, more, next } = about(rows); return { kind: "ready", rows, short: missing.length + partial.length > 0, more: more.length > 0 || Boolean(next) }; }, (error) => (isAbsent(error) ? { kind: "absent", rows: [] } : { kind: "down", rows: strict ? [] : state.work[id].rows }));
+    const answer = await reads.work[id]().then((rows) => { const { missing, partial, more, next } = about(rows); return { kind: "ready", rows, short: [...missing, ...partial], more: more.length > 0 || Boolean(next) }; }, (error) => (isAbsent(error) ? { kind: "absent", rows: [] } : { kind: "down", rows: strict ? [] : state.work[id].rows }));
     if (still()) set({ work: { ...state.work, [id]: answer } });
-  }
-  /** After a long while away, what has to wait for the list to be back does not keep what it said: it may be of nobody here any more. */
-  function drop() {
-    const has = (id) => due.has(id);
-    if (strict && due.size) set({ work: { ...state.work, ...Object.fromEntries(WORK.filter(has).map((id) => [id, { kind: "loading", rows: [] }])) }, ...(has("figures") ? { figures: { kind: "loading", of: new Map() } } : {}), together: state.together && !WORK.every(has) });
   }
   async function readBeside(ids = BESIDE) {
     for (const id of ids) due.add(id);
-    if (!due.size || hidden()) return drop();
+    // After a long while away, the figures, that have to wait for the list to be back, do not keep what they said: they may be of nobody here any more.
+    if (strict && hidden() && due.has("figures")) set({ figures: { kind: "loading", of: new Map() } });
+    if (!next_()) return;
     // All at once the first time: the lines do not come in one by one under the finger.
-    const show = () => state.together || set({ together: true }), limit = setTimeout(show, TOGETHER), next = async () => { for (const id of due) { if (hidden()) return drop(); due.delete(id); await readOne(id); } };
-    await Promise.all([next(), next()]);
+    const show = () => state.together || set({ together: true }), limit = setTimeout(show, TOGETHER), lane = () => {
+      if (lanes.size > 1 || !next_()) return;
+      const own = {};
+      lanes.set(own, (async () => { try { for (let id = next_(); id; id = next_()) { due.delete(id); await readOne(id); } } finally { lanes.delete(own); } })());
+    };
+    lane();
+    lane();
+    await Promise.all(lanes.values());
     clearTimeout(limit);
-    // With a client open too, when nothing is left to read: the list is then whole when they come back to it.
-    if (!due.size) show();
+    show();
   }
   async function start() {
     if (state.list.kind === "down") set({ list: { kind: "loading", clients: [] } });
@@ -209,6 +216,26 @@ export function createClients({ reads, blocks, send, address, manages = false, f
   /** Whether the form that asked is still the open one: an answer that comes late touches no other. */
   const stays = ({ id }) => state.form?.id === id;
   const versionOf = async (id) => (await reads.registry()).find((one) => one.id === id) ?? null;
+  // What was sent about each client and got no answer. It may have been saved, and then the registry says to the next change
+  // that somebody was first: it was this person, and nobody else is to be named.
+  const doubts = new Map();
+  /** Whether what the registry has now there, its name or its state, is what this person sent. */
+  const theirs = (id, now, what) => (doubts.get(id) ?? []).some(({ version, change }) => version < now.version && change[what] === now[what]);
+  /** Changes a client over the version that this person was seeing: `body`, as it is once saved, or the `problem`, with what there is `now`. */
+  async function patch(id, version, change) {
+    const answer = await send(`${REGISTRY}/${encodeURIComponent(id)}`, { version, ...change }, "PATCH").catch(() => null);
+    const kept = (body) => { doubts.delete(id); return { body }; }, sent = doubts.get(id) ?? [];
+    if (answer && answer.status >= 200 && answer.status < 300) return kept(answer.body);
+    const problem = answer?.status === 400 ? { kind: "invalid" } : changeProblem(answer);
+    if (problem.kind === "unknown") doubts.set(id, [...sent, { version, change }]);
+    if (problem.kind !== "changed") return { problem };
+    const now = await versionOf(id).catch(() => null), [what, value] = Object.entries(change)[0];
+    if (!now) return { problem: !sent.length ? problem : { kind: sent.some((one) => one.change[what] === value) ? "unknown" : "unread" } };
+    if (now[what] === value && theirs(id, now, what)) return kept(now);
+    // This one was refused, so it is not saved twice: it goes over what they had changed themselves.
+    if (now.version > version && now.state === "active" && theirs(id, now, "name")) return patch(id, now.version, change);
+    return { problem, now };
+  }
   /** Opens a form. What is sent carries the version the person was seeing, so whoever changed it first is not undone.
    * `of`: the client it is about, with the last name it is known by, because the list may go. `given`: what the page wrote in it. */
   async function ask(kind) {
@@ -222,27 +249,26 @@ export function createClients({ reads, blocks, send, address, manages = false, f
     const now = await versionOf(one.id).catch(() => null);
     if (!stays(own)) return;
     if (now) named(one.id, now.name);
+    if (now?.state === "archived" && theirs(one.id, now, "state")) return saved({ ...own, kind: "archive" }, one, now);
     // What this page was showing is no longer so: it says it before anything is written over it.
-    const why = !now ? "unread" : now.state === "archived" ? "archived" : now.name !== one.name ? "renamed" : null;
-    say({ version: now?.version ?? null, ...(why ? { problem: { kind: why, name: now?.name } } : {}), ...(why === "renamed" && state.form.name === own.given ? { name: now.name, given: now.name } : {}) });
+    const other = now && now.name !== one.name, why = !now ? "unread" : now.state === "archived" ? "archived" : other && !theirs(one.id, now, "name") ? "renamed" : null;
+    say({ version: now?.version ?? null, ...(why ? { problem: { kind: why, name: now?.name } } : {}), ...(other && why !== "archived" && state.form.name === own.given ? { name: now.name, given: now.name } : {}) });
   }
   const named = (id, name) => set({ list: { ...state.list, clients: state.list.clients.map((other) => (other.id === id ? { ...other, name } : other)) }, ...(state.form?.of?.id === id ? { form: { ...state.form, of: { id, name } } } : {}) });
   const fold = (name) => name.trim().toLocaleLowerCase("es");
   /** Another with this name, before there are two: also what a lost answer may have created. */
   const twinOf = async (name) => { const same = (await reads.registry()).filter((one) => fold(one.name) === fold(name)); return same.find((one) => one.state !== "archived") ?? same[0] ?? null; };
   const say = (change) => set({ form: { ...state.form, ...change } });
-  const problem = async (answer, one) => {
-    if (!answer) return { kind: "unknown" };
-    if (answer.status !== 409) return answer.status === 400 ? { kind: "invalid" } : problemOf(answer.status, answer.body);
-    // Somebody was first: the name it has now, and its version for the next try.
-    const now = await versionOf(one?.id).catch(() => null);
-    return { kind: now?.state === "archived" ? "archived" : "changed", name: now?.name ?? null, version: now?.version ?? null };
-  };
+  async function register(name) {
+    const answer = await send(REGISTRY, { name }).catch(() => null);
+    if (answer && answer.status >= 200 && answer.status < 300) return { body: answer.body };
+    return { problem: answer?.status === 400 ? { kind: "invalid" } : changeProblem(answer) };
+  }
   async function save() {
     const own = state.form, { kind, version, of: one } = own, name = state.form.name.trim(), before = state.form.problem;
     if (state.form.saving) return;
     if (kind !== "archive" && !name) return say({ problem: { kind: "missing" } });
-    if (kind === "rename" && name === one.name) return say({ problem: { kind: "same" } });
+    if (kind === "rename" && name === one.name && !doubts.has(one.id)) return say({ problem: { kind: "same" } });
     say({ saving: true, problem: null });
     // Whoever has read that there is one and presses again wants another one.
     let unread = null;
@@ -253,9 +279,10 @@ export function createClients({ reads, blocks, send, address, manages = false, f
     if (unread) { say({ saving: false, problem: before?.kind === "unknown" ? before : unread }); return refused(unread); }
     if (twin && before?.kind === "unknown" && twin.state === "active") return saved(own, null, twin);
     if (twin) return say({ saving: false, problem: { kind: "repeated", name: twin.name, id: twin.id, archived: twin.state === "archived", version: twin.version } });
-    const answer = await (kind === "create" ? send(REGISTRY, { name }) : send(`${REGISTRY}/${encodeURIComponent(one.id)}`, { version: version ?? 0, ...(kind === "rename" ? { name } : { state: "archived" }) }, "PATCH")).catch(() => null);
-    if (answer && answer.status >= 200 && answer.status < 300) return saved(own, one, answer.body);
-    const why = await problem(answer, one);
+    const { body, problem, now } = await (kind === "create" ? register(name) : patch(one.id, version ?? 0, kind === "rename" ? { name } : { state: "archived" }));
+    if (!problem) return saved(own, one, body);
+    // Somebody was first: the name it has now, and its version for the next try.
+    const why = problem.kind === "changed" ? { kind: now?.state === "archived" ? "archived" : "changed", name: now?.name ?? null, version: now?.version ?? null } : problem;
     if (stays(own)) say({ saving: false, problem: why, version: why.version ?? version });
     // It was cancelled when it had already gone: only that nobody knows is worth saying.
     else if (why.kind === "unknown") set({ done: { of: one?.id, action: "unsure", title: name || one.name, undo: null, problem: why } });
@@ -285,20 +312,20 @@ export function createClients({ reads, blocks, send, address, manages = false, f
     if (state.busy.has(id)) return;
     const from = state.form?.id;
     set({ busy: new Set([...state.busy, id]), done: null });
-    const answer = await send(`${REGISTRY}/${encodeURIComponent(id)}`, { version, state: "active" }, "PATCH").catch(() => null), busy = new Set(state.busy), ok = answer?.status === 200;
+    const { problem } = await patch(id, version, { state: "active" }), busy = new Set(state.busy), ok = !problem;
     busy.delete(id);
-    set({ busy, form: state.form?.id === from ? null : state.form, done: { of: id, action: ok ? "recover" : "notRecovered", title: name, undo: null, ...(ok ? { waits: true } : { problem: answer ? problemOf(answer.status, answer.body) : { kind: "unknown" } }) } });
+    set({ busy, form: state.form?.id === from ? null : state.form, done: { of: id, action: ok ? "recover" : problem.kind === "unknown" ? "unsure" : "notRecovered", title: name, undo: null, ...(ok ? { waits: true } : { problem }) } });
     await Promise.all([readList(false, ok), state.archived && readArchived()]);
     if (ok && !state.form && has(id)) open(id);
   }
   async function undo() {
     if (!state.done?.undo) return;
-    const { id, ...change } = state.done.undo;
+    const { id, version, ...change } = state.done.undo;
     set({ done: { ...state.done, undo: null } });
-    const answer = await send(`${REGISTRY}/${encodeURIComponent(id)}`, change, "PATCH").catch(() => null);
-    if (answer?.status !== 200) return set({ done: { ...state.done, undo: { id, ...change }, problem: answer ? problemOf(answer.status, answer.body) : { kind: "unknown" } } });
+    const { body, problem } = await patch(id, version, change);
+    if (problem) return set({ done: { ...state.done, undo: { id, version, ...change }, problem } });
     set({ done: null });
-    if (change.name && answer.body?.name) named(id, answer.body.name);
+    if (change.name && body?.name) named(id, body.name);
     await readList(false, true);
     if (change.state) { if (!state.form && has(id)) open(id); if (state.archived) readArchived(); }
   }
@@ -307,7 +334,7 @@ export function createClients({ reads, blocks, send, address, manages = false, f
   const refused = async ({ kind }) => { if (["denied", "gone"].includes(kind)) await readList(true); };
 
   // A source that has not answered, or that says that a part of it is missing.
-  const unsure = (id) => state.work[id].kind === "down" || Boolean(state.work[id].short);
+  const unsure = (id) => state.work[id].kind === "down" || Boolean(state.work[id].short?.length);
   return {
     start: track(start), fresh, open, choosePeriod, filter, ask, again: seeNow, save: track(save), client, recover: track(recover),
     archived: track(async (on) => (on ? readArchived() : set({ archived: null }))),
@@ -318,8 +345,18 @@ export function createClients({ reads, blocks, send, address, manages = false, f
     retry: (id) => readBlock(client(), id), readFigures: () => readBeside(["figures"]),
     /** What Inicio has for this person about a client, in its order. */
     workOf: (id) => (state.together ? beside.get(id) ?? [] : []),
+    /** Whether something waits that is of this client or of another one with the same name: the source says only the name. */
+    workUnclear: ({ name }) => state.together && same.has(name),
+    /** The end of the reference of a client, when another one has the same name. */
+    refOf: (id) => refs.get(id) ?? "",
     /** Whether something of that could not be read: what is missing is not said to be nothing. */
-    workDown: () => WORK.some(unsure), readWork: () => readBeside(WORK.filter(unsure)),
+    workDown: () => WORK.some(unsure),
+    /** Which parts, by the name each one has in `missingNames` (es-work.js). */
+    workLacks: () => [...new Set(WORK.filter(unsure).flatMap((id) => (state.work[id].kind === "down" ? [id] : state.work[id].short)))],
+    /** Reads again what could not be read. What was read of it stays meanwhile. */
+    readWork: () => { const again = WORK.filter(unsure); if (!again.length) return; set({ work: { ...state.work, ...Object.fromEntries(again.map((id) => [id, { ...state.work[id], kind: "loading", short: [] }])) } }); return readBeside(again); },
+    /** Whether a source has not answered yet, and whether this person has any. */
+    workReading: () => WORK.length > 0 && (!state.together || WORK.some((id) => state.work[id].kind === "loading")), hasWork: () => WORK.some((id) => state.work[id].kind !== "absent"),
     /** Whether a source has more than what it has given: the rest is where Inicio says. */
     workMore: () => WORK.some((id) => state.work[id].more),
     href: (id) => query({ cliente: id }) || "?",

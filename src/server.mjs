@@ -52,6 +52,8 @@ import { myPermissions } from "./my-permissions.mjs";
 import { myPieces } from "./my-pieces.mjs";
 import { myClients } from "./my-clients.mjs";
 import { createPersonalTokens } from "./personal-tokens.mjs";
+import { Agents, agentsRoute, connectorClient, handleAgents } from "./agents.mjs";
+import { ContextError, ContextStore, contextRoute, createContextService, handleContext } from "./context.mjs";
 import { administrators } from "./administrators.mjs";
 import { createPlaneIdentityService } from "./identity/resolve-plane.mjs";
 import { ConsentBindings, createBindingResolver } from "./mcp-consent-binding.mjs";
@@ -177,7 +179,6 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   });
   const db = instrumentDb(injected ?? connect(config.database));
   const membership = new Membership(db, SERVICES.plane ? config.membershipMode ?? '0' : '1', undefined, config.ownerIds);
-  const membershipReady = membership.prepare().then(() => true, () => false);
   const store = new SessionStore({ db, key: config.key, now });
   const personalTokens = createPersonalTokens(db, now);
   const settings = new SettingsStore(db, config.matrix, now, noun);
@@ -189,8 +190,16 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   // Permissions by person (oiksys.permisos.v1). The API for services only exists with credentials and with the
   // peer «proxy» of the identity of the modules: it arrives through the internal listener.
   const permissions = new PermissionsStore(db, config.matrix, roles, now, noun);
+  // Nobody is answered before both are ready: who is of the team, and the lists that limit each application.
+  const membershipReady = membership.prepare().then(() => permissions.prepareList()).then(() => true, () => false);
   const permissionsService = createPermissionsService({ store: permissions, services: config.permissions?.services ?? null,
     isProxy: config.identity?.isInternalRequest ?? null });
+  // What the company knows of a client (oiksys.context.v1): the page and the agent of a person ask the same store.
+  const context = new ContextStore(db, permissions, now);
+  const contextService = createContextService({ store: context, services: config.permissions?.services ?? null,
+    isProxy: config.identity?.isInternalRequest ?? null });
+  const agents = config.agents ? new Agents({ db, permissions, address: config.agents.address, now,
+    client: connectorClient({ ...config.agents, fetchImpl }) }) : null;
   const planeIdentityService = createPlaneIdentityService({ db, services: config.permissions?.services ?? null,
     isProxy: config.identity?.isInternalRequest ?? null });
   const consentResolver = config.mcpConsentBinding ? createBindingResolver({ db, oidcIssuer: config.oidc.client.issuer,
@@ -389,6 +398,13 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     const anchor = tokens.oidc ?? { issuer: tokens.issuer, subject: tokens.subject, user_id: tokens.user?.id };
     const person = map && await map.resolve(anchor.issuer, anchor.subject);
     return person && person.id === anchor.user_id && (!tokens.oidc || person.plane_user_id === tokens.user?.id) ? person : null;
+  }
+  // Who a session is in OikSys. With only Plane's sign-in, the person that account is linked to; null if there is none.
+  async function ownId({ user, tokens }) {
+    const [person] = await db.query(tokens.provider === OIDC || tokens.oidc || tokens.provider === "emergency"
+      ? "SELECT id FROM oiksys_users WHERE id=$1 AND status='active'"
+      : "SELECT id FROM oiksys_users WHERE plane_user_id=$1 AND status='active' AND plane_link_generation IS NOT NULL", [user.id]);
+    return person?.id ?? null;
   }
   // A session that is only Plane's has no anchor.
   async function anchorHolds(tokens, map = identities) {
@@ -915,6 +931,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     if (identityHandler && await identityHandler(req, res)) return;
     if (req.url?.split("?")[0] === "/internal/client-registry/v1/clients") return internalRegistry(req, res);
     if (await permissionsService(req, res)) return;
+    if (await contextService(req, res)) return;
     if (await directoryService(req, res)) return;
     if (await jevService(req, res)) return;
     if (await outboxService(req, res)) return;
@@ -936,6 +953,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       if ((path.startsWith('/api/kit/v1/') || path === '/api/bff/v1/personal-tokens' || path.startsWith('/api/bff/v1/personal-tokens/')
         || path === '/api/admin/personal-tokens' || path.startsWith('/api/admin/personal-tokens/')) && !config.personalTokens)
         return json(res, 404, { error: { code: 'not_found' } });
+      if (agentsRoute(path) && !agents) return json(res, 404, { error: { code: "not_found" } });
       if (path.startsWith('/api/kit/v1/')) return await kitRead(req, res, url);
       if ((path === "/api/views/v1" || path.startsWith("/api/views/v1/")) && !config.views) throw new OAuthError(404, "not_found");
       const probeCookie = cookies(req).get(COOKIE);
@@ -982,10 +1000,12 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
         const session = await authenticated(req, res);
         const linked = session.tokens.provider === OIDC || session.tokens.oidc;
         const [person] = await db.query(linked
-          ? "SELECT id FROM oiksys_users WHERE id=$1 AND status='active'"
-          : "SELECT id FROM oiksys_users WHERE plane_user_id=$1 AND status='active' AND plane_link_generation IS NOT NULL",
+          ? "SELECT id, agents_generation FROM oiksys_users WHERE id=$1 AND status='active'"
+          : "SELECT id, agents_generation FROM oiksys_users WHERE plane_user_id=$1 AND status='active' AND plane_link_generation IS NOT NULL",
           [session.user.id]);
-        if (!person || !await store.active(session.id)) throw new OAuthError(401, "identity_changed");
+        // After reading the generation: if the access ended before, it is already the next one, and this session cannot
+        // have it. A withdrawn sign-in leaves its session in the table, so its anchor is asked again too.
+        if (!person || !await store.active(session.id) || !await anchorHolds(session.tokens)) throw new OAuthError(401, "identity_changed");
         const assertion = consentStore ? await consentHandoffAssertion({ db, personId: person.id, sessionId: session.id,
           pending, resolver: consentResolver, now, signer: config.identity.signer.mcpConnect,
           anchor: async tx => {
@@ -995,7 +1015,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
               "SELECT 1 FROM oiksys_users WHERE id=$1 AND plane_user_id=$2 AND status='active' AND plane_link_generation IS NOT NULL",
               [person.id, session.user.id])).length === 1;
           } })
-          : config.identity.signer.mcpConnect({ userId: person.id, request: pending.request, now: now() });
+          : config.identity.signer.mcpConnect({ userId: person.id, agentsGeneration: person.agents_generation, request: pending.request, now: now() });
         res.setHeader("set-cookie", cookie(MCP_FLOW, "", 0));
         return res.writeHead(302, { location: INSTALLATION.mcp + "/oauth/connect/receive#assertion=" + assertion }).end();
       }
@@ -1108,6 +1128,16 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
         res.setHeader("set-cookie", cookie(FLOW, store.signFlow({ ...flow, ...(next ? { next } : {}) }), 300));
         return res.writeHead(302, { location }).end();
       }
+      // The standalone accounts service sends here whoever goes on with an invitation, before asking for a password, and
+      // gets them back with the state it gave. Whoever stops there and opens the portal finds the way in, not the session
+      // of the person before.
+      if (signInOpen && !SERVICES.plane && path === "/auth/oidc/leave" && req.method === "GET") {
+        const state = url.searchParams.get("state");
+        if (!config.oidc.client.asksToLeave(state, url.searchParams.get("proof"), now())) throw new OAuthError(400, "invalid_request");
+        await cancelFlow(store.readFlow(cookies(req).get(FLOW)));
+        await endSession(await store.get(cookies(req).get(COOKIE)), res, true);
+        return res.writeHead(303, { location: INSTALLATION.login + "/if/flow/company-activate/?" + new URLSearchParams({ state }) }).end();
+      }
       if (signInOpen && path === "/auth/oidc/callback" && req.method === "GET") {
         const flow = store.readFlow(cookies(req).get(FLOW));
         res.setHeader("set-cookie", cookie(FLOW, "", 0));
@@ -1121,7 +1151,13 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
         if (flow.expires <= now() || await store.flowCancelled(flow.state)) throw new OAuthError(400, "login_cancelled");
         // With no link there is no session and nobody is added: an administrator gives it, never the address
         // (oiksys.identity.v1). The sign-in page explains it.
-        if (!person) return res.writeHead(303, { location: "/?aviso=sin-vinculo" }).end();
+        if (!person) {
+          // Their session in the accounts service would answer every later sign-in of this browser, whoever it is, and
+          // they have no way to sign out. End it. If the service does not answer, the next attempt tries again.
+          if (!SERVICES.plane && config.accountsGateway)
+            await config.accountsGateway.send("logout", { subject: claims.subject, sid: claims.sid ?? null }).catch(() => null);
+          return res.writeHead(303, { location: "/?aviso=sin-vinculo" }).end();
+        }
         const mode = await membership.current();
         const [directoryPerson] = mode === '1' ? [] : await db.query("SELECT is_guest FROM identities WHERE user_id=$1", [person.id]);
         const guest = mode === '1' ? await membership.resolve(person.id, null, db, false, mode) : directoryPerson ? Boolean(directoryPerson.is_guest) : null;
@@ -1263,7 +1299,28 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
             eventos_avisos: Boolean(config.events && see("home") && !identity.is_guest),
             herramientas: Boolean(publishedTools && !identity.is_guest),
             // Present only while they are on: the page asks for the person's tokens on this signal.
-            ...(config.personalTokens && !identity.is_guest ? { personal_tokens: true } : {}) } });
+            ...(config.personalTokens && !identity.is_guest ? { personal_tokens: true } : {}),
+            ...(agents && identity.is_guest === false ? { agents: true } : {}) } });
+        // The agents people have connected (oiksys.agent-connections.v1).
+        if (agentsRoute(path)) {
+          try {
+            return json(res, 200, await handleAgents(agents, { path, search: url.search, method: req.method, identity, personId: () => ownId(session),
+              authorized: async tx => Boolean(await currentActor(tx, roles, identity, session.id, now(),
+                () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now })))) }));
+          } catch (error) { throw [400, 403, 404, 405, 503].includes(error.status) ? new OAuthError(error.status, error.code) : error; }
+        }
+        if (contextRoute(path)) {
+          if (session.tokens.provider === "sonda") throw new OAuthError(403, "forbidden");
+          res.setHeader("Cache-Control", "private, no-store");
+          try {
+            return json(res, 200, await handleContext(context, { path, search: url.search, method: req.method, identity, body: () => requestBody(req),
+              authorized: tx => currentPerson(tx, roles, identity, session.id, now(), () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now }))) }));
+          } catch (error) {
+            if (error instanceof ContextError || (error instanceof OAuthError && [400, 413, 415].includes(error.status)))
+              return json(res, error.status, { error: { code: error instanceof ContextError ? error.code : error.status === 400 ? "invalid_request" : error.code }, ...error.extra });
+            throw error;
+          }
+        }
         if (path === "/api/bff/v1/clientes") {
           if (req.method !== "GET") throw new OAuthError(405, "method_not_allowed");
           if (url.search) throw new OAuthError(400, "invalid_request");
@@ -1709,7 +1766,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
           if (!["GET", "PUT"].includes(req.method)) throw new OAuthError(405, "method_not_allowed");
           if (url.search) throw new OAuthError(400, "invalid_request");
           if (req.method === "GET") { const result = await permissions.read(identity, publishedTools); return json(res, result.status, result.body); }
-          const body = await requestBody(req, 65536);
+          const body = await requestBody(req, 262144);
           const result = await permissions.update(identity, body, tx => currentActor(tx, roles, identity, session.id, now(),
             () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now }))), publishedTools);
           return json(res, result.status, result.body);
@@ -1879,6 +1936,12 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     } catch (error) {
       const status = error instanceof OAuthError && [400, 401, 403, 404, 405, 409, 413, 415, 429, 503].includes(error.status) ? error.status : 503;
       // Never log the URL/query, cookies, Basic, bearer, bodies or messages of the issuer.
+      // A sign-in that another tab replaced, that waited longer than FLOW_TTL or that the accounts service did not answer
+      // ends on the sign-in page, which says to press «Entrar» again. Not over an open session: that address would show
+      // the home page of somebody else.
+      if (!res.headersSent && signInOpen && !SERVICES.plane && [400, 401, 503].includes(status) && req.method === "GET"
+          && req.url.split("?")[0] === "/auth/oidc/callback" && !await store.get(cookies(req).get(COOKIE)).catch(() => true))
+        return res.writeHead(303, { location: "/?aviso=entrada-sin-acabar" }).end();
       if (!res.headersSent && req.url.startsWith("/api/webs")) json(res,status,{error:websError(error instanceof OAuthError ? error.code : "webs_unavailable")});
       else if (!res.headersSent && error instanceof OAuthError && NAMED_REASONS[error.code] === status) json(res, status, { error: { code: error.code } });
       else if (!res.headersSent && status === 409) json(res, status, { error: { code: error.code === "read_limit" ? "read_limit" : "read_conflict" } });

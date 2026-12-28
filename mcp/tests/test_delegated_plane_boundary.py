@@ -132,10 +132,10 @@ class ChannelConnectionTest(unittest.TestCase):
         from plane_mcp.models import AgentConnection, AgentPolicy, WhatsappPlaneConnection
         engine = create_engine('sqlite://')
         SQLModel.metadata.create_all(engine, tables=[AgentConnection.__table__, AgentPolicy.__table__, WhatsappPlaneConnection.__table__])
-        profile = SimpleNamespace(user_id=P1, plane_user_id=P2, generation=ITEM, member_type='team')
+        profile = SimpleNamespace(user_id=P1, plane_user_id=P2, generation=ITEM, member_type='team', agents_generation=ITEM)
         def connection(id):
             return AgentConnection(id=id, person_id=P1, user_id=P2, plane_generation=ITEM,
-                client_id='synthetic', client_name='synthetic', plane_token_encrypted='synthetic',
+                client_id='synthetic', client_name='synthetic', plane_token_encrypted='synthetic', agents_generation=ITEM,
                 levels='{"mcp":"read","plane":"read"}')
         with Session(engine) as session:
             normal = connection('normal')
@@ -154,6 +154,9 @@ class ChannelConnectionTest(unittest.TestCase):
             session.rollback()
             self.assertEqual(boundary.channel_connection(session, profile, P2, 1).id, 'channel')
             self.assertIsNone(boundary.channel_connection(session, profile, P2, 2))
+            # The access of the person ended meanwhile: neither this door is left open.
+            ended = SimpleNamespace(**{**vars(profile), 'agents_generation': P1})
+            self.assertIsNone(boundary.channel_connection(session, ended, P2, 1))
             session.get(AgentConnection, 'channel').levels = '{"mcp":"none","plane":"read"}'
             session.commit()
             self.assertIsNone(boundary.channel_connection(session, profile, P2, 1))

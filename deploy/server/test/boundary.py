@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check both local Caddy listeners. A Tailscale lab also needs a check from the tailnet."""
+"""Check the local Caddy listeners. A Tailscale lab also needs a check from the tailnet."""
 from http.client import HTTPConnection
 import json
 from pathlib import Path
@@ -11,6 +11,8 @@ root = Path("/var/lib/oiksys")
 config = json.loads((root / "settings.json").read_text())
 assert config["LAB"] == "1"
 portal, login = config["PORTAL"], config["LOGIN"]
+# Empty or absent while the door for agents is closed.
+door = config.get("AGENTS")
 tailnet = ":" in portal
 if not tailnet:
     context = ssl.create_default_context(cafile=root / "caddy/caddy/pki/authorities/local/root.crt")
@@ -46,17 +48,20 @@ def docker(*args):
     return subprocess.check_output(["docker", *args], text=True)
 
 
-bindings = set()
+bindings, running = set(), set()
 for container in docker("ps", "--filter", "label=com.docker.compose.project=oiksys", "-q").split():
+    running.add(docker("inspect", "-f", '{{index .Config.Labels "com.docker.compose.service"}}', container).strip())
     ports = json.loads(docker("inspect", "-f", "{{json .NetworkSettings.Ports}}", container))
     for port, targets in (ports or {}).items():
         for target in targets or []:
             bindings.add((port, target["HostIp"], target["HostPort"]))
 if tailnet:
     assert bindings == {("8083/tcp", "127.0.0.1", portal.split(":")[1]),
-                        ("8084/tcp", "127.0.0.1", login.split(":")[1])}, bindings
+                        ("8084/tcp", "127.0.0.1", login.split(":")[1]),
+                        *([("8085/tcp", "127.0.0.1", door.split(":")[1])] if door else [])}, bindings
 else:
     assert bindings == {("80/tcp", "0.0.0.0", "80"), ("443/tcp", "0.0.0.0", "443")}, bindings
+assert ("connector" in running) == bool(door), running
 notices = ["LICENSE", "devkit/LICENSE", "THIRD_PARTY_NOTICES.md", "licenses/node-LICENSE.txt",
            "licenses/postgres-LICENSE.txt", "public/_frame/v1/fonts/archivo-LICENSE.txt",
            "public/_frame/v1/fonts/jetbrains-mono-LICENSE.txt"]
@@ -67,7 +72,7 @@ for notice in notices:
 for secret in (root / "secrets").iterdir():
     assert secret.is_file() and not secret.is_symlink() and secret.stat().st_mode & 0o077 == 0
 if not tailnet:
-    for host in (login, portal):
+    for host in filter(None, (login, portal, door)):
         check(host, "/", [308], redirect=True)
 check(portal, "/", [200, 302])
 check(portal, "/auth/metodos", [200])
@@ -83,7 +88,24 @@ for path in ["/internal/auth/v1/verify", "/internal/identity/v1/me", "/healthz",
 for path in ["/", "/if/admin/", "/if/flow/initial-setup/", "/api/v3/flows/executor/initial-setup/",
              "/api/v3/core/users/", "/application/o/token/", "/application/o/oiksys-app/jwks/"]:
     check(login, path, [404])
-for path in ["/if/flow/company-login/", "/static/brand/logo.svg",
+# «Volver al portal» in the pages of the accounts service leads to the portal.
+check(login, "/flows/-/cancel/", [302])
+for path in ["/if/flow/company-login/", "/if/flow/company-activate/", "/if/flow/company-cancel/", "/static/brand/logo.svg",
              "/static/fonts/archivo-latin-standard-5.3.0.woff2",
              "/static/fonts/jetbrains-mono-latin-wght-5.3.0.woff2"]:
     check(login, path, [200])
+if door:
+    for secret in (root / "connector/secrets").iterdir():
+        assert secret.is_file() and not secret.is_symlink() and secret.stat().st_mode & 0o077 == 0
+    # Without a token there is only the way to ask for one. Nothing internal and no page of the portal is behind this name.
+    check(door, "/mcp", [401], method="POST")
+    for path in ["/.well-known/oauth-protected-resource/mcp", "/.well-known/oauth-authorization-server"]:
+        check(door, path, [200])
+    check(door, "/oauth/authorize", [400])
+    for path in ["/", "/healthz", "/internal/connections/v1/all", "/internal/", "/api/bff/v1/agents", "/auth/metodos",
+                 "/oauth/connect/../../internal/connections/v1/all", "//internal/connections/v1/all"]:
+        check(door, path, [404], {"X-Forwarded-Host": portal, "Authorization": "Bearer untrusted"})
+    # A way out would let whoever writes to an agent make the connector call them.
+    out = subprocess.run(["docker", "exec", "oiksys-connector-1", "python", "-c",
+                          "import socket; socket.create_connection(('1.1.1.1', 443), 5)"], capture_output=True)
+    assert out.returncode, "The connector can reach the internet"

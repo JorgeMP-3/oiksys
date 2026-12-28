@@ -6,7 +6,7 @@ import { LOGIN, PLANE } from "./installation.js?v=asset-cache-1411";
 import { clientText, invited, phrase } from "./words.js?v=asset-cache-1411";
 export const ROLES_URL = "/api/admin/roles", IDENTITIES_URL = "/api/admin/identities", MATRIX_URL = "/roles.json";
 export const CLIENTS_URL = "/api/admin/clients", CONFIG_URL = "/api/admin/config", AUDIT_URL = "/api/admin/audit", ACCESS_URL = "/api/admin/access";
-export const PERMISSIONS_URL = "/api/admin/permisos";
+export const PERMISSIONS_URL = "/api/admin/permisos", AGENTS_URL = "/api/admin/agents";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const uuid = value => typeof value === "string" && UUID.test(value);
 
@@ -20,6 +20,7 @@ export const TABS = [
   { id: "jev", label: "Análisis de anuncios", selector: "[data-jev]" },
   { id: "acceso", label: "Roles y secciones", selector: "[data-access]" },
   { id: "permisos", label: "Permisos", selector: "[data-permisos]" },
+  { id: "agentes", label: ES.agents.tab, selector: "[data-agents]" },
   { id: "registro", label: "Registro", selector: "[data-audit]" },
 ];
 export function pickTab(hash, present) {
@@ -40,6 +41,27 @@ export function parseRoles(body) {
     name: typeof u.display_name === "string" && u.display_name && !u.display_name.includes("@") ? u.display_name : "Sin nombre",
     role: typeof u.role === "string" ? u.role : null, owner: u.is_owner === true, guest: u.is_guest === true,
     proposed: typeof u.proposal?.proposed_role === "string" ? u.proposal.proposed_role : null }));
+}
+
+// The agents of everybody (oiksys.admin-agents.v1). An answer that is not understood is an error, never «there are none».
+export function parseAgents(body) {
+  if (body?.schema_version !== "oiksys.admin-agents.v1" || !Array.isArray(body.agents)) throw new Error("schema");
+  const t = ES.agents, date = seconds => Number.isSafeInteger(seconds) ? new Date(seconds * 1000) : null;
+  return body.agents.map(one => {
+    if (!uuid(one?.id) || typeof one.program !== "string" || typeof one.connected !== "boolean" || !uuid(one.person?.id) || !one.areas) throw new Error("schema");
+    return { id: one.id, program: one.program, connected: one.connected, personId: one.person.id, person: one.person.display_name || t.noName,
+      origin: one.verified === true ? t.backed(one.goes_to) : one.goes_to ? t.elsewhere(one.goes_to) : t.onDevice,
+      since: date(one.created_at), last: date(one.last_used_at), ended: date(one.ended_at), may: agentMay(one), why: t.why[one.ended_by] ?? "" };
+  });
+}
+// What its person allowed. Nothing goes beyond `mcp`, which the connector asks for on every call.
+export function agentMay({ areas, allow_delete }) {
+  const t = ES.agents.may, names = ES.agents.apps, rank = area => ["none", "read", "write"].indexOf(areas[area] ?? "none"), top = rank("mcp");
+  if (top < 1) return t.nothing;
+  const at = level => Object.keys(names).filter(area => Math.min(rank(area), top) === level).map(area => names[area]), read = at(1), write = at(2);
+  const list = new Intl.ListFormat("es"), alone = !read.length && !write.length;
+  return [alone ? (top === 2 ? t.write : t.read) : read.length && t.readIn(list.format(read)), write.length && t.writeIn(list.format(write)),
+    (alone ? top === 2 : write.length) && allow_delete === true && t.erase].filter(Boolean).join(" · ");
 }
 
 // GET /api/admin/identities gives a row per link; here one per person is enough: their state and whether they have
@@ -283,14 +305,14 @@ const person = value => value && typeof value.id === "string"
   ? { id: value.id, name: typeof value.display_name === "string" && value.display_name && !value.display_name.includes("@") ? value.display_name : "" } : null;
 export function parseAudit(body) {
   if (body?.schema_version !== "oiksys.audit.v1" || !Array.isArray(body.entries)) throw new Error("schema");
-  const entries = body.entries.filter(e => Number.isInteger(e?.at) && ["rol", "ajuste", "acceso", "permiso", "identidad", "invitacion", "adopted_resend", "mfa", "membresia", "cliente"].includes(e.kind) && typeof e.action === "string")
+  const entries = body.entries.filter(e => Number.isInteger(e?.at) && ["rol", "ajuste", "acceso", "permiso", "identidad", "invitacion", "adopted_resend", "mfa", "membresia", "cliente", "agente"].includes(e.kind) && typeof e.action === "string")
     .map(e => ({ at: e.at, kind: e.kind, action: e.action, actor: person(e.actor), target: person(e.target), key: e.key, before: e.before, after: e.after,
-      role: e.role, section: e.section, scope: e.scope, app: e.app, operation: e.operation,
+      role: e.role, section: e.section, scope: e.scope, app: e.app, operation: e.operation, program: typeof e.program === "string" ? e.program : "",
       client: e.kind === "cliente" && typeof e.client?.name === "string" ? e.client.name : "" }));
   return { entries, next: typeof body.next === "string" && body.next ? body.next : null };
 }
 export const LEVEL = { full: "completo", partial: "parcial", none: "sin acceso" };
-const who = p => p ? p.name || "Sin nombre" : "Alguien";
+const who = p => p ? p.name || (p.id === "bff:clients-list" ? ES.audit.update : "Sin nombre") : "Alguien";
 const shown = (value, role) => value === true ? "sí" : value === false ? "no" : value === null || value === undefined ? "nada"
   : Array.isArray(value) ? value.map(role).join(", ") || "nadie" : String(value);
 // labels: { roles: Map(id → name), settings: Map(key → label), clients: Map(id → name) }, if they are known.
@@ -300,6 +322,7 @@ export function describe(entry, labels = {}) {
     const member = value => ({ team: "equipo", client: "invitada", null: "sin clasificar" })[value] ?? "sin clasificar";
     return `${who(entry.actor)} cambió la clasificación de ${who(entry.target)}: ${member(entry.before)} → ${member(entry.after)}`;
   }
+  if (entry.kind === "agente" && Object.hasOwn(ES.audit.agent, entry.action)) return ES.audit.agent[entry.action](who(entry.actor), entry.program, who(entry.target));
   if (entry.kind === "rol") return `${who(entry.actor)} cambió el rol de ${who(entry.target)}: ${role(entry.before)} → ${role(entry.after)}`;
   if (entry.kind === "ajuste")
     return `${who(entry.actor)} cambió «${labels.settings?.get(entry.key) ?? entry.key}»: ${shown(entry.before, role)} → ${shown(entry.after, role)}`;
@@ -406,6 +429,7 @@ export function parsePermissions(body) {
   return { version: body.version, apps, actions, roles, agents, agent_grants: scopes(body.agent_grants, agents.map(a => a.agent_id), apps.filter(a => a.agent).map(a => ({ ...a, actions: ["leer"] })), ["leer"]), herramientas: tools,
     herramientas_roles: toolScopes(body.herramientas_roles, roles.map(r => r.id)),
     herramientas_personas: toolScopes(body.herramientas_personas, toolPeople),
+    team_default: scopes({ team: body.team_default }, ["team"], apps, actions).team,
     templates: scopes(body.templates, roles.map(r => r.id), apps, actions), exceptions: scopes(body.exceptions, people, apps, actions),
     // Exceptions that the BFF does not understand: today they deny. They are repaired on saving that target.
     invalid: new Set((Array.isArray(body.invalid) ? body.invalid : []).filter(i => uuid(i?.user_id) && typeof i.app === "string" && typeof i.action === "string")
@@ -420,13 +444,43 @@ export function cellChoice(kind, current, open = false) {
   if (current === undefined) return kind === "persona" ? "inherit" : "none";
   return scopeKind(current);
 }
-// The value that is saved on choosing an option of the selector.
-export function choiceValue(kind, choice, current) {
+// The value that is saved on choosing an option of the selector. `start`: the clients «Algunos clientes» begins with.
+export function choiceValue(kind, choice, current, start = []) {
   if (choice === "inherit") return null;
   if (choice === "none") return kind === "persona" ? [] : null;
   if (choice === "all") return "*";
-  return Array.isArray(current) ? current : [];
+  return Array.isArray(current) ? current : start;
 }
+// The list «Clientes» of a role or of a person: the limit of every application by client. The BFF decides; this repeats
+// its rule so that whoever gives an application sees at that moment what the list does not let through.
+export const LIST = "clientes";
+export const listOf = (draft, kind, key, roleId) => kind === "persona" ? effectiveScope(draft, roleId, key, LIST, "leer").value : draft.templates[key]?.[LIST]?.leer ?? [];
+// owners: Map(Plane project → client). A project that is of no client known here is in no list, and is left as it is.
+export function withinList(value, list, owners = new Map()) {
+  if (list === "*") return { value, outside: [] };
+  if (value === "*") return { value: list, outside: [] };
+  const listed = new Set(list), kept = [], outside = [];
+  for (const id of value) { const client = owners.get(id) ?? id; (listed.has(client) || !client.startsWith("cl_") ? kept : outside).push(id); }
+  return { value: kept, outside };
+}
+// Who has a client in an application that is not in their list: it does not count there. Each role, and each person with
+// something of their own in one of the two, because the others have what their role has. «Todos» is all those of the list, so
+// it only counts here ("*") when the list is empty and it gives nothing.
+export function outsideList(draft, apps, people, owners) {
+  if (!apps.some(app => app.id === LIST)) return [];
+  const look = (kind, key, roleId) => {
+    const list = listOf(draft, kind, key, roleId), clients = new Set(), found = new Set();
+    for (const app of apps) if (app.por_cliente && app.id !== LIST) for (const action of app.actions) {
+      const given = kind === "rol" ? { value: draft.templates[key]?.[app.id]?.[action] ?? [] } : effectiveScope(draft, roleId, key, app.id, action);
+      if (kind === "persona" && given.source !== "persona" && !ownsList(draft, key)) continue;
+      if (given.value === "*") { if (!list.length) { clients.add("*"); found.add(app.label); } continue; }
+      for (const id of withinList(given.value, list, owners).outside) { clients.add(owners.get(id) ?? id); found.add(app.label); }
+    }
+    return clients.size ? [{ kind, key, clients: clients.has("*") ? ["*"] : [...clients], apps: [...found] }] : [];
+  };
+  return [...Object.keys(draft.templates).flatMap(role => look("rol", role)), ...people.flatMap(({ id, role }) => look("persona", id, role))];
+}
+export const ownsList = (draft, userId) => draft.exceptions[userId]?.[LIST]?.leer !== undefined;
 // names: Map(id → name of the project), if it is known. A client with no name shows with the start of its id.
 export function scopeLabel(value, names = new Map()) {
   if (value === "*") return clientText("todos los clientes");
@@ -438,7 +492,8 @@ export function scopeLabel(value, names = new Map()) {
 export function effectiveScope(draft, roleId, userId, app, action) {
   const own = draft.exceptions[userId]?.[app]?.[action];
   if (own !== undefined) return { value: own, source: "persona" };
-  const template = roleId ? draft.templates[roleId]?.[app]?.[action] : undefined;
+  // Somebody of the team without a role yet has what every role starts with.
+  const template = (roleId ? draft.templates[roleId] : draft.team_default)?.[app]?.[action];
   return template !== undefined ? { value: template, source: "rol" } : { value: [], source: "ninguna" };
 }
 export const SOURCE_LABEL = { persona: "Excepción", rol: "Del rol", ninguna: "Sin dar" };
@@ -484,11 +539,13 @@ export function permissionsLocked(me, kind, key) {
 export function parseRegistryClients(body) {
   if (body?.schema_version !== "oiksys.client-registry.v1" || !Array.isArray(body.clients)) throw new Error("schema");
   return body.clients.filter(c => /^cl_[0-9a-hjkmnp-tv-z]{26}$/.test(c?.id ?? "") && c.state === "active" && typeof c.name === "string" && c.name.trim())
-    .map(c => ({ id: c.id, name: c.name })).sort((a, b) => a.name.localeCompare(b.name, "es") || a.id.localeCompare(b.id));
+    .map(c => ({ id: c.id, name: c.name, projects: (Array.isArray(c.plane_history) ? c.plane_history : []).filter(uuid) })).sort((a, b) => a.name.localeCompare(b.name, "es") || a.id.localeCompare(b.id));
 }
 export function permissionsOutcome(status, body) {
   if (status === 403 && body?.error === "own_permissions")
     return { message: "No se ha guardado: tus propios permisos (y los de tu rol, si no es admin) solo los cambia un propietario.", settled: true };
+  if (status === 400 && body?.error === "too_many_clients" && Number.isInteger(body.max)) return { message: ES.limit.tooMany(body.max, clientText("Todos los clientes")), settled: true };
+  if (status === 413) return { message: ES.limit.tooBig, settled: true };
   const outcome = configOutcome(status, body);
   if (status === 200) return { ...outcome, message: "Guardado y registrado. Vale en la siguiente consulta de cada aplicación." };
   return status === 409 ? { ...outcome, message: "Alguien cambió los permisos mientras tanto. Los he vuelto a cargar: revísalos y guarda otra vez." } : outcome;

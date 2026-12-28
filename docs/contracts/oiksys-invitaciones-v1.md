@@ -140,7 +140,7 @@ What an installation puts between the portal and its accounts service. `OIKSYS_B
 | `reenviar` | `{"subject", "solicitud"}` | `{"ok": true, "expires_at"?}` |
 | `anular` | `{"solicitud"}`, that of the invitation | `{"ok": true}` |
 | `grupo-mfa` | `{"subject", "opcional"}`. `opcional: false` requires the second factor. With `true` the portal no longer needs it; the gateway may still ask everybody for it | `{"ok": true}` |
-| `logout` | `{"subject", "sid"}`. Only without Plane, each time somebody signs out. `sid` is the one of their sign-in, or `null` if the portal does not have it | `{"ok": true}` |
+| `logout` | `{"subject", "sid"}`. Only without Plane, each time somebody signs out, and when an account that is nobody's tries to come in. `sid` is the one of their sign-in, or `null` if the portal does not have it | `{"ok": true}` |
 | `suspend` | `{"solicitud"}`, the original invitation ID. Without Plane, sign out all sessions and invalidate any unfinished enrolment, including an open browser flow. Preserve completed credentials | `{"ok": true}` |
 
 - `subject` is the account, the `sub` of its sign-ins. `expires_at` is in milliseconds.
@@ -151,7 +151,8 @@ What an installation puts between the portal and its accounts service. `OIKSYS_B
   Any other error is a refusal, and is not repeated.
 - `logout` ends that session of the accounts service, or all those of the person when `sid` is `null`. **The portal does
   not say that somebody has signed out until the gateway confirms it:** any other answer is 503 `iam_unavailable`, and the
-  person can press again.
+  person can press again. Whoever is refused for having no link reads the same whether the gateway answers or not: ending
+  that session lets somebody else sign in from the same browser.
 - The portal commits the local disable and queues `suspend` together. It retries until confirmed, including before
   reactivation. Repeating `suspend` clears current sessions and enrolment again. It sends no mail.
 
@@ -172,13 +173,50 @@ The [standalone server](../install.md) brings its own gateway, for its Authentik
 
 - **It asks everybody for the second factor**, whatever the role or the person has. `grupo-mfa` is answered and changes
   nothing.
-- Its links work once and last 24 hours, and are only in the mail. Every step looks again at whether the link is still the
-  last one, so the earlier one stops working when another goes out.
+- Its links work once and last 24 hours, and are only in the mail: no log or event keeps them. Opening one spends nothing.
+  **Continuar** spends it, and only one browser can. Every step looks again at whether the enrolment comes from the last
+  link, so the earlier one stops working when another goes out.
+- **What somebody leaves halfway is of no use to whoever sits down next.** After **Continuar** the enrolment goes on only
+  in that browser, for 15 minutes, also after a reload or an answer that was lost. If what is lost is the answer that closes
+  the session, the link is still good and the person starts again from the first page. It ends before that if somebody goes
+  on with another link there, signs in, or leaves by «¿No eres tú?» or «Volver al portal». From then on the link, the history
+  and the open tab say that the link no longer works and to ask whoever sent it for another. Nothing of a password or a
+  second factor left halfway remains valid. During those 15 minutes, and if nobody does any of that, whoever uses that
+  browser can go on with it. An invitation that ends this way is still `sent`, so it can be sent again. The same holds for
+  a link of `recover`.
 - In the [Tailscale lab](../tailnet-lab.md) the invitation and issuer use the HTTPS sign-in port.
   The return address uses the HTTPS portal port on the same host. Mail stays in the lab inbox.
 - The first owner is linked once, in an empty database. No account is linked by its address.
 - `anular` deletes the name, the address, the password and the second factor, and keeps a disabled account with the
   `solicitud`, so that a late retry invites nobody.
+- Opening an invitation or recovery link leaves existing sessions alone and names its account. **Continuar** signs this
+  browser out of Authentik and of [the portal](#leaving-the-portal-before-an-enrolment) before it asks for a password.
+  Whoever stops at any later step and opens the portal reaches the sign-in. The other devices of whoever was signed in
+  stay as they were.
+- **What somebody types goes to the account of the link in their own tab, or to none.** A browser holds one enrolment or
+  sign-in at a time, whatever the tab, so opening another link or the sign-in page replaces the one that was halfway.
+  Each step checks, before it shows or saves anything, that the enrolment in progress is the one of the link in that tab
+  and that nobody has signed in since. If not, it saves nothing. The tab goes back to its first page, says why and can
+  finish from there, unless its link was already spent and the enrolment has ended as above.
+
+#### Leaving the portal before an enrolment
+
+The portal's session is a cookie of its own address, and only that address can remove it. After **Continuar**, Authentik
+sends the browser to `GET /auth/oidc/leave?state=<state>&proof=<proof>` of the portal.
+
+- `state` is `<expiry>.<random>`: ten digits, the second when it expires, five minutes later, and 43 characters of
+  `A-Za-z0-9_-`. `proof` is the HMAC-SHA256 of `leave:<state>` in hexadecimal, with the secret of the OIDC client that both
+  already share, so nobody without that secret can make one. It is not tied to a browser: whoever pressed **Continuar** has
+  one that, until it expires, closes the portal's session wherever it is opened. It does nothing else.
+- The portal ends the session of that browser, also an emergency one, and any sign-in left halfway, removes both cookies
+  and answers 303 to `/if/flow/company-activate/?state=<state>` of the accounts service. With no session it answers the same.
+- An absent, altered or expired proof is 400 `invalid_request` and changes nothing.
+- The portal receives neither the link nor whose account it is. The address exists only without Plane.
+- Without Plane, a sign-in that cannot finish because another tab replaced it, this address ended it, five minutes passed
+  or the accounts service did not answer gets 303 to `/?aviso=entrada-sin-acabar`, which says to press «Entrar» again. If
+  that browser has a session open, it still gets 400, 401 or 503, so nobody is sent to the home page of another person.
+
+#### Recovery by the operator
 
 It takes one more order, `recover`, with `{"subject", "email", "solicitud"}`. The portal never sends it: the server's
 operator does, with `oiksys recover <address>`, for somebody who lost their phone or their password.

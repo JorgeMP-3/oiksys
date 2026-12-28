@@ -54,11 +54,6 @@ ${waiting.length ? `<ul class="ok-panel-list">${waiting.map(({ title, sender_dis
 export const guestPlanePage = (project) => withNames(outsidePage({ site: SITE, lockup, title: "Plane · {marca}",
   heading: project || TEXT.title("Plane"), text: [project ? TEXT.item("Plane") : TEXT.example], home: TEXT.back }));
 
-// The previews of Webs live in an address of their own, which here belongs to nobody: they open under this path, and
-// what the portal says of that address in its script and its answers says this one.
-export const PREVIEWS = "/demo-app/vista";
-export const withOwnPreviews = (text, origin) => (INSTALLATION.vista ? text.replaceAll(INSTALLATION.vista, origin + PREVIEWS) : text);
-
 /**
  * The links of a page, or of the frame's markup (frame.json), to an address of the installation, led to this same one:
  * those of the example belong to nobody. Only where a link is written, never the address as a text.

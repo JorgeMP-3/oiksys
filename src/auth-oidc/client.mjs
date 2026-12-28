@@ -1,7 +1,7 @@
 // Direct OIDC client of the BFF against the OikSys login (Authentik). Code + PKCE S256 + Basic. Like
 // oauth-client.mjs: neither the browser nor a remote document decides any destination. There is no discovery: the
 // issuer and the paths come from configuration; the exchange and the keys go over the internal network.
-import { createHash, createPublicKey, verify } from "node:crypto";
+import { createHash, createHmac, createPublicKey, timingSafeEqual, verify } from "node:crypto";
 import { INSTALLATION } from "../installation.mjs";
 
 export const ISSUER = INSTALLATION.loginIssuer;
@@ -29,6 +29,7 @@ const b64json = part => {
 export const challenge = verifier => createHash("sha256").update(verifier).digest("base64url");
 
 export class OidcClient {
+  #secret;
   constructor({ secret, issuer = ISSUER, internalOrigin = INTERNAL_ORIGIN, clientId = CLIENT_ID,
                 redirectUri = CALLBACK, fetchImpl = fetch, now = Date.now }) {
     if (typeof secret !== "string" || secret.length < 32 || /[\r\n]/.test(secret)) throw new Error("Invalid OIDC secret");
@@ -45,6 +46,15 @@ export class OidcClient {
     this.paths = { token: "/application/o/token/", jwks: `/application/o/${slug}/jwks/` };
     this.authorization = "Basic " + Buffer.from(encodeURIComponent(clientId) + ":" + encodeURIComponent(secret)).toString("base64");
     this.keys = null; this.keysAt = 0;
+    this.#secret = secret;
+  }
+
+  // Somebody is starting an account in this browser and has to leave the session it had here. The accounts service signs
+  // each of these requests with the client secret, so that a link of anybody else signs nobody out.
+  asksToLeave(state, proof, now = this.now()) {
+    const until = /^(\d{10})\.[\w-]{43}$/.exec(state ?? "")?.[1];
+    if (!until || until * 1000 <= now || !/^[0-9a-f]{64}$/.test(proof ?? "")) return false;
+    return timingSafeEqual(Buffer.from(proof, "hex"), createHmac("sha256", this.#secret).update("leave:" + state).digest());
   }
 
   authorizationUrl({ state, nonce, verifier, reauthenticate = false }) {

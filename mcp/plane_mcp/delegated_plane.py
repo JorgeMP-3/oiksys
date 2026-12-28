@@ -236,6 +236,7 @@ def channel_connection(session, profile, binding_id, binding_version):
     """Resolve exactly one active, current WhatsApp-specific Plane connection."""
     from sqlalchemy.exc import SQLAlchemyError
     from sqlmodel import select
+    from plane_mcp.agent_connections import same_generation
     from plane_mcp.models import AgentConnection, WhatsappPlaneConnection
     from plane_mcp import permissions
 
@@ -259,7 +260,9 @@ def channel_connection(session, profile, binding_id, binding_version):
                 or connection.user_id != profile.plane_user_id or link.plane_generation != profile.generation
                 or link.binding_id != binding_id or link.binding_version != binding_version
                 or (connection.plane_generation and connection.plane_generation != profile.generation)
-                or not connection.plane_token_encrypted):
+                or not connection.plane_token_encrypted
+                # A connection of a person ends with their access (oiksys.agent-connections.v1).
+                or (connection.person_id and not same_generation(connection, profile))):
             return None
         consent = permissions.effective_permissions(session, profile.user_id, connection.id)
         if connection.person_id:

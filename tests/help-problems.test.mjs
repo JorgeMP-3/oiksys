@@ -92,7 +92,7 @@ test("the part of who administers says that it could not be read, and is asked f
 
 test("the module's own sentence is said, and a code never is", async () => {
   let answer = { status: 400, body: { error: "Revisa el título y la descripción." } };
-  const { help } = page({ items: [problem(1)], admin: administration(), write: () => answer });
+  const { help } = page({ items: [problem(1)], admin: administration({ pending: [{ email: "one@example.com", createRepos: [], grants: [] }] }), write: () => answer });
   await help.load();
   help.tell({ title: "Algo" });
   await help.submit("");
@@ -279,7 +279,7 @@ test("the answer of one person is never said as if it were of the next, and hold
   ]) for (const next of [opened, `${REPO}/2`, "persona-luis"]) for (const answer of [YES, CHANGED, { status: 503, body: null }]) {
     ({ help, sent } = await start());
     help.go({ abrir: opened });
-    const doing = does(help), kind = answer === YES ? null : answer === CHANGED ? "changed" : "down";
+    const doing = does(help), kind = answer === YES ? null : answer === CHANGED ? "changed" : "unknown";
     help.go({ abrir: next });
     sent[0].answer(answer);
     await doing;
@@ -399,18 +399,20 @@ async function crossing() {
   const saved = new Map([[1, { id: "ana", label: "Ana", active: true, createRepos: [ONE], grants: [], revision: 1 }]]);
   const change = (over) => { const user = { ...ana(), ...over, revision: ana().revision + 1 }; saved.set(user.revision, user); made.module.admin = { ...made.module.admin, users: [user] }; };
   const settle = async () => { for (let i = 0; i < 8; i++) await new Promise(setImmediate); };
-  let waits = false;
+  let waits = false, reaches = true;
   const made = page({ admin: administration({ users: [saved.get(1)], repositories: [ONE, TWO] }), search: "?ver=problemas&abrir=persona-ana",
     held: (path) => (waits && path === "admin" ? new Promise((resolve, reject) => { const { revision } = ana(); reads.push({ revision, bring: async () => { resolve(); await settle(); }, fail: async () => { reject(failing(503)); await settle(); } }); }) : null),
     write: (url, { id, label, revision, repo, number, allow, ...boxes }) => new Promise((resolve, reject) => {
-      const agreed = revision === ana().revision, rest = ana().grants.filter((one) => one.number !== number);
+      const agreed = reaches && revision === ana().revision, rest = ana().grants.filter((one) => one.number !== number);
       if (agreed) change(url.endsWith("/grant") ? { grants: allow ? [...rest, { repo, number }] : rest } : boxes);
-      writes.push({ agreed, revision, bring: async () => { resolve(agreed ? { status: 200, body: {} } : { status: 409, body: { error: "Los permisos han cambiado. Recarga el panel." } }); await settle(); }, lose: async () => { reject(new Error("timeout")); await settle(); } });
+      writes.push({ agreed, revision, bring: async () => { resolve(agreed ? { status: 200, body: {} } : { status: 409, body: { error: "Los permisos han cambiado. Recarga el panel." } }); await settle(); }, lose: async () => { reject(new Error("timeout")); await settle(); }, fault: async () => { resolve({ status: 502, body: null }); await settle(); } });
     }) });
   await made.help.load();
   waits = true;
   const { help } = made;
   return { ...made, ONE, TWO, ana, saved, change, settle, writes, reads, seen: () => help.userOf("ana"),
+    /** What is sent from now on arrives at the module, or does not. */
+    arrives: (whether) => { reaches = whether; },
     /** What was asked is said, and it goes on by itself. */
     does: async (work) => { work(help); await settle(); },
     /** Out of the page of Ana and back, with what there is read meanwhile. */
@@ -532,6 +534,122 @@ test("of two savings of one person, each answer says which of them it is of", as
   between.help.go({ abrir: "persona-ana" });
   await between.writes[0].bring();
   assert.deepEqual(beside(between.help), [null, ["person", "Ana", false]]);
+});
+
+test("a failure on the way back does not say that nothing was saved, nor that somebody else changed it", async () => {
+  // How the answer is lost changes nothing: a failure of what is between, or none at all.
+  for (const lost of ["fault", "lose"]) {
+    const start = async (does = (help) => help.allow("ana")) => { const one = await crossing(); one.help.pick("ana", true, one.TWO); await one.does(does); await one.writes[0][lost](); return one; };
+    const said = ({ help }) => { const { problem, done, picked } = help.state(); return [problem && [problem.kind, Boolean(problem.unread), Boolean(problem.mine)], done && done.action, picked?.boxes.size ?? 0]; };
+    // It was saved: until it is read nobody knows, and then it is said, and there is nothing left to save.
+    const read = await start();
+    assert.deepEqual(said(read), [["unknown", false, false], null, 1]);
+    await read.reads.pop().bring();
+    assert.deepEqual([said(read), read.seen()], [[null, "person", 0], read.ana()]);
+
+    // It cannot be read, and they save it again: the module refuses it because it has it already.
+    const again = await start();
+    await again.reads.pop().fail();
+    assert.deepEqual([said(again), again.help.state().adminDown], [[["unknown", false, false], null, 1], true]);
+    await again.does((help) => help.allow("ana"));
+    await again.writes[1].bring();
+    assert.equal(again.writes[1].agreed, false);
+    await again.reads.pop().bring();
+    assert.deepEqual([said(again), again.ana().revision], [[null, "person", 0], 2]);
+
+    // The second time it was something else: it says that it was their own change, and what is left goes over it.
+    for (const reads of [true, false]) {
+      const more = await start();
+      await more.reads.pop().fail();
+      more.help.pick("ana", false);
+      await more.does((help) => help.allow("ana"));
+      await more.writes[1].bring();
+      if (!reads) {
+        await more.reads.pop().fail();
+        assert.deepEqual(said(more), [["changed", true, true], null, 2], "it may be their own, and nobody else is said to have done it");
+        more.does((help) => help.loadAdmin());
+        await more.settle();
+      }
+      await more.reads.pop().bring();
+      assert.deepEqual(said(more)[0], ["changed", false, true]);
+      assert.deepEqual([more.help.ticked("ana"), more.help.ticked("ana", more.TWO)], [false, true]);
+      await more.does((help) => help.allow("ana"));
+      assert.deepEqual([more.writes[2].agreed, more.ana().active, more.ana().createRepos], [true, false, [more.ONE, more.TWO]]);
+      await more.writes[2].bring();
+      assert.deepEqual(said(more), [null, "person", 0]);
+    }
+
+    // Somebody else did change it, before or after: that is what is said.
+    for (const after of [false, true]) {
+      const one = await crossing();
+      one.help.pick("ana", true, one.TWO);
+      if (!after) one.change({ active: false });
+      await one.does((help) => help.allow("ana"));
+      if (after) one.change({ createRepos: [] });
+      await one.writes[0][lost]();
+      await one.reads.pop().bring();
+      assert.deepEqual(said(one)[0], ["changed", false, false]);
+    }
+
+    // It never arrived: nobody knows, and the next time it is saved.
+    const never = await crossing();
+    never.arrives(false);
+    never.help.pick("ana", true, never.TWO);
+    await never.does((help) => help.allow("ana"));
+    await never.writes[0][lost]();
+    await never.reads.pop().bring();
+    assert.deepEqual(said(never), [["unknown", false, false], null, 1]);
+    never.arrives(true);
+    await never.does((help) => help.allow("ana"));
+    await never.writes[1].bring();
+    await never.reads.pop().bring();
+    assert.deepEqual([said(never), never.seen().createRepos], [[null, "person", 0], [never.ONE, never.TWO]]);
+
+    // What they may read, too, and from the page of somebody else it says whose it is.
+    for (const away of [false, true]) {
+      const given = await crossing(), seven = { repo: given.ONE, number: 7 };
+      await given.does((help) => help.grant("ana", seven, true));
+      if (away) given.help.go({ abrir: null });
+      await given.writes[0][lost]();
+      const { done, problem: beside } = given.help.state();
+      assert.equal((beside ?? done.problem).kind, "unknown");
+      await given.reads.pop().bring();
+      assert.deepEqual([given.help.state().problem, given.help.state().done], [null, { action: "grant", title: away ? "Ana · portal #7" : "portal #7" }]);
+      assert.deepEqual(given.seen().grants, [seven]);
+    }
+  }
+});
+
+test("whoever is added, or taken off the list, is known to be when it is read, though the answer was lost", async () => {
+  const old = { email: "antes@example.com", createRepos: [REPO], grants: [], motivo: "colision" };
+  const made = page({ admin: administration({ pending: [old] }), write: (url, body) => {
+    const { users } = made.module.admin;
+    made.module.admin = url.endsWith("/pending") ? { ...made.module.admin, pending: [] } : { ...made.module.admin, users: [...users, { id: body.id, label: body.label, active: false, createRepos: [], grants: [], revision: 1 }] };
+    return { status: 504, body: null };
+  } }), { help } = made;
+  await help.load();
+  assert.equal(await help.drop(old.email), true);
+  assert.deepEqual([help.state().problem, help.state().done], [null, { action: "drop", title: old.email }]);
+  assert.equal(await help.add({ id: "eva", display_name: "Eva" }), true);
+  assert.deepEqual([help.state().open, help.state().done], ["persona-eva", { action: "added", title: "Eva" }]);
+});
+
+test("what was being read before they went does not pass for what there is when they come back", async () => {
+  for (const sure of [false, true]) {
+    const one = await crossing(), { help } = one, shown = () => [help.state().admin && one.seen().active, help.state().adminDown];
+    await one.does(() => help.loadAdmin());
+    const [old] = one.reads.splice(0);
+    one.change({ active: false });
+    help.fresh(sure);
+    await one.settle();
+    await one.reads.pop().fail();
+    assert.deepEqual(shown(), [sure ? null : true, true]);
+    await old.bring();
+    assert.deepEqual(shown(), [sure ? null : true, true], "it goes on saying that it could not be read");
+    await one.does(() => help.loadAdmin());
+    await one.reads.pop().bring();
+    assert.deepEqual(shown(), [false, false]);
+  }
 });
 
 test("of two readings that cross, the last one asked for says the rest, and whether it could be read", async () => {

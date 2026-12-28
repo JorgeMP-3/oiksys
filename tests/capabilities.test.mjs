@@ -11,6 +11,7 @@ import { ClientRegistry } from '../src/clients.mjs';
 import { tokenHash } from '../src/permissions.mjs';
 import { testDb } from '../test-support/pg.mjs';
 import { tempDir } from '../test-support/tmp.mjs';
+import { wholeList } from '../test-support/whole-list.mjs';
 
 const SHA = 'a'.repeat(40), OWNER = '00000000-0000-4000-8000-000000000001', USER = '00000000-0000-4000-8000-000000000002', GUEST = '00000000-0000-4000-8000-000000000003';
 const MCP_TOKEN = 'mcp-token-para-prueba-123', OTHER_TOKEN = 'otro-token-para-prueba-123';
@@ -94,6 +95,7 @@ async function bff(t, enabled, getCatalog = async()=>snapshot()) {
   t.after(()=>{server.closeAllConnections();return new Promise(r=>server.close(r));});
   for (const id of [OWNER,USER]) await server.roleStore.seen({id,display_name:'Persona',is_guest:false});
   await db.run("INSERT INTO role_assignments VALUES ($1,'paid',$2,0)",[USER,OWNER]);
+  await wholeList(db,{roles:['paid']});
   const registry=new ClientRegistry(db,()=>now), a=await registry.create(OWNER,{name:'A',plane_project_id:P1},async()=>true), b=await registry.create(OWNER,{name:'B',plane_project_id:P2},async()=>true);
   const store=server.permisosStore, owner={id:OWNER,is_owner:true,role:'admin',can_manage_roles:true};
   const authorized=tx=>server.roleStore.effective({id:OWNER,is_guest:false},tx);
@@ -245,18 +247,18 @@ test('my permissions over HTTP: own data only, guests 403, fails closed with 503
   assert.equal((await f.as(USER, `${path}?persona=${OWNER}`)).status, 400);
   await f.server.roleStore.seen({ id: OTHER, display_name: 'Otra Persona', is_guest: false });
   await f.db.run("INSERT INTO role_assignments VALUES ($1,'paid',$2,0)", [OTHER, OWNER]);
-  await f.put([{ kind: 'persona', user_id: OTHER, app: 'crm', action: 'leer', clients: [P1] }, { kind: 'persona', user_id: OTHER, app: 'mcp', action: 'leer', clients: '*' }]);
+  await f.put([{ kind: 'persona', user_id: OTHER, app: 'crm', action: 'leer', clients: [P1] }, { kind: 'persona', user_id: OTHER, app: 'mcp', action: 'editar', clients: '*' }]);
   const scope = (body, app, action) => body.apps.find(a => a.id === app).actions[action];
   const response = await f.as(USER, path);
   assert.equal(response.status, 200); assert.equal(response.headers.get('cache-control'), 'private, no-store');
   const mine = await response.json(), other = await (await f.as(OTHER, path)).json();
   assert.equal(mine.schema_version, 'oiksys.bff-my-permissions.v1');
-  assert.deepEqual(mine.apps.map(a => a.id), ['plane', 'anuncios', 'crm', 'tableros', 'mcp', 'reception', 'clientes']);
+  assert.deepEqual(mine.apps.map(a => a.id), ['plane', 'anuncios', 'crm', 'tableros', 'mcp', 'reception', 'clientes', 'context']);
   // Two people, each sees only their own grants.
   assert.deepEqual(scope(mine, 'anuncios', 'leer'), { all: false, clients: [f.A, f.B].sort() });
   assert.deepEqual(scope(mine, 'plane', 'leer'), { all: false, clients: [f.B] });
-  assert.deepEqual([scope(mine, 'crm', 'leer'), scope(mine, 'mcp', 'leer')], [{ all: false, clients: [] }, { all: false, clients: [] }]);
-  assert.deepEqual([scope(other, 'crm', 'leer'), scope(other, 'mcp', 'leer')], [{ all: false, clients: [f.A] }, { all: true, clients: [] }]);
+  assert.deepEqual([scope(mine, 'crm', 'leer'), scope(mine, 'mcp', 'editar')], [{ all: false, clients: [] }, { all: false, clients: [] }]);
+  assert.deepEqual([scope(other, 'crm', 'leer'), scope(other, 'mcp', 'editar')], [{ all: false, clients: [f.A] }, { all: true, clients: [] }]);
   assert.deepEqual([scope(other, 'anuncios', 'leer'), scope(other, 'plane', 'leer')], [{ all: false, clients: [] }, { all: false, clients: [] }]);
   // No names, emails, person ids (their own included), role or grant source.
   for (const body of [mine, other])

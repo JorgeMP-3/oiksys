@@ -125,10 +125,15 @@ def _within(host: str, domains: tuple[str, ...]) -> bool:
     return any(host == domain or host.endswith("." + domain) for domain in domains)
 
 
-def client_identity(client: OAuthClient, redirect_uri: str) -> ClientIdentity:
+def client_identity(client: OAuthClient, redirect_uri: str, *, warned: bool = False) -> ClientIdentity:
+    """`warned`: whoever shows the name also says, next to it, that nobody has verified it (the consent page of the
+    connector). Then a program of this device keeps the one it gives itself."""
     verified = client.kind in ("cimd", "first_party")
     host = (urlsplit(client.client_id if client.kind == 'cimd' else redirect_uri).hostname or "").lower()
     name = client.client_name
+    if warned and client.kind == 'dcr' and is_loopback_uri(redirect_uri):
+        # Claude Code and Codex come this way. The access never leaves the device, and it is how the person knows them.
+        return ClientIdentity(name, host, verified)
     folded = name.casefold()
     for brand, domains in RESERVED_BRANDS.items():
         if brand in folded and not _within(host, domains):

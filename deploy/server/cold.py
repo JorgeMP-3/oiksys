@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import re
 import tarfile
+import agents
 import applications
 import storage
 from addresses import tailnet_ports
@@ -70,7 +71,8 @@ def validate(root):
         check_release(root / "previous")
     if lab:
         require((root / "release/deploy/server/test/lab.yaml").is_file())
-    ports = tailnet_ports(lab, settings["PORTAL"], settings["LOGIN"])
+    door = agents.address(settings, root / "release")
+    ports = tailnet_ports(lab, settings["PORTAL"], settings["LOGIN"], door)
     if ports:
         require((root / "release/deploy/server/test/tailnet.yaml").is_file())
         require((root / "release/deploy/server/test/portal.caddy").is_file())
@@ -98,14 +100,20 @@ def validate(root):
 def check_applications(root):
     names = set(applications.policy(root / "site"))
     require(names == set(applications.installed(root)))
-    if not names:
+    door = agents.address(applications.read(root / "settings.json"), root / "release")
+    if not names and not door:
         require(not (root / applications.OVERLAY).exists())
         return
-    applications.require_support(root / "release")
-    for path in (applications.OVERLAY, "routes/routes.caddy", "identity/signing", "identity/public.jwk"):
+    for path in (applications.OVERLAY, "identity/signing", "identity/public.jwk"):
         require((root / path).stat().st_size)
     services = applications.read(root / "identity/services")
-    require(set(services) == names)
+    require(set(services) == names | ({agents.SERVICE} if door else set()))
+    if door:
+        require(applications.read(root / "site/site.json")["mcpUrl"] == f"https://{door}/mcp")
+        agents.check(root, require)
+    if names:
+        applications.require_support(root / "release")
+        require((root / "routes/routes.caddy").stat().st_size)
     for name in names:
         package = root / "applications" / name
         manifest = applications.read(root / "site/modules" / name / applications.MANIFEST)

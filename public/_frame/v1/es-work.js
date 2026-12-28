@@ -19,10 +19,12 @@ export default catalogue({
   retry: "Reintentar", close: "Cerrar", cancel: "Cancelar", undo: "Deshacer", leave: { lost: "Si cierras, pierdes lo que has escrito.", yes: "Cerrar de todos modos" }, loading: "Cargando…", more: "Más acciones",
   home: {
     views: { mine: "Te toca", arrived: "Avisos" },
-    groups: { late: "Con retraso", today: "Hoy", week: "Esta semana", later: "Más adelante", undated: "Sin fecha" },
+    groups: { first: "Lo primero", today: "Hoy", week: "Esta semana", later: "Más adelante", undated: "Sin fecha", shared: "Con otros clientes" },
+    // Whose things are seen. Two with the same name are told apart by the end of their reference.
+    reading: "Leyendo el resto…", which: { all: "Todos los clientes", label: "Ver lo de un cliente", ref: (end) => ` · ref. ${end}`, unsure: agree(" · no se sabe cuál de ellos", " · no se sabe cuál de ellas") },
     sources: { tasks: "Tarea", pieces: "Pieza", reception: "Recepción", ads: "Anuncios", offers: "Ofertas", notifications: "Plane", agents: "Agente", clients: "Cliente", ready: "Piezas" },
     facts: { client: "Cliente", due: "Para", who: "Lleva", from: "Escribe", channel: "Canal", format: "Formato", author: "Autoría", since: "Espera desde", from_: "Desde", received: "Llegó", code: "En Plane" },
-    nobody: "Nadie", urgent: "Urgente", team: "Del equipo", theTeam: "El equipo", untitled: "Revisa en Plane", late: (day) => `${day}, con retraso`, noClient: "Sin cliente",
+    nobody: "Nadie", urgent: "Urgente", team: "Del equipo", theTeam: "El equipo", untitled: "Revisa en Plane", late: (day) => `${day}, con retraso`, lateMark: "Con retraso", noClient: "Sin cliente",
     expired: (name) => `${name} ha caducado y sus anuncios siguen`, undatedOffer: (name) => `${name} tiene anuncios y no tiene fecha de fin`,
     // With `more`, the list has another page and nobody has counted it.
     ads: (n, more) => (more ? `Al menos ${n === 1 ? "un anuncio necesita que lo mires" : `${n} anuncios necesitan que los mires`}` : n === 1 ? "Un anuncio necesita que lo mires" : `${n} anuncios necesitan que los mires`),
@@ -41,17 +43,22 @@ export default catalogue({
     start: { name: "Para empezar", client: ["Añade tu primer cliente", "Con su nombre basta"] },
     missing: (names) => `No se ${/^(los|las|tus) | y /.test(names) ? "han" : "ha"} podido leer ${names}. Puede faltar algo en la lista.`,
     partial: (names) => `Solo se ha podido leer una parte de ${names}. Puede faltar algo en la lista.`,
+    // An application that says so of its own answer. It may not be a failure: some wait for this person to do something first.
+    incomplete: (names) => `Puede faltar algo de ${names}.`,
     moreIn: { tasks: ["Hay más tareas que no salen aquí.", "Abrir Plane"], offers: ["Hay más ofertas que no salen aquí.", "Abrir Resumen"], pieces: ["Hay más piezas que no salen aquí.", "Abrir Piezas"] },
     moreOfAll: (names) => `Hay más ${names} que no salen aquí.`, moreNames: { tasks: "tareas", offers: "ofertas", pieces: "piezas" },
     offline: (hour) => `Sin conexión. Lista de las ${hour}.`,
     missingNames: { tasks: "tus tareas", pieces: "las piezas por revisar", reception: "Recepción", ads: "Anuncios", offers: "las ofertas", ready: "las piezas listas para publicar", notifications: "los avisos de Plane", agents: "los avisos de tus agentes", clients: "los avisos de tus clientes" },
     left: (n) => (n === null ? "" : n === 0 ? "No queda nada." : n === 1 ? "Queda una." : `Quedan ${n}.`),
     older: (n) => (n ? `Ver ${plural(n, "conversación más antigua", "conversaciones más antiguas")}` : "Ver conversaciones más antiguas"), olderDown: "No se han podido traer las más antiguas.", allInPlane: (n) => (n ? `Ver todos en Plane: hay ${n} más sin leer` : "Ver todos en Plane"), seen: "Vistos",
-    held: { mine: (n, late) => `Hay ${plural(n, "pendiente", "pendientes")} más${!late ? "" : late < n ? `, ${late} con retraso` : n > 1 ? `, los ${n} con retraso` : ", con retraso"}`, arrived: (n) => `Hay ${plural(n, "aviso", "avisos")} más` },
+    held: { mine: (n, late, urgent = 0) => {
+      const why = [[late, "con retraso", "con retraso"], [urgent, "urgente", "urgentes"]].filter(([many]) => many), all = why.length === 1 && why[0][0] === n;
+      return `Hay ${plural(n, "pendiente", "pendientes")} más${!why.length ? "" : all ? (n > 1 ? `, los ${n} ${why[0][2]}` : `, ${why[0][1]}`) : `, ${why.map(([many, one, several]) => plural(many, one, several)).join(" y ")}`}`;
+    }, arrived: (n) => `Hay ${plural(n, "aviso", "avisos")} más` },
     gone: "Esto ya no está pendiente. Puede que alguien lo haya resuelto.",
     unsure: "Ya no tienes permiso para eso, y no se ha podido comprobar si aún puedes verlo.",
     sinceDay: (day) => `desde ${day}`,
-    confirm: { title: (name) => `¿Aprobar ${name}?`, text: "Quien prepara los anuncios la verá como lista para publicar. Se guarda tu nombre.", action: "Aprobar" },
+    confirm: { title: (name) => `¿Aprobar ${name}?`, text: "Quien prepara los anuncios la verá como lista para publicar. Se guarda tu nombre.", action: "Aprobar", unread: "Ahora no se puede leer esta pieza, y no se ha aprobado. Vuelve a intentarlo." },
     notes: { new_interface: ["{marca} estrena interfaz. El menú ya no se agrupa por áreas y en Inicio ya no se eligen los bloques. Lo elegido se guarda, pero no se ve.", "Mira qué cambia y dónde está ahora cada cosa", "Entendido"], connect_plane: ["Tu cuenta no está conectada con Plane: faltan tus tareas y tus avisos.", "Conectar"], connect_ask: (who) => [`Tu cuenta no está conectada con Plane: faltan tus tareas y tus avisos. Pídeselo a ${who}.`], choose_role: ["Aún no tienes un puesto asignado.", "Decir cuál es"], role_said: (role) => [`Has dicho que tu puesto es ${role}. Lo confirma quien administra.`] },
     clients: "Tus clientes", noClients: "No se han podido leer tus clientes.",
   },
@@ -60,13 +67,17 @@ export default catalogue({
   clients: {
     new: "Nuevo cliente", rename: "Cambiar nombre", archive: "Archivar", kind: "Cliente", list: "Todos los clientes", untitled: "Pieza sin nombre",
     filter: "Filtrar clientes", noMatch: "Ningún cliente se llama así.",
-    places: { mine: "Te toca", arrived: "Aviso" }, andMore: (n) => `y ${n} más`, workDown: "No se ha podido leer todo lo que te toca. Puede faltar algo junto a cada nombre.", workMore: "Hay más de lo que sale junto a cada nombre.", workWhere: "Verlo en Inicio",
+    places: { mine: "Te toca", arrived: "Aviso" }, andMore: (n) => `y ${n} más`, workDown: (names) => `Falta por leer: ${names}. Puede faltar algo junto a cada nombre.`, workMore: "Hay más de lo que sale junto a cada nombre.", workWhere: "Verlo en Inicio",
+    // The first line of the page of a client. `lacks`: what could not be read, whole or in part, by its name.
+    reading: "Leyendo el resto…", lacks: (names) => `Falta por leer: ${names}.`, unread: ", falta por leer", nothingWaits: "No tienes nada pendiente de este cliente.", nothingRead: "Puede que haya algo pendiente que no sale aquí.", workMoreOf: "Puede haber más de este cliente.", workReading: "Leyendo el resto… Puede faltar algo junto a cada nombre.",
+    workUnclear: agree("Hay algo de uno de los que se llaman igual, y no se sabe de cuál.", "Hay algo de una de las que se llaman igual, y no se sabe de cuál."),
+    jump: "Ir a una parte", rest: (n) => `Ver ${n} más`,
     archived: { show: agree("Ver archivados", "Ver archivadas"), name: agree("Archivados", "Archivadas"), none: "No hay nada archivado.", back: "Recuperar", down: agree("No se han podido leer los archivados.", "No se han podido leer las archivadas.") },
     cols: { client: "Cliente", spend: "Gasto", leads: "Leads", cpl: "Coste por lead", change: "Leads, frente a antes" }, better: "mejor", worse: "peor",
     figures: "Anuncios, últimos 30 días.", synthetic: "Datos de ejemplo",
     figuresDown: "Anuncios no responde: la lista va sin cifras.", total: (currency) => (currency ? `Total en ${currency}` : "Total"), totalOf: (n, failed) => (n === 1 ? phrase`Anuncios de un cliente` : phrase`Anuncios de ${n} clientes`) + (failed ? `, ${failed === 1 ? "falta" : "faltan"} ${failed}` : ""),
     otherGroups: (names, n) => phrase`${n > 3 ? phrase`${n} clientes` : names} ${n > 1 ? "tienen" : "tiene"} también cifras en otra moneda, o contadas de otra forma, que no salen junto a su nombre. Están en ${n > 1 ? "sus fichas" : "su ficha"}.`,
-    totalApart: "No hay un total: las cifras no se cuentan igual en todos los clientes.", units: { leads: "leads", cpl: "por lead" }, noFigures: "Sin anuncios", figuresFailed: "Anuncios no responde", missing: { link: "Sin tu cuenta de Plane puede faltar algún cliente.", down: "Plane no responde: puede faltar algún cliente." },
+    totalApart: "No hay un total: las cifras no se cuentan igual en todos los clientes.", units: { leads: "leads", cpl: "por lead" }, noFigures: "Sin anuncios", figuresFailed: "Anuncios no responde", missing: { link: (clients) => `Sin tu cuenta de Plane no sale lo que te toca allí${clients ? ", y puede faltar algún cliente" : ""}.`, down: "Plane no responde: puede faltar algún cliente." },
     empty: ["Todavía no ves ningún cliente", `Aparecen aquí cuando alguien te da acceso. Si falta ${agree("alguno", "alguna")}, pídeselo a {who}.`], emptyNew: ["Todavía no hay clientes", "Para empezar, pulsa «Nuevo cliente»."],
     unseen: (n) => (n === 1 ? phrase`Hay un cliente y no ${agree("lo", "la")} ves` : phrase`Hay ${n} clientes y no ves ${agree("ninguno", "ninguna")}`), toPermissions: "Abrir Permisos",
     // `own`: they may give it to themselves. `apart`: what Plane says of them is not known, and with it they could see them too.
@@ -76,7 +87,7 @@ export default catalogue({
     anyone: "quien administra", another: "otra persona que administra", admins: { and: ", ", or: " o ", orBeforeO: " u ", more: " u otra persona que administra" },
     unknown: ["No encontramos ese cliente", agree("Puede estar archivado, o no estar entre los que puedes ver.", "Puede estar archivada, o no estar entre las que puedes ver.")], choose: "Periodo",
     periods: { last_7_days: "Últimos 7 días", last_30_days: "Últimos 30 días", month: "Este mes", last_month: "Mes pasado", last_90_days: "Últimos 90 días" },
-    noPlane: "No tiene un proyecto de Plane en el que estés: aquí no salen sus piezas ni su plan.", link: "Para ver sus piezas y su plan, conecta tu cuenta de Plane.", linkAsk: "Para ver sus piezas y su plan, tu cuenta tiene que estar conectada con Plane. Pídeselo a quien administra.", connect: "Conectar con Plane", reference: "Copiar referencia",
+    noPlane: "No tiene un proyecto de Plane en el que estés: aquí no salen sus piezas ni su plan.", link: "Tu cuenta no está conectada con Plane: faltan tus tareas y lo demás que haya allí de este cliente.", linkAsk: "Pídeselo a quien administra.", connect: "Conectar con Plane", reference: "Copiar referencia",
     directoryOnly: "Tienes acceso a su ficha, pero no a sus datos en las aplicaciones.", link_: "Copiar enlace",
     open: (name) => `Abrir ${name}`, blockDown: (name) => `${name} no responde ahora.`, noDates: "Fechas sin confirmar", versus: "Los porcentajes, frente al periodo anterior.",
     ads: { spend: "Gasto", leads: "Leads", cpl: "Coste por lead", empty: "Sin gasto en este periodo.", group: (currency) => `Gasto en ${currency}`, coverage: (days, of) => `Cifras incompletas: con datos ${days} de ${of} días.` },
@@ -87,7 +98,7 @@ export default catalogue({
       apart: "Las fuentes no se suman: pueden repetir personas.", empty: "Sin datos en este periodo.",
       why: { unlinked: "El CRM aún no tiene un enlace con este cliente.", no_window: "Sin anuncios en este periodo con los que comparar.", not_in_crm: "Este cliente no está en el CRM." } },
     plan: { name: (month) => `Plan de ${month}`, pieces: "Campañas", published: "Publicadas", alerts: "Con alertas", empty: "Sin campañas este mes.", big: "Este mes tiene demasiadas campañas para contarlas aquí." },
-    studio: { pending: "Pendientes", review: "En revisión", none: "Ninguna", empty: "Nada pendiente ni en revisión.", undated: "sin fecha", more: (n) => `y ${n} más`, moreUnknown: "Y más en Piezas.", down: "No se han podido leer." },
+    studio: { pending: "Pendientes", review: "En revisión", none: "Ninguna", empty: "Ninguna pieza pendiente ni en revisión.", undated: "sin fecha", more: (n) => `y ${n} más`, moreUnknown: "Y más en Piezas.", down: "No se han podido leer." },
     webs: { empty: "Sin webs publicadas." },
     form: { name: "Nombre del cliente", create: "Crear cliente", save: "Guardar nombre", missing: "Escribe el nombre.", invalid: "Ese nombre no vale: sin «@» y con un máximo de 200 letras.", same: "Es el nombre que ya tiene.",
       changed: (name) => `Alguien ha cambiado el nombre antes: ahora se llama «${name}». Lo que has escrito sigue aquí.`, archived: agree("Alguien lo ha archivado antes.", "Alguien la ha archivado antes."),

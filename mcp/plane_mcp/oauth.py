@@ -29,7 +29,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from sqlalchemy import update
 from sqlmodel import Session, select
 
-from plane_mcp import tokens, revocations, nexo_profile, issues_profile, first_party, branding
+from plane_mcp import agent_connections, tokens, revocations, nexo_profile, issues_profile, first_party, branding
 from plane_mcp.clients import (
     ClientError,
     client_identity,
@@ -41,7 +41,7 @@ from plane_mcp.clients import (
 from plane_mcp.config import get_settings
 from plane_mcp.installation import PORTAL_ORIGIN
 from plane_mcp.db import _engine, get_session
-from plane_mcp.models import AgentConnection, OAuthCode, OAuthToken
+from plane_mcp.models import AgentConnection, OAuthClient, OAuthCode, OAuthToken
 from plane_mcp.models import User
 from plane_mcp.db import take_limit
 from plane_mcp.models import PendingAuthorization
@@ -215,7 +215,7 @@ async def authorize(request: Request):
         return fail("invalid_target", "El recurso no es este servidor MCP")
     # Unknown scopes are ignored (RFC 6749 §3.3): the real permission is decided by the user's settings, not by the
     # token.
-    identity = client_identity(client, redirect_uri)
+    identity = client_identity(client, redirect_uri, warned=get_settings().connect_enabled and not profile)
     if any(len(str(v)) > 2048 for v in q.values()):
         return fail("invalid_request", "Authorization parameter too long")
     bridge_state = secrets.token_urlsafe(32)
@@ -348,6 +348,12 @@ async def token(request: Request) -> JSONResponse:
         denied = await check_grant(form, profile=profile)
         if denied is not None:
             return denied
+    # Neither the first token nor a renewal is given to somebody whose access has ended since they accepted.
+    holds = await agent_connections.grant_holds(form)
+    if holds is None:
+        return _oauth_error('temporarily_unavailable', 'The portal has not said who the person is. Retry later.', 503)
+    if not holds:
+        return _oauth_error('invalid_grant', 'The connection is over; connect again')
     if form.get('grant_type') == 'authorization_code':
         with Session(_engine) as session:
             code = session.get(OAuthCode, tokens.digest(form.get('code', '')))
@@ -375,7 +381,7 @@ async def token(request: Request) -> JSONResponse:
                 AgentConnection.revoked_at.is_not(None))).all()
     if not await revocations.deliver_pending(affected) and connection_id is not None:
         with Session(_engine) as session:
-            tokens.revoke_connection_tokens(session, connection_id)
+            tokens.revoke_connection_tokens(session, connection_id, 'program')
             session.commit()
         return _oauth_error('server_error', 'Native revocation is pending. Reconnect after Plane becomes available.', 503)
     return response
@@ -404,6 +410,10 @@ def _token(form: dict, authorization: str | None) -> JSONResponse:
         return _oauth_error("invalid_target", "El recurso no es este servidor MCP")
     grant_type = form.get("grant_type")
     with Session(_engine) as session:
+        # A program registered after the backup that was restored, or purged since. Only this answer makes it forget who it
+        # was here and register again (RFC 6749, 5.2); with invalid_grant it comes back with the same client_id for ever.
+        if profile is None and session.get(OAuthClient, client_id) is None:
+            return _oauth_error("invalid_client", "Cliente desconocido", 401)
         if grant_type == "authorization_code":
             return _exchange_code(session, form, client_id)
         if grant_type == "refresh_token":
@@ -421,7 +431,7 @@ def _exchange_code(session: Session, form: dict, client_id: str) -> JSONResponse
         return _oauth_error('invalid_scope', 'Nexo scope cannot be changed')
     if code.used:
         # RFC 6749 §4.1.2: a code used twice invalidates what was issued with it.
-        tokens.revoke_connection_tokens(session, code.connection_id)
+        tokens.revoke_connection_tokens(session, code.connection_id, 'program')
         session.commit()
         return _oauth_error("invalid_grant", "El código ya se ha usado")
     if form.get("redirect_uri") != code.redirect_uri:
@@ -434,7 +444,7 @@ def _exchange_code(session: Session, form: dict, client_id: str) -> JSONResponse
     claimed = session.exec(update(OAuthCode).where(OAuthCode.code_hash == code.code_hash,
                                                    OAuthCode.used.is_(False)).values(used=True))
     if claimed.rowcount != 1:
-        tokens.revoke_connection_tokens(session, code.connection_id)
+        tokens.revoke_connection_tokens(session, code.connection_id, 'program')
         session.commit()
         return _oauth_error("invalid_grant", "El código ya se ha usado")
     user = session.get(User, code.user_id)
@@ -456,7 +466,7 @@ def _exchange_code(session: Session, form: dict, client_id: str) -> JSONResponse
 def _reuse_detected(session: Session, connection_id: str) -> JSONResponse:
     """A refresh token that was already rotated appears again: someone else has it. The whole connection is cut (RFC
     9700 §4.14.2) and the legitimate client will have to authorize again, instead of leaving in whoever stole it."""
-    tokens.revoke_connection_tokens(session, connection_id)
+    tokens.revoke_connection_tokens(session, connection_id, 'program')
     session.commit()
     return _oauth_error("invalid_grant", "El refresh token ya se había usado")
 
@@ -499,7 +509,7 @@ async def revoke(request: Request, token: str = Form("", max_length=2048), clien
                 return JSONResponse({}, headers=NO_STORE)
         if row is not None and (not client_id or client_id == row.client_id):
             connection = session.get(AgentConnection, row.connection_id)
-            tokens.revoke_connection_tokens(session, row.connection_id)
+            tokens.revoke_connection_tokens(session, row.connection_id, 'program')
             session.commit()
             if not await revocations.deliver_pending([connection.id]):
                 return _oauth_error("server_error", "Plane revocation pending; retry", 503)

@@ -10,7 +10,8 @@ import stat
 import subprocess
 import tempfile
 import zoneinfo
-from durable import flush_directory, flush_filesystem
+import agents
+from durable import flush_directory, flush_filesystem, store
 import storage
 
 MANIFEST = "oiksys-modulo.json"
@@ -21,18 +22,6 @@ GATEWAY_MODE = "com.docker.network.bridge.gateway_mode_ipv4"
 # not shared. The portal signs 128 at most.
 USERS = range(20001, 20200)
 PORTAL = 1000
-
-
-def store(path, content, owner=None):
-    """Everybody may read it or, with an owner, nobody else."""
-    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as stream:
-        stream.write(content)
-        os.fchmod(stream.fileno(), 0o400 if owner else 0o644)
-        if owner:
-            os.fchown(stream.fileno(), owner, owner)
-        stream.flush()
-        os.fsync(stream.fileno())
-    Path(stream.name).replace(path)
 
 
 def read(path):
@@ -291,7 +280,7 @@ def prepare(state, revision, args):
         owner = next(number for number in USERS if number not in taken)
         if manifest["datos_propios"] is not None:
             storage.create(package / storage.IMAGE, amount, owner)
-        store(package / "credential", secrets.token_hex(40).encode(), owner)
+        store(package / "credential", secrets.token_hex(40).encode(), private=True, user=owner)
     store(pending / "plan", json.dumps({"id": name, "add": adding, "path": route["path"],
                                         "page": route["page"], "digest": args.digest if adding else None}).encode())
     # The maintenance marker must never point to a partly written package.
@@ -480,25 +469,35 @@ def identity(state, revision):
     return folder
 
 
-def configure(state, revision):
+def configure(state, revision, door=None):
     """Only trusted, validated route fields enter Caddy or Compose. No package supplies deployment code."""
     # Also without applications: the portal takes its day from there, and does not start with a zone that does not exist.
     zone = time_zone(state / "site")
+    agents.publish(state, door)
     names = installed(state)
-    if not names and not policy(state / "site"):
-        (state / OVERLAY).unlink(missing_ok=True)
-        for folder in (state / "routes", state / "identity"):
-            if folder.exists():
-                shutil.rmtree(folder)
-        return []
-    require_support(state / "release")
-    routes = catalogue(state / "site", revision, names)
-    keys = identity(state, revision)
+    applied = bool(names or policy(state / "site"))
     rules = state / "routes"
-    rules.mkdir(exist_ok=True)
+    if not applied:
+        if rules.exists():
+            shutil.rmtree(rules)
+        if not door:
+            (state / OVERLAY).unlink(missing_ok=True)
+            if (state / "identity").exists():
+                shutil.rmtree(state / "identity")
+            return []
+    routes = []
+    if applied:
+        require_support(state / "release")
+        routes = catalogue(state / "site", revision, names)
+        rules.mkdir(exist_ok=True)
+    keys = identity(state, revision)
     peers = {"proxy": ["proxy"]}
     credentials, networks, lines = {}, {}, []
-    services = {"proxy": {"volumes": [f"{rules}:/etc/caddy/applications:ro"]}}
+    services = {"proxy": {"volumes": [f"{rules}:/etc/caddy/applications:ro"]}} if applied else {}
+    if door:
+        credentials[agents.SERVICE] = agents.configure(state, keys)
+    else:
+        (keys / "connections").unlink(missing_ok=True)
     for route in routes:
         name, path, timeout = route["id"], route["path"], route["timeout"]
         # The page is always the portal's. Without lists, a path that nobody has.
@@ -533,7 +532,8 @@ def configure(state, revision):
                         "OIKSYS_PERMISOS_SERVICES_FILE": "/identity/services"},
         "volumes": [f"{keys}:/identity:ro"],
     }
-    store(keys / "services", json.dumps(credentials).encode(), PORTAL)
-    store(rules / "routes.caddy", "".join(lines).encode())
+    store(keys / "services", json.dumps(credentials).encode(), private=True)
+    if applied:
+        store(rules / "routes.caddy", "".join(lines).encode())
     store(state / OVERLAY, json.dumps({"networks": networks, "services": services}).encode())
     return routes

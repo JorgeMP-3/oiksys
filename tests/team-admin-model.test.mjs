@@ -1,10 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { BRAND } from "../modulos/equipo/web/marca.js";
-import { cellChoice, choiceValue, cellKey, effectiveScope, parsePermissions, parseRegistryClients, permissionChanges, permissionsLocked, permissionsOutcome, scopeKind, scopeLabel, setScope } from "../modulos/equipo/web/admin-model.js";
+import { cellChoice, choiceValue, cellKey, effectiveScope, listOf, outsideList, ownsList, withinList, parsePermissions, parseRegistryClients, permissionChanges, permissionsLocked, permissionsOutcome, scopeKind, scopeLabel, setScope } from "../modulos/equipo/web/admin-model.js";
 import { deactivationMessage, parseDeactivations, LOGIN_ISSUER, linkBody, loginConfirmText, loginOutcome, parseSubject, shortSub, unlinkBody } from "../modulos/equipo/web/admin-model.js";
 import { ISSUER } from "../src/auth-oidc/client.mjs";
-import { CUT_NOW, accessChanges, accessOutcome, ownRowLocked, parseAccess, describe, parseAudit, PENDING, TABS, accountMessage, actor, configOutcome, parseClients, accountRows, confirmText, orderBody, orderOutcome, parseIdentities, parseMatrix, parseMe, parseRoles, pickTab, roleBody,
+import { CUT_NOW, agentMay, parseAgents, accessChanges, accessOutcome, ownRowLocked, parseAccess, describe, parseAudit, PENDING, TABS, accountMessage, actor, configOutcome, parseClients, accountRows, confirmText, orderBody, orderOutcome, parseIdentities, parseMatrix, parseMe, parseRoles, pickTab, roleBody,
   roleMessage, roleOutcome }
   from "../modulos/equipo/web/admin-model.js";
 
@@ -31,7 +31,7 @@ const identities = { identities: [
 ] };
 
 test("admin: the tabs exist only if their piece is there, and the URL chooses one that exists", () => {
-  assert.deepEqual(TABS.map(t => t.id), ["personas", "altas", "clientes", "adopcion", "ajustes", "jev", "acceso", "permisos", "registro"]);
+  assert.deepEqual(TABS.map(t => t.id), ["personas", "altas", "clientes", "adopcion", "ajustes", "jev", "acceso", "permisos", "agentes", "registro"]);
   assert.equal(pickTab("#altas", ["personas", "altas"]), "altas");
   assert.equal(pickTab("#adopcion", ["personas", "altas"]), "personas");
   assert.equal(pickTab("", []), null);
@@ -259,7 +259,7 @@ test("roles and sections (oiksys.access.v1): only what changes is sent, and the 
 // Permissions (oiksys.permisos.v1).
 const P1 = "66666666-6666-4666-8666-666666666666", P2 = "77777777-7777-4777-8777-777777777777";
 const permissionsBody = () => ({ schema_version: "oiksys.permisos.v1", version: 4,
-  apps: [{ id: "anuncios", label: "Anuncios", por_cliente: true }, { id: "mcp", label: "Agentes (MCP)", por_cliente: false }, { id: 7 }],
+  apps: [{ id: "anuncios", label: "Anuncios", por_cliente: true }, { id: "mcp", label: "Agentes", por_cliente: false }, { id: 7 }],
   actions: ["leer", "editar", "borrar", "otra"], roles: [{ id: "paid", label: "Paid" }, { id: "client", label: "Cliente" }, { id: "agile", label: "Agile" }],
   templates: { paid: { anuncios: { leer: "*", editar: [P1] }, mcp: { leer: "*", editar: [P1] } }, client: { anuncios: { leer: "*" } } },
   exceptions: { [B]: { anuncios: { editar: [P1, P2], leer: [] } }, "no-uuid": { anuncios: { leer: "*" } } },
@@ -338,9 +338,9 @@ test("audit: the changes of permissions are told in plain words", () => {
     { at: 2, kind: "permiso", action: "permission_changed", actor: { id: A, display_name: "Ana" }, target: null, scope: "rol", role: "paid", app: "anuncios", operation: "leer", before: null, after: "*" },
     { at: 1, kind: "permiso", action: "permission_changed", actor: { id: A, display_name: "Ana" }, target: { id: B, display_name: "Bea" }, scope: "persona", app: "mcp", operation: "editar", before: "*", after: null },
   ] });
-  const labels = { roles: new Map([["paid", "Paid"]]), apps: new Map([["anuncios", "Anuncios"], ["mcp", "Agentes (MCP)"]]) };
+  const labels = { roles: new Map([["paid", "Paid"]]), apps: new Map([["anuncios", "Anuncios"], ["mcp", "Agentes"]]) };
   assert.equal(describe(entries[0], labels), "Ana cambió la plantilla del rol Paid en Anuncios · Leer: nada → todos los clientes");
-  assert.equal(describe(entries[1], labels), "Ana cambió la excepción de Bea en Agentes (MCP) · Editar: todos los clientes → como su rol");
+  assert.equal(describe(entries[1], labels), "Ana cambió la excepción de Bea en Agentes · Editar: todos los clientes → como su rol");
   // A client is named, as in the rest of the page; one that is no longer in the registry keeps the start of its id.
   const some = { at: 1, kind: "permiso", action: "permission_changed", actor: { id: A, display_name: "Ana" }, target: null, scope: "rol", role: "paid", app: "clientes", operation: "leer", before: ["cl_one"], after: ["cl_one", "cl_two"] };
   assert.match(describe(some, { clients: new Map([["cl_one", "Café de la Plazuela"]]) }), /1 cliente: Café de la Plazuela → 2 clientes: Café de la Plazuela, cliente cl_two$/);
@@ -364,6 +364,53 @@ test("permissions: «Algunos clientes» stays chosen with no client ticked and l
   assert.deepEqual(choiceValue("persona", "none"), [], "«No» for a person is [] (removed), also in the MCP");
   assert.equal(choiceValue("persona", "inherit"), null); assert.equal(choiceValue("rol", "all"), "*");
   assert.deepEqual(choiceValue("rol", "some", "*"), [], "from «Todos» to «Algunos» it starts with none");
+});
+
+test("permissions: the list «Clientes» is the limit, and the page says at that moment what it does not let through", () => {
+  const [A, C, D] = [1, 2, 3].map(n => "cl_0000000000000000000000000" + n), body = permissionsBody();
+  body.apps.push({ id: "clientes", label: "Clientes", por_cliente: true });
+  body.templates = { paid: { clientes: { leer: [A, C] }, anuncios: { leer: "*" } } }; body.exceptions = { [B]: { anuncios: { leer: [C, D, P1, P2] } } };
+  const draft = parsePermissions(body), registry = parseRegistryClients({ schema_version: "oiksys.client-registry.v1", clients: [
+    { id: A, name: "Norte", state: "active", plane_history: [P1] }, { id: D, name: "Sur", state: "active", plane_history: [] }] });
+  const owners = new Map(registry.flatMap(client => client.projects.map(project => [project, client.id])));
+  assert.deepEqual([listOf(draft, "rol", "paid"), listOf(draft, "rol", "agile"), listOf(draft, "persona", B, "paid"), listOf(draft, "persona", B, null)], [[A, C], [], [A, C], []]);
+  assert.deepEqual(withinList("*", [A, C]), { value: [A, C], outside: [] });
+  assert.deepEqual(withinList([C, D], "*"), { value: [C, D], outside: [] });
+  assert.deepEqual(withinList([C, D], []), { value: [], outside: [C, D] });
+  // P1 is a project of A, which the list has. P2 is of nobody: no list has it, and it goes on where it was given.
+  assert.deepEqual(withinList([C, D, P1, P2], [A, C], owners), { value: [C, P1, P2], outside: [D] });
+  assert.deepEqual(withinList([P1], [C], owners), { value: [], outside: [P1] });
+  // One client away from somebody who has them from their role: the list starts with those.
+  assert.deepEqual(choiceValue("persona", "some", undefined, [A, C]), [A, C]);
+  assert.deepEqual(choiceValue("persona", "some", [], [A, C]), [], "what is already their own is not started again");
+  assert.match(permissionsOutcome(400, { error: "too_many_clients", max: 1000 }).message, /hasta 1000 clientes/);
+  assert.match(permissionsOutcome(413, null).message, /por partes/);
+  assert.deepEqual([permissionsOutcome(400, { error: "too_many_clients", max: 1000 }).settled, permissionsOutcome(413, null).settled], [true, true]);
+  const { entries: [entry] } = parseAudit({ schema_version: "oiksys.audit.v1", entries: [{ at: 1, kind: "permiso", action: "permission_changed", actor: { id: "bff:clients-list", display_name: null },
+    target: null, scope: "rol", role: "paid", app: "clientes", operation: "leer", before: null, after: [A] }] });
+  assert.match(describe(entry, { clients: new Map([[A, "Norte"]]) }), /^La actualización del portal cambió la plantilla del rol paid en clientes · Leer: nada → 1 cliente: Norte$/);
+});
+
+test("permissions: the page names who has a client that is not in their list, and who does not follow the list of their role", () => {
+  const [A, C, D] = [1, 2, 3].map(n => "cl_0000000000000000000000000" + n), ANA = "00000000-0000-4000-8000-0000000000aa", body = permissionsBody();
+  body.apps.push({ id: "clientes", label: "Clientes", por_cliente: true }, { id: "crm", label: "CRM", por_cliente: true });
+  body.templates = { paid: { clientes: { leer: [A] }, anuncios: { leer: [A, C] }, crm: { leer: "*" } } };
+  body.exceptions = { [B]: { crm: { leer: [D, P1], editar: [D] } } };
+  const draft = parsePermissions(body), owners = new Map([[P1, C]]), people = [{ id: ANA, role: "paid" }, { id: B, role: "paid" }], who = () => outsideList(draft, draft.apps, people, owners);
+  // Ana has what her role has, so she is not repeated. Of the other one, only what is their own. «Todos» names nobody.
+  const role = { kind: "rol", key: "paid", clients: [C], apps: ["Anuncios"] };
+  assert.deepEqual(who(), [role, { kind: "persona", key: B, clients: [D, C], apps: ["CRM"] }]);
+  assert.deepEqual(people.map(one => ownsList(draft, one.id)), [false, false]);
+  // With a list of her own, what the role gives her counts against it. Empty, «Todos» gives nothing, and that is said too.
+  setScope(draft, "persona", ANA, "clientes", "leer", [D]);
+  assert.deepEqual(who()[1], { kind: "persona", key: ANA, clients: [A, C], apps: ["Anuncios"] });
+  setScope(draft, "persona", ANA, "clientes", "leer", []);
+  assert.deepEqual(who()[1], { kind: "persona", key: ANA, clients: ["*"], apps: ["Anuncios", "CRM"] });
+  assert.deepEqual(people.map(one => ownsList(draft, one.id)), [true, false]);
+  // Ticked in the list, it is not said any more.
+  setScope(draft, "persona", ANA, "clientes", "leer", null); setScope(draft, "rol", "paid", "clientes", "leer", [A, C, D]);
+  assert.deepEqual(who(), []);
+  assert.deepEqual(outsideList(draft, draft.apps.filter(app => app.id !== "clientes"), people, owners), [], "an earlier portal has no such list");
 });
 
 // Linking a login.
@@ -492,4 +539,21 @@ test('agent grant audit identifies the subject by name or stable ID', () => {
   const [parsed] = parseAudit({schema_version:'oiksys.audit.v1',entries:[entry]}).entries;
   assert.equal(describe(parsed), `Synthetic admin cambió los permisos del agente ${id} en plane · Leer: nada → todos los clientes`);
   assert.match(describe({...parsed,target:{id,name:'Synthetic agent'}}), /del agente Synthetic agent/);
+});
+
+test("what an agent may do: nothing goes beyond `mcp`, and an answer that is not understood is an error", () => {
+  const none = { plane: "none", anuncios: "none", crm: "none", tableros: "none", mcp: "none" }, may = (areas, allow_delete = false) => agentMay({ areas: { ...none, ...areas }, allow_delete });
+  assert.deepEqual([may({}), may({ plane: "write" }), may({ mcp: "read" }), may({ mcp: "read" }, true), may({ mcp: "write" }), may({ mcp: "write" }, true)],
+    ["Nada", "Nada", "Solo leer", "Solo leer", "Leer y cambiar", "Leer y cambiar · Borrar"]);
+  assert.equal(may({ plane: "read", anuncios: "write", crm: "read", mcp: "write" }, true), "Leer Plane y CRM · Leer y cambiar Anuncios · Borrar");
+  assert.equal(may({ plane: "write", mcp: "read" }, true), "Leer Plane");
+
+  const one = { id: A, program: "Codex", verified: false, goes_to: null, areas: { ...none, mcp: "read" }, allow_delete: false, created_at: 1_800_000_000, last_used_at: null,
+    connected: false, ended_at: null, ended_by: "access", person: { id: A, display_name: "", active: false } };
+  const read = (agents) => parseAgents({ schema_version: "oiksys.admin-agents.v1", agents });
+  assert.deepEqual(read([]), []);
+  const [parsed] = read([one]);
+  assert.deepEqual([parsed.person, parsed.last, parsed.ended, parsed.why], ["Sin nombre", null, null, "Cambió el acceso de su persona o se recuperó una copia de seguridad"]);
+  for (const wrong of [null, {}, { schema_version: "oiksys.admin-agents.v1" }, { schema_version: "oiksys.bff-agents.v1", agents: [] }]) assert.throws(() => parseAgents(wrong));
+  for (const change of [{ connected: undefined }, { person: null }, { program: 7 }, { id: "x" }, { areas: null }]) assert.throws(() => read([{ ...one, ...change }]), JSON.stringify(change));
 });

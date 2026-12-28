@@ -101,13 +101,15 @@ export function permissionScope(perClient, grant, clients) {
  * The apps of the answer this page has a name for, in the page's order; null when the answer is not the contract's.
  * `alone`: a company without Plane. The answer names every application of the product, and the company does not have
  * them all: one that gives the person nothing is not there, instead of a «No» about something nobody has.
+ * `agents`: whether there is a way to connect one. Everybody of the team has that permission from the first day, and
+ * where nobody can connect an agent it says nothing.
  */
-export function permissionRows(body, clients = null, { alone = false } = {}) {
+export function permissionRows(body, clients = null, { alone = false, agents = true } = {}) {
   if (body?.schema_version !== "oiksys.bff-my-permissions.v1" || !Array.isArray(body.apps)) return null;
   const rows = [];
   for (const id of PERMISSION_APPS) {
     const app = body.apps.find((entry) => entry?.id === id);
-    if (!app) continue;
+    if (!app || (id === "mcp" && !agents)) continue;
     const cells = PERMISSION_ACTIONS.map((action) => permissionScope(app.per_client === true, app.actions?.[action], clients));
     if (typeof app.per_client !== "boolean" || cells.includes(null)) return null;
     // Being in the list of clients is one of several ways to see one: without it there is nothing to say, not a «No».
@@ -144,10 +146,10 @@ export function toolsBlock(read) {
  * "ready". The client names are a help: without them the counts stay and
  * `namesUnread` says so.
  */
-export function permissionsView({ permissions, tools, clients, alone = false }) {
+export function permissionsView({ permissions, tools, clients, alone = false, agents = true }) {
   if (permissions?.status === 403) return { kind: "hidden" };
   const list = okRead(clients) && Array.isArray(clients.body?.clients) ? clients.body.clients.filter((client) => typeof client?.id === "string" && typeof client.name === "string") : null;
-  const rows = okRead(permissions) ? permissionRows(permissions.body, list, { alone }) : null;
+  const rows = okRead(permissions) ? permissionRows(permissions.body, list, { alone, agents }) : null;
   if (!rows) return { kind: "down" };
   return { kind: "ready", rows, namesUnread: list === null && rows.some((row) => row.cells.some((cell) => cell.scope === "some")), tools: toolsBlock(tools) };
 }

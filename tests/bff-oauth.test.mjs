@@ -13,6 +13,7 @@ import { testDb } from "../test-support/pg.mjs";
 import { seedMembership } from '../src/membership.mjs';
 import { INTERNAL_ORIGIN, ISSUER, PUBLIC_ORIGIN, RESOURCE, CALLBACK } from "../src/oauth-client.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
+import { wholeList } from "../test-support/whole-list.mjs";
 
 const OWNER = "00000000-0000-4000-8000-000000000001", MEMBER = "00000000-0000-4000-8000-000000000002", GUEST = "00000000-0000-4000-8000-000000000003";
 const matrix = JSON.parse(await readFile(new URL("../content/roles.json", import.meta.url), "utf8"));
@@ -442,6 +443,7 @@ test('both BFF slots use the same database mode in the permissions snapshot', as
   const member = await f.login(MEMBER);
   await new ClientRegistry(f.db, () => 1).create(OWNER, { name: 'Synthetic client' }, async () => true);
   await f.db.run("INSERT INTO permisos_persona VALUES ($1,'anuncios','leer',$2,$3,0)", [MEMBER, JSON.stringify('*'), OWNER]);
+  await wholeList(f.db, { people: [MEMBER] });
   await f.db.run("INSERT INTO local_membership VALUES ($1,'client')", [MEMBER]);
   const before = await f.server.permisosStore.clients(MEMBER, 'anuncios', 'leer');
   assert.equal(before.clientes.length, 1);
@@ -1135,11 +1137,13 @@ test("permissions (oiksys.permisos.v1): the panel reads and writes with CSRF, it
   const put=(cookie,token,body,origin=PUBLIC_ORIGIN)=>f.authenticated(cookie,"/api/admin/permisos",{method:"PUT",headers:{origin,"x-csrf-token":token,"content-type":"application/json"},body:JSON.stringify(body)});
   const read=await (await f.authenticated(owner.cookie,"/api/admin/permisos")).json();
   assert.equal(read.schema_version,"oiksys.permisos.v1"); assert.equal(read.version,0);
-  assert.deepEqual(read.templates,{}); assert.deepEqual(read.exceptions,{});
+  assert.ok(Object.values(read.templates).every(own=>JSON.stringify(own)==='{"mcp":{"leer":"*"}}')); assert.deepEqual(read.exceptions,{});
   const change={kind:"persona",user_id:MEMBER,app:"anuncios",action:"leer",clients:"*"};
   assert.equal((await put(owner.cookie,"otro",{version:0,changes:[change]})).status,403,"without CSRF");
   assert.equal((await put(owner.cookie,csrf,{version:0,changes:[change]},"https://otro.example")).status,403,"another Origin");
   assert.deepEqual(await (await put(owner.cookie,csrf,{version:0,changes:[change]})).json(),{version:1});
+  assert.equal(await f.server.permisosStore.check(MEMBER,"anuncios","leer").then(r=>r.permitido),false,"without the list «Clientes», no client in any application");
+  await wholeList(f.db,{people:[MEMBER]});
   assert.equal(await f.server.permisosStore.check(MEMBER,"anuncios","leer").then(r=>r.permitido),true);
   const [entry]=(await (await f.authenticated(owner.cookie,"/api/admin/audit")).json()).entries;
   assert.deepEqual([entry.kind,entry.scope,entry.app,entry.operation,entry.after,entry.target.display_name],["permiso","persona","anuncios","leer","*","Miembro"]);
@@ -1331,6 +1335,8 @@ test("MCP connection: shell session, linked person and specific assertion; close
   assert.deepEqual(header, { alg: "RS256", typ: "oiksys.mcp-connect.v1+jwt", kid: "test-key" });
   assert.equal(claims.aud, "oiksys-mcp-connect"); assert.equal(claims.sub, PERSON); assert.equal(claims.request, request);
   assert.equal(claims.exp - claims.iat, 60); assert.ok(claims.jti);
+  assert.deepEqual(Object.keys(claims).sort(), ["agents_generation", "aud", "exp", "iat", "iss", "jti", "nbf", "request", "sub"]);
+  assert.equal(claims.agents_generation, (await f.db.query("SELECT agents_generation FROM oiksys_users WHERE id=$1", [PERSON]))[0].agents_generation);
   await f.db.run("UPDATE oiksys_users SET status='disabled' WHERE id=$1", [PERSON]);
   assert.equal((await f.authenticated(login.cookie, path)).status, 401);
   f.advance(900_001);

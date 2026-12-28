@@ -211,6 +211,8 @@ export async function applications({ admin, employee, guest, origin, newPage, cl
   const role = { kind: "rol", role: "admin", app: "cuts", action: "leer", clients: [first] };
   const person = { kind: "persona", user_id: user, app: "cuts", action: "leer", clients: [second] };
   await grant(role, { ...role, action: "editar" }, person);
+  assert.equal((await request(employee, home)).status, 403, "an application reaches no client without the list «Clientes»");
+  await grant({ ...role, app: "clientes" }, { ...person, app: "clientes" });
   const write = { method: "POST", body: {} };
   async function verify(read = request) {
     assert.deepEqual(await read(admin, home), { status: 200, data: { schema_version: "oiksys-work.v1", items: [{ id: first, title: "1 cortes", client: { id: first } }] } });

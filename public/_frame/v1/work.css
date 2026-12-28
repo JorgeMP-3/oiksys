@@ -91,6 +91,7 @@
 /* Without a number it leaves no gap: the line under a tab is as long as its word. */
 .ok-views-n:empty { display: none; }
 
+@container ok-band (max-width: 30rem) { .ok-work .ok-search kbd { display: none; } }
 @container ok-band (max-width: 16rem) {
   /* On one line with the buttons if both fit; if not, they go under it. */
   .ok-band-title { flex: 0 1 auto; max-width: 100%; padding-block: 0.25rem; white-space: normal; overflow-wrap: anywhere; }
@@ -179,7 +180,11 @@
   .ok-work .ok-crown, .ok-work .ok-bar { display: none; }
   .ok-page { min-height: 0; height: 100%; box-shadow: -1px 0 0 var(--ok-line); }
   .ok-stage { overflow: auto; }
-  .ok-work .ok-search-box { flex: none; width: 17.5rem; }
+  /* With large letters the search gives way first, all of it (so many times more than the button: less than a pixel would
+     break its name in two), and then the name of the button takes a second line. Neither goes out of the side. */
+  .ok-work .ok-band-end { min-width: 0; }
+  .ok-work .ok-search-box { flex: 0 99999 auto; width: 17.5rem; min-width: 5.5rem; }
+  .ok-work .ok-band-action { min-width: min-content; line-height: 1.1; text-align: left; white-space: normal; }
   .ok-work .ok-search { border-color: transparent; background: var(--ok-surface-2); }
   .ok-work .ok-search:hover { border-color: var(--ok-line); }
   /* Inside its box: the button beside it is 8 px away. */
@@ -242,7 +247,37 @@
   .ok-row-context { flex-wrap: wrap; }
   .ok-row-context > span:first-child { white-space: normal; }
 }
+/* What is only for a screen reader begins where its box does: beside the edge of a phone, with large letters, it made the page wider. */
+.ok-work .ok-sr { left: 0; }
 .ok-work [data-late] { color: var(--ok-bad); }
+/* On a phone a row is what has to be done and one line under it: more of them are in sight. A finger has the whole row. */
+.ok-row.is-low { min-height: 3.125rem; padding-block: 0.3125rem; }
+.is-low .ok-row-main { gap: 0.125rem; }
+.is-low .ok-row-main b { -webkit-line-clamp: 2; font-size: 0.9375rem; line-height: 1.25; }
+/* Why it cannot wait, whose it is and when, in one line: whose it is gives way. */
+.ok-work .is-low .ok-row-context { --ok-sep: "·"; display: flex; flex-wrap: nowrap; }
+.ok-work .is-low .ok-row-context > span { flex: none; margin: 0; white-space: nowrap; }
+.ok-work .is-low .ok-row-context > span:not(.ok-row-when-in, .ok-row-whose, [data-warn]) { flex: 0 1 auto; min-width: 3rem; overflow: hidden; text-overflow: ellipsis; }
+.ok-work .is-low .ok-row-context > [data-warn] { display: inline; }
+.ok-work .is-low .ok-row-context > [data-warn] + span::before { content: "·"; margin-right: var(--ok-dot); color: var(--ok-fg-3); }
+.ok-group:has(~ .ok-rows > .is-low) { padding-block: 0.75rem 0.3125rem; }
+/* The first name keeps the 44 px of what lies over it: the line of what came late, and the choice of whose things are seen. */
+.ok-list-area > section:first-of-type > .ok-group:has(~ .ok-rows > .is-low) { padding-top: calc(2.4375rem - 1.3 * var(--ok-t-caption) - 1px); }
+/* Whose things are seen, in the line of the first group. The list of the phone or of the browser opens over the words: they are what is seen, and it has the size of a finger. */
+.ok-list-area > section:has(> .ok-whose) { position: relative; }
+.ok-work .ok-whose { position: absolute; z-index: 1; top: 0; right: var(--ok-gutter); display: flex; align-items: center; gap: 0.25rem; box-sizing: border-box; max-width: 62%; height: calc(1.75rem + 1.3 * var(--ok-t-caption)); padding-top: 0.75rem; color: var(--ok-fg-2); font: 500 var(--ok-t-small) / 1.3 var(--ok-font); }
+.ok-work .ok-whose:has(+ .ok-rows > .is-low) { height: 2.75rem; padding-top: calc(2.125rem - 1.3 * var(--ok-t-caption)); }
+/* A long name gives way; which one of two it is does not. */
+.ok-whose > span + span { flex: none; }
+.ok-whose > span:first-child { min-width: 2rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ok-whose::after { content: ""; flex: none; width: 0.375rem; height: 0.375rem; margin: -0.1875rem 0.125rem 0; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+.ok-whose.is-reading { color: var(--ok-fg-3); font-weight: 400; }
+.ok-whose.is-reading::after { content: none; }
+.ok-whose[data-on] { color: var(--ok-link); }
+.ok-work .ok-whose > select { position: absolute; inset: 50% 0 auto -0.5rem; width: calc(100% + 0.5rem); height: 2.75rem; min-height: 0; margin-top: -1rem; padding: 0; border: 0; appearance: none; contain: strict; opacity: 0; font-size: 1rem; cursor: pointer; }
+.ok-work .ok-whose:has(+ .ok-rows > .is-low) > select { margin-top: -1.375rem; }
+.ok-whose:has(:focus-visible) { outline: 2px solid var(--ok-focus); outline-offset: 2px; }
+@media (hover: hover) { .ok-whose:not([data-on], .is-reading):hover { color: var(--ok-fg); } }
 .ok-row-do { position: relative; z-index: 1; display: flex; align-items: center; gap: 0.25rem; }
 /* «Filtrar» on a phone: 32 px are drawn and a finger has its 44. */
 @media (max-width: 44.99rem) {
@@ -259,7 +294,7 @@
 .ok-row > .ok-problem { position: relative; z-index: 1; grid-column: 2 / -1; margin-top: 0.5rem; }
 .ok-own-note { display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; padding: 0.75rem var(--ok-gutter); border-bottom: 1px solid var(--ok-hair); color: var(--ok-fg-2); font-size: var(--ok-t-small); }
 /* The room of a finger goes over the padding of the line, which does not grow. */
-.ok-own-note a, .ok-panel.is-client > .ok-quiet a { display: inline-flex; align-items: center; min-height: 2.75rem; margin-block: -0.75rem; color: var(--ok-link); font-weight: 500; }
+.ok-own-note a, .ok-quiet.is-away a { display: inline-flex; align-items: center; min-height: 2.75rem; margin-block: -0.75rem; color: var(--ok-link); font-weight: 500; }
 /* What came late: over the first name of the list, so that it moves nothing, and in sight wherever the list is. */
 .ok-own-note.is-late { position: sticky; z-index: 3; top: calc(var(--ok-head) + var(--ok-views-h)); flex-wrap: nowrap; align-items: center; justify-content: space-between; height: 2.75rem; margin-bottom: -2.75rem; padding-block: 0; background: var(--ok-surface); }
 .ok-own-note.is-late[data-foot] { top: auto; bottom: var(--ok-bar-h); margin-bottom: 0; border-top: 1px solid var(--ok-hair); border-bottom: 0; }
@@ -352,13 +387,15 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
   .ok-panel-text, .ok-said-text { font-size: var(--ok-t-body); line-height: 1.55; }
   .ok-wait > span { height: 3.5rem; }
 }
-/* The last row can be brought out from under what has just been done. */
-@media (max-width: 59.99rem) { .ok-split:has(.ok-done) > .ok-list-area { padding-bottom: 8.5rem; } }
+/* The last row can be brought out from under what has just been done, whose subject may take several lines. */
+@media (max-width: 59.99rem) { .ok-split:has(.ok-done) > .ok-list-area { padding-bottom: 11rem; } }
 /* What has the focus is never under a bar that stays: whoever scrolls keeps room for its bars, above and below. */
 :root:has(> .ok-work) { scroll-padding-block: 6.75rem 1rem; }
 :root:has(.ok-own-note.is-late:not([data-foot])) { scroll-padding-top: 9.5rem; }
+/* On a phone, over the page of a client: the band, its name and its parts. */
+@media (max-width: 44.99rem) { :root:has(.ok-jump) { scroll-padding-top: calc(9.375rem + env(safe-area-inset-top)); } }
 @media (max-width: 59.99rem) { :root:has(> .ok-work) { scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom)); } }
-:root:has(.ok-work :is(.ok-done, .is-late[data-foot])) { scroll-padding-bottom: calc(8.5rem + env(safe-area-inset-bottom)); }
+:root:has(.ok-work :is(.ok-done, .is-late[data-foot])) { scroll-padding-bottom: calc(11rem + env(safe-area-inset-bottom)); }
 .ok-stage, .ok-split[data-side] > :is(.ok-list-area, .ok-panel) { scroll-padding-block: 0.5rem; }
 .ok-work :is(.ok-stage, .ok-list-area):has(.ok-own-note.is-late) { scroll-padding-block: 3.25rem; }
 .ok-stage:has(.ok-done), .ok-split[data-side]:has(.ok-done) > :is(.ok-list-area, .ok-panel) { scroll-padding-bottom: 5rem; }
@@ -366,6 +403,9 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 @container ok-list (max-width: 17rem) {
   .ok-row { grid-template-columns: 1.125rem minmax(0, 1fr); row-gap: 0.5rem; }
   .ok-row-do { grid-column: 2; justify-self: start; }
+  .is-low .ok-row-main b { -webkit-line-clamp: none; }
+  .ok-work .is-low .ok-row-context { --ok-sep: "\00a0·"; display: block; }
+  .ok-work .is-low .ok-row-context > span { white-space: normal; overflow-wrap: anywhere; }
 }
 /* With room, a row is one line: what it is, whose it is, when and what to do. */
 @container ok-list (min-width: 56.25rem) {
@@ -401,6 +441,7 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .ok-client.is-archived b { overflow-wrap: anywhere; color: var(--ok-fg-2); font-weight: 500; }
 .ok-client.is-archived[data-busy] { opacity: 0.55; }
 .ok-client.is-archived small { display: block; color: var(--ok-fg-3); font-size: var(--ok-t-small); }
+.ok-ref { color: var(--ok-fg-3); font-size: var(--ok-t-small); font-weight: 400; letter-spacing: 0; white-space: nowrap; }
 .ok-client-head { display: none; }
 .ok-client .ok-row-main { grid-template-columns: auto auto minmax(0, 1fr) auto; gap: 0.1875rem 0.75rem; align-items: baseline; }
 .ok-client .ok-row-main b, .ok-client-next { grid-column: 1 / -1; }
@@ -435,13 +476,44 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .ok-client-total .ok-client-n b { color: var(--ok-fg); font-weight: var(--ok-strong); }
 .ok-client-total .ok-client-n small { display: block; font-size: inherit; }
 .ok-client-total .is-change { display: none; }
+/* A narrow phone with the letters twice as large: a figure under another, and none of them out of the side. */
+@container ok-list (max-width: 11rem) {
+  .ok-client-total { grid-template-columns: minmax(0, 1fr); }
+  .ok-client .ok-row-main { grid-template-columns: auto minmax(0, 1fr); }
+  .ok-client-n.is-change { grid-column: 1 / -1; }
+}
 
 .ok-client-top { display: flex; align-items: center; gap: 0.25rem; min-height: 2.75rem; }
 .ok-client-top .ok-panel-title { margin-right: auto; }
 .ok-client-top > :last-child:not(.ok-panel-close), .ok-client-top > :nth-last-child(2):not(h2) { margin-right: -0.75rem; }
-.ok-period { justify-self: start; }
-.ok-work .ok-period select { min-height: 2.75rem; border-color: var(--ok-line); font: 500 1rem / 1 var(--ok-font); cursor: pointer; }
-.ok-panel.is-client { container: ok-client / inline-size; gap: 0.75rem; }
+.ok-period { justify-self: start; max-width: 100%; }
+.ok-period > label { display: grid; grid-template-columns: minmax(0, max-content); }
+.ok-work .ok-period select { max-width: 100%; min-height: 2.75rem; border-color: var(--ok-line); font: 500 1rem / 1 var(--ok-font); cursor: pointer; }
+/* The parts of the page, one press away: on a phone it is several screens long. The ones that could not be read say it. */
+.ok-jump { display: flex; gap: 0.375rem; box-sizing: border-box; min-height: 2.875rem; margin-inline: calc(var(--ok-gutter) * -1); padding: 0.375rem var(--ok-gutter) 0.5rem; overflow-x: auto; background: var(--ok-surface); scrollbar-width: none; }
+.ok-work .ok-jump a { position: relative; flex: none; display: flex; align-items: center; gap: 0.375rem; height: 2rem; padding: 0 0.75rem; border: 1px solid var(--ok-line); border-radius: var(--ok-r-ctl); color: var(--ok-fg); font-size: var(--ok-t-small); font-weight: 500; text-decoration: none; }
+/* 32 px are drawn and a finger has its 44. */
+.ok-jump a::before { content: ""; position: absolute; inset: -0.375rem 0; }
+.ok-jump a[data-down]::after { content: "!"; color: var(--ok-bad); font-weight: var(--ok-strong); }
+@media (hover: hover) { .ok-jump a:hover { border-color: var(--ok-line-strong); } }
+/* What waits for this person, and beside its name whether something of the page is still coming or could not be read. The line has its height with it and without it, so that it moves nothing. */
+.ok-work .ok-block-of.is-mine { gap: 0; padding: 0 0 1.25rem; border-top: 0; }
+.ok-block-of.is-mine > header { flex-wrap: nowrap; align-items: center; justify-content: space-between; min-height: 2.75rem; }
+.ok-block-of.is-mine h3 > span { margin-left: 0.25rem; color: var(--ok-fg-3); font-weight: 400; }
+.ok-now-line { display: flex; align-items: center; min-height: 2.75rem; }
+.ok-now { display: flex; align-items: center; gap: 0.5rem; min-width: 0; color: var(--ok-fg-3); font-size: var(--ok-t-small); line-height: 1.3; }
+.ok-now.is-lacking { color: var(--ok-bad); }
+.ok-now > span { min-width: 0; overflow-wrap: anywhere; }
+.ok-work .ok-now > button { flex: none; height: 2.75rem; padding: 0; border: 0; background: none; color: var(--ok-fg); font: var(--ok-strong) var(--ok-t-small) / 1 var(--ok-font); text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }
+.ok-todos.is-own li { position: relative; }
+.ok-todos.is-own li a::after { content: ""; position: absolute; inset: 0; }
+.ok-todos.is-own li::after { content: ""; width: 0.4375rem; height: 0.4375rem; margin-right: 0.25rem; border: solid var(--ok-fg-3); border-width: 1.5px 1.5px 0 0; transform: rotate(45deg); }
+@media (hover: hover) { .ok-todos.is-own li:hover a { color: var(--ok-link); } }
+.ok-block-of.is-mine > .is-away { padding-bottom: 0.75rem; }
+.ok-block-of.is-mine > .ok-older { justify-self: start; margin: 0; }
+.ok-block-of.is-mine > div { margin-top: 1rem; }
+.ok-blocks > .ok-period { grid-column: 1 / -1; padding: 0 0 1rem; }
+.ok-panel.is-client { container: ok-client / inline-size; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; }
 .ok-blocks { display: grid; gap: 0 2.5rem; min-width: 0; }
 .ok-block-of { display: grid; align-content: start; gap: 0.875rem; min-width: 0; padding: 1rem 0 1.5rem; border-top: 1px solid var(--ok-line); }
 .ok-block-of > header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.75rem; color: var(--ok-fg-3); font-size: var(--ok-t-small); }
@@ -458,12 +530,14 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
   .is-clients .ok-block-of > header > :not(h3) { order: 2; }
   .is-clients .ok-block-of > header > a { order: 1; }
 }
+.is-clients .ok-block-of.is-mine > header > h3 { flex: none; }
 @container ok-client (max-width: 16rem) { .ok-figures { grid-template-columns: minmax(0, 1fr); } }
 .ok-figures > div { display: grid; gap: 0.125rem; align-content: start; }
 .ok-figures dt { color: var(--ok-fg-3); font-size: var(--ok-t-small); }
 .ok-figures dd { color: var(--ok-fg); font: var(--ok-strong) 1.375rem / 1.2 var(--ok-figure-font); letter-spacing: -0.014em; font-variant-numeric: tabular-nums; }
 .ok-figures .ok-change { display: block; font: 500 var(--ok-t-small) / 1.4 var(--ok-font); letter-spacing: 0; }
-.ok-scroll { min-width: 0; overflow-x: auto; }
+/* What is only for a screen reader stays in here too: outside, it made the whole page wider. */
+.ok-scroll { position: relative; min-width: 0; overflow-x: auto; }
 .ok-work .ok-sources { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .ok-work .ok-sources :is(th, td) { padding: 0.5rem 0 0.5rem 1rem; border-top: 1px solid var(--ok-line); color: var(--ok-fg); font-weight: 400; text-align: right; }
 .ok-work .ok-sources thead th { padding-top: 0; border-top: 0; color: var(--ok-fg-3); font-size: var(--ok-t-small); }
@@ -476,19 +550,22 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .ok-block-of li a:hover { color: var(--ok-link); }
 .ok-block-of li a .ok-ic { width: 0.875rem; height: 0.875rem; margin-left: 0.25rem; color: var(--ok-fg-3); vertical-align: -0.125rem; }
 .ok-todos li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.25rem 0.75rem; min-height: 3.25rem; padding: 0.375rem 0; border-bottom: 1px solid var(--ok-line); }
+.ok-pair { display: flex; align-items: center; gap: 0.25rem; }
 .ok-todos b { display: block; font-weight: 500; line-height: 1.3; }
 .ok-block-wait { display: grid; gap: 0.5rem; }
 .ok-block-wait i { height: 1.375rem; width: 60%; background: var(--ok-surface-3, var(--ok-line)); opacity: 0.5; }
 .ok-block-wait i + i { height: 0.75rem; width: 36%; }
 @container ok-client (min-width: 44rem) {
   .ok-blocks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .ok-block-of:is([data-block="ads"], [data-block="attention"], [data-block="crm"], [data-block^="app:"], [data-alone]) { grid-column: 1 / -1; }
+  .ok-block-of:is([data-block="ads"], [data-block="attention"], [data-block="crm"], [data-block="context"], [data-block^="app:"], [data-alone]) { grid-column: 1 / -1; }
   .ok-figures { max-width: 40rem; }
 }
 /* The open client is what is being looked at: beside it, the list is only the names. */
 @media (max-width: 44.99rem) {
   /* Whose page it is stays in sight, and what can be pressed has room for a finger. */
   .ok-client-top { position: sticky; z-index: 5; top: var(--ok-head); margin-inline: calc(var(--ok-gutter) * -1); padding-inline: var(--ok-gutter); background: var(--ok-surface); }
+  .ok-jump { position: sticky; z-index: 5; top: calc(var(--ok-head) + 2.75rem); margin-top: -0.75rem; border-bottom: 1px solid var(--ok-hair); }
+  .ok-panel .ok-todos.is-own li a { display: block; min-height: 0; margin: 0; padding: 0; }
   .ok-block-of > header > a { margin-block: -0.8125rem; padding: 0.8125rem 0 0.8125rem 1rem; }
   .ok-problem :is(button, a:not(.ok-btn)) { min-height: 2.75rem; min-width: 2.75rem; margin-block: -0.5rem; }
   .ok-block-of li a:not(.ok-row-main, .ok-btn, .is-places a, .ok-net a, .ok-todos b a, small a) { display: flex; align-items: center; min-height: 2.75rem; }
@@ -499,7 +576,8 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
   .ok-work[data-ok-open][data-ok-current="clients"] .ok-bar { display: block; }
 }
 @media (min-width: 45rem) {
-  .ok-split.is-clients[data-side] { grid-template-columns: minmax(13rem, 17rem) minmax(0, 1fr); }
+  .ok-panel.is-client > .ok-jump { margin-inline: 0; padding-inline: 0; }
+  .ok-split.is-clients[data-side] { grid-template-columns: minmax(min(13rem, 40%), min(17rem, 40%)) minmax(0, 1fr); }
   .ok-split.is-clients[data-side] :is(.ok-client-n, .ok-client-next, .ok-client-head, .ok-client-total, .ok-list-foot) { display: none; }
   .ok-split.is-clients[data-side] .ok-client { min-height: 2.75rem; }
   /* As in the menu: what is chosen is the same white sheet as what it opens, on the ground of the list. */
@@ -561,11 +639,18 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .ok-all .ok-none { padding-inline: 0; }
 .ok-all-note { padding: 0.75rem 0; color: var(--ok-fg-3); font-size: var(--ok-t-small); }
 .ok-all-note > a { display: inline-flex; align-items: center; min-height: 2.75rem; margin-block: calc((1lh - 2.75rem) / 2); color: var(--ok-link); font-weight: 500; }
-/* In one column it is a list like the others: its lines from side to side, and the sign in the middle of its row. */
+/* On a phone, the pages and the applications in one screen: the sign, and its name under it. */
 @media (max-width: 44.99rem) {
-  .ok-all :is(.ok-group, li) { margin-inline: calc(-1 * var(--ok-gutter)); padding-inline: var(--ok-gutter); }
-  .ok-all li > a { align-items: center; min-height: 4.25rem; }
-  .ok-all li small { margin-top: 0.1875rem; }
+  .ok-all .ok-group { margin: 0; padding: 0.75rem 0 0.25rem; border: 0; }
+  .ok-all ul { grid-template-columns: repeat(auto-fill, minmax(4.75rem, 1fr)); gap: 0.125rem 0.25rem; }
+  .ok-all li { border: 0; }
+  .ok-all li > a, .ok-all li > a:not(:has(small)) { position: relative; flex-direction: column; align-items: center; justify-content: flex-start; gap: 0.25rem; min-height: 4rem; padding: 0.5rem 0.0625rem 0.375rem; text-align: center; }
+  .ok-all li > a > .ok-ic:first-child { width: 1.5rem; height: 1.5rem; color: var(--ok-accent); }
+  .ok-all li > a > span { width: 100%; margin: 0; }
+  .ok-all li b { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; font-size: 0.75rem; line-height: 1.25; letter-spacing: -0.01em; overflow-wrap: break-word; hyphens: auto; }
+  /* What each one is for is still there for who hears the page and for what filters; it is not drawn. */
+  .ok-all li b + small { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .ok-all li > a > .ok-ic:last-child:not(:first-child) { position: absolute; top: 0.5rem; right: 0.75rem; width: 0.75rem; height: 0.75rem; }
 }
 @media (min-width: 60rem) {
   .ok-all-filter { max-width: 20rem; }
@@ -595,6 +680,8 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .ok-work .ok-fill textarea { padding-block: 0.625rem; resize: vertical; }
 .ok-fill [aria-invalid] { border-color: var(--ok-bad); }
 .ok-fill-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+.ok-fill-note { color: var(--ok-fg-3); font-size: var(--ok-t-small); }
+.ok-fill-end { display: flex; justify-content: flex-end; gap: 0.5rem; }
 .ok-fill fieldset { display: grid; }
 .ok-work .ok-fill .ok-pick { display: flex; align-items: center; gap: 0.75rem; min-height: 2.75rem; border-top: 1px solid var(--ok-line); cursor: pointer; }
 .ok-work .ok-fill .ok-pick > span { color: var(--ok-fg); font-size: var(--ok-t-body); font-weight: 400; }
@@ -605,17 +692,18 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 }
 
 /* ── Questions and menus ────────────────────────────────────────────────── */
-/* The list of a menu goes over the page: work-controls.js puts it beside its button. */
+/* The list of a menu goes over the page: work-controls.js puts it beside its button. It has the width of what it says, and not of the room there is after its button. */
 .dropdown-menu { display: inline-flex; }
-.dropdown-menu > [data-popover] { inset: auto; margin: 0; max-height: calc(100dvh - 1rem); overflow-y: auto; padding: 0.25rem; border: 1px solid var(--ok-line); border-radius: var(--ok-r-ctl); background: var(--ok-raised); color: var(--ok-fg); box-shadow: var(--ok-shadow); }
+.dropdown-menu > [data-popover] { inset: auto; width: max-content; max-width: calc(100vw - 1rem); margin: 0; max-height: calc(100dvh - 1rem); overflow-y: auto; padding: 0.25rem; border: 1px solid var(--ok-line); border-radius: var(--ok-r-ctl); background: var(--ok-raised); color: var(--ok-fg); box-shadow: var(--ok-shadow); }
 .dropdown-menu > [data-popover][aria-hidden="true"] { display: none; }
 .ok-work .ok-menu-list { min-width: 13rem; outline: none; }
 .ok-menu-list > * { display: flex; align-items: center; gap: 0.5rem; width: 100%; min-height: var(--ok-h-sm); padding: 0 0.5rem; border: 0; border-radius: var(--ok-r-ctl); background: none; color: var(--ok-fg); font: 400 var(--ok-t-small) / 1.2 var(--ok-font); text-align: left; text-decoration: none; cursor: pointer; }
 .ok-menu-list > .active { background: var(--ok-surface-2); }
 .ok-menu-list .ok-ic { width: 1rem; height: 1rem; }
-.ok-menu-list small, .ok-choices-list small { margin-left: auto; padding-left: 1.5rem; color: var(--ok-fg-3); font-size: var(--ok-t-small); }
+.ok-menu-list small, .ok-choices-list small { min-width: 0; margin-left: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-left: 1.5rem; color: var(--ok-fg-3); font-size: var(--ok-t-small); }
 .ok-ask { position: fixed; gap: 0.75rem; width: calc(100% - 2rem); max-width: 27rem; max-height: calc(100dvh - 2rem); margin: auto; padding: 1.5rem; overflow: auto; border: 1px solid var(--ok-line); border-radius: var(--ok-r-sheet); background: var(--ok-raised); color: var(--ok-fg); box-shadow: var(--ok-shadow); }
 .ok-ask[open] { display: grid; }
+.ok-ask:has(> .ok-choices-list) { grid-template-columns: minmax(0, 1fr); }
 /* As high as what it says: where it is given more, its parts do not grow to fill it. */
 .ok-ask, .ok-ask .ok-fill { align-content: start; }
 .ok-ask::backdrop { background: var(--ok-scrim); }
@@ -696,20 +784,30 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 }
 
 /* ── What has just been done ────────────────────────────────────────────── */
-.ok-done-place { position: fixed; z-index: 30; inset: auto 0 var(--ok-bar-h); }
-.ok-done { --ink: #0b0b0f; --paper: #ffffff; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.25rem 1rem; padding: 0.5rem 0.5rem 0.5rem 1rem; background: var(--ink); color: var(--paper); font-size: var(--ok-t-small); }
+.ok-done-place { position: fixed; z-index: 30; inset: auto 0 var(--ok-bar-h); container: ok-done / inline-size; }
+.ok-done { --ink: #0b0b0f; --paper: #ffffff; --press: 2.75rem; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 0.25rem 1rem; padding: 0.5rem 0.5rem 0.5rem 1rem; background: var(--ink); color: var(--paper); font-size: var(--ok-t-small); }
 [data-ok-mode="dark"] .ok-done { --ink: #262932; box-shadow: 0 -1px 0 var(--ok-line-strong); }
-.ok-done > p:first-child { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
-.ok-done > p:first-child > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: rgb(255 255 255 / 0.76); }
+/* What it is about goes under what has been done where there is no room left for a few letters of it. The first line is level with its buttons, however many lines there are. */
+.ok-done > p:first-child { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.125rem 0.5rem; min-width: 0; padding-block: calc((var(--press) - 1lh) / 2); overflow-wrap: anywhere; }
+/* Whole, however long it is: which one of several it was is what somebody looks for in it. */
+.ok-done > p:first-child > span { flex: 1 1 5rem; min-width: 0; color: rgb(255 255 255 / 0.76); }
 .ok-done b { font-weight: var(--ok-strong); }
 /* Beside what has been done, whatever else is said under it. */
 .ok-done > div { display: flex; grid-column: 2; grid-row: 1; align-items: center; }
-.ok-done button { display: grid; place-items: center; min-height: 2.75rem; padding: 0 0.75rem; border: 0; background: none; color: inherit; font: var(--ok-strong) var(--ok-t-small) / 1 var(--ok-font); cursor: pointer; }
+.ok-done button { display: grid; place-items: center; min-height: var(--press); padding: 0 0.75rem; border: 0; background: none; color: inherit; font: var(--ok-strong) var(--ok-t-small) / 1 var(--ok-font); cursor: pointer; }
 @media (hover: hover) { .ok-done button:hover { background: rgb(255 255 255 / 0.12); } }
 .ok-work .ok-done button:focus-visible { outline-color: currentColor; outline-offset: -3px; }
 /* Who gets it: on a phone, under what has been done and its button. */
 .ok-done-more { grid-column: 1 / -1; padding: 0 0.5rem 0.375rem 0; color: rgb(255 255 255 / 0.86); }
 .ok-done-problem { grid-column: 1 / -1; margin-right: 0.5rem; padding: 0.5rem 0 0.375rem; border-top: 1px solid rgb(255 255 255 / 0.2); color: rgb(255 255 255 / 0.86); }
+/* With large letters, each thing on its own line: what has been done with its cross, what it is about, what else is said and the way back. */
+@container ok-done (max-width: 18rem) {
+  .ok-done > div { display: contents; }
+  .ok-done > div > button { grid-column: 1 / -1; justify-self: start; margin-left: -0.75rem; }
+  .ok-done > div > .ok-done-close { grid-column: 2; grid-row: 1; align-self: start; margin-left: 0; }
+  .ok-done > p:first-child { padding-bottom: 0; }
+  .ok-done > p:first-child > span { flex: 1 0 100%; }
+}
 /* With something open the menu leaves the foot of a phone: it goes there, or over the buttons of what is open. */
 @media (max-width: 44.99rem) {
   .ok-work[data-ok-open]:not([data-ok-current="clients"]) .ok-done-place { bottom: 0; }
@@ -719,11 +817,14 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 }
 @media (min-width: 60rem) {
   .ok-done-place { left: 14rem; }
-  .ok-done { padding-left: var(--ok-gutter); grid-template-columns: auto minmax(0, 1fr) auto; }
-  .ok-done > div { grid-column: 3; grid-row: 1; }
-  .ok-done button { min-height: 2.25rem; }
-  .ok-done-more { grid-column: 2; grid-row: 1; padding: 0; }
-  .ok-done-problem { grid-column: 2; grid-row: 1; justify-self: end; margin: 0; padding: 0; border: 0; }
+  .ok-done { --press: 2.25rem; padding-left: var(--ok-gutter); }
+  /* All on one line, where there is room for it with the letters there are. */
+  @container ok-done (min-width: 40rem) {
+    .ok-done { grid-template-columns: fit-content(60%) minmax(0, 1fr) auto; }
+    .ok-done > div { grid-column: 3; }
+    .ok-done-more, .ok-done-problem { grid-column: 2; grid-row: 1; padding: calc((var(--press) - 1lh) / 2) 0; }
+    .ok-done-problem { justify-self: end; margin: 0; border: 0; }
+  }
 }
 
 /* After a while out of sight, what was read is not seen until it has been read again. The frame stays. */

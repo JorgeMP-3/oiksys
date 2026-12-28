@@ -97,10 +97,24 @@ span.adm-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 
 .adm-chip.is-persona { background: var(--ok-info-soft); color: var(--ok-info); }
 .adm-chip.is-ninguna { border-color: var(--ok-line-strong); color: var(--ok-fg-3); }
 .adm-perm-warn { margin: 0; padding: 8px 10px; border-radius: var(--ok-r-ctl); background: var(--ok-warn-soft); color: var(--ok-fg); font-size: var(--ok-t-caption); line-height: 1.45; }
+/* The same, of several roles and people at once: across the page, and each name is pressed. */
+.adm-perm-told { margin-top: var(--ok-sp-3); padding: 12px 14px; font-size: var(--ok-t-small); }
+.adm-perm-app > .adm-perm-told { grid-column: 1 / -1; margin: 0; }
+.adm-perm-told p { margin: 0; max-width: 46rem; }
+.adm-perm-told ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: 0 20px; margin: 4px 0 0; padding: 0; list-style: none; }
+.adm-perm-told li { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; min-width: 0; min-height: 28px; padding-block: 2px; color: var(--ok-fg-2); overflow-wrap: anywhere; }
+.adm-perm-told button { padding: 0; border: 0; background: none; font: inherit; font-weight: 500; text-align: left; cursor: pointer; }
 .adm-perm-clients { display: grid; gap: 2px; max-height: 168px; margin: 0; padding: 6px 10px; overflow: auto; border: 1px solid var(--ok-line); border-radius: var(--ok-r-ctl); background: var(--ok-surface-2); }
 .adm-perm-client { display: flex; gap: 8px; align-items: center; min-height: 28px; color: var(--ok-fg); font-size: var(--ok-t-small); cursor: pointer; }
 .adm-perm-pending { min-height: 1.4em; margin: var(--ok-sp-3) 0 0; color: var(--ok-fg-2); }
 .adm-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ───── Agents people have connected ───── The name each program gives itself, and under it whether somebody backs it. */
+.adm-agent-from { display: block; margin-top: 2px; color: var(--ok-fg-3); font-size: var(--ok-t-caption); font-weight: 400; }
+.adm-agents .ok-table :is(td, tbody th) { padding-block: 7px; line-height: 1.45; white-space: normal; overflow-wrap: anywhere; }
+.adm-agents > .adm-status + div { margin-top: var(--ok-sp-3); }
+.adm-agents-past { margin-top: var(--ok-sp-5); }
+.adm-agents-past > summary { min-height: var(--ok-h); color: var(--ok-fg-2); font-size: var(--ok-t-small); line-height: var(--ok-h); cursor: pointer; }
 
 /* ───── Audit log ───── The most recent first; the text wraps instead of making the table longer. */
 .adm-audit .ok-table td.adm-when { width: 11rem; color: var(--ok-fg-2); white-space: nowrap; }
@@ -209,5 +223,5 @@ span.adm-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 
 @media screen and (pointer: coarse) {
   :is(.adm, .adm-dialog) :is(select, .ok-btn, .ok-seg > *) { min-width: var(--ok-h); min-height: var(--ok-h); }
   /* A checkbox is pressed through its label, which takes the height. */
-  .adm :is(.adm-switch, .adm-check, .adm-perm-client) { min-height: var(--ok-h); }
+  .adm :is(.adm-switch, .adm-check, .adm-perm-client, .adm-perm-told button) { min-height: var(--ok-h); }
 }

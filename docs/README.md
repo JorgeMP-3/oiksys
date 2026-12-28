@@ -3,11 +3,14 @@
 | To know | Read |
 |---|---|
 | How to install, back up, restore and update a standalone server | [Installation guide](install.md) and [the rehearsal](installation-rehearsal.md) |
+| How a copy leaves the server every night, encrypted, and how to go on from it if the server is lost | [A copy every night](nightly-copy.md) |
 | What each piece does, how they talk and what the names mean | [How it is built](architecture.md) |
 | How to set up a company with its own accounts and no Plane | [Installation without Plane](without-plane.md) |
 | What a piece promises to the others | [Contracts](contracts/README.md) |
 | How the examples stand in for external services | [Example services](not-included.md) |
-| What is missing, what the owner decides and how to divide the work | [The plan](plan.md) |
+| What is done now, what comes next and what waits | [The plan](plan.md) |
+| What the Core is and what is an application | [The Core](core.md) |
+| What is known to be missing in each subject | [Open points](open-points.md) |
 | How good work applications are made, and what serves OikSys | [Interface research](interface-research.md), before the design |
 | How to add an application | [One file per module](one-file-per-module.md) |
 | What an installed application can reach, and what the barrier does not stop | [How an application is kept apart](application-barrier.md) |

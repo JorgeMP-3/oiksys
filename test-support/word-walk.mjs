@@ -38,7 +38,7 @@ async function start() {
 async function openAppointments(browser, origin) {
   const context = await browser.newContext(people), page = await context.newPage(), { firstDay } = await import("./company-with-appointments.mjs");
   await page.goto(enter("admin", origin).href);
-  await (await firstDay(apiOf(page))).put(["admin", "member"].map((role) => ({ kind: "rol", role, app: "appointments", action: "leer", clients: "*" })));
+  await (await firstDay(apiOf(page))).put(["admin", "member"].flatMap((role) => ["clientes", "appointments"].map((app) => ({ kind: "rol", role, app, action: "leer", clients: "*" }))));
   await context.close();
 }
 

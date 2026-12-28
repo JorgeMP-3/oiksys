@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createClients } from "../public/_frame/v1/clients-state.js";
+import { applicationRows } from "../public/_frame/v1/home-model.js";
 
 const ID = (n) => "cl_" + String(n).padStart(26, "0"), tick = () => new Promise((done) => setTimeout(done));
 function setup({ search = "", blocks = ["ads", "studio"], block = {}, registry = [{ id: ID(1), name: "Uno", state: "active", version: 3 }], answers = [], send, work = {}, figures, manages, done } = {}) {
@@ -282,6 +283,30 @@ test("a list that another read overtook says that it is the one of before when t
   assert.deepEqual(notice(), [false, 2]);
 });
 
+test("a new client is opened though they came back while it was being saved, and that read overtook the one of the list", async () => {
+  let held = null;
+  const more = setup({ search: "?cliente=" + ID(1), manages: true, registry: [], send: async () => ({ status: 201, body: nine }), work: { tasks: () => new Promise((done) => { if (held) held.push(() => done([])); else done([]); }) } }), { clients, list, query } = more, reads = [];
+  await clients.start();
+  // They come back twice: the second look waits for what the first one is still reading.
+  held = [];
+  const back = clients.fresh();
+  await tick();
+  clients.fresh();
+  list(() => new Promise((done) => reads.push(() => done([{ id: ID(1), name: "Uno", plane: "p1" }, { id: ID(9), name: "Nueve", plane: null }]))));
+  const added = add(more);
+  await tick();
+  for (const answer of held.splice(0)) answer();
+  await tick();
+  assert.equal(reads.length, 2, "the one after saving, and the one of coming back");
+  reads[0]();
+  await tick();
+  reads[1]();
+  await added;
+  assert.deepEqual([query(), said(more)], ["?cliente=" + ID(9), ["create", "Nueve", null]]);
+  for (const answer of held.splice(0)) answer();
+  await back;
+});
+
 test("the open client has the name that was saved, also when the list cannot be read after it, and the old one once it is taken back", async () => {
   const { clients, list } = setup({ manages: true, search: "?cliente=" + ID(1), registry: [{ id: ID(1), name: "Uno", state: "active", version: 3 }], send: async (_url, { name, version }) => ({ status: 200, body: { id: ID(1), name, state: "active", version: version + 1 } }) });
   const told = () => [clients.client().name, clients.state().list.old, clients.state().done?.title ?? null];
@@ -539,6 +564,156 @@ test("without an answer it is not known whether it was saved, and it is not sent
   assert.equal(sent.length, 1);
 });
 
+/**
+ * The registry, that saves each change over the last version. `lost`: how the next answers come back once it has saved, or
+ * not come (`null`), or `"before"`, which is lost on its way there and saves nothing. `other(change)`: what somebody else does.
+ */
+function keeping(lost = [], search = "?cliente=" + ID(1)) {
+  const registry = [{ id: ID(1), name: "Uno", state: "active", version: 3 }];
+  let down = false;
+  const made = setup({ search, registry: async () => { if (down) throw Object.assign(new Error("down"), { status: 503 }); return registry.map((one) => ({ ...one })); },
+    send: async (url, body, method = "POST") => {
+      const one = method === "PATCH" ? registry.find(({ id }) => url.endsWith(id)) : { id: ID(9), state: "active", version: 0 }, { version, ...change } = body;
+      if (lost[0] === "before") { lost.shift(); throw new Error("lost"); }
+      if (method === "PATCH" && version !== one.version) return { status: 409, body: { error: { code: "version_conflict" }, version: one.version } };
+      if (method === "POST") registry.push(one);
+      Object.assign(one, change, { version: one.version + 1 });
+      const how = lost.shift();
+      if (how === null) throw new Error("lost");
+      return how ?? { status: method === "POST" ? 201 : 200, body: { ...one } };
+    } });
+  made.list(async () => registry.filter((one) => one.state === "active").map(({ id, name }) => ({ id, name })));
+  return { ...made, registry, one: registry[0], fall: (yes) => { down = yes; }, other: (change) => Object.assign(registry[0], change, { version: registry[0].version + 1 }) };
+}
+const LOST = [{ status: 502, body: null }, { status: 504, body: {} }, { status: 500, body: { error: "request_failed" } }, null];
+const rename = async (clients, name) => { await clients.ask("rename"); clients.type(name); await clients.save(); };
+
+test("what was saved though its answer was lost is not said to be unsaved, nor changed by somebody else", async () => {
+  for (const lost of LOST) {
+    const { clients, one } = keeping([lost]);
+    await clients.start();
+    await rename(clients, "Primero");
+    assert.deepEqual([clients.state().form.problem.kind, one.name], ["unknown", "Primero"], "nobody knows yet");
+    await clients.save();
+    assert.deepEqual([clients.state().form, clients.state().done?.action, clients.state().done?.title, one.version], [null, "rename", "Primero", 4], "it was theirs");
+    await clients.undo();
+    assert.deepEqual([one.name, clients.client().name, clients.state().done], ["Uno", "Uno", null], "and it can be taken back");
+  }
+});
+
+test("after a name whose answer was lost, another one goes over it, also the one it had", async () => {
+  for (const name of ["Segundo", "Uno"]) {
+    const { clients, one } = keeping([null]);
+    await clients.start();
+    await rename(clients, "Primero");
+    clients.type(name);
+    await clients.save();
+    assert.deepEqual([clients.state().form, clients.state().done?.title, one.name], [null, name, name]);
+  }
+  // Lost on its way there: the same, and it is saved once.
+  const { clients, one } = keeping(["before"]);
+  await clients.start();
+  await rename(clients, "Primero");
+  clients.type("Segundo");
+  await clients.save();
+  assert.deepEqual([clients.state().done?.title, one.name, one.version], ["Segundo", "Segundo", 4]);
+});
+
+test("a form opened again finds what this person had changed, and blames nobody", async () => {
+  const { clients, one } = keeping([null]);
+  await clients.start();
+  await rename(clients, "Primero");
+  clients.closeForm();
+  await clients.ask("rename");
+  assert.deepEqual([clients.state().form.problem, clients.state().form.name, clients.client().name], [null, "Primero", "Primero"]);
+  const archived = keeping([null]);
+  await archived.clients.start();
+  await archived.clients.ask("archive");
+  await archived.clients.save();
+  assert.equal(archived.clients.state().form.problem.kind, "unknown");
+  archived.clients.closeForm();
+  await archived.clients.ask("archive");
+  assert.deepEqual([archived.clients.state().form, archived.clients.state().done?.action, archived.one.state, archived.clients.client()], [null, "archive", "archived", null], "it was archived, and by them");
+  assert.equal(one.version, 4);
+});
+
+test("what was archived, taken back or recovered with its answer lost ends the same on the next try", async () => {
+  for (const lost of LOST) {
+    const { clients, one } = keeping([lost, lost]);
+    await clients.start();
+    await clients.ask("archive");
+    await clients.save();
+    await clients.save();
+    assert.deepEqual([clients.state().done?.action, one.state], ["archive", "archived"]);
+    await clients.undo();
+    assert.deepEqual([clients.state().done?.problem.kind, one.state], ["unknown", "active"], "taken back, and nobody knows yet");
+    await clients.undo();
+    assert.deepEqual([clients.state().done, clients.client()?.id, one.version], [null, ID(1), 5]);
+    const other = keeping([lost], "");
+    other.other({ state: "archived" });
+    await other.clients.start();
+    await other.clients.archived(true);
+    const [row] = other.clients.state().archived.rows;
+    await other.clients.recover(row);
+    assert.deepEqual([other.clients.state().done?.action, other.clients.state().done?.problem.kind], ["unsure", "unknown"], "it does not say that it is still archived");
+    await other.clients.recover(row);
+    assert.deepEqual([other.clients.state().done?.action, other.one.version], ["recover", 5]);
+  }
+});
+
+test("a client that was created with its answer lost is not said to be of somebody else", async () => {
+  for (const lost of LOST) {
+    const { clients, registry } = keeping([lost], "");
+    await clients.start();
+    await clients.ask("create");
+    clients.type("Nueve");
+    await clients.save();
+    assert.equal(clients.state().form.problem.kind, "unknown");
+    await clients.save();
+    assert.deepEqual([clients.state().done?.action, registry.length], ["create", 2]);
+  }
+});
+
+test("what somebody else changed is still said, also after an answer that was lost", async () => {
+  for (const [change, kind] of [[{ name: "Otro" }, "changed"], [{ state: "archived" }, "archived"]]) for (const lost of [null, "before"]) {
+    const { clients, one, other } = keeping([lost]);
+    await clients.start();
+    await rename(clients, "Primero");
+    other(change);
+    clients.type("Segundo");
+    await clients.save();
+    assert.deepEqual([clients.state().form?.problem?.kind, one.name], [kind, change.name ?? (lost === null ? "Primero" : "Uno")], "nothing of theirs is written over");
+  }
+  // Once a yes has come, what was lost before it explains nothing any more.
+  const { clients, other } = keeping([null]);
+  await clients.start();
+  await rename(clients, "Primero");
+  clients.type("Segundo");
+  await clients.save();
+  await clients.ask("rename");
+  other({ name: "Primero" });
+  clients.type("Tercero");
+  await clients.save();
+  assert.deepEqual([clients.state().form.problem.kind, clients.state().form.problem.name], ["changed", "Primero"]);
+});
+
+test("without reading what there is now, nobody is blamed for it", async () => {
+  const { clients, fall, one } = keeping([null]);
+  await clients.start();
+  await rename(clients, "Primero");
+  fall(true);
+  await clients.save();
+  assert.equal(clients.state().form.problem.kind, "unknown", "the same name: it may be saved");
+  clients.type("Segundo");
+  await clients.save();
+  assert.equal(clients.state().form.problem.kind, "unread", "another name: that one was refused, and what there is could not be read");
+  fall(false);
+  await clients.again();
+  assert.deepEqual([clients.state().form.problem, clients.state().form.name], [null, "Segundo"]);
+  await clients.save();
+  assert.equal(one.name, "Segundo");
+});
+
 test("the list says what waits for this person from every source, and that something could not be read", async () => {
   const row = (source, id, client) => ({ key: `${source}:${id}`, source, id, kind: "work", title: id, client: { id: ID(client), name: "" }, due: null, actions: [] });
   let answer = async () => [row("tasks", "t1", 1)];
@@ -587,23 +762,57 @@ test("what arrives with a client open is there when they come back to the list, 
   clients.open(null);
   assert.deepEqual(clients.workOf(ID(1)).map((row) => row.title), ["Entregar la barra"]);
 });
-test("with a client open nothing is asked for what goes beside the names, and the list asks for it two at a time", async () => {
+test("with a client open, what waits for this person is read, two at a time, and the figures wait for the list", async () => {
   const asked = [], waits = [], ask = (id) => () => { asked.push(id); return new Promise((done) => waits.push(() => done([]))); };
-  const { clients } = setup({ search: "?cliente=" + ID(1), work: { tasks: ask("tasks"), pieces: ask("pieces"), signals: ask("signals") } });
-  await clients.start();
-  await clients.fresh();
-  assert.deepEqual(asked, [], "a client is open");
-  clients.open(null);
+  const { clients } = setup({ search: "?cliente=" + ID(1), work: { tasks: ask("tasks"), pieces: ask("pieces"), signals: ask("signals") }, figures: async () => { asked.push("figures"); return { of: new Map(), totals: null }; } });
+  const started = clients.start();
+  await tick();
+  assert.deepEqual([asked, clients.workReading()], [["tasks", "pieces"], true]);
+  // Another client is opened before the rest: they are still two at a time, and what was read is not asked again.
+  clients.open(ID(2));
   await tick();
   assert.deepEqual(asked, ["tasks", "pieces"]);
-  // Another client is opened before the rest: what is left waits for the list to be back, and what was read is not asked again.
-  clients.open(ID(2));
   for (const answer of waits.splice(0)) answer();
   await tick();
-  assert.deepEqual(asked, ["tasks", "pieces"]);
+  assert.deepEqual([asked, clients.workReading()], [["tasks", "pieces", "signals"], true], "one that has not answered is not nothing");
+  for (const answer of waits.splice(0)) answer();
+  await started;
+  assert.equal(clients.workReading(), false);
   clients.open(null);
   await tick();
-  assert.deepEqual(asked, ["tasks", "pieces", "signals"]);
+  assert.deepEqual(asked, ["tasks", "pieces", "signals", "figures"]);
+});
+
+test("the page of a client knows which parts of what waits could not be read, and asks again only for those", async () => {
+  let down = true;
+  const asked = [], source = (id, answer) => async () => { asked.push(id); return answer(); }, fail = () => { throw Object.assign(new Error(), { status: 503 }); };
+  const { clients } = setup({ search: "?cliente=" + ID(1), work: { tasks: source("tasks", () => (down ? fail() : [{ key: "tasks:a", source: "tasks", kind: "work", client: { id: ID(1), name: "Uno" }, title: "Entregar la barra", due: "2026-01-02" }])), signals: source("signals", () => Object.assign([], down ? { missing: ["offers"] } : {})), pieces: source("pieces", () => []), agents: async () => { throw Object.assign(new Error(), { status: 403 }); } } });
+  await clients.start();
+  assert.deepEqual([clients.workLacks(), clients.workOf(ID(1)), clients.hasWork()], [["tasks", "offers"], [], true]);
+  down = false;
+  asked.length = 0;
+  const again = clients.readWork();
+  assert.deepEqual([clients.workReading(), clients.workLacks()], [true, []], "it says at once that it is reading");
+  await again;
+  assert.deepEqual([asked, clients.workLacks(), clients.workOf(ID(1)).map(({ title, label, late }) => [title, label, late])], [["tasks", "signals"], [], [["Entregar la barra", "Tarea", true]]]);
+});
+
+test("the page of a client does not say that nothing waits when an application says that something is missing", async () => {
+  let incomplete = true;
+  const { clients } = setup({ search: "?cliente=" + ID(1), blocks: [], work: { "app:tasks": async () => applicationRows({ schema_version: "oiksys-work.v1", items: [], incomplete }, { id: "tasks", label: "Tareas", href: "/tareas/" }) } });
+  await clients.start();
+  assert.deepEqual([clients.workReading(), clients.workLacks(), clients.workDown(), clients.workOf(ID(1))], [false, ["app:tasks"], true, []]);
+  incomplete = false;
+  await clients.readWork();
+  assert.deepEqual([clients.workReading(), clients.workLacks(), clients.workDown()], [false, [], false]);
+});
+
+test("somebody without any source has nothing that waits, and it is not said that they are up to date", async () => {
+  for (const work of [{}, { tasks: async () => { throw Object.assign(new Error(), { status: 403 }); } }]) {
+    const { clients } = setup({ search: "?cliente=" + ID(1), work });
+    await clients.start();
+    assert.deepEqual([clients.hasWork(), clients.workReading(), clients.workLacks()], [false, false, []]);
+  }
 });
 
 test("without access to the adverts the list says so, which is not that they do not answer", async () => {

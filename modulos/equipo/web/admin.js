@@ -7,9 +7,9 @@ import { agree, clientText, invited, phrase } from "./words.js?v=asset-cache-141
 import { changes, message, parseConfig, putBody } from "./panel-model.js?v=asset-cache-1411";
 import { DEACTIVATIONS_URL, PLANE_HOME, blocksDeactivation, deactivationMessage, linkBody, loginConfirmText, loginOutcome, parseDeactivations, parseSubject, unlinkBody } from "./admin-model.js?v=asset-cache-1411";
 import { JEV_URL, CAPS_NOTE, jevNotices, jevFooter, jevRows, parseJev, noDataMessage, usd } from "./jev-model.js?v=asset-cache-1411";
-import { ACCESS_URL, AUDIT_URL, CLIENTS_URL, CONFIG_URL, CUT_NOW, IDENTITIES_URL, MATRIX_URL, PENDING, ROLES_URL, STATUS, TABS, accountMessage, actor, accountRows, confirmText, orderBody, orderOutcome,
-  ACTION_LABEL, ADOPTED_ENROLLMENTS_URL, adoptedRequestId, parseAdoptedEnrollments, PERMISSIONS_URL, cellChoice, cellKey, choiceValue, SOURCE_LABEL, effectiveScope, parsePermissions, parseRegistryClients, permissionChanges, permissionsLocked, permissionsOutcome, scopeKind, scopeLabel, setScope,
-  LEVEL, accessChanges, accessOutcome, configOutcome, describe, FIXED_NOTE, ownRowLocked, parseAccess, parseAudit, parseClients, parseIdentities, parseMatrix, parseMe, parseRoles, pickTab, roleBody, roleMessage, roleOutcome } from "./admin-model.js?v=asset-cache-1411";
+import { ACCESS_URL, AGENTS_URL, AUDIT_URL, CLIENTS_URL, CONFIG_URL, CUT_NOW, IDENTITIES_URL, MATRIX_URL, PENDING, ROLES_URL, STATUS, TABS, accountMessage, actor, accountRows, confirmText, orderBody, orderOutcome,
+  ACTION_LABEL, ADOPTED_ENROLLMENTS_URL, adoptedRequestId, parseAdoptedEnrollments, PERMISSIONS_URL, cellChoice, cellKey, choiceValue, SOURCE_LABEL, LIST, effectiveScope, listOf, outsideList, ownsList, withinList, parsePermissions, parseRegistryClients, permissionChanges, permissionsLocked, permissionsOutcome, scopeKind, scopeLabel, setScope,
+  LEVEL, accessChanges, accessOutcome, configOutcome, describe, FIXED_NOTE, ownRowLocked, parseAccess, parseAgents, parseAudit, parseClients, parseIdentities, parseMatrix, parseMe, parseRoles, pickTab, roleBody, roleMessage, roleOutcome } from "./admin-model.js?v=asset-cache-1411";
 
 const main = document.querySelector("[data-panel]");
 const local = main?.hasAttribute("data-local");
@@ -55,7 +55,8 @@ function tabs() {
     if (from && from !== current) found.find(tab => tab.id === id)?.node.dispatchEvent(new Event("adm:open"));
   };
   const go = id => { show(id); history.replaceState(null, "", "#" + id); };
-  for (const [i, tab] of found.entries()) {
+  // `before`: the tab it goes in front of. Without it, at the end.
+  const add = (tab, before) => {
     const button = el("button", "ok-tab", tab.label);
     button.type = "button"; button.id = "tab-" + tab.id; button.setAttribute("role", "tab");
     tab.node.id ||= "panel-" + tab.id; tab.node.setAttribute("role", "tabpanel"); tab.node.setAttribute("aria-labelledby", button.id);
@@ -63,18 +64,28 @@ function tabs() {
     button.addEventListener("click", () => go(tab.id));
     // Arrows, Home and End, as in any list of tabs.
     button.addEventListener("keydown", event => {
-      const last = found.length - 1, to = { ArrowRight: (i + 1) % found.length, ArrowLeft: (i + last) % found.length, Home: 0, End: last }[event.key];
+      const i = found.indexOf(tab), last = found.length - 1, to = { ArrowRight: (i + 1) % found.length, ArrowLeft: (i + last) % found.length, Home: 0, End: last }[event.key];
       if (to === undefined) return;
       event.preventDefault();
       const next = found[to]; go(next.id); buttons.get(next.id).focus({ preventScroll: true });
     });
-    buttons.set(tab.id, button); list.append(button);
-  }
+    buttons.set(tab.id, button); list.insertBefore(button, buttons.get(before?.id) ?? null);
+  };
+  for (const tab of found) add(tab);
   show(pickTab(location.hash, found.map(tab => tab.id)));
   // With the font already loaded, the tabs change width by a few pixels: the chosen one stays in view.
   document.fonts?.ready.then(() => { if (current) reveal(list, current); });
   // The frame mounts after this script and gives the strip another width; so does a resize or turning the phone.
   keepRevealed(list, () => current, { also: [main] });
+  // A tab that depends on the session arrives when the rest are already there. The one of the address opens all the same.
+  return id => {
+    const tab = { ...TABS.find(one => one.id === id) }, after = TABS.slice(TABS.findIndex(one => one.id === id) + 1);
+    const next = found.find(one => after.some(({ id: other }) => other === one.id));
+    tab.node = main.querySelector(tab.selector);
+    found.splice(next ? found.indexOf(next) : found.length, 0, tab); add(tab, next);
+    const [open] = [...buttons].find(([, button]) => button === current) ?? [];
+    show(location.hash === "#" + id ? id : open);
+  };
 }
 
 // Confirmation with <dialog>: it says what happens and what does not before sending anything.
@@ -572,7 +583,7 @@ async function access(section, me, notice = "", pending = false) {
 // clients. Several changes (of several roles or people) can be prepared and are saved together with their version. An
 // uncertain write leaves the block read-only until «Comprobar», like the others.
 const KIND_LABEL = { none: "Nada", all: clientText("Todos los clientes"), some: clientText("Algunos clientes") };
-const APP_NOTE = { mcp: ES.connectorPermission, clientes: local ? null : ES.directoryPermission };
+const APP_NOTE = { mcp: ES.connectorPermission, [LIST]: local ? ES.local.directoryPermission : ES.directoryPermission };
 let permissionsGeneration = 0;
 const permissionsView = { mode: "rol", role: null, person: null, agent: null };
 async function permissions(section, me, session, notice = "", pending = false) {
@@ -590,10 +601,11 @@ async function permissions(section, me, session, notice = "", pending = false) {
   const [result, roles, registry] = await Promise.all([call(PERMISSIONS_URL), call(ROLES_URL), call("/api/admin/client-registry")]);
   if (mine !== permissionsGeneration) return;
   if (check) check.disabled = false;
-  let read, people = [];
+  let read, people = null;
   try { if (result.status !== 200) throw new Error(); read = parsePermissions(result.body); }
   catch { if (!notice) status.textContent = result.status === 403 ? message(403) : "Los permisos no están disponibles ahora."; return; }
   try { if (roles.status === 200) people = parseRoles(roles.body).filter(u => !u.guest).sort((a, b) => a.name.localeCompare(b.name, "es")); } catch {}
+  const peopleKnown = people !== null; people ??= [];
   let projects;
   try { if (registry.status !== 200) throw new Error(); projects = parseRegistryClients(registry.body); }
   catch { status.textContent = clientText("El registro de clientes no está disponible ahora. Vuelve a cargar para editar permisos."); return; }
@@ -603,13 +615,18 @@ async function permissions(section, me, session, notice = "", pending = false) {
     // Keep an existing exception or template editable, even when its module has since been removed.
     const configured = id => [read.templates, read.exceptions, read.agent_grants].some(tree =>
       Object.values(tree).some(row => Object.hasOwn(row, id)));
-    read.apps = read.apps.filter(app => app.id !== "plane" && (installed.has(app.id) || configured(app.id)));
+    // The permission of the agents does not count as configured, because every role starts with it: it shows only where
+    // their door is open. Hidden, saving the others leaves it as it is.
+    read.apps = read.apps.filter(app => app.id !== "plane" && (installed.has(app.id) || (app.id !== "mcp" && configured(app.id))));
   }
-  const names = new Map(projects.map(p => [p.id, p.name]));
+  // The list that is the limit of the others goes before them.
+  read.apps.sort((a, b) => (b.id === LIST) - (a.id === LIST));
+  const listLabel = read.apps[0]?.id === LIST ? read.apps[0].label : null;
+  const names = new Map(projects.map(p => [p.id, p.name])), owners = new Map(projects.flatMap(p => p.projects.map(project => [project, p.id])));
   const roleName = new Map(read.roles.map(r => [r.id, r.label]));
-  const draft = structuredClone({ templates: read.templates, exceptions: read.exceptions, agent_grants: read.agent_grants, herramientas_roles: read.herramientas_roles, herramientas_personas: read.herramientas_personas }), editable = Boolean(me) && !pending;
+  const draft = structuredClone({ team_default: read.team_default, templates: read.templates, exceptions: read.exceptions, agent_grants: read.agent_grants, herramientas_roles: read.herramientas_roles, herramientas_personas: read.herramientas_personas }), editable = Boolean(me) && !pending;
   // Cells in «Algunos clientes», even if none is ticked yet: like this they do not return to «Nada» on painting again.
-  const openSome = new Set();
+  const openSome = new Set(), openNames = new Set();
   permissionsView.role = read.roles.some(r => r.id === permissionsView.role) ? permissionsView.role : read.roles[0]?.id ?? null;
   permissionsView.agent = read.agents.some(a => a.agent_id === permissionsView.agent) ? permissionsView.agent : read.agents[0]?.agent_id ?? null;
   permissionsView.person = people.some(u => u.id === permissionsView.person) ? permissionsView.person : people[0]?.id ?? null;
@@ -636,9 +653,31 @@ async function permissions(section, me, session, notice = "", pending = false) {
   });
   pick.addEventListener("change", () => { permissionsView[permissionsView.mode === "rol" ? "role" : permissionsView.mode === "agente" ? "agent" : "person"] = pick.value; paint(); });
   bar.append(modes, pick);
-  const summary = el("p", "adm-perm-who"), grid = el("div", "adm-perm-grid");
-  section.append(bar, summary, grid, pendingNote);
+  const summary = el("p", "adm-perm-who"), grid = el("div", "adm-perm-grid"), outside = el("div");
+  section.append(outside, bar, summary, grid, pendingNote);
   if (!projects.length) section.append(el("p", "adm-help", clientText(agree("No hay clientes activos en el registro para elegir uno a uno.", "No hay clientes activos en el registro para elegir una a una."))));
+
+  // A sentence with how many they are, and each one leads to what they have. More than five open apart: nobody reads twenty.
+  function told(id, text, rows) {
+    const box = el("div", "adm-perm-warn adm-perm-told"), list = el("ul");
+    box.append(el("p", undefined, text));
+    for (const { kind, key, name, detail } of rows) {
+      const row = el("li"), open = el("button", "ok-link", name); open.type = "button";
+      open.addEventListener("click", () => {
+        permissionsView.mode = kind; permissionsView[kind === "rol" ? "role" : "person"] = key; paint();
+        const first = document.getElementById(`perm-${kind}-${LIST}-leer`);
+        (!first || first.disabled ? pick : first).focus();
+      });
+      row.append(open); if (detail) row.append(el("span", undefined, detail)); list.append(row);
+    }
+    if (rows.length > 5) {
+      const more = el("details", "ok-more"); more.open = openNames.has(id);
+      more.addEventListener("toggle", () => { more.open ? openNames.add(id) : openNames.delete(id); });
+      more.append(el("summary", undefined, ES.limit.see(rows.length)), list); box.append(more);
+    } else if (rows.length) box.append(list);
+    return box;
+  }
+  const clientName = id => id === "*" ? clientText("todos los clientes") : names.get(owners.get(id) ?? id) ?? phrase`cliente ${id.slice(0, 8)}`;
 
   // A cell: selector of scope and, with «Algunos clientes», the list to tick.
   function cell(kind, key, app, action, locked) {
@@ -646,7 +685,10 @@ async function permissions(section, me, session, notice = "", pending = false) {
     const label = el("label", "adm-perm-action", app.labels?.[action] ?? ACTION_LABEL[action]); label.htmlFor = id;
     const select = el("select"); select.id = id;
     const tree = kind === "rol" ? draft.templates : kind === "agente" ? draft.agent_grants : draft.exceptions, current = tree[key]?.[app.id]?.[action];
-    const effective = kind === "persona" ? effectiveScope(draft, people.find(u => u.id === key)?.role, key, app.id, action) : null;
+    const role = people.find(u => u.id === key)?.role, effective = kind === "persona" ? effectiveScope(draft, role, key, app.id, action) : null;
+    const given = effective ? effective.value : current ?? [];
+    // An agent of the company has no list: what it is given is its own.
+    const list = listLabel && app.por_cliente && app.id !== LIST && kind !== "agente" ? listOf(draft, kind, key, role) : "*", limited = withinList(given, list, owners);
     if (kind === "persona") select.append(new Option("Como su rol", "inherit"));
     for (const k of app.por_cliente ? ["none", "all", "some"] : ["none", "all"]) select.append(new Option(app.por_cliente ? KIND_LABEL[k] : k === "all" ? "Sí" : "No", k));
     const open = `${kind}:${cellKey(key, app.id, action)}`;
@@ -657,11 +699,15 @@ async function permissions(section, me, session, notice = "", pending = false) {
     box.append(label, select);
     if (effective) {
       const line = el("p", "adm-perm-eff"), chip = el("span", "adm-chip is-" + effective.source, SOURCE_LABEL[effective.source]);
-      line.append(chip, " " + (app.por_cliente ? scopeLabel(effective.value, names) : effective.value === "*" ? "sí" : "no"));
+      line.append(chip, " " + (app.por_cliente ? scopeLabel(limited.value, names) : effective.value === "*" ? "sí" : "no"));
       box.append(line);
     }
     if (kind === "persona" && read.invalid.has(cellKey(key, app.id, action)) && !draft.touched?.has(cellKey(key, app.id, action)))
       box.append(el("p", "adm-perm-warn", "Esta excepción no se entiende y ahora deniega. Elige un valor y guarda para repararla."));
+    if (list !== "*" && (given === "*" || limited.outside.length))
+      box.append(el("p", "adm-perm-warn", !list.length ? ES.limit.empty(listLabel) : given === "*" ? ES.limit.all(listLabel, list.length)
+        : ES.limit.outside(listLabel, limited.outside.map(clientName))));
+    if (app.id === LIST && select.value === "some") box.append(el("p", "adm-help", ES.limit.later));
     if (select.value === "some") {
       const list = el("fieldset", "adm-perm-clients"), legend = el("legend", "adm-visually-hidden", phrase`Clientes para ${app.label}, ${app.labels?.[action] ?? ACTION_LABEL[action]}`);
       list.append(legend);
@@ -682,7 +728,8 @@ async function permissions(section, me, session, notice = "", pending = false) {
     }
     select.addEventListener("change", () => {
       select.value === "some" ? openSome.add(open) : openSome.delete(open);
-      const value = choiceValue(kind, select.value, current);
+      // Taking one client away from somebody who has forty is one tick: the list starts with what they have now.
+      const value = choiceValue(kind, select.value, current, app.id === LIST ? given === "*" ? projects.map(p => p.id) : given : []);
       setScope(draft, kind, key, app.id, action, value);
       changed(); paint(true);
     });
@@ -697,7 +744,10 @@ async function permissions(section, me, session, notice = "", pending = false) {
       : mode === "agente" ? read.agents.map(a => new Option(a.name + (a.state === "paused" ? ES.agentPermissions.paused : ""), a.agent_id)) : people.map(u => new Option(u.name + (u.owner ? " · propietario" : ""), u.id))));
     const key = mode === "rol" ? permissionsView.role : mode === "agente" ? permissionsView.agent : permissionsView.person;
     pick.value = key ?? ""; pick.setAttribute("aria-label", mode === "rol" ? "Rol" : mode === "agente" ? ES.agentPermissions.agent : "Persona");
-    grid.replaceChildren();
+    grid.replaceChildren(); outside.replaceChildren();
+    const missing = outsideList(draft, read.apps, people, owners), roles = missing.filter(one => one.kind === "rol").length;
+    if (missing.length) outside.append(told("given", ES.limit.given(listLabel, roles, missing.length - roles), missing.map(({ kind, key, clients, apps }) => ({ kind, key,
+      name: kind === "rol" ? ES.limit.role(roleName.get(key) ?? key) : people.find(u => u.id === key).name, detail: ES.limit.where(clients.map(clientName), apps) }))));
     if (!key) { summary.textContent = mode === "rol" ? "No hay roles que editar." : mode === "agente" ? ES.agentPermissions.none : "No hay personas del equipo."; return; }
     const locked = permissionsLocked(me, mode, key), person = people.find(u => u.id === key);
     summary.textContent = mode === "rol"
@@ -710,6 +760,11 @@ async function permissions(section, me, session, notice = "", pending = false) {
       if (APP_NOTE[app.id]) head.append(el("p", "adm-help", APP_NOTE[app.id]));
       row.append(head);
       for (const action of mode === "agente" ? ["leer"] : (app.actions ?? read.actions)) row.append(cell(mode, key, app, action, locked));
+      // The list of a role is about to change: whoever has one of their own keeps it, and is named before saving.
+      if (mode === "rol" && app.id === LIST && JSON.stringify(read.templates[key]?.[LIST]) !== JSON.stringify(draft.templates[key]?.[LIST])) {
+        const own = people.filter(u => u.role === key && ownsList(draft, u.id));
+        if (!peopleKnown || own.length) row.append(told("own", peopleKnown ? ES.limit.own(own.length) : ES.limit.ownUnknown, own.map(u => ({ kind: "persona", key: u.id, name: u.name }))));
+      }
       grid.append(row);
     }
     if (mode === "agente") return;
@@ -871,10 +926,71 @@ async function jevSection(section, me, notice = "", pending = false) {
 }
 
 // Audit log (oiksys.audit.v1): read-only, the most recent first, by pages with «Ver más».
+// The agents of everybody. After an order the list is read again and it is the list that says how it ended: also when the
+// answer was lost. Ending twice is ending once, so whoever does not know can press again.
+function agents(section, me, notice = "") {
+  const t = ES.agents, status = el("p", "adm-status", t.loading), box = el("div");
+  status.setAttribute("role", "status"); status.tabIndex = -1;
+  section.replaceChildren(el("h2", "ok-h2", t.tab), el("p", "adm-help", t.help), el("p", "adm-help", t.again), status, box);
+  const when = new Intl.DateTimeFormat("es-ES", { dateStyle: "medium", timeStyle: "short" }), at = (date, none) => date ? when.format(date) : none;
+  const table = (names, rows) => {
+    const node = el("table", "ok-table is-dense"), head = el("tr"), thead = el("thead"), body = el("tbody"), wrap = el("div", "ok-table-wrap adm-table-wrap");
+    for (const name of names) {
+      // The one of the buttons says its name only to a screen reader: beside each button, on a phone, it would be one word too many.
+      const th = el("th", undefined, name === t.columns.action ? "" : name); th.scope = "col"; head.append(th);
+      if (!th.textContent) th.setAttribute("aria-label", name);
+    }
+    thead.append(head); body.append(...rows); node.append(thead, body); wrap.append(phoneRows?.(node) ?? node);
+    return wrap;
+  };
+  const row = (one, ...cells) => {
+    const tr = el("tr"), name = el("th", undefined, one.program); name.scope = "row"; name.append(el("span", "adm-agent-from", one.origin));
+    tr.append(name, el("td", undefined, one.person + (one.personId === me?.id ? t.you : "")), ...cells.map(cell => cell instanceof Node ? cell : el("td", undefined, cell)));
+    return tr;
+  };
+  let run = 0;
+  // `asked`: the agent that has just been told to end, and what the portal answered.
+  const load = async (asked = null) => {
+    const mine = ++run, answer = await call(AGENTS_URL);
+    if (mine !== run) return;
+    let all;
+    try { if (answer.status !== 200) throw new Error(); all = parseAgents(answer.body); }
+    catch {
+      const again = el("button", "ok-btn is-sm", t.retry); again.type = "button";
+      again.addEventListener("click", () => { again.disabled = true; load(asked); });
+      status.textContent = asked ? (asked.done ? t.done : t.unknown)(asked.program, asked.person) : answer.status === 403 ? message(403) : t.unavailable;
+      return box.replaceChildren(...(asked?.done ? [el("p", "adm-status", t.unavailable)] : []), again);
+    }
+    const open = all.filter(one => one.connected), past = all.filter(one => !one.connected);
+    const count = open.length ? t.count(open.length, new Set(open.map(one => one.personId)).size) : t.none;
+    const still = asked && open.some(one => one.id === asked.id);
+    status.textContent = [asked && (still ? asked.status === 403 ? message(403) : t.still(asked.program, asked.person) : t.done(asked.program, asked.person)), count, notice].filter(Boolean).join(" ");
+    box.replaceChildren();
+    if (open.length) box.append(table([t.columns.program, t.columns.person, t.columns.since, t.columns.last, t.columns.may, ...(me ? [t.columns.action] : [])], open.map(one => {
+      const act = el("td", "adm-acts"), end = el("button", "ok-btn is-sm", t.end); end.type = "button"; end.setAttribute("aria-label", t.endOf(one.program, one.person)); act.append(end);
+      end.addEventListener("click", async () => {
+        if (!await ask(t.confirm(one.program, one.person), t.end)) return end.focus();
+        for (const button of box.querySelectorAll("button")) button.disabled = true;
+        run += 1; status.textContent = t.ending; status.focus();
+        const result = await call(`${AGENTS_URL}/${one.id}`, { method: "DELETE", body: {}, csrf: me.csrf });
+        await load({ ...one, status: result.status, done: result.status === 200 && result.body?.agent?.connected === false });
+      });
+      return row(one, at(one.since, t.noDate), at(one.last, t.never), one.may, ...(me ? [act] : []));
+    })));
+    if (past.length) {
+      const more = el("details", "adm-agents-past"); more.append(el("summary", undefined, t.past(past.length)),
+        table([t.columns.program, t.columns.person, t.columns.ended, t.columns.why], past.map(one => row(one, at(one.ended, t.noDate), one.why))));
+      box.append(more);
+    }
+  };
+  section.addEventListener("adm:open", () => load());
+  return load();
+}
+
 async function audit(section) {
   const status = el("p", "adm-status", "Cargando…"); status.setAttribute("role", "status");
   section.replaceChildren(el("h2", "ok-h2", "Registro"),
-    el("p", "adm-help", clientText("Quién hizo qué en el panel: altas y bajas, vínculos de login, roles, permisos, clientes y ajustes. No se puede cambiar ni borrar.")), status);
+    el("p", "adm-help", clientText("Quién hizo qué en el panel: altas y bajas, vínculos de login, roles, permisos, clientes, ajustes y agentes desconectados. No se puede cambiar ni borrar.")), status);
   const labels = { roles: new Map(), settings: new Map(), apps: new Map(), clients: new Map(), sections: new Map() };
   const read = () => Promise.all([call(AUDIT_URL), call(MATRIX_URL), call(CONFIG_URL), call(PERMISSIONS_URL), call("/api/admin/client-registry")]);
   const name = ([, matrix, config, perms, registry]) => {
@@ -948,12 +1064,15 @@ function edges() {
 
 async function start() {
   edges(); new MutationObserver(edges).observe(main, { childList: true, subtree: true });
+  // Only where people can connect one: with that door closed, no page speaks of agents.
+  const agentSection = el("section", "ok-card adm-block adm-agents"); agentSection.dataset.agents = "";
   if (local) {
+    const me = parseMe(localSession), some = localSession.capabilities?.agents === true;
+    if (some) main.querySelector("[data-audit]").before(agentSection);
     tabs();
-    const me = parseMe(localSession);
     await Promise.all([accounts(main.querySelector("[data-accounts]"), me), clients(main.querySelector("[data-clients]"), me),
       access(main.querySelector("[data-access]"), me), permissions(main.querySelector("[data-permisos]"), me, localSession),
-      audit(main.querySelector("[data-audit]"))]);
+      ...(some ? [agents(agentSection, me)] : []), audit(main.querySelector("[data-audit]"))]);
     return;
   }
   const section = el("section", "ok-card adm-block adm-accounts"); section.dataset.accounts = "";
@@ -964,16 +1083,19 @@ async function start() {
   const jevBlock = el("section", "ok-card adm-block adm-jev"); jevBlock.dataset.jev = "";
   main.querySelector("[data-people]").after(section, clientSection);
   (main.querySelector("[data-panel-blocks]") ?? clientSection).after(jevBlock, accessSection, permissionsSection, auditSection);
-  tabs();
+  const addTab = tabs();
   const session = await call("/auth/session");
   if (session.status !== 200) {
     for (const [node, title] of [[section, "Altas y bajas"], [clientSection, invited("Clientes", "Personas invitadas")], [jevBlock, "Análisis de anuncios"], [accessSection, "Roles y secciones"], [permissionsSection, "Permisos"], [auditSection, "Registro"]]) node.replaceChildren(el("h2", "ok-h2", title), el("p", "adm-status", roleMessage(session.status || 503)));
     return;
   }
+  const some = session.body?.capabilities?.agents === true;
+  if (some) { auditSection.before(agentSection); addTab("agentes"); }
   // With no complete session (id, is_owner, role and CSRF), the list is seen but nothing can be touched.
   const me = parseMe(session.body), readOnly = me ? "" : "No he podido comprobar quién eres: la lista es de solo lectura. Recarga la página.";
   await Promise.all([accounts(section, me, readOnly), clients(clientSection, me, readOnly),
-    jevSection(jevBlock, me, readOnly), access(accessSection, me, readOnly), permissions(permissionsSection, me, session.body, readOnly), audit(auditSection)]);
+    jevSection(jevBlock, me, readOnly), access(accessSection, me, readOnly), permissions(permissionsSection, me, session.body, readOnly),
+    ...(some ? [agents(agentSection, me, readOnly)] : []), audit(auditSection)]);
   if (session.body?.capabilities?.personal_tokens === true) await personalTokens(auditSection, me);
 }
 

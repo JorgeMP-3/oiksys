@@ -26,6 +26,7 @@ import { PermissionsStore, parseServices, tokenHash } from "../src/permissions.m
 import { RoleStore } from "../src/roles.mjs";
 import { SettingsStore } from "../src/admin-settings.mjs";
 import { SessionStore } from "../src/session-store.mjs";
+import { wholeList } from "../test-support/whole-list.mjs";
 
 const ISSUER = "https://id.oiksys.test/application/o/oiksys-app/";
 const CALLBACK = "https://oiksys.example/auth/oidc/callback";
@@ -136,6 +137,8 @@ async function fixture(t, { oidc = true, entrada = true, identity = false, plane
     } };
     const server = createBffServer({ ...config, ...overrides }, { db: gated, fetchImpl: planeFetch, now: () => Date.now() + hold.offset, ...testOptions });
     server.listen(0, "127.0.0.1"); await once(server, "listening"); t.after(() => close(server));
+    // It writes the lists of clients when it starts, in a transaction of its own: a stall that a test sets now is not for that one.
+    await server.membershipReady;
     const origin = `http://127.0.0.1:${server.address().port}`;
     return Object.assign((path, options = {}) => fetch(origin + path, { redirect: "manual", ...options }), { origin });
   }
@@ -734,7 +737,7 @@ test("a key of Webs from before the update waits for whoever made it to connect 
     const [, query] = /```sql\n([\s\S]*?)```/.exec(await readFile(new URL("../docs/install.md", import.meta.url), "utf8"));
     assert.deepEqual(await db.query(query), [{ web: "owner", made_by: "Propietaria", in_a_project: false },
       { web: "project", made_by: "Publica", in_a_project: true }, { web: "workspace", made_by: "Publica", in_a_project: false }]);
-    assert.deepEqual(await migrate(db), [36]);
+    assert.deepEqual(await migrate(db), [36, 37, 38, 39, 40]);
     return db;
   } });
   let n = 0;
@@ -1707,11 +1710,11 @@ test("given in advance: whoever comes in as a guest loses it, it does not come b
   // Undoing the advance withdraws what it gave: it is valid even for a guest (there was nothing left: no change).
   const version = await permissions.version();
   assert.deepEqual(await permissions.update(owner, { version, changes: [{ ...seed, clients: null }] }, admin), { status: 200, body: { version } });
-  // Plane makes them a member and they come in again: team, and with no MCP until somebody gives it to them.
+  // Plane makes them a member and they come in again: team, with what all the team has and not what was given in advance.
   planeAs.role = 15;
   assert.equal(await enterWithPlane("plane-miembro"), 303);
   assert.deepEqual((await db.query("SELECT is_guest FROM identities WHERE user_id=$1", [PLANE]))[0], { is_guest: false });
-  assert.deepEqual(await permissions.check(PLANE, "mcp", "leer"), { permitido: false, fuente: "ninguna" });
+  assert.deepEqual(await permissions.check(PLANE, "mcp", "leer"), { permitido: true, fuente: "rol" });
 });
 
 // If saving the connection of Plane fails, or a logout takes the session first, roles.seen cannot have registered the
@@ -1743,8 +1746,8 @@ for (const how of ["fails", "logout"]) test(`given in advance: if the Plane conn
 
 // A person linked in Plane (adoption) and with no row in `identities` because they never came into the portal.
 // The MCP asks the BFF the same as in a real installation: identidad:resolve and comprobar mcp·leer. With no earlier
-// exceptions, coming in gives them no role: the MCP arrives when the panel assigns them a template.
-test("nothing given in advance: they come in and connect Plane, and get the MCP on receiving a role with MCP", async t => {
+// exceptions, coming in gives them no role: they have what all the team has, and the rest arrives with a template.
+test("nothing given in advance: they come in and connect Plane, may read through an agent, and edit on receiving a role that may", async t => {
   const { request, login, map, connect, sessionCookie, instance, db, planeAs } = await fixture(t, { identity: true });
   const TOKEN = "mcp-" + "m".repeat(40);
   const internal = await instance({ permissions: { services: parseServices(JSON.stringify({
@@ -1786,19 +1789,19 @@ test("nothing given in advance: they come in and connect Plane, and get the MCP 
   assert.deepEqual(await seen(), { is_guest: false });
   const listed = (await roles.list(owner)).find(u => u.id === PLANE);
   assert.equal(listed.role, null, "there is no default role");
-  assert.deepEqual(await mcp(), denied, "GAP: without a role there is no template and the MCP is denied");
+  const given = { schema_version: "oiksys.permisos.v1", permitido: true, fuente: "rol" };
+  assert.deepEqual([await mcp(), await mcp("editar")], [given, denied]);
 
   // 3. A template with MCP does not reach them while they do not have that role.
   assert.equal((await permissions.update(owner, { version: await permissions.version(), changes: [
     { kind: "rol", role: "studio", app: "mcp", action: "leer", clients: "*" },
     { kind: "rol", role: "studio", app: "mcp", action: "editar", clients: "*" }] }, asOwner)).status, 200);
-  assert.deepEqual(await mcp(), denied);
+  assert.deepEqual(await mcp("editar"), denied);
 
   // 4. An admin gives them the role in the panel: the MCP authorizes them on the next question, without connecting
   // again. The link and its generation do not change, so the Person that the MCP has cached is still valid.
   assert.equal((await roles.confirm(owner, PLANE, "studio")).status, 200);
-  assert.deepEqual(await mcp(), { schema_version: "oiksys.permisos.v1", permitido: true, fuente: "rol" });
-  assert.deepEqual(await mcp("editar"), { schema_version: "oiksys.permisos.v1", permitido: true, fuente: "rol" });
+  assert.deepEqual([await mcp(), await mcp("editar")], [given, given]);
   assert.deepEqual(await mcp("borrar"), denied);
   assert.deepEqual(await resolve(), before, "same user_id and same generation");
 });
@@ -1896,6 +1899,7 @@ test('catalogue BFF reads accept an OIDC-only team person and panel cl_ scope', 
   await f.db.run('INSERT INTO oiksys_plane_owners VALUES ($1, $2, 0)', [project, a]);
   await f.db.run('INSERT INTO oiksys_client_plane_links (client_id, link_version, project_id, valid_from, actor) VALUES ($1, 1, $2, 0, $3)', [a, project, OWNER]);
   await f.db.run("INSERT INTO permisos_persona VALUES ($1, 'anuncios', 'leer', $2, $3, 0)", [id, JSON.stringify([project]), OWNER]);
+  await wholeList(f.db, { people: [id] });
   const cookie = f.sessionCookie(await (await f.login()).callback());
   const call = path => f.request(path, { headers: { cookie } });
   const session = await call('/auth/session');
@@ -1939,6 +1943,7 @@ test('my clients answers an OIDC-only session by the panel alone, with no Plane 
   await f.db.run('INSERT INTO oiksys_client_plane_links (client_id, link_version, project_id, valid_from, actor) VALUES ($1, 1, $2, 0, $3)', [a, project, OWNER]);
   await f.db.run("INSERT INTO permisos_persona VALUES ($1, 'anuncios', 'leer', $2, $3, 0)", [id, JSON.stringify([a]), OWNER]);
   await f.db.run("INSERT INTO permisos_persona VALUES ($1, 'crm', 'leer', $2, $3, 0)", [id, JSON.stringify([b]), OWNER]);
+  await f.db.run("INSERT INTO permisos_persona VALUES ($1, 'clientes', 'leer', $2, $3, 0)", [id, JSON.stringify([a, b]), OWNER]);
   const cookie = f.sessionCookie(await (await f.login()).callback());
   const session = await (await f.request('/auth/session', { headers: { cookie } })).json();
   assert.equal(session.plane_connected, false);
@@ -1965,7 +1970,7 @@ for (const down of ['network', 'nexo'])
       await db.run("INSERT INTO oiksys_clients VALUES ($1, $2, 'active', 1, 0, 0)", [client, name]);
     await db.run('INSERT INTO oiksys_plane_owners VALUES ($1, $2, 0)', [project, a]);
     await db.run('INSERT INTO oiksys_client_plane_links (client_id, link_version, project_id, valid_from, actor) VALUES ($1, 1, $2, 0, $3)', [a, project, OWNER]);
-    await db.run("INSERT INTO permisos_persona VALUES ($1, 'crm', 'leer', $2, $3, 0)", [PLANE, JSON.stringify([b]), OWNER]);
+    await db.run("INSERT INTO permisos_persona VALUES ($1, 'crm', 'leer', $2, $3, 0), ($1, 'clientes', 'leer', $2, $3, 0)", [PLANE, JSON.stringify([b]), OWNER]);
     planeAs.projects = [{ id: project, name: 'A', identifier: 'A', role: 15 }];
     const cookie = sessionCookie(await (await login()).callback());
     assert.equal((await connect(cookie)).status, 303);
@@ -2181,7 +2186,7 @@ for (const replacement of [false, true]) test(`MCP handoff rejects an OIDC ancho
   const path = () => '/auth/mcp/connect?request=' + randomBytes(32).toString('base64url');
   assert.equal((await f.request(path(), { headers: { cookie } })).status, 302);
   let between = false, unlinked = false;
-  f.hold.stall = text => { if (text === "SELECT id FROM oiksys_users WHERE id=$1 AND status='active'") between = true; return null; };
+  f.hold.stall = text => { if (text === "SELECT id, agents_generation FROM oiksys_users WHERE id=$1 AND status='active'") between = true; return null; };
   f.hold.txStall = async () => {
     if (between) {
       between = false;

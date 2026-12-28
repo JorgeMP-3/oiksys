@@ -24,7 +24,9 @@ SERVER = Path(__file__).resolve().parent
 sys.path.insert(0, str(SERVER))
 sys.dont_write_bytecode = True
 import cold
+import agents
 import applications
+import nightly
 from addresses import HOST, tailnet_ports
 from durable import flush_directory, flush_filesystem
 
@@ -51,9 +53,10 @@ def clock():
 
 def say(step):
     """Name what begins now. Some steps take minutes, and what they run writes little or nothing meanwhile."""
-    print(f"== {clock()} · {TEXT['steps'][step]}", flush=True)
+    text = TEXT["steps"].get(step, step)
+    print(f"== {clock()} · {text}", flush=True)
     with suppress(OSError):
-        LOCK.write_text(TEXT["steps"][step])
+        LOCK.write_text(text)
 
 
 def write_json(path, value):
@@ -151,7 +154,7 @@ def setup(args, initial_revision=None):
     if STATE.exists():
         sys.exit("Installation already exists. Use start to resume.")
     try:
-        ports = tailnet_ports(args.lab, args.portal, args.login)
+        ports = tailnet_ports(args.lab, args.portal, args.login, args.agents)
     except ValueError as error:
         sys.exit(str(error))
     if not re.fullmatch(r"[a-z0-9._%+-]+@" + HOST, args.owner):
@@ -189,7 +192,8 @@ def setup(args, initial_revision=None):
     write_json(staging / "settings.json", dict(
         PORTAL=args.portal, LOGIN=args.login, LAB="1" if args.lab else "0",
         TLS="tls internal" if args.lab and not ports else "", SMTP_HOST=host, SMTP_PORT=str(port),
-        SMTP_USER=user, SMTP_FROM=sender, FIRST_ADMIN=args.owner, OWNER_NAME=args.owner_name.strip()))
+        SMTP_USER=user, SMTP_FROM=sender, FIRST_ADMIN=args.owner, OWNER_NAME=args.owner_name.strip(),
+        **({agents.SETTING: args.agents} if args.agents else {})))
     folder = staging / "secrets"
     folder.mkdir()
 
@@ -240,8 +244,9 @@ def install(args):
     if (STATE / "installing").exists():
         settings = json.loads(SETTINGS.read_text())
         name = json.loads((SITE / "site.json").read_text())["installation"]["name"]
-        if (settings["PORTAL"], settings["LOGIN"], settings["FIRST_ADMIN"], settings["LAB"], name) != (
-                args.portal, args.login, args.owner, "1" if args.lab else "0", args.name):
+        if (settings["PORTAL"], settings["LOGIN"], settings["FIRST_ADMIN"], settings["LAB"], name,
+                settings.get(agents.SETTING)) != (
+                args.portal, args.login, args.owner, "1" if args.lab else "0", args.name, args.agents):
             sys.exit(TEXT["continueInstall"])
     else:
         setup(args, head())
@@ -291,28 +296,52 @@ def first_start(marker):
         flush_directory(STATE)
 
 
-def build(destination=RELEASE):
-    say("build")
-    with (destination / "source.tar.gz").open("rb") as source:
-        run("docker", "build", "-t", "oiksys-local:" + revision(destination),
-            "-f", "deploy/server/Dockerfile", "-", stdin=source)
+def door(release=None):
+    """The name of the open door for agents, or None."""
+    return agents.address(json.loads(SETTINGS.read_text()), release or RELEASE)
+
+
+def built(name, release):
+    return not subprocess.run(["docker", "image", "inspect", name + ":" + revision(release)],
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode
+
+
+def build_image(name, file, step, release):
+    if not built(name, release):
+        say(step)
+        with (release / "source.tar.gz").open("rb") as source:
+            run("docker", "build", "-t", name + ":" + revision(release), "-f", file, "-", stdin=source)
+
+
+def build(release=None):
+    build_image("oiksys-local", "deploy/server/Dockerfile", "build", release or RELEASE)
+
+
+def build_connector(release=None):
+    """It needs the network and takes minutes, so never while the portal is closed."""
+    build_image(agents.IMAGE, "mcp/Dockerfile", agents.TEXT["build"], release or RELEASE)
 
 
 def revision(destination=None):
     return ((destination or RELEASE) / "revision").read_text().strip()
 
 
-def compose(*args, initializing=False):
-    config = json.loads(SETTINGS.read_text())
+def compose(*args, initializing=False, connector=False):
+    config = {agents.SETTING: "", **json.loads(SETTINGS.read_text())}
     config.update(STATE=str(STATE), REVISION=revision(), PG_FOLDER=".postgres" if initializing else "postgres")
     files = ["-f", "compose.yaml"]
+    ports = None
     if config["LAB"] == "1":
         files.extend(["-f", "test/lab.yaml"])
-        ports = tailnet_ports(True, config["PORTAL"], config["LOGIN"])
+        ports = tailnet_ports(True, config["PORTAL"], config["LOGIN"], door())
         if ports:
             config.update(TAILNET_HOST=config["PORTAL"].split(":")[0],
-                          PORTAL_PORT=ports["PORTAL"], LOGIN_PORT=ports["LOGIN"])
+                          **{name + "_PORT": port for name, port in ports.items()})
             files.extend(["-f", "test/tailnet.yaml"])
+    if door() or connector:
+        files.extend(["-f", agents.MANIFEST])
+        if ports and door():
+            files.extend(["-f", "test/connector-tailnet.yaml"])
     overlay = STATE / applications.OVERLAY
     if overlay.is_file():
         files.extend(["-f", str(overlay)])
@@ -323,15 +352,17 @@ class OperatorError(Exception):
     """A safe message for the operator. Never display raw service responses."""
 
 
-def check_site(config, timeout=90, route=None):
+def check_site(config, timeout=90, route=None, agent=None):
     # Check Caddy locally. Only Tailscale Serve terminates TLS outside this host.
-    ports = tailnet_ports(config["LAB"] == "1", config["PORTAL"], config["LOGIN"])
+    ports = tailnet_ports(config["LAB"] == "1", config["PORTAL"], config["LOGIN"], agent)
     ca = STATE / "caddy/caddy/pki/authorities/local/root.crt" if config["LAB"] == "1" else None
     deadline = time.monotonic() + timeout
     checks = [("PORTAL", "/auth/metodos", 200), ("LOGIN", "/if/flow/company-login/", 200)]
     if route:
         # Through a door that opens nothing: the portal is asked, and refuses.
         checks = [("PORTAL", "/_app/" + "A" * 80 + route["protected"], 401), ("PORTAL", route["health"], 200)]
+    if agent:
+        checks = [(agents.SETTING, "/.well-known/oauth-protected-resource/mcp", 200)]
     for service, path, status in checks:
         name = config[service]
         while True:
@@ -355,11 +386,43 @@ def check_site(config, timeout=90, route=None):
                 if route:
                     raise OperatorError(f"Installed {route['id']}, but {path} did not return {status}. "
                                         "Check oiksys status or run remove-app with --keep-data.")
+                if agent:
+                    raise OperatorError(agents.TEXT["unavailable"].format(name=name))
                 raise OperatorError(TEXT["labUnavailable" if ports else "httpsUnavailable"].format(name=name))
             time.sleep(2)
 
 
+def report_door(required):
+    """The portal is already open and does not wait for this one, nor does an update go back because of it."""
+    name = door()
+    if not name:
+        return
+    try:
+        if not built(agents.IMAGE, RELEASE):
+            raise OperatorError(agents.TEXT["notBuilt"])
+        check_site(json.loads(SETTINGS.read_text()), 60, agent=name)
+        print(agents.TEXT["open"].format(name=name))
+    except OperatorError as error:
+        if required:
+            raise
+        print(error, file=sys.stderr)
+
+
+def end_connections(timeout):
+    """After a restore, or if nobody watched the door for a while, no agent comes back by itself."""
+    ending = STATE / agents.ENDING
+    if ending.exists() and agents.supported(RELEASE):
+        compose("up", "-d", "--wait", "--wait-timeout", timeout, "postgres")
+        compose("run", "--rm", "--no-deps", "-T", "portal", "node", "bootstrap.mjs", "restored")
+        # Only now: a cut before this line repeats it whole.
+        ending.unlink()
+        flush_directory(STATE)
+        if (STATE / "connector/state/mcp.sqlite3").exists():
+            print(agents.TEXT["ended"])
+
+
 def serve(timeout, mailbox):
+    end_connections(timeout)
     # A missing or broken optional server must never hold up the portal.
     compose("up", "-d", "--wait", "--wait-timeout", timeout, "proxy", *(["mailbox"] if mailbox else []))
     for name in applications.installed(STATE):
@@ -368,6 +431,14 @@ def serve(timeout, mailbox):
             compose("up", "-d", "--no-deps", "gateway-" + name, "app-" + name)
         except (subprocess.CalledProcessError, ValueError, OSError):
             print("Could not start application", name, file=sys.stderr)
+    if door():
+        try:
+            build_connector()
+            compose("up", "-d", "--no-deps", "connector")
+        except subprocess.CalledProcessError:
+            print("Could not start the door for agents", file=sys.stderr)
+    elif agents.supported(RELEASE) and (STATE / "connector").exists():
+        compose("rm", "-sf", "connector", connector=True)
 
 
 def start():
@@ -376,10 +447,10 @@ def start():
     if marker.is_file():
         first_start(marker)
     config = json.loads(SETTINGS.read_text())
-    if subprocess.run(["docker", "image", "inspect", "oiksys-local:" + revision()],
-                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode:
-        build()
-    routes = applications.configure(STATE, revision())
+    build()
+    routes = applications.configure(STATE, revision(), door())
+    if config.get(agents.SETTING) and not door():
+        print(agents.TEXT["waits"], file=sys.stderr)
     say("accounts")
     compose("up", "-d", "--wait", "--wait-timeout", "720", "invitations",
             *(["mailbox"] if config["LAB"] == "1" else []))
@@ -407,8 +478,39 @@ def start():
     serve("120", config["LAB"] == "1")
     check_site(config)
     marker.unlink(missing_ok=True)
+    nightly.after_start(STATE, RELEASE)
     print("Portal https://" + config["PORTAL"] + " · " + revision())
     return routes
+
+
+def change_door(name):
+    """Open the door for agents at an address of its own, or close it with None."""
+    config = json.loads(SETTINGS.read_text())
+    if not agents.supported(RELEASE):
+        sys.exit(agents.TEXT["updateFirst"])
+    current = config.get(agents.SETTING)
+    if name:
+        tailnet_ports(config["LAB"] == "1", config["PORTAL"], config["LOGIN"], name)
+        if current and current != name:
+            sys.exit(agents.TEXT["closeFirst"].format(name=current))
+    elif not current:
+        sys.exit(agents.TEXT["closed"])
+    detach()
+    if name:
+        try:
+            build_connector()
+        except subprocess.CalledProcessError as error:
+            raise OperatorError(agents.TEXT["unchanged"]) from error
+    marker = STATE / "maintenance"
+    applications.store(marker, b"agents")
+    flush_directory(STATE)
+    agents.change(SETTINGS, name or "")
+    compose("rm", "-sf", "proxy", "portal")
+    rebuild()
+    marker.unlink()
+    flush_directory(STATE)
+    if not name:
+        print(agents.TEXT["closed"])
 
 
 def finish_application_update(confirmed):
@@ -462,9 +564,8 @@ def check_database():
             "--check", "-D", "/var/lib/postgresql/18/docker")
 
 
-def backup(target):
-    if target.resolve().is_relative_to(STATE) or target.exists():
-        sys.exit("Choose a new backup file outside the installation.")
+def closed(write):
+    """Write a copy with the company closed and its data at rest. It opens again also when that fails."""
     clean_relay()
     marker = STATE / "maintenance"
     marker.write_text("backup")
@@ -473,12 +574,18 @@ def backup(target):
         applications.detach(STATE)
         check_database()
         try:
-            cold.publish(STATE, target)
+            write()
         except (ValueError, KeyError, OSError, tarfile.TarError, EOFError) as error:
             raise OperatorError(TEXT["backupFailed"]) from error
     finally:
         serve("300", json.loads(SETTINGS.read_text())["LAB"] == "1")
         marker.unlink()
+
+
+def backup(target):
+    if target.resolve().is_relative_to(STATE) or target.exists():
+        sys.exit("Choose a new backup file outside the installation.")
+    closed(lambda: cold.publish(STATE, target))
     print(TEXT["backupReady"], target)
 
 
@@ -498,6 +605,8 @@ def restore(source):
         except (ValueError, KeyError, OSError, tarfile.TarError, EOFError) as error:
             raise OperatorError(TEXT["incomplete"]) from error
         (candidate / cold.INVENTORY).unlink()
+        # It goes in with the installation: a restore that is cut and started again still ends them.
+        agents.end_earlier(candidate)
         flush_filesystem(candidate)
         candidate.rename(STATE)
         try:
@@ -513,6 +622,30 @@ def restore(source):
             raise
 
 
+def pinned(path):
+    manifest = (path / "deploy/server/compose.yaml").read_text()
+    return re.findall(r"^\s*image: (\S+@sha256:[a-f0-9]{64})$", manifest, re.M)
+
+
+def series(path):
+    """The pinned images without the last number of their version: a patch reads the data of the others of its series.
+
+    PostgreSQL promises it for a major version. For Authentik, whoever changes the pin compares the migrations of both
+    images, because rollback opens the older one on the data of the newer. Anything else needs a migration of its own.
+    """
+    return sorted(re.sub(r"\.\d+(-[a-z]+)?@.*", r"\1", image) for image in pinned(path))
+
+
+def went_back(newer):
+    """A release that takes the list «Clientes» as the limit gives way to one that does not look at it: say what that costs.
+
+    The lists are written once. What is given meanwhile, in an application and not in the list, is lost with the next update.
+    """
+    rule = "src/migrations/40_clients_list.sql"
+    if (newer / rule).is_file() and not (RELEASE / rule).is_file():
+        print(TEXT["listsAside"], flush=True)
+
+
 def switch(rollback):
     previous = STATE / "previous"
     with tempfile.TemporaryDirectory(dir=STATE.parent) as folder:
@@ -526,17 +659,19 @@ def switch(rollback):
             sys.exit("Already running that revision.")
         if applications.installed(STATE):
             applications.require_support(candidate)
-        # A PostgreSQL major upgrade needs a separate data migration. Keep this command
-        # to compatible application releases, including additive portal migrations.
-        def infrastructure(path):
-            manifest = (path / "deploy/server/compose.yaml").read_text()
-            return sorted(re.findall(r"^\s*image: (.*@sha256:[a-f0-9]{64})$", manifest, re.M))
-        if infrastructure(candidate) != infrastructure(RELEASE):
+        if series(candidate) != series(RELEASE):
             sys.exit("Infrastructure versions differ. Use a migration plan.")
         config = json.loads(SETTINGS.read_text())
         if (tailnet_ports(config["LAB"] == "1", config["PORTAL"], config["LOGIN"])
                 and not (candidate / "deploy/server/test/tailnet.yaml").is_file()):
             sys.exit("This release cannot serve a Tailscale lab.")
+        # Download while the company is still open: if it fails, nothing has changed yet. Going back needs no network.
+        for image in pinned(candidate):
+            if subprocess.run(["docker", "image", "inspect", image], stdout=subprocess.DEVNULL,
+                              stderr=subprocess.DEVNULL).returncode:
+                run("docker", "pull", "-q", image, stdout=subprocess.DEVNULL)
+        if door(candidate) and not rollback:
+            build_connector(candidate)
         # A failed Compose invocation or interruption must leave a durable recovery tree.
         old = STATE / "recovery"
         marker = STATE / "maintenance"
@@ -557,6 +692,7 @@ def switch(rollback):
             finally:
                 RELEASE.rename(candidate)
                 old.rename(RELEASE)
+            went_back(candidate)
             rebuild()
             marker.unlink()
             raise
@@ -564,6 +700,7 @@ def switch(rollback):
             shutil.rmtree(previous)
         old.rename(previous)
         marker.unlink()
+        went_back(previous)
 
 
 def rebuild():
@@ -577,12 +714,12 @@ def clean_images():
             if (path / "revision").is_file()}
     if not keep:
         return
-    images = run("docker", "image", "ls", "--format", "{{.Tag}}", "oiksys-local",
-                 stdout=subprocess.PIPE, text=True)
-    for tag in images.stdout.splitlines():
-        if re.fullmatch("[0-9a-f]{40}", tag) and tag not in keep:
-            # Never force removal, touch upstream images, or prune other projects' build caches.
-            subprocess.run(["docker", "image", "rm", "oiksys-local:" + tag], stdout=subprocess.DEVNULL)
+    for name in ("oiksys-local", agents.IMAGE):
+        images = run("docker", "image", "ls", "--format", "{{.Tag}}", name, stdout=subprocess.PIPE, text=True)
+        for tag in images.stdout.splitlines():
+            if re.fullmatch("[0-9a-f]{40}", tag) and tag not in keep:
+                # Never force removal, touch upstream images, or prune other projects' build caches.
+                subprocess.run(["docker", "image", "rm", name + ":" + tag], stdout=subprocess.DEVNULL)
 
 
 def repair():
@@ -605,8 +742,12 @@ def repair():
                 except subprocess.CalledProcessError:
                     print("The interrupted release could not stop with its own manifest.", file=sys.stderr)
                 previous = STATE / "previous"
-                RELEASE.rename(previous if rollback and not previous.exists() else Path(folder) / "unconfirmed")
-            old.rename(RELEASE)
+                unconfirmed = previous if rollback and not previous.exists() else Path(folder) / "unconfirmed"
+                RELEASE.rename(unconfirmed)
+                old.rename(RELEASE)
+                went_back(unconfirmed)
+            else:
+                old.rename(RELEASE)
     if marker.read_text() == "backup":
         start()
     else:
@@ -669,6 +810,7 @@ def main():
     installer.add_argument("logo", type=Path)
     installer.add_argument("--owner-name", default="", help="how the lists of people name the owner")
     installer.add_argument("--time-zone", default="Europe/Madrid", help="where the company's day begins and ends")
+    installer.add_argument("--agents", help="a third name, for the door through which people connect their agents")
     installer.add_argument("--lab", action="store_true")
     for action in (installer, commands.add_parser("smtp")):
         action.add_argument("--smtp-host")
@@ -678,6 +820,8 @@ def main():
     for action in ("backup", "restore"):
         commands.add_parser(action).add_argument("archive", type=Path)
     commands.add_parser("recover").add_argument("email")
+    commands.add_parser("open-agents", help="let people connect their agents at a name of its own").add_argument("name")
+    commands.add_parser("close-agents", help="close that door and end every connection")
     review = commands.add_parser("review-app", help="record a package digest during review, without running it")
     review.add_argument("directory", type=Path)
     add = commands.add_parser("add-app", help="install a reviewed application")
@@ -696,6 +840,7 @@ def main():
     remove.add_argument("id")
     remove.add_argument("--keep-data", required=True, action="store_true",
                         help="retain data privately under /var/lib/oiksys/retired")
+    nightly.arguments(commands)
     for action in ("start", "stop", "status", "resend", "update", "rollback"):
         commands.add_parser(action)
     args = parser.parse_args()
@@ -705,6 +850,10 @@ def main():
     if os.getuid() != 0:
         sys.exit("Run as root.")
     os.umask(0o077)
+    if args.action == "nightly":
+        # It takes the lock by itself, and only while the portal is closed.
+        nightly.main(nightly.Host(STATE, RELEASE, LOCK, closed, repair, revision, say), args)
+        return
     lock = open(LOCK, "a")
     try:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -731,6 +880,7 @@ def main():
             sys.exit("Maintenance was interrupted. Run oiksys start to recover the last confirmed release.")
         detach()
         repair()
+        report_door(False)
         return
     if (STATE / "installing").exists():
         if args.action == "status":
@@ -740,6 +890,8 @@ def main():
         elif args.action not in ("install", "start", "smtp", "stop") or (
                 not RELEASE.exists() and args.action not in ("install", "start")):
             sys.exit(TEXT["continueInstall"])
+    if args.action == "restore" and str(args.archive) == "-":
+        args.archive = nightly.received(STATE.parent)
     if args.action in ("backup", "restore", "update", "rollback"):
         detach()
     if args.action == "install":
@@ -753,10 +905,13 @@ def main():
         change_application(args)
     elif args.action == "grow-app":
         applications.grow(STATE, compose, args.id, args.size)
+    elif args.action in ("open-agents", "close-agents"):
+        change_door(getattr(args, "name", None))
     elif args.action == "backup":
         backup(args.archive)
     elif args.action == "restore":
         restore(args.archive)
+        nightly.status(STATE)
     elif args.action in ("update", "rollback"):
         try:
             switch(args.action == "rollback")
@@ -776,8 +931,10 @@ def main():
             compose("stop")
             applications.detach(STATE)
             return
+        nightly.status(STATE)
         compose("ps", "--all")
         applications.status(STATE)
+        print(agents.TEXT["open"].format(name=door()) if door() else agents.TEXT["closed"])
         if args.action == "status" and subprocess.check_output(
                 ["docker", "ps", "-q", "--filter", "name=^/oiksys-portal-1$"]).strip():
             compose("exec", "-T", "portal", "node", "bootstrap.mjs", "status")
@@ -785,6 +942,9 @@ def main():
                 ["docker", "ps", "-q", "--filter", "name=^/oiksys-invitations-1$"]).strip():
             compose("exec", "-T", "invitations", "ak", "shell", "-c",
                     "import runpy; runpy.run_path('/app/status.py')")
+        return
+    if args.action not in ("resend", "recover"):
+        report_door(args.action in ("install", "open-agents"))
 
 
 if __name__ == "__main__":

@@ -7,3 +7,23 @@ export const CLIENT_ID = /^cl_[0-9a-z]{1,40}$/;
 
 /** The page of one client, for a link: null when `id` is not an OikSys client ID or there is no page of Clients. */
 export const clientPageOf = (id, base) => (typeof id === "string" && CLIENT_ID.test(id) && base ? `${base}?cliente=${encodeURIComponent(id)}` : null);
+
+const SHORT = 4;
+/**
+ * What tells apart the clients that are called the same: the end of the reference of each one, as long as it takes to be
+ * different. The whole reference is in the page of the client, «Copiar referencia». Who has a name of their own is not here.
+ * @param {{ id: string, name: string }[]} clients
+ * @returns {Map<string, string>}
+ */
+export function refsOf(clients) {
+  const called = new Map(), refs = new Map();
+  for (const one of clients) if (CLIENT_ID.test(one.id ?? "")) { const name = one.name.trim().toLocaleLowerCase("es"); called.set(name, [...(called.get(name) ?? []), one]); }
+  for (const same of called.values()) {
+    if (same.length < 2) continue;
+    const ids = same.map(({ id }) => id.slice(3)), end = (n) => ids.map((id) => id.slice(-n)), longest = Math.max(...ids.map((id) => id.length));
+    let n = SHORT;
+    while (n < longest && new Set(end(n)).size < ids.length) n++;
+    end(n).forEach((ref, i) => refs.set(same[i].id, ref));
+  }
+  return refs;
+}

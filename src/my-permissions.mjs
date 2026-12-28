@@ -1,5 +1,5 @@
 import { APPS, ACTIONS } from './permissions.mjs';
-import { INSTALLED } from './modules.mjs';
+import { ACTION_LABELS, INSTALLED } from './modules.mjs';
 
 export const MY_PERMISSIONS_SCHEMA = 'oiksys.bff-my-permissions.v1';
 
@@ -12,10 +12,10 @@ export async function myPermissions(permissions, userId) {
     const person = await permissions.checkCatalogue(userId, tx);
     const apps = [];
     for (const app of APPS.filter(app => app.id !== 'agente')) {
-      const installed = INSTALLED.get(app.id);
+      const installed = INSTALLED.get(app.id), labels = ACTION_LABELS[app.id];
       if (installed && !installed.roles.includes(person?.role)) continue;
       const actions = {};
-      for (const action of installed?.actions ?? ACTIONS) {
+      for (const action of labels ? Object.keys(labels) : ACTIONS) {
         if (app.por_cliente) {
           const { todos: all, clientes: clients } = await permissions.clients(userId, app.id, action, tx);
           if (typeof all !== 'boolean' || !Array.isArray(clients)
@@ -28,7 +28,7 @@ export async function myPermissions(permissions, userId) {
         }
       }
       apps.push({ id: app.id, per_client: app.por_cliente, actions,
-        ...(installed ? { label: app.label, action_labels: installed.labels } : {}) });
+        ...(labels ? { label: app.label, action_labels: labels } : {}) });
     }
     return { schema_version: MY_PERMISSIONS_SCHEMA, apps };
   });

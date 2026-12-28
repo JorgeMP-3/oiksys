@@ -92,6 +92,8 @@ test("all directory phrases in both genders, preserving the original default and
   assert.equal(f["work.clients.did.archive"], "Archivada");
   assert.equal(f["frame.search.groups.clientes"], "Comunidades");
   assert.equal(f["frame.local.noClientsNamed"], "Aparecen aquí cuando te dan acceso a una comunidad. Si falta alguna, pídeselo a {who}.");
+  assert.equal(f["webs.unknown.1"], "Puede ser de una comunidad en la que no estás.");
+  assert.equal(f["webs.create.none"], "Ninguna");
   assert.equal(f["menu.clients"], "Tus comunidades y el trabajo de cada una.");
   // What came after the first version of this list, and what is written outside the frame.
   assert.equal(f["administration.local.addClient"], "Añadir comunidad");
@@ -141,7 +143,7 @@ test("a masculine word that stands alone names something else, and not the clien
     import { CLIENT_NOUN } from "./src/installation.mjs";
     import { known, standsAlone, textsOf } from "./test-support/agreement.mjs";
     globalThis.oiksysWords = { clientText, phrase, agree, invited };
-    const files = ["public/_frame/v1/es.js", "public/_frame/v1/es-work.js", "public/_frame/v1/es-help.js", "src/person-menu.es.mjs", "modulos/equipo/web/es.js", "deploy/appointments/server/es.mjs"], found = { read: 0, left: [] };
+    const files = ["public/_frame/v1/es.js", "public/_frame/v1/es-work.js", "public/_frame/v1/es-help.js", "public/_frame/v1/es-webs.js", "src/person-menu.es.mjs", "modulos/equipo/web/es.js", "deploy/appointments/server/es.mjs"], found = { read: 0, left: [] };
     for (const file of files) {
       const { default: all } = await import("./" + file);
       // Each page has its part of the catalogue. The ones that never speak of the clients are not looked at.

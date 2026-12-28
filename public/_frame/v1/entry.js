@@ -14,7 +14,7 @@ const plane = document.querySelector("[data-ok-login-plane]"), own = document.qu
 if (plane) plane.href = "/auth/login?" + new URLSearchParams({ next: back });
 
 const notice = query.get("aviso");
-if (["sin-vinculo", "segundo-factor", "cuenta-lista"].includes(notice)) say(notice);
+if (["sin-vinculo", "segundo-factor", "cuenta-lista", "entrada-sin-acabar"].includes(notice)) say(notice);
 // The page this person was in found out that their session had ended (work-frame.js). It is said once.
 else try { if (sessionStorage.getItem("ok:ended")) { sessionStorage.removeItem("ok:ended"); say("sesion-terminada"); } } catch { /* private mode */ }
 
