@@ -5,7 +5,9 @@ import '../../../public/_shell/v1/shell.css';
 import './style.css';
 import es from './es.js';
 
-const NAMES = { plane: 'Plane', anuncios: 'Anuncios', crm: 'CRM', tableros: 'Tableros', mcp: 'Agentes' };
+const NAMES = { plane: 'Plane', anuncios: 'Anuncios', crm: 'CRM', tableros: 'Tableros', context: es.known, mcp: 'Agentes' };
+// What every company has, also without applications. An agent only reads it, so there is nothing to choose.
+const ALONE = ['context', 'mcp'];
 // Programs installed on the person's own computer receive the access there.
 const LOOPBACK = ['localhost', '127.0.0.1', '::1'];
 
@@ -23,13 +25,13 @@ function Requester({ name, goesTo, backedBy, verified }) {
 // On a shared computer it is whoever left the portal open. Without their name, it still says where the account comes from.
 const Account = ({ person }) => <p>{person ? <>{es.account} <strong>{person}</strong>.</> : es.accountHere} {es.notYours}</p>;
 
-// What the person allows. The connector says what this company has: with nothing but the agent itself, there is nothing
-// to choose, and it only reads.
+// What the person allows. The connector says what this company has: without applications there is nothing to choose, and
+// the agent only reads.
 function Allowed({ areas }) {
-  if (!areas.some(area => area !== 'mcp')) return <><p>{es.onlyReads}</p><input type="hidden" name="mcp" value="read"/></>;
+  if (areas.every(area => ALONE.includes(area))) return <><p>{es.onlyReads}</p>{areas.map(id => <input type="hidden" name={id} value="read" key={id}/>)}</>;
   return <>
     <p>{es.ceiling}</p>
-    {areas.map(id => <div className="field" key={id}><label htmlFor={id}>{NAMES[id]}</label><select id={id} name={id} defaultValue="none"><option value="none">Sin acceso</option><option value="read">Leer</option><option value="write">Leer y editar</option></select></div>)}
+    {areas.map(id => <div className="field" key={id}><label htmlFor={id}>{NAMES[id]}</label><select id={id} name={id} defaultValue="none"><option value="none">Sin acceso</option><option value="read">Leer</option>{id !== 'context' && <option value="write">Leer y editar</option>}</select></div>)}
     <label><input type="checkbox" name="allow_delete" value="yes"/> Permitir borrar, cuando el panel también lo permita</label>
   </>;
 }

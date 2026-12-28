@@ -60,7 +60,7 @@ def flow(monkeypatch):
         return ALLOWED
     monkeypatch.setattr(connect, 'permitted', permitted)
     form = {'csrf': csrf, 'decision': 'allow', 'plane': 'read', 'anuncios': 'none',
-            'crm': 'write', 'tableros': 'none', 'mcp': 'write', 'allow_delete': 'yes'}
+            'crm': 'write', 'tableros': 'none', 'context': 'none', 'mcp': 'write', 'allow_delete': 'yes'}
     return request, form, person, plane, calls, issue
 
 

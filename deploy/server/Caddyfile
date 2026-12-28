@@ -190,18 +190,30 @@
 # The door for agents, while it is open.
 import /etc/caddy/agents/*.caddy
 
+(inside) {
+	reverse_proxy portal:8080 {
+		header_up Host {$PORTAL}
+		header_up X-Oiksys-Peer {remote_host}
+		header_up -Cookie
+	}
+}
+
 # The code exchange must see the same issuer as the browser.
 :8081 {
 	@lookup {
 		method GET
 		path /internal/identity/v1/me /internal/identity/v1/people/*/mcp /internal/permisos/v1/*
 	}
+	# It writes down who read, so it is not a GET.
+	@context {
+		method POST
+		path /internal/context/v1/read
+	}
 	handle @lookup {
-		reverse_proxy portal:8080 {
-			header_up Host {$PORTAL}
-			header_up X-Oiksys-Peer {remote_host}
-			header_up -Cookie
-		}
+		import inside
+	}
+	handle @context {
+		import inside
 	}
 	@exchange path /application/o/token/ /application/o/oiksys-app/jwks/
 	handle @exchange {

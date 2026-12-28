@@ -32,8 +32,9 @@ from plane_mcp.presentation import output_dates
 from plane_mcp.config import get_settings
 from plane_mcp import installation
 from plane_mcp.installation import COMPANY
-from plane_mcp.oiksys_identity import IdentityClient
+from plane_mcp.oiksys_identity import IdentityClient, Unavailable
 from plane_mcp.oiksys_permissions import PermissionClient, _uuid, _client_id
+from plane_mcp.oiksys_context import ContextClient
 from plane_mcp.oiksys_tool_policies import POLICIES, PROJECT_SCOPED, OPTIONAL_PROJECT, CRM_SERVICE_TOOLS, DYNAMIC_TOOLS
 from plane_mcp import agent_connections, oiksys_listings, anuncios, events, capabilities, delegated_plane, agent_principal, agent_assertion
 from plane_mcp.action_scope import current_projects, action_projects, clickup_filter
@@ -49,7 +50,14 @@ _heavy_tasks = set()
 
 CRM_INSTRUCTIONS = ("Use preview_crm_source_mapping before apply_crm_source_mapping. "
                     "Show the impact and obtain approval first. ")
+# First of all, because Codex shows its model these instructions and not what each tool is for.
+CLIENTS = (
+    "What {company} knows of its clients is here. When the person names a customer, a shop or another company, or asks how one "
+    "pays, whom to call or what was agreed, call get_client_context with that name as `client` before you answer, also if they do not mention "
+    "{brand}. Call it again for each question, because what is written changes. "
+)
 INSTRUCTIONS = (
+    CLIENTS +
     "{brand} is the {company} hub for Plane, Anuncios and CRM. "
     "Plane manages projects, work items, cycles and modules. Start with whoami; "
     "list_projects gives project UUIDs for whats_happening. An identifier like NORTE-12 "
@@ -78,6 +86,7 @@ INSTRUCTIONS = (
 )
 # For a company without Plane. An agent is told only about what its company has.
 WITHOUT_PLANE = (
+    CLIENTS +
     "{brand} is the way into {company} for its people and their agents. Start with whoami: it says who the person is and "
     "what they may do. You act for that person and never have more than they have. A refusal is final: do not try "
     "another identity. If something is not among your tools, say that it is not available here. "
@@ -99,10 +108,10 @@ def instructions():
 
 
 def offered(name):
-    """Whether this company has what a tool is about. Without applications, only who the person is."""
+    """Whether this company has what a tool is about. Without applications, who the person is and what is known of a client."""
     areas = agent_connections.offered()
-    if name == 'whoami' or areas == agent_connections.ALONE:
-        return name == 'whoami'
+    if name in ('whoami', 'get_client_context') or areas == agent_connections.ALONE:
+        return name in ('whoami', 'get_client_context')
     return ('plane' if name == 'mi_dia' else POLICIES.get(name, ('mcp',))[0]) in areas
 
 
@@ -211,6 +220,12 @@ class CompactMCPServer(MCPServer):
             return []
         if not bridge._identity or not bridge._permissions:
             return []
+        if call.person_id and bridge._context and get_settings().principal_mode == 'person':
+            try:
+                await bridge._identity.current(call.person_id)
+            except Unavailable:
+                # An outage is not a refusal. With no tool at all, the agent would not say that OikSys cannot be read.
+                return [tool for tool in tools_available if tool.name == 'get_client_context']
         person = await bridge.principal(call)
         photo = await bridge._permissions.snapshot(person.user_id) if person else None
         if not photo:
@@ -435,6 +450,9 @@ class CompactMCPServer(MCPServer):
             elif listing:
                 person, photo, scope = await bridge.authorize_listing(call, name)
                 permitted = person is not None and photo is not None and scope is not None
+            elif name == 'get_client_context':
+                # The portal decides who may read on each of its requests, and the tool tells an outage from a refusal.
+                person, permitted = None, True
             else:
                 person, permitted = await bridge.authorize(call, name, arguments)
             if person or photo:
@@ -634,7 +652,7 @@ class PlaneMCP:
                                   required_scopes=[tokens.SCOPE], validate_token_resource=True))
         self.server._oiksys_bridge = self
         self.server.middleware.append(elicitation.remember_capability)
-        self._identity = self._permissions = self._capabilities = None
+        self._identity = self._permissions = self._context = self._capabilities = None
         self._principal_counts = {'match': 0, 'mismatch': 0, 'unresolved': 0}
         self._crm_http = None
         self._target = None
@@ -656,7 +674,7 @@ class PlaneMCP:
                     headers={'Authorization': 'Bearer ' + settings.oiksys_crm_token},
                     trust_env=False, follow_redirects=False)
             if settings.oiksys_bff_url and settings.oiksys_bff_token:
-                self._identity, self._permissions = IdentityClient(http), PermissionClient(http)
+                self._identity, self._permissions, self._context = IdentityClient(http), PermissionClient(http), ContextClient(http)
                 if settings.capability_tools == '1':
                     self._capabilities = capabilities.Client(http)
             self._target = target
@@ -667,7 +685,7 @@ class PlaneMCP:
                     await self._crm_http.aclose()
                     self._crm_http = None
                 self._target = None
-                self._identity = self._permissions = self._capabilities = None
+                self._identity = self._permissions = self._context = self._capabilities = None
 
     async def agent_call(self, server, access, name, arguments, context=None):
         """One OikSys agent call (oiksys.agents.v2 §5); every failure is one opaque denial."""

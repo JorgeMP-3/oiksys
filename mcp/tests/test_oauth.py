@@ -357,9 +357,9 @@ def test_cimd_completes_oauth_without_dcr(client,cimd_document):
     result = response.json()['result']
     assert result['serverInfo']['name'] == 'OikSys'
     assert result['serverInfo']['title'] == 'OikSys'
-    assert result['instructions'].startswith(
-        'OikSys is the Empresa Ejemplo hub for Plane, Anuncios and CRM. '
-        'Plane manages projects, work items, cycles and modules. Start with whoami; ')
+    assert result['instructions'].startswith('What Empresa Ejemplo knows of its clients is here. ')
+    assert ('OikSys is the Empresa Ejemplo hub for Plane, Anuncios and CRM. '
+            'Plane manages projects, work items, cycles and modules. Start with whoami; ') in result['instructions']
     assert issued['scope'] == 'plane'
     assert _call(client,issued['access_token'],'whoami')['id']=='person-a'
 

@@ -22,7 +22,7 @@ pytestmark = pytest.mark.oiksys_guard
 MARTA, LUIS = '22222222-2222-4222-8222-222222222222', '66666666-6666-4666-8666-666666666666'
 FIRST, SECOND = '55555555-5555-4555-8555-555555555555', '77777777-7777-4777-8777-777777777777'
 SERVICE = 'synthetic-connections-credential-' + 'c' * 20
-LEVELS = {'plane': 'none', 'anuncios': 'none', 'crm': 'none', 'tableros': 'none', 'mcp': 'read'}
+LEVELS = {'plane': 'none', 'anuncios': 'none', 'crm': 'none', 'tableros': 'none', 'context': 'none', 'mcp': 'read'}
 
 
 class Portal:
@@ -38,6 +38,10 @@ class Portal:
             raise httpx.ConnectError('down', request=request)
         person = next((person for person in self.people if person in request.url.path), None)
         member = 'client' if person in self.guests else 'team'
+        if request.url.path == '/internal/permisos/v1/comprobar':
+            asked = request.url.params
+            return httpx.Response(200, json={'schema_version': 'oiksys.permisos.v1', 'fuente': 'rol',
+                'permitido': asked['persona'] not in self.guests and (asked['app'], asked['accion']) == ('mcp', 'leer')})
         if request.url.path.startswith('/internal/permisos/'):
             return httpx.Response(200, headers={'etag': '"v1"'}, json={'schema_version': 'oiksys.permisos.v1', 'user_id': person,
                 'member_type': member, 'role': 'direccion', 'permisos': {'mcp': {'leer': '*'}} if member == 'team' else {}})

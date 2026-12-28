@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto";
 import { pathToFileURL } from "node:url";
 
 export const AGENTS = { origin: "http://connector:8000", token: "t".repeat(40), address: "https://oiksys.example/mcp" };
-const SCHEMA = "oiksys.agent-connections.v1", READS = { plane: "none", anuncios: "none", crm: "none", tableros: "none", mcp: "read" };
+const SCHEMA = "oiksys.agent-connections.v1", READS = { plane: "none", anuncios: "none", crm: "none", tableros: "none", context: "read", mcp: "read" };
 
 /** `fails(method, path)` decides what happens to each request: "down", "lost" (done, and nobody hears it) or a Response. */
 export function connector() {
