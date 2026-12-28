@@ -112,19 +112,23 @@ again.** Nothing it sends is taken for HTML, nor for a link.
   something else, such as a `due` that is not a day or a `client` without `id` and `name`, is not believed by halves: Inicio says that
   the application could not be read. A text that is too long is cut with «…»: 200 characters in
   `title` and in the name, 120 in `context` and 2,000 in `text`.
-- **An answer that is not whole says so.** Beside `items` it may carry `"incomplete": true`: the rows that come are good, and others of
-  this person may be missing, because the application could not read everything or because this person has to do something first. Without
-  it, or with `false`, the answer is whole; with anything else it is not believed. The pages treat it as any source that was read by halves,
-  with the name that the application has in the menu. The rows stay. Inicio says over the list «Puede faltar algo de Tareas», also with one client
-  chosen and when the answer comes late. The page of a client says «Falta por leer: Tareas» on its first line and not that nothing is
-  pending, and the list of Clientes says it over the names. «Reintentar» asks the application again. Why it is so, and where it is
-  solved, is said by the application, in a row of its own if it wants one.
+- **An answer that is not whole says so, and of which clients.** The rows that come are good, and others of this person may be missing.
+  `incomplete`, beside `items`, says it. The difference is whether asking again may bring them:
+
+  | `incomplete` | When the application sends it | What is said |
+  |---|---|---|
+  | Missing, `false` or an empty list | The answer is whole | Nothing |
+  | `true` | It could not read everything **now**, and «Reintentar» may solve it | Inicio, over the list, «Puede faltar algo de Tareas» and «Reintentar», also with one client chosen and when the answer comes late. The page of each client, on its first line, «Falta por leer: Tareas», and not that nothing is pending. The list of Clientes, over the names |
+  | A list of clients, `["cl_…"]` | Asking again would bring the same: this person is not in that project outside, or has something to do first | **Only the page of those clients,** the same as above. Inicio and the list of Clientes say nothing: a line that is there every day is not believed on the day that it is true |
+
+  With anything else the answer is not believed. A client of the list that this person does not see is passed over. The name is the one of the
+  menu, and the rows stay. What this person can do about it is said by the application, in a row of its own: with a list, nothing else in Inicio says that something is missing.
 - **The name of the client** may be missing. An application of the [standalone server](oiksys-modulo-v1.md#package-for-the-standalone-server)
   only learns identifiers. Inicio then writes it, also first in the line under the title, from the clients
   [this person sees](oiksys-bff-my-clients-v1.md). Of any other, or while that list cannot be read, the row is there without a name.
 - **A row leaves Inicio when the application stops sending it,** and only then. Inicio keeps nothing of it, and asks again each time
-  somebody comes back to the tab. An item may already carry `revision` and `completion: { label, past }`, to be finished in Inicio.
-  This version reads neither: it is finished in the application.
+  somebody comes back to the tab.
+- **A row can be finished in Inicio** if the application offers it, item by item: [how](#finishing-a-row-of-an-application). The one that does not offer it does nothing.
 - **`interfaz.cliente`** becomes `endpoint` on a block `app:<nombre>`. A GET with `?client=<cl_…>` returns
   `{ "schema_version": "oiksys-work.v1", "client_id": "cl_…", "items": [{ "label": "Próxima cita", "text": "28 dic · 17:30 · Clase de piano" }] }`.
   With another client than the one asked for it is an error. Without items, or with a 403 or a 404, there is no block. Its link opens the page of the
@@ -147,7 +151,7 @@ again.** Nothing it sends is taken for HTML, nor for a link.
   The pass can be some seconds old, and then it lacks a client that has just been registered. Whoever writes about one at once is
   told that it does not exist, unless the application asks [which clients they have now](oiksys-permisos-v1.md#questions-from-a-service).
 
-[Citas](../../deploy/appointments) does all of it.
+[Citas](../../deploy/appointments) does all of it, also finishing: «Ha llegado».
 
 The link with Plane comes from the same session signal as `/auth/session`. If Plane is down, a linked account
 keeps its sources. Each failed read reports an error. Project membership remains unknown during the outage.
@@ -293,13 +297,14 @@ place says «Leyendo el resto…».
 
 ## 3. What a button asks for
 
-Both are `POST`, with the session's `x-csrf-token`, JSON both ways and at most 15 seconds. **The page sends each one once.**
+All are `POST`, with the session's `x-csrf-token`, JSON both ways and at most 15 seconds. **The page sends each one once.**
 If no answer comes, it says that it does not know whether it was saved, and offers to read again.
 
 | Button | Address | Body |
 |---|---|---|
 | «Aprobar» | `/api/sections/studio/format-approvals` | `{ request_id, items: [<approval>] }`, with one item. A `200` can still be a no: it is said item by item |
 | «Visto», of an agent | `/api/agentes/v2/notices/<id>/read` | `{}`. It cannot be taken back |
+| The one of an application, with the name that it gives | The address of its `interfaz.inicio` | `{ id, revision, done: true }`. [Finishing a row of an application](#finishing-a-row-of-an-application) |
 
 The permission is checked **again** on each request, whatever the page had:
 
@@ -314,6 +319,57 @@ The permission is checked **again** on each request, whatever the page had:
 An approval is the exception, because its route is the one of today: `approval_unavailable` is also what the portal answers when
 Plane has approved and its answer was lost. With it too the page says «No se sabe si se ha guardado» and offers to read again.
 It is never sent twice by itself.
+
+### Finishing a row of an application
+
+An application offers it on each item that **this person may finish now**, and only on those:
+
+```json
+{ "id": "…", "title": "Revisar el presupuesto", "client": { "id": "cl_…" },
+  "revision": "2026-12-28T17:00:00Z", "completion": { "label": "Terminar", "past": "Terminada" } }
+```
+
+| Field | Rule |
+|---|---|
+| `completion.label` | What the button says, 1 to 40 characters |
+| `completion.past` | What is said once it is done, 1 to 60 characters |
+| `revision` | How the application knows that the row is still the one this person saw: a text of 1 to 200 characters or a whole number. Inicio does not look inside, and gives it back as it came |
+
+`revision` alone offers nothing. A `completion` without a `revision`, or of another shape, and the answer is not believed, as with any other field.
+
+**What is asked.** Inicio sends a `POST` to the address of `interfaz.inicio`, the one that it reads, with `{ "id", "revision", "done": true }`. The manifest does not
+change, so an installed application can start to offer it with an [`update-app`](../install.md#update-an-application). Done, the answer is a `200` with `"done": true`; what else it brings is not looked at.
+
+**A finger that slips finishes nothing.** The row never has this button, neither on a phone nor on a wide screen: it is in the row once open. It asks before it sends: «¿Terminar
+«Revisar el presupuesto»?», «Queda hecho para todo el equipo, con tu nombre. Desde Inicio no se puede deshacer.», and the same button again, or «Cancelar».
+
+**Who checks what.** What the page shows gives no permission:
+
+| Who | What |
+|---|---|
+| The page | Nothing about permissions. One request for each row at a time, so two presses are one |
+| The portal | The session, `Origin`, `x-csrf-token` and that this person has the application. It gives the application [the pass](oiksys-identity-v1.md#the-pass) |
+| The application | **Everything, again and in this order:** the pass; that the row exists and is of this person, or `404`; that it is still to be done and has that `revision`, or `409`; and last of all, asked at that moment, that this person may finish on that client, or `403` |
+
+**What the page says** is what the tables above say for each status, with this:
+
+| Answer | What the page says |
+|---|---|
+| `200` with `"done": true` | The row leaves, and `past` is said with its title |
+| Any other `2xx` | The same as `result_unknown`: it is not an answer of the application |
+| `404`, `409` | It is read again. The row is still there: «Alguien lo ha cambiado antes», and the row as it is now. It is not, and the answer is whole for its client: «Esto ya no está pendiente». It is not, and [something of that client may be missing](#installed-applications): «No se ha guardado, y ahora no sale en tu lista» |
+| `409` `only_inside` | «Desde Inicio no se puede. Ábrelo y termínalo allí». The button leaves that row until the page is opened again. It is for a row that the application cannot finish by itself |
+| `result_unknown`, a failure without a code, or no answer | «No se sabe si se ha guardado», with «Comprobar», which reads again. If the row has gone, «Ya no está en tu lista»; if it is still there, «No se ha guardado», and it can be pressed again |
+
+**What the application promises** when it offers it:
+
+- It answers within its `timeout_s`. After that the gateway answers for it, without a code, and the page says that nobody knows.
+- When it does not know whether it was saved, it says so: `502` `result_unknown`. **Any other code promises that nothing was saved.**
+- It never sends the same change twice by itself, here or outside.
+- **What is done does not come back.** After its answer, whatever it is, no `GET` of anybody is answered with what was read before it: neither from memory nor by a reading that was on its way.
+
+*Proved:* (T) each row of the tables, with an invented application; two presses; the answer that never comes. In a real browser, on a phone and on a wide screen: finishing one, the question closed without an
+answer, and somebody without the permission, who has no button and gets a `403` asking directly.
 
 ## 4. Clientes
 

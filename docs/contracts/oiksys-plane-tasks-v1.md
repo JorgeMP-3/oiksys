@@ -62,12 +62,12 @@ clients, with each of the four combinations; (P) the same, and somebody without 
 |---|---|---|
 | The permission `leer` | Nothing | [«Sin acceso»](oiksys-shell-v1.md#sin-acceso) |
 | Any client for this person | Nothing | [Why, as in Citas](oiksys-work-v1.md#installed-applications) |
-| The account, not named | Nothing | That whoever administers has to say which one it is, and the way to the page of the key |
+| The account, not named | Nothing, and [`incomplete`](#seeing-step-1) with their clients | That whoever administers has to say which one it is, and the way to the page of the key |
 | The account, because it [ended](oiksys-way-out-v1.md#6-how-a-key-ends): a cut, a recovered phone, a restored copy | One row, «Vuelve a conectar con Plane» | The same as the one before |
 | The key | One row, «Conecta tu cuenta de Plane» | The way to the page of the key |
 | The key, because Plane no longer accepts it | One row, «Vuelve a conectar con Plane» | The same, and that it may have expired |
 | A client without a project | Nothing | How many of their clients have none, to everybody, and that whoever administers links them |
-| The person, in the project of Plane | No row of that client, and `incomplete` | «En Plane no estás en el proyecto de…». A project that does not exist gives the same: Plane answers 403 to both |
+| The person, in the project of Plane | No row of that client, and `incomplete` with it | «En Plane no estás en el proyecto de…». A project that does not exist gives the same: Plane answers 403 to both |
 | The person, in **every** project of Plane | One row, «Plane no te deja ver ninguno de tus proyectos» | Which clients, and that whoever administers Plane has to add them |
 | A client, for a project of Plane | Nothing | Nothing, to anybody, also with the permission for every client. A project of the company itself needs a client in the registry |
 | Tasks, with everything read | No rows | «No tienes tareas abiertas» |
@@ -115,10 +115,22 @@ If any of the three cannot be read: 503, and nothing is asked of Plane. *Proved:
 | It answers everything | The rows |
 | Nothing could be read | 503. Inicio says that the application could not be read, never that there is nothing |
 | Part could be read: a project failed, 429, the time or the forty requests ended | What was read, and **a row in «Hoy», «Faltan tareas: no se ha podido leer todo de Plane»**. The page says of which clients |
-| 401 or 403 to some projects | If the key still works, the person is not in them, and the answer is `incomplete`. Otherwise, there is no key |
+| 401 or 403 to some projects | If the key still works, the person is not in them, and the answer is `incomplete` with their clients. Otherwise, there is no key |
 | 403 to every project | **A row, never an empty list.** The way out checks a key once a minute at most, so a key that has just died also looks like this for up to a minute |
 
-**`"incomplete": true`** beside `items` says that the rows are good and that this person may have more open tasks. It comes when a project could not be read, with more than 200 tasks, with a key that was never put or no longer works, when Plane closes one of the projects or all of them, and when nobody has said which account is theirs. The row that says why stays. The last case has none, nor has one closed project among others, because the page of «Tareas» already says who can solve it. The flag is of the whole answer, so with one project closed every client of this person says that something may be missing. It does not come when the key only has to be renewed, nor to whoever has no clients. Without it, the answer is whole.
+**[`incomplete`](oiksys-work-v1.md#installed-applications)** says that the rows are good and that this person may have more open tasks. It is `true` only when asking again may bring them: a project could not be read. When it would bring the same, it is the
+list of the clients that it is about, so that only their pages say it:
+
+| When | `incomplete` | The row that says what to do |
+|---|---|---|
+| A project could not be read | `true` | «Faltan tareas» |
+| Plane closes one of the projects, or several | Their clients | None: this person cannot solve it, and the page «Tareas» says who can |
+| Plane closes all of them | All their clients | «Plane no te deja ver ninguno de tus proyectos» |
+| The key was never put, or no longer works | All their clients | «Conecta tu cuenta de Plane», «Vuelve a conectar con Plane» |
+| Nobody has said which account is theirs | All their clients | None: the page «Tareas» says who can |
+| There are more than 200 tasks | All their clients | The one that says how many there are |
+
+It does not come when the key only has to be renewed, nor to whoever has no clients. Without it, the answer is whole.
 
 `GET /api/tareas/v1/tarea?item=<project>.<task>` opens one. It reads it from Plane at that moment, never from memory, and it has to be of this person. Its page has the title, the client,
 the day, the state, the priority and «Abrir en Plane». Any other task is 404, also if it exists. Two weeks before the key is a year old, a row says that it has to be renewed.
@@ -128,16 +140,18 @@ large invented project, measured once: how long it takes, and whether 1,000 for 
 
 ### Finishing (step 2)
 
-`POST /api/tareas/v1/terminar`, `{"item", "revision"}`. After the three things above:
+`POST /api/tareas/v1/inicio`, `{"id", "revision", "done": true}`: [the address and the body of any application that lets a row be finished in Inicio](oiksys-work-v1.md#finishing-a-row-of-an-application), which also says what the page answers to each case.
+Each task of a client where this person has `terminar` carries `completion`, «Terminar» and «Terminada». The rows that are not a task never do. After the three things above:
 
 | Order | What it checks | Otherwise |
 |---|---|---|
 | 1 | Plane, now: the task is of this project, open, and has this account among its `assignees` | 404, or 409 `changed` if it is already finished |
 | 2 | Its `updated_at` is the `revision` that the person saw | 409 `changed`, with the row as it is now |
-| 3 | The project has **one** state in the group `completed` | 409 `state_unclear`: it is finished in Plane |
+| 3 | The project has **one** state in the group `completed` | 409 `only_inside`: it is finished in Plane |
 | 4 | The portal, last of all: `clientes` with `terminar` and `con=proyectos` has this project | 403 `forbidden`. The way out asks the same again |
 | 5 | Less than 5 seconds have passed. Then `PATCH {"state"}`, once, waiting 4 seconds | 503 `unavailable`: it was not sent |
-| 6 | It reads the task again, waiting 2 seconds: it is in that state | 502 `result_unknown` |
+| 6 | Plane has not refused it. With a 4xx nothing was saved | 403 `forbidden`, if Plane says that one; 503 `unavailable`, with any other |
+| 7 | Whatever else Plane has answered, or nothing, it reads the task again, waiting 2 seconds: it is in that state | 502 `result_unknown` |
 
 ### Handing over (step 3)
 

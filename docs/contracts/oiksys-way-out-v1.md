@@ -1,6 +1,6 @@
 # The way out of an application, and the keys it uses: `oiksys.way-out.v1`
 
-> **State: the first delivery is built and its code is not reviewed yet.** The contract was written on 28 December 2026, before the
+> **State: the first delivery is built and [reviewed](https://github.com/JorgeMP-3/oiksys/pull/144). The second is written here and not built yet.** The contract was written on 28 December 2026, before the
 > code, because it keeps the keys of people, and corrected that night after [its first review](https://github.com/JorgeMP-3/oiksys/pull/139#issuecomment-8160081056). Its first use is
 > [the tasks of Plane](oiksys-plane-tasks-v1.md). The code is in [`deploy/server/way-out`](../../deploy/server/way-out).
 
@@ -16,7 +16,7 @@ Handing the key to the application would be one program less, and was ruled out 
 - The key of a person is only used while that person is asking for something.
 - What a key may be used for, by whom and on which project, is decided outside the application that uses it.
 
-**It is built in three deliveries,** with the three steps of the tasks of Plane. Where nothing is said, it is of the first one.
+**It is built in three deliveries,** with the three steps of the tasks of Plane. Where nothing is said, it is of the first one. The second begins to send changes.
 
 In the tables, **how it is proved** says where: (T) a test of the repository with invented programs, `tests/way-out.test.mjs`, which calls
 the way out directly, without an application; (S) on an installed server, `deploy/server/test/applications.mjs`; (B) in a real browser; (P) with Plane 1.5.1 as published.
@@ -86,7 +86,9 @@ It has the private network of the application and one of its own with exit. The 
 | A pass with `canal` opens no key: no tool, personal key or agent goes out with the key of a person. Nor does the one of a guest | (T) each kind of `canal`, and a guest |
 | **It asks the portal whether this person may do this action on this project,** with the credential of the application: `personas/<person>`, for the team and the [generation](#6-how-a-key-ends), and `clientes` with the `accion` of the route, or of each field, and `con=proyectos`. The project of the address has to be in that answer | (T) a PATCH with only `leer`; `assignees` with only `terminar`; a GET of a project of another client, of no client and of an archived one, also with `"*"`. The five get 403, and the invented Plane receives nothing |
 | It asks once for each pass **and action** in a reading, so that a yes to `leer` does not serve for a route that asks for `terminar`, **and again before each change.** If the portal does not answer, no | (T) the permission is taken away between two requests of one pass: the change does not leave. At worst, somebody reads for 15 seconds what they could read just before |
-| **In the first delivery it sends no change,** whatever is declared or granted: a method other than GET is 403 `not_declared`. It is written in the program, and is not a setting | (T) each declared change, by somebody with the three permissions |
+| **Before the second delivery it sends no change,** whatever is declared or granted: a method other than GET is 403 `not_declared`. It is written in the program, and is not a setting | (T) in the first one, each declared change, by somebody with the three permissions |
+| *From the second:* **the question about a change is the last thing before it leaves,** after the wait for a place, one for each action of the fields of its body. Its yes is for that change alone: neither the next one nor a reading uses it | (T) the permission is taken away while sixteen others are outside: 403, and the outside receives nothing; a change with two fields and only one permission; a yes to `leer` of the same pass |
+| *From the second:* **a change that nobody waits for does not leave.** If the application has closed its request before the change goes out, it is not sent | (T) an application that gives up while sixteen others are outside |
 | It uses the key of the person of the pass, and there is no way to name another | (T) two people at once, a hundred times, with a program that says whose key came |
 
 It does not ask `comprobar`. With `"*"`, that one says yes to a project of nobody and to the one of an archived client, and `clientes` has neither.
@@ -97,7 +99,7 @@ It does not ask `comprobar`. With `"*"`, that one says yes to a project of nobod
 |---|---|
 | The container of the application still has no route to the outside, and has neither the folders nor the memory of the way out | (S) from inside it: Plane, a public address and the server itself do not answer, no name from outside is looked up, and `/keys` does not exist. The same after Docker and the server restart |
 | The way out does not pass packets between its two networks (`net.ipv4.ip_forward=0`; Docker leaves it at 1), and listens only on the private one | (S) a container with root, in the network of the application and with the way out as its router: nothing it sends leaves the server |
-| Only a declared method, route and field. A route with `%`, `//`, `.` or `..` is refused. The body of a change is a JSON object of 16 KiB at most, with one declared field at least | (T) every other method on each route, one field more, and paths that try to leave |
+| Only a declared method, route and field. A route with `%`, `//`, `.` or `..` is refused. The body of a change is a JSON object of 16 KiB at most, with one declared field at least: `{}` asks for no permission, so it is 403 `not_declared`. What goes out is written again from what was checked, never the text that arrived | (T) every other method on each route, one field more, `{}`, a list, a field twice, and paths that try to leave. The outside receives nothing |
 | It does not follow redirects, checks the certificate, and goes to no other address | (T) a program that redirects to another one that writes down what it gets; a certificate of another name, one that has expired and one that nobody signed: the key does not arrive |
 | 10 seconds and 4 MiB for each answer, counted once decompressed | (T) an answer that is small until it is opened |
 | 256 MiB of memory for its container, as an application, and 16 requests outside at a time for everybody. The next ones wait, within their 10 seconds | (S) forty answers of 4 MiB asked at once: it does not fall |
