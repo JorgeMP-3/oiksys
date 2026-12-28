@@ -647,6 +647,7 @@ test("the addresses of the key: who may use each one, and what is written down o
   for (const body of ["", "[]", "7", "{", "x".repeat(5000)]) assert.ok([413, 422].includes((await world.me(olga, { method: "PUT", body })).status));
 
   const page = await world.ask("/tareas/_key/");
+  assert.match(page.text, /<meta name="referrer" content="same-origin">/, "without it the outside program refuses the sign-in of whoever comes from here with Safari");
   assert.ok(page.status === 200 && page.text.includes('data-ok-current="plane-tasks"') && !page.text.includes("{{"));
   assert.match(page.headers.get("content-security-policy"), /frame-ancestors 'none'/);
   for (const file of ["page.js", "page.css", "es.mjs"]) assert.equal((await world.ask("/tareas/_key/" + file)).status, 200);

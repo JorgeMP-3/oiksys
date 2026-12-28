@@ -157,7 +157,8 @@ because a company can have only one administrator, and it is recorded.
 Then the person, on their phone, opens the page of the key, `/<path>/_key/`:
 
 1. It says which account they are there. While nobody has said it, it says that whoever administers has to, and **shows no field**.
-2. «Abrir Plane» leads to `clave.crear`, where they make a key, with the sentences of `clave.pasos`, and copy it.
+2. «Abrir Plane» leads to `clave.crear`, where they make a key, with the sentences of `clave.pasos`, and copy it. It opens in a new tab, so that this page waits for them.
+   The page has `<meta name="referrer" content="same-origin">`: Safari hands the policy of a page to the tab that it opens, and with the `no-referrer` of the portal the form of the outside program goes with `Origin: null`. Plane 1.5.1 refuses that sign-in. *Seen in WebKit on 28 December, whatever `rel` the link has; Chromium does not do it.* The outside program still learns nothing of where they come from.
 3. They come back, paste it and press «Conectar». The field empties with any answer. The page keeps nothing in the browser, and no other page can put it inside itself.
 
 **The application does not serve that page nor see its requests.** Three rules make it so:
