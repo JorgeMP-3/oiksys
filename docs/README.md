@@ -15,5 +15,6 @@
 | Why try the kit in the portal, what it costs and what to use if it falls short | [Comparison of interface foundations](interface-foundation.md) |
 | Which screens and actions the interface study proposes | [Interface proposal](interface-plan.md) |
 | Which check protects each operation of the portal, and which test proves it | [Capability authorization](capability-authorization.md) |
+| Where a person keeps access after a client is taken away, and in what order to close it | [Access removal](access-removal.md), a study before step 1 |
 
 Each piece keeps its own guide: [the connector](../mcp/README.md), [the kit](../devkit/README.md), [the example tool](../example/README.md) and [the example company](../deploy/example/README.md).
