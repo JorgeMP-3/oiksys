@@ -1,0 +1,108 @@
+/* Only what this sample adds to the look of the portal (tokens.css, frame.css and work.css, served as they are). */
+.ads-page { --ads-got: var(--ok-accent); --ads-due: var(--ok-fg-3); min-height: 100dvh; }
+[data-ok-mode="dark"] .ads-page { --ads-got: #14a5ae; }
+.ok-work .ads-page [hidden] { display: none; }
+.ads-word { font-weight: 750; letter-spacing: -0.02em; line-height: 1.1; }
+.ads-crown-end { display: flex; align-items: center; gap: 0.25rem; }
+.ads-tag { padding: 0.1875rem 0.5rem; border: 1px solid var(--ok-line-strong); border-radius: var(--ok-r-pill); color: var(--ok-fg-2); font-size: var(--ok-t-caption); line-height: 1.2; }
+.ok-work .ads-crown-end .ok-btn.is-icon { width: 2.75rem; min-height: 2.75rem; padding: 0; border-color: transparent; background: none; color: var(--ok-fg); }
+
+.ads-top { display: grid; gap: 1rem; padding: 0.25rem var(--ok-gutter) 1rem; }
+.ads-top h2 { font: 700 1.625rem / 1.15 var(--ok-font); letter-spacing: -0.022em; text-wrap: balance; }
+.ads-top [role="status"] p { margin-top: 0.25rem; color: var(--ok-fg-2); font-size: 1rem; }
+
+.ads-target { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.375rem 0.75rem; padding: 0.75rem; background: var(--ok-surface-2); }
+.ads-target-name { font-size: var(--ok-t-body); font-weight: 600; line-height: 1.25; text-wrap: balance; }
+.ads-target > :is(input, p) { grid-column: 1 / -1; }
+.ads-target > p { color: var(--ok-fg-2); font-size: var(--ok-t-small); line-height: 1.4; }
+.ads-target.is-short { padding: 0.5rem 0.5rem 0.5rem 0.75rem; }
+.ads-stepper { display: flex; align-items: center; }
+.ok-work .ads-stepper .ads-step { width: 2.75rem; min-height: 2.75rem; padding: 0; border: 1px solid var(--ok-line); background: var(--ok-surface); color: var(--ok-fg); font-size: 1.25rem; font-weight: 500; touch-action: manipulation; }
+.ads-price { min-width: 3.75rem; text-align: center; font-size: 1.25rem; font-weight: 700; letter-spacing: -0.01em; }
+.ads-target input { appearance: none; width: 100%; height: 2.75rem; margin: 0; background: none; cursor: pointer; touch-action: pan-y; }
+.ads-target input::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--ads-got) var(--at), var(--ok-line) var(--at)); }
+.ads-target input::-webkit-slider-thumb { appearance: none; width: 1.75rem; height: 1.75rem; margin-top: calc(2px - 0.875rem); border: 2px solid var(--ok-surface-2); border-radius: 50%; background: var(--ads-got); }
+.ads-target input::-moz-range-track { height: 4px; background: var(--ok-line); } .ads-target input::-moz-range-progress { height: 4px; background: var(--ads-got); }
+.ads-target input::-moz-range-thumb { width: 1.5rem; height: 1.5rem; border: 2px solid var(--ok-surface-2); border-radius: 50%; background: var(--ads-got); }
+
+.ok-page [data-group="look"] { --ads-state: var(--ok-bad); --ads-state-soft: var(--ok-bad-soft); }
+.ok-page [data-group="watch"] { --ads-state: var(--ok-warn); --ads-state-soft: var(--ok-warn-soft); }
+.ok-page [data-group="unknown"] { --ads-state: var(--ok-fg-2); --ads-state-soft: var(--ok-surface-2); }
+.ok-page [data-group="good"] { --ads-state: var(--ok-good); --ads-state-soft: var(--ok-good-soft); }
+.ok-work .ads-page .ok-group { font-size: var(--ok-t-body); }
+.ok-list-area .ads-row { align-items: start; min-height: 0; padding-block: 0.875rem; }
+.ads-row .ok-row-source { color: var(--ads-state); padding-top: 0.0625rem; }
+.ok-list-area .ads-row .ok-row-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.1875rem; padding: 0; }
+.ok-list-area .ads-row .ok-row-main b { font-size: 1rem; font-weight: 600; }
+.ads-why { color: var(--ok-fg-2); font-size: 0.9375rem; line-height: 1.35; text-wrap: pretty; }
+.ads-where { color: var(--ok-fg-3); font-size: var(--ok-t-small); }
+.ads-foot { display: grid; gap: 0.375rem; padding: 1.25rem var(--ok-gutter); color: var(--ok-fg-3); font-size: var(--ok-t-small); }
+
+.ads-spark { display: block; margin-top: 0.125rem; }
+.ads-page :is(.ads-got, .ads-due) { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.ads-page .ads-got { stroke: var(--ads-got); }
+.ads-page .ads-due { stroke: var(--ads-due); stroke-width: 1.5; stroke-dasharray: 6 4; }
+.ads-spark .ads-due { stroke-dasharray: 3 3; }
+.ads-gap { fill: var(--ok-bad); opacity: 0.13; }
+.ads-base { stroke: var(--ok-line-strong); stroke-width: 1; opacity: 0.6; }
+.ads-grid { stroke: var(--ok-line); stroke-width: 1; }
+.ads-hair { stroke: var(--ok-line-strong); stroke-width: 1; }
+.ads-dot { fill: var(--ads-got); stroke: var(--ok-surface); stroke-width: 2; }
+.ads-dot.is-due { fill: var(--ads-due); }
+.ads-unread { fill: var(--ok-line); opacity: 0.55; }
+.ads-tick { fill: var(--ok-fg-3); font: 400 0.75rem var(--ok-font); font-variant-numeric: tabular-nums; }
+.ads-end { fill: var(--ok-fg); font: 700 0.875rem var(--ok-font); } .ads-end.is-due { fill: var(--ok-fg-3); font-weight: 500; }
+
+.ok-page > .ok-stage .ok-panel { gap: 1rem; outline: none; }
+.ads-say { display: grid; justify-items: start; gap: 0.5rem; }
+.ok-work .ads-say .ok-panel-title { font-size: 1.5rem; }
+.ads-verdict { display: flex; align-items: center; gap: 0.4375rem; padding: 0.375rem 0.625rem; background: var(--ads-state-soft); color: var(--ads-state); font-weight: 650; }
+.ads-reason { font-size: 1.0625rem; line-height: 1.4; text-wrap: pretty; }
+.ads-missing { color: var(--ok-fg-2); font-size: var(--ok-t-small); }
+.ads-body { display: grid; gap: 1.5rem; }
+.ads-chart { display: grid; gap: 0.5rem; margin-top: 0.25rem; }
+.ads-body :is(figcaption, caption, h3) { padding: 0; color: var(--ok-fg); font: 650 1rem / 1.3 var(--ok-font); text-align: left; text-wrap: balance; }
+.ads-legend { display: flex; flex-wrap: wrap; gap: 0.125rem 1rem; color: var(--ok-fg-2); font-size: var(--ok-t-small); }
+.ads-legend b { color: var(--ok-fg); font-size: 1rem; font-variant-numeric: tabular-nums; }
+.ads-key { display: flex; align-items: center; gap: 0.3125rem; }
+.ads-key::before { content: ""; width: 1rem; border-top: 2px solid var(--ads-got); } .ads-key.is-due::before { border-top: 2px dashed var(--ads-due); }
+.ads-when { flex-basis: 100%; color: var(--ok-fg-3); }
+.ads-plot { display: block; width: 100%; touch-action: pan-y; cursor: crosshair; }
+.ads-happened { margin-top: -0.75rem; font-size: 0.9375rem; }
+.ads-rule { margin-top: -1.125rem; color: var(--ok-fg-3); font-size: var(--ok-t-small); line-height: 1.4; }
+
+.ads-weeks { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.ads-weeks caption { margin-bottom: 0.25rem; }
+.ads-weeks :is(th, td) { padding: 0.5625rem 0 0.5625rem 0.5rem; border-bottom: 1px solid var(--ok-line); text-align: right; font-weight: 400; }
+.ads-weeks :is(th, td):first-child { padding-left: 0; text-align: left; }
+.ads-weeks thead th { color: var(--ok-fg-3); font-size: var(--ok-t-small); }
+.ads-weeks small { color: var(--ok-fg-3); font-size: var(--ok-t-caption); }
+.ads-weeks [data-over] { color: var(--ok-bad); font-weight: 600; }
+
+.ads-adverts > p { margin-top: 0.125rem; color: var(--ok-fg-3); font-size: var(--ok-t-small); }
+.ads-adverts li { display: grid; grid-template-columns: 3.5rem minmax(0, 1fr); gap: 0.75rem; align-items: center; padding: 0.75rem 0; border-bottom: 1px solid var(--ok-line); }
+.ads-adverts li > div { display: grid; gap: 0.1875rem; }
+.ads-adverts b { font-weight: 600; line-height: 1.3; } .ads-adverts span { color: var(--ok-fg-2); font-size: var(--ok-t-small); }
+.ads-picture { display: block; width: 3.5rem; height: 3.5rem; } [data-ok-mode="dark"] .ads-picture { filter: brightness(0.88); }
+.ads-share { display: block; height: 4px; margin-top: 0.1875rem; border-radius: 2px; background: linear-gradient(to right, var(--ok-fg-3) var(--part), var(--ok-line) var(--part)); }
+
+/* What an AI would add does not look like the verdict: no colour of state, a broken line around, and it says what it is. */
+.ads-ideas { display: grid; gap: 0.375rem; padding: 0.875rem; border: 1px dashed var(--ok-line-strong); }
+.ads-ideas-note { color: var(--ok-fg-3); font-size: var(--ok-t-small); }
+.ads-ideas dl { display: grid; gap: 0.125rem; margin-top: 0.25rem; }
+.ads-ideas dt { color: var(--ok-fg-2); font-size: var(--ok-t-small); font-weight: 600; } .ads-ideas dt:not(:first-child) { margin-top: 0.5rem; }
+.ads-ideas dd { font-size: 0.9375rem; line-height: 1.45; }
+
+@media (min-width: 45rem) {
+  .ads-page .ok-band-back { display: none; }
+  .ok-split[data-side] > .ok-list-area .ads-target { background: var(--ok-surface-2); }
+  .ok-panel .ads-target.is-short { display: none; }
+  .ok-panel > * { max-width: 42rem; }
+  .ok-panel .ads-dot { stroke: var(--ok-surface-2); }
+  .ok-panel .ads-verdict[data-group="unknown"] { background: var(--ok-surface); }
+}
+@media (min-width: 60rem) {
+  .ok-work .ads-page { height: 100dvh; }
+  .ok-work .ads-page .ok-crown { display: flex; }
+  .ads-page .ok-stage { overflow: hidden; }
+}
