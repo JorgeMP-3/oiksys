@@ -37,7 +37,7 @@ export function mountAgents({ host, session, askAdministrators }) {
   // `asked`: the person wants to know whether the one they are connecting is already there.
   async function load({ quiet = false, asked = false } = {}) {
     const mine = ++run;
-    if (!quiet) { list.setAttribute("aria-busy", "true"); body.replaceChildren(loadingRows(t.loading)); }
+    if (!quiet) { shown = ""; list.setAttribute("aria-busy", "true"); body.replaceChildren(loadingRows(t.loading)); }
     const view = agentsView(await send(AGENTS));
     // A read that nobody asked for draws nothing over a question that was opened meanwhile.
     if (mine !== run || (quiet && !asked && question)) return;
