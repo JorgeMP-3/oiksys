@@ -285,6 +285,9 @@ test("a way out: a draft never gets stuck, and whoever asked knows whether someb
   await f.ask(ASKER, other, f.bakery); await f.db.run("UPDATE oiksys_requests SET area='nobody' WHERE id=$1", [other]);
   const lost = (await f.see(ASKER, other)).body.request;
   assert.deepEqual([lost.area, lost.can_be_answered, told(await f.see(CONFIRMER, other))], [{ id: "nobody", name: "" }, false, NOBODY]);
+  // Also while somebody still has that role written down.
+  await f.db.run("UPDATE role_assignments SET role='nobody' WHERE user_id = ANY($1)", [[WRITER, CONFIRMER]]);
+  assert.deepEqual([(await f.see(ASKER, other)).body.request.can_be_answered, told(await f.see(CONFIRMER, other))], [false, NOBODY]);
 });
 
 test("the three ways to approve: what each one keeps, with its author and who confirmed it", async t => {
