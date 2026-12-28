@@ -28,13 +28,13 @@ export default {
   // The list «Clientes» as the limit. `label` is the name of that row, and `names` the clients that it does not have.
   limit: {
     later: clientText(agree("Los clientes que se creen después no entran solos: hay que marcarlos.", "Los clientes que se creen después no entran solas: hay que marcarlas.")),
-    empty: label => phrase`No da ningún cliente: en «${label}» no hay ninguno.`,
+    empty: label => phrase`No da ningún cliente: la lista «${label}» está vacía.`,
     all: (label, count) => count === 1 ? phrase`Solo el cliente de «${label}».` : phrase`Solo los ${count} clientes de «${label}».`,
     outside: (label, names) => {
       const shown = names.slice(0, 3).join(", ") + (names.length > 3 ? ` y ${names.length - 3} más` : "");
       return names.length === 1 ? `Aquí no vale para ${shown}: no está en «${label}».` : `Aquí no vale para ${shown}: no están en «${label}».`;
     },
-    tooMany: max => phrase`No se ha guardado: en una lista caben hasta ${max} clientes. Elige «Todos los clientes» o quita algunos.`,
+    tooMany: (max, all) => phrase`No se ha guardado: en una lista caben hasta ${max} clientes. Elige «${all}» o acorta la lista.`,
     tooBig: "No se ha guardado: son demasiados cambios de una vez. Hazlos por partes.",
   },
   connectorPermission: "Lo que puede hacer el agente de cada persona, además de lo que dé cada aplicación. Sin esto, su agente no hace nada.",

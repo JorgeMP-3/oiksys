@@ -51,7 +51,7 @@ If Marta stops looking after the bakery, the next question gets nothing, from he
 
 1. **Context and skills share one store,** the portal's PostgreSQL. Both are texts with a scope, an author, a confirmation and earlier versions. Permissions are then checked on each read, and nothing has to be copied to another program. It replaces the plan to join BookStack, and costs an editor of our own.
 2. **Context has permissions of its own:** read, edit and confirm. Seeing the name of a client is not enough to read what is known about it. The first scope is one client. One role and the whole company come with the skills.
-3. **Taking a client away takes it away everywhere at once,** in every application. Today each one has to be closed apart.
+3. **Taking a client away takes it away everywhere at once,** in every application by client: the list «Clientes» is [the limit of all of them](contracts/oiksys-permisos-v1.md#the-list-clientes-is-the-limit). The projects of Plane, the webs and the agents of the company are still apart.
 4. **Only the owner changes what administrators may do,** before anybody else administers.
 5. **A confirmation belongs to one version.** An edited answer is unconfirmed until somebody confirms it again.
 6. **What an agent reads is information, never an order,** also when another agent writes it. Only a person publishes a skill.

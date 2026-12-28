@@ -38,7 +38,7 @@ All persistent state lives under `/var/lib/oiksys`, accessible only to root. Kee
 
 - Open the invitation in a private browser window. Press **Continuar**, choose a password of at least 12 characters, scan the QR code with the TOTP app and enter a code. Sign in with the invited address, password and a fresh code. The owner administers the portal. The Authentik console is private.
 - Invitations expire in 24 hours. Unopened invitation and recovery links survive a restart of the delivery service. **Continuar** consumes the link. If you close the window before finishing, request a replacement. Before the owner's first sign-in, `sudo deploy/server/oiksys resend` sends a new link and invalidates the old one.
-- Nobody sees a client until somebody gives that permission, not even the owner who registered it. Inicio starts with **Añade tu primer cliente**. Then open **Administración → Permisos** and choose **Clientes → Leer**, by role or by person, for all the clients or some of them.
+- Nobody sees a client until somebody gives that permission, not even the owner who registered it. Inicio starts with **Añade tu primer cliente**. Then open **Administración → Permisos** and choose **Clientes → Leer**, by role or by person, for all the clients or some of them. **This list is the limit of every application by client:** nobody has in one a client that is not here, so taking it from here takes it from all of them at once. To take one from somebody who has all, choose **Algunos clientes** and untick it. From then on, a client that is registered later has to be ticked for them.
 - Open **Administración → Altas y bajas** at `/equipo/#altas`. Enter a name, address and the least privileged role needed. Press **Invitar**. The person receives their own single-use invitation. The same second factor is required for every role. Confirm delivery in the invitation list. You can resend or cancel an unfinished invitation.
 - Choose **Invitado** directly for a guest. **Clasificación de personas** changes an existing account between **Equipo** and **Invitada** on its next request.
 - Use **Dar de baja** and confirm. The portal closes the person's sessions and asks Authentik to sign them out and invalidate any unfinished enrolment. If Authentik is unavailable, the portal keeps the person disabled and retries. Reactivation waits for confirmation. It requires a fresh sign-in or, for an unfinished enrolment, a new invitation link. The account and audit history remain.
@@ -71,12 +71,6 @@ sudo docker exec oiksys-portal-1 node src/auth-oidc/emergency.mjs <administrator
 Replace the placeholder with the administrator's ID. Keep the link private. The reference lets the operator revoke the link or close its session. The proxy accepts the emergency exchange at `POST /auth/callback` and keeps Plane login and its browser callback closed.
 
 ## Install a reviewed application
-
-**Wait before you do this in a company in use.** [Rule 3 of the Core](core.md#proposed-rules) has to be built before the
-first application, or the first real client, enters one: taking a client away from a person takes it away everywhere at once.
-Today each application keeps its own permission. Taking `Clientes → Leer` away closes
-[what is known of that client](contracts/oiksys-context-v1.md), and leaves it open in every application that was given it.
-Until then, add applications only where the clients are invented.
 
 Use only a [reviewed package](contracts/oiksys-modulo-v1.md#package-for-the-standalone-server) trusted as much as the
 portal. **Its page runs on the portal's origin and can act with the visitor's session.** Review the whole package,
@@ -149,8 +143,9 @@ sudo deploy/server/oiksys status
 
 `--roles` says which roles may be given a permission in it. **At this point nobody can open it**, the owner included.
 Register at least one client, open **Administración → Permisos** and give, to a role or to a person, for all the clients or
-some of them, what each one needs. While the company has no client, whoever has the permission opens Citas and reads that
-one is missing, and who can register it.
+some of them, what each one needs. **«Clientes → Leer» goes in every row:** without it they cannot open Citas, and the page of
+permissions says so. While the company has no client, whoever has both opens Citas and reads that one is missing, and who can
+register it.
 
 | What they do | What to give |
 |---|---|
@@ -158,8 +153,8 @@ one is missing, and who can register it.
 | Note them, move them to another day or time and cancel them | Also **Citas → Apuntar y anular citas** |
 | Say that somebody has arrived, on the day of the appointment | Also **Citas → Decir que ha llegado** |
 
-Give the same clients in every row. Citas keeps the identifier of a client and never its name, which the portal adds for
-whoever may read it. **Without «Clientes → Leer», an appointment says «Sin nombre».**
+Citas keeps the identifier of a client and never its name, which the portal adds. Taking a client out of «Clientes → Leer» takes
+its appointments away too, whatever Citas still says.
 
 Reload the page as one of them. **Citas** is in the menu. Note an appointment for today with **Nueva cita** and check whose it is
 there and in Inicio. Then sign in as somebody without the permission. Citas is not in their menu, Inicio says nothing of it and
@@ -350,6 +345,8 @@ sudo deploy/server/oiksys update
 The image builds before the outage. A startup failure after the switch triggers a return to the previous release. Check sign-in, the revision in the source link and the account list. To return manually, run `sudo deploy/server/oiksys rollback`. It swaps the two releases. **Running rollback twice puts the newer version back.** Updates keep the current and previous portal image tags. Docker's shared build cache is left alone.
 
 Rollback retains data and additive database migrations. Changes to pinned infrastructure images need a separate migration plan. For an incompatible data change, restore the pre-update archive on an empty server and account for work since the backup.
+
+**The list «Clientes» is the limit of every application** from the release that brings database migration 40. The first start writes in each list the clients that each role and person already reached, so nobody loses or gains one in an application. The log of **Administración** shows those changes as «La actualización de OikSys». **A rollback to a release before it gives back what was only taken from the list,** because that release does not look at it. Before you roll back, take those clients from each application too. What is given in an application during a rollback needs its client in the list when you come back.
 
 **The door for agents** stays as it was, and an update disconnects nobody. The images of the connector are kept like those of the portal. An update does not open the door, and a company installed before it existed goes on with it closed until you run [`open-agents`](#the-door-for-agents). A rollback to a release without the door closes it and says so. When you return to one that has it, the door opens again at its name and everybody connects their agents again.
 

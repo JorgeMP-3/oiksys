@@ -25,6 +25,11 @@ Before activation, an operator who neither wrote nor reviewed these changes must
 
 The [permissions contract](contracts/oiksys-permisos-v1.md) lets the `admin` role edit its own template. An administrator can therefore grant themselves every client. Owner-only changes would require updating the contract, the portal and the checks for direct and role-based grants together.
 
+What is [known of a client](contracts/oiksys-context-v1.md) leaves two small points from its [review](https://github.com/JorgeMP-3/oiksys/pull/138#issuecomment-8160011064):
+
+- **The time of a 404** tells a client that is hidden from one that is archived or does not exist, by a few milliseconds. Whoever once had the client could learn that it is still active.
+- **An old permission of an installed application called `context`** would open the texts. The release before admits that name and keeps the permissions of applications that are gone. None is known.
+
 A [full application's page](one-file-per-module.md) runs on the portal's origin and can act with the visitor's session. Manifest permissions limit its server. Until separate origins are available, restrict installation to code trusted as much as the portal. Review each release and verify that the proxy strips cookies and authorisation headers before forwarding requests to modules.
 
 ### During a trial

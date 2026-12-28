@@ -72,7 +72,7 @@ async function page(browser, { width = 1280, theme = "light", admin = true, addi
       return route.fulfill({ json: { schema_version: "oiksys-team.baja.v1", baja: row } });
     }
     if (url.pathname === "/api/admin/client-registry") return route.fulfill({ status: registryStatus, json: registryStatus === 200
-      ? { schema_version: "oiksys.client-registry.v1", clients: [
+      ? { schema_version: "oiksys.client-registry.v1", clients: state.registry ?? [
           { id: CL_NORTH, name: "Óptica Nortelia", state: "active" },
           { id: CL_SOUTH, name: "Hotel del Sur", state: "active" },
           { id: CL_ARCHIVED, name: "Archived client", state: "archived" }] }
@@ -99,9 +99,10 @@ async function page(browser, { width = 1280, theme = "light", admin = true, addi
     }
     if (url.pathname === "/api/admin/permisos") return route.fulfill({ json: { schema_version: "oiksys.permisos.v1", version: 4,
       apps: [{ id: "plane", label: "Plane", por_cliente: true }, { id: "anuncios", label: "Anuncios", por_cliente: true }, { id: "crm", label: "CRM", por_cliente: true },
-        { id: "tableros", label: "Tableros", por_cliente: true }, { id: "mcp", label: "Agentes", por_cliente: false }],
+        { id: "tableros", label: "Tableros", por_cliente: true }, { id: "mcp", label: "Agentes", por_cliente: false },
+        ...(state.registry ? [{ id: "clientes", label: "Clientes", por_cliente: true }] : [])], app_actions: { clientes: ["leer"] },
       actions: ["leer", "editar", "borrar"], roles: [{ id: "admin", label: "Administrador" }, { id: "paid", label: "Paid" }],
-      templates: { paid: { plane: { leer: "*" }, anuncios: { leer: "*", editar: [NORTH, CL_NORTH] }, mcp: { leer: "*" } } },
+      templates: state.registry ? { paid: { clientes: { leer: "*" }, anuncios: { leer: "*" } } } : { paid: { plane: { leer: "*" }, anuncios: { leer: "*", editar: [NORTH, CL_NORTH] }, mcp: { leer: "*" } } },
       exceptions: { [BEA]: { anuncios: { leer: [], borrar: [] } } }, invalid: [{ user_id: BEA, app: "anuncios", action: "borrar" }],
       ...(state.herramientas ? { herramientas: [{ id: "11111111-1111-4111-8111-111111111111", nombre: "resumen-clientes", titulo: "Resumen de clientes", state: "published" }],
         herramientas_roles: { paid: { "11111111-1111-4111-8111-111111111111": true } }, herramientas_personas: {} } : {}) } });
@@ -622,6 +623,36 @@ test("«Lectura de Jev»: notices, switches, spending and limits; with no recent
   await visitor.p.close();
 });
 
+
+test("permissions: one client of forty is taken away with one tick, and each application says what the list does not let through", { skip: !browserModule }, async t => {
+  const { chromium } = await import(browserModule), browser = await chromium.launch({ headless: true });
+  t.after(() => browser.close());
+  const { p, state, errors } = await page(browser);
+  state.registry = Array.from({ length: 40 }, (_, n) => ({ id: "cl_" + String(n + 10).padStart(26, "0"), name: "Tienda " + (n + 10), state: "active", plane_history: [] }));
+  const all = state.registry.map(client => client.id), [bakery] = all;
+  await p.goto(ORIGIN + "/equipo/#permisos");
+  const perm = p.locator("[data-permisos]");
+  await perm.locator(".adm-perm-app").first().waitFor();
+  assert.equal(await perm.locator(".adm-perm-app").first().getAttribute("data-app"), "clientes", "the limit goes before what it limits");
+  await perm.getByRole("button", { name: "Por persona" }).click();
+  await perm.getByLabel("Persona").selectOption(BEA);
+  await perm.locator("#perm-persona-clientes-leer").selectOption("some");
+  assert.equal(await perm.locator("[data-app=clientes] input:checked").count(), 40, "it starts with what the person has now");
+  await perm.getByText(/no entran solos/).waitFor();
+  await perm.locator("#perm-persona-clientes-leer-" + bakery).uncheck();
+  await perm.locator("[data-app=anuncios]").getByText("Solo los 39 clientes de «Clientes».").waitFor();
+  // An application given for the client that is not in the list: said there, and at that moment.
+  await perm.locator("#perm-persona-crm-leer").selectOption("some");
+  await perm.locator("#perm-persona-crm-leer-" + bakery).check();
+  await perm.locator("[data-app=crm]").getByText("Aquí no vale para Tienda 10: no está en «Clientes».").waitFor();
+  if (captures) await p.screenshot({ path: join(captures, "permisos-limite-1280-claro.png"), fullPage: true });
+  await perm.locator("#perm-persona-crm-leer-" + bakery).uncheck();
+  await perm.locator("#perm-persona-crm-leer").selectOption("inherit");
+  await perm.getByRole("button", { name: "Guardar 1 cambio" }).click();
+  await perm.getByText(/Guardado y registrado/).waitFor();
+  assert.deepEqual(state.permisos, { version: 4, changes: [{ kind: "persona", user_id: BEA, app: "clientes", action: "leer", clients: all.slice(1) }] });
+  assert.deepEqual(errors, []);
+});
 
 test("permissions: gives and revokes the use of a tool in the current screen", { skip: !browserModule }, async t => {
   const { chromium } = await import(browserModule), browser = await chromium.launch({ headless: true });

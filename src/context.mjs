@@ -22,11 +22,12 @@ const exactly = (body, keys) => {
   if (!body || typeof body !== "object" || Array.isArray(body) || Object.keys(body).sort().join() !== [...keys].sort().join()) invalid();
 };
 const seen = value => Number.isInteger(value) && value >= 0 && value < 2 ** 31 ? value : invalid();
-// Without control characters: a text keeps its lines and its tabs, a title has neither.
+// With something that can be seen, and without control characters: a text keeps its lines and its tabs, a title has neither.
+const SEEN = /[^\p{Cc}\p{Cf}\p{Z}\p{Default_Ignorable_Code_Point}\u2800]/u;
 function plain(value, max, allowed) {
   if (typeof value !== "string") invalid();
   const text = value.replaceAll("\r\n", "\n").trim();
-  if (!text || text.length > max || !text.isWellFormed() || /[\p{Cc}\p{Zl}\p{Zp}]/u.test(text.replace(allowed, ""))) invalid();
+  if (!SEEN.test(text) || text.length > max || !text.isWellFormed() || /[\p{Cc}\p{Zl}\p{Zp}]/u.test(text.replace(allowed, ""))) invalid();
   return text;
 }
 const iso = at => new Date(Number(at)).toISOString();

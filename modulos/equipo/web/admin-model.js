@@ -526,7 +526,7 @@ export function parseRegistryClients(body) {
 export function permissionsOutcome(status, body) {
   if (status === 403 && body?.error === "own_permissions")
     return { message: "No se ha guardado: tus propios permisos (y los de tu rol, si no es admin) solo los cambia un propietario.", settled: true };
-  if (status === 400 && body?.error === "too_many_clients" && Number.isInteger(body.max)) return { message: ES.limit.tooMany(body.max), settled: true };
+  if (status === 400 && body?.error === "too_many_clients" && Number.isInteger(body.max)) return { message: ES.limit.tooMany(body.max, clientText("Todos los clientes")), settled: true };
   if (status === 413) return { message: ES.limit.tooBig, settled: true };
   const outcome = configOutcome(status, body);
   if (status === 200) return { ...outcome, message: "Guardado y registrado. Vale en la siguiente consulta de cada aplicación." };

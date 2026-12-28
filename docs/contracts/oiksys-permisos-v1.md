@@ -14,7 +14,7 @@ A permission is **an application and an action, with a scope of clients**.
 
 | Application | What it governs | By client |
 |---|---|---|
-| `clientes` | Seeing the name and the identifier of a client, and nothing else of it | yes |
+| `clientes` | Seeing the name and the identifier of a client. It is also [the limit](#the-list-clientes-is-the-limit) of the others that are by client | yes |
 | `plane` | The work in Plane: projects, orders and files | yes |
 | `context` | [What the company knows of a client](oiksys-context-v1.md) | yes |
 | `anuncios`, `crm`, `tableros` | Each of those modules | yes |
@@ -26,8 +26,8 @@ A permission is **an application and an action, with a scope of clients**.
 - **The actions** are `leer`, `editar` and `borrar`. `clientes` only has `leer`; `context` has `leer`, `editar` and
   `confirmar`; `agente` has `usar`, `contexto`, `crear` and `administrar`; an application of the installation has its own.
   **None implies another.** The texts of `context` take the last two only together with `leer`, and `clientes · leer`.
-- **The scope** is `"*"`, every client, today's and tomorrow's; or a list of up to 500 clients, without repeats. An empty
-  list is «nothing». An application that is not by client only takes `"*"`, yes, or `[]`, no.
+- **The scope** is `"*"`, every client, today's and tomorrow's; or a list of clients, without repeats: up to 1,000 in
+  `clientes` and up to 500 in the others. An empty list is «nothing». An application that is not by client only takes `"*"`, yes, or `[]`, no.
 - **An agent never has more than its person.** What it may do in an application is what the person may do there **and** in
   `mcp`. Taking `mcp · editar` away leaves the agent only reading, and changes nothing for the person on the web.
 
@@ -45,6 +45,34 @@ A permission is **an application and an action, with a scope of clients**.
 A question about a client is a yes with `"*"` or with that client in the list. A question without a client is a yes only
 with `"*"`.
 
+### The list «Clientes» is the limit
+
+The four rules above say what a person has in an application. **In every application by client, that is then cut to their
+`clientes · leer`,** with its exception and its template like any other. An application may give less than the list, never
+more. So one change, in the list, takes a client away from a person in all of them, and in any that they are given later.
+It counts from the next question, with the 15 seconds that a service may keep an answer.
+
+| In the application | In the list | What they have |
+|---|---|---|
+| `"*"` | `"*"` | `"*"` |
+| `"*"` | Some clients | Those clients, as a list. One that is created later is not among them |
+| Some clients | `"*"` | Those clients |
+| Some clients | Some clients | The ones that are in both |
+| Anything | Nothing | Nothing |
+
+- The project of Plane of a client counts as that client. One that belongs to nobody cannot be in the list: it is left where
+  it was given by itself, and it does not come with `"*"` unless the list is `"*"` too.
+- `fuente` goes on saying who decided in that application: `persona`, or `rol`.
+- **It does not reach** the projects that a person has in Plane, which Plane decides, nor the webs, nor
+  [the company's agents](#agents-with-permissions-of-their-own), which have only what is given to them.
+
+**A company that was in use before this rule** loses nothing with the update. The first time that the portal starts with it,
+before it answers anybody, it writes in each list the clients that the role, or the person with something of their own,
+already reached in some application. It does it once, all or nothing, and the log says it was `bff:clients-list`. A list
+written there may have more than 1,000 clients: it counts, and nobody can save another until it is shorter. The names of the
+clients that somebody only reached in an application appear from then on in their list. If the portal cannot do it, it
+answers 503 `membership_unavailable` to everything until it can.
+
 ### A client has two identifiers
 
 A list, and a question, may name a client by its `cl_…` of the [registry](oiksys-client-registry-v1.md) or, except in
@@ -56,13 +84,13 @@ A list, and a question, may name a client by its `cl_…` of the [registry](oiks
 - An archived client still matches in `comprobar`, and never appears in `clientes`. In the application `clientes` it is a
   no in both.
 
-Whoever reads the lists as they are stored applies the same rule, or denies.
+Whoever reads the lists applies the same rule, or denies.
 
 ### Client directory
 
 `clientes · leer` lets a role or a person see that a client exists, with its name and its `cl_…`, in every installation.
-It opens no data: each application still needs its own permission. It takes only `cl_…`, or `"*"`. Removing it does not
-hide a client that the person sees [for another reason](oiksys-bff-my-clients-v1.md).
+It opens no data: each application still needs its own permission. It takes only `cl_…`, or `"*"`. A client that is taken
+away from it is only seen by whoever is [a member of its project in Plane](oiksys-bff-my-clients-v1.md).
 
 ## Administration
 
@@ -94,7 +122,7 @@ Only whoever administers (`can_manage_roles`).
 - With tools on it also carries [their permissions](oiksys-permisos-herramientas-v1.md#administration-apiadminpermisos).
 
 `PUT /api/admin/permisos`, with `Origin` and `X-CSRF-Token`: `{"version": 4, "changes": […]}`, from 1 to 200 changes in
-64 KiB, each to a different place. All of them are saved, or none.
+256 KiB, each to a different place. All of them are saved, or none. A list of 1,000 clients takes about 32 KiB.
 
 ```json
 {"kind": "rol", "role": "paid", "app": "anuncios", "action": "editar", "clients": "*"}
@@ -109,6 +137,7 @@ any person, also one who left.
 |---|---|
 | 200 `{"version"}` | Saved. It counts from the next question |
 | 400 `invalid_permissions` | An application, action or role that does not exist, a badly formed scope, no changes or repeated ones, or a permission for somebody who is not of the team |
+| 400 `too_many_clients`, with `max` | A list is longer than what that application takes |
 | 400 `agent_action_not_enabled` | `editar` or `borrar` for an agent |
 | 403 `own_permissions` | Whoever is not an owner changes their own exceptions, or the template of their own role unless it is `admin` |
 | 403 `forbidden` | Whoever writes does not administer, looked at again when saving |
@@ -158,7 +187,7 @@ the configured proxy, even if no module receives passes.
 ### The three questions
 
 **Everything a person may do**, only in the applications of the service. `<user_id>` is the `sub` of
-[`oiksys.identity.v1`](oiksys-identity-v1.md). The lists come as they are stored.
+[`oiksys.identity.v1`](oiksys-identity-v1.md). It is what they have, already cut to the list `clientes`.
 
 ```text
 GET /internal/permisos/v1/personas/<user_id>
@@ -167,6 +196,9 @@ GET /internal/permisos/v1/personas/<user_id>
 ```
 
 - Only what is granted is there: an action that is missing is a no, and no list is empty.
+- **A list here may be longer than what can be saved,** because an application with `"*"` gets the whole list `clientes`, in
+  each action. With 1,000 clients that is 32 KiB for each. The connector takes 10,000 clients in a list and 4 MB in all. Beyond
+  that it denies everything to that person, and its log says so: `permissions_too_long`.
 - **A service with `["*"]` receives applications it does not know,** such as those of the installation, and ignores them. If
   it does not understand what it reads of one that it does know, it throws away the whole answer and denies. The connector
   does this for people and for agents.
