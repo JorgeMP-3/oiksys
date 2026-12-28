@@ -51,6 +51,7 @@ export function mountHome(place, { home, data, read, notes = [], administrators 
       .catch((error) => ({ clients: [403, 404].includes(error?.status) ? [] : null, failed: true }));
     if (late()) return;
     const asks = !found.failed && !found.clients.length && data.can?.includes("clients");
+    if (found.clients || sure) home.know(found.clients ?? []);
     // The clients that were there stay. That there was none does not: it is no longer known.
     set({ tried: true, clients: found.clients ?? (!sure && ui.clients?.length ? ui.clients : null), apart: Boolean(data.plane) && found.known === false,
       registered: !asks ? null : Number.isInteger(ui.registered) ? ui.registered : "loading" });
@@ -108,11 +109,11 @@ export function mountHome(place, { home, data, read, notes = [], administrators 
    * every source has answered nobody knows how many each one has, and what the line says is that the rest is still coming.
    */
   function whose() {
-    const { only } = home.state(), all = clientsIn(home.lists(true).mine), chosen = all.find(({ id }) => id === only);
+    const { only, clients } = home.state(), all = clientsIn(home.lists(true).mine, clients), chosen = all.find(({ id }) => id === only);
     if (!only && home.waits()) return html`<p class="ok-whose is-reading" role="status">${t.reading}</p>`;
     if (!only && (all.length < 2 || countOf(home.lists()) <= MANY)) return nothing;
-    const name = (one) => one.name + (one.unsure ? t.which.unsure : one.ref ? t.which.ref(one.ref) : "");
-    return html`<label class="ok-whose" ?data-on=${Boolean(only)}><span aria-hidden="true">${chosen ? name(chosen) : t.which.all}</span><select aria-label=${t.which.label} @change=${(event) => home.choose(event.target.value)}><option value="" .selected=${!only}>${t.which.all}</option>${all.map((one) => html`<option value=${one.id} .selected=${one.id === only}>${name(one)} (${one.n})</option>`)}</select></label>`;
+    const which = (one) => (one.unsure ? t.which.unsure : one.ref ? t.which.ref(one.ref) : "");
+    return html`<label class="ok-whose" ?data-on=${Boolean(only)}><span aria-hidden="true">${chosen?.name ?? t.which.all}</span>${chosen && which(chosen) ? html`<span aria-hidden="true">${which(chosen)}</span>` : nothing}<select aria-label=${t.which.label} @change=${(event) => home.choose(event.target.value)}><option value="" .selected=${!only}>${t.which.all}</option>${all.map((one) => html`<option value=${one.id} .selected=${one.id === only}>${one.name}${which(one)} (${one.n})</option>`)}</select></label>`;
   }
   const listProblem = (said, retry) => html`<p class="ok-problem is-list" role="alert"><span>${said}</span><button type="button" @click=${retry}>${T.retry}</button></p>`;
   function list(view, open) {

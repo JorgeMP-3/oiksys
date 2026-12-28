@@ -344,6 +344,8 @@ for (const { name, wide, launch, context } of browsers()) {
       arrive();
       await page.waitForSelector(".is-late");
       assert.equal((await first()).y, before.y);
+      const line = await page.locator(".is-late").boundingBox();
+      assert.ok(line.y + line.height <= before.y + 1, `it lies over the name of the group and not over a row: ${JSON.stringify(line)} and ${JSON.stringify(before)}`);
       // Each notice, where its text begins and in its button or its link: what is seen there is the notice itself.
       assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll(".ok-list-area > :is(.ok-problem, .ok-own-note):not(.is-late)")].map((one) => [one.innerText.slice(0, 24),
         ...[one.querySelector("span"), one.querySelector("button, a")].map((part) => { const { left, top, height } = part.getBoundingClientRect(); return one.contains(document.elementFromPoint(left + 8, top + height / 2)); })])),

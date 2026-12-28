@@ -63,7 +63,7 @@ export default catalogue({
     filter: "Filtrar clientes", noMatch: "Ningún cliente se llama así.",
     places: { mine: "Te toca", arrived: "Aviso" }, andMore: (n) => `y ${n} más`, workDown: "No se ha podido leer todo lo que te toca. Puede faltar algo junto a cada nombre.", workMore: "Hay más de lo que sale junto a cada nombre.", workWhere: "Verlo en Inicio",
     // The first line of the page of a client. `lacks`: what could not be read, whole or in part, by its name.
-    reading: "Leyendo el resto…", lacks: (names) => `Falta por leer: ${names}.`, unread: ", falta por leer", nothingWaits: "No tienes nada pendiente de este cliente.", nothingRead: "Puede que haya algo pendiente que no sale aquí.", workMoreOf: "Puede haber más de este cliente.", workReading: "Todavía se está leyendo lo que te toca. Puede faltar algo junto a cada nombre.",
+    reading: "Leyendo el resto…", lacks: (names) => `Falta por leer: ${names}.`, unread: ", falta por leer", nothingWaits: "No tienes nada pendiente de este cliente.", nothingRead: "Puede que haya algo pendiente que no sale aquí.", workMoreOf: "Puede haber más de este cliente.", workReading: "Leyendo el resto… Puede faltar algo junto a cada nombre.",
     workUnclear: agree("Hay algo de uno de los que se llaman igual, y no se sabe de cuál.", "Hay algo de una de las que se llaman igual, y no se sabe de cuál."),
     jump: "Ir a una parte", rest: (n) => `Ver ${n} más`,
     archived: { show: agree("Ver archivados", "Ver archivadas"), name: agree("Archivados", "Archivadas"), none: "No hay nada archivado.", back: "Recuperar", down: agree("No se han podido leer los archivados.", "No se han podido leer las archivadas.") },

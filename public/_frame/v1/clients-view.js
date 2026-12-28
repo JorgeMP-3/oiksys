@@ -144,13 +144,14 @@ export function mountClients(place, { clients, blocks, data, costs, manages, con
       ${all.missing === "link" ? note(t.missing.link, ui.connect ? html`<a href=${ui.connect}>${t.connect}</a>` : nothing) : nothing}
       ${known.kind === "denied" && all.clients.length ? note(named(t.adsDenied)) : nothing}
       ${others.length ? note(t.otherGroups(new Intl.ListFormat("es").format(others.map((one) => one.name)), others.length)) : nothing}
-      ${clients.workReading() && !clients.workDown() && clients.hasWork() && state.together ? note(t.workReading) : clients.workMore() ? note(t.workMore, html`<a href=${PAGES.home}>${t.workWhere}</a>`) : nothing}
+      ${clients.workMore() ? note(t.workMore, html`<a href=${PAGES.home}>${t.workWhere}</a>`) : nothing}
       ${columns && shown.length ? html`<div class="ok-client-head" aria-hidden="true">${["client", "spend", "leads", "cpl", "change"].map((id) => html`<span>${t.cols[id]}</span>`)}</div>` : nothing}
       ${columns ? totals(known, state) : nothing}
       <ul class="ok-rows">${repeat(shown, (one) => one.id, (one) => clientRow(one, one.id === state.chosen.id, columns ? known : null))}</ul>
       ${shown.length ? nothing : all.clients.length ? html`<p class="ok-list-note" role="status">${t.noMatch}</p>` : none(registered)}
       ${columns && shown.length ? html`<div class="ok-list-foot"><span>${t.figures}</span>${invented(shown, known) ? html`<span>${t.synthetic}</span>` : nothing}</div>` : nothing}
       ${manages ? archived(state) : nothing}
+      ${/* At the foot, always in sight: above the names, it would move them when it goes. */ state.together && state.chosen.kind === "list" && clients.workReading() && clients.hasWork() ? html`<p class="ok-own-note is-late" data-foot role="status"><span>${t.workReading}</span></p>` : nothing}
     </section>`;
   }
 

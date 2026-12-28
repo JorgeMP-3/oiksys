@@ -19,9 +19,10 @@ export function createHome({ sources, send, address, timeZone, calm = () => fals
   let state = { ...place(), sources: Object.fromEntries(Object.keys(sources).map((id) => [id, { kind: "loading", rows: [] }])), together: false,
     busy: new Set(), problems: new Map(), done: null, gone: null, focus: null, read: null,
     // `only`: the client whose things are seen in «Te toca», by its key in `clientsIn`. `came`: it changes when the list has changed by itself.
-    only: "", came: 0 };
+    // `clients`: the ones of this person, once the page has read them.
+    only: "", came: 0, clients: [] };
   let whole_ = listsOf([], { now: now(), timeZone }), lists = whole_;
-  const ofOne = (all) => (state.only ? { ...all, mine: onlyOf(all.mine, state.only) } : all);
+  const ofOne = (all) => (state.only ? { ...all, mine: onlyOf(all.mine, state.only, state.clients) } : all);
   /** Whether a source has not answered yet: the list is not whole. */
   const waits = () => Object.values(state.sources).some((source) => source.kind === "loading");
   // The approval of the row that is open, as it was when they opened it. The lists are read again by themselves, and a
@@ -29,12 +30,12 @@ export function createHome({ sources, send, address, timeZone, calm = () => fals
   let front = null;
   const inFront = () => { if (front?.key !== state.open) front = null; const approval = !front && state.open && find(state.open)?.approval; if (approval) front = { key: state.open, approval }; };
   const set = (change) => {
-    const { only } = state;
+    const { only, clients } = state;
     state = { ...state, ...change };
     if (change.sources) whole_ = listsOf(rows(), { now: now(), timeZone });
     // With nothing left of that client, everything is seen again: an empty list would say that there is nothing to do.
     if (state.only && !waits() && !held().length && !flat(ofOne(whole_), "mine").length) state = { ...state, only: "", came: state.came + 1 };
-    if (change.sources || state.only !== only) lists = ofOne(whole_);
+    if (change.sources || state.only !== only || state.clients !== clients) lists = ofOne(whole_);
     inFront();
     for (const tell of listeners) tell();
   };
@@ -214,6 +215,7 @@ export function createHome({ sources, send, address, timeZone, calm = () => fals
     lists: (whole = false) => (whole ? whole_ : lists),
     /** What is of one client in «Te toca», or of all of them. Whoever asks for it sees what came late too. */
     choose: (only) => set({ only, ...letIn() }),
+    know: (clients) => set({ clients }),
     subscribe(tell) { listeners.add(tell); return () => listeners.delete(tell); },
     /** The address changed under the page (Back, Forward). */
     moved: () => { set({ ...place(), ...letIn(), done: null, gone: null }); stillThere(); },

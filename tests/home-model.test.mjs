@@ -101,6 +101,9 @@ test("two clients with the same name come apart, with what tells them apart, and
   assert.deepEqual(clientsIn(groups).map(({ name, ref, n, unsure }) => [name, ref, n, unsure]), [["Hotel Sol", "0001", 2, false], ["Hotel Sol", "0002", 1, false], ["Hotel Sol", "", 1, true], ["Mar", "", 2, false]]);
   const keys = (id) => onlyOf(groups, id).map((group) => [group.id, group.rows.map((row) => row.key)]);
   assert.deepEqual([keys(CL(1)), keys(CL(2)), keys("Hotel Sol"), keys("Mar")], [[["today", ["a"]], ["shared", ["f"]]], [["today", ["b"]]], [["today", ["c"]]], [["today", ["d"]], ["shared", ["f"]]]]);
+  // The other one may have nothing here: with the clients of this person at hand, it is told apart all the same.
+  assert.deepEqual(clientsIn([{ id: "today", rows: [of("a", SOL), of("c", { id: null, name: "Hotel Sol" })] }], [SOL, OTHER]).map(({ ref, n, unsure }) => [ref, n, unsure]), [["0001", 1, false], ["", 1, true]]);
+  assert.deepEqual(onlyOf([{ id: "today", rows: [of("a", SOL), of("c", { id: null, name: "Hotel Sol" })] }], CL(1), [SOL, OTHER])[0].rows.map(({ key }) => key), ["a"]);
   // With one client of that name, a source that knows only the name is of that one.
   assert.deepEqual(clientsIn([{ id: "today", rows: [of("a", SOL), of("c", { id: null, name: "Hotel Sol" })] }]).map(({ name, ref, n }) => [name, ref, n]), [["Hotel Sol", "", 2]]);
 });

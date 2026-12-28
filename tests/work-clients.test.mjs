@@ -548,12 +548,15 @@ for (const { name, wide, launch, context } of browsers()) {
     });
 
     open("while something that waits is still being read, the list says that a line may be missing", "/next/clientes/", async ({ page }) => {
-      let arrive; const held = new Promise((done) => { arrive = done; }), note = page.getByText("Todavía se está leyendo lo que te toca. Puede faltar algo junto a cada nombre.");
+      let arrive; const held = new Promise((done) => { arrive = done; }), note = page.getByText("Leyendo el resto… Puede faltar algo junto a cada nombre."), top = async () => (await page.locator(".ok-client").first().boundingBox()).y;
       await page.route("**/api/sections/plan", async (route) => { await held; await route.continue(); });
       await page.reload();
       await note.waitFor();
+      const { y, height } = await note.boundingBox(), before = await top();
+      assert.ok(y >= 0 && y + height <= page.viewportSize().height, "it is in sight");
       arrive();
       await note.waitFor({ state: "detached" });
+      assert.ok(Math.abs(await top() - before) <= 1, "the names do not move when it goes");
       await page.locator(".ok-client .is-work").first().waitFor();
     });
 

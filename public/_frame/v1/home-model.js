@@ -289,29 +289,30 @@ const ownersOf = (row) => (row.client ? [row.client] : (row.ads ?? []).map((ad) 
  * Which client each row is of, by one key. Not every source knows the identifier of OikSys: a name alone is of the client
  * that has it here, and when two have it, of neither: `unsure`, which is said, and not given to one of them.
  */
-function whose(groups) {
+function whose(groups, clients) {
   const names = new Map(), called = new Map(), known = ({ id }) => CLIENT_ID.test(id ?? "");
-  for (const one of groups.flatMap(({ rows }) => rows.flatMap(ownersOf))) if (known(one) && one.name) { names.set(one.id, one.name); called.set(one.name, new Set(called.get(one.name)).add(one.id)); }
+  for (const one of [...clients, ...groups.flatMap(({ rows }) => rows.flatMap(ownersOf))]) if (known(one) && one.name) { names.set(one.id, one.name); called.set(one.name, new Set(called.get(one.name)).add(one.id)); }
   const keyOf = (one) => { const same = called.get(one.name); return known(one) ? one.id : same?.size === 1 ? [...same][0] : one.name; };
   return { names, unsure: (key) => called.get(key)?.size > 1, keysOf: (row) => new Set(ownersOf(row).map(keyOf).filter(Boolean)) };
 }
 /**
  * The clients there is something of in «Te toca», by name, and how many things. Two with the same name come with `ref`,
  * the end of their reference; what may be of either of them comes apart, `unsure`.
+ * @param {{ id: string, name: string }[]} [clients]  the ones of this person, where the page has them: another one with the same name may have nothing here
  * @returns {{ id: string, name: string, n: number, ref: string, unsure: boolean }[]}
  */
-export function clientsIn(groups) {
-  const { names, unsure, keysOf } = whose(groups), many = new Map();
+export function clientsIn(groups, clients = []) {
+  const { names, unsure, keysOf } = whose(groups, clients), many = new Map();
   for (const row of groups.flatMap(({ rows }) => rows)) for (const key of keysOf(row)) many.set(key, (many.get(key) ?? 0) + 1);
-  const all = [...many].map(([id, n]) => ({ id, name: names.get(id) ?? id, n, unsure: unsure(id) })).filter(({ name }) => !CLIENT_ID.test(name)), refs = refsOf(all);
+  const all = [...many].map(([id, n]) => ({ id, name: names.get(id) ?? id, n, unsure: unsure(id) })).filter(({ name }) => !CLIENT_ID.test(name)), refs = refsOf([...all, ...clients.filter(({ id }) => !many.has(id))]);
   return all.map((one) => ({ ...one, ref: refs.get(one.id) ?? "" })).sort((a, b) => a.name.localeCompare(b.name, "es") || Number(a.unsure) - Number(b.unsure) || (a.id < b.id ? -1 : 1));
 }
 /**
  * The same groups with what is of one client. A row that is also of others goes apart (`shared`): its number is not of
  * this one alone. It is on top, after what cannot wait, when it cannot wait either.
  */
-export function onlyOf(groups, id) {
-  const { keysOf } = whose(groups), own = groups.map((group) => ({ ...group, rows: group.rows.filter((row) => keysOf(row).has(id)) })), alone = (row) => keysOf(row).size === 1;
+export function onlyOf(groups, id, clients = []) {
+  const { keysOf } = whose(groups, clients), own = groups.map((group) => ({ ...group, rows: group.rows.filter((row) => keysOf(row).has(id)) })), alone = (row) => keysOf(row).size === 1;
   const shared = { id: "shared", rows: own.flatMap((group) => group.rows.filter((row) => !alone(row))) }, theirs = own.map((group) => ({ ...group, rows: group.rows.filter(alone) })), top = (group) => group.id === "first";
   return (shared.rows.some(cannotWait) ? [...theirs.filter(top), shared, ...theirs.filter((group) => !top(group))] : [...theirs, shared]).filter((group) => group.rows.length);
 }
