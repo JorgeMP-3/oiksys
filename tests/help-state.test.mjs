@@ -249,7 +249,8 @@ test("each one is told how they get a permission, and nobody is sent to ask them
 
 test("that each part of a client says which application it comes from is told where there is one", () => {
   const ids = (data) => { const about = { guides: [], tools: {} }; return guidesFor(about, hasOf(data, about)).flatMap((group) => group.items.map((one) => one.id)); };
-  assert.deepEqual([{}, { blocks: [] }, { blocks: ["plane"] }].map((data) => ids(data).includes("cliente")), [false, false, true]);
+  // What is known of a client is written in OikSys itself, and every company has it.
+  assert.deepEqual([{}, { blocks: [] }, { blocks: [{ id: "context" }] }, { blocks: [{ id: "context" }, { id: "plane" }] }].map((data) => ids(data).includes("cliente")), [false, false, false, true]);
 });
 
 test("the first day and where each thing is now are told with the menu of today, where there was one before", () => {
