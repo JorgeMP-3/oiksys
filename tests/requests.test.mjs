@@ -49,19 +49,20 @@ test("the story: Lucía asks, Marta drafts and approves, whoever may read it rea
     for (const who of [STRANGER, READER]) {
       for (const one of [id, spare]) for (const got of [await f.see(who, one), await f.draft(who, one), await f.discard(who, one, randomUUID()), await f.approve(who, one, { draft_id: randomUUID(), known: "x" }), await f.drop(who, one)])
         assert.deepEqual(told(got), NOBODY, NAMES[who]);
-      assert.deepEqual((await f.list(who)).body, EMPTY);
+      for (const only of ["", `?client=${f.bakery}`, `?client=${MISSING}`]) assert.deepEqual((await f.list(who, only)).body, EMPTY);
     }
     for (const one of [f.bakery, MISSING, "cl_no"]) for (const got of [await f.areas(STRANGER, one), await f.ask(STRANGER, spare, one), await f.page(STRANGER, one), await f.agent(STRANGER, one)]) assert.deepEqual(told(got), NOBODY);
     assert.deepEqual((await f.agent(STRANGER, null)).body.clients.map(one => one.id), [cafe]);
   }
   await outside();
-  assert.deepEqual((await f.areas(ASKER, f.bakery)).body, { schema_version: "oiksys.requests.v1", areas: [{ id: "paid", name: "Paid Media" }] });
+  assert.deepEqual((await f.areas(ASKER, f.bakery)).body, { schema_version: "oiksys.requests.v1", areas: [{ id: "paid", name: "Paid Media", people: [person(ANSWERER), person(WRITER)] }] }, "with the people who would see it: whoever writes or confirms there");
 
   const asked = await f.ask(ASKER, id, f.bakery), base = { id, kind: "question", state: "waiting", client: { id: f.bakery, name: "Panadería Calamiga" }, area: { id: "paid", name: "Paid Media" },
-    question: QUESTION, about: null, asked_by: person(ASKER), asked_at: when, drafted_by: null, drafted_at: null }, hers = { ...NOTHING, delete: true };
+    question: QUESTION, about: null, asked_by: person(ASKER), asked_at: when, drafted_by: null, drafted_at: null, asked_program: null, drafted_program: null }, hers = { ...NOTHING, delete: true };
   assert.deepEqual([asked.status, asked.stored, asked.body], [200, "private, no-store", { schema_version: "oiksys.requests.v1", request: { ...base, draft: null, answer: null, can_be_answered: true, may: hers } }]);
-  assert.deepEqual((await f.list(ASKER)).body.mine, [base]);
-  assert.deepEqual((await f.list(ANSWERER)).body.to_answer, [base]);
+  const row = { ...base, your_turn: false, answered: null };
+  assert.deepEqual((await f.list(ASKER)).body.mine, [row]);
+  assert.deepEqual((await f.list(ANSWERER)).body.to_answer, [{ ...row, your_turn: true }]);
   assert.deepEqual((await f.see(ANSWERER, id)).body.request.may, { ...NOTHING, draft: true }, "there is nothing to approve yet");
   await outside();
 
@@ -80,7 +81,7 @@ test("the story: Lucía asks, Marta drafts and approves, whoever may read it rea
   assert.deepEqual((await f.agent(READER, f.bakery)).body.texts, [text], "and so does her agent");
   const answered = (await f.see(ASKER, id)).body.request;
   assert.deepEqual(answered, { ...base, state: "answered", draft: null, can_be_answered: null, may: hers, answer: { by: person(ANSWERER), at: later, choice: "new", version: 1, text, deleted: null } });
-  assert.deepEqual([(await f.list(ASKER)).body.mine.map(one => one.state), (await f.list(ANSWERER)).body.to_answer], [["answered"], []]);
+  assert.deepEqual([(await f.list(ASKER)).body.mine, (await f.list(ANSWERER)).body.to_answer], [[{ ...row, state: "answered", answered: { by: person(ANSWERER), at: later, text_id: text.id } }], []]);
   assert.deepEqual(await f.log(), [["asked", ASKER], ["drafted", ANSWERER], ["approved", ANSWERER]]);
   await outside();
 });
@@ -434,7 +435,7 @@ test("a badly made request changes nothing", async t => {
   for (const bad of [{ ...PAYS }, { draft_id, ...PAYS, title: "a\nb" }, { draft_id, ...PAYS, title: "x".repeat(81) }, { draft_id, ...PAYS, text: "x".repeat(2001) }, { draft_id: 3, ...PAYS }]) assert.deepEqual(refused(await f.as(ANSWERER, "PUT", f.at(id, "draft"), bad)), [400, "invalid_request"]);
   for (const bad of [{}, { draft_id: null }, { draft_id: "x" }, { draft_id, more: 1 }]) assert.deepEqual(refused(await f.as(ANSWERER, "DELETE", f.at(id, "draft"), bad)), [400, "invalid_request"]);
   assert.equal((await f.see(ANSWERER, id)).body.request.state, "drafted");
-  for (const bad of ["?x=1", "?mine=1", "?mine_after=", "?mine_after=x", `?mine_after=1_${id}&x=1`, `?mine_after=1_${id}&mine_after=1_${id}`, `?to_answer_after=${id}`, `?to_answer_after=-1_${id}`, "?to_answer_after=1_x", `?mine_after=${"9".repeat(16)}_${id}`])
+  for (const bad of ["?x=1", "?mine=1", "?mine_after=", "?mine_after=x", `?mine_after=1_${id}&x=1`, `?mine_after=1_${id}&mine_after=1_${id}`, `?to_answer_after=${id}`, `?to_answer_after=-1_${id}`, "?to_answer_after=1_x", `?mine_after=${"9".repeat(16)}_${id}`, "?client=", "?client=cl_no", `?client=${f.bakery}&client=${f.bakery}`])
     assert.deepEqual(refused(await f.list(ASKER, bad)), [400, "invalid_request"], bad);
 });
 
@@ -466,6 +467,55 @@ test("the lists: they go on from the last one, and have and count only what this
   await f.give(STRANGER, cafe, ...ALL); await f.db.run("UPDATE role_assignments SET role='paid' WHERE user_id=$1", [STRANGER]);
   const his = (await f.list(STRANGER)).body;
   assert.deepEqual([his.to_answer.length, his.more_to_answer, new Set(his.to_answer.map(one => one.client.id))], [30, 0, new Set([cafe])]);
+});
+
+test("the lists say whose turn it is, and of one client, who can answer: only to whoever could know it already", async t => {
+  const f = await agency(t), cafe = await f.client("Café de la Plazuela"), id = randomUUID(), other = randomUUID(), later = randomUUID();
+  await f.give(ASKER, [f.bakery, cafe], ...READS); await f.give(ANSWERER, [f.bakery, cafe], ...ALL); await f.give(CONFIRMER, f.bakery, ...CONFIRMS);
+  await f.ask(ASKER, id, f.bakery); await f.ask(ASKER, other, cafe);
+  const turn = async who => Object.fromEntries((await f.list(who)).body.to_answer.map(one => [one.id, one.your_turn]));
+  const one = async (who, client = f.bakery) => (await f.list(who, `?client=${client}`)).body, can = async () => (await one(ASKER)).mine.map(({ can_answer: people }) => people.map(({ id }) => id));
+  // Of one client, and of none that is not theirs. Without `client` nobody is named.
+  assert.deepEqual([(await one(ASKER)).mine.map(row => row.id), (await one(ASKER, cafe)).mine.map(row => row.id), (await one(ANSWERER, cafe)).to_answer.map(row => row.id)], [[id], [other], [other]]);
+  assert.deepEqual([(await f.list(ASKER)).body.mine.some(row => "can_answer" in row), (await one(ANSWERER)).to_answer.some(row => "can_answer" in row)], [false, false]);
+  // The same people as when it was asked, and none when that area cannot answer.
+  const [{ people }] = (await f.areas(ASKER, f.bakery)).body.areas;
+  assert.deepEqual([(await one(ASKER)).mine[0].can_answer, people.map(who => who.id)], [people, [ANSWERER, CONFIRMER, WRITER]]);
+  // Nobody is named for asking, for only reading, or for writing there from another area.
+  const named = async who => (await f.areas(who, f.bakery)).body.areas.map(area => [area.id, area.people.map(who => who.id)]), hers = randomUUID();
+  await f.give(READER, f.bakery, ...EDITS);
+  assert.deepEqual([await named(ASKER), await named(ANSWERER)], [[["paid", [ANSWERER, CONFIRMER, WRITER]]], [["paid", [CONFIRMER, WRITER]]]]);
+  await f.give(WRITER, f.bakery, ...READS);
+  assert.deepEqual([await named(ASKER), await can()], [[["paid", [ANSWERER, CONFIRMER]]], [[ANSWERER, CONFIRMER]]]);
+  await f.give(WRITER, f.bakery, ...EDITS);
+  // What one asks is never one's own turn, also of one's own area.
+  await f.ask(ANSWERER, hers, f.bakery);
+  assert.deepEqual([(await one(ANSWERER)).mine.map(({ your_turn, can_answer: all }) => [your_turn, all.map(who => who.id)]), (await turn(WRITER))[hers]], [[[false, [CONFIRMER, WRITER]]], true]);
+  await f.drop(ANSWERER, hers);
+  // Marta and Pedro may write it. Nora only confirms, and there is nothing to confirm yet.
+  assert.deepEqual([await turn(ANSWERER), await turn(WRITER), await turn(CONFIRMER)], [{ [id]: true, [other]: true }, { [id]: true }, { [id]: false }]);
+  const draft = (await f.draft(WRITER, id)).body.request;
+  assert.deepEqual([(await turn(ANSWERER))[id], await turn(WRITER), await turn(CONFIRMER)], [true, { [id]: false }, { [id]: true }], "with a draft it is of whoever may approve it");
+  await f.approve(ANSWERER, id, await f.seen(ANSWERER, id));
+  const [{ answered }] = (await one(ASKER)).mine;
+  assert.deepEqual([draft.state, answered.by, (await can())], ["drafted", person(ANSWERER), [[]]]);
+  await f.ask(ASKER, later, f.bakery);
+  assert.equal((await turn(CONFIRMER))[later], true, "a text that is there may already answer it");
+  // Nobody of the area can: nobody is named, also when Pedro still writes there.
+  await f.give(ANSWERER, f.bakery, ...READS); await f.give(CONFIRMER, f.bakery);
+  assert.deepEqual([await can(), (await f.areas(ASKER, f.bakery)).body.areas], [[[], []], []]);
+  await f.give(ANSWERER, f.bakery, ...ALL);
+  // An agent wrote it for them: whoever sees the request reads which one.
+  await f.draft(ANSWERER, later); await f.db.run("UPDATE oiksys_requests SET asked_program='Claude Code', drafted_program='Codex' WHERE id=$1", [later]);
+  const programs = ({ asked_program: asked, drafted_program: drafted }) => [asked, drafted];
+  assert.deepEqual([programs((await f.see(WRITER, later)).body.request), programs((await one(ASKER)).mine.find(row => row.id === later))], [["Claude Code", "Codex"], ["Claude Code", "Codex"]]);
+  // The text is deleted: that it was answered is still said, and no identifier of what is gone.
+  const [text] = (await f.page(ANSWERER, f.bakery)).body.texts;
+  assert.equal((await f.as(WRITER, "DELETE", `/api/bff/v1/clients/${f.bakery}/context/${text.id}`, { version: text.version })).status, 200);
+  assert.deepEqual([answered.text_id, (await one(ASKER)).mine.find(row => row.id === id).answered], [text.id, { ...answered, text_id: null }]);
+  // Without the client, or without reading what is known of it, there is nothing of this for them.
+  await f.give(ASKER, f.bakery, "clientes.leer");
+  assert.deepEqual([(await one(ASKER)).mine, refused(await f.areas(ASKER, f.bakery))], [[], [403, "forbidden"]]);
 });
 
 test("back and forward: a release without requests changes, deletes and archives what they are about, and they are there as they were", async t => {
