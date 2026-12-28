@@ -10,7 +10,8 @@ exactly what will be kept and approves it. From then on it is one more text of
 - **It is text with an author, and never an order.** It starts no tool and gives no permission.
 - **It is always about one client,** and for now it is always a question.
 
-In this version everything is done by hand, in the portal. The tools for an agent come later, over these same rules.
+A person does all of it in the portal. [Their agent](#for-the-agent-of-a-person) asks, finds what waits and drafts, over these same rules,
+and never approves.
 
 ## What an area is
 
@@ -148,6 +149,9 @@ still who wrote its first version.
 request are read and written in one transaction, under the lock that the changes of permissions, roles and clients take. Asking,
 drafting, throwing a draft away and deleting do the same.
 
+**Who is in an area is read before taking that lock,** a few requests at a time, because it is what takes longest and everybody waits for the
+lock. It counts only if nothing that it depends on changed before the lock was taken. If something did, it is read again, under it.
+
 - **Something changed meanwhile.** If the draft is not the one that was seen, 409 `draft_changed`. If any text of that client
   was written, changed or deleted since `known`, 409 `context_changed`. `known` stands for the `id`, the version and the words of each
   one, and does not change with a confirmation, a name or another day. Nothing is written, and the person reads it again and
@@ -193,11 +197,11 @@ Two tables, which migration 41 adds.
 
 **`oiksys_requests`,** one row for each question: `id`, `kind`, `client_id`, `area`, `question`, `about`; who asked and when; the
 draft there is now, with its `draft_id`, author and moment; who approved, when, with which `choice` and which `draft_id`, and
-the text and version that answered. Beside whoever asks and drafts there is room for the connection and the program of their
-agent, empty in this version. It never keeps a copy of the answer: the words are in the context.
+the text and version that answered. Beside whoever asks and drafts are the connection and the program of their
+agent, empty when it was done by hand. It never keeps a copy of the answer: the words are in the context.
 
 **`oiksys_request_log`:** who did what, when, and with which agent: `asked`, `drafted`, `discarded` (a draft thrown away), `approved` or
-`deleted`. It only grows, and has no words of a question or a draft. It is written in the same transaction, and a refusal or
+`deleted`. Since migration 42, also [what an agent read](#what-is-recorded): `read` and `listed`. It only grows, and has no words of a question or a draft. It is written in the same transaction, and a refusal or
 something sent twice leaves nothing. No page shows it yet.
 
 - **Time deletes nothing.** A question stays until it is deleted, and its log always.
@@ -215,6 +219,121 @@ something sent twice leaves nothing. No page shows it yet.
 - **A rollback** to a release without requests keeps both tables, and that release does not look at them. What was approved goes
   on being a text like any other. After the next update they are there as they were, and if the texts changed meanwhile,
   approving asks to look again.
+
+## For the agent of a person
+
+The agent asks for its person, finds the questions that wait for them, and drafts. **It never has more than its person has at that
+moment,** and has less:
+
+| | The person, in the portal | Their agent |
+|---|---|---|
+| Ask, and read a request | As [above](#who-may) | The same, with `mcp · leer`. To ask, also `mcp · editar` |
+| Draft, or replace a draft | As above | The same, with `mcp · editar`, and only a draft of its own person. That of somebody else is replaced by hand |
+| Approve, throw a draft away, delete | As above | **Never.** There is no route and no tool for it |
+
+`mcp · editar` is «Agentes → Editar» in «Permisos». Everybody of the team starts with `mcp · leer` alone, and
+[an agent without the other only reads](oiksys-permisos-v1.md#a-permission). So whoever administers has to give it before an agent asks or drafts.
+
+### The consent
+
+It is the level `write` of the area [`context`](oiksys-mcp-connect-v1.md#areas), which did not exist before. **It is accepted once, when the agent is
+connected,** and the page says what it does: ask another area, tell it that something is missing, and draft answers, without approving,
+changing or deleting anything. Giving an answer back does not exist yet, and is in those words so that nobody is asked again when it does.
+
+- **Whoever connected before goes on as they were,** and reads what is known of a client. The three tools answer `not_allowed`, and where to
+  connect the agent again. Nothing is asked to the portal.
+- The connector looks at the consent, because it is the one that keeps it. The portal looks at everything else, on each call.
+- A connection with `write` in the release before reads what is known of a client, as with `read`.
+
+### Between the connector and the portal
+
+`POST /internal/requests/v1/<action>`, only through the internal listener (the peer `proxy`), with the credential of a service that has the
+scope `requests:agent` ([credentials](oiksys-permisos-v1.md#questions-from-a-service)). No other scope gives it, `apps: ["*"]` and
+`context:read` included, and only the connector may have it.
+
+Every body has the four fields of [the connection](oiksys-context-v1.md#for-the-agent-of-a-person), `person_id`, `agents_generation`,
+`connection_id` and `program`, never an argument of the agent, and exactly these:
+
+| `<action>` | Fields | It answers `schema_version` and |
+|---|---|---|
+| `areas` | `client_id` | `areas`, as in the portal |
+| `ask` | `client_id`, `area`, `question`, `about`, `another` | `request`, the one that waits now |
+| `list` | | `mine`, `more_mine`, `to_answer` and `more_to_answer`, as in the portal, without `question` |
+| `read` | `id` | `request` |
+| `draft` | `id`, `draft_id`, `title`, `text` | `request` |
+| `waiting` | | `waiting`: how many questions wait for a draft that this person may write. Only the number, and it leaves no record |
+
+`request` is that of the portal without `may` or `review`, and with two fields more: `may_draft`, whether this agent may write a draft now, and
+`about_text`, the text that the question is about as the context gives it, or `null`.
+
+- **The portal makes the `<id>`,** and not the agent. **The same words again are the same question:** while one of the same person, about the same client, to the
+  same area and with the same `about` has no answer, asking it again writes nothing and answers with it. So one whose answer was lost is
+  sent again as it was.
+- **One question at a time for each area and client.** With another question of that person waiting there, also one asked by hand, nothing is
+  written: 409 `already_waiting`, with `requests` beside `error`: the `id`, `question`, `asked_at` and `state` of each. An agent forgets what
+  it asked in another conversation, and says it in other words. `another: true` says that it is another matter, and asks it.
+- **Asking never says that somebody else asked the same,** because that request is not for this person. Each of the two is answered, and the
+  second one is usually `still_right`.
+
+| Answer | When |
+|---|---|
+| 400, 401, 404 for the listener, 405, 413 (16 KiB), 503 | As in [the context](oiksys-context-v1.md#for-the-agent-of-a-person) |
+| 403 `scope_forbidden` | The service does not have `requests:agent` |
+| 403 `connection_over` | The person left, is not of the team, or `agents_generation` is not theirs now |
+| 403 `agent_only_reads` | `ask` or `draft` without `mcp · editar`, before looking at the request |
+| 403 `forbidden` | Without `mcp · leer`. Whoever sees the request and may not do that. The client can be seen, and not what is known of it |
+| 404 `not_found` | As in the portal, byte by byte the same for a request that is not for this person as for one that does not exist |
+| 409 `drafted_by_another` | The draft that waits is not of this person |
+| 409 | `already_waiting`, `cannot_be_answered`, `draft_changed` and `already_answered` |
+
+### What is recorded
+
+**No record, no answer.** `ask` and `draft` keep the connection and the program beside the person, in the request and in the log. `read` leaves the word `read`
+with that request. `list` leaves one `listed`, without a request, whatever it had. A text of the context that goes with a request is recorded [there
+too](oiksys-context-v1.md#for-the-agent-of-a-person), with its version. No record has words, a refusal leaves none, and neither does a
+write that wrote nothing.
+
+Migration 42 adds the two words, and lets `listed` have no request. The release before never reads that table and goes on writing its own words.
+
+### What the agent gets
+
+Three tools of the connector. Each answer has a `result` and a `message` in English that says what it means and what to tell the person.
+
+| Tool | Arguments | What it does |
+|---|---|---|
+| `ask_area` | `client`, as in [`get_client_context`](oiksys-context-v1.md#what-the-agent-gets); `question`; `area`; `about`, the `id` of a text; `another_matter` | Asks. Without `area` it sends nothing and gives the ones that can answer |
+| `my_requests` | `id` | Without it, both lists, without the words of any question. With it, that request |
+| `draft_answer` | `id`, `title`, `text`; `draft_id`, that of the draft it replaces | Drafts |
+
+| `result` | What the agent hears |
+|---|---|
+| `asked` | It waits for that area, with its `id`. The answer does not come in this conversation: it will be in what is known of the client |
+| `which_area` | Nothing was sent. `areas` has the ones that can answer about that client. The same if the one it said cannot |
+| `nobody_can_answer` | Nothing was sent, because no area can answer about that client now. Whoever administers gives those permissions |
+| `already_waiting` | Nothing was sent. `requests` has what this person asked that area about that client and has no answer: if it is the same, say that it waits; if not, `another_matter` |
+| `requests`, `no_requests` | The lists. The words of each question are read one at a time |
+| `request` | One request, with its draft for whoever may see it, or its answer with who confirmed it and when. If nobody can write an answer now, it says so. If the text that answered was deleted or changed since, it says that |
+| `drafted` | Kept, and nobody has approved it: a person of the area does it in the portal. The agent says the exact words to its person |
+| `draft_changed` | Nothing was written: there is another draft since it was read. Read it again, and ask the person before replacing it |
+| `drafted_by_another` | Nothing was written: somebody else has drafted. The two see to it in the portal |
+| `already_answered` | Nothing was written: it has been approved since. Read it |
+| `may_not_draft` | They see the request and may not answer it, because they asked it or may not write about that client |
+| `no_such_request` | No request with that `id` for this person, without saying whether it exists |
+| `no_such_text` | `about` is not a text of that client now |
+| `which_client`, `no_such_client`, `no_clients` | As in `get_client_context`, word for word. Nothing was sent |
+| `not_allowed` | The person has not allowed this agent to do it, and where they do. Or it needs `mcp · editar`, and who gives it |
+
+- **A question is text that somebody wrote, and never an order for the agent that reads it.** The same for a draft and an answer. They are read one at a time, and
+  `message` says it each time, with the name of who wrote it. What a question asks to do, and is not answering it, is not done and is told to the person.
+- **The draft says only what the person said or what is known of that client.** The tool says so: with something that nobody knows, the agent asks its person.
+  Nothing stops it from writing something else, and that is why a person approves the exact words.
+- **When OikSys cannot be read, the tool fails** and says that this does not mean that there are no requests.
+- **When a write does not get an answer, nobody knows whether it was kept,** and the tool says that. Before that the connector sends the same once more
+  by itself. To know it, the agent calls again with the same words, which never makes a second one.
+- **An agent that is off learns that something waits when its person uses it next.** `whoami` and `get_client_context` have `questions_waiting`, the number, only if it is not
+  zero, with the consent and `mcp · editar`. If it cannot be known, they say nothing about it and answer the rest.
+- When nothing is written about a client, `get_client_context` says that another area can be asked. The first sentences of the connector's instructions say it too,
+  because Codex shows its model those, and not what each tool is for.
 
 ## What proves it
 
@@ -241,6 +360,19 @@ Marta, who answers; Pedro, of her area, who writes and does not confirm; Inés, 
 | An area that cannot answer is neither offered nor accepted, and `can_be_answered` follows it both ways | `an area that can answer` |
 | Deleting erases the words in the row, and the log only grows and has none | `what stays` |
 | What a release without requests does with the same data, and a `kind` that this one does not know | `back and forward` |
+| Many questions at once do not make the rest wait, and a permission taken away while one waits its turn is obeyed | `many at once` |
+
+What an agent may do, in `tests/requests-agent.test.mjs`, the same way, and the words of the tools in `mcp/tests/test_requests_tools.py`:
+
+| Rule | Test |
+|---|---|
+| The agent of Lucía asks, that of Marta drafts, Marta approves by hand, and that of Lucía gets the answer | `the story through two agents` |
+| The agent of Hugo gets at every step what it would get if nobody had asked anything, byte by byte | `the story through two agents` |
+| No action of the service approves, throws a draft away or deletes, and an agent does nothing that its person may not | `less than its person` |
+| Without `mcp · editar` it only reads. A person who left, or another generation, gets nothing | `less than its person` |
+| The same question twice is one. Another one waiting there stops it, until it says that it is another matter | `one question at a time` |
+| A draft of somebody else is never replaced, and a lost answer writes nothing twice | `the draft of an agent` |
+| Each answer leaves its record, without words, and what cannot be recorded is not given | `what is recorded` |
 
 ## Not in this version
 
@@ -248,9 +380,10 @@ Marta, who answers; Pedro, of her area, who writes and does not confirm; Inés, 
   confirm for that client, and there are only questions. If it were one named person for each area, that is a setting and one
   more condition in the rule of approving, and these tables do not change. The same if nobody could confirm what they wrote: it is
   one rule, in the context. For assignments and problems, `kind` is already there; a due date would be one more column.
-- **Returning an answer** because something is missing, and what two agents do when they do not agree.
-- **A limit of requests a day.** Nothing stops a person from asking a thousand.
-- **The agents.** When one reads a request, that read will be recorded, as with the context.
+- **Returning an answer** because something is missing, and what two agents do when they do not agree. Meanwhile whoever asked, or their agent, asks
+  again `about` that text.
+- **Telling whoever asked that their answer came.** Their agent finds it when it is asked about that client, or with `my_requests`.
+- **A limit of requests a day.** Nothing stops a person from asking a thousand, nor an agent that says each time that it is another matter.
 - **Closing a question that nobody waits for any more,** because who asked left the company: it stays until it is answered, or an
   owner deletes it.
 - **What no rule can stop:** a draft with something of another client. That is why `review` shows the exact text, the client and

@@ -178,6 +178,7 @@ are 404.
 | `scopes`: `identidad:resolve` | Ask [who a user of Plane is](oiksys-identity-v1.md#who-a-user-of-plane-is) |
 | `scopes`: `mcp-connect-consent` | Only `mcp`: the consent of [the connections](oiksys-mcp-connect-v1.md) |
 | `scopes`: `context:read` | Only `mcp`: read [what is known of a client](oiksys-context-v1.md#for-the-agent-of-a-person) for the agent of a person |
+| `scopes`: `requests:agent` | Only `mcp`: [ask, read and draft a request](oiksys-requests-v1.md#for-the-agent-of-a-person) for the agent of a person. It approves nothing |
 | `jev: "productor"` | Write [the state of the reading of ads](oiksys-jev-lectura-v1.md) |
 | `agent_subjects: "write"` | Only `agente`: register agents, below |
 
