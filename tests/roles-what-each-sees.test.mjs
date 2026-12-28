@@ -161,16 +161,20 @@ test("the permission templates: from the factory the team may only connect an ag
   for (const user of everyone) for (const app of APPS) for (const action of (APP_ACTIONS[app.id] ?? ACTIONS))
     assert.equal((await store.check(user, app.id, action)).permitido, start(user, app.id, action), `${user} · ${app.id} · ${action}`);
   // A template per role, each on its own pair of app and action (no two roles share one): nobody gets another role's,
-  // nor the person without a role or the guest anyone's.
-  const pairs = APPS.flatMap(app => (APP_ACTIONS[app.id] ?? ACTIONS).map(action => ({ app: app.id, action })));
+  // nor the person without a role or the guest anyone's. All of them with the list «Clientes», which is the limit of
+  // the applications by client.
+  const list = (user, app, action) => app === "clientes" && action === "leer" && team.some((one) => one.user === user);
+  const pairs = APPS.flatMap(app => (APP_ACTIONS[app.id] ?? ACTIONS).map(action => ({ app: app.id, action })))
+    .filter(({ app, action }) => app !== "clientes" || action !== "leer");
   const grants = team.map(({ role }, n) => ({ kind: "rol", role, ...pairs[n], clients: "*" }));
   assert.equal(new Set(grants.map((g) => `${g.app}:${g.action}`)).size, grants.length, "each role, a different grant");
   const owner = { id: OWN, is_owner: true, role: "admin", can_manage_roles: true };
   const as = (tx) => roles.effective({ id: OWN, is_guest: false }, tx);
-  assert.equal((await store.update(owner, { version: 0, changes: grants }, as)).status, 200);
+  const lists = team.map(({ role }) => ({ kind: "rol", role, app: "clientes", action: "leer", clients: "*" }));
+  assert.equal((await store.update(owner, { version: 0, changes: [...lists, ...grants] }, as)).status, 200);
   for (const { role, user } of team) {
     for (const app of APPS) for (const action of (APP_ACTIONS[app.id] ?? ACTIONS)) {
-      const given = start(user, app.id, action) || grants.some((g) => g.role === role && g.app === app.id && g.action === action);
+      const given = start(user, app.id, action) || list(user, app.id, action) || grants.some((g) => g.role === role && g.app === app.id && g.action === action);
       const answer = await store.check(user, app.id, action);
       assert.equal(answer.permitido, given, `${role} · ${app.id} · ${action}`);
     }

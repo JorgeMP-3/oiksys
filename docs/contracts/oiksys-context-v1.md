@@ -50,7 +50,11 @@ of the last version, the answer is that text as it is, whatever `version` comes:
 stays. It is the same for a new text and for a change, and when somebody presses save without having changed anything.
 
 `title` has from 1 to 80 characters, in one line. `text` has from 1 to 2,000, and may have several lines. Spaces around them
-are removed.
+are removed, and one with nothing that can be seen is refused. They are counted as a browser counts them for `maxlength`
+(UTF-16 units), so an emoji is two or more.
+
+**Nothing limits how many texts a client has.** Every answer carries all of them, so thousands of long ones make it slow, for
+the page and for the agent.
 
 ```json
 {"schema_version": "oiksys.context.v1",
@@ -92,7 +96,7 @@ Deleting answers 200 with `{"schema_version", "deleted": {"by", "at"}}`.
 
 Errors are `{"error": {"code": "…"}}`, and `version` goes beside `error`. What the portal refuses before it looks at the client
 (no session, a guest who may not enter, `Origin` or CSRF) is `{"error": "…"}`, as in its other routes, so a page goes by the
-status. On `GET`, 403 to somebody of the team means that only the permission is missing: the page can say where it is given.
+status. When the database fails, the 503 of the portal is `{"error": "request_failed"}` too. On `GET`, 403 to somebody of the team means that only the permission is missing: the page can say where it is given.
 A `DELETE` that is repeated answers 404.
 
 ## For the agent of a person

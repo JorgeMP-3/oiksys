@@ -20,7 +20,7 @@ These go on at the same time, because on 28 December the owner saw that doing on
 | **For the trial: a notice when it falls** | Turning off the server, stopping the database and filling the disk each reach the owner | 4 hours |
 | **Application: tasks of Plane** | The owner sees on the phone their tasks of a Plane that nobody has modified, finishes one, and hands one to somebody else. [The plan](plane-plan.md) | 32 hours. The first part, seeing them, by 29 December at 14:00 |
 
-The two of the trial start when a place becomes free. After them, in this order: the tool that gives the answer to an agent, taking a client away in one place, and the barrier of the applications from outside. **Taking a client away has to be in before any application or any real client enters a company in use.** Until then, the permission to read clients stops both ways of reading.
+The two of the trial start when a place becomes free. After them, in this order: the tool that gives the answer to an agent, and the barrier of the applications from outside. Taking a client away in one place [is built](contracts/oiksys-permisos-v1.md#the-list-clientes-is-the-limit): it has to be in use before any application or any real client enters a company.
 
 On 28 December the owner chose all the changes of [the better interface](https://github.com/JorgeMP-3/oiksys/issues/108). The ones for Inicio, Clientes and Menú are being built. The ones for Piezas and Plan are kept for when those pages [move out of the portal](core.md). Finishing a task and handing it to somebody else come with the tasks of Plane, which the owner accepted that evening. They start after the work of the night, with invented tasks, and only their contract can go before.
 

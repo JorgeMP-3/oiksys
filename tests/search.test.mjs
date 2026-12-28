@@ -104,7 +104,8 @@ test('HTTP search checks current permissions and publication', async t => {
   assert.doesNotMatch(JSON.stringify(body),/secret|ungranted|unpublished|retired/i);
   const owner={id:OWNER,is_owner:true,role:'admin',can_manage_roles:true};
   const permissions=f.server.permisosStore, state=(await permissions.read(owner)).body;
-  const grant=await permissions.update(owner,{version:state.version,changes:[{kind:'persona',user_id:ANA,app:'anuncios',action:'leer',clients:['11111111-1111-4111-8111-111111111111']}]},tx=>f.server.roleStore.effective({id:OWNER,is_guest:false},tx));
+  const grant=await permissions.update(owner,{version:state.version,changes:[{kind:'persona',user_id:ANA,app:'anuncios',action:'leer',clients:['11111111-1111-4111-8111-111111111111']},
+    {kind:'persona',user_id:ANA,app:'clientes',action:'leer',clients:[client.id]}]},tx=>f.server.roleStore.effective({id:OWNER,is_guest:false},tx));
   assert.equal(grant.status,200);
   const visible=await (await f.request(PATH,cookie)).json();
   assert.deepEqual(visible.fuentes[0].resultados.map(x=>x.url),[`/anuncios/?cliente=${client.id}`]);

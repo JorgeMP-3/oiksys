@@ -12,6 +12,7 @@ import { PUBLIC_ORIGIN } from "../src/oauth-client.mjs";
 import { writeFrame } from "../src/frame-person.mjs";
 import ICONS from "../src/work-icons.mjs";
 import { HELP } from "../public/_frame/v1/menu-model.js";
+import { wholeList } from "../test-support/whole-list.mjs";
 
 const template = '<nav><!--ok:menu--></nav><footer><!--ok:foot--></footer><!--ok:name--><!--ok:role--><!--ok:data-->';
 const data = html => JSON.parse(/<script type="application\/json" id="ok-data">([^<]+)<\/script>/.exec(html)[1]);
@@ -109,6 +110,7 @@ for (const panel of ["0", "sombra", "1"]) test("the page follows the module's id
   const { db } = f.server;
   const client = await new ClientRegistry(db).create(OWNER, { name: "Uno", plane_project_id: project.id }, async () => true);
   await db.run("UPDATE role_assignments SET role='agile' WHERE user_id=$1", [BEA]);
+  await wholeList(db, { people: [BEA] });
   async function check(person, grant) {
     const cookie = await f.signIn(person);
     const html = await (await f.request("/next/", cookie)).text();
@@ -167,6 +169,7 @@ test("the first document uses this session and the current panel, even with a ch
   await db.run("INSERT INTO permisos_rol VALUES ('paid','anuncios','leer',$1,$2,0)", [JSON.stringify("*"), OWNER]);
   await db.run("DELETE FROM role_assignments WHERE user_id=$1", [BEA]);
   await db.run("INSERT INTO permisos_persona VALUES ($1,'crm','leer',$2,$3,0)", [BEA, JSON.stringify("*"), OWNER]);
+  await wholeList(db, { roles: ["paid"], people: [BEA] });
   const [ana, bea, admin, guest] = await Promise.all([ANA, BEA, OWNER, GUEST].map(f.signIn));
   async function write(cookie, path, method, body) {
     const session = await (await f.request("/auth/session", cookie)).json();
