@@ -891,7 +891,11 @@ function agents(section, me, notice = "") {
   const when = new Intl.DateTimeFormat("es-ES", { dateStyle: "medium", timeStyle: "short" }), at = (date, none) => date ? when.format(date) : none;
   const table = (names, rows) => {
     const node = el("table", "ok-table is-dense"), head = el("tr"), thead = el("thead"), body = el("tbody"), wrap = el("div", "ok-table-wrap adm-table-wrap");
-    for (const name of names) { const th = el("th"); th.scope = "col"; th.append(el("span", name === t.columns.action ? "adm-visually-hidden" : undefined, name)); head.append(th); }
+    for (const name of names) {
+      // The one of the buttons says its name only to a screen reader: beside each button, on a phone, it would be one word too many.
+      const th = el("th", undefined, name === t.columns.action ? "" : name); th.scope = "col"; head.append(th);
+      if (!th.textContent) th.setAttribute("aria-label", name);
+    }
     thead.append(head); body.append(...rows); node.append(thead, body); wrap.append(phoneRows?.(node) ?? node);
     return wrap;
   };
