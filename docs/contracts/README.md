@@ -58,8 +58,8 @@ A contract says what one piece promises to another: the address, the fields, the
 | [`oiksys-shell-v1`](oiksys-shell-v1.md) | The menu and the look that the pages of tools and modules load | In force |
 | [`oiksys-modulo-v1`](oiksys-modulo-v1.md) | The file that describes a tool or application | In force |
 | [`oiksys-caja-v1`](oiksys-caja-v1.md) | The box where a tool runs | Off: `OIKSYS_BFF_HERRAMIENTAS` |
-| [`oiksys-way-out-v1`](oiksys-way-out-v1.md) | How an installed application reaches a program outside, and the keys of people that it needs there | Under review. Not built |
-| [`oiksys-plane-tasks-v1`](oiksys-plane-tasks-v1.md) | The tasks of a person in Plane: seeing, finishing and handing over | Under review. Not built |
+| [`oiksys-way-out-v1`](oiksys-way-out-v1.md) | How an installed application reaches a program outside, and the keys of people that it needs there | First delivery built, not reviewed |
+| [`oiksys-plane-tasks-v1`](oiksys-plane-tasks-v1.md) | The tasks of a person in Plane: seeing, finishing and handing over | Seeing: built, not reviewed. The rest: not built |
 
 ## Agents and events
 

@@ -229,12 +229,14 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
     // It has taken a while outside: whoever left meanwhile is not connected.
     const { may, generation } = await person(id);
     if (!may) no(403, "forbidden");
-    if (alive(id, generation).state === "ended") no(409, "account_not_named");
+    const row = alive(id, generation), had = row.state !== "named";
+    if (row.state === "ended") no(409, "account_not_named");
     // From here to the end there is no wait: of two people with the same account, one of them finds it taken.
     if (keep.taken({ person: id, account: said.id })) refuse(409, "account_taken");
-    const old = before.state === "named" ? null : keep.keyOf(before);
+    const old = had ? keep.keyOf(row) : null;
     if (old === key) { keep.state(id, "connected"); return false; }
-    const n = old === null ? null : keep.leave(before, "replaced");
+    // One that does not open any more may still work outside: nobody knows, so it is written down as well.
+    const n = had ? keep.leave(row, "replaced") : null;
     keep.connect({ person: id, account: said.id, key });
     checked.delete(id);
     keep.note(id, id, "connected");

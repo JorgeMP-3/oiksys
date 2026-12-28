@@ -301,7 +301,7 @@ test("which key is kept when it arrives, and which is not", async (t) => {
   world.plane.fault = () => null;
 
   const { body: first } = await world.connect(olga, MARKED);
-  assert.deepEqual([first.state, first.named, first.account, first.since, first.until, first.pending], ["connected", "olga@example.test", olgaThere, "2026-12-28T12:00:00.000Z", "2027-12-28T12:00:00.000Z", []]);
+  assert.deepEqual([first.state, first.named, first.account, first.since, first.until, first.pending, first.still_works], ["connected", "olga@example.test", olgaThere, "2026-12-28T12:00:00.000Z", "2027-12-28T12:00:00.000Z", [], false]);
   assert.deepEqual(world.keys(), [olga]);
   const file = readFileSync(join(world.folder, olga));
   assert.ok(!file.includes(MARKED) && !file.includes("marked"));
@@ -488,6 +488,9 @@ test("a file that does not open goes, and the person connects again", async (t) 
   assert.deepEqual(said(await world.out()), [409, "no_key"]);
   assert.deepEqual([world.keys(), world.lines(), world.keep.row(olga).state], [[], [[olga, "unreadable"]], "named"]);
   assert.equal((await world.connect(olga, MARKED)).status, 200);
+  // The same if a new one comes before anybody finds out: nobody knows whether the damaged one still works outside.
+  writeFileSync(join(world.folder, olga), "damaged");
+  assert.deepEqual([(await world.connect(olga, "key-olga-2")).body.still_works, world.lines()], [true, [[olga, "unreadable"], [olga, "replaced"]]]);
 });
 
 test("a key lasts a year at most, and the record and the list, 400 days", async (t) => {

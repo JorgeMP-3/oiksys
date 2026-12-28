@@ -1,6 +1,7 @@
 # The tasks of Plane in OikSys: `oiksys.plane-tasks.v1`
 
-> **State: under review, and nothing of it is built.** Written on 28 December 2026. The owner decided what it does: a person sees
+> **State: step 1 is built and its code is not reviewed yet; steps 2 and 3 are not built.** The code is in
+> [`deploy/plane-tasks`](../../deploy/plane-tasks). Written on 28 December 2026. The owner decided what it does: a person sees
 > their tasks, finishes one and hands one over, each with their own account of Plane, so that the change carries their name.
 > [The plan](../plane-plan.md) says why. How the key is kept and erased is in
 > [`oiksys.way-out.v1`](oiksys-way-out-v1.md), and this document only adds what is of Plane.
