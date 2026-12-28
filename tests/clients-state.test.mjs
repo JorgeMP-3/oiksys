@@ -805,6 +805,10 @@ test("the page of a client does not say that nothing waits when an application s
   incomplete = false;
   await clients.readWork();
   assert.deepEqual([clients.workReading(), clients.workLacks(), clients.workDown()], [false, [], false]);
+  // Of some clients, and asking again would bring the same: only their page says it.
+  incomplete = [ID(1)];
+  await clients.fresh();
+  assert.deepEqual([clients.workLacks(), clients.workDown(), clients.workUnseen(ID(1)), clients.workUnseen(ID(2))], [[], false, ["app:tasks"], []]);
 });
 
 test("somebody without any source has nothing that waits, and it is not said that they are up to date", async () => {

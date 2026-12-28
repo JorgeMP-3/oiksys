@@ -102,7 +102,7 @@ export function createClients({ reads, blocks, send, address, manages = false, f
   async function readOne(id) {
     const still = last("beside " + id);
     if (id === "figures") return reads.figures(state.list.clients.filter((one) => !one.directoryOnly)).then(({ of, totals }) => still() && set({ figures: { kind: of.size ? "ready" : "absent", of, totals } }), (error) => still() && set({ figures: { kind: error?.status === 403 ? "denied" : "down", of: new Map() } }));
-    const answer = await reads.work[id]().then((rows) => { const { missing, partial, more, next } = about(rows); return { kind: "ready", rows, short: [...missing, ...partial], more: more.length > 0 || Boolean(next) }; }, (error) => (isAbsent(error) ? { kind: "absent", rows: [] } : { kind: "down", rows: strict ? [] : state.work[id].rows }));
+    const answer = await reads.work[id]().then((rows) => { const { missing, partial, lacking, more, next } = about(rows); return { kind: "ready", rows, short: [...missing, ...partial], lacking, more: more.length > 0 || Boolean(next) }; }, (error) => (isAbsent(error) ? { kind: "absent", rows: [] } : { kind: "down", rows: strict ? [] : state.work[id].rows }));
     if (still()) set({ work: { ...state.work, [id]: answer } });
   }
   async function readBeside(ids = BESIDE) {
@@ -353,6 +353,8 @@ export function createClients({ reads, blocks, send, address, manages = false, f
     workDown: () => WORK.some(unsure),
     /** Which parts, by the name each one has in `missingNames` (es-work.js). */
     workLacks: () => [...new Set(WORK.filter(unsure).flatMap((id) => (state.work[id].kind === "down" ? [id] : state.work[id].short)))],
+    /** Which parts will not come of this client, however many times they are asked for. In the list nothing is said of it. */
+    workUnseen: (id) => WORK.filter((one) => !unsure(one) && state.work[one].lacking?.includes(id)),
     /** Reads again what could not be read. What was read of it stays meanwhile. */
     readWork: () => { const again = WORK.filter(unsure); if (!again.length) return; set({ work: { ...state.work, ...Object.fromEntries(again.map((id) => [id, { ...state.work[id], kind: "loading", short: [] }])) } }); return readBeside(again); },
     /** Whether a source has not answered yet, and whether this person has any. */

@@ -102,7 +102,7 @@ If any of the three cannot be read: 503, and nothing is asked of Plane. *Proved:
 - Inicio gets 200 tasks at most, the first ones by day. With more, the row that says that tasks are missing says how many there are, and the page has them all.
 - The page «Tareas» reads again by itself every minute and when somebody comes back to it. **When that reading fails, what it shows stays, with a line that says so. When it is refused, nothing stays:** it empties and opens again, and the portal says why. Refused is any 4xx except 429.
 - What was read stays 30 seconds in memory, for that person, and is only used with a permission and a key that have just been asked about. A change made from OikSys
-  forgets that project for everybody from the moment it is sent, and nothing that began to be read before is kept. So a task handed over leaves one list and enters the other at once. What is changed in Plane can take those 30 seconds.
+  forgets that project for everybody, and nothing that began to be read before the result is known is kept. After `result_unknown` it is never known, and nothing of that project is kept for 30 seconds. So a task handed over leaves one list and enters the other at once. What is changed in Plane can take those 30 seconds.
 
 ```json
 { "schema_version": "oiksys-work.v1",
@@ -160,7 +160,7 @@ Each task of a client where this person has `terminar` carries `completion`: «T
 - In 1, the task has to be **only** of this person. Plane replaces the whole list of people, so one of several would take it from the others: 409 `shared`.
 - In 3, `to` is another person of OikSys, who has connected their account and is, in Plane, an active member of the project with role 15 or 20, and not a bot. Plane also lists those who are no longer active, with `is_active`. Otherwise 409 `cannot_receive`.
 - In 4, two questions: `pasar` for whoever hands it over, and **`leer`, with this client, for whoever receives it.** Without the second, it would leave one list and appear in none.
-- In 5, `PATCH {"assignees": ["<account>"]}`. In 6, that is the only one there.
+- In 5, `PATCH {"assignees": ["<account>"]}`. In 7, that is the only one there.
 - The names are the ones of Plane. Its answer has e-mails, and they are never sent to the page.
 
 ### What is said of a change, and what is recorded

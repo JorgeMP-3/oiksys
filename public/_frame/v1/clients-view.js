@@ -171,7 +171,8 @@ export function mountClients(place, { clients, blocks, data, costs, manages, con
   const kindOf = ({ id }) => clients.answer(id)?.kind ?? "loading";
   /** Whether a block, or a part of it, could not be read. */
   const failed = (block) => { const answer = clients.answer(block.id); return answer?.kind === "down" || (block.id === "studio" && answer?.kind === "ready" && !(answer.review && answer.pending)); };
-  const sourceName = (id) => T.home.missingNames[id === "signals" ? "ads" : id] ?? data.catalogue?.flatMap((group) => group.items).find((item) => "app:" + item.id === id)?.label ?? T.home.missingNames.tasks;
+  const appOf = (id) => data.catalogue?.flatMap((group) => group.items).find((item) => "app:" + item.id === id);
+  const sourceName = (id) => T.home.missingNames[id === "signals" ? "ads" : id] ?? appOf(id)?.label ?? T.home.missingNames.tasks;
   const namesOf = (ids, more = []) => new Intl.ListFormat("es").format([...new Set([...ids.map(sourceName), ...more])]);
   /**
    * What there is, all at once, so that nothing pushes anything: what takes longer than `TOGETHER` holds its place. The page
@@ -182,12 +183,14 @@ export function mountClients(place, { clients, blocks, data, costs, manages, con
     const own = blocks.filter((block) => fits(block, one)), waits = clients.workReading() || own.some((block) => kindOf(block) === "loading");
     ui.whole ||= !waits;
     if (!ui.whole) return loading();
-    const shown = own.filter((block) => !["omit", "link"].includes(kindOf(block))), alone = aloneOf(shown.map(({ id }) => id)), down = shown.filter(failed), lacks = clients.workLacks(), mine = clients.hasWork();
+    const shown = own.filter((block) => !["omit", "link"].includes(kindOf(block))), alone = aloneOf(shown.map(({ id }) => id)), down = shown.filter(failed), lacks = clients.workLacks(), unseen = clients.workUnseen(one.id), mine = clients.hasWork();
     const of = (is) => { const some = shown.filter(({ id }) => is(id)); return repeat(some, (block) => block.id, (block) => blockOf(block, one, alone.has(block.id))); };
-    const parts = [...(mine ? [{ id: "mine", label: T.home.views.mine, down: lacks.length > 0 }] : []), ...[...shown].sort((a, b) => KNOWN.includes(b.id) - KNOWN.includes(a.id)).filter(({ id }) => id !== "attention").map((block) => ({ id: block.id, label: block.label, down: down.includes(block) }))];
-    const names = namesOf(lacks, down.map((block) => block.label));
+    const parts = [...(mine ? [{ id: "mine", label: T.home.views.mine, down: lacks.length + unseen.length > 0 }] : []), ...[...shown].sort((a, b) => KNOWN.includes(b.id) - KNOWN.includes(a.id)).filter(({ id }) => id !== "attention").map((block) => ({ id: block.id, label: block.label, down: down.includes(block) }))];
+    const names = namesOf(lacks, down.map((block) => block.label)), closed = namesOf(unseen);
     const again = () => { clients.readWork(); for (const { id } of down) clients.retry(id); };
-    const said = names ? html`<span class="ok-now is-lacking" role="alert"><span>${t.lacks(names)}</span><button type="button" @click=${again}>${T.retry}</button></span>` : waits ? html`<span class="ok-now" role="status">${t.reading}</span>` : nothing;
+    const said = names ? html`<span class="ok-now is-lacking" role="alert"><span>${t.lacks(names)}</span><button type="button" @click=${again}>${T.retry}</button></span>` : waits ? html`<span class="ok-now" role="status">${t.reading}</span>`
+      // Asking again would bring the same: the application says why, and who can solve it.
+      : closed ? html`<span class="ok-now is-lacking"><span>${t.lacks(closed)}</span><a href=${appOf(unseen[0])?.href}>${T.actions.open}</a></span>` : nothing;
     return html`${parts.length > 2 ? html`<nav class="ok-jump" aria-label=${t.jump}>${parts.map(({ id, label, down: bad }) => html`<a href="#ok-b-${id}" ?data-down=${bad} @click=${(event) => { event.preventDefault(); jump(id); }}>${label}${bad ? html`<span class="ok-sr">${t.unread}</span>` : nothing}</a>`)}</nav>` : nothing}
       ${mine ? waiting(one, said) : html`${said === nothing ? nothing : html`<p class="ok-now-line">${said}</p>`}${away()}`}
       <div class="ok-blocks">${of((id) => KNOWN.includes(id))}${shown.some(({ id }) => DATED.includes(id)) ? period() : nothing}${of((id) => DATED.includes(id))}${of((id) => !KNOWN.includes(id) && !DATED.includes(id))}</div>`;
@@ -203,7 +206,7 @@ export function mountClients(place, { clients, blocks, data, costs, manages, con
   const away = () => (unlinked ? html`<p class="ok-quiet is-away">${t.link}${ui.connect === null ? " " + t.linkAsk : ui.connect ? html` <a href=${ui.connect}>${t.connect}</a>` : nothing}</p>` : nothing);
   /** What waits for this person about this client, as Inicio has it and in its order: each thing opens there. */
   function waiting(one, said) {
-    const rows = clients.workOf(one.id), mine = rows.filter((row) => row.place === "mine"), arrived = rows.filter((row) => row.place === "arrived"), sure = !clients.workReading() && !clients.workLacks().length, unclear = clients.workUnclear(one);
+    const rows = clients.workOf(one.id), mine = rows.filter((row) => row.place === "mine"), arrived = rows.filter((row) => row.place === "arrived"), sure = !clients.workReading() && !clients.workLacks().length && !clients.workUnseen(one.id).length, unclear = clients.workUnclear(one);
     const some = (own, place) => { const few = ui.all.has(place) || own.length <= FEW + 1 ? own : own.slice(0, FEW); return html`<ul class="ok-todos is-own">${repeat(few, (row) => row.key, waitingRow)}</ul>${few.length === own.length ? nothing : html`<button class="ok-older" type="button" @click=${() => { ui.all.add(place); draw(); }}>${t.rest(own.length - few.length)}</button>`}`; };
     return html`<section class="ok-block-of is-mine" data-block="mine" aria-labelledby="ok-b-mine" aria-busy=${clients.workReading() ? "true" : nothing}>
       <header><h3 id="ok-b-mine" tabindex="-1">${T.home.views.mine}${mine.length ? html` <span>${mine.length}</span>` : nothing}</h3>${said}</header>

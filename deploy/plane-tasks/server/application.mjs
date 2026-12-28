@@ -13,21 +13,34 @@ const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 's
 
 // The gateway waits twelve seconds (`timeout_s`): two for who asks and eight for Plane leave room for a busy machine.
 const WHO = 3000, RENEW = 14 * 86400_000;
+// A change leaves in the first five, or it does not; then it waits four for Plane and two to look at the task again.
+const TIMES = { before: 5000, change: 4000, after: 2000 };
 // Inicio is one screen. With more than these, the first ones by day, and a row says that there are more.
 const ROWS = 200;
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/, STATES = new Set(["not_named", "named", "connected", "refused", "ended"]);
 const part = (text) => JSON.parse(Buffer.from(text, "base64url"));
 const localDay = (at) => [at.getFullYear(), at.getMonth() + 1, at.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
 const named = (task) => ({ ...task, title: task.title || t.untitled });
+/** What is done to one task goes one after another. */
+function turns() {
+  const last = new Map();
+  return (id, work) => {
+    const mine = (last.get(id) ?? Promise.resolve()).then(work, work), done = mine.catch(() => {});
+    last.set(id, done);
+    done.then(() => { if (last.get(id) === done) last.delete(id); });
+    return mine;
+  };
+}
 const byDay = (a, b) => (a.due ?? "9").localeCompare(b.due ?? "9") || a.title.localeCompare(b.title, "es") || a.id.localeCompare(b.id);
 
 /**
  * What answers each request.
- * @param {{ app: string, issuer: string, jwk: object, authorization: string, outside: string, base?: string, wayOut?: string, reader?: object, now?: () => number }} o
- *   `jwk`, the portal's public key; `authorization`, the credential of this application; `outside`, the address of Plane with its workspace
+ * @param {{ app: string, issuer: string, jwk: object, authorization: string, outside: string, base?: string, wayOut?: string, reader?: object, now?: () => number, record: object, times?: object }} o
+ *   `jwk`, the portal's public key; `authorization`, the credential of this application; `outside`, the address of Plane with its workspace;
+ *   `record`, where each change is written down (record.mjs)
  */
-export function planeTasks({ app, issuer, jwk, authorization, outside, base = "http://proxy:8081/internal/", wayOut = "http://way-out:8082/", now = Date.now, reader = planeReader({ now }) }) {
-  const key = createPublicKey({ format: "jwk", key: jwk }), projectsOf = `out/api/v1/workspaces/${outside.split("/").at(-1)}/projects/`;
+export function planeTasks({ app, issuer, jwk, authorization, outside, base = "http://proxy:8081/internal/", wayOut = "http://way-out:8082/", now = Date.now, reader = planeReader({ now }), record, times = TIMES }) {
+  const inTurn = turns(), key = createPublicKey({ format: "jwk", key: jwk }), projectsOf = `out/api/v1/workspaces/${outside.split("/").at(-1)}/projects/`;
 
   async function read(url, headers, signal) {
     const response = await fetch(url, { headers, signal });
@@ -48,11 +61,15 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
     if (pass.member_type !== "team" || pass.canal !== undefined) throw new Refused(403, "forbidden");
     return pass;
   }
-  /** Which clients they may read now, and which project each one has. */
+  /** On which clients they may do something now, and which project each one has. */
+  async function clientsFor(person, action, signal) {
+    const { clientes, proyectos } = await portal("permisos/v1/clientes?" + new URLSearchParams([["persona", person], ["app", app], ["accion", action], ["con", "proyectos"]]), { authorization }, signal);
+    return { clientes, proyectos };
+  }
+  /** Which clients they may read now. */
   async function whoAsks(token, signal) {
     const pass = passOf(token), person = pass.sub;
-    const [me, { clientes, proyectos }] = await Promise.all([portal("identity/v1/me", { "X-Oiksys-Identity": token }, signal),
-      portal("permisos/v1/clientes?" + new URLSearchParams([["persona", person], ["app", app], ["accion", "leer"], ["con", "proyectos"]]), { authorization }, signal)]);
+    const [me, { clientes, proyectos }] = await Promise.all([portal("identity/v1/me", { "X-Oiksys-Identity": token }, signal), clientsFor(person, "leer", signal)]);
     if (me.user?.id !== person || me.user.member_type !== "team" || me.authorization_version !== pass.authorization_version) throw new Refused(403, "forbidden");
     // Without the projects it is not known what there is to read: it is not that there is none.
     if (!proyectos || typeof proyectos !== "object") throw Error();
@@ -73,8 +90,9 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
     if (said?.user_id !== person || !STATES.has(said.state) || (said.state === "connected" && !UUID.test(said.account))) throw Error();
     return said;
   }
-  const asker = (token) => async (path, signal) => {
-    const response = await fetch(wayOut + projectsOf + path, { headers: { "X-Oiksys-Identity": token, accept: "application/json" }, redirect: "manual", signal });
+  /** Asks Plane by the way out. With `change`, it is what a task has to have from now on. */
+  const asker = (token) => async (path, signal, change) => {
+    const response = await fetch(wayOut + projectsOf + path, { headers: { "X-Oiksys-Identity": token, accept: "application/json", ...(change ? { "content-type": "application/json" } : {}) }, redirect: "manual", signal, ...(change ? { method: "PATCH", body: JSON.stringify(change) } : {}) });
     const code = response.headers.get("x-oiksys-way-out") ?? undefined;
     return { status: response.status, code, body: response.ok && !code ? await response.json() : (await response.body?.cancel(), undefined) };
   };
@@ -94,44 +112,80 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
     return out;
   }
   /** What Inicio shows. What is not a task has the day of today: without one it would be the last thing on the page. */
-  function rows({ state, renew, items, unread, outside: closed, waiting }, projects) {
+  function rows({ state, renew, items, unread, outside: closed, waiting }, projects, finishes) {
     const today = localDay(new Date(now())), say = (id, title, context) => ({ id: "aviso." + id, title, due: today, context }), all = projects.size > 0 && closed.length === projects.size;
-    const said = waiting || state === "not_named" ? [] : state === "named" ? [say("conectar", t.home.connect, t.home.connectAbout)]
+    const said = waiting ? [] : state === "not_named" ? [say("nombrar", t.home.unnamed, t.home.unnamedAbout)] : state === "named" ? [say("conectar", t.home.connect, t.home.connectAbout)]
       : state !== "connected" ? [say("conectar", t.home.again, t.home.againAbout)]
       : [unread.length || items.length > ROWS ? say("faltan", t.home.missing, items.length > ROWS && !unread.length ? t.home.more(items.length) : t.home.missingAbout) : null,
         all ? say("fuera", t.home.outside, t.home.outsideAbout) : null, renew ? say("renovar", t.home.renew(renew), t.home.renewAbout) : null].filter(Boolean);
-    // Each of these rows, except the one of the renewal, is there because this person may have more tasks than the ones that follow.
-    // Without a name in Plane, or with one project closed to them, nobody knows, and there is no row: they cannot solve it, and the page says who can.
-    const incomplete = (state === "not_named" && !waiting) || closed.length > 0 || said.some(({ id }) => id !== "aviso.renovar");
-    return { schema_version: "oiksys-work.v1", ...(incomplete ? { incomplete } : {}), items: [...said, ...items.slice(0, ROWS).map(({ id, title, due, client, state: context, revision }) => ({ id, title, due, client: { id: client }, context, revision }))] };
+    // Whether asking again may bring what is missing, or of which clients it will not come.
+    const incomplete = unread.length ? true : waiting ? [] : state !== "connected" || all || items.length > ROWS ? [...projects.keys()] : closed;
+    return { schema_version: "oiksys-work.v1", ...(incomplete === true || incomplete.length ? { incomplete } : {}), items: [...said, ...items.slice(0, ROWS).map(({ id, title, due, client, state: context, revision }) => ({ id, title, due, client: { id: client }, context, revision,
+      ...(finishes.has(client) ? { completion: t.home.completion } : {}) }))] };
   }
   const linked = (task) => { const [project, id] = task.id.split("."); return { ...task, url: `${outside}/projects/${project}/issues/${id}` }; };
 
-  async function answer(req, url, who, account) {
+  /** Which task it is, of a client that they may read, or 404. */
+  function taskNamed(item, { projects }) {
+    const [project, id, ...rest] = item.split("."), client = [...projects].find(([, one]) => one === project)?.[0];
+    if (!client || rest.length || !UUID.test(id)) throw new Refused(404, "not_found");
+    return { client, project, id };
+  }
+  async function bodyOf(req) {
+    const chunks = [];
+    let size = 0;
+    for await (const chunk of req) if ((size += chunk.length) <= 8192) chunks.push(chunk);
+    try { const body = size > 8192 ? null : JSON.parse(Buffer.concat(chunks)); if (body && typeof body === "object" && !Array.isArray(body)) return body; } catch { /* the same as a body of another shape */ }
+    throw new Refused(422, "invalid_request");
+  }
+  /** Finishes a task («Finishing», in the contract, says why in this order). `left()`, what there is of the time in which it may still leave. */
+  async function finish({ id: item, revision, done }, who, account, left) {
+    if (typeof item !== "string" || typeof revision !== "string" || done !== true) throw new Refused(422, "invalid_request");
+    const { client, project, id } = taskNamed(item, who);
+    if (account.state !== "connected") throw new Refused(409, "no_key");
+    const ask = asker(who.token), end = AbortSignal.timeout(Math.max(1, Math.round(left())));
+    // The states go first: the task is read as late as it can be.
+    const states = await reader.endings({ project, ask, end }), task = await reader.one({ account: account.account, client, project, id, ask, end });
+    if (!task) throw new Refused(404, "not_found");
+    if (!task.open || task.revision !== revision) throw new Refused(409, "changed");
+    if (states.length !== 1) throw new Refused(409, "only_inside");
+    if ((await clientsFor(who.person, "terminar", end)).proyectos?.[client] !== project) throw new Refused(403, "forbidden");
+    if (left() <= 0) throw new Refused(503, "unavailable");
+    const ended = record.sent({ person: who.person, action: "terminar", client, project, task: id });
+    const said = await reader.change({ project, id, body: { state: states[0] }, ask, times, is: ({ state }) => state === states[0] });
+    ended(said instanceof Refused ? "refused" : said);
+    if (said === "unknown") throw new Refused(502, "result_unknown");
+    if (said !== "done") throw said;
+    return { done: true };
+  }
+
+  async function answer(req, url, who, account, left) {
     const path = url.pathname.startsWith("/api/tareas/v1/") ? url.pathname.slice("/api/tareas/v1/".length) : "";
     if (!["inicio", "lista", "tarea"].includes(path)) throw new Refused(404, "not_found");
+    if (path === "inicio" && req.method === "POST") { const body = await bodyOf(req); return inTurn(body.id, () => finish(body, who, account, left)); }
     if (req.method !== "GET") throw new Refused(405, "method_not_allowed");
     if (path === "tarea") {
-      const [project, id, ...rest] = (url.searchParams.get("item") ?? "").split("."), client = [...who.projects].find(([, one]) => one === project)?.[0];
-      if (!client || rest.length || !UUID.test(id)) throw new Refused(404, "not_found");
+      const { client, project, id } = taskNamed(url.searchParams.get("item") ?? "", who);
       if (account.state !== "connected") throw new Refused(409, "no_key");
       const task = await reader.one({ account: account.account, client, project, id, ask: asker(who.token) });
       if (!task) throw new Refused(404, "not_found");
       return { ...linked(named(task)), today: localDay(new Date(now())) };
     }
-    const tasks = await tasksOf(who, account);
-    return path === "inicio" ? rows(tasks, who.projects) : { ...tasks, today: localDay(new Date(now())), items: tasks.items.map(linked) };
+    // Without knowing where they may finish, none is offered.
+    const [tasks, finishes] = await Promise.all([tasksOf(who, account), path === "inicio" ? clientsFor(who.person, "terminar", AbortSignal.timeout(WHO)).then(({ clientes }) => new Set(clientes), () => new Set()) : null]);
+    return path === "inicio" ? rows(tasks, who.projects, finishes) : { ...tasks, today: localDay(new Date(now())), items: tasks.items.map(linked) };
   }
 
   return async (req, res) => {
     const json = (status, body) => res.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(body));
+    const began = performance.now(), left = () => times.before - (performance.now() - began);
     const url = new URL(req.url, "http://application"), file = files.get(url.pathname), token = req.headers["x-oiksys-identity"], signal = AbortSignal.timeout(WHO);
     try {
       if (req.url === "/api/tareas/salud" && req.method === "GET") return json(200, { ok: true });
       if (url.pathname.startsWith("/api/")) {
         // The pass may have three seconds left: the way out sees it now, and not after the portal has answered.
         const [who, account] = await Promise.all([whoAsks(token, signal), accountOf(token, signal)]);
-        return json(200, await answer(req, url, who, account));
+        return json(200, await answer(req, url, who, account, left));
       }
       // Whoever opens the page without permission gets a page (docs/contracts/oiksys-work-v1.md).
       const opens = url.pathname === "/tareas/" && ["GET", "HEAD"].includes(req.method);

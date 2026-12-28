@@ -121,7 +121,7 @@ again.** Nothing it sends is taken for HTML, nor for a link.
   | `true` | It could not read everything **now**, and «Reintentar» may solve it | Inicio, over the list, «Puede faltar algo de Tareas» and «Reintentar», also with one client chosen and when the answer comes late. The page of each client, on its first line, «Falta por leer: Tareas», and not that nothing is pending. The list of Clientes, over the names |
   | A list of clients, `["cl_…"]` | Asking again would bring the same: this person is not in that project outside, or has something to do first | **Only the page of those clients:** the same line, with «Abrir», to the application, instead of «Reintentar». Inicio adds no line over its rows and the list of Clientes says nothing: a line that is there every day is not believed on the day that it is true |
 
-  With anything else the answer is not believed. A client of the list that this person does not see is passed over. The name is the one of the
+  With anything else the answer is not believed. A client of the list that this person does not see is passed over, and the list still counts as one that is not empty: Inicio does not look for whose it is. The name is the one of the
   menu, and the rows stay. What this person can do about it is said by the application, in a row of its own. If one client could not be read now and another one will not come, `true` wins.
   **With a list that is not empty Inicio never says that nothing is left:** neither «No tienes nada pendiente» nor «No queda nada». With no rows it says «No ves nada pendiente. De algún cliente no puedes ver lo que hay en Tareas».
 - **The name of the client** may be missing. An application of the [standalone server](oiksys-modulo-v1.md#package-for-the-standalone-server)
@@ -352,7 +352,7 @@ change, so an installed application can start to offer it with an [`update-app`]
 |---|---|
 | The page | Nothing about permissions. One request for each row at a time, so two presses are one |
 | The portal | The session, `Origin`, `x-csrf-token` and that this person has the application. It gives the application [the pass](oiksys-identity-v1.md#the-pass) |
-| The application | **Everything, again and in this order:** the pass; that the row exists and is of this person, or `404`; that it is still to be done and has that `revision`, or `409`; and that this person may finish on that client, or `403`. That is the last question, asked at that moment. **The `revision` is compared again in the same write,** or two people at once would both be told yes. An application that writes outside may not be able to: then its own contract says what can happen in between |
+| The application | **Everything, again:** the pass; that the row exists and is of this person, or `404`; that it is still to be done and has that `revision`, or `409`; and that this person may finish on that client, or `403`. That is the last question, asked at that moment. **The `revision` is compared again in the same write,** or two people at once would both be told yes. An application that writes outside may not be able to: then its own contract says what can happen in between |
 
 **What the page says** is what the tables above say for each status, with this:
 
@@ -371,7 +371,7 @@ change, so an installed application can start to offer it with an [`update-app`]
 - It answers within its `timeout_s`. After that the gateway answers for it, without a code, and the page says that nobody knows.
 - When it does not know whether it was saved, it says so: `502` `result_unknown`. **Any other code promises that nothing was saved.**
 - It never sends the same change twice by itself, here or outside.
-- **What is done does not come back.** From the moment it sends the change, no `GET` of anybody is answered with what was read before: neither from memory nor by a reading that was on its way. While it does not know the result, it keeps nothing of it in memory.
+- **What is done does not come back.** Once it answers, no `GET` of anybody is answered with what began to be read before **the result was known**: neither from memory nor by a reading that was on its way. After `result_unknown` the result is never known, so for 30 seconds more it keeps nothing of it in memory.
 
 The page does its part: it does not use a reading of that application that began before the answer.
 
