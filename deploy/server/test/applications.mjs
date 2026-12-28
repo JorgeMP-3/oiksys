@@ -217,12 +217,20 @@ export async function applications({ admin, employee, guest, origin, newPage, cl
   await verifyUpdate();
   assert.match(cli("status"), /Application cuts uses .*Version 1\.0\.1\./);
   console.log("Updated code preserved grants and data. A failed migration restored the previous code and database");
-  await rehearse(async label => {
+  const named = async label => {
     step(label);
     await park();
     for (let retry = 0; retry < 20 && (await readAgain(admin, health)).status !== 200; retry++) await wait(250);
     await verify(readAgain);
-  });
+    await afterMaintenance(() => admin.goto(origin + "/next/clientes/"));
+    await admin.locator("h1").filter({ hasText: "Alumnos" }).waitFor();
+    await admin.getByText("Taller Añil").first().waitFor();
+    await park();
+  };
+  cli("company", "--name", "Taller Añil", "--client-noun", "alumno", "alumnos", "m");
+  await named("changed the name of the company and its word for the clients");
+  console.log("The company has another name and another word for its clients, with the same grants and data");
+  await rehearse(named);
 
   step("retire cuts");
   cli("remove-app", "cuts", "--keep-data");
