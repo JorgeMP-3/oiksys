@@ -105,6 +105,7 @@ span.adm-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 
 /* ───── Agents people have connected ───── The name each program gives itself, and under it whether somebody backs it. */
 .adm-agent-from { display: block; margin-top: 2px; color: var(--ok-fg-3); font-size: var(--ok-t-caption); font-weight: 400; }
 .adm-agents .ok-table :is(td, tbody th) { padding-block: 7px; line-height: 1.45; white-space: normal; overflow-wrap: anywhere; }
+.adm-agents > .adm-status + div { margin-top: var(--ok-sp-3); }
 .adm-agents-past { margin-top: var(--ok-sp-5); }
 .adm-agents-past > summary { min-height: var(--ok-h); color: var(--ok-fg-2); font-size: var(--ok-t-small); line-height: var(--ok-h); cursor: pointer; }
 

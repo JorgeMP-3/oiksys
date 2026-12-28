@@ -34,8 +34,8 @@ export default {
   // The agents of the people («Agentes conectados»), and not the ones of the company («Agentes», the link of the header).
   agents: {
     tab: "Agentes conectados",
-    help: "Los programas, como Claude Code o Codex, que cada persona ha conectado para que trabajen por ella. Ninguno puede más que su persona.",
-    again: "Desconectar corta el agente en ese momento, pero su persona puede volver a conectarlo. Para impedirlo, quítale en Permisos «leer» en Agentes (MCP).",
+    help: "Los programas, como Claude Code o Codex, que cada persona ha conectado para que trabajen por ella. Ninguno puede hacer más de lo que puede su persona.",
+    again: "Desconectar corta el agente en ese momento, pero su persona puede volver a conectarlo. Para impedirlo, elige en Permisos a la persona y pon «No» en «Leer» de Agentes (MCP).",
     loading: "Cargando los agentes…", retry: "Reintentar",
     unavailable: "Ahora no se puede saber qué agentes hay conectados: el servicio que los guarda no responde.",
     none: "Ahora no hay ningún agente conectado.",
@@ -67,7 +67,7 @@ export default {
     },
     agent: {
       agent_ended: (who, program, person) => `${who} desconectó ${program}, el agente de ${person}`,
-      agent_end_requested: (who, program, person) => `${who} pidió desconectar ${program}, el agente de ${person}. El conector no lo confirmó`,
+      agent_end_requested: (who, program, person) => `${who} pidió desconectar ${program}, el agente de ${person}, sin respuesta del conector`,
     },
     emailSet: name => `Se actualizó el correo de ${name} al entrar`,
     emailCleared: name => `Se quitó el correo de ${name} al entrar`,

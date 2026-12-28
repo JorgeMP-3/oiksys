@@ -57,7 +57,8 @@ for (const { name, launch, context, wide } of browsers()) {
       const row = section.getByRole("row", { name: /Codex/ }), said = (await row.innerText()).replace(/\s+/g, " ");
       for (const part of ["Codex Nombre sin comprobar", "Mateo Lino", "Todavía no ha entrado", "Solo leer"]) assert.ok(said.includes(part), said);
       assert.match(await section.getByRole("row", { name: /Claude Code/ }).innerText(), /Lucía Roble \(tú\)/);
-      assert.match(await section.innerText(), /puede volver a conectarlo\. Para impedirlo, quítale en Permisos «leer» en Agentes \(MCP\)\./);
+      assert.match(await section.innerText(), /puede volver a conectarlo\. Para impedirlo, elige en Permisos a la persona y pon «No» en «Leer» de Agentes \(MCP\)\./);
+      assert.doesNotMatch(said, /Acción/);
       await look("two");
 
       const press = () => section.getByRole("button", { name: "Desconectar Codex, de Mateo Lino" }).click();
