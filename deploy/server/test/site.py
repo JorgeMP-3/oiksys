@@ -1111,6 +1111,63 @@ class Installation(unittest.TestCase):
         module.configure(state, "test")
         self.assertFalse((state / module.OVERLAY).exists())
 
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_whoever_opens_the_door_for_agents_reads_first_that_every_key_ends(self, *_):
+        module, args = self.going_out()
+        (self.state / "release/deploy/server/connector.yaml").touch()
+        output, steps = StringIO(), []
+
+        def step(name):
+            return lambda *_args, **_more: steps.append((name, output.getvalue()))
+
+        self.setup.__globals__.update({name: step(name) for name in ("detach", "build_connector", "compose", "rebuild")})
+        with redirect_stdout(output):
+            self.ops["change_door"]("agents.workshop.test")
+        self.assertEqual([said for _, said in steps], [""] * 4, "without an application that goes out there is nothing to say")
+        self.ops["agents"].change(self.state / "settings.json", "")
+        with redirect_stdout(StringIO()):
+            module.prepare(self.state, "test", args)
+        module.apply(self.state, lambda *cmd: None)
+        steps.clear()
+        with redirect_stdout(output):
+            self.ops["change_door"]("agents.workshop.test")
+        self.assertEqual([name for name, _ in steps], ["detach", "build_connector", "compose", "rebuild"])
+        self.assertRegex(steps[0][1], "termina también la conexión de cada persona con Plane, que usa Tareas")
+        # Again at the same name, or closing it: nobody is disconnected.
+        for name in ("agents.workshop.test", None):
+            steps.clear()
+            output.seek(0)
+            output.truncate()
+            with redirect_stdout(output):
+                self.ops["change_door"](name)
+            self.assertNotIn("Plane", output.getvalue())
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_each_start_shows_the_keys_left_until_the_list_is_deleted(self, *_):
+        module, args = self.going_out()
+        with redirect_stdout(StringIO()):
+            module.prepare(self.state, "test", args)
+        module.apply(self.state, lambda *cmd: None)
+        with patch("os.chown"):
+            self.way_out.folders(self.state, "plane-tasks")
+        self.connected("olga")
+        module.prepare(self.state, "test", SimpleNamespace(action="remove-app", id="plane-tasks"))
+        with patch("subprocess.run"), redirect_stdout(StringIO()):
+            module.apply(self.state, lambda *cmd: None)
+        (self.state / "dist").mkdir()
+        self.setup.__globals__.update({name: lambda *_args, **_more: None for name in ("clean_relay", "build", "compose", "serve", "check_site", "flush_filesystem", "door")},
+                                      revision=lambda *_: "test")
+        file, = (self.state / "retired").glob("*/keys-left.txt")
+        for there in (True, True, False):
+            if not there:
+                file.unlink()
+            with redirect_stdout(StringIO()) as output:
+                self.ops["start"]()
+            self.assertEqual("olga@example.test" in output.getvalue(), there)
+            self.assertEqual(str(file) in output.getvalue(), there)
+
     def test_an_installation_that_begins_has_no_key_of_another(self):
         target = self.installation()
         keys, tasks = self.way_out.KEYS, self.state / "way-out/plane-tasks"

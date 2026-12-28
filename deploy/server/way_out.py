@@ -134,6 +134,20 @@ def warn_restored(state):
         print(TEXT["restored"].format(name=folder.name, at=day(rounds[0][0]) if rounds else TEXT["neverLooked"]))
 
 
+def warn_door(state, policies):
+    """Opening the door for agents ends every connection of before, and these ones too: whoever opens it knows it first."""
+    for name in names(policies):
+        manifest = json.loads((state / "site/modules" / name / "oiksys-modulo.json").read_text())
+        print(TEXT["door"].format(name=manifest["titulo"], program=manifest["servidor"]["salida"]["programa"]))
+
+
+def show_left(state):
+    """What an application taken out left valid outside, until whoever operates deletes its list."""
+    for file in sorted((state / "retired").glob("*/" + LEFT)):
+        print(file.read_text().rstrip())
+        print(TEXT["forget"].format(file=file))
+
+
 def status(name):
     container = "oiksys-" + service(name) + "-1"
     result = subprocess.run(["docker", "inspect", "-f", "{{.State.Status}}", container], capture_output=True, text=True)

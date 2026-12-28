@@ -478,6 +478,7 @@ def start():
     check_site(config)
     marker.unlink(missing_ok=True)
     print("Portal https://" + config["PORTAL"] + " · " + revision())
+    way_out.show_left(STATE)
     return routes
 
 
@@ -493,6 +494,8 @@ def change_door(name):
             sys.exit(agents.TEXT["closeFirst"].format(name=current))
     elif not current:
         sys.exit(agents.TEXT["closed"])
+    if name and not current:
+        way_out.warn_door(STATE, applications.policy(SITE))
     detach()
     if name:
         try:
