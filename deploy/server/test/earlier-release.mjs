@@ -37,6 +37,8 @@ const LATER = { email: "nube@workshop.test", name: "Nube Taller", role: "member"
 
 let step = "start", made = day(0); // The day of the company: the trial can be another one.
 const said = [], tell = (line) => { said.push(line); console.log("RESULT " + line); };
+const failures = [], fails = (line) => { failures.push(line); tell("FAILS: " + line); };
+let slowest = { ms: 0 }; // Of what the accounts service answers to these browsers, and in which step.
 const at = (label) => { step = label; console.log(new Date().toISOString().slice(11, 19), label); };
 
 // ---- The browser, the mail and the phone of each person
@@ -53,6 +55,10 @@ async function newPage() {
   });
   const page = await context.newPage();
   opened.push(page);
+  page.on("requestfinished", (request) => {
+    const ms = Math.round(request.timing().responseStart), url = new URL(request.url());
+    if (url.origin === login && ms > slowest.ms) slowest = { ms, path: url.pathname, step };
+  });
   page.on("requestfailed", (request) => { if (/NETWORK_CHANGED/.test(request.failure()?.errorText)) dropped.get(page)?.push(new URL(request.url()).pathname); });
   page.setDefaultTimeout(60_000); // A busy machine has taken 20 seconds to answer a password.
   return page;
@@ -134,7 +140,7 @@ async function comeBack(person) {
   return page;
 }
 /** From the link of the mail to the portal. `person` keeps the password and the key of the phone. */
-async function enroll(person, link) {
+async function enroll(person, link, photo = async () => {}) {
   const page = await newPage();
   let seed;
   page.on("response", async (answer) => {
@@ -144,8 +150,11 @@ async function enroll(person, link) {
   });
   person.password = randomBytes(24).toString("base64url");
   await page.goto(link);
+  await page.locator('button[type="submit"]:visible').last().waitFor();
+  await photo(page, "1-opened");
   await submit(page);
   await passwords(page).nth(1).waitFor();
+  await photo(page, "2-password");
   await passwords(page).first().fill(person.password);
   await passwords(page).nth(1).fill(person.password);
   await submit(page);
@@ -187,24 +196,28 @@ const ask = (host, path) => new Promise((done) => {
   }).on("timeout", function () { this.destroy(); }).on("error", (error) => done({ status: error.code, body: "" }));
 });
 
-// What the accounts service writes by itself while it works, and what the installer writes again, with new names, in each
-// start: of these last ones, `rules` compares what they say.
+// What the accounts service writes by itself while it works, and what is written again, with new names, in each start: the
+// sign-in rules, by the installer, and the permissions of its own user, by the accounts service. Of these last ones,
+// `RULES` and `PERMISSIONS` compare what they say.
 const MOVES = new Set(["tasks_schedules_schedule", "tasks_task", "tasks_tasklog", "tasks_workerstatus", "events_event", "providers_oauth2_accesstoken", "policies_reputation_reputation",
   "policies_policybinding", "policies_policybindingmodel", "flows_flowstagebinding"].map((name) => "authentik public.authentik_" + name)
-  .concat("authentik public.django_postgres_cache_cacheentry", "authentik public.django_channels_postgres_groupchannel"));
+  .concat("authentik public.django_postgres_cache_cacheentry", "authentik public.django_channels_postgres_groupchannel",
+    "authentik public.guardian_rolemodelpermission", "authentik public.guardian_roleobjectpermission"));
 const RULES = `SELECT f.slug, s.name, fb."order", fb.evaluate_on_plan, fb.re_evaluate_policies, p.name AS policy, b."order" AS turn, b.enabled, b.negate, b.failure_result, b.timeout
   FROM authentik_flows_flowstagebinding fb JOIN authentik_flows_flow f ON f.flow_uuid=fb.target_id JOIN authentik_flows_stage s ON s.stage_uuid=fb.stage_id
   LEFT JOIN authentik_policies_policybinding b ON b.target_id=fb.policybindingmodel_ptr_id LEFT JOIN authentik_policies_policy p ON p.policy_uuid=b.policy_id`;
+const PERMISSIONS = ["model", "object"].map((kind) => `SELECT r.name, c.app_label, c.model, p.codename, ${kind === "object" ? "g.object_pk" : "''"} AS object
+  FROM guardian_role${kind}permission g JOIN authentik_rbac_role r ON r.uuid=g.role_id JOIN auth_permission p ON p.id=g.permission_id JOIN django_content_type c ON c.id=p.content_type_id`).join(" UNION ALL ");
 /** What is stored, table by table, without a browser: how many rows and what they say. */
 function inside() {
   const sql = (database, text) => run("docker", "exec", "oiksys-postgres-1", "psql", "-U", "postgres", "-d", database, "-v", "ON_ERROR_STOP=1", "-tAc", text);
   const read = (database) => sql(database, "SELECT quote_ident(schemaname) || '.' || quote_ident(tablename) FROM pg_tables WHERE schemaname NOT IN ('pg_catalog','information_schema') ORDER BY 1").split("\n");
   const sums = (database) => sql(database, read(database).map((table) => `SELECT '${database} ${table} ' || count(*) || ' ' || md5(coalesce(string_agg(t::text, '|' ORDER BY t::text), '')) FROM ${table} t`).join(" UNION ALL "));
-  const rules = sql("authentik", `SELECT 'sign-in rules ' || count(*) || ' ' || md5(string_agg(t::text, '|' ORDER BY t::text)) FROM (${RULES}) t`);
+  const says = [["sign-in rules", RULES], ["role permissions", PERMISSIONS]].map(([name, text]) => sql("authentik", `SELECT '${name} ' || count(*) || ' ' || md5(string_agg(t::text, '|' ORDER BY t::text)) FROM (${text}) t`));
   const book = run("docker", "exec", `oiksys-app-${APP}-1`, "node", "-e", `const { DatabaseSync } = require("node:sqlite"); const db = new DatabaseSync("/data/appointments.db", { readOnly: true });
     for (const table of ["visits", "cancelled"]) { const all = db.prepare("SELECT * FROM " + table + " ORDER BY id").all(); console.log("citas " + table + " " + all.length + " " + require("node:crypto").createHash("md5").update(JSON.stringify(all)).digest("hex")); }`);
   const files = run("sh", "-c", `cd ${STATE} && find site secrets applications/*/server applications/*/credential release/revision previous/revision -type f | sort | xargs sha256sum`).split("\n").map((line) => { const [sum, name] = line.split(/\s+/); return `file ${name} 1 ${sum}`; });
-  return Object.fromEntries([...sums("bff").split("\n"), ...sums("authentik").split("\n"), rules, ...book.split("\n"), ...files].map((line) => { const parts = line.split(" "); return [parts.slice(0, 2).join(" "), parts.slice(2).join(" ")]; }));
+  return Object.fromEntries([...sums("bff").split("\n"), ...sums("authentik").split("\n"), ...says, ...book.split("\n"), ...files].map((line) => { const parts = line.split(" "); return [parts.slice(0, 2).join(" "), parts.slice(2).join(" ")]; }));
 }
 const count = (all, name) => Number(all[name]?.split(" ")[0]);
 
@@ -225,6 +238,11 @@ async function look(label, pages) {
       await page.setViewportSize(viewport);
       await page.goto("about:blank"); // Administración reads which tab it is only when it loads.
       if (path === SIGN_IN) { await again(() => page.goto(origin + path)); await passwords(page).first().waitFor(); } else await go(page, path);
+      // The panels of Administración arrive after the page, and until then it says nothing.
+      if (path.startsWith("/equipo/")) {
+        const from = Date.now();
+        await page.locator("select:visible").first().waitFor({ timeout: 20_000 }).then(() => console.log(`The panel ${name} ${size} took ${Date.now() - from} ms`), () => fails(`${label}: ${path} stays empty (${size})`));
+      }
       await page.evaluate(() => document.fonts.ready);
       await page.waitForTimeout(800);
       await page.screenshot({ path: `${PICTURES}${label}-${who}-${name}-${size}.png` });
@@ -304,16 +322,21 @@ const park = (pages) => Promise.all(Object.values(pages).map((page) => again(() 
 async function operator(label, file, ...args) {
   at(label);
   const start = Date.now(), seconds = (from, to = Date.now()) => Math.round((to - from) / 100) / 10;
-  let closed = 0, last = start, over = false, output = "";
-  const watching = (async () => { while (!over) { const { status } = await ask(settings.PORTAL, "/auth/metodos"), now = Date.now(); if (status !== 200) closed += now - last; last = now; await wait(500); } })();
+  let over = false, output = "";
+  const closedFor = async (host, path) => {
+    let closed = 0, last = start;
+    while (!over) { const { status } = await ask(host, path), now = Date.now(); if (status !== 200) closed += now - last; last = now; await wait(500); }
+    return Math.round(closed / 1000);
+  };
+  const watching = Promise.all([closedFor(settings.PORTAL, "/auth/metodos"), closedFor(settings.LOGIN, "/if/flow/company-login/")]);
   const child = spawn(file, args, { stdio: ["ignore", "pipe", "pipe"], cwd: "/" });
   for (const stream of [child.stdout, child.stderr]) stream.on("data", (chunk) => { output += chunk; });
   const status = await new Promise((done) => child.on("exit", done)), ended = Date.now();
   over = true;
-  await watching;
+  const [portal, accounts] = await watching;
   mkdirSync(PICTURES, { recursive: true });
   writeFileSync(`${PICTURES}${label.replace(/\W+/g, "-")}.log`, output);
-  tell(`${label}: exit ${status}, ${seconds(start, ended)} s, closed for ${Math.round(closed / 1000)} s`);
+  tell(`${label}: exit ${status}, ${seconds(start, ended)} s, the portal closed for ${portal} s and the accounts for ${accounts} s`);
   if (!["stop", "remove-app"].includes(args[0]) && existsSync(`${STATE}/applications/${APP}`)) {
     const first = await ask(settings.PORTAL, "/api/citas/salud");
     for (let now = first; now.status !== 200; now = await ask(settings.PORTAL, "/api/citas/salud")) { assert.ok(Date.now() - ended < 60_000, "Citas does not answer in a minute"); await wait(200); }
@@ -395,11 +418,21 @@ async function trial() {
   at("open now the invitation sent by the earlier release");
   try {
     people.nube = { ...LATER };
-    const page = await enroll(people.nube, link);
+    const photo = async (page, name) => {
+      console.log("The invitation", name, new URL(page.url()).pathname);
+      for (const [size, viewport] of [["computer", { width: 1440, height: 960 }], ["iphone", devices["iPhone 13"].viewport]]) {
+        await page.setViewportSize(viewport);
+        await page.waitForTimeout(800);
+        await page.screenshot({ path: `${PICTURES}invitation-${name}-${size}.png` });
+      }
+    };
+    const page = await enroll(people.nube, link, photo);
     assert.equal((await get(page, "/auth/session")).data.user.role, LATER.role);
-    tell("the invitation sent by the earlier release opens in the new one");
+    await go(page, "/next/");
+    await photo(page, "3-inside");
+    tell("the invitation sent by the earlier release opens in the new one, and the person comes in");
     await page.context().close();
-  } catch (error) { tell(`FAILS: the invitation sent by the earlier release does not open in the new one (${error.message.split("\n")[0]})`); }
+  } catch (error) { fails(`the invitation sent by the earlier release (${error.message.split("\n")[0].replace(/https?:\S+/g, "?")})`); }
   expected = await everybody(pages);
   await park(pages);
 
@@ -432,7 +465,8 @@ async function trial() {
   assert.equal(revision(), next);
   const after = inside(), different = [...new Set([...Object.keys(before), ...Object.keys(after)])].filter((name) => before[name] !== after[name]);
   for (const name of different) console.log("DIFFERENT", name, "rows", before[name]?.split(" ")[0], "->", after[name]?.split(" ")[0]);
-  assert.deepEqual(different.filter((name) => !MOVES.has(name)), [], "Something is not as it was in the copy");
+  const strange = different.filter((name) => !MOVES.has(name));
+  if (strange.length) fails(`not as it was in the copy: ${strange.join(", ")}`);
   tell(`inside the restored copy: ${Object.keys(before).length} tables and files as they were, but ${different.length} that the accounts service or the installer write by themselves`);
   tell(`inside: ${count(after, "bff public.oiksys_users")} people, ${count(after, "authentik public.authentik_stages_authenticator_totp_totpdevice")} phones, ${count(after, "citas visits")} appointments`);
   const status = (await get(owner, "/auth/session")).status;
@@ -462,6 +496,8 @@ try {
   await order();
   assert.equal(external.size, 0, "A page asked for something outside");
   if (reloaded) tell(`${reloaded} pages were loaded again because Docker changed the network under the browser of this server`);
+  if (slowest.ms) tell(`the slowest answer of the accounts service: ${slowest.ms} ms, ${slowest.path}, in «${slowest.step}»`);
+  assert.deepEqual(failures, []);
   console.log("\nALL DONE\n" + said.join("\n"));
 } catch (error) {
   // Never the address: it may have the key of an invitation.
