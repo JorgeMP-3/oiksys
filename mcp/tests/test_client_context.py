@@ -181,7 +181,7 @@ def test_a_refusal_is_not_an_outage(client, ask, store, portal):  # noqa: F811
     assert rpc(client, ask.pair).json()['result']['tools'] == []
     portal.people.clear()
     mcp._identity._people.clear()
-    assert rpc(client, ask.pair).json()['result']['tools'] == []
+    assert rpc(client, ask.pair).status_code == 401  # nobody active with that name
 
 
 def test_an_access_that_ended_while_it_was_asked(ask, store):
