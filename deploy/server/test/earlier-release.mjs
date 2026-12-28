@@ -17,7 +17,7 @@ import { setTimeout as wait } from "node:timers/promises";
 import { chromium, devices } from "playwright-core";
 
 const REPO = fileURLToPath(new URL("../../../", import.meta.url)), STATE = "/var/lib/oiksys", KEPT = "/var/lib/oiksys-trial";
-const NEW = REPO + "deploy/server/oiksys", INSTALLED = STATE + "/release/deploy/server/oiksys", CITAS = REPO + "deploy/appointments";
+const NEW = REPO + "deploy/server/oiksys", INSTALLED = STATE + "/release/deploy/server/oiksys", APPOINTMENTS = REPO + "deploy/appointments";
 const PICTURES = "test-results/earlier-release/", APP = "appointments";
 const settings = JSON.parse(readFileSync(STATE + "/settings.json", "utf8"));
 assert.equal(settings.LAB, "1", "Only on a lab");
@@ -257,7 +257,7 @@ async function company() {
   at("another logo, and Citas, which writes the pages again");
   const logo = readFileSync(new URL("./workshop.svg", import.meta.url), "utf8").replace("Taller Azul", "Taller Verde").replaceAll("#0047ff", "#0a7d3c");
   for (const name of ["logo", "favicon"]) writeFileSync(`${STATE}/site/public/brand/${name}.svg`, logo);
-  await operator("add Citas", INSTALLED, "add-app", CITAS, "--digest", digest(CITAS), "--roles", "admin", "member");
+  await operator("add Citas", INSTALLED, "add-app", APPOINTMENTS, "--digest", digest(APPOINTMENTS), "--roles", "admin", "member");
 
   at("permissions and appointments");
   await go(owner, "/next/");
@@ -287,12 +287,12 @@ async function permissions(page, changes) {
   await send(page, "/api/admin/permisos", { version, changes }, 200, "PUT");
 }
 /** The owner sees everything; the members, some clients; only Sol has Citas. */
-async function grants(owner, clients, onlyCitas = false) {
+async function grants(owner, clients, onlyAppointments = false) {
   const people = (await get(owner, "/api/admin/invitations")).data.invitations, id = (email) => people.find((one) => one.email === email).user_id;
   const sol = [clients.Nogal, clients["Óptica Faro"]], one = (email, app, action, list) => ({ kind: "persona", user_id: id(email), app, action, clients: list });
   await permissions(owner, [
     ...["leer", "editar", "llegada"].map((action) => ({ kind: "rol", role: "admin", app: APP, action, clients: "*" })), one(PEOPLE.sol.email, APP, "leer", sol),
-    ...(onlyCitas ? [one(PEOPLE.sol.email, APP, "editar", [clients.Nogal])] : [{ kind: "rol", role: "admin", app: "clientes", action: "leer", clients: "*" },
+    ...(onlyAppointments ? [one(PEOPLE.sol.email, APP, "editar", [clients.Nogal])] : [{ kind: "rol", role: "admin", app: "clientes", action: "leer", clients: "*" },
       one(PEOPLE.sol.email, "clientes", "leer", sol), one(PEOPLE.mar.email, "clientes", "leer", [clients["Clínica Roble"]])])]);
 }
 
@@ -375,7 +375,7 @@ async function trial() {
   await must("update", NEW, "update");
   await same("updated", next);
   const manifest = (folder) => JSON.parse(readFileSync(folder + "/oiksys-modulo.json", "utf8"));
-  if (digest(CITAS) !== installedDigest()) await must("update Citas", NEW, "update-app", APP, CITAS, "--digest", digest(CITAS));
+  if (digest(APPOINTMENTS) !== installedDigest()) await must("update Citas", NEW, "update-app", APP, APPOINTMENTS, "--digest", digest(APPOINTMENTS));
   console.log("Citas", manifest(`${STATE}/site/modules/${APP}`).version);
   at("what the new release adds: today's appointment in Inicio and in the client");
   await go(owner, "/next/");
@@ -416,7 +416,7 @@ async function trial() {
   assert.equal(await owner.getByText(/La de hoy/).count(), 0);
   assert.ok(readdirSync(STATE + "/retired").some((name) => name.startsWith(APP + "-") && existsSync(`${STATE}/retired/${name}/appointments.db`)));
   await park(pages);
-  await must("put Citas in again", NEW, "add-app", CITAS, "--digest", digest(CITAS), "--roles", "admin", "member");
+  await must("put Citas in again", NEW, "add-app", APPOINTMENTS, "--digest", digest(APPOINTMENTS), "--roles", "admin", "member");
   at("Citas again: empty and without permissions, as the guide says");
   await go(owner, "/next/");
   assert.equal((await get(owner, "/api/citas/v1/lista")).status, 403);
