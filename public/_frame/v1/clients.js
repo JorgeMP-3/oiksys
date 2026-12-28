@@ -31,12 +31,18 @@ const show = () => {
   document.title = one ? `${one.name} · ${T.titles.clients} · OikSys` : `${T.titles.clients} · OikSys`;
 };
 clients.subscribe(show);
-clients.subscribe(() => context.seen(clients.client()?.id));
+// With the list read, a page that has been loaded again goes back to what was being written, without waiting for the rest.
+let began = false;
+clients.subscribe(() => {
+  const one = clients.client();
+  if (!began && clients.state().list.kind === "ready") { began = true; if (one) context.back(one.id); }
+  context.seen(one?.id);
+});
 show();
 top.offer(manages);
 addEventListener("popstate", clients.moved);
 returned(clients.fresh);
-clients.start().then(() => { if (clients.client()) context.back(clients.client().id); });
+clients.start();
 mountClients(document.querySelector("[data-ok-clients]"), { clients, context, data, blocks, costs: reads.costs, manages,
   // Nobody asks themselves.
   administrators: async () => namedSentence("{who}", (await readAdministrators()).filter((name) => name !== data.person?.name), T.clients.admins),

@@ -44,7 +44,7 @@ export function meantBy(hash, search = "") {
 export function hasOf(data, about) {
   const items = (data.catalogue ?? []).flatMap((group) => group.items), can = data.can ?? [];
   return new Set([...can, ...can.map((id) => "can:" + id), ...(data.notes ?? []), ...items.map((item) => item.id), ...(items.some((item) => item.id.startsWith("tool:")) ? ["tool"] : []),
-    ...(data.search !== false ? ["search"] : []), ...(about.guides?.length ? ["guides"] : []), ...(data.blocks?.length ? ["blocks"] : []), ...(about.issues ? ["problems"] : []), ...(about.kit ? ["kit"] : []), ...(data.news ? ["news"] : []),
+    ...(data.search !== false ? ["search"] : []), ...(about.guides?.length ? ["guides"] : []), ...(data.blocks?.some(({ id }) => id !== "context") ? ["blocks"] : []), ...(about.issues ? ["problems"] : []), ...(about.kit ? ["kit"] : []), ...(data.news ? ["news"] : []),
     ...(data.sources ?? []).map((id) => "from:" + id), ...["views", "keys", "invitations", "noInvitations", "wide"].filter((id) => about[id] === true)]);
 }
 // The kit is wherever the installation says, in a tab of its own; without it, the answer has no button.
