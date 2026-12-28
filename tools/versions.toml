@@ -20,8 +20,8 @@ playwright_core = "1.62.1"    # drives the browser of the tests
 chromium = "151.0.7922.34"    # installed by playwright-core 1.62.1 (revision 1234); only the tests use it
 
 [postgresql]
-version = "18.4"              # a real server: in production, and for the tests of several connections
-image = "docker.io/library/postgres:18.4-alpine@sha256:9a8afca54e7861fd90fab5fdf4c42477a6b1cb7d293595148e674e0a3181de15"
+version = "18.7"              # a real server: in production, and for the tests of several connections
+image = "docker.io/library/postgres:18.7-alpine@sha256:7cfc08c81cabfd5aa1c0d7673bbabb76e87ec891e799f33cfe3ebc40e1f9e00e"
 
 [python]
 version = "3.12.10"           # the connector for agents (mcp/) and its tests, inside its image
