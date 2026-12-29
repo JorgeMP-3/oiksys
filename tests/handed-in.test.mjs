@@ -362,6 +362,43 @@ test("an upgrade closes legacy trials until the pinned files have passed a rebui
   assert.equal(builds, 2);
 });
 
+test("a stale publication cannot make a pending version visible or change its grants", async t => {
+  const { hand, env, as, interrupt, activated } = await start(t), owner = await as(OWNER);
+  const ana = await as(ANA), studio = await as(STUDIO);
+  await hand("gasto", "0.1.0", files("gasto", "0.1.0", "one"));
+  const [first] = (await owner.look()).tools;
+  interrupt();
+  assert.equal((await owner.publish(first)).status, 503);
+  const grants = () => env.server.db.query("SELECT role, permitido FROM permisos_herramientas_rol ORDER BY role");
+  const original = await grants();
+  assert.deepEqual(original, [{ role: "paid", permitido: true }]);
+  await hand("gasto", "0.2.0", files("gasto", "0.2.0", "two", to("studio")));
+  const [update] = (await owner.look()).tools;
+  assert.ok(update.who);
+  for (const who of [undefined, "0".repeat(64)]) {
+    assert.deepEqual(await owner.publish(update, { who }), { status: 409, body: { error: "who_changed" } });
+    assert.deepEqual(activated, []);
+    assert.deepEqual(await grants(), original);
+    assert.deepEqual([await ana.menu(), await studio.menu()], [[], []]);
+    assert.equal((await ana.document("/m/gasto/")).status, 404);
+    assert.equal((await (await owner.get(API)).json()).tools[0].published, null);
+  }
+  assert.equal((await owner.publish(update)).status, 200);
+  assert.deepEqual(activated, ["0.2.0"]);
+  assert.deepEqual([await ana.menu(), await studio.menu()], [[], ["gasto"]]);
+});
+
+test("a confirmed retry can finish the interrupted publication of that same version", async t => {
+  const { hand, as, interrupt, activated } = await start(t), owner = await as(OWNER);
+  await hand("gasto", "0.1.0", files("gasto", "0.1.0", "one"));
+  const [first] = (await owner.look()).tools;
+  interrupt();
+  assert.equal((await owner.publish(first)).status, 503);
+  assert.equal((await owner.publish(first)).status, 200);
+  assert.deepEqual(activated, ["0.1.0"]);
+  assert.deepEqual(await (await as(ANA)).menu(), ["gasto"]);
+});
+
 test("a later delivery can finish an interrupted first publication and concurrent publications grant once", async t => {
   const { hand, env, as, interrupt, upgrade, activated } = await start(t), olga = await as(OWNER);
   await hand("gasto", "0.1.0", files("gasto", "0.1.0", "one"));
