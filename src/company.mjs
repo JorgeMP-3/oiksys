@@ -11,6 +11,8 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 /** Folders of pages that are kept for who was reading them, and how long to wait after something failed. */
 const GOING = 2, SOON = 3000, LONGEST = 60_000;
 const written = ({ company, svg }) => ({ name: company.name, noun: company.noun, svg });
+/** What the pages in use say. Those of the build can have another word than the company, when it was changed in the site folder afterwards. */
+const says = pages => ({ ...written(pages), noun: pages.noun });
 
 /** Whatever fails again waits twice as long as the last time, up to a minute. Something else to try does not wait. */
 function patience(now) {
@@ -52,8 +54,8 @@ export function companyService({ db, matrix, dist, accounts = null, now = Date.n
   const alone = work => { const mine = queue.then(work); queue = mine.catch(() => {}); return mine; };
 
   async function pagesOf(next) {
-    if (same(written(next), written(live))) return live;
-    if (same(written(next), written(base))) return base;
+    if (same(written(next), says(live))) return live;
+    if (same(written(next), says(base))) return base;
     const { dist: own, remove } = await write(next);
     return { dist: own, assets: publicAssets(own), noun: next.company.noun, remove };
   }
@@ -84,11 +86,11 @@ export function companyService({ db, matrix, dist, accounts = null, now = Date.n
       .finally(() => { telling = false; if (live.company.name !== name) tell(); });
   }
   async function look() {
-    const seen = live, id = await store.version();
-    if (id !== seen.id && looks.may(id)) {
+    const seen = live, id = await store.version(), other = !same(written(seen), says(seen));
+    if ((id !== seen.id || other) && looks.may(id)) {
       const next = await store.current();
       // A save turned meanwhile: the next look sees what there is.
-      if (live !== seen || next.id === seen.id) return;
+      if (live !== seen || next.id === seen.id && !other) return;
       const pages = await pagesOf(next).catch(error => { looks.failed(id); throw error; });
       await alone(async () => { if (live === seen) turn(next, pages); else if (pages !== seen && pages !== base) await pages.remove(); });
     }

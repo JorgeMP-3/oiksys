@@ -327,6 +327,8 @@ are deleted there.
 
 Tareas keeps who created, copied, finished or handed over each task from OikSys, which one, to whom and when, and never its title, except the one of a piece that was left half way, for a week at most. What is more than 730 days old is deleted.
 
+**Before updating Plane,** look at the new version in a Plane for tests, with [the command that does there all that Tareas needs](contracts/oiksys-plane-tasks-v1.md#another-version-of-plane). It says what fails.
+
 #### The kinds of piece in Tareas
 
 People create a task with its steps, and copy it to another client, once the company has said which kinds it has. It is a file, and without it nobody is offered to create:

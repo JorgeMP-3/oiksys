@@ -22,12 +22,14 @@
 [data-ok-theme="oiksys"][data-ok-mode="dark"] .ok-work { --ok-soft: #23262e; }
 .ok-work { --ok-list-ground: var(--ok-surface-2); }
 [data-ok-mode="dark"] .ok-work { --ok-list-ground: var(--ok-bg); }
-.ok-work :where(h1, h2, h3, p, ul, dl, dd, figure, blockquote, fieldset) { margin: 0; padding: 0; border: 0; }
-.ok-work :where(ul) { list-style: none; }
+/* What is in the page of a module keeps the look of frame.css, as its maker saw it: the rules for every heading, button and drawing
+   of these screens leave it out. */
+.ok-work :where(h1, h2, h3, p, ul, dl, dd, figure, blockquote, fieldset):where(:not(.is-module .ok-stage *)) { margin: 0; padding: 0; border: 0; }
+.ok-work :where(ul):where(:not(.is-module .ok-stage *)) { list-style: none; }
 /* A link that nobody has dressed: without this, it is the blue of the browser. */
 :where(.ok-work a) { color: var(--ok-link); }
-.ok-work .ok-ic { width: 1.125rem; height: 1.125rem; stroke-width: 1.6; }
-.ok-work :where(a, button, summary, input, select, textarea, [tabindex]):focus-visible { outline: 2px solid var(--ok-focus); outline-offset: 1px; }
+.ok-work .ok-ic:where(:not(.is-module .ok-stage *)) { width: 1.125rem; height: 1.125rem; stroke-width: 1.6; }
+.ok-work :where(a, button, summary, input, select, textarea, [tabindex]):where(:not(.is-module .ok-stage *)):focus-visible { outline: 2px solid var(--ok-focus); outline-offset: 1px; }
 .ok-work .ok-band-title:focus-visible, .ok-work .ok-panel-title:focus-visible, .ok-work .ok-stage:focus-visible { outline: none; }
 /* A list that moves on or a window that opens gives the focus to its next button: after a finger or the mouse it needs no
    ring, and the first key brings it back (work-controls.js). */
@@ -68,18 +70,18 @@
 .ok-band-back { display: none; align-items: center; gap: 0.125rem; min-height: 2.75rem; margin-left: -0.5rem; padding-right: 0.75rem; color: var(--ok-link); font-weight: 500; text-decoration: none; }
 .ok-work .ok-search kbd { font-size: var(--ok-t-caption); }
 .ok-work .ok-search-group { color: var(--ok-fg-2); font: var(--ok-strong) var(--ok-t-caption) / 1.3 var(--ok-font); letter-spacing: 0; text-transform: none; }
-.ok-work .ok-btn { gap: 0.375rem; border-radius: var(--ok-r-ctl); box-shadow: none; font-weight: 500; line-height: 1; white-space: nowrap; }
+.ok-work .ok-btn:where(:not(.is-module .ok-stage *)) { gap: 0.375rem; border-radius: var(--ok-r-ctl); box-shadow: none; font-weight: 500; line-height: 1; white-space: nowrap; }
 .ok-work :is(.ok-app-root, .ok-ask) .ok-btn { min-height: var(--ok-h); padding: 0 0.75rem; font-size: var(--ok-t-small); }
 .ok-work :is(.ok-app-root, .ok-ask) .ok-btn.is-icon { width: var(--ok-h); padding: 0; }
 .ok-work :is(.ok-app-root, .ok-ask) .ok-btn .ok-ic { width: 1rem; height: 1rem; }
 /* A browser takes the space between words away from its controls, and «Ha llegado» was read as one. */
-.ok-work :is(button, input, select, textarea) { word-spacing: inherit; }
-.ok-work .ok-btn { word-spacing: 0.08em; }
-.ok-work .ok-btn.is-quiet { color: var(--ok-fg-2); }
-.ok-work .ok-btn:disabled { opacity: 0.45; }
-.ok-work .ok-btn.is-icon.is-quiet:disabled { border-color: transparent; background: none; opacity: 0.35; }
-.ok-work .ok-btn.is-primary { font-weight: var(--ok-strong); }
-.ok-work .ok-btn:active { transform: none; }
+.ok-work :is(button, input, select, textarea):where(:not(.is-module .ok-stage *)) { word-spacing: inherit; }
+.ok-work .ok-btn:where(:not(.is-module .ok-stage *)) { word-spacing: 0.08em; }
+.ok-work .ok-btn.is-quiet:where(:not(.is-module .ok-stage *)) { color: var(--ok-fg-2); }
+.ok-work .ok-btn:disabled:where(:not(.is-module .ok-stage *)) { opacity: 0.45; }
+.ok-work .ok-btn.is-icon.is-quiet:disabled:where(:not(.is-module .ok-stage *)) { border-color: transparent; background: none; opacity: 0.35; }
+.ok-work .ok-btn.is-primary:where(:not(.is-module .ok-stage *)) { font-weight: var(--ok-strong); }
+.ok-work .ok-btn:active:where(:not(.is-module .ok-stage *)) { transform: none; }
 
 .ok-views { position: sticky; z-index: 11; top: var(--ok-head); display: flex; gap: 1.5rem; height: var(--ok-views-h); padding: 0 var(--ok-gutter); overflow-x: auto; border-bottom: 1px solid var(--ok-line); background: var(--ok-surface); scrollbar-width: none; }
 .ok-views a { position: relative; display: flex; justify-content: center; margin: 0 -0.625rem; padding: 0 0.625rem; flex-shrink: 0; align-items: center; gap: 0.4375rem; color: var(--ok-fg-3); font-size: var(--ok-t-body); font-weight: 500; text-decoration: none; white-space: nowrap; transition: color var(--ok-dur) var(--ok-ease); }
@@ -102,7 +104,7 @@
 .ok-who { position: relative; }
 .ok-who > summary { display: flex; align-items: center; gap: 0.625rem; min-height: 2.75rem; border-radius: var(--ok-r-ctl); list-style: none; cursor: pointer; }
 .ok-who > summary::-webkit-details-marker { display: none; }
-.ok-work .ok-avatar { width: 1.875rem; height: 1.875rem; border-radius: 50%; background: var(--ok-surface); color: var(--ok-fg); box-shadow: inset 0 0 0 1px var(--ok-line); font-weight: var(--ok-strong); font-size: var(--ok-t-caption); }
+.ok-work .ok-avatar:where(:not(.is-module .ok-stage *)) { width: 1.875rem; height: 1.875rem; border-radius: 50%; background: var(--ok-surface); color: var(--ok-fg); box-shadow: inset 0 0 0 1px var(--ok-line); font-weight: var(--ok-strong); font-size: var(--ok-t-caption); }
 .ok-who-name { min-width: 0; }
 .ok-who-name :is(b, small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ok-who-name b { font-size: var(--ok-t-small); font-weight: 500; line-height: 1.3; }
@@ -687,10 +689,38 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 }
 
 /* ── A page of before, inside the frame ────────────────────────────────────── */
+/* Of a module too, whose title is only taken away when it is the one of the band (mount.js). */
 .ok-stage.is-old { padding-inline: var(--ok-gutter); }
 .ok-work .ok-stage.is-old > .ok-sheet { width: 100%; max-width: none; margin: 0; padding: 1rem 0 4rem; border: 0; background: none; box-shadow: none; }
 /* Its title is already in the band. */
-.ok-work .is-old .ok-ph h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.ok-work .is-old > :not([data-ok-frame]) .ok-ph h1, .ok-work [data-ok-titled] .ok-ph h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* Where it was alone it leaves no gap, and what was beside it stays at the end of its line. */
+.ok-work [data-ok-titled] .ok-ph:has(> .ok-ph-main:only-child > h1:only-child) { margin: 0; }
+.ok-work [data-ok-titled] .ok-ph-main:has(> h1:only-child) { flex-basis: 0; }
+
+/* ── A page of a module, inside the frame (mount.js) ──────────────────────── */
+/* The window moves, as before the frame came, and not a box in it: so the module goes back to the place where the person was, and
+   what it keeps in sight while its page goes by is where it put it. Above it had nothing on a wide screen, so there the band goes
+   with the page. What it draws up to the edges of its page is cut there. */
+.is-module > .ok-page { overflow-x: clip; }
+.is-module .ok-stage { word-spacing: normal; }
+@media (min-width: 60rem) {
+  .ok-frame.is-module { height: auto; min-height: 100dvh; }
+  .is-module > .ok-side { position: sticky; top: 0; height: 100dvh; }
+  .is-module > .ok-page { height: auto; min-height: 100dvh; }
+  .is-module .ok-band { position: relative; }
+  .is-module .ok-stage { overflow: visible; }
+}
+/* What the tabs take of the foot of a phone, and the clock of its top, for what the module keeps there (mount.js). A dialog goes
+   over them. The bar of before was a little taller than the band: what stays under it leaves no gap. */
+.is-module { --ok-foot: var(--ok-bar-h); --ok-over: env(safe-area-inset-top); }
+.is-module dialog { --ok-foot: 0px; --ok-over: 0px; }
+.is-module .ok-band { box-shadow: 0 0.25rem 0 var(--ok-surface); }
+@media (min-width: 60rem) {
+  .is-module { --ok-foot: 0px; --ok-over: 0px; }
+  .is-module .ok-band { box-shadow: none; }
+}
 
 /* ── A tool of the team, in its box ─────────────────────────────────────── */
 .ok-stage > .caja-prueba { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; margin: 0; padding: .625rem var(--ok-gutter); border-bottom: 1px solid var(--ok-line); font-size: .875rem; }
@@ -865,3 +895,11 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .ok-covered > button { min-height: 2.75rem; padding: 0 0.75rem; border: 0; background: none; color: var(--ok-link); font: 500 var(--ok-t-body) / 1 var(--ok-font); cursor: pointer; }
 @keyframes ok-late { from { opacity: 0; } to { opacity: 1; } }
 @media (min-width: 60rem) { .ok-work .ok-covered { left: 14rem; } }
+
+/* ── On paper ─────────────────────────────────────────────────────────────── */
+/* The title and the content (the rest, in frame.css). What only leads elsewhere stays out, and nothing scrolls. */
+@media print {
+  .ok-work :is(.ok-side, .ok-crown, .ok-band-back, .ok-band-end, .ok-views, .ok-bar, .ok-done-place) { display: none; }
+  .ok-work :is(.ok-frame, .ok-page, .ok-stage) { display: block; height: auto; min-height: 0; padding: 0; overflow: visible; box-shadow: none; }
+  .ok-work .ok-band { position: static; min-height: 0; margin-bottom: 1rem; padding: 0; box-shadow: none; }
+}

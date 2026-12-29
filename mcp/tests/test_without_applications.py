@@ -180,7 +180,8 @@ def test_write_connection_can_prepare_but_never_approve(company, monkeypatch):
     assert accepted.status_code == 200
     token = company.exchange(accepted)['access_token']
     tools = {t['name']: t for t in company.rpc(token, 'tools/list')['tools']}
-    assert tools['prepare_task_finish']['annotations']['readOnlyHint'] is False
+    for name in ('prepare_task_finish', 'prepare_task_handover'):
+        assert tools[name]['annotations']['readOnlyHint'] is False
     assert not any('approve' in name for name in tools)
     del company.permissions['mcp']['editar']
-    assert 'prepare_task_finish' not in {t['name'] for t in company.rpc(token, 'tools/list')['tools']}
+    assert not {'prepare_task_finish', 'prepare_task_handover'} & {t['name'] for t in company.rpc(token, 'tools/list')['tools']}

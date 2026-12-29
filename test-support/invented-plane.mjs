@@ -22,9 +22,9 @@ export function largeProject(size, mine = [], open = size) {
  * @param {{ workspace?: string, people?: { id: string, name?: string, email?: string, key: string }[], projects: Record<string, { members: Record<string, number>, left?: string[], tasks: object[], states?: string[], labels?: Record<string, string>, normally?: string }>, perMinute?: number, now?: () => number }} o
  *   `members`, the role of each account: 20, 15 or 5, the guest, who only sees what they created and changes nothing; `left`, those of them who
  *   are no longer active, whom Plane goes on giving; `states`, by their names; `labels`, the identifier of each one by its name; `normally`, the account that
- *   gets what is created without anybody. Of the people, `bot`, and `whole`, the name that is not the one that is seen
+ *   gets what is created without anybody; `builds`, its version, if projects and labels can also be made and taken away in it. Of the people, `bot`, and `whole`, the name that is not the one that is seen
  */
-export async function inventedPlane(t, { workspace = "demo", people = [], projects, perMinute = 60, now = Date.now }) {
+export async function inventedPlane(t, { workspace = "demo", people = [], projects, perMinute = 60, now = Date.now, builds = null }) {
   const asked = [], dead = new Set(), counted = new Map();
   /** `fault(request)`: for one request, a status, `hang` or `garbage` instead of its answer; `lost`, it does what it is asked and does not answer. `before(request)`: something that happens in Plane just before it, and `after(request)`, between what it does or reads and its answer. */
   const plane = { asked, projects, dead, fault: () => null, before: () => {}, after: () => {}, most: 0, workspace };
@@ -38,6 +38,10 @@ export async function inventedPlane(t, { workspace = "demo", people = [], projec
     counted.set(key, [...recent, now()]);
     if (recent.length >= perMinute) return [429, { detail: "Request was throttled.", error_code: 5900 }];
     if (path === "/api/v1/users/me/") return [200, { id: person.id, email: person.email, display_name: person.name }];
+    const [, , built, part] = builds ? /^\/api\/v1\/workspaces\/([^/]+)\/projects\/(?:([^/]+)\/(labels\/)?)?$/.exec(path) ?? [] : [];
+    if (builds && method === "POST" && path.endsWith("/projects/")) { const id = uuid(5, ++changes); projects[id] = { members: { [person.id]: 20 }, tasks: [], labels: {} }; return [201, { id, ...change }]; }
+    if (built && part && method === "POST") { const id = uuid(6, ++changes); projects[built].labels[change.name] = id; return [201, { id }]; }
+    if (built && !part && method === "DELETE") { delete projects[built]; return [204, undefined]; }
     const [, space, id, what, one] = /^\/api\/v1\/workspaces\/([^/]+)\/projects\/([^/]+)\/(work-items|states|labels|project-members-lite)\/(?:([^/]+)\/)?$/.exec(path) ?? [], project = projects[id], active = (account) => (project?.left?.includes(account) ? 0 : project?.members[account] ?? 0), role = active(person.id);
     if (!space) return [404, { error: "Page not found." }];
     if (space !== workspace || !role) return [403, { detail: "You do not have permission to perform this action." }];
@@ -86,6 +90,7 @@ export async function inventedPlane(t, { workspace = "demo", people = [], projec
       count: results.length, total_pages: Math.ceil(sorted.length / per), total_results: sorted.length, extra_stats: null, results: results.map(drawn) }];
   }
   const server = createServer(async (req, res) => {
+    if (builds && req.url === "/api/instances/") return res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ instance: { current_version: builds } }));
     const url = new URL(req.url, "http://plane"), request = { method: req.method, path: url.pathname, page: Number(url.searchParams.get("cursor")?.split(":")[1] ?? 0), project: url.pathname.split("/projects/")[1]?.split("/")[0], key: req.headers["x-api-key"], n: asked.length };
     asked.push(request);
     if (["PATCH", "POST"].includes(req.method)) { let text = ""; for await (const chunk of req) text += chunk; Object.assign(request, { text, type: req.headers["content-type"] }); }
@@ -95,11 +100,11 @@ export async function inventedPlane(t, { workspace = "demo", people = [], projec
     const fault = plane.fault(request);
     if (fault === "hang") return;
     if (fault === "garbage") return res.writeHead(200, { "content-type": "application/json" }).end("<html>");
-    const done = () => (["GET", "PATCH", "POST"].includes(req.method) ? answer(url.pathname, url.searchParams, req.headers["x-api-key"], req.method === "GET" ? undefined : JSON.parse(request.text), req.method) : [405, {}]);
+    const done = () => (["GET", "PATCH", "POST", ...(builds ? ["DELETE"] : [])].includes(req.method) ? answer(url.pathname, url.searchParams, req.headers["x-api-key"], request.text === undefined ? undefined : JSON.parse(request.text), req.method) : [405, {}]);
     if (fault === "lost") return void done();
     const [status, body] = fault ? [fault, { detail: "fault" }] : done();
     await plane.after(request);
-    res.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(body));
+    res.writeHead(status, { "content-type": "application/json" }).end(status === 204 ? undefined : JSON.stringify(body));
   });
   plane.address = await listening(t, server);
   /** It closes every connection in the middle of what it was doing. */

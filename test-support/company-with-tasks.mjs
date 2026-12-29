@@ -85,12 +85,12 @@ async function withTasks(t, start, beside) {
     const readApp = async (connection, extra = {}, propose = false) => {
       const body = { person_id: connection.person_id, agents_generation: connection.agents_generation, connection_id: connection.id,
         program: connection.program, ...propose ? extra : extra === null ? {} : { operation: "plane-tasks.mine@1", ...extra } };
-      const response = await fetch(portal + (propose ? "/internal/task-proposals/v1/finish" : "/internal/app-reads/v1/" + (extra === null ? "list" : "read")), { method: "POST",
+      const response = await fetch(portal + (propose ? "/internal/task-proposals/v1/" + propose : "/internal/app-reads/v1/" + (extra === null ? "list" : "read")), { method: "POST",
         headers: { authorization: "Bearer " + secret, "content-type": "application/json" }, body: JSON.stringify(body) });
       return { status: response.status, body: await response.json() };
     };
     const company = await start({ ...more, serve, ...(wire ? { fetchImpl } : {}), config: { ...(wire ? { agents: AGENTS } : {}), identity: { signer, isInternalRequest: async (req, purpose) => purpose === applicationOf(purpose) }, permissions: { services } } });
-    return { ...company, visits, readApp, propose: (agent, input) => readApp(agent, input, true), listReads: connection => readApp(connection, null), plane, keep, written, received, signer, authorization: "Bearer " + token, besides: "Bearer " + other, keys: () => readdirSync(folder), round: () => way?.round(),
+    return { ...company, visits, readApp, propose: (agent, input, action = "finish") => readApp(agent, input, action), listReads: connection => readApp(connection, null), plane, keep, written, received, signer, authorization: "Bearer " + token, besides: "Bearer " + other, keys: () => readdirSync(folder), round: () => way?.round(),
       close: async () => { await company.close(); for (const { server } of [app, out, calendarServer].filter(Boolean)) { server.closeAllConnections(); await new Promise((resolve) => server.close(resolve)); } rmSync(folder, { recursive: true, force: true }); } };
   };
 }

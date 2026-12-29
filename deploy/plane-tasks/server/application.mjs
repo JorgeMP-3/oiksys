@@ -266,7 +266,8 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
   function make(body, who, account, since) {
     if (account.state !== "connected") throw new Refused(409, "no_key");
     return inTurn(`${who.person} ${body.id}`, async () => {
-      const said = await making.make(body, { person: who.person, account: account.account, ask: asker(who.token), since, may: (client) => allowed(who, client), hands: (client, project, end) => onProject(who.person, "pasar", { client, project }, end), taskNamed: (item) => taskNamed(item, who) });
+      // The page waits longer, and says why.
+      const busy = (error) => { throw error.busy ? new Refused(503, "too_many") : error; }, said = await making.make(body, { person: who.person, account: account.account, ask: asker(who.token), since, may: (client) => allowed(who, client), hands: (client, project, end) => onProject(who.person, "pasar", { client, project }, end), taskNamed: (item) => taskNamed(item, who) }).catch(busy);
       return said.item ? { ...said, url: linked({ id: said.item }).url } : said;
     });
   }

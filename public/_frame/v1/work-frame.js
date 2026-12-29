@@ -10,8 +10,16 @@ import { sender } from "./work-actions.js";
 import T from "./es-work.js";
 
 const $ = (selector, from = document) => from.querySelector(selector), $$ = (selector) => [...document.querySelectorAll(selector)];
+const dataOf = (from) => { try { return JSON.parse($("#ok-data", from)?.textContent ?? "{}"); } catch { return {}; } };
 /** What the server wrote for this person and this page. An answer of an older server has none: the page then asks. */
-export const data = (() => { try { return JSON.parse($("#ok-data")?.textContent ?? "{}"); } catch { return {}; } })();
+export const data = dataOf(document);
+/** On a page of a module it comes afterwards, with its frame (mount.js), and again when the menu of this person changes. */
+export function adopt(page) {
+  const next = $("#ok-data", page), old = $("#ok-data");
+  for (const key of Object.keys(data)) delete data[key];
+  Object.assign(data, dataOf(page));
+  old ? old.replaceWith(next) : document.body.append(next);
+}
 
 let asking;
 /**
@@ -65,13 +73,13 @@ export const csrf = async () => (await session()).csrf_token;
 const write = sender(csrf);
 export const send = async (...asked) => { const answer = await noted(write(...asked)); return answer.status === 401 && await ended() ? closed : answer; };
 
-const MINE = draftsOf(data.person?.id ?? "");
+const mine = (key) => draftsOf(data.person?.id ?? "") + key;
 /** The last page of this person that was not asking for help: Ayuda says its name with a problem (help.js). */
 export const LAST = "last";
 /** What is half written, in this tab until it is sent: of this person only, and gone when they sign out. */
 export const drafts = {
-  get: (key) => { try { return sessionStorage.getItem(MINE + key); } catch { return null; } },
-  set: (key, value) => { try { value ? sessionStorage.setItem(MINE + key, value) : sessionStorage.removeItem(MINE + key); } catch { /* private mode */ } },
+  get: (key) => { try { return sessionStorage.getItem(mine(key)); } catch { return null; } },
+  set: (key, value) => { try { value ? sessionStorage.setItem(mine(key), value) : sessionStorage.removeItem(mine(key)); } catch { /* private mode */ } },
 };
 
 // Who is signed in in this browser, as each page notes it: the others know at once, without asking anybody, also a page
@@ -220,15 +228,17 @@ export const returned = (tell) => { returns.add(tell); };
 const written = (from) => from.querySelector("#ok-data")?.textContent;
 // With the server slow the page comes without the tools or the order of this person, and says so: only alike ones are compared.
 const without = (data) => (data ? String(JSON.parse(data).partial ?? "") : "");
+/** Whether the server writes something else for this person now than what this document has. */
+export const changed = (page) => { const now = written(document), next = written(page); return next !== now && !(next && without(next) !== without(now)); };
 async function renew() {
   const answer = await fetch(location.pathname, { credentials: "same-origin", cache: "no-store" }).catch(() => null), taken = [403, 404].includes(answer?.status);
   if (!taken && (!answer?.ok || answer.redirected)) return;
-  const text = taken ? "" : await answer.text().catch(() => null), now = written(document);
+  const text = taken ? "" : await answer.text().catch(() => null);
   if (text === null) return;
   // The page of a guest has none of it.
-  const page = new DOMParser().parseFromString(text, "text/html"), next = written(page), asked = $("dialog[open][data-ok-written]");
-  if (next === now || (next && without(next) !== without(now))) return;
-  if (next && asked) return wait(asked, page);
+  const page = new DOMParser().parseFromString(text, "text/html"), asked = $("dialog[open][data-ok-written]");
+  if (!changed(page)) return;
+  if (written(page) && asked) return wait(asked, page);
   // It does not end: nothing is to be seen again before it is loaded.
   location.reload();
   return closed;
@@ -371,9 +381,13 @@ function health() {
   });
 }
 
-/** @param {{ own?: () => { title: string, url: string, context: string }[] }} [o]  what this page has in its own list, for the search box */
-export function startFrame({ own } = {}) {
-  openSession(over); person(); search(own); guard(); menuConnection(); health(); returned(renew); keyboard(); onePress();
+/**
+ * @param {{ own?: () => { title: string, url: string, context: string }[], back?: () => Promise<unknown> | void }} [o]  `own`: what
+ *   this page has in its own list, for the search box; `back`: what is done when somebody comes back to it, where the portal has
+ *   not written the page (mount.js)
+ */
+export function startFrame({ own, back = renew } = {}) {
+  openSession(over); person(); search(own); guard(); menuConnection(); health(); returned(back); keyboard(); onePress();
   if (location.pathname !== PAGES.all && !location.pathname.startsWith(PAGES.guias)) drafts.set(LAST, location.pathname);
 }
 export { PAGES, T };

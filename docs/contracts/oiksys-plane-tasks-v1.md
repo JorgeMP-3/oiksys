@@ -183,6 +183,8 @@ Each task of a client where this person has `terminar` carries `completion`: «T
 ### Handing over (step 3)
 
 It is done from the page of the task, in Tareas. `GET /api/tareas/v1/tarea` says with `hand` whether this person may hand it over, and with `shared`, whether it has more people: then there is no button, and the page says that it is changed in Plane.
+A [handover approved in Inicio](oiksys-task-proposals-v1.md#handover) uses the same POST with the bound recipient and a one-use session approval.
+
 `GET /api/tareas/v1/personas?item=` gives who can receive it, `{"people": [{"id", "name"}]}`, and `POST /api/tareas/v1/pasar`, `{"item", "revision", "to"}`, hands it over, `to` being one of those `id`. It is the same, with these differences:
 
 - In 1, the task has to be **only** of this person. Plane replaces the whole list of people, so one of several would take it from the others: 409 `shared`.
@@ -256,6 +258,9 @@ It answers `{"done": true, "item", "url", "made", "of", "given", "kept"}`, or **
 | 4 | Each part fits in the 16 KiB of the way out | 409 `text_too_long` |
 | 5 | The portal again. The way out asks it once more before each part | 403 `forbidden` |
 | 6 | Plane does not refuse it | 409 `refused`, if nothing was created, and `half_refused` |
+| Any | Plane admits more requests with this key | 503 `too_many`: nothing is lost. The page says it and asks again after ten seconds. Once the piece is there it is `wait`, with 20 |
+
+**The people and the labels of a project are read once for the form and for what is created from it,** if less than a minute has passed, and the steps of a piece once for its copies to several clients, for twenty seconds. That is for the person who read them alone, and the permissions are asked for every time. If with what was read something cannot be, it is read again before saying so. Whoever leaves the project in that minute is refused by Plane, their step stays without anybody, and `kept` says it.
 
 **One piece, also if it is cut half way:**
 
@@ -409,6 +414,23 @@ Read on 28 December 2026 in the published source of Plane, tag `v1.5.1`, commit 
 | Supposed | If it is not so |
 |---|---|
 | On an iPhone, Plane lets a key be made and copied, and the file it downloads can be found and deleted | The key is made on a computer, once |
+
+### Another version of Plane
+
+`deploy/plane-tasks/check-plane.mjs` says whether another version still does what this application needs. It is run against a Plane for tests that already has it, never against the one of the company:
+
+```sh
+printf %s "$KEY" | node deploy/plane-tasks/check-plane.mjs https://plane.example.test/demo
+```
+
+- The key is of somebody who may create projects in that workspace. It goes by the standard input, and is neither shown nor kept.
+- It creates a project of its own, with three invented tasks, and does in it what Tareas does, **with the same code** (`server/plane.mjs`): who may have a task, creating, not creating twice, giving a step, reading a piece, the two lists, finishing, since when it is finished, and what is refused. Then it deletes the project. If it cannot, it says so.
+- **What the manifest declares and nobody called is also a failure,** and so is each field of a change, and anything that was called without being declared. So a new route cannot be left out of this.
+- It says the version, each thing that works or fails, and ends with 1 if something failed. Too many requests in a minute are said as that. It makes some 32, so it fits in the 60 of a key that nobody else is using.
+
+*Not looked at:* the pages of Plane, such as the one where a key is made; how long a large project takes; what Plane takes out of a text; and what updating does to the data that was there.
+
+*Proved:* (T) an invented Plane that lacks a route, that refuses a change, that does not delete, and a manifest with one route more and one less. (P) 1.5.1, whole, on 29 December.
 
 ## 7. Not in this
 
