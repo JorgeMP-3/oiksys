@@ -68,6 +68,11 @@ export function createProfile({ read, send, session, address, about, ownName = "
     if (fresh.length) set({ problem: null, done: { action: "arrived", title: fresh.map((one) => one.program).join(", ") } });
     else if (asked) set({ problem: { action: "look", kind: "notYet" } });
   }
+  const readAccess = (agent, read) => act(read.allowed ? "stopRead" : "allowRead", async () => {
+    const answer = await send(`${AGENTS}/${agent.id}/reads/${read.stamp}`, undefined, read.allowed ? "DELETE" : "PUT").catch(() => null);
+    await readAgents();
+    return good(answer) ? null : "unknown";
+  }, { title: agent.program });
   const endAgent = (agent) => act("end", async () => {
     const answer = await send(`${AGENTS}/${agent.id}`, undefined, "DELETE").catch(() => null);
     // The server has said it: whatever the next read says, or if it does not arrive, this one has ended.
@@ -166,7 +171,7 @@ export function createProfile({ read, send, session, address, about, ownName = "
 
   return {
     state: () => state, subscribe(tell) { listeners.add(tell); return () => listeners.delete(tell); }, start, go, moved: () => show(openOf(address.search())), dismiss: () => set({ done: null }),
-    readProfile, readCan, readKeys, readMenu, readAgents, endAgent, more, askPost, forget, createKey, withdrawKey, whatsapp, saveMenu, useMenu, copyMenu, changeMenu, removeMenu,
+    readProfile, readCan, readKeys, readMenu, readAgents, endAgent, readAccess, more, askPost, forget, createKey, withdrawKey, whatsapp, saveMenu, useMenu, copyMenu, changeMenu, removeMenu,
     put: (id, on) => order((list) => toggle(list, id, on)), step: (id, by) => order((list) => move(list, id, by)),
   };
 }

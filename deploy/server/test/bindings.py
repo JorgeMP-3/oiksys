@@ -29,8 +29,10 @@ with tempfile.TemporaryDirectory() as folder:
         assert ("mailbox" in services) == lab
         assert ("connector" in services) == agents
         assert services["invitations"]["environment"]["LAB"] == str(int(lab))
+        proxy = services["proxy"]["environment"]
         if private:
-            proxy = services["proxy"]["environment"]
-            assert proxy["HSTS"] == ("-Strict-Transport-Security" if lab else "Strict-Transport-Security max-age=31536000")
+            assert proxy["HSTS"] == "-Strict-Transport-Security"
             assert proxy["COOKIE_PREFIX"] == ("lab" if lab else "oiksys")
+        else:
+            assert "HSTS" not in proxy  # Keep the Caddyfile's default for separate names.
         print(f"{private=} {lab=} {agents=} OK")

@@ -11,14 +11,22 @@ import { DatabaseSync } from "node:sqlite";
 import { pathToFileURL } from "node:url";
 import { openKeep } from "../deploy/server/way-out/keep.mjs";
 import { wayOut } from "../deploy/server/way-out/way-out.mjs";
+import { appointments } from "../deploy/appointments/server/application.mjs";
+import { book } from "../deploy/appointments/server/book.mjs";
 import { planeTasks } from "../deploy/plane-tasks/server/application.mjs";
+import { readKinds } from "../deploy/plane-tasks/server/kinds.mjs";
 import { openRecord } from "../deploy/plane-tasks/server/record.mjs";
 import { inventedPlane, task, uuid } from "./invented-plane.mjs";
+import { AGENTS } from "./connected-agents.mjs";
 import { justInstalled } from "./just-installed.mjs";
 
 const APP = "plane-tasks", MINE = /^\/(?:api\/)?tareas(?:\/|$)/, KEY = /^\/(?:api\/)?tareas\/_key\//;
-const { salida } = JSON.parse(readFileSync(new URL("../deploy/plane-tasks/oiksys-modulo.json", import.meta.url), "utf8")).servidor;
+const { servidor: { salida }, agent_operations: operations } = JSON.parse(readFileSync(new URL("../deploy/plane-tasks/oiksys-modulo.json", import.meta.url), "utf8"));
 export const [ownerThere, memberThere] = [uuid(2, 1), uuid(2, 2)], [bookshop, cafe] = [uuid(3, 1), uuid(3, 2)];
+
+/** The file with the kinds of piece of this company, as whoever installs writes it. */
+const KINDS = readKinds(JSON.stringify({ schema_version: "oiksys.plane-tasks.kinds.v1", kinds: [{ id: "image", name: "Imagen", steps: ["Diseño gráfico"] }, { id: "video", name: "Vídeo", labels: ["Vídeo"], steps: ["Diseño gráfico", "Vídeo"] }], choices: [{ name: "Dónde sale", prefix: "Sale en: " }] }));
+const labels = (kind) => ({ Vídeo: uuid(kind, 1), "Sale en: web": uuid(kind, 2), "Sale en: escaparate": uuid(kind, 3) });
 
 /** Prepares the installation and gives what starts a company in it, as justInstalled(). `beside`: another application of `deploy/`, that is installed and has its credential but does not run. */
 export const companyWithTasks = async (t, { beside, ...options } = {}) => withTasks(t, await justInstalled(t, { ...options, applications: [APP, ...(beside ? [beside] : [])], outside: { [APP]: "https://plane.example.test/demo" } }), beside);
@@ -26,16 +34,21 @@ export const companyWithTasks = async (t, { beside, ...options } = {}) => withTa
 async function withTasks(t, start, beside) {
   const { createIdentitySigner, IDENTITY_ISSUER } = await import("../src/identity/jwt.mjs"), { parseServices, tokenHash } = await import("../src/permissions.mjs"), { PUBLIC_ORIGIN } = await import("../src/oauth-client.mjs"), { applicationOf } = await import("../src/modules.mjs");
   /** `projects`, `people`: the ones of the invented Plane. `now`: the clock of the application and of the way out. */
-  return async ({ projects = {}, people = [], ...more } = {}) => {
+  return async ({ projects = {}, people = [], wire, ...more } = {}) => {
     const plane = await inventedPlane(t, { projects, people });
-    const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 }), signer = createIdentitySigner({ privateKey: privateKey.export({ type: "pkcs8", format: "pem" }), kid: "test-key", modules: { [APP]: ["team"], ["clave:" + APP]: ["team"] } });
+    const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 }), signer = createIdentitySigner({ privateKey: privateKey.export({ type: "pkcs8", format: "pem" }), kid: "test-key", modules: { [APP]: ["team"], ["clave:" + APP]: ["team"], ...(beside ? { [beside]: ["team"] } : {}) } });
     const token = randomBytes(40).toString("hex"), folder = mkdtempSync(join(tmpdir(), "company-keys-")), address = plane.address + "/demo", received = [];
     const keep = openKeep({ folder, db: new DatabaseSync(":memory:"), credential: token, application: APP, address });
     const written = new DatabaseSync(":memory:"), record = openRecord(written, { retention: 730 });
     let tasks = null, way = null;
     const listen = async (answer) => { const server = createServer(answer); server.listen(0, "127.0.0.1"); await once(server, "listening"); return { server, own: "http://127.0.0.1:" + server.address().port }; };
     const app = await listen((req, res) => { received.push(req.method + " " + req.url); return tasks(req, res); }), out = await listen((req, res) => way(req, res));
+    const visits = beside === "appointments" && wire ? book(new DatabaseSync(":memory:"), { retention: 30, day: () => "2030-01-08" }) : null;
+    let calendar, portal;
+    const calendarServer = visits && await listen((req, res) => calendar(req, res));
     async function serve(req, res, { url, base, cookie }) {
+      portal = base;
+      if (visits) calendar ??= appointments({ app: beside, issuer: IDENTITY_ISSUER, jwk: signer.jwk, authorization: "Bearer " + other, visits, base: base + "/internal/" });
       // What only the proxy may ask of the portal, asked by a test: `path`, and `headers` for it.
       if (url.pathname === "/__internal") {
         const answer = await fetch(base + url.searchParams.get("path"), { redirect: "manual", headers: { cookie, ...JSON.parse(url.searchParams.get("headers") ?? "{}") } });
@@ -43,26 +56,41 @@ async function withTasks(t, start, beside) {
         res.writeHead(200).end(JSON.stringify({ status: answer.status, location: answer.headers.get("location"), pass: answer.headers.get("x-oiksys-identity"), body: text ? JSON.parse(text) : null }));
         return true;
       }
-      if (!MINE.test(url.pathname)) return false;
       // The portal answers both at its own address, which is not known before.
-      tasks ??= planeTasks({ app: APP, issuer: IDENTITY_ISSUER, jwk: signer.jwk, authorization: "Bearer " + token, outside: address, base: base + "/internal/", wayOut: out.own + "/", record });
-      way ??= wayOut({ application: APP, path: "tareas", issuer: IDENTITY_ISSUER, jwk: signer.jwk, credential: token, address, salida, keep, base: base + "/internal/" });
+      tasks ??= planeTasks({ app: APP, issuer: IDENTITY_ISSUER, jwk: signer.jwk, authorization: "Bearer " + token, outside: address, base: base + "/internal/", wayOut: out.own + "/", record, kinds: () => KINDS });
+      way ??= wayOut({ application: APP, path: "tareas", issuer: IDENTITY_ISSUER, jwk: signer.jwk, credential: token, address, salida, operations, keep, base: base + "/internal/" });
+      const appointment = calendarServer && url.pathname.startsWith("/api/citas/");
+      if (!appointment && !MINE.test(url.pathname)) return false;
       const kept = (names) => Object.fromEntries(names.flatMap((name) => (req.headers[name] ? [[name, req.headers[name]]] : []))), key = KEY.test(url.pathname);
-      const writes = !["GET", "HEAD"].includes(req.method), pass = await fetch(base + "/internal/auth/v1/verify", { redirect: "manual", headers: { cookie, "x-oiksys-module": (key ? "clave:" : "") + APP, "x-forwarded-method": req.method, "x-forwarded-uri": req.url,
+      const writes = !["GET", "HEAD"].includes(req.method), pass = await fetch(base + "/internal/auth/v1/verify", { redirect: "manual", headers: { cookie, "x-oiksys-module": appointment ? beside : (key ? "clave:" : "") + APP, "x-forwarded-method": req.method, "x-forwarded-uri": req.url,
         ...kept(["accept", "x-csrf-token", "sec-fetch-mode", "sec-fetch-site"]), ...(writes ? { origin: PUBLIC_ORIGIN } : {}) } });
       const chunks = [];
       if (writes) for await (const chunk of req) chunks.push(chunk);
-      const answer = pass.status !== 204 ? pass : await fetch((key ? out : app).own + req.url, { method: req.method, redirect: "manual", ...(writes ? { body: Buffer.concat(chunks) } : {}), headers: { "x-oiksys-identity": pass.headers.get("x-oiksys-identity"), ...kept(["accept", "content-type"]) } });
+      const answer = pass.status !== 204 ? pass : await fetch((appointment ? calendarServer : key ? out : app).own + req.url, { method: req.method, redirect: "manual", ...(writes ? { body: Buffer.concat(chunks) } : {}), headers: { "x-oiksys-identity": pass.headers.get("x-oiksys-identity"), ...kept(["accept", "content-type"]) } });
       const headers = Object.fromEntries([...answer.headers].filter(([name]) => ["content-type", "content-security-policy", "location", "x-content-type-options"].includes(name)));
       res.writeHead(answer.status, { ...headers, "cache-control": "private, no-store" }).end(Buffer.from(await answer.arrayBuffer()));
       return true;
     }
     const other = randomBytes(40).toString("hex"), service = (name, secret) => ({ [name]: { token_sha256: tokenHash(secret), apps: [name] } });
-    const services = parseServices(JSON.stringify({ ...service(APP, token), ...(beside ? service(beside, other) : {}) }));
+    const secret = randomBytes(40).toString("hex");
+    const services = parseServices(JSON.stringify({ ...(wire ? { mcp: { token_sha256: tokenHash(secret), apps: ["*"], scopes: ["apps:read"] } } : {}), ...service(APP, token), ...(beside ? service(beside, other) : {}) }));
     // Both come through the gateway of the application, and the portal looks for the peer by the application.
-    const company = await start({ ...more, serve, config: { identity: { signer, isInternalRequest: async (req, purpose) => purpose === applicationOf(purpose) }, permissions: { services } } });
-    return { ...company, plane, keep, written, received, signer, authorization: "Bearer " + token, besides: "Bearer " + other, keys: () => readdirSync(folder), round: () => way?.round(),
-      close: async () => { await company.close(); for (const { server } of [app, out]) { server.closeAllConnections(); await new Promise((resolve) => server.close(resolve)); } rmSync(folder, { recursive: true, force: true }); } };
+    const fetchImpl = async (url, options) => {
+      if (calendarServer && url.startsWith("http://gateway-appointments:8080/")) return fetch(calendarServer.own + new URL(url).pathname, options);
+      if (!url.startsWith("http://gateway-plane-tasks:8080/")) return wire.fetch(url, options);
+      wire.pass = options.headers["X-Oiksys-Identity"];
+      return fetch(app.own + new URL(url).pathname, options);
+    };
+    const readApp = async (connection, extra = {}) => {
+      const body = { person_id: connection.person_id, agents_generation: connection.agents_generation, connection_id: connection.id,
+        program: connection.program, ...extra === null ? {} : { operation: "plane-tasks.mine@1", ...extra } };
+      const response = await fetch(portal + "/internal/app-reads/v1/" + (extra === null ? "list" : "read"), { method: "POST",
+        headers: { authorization: "Bearer " + secret, "content-type": "application/json" }, body: JSON.stringify(body) });
+      return { status: response.status, body: await response.json() };
+    };
+    const company = await start({ ...more, serve, ...(wire ? { fetchImpl } : {}), config: { ...(wire ? { agents: AGENTS } : {}), identity: { signer, isInternalRequest: async (req, purpose) => purpose === applicationOf(purpose) }, permissions: { services } } });
+    return { ...company, visits, readApp, listReads: connection => readApp(connection, null), plane, keep, written, received, signer, authorization: "Bearer " + token, besides: "Bearer " + other, keys: () => readdirSync(folder), round: () => way?.round(),
+      close: async () => { await company.close(); for (const { server } of [app, out, calendarServer].filter(Boolean)) { server.closeAllConnections(); await new Promise((resolve) => server.close(resolve)); } rmSync(folder, { recursive: true, force: true }); } };
   };
 }
 
@@ -77,9 +105,9 @@ export async function firstTasks(api, grants) {
 /** Tasks for each day of this week, of one person or both. */
 export function someTasks(day = (n) => new Date(Date.now() + n * 86400_000).toISOString().slice(0, 10)) {
   const mine = [ownerThere], his = [memberThere], members = { [ownerThere]: 20, [memberThere]: 15 };
-  return { [bookshop]: { members, tasks: [task(1, { name: "Revisar el presupuesto de la estantería", assignees: mine, target_date: day(0), state: "En curso", priority: "high" }), task(2, { name: "Pedir las fotos nuevas", assignees: mine, target_date: day(2) }),
+  return { [bookshop]: { members, labels: labels(41), tasks: [task(1, { name: "Revisar el presupuesto de la estantería", assignees: mine, target_date: day(0), state: "En curso", priority: "high" }), task(2, { name: "Pedir las fotos nuevas", assignees: mine, target_date: day(2) }),
     task(3, { name: "Llamar al transportista", assignees: his, target_date: day(0) }), task(4, { name: "Factura de noviembre", assignees: mine, target_date: day(-1), priority: "urgent" }), task(5, { name: "Ya está hecha", assignees: mine, state: "Hecha" })] },
-  [cafe]: { members, tasks: [task(20, { name: "Cartel de Reyes", assignees: [...mine, ...his], target_date: day(4), priority: "medium" }), task(21, { name: "Ideas para la primavera", assignees: mine })] } };
+  [cafe]: { members, labels: labels(42), tasks: [task(20, { name: "Cartel de Reyes", assignees: [...mine, ...his], target_date: day(4), priority: "medium" }), task(21, { name: "Ideas para la primavera", assignees: mine })] } };
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {

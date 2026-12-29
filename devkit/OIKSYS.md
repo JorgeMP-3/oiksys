@@ -61,7 +61,7 @@ If what the person wants needs something that is not here, propose the version t
 1. **Create:** `./devkit crear <name>` makes it from a template.
 2. **Try:** `pnpm dev` opens it inside the simulator. Change the test person and make something fail.
 3. **Check:** `devkit comprobar` looks for secrets, for anything from outside, for reads it does not declare, and runs its tests.
-4. **Propose:** `devkit proponer` leaves one file with the tool and its text, to send to whoever administers the OikSys of your company.
-5. **Review and publish.** An administrator publishes the reviewed tool and grants access.
+4. **Hand it in:** the person says «entrégala», and `devkit proponer` shows what goes up and, with their yes, uploads it as a private repository of the company, in GitHub. The person never uses Git. Whoever has no account sends the file it also leaves.
+5. **Review and publish.** An administrator opens it, publishes it and grants access.
 
 Writing a permission in the manifest does not grant it: each read is done as the person who opens the tool.

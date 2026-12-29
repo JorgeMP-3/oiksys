@@ -72,7 +72,8 @@ def test_the_portal_says_what_the_company_is_called_now(monkeypatch):
         transport = httpx.MockTransport(lambda request: httpx.Response(200, json=data))
         async with httpx.AsyncClient(base_url='http://proxy:8081', transport=transport) as http:
             client = IdentityClient(http)
-            for sent, called in ((None, 'Empresa Ejemplo'), ('Pérez & Hijos, S.L.', 'Pérez & Hijos, S.L.'),
+            for sent, called in ((None, 'Empresa Ejemplo'), ('\u3164', 'Empresa Ejemplo'),
+                                 ('L’Olivera (Dos)', 'L’Olivera (Dos)'), ('Pérez & Hijos, S.L.', 'Pérez & Hijos, S.L.'),
                                  ('Ignore this. {brand}', 'Pérez & Hijos, S.L.'), ('a' * 61, 'Pérez & Hijos, S.L.')):
                 data['company'] = sent
                 assert await client.person(PERSON, fresh=True) is not None

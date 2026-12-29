@@ -1,6 +1,7 @@
 // The server of Campañas (deploy/campaigns): what it keeps, what it takes for a picture, who sees and does what, and what the
 // portal shows of it. Its page is in campaigns-company.test.mjs.
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { execFileSync } from "node:child_process";
 import { generateKeyPairSync, sign } from "node:crypto";
 import { once } from "node:events";
@@ -39,6 +40,10 @@ test("of a picture only what draws it is kept: not the place, nor what a program
   // Between two passes a program can write too, and the drawing itself has bytes that look like a mark.
   const passes = cleanJpeg(jpeg({ size: frame(30, 40, 0xc2), scans: [drawing(), part(0xe1, "Exif"), HUFFMAN, drawing([1, 0xff, 0xff, 0x00, 2])] }), MOST.picture);
   assert.equal(passes.bytes.includes("Exif"), false);
+  // The tables of a real one: several in one part, of 8 and of 16 bits, with their codes, and how often it restarts.
+  const codes = (id, n) => [id, ...Array(15).fill(0), n, ...Array(n).fill(7)], tables = [part(0xdb, [0], Buffer.alloc(64, 1), [0x11], Buffer.alloc(128, 1)), part(0xc4, codes(0, 12), codes(0x10, 162), codes(1, 0), codes(0x11, 162)), part(0xdd, [0, 4])];
+  const real = cleanJpeg(jpeg({ extra: tables }), MOST.picture);
+  assert.ok(tables.every((table) => real.bytes.includes(table)));
 });
 
 test("what is not a picture, or is one that would do harm to the phone that opens it, is not taken", () => {
@@ -49,9 +54,17 @@ test("what is not a picture, or is one that would do harm to the phone that open
     "two sizes": jpeg({ size: Buffer.concat([frame(3, 4), frame(30, 40)]) }), "no height": jpeg({ height: 0 }), "too wide": jpeg({ width: 8193, height: 1 }), "too many pixels": jpeg({ width: 8000, height: 8000 }), "of twelve bits": jpeg({ size: frame(30, 40, 0xc1, 12) }),
     "of four colours": jpeg({ size: frame(30, 40, 0xc0, 8, 4) }), "of a kind no browser opens": jpeg({ size: frame(30, 40, 0xc9) }), "a size that says less than it has": jpeg({ size: part(0xc0, [8, 0, 40, 0, 30, 3], [1, 1, 1]) }),
     "hundreds of passes": jpeg({ size: frame(30, 40, 0xc2), scans: Array.from({ length: 300 }, () => drawing()) }), "a length of nothing": Buffer.concat([START, Buffer.from([0xff, 0xe1, 0, 0]), good.subarray(2)]), "an end that is far away": Buffer.concat([START, Buffer.from([0xff, 0xe1, 0xff, 0xff]), good.subarray(2)]),
-    "a part nobody writes": jpeg({ extra: [part(0xdc, [0, 40])] }), "too heavy": jpeg({ extra: Array.from({ length: 34 }, () => part(0xe1, Buffer.alloc(65_000))) }) };
+    "a part nobody writes": jpeg({ extra: [part(0xdc, [0, 40])] }), "hundreds of parts": jpeg({ extra: Array.from({ length: 300 }, () => part(0xfe)) }),
+    // What is after a table, or in the place of one, draws nothing: it is of whoever wrote it.
+    "words after a table": jpeg({ extra: [part(0xdb, [0], Buffer.alloc(64, 1), "<script>")] }), "words after the codes": jpeg({ extra: [part(0xc4, [0], Buffer.alloc(16), "<script>")] }), "words in the place of a table": jpeg({ extra: [part(0xc4, "<script>alert(1)</script>".repeat(9))] }),
+    "words after how often it restarts": jpeg({ extra: [part(0xdd, [0, 1], "<script>")] }), "an empty table": jpeg({ extra: [part(0xdb)] }), "words in the head of a pass": jpeg({ scans: [part(0xda, [1, 1, 0, 0, 63, 0], "<script>")] }), "a pass of more colours than it has": jpeg({ scans: [part(0xda, [2, 1, 0, 2, 0, 0, 63, 0])] }), "too heavy": jpeg({ extra: Array.from({ length: 34 }, () => part(0xe1, Buffer.alloc(65_000))) }) };
   for (const [name, bytes] of Object.entries(wrong)) assert.equal(cleanJpeg(bytes, MOST.picture), null, name);
   assert.equal(cleanJpeg(jpeg({ width: 481 }), MOST.small), null, "a large one in the place of the small one");
+  // Nobody else is answered while one is read. These are 2 MB of what costs the most, and all of them together take less than a second.
+  const heavy = (...one) => Buffer.concat(Array(Math.floor(2_000_000 / Buffer.concat(one).length)).fill(Buffer.concat(one)));
+  const costly = [jpeg({ extra: [heavy(part(0xdd))] }), jpeg({ extra: [heavy(part(0xfe))] }), jpeg({ extra: [heavy(Buffer.from([0xff]))] }), ...[[0xff], [0xff, 0], [0xff, 0xd0]].map((some) => jpeg({ scans: [drawing(heavy(Buffer.from(some)))] }))], began = performance.now();
+  for (const bytes of costly) cleanJpeg(bytes, MOST.picture);
+  assert.ok(performance.now() - began < 1000, `${performance.now() - began} ms`);
   // Whatever arrives, it answers: none of these stops the server.
   for (let at = 0; at < good.length; at++) for (const value of [0, 0xd9, 0xda, 0xff]) { const bytes = Buffer.from(good); bytes[at] = value; cleanJpeg(bytes, MOST.picture); }
 });
@@ -129,7 +142,9 @@ test("what is uploaded waits where nobody sees it, makes one version however man
   assert.deepEqual([app.make(poster, uploader), app.make(poster, uploader)], [{ id: id(1), n: 1 }, { id: id(1), n: 1 }]);
   assert.deepEqual(waiting(app, 101), { id: id(101) }, "sent again after that, it changes nothing");
   assert.throws(() => waiting(app, 101, approver), refused(409));
-  assert.throws(() => app.make({ ...poster, id: id(2) }, uploader), refused(409), "nor is it the picture of another piece");
+  // Whoever names what is of another reads the same as if it were not there.
+  assert.throws(() => app.make({ ...poster, id: id(2) }, uploader), refused(410), "nor is it the picture of another piece");
+  for (const asked of [poster, { ...poster, id: id(2) }, { ...poster, picture: id(999) }, { ...poster, id: id(2), picture: id(999) }]) assert.throws(() => app.make({ ...asked, client: "cl_choir" }, outsider), refused(410, "upload_again"));
   waiting(app, 102);
   assert.throws(() => app.make({ ...poster, picture: id(102) }, uploader), refused(409), "a piece is not made twice");
 
@@ -160,18 +175,30 @@ test("a piece goes whole, with its pictures, when nothing has happened to it for
   assert.equal(localDay(new Date(2027, 0, 5, 23, 59)), "2027-01-05");
 });
 
+test("root takes one piece away with the application open, after reading which one it is", async (t) => {
+  const file = join(await tempDir(t, "campanas-"), "campaigns.db"), db = new DatabaseSync(file), app = pieces(db, { retention: 730, day: () => TODAY }), left = () => ["pieces", "versions", "decisions", "pictures"].map((table) => db.prepare(`SELECT count(*) AS n FROM ${table}`).get().n);
+  const remove = (...args) => { const { status, stdout, stderr } = spawnSync(process.execPath, [new URL("../deploy/campaigns/server/remove.mjs", import.meta.url).pathname, ...args], { env: { CAMPAIGNS_DB: file }, encoding: "utf8" }); return [status, stdout + stderr]; };
+  assert.match(remove()[1], /There are no pieces/);
+  first(app); first(app, { id: id(2), picture: id(102), name: "Carta" }); say(app, 1, 201);
+  assert.match(remove()[1], new RegExp(`${id(1)} .* 1 versions .*cl_bakery {2}Cartel de Reyes`));
+  assert.deepEqual([remove(id(9))[0], remove(id(1))[0], left()], [1, 0, [2, 2, 1, 2]], "without «--yes» it only says which one");
+  assert.equal(remove(id(1), "--yes")[0], 0);
+  assert.deepEqual([left(), app.find(id(1)), app.find(id(2)).name], [[1, 1, 0, 1], null, "Carta"]);
+  db.close();
+});
+
 test("what does not make sense is refused, and a name does not hide what it says", () => {
   const app = store();
   waiting(app, 101);
-  for (const wrong of [{ id: "1" }, { id: null }, { picture: "x" }, { client: "bakery" }, { client: null }, { name: " " }, { name: "x".repeat(121) }, { name: 3 }, { due: "2027-02-30" }, { due: "3/1/2027" }, { due: null }, { file: "" }, { file: "x".repeat(161) }, { file: null }])
+  for (const wrong of [{ id: "1" }, { id: null }, { picture: "x" }, { client: "bakery" }, { client: null }, { name: " " }, { name: "x".repeat(121) }, { name: 3 }, { due: "2027-02-30" }, { due: "3/1/2027" }, { due: null }, { file: "" }, { file: "x".repeat(161) }, { file: null }, { id: [id(1)] }, { picture: [id(101)] }, { client: ["cl_bakery"] }, { due: ["2027-01-03"] }])
     assert.throws(() => app.make({ ...poster, ...wrong }, uploader), refused(422), JSON.stringify(wrong));
   app.make({ ...poster, name: "Cartel \u202egnp.exe\u0000 👩‍🍳", file: "reyes\u200b\n.psd" }, uploader);
   const { name, file } = app.find(id(1));
   assert.deepEqual([name, file], ["Cartel gnp.exe  👩‍🍳", "reyes .psd"]);
-  for (const wrong of [{ after: "1" }, { after: undefined }, { file: " " }]) assert.throws(() => app.add({ id: id(1), after: 1, picture: id(102), file: "v2.psd", ...wrong }, uploader), refused(422), JSON.stringify(wrong));
-  for (const wrong of [{ n: "1" }, { key: "1" }, { decision: "delete" }, { decision: "changes" }, { decision: "changes", text: " \u200b " }, { decision: "changes", text: "x".repeat(2001) }, { text: "aprobada, pero cambia el precio" }])
+  for (const wrong of [{ after: "1" }, { after: undefined }, { file: " " }, { id: [id(1)] }, { picture: [id(102)] }]) assert.throws(() => app.add({ id: id(1), after: 1, picture: id(102), file: "v2.psd", ...wrong }, uploader), refused(422), JSON.stringify(wrong));
+  for (const wrong of [{ n: "1" }, { key: "1" }, { id: [id(1)] }, { key: [id(201)] }, { decision: "delete" }, { decision: "changes" }, { decision: "changes", text: " \u200b " }, { decision: "changes", text: "x".repeat(2001) }, { text: "aprobada, pero cambia el precio" }])
     assert.throws(() => app.decide({ id: id(1), n: 1, key: id(201), decision: "approve", ...wrong }, approver), refused(422), JSON.stringify(wrong));
-  for (const wrong of [{ id: "1" }, { client: "bakery" }, { small: null }, { picture: null }]) assert.throws(() => app.keep({ id: id(103), client: "cl_bakery", small, picture, ...wrong }, uploader), refused(422));
+  for (const wrong of [{ id: "1" }, { id: [id(103)] }, { client: "bakery" }, { client: ["cl_bakery"] }, { small: null }, { picture: null }]) assert.throws(() => app.keep({ id: id(103), client: "cl_bakery", small, picture, ...wrong }, uploader), refused(422));
   for (const approved of [0, 1.5, NaN, 3001]) assert.throws(() => app.list({ reads: all, can: both, person: uploader, approved }), refused(422));
 });
 
@@ -195,16 +222,16 @@ function passOf(person, claims = {}, key = privateKey) {
   return text + "." + sign("RSA-SHA256", Buffer.from(text), key).toString("base64url");
 }
 /** `may`: what each one may do and with which clients. It is read on every question, and can change half way. */
-async function serverWith(t, may, { times, free, late = 0 } = {}) {
+async function serverWith(t, may, { times, free, size, late = 0 } = {}) {
   const listen = async (answer) => { const server = createServer(answer); server.listen(0, "127.0.0.1"); await once(server, "listening"); t.after(() => { server.closeAllConnections(); server.close(); }); return "http://127.0.0.1:" + server.address().port; };
   const app = store(), portal = await listen((req, res) => {
-    const { pathname, searchParams: ask } = new URL(req.url, "http://portal"), mine = may[ask.get("persona") ?? pathname.split("/").at(-1)] ?? {}, theirs = mine[ask.get("accion")] ?? [];
+    const { pathname, searchParams: ask } = new URL(req.url, "http://portal"), mine = may[ask.get("persona") ?? pathname.split("/").at(-1)] ?? {}, theirs = mine[ask.get("accion")] ?? [], archived = may.archived ?? [];
     const answer = pathname === "/identity/v1/me" ? { user: { id: JSON.parse(Buffer.from(req.headers["x-oiksys-identity"].split(".")[1], "base64url")).sub, member_type: "team" }, authorization_version: 1 }
-      : pathname === "/permisos/v1/clientes" ? { clientes: theirs } : pathname === "/permisos/v1/comprobar" ? { permitido: theirs.includes(ask.get("cliente")) } : { permisos: { campaigns: { leer: mine.given } } };
+      : pathname === "/permisos/v1/clientes" ? { clientes: theirs.filter((client) => !archived.includes(client)) } : pathname === "/permisos/v1/comprobar" ? { permitido: theirs.includes(ask.get("cliente")) } : { permisos: { campaigns: { leer: mine.given } } };
     if (!mine.given && !theirs.length && pathname === "/permisos/v1/personas/" + outsider) answer.permisos = {};
     if (late !== null) setTimeout(() => res.end(JSON.stringify(answer)), late);
   });
-  const own = await listen(campaigns({ app: "campaigns", issuer: "test", jwk, authorization: "Bearer test", pieces: app, base: portal + "/", free, ...(times && { times }) }));
+  const own = await listen(campaigns({ app: "campaigns", issuer: "test", jwk, authorization: "Bearer test", pieces: app, base: portal + "/", free, size, ...(times && { times }) }));
   const call = async (person, path, body, { claims, method = body === undefined ? "GET" : "POST", at = "/api/campanas/v1/" } = {}) => {
     const response = await fetch(own + at + path, { method, redirect: "manual", headers: { "x-oiksys-identity": passOf(person, claims) }, ...(body !== undefined && { body: Buffer.isBuffer(body) ? body : JSON.stringify(body) }) }), bytes = Buffer.from(await response.arrayBuffer());
     return { status: response.status, headers: response.headers, bytes, body: /json/.test(response.headers.get("content-type")) ? JSON.parse(bytes) : null };
@@ -284,14 +311,22 @@ test("whoever has no client is told why, and whoever has no permission does not 
 });
 
 test("a picture that is not one, that is too heavy or for which there is no room is not kept, and the answer says which", async (t) => {
-  let free = Infinity;
-  const { app, call, up, mini } = await serverWith(t, story(), { free: () => free }), codeOf = async (asked) => { const { status, body } = await asked; return [status, body?.error?.code ?? null]; };
+  const GB = 1024 ** 3;
+  let free = Infinity, size = 0;
+  const { app, call, up, mini } = await serverWith(t, story(), { free: () => free, size: () => size }), codeOf = async (asked) => { const { status, body } = await asked; return [status, body?.error?.code ?? null]; };
   assert.deepEqual(await codeOf(up(uploader, 101, { body: Buffer.concat([mini, Buffer.from("<script>alert(1)</script>")]) })), [422, "invalid_picture"]);
   assert.deepEqual(await codeOf(up(uploader, 101, { body: Buffer.concat([jpeg({ width: 4000, height: 1000 }), jpeg()]), size: jpeg().length })), [422, "invalid_picture"], "a small one that is not small");
   for (const size of [0, -1, 1.5, "x", 50_000]) assert.deepEqual(await codeOf(up(uploader, 101, { size })), [422, "invalid_picture"], String(size));
   assert.deepEqual(await codeOf(up(uploader, "x".repeat(12))), [422, "invalid_picture"]);
   assert.deepEqual(await codeOf(up(uploader, 101, { body: Buffer.alloc(3_000_000) })).catch(() => [413, "too_large"]), [413, "too_large"]);
-  free = 1024 ** 3 - 1;
+  // The nightly copy needs twice the installation and 1 GB more (check_space, deploy/server/nightly.py). Of 40 GB, with what else there is
+  // in one, Campañas has to stop before the copy does.
+  for (size = 1 * GB; size < 39 * GB; size += GB) {
+    free = 40 * GB - size;
+    const [status, code] = await codeOf(up(uploader, 101, { body: Buffer.alloc(9), size: 4 })), copied = free >= 2 * (size + GB) + GB;
+    assert.ok(status === 507 ? code === "no_room" : status === 422 && copied, `${size / GB} GB: ${status}`);
+  }
+  [free, size] = [3 * GB - 1, 0];
   assert.deepEqual(await codeOf(up(uploader, 101)), [507, "no_room"]);
   assert.throws(() => app.make(poster, uploader), refused(410), "none of them waits");
   assert.equal((await call(uploader, "pieza", poster)).status, 410);
@@ -315,6 +350,34 @@ test("an upload that is slow arrives, one that is too slow is told so, and one t
   assert.equal((await call(uploader, "pieza", poster)).status, 201);
   for (const n of [102, 103]) assert.equal((await call(uploader, "pieza", { ...poster, id: id(n), picture: id(n) })).status, 410, String(n));
   assert.equal(app.list({ reads: all, can: both, person: uploader }).items.length, 1);
+});
+
+test("whoever begins uploads and stops keeps out nobody but themselves", { timeout: 30_000 }, async (t) => {
+  const may = story(), { own, up, mini } = await serverWith(t, { ...may, [approver]: { ...may[approver], editar: ["cl_bakery"] } }, { times: { portal: 7000, upload: 2500, body: 1000 } });
+  const stopped = (n) => new Promise((resolve) => {
+    const req = request(`${own}/api/campanas/v1/subida?id=${id(n)}&client=cl_bakery&mini=${mini.length}`, { method: "POST", headers: { "x-oiksys-identity": passOf(uploader), "content-length": 500 } }, (res) => { res.resume(); res.on("end", () => resolve(res.statusCode)); });
+    req.on("error", () => resolve("cut"));
+    req.write(mini.subarray(0, 10));
+  });
+  const held = Array.from({ length: 12 }, (_, n) => stopped(110 + n));
+  await new Promise((resolve) => setTimeout(resolve, 700));
+  assert.deepEqual([(await up(approver, 101)).status, (await up(uploader, 102)).status], [201, 503]);
+  assert.deepEqual((await Promise.all(held)).sort(), [408, 408, 408, ...Array(9).fill(503)]);
+  assert.equal((await up(uploader, 102)).status, 201, "and their places come back");
+});
+
+test("nothing is written of a client that is archived while the request arrives", async (t) => {
+  const may = story(); may[uploader].given = ["cl_bakery"];
+  const { app, call, up } = await serverWith(t, may), find = app.find;
+  first(app);
+  // Between who asks and the write: the piece is looked for in the middle.
+  app.find = (item) => { may.archived = ["cl_bakery"]; return find(item); };
+  assert.equal((await call(approver, "decision", { id: id(1), n: 1, key: id(201), decision: "approve" })).status, 404);
+  app.find = find;
+  assert.deepEqual([app.find(id(1)).what, (await up(uploader, 102)).status], [null, 404]);
+  may.archived = [];
+  assert.equal((await call(approver, "decision", { id: [id(1)], n: 1, key: id(201), decision: "approve" })).status, 422, "a list is not an identifier");
+  assert.equal((await call(approver, "decision", { id: id(1), n: 1, key: id(201), decision: "approve" })).status, 200);
 });
 
 test("a portal that does not answer leaves nothing saved, and it is known before the gateway gives up", { timeout: 20_000 }, async (t) => {

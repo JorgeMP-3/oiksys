@@ -109,7 +109,8 @@ export function previousLook(file, bytes, withoutCompany = text => text) {
     const text = bytes.toString();
     if (mark.test(text)) found.add("retired symbol");
     if (/rubik/i.test(text)) found.add("Rubik");
-    if (/data:(?:image|video|font)\//i.test(text)) found.add("unreviewed inline media");
+    // The bare start of an address, to which the code adds a picture it has in a variable, embeds none.
+    if (/data:(?:image|video|font)\/(?!png;base64,(?:"\s*\+\s*[a-z_$]|\$\{))/i.test(text)) found.add("unreviewed inline media");
     // Technical paths, schema names, identifiers and CSS properties containing nexo remain valid.
     const markup = text.replaceAll('\\"', '"');
     const visible = /(?:>|(?:aria-label|alt|title)=["']|"(?:short_name|name)"\s*:\s*")[^<>"'\n]{0,160}(?<![\w/.-])Nexo(?![\w/.-])/i;

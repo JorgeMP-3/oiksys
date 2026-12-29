@@ -1,6 +1,6 @@
 # Proposing and publishing a tool
 
-The kit prepares a proposal. An administrator publishes the reviewed build with the portal's command.
+The kit hands the tool in to a private repository of the company. An administrator publishes it.
 The example agency supports the full publication cycle locally. For a full module, the installation
 also supplies the API server, database and proxy configuration.
 
@@ -24,40 +24,43 @@ Then, from the folder of the tool:
 
 ```sh
 ../../devkit comprobar .
-../../devkit proponer . --seco    # shows the text, leaves no file and sends nothing
 ../../devkit proponer .
 ```
 
-`proponer` checks everything again and leaves **one file**, `devkit/propuestas/<name>-<version>.zip`, with the tool and its text (`PROPUESTA.md`). It says where the file is and who to send it to: the `administrator` of `installation.json`, or, without one, whoever administers the OikSys of your company. Sending it is all that whoever made the tool has to do.
-
-Only what a tool is made of goes in the file: its known files, and `src/`, `public/`, `blocks/`, `server/`, `migrations/` and `oiksys/`. `node_modules/`, `dist/`, `.git`, hidden files and anything else in the folder stay on your computer, and it names what it left out. A secret, a `.env` or the address of your folder written in a file stops it. What it checks is a copy with only what goes in the file.
-
-If the installation of the kit names a repository for proposals and you have GitHub's `gh` with a session, it also asks and opens the issue for you. The kit of this repository names none.
-
-## 2. Its repository and its first pull request
-
-This part is for a company that keeps each tool in a repository. Without one, whoever administers OikSys unpacks the file in `devkit/herramientas/` of their copy and goes on in section 3.
-
-Whoever maintains OikSys creates the repository, `oiksys-mod-<name>`, and gives you access. The folder of the tool can stay where it is, next to the kit. From it:
+`proponer` checks everything again and shows what it would upload. It uploads nothing yet. **The agent shows that list to the person and asks:** the kit stops at a key, a `.env`, the address of a personal folder, somebody's telephone and somebody's e-mail address, but it cannot know the name of a client. What is uploaded is hard to take back. With their yes, the agent runs the command it printed:
 
 ```sh
-git init -b first-version
-git remote add origin <address of the repository>
-git fetch origin main
-git reset origin/main
-git add -A
-git commit -m "First version"
-git push -u origin first-version
+../../devkit proponer . --entregar 3f2a91c07b5d
 ```
 
-Then open a pull request against `main`. `oiksys/` and `pnpm-lock.yaml` go in it; `node_modules/`, `dist/`, secrets and real data do not.
+The code names what was shown. If the folder has changed since, what goes up is still what they saw. In a terminal with a person in front, it asks there instead.
 
-In another folder, or on another computer, the tool looks for the kit where `OIKSYS_DEVKIT` says: `OIKSYS_DEVKIT=<path of devkit/> pnpm dev`.
+- **Each tool is a private repository of the company, and each version is a tag, `v0.1.0`.** The kit creates the repository the first time. It uses Git, and the person never has to.
+- **Only what a tool is made of goes up,** with the page already built (`dist/`): its known files, and `src/`, `public/`, `blocks/` and `oiksys/`. `node_modules/`, hidden files and anything else in the folder stay on your computer, and it names what it left out.
+- **The same number never carries other files.** For a change, raise `version`.
+- **It writes `.oiksys-repository.json` in the folder of the tool,** with the number of its repository. That is how it knows the next version is of the same tool. On another computer, go on from a copy of the repository.
+- **Only tools that read** go this way. One with its own server, or that proposes actions, goes in the file.
 
-## 3. Review and publication
+### What the person needs
+
+An account of GitHub that whoever administers has invited to the organisation of the company, and to sign in once from the browser: `gh auth login --web`.
+
+**Without an account,** they send the file that `proponer` also leaves, `devkit/propuestas/<name>-<version>.zip`, to a colleague who has one, or to whoever administers.
+
+### Where it goes
+
+`repositories` in `installation.json` is the address of that organisation, `https://github.com/<name>`. **Without it the kit uploads nothing, says so and leaves the file,** whatever login the computer has. The kit of this repository belongs to an invented company and points at a stand-in for GitHub that `pnpm start` opens on the same computer. `http` is only for that, and never gets a login.
+
+### What whoever administers does
+
+In **Herramientas**, under «Entregadas», they press «Mirar ahora», open the tool, and press «Publicar para…». That publishes it and gives the permission to the roles of its manifest. A later version arrives the same way and keeps the permission as it is. What cannot be published says why. Today this works in the example company, not in an installed portal: [contract](../docs/contracts/oiksys-handed-in-v1.md).
+
+## 2. Review and publication, by hand
+
+This is the way of a tool that arrives as a file, of a full module and of an installed portal.
 
 1. Somebody who did not write the tool reviews it and runs `devkit comprobar` again. They look above all at whether it shows nothing without permission, and whether it says so when OikSys does not answer.
-2. **Merging neither approves nor publishes.** Whoever maintains OikSys approves a `grupo` tool. Whoever administers it approves a `general` one, any full module and any tool with personal data.
+2. **Handing it in neither approves nor publishes.** Whoever maintains OikSys approves a `grupo` tool. Whoever administers it approves a `general` one, any full module and any tool with personal data.
 3. From the portal checkout, the reviewer runs `node deploy/herramientas/tool.mjs check DIR` on the fresh build and records the name, version and SHA-256 digest in the review. Send the original manifest and the complete `dist/` separately.
 4. The administrator runs the [publication command](../deploy/herramientas/README.md) with the recorded digest and keeps the UUID it returns. A standalone kit does not contain this command.
 5. The administrator grants access in Administración. To open `/m/<name>/`, a person needs that grant and, for a `grupo` tool, one of the eligible roles. Each API checks the data it returns separately.
@@ -66,7 +69,7 @@ The portal gives each tool an identity when it is first published. It is not wri
 
 ## After the first version
 
-Raise `version` in the manifest, try it and open another pull request. The administrator runs `update`
+Raise `version` in the manifest, try it and hand it in the same way. By hand, the administrator runs `update`
 with the same UUID and the new reviewed digest to keep grants, or `withdraw` to retire it.
 
 - **If the kit has changed,** `devkit preparar .` renews `oiksys/`, and `devkit comprobar .` says whether the tool still passes.

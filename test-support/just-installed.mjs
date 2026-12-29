@@ -1,6 +1,7 @@
 // A company the day it is installed: the roles and the settings the installer writes (deploy/server/oiksys), an owner, one
 // more person, a guest and the owner's initial grants. No clients or applications yet. The examples come with those, so
 // what only goes wrong on the first day is not seen in them. To look at it: `PORT=4395 node test-support/just-installed.mjs`.
+import { randomBytes } from "node:crypto";
 import { copyFile, cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -19,8 +20,10 @@ export async function writeSite(dir, { applications = [], outside = {}, own = {}
   // As `add-app` does, for the two roles of the team.
   for (const name of applications) {
     await cp(fileURLToPath(new URL(`../deploy/${name}/oiksys-modulo.json`, import.meta.url)), join(dir, "modules", name, "oiksys-modulo.json"));
+    const { agent_operations = [] } = JSON.parse(await readFile(join(dir, "modules", name, "oiksys-modulo.json"), "utf8"));
+    const instances = Object.fromEntries(agent_operations.map(op => [op.id + "@" + op.version, randomBytes(16).toString("hex")]));
     const roles = JSON.parse(await readFile(join(dir, "roles.json"), "utf8"));
-    await writeFile(join(dir, "roles.json"), JSON.stringify({ ...roles, applications: { ...roles.applications, [name]: { roles: ["admin", "member"], ...(outside[name] ? { outside: outside[name] } : {}) } } }));
+    await writeFile(join(dir, "roles.json"), JSON.stringify({ ...roles, applications: { ...roles.applications, [name]: { roles: ["admin", "member"], ...(agent_operations.length ? { read_instances: instances } : {}), ...(outside[name] ? { outside: outside[name] } : {}) } } }));
   }
   const site = { title: "{company} {MARCA}", issuesEnabled: false, ...(mcpUrl ? { mcpUrl } : {}), installation: { origin: "https://portal.example", login: "https://login.example",
     name: "Gestoría Alameda", logo: "/brand/logo.svg", theme: "oiksys", secondFactor: false, ...own } };

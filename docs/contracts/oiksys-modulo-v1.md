@@ -155,6 +155,10 @@ and `dueno` as above, and:
 | `acceso` | yes | `{"por_cliente", "acciones"}`: whether its permissions are by client, and from 1 to 32 actions, `^[a-z][a-z0-9-]{0,31}$`, each with its name in Spanish of 1 to 60 characters: `{"leer": "Leer"}` |
 | `interfaz` | yes | `{"menu"}`: whether it has a page. With `false` it is only an API |
 
+- **No text of a package has characters that are not seen or that change what is read,** because whoever installs reads them in a terminal
+  before saying yes: control and format characters, separators of lines and paragraphs, and U+E0000 to U+E0FFF. `review-app`, `add-app`
+  and `update-app` refuse them. An application that was installed before with some of them is still read and goes on
+  working, but it cannot be updated with a package that has them.
 - `capacidades`, `permisos` and `publicacion` only inform: they register nothing and give nothing.
 - `acceso` limits what the server of the application answers. It does not limit its page, which runs under the portal's
   own address and [can do what the person who opens it can](../one-file-per-module.md#what-you-are-trusting).
@@ -200,6 +204,9 @@ The standalone server reserves the page path `/source/` for the release archive.
 - `TZ` is the time zone of the company (`installation.timeZone`): today, on the server, is its day.
 - `OIKSYS_APPLICATION` is the audience and `OIKSYS_ORIGIN` the issuer. Verify the
   [signed pass](oiksys-identity-v1.md#the-pass) with the public JWK in `/run/identity.jwk`.
+  The portal gives the same one again for some seconds, so a good one may arrive with three left and run out on its way. Whoever
+  opens a page with one like that gets a 302 to the same address and never a code: the portal then gives another pass, or the
+  sign-in. For any other request it is a 401, and nothing is done.
   The proxy forwards the pass, method, URI, body, content type and Accept. It drops browser credentials and
   other browser headers, strips response cookies and marks responses private and non-cacheable.
 - Use `http://proxy:8081/internal/identity/v1/me` with that pass. For
@@ -220,7 +227,9 @@ The standalone server reserves the page path `/source/` for the release archive.
   check discards the candidate and its private copy of the data. The installer flushes the new package and
   data before confirmation. Failures after confirmation do not roll back the update automatically.
 - A new server tree and `version` alone need no prompt. With explicit terminal confirmation, [`update-app`](../install.md#update-an-application)
-  also accepts new entries in `acceso.acciones` and additions to [`servidor.salida`](oiksys-way-out-v1.md#2-what-whoever-installs-accepts).
+  also accepts new entries in `acceso.acciones`, additions to [`servidor.salida`](oiksys-way-out-v1.md#2-what-whoever-installs-accepts)
+  and new or changed [`agent_operations`](oiksys-app-reads-v1.md#declarations). Each new or changed read starts off.
+  No existing read may disappear during an update.
   The remaining manifest, including old action names and labels, must match. A repeated package asks for nothing new.
   The installer reloads the catalogue and preserves grants. Each grant names one action, even for all clients.
   No person, role or agent receives a new action. A stored row for a newly declared action blocks the update.

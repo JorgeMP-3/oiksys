@@ -26,7 +26,7 @@ An **installation** is one folder like this one.
 
 | Field | What it says | Without it |
 |---|---|---|
-| `installation.name` | The first name of the company, 60 characters at most. It starts with a letter or a number and has none of `< > { } " \` and the backtick. Afterwards [whoever administers changes it](../../docs/contracts/oiksys-company-v1.md), with the logo, `clientNoun` and the menus of `roles.json` | It does not start |
+| `installation.name` | The first name of the company, 60 characters at most. [What it may have](../../docs/contracts/oiksys-company-v1.md#the-company). Afterwards [whoever administers changes it](../../docs/contracts/oiksys-company-v1.md), with the logo, `clientNoun` and the menus of `roles.json` | It does not start |
 | `installation.origin`, `installation.login` | The address of the portal, and that of the accounts service | It does not start |
 | `installation.clientNoun` | What the company calls its clients, with its plural and its gender: [the vocabulary](../../docs/contracts/installation-vocabulary.md). If it is not valid, the portal does not start. Its own files stay as they are: the ones of this example say «cliente» in `roles.json`, in what each section is for, so whoever copies them writes their word there too, or «Menú completo» and «Tu primer día» will say both | «cliente» |
 | `installation.clientIcon`, `installation.applicationIcons` | The icon of the clients, and that of each application by its name, from the [set there is](../../docs/contracts/installation-vocabulary.md#directory-and-application-icons) | A folder, and the general one |
@@ -56,6 +56,15 @@ The people, the clients and the figures come from [`server.mjs`](server.mjs), wh
 ![The example tool inside the portal, with its three clients](../../docs/images/example-tool-desktop.png)
 
 On a phone: [the same page at 390 px](../../docs/images/example-tool-mobile.png). The rest of the table is reached by scrolling it sideways.
+
+## Hand in a tool
+
+`pnpm start` also opens a stand-in for GitHub on this computer, at <http://localhost:4390>, where the kit of this repository hands in its tools. Nothing goes to GitHub, and nobody needs an account. Set `OIKSYS_EXAMPLE_REPOSITORIES_PORT` for another port. What is handed in and published is lost when the example stops.
+
+1. Make a tool with the kit and hand it in, or ask your agent: «entrégala». `./devkit/devkit proponer <folder>` shows what goes up, and the command it prints uploads it.
+2. [As Olga](http://localhost:4393/__entrar?quien=dueno), who administers, open [Herramientas](http://localhost:4393/next/herramientas/) and press «Mirar ahora». Open the tool, go back and press «Publicar para…».
+3. [As Ana](http://localhost:4393/__entrar?quien=ana), open it from the menu.
+4. Change it, raise `version` in its manifest and hand it in again. Ana keeps the first until Olga publishes the second.
 
 ## Try the publication command
 

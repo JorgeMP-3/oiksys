@@ -12,6 +12,8 @@ const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 's
 // The gateway waits five seconds for an answer (`timeout_s`). The questions to the portal of one request share what there is
 // before that: on a busy machine one of them can take more than two, and what is not answered was not saved.
 const LIMIT = 4500;
+const NEXT = "appointments.next@1";
+const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 const part = (text) => JSON.parse(Buffer.from(text, "base64url"));
 
@@ -25,20 +27,32 @@ export function appointments({ app, issuer, jwk, authorization, visits, base = "
 
   async function portal(path, headers, signal) {
     const response = await fetch(base + path, { headers, signal });
-    if ([401, 403].includes(response.status)) throw new Refused(response.status, response.status === 401 ? "authentication_required" : "forbidden");
+    // Of the credential of this application, it is a fault. Of the pass, it ran out on the way.
+    if ([401, 403].includes(response.status)) throw new Refused(response.status, response.status === 403 ? "forbidden" : headers.authorization ? "authentication_required" : "expired");
     if (!response.ok) throw Error();
     return response.json();
   }
-  async function whoAsks(token = "", signal) {
+  async function whoAsks(token = "", signal, req) {
     const [header, claims, signature, ...rest] = token.split(".");
     if (!signature || rest.length) throw new Refused(401, "authentication_required");
     const { alg, kid, typ } = part(header), pass = part(claims), now = Math.floor(Date.now() / 1000);
     if (alg !== "RS256" || kid !== jwk.kid || typ !== "oiksys.identity.v1+jwt" || !verify("RSA-SHA256", Buffer.from(header + "." + claims), key, Buffer.from(signature, "base64url"))
-      || pass.aud !== app || pass.iss !== issuer || pass.iat !== pass.nbf || pass.nbf > now || now >= pass.exp || pass.exp - pass.iat > 15) throw new Refused(401, "authentication_required");
-    if (pass.member_type !== "team") throw new Refused(403, "forbidden");
+      || pass.aud !== app || pass.iss !== issuer || pass.iat !== pass.nbf || pass.nbf > now || pass.exp - pass.iat > 15) throw new Refused(401, "authentication_required");
+    // The portal gives the same one for some seconds, and it may arrive with three left (REUSE_MARGIN, src/identity/routes.mjs).
+    if (now >= pass.exp) throw new Refused(401, "expired");
+    const agent = pass.canal === "agent" && app === "appointments" && pass.operation === NEXT
+      && UUID.test(pass.connection_id) && pass.herramienta === undefined && pass.intento === undefined
+      && req.method === "GET" && req.url === "/api/citas/v1/proxima";
+    if (pass.member_type !== "team" || pass.canal !== undefined && !agent) throw new Refused(403, "forbidden");
     // The clients are the ones of now: the pass may have been made some seconds before the last one was registered.
     const [me, { clientes }] = await Promise.all([portal("identity/v1/me", { "X-Oiksys-Identity": token }, signal), clientsFor(pass.sub, "leer", signal)]);
     if (me.user?.id !== pass.sub || me.user.member_type !== "team" || me.authorization_version !== pass.authorization_version) throw new Refused(403, "forbidden");
+    if (agent) {
+      const client = me.clientes?.[0];
+      if (!Array.isArray(me.clientes) || me.clientes.length !== 1 || client?.nivel !== "read"
+        || !Array.isArray(clientes) || !clientes.includes(client.id)) throw new Refused(403, "forbidden");
+      return { next: client.id };
+    }
     const reads = new Set(clientes);
     return { person: pass.sub, reads, waiting: reads.size ? null : await waitsFor(pass.sub, signal) };
   }
@@ -59,7 +73,10 @@ export function appointments({ app, issuer, jwk, authorization, visits, base = "
     return { edit, arrive };
   }
   async function must(person, action, client, signal) {
-    if ((await portal("permisos/v1/comprobar?" + new URLSearchParams([["persona", person], ["app", app], ["accion", action], ["cliente", client]]), { authorization }, signal)).permitido !== true) throw new Refused(403, "forbidden");
+    // `comprobar` also says yes to a client that was archived meanwhile (docs/contracts/oiksys-permisos-v1.md). The list has the active ones.
+    const [{ clientes }, { permitido }] = await Promise.all([clientsFor(person, "leer", signal), portal("permisos/v1/comprobar?" + new URLSearchParams([["persona", person], ["app", app], ["accion", action], ["cliente", client]]), { authorization }, signal)]);
+    if (!clientes.includes(client)) throw new Refused(404, "not_found");
+    if (permitido !== true) throw new Refused(403, "forbidden");
   }
   async function bodyOf(req) {
     const chunks = [];
@@ -104,8 +121,12 @@ export function appointments({ app, issuer, jwk, authorization, visits, base = "
       if (req.url === "/api/citas/salud" && req.method === "GET") return json(200, { ok: true });
       // Whoever opens the page without permission gets a page (docs/contracts/oiksys-work-v1.md).
       const opens = url.pathname === "/citas/" && ["GET", "HEAD"].includes(req.method);
-      const who = await whoAsks(req.headers["x-oiksys-identity"], signal).catch((error) => { if (opens && error.status === 403) return null; throw error; });
+      const who = await whoAsks(req.headers["x-oiksys-identity"], signal, req).catch((error) => { if (opens && error.status === 403) return null; throw error; });
       if (!who) return res.writeHead(302, { location: `/_shell/sin-acceso/${app}/` }).end();
+      if (who.next) {
+        const next = visits.next(who.next);
+        return json(200, { operation: NEXT, status: "complete", items: next ? [{ ...next, client: { id: who.next } }] : [] });
+      }
       if (!url.pathname.startsWith("/api/")) {
         if (!file) return json(404, { error: { code: "not_found" } });
         if (!["GET", "HEAD"].includes(req.method)) return json(405, { error: { code: "method_not_allowed" } });
@@ -113,6 +134,8 @@ export function appointments({ app, issuer, jwk, authorization, visits, base = "
       }
       return json(...await answer(req, url, who, signal));
     } catch (error) {
+      // Whoever opens the page does not read a code: it is asked for again, and the portal gives another pass, or the sign-in.
+      if (error.code === "expired" && file && ["GET", "HEAD"].includes(req.method)) return res.writeHead(302, { location: url.pathname + url.search, "cache-control": "no-store" }).end();
       return error instanceof Refused ? json(error.status, { error: { code: error.code } }) : json(503, { error: { code: "unavailable" } });
     }
   };

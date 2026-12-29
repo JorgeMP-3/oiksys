@@ -1,6 +1,7 @@
 // Tareas in the browser: the open tasks of this person, or the one that was opened. The names of the clients come from the
 // portal, for the ones this person sees there; the server of this application only has their identifiers.
 import { ask } from "/_frame/v1/session.js";
+import { finishPiece, openPiece } from "/tareas/piece.js";
 import t from "/tareas/es.mjs";
 
 const API = "/api/tareas/v1/", KEY = "/tareas/_key/", host = document.querySelector(".tar"), EVERY = 60_000;
@@ -10,6 +11,8 @@ const LATE = 15_000;
 const asked = new URLSearchParams(location.search).get("item");
 let item = /^[0-9a-f-]{36}\.[0-9a-f-]{36}$/.test(asked ?? "") ? asked : null;
 let shown = "", turn = 0;
+// While somebody is writing a new one, nothing is read again under it.
+let writing = false;
 
 function el(tag, attributes = {}, ...children) {
   const node = document.createElement(tag);
@@ -21,7 +24,9 @@ function el(tag, attributes = {}, ...children) {
   return node;
 }
 async function read(path) {
-  const response = await ask(path);
+  let response = await ask(path);
+  // The pass of the portal may have run out on its way, and the next one is new. If it is the session, `ask` stops the page by itself.
+  if (response.status === 401) response = await ask(path);
   if (!response.ok) throw Object.assign(Error(), { status: response.status, code: await codeOf(response) });
   return response.json();
 }
@@ -52,12 +57,35 @@ function drawList({ list, names }, ...notes) {
     el("small", {}, [names.get(one.client), one.state, one.priority === "none" ? "" : t.priority[one.priority]].filter(Boolean).join(" · "))));
   // «There are none» is only said when everything was read.
   const whole = !list.unread.length && !list.outside.length;
-  head(...notes, list.renew ? alert(t.renew(list.renew) + " ", "", el("a", { class: "ok-link", href: KEY }, t.renewDo)) : null,
+  const half = (one) => el("div", { class: "ok-alert is-warn tar-half", role: "status" }, el("p", {}, t.piece.half(one.title, one.made, one.of), " ", t.piece.halfAbout), button(t.piece.go, () => goOn(one)), button(t.piece.leave, () => goOn(one, true)));
+  head(...notes, ...list.unfinished.map(half), list.creates ? el("p", { class: "tar-new" }, button(t.piece.start, () => write(), "is-primary")) : null, list.renew ? alert(t.renew(list.renew) + " ", "", el("a", { class: "ok-link", href: KEY }, t.renewDo)) : null,
     list.unread.length ? alert(t.missing(joined(list.unread, names))) : null, list.outside.length ? alert(t.outside(joined(list.outside, names))) : null, list.unlinked.length ? alert(t.unlinked(list.unlinked.length), "") : null,
     list.items.length ? el("p", {}, t.count(list.items.length)) : whole ? el("p", {}, t.none) : null, list.items.length ? el("ul", { class: "tar-list" }, ...list.items.map(row)) : null,
     el("p", { class: "tar-foot" }, el("a", { class: "ok-link", href: KEY }, t.connection)));
 }
 const button = (text, onclick, look = "", more = {}) => el("button", { type: "button", class: `ok-btn ${look}`.trim(), onclick, ...more }, text);
+/** Writes a new piece, or a copy of `from`. */
+function write(from = null) {
+  writing = true;
+  turn++;
+  openPiece({ el, read, button, alert, from, draw: head, names: clientNames(), leave: () => { writing = false; load(); }, made: arrived });
+}
+/** It is in Plane: it is opened, with what there is to say. */
+function arrived(said, title, names) {
+  writing = false;
+  item = said.item;
+  history.replaceState(null, "", "?item=" + encodeURIComponent(item));
+  load(false, el("p", { class: "ok-alert is-good", role: "status" }, t.piece.done(title, names.get(said.client), said.of - 1), ...["given", "kept"].flatMap((what) => (said[what]?.length ? [" ", t.piece[what](new Intl.ListFormat("es").format(said[what]))] : []))));
+}
+async function goOn(one, leave = false) {
+  writing = true;
+  const say = el("p", { role: "status" }, t.piece.working(one.made, one.of));
+  head(say);
+  const said = await finishPiece({ read, body: { id: one.id, ...(leave ? { leave } : {}) }, say: (made, of) => { say.textContent = t.piece.working(made, of); } });
+  if (said.item && !leave) return arrived({ ...said, client: one.client }, one.title, await clientNames());
+  writing = false;
+  load(false, said.done ? null : alert(said.code === "unknown" ? t.piece.unknown : t.piece.not[said.code] ?? t.piece.not.failed));
+}
 /** Asks who takes a task, and hands it over. */
 function handOver(one) {
   let sending = false;
@@ -100,14 +128,16 @@ function handOver(one) {
 function drawOne({ one, names }, ...notes) {
   const field = (name, value) => [el("dt", {}, name), el("dd", {}, value)];
   head(...notes, el("article", { class: "tar-one" }, el("a", { class: "ok-link", href: "/tareas/" }, t.all), el("h2", {}, one.title), one.open ? null : alert(t.closed, ""),
-    el("dl", {}, ...(names.has(one.client) ? field(t.fields.client, names.get(one.client)) : []), ...field(t.fields.due, dueOf(one, one.today)), ...field(t.fields.state, one.state), ...field(t.fields.priority, t.priority[one.priority] ?? one.priority)),
+    el("dl", {}, ...(names.has(one.client) ? field(t.fields.client, names.get(one.client)) : []), ...field(t.fields.due, dueOf(one, one.today)), ...field(t.fields.state, one.state), ...field(t.fields.priority, t.priority[one.priority] ?? one.priority),
+      ...(one.origin ? field(t.piece.from, el("a", { class: "ok-link", href: one.origin.url, rel: "noopener noreferrer" }, t.piece.fromWhere(one.origin.title, names.get(one.origin.client)))) : [])),
     el("a", { class: "ok-btn is-primary", href: one.url, rel: "noopener noreferrer" }, t.open), el("p", {}, t.openAbout),
-    one.hand ? one.shared ? el("p", {}, t.hand.shared) : button(t.hand.start, () => handOver(one)) : null));
+    one.hand ? one.shared ? el("p", {}, t.hand.shared) : button(t.hand.start, () => handOver(one)) : null, one.copies ? button(t.piece.copy, () => write(one)) : null));
 }
 
+const clientNames = () => read("/api/bff/v1/my-clients").then(({ clients }) => new Map(clients.map(({ id, name }) => [id, name])), () => new Map());
 /** What the page shows now: one task or, if it is no longer there or there is no key, the list, which says why. */
 async function look() {
-  const names = read("/api/bff/v1/my-clients").then(({ clients }) => new Map(clients.map(({ id, name }) => [id, name])), () => new Map());
+  const names = clientNames();
   if (item) {
     try { const one = await read(API + "tarea?item=" + encodeURIComponent(item)); return { one, names: await names }; }
     catch (error) { if (![404, 409].includes(error.status)) throw error; return { list: await read(API + "lista"), names: await names, gone: error.code === "handed_over" ? t.handedOver : error.status === 404 ? t.gone : null }; }
@@ -136,7 +166,7 @@ async function load(quiet = false, note = null) {
   }
   host.removeAttribute("aria-busy");
 }
-const again = () => { if (!document.hidden && !document.querySelector("dialog[open]") && !host.hasAttribute("aria-busy")) load(Boolean(shown)); };
+const again = () => { if (!writing && !document.hidden && !document.querySelector("dialog[open]") && !host.hasAttribute("aria-busy")) load(Boolean(shown)); };
 
 host.append(el("p", { class: "ok-loading", role: "status" }, t.loading));
 load();

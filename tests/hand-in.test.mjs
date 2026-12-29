@@ -1,0 +1,155 @@
+// Handing in a tool: from the folder of whoever made it to its private repository, against a stand-in for GitHub on this
+// computer. What cannot happen: that something goes out without an organisation, without a yes, or to a repository that
+// is public or of another tool.
+import assert from "node:assert/strict";
+import { spawn, spawnSync } from "node:child_process";
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { after, test } from "node:test";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { gitHost } from "../test-support/git-host.mjs";
+import { installation } from "../devkit/installation.mjs";
+
+// A copy of the kit, as a team has it: what it writes in its own folders does not cross with the tests that read the repository.
+const place = mkdtempSync(path.join(os.tmpdir(), "devkit-copy-")), kit = path.join(place, "devkit"), cli = path.join(kit, "bin/devkit.mjs");
+cpSync(fileURLToPath(new URL("../devkit", import.meta.url)), kit, { recursive: true, filter: (file) => !/[\\/](?:node_modules|dist|herramientas|propuestas)$/.test(file) });
+after(() => rmSync(place, { recursive: true, force: true }));
+const { keep, kept } = await import(pathToFileURL(path.join(kit, "bin/hand-in.mjs")));
+const name = `test-hand-in-${process.pid}`, tool = path.join(kit, "herramientas", name);
+
+async function trial(t) {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "devkit-hand-in-")), bin = path.join(dir, "bin"), log = path.join(dir, "gh-log");
+  mkdirSync(bin);
+  const stub = (command, body) => { writeFileSync(path.join(bin, command), `#!/bin/sh\n${body}\n`); chmodSync(path.join(bin, command), 0o755); };
+  // The build says what the source says, so that another source gives another page.
+  stub("pnpm", 'if [ "$1" = run ] && [ "$2" = build ]; then mkdir -p dist/assets dist/.vite; echo "<!doctype html>" > dist/index.html; cat src/es.ts > dist/assets/app.js; echo "{}" > dist/.vite/manifest.json; fi\nexit 0');
+  // The machine that runs this may be signed in to GitHub. Nothing here may ask for that login.
+  stub("gh", `printf '%s\\n' "$*" >> '${log}'\necho somebody-elses-login`);
+  const host = await gitHost({ dir: path.join(dir, "host") }), settings = path.join(dir, "installation.json");
+  const point = (more) => writeFileSync(settings, JSON.stringify({ origin: "https://oiksys.example", administrator: { name: "Olga Ejemplo", mail: "olga@oiksys.example" }, ...more }));
+  point({ repositories: host.address });
+  const env = { ...process.env, HOME: path.join(dir, "home"), PATH: `${bin}:${process.env.PATH}`, OIKSYS_KIT_INSTALLATION: settings };
+  // Not spawnSync: the stand-in lives in this same process and has to answer meanwhile.
+  const devkit = (...args) => new Promise((done) => {
+    const child = spawn(process.execPath, [cli, ...args], { env, stdio: ["ignore", "pipe", "pipe"] }), out = [];
+    for (const stream of [child.stdout, child.stderr]) stream.setEncoding("utf8").on("data", (text) => out.push(text));
+    child.on("close", (status) => done({ status, said: out.join("") }));
+  });
+  const remains = [`${name}-0.1.0`, `${name}-0.2.0`, `${name}-0.0.9`].flatMap((one) => [`${one}.zip`, `${one}.git`]).map((one) => path.join(kit, "propuestas", one));
+  t.after(async () => { await host.close(); for (const one of [tool, dir, ...remains]) rmSync(one, { recursive: true, force: true }); });
+  assert.equal((await devkit("crear", name)).status, 0);
+  rmSync(log, { force: true }); // `crear` looks at whether gh is installed
+  const manifest = (more) => {
+    const file = path.join(tool, "oiksys-modulo.json");
+    writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file)), ...more }, null, 2));
+  };
+  manifest({ descripcion: "Una herramienta de prueba.", dueno: { nombre: "Persona de prueba", correo: "persona@empresa.example" }, publicacion: { nivel: "grupo", roles: ["paid"] } });
+  const inside = (...args) => { const r = spawnSync("git", ["--git-dir", host.folder(name), ...args], { encoding: "utf8" }); assert.equal(r.status, 0, r.stderr); return r.stdout.trim(); };
+  const show = async () => { const r = await devkit("proponer", tool); assert.equal(r.status, 0, r.said); return { ...r, code: r.said.match(/--entregar ([0-9a-f]{12})/)?.[1] }; };
+  return { host, point, devkit, manifest, inside, show, dir, asksForLogin: () => existsSync(log) };
+}
+
+test("a tool is shown, handed in with a yes, and handed in again as another version", async (t) => {
+  const { host, devkit, manifest, inside, show, asksForLogin } = await trial(t);
+  writeFileSync(path.join(tool, "clientes.csv"), "cliente;gasto");
+  const first = await show();
+  assert.ok(first.code, first.said);
+  assert.match(first.said, /\n {2}src\/App\.tsx\n/); assert.match(first.said, /se queda en tu ordenador[^]*clientes\.csv/);
+  assert.match(first.said, new RegExp(`${name}-0\\.1\\.0\\.zip`), "the file stays, for whoever has no account");
+  assert.deepEqual(host.asked, [], "nothing goes out before the yes");
+  assert.equal((await devkit("proponer", tool, "--entregar", "0123456789ab")).status, 1, "a code nobody was shown");
+  assert.deepEqual(host.asked, []);
+
+  // What goes up is what was shown, also if the folder has changed since.
+  const source = path.join(tool, "src/es.ts"), shown = readFileSync(source, "utf8");
+  writeFileSync(source, shown + "// later\n");
+  const sent = await devkit("proponer", tool, "--entregar", first.code);
+  assert.equal(sent.status, 0, sent.said); assert.match(sent.said, /Entregada: .*versión 0\.1\.0[^]*Olga Ejemplo[^]*Mirar ahora/);
+  assert.equal(host.repositories.get(name).private, true);
+  assert.equal(inside("rev-parse", "v0.1.0"), inside("rev-parse", "main"));
+  assert.equal(inside("show", "v0.1.0:src/es.ts"), shown.trim()); assert.equal(inside("show", "v0.1.0:dist/assets/app.js"), shown.trim());
+  assert.equal(inside("log", "-1", "--format=%an <%ae>", "main"), "Persona de prueba <persona@empresa.example>");
+  const files = inside("ls-tree", "-r", "--name-only", "main").split("\n");
+  for (const one of ["oiksys-modulo.json", "dist/index.html", "src/App.tsx", "pnpm-lock.yaml"]) assert.ok(files.includes(one), one);
+  assert.deepEqual(files.filter((one) => /node_modules|clientes|\.vite|repository|PROPUESTA/.test(one)), []);
+
+  // The same number again: nothing if it is the same, and a no if it is not.
+  const changed = await show();
+  const taken = await devkit("proponer", tool, "--entregar", changed.code);
+  assert.equal(taken.status, 1); assert.match(taken.said, /ya se entregó con otros ficheros/);
+  writeFileSync(source, shown);
+  const same = await devkit("proponer", tool, "--entregar", (await show()).code);
+  assert.equal(same.status, 0, same.said); assert.match(same.said, /ya estaba entregada/);
+  manifest({ version: "0.0.9" });
+  assert.match((await devkit("proponer", tool, "--entregar", (await show()).code)).said, /Ya se entregó la versión 0\.1\.0/);
+
+  manifest({ version: "0.2.0" });
+  const next = await devkit("proponer", tool, "--entregar", (await show()).code);
+  assert.equal(next.status, 0, next.said);
+  assert.equal(inside("rev-parse", "v0.2.0^"), inside("rev-parse", "v0.1.0"), "one after the other");
+  assert.equal(asksForLogin(), false, "the login of this machine is not asked for");
+});
+
+test("without an organisation nothing goes out, and the kit says so", async (t) => {
+  const { host, point, devkit, show, asksForLogin } = await trial(t);
+  point({ repositories: null });
+  const r = await show();
+  assert.equal(r.code, undefined); assert.match(r.said, /no tiene escrita la organización de GitHub[^]*no ha subido nada/);
+  assert.match(r.said, /Envíaselo a Olga Ejemplo/);
+  const asked = await devkit("proponer", tool, "--entregar", "0123456789ab");
+  assert.equal(asked.status, 1); assert.match(asked.said, /no tiene escrita la organización/);
+  assert.deepEqual(host.asked, []); assert.equal(asksForLogin(), false);
+});
+
+test("it stops at a repository that is public or of another tool, a key, a .env and somebody's telephone", async (t) => {
+  const { host, devkit, show, inside, dir, point } = await trial(t);
+  const { code } = await show();
+  host.create(name);
+  const taken = await devkit("proponer", tool, "--entregar", code);
+  assert.equal(taken.status, 1); assert.match(taken.said, /no es el de esta carpeta/);
+  assert.equal(inside("for-each-ref"), "", "nothing reached the repository of the other");
+  // The one of this folder, made public by somebody afterwards.
+  writeFileSync(path.join(tool, ".oiksys-repository.json"), JSON.stringify({ repositories: host.address, id: host.repositories.get(name).id }));
+  host.repositories.get(name).private = false;
+  const open = await devkit("proponer", tool, "--entregar", code);
+  assert.equal(open.status, 1); assert.match(open.said, /es público/); assert.equal(inside("for-each-ref"), "");
+  // A copy of its own repository, on another computer, is the same tool.
+  host.repositories.get(name).private = true;
+  rmSync(path.join(tool, ".oiksys-repository.json"));
+  spawnSync("git", ["init", "-q", tool]); spawnSync("git", ["-C", tool, "remote", "add", "origin", `${host.address}/${name}.git`]);
+  assert.equal((await devkit("proponer", tool, "--entregar", code)).status, 0);
+
+  const asked = host.asked.length;
+  for (const [file, text, said] of [[".env", "A=1", /\.env/], ["src/key.ts", `export const key = "ghp_${"a1B2".repeat(9)}";`, /key\.ts/], ["src/list.ts", 'export const who = "ana@cliente.com";', /list\.ts: ana@cliente\.com/], ["src/list.ts", 'export const phone = "+34 612 345 678";', /list\.ts: \+34 612 345 678/]]) {
+    writeFileSync(path.join(tool, file), text);
+    const r = await devkit("proponer", tool);
+    assert.equal(r.status, 1, file); assert.match(r.said, said); rmSync(path.join(tool, file));
+  }
+  assert.equal(host.asked.length, asked);
+  await host.close();
+  assert.match((await devkit("proponer", tool, "--entregar", (await show()).code)).said, /No responde http:\/\/localhost[^]*No se ha entregado/);
+  for (const bad of ["http://github.com/empresa", "https://github.com/empresa/one", "https://a:b@github.com/empresa", "https://github.com/", "git@github.com:empresa"]) {
+    point({ repositories: bad }); assert.throws(() => installation(path.join(dir, "installation.json")), /repositories/, bad);
+  }
+});
+
+test("the login of the person goes only to the organisation, and stays out of the arguments and the files", async (t) => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "devkit-login-")), host = await gitHost({ dir: path.join(dir, "host"), members: ["the-login"] });
+  const manifest = { nombre: `${name}-l`, titulo: "Prueba", version: "0.1.0", dueno: { nombre: "Persona", correo: "persona@empresa.example" } };
+  const left = path.join(kit, "propuestas", `${manifest.nombre}-0.1.0.git`);
+  t.after(async () => { await host.close(); for (const one of [dir, left]) rmSync(one, { recursive: true, force: true }); });
+  cpSync(path.join(kit, "templates/light-tool"), path.join(dir, "tool"), { recursive: true });
+  const own = path.join(dir, "tool"), tree = kept(manifest, keep(manifest, own, ["index.html"]));
+  // In a process of its own: Git waits for the answer of the stand-in, which lives in this one.
+  const script = `import { handIn } from ${JSON.stringify(path.join(kit, "bin/hand-in.mjs"))};
+    handIn(...JSON.parse(process.env.ASKED)).then((r) => console.log(JSON.stringify(r)), (e) => console.log(e.code));`;
+  const call = (login) => new Promise((done) => {
+    const child = spawn(process.execPath, ["--input-type=module", "-e", script], { env: { ...process.env, ASKED: JSON.stringify([own, manifest, tree, { address: host.address, login }]) }, stdio: ["ignore", "pipe", "inherit"] });
+    let out = ""; child.stdout.setEncoding("utf8").on("data", (text) => { out += text; }); child.on("close", () => done(out.trim()));
+  });
+  assert.equal(await call("another"), "noSession");
+  assert.equal(await call(null), "mayNotCreate");
+  assert.equal(await call("the-login"), JSON.stringify({ url: `${host.address}/${manifest.nombre}`, again: false }));
+  for (const file of [path.join(own, ".oiksys-repository.json"), path.join(host.folder(manifest.nombre), "config")]) assert.equal(readFileSync(file, "utf8").includes("the-login"), false);
+});

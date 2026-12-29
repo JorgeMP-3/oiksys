@@ -19,6 +19,16 @@ function requireValue(ok, code = "invalid_request") {
   if (!ok) throw new CompanyError(422, code);
 }
 const record = value => value && typeof value === "object" && !Array.isArray(value);
+const parsed = text => { try { return JSON.parse(text); } catch { return null; } };
+const menusOf = value => record(value) && Object.values(value).every(menu => menu === null || Array.isArray(menu) && menu.every(id => typeof id === "string"));
+/** A version as it was kept, or null when this release cannot read it or could not write its pages. */
+function readable(row) {
+  const { id, company, folder } = record(row) ? row : {};
+  if (!Number.isSafeInteger(id) || id < 1 || !record(company) || !menusOf(company.menus)) return null;
+  if (typeof company.name !== "string" || nameProblem(company.name) || nounProblem(company.noun)) return null;
+  if (company.logo !== null && !/^[0-9a-f]{64}$/.test(company.logo?.id)) return null;
+  return { ...row, folder: record(folder) && menusOf(folder.menus) ? folder : undefined };
+}
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 /** The company of the site folder: { company, svg }. */
@@ -72,26 +82,44 @@ export class CompanyStore {
 
   // An update can add or retire roles: only those of now are shown, and the others are kept for a release that has them.
   #project(company) { return { ...company, menus: Object.fromEntries(Object.entries(this.folder.company.menus).map(([role, first]) => [role, Object.hasOwn(company.menus, role) ? company.menus[role] : first])) }; }
+  /**
+   * The versions, the one in use first, and the rows that are `lost`: missing without the other, or not readable. They
+   * never close the portal: without the one in use there is the company of the site folder, after the versions that are left.
+   */
   async #history(tx) {
-    const rows = new Map((await tx.query("SELECT key, value FROM settings WHERE key = ANY($1)", [[CURRENT, PREVIOUS]])).map(row => [row.key, JSON.parse(row.value)]));
-    return rows.has(CURRENT) ? [rows.get(CURRENT), ...rows.get(PREVIOUS)] : [{ company: this.folder.company, id: 1 }];
+    const rows = new Map((await tx.query("SELECT key, value, updated_at FROM settings WHERE key = ANY($1)", [[CURRENT, PREVIOUS]])).map(row => [row.key, row]));
+    const now = readable(parsed(rows.get(CURRENT)?.value)), kept = parsed(rows.get(PREVIOUS)?.value), older = Array.isArray(kept) ? kept.map(readable).filter(Boolean) : [];
+    const lost = !rows.size ? [] : [...now ? [] : [CURRENT], ...Array.isArray(kept) && older.length === kept.length ? [] : [PREVIOUS]];
+    // Both rows are written together, so the other one knows when the version that is lost began.
+    const instead = older.length ? { at: new Date(Number(rows.get(PREVIOUS).updated_at)).toISOString(), by: "", parts: changedParts(older[0].company, this.folder.company) } : {};
+    return { versions: [now ?? { company: this.folder.company, id: (older[0]?.id ?? 0) + 1, ...instead }, ...older], lost };
+  }
+  /** Which version is in use, without reading its logo: a portal asks it every few seconds. */
+  async version() {
+    const [row] = await this.db.query("SELECT value FROM settings WHERE key=$1", [CURRENT]);
+    return (readable(parsed(row?.value)) ?? (await this.#history(this.db)).versions[0]).id;
+  }
+  /** The rows that cannot be read, for the log. */
+  async lost() {
+    const { versions: [{ company }], lost } = await this.#history(this.db);
+    return (await this.#drawn(this.db, company)).lost ? [...lost, LOGO + company.logo.id] : lost;
   }
   /** The version in use: { id, company, svg }. */
   async current(handle = this.db) {
-    const [row] = await handle.query("SELECT value FROM settings WHERE key=$1", [CURRENT]);
-    if (!row) return { id: 1, ...this.folder };
-    const { id, company: kept } = JSON.parse(row.value), company = this.#project(kept);
-    return { id, company, svg: await this.#svg(handle, company.logo) };
+    const { versions: [{ id, company }] } = await this.#history(handle), drawn = await this.#drawn(handle, this.#project(company));
+    return { id, company: drawn.company, svg: drawn.svg };
   }
-  async #svg(handle, logo) {
-    if (!logo) return null;
-    const [row] = await handle.query("SELECT value FROM settings WHERE key=$1", [LOGO + logo.id]);
-    if (row) return JSON.parse(row.value);
-    return logo.id === this.folder.company.logo?.id ? this.folder.svg : null;
+  /** A company with its logo, or with the one of the site folder when its own is not kept or not whole. */
+  async #drawn(handle, company) {
+    if (!company.logo) return { company, svg: null };
+    const [row] = await handle.query("SELECT value FROM settings WHERE key=$1", [LOGO + company.logo.id]), svg = parsed(row?.value);
+    if (typeof svg === "string" && keptLogo(svg).logo.id === company.logo.id) return { company, svg };
+    const { company: { logo }, svg: own } = this.folder;
+    return { company: { ...company, logo }, svg: own, lost: logo?.id !== company.logo.id };
   }
   #answer(history, options) {
     const { id, company, at, by, parts } = history[0];
-    return { schema_version: "oiksys-company.v1", revision: id, company, last: at ? { at, by, parts } : null,
+    return { schema_version: "oiksys-company.v1", revision: id, company, last: at && parts.length ? { at, by, parts } : null,
       versions: history.slice(1).map((row, i) => ({ id: row.id, name: row.company.name, parts: changedParts(row.company, company), changed: history[i].parts, until: history[i].at, by: history[i].by })), ...options };
   }
 
@@ -104,7 +132,8 @@ export class CompanyStore {
     return this.db.tx(async tx => {
       await tx.query("SELECT pg_advisory_xact_lock(hashtext('bff.ajustes'))");
       if (!await authorized(tx)) throw new CompanyError(403, "forbidden");
-      const raw = await this.#history(tx), history = raw.map(row => ({ ...row, company: this.#project(row.company) })), [head] = history;
+      const { versions: raw } = await this.#history(tx), history = raw.map(row => ({ ...row, company: this.#project(row.company) })), [head] = history;
+      head.company = (await this.#drawn(tx, head.company)).company;
       const options = await catalogue(tx);
       if (action === "get") return this.#answer(history, options);
       const back = Object.hasOwn(sent ?? {}, "version"), server = actor === SERVER;
@@ -118,8 +147,9 @@ export class CompanyStore {
       if (back) {
         company = history.slice(1).find(row => row.id === sent.version)?.company;
         if (!company) throw new CompanyError(404, "not_found");
+        ({ company, svg } = await this.#drawn(tx, company));
       } else ({ company, svg } = prepare(sent.company, head.company, options.roles.flatMap(role => role.entries.map(entry => entry.id)), server));
-      if (action === "check") return { next: { company, svg: svg ?? await this.#svg(tx, company.logo) }, parts: changedParts(head.company, company) };
+      if (action === "check") return { next: { company, svg: svg ?? (await this.#drawn(tx, company)).svg }, parts: changedParts(head.company, company) };
       const kept = await this.#write(tx, raw, head, { company, svg }, { actor, request: sent.request_id, hash });
       return this.#answer(kept.map(row => ({ ...row, company: this.#project(row.company) })), options);
     });
@@ -144,7 +174,7 @@ export class CompanyStore {
   async takeFolder() {
     return this.db.tx(async tx => {
       await tx.query("SELECT pg_advisory_xact_lock(hashtext('bff.ajustes'))");
-      const raw = await this.#history(tx), [last] = raw, own = this.folder.company;
+      const { versions: raw } = await this.#history(tx), [last] = raw, own = this.folder.company;
       if (!last.folder) return false;
       const menus = Object.fromEntries(Object.entries(own.menus).filter(([role, menu]) => Object.hasOwn(last.folder.menus, role) && !same(menu, last.folder.menus[role])));
       const moved = Object.fromEntries(["name", "logo", "noun"].filter(part => !same(own[part], last.folder[part])).map(part => [part, own[part]]));

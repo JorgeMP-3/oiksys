@@ -23,8 +23,9 @@ Behind [Tailscale Serve](../install.md#private-access-through-tailscale-serve), 
 `oiksys-<portal port>-` after `__Host-` on outgoing portal cookies, including sign-out. It ignores unprefixed
 portal session and flow cookies and removes its own prefix before asking the portal. The optional connector
 uses its own port in the prefix and receives only its own connection cookie. The [lab](../tailnet-lab.md)
-uses `lab-` in place of `oiksys-`. Cookies still cross HTTPS ports. Reserve the entire name for OikSys.
-All production ports send `Strict-Transport-Security: max-age=31536000`. The Tailscale lab omits it.
+uses `lab-` in place of `oiksys-`. Cookies still cross HTTPS ports. Share the name only with trusted services.
+Public installations send `Strict-Transport-Security: max-age=31536000`. Behind Tailscale Serve, both private
+installations and labs omit that header on every port because it affects the entire host.
 
 | `X-Oiksys-Module` | Addresses, also under `/api/` |
 |---|---|
@@ -91,6 +92,7 @@ already has. It never looks for a key where the JWT says.
 | `iat`, `nbf`, `exp` | Seconds. `nbf` is `iat`, and `exp` is 15 seconds later at most. No margin is added |
 | `jti` | A UUID of this pass |
 | `canal`, `herramienta` | `canal: "herramienta"` with the UUID of the [tool that proposed the action](oiksys-caja-v1.md). `canal: "token_personal"`, without `herramienta`, in a read with a [personal key](oiksys-token-personal-v1.md). They give no permission |
+| `canal: "agent"`, `operation`, `connection_id` | [One live call](oiksys-app-reads-v1.md), only an installed `agent_operations` read of the named audience. The client and project links are bound by `authorization_version`. Only its own peer can use `/me`, with no browser session. No administration, tool or personal key |
 | `intento` | The UUID of a [confirmed action](#the-pass-of-a-confirmed-action). Only with `canal: "herramienta"` |
 
 The module receives the public key as a JWK (`kty`, `n`, `e`, `kid`, `alg`, `use`) from whoever installs it. To change the

@@ -28,7 +28,7 @@ const t = {
   invented: "Anuncios y cifras inventados", none: "—", unnamed: "Sin nombre", retry: "Reintentar",
   // Nothing to show, for four reasons: it is on its way, nothing was chosen that spent, it could not be read, and (below) no client yet.
   loading: "Cargando los anuncios…", nothingSpent: "Ningún anuncio gastó nada con esta elección.", noCampaigns: "No hay campañas con esta elección.",
-  unread: "No se han podido leer los anuncios.", old: "No se ha podido poner al día lo que ves. Puede haber cambiado algo.",
+  unread: "No se han podido leer los anuncios.", old: "No se ha podido poner al día lo que ves. Puede haber cambiado algo.", nameless: clientText("No se han podido leer los nombres de los clientes."),
   gone: { client: clientText("Los anuncios que buscabas son de un cliente que no ves. Aquí están los demás."), advert: clientText("Ese anuncio no está, o es de un cliente que no ves."), campaign: clientText("Esa campaña no está, o es de un cliente que no ves.") },
 
   // Choosing.

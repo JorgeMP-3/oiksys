@@ -89,7 +89,7 @@ It has the private network of the application and one of its own with exit. The 
 | Rule | How it is proved |
 |---|---|
 | The pass has to be valid when it first arrives, and of this application. The same one serves until 15 seconds after that first arrival, because an answer of several pages outlives it | (T) one that arrives late; a known one, 14 and 16 seconds after it first arrived; one of another application, one with a bad signature, one of [the key](#8-addresses-of-the-key) |
-| A pass with `canal` opens no key: no tool, personal key or agent goes out with the key of a person. Nor does the one of a guest | (T) each kind of `canal`, and a guest |
+| No guest or pass with `canal` opens a key. The only exception is the [agent's bounded task list](oiksys-app-reads-v1.md#the-way-out), with its own lifetime and checks | (T) each kind of `canal`, and a guest |
 | **It asks the portal whether this person may do this action on this project,** with the credential of the application: `personas/<person>`, for the team and the [generation](#6-how-a-key-ends), and `clientes` with the `accion` of the route, or of each field, and `con=proyectos`. The project of the address has to be in that answer | (T) a PATCH with only `leer`; `assignees` with only `terminar`; a GET of a project of another client, of no client and of an archived one, also with `"*"`. The five get 403, and the invented Plane receives nothing |
 | It asks once for each pass **and action** in a reading, so that a yes to `leer` does not serve for a route that asks for `terminar`, **and again before each change.** If the portal does not answer, no | (T) the permission is taken away between two requests of one pass: the change does not leave. At worst, somebody reads for 15 seconds what they could read just before |
 | **Before the second delivery it sends no change,** whatever is declared or granted: a method other than GET is 403 `not_declared`. It is written in the program, and is not a setting | (T) in the first one, each declared change, by somebody with the three permissions |
@@ -98,6 +98,8 @@ It has the private network of the application and one of its own with exit. The 
 | It uses the key of the person of the pass, and there is no way to name another | (T) two people at once, a hundred times, with a program that says whose key came |
 
 It does not ask `comprobar`. With `"*"`, that one says yes to a project of nobody and to the one of an archived client, and `clientes` has neither.
+
+For the key page and its static files, a correctly signed team pass for `clave:<application>` that expired on the way gets a non-cacheable 302 to the same address on GET or HEAD. The key API returns 401 `expired` and does nothing. A wrong signature, issuer or audience gets 401 without redirection. This does not change `/out/`.
 
 ### What goes out
 
@@ -122,7 +124,7 @@ An answer of the way out itself has the header `X-Oiksys-Way-Out` with its code.
 | Status and code | When |
 |---|---|
 | 401 `authentication_required` | No pass, or one that is not valid here |
-| 403 `forbidden` | A pass with `canal`, a person who is not of the team, or an action they may not do on that project |
+| 403 `forbidden` | A pass with `canal` outside that exception, a person who is not of the team, or an action they may not do on that project |
 | 403 `not_declared` | The method, the route or a field is not declared |
 | 409 `no_key` | This person has no key that works |
 | 502 `outside_failed`, 504 `outside_timeout` | The outside did not answer well. **For a change it means that nobody knows whether it was done:** the application reads again and does not repeat it |

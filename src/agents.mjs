@@ -79,9 +79,15 @@ export class Agents {
   async mayConnect(person) { return (await this.permissions.check(person, "mcp", "leer")).permitido; }
 
   async own(person) {
-    const [connections, people, may] = await Promise.all([this.cuts.read(() => this.client.of(person)), this.people([person]), this.mayConnect(person)]);
+    const [connections, people, may, offered] = await Promise.all([this.cuts.read(() => this.client.of(person)), this.people([person]),
+      this.mayConnect(person), this.reads?.offered(person)]);
     return { schema_version: "oiksys.bff-agents.v1", address: this.address, may_connect: may,
-      agents: connections.map(one => this.shown(one, people.get(person))) };
+      agents: connections.map(one => {
+        const agent = this.shown(one, people.get(person));
+        const reads = agent.connected && offered?.(one, may);
+        if (reads?.length) agent.reads = reads;
+        return agent;
+      }) };
   }
   async endOwn(person, id) {
     const ended = await this.cuts.attempt(id, person, async () => {}, () => this.client.end(id, person, "person"));
@@ -123,6 +129,12 @@ export async function handleAgents(agents, { path, search, method, identity, per
   const admin = path.startsWith(ADMIN), base = admin ? ADMIN : OWN;
   if (identity.is_guest !== false || (admin && !identity.can_manage_roles)) fail(403, "forbidden");
   if (search) fail(400, "invalid_request");
+  const match = !admin && /^\/api\/bff\/v1\/agents\/([^/]+)\/reads\/([^/]+)$/.exec(path);
+  if (match && UUID.test(match[1])) {
+    if (!agents.reads) fail(404, "not_found");
+    if (!["PUT", "DELETE"].includes(method)) fail(405, "method_not_allowed");
+    return agents.reads.consent(personId, match[1].toLowerCase(), match[2], method === "PUT");
+  }
   const id = path === base ? null : path.slice(base.length + 1).toLowerCase();
   if (id !== null && !UUID.test(id)) fail(404, "not_found");
   if (method !== (id === null ? "GET" : "DELETE")) fail(405, "method_not_allowed");

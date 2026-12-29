@@ -85,7 +85,7 @@ Ask the server operator to be available until the owner has signed in.
 
 The lab sends no Strict-Transport-Security header because that setting affects every port on the machine.
 Its portal cookies have distinct names, but all HTTPS services on the host can receive them. Use a separate
-browser profile for another Authentik installation on this name. For [private production access](install.md#private-access-through-tailscale-serve) install without `--lab` on a dedicated name.
+browser profile for another Authentik installation on this name. For [private production access](install.md#private-access-through-tailscale-serve) install without `--lab` and share the name only with trusted services.
 
 ## If a rehearsal is interrupted
 

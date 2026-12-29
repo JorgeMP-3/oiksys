@@ -31,6 +31,7 @@ import { ADVERTS, FIGURES, workDemo } from "../work-demo.mjs";
 import { MATRIX } from "../../src/installation-roles.mjs";
 import { appOf, appPage, guestPlanePage, withOwnAddresses } from "./app-pages.mjs";
 import { exampleAdmin } from "./tool-admin.mjs";
+import { exampleRepositories } from "./repositories.mjs";
 import { withNews } from "./news-preview.mjs";
 import { websDemo } from "./webs-data.mjs";
 import { JOINED, adminRoutes, adminServices, agencyAdmin, anchorOf, membersOf } from "./admin-data.mjs";
@@ -545,13 +546,16 @@ async function answer(req, res) {
  * Starts the example company and answers with its address and how to stop it.
  * @param {{ port?: number, host?: string, dist?: string, signIn?: boolean, person?: string, news?: string, views?: string, key?: Buffer, dataDir?: string | null, samples?: boolean }} [o]
  *   dist: a portal already built; without it, one is built with a synthetic recording for every guide video.
+ *   repositoriesPort: where the stand-in for GitHub listens, for the tools that the kit hands in. Without it, there is none.
  *   dataDir: a folder where the clients and what is written of them are kept from one start to the next.
  */
-export async function startExample({ port = 4393, host = "127.0.0.1", dist = null, signIn = false, person = ANA, news = "vacio", views = "si", names, adminDir, dataDir = null, samples = true } = {}) {
+export async function startExample({ port = 4393, host = "127.0.0.1", dist = null, signIn = false, person = ANA, news = "vacio", views = "si", names, adminDir, dataDir = null, samples = true, repositoriesPort = null } = {}) {
   const examples = new Set();
   const closers = [], t = { after: (fn) => closers.push(fn) };
   const personProjects = id => projectsMode !== "ninguno" && linkMode === "ok" ? projects(id) : [];
-  f = await bff(t, { buildPages: !dist, dist, search: true, views: () => viewsMode === "si",
+  const beside = repositoriesPort === null ? null : await exampleRepositories(repositoriesPort, () => f);
+  if (beside) closers.push(beside.close);
+  f = await bff(t, { collector: beside?.collector, buildPages: !dist, dist, search: true, views: () => viewsMode === "si",
     members, names: { ...directoryNames, [GUEST]: "Cliente invitado", ...names }, approvals: true, clientsPanel: "1",
     permission: (person, _name, id, tx) => publishedMode === "ok" && (examples.has(id)
       || f.server.permisosStore.mayUseTool(person, id, tx)),
@@ -563,6 +567,7 @@ export async function startExample({ port = 4393, host = "127.0.0.1", dist = nul
   [newsMode, viewsMode, publishedMode] = [news, views, "ok"];
   await publishExamples(samples);
   for (const { id } of await f.server.db.query("SELECT id FROM tool_registry WHERE state='active'")) examples.add(id);
+  await beside?.start();
   if (adminDir) closers.unshift(await exampleAdmin(adminDir, f));
   transport = demoTransport("oiksys-example", async person => f.signIn(person, { ttl: DEMO_SESSION_MS, anchor: await anchorOf(f.server.db, person) }));
   admin = adminRoutes({ transport, base: f.base, down: () => teamMode === "503" });
@@ -572,7 +577,7 @@ export async function startExample({ port = 4393, host = "127.0.0.1", dist = nul
   await agencyAdmin(f.server, ids);
   work = workRoutes({ company: "agency", server: f.server, base: f.base, transport, clients, ids,
     configure, mode: sourceMode, extra: clientBlocks(clients) });
-  return listenDemo(answer, port, host, closers);
+  return { ...await listenDemo(answer, port, host, closers), repositories: beside?.address ?? null };
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
@@ -588,6 +593,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   }
   const port = Number(process.env.PORT ?? 4393), host = process.env.HOST ?? "127.0.0.1";
   const example = await startExample({ port, host, dist, adminDir: process.env.OIKSYS_EXAMPLE_ADMIN_DIR, dataDir: process.env.OIKSYS_EXAMPLE_DATA_DIR || null, signIn: true, person: OWNER, views: "si", samples: false,
+    repositoriesPort: Number(process.env.OIKSYS_EXAMPLE_REPOSITORIES_PORT ?? 4390),
     names: { [OWNER]: "Olga Ejemplo", [ANA]: "Ana Ejemplo", [BEA]: "Bea Ejemplo", [GUEST]: "Cliente invitado" } });
   console.log(`OikSys is ready: ${example.address}/  (example company, invented data; stop with Ctrl+C)`);
   const stop = async () => { await example.close(); process.exit(0); };
