@@ -23,6 +23,7 @@ export const faces = tools => async function walk() {
     return {
       keys: async () => (await chrome.send("WebAuthn.getCredentials", { authenticatorId })).credentials,
       add: credential => chrome.send("WebAuthn.addCredential", { authenticatorId, credential }),
+      remove: () => chrome.send("WebAuthn.removeVirtualAuthenticator", { authenticatorId }),
     };
   }
   // The window of the phone stays open until `answer`.
@@ -43,7 +44,7 @@ export const faces = tools => async function walk() {
       navigator.credentials[name] = ({ publicKey, ...rest }) => {
         publicKey.userVerification = "discouraged";
         if (publicKey.authenticatorSelection) publicKey.authenticatorSelection.userVerification = "discouraged";
-        if (name === "get") publicKey.allowCredentials = [{ type: "public-key", id: Uint8Array.from(atob(id), c => c.charCodeAt(0)) }];
+        if (name === "get" && id) publicKey.allowCredentials = [{ type: "public-key", id: Uint8Array.from(atob(id), c => c.charCodeAt(0)) }];
         return original({ publicKey, ...rest });
       };
     }
@@ -179,7 +180,7 @@ export const faces = tools => async function walk() {
   cli("recover", ugo);
   const blind = await newPage();
   await altered(blind);
-  await device(blind, { looks: false });
+  const blindPhone = await device(blind, { looks: false });
   await follow(blind, ugo);
   await first(blind, ugo);
   await submit(blind);
@@ -207,6 +208,7 @@ export const faces = tools => async function walk() {
   await refused(stranger);
 
   step("nobody signs in again as somebody else with a key of their own");
+  await blindPhone.remove();
   await altered(blind, ownKey);
   await (await device(blind)).add(ownKey);
   await button(blind, "/auth/oidc/login?reauth=1");
