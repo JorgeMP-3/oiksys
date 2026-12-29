@@ -5,8 +5,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import test, { after, before } from "node:test";
 import { publishCopy } from "../deploy/example/repositories.mjs";
@@ -26,9 +25,8 @@ const files = (name, version, text, more) => ({ "oiksys-modulo.json": manifest(n
   "dist/index.html": `<!doctype html><html lang="es"><title>x</title><script type="module" src="/m/${name}/assets/app-AbCd1234.js"></script>`, "dist/assets/app-AbCd1234.js": `document.body.append(${JSON.stringify(text)}, "/m/${name}/assets/x");` });
 
 // The pages are built once for all: they are only read.
-let built = null;
-before(async () => { built = await mkdtemp(join(tmpdir(), "handed-in-dist-")); await build(join(built, "dist")); });
-after(() => rm(built, { recursive: true, force: true }));
+const built = await tempDir({ after }, "handed-in-dist-");
+before(() => build(join(built, "dist")));
 
 async function start(t) {
   const dir = await tempDir(t, "handed-in-"), host = await gitHost({ dir: join(dir, "host"), readers: [KEY] });
