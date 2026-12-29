@@ -127,7 +127,8 @@ test("the line says who changed which text, of which client and when; once seen 
   const seen = changesSeen("julia", stored()), rows = (...changes) => changeRows({ schema_version: SCHEMA, changes }, { seen: seen.has });
   const [line] = rows(change(2));
   assert.deepEqual([line.key, line.kind, line.title, line.context, line.at, line.client, line.actions], ["context:one", "notice", OLD.title, "La oficina · Lo cambió Nuria Vidal", NOON, OFFICE, ["see"]]);
-  assert.equal(rows(change(2, { title: LAST.title, was: OLD.title, by: { id: "x", display_name: "" } }))[0].context, `La oficina · Lo cambió alguien del equipo · Antes, «${OLD.title}»`);
+  const [renamed] = rows(change(2, { title: LAST.title, was: OLD.title, by: { id: "x", display_name: "" } }));
+  assert.deepEqual([renamed.title, renamed.context], [OLD.title, "La oficina · Lo cambió alguien del equipo"], "by the title they know");
   const lists = (...changes) => { const { mine, arrived, seen: read } = listsOf(rows(...changes)); return [mine.length, arrived.length, read.length]; };
   assert.deepEqual(lists(change(2)), [0, 1, 0]);
   seen.add(change(2));

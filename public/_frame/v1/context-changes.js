@@ -14,8 +14,9 @@ export const changesSeen = (me, store) => { const kept = readHere(`ok:changes-se
 /** @param {{ seen: (one: { id: string, version: number }) => boolean }} o  `seen`: whether they have already seen that change */
 export function changeRows(body, { seen }) {
   if (body?.schema_version !== "oiksys.context.v1" || !Array.isArray(body.changes)) throw Object.assign(new Error("context_invalid"), { status: 502, code: "context_invalid" });
-  return body.changes.map(({ id, version, title, was, client, by, at }) => row("context", id, "notice", { label: K.changed.label, icon: "guides", title, version, was, client: { id: client.id, name: client.name }, at, unread: !seen({ id, version }), actions: ["see"],
-    context: [client.name, K.changed.by(by?.display_name || K.someone), was && K.changed.was(was)].filter(Boolean).join(" · ") }));
+  // The line has the title that they wrote, which is the one they know. The one it has now is said when it opens.
+  return body.changes.map(({ id, version, title, was, client, by, at }) => row("context", id, "notice", { label: K.changed.label, icon: "guides", title: was ?? title, version, was, client: { id: client.id, name: client.name }, at, unread: !seen({ id, version }), actions: ["see"],
+    context: `${client.name} · ${K.changed.by(by?.display_name || K.someone)}` }));
 }
 export const readChanges = async (read, o) => changeRows(await read(ALL), o);
 

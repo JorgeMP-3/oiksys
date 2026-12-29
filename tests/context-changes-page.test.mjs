@@ -72,8 +72,8 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
 
       // It changes again, with another title: it is new again. Without the permission nothing of it stays, not even open.
       await change(3, "Con la aplicación de fichar.", "Pedir vacaciones"); await arrived();
-      assert.match(await read(line), /^Pedir vacaciones La oficina · Lo cambió Lucía Roble · Antes, «Cómo se piden las vacaciones»/);
-      assert.match(await opens(), /Antes Cómo se piden las vacaciones/);
+      assert.match(await read(line), /^Cómo se piden las vacaciones La oficina · Lo cambió Lucía Roble/);
+      assert.match(await opens(), /Pedir vacaciones.*Antes Cómo se piden las vacaciones Con la aplicación de fichar\./);
       await may(writer, []);
       await page.reload();
       await page.locator('.ok-list-area[aria-busy="false"]').waitFor();

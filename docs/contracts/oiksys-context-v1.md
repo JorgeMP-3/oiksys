@@ -119,7 +119,7 @@ thing confirmed. `GET /api/bff/v1/context-changes` gives what the line needs:
 ```
 
 - **One for each text, with its last version,** however many times it was changed, the newest first. `was` is the title of the last
-  thing this person wrote there, when it is another one, or `null`.
+  thing this person wrote there, when it is another one, or `null`. The line has that one, which is the one they know.
 - **To whoever wrote an earlier version, when the last one is of somebody else.** Confirming is not a change. Whoever confirmed that last
   version is not told: they have read it, and [whoever approves a request](oiksys-requests-v1.md#approving) that replaces a text
   confirms it.
