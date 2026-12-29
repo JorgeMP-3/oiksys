@@ -51,7 +51,7 @@ test('search isolates adapter failures, timeouts and limits', async () => {
   assert.deepEqual(result.fuentes.map(x=>x.estado), ['error','error','parcial']);
   assert.equal(result.fuentes[2].resultados.length,10);
   assert.doesNotMatch(JSON.stringify(result),/private detail/);
-  assert.deepEqual(searchAdapters({}).map(a=>a.capability),['bff.clientes@1',null]);
+  assert.deepEqual(searchAdapters({}).map(a=>a.capability),['bff.clientes@1',null,null]);
 });
 
 test('inaccessible clients and tools cannot affect results, ordering or partial status', async () => {
@@ -68,14 +68,14 @@ test('inaccessible clients and tools cannot affect results, ordering or partial 
     };
     const tools = {published: async () => includeHidden ? [...hiddenTools, allowedTool] : [allowedTool]};
     const toolPermission = async (person, id) => person === ANA && id === allowedTool.id;
-    const adapters = searchAdapters({permissions, tools, toolPermission});
+    const adapters = searchAdapters({permissions, tools, toolPermission, context:{searchable:async () => []}});
     const context = id => ({identity:{id, role:'paid', is_guest:false}, session:{tokens:{}}, query:'match'});
     return [await search(adapters, context(ANA)), await search(adapters, context(OWNER))];
   };
   const baseline = await run(false), withHidden = await run(true);
   assert.deepEqual(withHidden, baseline);
-  assert.deepEqual(withHidden[0].fuentes.map(s => [s.estado, s.resultados.length]), [['ok',1],['ok',1]]);
-  assert.deepEqual(withHidden[1].fuentes.map(s => s.resultados), [[],[]]);
+  assert.deepEqual(withHidden[0].fuentes.map(s => [s.estado, s.resultados.length]), [['ok',1],['ok',1],['ok',0]]);
+  assert.deepEqual(withHidden[1].fuentes.map(s => s.resultados), [[],[],[]]);
 });
 
 test('HTTP search checks current permissions and publication', async t => {

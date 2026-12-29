@@ -294,11 +294,12 @@ export default catalogue({
     projectsUnavailable: "Tu cuenta está conectada. Ahora no podemos comprobar qué proyectos puedes abrir.",
   },
   search: {
-    hint: "Buscar páginas, clientes y herramientas",
+    hint: "Buscar páginas, clientes, herramientas y respuestas",
     open: "Buscar",
     close: "Cerrar la búsqueda",
     results: "Resultados de la búsqueda",
-    groups: { pages: "Ir a", clientes: "Clientes", herramientas: "Herramientas" },
+    groups: { pages: "Ir a", clientes: "Clientes", herramientas: "Herramientas", respuestas: "Lo que sabemos" },
+    previous: (text) => `Lo último confirmado · ${text}`,
     // The sheets and written guides the box finds by name (the keys of pages.js); one without a name is not found.
     pages: { "app-plane": "Plane", "app-anuncios": "Anuncios", "app-crm": "CRM", "app-tableros": "Tableros", "app-administracion": "Administración",
       "app-mcp": "MCP de {marca}", "app-correo": "Correo para agentes", "app-vault": "Vaultwarden", "app-webs": "Webs",

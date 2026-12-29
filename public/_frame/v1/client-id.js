@@ -5,8 +5,12 @@
 // Crockford's base32). Anything else is never matched, written or sent.
 export const CLIENT_ID = /^cl_[0-9a-z]{1,40}$/;
 
-/** The page of one client, for a link: null when `id` is not an OikSys client ID or there is no page of Clients. */
-export const clientPageOf = (id, base) => (typeof id === "string" && CLIENT_ID.test(id) && base ? `${base}?cliente=${encodeURIComponent(id)}` : null);
+/** The page of one client, optionally at a version of one text. */
+export function clientPageOf(id, base, text = null) {
+  if (typeof id !== "string" || !CLIENT_ID.test(id) || !base) return null;
+  const page = `${base}?cliente=${encodeURIComponent(id)}`;
+  return text ? `${page}&texto=${encodeURIComponent(text.id)}&version=${encodeURIComponent(text.version)}` : page;
+}
 
 const SHORT = 4;
 /**

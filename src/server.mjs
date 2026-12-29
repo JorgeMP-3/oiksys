@@ -1394,9 +1394,9 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
           const query = params.get("q").trim();
           const selected = params.has("fuentes") ? params.get("fuentes").split(",") : SEARCH_SOURCES;
           if (query.length < 2 || query.length > 100 || !selected.length || new Set(selected).size !== selected.length || selected.some(s => !SEARCH_SOURCES.includes(s))) throw new OAuthError(400, "invalid_request");
-          const adapters = searchAdapters({permissions, tools: publishedTools, toolPermission}).filter(a => selected.includes(a.fuente));
+          const adapters = searchAdapters({permissions, context, tools: publishedTools, toolPermission}).filter(a => selected.includes(a.fuente));
           res.setHeader("Cache-Control", "private, no-store");
-          return json(res, 200, await search(adapters, {identity, session, query:query.toLocaleLowerCase()}));
+          return json(res, 200, await search(adapters, {identity, session, query}));
         }
         if (path === "/api/capacidades/v1") {
           if (req.method !== "GET") throw new OAuthError(405, "method_not_allowed");

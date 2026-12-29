@@ -7042,9 +7042,9 @@
     "/api/bff/v1/buscar": {
       "get": {
         "operationId": "search.find",
-        "summary": "Authorized search (off by default)",
+        "summary": "Search accessible clients, tools and answers",
         "x-oiksys-estado": "borrador",
-        "x-oiksys-sin-capacidad": "Search aggregation over source adapters (oiksys-busqueda.v1, approved base, off by default); sources retain their own authorization.",
+        "x-oiksys-sin-capacidad": "Search aggregation over source adapters (oiksys-busqueda.v1). Each source checks its own permissions.",
         "security": [
           {
             "sesion": []
@@ -7068,7 +7068,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "Comma-separated clientes,herramientas; unique source names."
+            "description": "Unique comma-separated source names from clientes, herramientas and respuestas. Defaults to all."
           }
         ],
         "responses": {
@@ -7129,7 +7129,8 @@
                             "type": "string",
                             "enum": [
                               "clientes",
-                              "herramientas"
+                              "herramientas",
+                              "respuestas"
                             ]
                           },
                           "estado": {
@@ -7157,7 +7158,8 @@
                                   "type": "string",
                                   "enum": [
                                     "cliente",
-                                    "herramienta"
+                                    "herramienta",
+                                    "respuesta"
                                   ]
                                 },
                                 "id": {
@@ -7170,7 +7172,12 @@
                                   "type": "string"
                                 },
                                 "contexto": {
-                                  "type": "string"
+                                  "type": "string",
+                                  "description": "Plain text excerpt of an answer."
+                                },
+                                "anterior": {
+                                  "const": true,
+                                  "description": "Only for a match in the earlier confirmed version on the page."
                                 }
                               }
                             }
