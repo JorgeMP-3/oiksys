@@ -254,20 +254,68 @@ test("an agent that is cut off half way: what it sent stays with its person, and
     assert.deepEqual([cut.status, heard >= at], [200, true]);
     return got;
   };
-  const over = [403, { error: { code: "connection_over" } }], had = await log();
+  const over = OVER, had = await log();
   assert.deepEqual(await cutWhile(ASKER, () => f.ask(ASKER, { another: true, question: "¿Y otra?" })), over);
   assert.deepEqual(await cutWhile(ANSWERER, () => f.draft(ANSWERER, id, null, OTHER)), over);
   for (const [who, action, fields] of [[ASKER, "list"], [ASKER, "read", { id }], [ASKER, "areas", { client_id: f.bakery }], [ASKER, "waiting"], [ANSWERER, "read", { id }]]) assert.deepEqual(told(await f.for(who, action, fields)), over, action);
   assert.deepEqual([told(await f.agent(ASKER, f.bakery, { connection: f.connection[ASKER].toUpperCase() })), await log(), (await f.db.query("SELECT id FROM oiksys_requests")).length], [over, had, 1]);
-  // The connector ends that of Pedro and nobody hears it. Whoever administers presses again, and reads that it is over.
-  const his = await wire.connect(f.db, WRITER, { id: f.connection[WRITER] }), press = () => f.as(OWNER, "DELETE", "/api/admin/agents/" + his.id);
-  wire.fails = method => method === "POST" && "lost";
-  assert.deepEqual([(await press()).status, his.ended_by, (await f.read(WRITER, id)).status], [503, "administrator", 200]);
-  wire.fails = () => null;
-  assert.deepEqual([(await press()).status, told(await f.read(WRITER, id))], [200, over]);
   // Another agent of hers goes on, and what the two had sent is as it was: Marta approves it by hand.
   assert.deepEqual((await f.for(ASKER, "list", {}, { connection: randomUUID() })).body.mine.map(one => [one.id, one.state]), [[id, "drafted"]]);
   assert.deepEqual([(await f.see(ANSWERER, id)).draft.text, (await f.approve(ANSWERER, id)).status], [PAYS.text, 200]);
+});
+
+const OWN = "/api/bff/v1/agents", ADMIN = "/api/admin/agents", OVER = [403, { error: { code: "connection_over" } }];
+/** The same company, to press «Desconectar» while calls of an agent of Lucía wait. */
+async function cutting(t) {
+  const wire = connector(), f = await agency(t, { wire });
+  const pause = () => new Promise(resolve => setTimeout(resolve, 500)), kept = async () => (await f.db.query("SELECT id FROM oiksys_requests")).length;
+  const connect = who => wire.connect(f.db, who, { id: randomUUID() }), press = (who, base, one) => f.as(who, "DELETE", base + "/" + one.id).then(got => got.status);
+  const asks = (one, n) => Array.from({ length: n }, (_, i) => f.ask(ASKER, { another: true, question: `¿Pregunta ${i}?` }, { connection: one.id }).then(told));
+  /** `during` begins what waits, while somebody changes the permissions or does something else with the questions (`table`). */
+  const busy = async (during, table = false) => {
+    const held = Promise.withResolvers(), ready = Promise.withResolvers();
+    const changing = f.db.tx(async tx => { await (table ? tx.run("LOCK TABLE oiksys_requests IN ACCESS EXCLUSIVE MODE") : f.server.permisosStore.lock(tx)); ready.resolve(tx); await held.promise; }), waiting = await during(await ready.promise);
+    held.resolve(); await changing;
+    return Promise.all(waiting);
+  };
+  return { ...f, wire, pause, kept, connect, press, asks, busy };
+}
+
+test("«Desconectar» by whoever administers, with the portal busy: nothing goes out, also when somebody else presses and may not", real, async t => {
+  const f = await cutting(t), { pause, kept, connect, press, asks, busy } = f;
+  // They wait for the same turn as the six questions, which were there first.
+  const six = await connect(ASKER);
+  assert.deepEqual(await busy(async () => { const sent = asks(six, 6); await pause(); const cut = press(OWNER, ADMIN, six); await pause(); return [cut, ...sent]; }), [200, ...Array(6).fill(OVER)]);
+  // Two press at once. The one who no longer administers is refused, and that does not undo the cut of the other.
+  const two = await connect(ASKER); await f.db.run("UPDATE role_assignments SET role='admin' WHERE user_id=$1", [READER]);
+  assert.deepEqual(await busy(async tx => {
+    await tx.run("UPDATE role_assignments SET role='accounts' WHERE user_id=$1", [READER]);
+    const refusal = press(READER, ADMIN, two); await pause(); const sent = asks(two, 1); await pause(); const cut = press(OWNER, ADMIN, two); await pause();
+    return [refusal, cut, ...sent];
+  }), [403, 200, OVER]);
+  assert.equal(await kept(), 0);
+});
+
+test("«Desconectar» with an answer that is lost: nothing goes out once a list says that it is over, and it goes on if a list says so", real, async t => {
+  const f = await cutting(t), { wire, pause, kept, connect, press, asks, busy } = f;
+  // The connector cuts it and nobody hears it. The page reads the list and says that it is disconnected.
+  for (const [who, base] of [[ASKER, OWN], [OWNER, ADMIN]]) {
+    const lost = await connect(ASKER);
+    assert.deepEqual(await busy(async () => {
+      const sent = asks(lost, 1); await pause();
+      wire.fails = method => method === "POST" && "lost"; const cut = await press(who, base, lost); wire.fails = () => null;
+      const { connected } = (await f.as(who, "GET", base)).body.agents.find(one => one.id === lost.id);
+      return [cut, connected, ...sent];
+    }, true), [503, false, OVER], base);
+  }
+  assert.equal(await kept(), 0);
+
+  // With a connector that does not answer, nobody knows: the agent stops until a list says that it goes on. Nobody stops the one of somebody else.
+  const doubt = await connect(ASKER), reads = () => f.for(ASKER, "list", {}, { connection: doubt.id }).then(got => got.status);
+  wire.fails = () => "down";
+  assert.deepEqual([await press(ANSWERER, OWN, doubt), await reads(), await press(ASKER, OWN, doubt), await reads(), (await f.as(ASKER, "GET", OWN)).status, await reads()], [503, 200, 503, 403, 503, 403]);
+  wire.fails = () => null;
+  assert.deepEqual([(await f.as(ASKER, "GET", OWN)).body.agents.find(one => one.id === doubt.id).connected, await reads(), await kept()], [true, 200, 0]);
 });
 
 test("the agent of a person does not make that person wait, and whoever may not write is refused before the area is read", async t => {

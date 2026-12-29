@@ -88,7 +88,10 @@ repeated.
 - An answer of the connector that is missing or not understood is 503, never an empty list.
 - **What the agent had half way does nothing either.** The connector looks at the connection when a call begins, and a call may be waiting its turn in the portal when it is ended. So the portal
   refuses what it had of that connection for [what is known of a client](oiksys-context-v1.md#for-the-agent-of-a-person) and [the requests](oiksys-requests-v1.md#for-the-agent-of-a-person), with
-  `connection_over`, from before the `DELETE` is answered. What was being written in that very instant may be kept.
+  `connection_over`, from the moment that the `DELETE` arrives, also while it waits for a busy portal. What was being written in that very instant may be kept.
+  - If the cut is refused, the agent goes on. That does not undo the one of somebody else who is cutting it too.
+  - If the connector does not answer, nobody knows whether it ended, and those two things stay refused until a list that is read afterwards says that it goes on. The page reads it by itself.
+  - What ends without anybody pressing, because the program signed itself out or the 90 days passed, is known here when a list is read. Until then, a call that was half way may be kept.
 - Whoever ends somebody else's is written down before the connector is asked, as `agent_end_requested`, and it becomes
   `agent_ended` when the connector confirms it ([the log](oiksys-team-v1.md#the-log-get-apiadminaudit-oiksysauditv1),
   `kind: "agente"`). If the answer is lost, who asked for it stays.
