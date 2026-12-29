@@ -33,7 +33,14 @@ export function createClients({ reads, blocks, send, address, manages = false, f
     if (change.work || change.list) { const lists = listsOf(Object.values(state.work).flatMap((source) => source.rows), { timeZone }), { clients } = state.list; beside = byClient(lists, clients); same = unclear(lists, clients); refs = refsOf(clients); }
     for (const tell of listeners) tell();
   };
-  const query = (changes) => { const params = new URLSearchParams(address.search()); for (const [name, value] of Object.entries(changes)) value ? params.set(name, value) : params.delete(name); const text = params.toString(); return text ? "?" + text : ""; };
+  const query = (changes) => {
+    const params = new URLSearchParams(address.search());
+    // A link to another client, or a copy of the client's address, leaves the match behind.
+    if ("cliente" in changes) for (const name of ["texto", "version", "desde", "hasta"]) params.delete(name);
+    for (const [name, value] of Object.entries(changes)) value ? params.set(name, value) : params.delete(name);
+    const text = params.toString();
+    return text ? "?" + text : "";
+  };
   const client = () => clientOf(state.list.clients, state.chosen);
   const keyOf = (one, id) => `${one.id} ${id} ${reads.block(id)?.periodic ? state.period.key : ""}`;
 
@@ -363,7 +370,7 @@ export function createClients({ reads, blocks, send, address, manages = false, f
     /** Whether a source has not answered yet, and whether this person has any. */
     workReading: () => WORK.length > 0 && (!state.together || WORK.some((id) => state.work[id].kind === "loading")), 
     // The questions of the others are of no application: with nothing else, there is a part for them only when there is one.
-    hasWork: () => WORK.some((id) => id !== "requests" && state.work[id].kind !== "absent") || Boolean(client() && beside.get(client().id)?.length),
+    hasWork: () => WORK.some((id) => !["requests", "context"].includes(id) && state.work[id].kind !== "absent") || Boolean(client() && beside.get(client().id)?.length),
     /** Whether a source has more than what it has given: the rest is where Inicio says. */
     workMore: () => WORK.some((id) => state.work[id].more),
     href: (id) => query({ cliente: id }) || "?",

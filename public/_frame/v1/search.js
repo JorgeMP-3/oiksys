@@ -1,5 +1,5 @@
 // OikSys frame v1 · the search box of the top bar: the pages the
-// person can open, found here without the network and shown first, then clients and tools the person may see,
+// person can open, found here without the network and shown first, then clients, tools and answers the person may see,
 // from GET /api/bff/v1/buscar (oiksys-busqueda.v1). shell.js asks for this file the
 // first time the person uses the box, so a page that is only read never requests it. The box follows the WAI-ARIA
 // combobox pattern: focus stays in the input and the result in hand is its aria-activedescendant.
@@ -78,7 +78,7 @@ export function startSearch(box, { from = null, menu = null, groups = {}, sheets
       const title = el("p", { class: "ok-label ok-search-group", id: `ok-search-g-${group.id}`, role: "presentation", text: t.groups[group.id] });
       return el("div", { role: "group", "aria-labelledby": title.id }, title, ...group.items.map((item) => {
         const option = el("a", { class: "ok-search-option", role: "option", id: `ok-search-o-${options.length}`, href: item.url, tabindex: "-1", "aria-selected": "false" },
-          el("span", { text: item.title }), item.context ? el("span", { class: "ok-meta", text: item.context }) : null);
+          el("span", { text: item.title }), item.context ? el("span", { class: "ok-meta", text: item.previous ? t.previous(item.context) : item.context }) : null);
         options.push(option);
         return option;
       }));
@@ -107,6 +107,8 @@ export function startSearch(box, { from = null, menu = null, groups = {}, sheets
     opener.setAttribute("aria-expanded", "true");
   }
   function close({ back = false } = {}) {
+    // A client may have been taken away or an answer deleted when the box opens again.
+    if (there.some(group => group.id === "respuestas")) { shown = answered = null; paint(); say(""); }
     // A search left half-way is asked again when the person comes back.
     if (waiting()) shown = null;
     settle();

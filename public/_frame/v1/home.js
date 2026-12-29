@@ -8,6 +8,8 @@ import { connectHref } from "./plane-link.js";
 import { mountHome } from "./home-view.js";
 import { answersRead, createAnswers } from "./requests.js";
 import { answersView } from "./requests-view.js";
+import { changesSeen, createChanged } from "./context-changes.js";
+import { changedView } from "./context-changes-view.js";
 import { pageOfFragment } from "./menu-model.js";
 import { namedSentence, readAdministrators } from "./admins-model.js";
 import T from "./es-work.js";
@@ -54,14 +56,17 @@ const place = document.querySelector("[data-ok-home]"), { okNewInterface: until,
 if (until) await import("./new-interface.js").then(({ stillNew, closedBy, close }) => { const user = data.person; if (user?.id && stillNew(until) && !closedBy(user)) notes.unshift({ id: "new_interface", href: guide, close: () => close(user) }); }).catch(() => { /* Inicio works without it */ });
 const me = data.person?.id ?? "";
 answers = createAnswers({ read, send, drafts, finished: (id, what) => home.finished(OWN + id, what), left: () => home.load("requests"), told: (id) => answersRead(me).add(id) && home.load("requests") });
-home.subscribe(() => { const { open } = home.state(); if (answers.state() && open !== OWN + answers.state().id) answers.leave(); });
-const shown = mountHome(place, { home, data, read, notes: notes.filter(Boolean), administrators, panels: { requests: answersView({ answers, me, timeZone: data.time_zone, close: () => home.go({ open: null }) }) } });
-answers.subscribe(shown.draw);
+// What somebody else changed of what they wrote opens in its own panel too, and having it in front is having seen it.
+const changed = createChanged({ read, seen: (one) => changesSeen(me).add(one) && home.load("context"), left: () => home.load("context") });
+home.subscribe(() => { const { open } = home.state(); for (const [own, one] of [[OWN, answers], ["context:", changed]]) if (one.state() && open !== own + one.state().id) one.leave(); });
+const shut = () => home.go({ open: null });
+const shown = mountHome(place, { home, data, read, notes: notes.filter(Boolean), administrators, panels: { requests: answersView({ answers, me, timeZone: data.time_zone, close: shut }), context: changedView({ changed, timeZone: data.time_zone, close: shut }) } });
+for (const one of [answers, changed]) one.subscribe(shown.draw);
 // The conversations without a client had their own block in the previous home, and links that lead to it.
 const pointed = () => { if (location.hash === "#por-clasificar") started.then(() => home.point(toClassify)); };
 addEventListener("hashchange", pointed);
 pointed();
-returned((sure) => Promise.all([home.fresh(sure), shown.again(sure), answers.state() && answers.look(sure)]));
+returned((sure) => Promise.all([home.fresh(sure), shown.again(sure), ...[answers, changed].map((one) => one.state() && one.look(sure))]));
 // A page left open goes on saying what is true: somebody else may have done, or undone, what is on it. It is read again a
 // while after the last time, or after the last thing done here, and not in front of a question that is being answered.
 const EVERY = 120_000;

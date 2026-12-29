@@ -2,7 +2,7 @@
 
 Plan of 29 December 2026, corrected the same day after another agent tried to prove it wrong. **Delivery 1 is in [`deploy/adverts`](../deploy/adverts), with invented figures** ([how it is installed](install.md#panel-de-anuncios-with-invented-figures)); the rest is not. The owner asked for «a control panel where all the adverts of Meta, etc. can be seen graphically», inside OikSys, as an application that is installed and not as part of the Core. [The research of the 28th](https://github.com/JorgeMP-3/oiksys/blob/538151fe/docs/ads-research.md) began with campaigns, the worst first. This begins with the adverts, all of them, with their pictures.
 
-**First delivery: that panel installed in an invented agency, with invented figures. 30 December, 12:00.** About five hours with its review, supposed. **No real advert is seen until delivery 4.**
+**First delivery: that panel installed in an invented agency, with invented figures. 30 December, 12:00 at the latest.** About four hours, supposed. **No real advert is seen until delivery 4.**
 
 ## What a person can do
 
@@ -34,14 +34,14 @@ Plan of 29 December 2026, corrected the same day after another agent tried to pr
 | | Delivery | Ends when | Hours, supposed |
 |---|---|---|---|
 | **0** | **The screen,** as a page with invented figures | The owner finds in it, without help, a stopped advert and the one that spent most of a client | Done today |
-| **1** | **The panel, installed.** It only reads and stores nothing: the figures and the targets come with it | In an invented agency, with two accounts, the example above works. **Written and tested on 29 December;** not installed in a company yet | 5 |
-| **2** | **The contract for reading one account of Meta,** written before any code: which account is of which client, who may ask, what is read at night with nobody there, and from where the pictures come | Another agent has tried to break it, and an invented Meta answers as it says | 3 |
-| **3** | **Reading that invented Meta** and keeping its history and its pictures | The panel shows the same as it has, also after a night that failed and a figure corrected later | 8 to 10. It touches the Core and keys |
+| **1** | **The panel, installed.** It only reads and stores nothing: the figures and the targets come with it | In an invented agency, with two accounts, the example above works. **Written and tested on 29 December;** not installed in a company yet | 4 |
+| **2** | **One advert of an invented Meta,** with its picture, read at night with nobody there. The contract is written with it: which account is of which client, who may ask, where the key is, and from where the pictures come | It is in the panel for whoever has that client, and for nobody else | 5. It touches the Core and keys |
+| **3** | **All of that invented Meta,** with its history | The panel shows the same as it has, also after a night that failed and a figure corrected later | 6 to 8 |
 | **4** | **One real account of Meta,** put by the owner | Its figures match the ones of Meta | 2, and what Meta takes |
 | **5** | **Google** | The same | 6 |
 | **6** | **Writing a target, the three figures on the page of a client, and agents that read the same** | – | With [the second of Next](plan.md#next) |
 
-**2 does not begin until the owner has used the page,** and 3 not until he has used the panel installed.
+**2 does not begin until the owner has used the page,** and 3 not until he has used the panel installed. Nothing waits for a review. Each of 1 and 2 has one after it is joined, only of who sees what and of the key, and before real figures arrive.
 
 **Why reading Meta is not only «a key of the company».** [The way out](contracts/oiksys-way-out-v1.md) that exists was made for the tasks of Plane. In it every request is of a person who is there, on a project of a client, to one address, with their own key. Here nobody is there at night, the account is of the company, and the pictures come from other addresses. For Google there is more: it is read with a POST to an address with a colon, and `devkit/modules/application.mjs` refuses the colon and takes a POST as a change.
 
