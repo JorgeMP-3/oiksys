@@ -290,7 +290,7 @@ Then, in this order:
 2. In **Administración**, whoever is going to see their tasks needs **Tareas → Ver mis tareas** and **Clientes → Ver**, for the same clients.
    A client that is not in their list «Clientes» gives no tasks, and the same page says who is missing one. With **Terminar mis tareas** as well, they finish theirs from Inicio.
    With **Pasar mis tareas a otra persona**, they hand over one that is only theirs, from its page. Whoever receives it needs to have connected their account, to be in that project of Plane and to see that client in Tareas.
-   With **Crear y copiar piezas**, they create in the clients where they also have **Ver mis tareas**, once there is [a file with the kinds](#the-kinds-of-piece-in-tareas).
+   With **Crear y copiar tareas**, they create in the clients where they also have **Ver mis tareas**, once there is [a file with the kinds](#the-kinds-of-piece-in-tareas).
 3. In **Tareas → Tu conexión con Plane**, whoever administers writes the e-mail that each person has in Plane. They need the first permission too.
 4. Each person opens the same page on their phone, makes a key in Plane with the steps it shows, and pastes it.
 
