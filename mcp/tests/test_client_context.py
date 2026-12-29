@@ -389,7 +389,8 @@ def test_agent_can_only_leave_a_proposal_for_its_person(client, ask, monkeypatch
     result = call()['structuredContent']
     assert result['title'] == title and result['client'] == 'Escuela' and result['result'] == 'prepared'
     assert 'NOT finished' in result['message'] and 'Te toca' in result['message']
-    assert call()['isError']
+    lost = call()
+    assert lost['isError'] and 'Te toca' in lost['content'][0]['text'] and 'ask you again' in lost['content'][0]['text']
     assert sent == [{**fields, 'person_id': MARTA, 'connection_id': ask.connection,
                      'agents_generation': FIRST, 'program': 'Claude Code'}] * 2
 

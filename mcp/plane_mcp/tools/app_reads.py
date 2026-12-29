@@ -77,7 +77,8 @@ def register(server, bridge):
         connection, writes, _ = connection_of(bridge, ('mcp', 'write'))
         if not writes or not 1 <= len(item) <= 73 or not 1 <= len(revision) <= 100 or not 1 <= len(task) <= 255:
             raise ToolError(PROPOSAL_REFUSALS[action])
-        uncertain = 'No confirmation. Check «Te toca». Do not retry or report a change.'
+        uncertain = ('No confirmation. Do not retry or report a change. Tell the person to look in «Te toca». '
+                     'If it is not there, nothing was prepared and they can ask you again.')
         try:
             response = await bridge._apps.post('/internal/task-proposals/v1/' + action,
                 json={**who(connection), 'item': item, 'revision': revision, 'task': task, **extra},
