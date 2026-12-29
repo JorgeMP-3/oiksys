@@ -24,8 +24,9 @@ export function onTheWay() {
 
 /** The request of each action: where, and what. */
 const REQUESTS = {
-  // The module of the agents has its own route for this, and it cannot be taken back.
-  seen: (row) => [`/api/agentes/v2/notices/${encodeURIComponent(row.id)}/read`, {}],
+  // The module of the agents and the problems have their own route for this, and it cannot be taken back. Of a problem, up to
+  // the message that was seen: one that has come since is still new.
+  seen: (row) => (row.source === "problems" ? [`/api/problems/v1/${encodeURIComponent(row.id)}/seen`, { last: row.last }] : [`/api/agentes/v2/notices/${encodeURIComponent(row.id)}/read`, {}]),
   approve: (row, { request }) => ["/api/sections/studio/format-approvals", { request_id: request, items: [row.approval] }],
   // To the application of the row, where its rows are read (oiksys-work.v1, «Finishing a row of an application»).
   finish: (row) => [row.finish.url, { id: row.id, revision: row.finish.revision, done: true }],

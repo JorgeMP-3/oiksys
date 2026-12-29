@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { deviceOf, LIMITS, oneLine, placeOfProblem, textProblem, titleProblem, written } from "../public/_frame/v1/problems-model.js";
 import { placeOfPage } from "../public/_frame/v1/help-model.js";
 import { problemRows } from "../public/_frame/v1/home-model.js";
+import { perform } from "../public/_frame/v1/work-actions.js";
 import T from "../public/_frame/v1/es-help.js";
 
 test("the title is one line, and the text keeps its own", () => {
@@ -33,8 +34,16 @@ test("the page somebody was in is its name, never what was open in it", () => {
 
 test("in Inicio, what is told waits for who administers, and an answer is news", () => {
   const item = (what, own = {}) => ({ id: "a", kind: "problem", title: "No guarda", what, from: { id: "1", name: "Mateo" }, text: "Desde ayer", at: "2026-12-24T09:00:00Z", last: "m", ...own });
-  const rows = problemRows({ schema_version: "oiksys-problems.v1", items: [item("told"), item("answered", { id: "b" }), item("solved", { id: "c", from: { name: null } }), item("something-new", { id: "d" }), item("told", { id: "" })], more: 3 }, { page: "/next/guias/" });
-  assert.deepEqual(rows.map(({ id, kind, context, unread, actions }) => [id, kind, context, unread, actions]), [["a", "decision", "Lo cuenta Mateo", false, ["later", "open"]], ["b", "notice", "Mateo te ha contestado", true, ["seen", "later", "open"]], ["c", "notice", "Alguien lo da por resuelto", true, ["seen", "later", "open"]]]);
+  const rows = problemRows({ schema_version: "oiksys-problems.v1", items: [item("told"), item("told", { id: "t", kind: "tool" }), item("answered", { id: "b" }), item("solved", { id: "c", from: { name: null } }), item("something-new", { id: "d" }), item("told", { id: "" })], more: 3 }, { page: "/next/guias/" });
+  assert.deepEqual(rows.map(({ id, kind, label, context, unread, actions }) => [id, kind, label, context, unread, actions]), [["a", "decision", undefined, "Lo cuenta Mateo", false, ["open"]], ["t", "decision", "Herramienta", "La pide Mateo", false, ["open"]],
+    ["b", "notice", undefined, "Mateo te ha contestado", true, ["seen", "open"]], ["c", "notice", undefined, "Alguien lo da por resuelto", true, ["seen", "open"]]]);
   assert.deepEqual([rows[0].href, rows.more], [placeOfProblem("/next/guias/", "a"), [{ id: "problems", href: "/next/guias/?ver=problemas" }]]);
   assert.throws(() => problemRows({ items: [] }, { page: "/" }));
+});
+
+test("«Visto» says up to which message they have seen", async () => {
+  const sent = [], send = async (...asked) => { sent.push(asked); return { status: 200, body: {} }; };
+  assert.equal((await perform(send, "seen", { source: "problems", id: "a", last: "m" })).ok, true);
+  await perform(send, "seen", { source: "agents", id: "n" });
+  assert.deepEqual(sent, [["/api/problems/v1/a/seen", { last: "m" }], ["/api/agentes/v2/notices/n/read", {}]]);
 });

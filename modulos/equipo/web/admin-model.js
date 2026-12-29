@@ -301,13 +301,14 @@ const IDENTITY_ACTIONS = {
   adopted_resend_requested: "pidió reenviar el alta de", adopted_resent: "reenvió el alta de",
   adopted_resend_rejected: "no pudo reenviar el alta de", adopted_resend_retry_scheduled: "dejó pendiente el reenvío del alta de",
   mfa_required: "exigió segundo factor a", mfa_by_role: "dejó el segundo factor según el rol de",
+  problem_deleted: "borró un problema que contó",
   ...ES.audit.identity,
 };
 const person = value => value && typeof value.id === "string"
   ? { id: value.id, name: typeof value.display_name === "string" && value.display_name && !value.display_name.includes("@") ? value.display_name : "" } : null;
 export function parseAudit(body) {
   if (body?.schema_version !== "oiksys.audit.v1" || !Array.isArray(body.entries)) throw new Error("schema");
-  const entries = body.entries.filter(e => Number.isInteger(e?.at) && ["rol", "ajuste", "acceso", "permiso", "identidad", "invitacion", "adopted_resend", "mfa", "membresia", "cliente", "agente"].includes(e.kind) && typeof e.action === "string")
+  const entries = body.entries.filter(e => Number.isInteger(e?.at) && ["rol", "ajuste", "acceso", "permiso", "identidad", "invitacion", "adopted_resend", "mfa", "membresia", "cliente", "agente", "problema"].includes(e.kind) && typeof e.action === "string")
     .map(e => ({ at: e.at, kind: e.kind, action: e.action, actor: person(e.actor), target: person(e.target), key: e.key, before: e.before, after: e.after,
       role: e.role, section: e.section, scope: e.scope, app: e.app, operation: e.operation, program: typeof e.program === "string" ? e.program : "",
       client: e.kind === "cliente" && typeof e.client?.name === "string" ? e.client.name : "" }));

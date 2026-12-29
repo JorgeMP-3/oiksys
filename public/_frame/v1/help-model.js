@@ -44,9 +44,11 @@ export function meantBy(hash, search = "") {
 export function hasOf(data, about) {
   const items = (data.catalogue ?? []).flatMap((group) => group.items), can = data.can ?? [];
   return new Set([...can, ...can.map((id) => "can:" + id), ...(data.notes ?? []), ...items.map((item) => item.id), ...(items.some((item) => item.id.startsWith("tool:")) ? ["tool"] : []),
-    ...(data.search !== false ? ["search"] : []), ...(about.guides?.length ? ["guides"] : []), ...(data.blocks?.some(({ id }) => id !== "context") ? ["blocks"] : []), ...(about.issues ? ["problems"] : []), ...(about.kit ? ["kit"] : []), ...(data.news ? ["news"] : []),
+    ...(data.search !== false ? ["search"] : []), ...(about.guides?.length ? ["guides"] : []), ...(data.blocks?.some(({ id }) => id !== "context") ? ["blocks"] : []), ...(about.issues ? ["problems", "shared"] : []), ...(about.kit ? ["kit"] : []), ...(data.news ? ["news"] : []),
     ...(data.sources ?? []).map((id) => "from:" + id), ...["views", "keys", "invitations", "noInvitations", "wide"].filter((id) => about[id] === true)]);
 }
+/** The name of the page somebody was in, from its path: of an application, whatever was open in it. `null` if it is not in their menu. */
+export const placeOfPage = (path, items) => items.filter(({ href }) => { const own = href.split("?")[0]; return path === own || (own !== "/next/" && own.endsWith("/") && path?.startsWith(own)); }).sort((a, b) => b.href.length - a.href.length)[0]?.label ?? null;
 // The kit is wherever the installation says, in a tab of its own; without it, the answer has no button.
 const openOf = (open, say, { kit }) => (open?.[1] === "kit" ? (kit ? [say(open[0]), kit, true] : null) : open ? [say(open[0]), open[1]] : null);
 /** `names.own`: this person gives themselves a permission. `names.who` null: there is nobody else to ask, and no step sends them to anybody.
