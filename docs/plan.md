@@ -33,15 +33,16 @@ The owner accepted this on 28 December 2026. Since the 29th, whoever leads the p
 - **An installed application can ask for more** in an update, with the yes of whoever installs. Nobody receives the new permission by it.
 - **[The panel of adverts](adverts.md),** installed: a person sees every advert of their clients, with its picture and its figures, all invented. It only reads. Reading Meta comes after the owner has used it.
 - **Creating a piece with its steps** in Plane from Tareas, and copying it to another client.
-- **[An agent reads the tasks of Plane](agents-read-applications.md)** of its person, the same list as in Inicio, once they allow it in Mi perfil and until they withdraw it.
+- **[An agent reads the tasks of Plane](agents-read-applications.md)** of its person, the same list as in Inicio, and the next appointment of a client in Citas. It reads from when they allow it in Mi perfil until they withdraw it.
+- **[Handing in a tool](tools-from-github.md#the-first-slice-8-hours),** its first part, in the example company: the agent hands it in, whoever administers opens it and publishes it, and a colleague has it.
 
 Under way. A limit is when the work stops and what there is gets shown:
 
 | What | Ends when | Limit |
 |---|---|---|
 | **Entering with the face or the fingerprint** | The owner tries it on a real iPhone. Codes stay for whoever cannot | 23:00 |
-| **[Agents reach installed applications](agents-read-applications.md),** the rest of what they read | Marta's agent also says when the bakery comes next, from Citas. Without the client, nothing | 30 December, 12:00 |
-| **[Handing in a tool](tools-from-github.md#the-first-slice-8-hours),** its first part. The agent already hands it in; what is left is opening it and publishing it | In the example company, the owner says «entrégala» to their agent, opens the tool, publishes it for Paid Media and enters as Ana, who has it | 31 December, 12:00 |
+| **The applications look like the rest of OikSys** | On a phone, Tareas, Citas, Campañas and Anuncios have the same tabs below as Inicio | 30 December, 12:00 |
+| **[An agent changes a task of Plane](agents-read-applications.md#version-2--16-more-hours),** with the yes of its person | In the school, the owner's agent proposes to finish a task or to hand it over, and it is done once, after they say yes in «Te toca» | 31 December, 12:00 |
 
 What is written at the same time is cheap; whole suites are not, and there are three places for them. The base goes first when the machine is short.
 
@@ -52,8 +53,8 @@ In this order. The hours are of agents, and an estimate.
 | | What | Ends when | Costs | Waits for |
 |---|---|---|---|---|
 | 1 | **[OikSys on the company's own server](going-live.md)** | The owner signs in from their own devices, and the next day a restored copy has what they wrote | About 3 hours of the owner | The memory of that server, the private installation above and the owner's yes to turn it on |
-| 2 | **[Agents reach installed applications](agents-read-applications.md),** first Citas and the tasks of Plane | Marta's agent says which tasks she has in Plane and when the bakery comes next. Then it finishes a task or hands it over, once she says yes in the portal. The agent of somebody without that client gets nothing | 32 hours to read, and 16 more to change. The first part, of 8, is joined | Nothing. The owner asked for Plane on 29 December, as very important |
-| 3 | **[Handing in a tool, through GitHub](tools-from-github.md)** | Nora's agent hands in the tool that it made for her, a repository in the company's organisation. Whoever administers tries it and publishes it, and Ana opens it. Nobody but the agent uses Git | 28 hours, in six parts. The first, of 8, is under way | Before real data: an installed server that builds each tool again, and somebody who reads its code |
+| 2 | **[Agents reach installed applications](agents-read-applications.md),** first Citas and the tasks of Plane | Marta's agent says which tasks she has in Plane and when the bakery comes next. Then it finishes a task or hands it over, once she says yes in the portal. The agent of somebody without that client gets nothing | The 32 hours to read are joined, and 16 more to change are under way | Nothing. The owner asked for Plane on 29 December, as very important |
+| 3 | **[Handing in a tool, through GitHub](tools-from-github.md)** | Nora's agent hands in the tool that it made for her, a repository in the company's organisation. Whoever administers tries it and publishes it, and Ana opens it. Nobody but the agent uses Git | 28 hours, in six parts. The first, of 8, is joined. The collector on an installed server and building again come next | Before real data: an installed server that builds each tool again, and somebody who reads its code |
 | 4 | **[A trial with three people](going-live.md#the-first-two-weeks),** without client data | Two weeks have passed, and the line below is true or not | An hour of each person, and the owner's help on the first day | 1, and the owner: who they are and when. It waits for no second owner |
 | 5 | **[One way of working](one-way-of-working.md)** | Two people's agents follow the same steps, and the next day the change of one | 16 hours | 4, if people write one and somebody else goes back to it |
 | 6 | **One action, and one agent of the company** | A person approves one exact change in a program that the company uses, and it is done once | A new plan. [The first](https://github.com/JorgeMP-3/oiksys/pull/171) was twelve parts for a list that needs no agent, which is «Sin confirmar» | 4, which shows which action is worth it |

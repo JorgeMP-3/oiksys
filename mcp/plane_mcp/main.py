@@ -27,9 +27,6 @@ async def lifespan(app):
     init_db()
     stop = asyncio.Event()
     tasks = [asyncio.create_task(revocations.run(stop))]
-    if get_settings().connect_outbox_enabled:
-        from plane_mcp.consent_worker import run as consent_worker
-        tasks.append(asyncio.create_task(consent_worker(stop)))
     try:
         async with mcp.run():
             yield

@@ -28,24 +28,7 @@ def agent(client):
         return AgentCall(token.user_id, token.auth_version, token.connection_id, token.client_id), decrypt(connection.plane_token_encrypted)
 
 
-def test_work_item_validation_cause_reaches_the_mcp_client(client, monkeypatch):
-    previous = plane.transport.handler
-    def respond(request):
-        if request.url.path.startswith('/auth/'):
-            return previous(request)
-        return httpx.Response(400, json={'target_date': ['must be after start_date']})
-    monkeypatch.setattr(plane, 'transport', httpx.MockTransport(respond))
-    access = _tokens(client, _register(client), 'person-a')['access_token']
-    response = _rpc(client, access, 'tools/call', {'name': 'create_work_item', 'arguments': {
-        'workspace_slug': 'synthetic', 'project_id': PROJECT,
-        'fields': {'name': 'Synthetic', 'start_date': '2026-10-15', 'target_date': '2026-10-14'}}})
-    result = response.json()['result']
-    assert result['isError']
-    assert '400' in str(result)
-    assert 'target_date: must be after start_date' in str(result)
-
-
-@pytest.mark.parametrize('entry',['api','service'])
+@pytest.mark.parametrize('entry',['service'])
 def test_error_cause_never_echoes_credentials_or_headers(client,monkeypatch,entry):
     call, credential = agent(client)
     secret = get_settings().service_secret
@@ -56,10 +39,7 @@ def test_error_cause_never_echoes_credentials_or_headers(client,monkeypatch,entr
             'password': 'synthetic-private-password'}
     monkeypatch.setattr(plane,'transport',httpx.MockTransport(lambda request: httpx.Response(400,json=body)))
     with pytest.raises(plane.PlaneError) as caught:
-        if entry=='api':
-            asyncio.run(plane.call_api(call,'POST','/api/v1/workspaces/synthetic/',json={'token':code}))
-        else:
-            asyncio.run(plane.service_call('exchange',{'code':code,'state':'synthetic-browser-state'}))
+        asyncio.run(plane.service_call('exchange',{'code':code,'state':'synthetic-browser-state'}))
     error = str(caught.value)
     assert 'Invalid date' in error and caught.value.status_code==400
     for private in (credential,secret,code,'synthetic-private-cookie','synthetic-other-bearer','synthetic-private-password'):
@@ -79,7 +59,7 @@ def test_native_error_shapes_have_readable_causes(client,monkeypatch,body,expect
     call,_ = agent(client)
     monkeypatch.setattr(plane,'transport',httpx.MockTransport(lambda request:httpx.Response(400,json=body)))
     with pytest.raises(plane.PlaneError) as caught:
-        asyncio.run(plane.call_api(call,'GET','/api/v1/workspaces/synthetic/'))
+        asyncio.run(plane.service_call('nexo/section', {}))
     assert expected in str(caught.value)
 
 
@@ -95,65 +75,18 @@ def test_structured_error_code_is_independent_of_detail_and_respects_redaction(c
     call, _ = agent(client)
     monkeypatch.setattr(plane, 'transport', httpx.MockTransport(lambda request: httpx.Response(404, json=body)))
     with pytest.raises(plane.PlaneError) as caught:
-        asyncio.run(plane.call_api(call, 'GET', '/api/v1/workspaces/synthetic/'))
+        asyncio.run(plane.service_call('nexo/section', {}))
     assert caught.value.code == expected and caught.value.status_code == 404
     assert 'Readable cause' in str(caught.value)
 
 
-@pytest.mark.parametrize('tool,args,method,path,status,body,cause',[
-    ('create_work_item',{'fields':{'name':'Synthetic','priority':'high','start_date':'2026-13-45'}},'POST',ROOT+'work-items/',400,
-     {'priority':['invalid choice'],'start_date':['use YYYY-MM-DD']},'priority: invalid choice; start_date: use YYYY-MM-DD'),
-    ('create_work_item',{'fields':{'name':'Synthetic','start_date':'2026-10-15','target_date':'2026-10-14'}},'POST',ROOT+'work-items/',400,
-     {'target_date':['must be after start_date']},'target_date: must be after start_date'),
-    ('create_work_item',{'fields':{'name':'Synthetic','parent':ITEM}},'POST',ROOT+'work-items/',400,
-     {'parent':['must belong to this project']},'parent: must belong to this project'),
-    ('create_intake_item',{'fields':{'name':'Synthetic intake'}},'POST',ROOT+'intake-issues/',400,
-     {'error':'Intake is disabled'},'Intake is disabled'),
-    ('add_relation',{'work_item_id':ITEM,'relation_type':'relates_to','work_item_ids':[AD]},'POST',ROOT+f'work-items/{ITEM}/relations/manage/',400,
-     {'relation_type':['unsupported relation type']},'relation_type: unsupported relation type'),
-    ('archive_work_item',{'work_item_id':ITEM},'POST',ROOT+f'work-items/{ITEM}/archive/',400,
-     {'detail':'Complete or cancel the work item before archiving'},'Complete or cancel the work item before archiving'),
-])
-def test_plane_validation_errors_reach_tool_calls(client,monkeypatch,tool,args,method,path,status,body,cause):
-    previous = plane.transport.handler
-    seen = []
-    def respond(request):
-        if (request.method,request.url.path)==(method,path):
-            seen.append(request)
-            return httpx.Response(status,json=body)
-        if request.method=='GET' and request.url.path.endswith('/verdict-settings/'):
-            return httpx.Response(200,json={'mine':{'warn_multiplier':1},'project':{'warn_multiplier':1}})
-        return previous(request)
-    monkeypatch.setattr(plane,'transport',httpx.MockTransport(respond))
-    access = _tokens(client,_register(client),'person-a')['access_token']
-    response = _rpc(client,access,'tools/call',{'name':tool,'arguments':{**BASE,**args}})
-    result = response.json()['result']
-    assert seen and result['isError'],result
-    message = result['content'][0]['text']
-    assert str(status) in message and cause in message
-
-
-def test_retry_header_is_a_numeric_hint_and_cannot_echo_a_secret(client,monkeypatch):
-    call,_ = agent(client)
-    secret = get_settings().service_secret
-    monkeypatch.setattr(plane,'transport',httpx.MockTransport(lambda request:
-        httpx.Response(429,json={'detail':secret},headers={'Retry-After':secret})))
-    with pytest.raises(plane.PlaneError) as caught:
-        asyncio.run(plane.call_api(call,'GET','/api/v1/workspaces/synthetic/'))
-    assert caught.value.status_code==429 and secret not in str(caught.value)
-    assert 'Retry after 60 seconds' in str(caught.value)
-
-
-@pytest.mark.parametrize('entry',['api','service'])
+@pytest.mark.parametrize('entry',['service'])
 def test_error_messages_are_bounded_and_redacted_before_truncation(client,monkeypatch,entry):
     call,credential = agent(client)
     body = {'detail':'Invalid date '+credential+' '+('x'*1500),'headers':{'Cookie':'hidden'}}
     monkeypatch.setattr(plane,'transport',httpx.MockTransport(lambda request:httpx.Response(400,json=body)))
     with pytest.raises(plane.PlaneError) as caught:
-        if entry=='api':
-            asyncio.run(plane.call_api(call,'GET','/api/v1/workspaces/synthetic/'))
-        else:
-            asyncio.run(plane.service_call('requests',{}))
+        asyncio.run(plane.service_call('requests',{}))
     message=str(caught.value)
     assert message.startswith('Plane') and 'Invalid date' in message
     assert credential not in message and len(message)<=500
@@ -169,7 +102,7 @@ def test_permission_and_internal_error_metadata_stay_private(client,monkeypatch,
     call,_=agent(client)
     monkeypatch.setattr(plane,'transport',httpx.MockTransport(lambda request:httpx.Response(status,json=body)))
     with pytest.raises(plane.PlaneError) as caught:
-        asyncio.run(plane.call_api(call,'GET','/api/v1/workspaces/synthetic/'))
+        asyncio.run(plane.service_call('nexo/section', {}))
     assert caught.value.status_code==status
     assert not any(value in str(caught.value) for value in ('private','hidden','disclosed'))
 
@@ -180,11 +113,11 @@ def test_non_json_errors_preserve_status_without_exposing_html(client,monkeypatc
     monkeypatch.setattr(plane,'transport',httpx.MockTransport(lambda request:
         httpx.Response(status,text='<html>private internal body</html>',headers={'Content-Type':'application/json'})))
     with pytest.raises(plane.PlaneError) as caught:
-        asyncio.run(plane.call_api(call,'POST','/api/v1/workspaces/synthetic/',json=[]))
+        asyncio.run(plane.service_call('nexo/section', {}))
     assert caught.value.status_code==status and 'private internal body' not in str(caught.value)
 
 
-@pytest.mark.parametrize('entry',['api','service'])
+@pytest.mark.parametrize('entry',['service'])
 def test_known_credential_in_error_field_name_is_not_echoed(client,monkeypatch,entry):
     call,credential=agent(client)
     secret='a'+('bd3914c7'*8)[:63]
@@ -192,8 +125,7 @@ def test_known_credential_in_error_field_name_is_not_echoed(client,monkeypatch,e
     private=credential if entry=='api' else secret
     monkeypatch.setattr(plane,'transport',httpx.MockTransport(lambda request:httpx.Response(400,json={private:['Invalid value']})))
     with pytest.raises(plane.PlaneError) as caught:
-        if entry=='api':asyncio.run(plane.call_api(call,'POST','/api/v1/workspaces/synthetic/',json={}))
-        else:asyncio.run(plane.service_call('exchange',{'code':'one-use-synthetic','state':'browser-synthetic'}))
+        asyncio.run(plane.service_call('exchange',{'code':'one-use-synthetic','state':'browser-synthetic'}))
     assert private not in str(caught.value),'Known credential was disclosed through the JSON field name'
 
 @pytest.mark.parametrize('location',['nested_request','query','response_metadata'])
@@ -205,32 +137,18 @@ def test_private_value_occurrences_are_removed(client,monkeypatch,location):
     if location=='response_metadata':body['password']=marker
     monkeypatch.setattr(plane,'transport',httpx.MockTransport(lambda request:httpx.Response(400,json=body)))
     with pytest.raises(plane.PlaneError) as caught:
-        asyncio.run(plane.call_api(call,'POST','/api/v1/workspaces/synthetic/',json=payload,params=params))
+        asyncio.run(plane.service_call('nexo/section', {**payload, **(params or {})}))
     assert marker not in str(caught.value),'Private value was disclosed despite its sensitive field'
 
-@pytest.mark.parametrize('entry',['api','service'])
+@pytest.mark.parametrize('entry',['service'])
 def test_deep_json_still_has_a_plane_error_and_http_status(client,monkeypatch,entry):
     call,_=agent(client)
     # Valid JSON, far below 64 KiB; it exceeds the JSON decoder's recursion limit.
     body='['*1500+'0'+']'*1500
     monkeypatch.setattr(plane,'transport',httpx.MockTransport(lambda request:httpx.Response(400,text=body,headers={'Content-Type':'application/json'})))
     with pytest.raises(plane.PlaneError) as caught:
-        if entry=='api':asyncio.run(plane.call_api(call,'POST','/api/v1/workspaces/synthetic/',json={}))
-        else:asyncio.run(plane.service_call('requests',{}))
+        asyncio.run(plane.service_call('requests',{}))
     assert caught.value.status_code==400 and len(str(caught.value))<=500
-
-def test_credential_reflection_does_not_reach_the_mcp_client(client,monkeypatch):
-    old=plane.transport.handler;seen=[]
-    def response(request):
-        if request.url.path.startswith('/auth/'):
-            return old(request)
-        credential=request.headers['x-api-key'];seen.append(credential)
-        return httpx.Response(400,json={credential:['Invalid value']})
-    monkeypatch.setattr(plane,'transport',httpx.MockTransport(response))
-    access=_tokens(client,_register(client),'person-a')['access_token']
-    result=_rpc(client,access,'tools/call',{'name':'create_work_item','arguments':{'workspace_slug':'synthetic','project_id':'11111111-1111-4111-8111-111111111111','fields':{'name':'Synthetic'}}}).json()['result']
-    assert seen and result['isError']
-    assert seen[-1] not in str(result),'Native API credential reached the external MCP result'
 
 
 @pytest.mark.parametrize('limit', ['depth', 'nodes', 'private_size'])
@@ -248,22 +166,19 @@ def test_incomplete_privacy_scan_keeps_only_the_http_error(client, monkeypatch, 
     body = {'detail': 'Invalid configuration: ' + private}
     monkeypatch.setattr(plane, 'transport', httpx.MockTransport(lambda request: httpx.Response(400, json=body)))
     with pytest.raises(plane.PlaneError) as caught:
-        asyncio.run(plane.call_api(call, 'POST', '/api/v1/workspaces/synthetic/', json=source))
+        asyncio.run(plane.service_call('nexo/section', source))
     assert caught.value.status_code == 400
-    assert str(caught.value) == 'Plane API returned 400'
+    assert str(caught.value) == 'Plane service exchange failed (400)'
 
 @pytest.mark.parametrize('kind',['cookie','authorization','set_cookie'])
-@pytest.mark.parametrize('entry', ['api', 'service'])
+@pytest.mark.parametrize('entry', ['service'])
 def test_composite_header_credentials_are_not_reflected(client,monkeypatch,kind,entry):
     call,_=agent(client);marker='opaqueSyntheticCompositeCredential98765'
     header={'cookie':{'Cookie':'session-id='+marker},'authorization':{'Authorization':'Bearer '+marker},'set_cookie':{'Set-Cookie':'session-id='+marker+'; Path=/; HttpOnly'}}[kind]
     body={'detail':'Invalid configuration: '+marker,'headers':header}
     monkeypatch.setattr(plane,'transport',httpx.MockTransport(lambda request:httpx.Response(400,json=body)))
     with pytest.raises(plane.PlaneError) as caught:
-        if entry == 'api':
-            asyncio.run(plane.call_api(call,'GET','/api/v1/workspaces/synthetic/'))
-        else:
-            asyncio.run(plane.service_call('requests', {}))
+        asyncio.run(plane.service_call('requests', {}))
     assert marker not in str(caught.value),'A credential component of a private header was reflected'
 
 
@@ -278,11 +193,11 @@ def test_known_opaque_native_and_service_credentials_are_redacted_exactly(client
         session.commit()
     secret = get_settings().service_secret
     def respond(request):
-        assert request.headers['X-Api-Key'] == marker
+        assert marker in request.content.decode()
         return httpx.Response(400, json={'detail': f'Invalid configuration: {marker}; {secret}'})
     monkeypatch.setattr(plane, 'transport', httpx.MockTransport(respond))
     with pytest.raises(plane.PlaneError) as caught:
-        asyncio.run(plane.call_api(call, 'GET', '/api/v1/workspaces/synthetic/'))
+        asyncio.run(plane.service_call('nexo/section', {'token': marker}))
     assert marker not in str(caught.value) and secret not in str(caught.value)
     assert 'Invalid configuration' in str(caught.value)
 
@@ -294,11 +209,11 @@ def test_secrets_detected_in_text_are_also_redacted_as_standalone_values(client,
     body = {'detail': f'Invalid configuration: {secret}', 'errors': [fragment.format(secret=secret)]}
     monkeypatch.setattr(plane, 'transport', httpx.MockTransport(lambda request: httpx.Response(400, json=body)))
     with pytest.raises(plane.PlaneError) as caught:
-        asyncio.run(plane.call_api(call, 'GET', '/api/v1/workspaces/synthetic/'))
+        asyncio.run(plane.service_call('nexo/section', {}))
     assert secret not in str(caught.value)
 
 
-@pytest.mark.parametrize('entry', ['api', 'service'])
+@pytest.mark.parametrize('entry', ['service'])
 def test_private_http_response_headers_cannot_be_reflected_in_the_body(client, monkeypatch, entry):
     call, _ = agent(client)
     secret = 'opaqueSyntheticResponseHeaderCredential987654'
@@ -306,10 +221,7 @@ def test_private_http_response_headers_cannot_be_reflected_in_the_body(client, m
         400, json={'detail': 'Invalid configuration: ' + secret},
         headers={'Set-Cookie': 'session-id=' + secret + '; Path=/; HttpOnly'})))
     with pytest.raises(plane.PlaneError) as caught:
-        if entry == 'api':
-            asyncio.run(plane.call_api(call, 'GET', '/api/v1/workspaces/synthetic/'))
-        else:
-            asyncio.run(plane.service_call('requests', {}))
+        asyncio.run(plane.service_call('requests', {}))
     assert secret not in str(caught.value)
 
 @pytest.mark.parametrize('source',['query','response'])
@@ -320,18 +232,5 @@ def test_over_budget_sources_drop_the_cause(client,monkeypatch,source):
     if source=='response':body.update(excessive)
     monkeypatch.setattr(plane,'transport',httpx.MockTransport(lambda request:httpx.Response(400,json=body)))
     with pytest.raises(plane.PlaneError) as caught:
-        asyncio.run(plane.call_api(call,'GET','/api/v1/workspaces/synthetic/',params=excessive if source=='query' else None))
-    assert str(caught.value)=='Plane API returned 400'
-
-def test_cookie_component_does_not_reach_the_mcp_result(client,monkeypatch):
-    old=plane.transport.handler;marker='opaqueSyntheticCompositeCredential98765';seen=[]
-    def respond(request):
-        if request.url.path.startswith('/auth/'):
-            return old(request)
-        seen.append(request)
-        return httpx.Response(400,json={'detail':'Invalid configuration: '+marker,'headers':{'Cookie':'session-id='+marker}})
-    monkeypatch.setattr(plane,'transport',httpx.MockTransport(respond))
-    access=_tokens(client,_register(client),'person-a')['access_token']
-    result=_rpc(client,access,'tools/call',{'name':'create_work_item','arguments':{'workspace_slug':'synthetic','project_id':'11111111-1111-4111-8111-111111111111','fields':{'name':'Synthetic'}}}).json()['result']
-    assert seen and result['isError']
-    assert marker not in str(result),'Private cookie component reached the external MCP result'
+        asyncio.run(plane.service_call('nexo/section', excessive if source=='query' else {}))
+    assert str(caught.value)=='Plane service exchange failed (400)'

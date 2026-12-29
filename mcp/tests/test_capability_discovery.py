@@ -52,7 +52,7 @@ def test_pinned_snapshot_and_verified_twins():
     assert capabilities.name_for('anuncios.totales@1') == 'cap_anuncios.totales_v1'
 
 
-def test_enabled_discovery_offers_both_service_twins(monkeypatch):
+def test_discovery_denies_both_twins_that_require_native_plane(monkeypatch):
     async def scenario():
         class Identity:
             async def resolve(self, _): return Person(PERSON, GEN)
@@ -73,9 +73,10 @@ def test_enabled_discovery_offers_both_service_twins(monkeypatch):
         monkeypatch.setattr(bridge, 'current_call', lambda: CALL)
         monkeypatch.setattr(get_settings(), 'capability_tools', '1')
         dynamic = {tool.name: tool for tool in await bridge.server.list_tools() if tool.name.startswith('cap_')}
-        assert set(dynamic) == {'cap_plane.encargos_v1', 'cap_plane.encargo_v1'}
-        assert dynamic['cap_plane.encargos_v1'].input_schema['required'] == ['client_id']
-        assert dynamic['cap_plane.encargo_v1'].input_schema['required'] == ['client_id', 'work_item_id']
+        assert not dynamic
+        for name in ('cap_plane.encargos_v1', 'cap_plane.encargo_v1'):
+            with pytest.raises(ToolError, match='Permission denied'):
+                await bridge.server.call_tool(name, {'client_id': CLIENT})
     asyncio.run(scenario())
 
 
@@ -128,12 +129,12 @@ def test_disabled_capabilities_keep_the_native_tool_contract(monkeypatch):
             return CallToolResult(content=[TextContent(type='text', text='ok')])
         monkeypatch.setattr(bridge.server, '_call_authorized', execute)
         args = {'project_id': '11111111-1111-4111-8111-111111111111'}
-        result = await bridge.server.call_tool('get_work_item', args)
-        assert result.content[0].text == 'ok' and called == ['get_work_item']
+        result = await bridge.server.call_tool('get_analysis_ad_link', args)
+        assert result.content[0].text == 'ok' and called == ['get_analysis_ad_link']
         bridge._permissions.allowed = False
         with pytest.raises(ToolError, match='Permission denied'):
-            await bridge.server.call_tool('get_work_item', args)
-        assert called == ['get_work_item']
+            await bridge.server.call_tool('get_analysis_ad_link', args)
+        assert called == ['get_analysis_ad_link']
     asyncio.run(scenario())
 
 

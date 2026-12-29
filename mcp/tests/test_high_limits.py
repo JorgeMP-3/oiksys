@@ -75,24 +75,3 @@ def test_nexo_and_issues_count_per_person(monkeypatch, module):
     assert mod.access_context(a) not in (None, 'rate_limited')
     assert mod.access_context(b) == 'rate_limited'
     assert mod.access_context(c) not in (None, 'rate_limited')
-
-
-def test_plane_counts_per_person(monkeypatch):
-    import asyncio
-    from types import SimpleNamespace
-    from plane_mcp import plane
-    monkeypatch.setattr('time.time', lambda: 1_800_000_370)
-    monkeypatch.setattr(config.get_settings(), 'limit_plane_min', 1)
-    with Session(_engine) as session:
-        a, b = _two_connections(session, 'person-plane')
-    class NetworkAttempt(Exception):
-        pass
-
-    def block_network(*args, **kwargs):
-        raise NetworkAttempt
-    monkeypatch.setattr(plane.httpx, 'AsyncClient', block_network)
-    with pytest.raises(NetworkAttempt):
-        asyncio.run(plane.call_api(SimpleNamespace(connection_id=a, user_id='person-plane'), 'GET', '/api/v1/users/me/'))
-    with pytest.raises(plane.PlaneError) as error:
-        asyncio.run(plane.call_api(SimpleNamespace(connection_id=b, user_id='person-plane'), 'GET', '/api/v1/users/me/'))
-    assert error.value.status_code == 429

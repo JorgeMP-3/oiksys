@@ -8,7 +8,6 @@ const BASE = '/oiksys/widgets/';
 // One widget at a time (`build-widgets.mjs` passes its name as `mode`): rollup does not admit `inlineDynamicImports`
 // with several entries. A new widget is one more line here.
 export const WIDGETS = {
-  piezas: 'widgets/piezas.html',
   anuncios: 'widgets/anuncios.html',
   resultados: 'widgets/resultados.html',
 };

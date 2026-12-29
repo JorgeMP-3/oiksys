@@ -94,14 +94,14 @@ def test_bad_assertions_and_unavailable_permissions_fail_closed(client, connect_
     assert client.post('/oauth/connect/receive', json={'assertion': sign()}, headers=headers).status_code == 503
 
 
-def test_accept_fails_closed_until_plane_provider_exists(client, connect_fixture):
+def test_even_the_example_cannot_grant_plane(client, connect_fixture):
     request, sign = connect_fixture
     client.cookies.set('__Host-mcp-connect', request, path='/')
     headers = {'Origin': tokens.issuer()}
     response = client.post('/oauth/connect/receive', json={'assertion': sign()}, headers=headers)
     data = {area: 'write' for area in connect.AREAS} | {'context': 'read'}
     data.update(csrf=response.json()['csrf'], decision='allow')
-    assert client.post('/oauth/connect/consent', data=data, headers=headers).status_code == 503
+    assert client.post('/oauth/connect/consent', data=data, headers=headers).status_code == 400
     with Session(_engine) as db:
         assert not db.get(PendingAuthorization, tokens.digest(request)).used
 
@@ -135,7 +135,7 @@ def test_person_connection_without_plane_survives_switch_and_never_uses_bridge(c
     client.cookies.set('__Host-mcp-connect', request, path='/')
     headers = {'Origin': tokens.issuer()}
     response = client.post('/oauth/connect/receive', json={'assertion': sign(sub=person_id)}, headers=headers)
-    form = {area: 'read' for area in connect.AREAS}
+    form = {area: 'read' for area in connect.offered()}
     form.update(csrf=response.json()['csrf'], decision='allow')
     accepted = client.post('/oauth/connect/consent', data=form, headers=headers)
     assert accepted.status_code == 200

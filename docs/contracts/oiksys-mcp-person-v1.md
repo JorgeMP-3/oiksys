@@ -33,6 +33,7 @@ On each request of an agent the connector asks again and compares `agents_genera
 request it may keep the answer for 15 seconds from its start, and never authorizes with an older one.
 The answer gives no permission: that is asked of [`oiksys.permisos.v1`](oiksys-permisos-v1.md).
 
-The connector uses this route with `OIKSYS_MCP_PRINCIPAL=person`. With `plane`, the default, it knows the person by their
-Plane account: a connection made by somebody without a link to Plane is denied then, and is valid again when it goes back
-to `person` or when they link Plane and connect again.
+The connector uses this route with `OIKSYS_MCP_PRINCIPAL=person`. New agents use the OikSys person even
+when the profile includes a Plane link. The link authorizes no agent tool. `whoami` never fetches a workspace
+or a Plane profile. The historical `plane` and `shadow` modes can resolve old identities for other services
+only. A new connection needs person mode.

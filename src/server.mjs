@@ -215,7 +215,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     isProxy: config.identity?.isInternalRequest ?? null });
   const agents = config.agents ? new Agents({ db, permissions, address: config.agents.address, now, cuts: context.cuts,
     client: connectorClient({ ...config.agents, fetchImpl }) }) : null;
-  const appReads = agents && new AppReads({ context, agents, signer: config.identity?.signer, fetchImpl });
+  const appReads = agents && new AppReads({ context, agents, signer: config.identity?.signer, fetchImpl, noun: () => company.live().noun });
   if (agents) agents.reads = appReads;
   // Finish the upgrades to membership, client lists and read consent before answering anyone.
   const membershipReady = membership.prepare().then(() => permissions.prepareList()).then(() => company.open())
@@ -229,7 +229,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   const consentStore = consentResolver ? new ConsentBindings({ db, current: consentResolver.current, now }) : null;
   const consentService = createConsentBindingService({ enabled: Boolean(config.mcpConsentBinding), store: consentStore,
     services: config.permissions?.services ?? null, isProxy: config.identity?.isInternalRequest ?? null,
-    receiptKeys: config.mcpConsentBinding?.receiptKeys ?? null, signer: config.identity?.signer?.planeCredential, now });
+    receiptKeys: config.mcpConsentBinding?.receiptKeys ?? null, now });
   const whatsapp = config.whatsappBinding ? new WhatsAppBindings(db, config.whatsappBinding.key, now) : null;
   // A missing proxy credential closes the internal service; the mTLS listener is installed separately.
   const whatsappService = createWhatsAppDelegationService({ store: whatsapp, proxyKey: config.delegationProxyKey, clientHeader: 'x-oiksys-service-client' });

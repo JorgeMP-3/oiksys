@@ -181,50 +181,6 @@ def test_manual_source_warning_also_requires_confirmation(client, crm):
     assert audit_mode() == 'rechazado'
 
 
-def test_delete_also_asks_before_writing(client, simulated_plane, monkeypatch):
-    from plane_mcp.main import mcp
-    from plane_mcp.models import AgentConnection, OAuthToken
-    from plane_mcp.oiksys_identity import Person
-    from plane_mcp.tokens import digest
-    from test_oauth import _call, _register, _tokens
-    from test_oiksys_tool_guard import PERSON, GEN, PROJECT
-
-    class Identity:
-        async def resolve(self, value):
-            return Person(PERSON, GEN)
-    class Permissions:
-        async def allows(self, *args, **kwargs):
-            return True
-    monkeypatch.setattr(mcp, '_identity', Identity())
-    monkeypatch.setattr(mcp, '_permissions', Permissions())
-    token = _tokens(client, _register(client), 'person-a')['access_token']
-    with Session(_engine) as session:
-        access = session.get(OAuthToken, digest(token))
-        connection = session.get(AgentConnection, access.connection_id)
-        connection.allow_delete = True
-        session.add(connection)
-        session.commit()
-    common = {'workspace_slug': 'demo', 'project_id': PROJECT}
-    created = _call(client, token, 'create_work_item', {**common, 'fields': {'name': 'synthetic'}})
-    args = {**common, 'work_item_id': created['result']['id']}
-    preview = _call(client, token, 'delete_work_item', args)
-    args['confirm_token'] = preview['confirm_token']
-    first = modern(client, token, args, name='delete_work_item')
-    assert first['resultType'] == 'input_required'
-    assert not any(r.method == 'DELETE' for r in simulated_plane['requests'])
-    denied = modern(client, token, args, name='delete_work_item', support=False)
-    assert denied['isError'] and 'elicitation' in json.dumps(denied).lower()
-    assert not any(r.method == 'DELETE' for r in simulated_plane['requests'])
-    key = next(iter(first['inputRequests']))
-    result = modern(client, token, args, name='delete_work_item', state=first['requestState'],
-                    response={key: {'action': 'accept', 'content': {'confirm': True}}})
-    assert not result.get('isError')
-    assert sum(r.method == 'DELETE' for r in simulated_plane['requests']) == 1
-    with Session(_engine) as session:
-        rows = session.exec(select(ToolAudit).where(ToolAudit.tool == 'delete_work_item')).all()
-        assert rows[-1].confirmation_mode == 'elicitation'
-
-
 def test_existing_audit_table_gets_mode_column_without_losing_rows(tmp_path):
     from sqlmodel import create_engine
     from plane_mcp.migrations import audit_confirmation_column

@@ -1,23 +1,14 @@
 # `oiksys-mcp-connect.v1`: how an agent connects for a person
 
 A person connects their own agent (Claude, ChatGPT) to the connector. The portal says who they are, the connector asks
-what the agent may do, and Plane gives a native token for that person. **The consent is a ceiling for one connection:
-it grants nothing that the panel denies.**
+what the agent may do, and each application checks the person's own permissions. The consent is a ceiling for one
+connection. It grants nothing that the panel denies.
 
-`PORTAL`, `CONNECTOR` and `PLANE` are `installation.origin`, the origin of `mcpUrl` and `plane` in `site.json`.
-
-Everything here is off by default. With it off, connecting goes through Plane's sign-in, as before.
-
-| Side | Setting | Opens |
-|---|---|---|
-| Connector | `PLANE_MCP_CONNECT_ENABLED` | The consent screen of section 1 |
-| Connector | `PLANE_MCP_CONSENT_AREAS_V2_ENABLED` | The areas of the consent as a ceiling on each call |
-| Connector | `PLANE_MCP_PLANE_CREDENTIAL_CLIENT_ENABLED`, `PLANE_MCP_CONNECT_OUTBOX_ENABLED` | Sections 2 and 3 |
-| Portal | `OIKSYS_MCP_CONNECT` | `/auth/mcp/connect` |
-| Portal | `OIKSYS_MCP_CONSENT_BINDING` | The routes of section 2 |
-| Plane | `MCP_CREDENTIAL_ENABLED` | The routes of section 3 |
-
-Open them in this order: Plane, the portal, the connector.
+`PORTAL` is `installation.origin`. `CONNECTOR` is the origin of `mcpUrl`. The [standalone connector](../../deploy/server/connector.yaml)
+uses `OIKSYS_MCP_PRINCIPAL=person`, `PLANE_MCP_CONNECT_ENABLED` and `PLANE_MCP_CONSENT_AREAS_V2_ENABLED`.
+The portal opens `/auth/mcp/connect` with `OIKSYS_MCP_CONNECT`. With consent disabled an agent cannot connect.
+Only the portal and Issues have first-party OAuth exchanges. A client cannot select them by name, scope or redirect.
+The OAuth scope named `plane` survives for interoperability and grants no direct access to Plane.
 
 ## 1. From the portal's session to the connector
 
@@ -81,7 +72,7 @@ the same release. While one of them is still the previous one, nobody can connec
 
 ### Areas
 
-`plane`, `anuncios`, `crm`, `tableros`, `context` and `mcp`, each `none`, `read` or `write`, plus one box for deleting that only
+`anuncios`, `crm`, `tableros`, `context` and `mcp`, each `none`, `read` or `write`, plus one box for deleting that only
 counts in areas with `write`. `context` is [what is known of a client](oiksys-context-v1.md#what-the-agent-gets). Its `write` changes no text: it
 lets the agent [prepare questions for another area and draft answers](oiksys-requests-v1.md#the-consent), which a person sends and approves, and nothing in it can be deleted.
 **Only what the company has is offered:** `areas` names them, and one that is not there, or
@@ -92,83 +83,31 @@ nothing to choose, and the page says what the agent can do and what it cannot.
 where to connect the agent again.
 
 On each call the connector checks the ceiling, the `mcp` permission and the permission of
-the app and the client in `oiksys.permisos.v1`; the API that answers checks its own again. If identity, the link or the
-panel is missing, it is denied. A cut in the panel applies at once, without reconnecting.
+the app and the client in `oiksys.permisos.v1`; the API that answers checks its own again. Missing identity or permissions deny access. A cut in the panel applies at once, without reconnecting.
 
-A person without a link to Plane can connect, with the `plane` area as `none` and without a Plane token.
+Agent sign-in is independent of the person's Plane link. A submitted `plane` choice other than `none` is rejected.
+The six-field connection format still carries `plane: none` for compatibility. `whoami` uses the OikSys profile.
+[Application reads](oiksys-app-reads-v1.md) require their own grant for each connection in «Mi perfil».
 
 ## 2. Connector and portal: what was accepted
 
-Internal listener only, `POST`, JSON, no query, 9 KiB at most, no repeated or extra keys, `Cache-Control: no-store`.
-The caller is the connector's service principal, with the scope `mcp-connect-consent`, which nobody else has.
+Consent is stored in the connector, with the OikSys person and their agents generation. Only a portal assertion can
+start it. A new connection gets no native token or link generation. A previous connection with an old credential
+delivery record is refused. The connector keeps records and can still revoke old credentials when a connection ends.
 
-Before signing the assertion, the portal stores who made the `request`: person, link to Plane with its generation,
-workspace and deadline. The connector never says who the person is: it only names the request.
+The old receipt protocol is retained only to settle old records. With `OIKSYS_MCP_CONSENT_BINDING` a new assertion
+records `no_binding` even for a linked account. Under `/internal/mcp-connect/v1/` the internal proxy and the
+`mcp-connect-consent` service scope are required for receipts, status, cancellation, revocation and acknowledgment.
+`plane-proof` always returns 404. There is no signing method, credential issue, renewal or automatic delivery worker.
+For an old installation the operator rollback command retains only DELETE on the credential service, with the
+original TLS and authentication checks. The flags for that command cannot enable agent access.
 
-| Route, under `/internal/mcp-connect/v1/` | Body | Answer |
-|---|---|---|
-| `consent-receipts` | `{"receipt": "<JWT>"}` | `{"status": "accepted"}` |
-| `authorization-complete` | `{"receipt": "<JWT>"}` | Completion stored |
-| `consent-status` | `{"request", "connection_id", "receipt_id"}` | `{"status": "accepted"\|"pending"\|"terminal"}` |
-| `plane-proof` | `{"request", "connection_id"}` | `{"proof": "<JWT>"}` |
-| `request-cancel` | `{"request"}` | `{"status": "no_binding"\|"revoked"}` |
-| `revoke` | `{"request", "connection_id"}` | `{"status": "terminal"}` |
-| `revocation-ack` | `{"connection_id", "revocation_id", "plane_ack_at", "ack_summary"}` | `{"status": "acknowledged"}` |
+## 3. Installed applications
 
-**Receipts.** `RS256`, `typ=oiksys.mcp-consent-receipt.v1+jwt`, `iss=CONNECTOR`, `aud=oiksys-bff-mcp-consent`, 300 s at
-most. Both carry `receipt_id`, `request`, `connection_id`, `decision`, `accepted_at`, `iat` and `exp`. The accepted one
-adds `consent_version` and `consent_hash`; the completed one, `completed_at`. The hash is the SHA-256 of
-`{"areas":{…six areas…},"consent_version":"…"}`, with sorted keys, no spaces and no final newline, where each area is
-`{"allow_delete":bool,"level":"none|read|write"}`.
-
-**Nothing is lost and nothing comes back to life:**
-
-- The connector stores each decision and its message in the same transaction and retries, also after a restart, until
-  it has an answer. It keeps `receipt_id` and may sign again with new times. Sending the same thing twice gives the same
-  answer; changing any field is `409 receipt_conflict`.
-- A connection counts as made only when the connector stores `authorization_completed`, before its deadline and with
-  the Plane token already kept. If cancelling or expiring wins, it is over, and a late answer changes nothing.
-- `request-cancel` closes a request that never had a connection. If it had one, `409 binding_present`: use `revoke`.
-  After it is closed, a late `revoke` gets `409 request_finalized`, which is not a confirmation from Plane.
-- Revoking, a person who leaves and a changed link are final. The portal gives no more proofs from that moment, and
-  the revocation stays pending until Plane confirms it and `revocation-ack` records it. `ack_summary` is the SHA-256 of
-  `{"schema":"oiksys-plane-mcp-credential.v1","status":"revoked"}`.
-- An outage or an unknown record is 503. It never means «it did not exist».
-
-Errors, `{"error": {"code": "…"}}`: 400 `invalid_request`, 401 `invalid_service`, 403 `scope_forbidden`, 404 `not_found`
-(off, or not internal), 409 `receipt_conflict` and 503 `unavailable`. The other two 409 have another form, on which the
-connector relies: `{"error": "binding_present"}` and `{"error": "request_finalized"}`. None repeats what was sent.
-
-## 3. Connector and Plane: the person's token
-
-The connector calls `PLANE_MCP_PLANE_CREDENTIAL_URL`, over TLS with the installation's own authority, with
-`X-Service-Principal: oiksys-mcp-credential` and `X-Service-Token`. That principal can do only this, in one workspace.
-JSON, no query, 4 KiB at most.
-
-**Proof.** Signed by the portal, new on each attempt, and never seen by the agent or the browser: `RS256`,
-`typ=oiksys.plane-mcp-credential.v1+jwt`, `iss=PORTAL`, `aud=oiksys-plane-mcp-credential`, 60 s at most, with `sub`,
-`request`, `connection_id`, `workspace_slug`, `link_issuer`, `link_subject`, `plane_user_id`, `link_id`, `jti`, `iat`,
-`nbf` and `exp`, and nothing else. `link_id` is Plane's own row for that link: deleting it and making it again gives
-another one, and the old consent stops working. Plane checks its own link, the person and the membership again.
-
-| Route, under `/api/v1/workspaces/<slug>/mcp-credentials/` | Body | Answer |
-|---|---|---|
-| `POST` | `{"proof"}` | 201 `created` or 200 `reused` |
-| `POST`, to renew | `{"proof", "renewal_id", "expected_token_id"}` | 200 `renewed` |
-| `POST status/` | `{"proof"}`, or with `renewal_id` | State, never the token |
-| `DELETE by-connection/<connection_id>/`, `DELETE <token_id>/` | empty | 200 `revoked`, also if it was already |
-
-The answer that issues is `{"schema": "oiksys-plane-mcp-credential.v1", "status", "connection_id", "token_id",
-"plane_user_id", "token", "expired_at"}`. A connection has one active token at most, for 30 days. The connector
-encrypts it and never gives it to the agent.
-
-- To renew, `renewal_id` and `expected_token_id` are stored first. Repeating the same ones returns the same token while
-  it is current. An expired token can be renewed; a revoked one cannot: the person connects again.
-- If the link changes or the person leaves the workspace, Plane revokes only the tokens made here, not the person's own.
-
-Errors, `{"schema", "error"}`: 400 `invalid_request`; 401 `service_unauthenticated`, `invalid_proof`;
-403 `service_unauthorized`; 409 `proof_replayed`, `link_changed`, `connection_conflict`, `operation_terminal`;
-503 `unavailable`. Off, 404.
+Direct Plane tools, including workspace and issue lists, ClickUp imports into Plane, delegated reads and the bot
+account, have been retired. A cached tool name, action record or a previous consent cannot reactivate one. For
+tasks the portal calls Tareas and only [the way out](oiksys-way-out-v1.md) uses the person's key.
+The portal's separate first-party browser sign-in and Issues identity service keep their own exchanges.
 
 ## Never in a log or an answer
 
