@@ -21,7 +21,7 @@ The code, the comments and the tests you write are in English, with the texts of
 2. **Explain OikSys** in five or six sentences, from [`OIKSYS.md`](OIKSYS.md): what it is, what a tool is, and that it works with the permissions of whoever opens it.
 3. **Ask what they want to see and what for:** who will use it, what decision it helps with and how often they will look at it. If it has to keep data of its own, it is a full module. If it has to change something in another application, look at the actions of the catalogue: each OikSys turns them on apart.
 4. **Build it** («Start», below) and **show it in the simulator** with `pnpm dev`. Give them the address, ask them to change the test person (Ana, Bruno, Carla) and to tell you what they would change.
-5. **Check it** with `devkit comprobar` and, when they like it, **help them propose it** ([`publishing.md`](publishing.md)). Explain that the installation administrator publishes the reviewed build and grants access.
+5. **Check it** with `devkit comprobar` and, when they like it, **help them propose it** ([`publishing.md`](publishing.md)): `devkit proponer` leaves one file. Tell them where it is and who to send it to, as it says. Explain that the installation administrator publishes the reviewed build and grants access.
 
 Keep your notes about the tool inside its folder, in its `README.md` for example, and not in your own memory of the user.
 
