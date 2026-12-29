@@ -47,7 +47,11 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
   open("who administers writes how a client pays, finds it again and confirms it", "admin", async ({ page }) => {
     await client(page, BAKERY);
     await block(page).getByText("Aún no hay nada escrito").waitFor();
-    await write(page, "Escribir cómo paga", "A 30 días.\nLa factura, a compras.");
+    // Nothing is filled in: in the page of the office itself, «Cómo paga» was the title of something else.
+    await button(block(page), "Escribir").click();
+    assert.deepEqual([await form(page).locator("input").inputValue(), await words(page).inputValue()], ["", ""]);
+    await form(page).locator("input").fill("Cómo paga");
+    await words(page).fill("A 30 días.\nLa factura, a compras.");
     await save(page);
     await block(page).getByText("Falta confirmarlo.").waitFor();
     assert.equal(await page.evaluate(() => document.activeElement.textContent), "Cómo paga", "the focus goes to what has just been written");
@@ -78,7 +82,7 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
 
   open("what is half written stays: the page loaded again, no network, going back and Escape", "admin", async ({ page }) => {
     await client(page, OPTICIAN);
-    await write(page, "Escribir cómo paga", "A 45 días");
+    await write(page, "Escribir", "A 45 días", "Cómo paga");
     await page.reload();
     await words(page).waitFor();
     assert.equal(await words(page).inputValue(), "A 45 días");
@@ -184,12 +188,12 @@ test("a client that is only a name has it too, and all of it is there after anot
     assert.equal((await api("/api/admin/client-registry", "POST", { name: "La oficina" })).status, 201);
     await page.reload();
     await client(page, "La oficina");
-    await write(page, "Escribir cómo paga", "No paga: es la nuestra.");
+    await write(page, "Escribir", "A Marta, antes del día 5.", "Quién pide el papel");
     await save(page);
   });
   await start();
   await look("admin", async ({ page }) => {
     await client(page, "La oficina");
-    assert.match(await texts(page).innerText(), /No paga: es la nuestra\./);
+    assert.match(await texts(page).innerText(), /Quién pide el papel[^]*A Marta, antes del día 5\./);
   });
 });

@@ -41,7 +41,7 @@ function page(store, tab = new Map()) {
     block: { get: (id) => blocks.get(id) ?? null, put: show, again: async () => {}, gone: () => gone.push(1) }, tell: (action, title) => told.push([action, title]) });
   const fresh = () => show(BAKERY, contextOf(store.body(), BAKERY));
   fresh();
-  return { context, tab, told, gone, fresh, texts: () => blocks.get(BAKERY).texts, write: (what = PAYS, text = null) => { context.write(BAKERY, text, "Cómo paga"); context.type(what); } };
+  return { context, tab, told, gone, fresh, texts: () => blocks.get(BAKERY).texts, write: (what = PAYS, text = null) => { context.write(BAKERY, text); context.type(what); } };
 }
 
 test("a text is written, found again, confirmed, changed and deleted", async () => {
@@ -77,7 +77,7 @@ test("what is half written is there after closing the form and after loading the
   const [id] = three.context.halves(BAKERY).keys();
   three.context.drop(BAKERY, id);
   assert.deepEqual([three.context.halves(BAKERY).size, one.tab.size], [0, 0]);
-  three.context.write(BAKERY, null, "Cómo paga");
+  three.context.write(BAKERY);
   three.context.close();
   assert.equal(three.tab.size, 0, "a form in which nobody has written leaves nothing");
 });

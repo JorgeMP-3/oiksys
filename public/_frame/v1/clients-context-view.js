@@ -49,7 +49,7 @@ export function contextView({ context, asked, timeZone, textsOf, nameOf, denied,
   function block(answer, client) {
     if (answer.kind === "denied") return html`${quiet(denied())}${permissions ? html`<div class="ok-known-do">${linkButton({ label: K.denied.open, href: permissions })}</div>` : nothing}`;
     const { texts, writes, deleted: [gone] } = answer, halves = context.halves(client), loose = [...halves].filter(([id]) => !texts.some((one) => one.id === id)), first = !texts.length && !loose.length && !asked.waits(client), begins = first && !writes;
-    const acts = [writes && !loose.some(([, own]) => !own.version) && button(first ? { label: K.acts.first, variant: "primary", click: () => context.write(client, null, K.first) } : { label: K.acts.more, click: () => context.write(client) }), asked.button(client, begins)].filter(Boolean);
+    const acts = [writes && !loose.some(([, own]) => !own.version) && button({ label: first ? K.acts.first : K.acts.more, variant: first ? "primary" : undefined, click: () => context.write(client) }), asked.button(client, begins)].filter(Boolean);
     return html`${repeat(texts, ({ id }) => id, (text) => textOf(text, client, halves.get(text.id)))}
       ${first ? html`<div class="ok-known-first"><h4>${K.empty.title}</h4><p>${writes ? K.empty.write : K.empty.read}</p></div>` : nothing}
       ${loose.map(([id, own]) => half(client, id, K.half.new(own.title.trim()), own))}
@@ -80,7 +80,7 @@ export function contextView({ context, asked, timeZone, textsOf, nameOf, denied,
     // Who may confirm comes with each text: of a client without any, it is not known yet.
     const about = !texts.length ? K.form.about.first : before?.confirmed ? K.form.about.confirmed : (before ? before.may?.confirm : texts.some((one) => one.may?.confirm)) ? K.form.about.you : K.form.about.other;
     return html`<form class="ok-fill" data-ok-kept novalidate @submit=${(event) => { event.preventDefault(); context.save(); }}>
-      <label><span>${K.form.title}</span><input type="text" autocomplete="off" enterkeyhint="next" ?autofocus=${!title} ?readonly=${saving} .value=${title} aria-invalid=${bad("noTitle", "longTitle")} aria-describedby=${problem ? "ok-known-problem" : nothing} @keydown=${next} @input=${(event) => context.type({ title: event.target.value })}></label>
+      <label><span>${K.form.title}</span><input type="text" autocomplete="off" enterkeyhint="next" ?autofocus=${!title} ?readonly=${saving} .value=${title} placeholder=${K.form.exampleTitle} aria-invalid=${bad("noTitle", "longTitle")} aria-describedby=${problem ? "ok-known-problem" : nothing} @keydown=${next} @input=${(event) => context.type({ title: event.target.value })}></label>
       <label><span>${K.form.text}</span><textarea rows="6" ?autofocus=${Boolean(title)} ?readonly=${saving} .value=${text} placeholder=${K.form.example} aria-invalid=${bad("noText", "longText")} aria-describedby=${problem ? "ok-known-problem" : nothing} @input=${(event) => context.type({ text: event.target.value })}></textarea></label>
       ${why(shown)}
       <p class="ok-quiet">${about} ${K.form.keeps}</p>

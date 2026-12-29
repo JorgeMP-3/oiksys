@@ -6,11 +6,10 @@ const letters = (n) => (n === 1 ? "sobra 1 letra" : `sobran ${n} letras`);
 
 export default catalogue({
   name: "Lo que sabemos",
-  first: "Cómo paga",
-  empty: { title: "Aún no hay nada escrito", write: "Empieza por lo que más se pregunta: cómo paga. Con una frase basta. Después lo leerá quien tenga permiso para ver lo que sabemos de este cliente.", read: "Aquí saldrá lo que el equipo escriba de este cliente." },
+  empty: { title: "Aún no hay nada escrito", write: "Empieza por lo que más te preguntan. Con una frase basta. Después lo leerá quien tenga permiso para ver lo que sabemos de este cliente.", read: "Aquí saldrá lo que el equipo escriba de este cliente." },
   down: "No se ha podido leer lo que sabemos de este cliente.",
   denied: { own: "No tienes permiso para leerlo. Dátelo en Administración.", other: "No tienes permiso para leerlo. En Administración te lo puede dar {who}.", open: "Abrir Administración" },
-  acts: { first: "Escribir cómo paga", more: "Escribir otra cosa", edit: "Cambiar", confirm: "Confirmar", remove: "Borrar", go: "Seguir escribiendo", drop: "Descartar" },
+  acts: { first: "Escribir", more: "Escribir otra cosa", edit: "Cambiar", confirm: "Confirmar", remove: "Borrar", go: "Seguir escribiendo", drop: "Descartar" },
   state: { confirmed: "Confirmado", not: "Sin confirmar" },
   someone: "alguien del equipo",
   wrote: (who, when) => `Lo escribió ${who}, ${when}.`, confirmed: (who, when) => `Lo confirmó ${who}, ${when}.`,
@@ -18,7 +17,7 @@ export default catalogue({
   before: "Lo último confirmado",
   busy: { confirmed: "Confirmando…", deleted: "Borrando…", saving: "Guardando…" },
   half: { new: (title) => (title ? `Tienes a medias «${title}».` : "Tienes un texto a medias."), change: "Tienes un cambio a medias.", unknown: "No se sabe si se guardó." },
-  form: { new: (client) => (client ? `Escribir de ${client}` : "Escribir"), edit: (title) => `Cambiar «${title}»`, title: "Título", text: "Escríbelo como se lo dirías a un compañero", example: "Por ejemplo: a 30 días, por transferencia.", save: "Guardar", mine: "Guardar lo mío", another: "Guardar como nuevo",
+  form: { new: (client) => (client ? `Escribir de ${client}` : "Escribir"), edit: (title) => `Cambiar «${title}»`, title: "Título", exampleTitle: "Por ejemplo: a quién avisar", text: "Escríbelo como se lo dirías a un compañero", example: "Por ejemplo: a recepción, por teléfono y antes de las 14:00.", save: "Guardar", mine: "Guardar lo mío", another: "Guardar como nuevo",
     about: { confirmed: "Si lo cambias, deja de estar confirmado. Lo de ahora no se pierde.", you: "Se guarda sin confirmar. Después lo puedes confirmar.", other: "Se guarda sin confirmar, hasta que lo confirme alguien con ese permiso.", first: "Se guarda sin confirmar. Se confirma después." },
     keeps: "Si cierras sin guardar, se queda a medias en esta pestaña. No escribas contraseñas." },
   problems: {
