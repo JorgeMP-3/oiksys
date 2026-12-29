@@ -1,6 +1,6 @@
 # Will three people come back?
 
-**Install on the company's own server first.** The owner signs in, saves an example and gets it back from a copy kept elsewhere. Only then decide whether to invite three people for two weeks. The people and the dates are open.
+**Use the company's own server.** The owner signs in, saves an example and gets it back from a copy kept elsewhere. Only then decide whether to invite three people for two weeks. The people and the dates are open.
 
 ## Before turning it on
 
@@ -26,6 +26,8 @@ Choose a release from `main` and confirm that a backup has been restored. Ask so
 **Public alternative available today.** The [standard installation](install.md#install) needs separate names for the portal and sign-in, with IPv4 A records only. Forward TCP 80 and 443 from the public address to Caddy, which renews the certificates. Anyone online can reach sign-in.
 
 ## From yes to the first person
+
+**If the company has existing data, recover it before installing OikSys.** Keep the original backups intact. The operator restores the databases and matching files in isolation with no network access. The owner checks record counts and opens a recent piece of work with its attachments. Resolve discrepancies now, while new writes cannot obscure what was missing from the backup. Importing the recovered data into an application is a separate step.
 
 1. **Operator.** Verify the sender on a mail relay with authentication and encryption. Turn off link and open tracking. Send a harmless link first. Check that the button and text lead straight to the original address. The owner enters secrets privately.
 2. **Operator.** Install OikSys from the chosen release. Check both addresses from outside the office. For private access, also check that a device outside the group cannot get in. Add applications later. For Plane, use the release published by its authors. Keep the [agent connector](install.md#the-door-for-agents) closed on the two-port setup. On the public route, add its third name only if the owner permits the provider to see the answers. Leave **Agentes → Editar** off.
