@@ -333,6 +333,7 @@ export const faces = tools => async function walk() {
   assert.equal(saved()[ugo].length, 1);
 
   step("an administrator who started with codes administers, and one who recovers with the face too");
+  cli("recover", mar);
   await enroll(mar);
   cli("recover", mar);
   const again = await newPage();
