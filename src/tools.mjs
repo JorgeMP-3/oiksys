@@ -11,7 +11,7 @@ import { readDocument } from "../devkit/modules/document.mjs";
 import es from "./es.mjs";
 import { lstat, readdir, readFile, readlink, realpath } from "node:fs/promises";
 import { extname, join, sep } from "node:path";
-import { bundleDigest, ToolRegistry } from "./tool-registry.mjs";
+import { verifiedDigest, ToolRegistry } from "./tool-registry.mjs";
 import { UUID as UUID_PATTERN } from "./roles.mjs";
 import { APPS, ACTIONS, APP_ACTIONS } from "./permissions.mjs";
 
@@ -106,7 +106,7 @@ export class PublishedTools {
       if (!(await lstat(file)).isFile()) return null;
       manifest = validateManifest(JSON.parse(await readFile(file, "utf8")), { b2: this.b2 });
       if (!manifest || manifest.nombre !== name || manifest.version !== target || !this.registry) return null;
-      digest = await bundleDigest(version);
+      digest = await verifiedDigest(version);
     } catch (error) {
       // Isolate damage to one publication. Root and database failures still propagate.
       if (error instanceof SyntaxError || error.message === "invalid_bundle_entry"

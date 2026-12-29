@@ -518,7 +518,8 @@ async function checkFaces() {
 
 async function check() {
   if (withFace) return checkFaces();
-  const updating = process.argv.includes("--update-app");
+  const tools = process.argv.includes("--tools");
+  const updating = process.argv.includes("--update-app") || tools;
   if (!sharedBrowser && !updating) {
     await checkPasswordPolicy();
     await restartDelivery(settings.FIRST_ADMIN);
@@ -537,6 +538,10 @@ async function check() {
   if (sharedBrowser) return walk({ admin, origin, login, copy, owner: settings.FIRST_ADMIN, invite, invitation, follow,
     newPage, newTab, signIn, ownerSignsIn, signOut, session, nextCode, seedOf, database, cli, step: label => { step = label; } });
   const sol = await invite("Sol Taller", "sol@workshop.test", "member");
+  if (tools) {
+    const { toolsWalk } = await import("./tools.mjs");
+    return toolsWalk({ admin, employee: await enroll(sol.email), origin, step: label => { step = label; } });
+  }
   if (updating) {
     const { updateApplication } = await import("./applications.mjs");
     return updateApplication({ admin, employee: await enroll(sol.email), origin, cli, step: label => { step = label; } });
@@ -641,7 +646,7 @@ try {
   console.log("No event or log keeps the link of an invitation");
   assert.equal(external.size, 0, "A page requested an external resource");
 } catch (error) {
-  console.error("Failed at", step, error.name, error.cause?.code ?? "", error.stack?.match(/(?:accounts|applications|face|problems|shared-browser).mjs:\d+/g)?.join(", "));
+  console.error("Failed at", step, error.name, error.cause?.code ?? "", error.stack?.match(/(?:accounts|applications|face|problems|shared-browser|tools).mjs:\d+/g)?.join(", "));
   for (const page of pages) {
     if (page.isClosed()) continue;
     console.error(new URL(page.url()).pathname, await page.title());

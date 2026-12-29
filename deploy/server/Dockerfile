@@ -11,7 +11,7 @@ FROM base AS deps
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN corepack pnpm install --frozen-lockfile --prod --ignore-scripts
 
-FROM base
+FROM base AS portal
 COPY --from=deps /app/node_modules node_modules
 COPY package.json LICENSE THIRD_PARTY_NOTICES.md ./
 COPY deploy/server/postgres-LICENSE.txt ./licenses/
@@ -29,3 +29,19 @@ COPY deploy/server/iam/es.json .
 ENV OIKSYS_INSTALLATION_DIR=/site
 USER node
 CMD ["node", "src/server.mjs"]
+
+# Only the collector needs the kit's parser. Keep it out of the default portal image.
+FROM deps AS checks
+RUN corepack pnpm install --frozen-lockfile --ignore-scripts && cp -RL node_modules/typescript /typescript
+
+FROM portal AS tools
+COPY --from=checks /typescript node_modules/typescript
+COPY deploy/herramientas deploy/herramientas
+COPY devkit/installation.mjs devkit/installation.json devkit/default-roles.json devkit/
+COPY devkit/bin/es.mjs devkit/bin/prepare.mjs devkit/bin/
+COPY devkit/client/generate.mjs devkit/client/
+COPY devkit/templates/light-tool/oiksys-modulo.json devkit/templates/light-tool/
+COPY devkit/check devkit/check
+COPY devkit/catalogue devkit/catalogue
+
+FROM portal

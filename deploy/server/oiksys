@@ -32,6 +32,7 @@ import nightly
 import watch
 import way_out
 import weekly
+import tools
 from addresses import HOST, tailnet_files, tailnet_ports
 from durable import flush_directory, flush_filesystem
 
@@ -371,15 +372,20 @@ def built(name, release):
                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode
 
 
-def build_image(name, file, step, release):
+def build_image(name, file, step, release, *options):
     if not built(name, release):
         say(step)
         with (release / "source.tar.gz").open("rb") as source:
-            run("docker", "build", "-t", name + ":" + revision(release), "-f", file, "-", stdin=source)
+            run("docker", "build", "-t", name + ":" + revision(release), "-f", file, *options, "-", stdin=source)
 
 
 def build(release=None):
     build_image("oiksys-local", "deploy/server/Dockerfile", "build", release or RELEASE)
+
+
+def build_tools(release):
+    tools.require_support(release)
+    build_image(tools.IMAGE, "deploy/server/Dockerfile", tools.TEXT["build"], release, "--target", "tools")
 
 
 def build_connector(release=None):
@@ -415,6 +421,7 @@ def compose(*args, initializing=False, connector=False, **options):
         files.extend(["-f", agents.MANIFEST])
         if ports and agent:
             files.extend(["-f", manifests[1]])
+    tools.compose(STATE, config, files, lab)
     overlay = STATE / applications.OVERLAY
     if overlay.is_file():
         files.extend(["-f", str(overlay)])
@@ -497,6 +504,13 @@ def serve(timeout, mailbox):
     end_connections(timeout)
     # A missing or broken optional server must never hold up the portal.
     compose("up", "-d", "--wait", "--wait-timeout", timeout, "proxy", *(["mailbox"] if mailbox else []))
+    if tools.enabled(STATE):
+        try:
+            compose("up", "-d", "--wait", "--wait-timeout", "45", "publisher", "collector")
+        except subprocess.CalledProcessError:
+            print(tools.TEXT["failed"], file=sys.stderr)
+            if (STATE / "maintenance").is_file() and (STATE / "maintenance").read_text() == "tools":
+                raise
     for name in applications.installed(STATE):
         try:
             compose("up", "-d", "--no-deps", *applications.services(STATE, name))
@@ -531,6 +545,12 @@ def start():
         first_start(marker)
     config = json.loads(SETTINGS.read_text())
     build()
+    if tools.enabled(STATE):
+        tools.check(STATE, RELEASE)
+        build_tools(RELEASE)
+        if (STATE / "maintenance").is_file() and (STATE / "maintenance").read_text() == "tools":
+            # A replaced secret is a new inode. Do not reuse the previous container's mount.
+            compose("rm", "-sf", "collector")
     routes = applications.configure(STATE, revision(), door())
     if config.get(agents.SETTING) and not door():
         print(agents.TEXT["waits"], file=sys.stderr)
@@ -563,6 +583,20 @@ def start():
     print("Portal https://" + config["PORTAL"] + " · " + revision())
     way_out.show_left(STATE)
     return routes
+
+
+def enable_tools(name):
+    key = tools.read_key(STATE, RELEASE, name, json.loads(SETTINGS.read_text())["LAB"] == "1")
+    detach()
+    build_tools(RELEASE)
+    marker = STATE / "maintenance"
+    applications.store(marker, b"tools")
+    flush_directory(STATE)
+    tools.save(STATE, name, key)
+    start()
+    marker.unlink()
+    flush_directory(STATE)
+    print(tools.TEXT["ready"].format(name=name))
 
 
 def change_door(name):
@@ -803,6 +837,9 @@ def switch(rollback):
             stage(candidate)
         if revision(candidate) == revision():
             sys.exit("Already running that revision.")
+        if tools.enabled(STATE):
+            tools.check(STATE, candidate)
+            build_tools(candidate)
         names = applications.installed(STATE)
         if names:
             applications.require_support(candidate, SITE)
@@ -868,7 +905,7 @@ def clean_images():
             if (path / "revision").is_file()}
     if not keep:
         return
-    for name in ("oiksys-local", agents.IMAGE):
+    for name in ("oiksys-local", agents.IMAGE, tools.IMAGE):
         images = run("docker", "image", "ls", "--format", "{{.Tag}}", name, stdout=subprocess.PIPE, text=True)
         for tag in images.stdout.splitlines():
             if re.fullmatch("[0-9a-f]{40}", tag) and tag not in keep:
@@ -906,7 +943,7 @@ def repair():
                 went_back(unconfirmed)
             else:
                 old.rename(RELEASE)
-    if marker.read_text() == "backup":
+    if marker.read_text() in ("backup", "tools"):
         start()
     else:
         rebuild()
@@ -994,6 +1031,7 @@ def main():
         action.add_argument("--sender")
     for action in ("backup", "restore"):
         commands.add_parser(action).add_argument("archive", type=Path)
+    commands.add_parser("tools", help="enable handed-in tools or replace the read-only key").add_argument("organization", type=str.lower)
     commands.add_parser("recover").add_argument("email")
     commands.add_parser("open-agents", help="let people connect their agents at a name of its own").add_argument("name")
     commands.add_parser("close-agents", help="close that door and end every connection")
@@ -1086,6 +1124,8 @@ def main():
         detach()
     if args.action == "install":
         install(args)
+    elif args.action == "tools":
+        enable_tools(args.organization)
     elif args.action == "smtp":
         change_relay(args)
     elif args.action == "company":

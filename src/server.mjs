@@ -2092,7 +2092,8 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   process.umask(0o077);
   loadConfig().then(async config => {
-    const server = createBffServer(config);
+    const collector = config.tools && process.env.OIKSYS_TOOL_SERVICES === "1" ? (await import("./tool-services.mjs")).toolServices : null;
+    const server = createBffServer(config, { collector });
     if (JSON.stringify(builtNoun(config.dist)) !== JSON.stringify(CLIENT_NOUN)) console.warn("installation.clientNoun has changed since the portal was built: it goes on with the one before until it is built again");
     // It does not listen with a schema older than its own: the migrations go first, with `node src/db.mjs migrar`.
     if (!await ready(server.db) || !await server.membershipReady) { await server.db.close(); throw new Error("schema"); }

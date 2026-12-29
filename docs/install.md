@@ -134,6 +134,56 @@ sudo docker exec oiksys-portal-1 node src/auth-oidc/emergency.mjs <administrator
 
 Replace the placeholder with the administrator's ID. Keep the link private. The reference lets the operator revoke the link or close its session. The proxy accepts the emergency exchange at `POST /auth/callback` and keeps Plane login and its browser callback closed.
 
+## Tools handed in by the team
+
+**Use invented data only.** A handed-in tool is a page built by its author. The collector checks it but cannot yet
+prove that the build came from the code alongside it. Use a company with invented people and clients. Only light
+tools that read can be published. Actions and tools with a server stay off.
+
+The setting is off on every installation. It adds no service, key or network until the operator enables it.
+Choose a dedicated organisation with only private repositories for tools. Give the collector a fine-grained
+token scoped to that organisation, with **Contents read-only**, the required read-only metadata and a 30-day
+expiry. Its repository selection determines what appears, including whether new repositories appear automatically.
+Never paste the token into a command, environment variable or support message.
+
+From a private terminal, substitute the name of the organisation in this example. The command displays the warning
+and reads the key without echo. Run the same command with the same name to replace an expiring or refused key.
+
+```sh
+sudo deploy/server/oiksys tools empresa-ejemplo
+```
+
+The collector checks on startup and every five minutes. Open **Herramientas → Entregadas → Mirar ahora** as an
+administrator. Open a version, check the page and the roles shown, then publish. A colleague in an allowed role
+can open the tool from their menu. A refused key or an unreachable Git host leaves the published tools available.
+If the command is interrupted, run `sudo deploy/server/oiksys start`. Check the connection again and repeat the
+command if the change did not take effect. A different organisation cannot be substituted in place.
+
+Only the collector mounts the private reader file. The portal mounts the tools read-only. A separate publisher
+switches the version. The collector has no network interface to other services. An independent relay lets its
+TLS connection reach only `api.github.com:443`. A lab never starts that relay and uses only the local test host.
+
+The [private backup](#back-up-and-restore) includes the reader file, the tools, their history and permissions.
+Protect the archive as carefully as the live keys. Restoring an old copy can restore an expired or revoked key.
+Replace it with the command above. Updates and rollback retain the installation folder. With tools enabled, a
+release without support is refused before shutdown. See the [contract](contracts/oiksys-handed-in-v1.md).
+
+### Rehearse tools on a disposable host
+
+Use an **empty** host with the installer prerequisites, a committed checkout, the frozen dependencies and
+Playwright Chromium. From the repository root, run as root under the machine's heavy-test queue.
+
+```sh
+node deploy/server/test/tools.mjs
+```
+
+This installs a fresh lab, uses the local Git stand-in, enables tools through the operator command and walks the
+administrator and colleague through the browser. It updates to a second local commit of the same source, backs up,
+moves the original away, restores into the empty state directory and rolls back. Each time it reads from the Git
+host again and checks the published files and grants. Only in a lab may the test feed its random key on standard
+input. The private copy and original are left under `/var/lib/oiksys-test-*` on the disposable host.
+On a fresh lab with its first invitation unused, the same walk starts at `node deploy/server/test/accounts.mjs --tools`.
+
 ## Install a reviewed application
 
 This section is for a package that comes from outside. **Citas comes with OikSys and has [its own steps](#citas-the-first-application).**
