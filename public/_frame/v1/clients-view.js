@@ -227,7 +227,7 @@ export function mountClients(place, { clients, context, asks, blocks, data, cost
       ${mine.length && clients.workMore() ? html`<p class="ok-quiet">${t.workMoreOf} <a href=${PAGES.home}>${t.workWhere}</a></p>` : nothing}
     </section>`;
   }
-  const waitingRow = (row) => html`<li data-key=${row.key}><span><b><a href=${PAGES.home + addressOf("", { view: row.place, open: row.key })}>${together(row.title)}</a></b>
+  const waitingRow = (row) => html`<li data-key=${row.key}><span><b><a href=${row.href ?? PAGES.home + addressOf("", { view: row.place, open: row.key })}>${together(row.title)}</a></b>
     <small>${row.late ? html`<span data-late>${T.home.lateMark}</span>` : row.urgent ? html`<span data-warn>${T.home.urgent}</span>` : nothing}<span>${row.label}</span>${row.due ? html`<span ?data-late=${row.late}>${shortDay(row.due, row.today)}</span>` : nothing}</small></span></li>`;
   /** A block of the client: which application it comes from, what it says, and the way in. It loads alone and fails alone. */
   function blockOf(block, one, alone) {

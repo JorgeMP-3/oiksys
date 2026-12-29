@@ -21,6 +21,7 @@ import { personMenu, preferences } from "./person-menu.mjs";
 import { FRAME_ROOT, frameRoute, usualLocation } from "./frame-entry.mjs";
 import { RoleStore, UUID } from "./roles.mjs";
 import { SettingsStore } from "./admin-settings.mjs";
+import { CompanyError, companyService, roleMenus } from "./company.mjs";
 import { Invitations, InvitationError } from "./invitations.mjs";
 import { AdoptedResends, AdoptedResendError } from "./adopted-resends.mjs";
 import { MfaSync } from "./mfa-sync.mjs";
@@ -156,7 +157,8 @@ const pause = ms => new Promise(done => setTimeout(done, ms));
 const unsent = error => error instanceof OAuthError && error.code === "upstream_unreachable";
 
 export function createBffServer(config, { fetchImpl = fetch, now = Date.now, profileHandler = handleProfile, db: injected, catalogue = packagedCatalogue, toolPermission: toolPermissionOverride, setTimer = setInterval, clearTimer = clearInterval, timingLog, renderFrame = writeFrame } = {}) {
-  const assets = publicAssets(config.dist), noun = builtNoun(config.dist);
+  // The menu of a role changes with the company while the portal runs, so the matrix is this server's own.
+  const matrix = structuredClone(config.matrix), noun = builtNoun(config.dist);
   // All the state lives in PostgreSQL: two instances with the same key share sessions, CSRF and flows.
   const cspReports = cspCollector(now);
   const allowSearch = searchRateLimit(now);
@@ -184,17 +186,23 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   const membership = new Membership(db, SERVICES.plane ? config.membershipMode ?? '0' : '1', undefined, config.ownerIds);
   const store = new SessionStore({ db, key: config.key, now });
   const personalTokens = createPersonalTokens(db, now);
-  const settings = new SettingsStore(db, config.matrix, now, noun);
-  const roles = new RoleStore(db, config.matrix, config.ownerIds, now, settings);
+  const settings = new SettingsStore(db, matrix, now, noun);
+  const roles = new RoleStore(db, matrix, config.ownerIds, now, settings);
   roles.membership = membership;
-  const sectionAccess = new AccessStore(db, config.matrix, roles, now);
-  const views = new ViewsStore({ db, matrix: config.matrix, roles, access: sectionAccess, now, noun });
+  const sectionAccess = new AccessStore(db, matrix, roles, now);
+  const views = new ViewsStore({ db, matrix, roles, access: sectionAccess, now, noun });
   // Permissions by person (oiksys.permisos.v1). The API for services only exists with credentials and with the
   // peer «proxy» of the identity of the modules: it arrives through the internal listener.
-  const permissions = new PermissionsStore(db, config.matrix, roles, now, noun);
+  const permissions = new PermissionsStore(db, matrix, roles, now, noun);
   const registry = new ClientRegistry(db, now, Boolean(config.eventsOutbox), permissions);
-  // Nobody is answered before both are ready: who is of the team, and the lists that limit each application.
-  const membershipReady = membership.prepare().then(() => permissions.prepareList()).then(() => true, () => false);
+  // The company as its people see it (oiksys-company.v1): the pages that are served, and what the server says by itself.
+  const company = companyService({ db, matrix, dist: config.dist, accounts: config.accountsGateway, now,
+    turned: ({ noun, company: { menus } }) => {
+      for (const says of [settings, views, permissions]) says.call(noun);
+      for (const role of matrix.roles) if (Object.hasOwn(menus, role.id)) { if (menus[role.id]) role.menu = menus[role.id]; else delete role.menu; }
+    } });
+  // Nobody is answered before all is ready: who is of the team, the lists that limit each application and the company.
+  const membershipReady = membership.prepare().then(() => permissions.prepareList()).then(() => company.open()).then(() => true, () => false);
   const permissionsService = createPermissionsService({ store: permissions, services: config.permissions?.services ?? null,
     isProxy: config.identity?.isInternalRequest ?? null });
   // What the company knows of a client (oiksys.context.v1): the page and the agent of a person ask the same store.
@@ -218,7 +226,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   const whatsapp = config.whatsappBinding ? new WhatsAppBindings(db, config.whatsappBinding.key, now) : null;
   // A missing proxy credential closes the internal service; the mTLS listener is installed separately.
   const whatsappService = createWhatsAppDelegationService({ store: whatsapp, proxyKey: config.delegationProxyKey, clientHeader: 'x-oiksys-service-client' });
-  const mcpPersonService = createMcpPersonService({ db, membership, enabled: config.mcpPerson,
+  const mcpPersonService = createMcpPersonService({ db, membership, company: () => company.live().company.name, enabled: config.mcpPerson,
     services: config.permissions?.services ?? null, isProxy: config.identity?.isInternalRequest ?? null });
   // oiksys.directorio.v1: the same credential and the same peer as permisos, with a scope of its own. The
   // address is only that of the issuer of the own login configured; without the own login, everybody comes out in
@@ -772,15 +780,16 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     const own = await preferences(
       () => publishedTools ? usableTools(user, { tokens: {} }, true) : [],
       () => useViews ? views.menuOrder(user) : undefined);
-    return personMenu({ matrix: config.matrix, user, see: id => id === "webs" ? webAccess : roles.canSee(user, id, levels), readable, applications,
+    return personMenu({ matrix, user, see: id => id === "webs" ? webAccess : roles.canSee(user, id, levels), readable, applications,
       connected: plane_connected, workspace: config.workspace, search, approve: capabilities.format_approvals,
-      events: config.events, gallery: Boolean(publishedTools), noun, ...own });
+      events: config.events, gallery: Boolean(publishedTools), noun: company.live().noun, ...own });
   }
   const pageOf = session => pageFor({ user: session.user, plane_connected: planeConnected(session),
     views: config.views, search: config.search,
     capabilities: { format_approvals: config.formatApprovalsEnabled && session.tokens.scope === APPROVAL_SCOPE } });
   async function staticFile(req, res, path, team = false, session = null) {
-    const root = await realpath(config.dist);
+    // The recordings are not written again with the company: they are the ones of the installation.
+    const { dist, assets } = path.endsWith(".mp4") ? company.base : company.live(), root = await realpath(dist);
     let file = resolve(root, "." + path);
     if (file !== root && !file.startsWith(root + sep)) return res.writeHead(404).end();
     try {
@@ -792,10 +801,12 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       // The fonts a company's theme may bring and those of the frame, for the frame of a tool (an opaque origin: fonts always go
       // with CORS). Only the .woff2 of those two folders: nothing else of /_frame/ is opened to another origin.
       if (publishedTools && OPEN_FONT.test(path)) res.setHeader("Access-Control-Allow-Origin", "*");
+      // Whoever opens the address of a drawing of the company opens a drawing: nothing in it runs or asks for anything.
+      if (path.startsWith("/brand/") && path.endsWith(".svg")) res.setHeader("Content-Security-Policy", "default-src 'none'; img-src data:; style-src 'unsafe-inline'; sandbox");
       const found = assets.get(file), asset = found && team ? { ...found, cache: found.cache.endsWith("no-cache") ? "private, no-cache" : "private, max-age=3600, must-revalidate" } : found;
-      // A restart can change the set of installed modules since the static build.
-      const dynamicRoles = path === "/roles.json" && CONFIGURED.length;
-      const data = dynamicRoles ? Buffer.from(publicRoles(config.matrix)) : asset?.data ?? await readFile(file);
+      // A restart can change the set of installed modules since the static build, and the company the menu of a role.
+      const dynamicRoles = path === "/roles.json" && (CONFIGURED.length || company.live().id > 1);
+      const data = dynamicRoles ? Buffer.from(publicRoles(matrix)) : asset?.data ?? await readFile(file);
       if (session && extname(file) === ".html" && data.includes("<!--ok:menu-->")) {
         if (data.includes("<!--ok:box-->")) return errorPage(req, res, 404); // half a page: the server fills it in
         if (session.tokens.provider === "sonda") return res.writeHead(403).end();
@@ -820,7 +831,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   // Use the public error pages for navigations. Keep the status and the private, uncached response.
   async function errorPage(req, res, status) {
     const navigation = ["GET", "HEAD"].includes(req.method) && (req.headers["sec-fetch-mode"] === "navigate" || /\btext\/html\b/.test(req.headers.accept ?? ""));
-    const page = navigation || status === 403 ? await readFile(join(config.dist, status + ".html")).catch(() => null) : null;
+    const page = navigation || status === 403 ? await readFile(join(company.live().dist, status + ".html")).catch(() => null) : null;
     if (!page) return res.writeHead(status).end(status === 404 ? "No encontrado" : undefined);
     res.writeHead(status, { "content-type": "text/html; charset=utf-8", "content-length": page.length, "cache-control": "private, no-store" });
     res.end(req.method === "HEAD" ? undefined : page);
@@ -853,7 +864,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     if (isPage) {
       res.setHeader("Content-Security-Policy", toolPageCsp(CSP, PUBLIC_ORIGIN, name));
       const own = boxConfig(active.manifest, await currentBoxCatalogue(), { actionsEnabled });
-      const page = await pageOf(session), built = page && await readFile(join(config.dist, "_frame/v1/tool.html"), "utf8").catch(() => null);
+      const page = await pageOf(session), built = page && await readFile(join(company.live().dist, "_frame/v1/tool.html"), "utf8").catch(() => null);
       const html = Buffer.from(built ? renderFrame(toolInFrame(built, active.manifest, own), page) : toolPage(active.manifest, own));
       res.writeHead(200, { "content-type": "text/html; charset=utf-8", "content-length": html.length, ...(built ? { "cache-control": "private, no-store" } : {}) });
       return res.end(req.method === "HEAD" ? undefined : html);
@@ -923,7 +934,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     if (req.method === "GET" && req.url === "/healthz") {
       res.setHeader("Cache-Control", "private, no-store");
       // Readiness: the database answers and its schema is the one this version needs. Slot and version for the proxy.
-      try { return (await ready(db)) ? json(res, 200, { status: "ok", slot: config.slot ?? null, version: config.version ?? null }) : json(res, 503, { status: "unavailable" }); }
+      try { return (await ready(db)) ? json(res, 200, { status: "ok", slot: config.slot ?? null, version: config.version ?? null, company: company.live().id }) : json(res, 503, { status: "unavailable" }); }
       catch { return json(res, 503, { status: "unavailable" }); }
     }
     const host = requestHost(req);
@@ -1230,6 +1241,25 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
         // Access by section of the role (oiksys.access.v1): that of the database; without it, the seed of
         // the installation matrix.
         const levels = await sectionAccess.forRole(identity.role), see = section => roles.canSee(identity, section, levels);
+        // The company as its people see it (oiksys-company.v1). Whoever reads it is checked again under the lock, as whoever writes.
+        if (path === "/api/company/v1" || path === "/api/company/v1/back") {
+          const back = path.endsWith("/back"), reads = req.method === "GET" && !back;
+          if (identity.is_guest !== false || identity.can_manage_roles !== true) throw new OAuthError(403, "forbidden");
+          if (url.search) throw new OAuthError(400, "invalid_request");
+          if (!reads && req.method !== (back ? "POST" : "PUT")) throw new OAuthError(405, "method_not_allowed");
+          const request = { actor: { id: identity.id, display_name: identity.display_name?.includes("@") ? "" : identity.display_name ?? "" },
+            authorized: tx => currentActor(tx, roles, identity, session.id, now(), () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now }))),
+            catalogue: async tx => ({ roles: await roleMenus(tx, { matrix, access: sectionAccess, permissions, published: publishedTools, noun: company.live().noun, everyModule: config.clientsPanel !== "1" }) }) };
+          try {
+            if (reads) return json(res, 200, { ...await company.read(request), ...company.shown() });
+            const body = await requestBody(req, 600_000);
+            if (back !== Object.hasOwn(body ?? {}, "version")) throw new CompanyError(422, "invalid_request");
+            return json(res, 200, { ...await company.save(body, request), ...company.shown() });
+          } catch (error) {
+            if (!(error instanceof CompanyError)) throw error;
+            return json(res, error.status, { error: error.error });
+          }
+        }
         const personalRoute = path === '/api/bff/v1/personal-tokens' || path.startsWith('/api/bff/v1/personal-tokens/');
         const adminTokens = path === '/api/admin/personal-tokens' || path.startsWith('/api/admin/personal-tokens/');
         if (personalRoute || adminTokens) {
@@ -1465,7 +1495,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
               if (order === "enlazar") {
                 if (typeof data.plane_user_id !== "string" || !UUID.test(data.plane_user_id)) throw new IdentityError("invalid_user");
                 if ((data.nombre !== undefined && (typeof data.nombre !== "string" || data.nombre.length > 150 || /[\x00-\x1f]/.test(data.nombre)))
-                    || (data.role !== undefined && !config.matrix.roles.some(r => r.id === data.role && r.id !== "client")))
+                    || (data.role !== undefined && !matrix.roles.some(r => r.id === data.role && r.id !== "client")))
                   throw new IdentityError("invalid_request");
                 const mode = await membership.current(tx);
                 const [existing] = mode === '1' ? [] : await tx.query("SELECT is_guest FROM identities WHERE user_id=$1 FOR UPDATE", [data.plane_user_id]);
@@ -1970,10 +2000,11 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   // The pruning of the notices of Eventos goes here, without looking at the flag: when it is off, what was received
   // earlier expires after 30 days too.
   const timer = setTimer(() => { flushRevocations().catch(() => {}); invitations?.drain().catch(() => {}); adoptedResends?.drain().catch(() => {}); if (mfa?.gateway) mfa.drain().catch(() => {});
-    events.prune().catch(() => {}); teamActions?.recoverPending().catch(() => {}); homeTimes.tick(); if (consentStore) { consentStore.expireUnassigned().catch(() => {}); consentStore.scrubTerminals().catch(() => {}); } }, 30_000).unref();
+    events.prune().catch(() => {}); teamActions?.recoverPending().catch(() => {}); homeTimes.tick(); company.catchUp().catch(() => {}); if (consentStore) { consentStore.expireUnassigned().catch(() => {}); consentStore.scrubTerminals().catch(() => {}); } }, 30_000).unref();
   server.once("listening", () => { problems.prune().catch(() => {}); });
-  server.on("close", () => { clearTimer(timer); homeTimes.close(); if (!injected) db.close().catch(() => {}); });
-  return Object.assign(server, { db, noun, pageFor, membershipReady, sessionStore: store, roleStore: roles, websStore: webs.store, permisosStore: permissions, flushRevocations });
+  server.on("close", () => { clearTimer(timer); homeTimes.close(); company.close(); if (!injected) db.close().catch(() => {}); });
+  Object.defineProperty(server, "noun", { get: () => company.live().noun });
+  return Object.assign(server, { db, company, pageFor, membershipReady, sessionStore: store, roleStore: roles, websStore: webs.store, permisosStore: permissions, flushRevocations });
 }
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   process.umask(0o077);
@@ -1984,6 +2015,8 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     if (!await ready(server.db) || !await server.membershipReady) { await server.db.close(); throw new Error("schema"); }
     installLastResort();
     server.listen(config.port, config.host, () => console.log("OikSys portal ready"));
+    // `oiksys company` saves from another process (deploy/server/company.mjs).
+    setInterval(() => server.company.catchUp().catch(() => {}), 3000).unref();
     const stop = () => server.close(() => process.exit(0));
     process.on("SIGTERM", stop); process.on("SIGINT", stop);
   }).catch(() => { console.error("OikSys could not start: check its settings and private files"); process.exitCode = 1; });

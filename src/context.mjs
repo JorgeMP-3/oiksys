@@ -10,6 +10,8 @@ import { UUID } from "./roles.mjs";
 export const CONTEXT_SCHEMA = "oiksys.context.v1", MAX_TITLE = 80, MAX_TEXT = 2000, SHOWN_DELETIONS = 20;
 // For how long whoever wrote a text is told that somebody else changed it, longer than a holiday, and how many texts at most.
 export const TOLD_FOR = 30 * 86_400_000, TOLD_MOST = 50;
+// How many of the texts without confirming go in one answer. How many there are in all goes with them.
+export const UNCONFIRMED_MOST = 50;
 
 export class ContextError extends Error {
   constructor(status, code, extra = {}) { super(code); this.status = status; this.code = code; this.extra = extra; }
@@ -62,20 +64,36 @@ export class ContextStore {
     return { client, edit: await may("context", "editar"), confirm: await may("context", "confirmar") };
   }
 
-  /** All the readable texts at once, without the authors or the same words twice. */
-  async searchable(person, patterns) {
+  /** Read candidates in small batches in one snapshot. Stop as soon as the box knows it has more.
+   * A cursor closes with the transaction, even if a read fails or the time runs out. */
+  async searchable(person, patterns, deadline, enough) {
     return this.permissions.snapshot(async tx => {
+      // Include time queued for a connection. PostgreSQL treats a timeout of zero as unlimited.
+      async function limit() {
+        const left = Math.ceil(deadline - performance.now());
+        if (left <= 0) throw new Error("timeout");
+        await tx.query("SELECT set_config('statement_timeout', $1, true)", [String(left)]);
+      }
+      await limit();
       // The client page starts with the directory, which requires a readable catalogue.
       await this.permissions.checkCatalogue(person, tx);
       const clients = await this.readable(tx, person);
-      if (!clients.length) return [];
-      return tx.query(`SELECT c.id, c.client_id, o.name, v.version, v.title, v.body,
+      if (!clients.length) return;
+      await limit();
+      await tx.query(`DECLARE answers NO SCROLL CURSOR FOR SELECT c.id, c.client_id, o.name, v.version, v.title, v.body,
           k.version AS k_version, k.title AS k_title, CASE WHEN k.version <> v.version THEN k.body END AS k_body
         ${VERSIONS} JOIN oiksys_clients o ON o.id = c.client_id
         WHERE c.client_id = ANY($1) AND (
           (v.title || ' ' || v.body) COLLATE "C" ~* ALL($2::text[]) OR
           (k.version <> v.version AND (k.title || ' ' || k.body) COLLATE "C" ~* ALL($2::text[])))
         ORDER BY lower(o.name), c.client_id, c.created_at, c.id`, [clients.map(one => one.id), patterns]);
+      const batch = 32;
+      while (true) {
+        await limit();
+        const rows = await tx.query(`FETCH FORWARD ${batch} FROM answers`);
+        if (performance.now() >= deadline) throw new Error("timeout");
+        if (rows.some(enough) || rows.length < batch) return;
+      }
     });
   }
 
@@ -135,6 +153,22 @@ export class ContextStore {
         WHERE at > $3 ORDER BY at DESC, id LIMIT ${TOLD_MOST}`, [await this.reads(tx, person), person, this.now() - TOLD_FOR]);
       const who = await this.people(tx, rows.map(row => row.author));
       return { schema_version: CONTEXT_SCHEMA, changes: rows.map(row => ({ id: row.id, version: row.version, title: row.title, was: row.was === row.title ? null : row.was,
+        client: { id: row.client_id, name: row.name }, by: who(row.author), at: iso(row.at) })) };
+    });
+  }
+
+  /** The texts whose last version nobody has confirmed, also with an earlier one confirmed, of the clients where this person may read and confirm now.
+   * The oldest first, and `total` says how many there are, of those alone. */
+  async unconfirmed(person) {
+    return this.permissions.snapshot(async tx => {
+      const { clientes: confirms } = await this.permissions.clients(person, "context", "confirmar", tx), reads = await this.reads(tx, person);
+      const all = await tx.query(`SELECT c.id, c.client_id, o.name, v.version, v.title, v.author, v.at
+        FROM oiksys_context c JOIN oiksys_clients o ON o.id = c.client_id AND o.state = 'active'
+        JOIN LATERAL (SELECT version, title, author, at FROM oiksys_context_versions WHERE context_id = c.id ORDER BY version DESC LIMIT 1) v ON true
+        WHERE c.client_id = ANY($1) AND NOT EXISTS (SELECT 1 FROM oiksys_context_confirmations y WHERE y.context_id = c.id AND y.version = v.version)
+        ORDER BY v.at, c.id`, [reads.filter(id => confirms.includes(id))]);
+      const theirs = all.filter(row => mayConfirm({ confirm: true }, person, row.author)), first = theirs.slice(0, UNCONFIRMED_MOST), who = await this.people(tx, first.map(row => row.author));
+      return { schema_version: CONTEXT_SCHEMA, total: theirs.length, unconfirmed: first.map(row => ({ id: row.id, version: row.version, title: row.title,
         client: { id: row.client_id, name: row.name }, by: who(row.author), at: iso(row.at) })) };
     });
   }
@@ -229,15 +263,15 @@ export class ContextStore {
 }
 
 const ROUTE = /^\/api\/bff\/v1\/clients\/([^/]+)\/context(?:\/([^/]+)(\/confirm)?)?$/;
-const CHANGES = "/api/bff/v1/context-changes";
-export const contextRoute = path => path === CHANGES || ROUTE.test(path);
+const CHANGES = "/api/bff/v1/context-changes", UNCONFIRMED = "/api/bff/v1/context-unconfirmed";
+export const contextRoute = path => path === CHANGES || path === UNCONFIRMED || ROUTE.test(path);
 
 /** `authorized(tx)`: who the person is now, read again inside the transaction that writes, or null. The caller has checked the session, and `Origin` and CSRF in a write. */
 export async function handleContext(store, { path, search, method, body, identity, authorized }) {
   const [, clientId, text, confirming] = ROUTE.exec(path) ?? [];
   if (identity.is_guest !== false) fail(403, "forbidden");
   if (search) invalid();
-  if (path === CHANGES) return method === "GET" ? store.changes(identity.id) : fail(405, "method_not_allowed");
+  if (path === CHANGES || path === UNCONFIRMED) return method !== "GET" ? fail(405, "method_not_allowed") : path === CHANGES ? store.changes(identity.id) : store.unconfirmed(identity.id);
   if (!(text === undefined ? ["GET"] : confirming ? ["POST"] : ["PUT", "DELETE"]).includes(method)) fail(405, "method_not_allowed");
   if (text === undefined) return store.page(identity.id, identity.is_owner === true, clientId);
   if (!UUID.test(text)) invalid();

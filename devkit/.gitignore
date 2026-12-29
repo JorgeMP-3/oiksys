@@ -1,5 +1,7 @@
 # Each person's tools live here while they are being made; each one is its own repository (publishing.md).
 herramientas/
+# What `proponer` leaves, to send.
+propuestas/
 node_modules/
 dist/
 # ./devkit preparar writes the oiksys/ folder of the templates and examples (a real tool does commit it).

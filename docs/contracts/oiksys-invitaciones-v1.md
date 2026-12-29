@@ -149,12 +149,16 @@ What an installation puts between the portal and its accounts service. `OIKSYS_B
 | `grupo-mfa` | `{"subject", "opcional"}`. `opcional: false` requires the second factor. With `true` the portal no longer needs it; the gateway may still ask everybody for it | `{"ok": true}` |
 | `logout` | `{"subject", "sid"}`. Only without Plane, each time somebody signs out, and when an account that is nobody's tries to come in. `sid` is the one of their sign-in, or `null` if the portal does not have it | `{"ok": true}` |
 | `suspend` | `{"solicitud"}`, the original invitation ID. Without Plane, sign out all sessions and invalidate any unfinished enrolment, including an open browser flow. Preserve completed credentials | `{"ok": true}` |
+| `company` | `{"name"}`, that of the company, of 1 to 60 characters | `{"ok": true}` |
 
 - `subject` is the account, the `sub` of its sign-ins. `expires_at` is in milliseconds.
 - **`invita` is the name of who sends it,** of 1 to 150 characters, for the mail to say it. It goes only with
   `OIKSYS_BFF_IAM_INVITER=1`, because a gateway that refuses fields it does not know would refuse the invitation: without
   that setting nothing changes for it. It is also absent when the portal has no name for that person. An invitation sent
   again carries the name of who sends it again.
+- **`company` says what the company is called now,** for the sign-in page and the mails. It goes only with
+  `OIKSYS_BFF_IAM_COMPANY=1`: each time the portal starts and each time the name [changes](oiksys-company-v1.md). An answer
+  of 4xx is a no to that name and is not asked again. Anything else is tried again every few seconds.
 - **The same order with the same `solicitud` is the same operation:** the gateway repeats its answer and does not send
   again. Both count: `anular` carries the `solicitud` of `invitar`, and is another operation.
 - Two mails are still possible: if the mail server took the first and the gateway failed before noting it.
@@ -191,6 +195,7 @@ The [standalone server](../install.md) brings its own gateway, for its Authentik
   looks first: it does not save it and goes on with a password and codes. At the sign-in both refuse it.
 - A passkey belongs to the name of the sign-in, without its port. Several companies on one name share what the phone offers,
   and each one only takes its own.
+- It takes `company` and keeps the name, so a restart of the service does not bring back the one of the site folder.
 - It takes `invita`. The mail says who invites, to which company and what for, and before the button that it is opened on the
   phone and what the phone will ask. For the first owner and without a name it invites in nobody's name. The
   one of `recover` says that the access is being recovered.
@@ -205,8 +210,10 @@ The [standalone server](../install.md) brings its own gateway, for its Authentik
   second factor left halfway remains valid. During those 15 minutes, and if nobody does any of that, whoever uses that
   browser can go on with it. An invitation that ends this way is still `sent`, so it can be sent again. The same holds for
   a link of `recover`.
-- In the [Tailscale lab](../tailnet-lab.md) the invitation and issuer use the HTTPS sign-in port.
-  The return address uses the HTTPS portal port on the same host. Mail stays in the lab inbox.
+- Behind [Tailscale Serve](../install.md#private-access-through-tailscale-serve), invitation and recovery links and
+  the issuer use the HTTPS sign-in port. The return address uses the HTTPS portal port on the same host.
+  Delivery requires STARTTLS with certificate verification and SMTP authentication. Only the
+  [lab](../tailnet-lab.md) keeps mail in its own inbox.
 - The first owner is linked once, in an empty database. No account is linked by its address.
 - `anular` deletes the name, the address, the password, the passkey and the second factor, and keeps a disabled account with the
   `solicitud`, so that a late retry invites nobody.

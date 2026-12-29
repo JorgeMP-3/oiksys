@@ -43,12 +43,14 @@ for path in / /healthz /internal/connections/v1/all /internal/context/v1/read /i
 	expect "closed: $path" "$(ask "$path")" "404 Not Found"
 done
 
-# In a Tailscale lab three addresses share a name, and the browser sends every cookie to all of them.
-proxy -e AGENTS_PORT=8493 -v "$PWD/test/connector.caddy:/etc/caddy/agents-lab/cookies.caddy:ro"
-answer=$(ask /oauth/authorize --header "Cookie: a=1; __Host-lab-8493-mcp-connect=mine; __Host-lab-8491-nexo=portal")
-expect "lab: the connector receives its own cookie and no other" "$answer" "cookie=[__Host-mcp-connect=mine]"
-expect "lab: its cookie carries the port" "$answer" "Set-Cookie: __Host-lab-8493-mcp-connect=new"
-for cookie in "__Host-lab-8491-nexo=portal; __Host-mcp-connect=other" "x__Host-lab-8493-mcp-connect=bad" "__Host-lab-8494-mcp-connect=other"; do
-	expect "lab: nothing arrives of: $cookie" "$(ask /oauth/authorize --header "Cookie: $cookie")" "cookie=[]"
+# Behind Tailscale Serve the browser sends every cookie to all three ports.
+for prefix in lab oiksys; do
+    proxy -e AGENTS_PORT=8493 -e COOKIE_PREFIX="$prefix" -v "$PWD/tailnet-connector.caddy:/etc/caddy/agents-tailnet/cookies.caddy:ro"
+    answer=$(ask /oauth/authorize --header "Cookie: a=1; __Host-$prefix-8493-mcp-connect=mine; __Host-$prefix-8491-nexo=portal")
+    expect "$prefix: the connector receives its own cookie and no other" "$answer" "cookie=[__Host-mcp-connect=mine]"
+    expect "$prefix: its cookie carries the port" "$answer" "Set-Cookie: __Host-$prefix-8493-mcp-connect=new"
+    for cookie in "__Host-$prefix-8491-nexo=portal; __Host-mcp-connect=other" "x__Host-$prefix-8493-mcp-connect=bad" "__Host-$prefix-8494-mcp-connect=other"; do
+        expect "$prefix: nothing arrives of: $cookie" "$(ask /oauth/authorize --header "Cookie: $cookie")" "cookie=[]"
+    done
 done
 exit "$failed"

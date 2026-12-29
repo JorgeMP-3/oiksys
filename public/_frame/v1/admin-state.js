@@ -9,7 +9,7 @@ import { ACTIONS, URLS, perform } from "./admin-actions.js";
 const NEEDED = ["roles", "permits", "matrix"], REST = ["access", "config", "clients", "accounts", "factor", "invites", "membership", "guests"], WITH_PLANE = ["whatsapp", "adopted", "departures", "tokens"];
 
 /** What each view needs of what is read: only what it lacks is said there. */
-const SHOWS = { people: [...REST, ...WITH_PLANE], roles: ["access", "config"], settings: ["config", "guests"], record: ["access", "config", "clients"] };
+const SHOWS = { people: [...REST, ...WITH_PLANE], roles: ["access", "config"], settings: ["config", "guests"], record: ["access", "config", "clients"], company: [] };
 
 /**
  * @param {object} o

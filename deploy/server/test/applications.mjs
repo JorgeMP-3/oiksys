@@ -138,7 +138,8 @@ export async function applications({ admin, employee, guest, origin, newPage, cl
   const person = { kind: "persona", user_id: user, app: "cuts", action: "leer", clients: [second] };
   await grant(role, { ...role, action: "editar" }, person);
   assert.equal((await request(employee, list)).status, 403, "an application reaches no client without the list «Clientes»");
-  await grant({ ...role, app: "clientes" }, { ...person, app: "clientes" });
+  assert.deepEqual(await request(admin, list), { status: 200, data: [{ id: first, cuts: 0 }] });
+  await grant({ ...person, app: "clientes" });
   const write = { method: "POST", write: true, body: {} };
   assert.equal((await request(admin, list, { method: "POST" })).status, 403);
   assert.equal((await request(employee, list, write)).status, 403);
@@ -253,4 +254,98 @@ export async function applications({ admin, employee, guest, origin, newPage, cl
   assert.equal(await admin.locator('a[href="/cortes/"]').count(), 0);
   assert.ok(!(await request(admin, panel)).data.apps.some(app => app.id === "cuts"));
   console.log("Retired cuts, removed grants, services and credentials, retained only its private data and audit");
+}
+
+// A fresh disposable lab, accounts.mjs --update-app. Stop immediately before the installer commits.
+export async function updateApplication({ admin, employee, origin, cli, step }) {
+  const name = "appointments", list = "/api/citas/v1/lista", panel = "/api/admin/permisos", state = "/var/lib/oiksys";
+  const park = () => Promise.all([admin, employee].map(page => afterMaintenance(() => page.goto(origin + "/auth/metodos"))));
+  step("install Citas");
+  await park();
+  cli("add-app", "deploy/appointments", "--roles", "admin", "member");
+  await park();
+  const client = async name => {
+    const made = await request(admin, "/api/admin/client-registry", { method: "POST", write: true, body: { name } });
+    assert.equal(made.status, 201);
+    return made.data.id;
+  };
+  const first = await client("Pino"), second = await client("Roble");
+  const user_id = (await request(employee, "/auth/session")).data.user.id;
+  const person = { kind: "persona", user_id, app: name, clients: "*" }, role = { kind: "rol", role: "admin", app: name, clients: "*" };
+  const changes = [role, person].flatMap(target => ["leer", "editar", "llegada"].map(action => ({ ...target, action })));
+  changes.push({ ...person, app: "clientes", action: "leer", clients: [first] });
+  const { version } = (await request(admin, panel)).data;
+  assert.equal((await request(admin, panel, { method: "PUT", write: true, body: { version, changes } })).status, 200);
+  const date = (await request(admin, list)).data.today;
+  for (const [client, reason] of [[first, "Primera visita"], [second, "Revisión"]]) {
+    const body = { id: crypto.randomUUID(), client, date, time: "15:00", reason };
+    assert.equal((await request(admin, list, { method: "POST", write: true, body })).status, 201);
+  }
+  const verify = async () => {
+    await park();
+    for (const [page, allowed] of [[admin, [first, second]], [employee, [first]]]) {
+      const { data } = await readAgain(page, list + "?desde=" + date);
+      assert.deepEqual(data.items.map(item => item.client).sort(), allowed.toSorted());
+      assert.ok(data.items.every(item => item.can.includes("editar")));
+    }
+  };
+  await verify();
+
+  const dir = mkdtempSync("/tmp/appointments-"), file = "/oiksys-modulo.json";
+  cpSync("deploy/appointments", dir, { recursive: true });
+  const before = readFileSync(dir + file, "utf8"), next = JSON.parse(before);
+  next.version = "2.0.0";
+  next.acceso.acciones.remind = "Enviar recordatorios";
+  next.servidor.salida = { programa: "Agenda", rutas: [{ metodo: "GET", ruta: "/{proyecto}/dates", accion: "remind" }],
+    clave: { de: "persona", cabecera: "X-Api-Key", quien: { ruta: "/me", id: "id", nombre: "name", correo: "email" },
+      crear: "/settings", pasos: ["Abre Agenda y crea una clave."] } };
+  writeFileSync(dir + file, JSON.stringify(next));
+  const digest = cli("review-app", dir).match(/^SHA-256 ([0-9a-f]{64})$/m)[1];
+  const args = ["update-app", name, dir, "--outside", "https://agenda.example.test", "--digest", digest];
+  assert.throws(() => cli(...args), error => error.stderr.includes("Sin confirmación"));
+  const cut = dir + "/cut.py";
+  writeFileSync(cut, `import os, runpy
+ops = runpy.run_path("deploy/server/oiksys")
+module = ops["applications"]
+store = module.store
+def interrupted(path, content, **options):
+    if content == b"application-ready":
+        os._exit(77)
+    store(path, content, **options)
+module.store = interrupted
+ops["main"]()
+`);
+  const terminal = command => execFileSync("script", ["-qec", [command, ...args].join(" "), "/dev/null"], { input: "sí\n", encoding: "utf8" });
+  step("interrupt after the private probe and restore the old Citas");
+  assert.throws(() => terminal("python3 " + cut), error => error.status === 77);
+  const installed = state + "/site/modules/appointments" + file;
+  assert.equal(JSON.parse(readFileSync(installed)).version, next.version);
+  cli("start");
+  assert.equal(readFileSync(installed, "utf8"), before);
+  assert.ok(!JSON.parse(readFileSync(state + "/applications.json")).services["way-out-appointments"]);
+  assert.ok(!existsSync(state + "/way-out/appointments"));
+  await verify();
+  console.log("The cut restored both appointments, their readers and the original manifest without a way out");
+
+  step("accept the new action and address");
+  const shown = terminal("deploy/server/oiksys");
+  for (const words of ["Enviar recordatorios", "https://agenda.example.test", "GET /{proyecto}/dates", "Administración"]) assert.ok(shown.includes(words));
+  await verify();
+  const actions = async page => (await readAgain(page, "/api/bff/v1/my-permissions")).data.apps.find(app => app.id === name).actions;
+  const none = { all: false, clients: [] };
+  for (const page of [admin, employee]) assert.deepEqual((await actions(page)).remind, none);
+  assert.equal((await readAgain(admin, "/api/citas/_key/me")).data.program, "Agenda");
+  step("grant only Pino to the member role in Administración");
+  await admin.goto(origin + "/equipo/?ver=puestos&abre=member");
+  const give = "Dar un permiso", dialog = admin.locator("dialog[open]");
+  await admin.locator(".ok-panel").getByRole("button", { name: give }).click();
+  await dialog.locator("select").selectOption(name);
+  await dialog.getByLabel("Enviar recordatorios", { exact: true }).check();
+  await dialog.getByLabel("Ver citas", { exact: true }).uncheck();
+  await dialog.getByLabel("Pino", { exact: true }).check();
+  await dialog.getByRole("button", { name: give }).click();
+  await admin.getByText("Permiso dado", { exact: true }).waitFor();
+  assert.deepEqual((await actions(employee)).remind, { all: false, clients: [first] });
+  assert.deepEqual((await actions(admin)).remind, none);
+  console.log("Only the explicit grant in Administración enabled reminders, for one client and one role");
 }

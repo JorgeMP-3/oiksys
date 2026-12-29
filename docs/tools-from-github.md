@@ -1,0 +1,84 @@
+# Tools from GitHub
+
+A plan of 29 December 2026. Nothing here is built. The owner asked for it that day: what people make with their agent goes to the company's organisation in GitHub, and OikSys takes it from there. It is only for **tools that read**.
+
+**Each tool is a private repository. The person never sees Git: their agent saves and hands in. In the portal, whoever administers tries, publishes and withdraws.**
+
+## The story
+
+1. Nora tells her agent: «Entrégala». The kit checks the tool, creates its repository the first time, and uploads it as version 0.1.0.
+2. Within five minutes Olga, who administers, has it in «Te toca»: what it does, what it reads, and who it is for.
+3. Olga opens it three times: as two invented people with different clients, and as herself, with what the portal really answers. In the trial of 29 December only that last one would have shown the blank page.
+4. She presses «Publicar para Paid Media», which publishes and gives the permission. Or «Devolver», and Nora reads why in Inicio.
+5. Ana, of Paid Media, opens it from her menu, and sees her clients only.
+6. Nora asks for a change. Version 0.2.0 goes the same way. Ana keeps 0.1.0 until Olga publishes, and then the new one with the same permission.
+
+## What the person's agent needs
+
+- **An account of GitHub in the organisation.** Once, the person makes it, accepts [the invitation](https://docs.github.com/en/organizations/managing-membership-in-your-organization/inviting-users-to-join-your-organization) within seven days, and signs in from the browser. Members [can create repositories](https://docs.github.com/en/organizations/managing-peoples-access-to-your-organization-with-roles/roles-in-an-organization) unless the owner forbids it.
+- **The kit does the rest:** `guardar` keeps a copy at any time, and `proponer` hands in a version. Both create the private repository if there is none.
+- **Without an account,** they send the file that `proponer` already leaves to a colleague who has one, whose agent uploads it. So that file stays.
+
+## How OikSys reads it
+
+- **With an application of GitHub that belongs to the company and only reads** (`Contents: read`). It [is not tied to a person and takes no seat](https://docs.github.com/en/apps/creating-github-apps/about-creating-github-apps/deciding-when-to-build-a-github-app), and its passes [last an hour](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-an-installation-access-token-for-a-github-app). A person's token is less work, but stops when they leave. It is enough for the first slice.
+- **Its key never enters the portal.** Today the portal has no way out to the internet and no page of it can publish. A small program beside it, the *collector*, has the key as a secret of the server, reaches only `api.github.com`, and is the only one that writes the folder of tools. The key [does not expire](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/managing-private-keys-for-github-apps): changing it has to be easy.
+- **It asks, because GitHub cannot call a private network.** Every five minutes, and with «Mirar ahora». GitHub [prefers calls, and does not count a question whose answer has not changed](https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api). Without GitHub, what is published goes on working.
+- **It sees every repository it is given.** With «all», new tools appear by themselves, and so would anything else in that organisation. Hence the first question at the end.
+
+## Which version is published
+
+- **A version is a tag, `v0.1.0`.** A tag can be moved, so the collector writes down the exact commit, downloads its files once, runs none of them, and keeps that copy with its SHA-256.
+- **What is tried and what is published are that same copy.** The button carries its SHA-256, so nobody copies it, and a version that arrives meanwhile is not published by mistake. The same number with other files is refused.
+- **A tool is tied to the number that GitHub gives its repository.** Another repository with the same name cannot replace it.
+- **Who builds: at first, the kit of whoever made it,** and the built page goes up in the same commit. It costs nothing, and the server builds nothing.
+- **What that does not prove:** that the page comes from the code beside it. The box has no network, but [in some browsers a tool made to do harm can still take data out](contracts/oiksys-caja-v1.md#known-limit), and only reading its code stops that. So before real client data, **part 4 builds it again** from the commit, on another computer, and compares.
+- **Not in GitHub's own machines:** the instructions would live in the repository, where whoever makes the tool can change them.
+
+## What is never in the repository
+
+Keys, and data of clients. The kit uploads only the files a tool is made of, and stops at a key, a `.env` or the address of a personal folder. It would also stop at spreadsheets, databases, e-mails and telephone numbers. **It cannot recognise the name of a client,** so the agent shows the list of files and asks. An agent that uses Git by itself skips all this. The collector refuses that version, but by then it is up, and [taking it out of the history is hard](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository). A key is changed at once.
+
+GitHub does not cover it for free. Its own barrier [for each user](https://docs.github.com/en/code-security/secret-scanning/introduction/about-push-protection) is only for public repositories, and a company cannot [make its members create only private ones](https://docs.github.com/en/organizations/managing-organization-settings/restricting-repository-creation-in-your-organization) without the Enterprise plan. The collector refuses a public one and tells whoever administers.
+
+## A Git of our own, later
+
+The join is one file of the collector with three questions: which repositories there are, which versions, and the files of one commit. In the kit it is one address in `installation.json`. Nothing else knows the word GitHub.
+
+## The first slice: 8 hours
+
+**The owner makes a tool with their own agent and says «entrégala». In the example company they press «Mirar ahora», open it, publish it for Paid Media, and enter as Ana, who has it. They change it, and it arrives again.**
+
+| Hours | What | Where |
+|---|---|---|
+| 2 | `proponer` creates the repository, uploads the tool with its built page and marks the version | `devkit/bin/` |
+| 2.5 | The collector, inside the example company, with a token that ends | `deploy/herramientas/` |
+| 2 | The page of what has been handed in: open as oneself, publish with its permission, update | `src/`, `public/_frame/` |
+| 1.5 | Trying it with the real GitHub, and the review | |
+
+It comes after «Four faults of the kit», which touches the same files. Left out: «Te toca», the two invented people, «Devolver», withdrawing from the page, and installed servers.
+
+**Then, about four hours each, in this order:**
+
+| | Part | Ends when |
+|---|---|---|
+| 2 | **Handing in, whole:** «Te toca», the two invented people, «Devolver» and «Retirar» | The story above, all of it, in the example company |
+| 3 | **The collector on an installed server,** with its secret and its way out. The installer turns tools on, which today it does not | A restored copy and an update keep the tools and their permissions |
+| 4 | **Building again and comparing** | A page changed by hand is refused |
+| 5 | **Connecting GitHub from Administración,** [with a link that has the permissions already filled in](https://docs.github.com/en/apps/sharing-github-apps/registering-a-github-app-from-a-manifest) | An owner does it without a terminal |
+| 6 | **The person's first day:** account, `guardar`, and handing in without an account | Somebody who has never used GitHub hands in a tool |
+
+**28 hours in all.** Parts 3 and 4 come before any real client data.
+
+## What is supposed
+
+The hours. That building twice gives the same files: if not, the second build is what gets published. And that Nora can be told by the e-mail written in the tool. It proves nothing, so it never gives permissions.
+
+## What only the owner decides
+
+| Question | Recommended |
+|---|---|
+| **An organisation only for tools,** or the one the company has? | **One only for tools.** The key would read everything in the other, or each new tool would have to be added by hand. [It is free](https://docs.github.com/en/get-started/learning-about-github/githubs-plans), with private repositories |
+| **For the first slice:** may an organisation be created to try it, with invented tools? | **Yes.** Besides it, an account that can create repositories in it, and a token that only reads the contents of that organisation and ends in 30 days |
+| May a tool be published before part 4, with the build of whoever made it? | **Yes, with invented data only** |
+| Does everybody who makes tools get an account of GitHub? | **Yes,** and the file for whoever does not want one |

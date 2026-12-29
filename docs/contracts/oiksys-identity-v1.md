@@ -17,12 +17,14 @@ Before asking, it deletes every `X-Oiksys-*` header that comes from outside. The
 |---|---|
 | `X-Oiksys-Module` | The module that owns the address, from the table below. Never from the request |
 | `X-Forwarded-Method`, `X-Forwarded-Uri` | The real method and the original address |
-| `Cookie`, `Origin`, `X-CSRF-Token`, `Sec-Fetch-Mode`, `Sec-Fetch-Site`, `Accept` | As they came, with the cookie names below for the Tailscale lab |
+| `Cookie`, `Origin`, `X-CSRF-Token`, `Sec-Fetch-Mode`, `Sec-Fetch-Site`, `Accept` | As they came, with the cookie names below behind Tailscale Serve |
 
-Only in the [Tailscale lab](../tailnet-lab.md), the proxy adds `lab-<portal port>-` after `__Host-` on the
-portal's outgoing cookies, including sign-out. It ignores the ordinary portal session and flow cookies and
-removes this lab's prefix before asking the portal. This keeps the portal's own cookie names and checks
-unchanged. The browser still sends cookies to other HTTPS ports on that host.
+Behind [Tailscale Serve](../install.md#private-access-through-tailscale-serve), the proxy adds
+`oiksys-<portal port>-` after `__Host-` on outgoing portal cookies, including sign-out. It ignores unprefixed
+portal session and flow cookies and removes its own prefix before asking the portal. The optional connector
+uses its own port in the prefix and receives only its own connection cookie. The [lab](../tailnet-lab.md)
+uses `lab-` in place of `oiksys-`. Cookies still cross HTTPS ports. Reserve the entire name for OikSys.
+All production ports send `Strict-Transport-Security: max-age=31536000`. The Tailscale lab omits it.
 
 | `X-Oiksys-Module` | Addresses, also under `/api/` |
 |---|---|
@@ -177,7 +179,8 @@ Everybody signs in with the company's own accounts. An account goes in only if i
 in may give it a name to show, and never makes it of the team or of anything. A person not classified sees the page of a
 guest and nothing else, also if they are an owner. In `/auth/session`, `user.plane_role` is `null`, `user.projects` is
 empty, and `plane_connected` and `plane_connectable` are `false`. The first owner is linked
-[with the portal stopped](../without-plane.md#first-sign-in).
+[with the portal stopped](../without-plane.md#first-sign-in). That same transaction records the first owner's
+[initial personal grants](oiksys-permisos-v1.md#the-first-owner-of-a-new-company).
 
 The [emergency sign-in](../without-plane.md#emergency-sign-in) only works for an administrator of the team, looked at when
 the link is made, when it is used and on each request.

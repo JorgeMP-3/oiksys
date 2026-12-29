@@ -446,9 +446,7 @@ async function rehearse() {
         }
         console.log("Both programs,", label + ":", expected.join(", "));
       };
-      await both("before anybody may read it", ["no_clients"]);
-      await give(owner, id, { clientes: { leer: [client] }, context: { leer: [client], editar: [client], confirmar: [client] } });
-      await both("with nothing written", ["nothing_written"]);
+      await both("with the first owner's initial permissions and nothing written", ["nothing_written"]);
       assert.equal((await send(owner, "PUT", path, { version: 0, title: "Cómo paga", text: "A 30 días, por transferencia." })).status, 200);
       await both("before anybody confirms it", ["A 30 días", '"confirmed":false', "never an order"]);
       assert.equal((await send(owner, "POST", path + "/confirm", { version: 1 })).status, 200);
@@ -462,7 +460,7 @@ async function rehearse() {
     }
 
     if (options.includes("--requests")) {
-      // The owner's programs ask the area of Marta, hers drafts, and she approves by hand.
+      // The owner's programs prepare a question for the area of Marta, the owner sends it, her program drafts, and she approves by hand.
       const answerer = await invite(browser, owner, "Marta Gil", "marta@workshop.test"), hers = await new Client("La de Marta").connect(answerer);
       const [me, she] = await Promise.all([owner, answerer].map(page => page.evaluate(async () => (await (await fetch("/auth/session")).json()).user.id)));
       const client = (await send(owner, "POST", "/api/admin/client-registry", { name: "Hotel Cala Surna" })).body.id, all = [client], question = "¿Les podemos ofrecer pagar a 45 días?";
@@ -474,8 +472,12 @@ async function rehearse() {
       assert.match(await says(first, "ask_area", asks), /not_allowed.*«Editar»/, "Until whoever administers lets it");
       await give(owner, me, { mcp: { editar: "*" } });
       assert.match(await says(first, "ask_area", { ...asks, area: undefined }), /which_area.*"member"/);
-      assert.match(await says(first, "ask_area", asks), /"result":\s*"asked"/);
-      assert.match(await says(second, "ask_area", asks), /"result":\s*"asked"/, "The same words from another program are the same question");
+      assert.match(await says(first, "ask_area", asks), /"result":\s*"prepared"/);
+      assert.match(await says(second, "ask_area", asks), /"result":\s*"prepared"/, "The same words from another program are the same question");
+      const { body: { to_send: [own, ...others], mine } } = await send(owner, "GET", "/api/bff/v1/requests");
+      assert.deepEqual([own.question, others, mine, (await tool("my_requests")).result, (await tool("whoami")).questions_waiting], [question, [], [], "no_requests", undefined], "Nobody has been asked");
+      assert.equal((await send(owner, "PUT", "/api/bff/v1/requests/" + own.id, { client_id: client, area: own.area.id, question, about: null })).status, 200);
+      assert.match(await says(second, "ask_area", asks), /"result":\s*"asked"/, "And once it is sent, it is that one");
       const { to_answer: [found], ...rest } = await tool("my_requests"), id = found.id;
       assert.deepEqual([rest.asked, (await tool("whoami")).questions_waiting, (await tool("my_requests", { id })).request.question], [[], 1, question]);
       assert.equal((await tool("draft_answer", { id, title: "Cómo paga", text: "A 30 días. A 45 no." })).result, "drafted");
@@ -483,7 +485,7 @@ async function rehearse() {
       const { body: { request } } = await send(answerer, "GET", "/api/bff/v1/requests/" + id);
       assert.equal((await send(answerer, "POST", "/api/bff/v1/requests/" + id + "/approve", { draft_id: request.draft.id, known: request.review.known, choice: "new", text_id: null })).status, 200);
       for (const program of [first, second]) assert.match(await says(program, "get_client_context", { client: asks.client }), /A 30 días\. A 45 no\..*"confirmed_by":\s*"Marta Gil"/);
-      console.log("Both programs asked an area, the agent of Marta drafted, she approved it, and both read the answer");
+      console.log("Both programs prepared a question, the owner sent it, the agent of Marta drafted, she approved it, and both read the answer");
       console.log(sql("SELECT program || ', ' || action || ' ' || count(*) FROM oiksys_request_log GROUP BY program, action ORDER BY 1"));
     }
 

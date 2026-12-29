@@ -20,8 +20,9 @@ The code, the comments and the tests you write are in English, with the texts of
 1. **Check their computer.** Run `./devkit entorno` (on Windows, `node bin/devkit.mjs entorno`). If something is missing, explain what it is and give them the exact command it prints. Install nothing until they say yes.
 2. **Explain OikSys** in five or six sentences, from [`OIKSYS.md`](OIKSYS.md): what it is, what a tool is, and that it works with the permissions of whoever opens it.
 3. **Ask what they want to see and what for:** who will use it, what decision it helps with and how often they will look at it. If it has to keep data of its own, it is a full module. If it has to change something in another application, look at the actions of the catalogue: each OikSys turns them on apart.
+   **If they already have a page** that works, made with any AI, read [`adapt-a-page.md`](adapt-a-page.md) before you go on.
 4. **Build it** («Start», below) and **show it in the simulator** with `pnpm dev`. Give them the address, ask them to change the test person (Ana, Bruno, Carla) and to tell you what they would change.
-5. **Check it** with `devkit comprobar` and, when they like it, **help them propose it** ([`publishing.md`](publishing.md)). Explain that the installation administrator publishes the reviewed build and grants access.
+5. **Check it** with `devkit comprobar` and, when they like it, **help them propose it** ([`publishing.md`](publishing.md)): `devkit proponer` leaves one file. Tell them where it is and who to send it to, as it says. Explain that the installation administrator publishes the reviewed build and grants access.
 
 Keep your notes about the tool inside its folder, in its `README.md` for example, and not in your own memory of the user.
 
@@ -94,6 +95,7 @@ console.log(done.summary);
 - Components of **`@oiksys/ui`** (`Button`, `Table`, `Stat`, `EmptyState`, `Segmented`, `Badge`…) and Tailwind classes with the tokens of OikSys (`bg-surface`, `text-fg-2`, `text-display`, `gap-section`, `px-page`…). See `oiksys/ui/src/components/` and the [examples](examples/). Do not add another library of components.
 - It works in light and dark by itself: never write a colour by hand.
 - Every screen has its states: loading, empty («No ves ningún cliente»), no access, not available and ready.
+- `ToolBoundary`, in `src/main.tsx`, stays round the whole tool: if a screen fails, whoever opened it reads «No se ha podido mostrar», with «Reintentar», instead of a blank page. The error is in the console of the browser. It does not replace the states above.
 - The texts go in `src/es.ts` and the title of the tab in `index.html`.
 
 ## Rules
@@ -176,5 +178,6 @@ A capability that does not exist, a component that is not in `@oiksys/ui`, somet
 | The catalogue, in OpenAPI | `catalogue/capabilities.openapi.json` |
 | The simulator and its people | `simulator/`, `simulator/people.json` |
 | The checks | `check/README.md`, `check/check.mjs` |
+| How a page that already exists is brought to OikSys | [`adapt-a-page.md`](adapt-a-page.md) |
 | How a tool is proposed and published | [`publishing.md`](publishing.md) |
 | Every field of the manifest | [`oiksys-modulo.v1`](../docs/contracts/oiksys-modulo-v1.md) |

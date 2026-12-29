@@ -244,7 +244,7 @@ test("each one is told how they get a permission, and nobody is sent to ask them
   for (const who of ["otra persona que administra", "quien administra"]) assert.match(last({ own: false, who }, "falta"), new RegExp(`Pídeselo a ${who}\\.$`));
   // That nobody has given it to them is not known: the company may not have it.
   assert.match(last({ own: true, who: null }, "falta"), /puede que no tengas permiso/);
-  assert.match(last({ own: true, who: null }, "alta"), /no da permiso a nadie/);
+  assert.match(last({ own: true, who: null }, "alta"), /Para dar o quitar acceso, abre Administración/);
 });
 
 test("that each part of a client says which application it comes from is told where there is one", () => {
@@ -299,7 +299,7 @@ test("the applications and «Cómo se conecta» open here at the addresses of th
 test("a step is said only to whoever has what it names", () => {
   const steps = (id, about = {}, data = {}) => { const all = { guides: [{ id: "x", group: "first", title: "", about: "", steps: [] }], tools: {}, ...about }; return guidesFor(all, hasOf({ catalogue: [{ items: [{ id: "administration" }] }], ...data }, all), { who: "Ana", clients: "Clientes", all: "Menú completo", me: "tu nombre", mine: "Te toca", arrived: "Avisos" }).flatMap((group) => group.items).find((one) => one.id === id)?.steps.join(" "); };
   // Without applications there is nothing of them in a client, without news nobody is told where they are, and only agents leave «Visto».
-  for (const [id, data, words] of [["sitios", { blocks: ["crm"] }, /venga de la aplicación/], ["interfaz", { news: true }, /noticias/], ["inicio", { sources: ["agents"] }, /«Visto»/]]) assert.deepEqual([words.test(steps(id, {}, data)), words.test(steps(id))], [true, false], id);
+  for (const [id, data, words] of [["sitios", { blocks: ["crm"] }, /venga de la aplicación/], ["interfaz", { news: true }, /noticias/], ["inicio", { sources: ["agents"] }, /«Visto»/], ["inicio", { sources: ["requests"] }, /hasta que lo envías tú/]]) assert.deepEqual([words.test(steps(id, {}, data)), words.test(steps(id))], [true, false], id);
   // To try a tool with real data the session has to say so, and not only that Mi perfil has a place for it.
   assert.deepEqual([steps("clave", { tokens: true }), steps("clave")], [undefined, undefined]);
   assert.match(steps("clave", { tokens: true, keys: true }), /«Volver a entrar»/);

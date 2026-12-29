@@ -23,15 +23,15 @@ Below is how that is carried out. Another agent [tried to prove the first versio
 
 | Piece | What it does | What it does not do | Today |
 |---|---|---|---|
-| **Portal** | Shows and manages the other eight, on a phone and on a computer | Work that belongs to an application | Inicio, Clientes, Menú and Ayuda have the new design |
+| **Portal** | Shows and manages the other eight, on a phone and on a computer | Work that belongs to an application | Inicio, Clientes, Menú, Ayuda, Administración and Mi perfil have the new design. Piezas, Plan, Resultados and Webs are still inside, until they leave it |
 | **People and permissions** | One account each. Who may do what, on which clients | Trust a check made by somebody else | Built. Taking a client away from «Clientes» takes it from every application. Only owners appoint administrators and change their permissions |
 | **Clients** | One list, with the company's own word, that every application uses | Be a sales program | Built. Without applications, the page of a client is blank |
 | **Context** | What the company knows, who confirmed it and when | Copy the data of an application | Built for one client at a time: the page and the agents give the same answer |
 | **Tools** | The list of what can be read or done, which application does it and who may | Do the work itself | A technical catalogue, with no screen. The connector ignores the applications a company installs, such as Citas |
 | **Skills** | How the company does a job well, step by step | Give permission for anything | Not started |
-| **Agents** | Which agents are connected, whose they are, what they may do, and a way to cut them off | Run a person's agent | Each person connects their own in a company with neither Plane nor applications, sees it in the portal and cuts it off. [One command](install.md#the-door-for-agents) opens the door, which starts closed. Agents of the company can already hold permissions |
+| **Agents** | Which agents are connected, whose they are, what they may do, and a way to cut them off | Run a person's agent | Each person connects their own, sees it in the portal and cuts it off. It needs neither Plane nor applications. [One command](install.md#the-door-for-agents) opens the door, which starts closed. Agents of the company can already hold permissions |
 | **Requests** | Agents and people of the company ask one another, and a person approves the answer when it matters. What is settled goes to the context | Be a chat between people. Let the agent of somebody give orders to the agent of somebody else | [Built](contracts/oiksys-requests-v1.md) for questions about a client: somebody of the area approves the answer, and it is kept |
-| **Record** | Who did what, person or agent, and what can be undone | Keep the text of conversations | One log for administration. Undo for some changes in Plane and for the links of ads. A read does not say which of a person's agents made it |
+| **Record** | Who did what, person or agent, and what can be undone | Keep the text of conversations | One log for administration. Undo for some changes in Plane and for the links of ads. Which agent read what is known of a client, or a request, is kept in the database, and no page shows it yet |
 
 **Agents reach all of it through one door, the connector (MCP),** with the permissions of their person. The portal and the connector give the same answer to the same question.
 
@@ -60,14 +60,14 @@ Marta asks her agent to claim a late payment from a bakery: [the example](idea.m
 |---|---|
 | **0. The door** | In a company without any application, the owner connects an agent, sees it in the portal and cuts it off. It still holds after restoring a backup |
 | **1. One answer** | Luis writes how the bakery pays, in a plain form. Marta reads it in the portal, and her agent answers the same. Luis takes the client away from her, and both stop answering. The record says which agent read it |
-| **2. One request** | Lucía's agent asks another area something that nobody has written. The agent of the area drafts the answer, whoever is responsible approves it on the phone, and the next one who asks finds it done. A third person, without that client, sees nothing |
+| **2. One request** | Lucía's agent prepares a question for another area about something that nobody has written, and she sends it. The agent of the area drafts the answer, whoever is responsible approves it on the phone, and the next one who asks finds it done. A third person, without that client, sees nothing |
 | **3. One way of working** | The company publishes one skill, and agents of three providers receive the same version. Whether they follow it well is measured apart |
 | **4. One action** | An agent proposes a change in one application, Marta approves that exact change in the portal, and it is done once. It can be undone where the application allows it |
-| **5. One agent of the company** | Every morning it leaves in the portal a list of answers that nobody has confirmed. Then it asks whoever knows, with a request, when it is given that permission |
+| **5. One agent of the company** | It works without a person in front, with its own permissions and somebody who answers for it. What it does is chosen after people have used OikSys |
 
-- **Together with step 0:** the published security updates, the end of the second installation trial, and the invitations that mix.
-- **People try it after step 1,** three of them, for two weeks, without client data. It needs the backups outside the server and the owner's yes to turn it on. What they do decides the order of the rest.
-- **Limits, not estimates:** three assignments of about four hours for step 0. Step 1 is counted when step 0 ends, and is cut if it needs more than five.
+**Missing from step 1:** the record keeps which agent read an answer, and no page shows it yet. The rest of steps 0, 1 and 2 is built, as [the plan](plan.md#now) says.
+
+**People try it after step 1,** three of them, for two weeks, without client data. It needs the backups outside the server and the owner's yes to turn it on. What they do decides the order of the rest.
 
 ## What waits
 
