@@ -6,12 +6,14 @@ import { readPicture } from "/campanas/picture.js";
 import t from "/campanas/es.mjs";
 
 const API = "/api/campanas/v1/", host = document.querySelector(".cam");
-const LATE = 15_000, UPLOAD = 65_000, AGAIN = 1000, EVERY = 60_000, STEP = 30, HELD = 12;
+const LATE = 15_000, UPLOAD = 65_000, LIMIT = 30_000, AGAIN = 1000, EVERY = 60_000, STEP = 30, HELD = 12;
 const placeOf = () => { const asked = new URLSearchParams(location.search); return { item: asked.get("item"), client: asked.get("client") ?? "" }; };
 
 let { item, client } = placeOf(), approved = STEP;
 // What was read: the list, the names of the clients and the open piece; `null` in `piece`, it is not theirs or does not exist.
 let list = null, names = new Map(), piece, csrf = null, turn = 0, reload = null;
+// What could not be read the last time: anything at all, the names of the clients, or the open piece.
+let old = false, nameless = false, lost = false;
 // What this person is looking at: `shown`, the version in front; `last`, the one that was the last when they opened it.
 let shown = null, last = null, writing = false, sending = false, note = null, asked = null, listAt = 0;
 
@@ -30,16 +32,20 @@ const pause = (time) => new Promise((resolve) => setTimeout(resolve, time));
 
 // ── What is asked of the server ──────────────────────────────────────────────
 /** Asked once more when it did not arrive in time: also a 401, because `ask` stops the page by itself when the session has ended. */
-async function get(path) {
-  const response = await ask(path);
+async function get(path, more) {
+  const response = await ask(path, more);
   if (response.status !== 401 && response.status < 500) return response;
   await pause(AGAIN);
-  return ask(path);
+  return ask(path, more);
 }
-async function read(path) {
-  const response = await get(path);
-  if (!response.ok) throw Object.assign(Error(), { status: response.status });
-  return response.json();
+async function read(path, limit = LIMIT) {
+  // One that is never answered would leave the page waiting for it, and what was taken away would stay on the screen.
+  const stop = new AbortController(), late = setTimeout(() => stop.abort(), limit);
+  try {
+    const response = await get(path, { signal: stop.signal });
+    if (!response.ok) throw Object.assign(Error(), { status: response.status });
+    return await response.json();
+  } finally { clearTimeout(late); }
 }
 /**
  * What came of a change: its status and, if it is refused, its code. 0, it never left. `null`: no answer came, or not one of
@@ -97,7 +103,7 @@ const thumb = (id) => el("img", { class: "cam-thumb", alt: "", "data-small": id,
 async function fillThumbs() {
   const wanted = [...new Set([...host.querySelectorAll("img[data-small]:not([src])")].map((img) => img.dataset.small))];
   for (let from = 0; from < wanted.length; from += STEP) {
-    const got = await read(API + "miniaturas?v=" + wanted.slice(from, from + STEP).join(",")).catch(() => ({}));
+    const got = await read(API + "miniaturas?v=" + wanted.slice(from, from + STEP).join(","), 2 * LIMIT).catch(() => ({}));
     for (const [id, data] of Object.entries(got)) small.set(id, "data:image/jpeg;base64," + data);
     for (const img of host.querySelectorAll("img[data-small]:not([src])")) if (small.has(img.dataset.small)) img.src = small.get(img.dataset.small);
   }
@@ -127,7 +133,7 @@ function moment(time) {
 
 // ── The page ─────────────────────────────────────────────────────────────────
 const top = el("div", { class: "ok-ph" }), listArea = el("section", { class: "cam-list", "aria-label": t.title }), pieceArea = el("article", { class: "cam-piece", "aria-labelledby": "cam-title" });
-const split = el("div", { class: "cam-split" }, listArea, pieceArea);
+const split = el("div", { class: "cam-split" }, listArea, pieceArea), says = el("p", { class: "ok-alert is-warn cam-says", role: "status", hidden: true });
 const address = (more) => { const next = String(new URLSearchParams(Object.entries({ item, client, ...more }).filter(([, value]) => value))); return "/campanas/" + (next && "?" + next); };
 /** Follows a link of this page without loading it again, unless whoever presses wants another tab. */
 const follow = (more) => (event) => { if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); go(more); };
@@ -144,7 +150,7 @@ function enter() {
   if (list && !list.waiting) { drawList(); drawPiece(); if (item !== before) item ? opened() : back(before); }
   load();
 }
-function clear() { piece = undefined; shown = last = null; writing = false; note = null; asked = null; }
+function clear() { piece = undefined; lost = false; shown = last = null; writing = false; note = null; asked = null; }
 const opened = () => { scrollTo(0, 0); pieceArea.querySelector("#cam-title")?.focus({ preventScroll: true }); };
 const back = (id) => { scrollTo(0, listAt); listArea.querySelector(`[data-id="${CSS.escape(id ?? "")}"] a`)?.focus({ preventScroll: true }); };
 
@@ -153,6 +159,8 @@ const nameOf = (id) => names.get(id) ?? t.hidden;
 function drawTop() {
   top.replaceChildren(el("div", { class: "ok-ph-main" }, el("h1", { class: "ok-h1" }, t.title)), ...(list && !list.waiting && uploadable().length ? [button(t.upload, () => uploading(), "is-primary")] : []));
 }
+/** What could not be read, over the list and over the piece: what is on screen may no longer be so. */
+function drawSays() { says.textContent = [old || (lost && piece) ? t.old : "", nameless ? t.nameless : ""].filter(Boolean).join(" "); says.hidden = !says.textContent; }
 function rowOf(one) {
   const line = one.state === "changes" && one.decision ? one.decision.text : one.state === "approved" ? one.file : t.version(one.n);
   return el("li", { "data-id": one.id }, el("a", { class: "cam-row", href: address({ item: one.id }), "aria-current": one.id === item ? "true" : null, onclick: follow({ item: one.id }) }, thumb(one.picture),
@@ -214,6 +222,7 @@ function drawPiece() {
   for (const row of listArea.querySelectorAll("li[data-id]")) row.dataset.id === item ? row.firstChild.setAttribute("aria-current", "true") : row.firstChild.removeAttribute("aria-current");
   if (item === null) return pieceArea.replaceChildren();
   const way = el("p", { class: "cam-top" }, el("a", { class: "cam-back", href: address({ item: null }), "aria-label": t.back, onclick: follow({ item: null }) }, t.title), el("a", { class: "ok-btn is-sm is-quiet cam-close", href: address({ item: null }), onclick: follow({ item: null }) }, t.close));
+  if (!piece && lost) return pieceArea.replaceChildren(way, el("div", { class: "ok-state", role: "alert" }, el("p", { id: "cam-title", tabindex: -1 }, t.unreadOne), button(t.retry, () => load())));
   if (!piece) return pieceArea.replaceChildren(way, piece === null ? el("div", { class: "ok-state" }, el("p", { id: "cam-title", tabindex: -1 }, t.unknown)) : el("p", { class: "ok-loading", role: "status" }, t.loading));
   const version = piece.versions.find(({ n }) => n === shown) ?? piece.versions[0], typing = document.activeElement === field, figure = figureOf(version), does = doOf(version);
   const change = writing ? el("form", { id: "cam-change", class: "cam-form", onsubmit: (event) => { event.preventDefault(); askChanges(); } }, el("label", { class: "ok-field" }, el("span", { class: "ok-field-label" }, t.what), field), el("p", { class: "ok-hint" }, t.draft)) : null;
@@ -361,29 +370,45 @@ function uploading(of = null) {
 }
 
 // ── Reading, and reading again ───────────────────────────────────────────────
-/** Nobody can have pieces yet: what is missing, and what this person can do about it. */
-async function drawWaiting(waiting) {
-  // Whoever administers registers the clients, but only an owner gives themselves a permission.
-  const says = t.waiting[waiting], { user } = await read("/auth/session"), can = (waiting === "company" ? user.can_manage_roles : user.is_owner) === true;
-  const to = (people) => says.others(people.length ? new Intl.ListFormat("es", { type: "disjunction" }).format(people.length > 3 ? [...people.slice(0, 3), t.another_] : people) : t.anyone);
-  const about = el("p", {}, can ? says.own : to([]));
-  host.replaceChildren(top, el("div", { class: "ok-state" }, el("b", {}, says.title), about, can ? el("a", { class: "ok-btn is-primary", href: says.href }, says.go) : null));
+/** Nobody can have pieces yet: what is missing, and what this person can do about it. `mine`: the turn of the answer that says so. */
+async function drawWaiting(waiting, mine) {
+  const words = t.waiting[waiting], state = (...inside) => el("div", { class: "ok-state", "data-waiting": waiting }, el("b", {}, words.title), ...inside);
+  // What was there goes now, and not when the next answer comes.
+  if (!host.querySelector(`[data-waiting="${waiting}"]`)) host.replaceChildren(top, state());
+  // Whoever administers registers the clients, but only an owner gives themselves a permission. If it is not known, neither.
+  const { user } = await read("/auth/session").catch(() => ({ user: {} })), can = (waiting === "company" ? user.can_manage_roles : user.is_owner) === true;
+  if (mine !== turn) return;
+  const to = (people) => words.others(people.length ? new Intl.ListFormat("es", { type: "disjunction" }).format(people.length > 3 ? [...people.slice(0, 3), t.another_] : people) : t.anyone);
+  const about = el("p", {}, can ? words.own : to([]));
+  host.replaceChildren(top, state(about, can ? el("a", { class: "ok-btn is-primary", href: words.href }, words.go) : null));
   // The names are only a help: without them, the sentence is already there. Nobody asks themselves.
-  if (!can) read("/api/bff/v1/administrators").then(({ administrators }) => { about.textContent = to(administrators.map(({ name }) => name).filter((name) => name !== user.display_name)); }).catch(() => {});
+  if (!can && user.display_name) read("/api/bff/v1/administrators").then(({ administrators }) => { about.textContent = to(administrators.map(({ name }) => name).filter((name) => name !== user.display_name)); }).catch(() => {});
 }
+/**
+ * The list says what is theirs now, so the one that arrives is always the one on screen. Without the names (`null`) or without the
+ * open piece (`failed`) it counts the same.
+ */
 async function readAll() {
   const asking = new URLSearchParams({ ...(client && { client }), aprobadas: approved }), here = item;
-  const [everything, mine, open] = await Promise.all([read(API + "lista?" + asking), read("/api/bff/v1/my-clients"),
-    here ? read(API + "pieza?item=" + encodeURIComponent(here)).catch((error) => { if (error.status === 404) return null; throw error; }) : undefined]);
-  return { list: everything, names: new Map(mine.clients.map(({ id, name }) => [id, name])), piece: open, here };
+  const [everything, mine, open] = await Promise.all([read(API + "lista?" + asking), read("/api/bff/v1/my-clients").then(({ clients }) => new Map(clients.map(({ id, name }) => [id, name])), () => null),
+    here ? read(API + "pieza?item=" + encodeURIComponent(here)).then((piece) => ({ piece }), ({ status }) => (status === 404 ? { piece: null } : { failed: true })) : {}]);
+  return { list: everything, names: mine, ...open, here };
 }
-function adopt(read) {
-  ({ list, names, piece } = read);
+function adopt(answer) {
+  ({ list } = answer);
+  [old, nameless, lost] = [false, answer.names === null, answer.failed === true];
+  // The ones that were known, of the clients that are still there.
+  names = answer.names ?? new Map([...names].filter(([id]) => list.uploads?.includes(id) || list.items.some((one) => one.client === id)));
+  if (!lost) ({ piece } = answer);
+  // The one that was there stays only if the list that has just arrived has it.
+  else if (piece && !list.items.some(({ id }) => id === piece.id)) piece = undefined;
   if (!piece) return;
   // Whoever had this one open goes on seeing the version they had in front.
   if (shown === null) { shown = last = piece.n; field.value = draft.get(); writing = Boolean(field.value) && piece.can.decide; }
   if (!piece.can.decide) writing = false;
 }
+/** Refused is not a failure: what is there is no longer theirs to see. */
+const refusedBy = ({ status }) => status >= 400 && status < 500 && status !== 429;
 /** `say`: what is said once it is read, from how it is then. `unread`: what is said beside what was there if it cannot be read. */
 async function load(say = null, unread = null) {
   const mine = ++turn, here = item;
@@ -394,18 +419,19 @@ async function load(say = null, unread = null) {
     const first = piece === undefined && here !== null;
     adopt(answer);
     reload = null;
-    if (say) { note = say() ?? null; if (piece && note?.look === "is-good") shown = last = piece.n; }
-    drawTop();
-    if (list.waiting) await drawWaiting(list.waiting);
+    if (lost && unread) note = unread();
+    else if (say) { note = say() ?? null; if (piece && note?.look === "is-good") shown = last = piece.n; }
+    drawTop(); drawSays();
+    if (list.waiting) await drawWaiting(list.waiting, mine);
     else {
-      if (split.parentNode !== host) host.replaceChildren(top, split);
+      if (split.parentNode !== host) host.replaceChildren(top, says, split);
       drawList(); drawPiece();
       if (say && note) pieceArea.querySelector(".ok-alert")?.scrollIntoView({ block: "nearest" });
       else if (first && document.activeElement === document.body) opened();
     }
-  } catch {
+  } catch (error) {
     if (mine !== turn) return;
-    if (unread && piece) { note = unread(); drawPiece(); }
+    if (unread && piece && !refusedBy(error)) { note = unread(); drawPiece(); }
     else {
       reload = () => load(say, unread);
       host.replaceChildren(top, el("div", { class: "ok-state", role: "alert" }, el("p", {}, t.unread), button(t.retry, reload)));
@@ -421,20 +447,24 @@ async function refresh() {
   const busy = () => document.hidden || sending || document.querySelector("dialog[open]") || host.hasAttribute("aria-busy");
   if (busy()) return;
   if (reload) return reload();
-  const mine = ++turn, said = (one) => JSON.stringify([one.list, [...one.names], one.piece ?? null]), before = said({ list, names, piece });
+  const mine = ++turn, all = () => JSON.stringify([list, [...names], old, nameless, lost, piece ?? null]), one = () => JSON.stringify([lost && !piece, piece ?? null, piece ? nameOf(piece.client) : ""]), before = [all(), one()], waited = list.waiting;
   let answer;
-  try { answer = await readAll(); } catch { if (mine === turn && !busy() && item && piece && !note) { note = bad(t.old); drawPiece(); } return; }
+  try { answer = await readAll(); } catch (error) {
+    if (mine !== turn || busy()) return;
+    // The portal says why when the page is opened again.
+    if (refusedBy(error)) { host.setAttribute("aria-busy", "true"); host.replaceChildren(el("p", { class: "ok-loading", role: "status" }, t.loading)); return location.reload(); }
+    old = true;
+    return drawSays();
+  }
   if (mine !== turn || busy() || answer.here !== item) return;
-  const old = note?.text === t.old;
-  if (old) note = null;
-  if (said(answer) === before) { if (old) drawPiece(); return; }
-  if (answer.list.waiting || list.waiting) return load();
-  const same = JSON.stringify(answer.piece ?? null) === JSON.stringify(piece ?? null);
-  // What was said of it is no longer so.
-  if (!same) note = null;
   adopt(answer);
-  drawTop(); drawList();
-  if (!same || old) drawPiece();
+  if (all() === before[0]) return;
+  drawTop(); drawSays();
+  if (list.waiting) return drawWaiting(list.waiting, mine);
+  if (waited) return load();
+  drawList();
+  // What was said of it is no longer so.
+  if (one() !== before[1]) { note = null; drawPiece(); }
 }
 
 // The keyboard of a phone covers what is at the bottom and does not make the page shorter: while it is open, what sends goes over
