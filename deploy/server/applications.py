@@ -106,7 +106,11 @@ def require_support(release, site=None):
             raise incompatible(site, policy(site))
         raise ValueError("This release cannot host applications. Use a compatible release or retire "
                          "the installed applications first with remove-app --keep-data.")
-    going = way_out.names(policy(site)) if site else []
+    policies = policy(site) if site else {}
+    for name, entry in policies.items():
+        if "private_outside" in entry:
+            way_out.private_target(site.parent, name, entry.get("outside"))
+    going = way_out.names(policies)
     if going and not way_out.supported(release):
         raise ValueError("This release has no way out for " + ", ".join(going) + ". Use a compatible release or retire "
                          "it first with remove-app --keep-data.")
@@ -135,7 +139,7 @@ def catalogue(site, revision, names, *, switching=False):
     try:
         routes = json.loads(subprocess.check_output([
             "docker", "run", "--rm", "--network=none", "-v", f"{site}:/site:ro",
-            "oiksys-local:" + revision, "node", OPERATOR, "routes"]))
+            "oiksys-local:" + revision, "node", OPERATOR, "routes", "--private-outside"]))
     except (subprocess.CalledProcessError, ValueError) as error:
         if switching:
             raise incompatible(site, names) from error
@@ -423,11 +427,11 @@ def prepare(state, revision, args):
                 raise ValueError(way_out.TEXT["sameAddress"])
             if not address:
                 address = args.outside
-                way_out.accept(manifest, address, read(state / "settings.json")["LAB"] == "1", state / "release")
+                accepted = way_out.accept(manifest, address, read(state / "settings.json")["LAB"] == "1", state / "release")
                 if address:
                     if (state / way_out.KEEP / name).exists() or (way_out.KEYS / name).exists():
                         raise ValueError(way_out.TEXT["oldKeys"])
-                    policies[name]["outside"] = address
+                    policies[name].update(accepted)
                     store(site / "roles.json", json.dumps(roles, ensure_ascii=False).encode())
             store(pending / "original.json", manifest_bytes(module))
             store(module / MANIFEST, content)
@@ -445,12 +449,12 @@ def prepare(state, revision, args):
             return
         if name in policies or module.exists():
             raise ValueError("This name already belongs to an application.")
-        way_out.accept(manifest, args.outside, read(state / "settings.json")["LAB"] == "1", state / "release")
+        accepted = way_out.accept(manifest, args.outside, read(state / "settings.json")["LAB"] == "1", state / "release")
         module.mkdir(parents=True)
         for directory in (module.parent, module):
             directory.chmod(0o755)
         store(module / MANIFEST, content)
-        policies[name] = {"roles": args.roles, **({"outside": args.outside} if args.outside else {})}
+        policies[name] = {"roles": args.roles, **accepted}
         names.append(name)
     else:
         name = args.id
@@ -728,7 +732,8 @@ def configure(state, revision, door=None):
     zone = time_zone(state / "site")
     agents.publish(state, door)
     names = installed(state)
-    applied = bool(names or policy(state / "site"))
+    policies = policy(state / "site")
+    applied = bool(names or policies)
     rules = state / "routes"
     if not applied:
         if rules.exists():
@@ -783,7 +788,8 @@ def configure(state, revision, door=None):
         if "outside" in route:
             services[app]["environment"]["OIKSYS_OUTSIDE"] = route["outside"]
             networks["out-" + name] = {}
-            services[way_out.service(name)] = way_out.configure(state, name, route["outside"], app, keys)
+            services[way_out.service(name)] = way_out.configure(
+                state, name, route["outside"], app, keys, private_host="private_outside" in policies[name])
     services["portal"] = {
         "environment": {"OIKSYS_IDENTITY_PEERS": json.dumps(peers), "OIKSYS_IDENTITY_KID": "installation",
                         "OIKSYS_IDENTITY_KEY_FILE": "/identity/signing",

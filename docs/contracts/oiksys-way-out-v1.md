@@ -293,3 +293,26 @@ with its code, or erased with its reason, and a line closed. Never a key, a part
 - **Somebody else getting the name of the accepted address.** If the company lets it expire and another one takes it, with a good certificate, the way out would send them the keys. Whoever gives up that name takes the application out first.
 - **Two administrators who agree,** or one with somebody else's key: they can name an account that is not theirs. It is in the record, and the owner of the account can no longer connect it, so it shows.
 - **What the phone keeps:** the clipboard, and what the outside program downloads.
+
+### Private HTTPS destinations
+
+An operator can supply a private DNS answer and an additional trust root **before** adding one application.
+Only the root-owned installation directory `/var/lib/oiksys/private-outside/<application>/` is read.
+If present, `host` contains the exact accepted hostname and one RFC 1918 IPv4 address separated by a space,
+and `root.crt` contains the public PEM certificate of the private authority. Invalid settings stop composition.
+Only this way out gets the host mapping and read-only certificate (`NODE_EXTRA_CA_CERTS`). Docker
+still resolves services on its networks, with external DNS forwarding disabled for this way out. It checks
+the name, chain and validity of HTTPS, uses the accepted URL and refuses redirects. Treat this authority as
+trusted for **every** TLS connection in that process. Protect its private key separately on the destination.
+The installer records `private_outside: true` next to `outside` in the application policy when first
+accepting the address. It never silently adopts a new binding for an existing public destination.
+If the private folder or a required file disappears, configuration and backup fail. A switch to a release
+without private routing is refused before shutdown, with the current private route unchanged. Older
+catalogues reject the new field. The new catalogue refuses a private route when an older installer calls
+it without declaring its support. Use the installer of the running release for maintenance.
+
+The directory belongs to the installation. Portal backup and restore include the host mapping and
+public CA. Personal keys are still outside the copy. The directory survives app removal. Before reusing
+an identifier, check it against the new destination. The archive and catalogue are tested in
+`deploy/server/test/site.py` with a simulated Docker lifecycle. The certificate checks are in
+`tests/way-out.test.mjs`.

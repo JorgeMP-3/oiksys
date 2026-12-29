@@ -112,7 +112,7 @@ def check_applications(root):
         require(applications.read(root / "site/site.json")["mcpUrl"] == f"https://{door}/mcp")
         agents.check(root, require)
     if names:
-        applications.require_support(root / "release")
+        applications.require_support(root / "release", root / "site")
         require((root / "routes/routes.caddy").stat().st_size)
     for name in names:
         package = root / "applications" / name
