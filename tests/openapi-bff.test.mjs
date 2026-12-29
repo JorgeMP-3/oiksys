@@ -64,11 +64,11 @@ const ROUTER_LINES = {
   },
   "appReads": {
     'const LIST = "/internal/app-reads/v1/list";': "Permitted application reads: extracted by bffRoutes.",
-    'const READ = "/internal/app-reads/v1/read", TEN_MINUTES = 600_000;': "Application read by a person’s agent: extracted by bffRoutes.",
+    'const READ = "/internal/app-reads/v1/read";': "Application read by a person’s agent: extracted by bffRoutes.",
     'const APP = "plane-tasks", MINE = "plane-tasks.mine@1", HOME = "/api/tareas/v1/inicio";': "The installed application is the upstream."
   },
   "agents": {
-    'const match = !admin && /^\\/api\\/bff\\/v1\\/agents\\/([^/]+)\\/tasks$/.exec(path);': "Consent on an own connection: checked by bffRoutes.",
+    'const match = !admin && /^\\/api\\/bff\\/v1\\/agents\\/([^/]+)\\/reads\\/([^/]+)$/.exec(path);': "Consent on an own connection: checked by bffRoutes.",
     'response = await fetchImpl(origin + "/internal/connections/v1/" + path, { redirect: "manual", signal: AbortSignal.timeout(timeout),': "The portal asks the connector: not a route of the BFF.",
     'const OWN = "/api/bff/v1/agents", ADMIN = "/api/admin/agents";': "The agents of each person: checked by bffRoutes."
   },
@@ -127,10 +127,10 @@ function bffRoutes(routers) {
     ['DELETE', '/api/bff/v1/personal-tokens/{id}'], ['GET', '/api/admin/personal-tokens'],
     ['DELETE', '/api/admin/personal-tokens/{id}'],
   ]) add(method, path);
-  const taskRoute = new RegExp(capture(routers.agents, /const match = !admin && \/(.*)\/\.exec\(path\)/, 'consent route'));
-  assert.ok(taskRoute.test('/api/bff/v1/agents/{id}/tasks'));
+  const readRoute = new RegExp(capture(routers.agents, /const match = !admin && \/(.*)\/\.exec\(path\)/, 'consent route'));
+  assert.ok(readRoute.test('/api/bff/v1/agents/{id}/reads/{stamp}'));
   assert.ok(routers.agents.includes('if (!["PUT", "DELETE"].includes(method))'));
-  for (const method of ['PUT', 'DELETE']) add(method, '/api/bff/v1/agents/{id}/tasks');
+  for (const method of ['PUT', 'DELETE']) add(method, '/api/bff/v1/agents/{id}/reads/{stamp}');
   add('POST', capture(routers.appReads, /const LIST = "([^"]+)"/, 'application reads available to an agent'));
   add('POST', capture(routers.appReads, /const READ = "([^"]+)"/, 'application read for an agent'));
   // The agents of each person: two addresses, a list in each and one that is ended.
@@ -275,8 +275,6 @@ test('an installed application cannot claim an API prefix from the BFF routers o
   const spec = JSON.parse(await read('openapi/bff.v1.json'));
   // Include routes outside OpenAPI and regex-based guards in the same inventory as bffRoutes.
   const routers = await readRouters();
-  // HOME is an upstream of the BFF, served by the installed application.
-  routers.appReads = routers.appReads.replace('HOME = "/api/tareas/v1/inicio"', '');
   const sources = [...Object.keys(spec.paths), ...Object.values(routers)];
   const prefixes = new Set(sources.flatMap(source => [...source.replaceAll('\\/', '/').matchAll(/\/api\/([a-z][a-z0-9-]*)/g)].map(m => m[1])));
   for (const prefix of prefixes) assert.equal(availableName(prefix), false, '/api/' + prefix + ' must be reserved');
@@ -434,7 +432,7 @@ test('OpenAPI shows the example catalogue without restricting installations to i
 
 test('the contracts include the errors and the bodies of the existing writes', async () => {
   const spec = JSON.parse(await read('openapi/bff.v1.json'));
-  const excluded = new Set(['company.read', 'company.save', 'company.restore', 'context.read', 'context.changes', 'context.unconfirmed', 'context.write', 'context.confirm', 'context.delete', 'context.readForAgent', 'request.areas', 'request.list', 'request.read', 'request.ask', 'request.draft', 'request.discard', 'request.approve', 'request.delete', 'requestAgent.areas', 'requestAgent.ask', 'requestAgent.list', 'requestAgent.read', 'requestAgent.draft', 'requestAgent.waiting', 'agent.allowTasks', 'agent.stopTasks', 'agent.listReads', 'agent.readApp', 'agent.listOwn', 'agent.endOwn', 'agent.listAll', 'agent.endAny', 'personalToken.read', 'personalToken.listOwn', 'personalToken.create', 'personalToken.revokeOwn', 'personalToken.listAll', 'personalToken.revokeAny', 'agent-subject.read', 'agent-subject.write', 'bff.administrators', 'membership.list', 'membership.update', 'identidades.administrar', 'mfa.persona_editar', 'roles.persona_editar', 'invitaciones.crear', 'invitaciones.resend', 'invitaciones.cancel', 'invitaciones.retry', 'capacidades.disponibles', 'herramientas.menu', 'herramientas.acceso', 'csp.recibir', 'csp.consultar', 'readBffEventOutbox', 'search.find', 'adoptedEnrollments.list', 'adoptedEnrollments.resend', 'whatsapp.admin_list', 'whatsapp.admin_update', 'whatsapp.self_read', 'whatsapp.self_update', 'profile.patch_proposal']);
+  const excluded = new Set(['company.read', 'company.save', 'company.restore', 'context.read', 'context.changes', 'context.unconfirmed', 'context.write', 'context.confirm', 'context.delete', 'context.readForAgent', 'request.areas', 'request.list', 'request.read', 'request.ask', 'request.draft', 'request.discard', 'request.approve', 'request.delete', 'requestAgent.areas', 'requestAgent.ask', 'requestAgent.list', 'requestAgent.read', 'requestAgent.draft', 'requestAgent.waiting', 'agent.allowRead', 'agent.stopRead', 'agent.listReads', 'agent.readApp', 'agent.listOwn', 'agent.endOwn', 'agent.listAll', 'agent.endAny', 'personalToken.read', 'personalToken.listOwn', 'personalToken.create', 'personalToken.revokeOwn', 'personalToken.listAll', 'personalToken.revokeAny', 'agent-subject.read', 'agent-subject.write', 'bff.administrators', 'membership.list', 'membership.update', 'identidades.administrar', 'mfa.persona_editar', 'roles.persona_editar', 'invitaciones.crear', 'invitaciones.resend', 'invitaciones.cancel', 'invitaciones.retry', 'capacidades.disponibles', 'herramientas.menu', 'herramientas.acceso', 'csp.recibir', 'csp.consultar', 'readBffEventOutbox', 'search.find', 'adoptedEnrollments.list', 'adoptedEnrollments.resend', 'whatsapp.admin_list', 'whatsapp.admin_update', 'whatsapp.self_read', 'whatsapp.self_update', 'profile.patch_proposal']);
   const requiredBodies = {
     'problems.create': ['request_id', 'kind', 'title'], 'problems.reply': ['request_id', 'revision'],
     'problems.seen': ['last'], 'problems.delete': ['revision'],

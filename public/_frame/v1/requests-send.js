@@ -3,14 +3,15 @@
 //
 // While it waits it never changes, so what they have in front is what there is. Sending it is asking it by hand with its
 // identifier: the words that go are the ones that this page sends, and the same thing sent twice is sent once.
-import { SCHEMA, addressOf, clean, halfOf, heard, lacksOf, problemOf, readAreasOf, unread, yes } from "./requests.js";
+import { SCHEMA, addressOf, halfOf, heard, lacksOf, problemOf, readAreasOf, unread, yes } from "./requests.js";
+import { clean, visible } from "./typed.js";
 
 /**
  * @param {object} o
  * @param {(url: string) => Promise<any>} o.read  rejects with `status`
  * @param {(url: string, body: object, method: string) => Promise<{ status: number, body: any }>} o.send  rejects when no answer came
  * @param {{ get: (key: string) => string | null, set: (key: string, value: string | null) => void }} o.drafts
- * @param {(id: string, what: "sent" | "thrown") => unknown} o.finished  it leaves the list, because of what they have just done
+ * @param {(id: string, what: "sent" | "thrown" | "already") => unknown} o.finished  it leaves the list, because of what they have just done. `already`: it had been sent, and was not thrown away
  * @param {(id: string) => unknown} o.left  it does not wait for them any more: the list is read again
  */
 export function createSending({ read, send, drafts, finished, left }) {
@@ -70,19 +71,18 @@ export function createSending({ read, send, drafts, finished, left }) {
     if (!now?.request || now.busy) return;
     const { id } = now;
     amend({ busy: "discarding", problem: null });
-    // Sent from somewhere else meanwhile, it is not thrown away: somebody may be answering it.
-    const state = await read(addressOf(id)).then((body) => body?.request?.state, (error) => (error?.status === 404 ? "gone" : null));
-    if (state && state !== "prepared") return isOpen(id) ? gone(id) : left(id);
-    const answer = state ? await send(addressOf(id), {}, "DELETE").catch(() => null) : { status: 0 }, kind = yes(answer) ? null : problemOf(answer);
-    if (!kind || kind === "gone") { drafts.set(key(id), null); if (isOpen(id)) amend({ busy: null }); return finished(id, "thrown"); }
+    // Sent from somewhere else meanwhile, it is not thrown away: somebody may be answering it. The portal looks, when it erases it.
+    const answer = await send(addressOf(id), { state: "prepared" }, "DELETE").catch(() => null), kind = yes(answer) ? null : problemOf(answer);
+    if (!kind || kind === "sent") { drafts.set(key(id), null); if (isOpen(id)) amend({ busy: null }); return finished(id, kind ? "already" : "thrown"); }
+    if (kind === "gone") return isOpen(id) ? gone(id) : left(id);
     if (isOpen(id)) amend({ busy: null, problem: kind === "unknown" ? "unsure" : kind === "denied" ? kind : "notThrown" });
   }
 
   // ── Changing it before it goes ──
-  const keep = () => { const { question, area } = now.form, { request } = now; drafts.set(key(now.id), question === request.question && area === request.area.id ? null : JSON.stringify({ question, area: area ?? "" })); };
+  const keep = () => { const { question, area } = now.form, { request } = now; drafts.set(key(now.id), question === visible(request.question) && area === request.area.id ? null : JSON.stringify({ question, area: area ?? "" })); };
   function change() {
     if (!now?.request || now.busy) return;
-    const { question, area } = half(now.id) ?? { question: now.request.question, area: now.request.area.id };
+    const { question, area } = half(now.id) ?? { question: visible(now.request.question), area: now.request.area.id };
     amend({ problem: null, form: { question, area: area || null, areas: { kind: "loading", list: [] }, busy: false, problem: null } });
     return areas();
   }

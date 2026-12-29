@@ -11,6 +11,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import unicodedata
 import zoneinfo
 import agents
 import way_out
@@ -173,11 +174,36 @@ def digest(content, server):
     return result.hexdigest()
 
 
-def review(directory):
-    content = manifest_bytes(directory)
+def hides(letter):
+    """Whether a character is not seen, or moves or erases what is beside it in a terminal. A label needs none of them, so
+    the ones that emojis use are here too. The rest are the ones that the portal refuses in a question (src/characters.mjs)."""
+    return unicodedata.category(letter) in ("Cc", "Cf", "Cs", "Zl", "Zp") or 0xE0000 <= ord(letter) <= 0xE0FFF
+
+
+def package_manifest(content):
+    """What a package asks for, before any of it is printed. Only a package that is going to be added or to update another is
+    refused here: the portal goes on reading what is already installed (devkit/modules/application.mjs)."""
     manifest = json.loads(content.decode("utf8"))
     if not isinstance(manifest, dict):
         raise ValueError("Expected an application manifest.")
+    waiting, found = [manifest], set()
+    while waiting:
+        value = waiting.pop()
+        if isinstance(value, dict):
+            waiting.extend([*value, *value.values()])
+        elif isinstance(value, list):
+            waiting.extend(value)
+        elif isinstance(value, str):
+            found.update(filter(hides, value))
+    if found:
+        raise ValueError("The manifest has characters that are not seen or that change what is read: "
+                         + ", ".join(f"U+{ord(letter):04X}" for letter in sorted(found)) + ". Ask whoever made the application to take them out.")
+    return manifest
+
+
+def review(directory):
+    content = manifest_bytes(directory)
+    manifest = package_manifest(content)
     print("Application pages share the portal origin and can act with the visitor's session.")
     print(json.dumps({key: manifest.get(key) for key in ("nombre", "titulo", "version", "dueno")}))
     if "salida" in manifest.get("servidor", {}):
@@ -209,10 +235,34 @@ def copy_server(source, target):
         os.chmod(directory, 0o755)
 
 
+def read_keys(manifest):
+    return {op["id"] + "@" + op["version"]: op for op in manifest.get("agent_operations", [])}
+
+
+def prepare_reads(policy, manifest, previous=None):
+    """One installation identity per read. Never revive a removed, changed or reinstalled grant."""
+    old, instances, changed = read_keys(previous or {}), policy.get("read_instances", {}), {}
+    current = read_keys(manifest)
+    if not old.keys() <= current.keys():
+        raise ValueError("The package must keep the same manifest including existing agent reads.")
+    for key, op in current.items():
+        if old.get(key) != op or key not in instances:
+            changed[key] = op
+            instances[key] = secrets.token_hex(16)
+    if current:
+        policy["read_instances"] = instances
+    return changed
+
+
 def additions(previous, manifest):
     """Subtract only new requests from a validated manifest. The rest must match exactly."""
     kept = deepcopy(manifest)
     kept["version"] = previous["version"]
+    # prepare_reads compares every versioned operation independently, after validation.
+    if "agent_operations" in previous:
+        kept["agent_operations"] = previous["agent_operations"]
+    else:
+        kept.pop("agent_operations", None)
     actions = kept["acceso"]["acciones"]
     new = {key: actions.pop(key) for key in list(actions) if key not in previous["acceso"]["acciones"]}
     before = previous["servidor"].get("salida")
@@ -232,17 +282,21 @@ def additions(previous, manifest):
             routes.extend(rules[count:])
             del rules[count:]
     if kept != previous:
-        raise ValueError("The package must keep the same manifest apart from version, new actions and new ways out.")
+        raise ValueError("The package must keep the same manifest apart from version, new actions, agent reads and new ways out.")
     return new, routes
 
 
-def confirm_update(manifest, address, actions, routes):
+def confirm_update(manifest, address, actions, routes, reads):
     text = way_out.TEXT
     print(text["update"].format(name=manifest["titulo"], version=manifest["version"]))
     for key, label in actions.items():
         print(text["action"].format(label=label, action=key))
     if actions:
         print(text["grant"])
+    if reads:
+        for key, op in reads.items():
+            print(text["read"].format(purpose=op["purpose"], key=key, fields=", ".join(op["output"]["fields"])))
+        print(text["optIn"])
     if routes:
         way_out.describe(manifest, address, routes)
         if any(action not in actions for rule in routes
@@ -286,8 +340,8 @@ def prepare(state, revision, args):
         copy_server(args.directory / "server", package / "server")
         if digest(content, package / "server") != args.digest:
             raise ValueError("Package differs from the reviewed SHA-256 digest. Check with the reviewer.")
-        manifest = json.loads(content.decode("utf8"))
-        name = manifest.get("nombre") if isinstance(manifest, dict) else None
+        manifest = package_manifest(content)
+        name = manifest.get("nombre")
         if not isinstance(name, str) or not re.fullmatch("[a-z][a-z0-9-]{1,30}[a-z0-9]", name):
             raise ValueError("Check the application name.")
         module = site / "modules" / name
@@ -310,8 +364,11 @@ def prepare(state, revision, args):
             store(module / MANIFEST, content)
             route = next(row for row in catalogue(site, revision, names) if row["id"] == name)
             actions, routes = additions(previous, manifest)
-            if actions or routes:
-                confirm_update(manifest, address, actions, routes)
+            reads = prepare_reads(policies[name], manifest, previous)
+            if reads:
+                store(site / "roles.json", json.dumps(roles, ensure_ascii=False).encode())
+            if actions or routes or reads:
+                confirm_update(manifest, address, actions, routes, reads)
                 store(pending / "original-roles.json", (state / "site/roles.json").read_bytes())
                 route["additions"] = {"actions": list(actions), "firstOutside": bool(address and "salida" not in previous["servidor"])}
             store(pending / "plan", json.dumps(route).encode())
@@ -337,6 +394,8 @@ def prepare(state, revision, args):
     store(site / "roles.json", json.dumps(roles, ensure_ascii=False).encode())
     routes = catalogue(site, revision, names)
     if adding:
+        if prepare_reads(policies[name], manifest):
+            store(site / "roles.json", json.dumps(roles, ensure_ascii=False).encode())
         route = next(row for row in routes if row["id"] == name)
         if manifest["datos_propios"] is not None:
             data = package / "data"

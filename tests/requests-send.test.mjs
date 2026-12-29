@@ -3,6 +3,7 @@
 // and the page, in tests/requests-page.test.mjs.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import Q from "../public/_frame/v1/es-requests.js";
 import { createHome } from "../public/_frame/v1/home-state.js";
 import { requestRows } from "../public/_frame/v1/requests.js";
 import { createSending } from "../public/_frame/v1/requests-send.js";
@@ -19,7 +20,7 @@ function desk(tab = new Map()) {
   const no = (status, code) => ({ status, body: { error: { code } } }), yes = (body) => ({ status: 200, body: { schema_version: SCHEMA, ...body } });
   function write(body, method) {
     if (it.state === "gone") return no(404, "not_found");
-    if (method === "DELETE") { it.state = "gone"; return yes({ deleted: true }); }
+    if (method === "DELETE") { assert.deepEqual(body, { state: "prepared" }); if (it.state !== "prepared") return no(409, "already_sent"); it.state = "gone"; return yes({ deleted: true }); }
     if (it.state !== "prepared") return body.question === it.question && body.area === it.area ? yes({ request: view() }) : no(409, "different_request");
     if (!it.can && body.area === "paid") return no(409, "cannot_be_answered");
     Object.assign(it, { state: "waiting", question: body.question, area: body.area });
@@ -84,6 +85,16 @@ test("corrected: what goes is what they wrote, what is half written waits in tha
   assert.deepEqual([again.writes, again.done, again.sending.half("one"), again.now().form], [[["PUT", "¿Cómo pagan en enero?", "studio"]], [["one", "sent"]], false, null]);
 });
 
+test("one from before with characters that nobody sees does not go as it is, and is corrected without them", async () => {
+  const it = desk(); it.question = QUESTION + "\u{e0041}\u202e"; await it.open();
+  it.next = [{ status: 400, body: { error: { code: "invalid_request" } } }]; await it.sending.send();
+  assert.deepEqual([it.now().problem, it.state, typeof Q.prepared.acted.invalid], ["invalid", "prepared", "string"]);
+  await it.sending.change();
+  assert.deepEqual([it.now().form.question, it.sending.half("one")], [QUESTION, false]);
+  it.sending.type({ question: "¿Cómo pagan\u2066 ahora?" }); await it.sending.submit();
+  assert.deepEqual([it.writes.at(-1), it.done], [["PUT", "¿Cómo pagan ahora?", "paid"], [["one", "sent"]]]);
+});
+
 test("nobody there can answer now: it is said, and another area can be chosen", async () => {
   const it = await desk().open(); it.can = false;
   await it.sending.send();
@@ -100,7 +111,7 @@ test("thrown away: it is gone, and one that was sent from another place meanwhil
   const it = await desk().open(); await it.sending.discard();
   assert.deepEqual([it.state, it.done, it.writes.map(([method]) => method)], ["gone", [["one", "thrown"]], ["DELETE"]]);
   const sent = await desk().open(); sent.state = "waiting"; await sent.sending.discard();
-  assert.deepEqual([sent.state, sent.writes, sent.now().kind, sent.left, sent.done], ["waiting", [], "gone", 1, []]);
+  assert.deepEqual([sent.state, sent.now().busy, sent.left, sent.done], ["waiting", null, 0, [["one", "already"]]]);
   const lost = await desk().open(); lost.next = ["lost after"]; await lost.sending.discard();
   assert.deepEqual([lost.now().problem, lost.done], ["unsure", []]);
   await lost.sending.discard();
