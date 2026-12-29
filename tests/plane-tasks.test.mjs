@@ -514,6 +514,16 @@ test("one task is not finished and handed over at the same time", async (t) => {
   assert.deepEqual([finished, handed, world.sent().length, world.of(1)], [[200, true], [409, "changed"], 1, [olgaThere]]);
 });
 
+test("the agent can never use a task pass for details, a page or a change", async t => {
+  const world = await company(t, { projects: { [mill]: project([]) } });
+  const pass = { canal: "agent", connection_id: randomUUID(), operation: "plane-tasks.mine@1" };
+  for (const path of ["/tareas/", "/api/tareas/v1/lista", "/api/tareas/v1/tarea", "/api/tareas/v1/personas", "/api/tareas/v1/copiar", "/api/tareas/v1/crear", "/api/tareas/v1/inicio?x"])
+    assert.equal((await world.ask(path, { pass })).status, 403);
+  for (const path of ["/api/tareas/v1/inicio", "/api/tareas/v1/pasar", "/api/tareas/v1/crear"])
+    assert.equal((await world.ask(path, { pass, method: "POST" })).status, 403);
+  assert.deepEqual([world.portalAsked, world.plane.asked], [[], []]);
+});
+
 // ---- Creating a piece, and copying it to another client
 
 const KINDS = readKinds(JSON.stringify({ schema_version: "oiksys.plane-tasks.kinds.v1", kinds: [{ id: "image", name: "Imagen", steps: ["Diseño"] }, { id: "video", name: "Vídeo", labels: ["Vídeo"], steps: ["Diseño", "Montaje"] }],

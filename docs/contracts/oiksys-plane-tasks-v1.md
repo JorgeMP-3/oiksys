@@ -22,7 +22,7 @@ opened again for the last two. [Creating a piece and copying it](#creating) came
 | `interfaz` | A page, and `inicio`. No block on the page of a client |
 | `servidor.timeout_s` | 12. A reading ends in 8, and Inicio waits 15 |
 | `datos_propios` | SQLite: who created, copied, finished or handed over each task from OikSys, and when. 730 days. And [the kinds of piece](#the-kinds-of-piece) of the company, a file that whoever installs writes |
-| `capacidades` | None. Neither an agent nor a tool uses it yet: [what one will need](#how-to-ask-for-it) is in the server |
+| `capacidades` | None. [The read by an agent](oiksys-app-reads-v1.md) is separate. For changes, [what one will need](#how-to-ask-for-it) is in the server |
 
 Whoever installs gives the address of Plane with its workspace. [The way out](oiksys-way-out-v1.md#1-what-an-application-declares) has these routes, under `/api/v1/workspaces/{espacio}/projects/{proyecto}/`:
 
@@ -86,7 +86,7 @@ clients, with each of the four combinations; (P) the same, and somebody without 
 
 ### What every request does first
 
-1. It checks the [pass](oiksys-identity-v1.md#the-pass) and refuses one with `canal`: 403.
+1. It checks the [pass](oiksys-identity-v1.md#the-pass) and refuses one with `canal` (403) except the [agent read of Inicio](oiksys-app-reads-v1.md).
 2. At the same time, it asks the portal `/me`, for the session and the team, and `clientes` with `con=proyectos`, for the clients and their projects; and the way out `_account`, for the account and its key.
 3. A client or a project that is not in that answer does not exist: 404.
 
@@ -353,4 +353,4 @@ Read on 28 December 2026 in the published source of Plane, tag `v1.5.1`, commit 
 
 ## 7. Not in this
 
-The agent of a person doing the same; tasks of several people; other fields; comments and files; changing a piece that was created, or its steps; several projects for one client; a single sign-in with Plane; other versions of Plane; ClickUp.
+An agent changing a task; tasks of several people; other fields; comments and files; changing a piece that was created, or its steps; several projects for one client; a single sign-in with Plane; other versions of Plane; ClickUp.
