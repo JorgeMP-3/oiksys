@@ -425,6 +425,8 @@ export async function sharedBrowser(tools) {
     await scan(phone, luz);
     if (number === 6) {
       seeds[luz] = await enter(phone, luz, "client");
+      await phone.locator("[data-ok-guest-logout]:visible").click();
+      await phone.locator("[data-ok-login]:visible").waitFor();
     }
     await phone.context().close();
   }
