@@ -70,7 +70,7 @@ ssh -L 4393:127.0.0.1:4393 <user>@<computer>
 
 ## Test it
 
-Run `python3 deploy/server/test/site.py` for the installer checks after installing the Node.js dependencies, and `sudo python3 deploy/server/test/nightly.py` on a machine for tests for the [nightly copy](docs/nightly-copy.md). `python3 deploy/server/test/watch.py` tries the [notice when it falls](docs/fall-notice.md). The [full installation rehearsal](docs/install.md#rehearse-without-public-dns-or-outgoing-mail) runs separately on a disposable Docker host. It binds ports 80 and 443 and starts Authentik. Only on that fresh lab, run `sudo node deploy/server/test/accounts.mjs --recovery` to exercise sign-in, permissions, account recovery and release changes in Chromium. It stops services and moves the installation during restore.
+Run `python3 deploy/server/test/site.py` for the installer checks after installing the Node.js dependencies, and `sudo python3 deploy/server/test/nightly.py` on a machine for tests for the [nightly copy](docs/nightly-copy.md). `python3 deploy/server/test/watch.py` tries the [notice when it falls](docs/fall-notice.md). `python3 deploy/server/test/weekly.py` tries the [mail of every Friday](docs/weekly-count.md). The [full installation rehearsal](docs/install.md#rehearse-without-public-dns-or-outgoing-mail) runs separately on a disposable Docker host. It binds ports 80 and 443 and starts Authentik. Only on that fresh lab, run `sudo node deploy/server/test/accounts.mjs --recovery` to exercise sign-in, permissions, account recovery and release changes in Chromium. It stops services and moves the installation during restore.
 
 One command runs every test of the three pieces:
 

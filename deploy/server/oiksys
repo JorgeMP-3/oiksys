@@ -31,6 +31,7 @@ import applications
 import nightly
 import watch
 import way_out
+import weekly
 from addresses import HOST, tailnet_ports
 from durable import flush_directory, flush_filesystem
 
@@ -519,6 +520,7 @@ def start():
     marker.unlink(missing_ok=True)
     nightly.after_start(STATE, RELEASE)
     watch.after_start(RELEASE)
+    weekly.after_start(STATE, RELEASE)
     print("Portal https://" + config["PORTAL"] + " · " + revision())
     way_out.show_left(STATE)
     return routes
@@ -991,6 +993,7 @@ def main():
                         help="retain data privately under /var/lib/oiksys/retired")
     nightly.arguments(commands)
     watch.arguments(commands)
+    weekly.arguments(commands)
     for action in ("start", "stop", "status", "resend", "update", "rollback"):
         commands.add_parser(action)
     args = parser.parse_args()
@@ -1007,6 +1010,10 @@ def main():
     if args.action == "watch":
         # Without the lock: it looks also while an operation has it.
         watch.main(watch.Host(STATE, RELEASE, LOCK, lambda: check_site(json.loads(SETTINGS.read_text()), 15)), args)
+        return
+    if args.action == "weekly":
+        # Without the lock: it only reads, and with the company closed it tries again an hour later.
+        weekly.main(weekly.Host(STATE, RELEASE), args)
         return
     lock = open(LOCK, "a")
     try:
@@ -1069,6 +1076,7 @@ def main():
         restore(args.archive)
         nightly.status(STATE)
         watch.status()
+        weekly.status(STATE, RELEASE)
     elif args.action in ("update", "rollback"):
         try:
             switch(args.action == "rollback")
@@ -1089,6 +1097,7 @@ def main():
             return
         nightly.status(STATE)
         watch.status()
+        weekly.status(STATE, RELEASE)
         compose("ps", "--all")
         applications.status(STATE)
         print(agents.TEXT["open"].format(name=door()) if door() else agents.TEXT["closed"])
