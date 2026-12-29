@@ -844,3 +844,21 @@ test("after queuing an agent must still have a live pass, the same account and t
   assert.deepEqual(said(await world.ask(list, { pass })), [403, "forbidden"]);
   assert.equal(went(world).length, 16);
 });
+
+test("an expired pass of the key asks again only for the page and its files", async t => {
+  const world = await installed(t), page = "/tareas/_key/", aud = "clave:plane-tasks";
+  const issue = (more = {}, options) => passFor(olga, world.clock, { aud, ...more }, options);
+  const pass = issue(), unused = issue(), wrong = [issue({ aud: "plane-tasks" }), issue({ iss: "https://other.example.test" }), issue({}, { key: other.privateKey })];
+  assert.equal((await world.ask(page, { pass })).status, 200);
+  world.clock += 15_000;
+  for (const [url, method] of [[page + "?a=2", "GET"], [page + "page.js", "GET"], [page + "page.css", "HEAD"]]) {
+    for (const token of [pass, unused]) {
+      const result = await world.ask(url, { method, pass: token });
+      assert.deepEqual([result.status, result.headers.get("location"), result.text], [302, url, ""]);
+    }
+  }
+  for (const token of wrong) assert.equal((await world.ask(page, { pass: token })).status, 401);
+  assert.equal((await world.ask(page + "unknown", { pass })).status, 401);
+  for (const method of ["GET", "PUT", "DELETE"]) assert.deepEqual(said(await world.me(olga, { method, pass })), [401, "expired"]);
+  assert.deepEqual([world.asked, world.plane.asked], [[], []]);
+});

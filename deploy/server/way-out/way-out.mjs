@@ -78,7 +78,7 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
     try {
       const { alg, kid, typ } = part(header), pass = part(claims), at = Math.floor(now() / 1000);
       if (!rest.length && alg === "RS256" && kid === jwk.kid && typ === "oiksys.identity.v1+jwt" && verify("RSA-SHA256", Buffer.from(header + "." + claims), publicKey, Buffer.from(signature, "base64url"))
-        && pass.iss === issuer && UUID.test(pass.sub) && pass.iat === pass.nbf && pass.nbf <= at && at < pass.exp && pass.exp - pass.iat <= 15) return pass;
+        && pass.iss === issuer && UUID.test(pass.sub) && [pass.iat, pass.exp].every(Number.isSafeInteger) && pass.iat === pass.nbf && pass.nbf <= at && pass.exp > pass.iat && pass.exp - pass.iat <= 15) return pass;
     } catch { /* not a pass */ }
     return no(401, "authentication_required");
   }
@@ -87,9 +87,15 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
     const token = req.headers["x-oiksys-identity"];
     for (const [one, { until }] of known) if (until <= now()) known.delete(one);
     for (const [id, call] of calls) if (call.until <= now()) calls.delete(id);
-    const pass = known.get(token) ?? { claims: verified(token), until: now() + PASS, said: new Map(), token };
+    // Only the application can reuse a pass across pages of a list. A visit to the key always checks it afresh.
+    const keyPage = audience === "clave:" + application;
+    const pass = (!keyPage && known.get(token)) || { claims: verified(token), until: now() + PASS, said: new Map(), token };
     if (pass.claims.aud !== audience) no(401, "authentication_required");
     const claims = pass.claims;
+    if ((keyPage || !known.has(token)) && claims.exp * 1000 <= now()) {
+      if (keyPage && claims.member_type === "team" && claims.canal === undefined && claims.herramienta === undefined && claims.intento === undefined) no(401, "expired");
+      no(401, "authentication_required");
+    }
     if (claims.member_type !== "team") no(403, "forbidden");
     if (claims.canal === "agent") {
       if (application !== "plane-tasks" || audience !== application || claims.operation !== TASKS
@@ -105,7 +111,7 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
       return pass;
     }
     if (claims.canal !== undefined) no(403, "forbidden");
-    known.set(token, pass);
+    if (!keyPage) known.set(token, pass);
     return pass;
   }
 
@@ -412,6 +418,10 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
       else no(404, "not_found");
     } catch (error) {
       const { status, code } = error instanceof Refused ? error : { status: 503, code: "unavailable" };
+      // Only a known static file with a valid signature and the right audience can ask for a fresh pass.
+      const page = `/${path}/_key/`;
+      if (code === "expired" && ["GET", "HEAD"].includes(req.method) && route.startsWith(page) && files.has(route.slice(page.length)))
+        return res.writeHead(302, { location: req.url, "cache-control": "private, no-store" }).end();
       out = json(status, { error: { code } }, { "x-oiksys-way-out": code });
     }
     res.writeHead(out.status, { "content-type": out.type, "cache-control": "private, no-store", ...out.headers }).end(req.method === "HEAD" ? undefined : out.body);
