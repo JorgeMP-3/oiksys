@@ -109,7 +109,7 @@ export async function openPiece({ el, read, button, alert, from, draw, names: co
     });
     const without = el("div", {}), lacking = () => { const on = marked(); without.replaceChildren(...(several ? chosen : []).flatMap((one) => { const has = labelsAt(places.get(one)), not = on.filter((mark) => !has.has(mark)); return not.length ? [el("p", {}, p.without(names.get(one), listed(not.map((mark) => `«${mark.split("\n")[1]}»`))))] : []; })); };
     const marks = (choice) => el("fieldset", { class: "tar-marks" }, el("legend", {}, choice.name), ...choice.options.map((one) => { const mark = `${choice.name}\n${one.name}`; return check("label", mark, one.name, kept.marks ? kept.marks.has(mark) : one.on, () => { kept.marks = new Set([...(kept.marks ?? []), ...marked()]); for (const input of form.querySelectorAll('input[name="label"]:not(:checked)')) kept.marks.delete(input.value); lacking(); }); }));
-    const lacks = kind?.missing.length ? alert(p.missing(kind.missing.map((one) => `«${one}»`).join(", "))) : null, stays = all.map((one, n) => [chosen[n], one.left ?? []]).filter(([, some]) => some.length);
+    const lacks = kind?.missing.length ? alert(p.missing(kind.missing.map((one) => `«${one}»`).join(", "))) : null, stays = all.map((one, n) => [chosen[n], (one.left ?? []).filter((label) => all.length === 1 || !choices.some(({ options }) => options.some(({ name }) => label.endsWith(name))))]).filter(([, some]) => some.length);
     rest.replaceChildren(...[from ? null : field(p.kind, select("kind", kinds.length > 1 ? p.pickKind : null, kinds.map((one) => [one.id, one.name]), kind?.id, (event) => { kept.kind = event.target.value; fill(); form.elements.kind.focus(); })), lacks,
       ...(kind || from ? [field(p.title, title), field(p.due, due, el("span", { class: "ok-hint" }, from ? p.dueCopy : p.dueAbout)), ...choices.map(marks), without, steps.length ? el("fieldset", {}, el("legend", {}, p.who), ...steps.map(step)) : el("p", {}, p.noSteps), el("p", {}, p.mine)] : []),
       ...stays.map(([one, some]) => el("p", {}, p.left(some.map((label) => `«${label}»`).join(", "), all.length > 1 ? names.get(one) : null)))].filter(Boolean));
@@ -142,7 +142,7 @@ export async function openPiece({ el, read, button, alert, from, draw, names: co
       if (said.item && clients.length > 1 && !many && !done.length) return made({ ...said, client }, body.title.trim(), names);
       if (said.item) {
         done.push(client);
-        results.append(el("li", {}, el("p", { class: "ok-alert is-good" }, p.done(body.title.trim(), names.get(client), said.made - 1), ...["given", "kept"].flatMap((what) => (said[what]?.length ? [" ", p[what](listed(said[what]))] : [])), " ", link("?item=" + encodeURIComponent(said.item), p.see), " · ", link(said.url, t.open))));
+        results.append(el("li", {}, el("p", { class: "ok-alert is-good" }, el("span", {}, p.done(body.title.trim(), names.get(client), said.made - 1), ...["given", "kept"].flatMap((what) => (said[what]?.length ? [" ", p[what](listed(said[what]))] : [])), " ", link("?item=" + encodeURIComponent(said.item), p.see), " · ", link(said.url, t.open)))));
         continue;
       }
       failed.push([client, said.code]);
