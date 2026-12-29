@@ -196,8 +196,18 @@
 		path /api/v3/flows/executor/*
 	}
 	vars @submission flow_csrf {http.request.header.X-Authentik-CSRF}
-	@brand path /static/brand/logo.svg /static/fonts/archivo-latin-standard-5.3.0.woff2 /static/fonts/jetbrains-mono-latin-wght-5.3.0.woff2
-	handle @brand {
+	# The one of now, which whoever administers changes in the portal.
+	handle /static/brand/logo.svg {
+		uri strip_prefix /static
+		reverse_proxy portal:8080 {
+			header_up Host {$PORTAL}
+			header_up -Cookie
+			header_down -X-Oiksys-*
+			header_down -Cache-Control
+		}
+	}
+	@fonts path /static/fonts/archivo-latin-standard-5.3.0.woff2 /static/fonts/jetbrains-mono-latin-wght-5.3.0.woff2
+	handle @fonts {
 		uri strip_prefix /static
 		root * /
 		file_server
