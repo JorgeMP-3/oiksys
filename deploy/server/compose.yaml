@@ -161,9 +161,6 @@ services:
       edge: {}
       front: {aliases: [router]}
       login: {}
-    # The edge network is IPv4. Docker's IPv6-to-IPv4 proxy would collapse
-    # every IPv6 source into one sign-in counter.
-    ports: ["0.0.0.0:80:80", "0.0.0.0:443:443"]
     depends_on: {portal: {condition: service_healthy}}
     healthcheck:
       test: [CMD, wget, -q, -O, /dev/null, http://127.0.0.1:8081/application/o/oiksys-app/jwks/]

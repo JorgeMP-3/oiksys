@@ -167,7 +167,8 @@ class Installation(unittest.TestCase):
         self.assertEqual(len(captures), len(hashes))
 
     def test_publish_only_ipv4_to_preserve_client_addresses_for_sign_in(self):
-        manifest = (SERVER / "compose.yaml").read_text()
+        self.assertNotRegex((SERVER / "compose.yaml").read_text(), r"(?m)^ +ports:")
+        manifest = (SERVER / "public.yaml").read_text()
         ports = re.findall(r"^    ports: (.+)$", manifest, re.M)
         self.assertEqual([json.loads(line) for line in ports], [["0.0.0.0:80:80", "0.0.0.0:443:443"]])
 
@@ -185,7 +186,7 @@ class Installation(unittest.TestCase):
                 self.setup(self.args)
             self.assertFalse(self.state.exists())
 
-    def test_only_the_lab_accepts_a_shared_tailnet_name_and_two_canonical_ports(self):
+    def test_tailnet_requires_a_shared_name_and_distinct_canonical_ports(self):
         machine = "school.music.ts.net"
         self.args.portal = machine + ":8451"
         for login in [machine + suffix for suffix in ("", ":8451", ":08452", ":1023", ":65536", ":8452/path",
@@ -204,7 +205,7 @@ class Installation(unittest.TestCase):
         with self.assertRaises(SystemExit):
             self.setup(self.args)
         self.args.agents = None
-        for lab, host in [(False, machine), (True, "school.test"), (True, "bad-.music.ts.net"),
+        for lab, host in [(False, "school.test"), (True, "school.test"), (True, "bad-.music.ts.net"),
                           (True, "school.music.ts.net.example"), (True, "school.example")]:
             self.args.lab = lab
             self.args.portal, self.args.login = host + ":8451", host + ":8452"
@@ -223,11 +224,11 @@ class Installation(unittest.TestCase):
         config = json.loads((self.state / "settings.json").read_text())
         self.assertEqual((config["TLS"], config["SMTP_HOST"]), ("", "mailbox"))
         with patch("subprocess.run") as run:
-            self.setup.__globals__["revision"] = lambda: "test"
+            self.setup.__globals__.update(revision=lambda: "test", RELEASE=REPO)
             self.ops["compose"]("up")
             command = run.call_args.args[0]
             self.assertIn("test/lab.yaml", command)
-            self.assertIn("test/tailnet.yaml", command)
+            self.assertIn("tailnet.yaml", command)
             env = run.call_args.kwargs["env"]
             self.assertEqual((env["TAILNET_HOST"], env["PORTAL_PORT"], env["LOGIN_PORT"]),
                              ("school.music.ts.net", "8451", "8452"))
@@ -612,8 +613,9 @@ class Installation(unittest.TestCase):
         server = release / "deploy/server"
         server.mkdir(parents=True)
         for name in ("compose.yaml", "Caddyfile", "init.sql", "Dockerfile", "bootstrap.mjs", "iam/configure.py",
-                     "iam/invitations.py", "iam/theme.css", "iam/es.json", "test/lab.yaml", "test/tailnet.yaml",
-                     "test/portal.caddy", "connector.yaml"):
+                     "iam/invitations.py", "iam/theme.css", "iam/es.json", "test/lab.yaml", "tailnet.yaml",
+                     "tailnet-portal.caddy", "public.yaml", "connector.yaml", "connector-tailnet.yaml",
+                     "tailnet-connector.caddy"):
             (server / name).parent.mkdir(exist_ok=True)
             (server / name).write_bytes((SERVER / name).read_bytes())
         (release / "revision").write_text("a" * 40)
@@ -650,15 +652,86 @@ class Installation(unittest.TestCase):
         with self.assertRaises(self.ops["OperatorError"]):
             self.ops["backup"](target.with_name("missing-certs.tgz"))
 
+    def private_installation(self):
+        self.args.portal, self.args.login = "school.music.ts.net:8451", "school.music.ts.net:8452"
+        self.args.lab = False
+        self.args.smtp_host, self.args.smtp_port = "smtp.school.test", 587
+        self.args.smtp_user = self.args.sender = "sender@school.test"
+        with patch("sys.stdin.isatty", return_value=True), patch("getpass.getpass", return_value=secrets.token_urlsafe()):
+            return self.installation()
+
+    def test_private_mail_and_ports_survive_restore_without_local_certificates(self):
+        target = self.private_installation()
+        with redirect_stdout(StringIO()):
+            self.ops["backup"](target)
+        self.state.rename(self.state.parent / "original")
+        self.ops["restore"](target)
+        with patch("subprocess.run") as run:
+            self.ops["compose"]("up")
+        command, env = run.call_args.args[0], run.call_args.kwargs["env"]
+        self.assertIn("tailnet.yaml", command)
+        self.assertNotIn("public.yaml", command)
+        self.assertNotIn("test/lab.yaml", command)
+        self.assertEqual((env["LAB"], env["SMTP_USER"], env["SMTP_HOST"]), ("0", self.args.smtp_user, self.args.smtp_host))
+        self.assertEqual(env["TAILNET_HSTS"], "Strict-Transport-Security max-age=31536000")
+        self.assertEqual(env["AGENTS"], "")
+        self.assertTrue((self.state / "secrets/smtp").stat().st_size)
+
+    def test_old_lab_release_cannot_start_replace_or_restore_a_private_installation(self):
+        target = self.private_installation()
+        release = self.state / "release"
+        server = release / "deploy/server"
+        for name, old in (("tailnet.yaml", "tailnet.yaml"), ("tailnet-portal.caddy", "portal.caddy")):
+            (server / name).rename(server / "test" / old)
+        with tarfile.open(release / "source.tar.gz", "w:gz", pax_headers={"comment": "a" * 40}) as archive:
+            archive.add(server, arcname="deploy/server")
+        # Earlier labs still use their own overrides.
+        self.assertEqual(self.ops["tailnet_files"](release, True, None), ["test/tailnet.yaml"])
+        # A complete, checksummed archive made by a release without the compatibility check.
+        with patch.object(self.ops["cold"], "validate"):
+            self.ops["cold"].publish(self.state, target)
+        self.setup.__globals__.update(compose=self.fail, run=self.fail)
+        with self.assertRaisesRegex(ValueError, "Tailscale"):
+            self.ops["compose"]("up")
+        def older(path):
+            shutil.copytree(release, path)
+            (path / "revision").write_text("b" * 40)
+        older(self.state / "previous")
+        self.setup.__globals__["stage"] = older
+        for rollback in (True, False):
+            with self.assertRaisesRegex(ValueError, "Tailscale"):
+                self.ops["switch"](rollback)
+            self.assertFalse((self.state / "maintenance").exists())
+        self.state.rename(self.state.parent / "original")
+        self.setup.__globals__["run"] = self.ops["run"]
+        with self.assertRaises(self.ops["OperatorError"]):
+            self.ops["restore"](target)
+        self.assertFalse(self.state.exists())
+
+    def test_private_door_needs_the_third_binding_and_cookie_filter_before_switching(self):
+        self.args.agents = "school.music.ts.net:8453"
+        self.private_installation()
+        previous = self.state / "previous"
+        shutil.copytree(self.state / "release", previous)
+        (previous / "revision").write_text("b" * 40)
+        self.setup.__globals__["compose"] = self.fail
+        for file in ("connector-tailnet.yaml", "tailnet-connector.caddy"):
+            path = previous / "deploy/server" / file
+            path.unlink()
+            with self.assertRaisesRegex(ValueError, "Tailscale"):
+                self.ops["switch"](True)
+            self.assertFalse((self.state / "maintenance").exists())
+            path.write_bytes((SERVER / file).read_bytes())
+
     def test_tailnet_rollback_rejects_an_older_release_before_taking_the_site_down(self):
         self.args.portal, self.args.login = "school.music.ts.net:8451", "school.music.ts.net:8452"
         self.installation()
         previous = self.state / "previous"
         shutil.copytree(self.state / "release", previous)
         (previous / "revision").write_text("b" * 40)
-        (previous / "deploy/server/test/tailnet.yaml").unlink()
+        (previous / "deploy/server/tailnet.yaml").unlink()
         self.setup.__globals__["compose"] = self.fail
-        with self.assertRaisesRegex(SystemExit, "Tailscale lab"):
+        with self.assertRaisesRegex(ValueError, "Tailscale"):
             self.ops["switch"](True)
         self.assertFalse((self.state / "maintenance").exists())
 
@@ -1727,7 +1800,7 @@ class Installation(unittest.TestCase):
     def test_the_door_adds_its_manifest_only_while_it_is_open(self, *_):
         for portal, login, name, extra in (
                 ("portal.workshop.test", "id.workshop.test", "agents.workshop.test", []),
-                ("school.music.ts.net:8451", "school.music.ts.net:8452", "school.music.ts.net:8453", ["test/connector-tailnet.yaml"])):
+                ("school.music.ts.net:8451", "school.music.ts.net:8452", "school.music.ts.net:8453", ["connector-tailnet.yaml"])):
             with self.subTest(portal=portal):
                 if self.state.exists():
                     shutil.rmtree(self.state)
@@ -1736,6 +1809,8 @@ class Installation(unittest.TestCase):
                 manifest = self.state / "release/deploy/server/connector.yaml"
                 manifest.parent.mkdir(parents=True)
                 manifest.touch()
+                for file in ("tailnet.yaml", "tailnet-portal.caddy", "connector-tailnet.yaml", "tailnet-connector.caddy"):
+                    (manifest.parent / file).touch()
                 self.setup.__globals__["revision"] = lambda: "test"
 
                 def files(**options):
