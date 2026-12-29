@@ -297,7 +297,9 @@ async function company(nightly = false) {
   at("another logo, and Citas, which writes the pages again");
   const logo = readFileSync(new URL("./workshop.svg", import.meta.url), "utf8").replace("Taller Azul", "Taller Verde").replaceAll("#0047ff", "#0a7d3c");
   for (const name of ["logo", "favicon"]) writeFileSync(`${STATE}/site/public/brand/${name}.svg`, logo);
-  await must("add Citas", INSTALLED, "add-app", APPOINTMENTS, "--digest", digest(APPOINTMENTS), "--roles", "admin", "member");
+  // The earlier installer must see its own application manifest, even when the candidate adds permissions.
+  const appointments = STATE + "/release/deploy/appointments";
+  await must("add Citas", INSTALLED, "add-app", appointments, "--digest", digest(appointments, INSTALLED), "--roles", "admin", "member");
 
   at("permissions and appointments");
   await go(owner, "/next/");
@@ -387,7 +389,7 @@ async function grants(owner, clients, onlyAppointments = false) {
 
 // ---- The operator
 
-const digest = (folder) => run(NEW, "review-app", folder).match(/^SHA-256 ([0-9a-f]{64})$/m)[1];
+const digest = (folder, cli = NEW) => run(cli, "review-app", folder).match(/^SHA-256 ([0-9a-f]{64})$/m)[1];
 const park = (pages) => Promise.all(Object.values(pages).map((page) => again(() => page.goto(origin + "/auth/metodos"))));
 /** One command, how long it takes, how long the company is closed, and whether Citas answers when it says that it has ended. */
 async function operator(label, file, ...args) {
