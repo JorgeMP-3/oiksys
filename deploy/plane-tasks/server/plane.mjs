@@ -16,6 +16,9 @@ const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 /** `why` something did not come: `unread`, nobody knows what it has; `outside`, this person is not in that project; `no_key`, theirs no longer works; `forbidden`, the way out says that they may not. */
 class Missing extends Error { constructor(why) { super(why); this.why = why; } }
+/** The short name of a task in Plane, as in «NUBE-12», or null. It is what its own address carries, and asking for it needs no other route. */
+const SHORT = "expand=state,project&fields=project,sequence_id,";
+const shortOf = ({ project, sequence_id: n }) => (typeof project?.identifier === "string" && project.identifier && Number.isSafeInteger(n) ? `${project.identifier}-${n}` : null);
 const missing = (why) => { throw new Missing(why); };
 
 /** So many at a time; the rest wait in the order they came. Whoever ends gives their place to the next one. */
@@ -139,10 +142,13 @@ export function planeReader({ now = Date.now, time = TIME } = {}) {
     if (!(error instanceof Missing)) return error;
     return error.why === "no_key" ? new Refused(409, "no_key") : error.why === "forbidden" ? new Refused(403, "forbidden") : Object.assign(new Refused(503, "unavailable"), { outside: error.why === "outside", busy: error.busy === true });
   }
-  /** One task, as it is in Plane at this moment, or null: it is not there, or not of this account. `end`, until when it is waited for. */
-  async function one({ account, client, project, id, ask, end = AbortSignal.timeout(time) }) {
+  /** One task, as it is in Plane at this moment, or null: it is not there, or not of this account. `end`, until when it is waited for. `short`: also its short name. Not before a change: for the one that an agent prepared, the way out only lets the other reading through. */
+  async function one({ account, client, project, id, ask, short = false, end = AbortSignal.timeout(time) }) {
     try {
-      const task = await settled(project, async () => taskOf(bodyOf(await ask(`${project}/work-items/${id}/?${QUERY},parent`, end).catch(() => missing("unread"))), project, account));
+      const task = await settled(project, async () => {
+        const body = bodyOf(await ask(`${project}/work-items/${id}/?${short ? SHORT + FIELDS : QUERY},parent`, end).catch(() => missing("unread"))), said = taskOf(body, project, account);
+        return said && (short ? { ...said, short: shortOf(body) } : said);
+      });
       return task && { ...task, client };
     } catch (error) {
       if (error.why === "outside") return null;
@@ -225,10 +231,10 @@ export function planeReader({ now = Date.now, time = TIME } = {}) {
    * Sends a change of a task, once, and says what became of it: `done`, `unknown`, or the refusal: nothing was saved. `is(task)`: whether the task,
    * as Plane has it afterwards, is as it was asked. What Plane answers to the change is not enough, and nor is that nothing came: it is looked at.
    */
-  /** What a task of any account is called, or null: it is not there, or whoever asks may not see it. */
-  async function nameOf({ project, id, ask, end }) {
-    const { status, code, body } = await ask(`${project}/work-items/${id}/?fields=id,name`, end);
-    return !code && status === 200 && typeof body?.name === "string" ? body.name.trim() : null;
+  /** What a task of any account is called, `title` and `short`, or null: it is not there, or whoever asks may not see it. */
+  async function called({ project, id, ask, end }) {
+    const { status, code, body } = await ask(`${project}/work-items/${id}/?${SHORT}id,name`, end);
+    return !code && status === 200 && typeof body?.name === "string" ? { title: body.name.trim(), short: shortOf(body) } : null;
   }
   /** How another step is, whoever has it, or null: it is not known, or it is not there. */
   async function ended({ project, id, ask, end }) {
@@ -272,5 +278,5 @@ export function planeReader({ now = Date.now, time = TIME } = {}) {
   }
   /** What this person had read of a project is no longer so. Of the others nothing is touched: nobody has asked yet whether this one may change anything. */
   function forget(who, project) { const key = keyOf(who, project); kept.delete(key); forgotten.set(key, {}); }
-  return { list, one, endings, members, labels, piece, steps, find, create, nameOf, ended, marks, assigned, assign, change, forget };
+  return { list, one, endings, members, labels, piece, steps, find, create, called, ended, marks, assigned, assign, change, forget };
 }

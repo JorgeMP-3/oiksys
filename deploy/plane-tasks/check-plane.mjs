@@ -92,7 +92,8 @@ export async function checkPlane({ address, key, say = () => {}, manifest = MANI
         const one = await reader().piece(at({ id: piece }));
         expect(one?.name === "Anuncio" && one.text.includes("<strong>texto</strong>") && same([...one.labels].sort(), [...labels.keys()].sort()) && same(one.people, [account]) && one.parent === null, "something of it is missing");
         expect(same((await reader().steps(at({ id: piece }))).map(({ name }) => name), ["Diseño · Anuncio", "Publicar · Anuncio"]), "its steps are not there, or not in their order");
-        expect(await reader().nameOf(at({ id: piece })) === "Anuncio" && same((await reader().marks(at({ id: piece })))?.sort(), [...labels.keys()].sort()), "its name or its labels are missing");
+        const called = await reader().called(at({ id: piece }));
+        expect(called?.title === "Anuncio" && /^CK.+-1$/.test(called.short) && same((await reader().marks(at({ id: piece })))?.sort(), [...labels.keys()].sort()), "its name, its short name or its labels are missing");
       });
       await check("the list of a person, and the one of an agent", async () => {
         const mine = await list(), agent = await list(true), names = (one) => one.tasks.map(({ title }) => title).sort();
