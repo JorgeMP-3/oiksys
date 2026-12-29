@@ -317,10 +317,14 @@ export const faces = tools => async function walk() {
   const late = await newPage();
   await late.goto(await invitation(ugo));
   await late.getByText(copy.expired.split(".")[0]).first().waitFor();
-  await cut.route(url => url.pathname.startsWith("/api/v3/flows/executor/"), async route => {
-    await route.fetch({ maxRedirects: 0 });
-    await route.fulfill({ status: 503 });
-  }, { times: 1 });
+  await cut.evaluate(() => {
+    const original = window.fetch;
+    window.fetch = async (address, options) => {
+      window.fetch = original;
+      await original(address, { ...options, redirect: "manual" });
+      return new Response("", { status: 503 });
+    };
+  });
   await answer(cut);
   await cut.locator("ak-stage-flow-error").waitFor({ state: "attached" });
   assert.equal(saved()[ugo].length, 1);
