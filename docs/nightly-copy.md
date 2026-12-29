@@ -87,7 +87,7 @@ If the server is turned off or the run is killed halfway, the portal opens again
 
 A portal that somebody has stopped stays stopped, and that night counts as failed. `sudo deploy/server/oiksys nightly off` ends the copies, for example in a server that the company has left. Those already sent stay.
 
-**Another company installed on the same server sends nothing** until somebody turns it on there, with step 3, and `status` says so. [How it is told apart](weekly-count.md#when-something-fails) is the same for the notice and for the mail of every Friday. Its copies have a name of their own, so the ones of the first company are never deleted. The first one, restored on this server, goes on by itself. If the second one turned it on in the meantime, turn it on again: there is room for the settings of one company.
+**Another company installed on the same server sends nothing** until somebody turns it on there, with step 3, and `status` says so. [How it is told apart](weekly-count.md#when-something-fails) is the same for the notice and for the mail of every Friday. Its copies have a name of their own, so the ones of the first company are never deleted. The first one, restored on this server, goes on by itself, except in two cases that `status` shows as off: the second one turned it on in the meantime, because there is room for the settings of one company, or the first one had not started since it was updated to a release of 29 December 2026 or later. Then turn it on again. Its copies get a new name, so the ones from before stay there until you delete them by hand.
 
 ## Who can delete the copies
 
