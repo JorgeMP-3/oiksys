@@ -507,13 +507,14 @@ class Installation(unittest.TestCase):
             self.assertTrue((self.state / "secrets/smtp").read_text() == (second if commit else first))
             self.assertEqual(len(list(self.state.glob(".mail-*"))), 1)
 
-    def installation(self):
-        with patch("os.chown"):
-            self.setup(self.args)
+    def installation(self, existing=False):
+        if not existing:
+            with patch("os.chown"):
+                self.setup(self.args)
         self.setup.__globals__.update(compose=lambda *args, **options: None, start=lambda: None)
         release = self.state / "release"
         server = release / "deploy/server"
-        server.mkdir(parents=True)
+        server.mkdir(parents=True, exist_ok=existing)
         for name in ("compose.yaml", "Caddyfile", "init.sql", "Dockerfile", "bootstrap.mjs", "iam/configure.py",
                      "iam/invitations.py", "iam/theme.css", "iam/es.json", "test/lab.yaml", "tailnet.yaml",
                      "tailnet-portal.caddy", "public.yaml", "connector.yaml", "connector-tailnet.yaml",
@@ -1001,8 +1002,10 @@ class Installation(unittest.TestCase):
                 (Path(target.split(":")[0]) / "signing").write_text("key")
                 return json.dumps({"kty": "RSA", "kid": "installation", "n": secrets.token_hex(8)}).encode()
             self.assertEqual(command[-1], "routes")
-            return original(["node", SERVER / "application.mjs", "routes"],
-                            env={**os.environ, "OIKSYS_INSTALLATION_DIR": directory}, stderr=subprocess.PIPE)
+            env = {**os.environ, "OIKSYS_INSTALLATION_DIR": directory}
+            if "OIKSYS_PRIVATE_OUTSIDE=1" in command:
+                env["OIKSYS_PRIVATE_OUTSIDE"] = "1"
+            return original(["node", SERVER / "application.mjs", "routes"], env=env, stderr=subprocess.PIPE)
 
         docker = patch("subprocess.check_output", side_effect=node)
         docker.start()
@@ -1808,6 +1811,66 @@ class Installation(unittest.TestCase):
         args.directory = self.state.parent / "cuts"
         args.digest = module.digest(module.manifest_bytes(args.directory), args.directory / "server")
         refused(good, "Quita --outside")
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_private_way_out_never_falls_back_to_public_dns(self, *_):
+        module, args = self.going_out()
+        state = self.state
+        folder = state / "private-outside/plane-tasks"
+        folder.mkdir(parents=True)
+        host = "plane.example.test 10.10.30.12"
+        (folder / "host").write_text(host)
+        ca = Path("/etc/ssl/certs/ca-certificates.crt").read_bytes()
+        (folder / "root.crt").write_bytes(ca)
+        with self.assertRaisesRegex(ValueError, "salida privada"):
+            module.prepare(state, "test", args)
+        shutil.copyfile(SERVER / "private_outside.py", state / "release/deploy/server/private_outside.py")
+        with redirect_stdout(StringIO()):
+            module.prepare(state, "test", args)
+        module.apply(state, lambda *cmd: None)
+        identity = state / "identity"
+        identity.mkdir()
+        for file in ("signing", "public.jwk"):
+            (identity / file).write_text("placeholder")
+        module.configure(state, "test")
+        self.assertIs(module.policy(self.site)["plane-tasks"]["private_outside"], True)
+        overlay = state / module.OVERLAY
+        before = overlay.read_bytes()
+        service = module.read(overlay)["services"]["way-out-plane-tasks"]
+        self.assertEqual(service["extra_hosts"], {"plane.example.test": "10.10.30.12"})
+        # The catalogue also refuses a call from an old installer on the current release.
+        result = subprocess.run(["node", SERVER / "application.mjs", "routes"], capture_output=True,
+                                env={**os.environ, "OIKSYS_INSTALLATION_DIR": str(self.site), "OIKSYS_PRIVATE_OUTSIDE": ""})
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(b"private HTTPS", result.stderr)
+        previous = state / "previous"
+        for path in (module.OPERATOR, self.way_out.PROGRAM):
+            (previous / path).parent.mkdir(parents=True, exist_ok=True)
+            (previous / path).touch()
+        (previous / "revision").write_text("older")
+        (state / "release/revision").write_text("test")
+        self.setup.__globals__["compose"] = lambda *cmd: self.fail("Changed the running installation")
+        with self.assertRaisesRegex(ValueError, "salida privada de plane-tasks"):
+            self.ops["switch"](True)
+        self.assertFalse((state / "maintenance").exists())
+        self.assertEqual(overlay.read_bytes(), before)
+        shutil.rmtree(previous)
+        target = self.installation(existing=True)
+        with redirect_stdout(StringIO()):
+            self.ops["backup"](target)
+        state.rename(state.parent / "original")
+        self.ops["restore"](target)
+        self.assertEqual((folder / "host").read_text(), host)
+        self.assertEqual((folder / "root.crt").read_bytes(), ca)
+        module.configure(state, "test")
+        self.assertEqual(module.read(overlay)["services"]["way-out-plane-tasks"]["extra_hosts"], service["extra_hosts"])
+        shutil.rmtree(folder)
+        with self.assertRaisesRegex(ValueError, "salida privada"):
+            module.configure(state, "test")
+        with self.assertRaisesRegex(ValueError, "salida privada"):
+            self.ops["cold"].check_applications(state)
+        self.assertEqual(module.read(overlay)["services"]["way-out-plane-tasks"]["extra_hosts"], service["extra_hosts"])
 
     @patch("os.fchown")
     @patch("os.chown")

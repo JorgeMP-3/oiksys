@@ -303,5 +303,15 @@ and `root.crt` contains the public PEM certificate of the private authority. Inv
 Only this way out gets the host mapping and read-only certificate (`NODE_EXTRA_CA_CERTS`). It still checks
 the name, chain and validity of HTTPS, uses the accepted URL and refuses redirects. Treat this authority as
 trusted for **every** TLS connection in that process. Protect its private key separately on the destination.
-The directory belongs to the installation and survives app removal. Before reusing an identifier, check it
-against the new destination. See [Plane](../plane-install.md). Tested by `deploy/plane/test/config.py`.
+The installer records `private_outside: true` next to `outside` in the application policy when first
+accepting the address. It never silently adopts a new binding for an existing public destination.
+If the private folder or a required file disappears, configuration and backup fail. A switch to a release
+without private routing is refused before shutdown, with the current private route unchanged. Older
+catalogues reject the new field. The new catalogue refuses a private route when an older installer calls
+it without declaring its support. Use the installer of the running release for maintenance.
+
+The directory belongs to the installation. Portal backup and restore include the host mapping and
+public CA. Personal keys are still outside the copy. The directory survives app removal. Before reusing
+an identifier, check it against the new destination. See [Plane](../plane-install.md). Tested by
+`deploy/plane/test/config.py` and `test_private_way_out_never_falls_back_to_public_dns` in
+`deploy/server/test/site.py` (real archive and catalogue, simulated Docker lifecycle).

@@ -1,11 +1,15 @@
 // Operator tasks in the installed portal image. Only the manifest is read here.
 import { generateKeyPairSync, createPublicKey } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
-import { CONFIGURED } from "../../src/installation-roles.mjs";
+import { APPLICATIONS, CONFIGURED } from "../../src/installation-roles.mjs";
 import { ROUTES } from "../../src/modules.mjs";
 
 const [operation, id] = process.argv.slice(2);
 if (operation === "routes") {
+  // An older installer would compose this release without the approved DNS answer.
+  if (APPLICATIONS.some(app => app.privateOutside) && process.env.OIKSYS_PRIVATE_OUTSIDE !== "1") {
+    throw Error("This installer cannot configure private HTTPS destinations. Use the installer of the running release.");
+  }
   console.log(JSON.stringify(ROUTES));
 } else if (operation === "key") {
   const path = "/identity/signing";
