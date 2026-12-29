@@ -5,6 +5,7 @@ import hashlib
 import hmac
 import json
 import secrets
+import ssl
 import struct
 import time
 import zlib
@@ -227,11 +228,17 @@ if __name__ == "__main__":
     args.add_argument("--reader", action="store_true", help="read the SHA-256 of an invented word from stdin")
     args.add_argument("--host", default="127.0.0.1")
     args.add_argument("--origin")
+    args.add_argument("--certificate", help="PEM certificate chain for the private fixture")
+    args.add_argument("--private-key", help="TLS key of the private fixture")
     args.add_argument("--port", type=int, default=8090)
     config = args.parse_args()
     digest = input().strip() if config.reader else None
-    if config.reader and len(digest) != 64 or config.host != "127.0.0.1" and not (digest and config.origin):
+    if (config.reader and len(digest) != 64) or (config.host != "127.0.0.1" and not (digest and config.origin)):
         args.error("A private listener needs --reader and --origin")
     httpd = server(config.port, digest=digest, origin=config.origin, host=config.host)
+    if config.certificate or config.private_key:
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        context.load_cert_chain(config.certificate, config.private_key)
+        httpd.socket = context.wrap_socket(httpd.socket, server_side=True)
     print(httpd.server_port, flush=True)
     httpd.serve_forever()

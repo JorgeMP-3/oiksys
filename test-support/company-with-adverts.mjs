@@ -127,8 +127,17 @@ export async function prepareAgency({ db }) {
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const closers = [], start = await companyWithAdverts({ after: (fn) => closers.push(fn) });
-  const company = await start({ port: Number(process.env.PORT ?? 4399), host: process.env.HOST });
-  await prepareAgency(company);
+  const { inventedMeta } = await import("./invented-meta.mjs");
+  const { address, key } = await inventedMeta({ after: fn => closers.push(fn) });
+  let hour = 1;
+  const company = await start({ address, now: () => new Date().setHours(hour), port: Number(process.env.PORT ?? 4399), host: process.env.HOST });
+  const { lumbre } = await prepareAgency(company);
+  const owner = await enter(company, "admin"), page = "/api/panel-de-anuncios/_key/";
+  assert.equal((await owner.api(page + "tie", "PUT", { network: "Meta", account: "100", client: lumbre, previous: null })).status, 200);
+  assert.equal((await owner.api(page + "me", "PUT", { key })).status, 200);
+  hour = 2;
+  await company.night.round();
+  assert.equal((await owner.api(page + "me")).body.night.state, "read");
   for (const [name, role] of [["Marta", "admin"], ["Luis", "member"]])
     console.log(`${name}  ${company.address}/panel-de-anuncios/?rol=${role}`);
   const stop = async () => { await company.close(); for (const close of closers) await close(); process.exit(0); };

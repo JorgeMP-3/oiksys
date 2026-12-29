@@ -8,7 +8,9 @@ An application of the standalone server that needs a program from outside, such 
 it reads what it declares and accepts it. From then on, a small program of OikSys goes there for it: **the way out**. It is
 the only one that can leave, it goes to the accepted address and to no other, and it keeps the keys.
 
-**The application never has a key.** It asks the way out, which adds the key of the person who is asking and gives back the answer.
+**The application never has an outside key.** The personal flow below adds the key of the person asking and gives back the answer.
+For a [company read](oiksys-adverts-v1.md), the way out initiates the read itself and publishes a complete result.
+The personal forwarding routes, names, account checks, generation rules and key page API below apply to `persona` only.
 Handing the key to the application would be one program less, and was ruled out for four reasons:
 
 - There is one program to review, and one way of keeping and erasing, instead of one in each application.
@@ -47,18 +49,20 @@ the way out directly, without an application; (S) on an installed server, `deplo
 | `programa` | The name that people read, 1 to 60 characters |
 | `rutas` | From 1 to 20. `{espacio}` is the last part of the accepted address. **`{proyecto}` is in every route, once:** it is the project of a client, as the registry has it. `*` is any other segment, of 1 to 64 letters, digits, `_` and `-` |
 | `accion`, `campos` | Each route says which action of the application it needs. A GET has `accion`. Another method has `campos`, the only fields its body may have, each with its own action |
-| `clave.de` | `persona`: one for each person. Nothing else is accepted in v1 |
+| `clave.de` | `persona` for each person, or `empresa` for the [closed nightly reader](oiksys-adverts-v1.md) |
 | `clave.cabecera` | The header the key goes in. It never goes in an address or in a body |
 | `clave.quien` | A GET that says whose a key is: its address, and the fields with the identifier, the name and the e-mail. Only the way out asks it. `rechazo`, optional, is the field and the exact words with which the program itself refuses a key: [what it is for](#7-what-is-still-valid-outside-and-who-finds-out) |
 | `clave.crear`, `clave.pasos` | Where a person makes and deletes a key, and up to six sentences in Spanish that explain it |
 
 The application has to be [by client](oiksys-permisos-v1.md#a-permission), and the actions, its own.
 
-*What a company key would change, for a program that has one for everybody:* a second value of `clave.de`, put by whoever administers.
+For `empresa`, only the [adverts manifest](../../deploy/adverts/oiksys-modulo.json) is supported. It replaces
+`{proyecto}` with `act_{cuenta}` and declares each GET with the exact `query`, including nested fields.
+`clave` contains `de`, `cabecera`, `red` and `imagenes`. The administrator supplies the key and ties the account to a client.
 
 ## 2. What whoever installs accepts
 
-The address is never in the manifest. `review-app` and `add-app` write the program, the address, each route with its fields and its action, and that each person puts a key.
+The address is never in the manifest. `review-app` and `add-app` write the program, the address, each route with its fields and its action, and who puts the key. For company reads they also show the exact queries and picture path.
 
 ```sh
 sudo deploy/server/oiksys add-app deploy/plane-tasks --digest "$REVIEWED_SHA256" --roles admin member \
