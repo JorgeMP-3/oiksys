@@ -203,8 +203,6 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       for (const says of [settings, views, permissions]) says.call(noun);
       for (const role of matrix.roles) if (Object.hasOwn(menus, role.id)) { if (menus[role.id]) role.menu = menus[role.id]; else delete role.menu; }
     } });
-  // Nobody is answered before all is ready: who is of the team, the lists that limit each application and the company.
-  const membershipReady = membership.prepare().then(() => permissions.prepareList()).then(() => company.open()).then(() => true, () => false);
   const permissionsService = createPermissionsService({ store: permissions, services: config.permissions?.services ?? null,
     isProxy: config.identity?.isInternalRequest ?? null });
   // What the company knows of a client (oiksys.context.v1): the page and the agent of a person ask the same store.
@@ -219,6 +217,9 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     client: connectorClient({ ...config.agents, fetchImpl }) }) : null;
   const appReads = agents && new AppReads({ context, agents, signer: config.identity?.signer, fetchImpl });
   if (agents) agents.reads = appReads;
+  // Finish the upgrades to membership, client lists and read consent before answering anyone.
+  const membershipReady = membership.prepare().then(() => permissions.prepareList()).then(() => company.open())
+    .then(() => appReads?.prepare()).then(() => true, () => false);
   const appReadService = createAppReadService({ store: appReads, services: config.permissions?.services ?? null,
     isProxy: config.identity?.isInternalRequest ?? null });
   const planeIdentityService = createPlaneIdentityService({ db, services: config.permissions?.services ?? null,

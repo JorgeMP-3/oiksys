@@ -7,14 +7,24 @@ import T from "./es-handed-in.js";
 
 const API = "/api/admin/handed-in", TRIAL = /^\/m\/[a-z][a-z0-9-]{1,30}[a-z0-9]\/~[0-9a-f]{64}\/$/;
 
-/** What a row says. No DOM: the words, and what can be done with it. */
+const names = ({ roles = [], people = [] } = {}) => [...roles.map((one) => one.label), ...people.map((one) => one.label ?? T.somebody)];
+// Who stops having the tool and who begins, before the button that does it.
+function change(tool) {
+  const stops = names(tool.stops), begins = names(tool.begins);
+  return [stops.length && T.stops(stops), begins.length && T.begins(begins)].filter(Boolean).join(" ") || T.sameUse;
+}
+/** What a row says. No DOM: the words, and what can be done with it. `alert`: what has to be read before the button. */
 export function rowOf(tool) {
   const refused = tool.state === "refused" || !Object.hasOwn(T.states, tool.state), roles = (tool.roles ?? []).map((role) => role.label), state = refused ? "refused" : tool.state;
   const lines = refused ? [T.version(tool.version), T.reasons[tool.reason] ?? T.reasons.invalid] : [tool.text, T.by(tool.owner, tool.version),
-    `${T.reads(tool.reads.map((id) => T.what[id] ?? id))} ${state === "update" ? T.sameUse : T.forWhom(tool.everybody, roles)}`];
+    `${T.reads(tool.reads.map((id) => T.what[id] ?? id))}${state === "update" ? "" : " " + T.forWhom(tool.everybody, roles)}`];
+  const alert = [!refused && tool.twins?.length && T.twins(tool.twins), !refused && state === "update" && tool.who && change(tool)].filter(Boolean);
+  if (state === "update" && !tool.who) lines.push(T.sameUse);
   if (tool.published && state !== "published") lines.push(T.inUse(tool.published.version));
   if (tool.moved) lines.push(T.moved);
-  return { title: tool.title || tool.name, badge: T.states[state], lines: lines.filter(Boolean),
+  for (const { code, ...what } of tool.notices ?? []) if (code !== tool.reason && Object.hasOwn(T.notices, code)) lines.push(T.notices[code](what));
+  lines.push(T.repository(tool.name));
+  return { alert, title: tool.title || tool.name, badge: T.states[state], lines: lines.filter(Boolean),
     // Also once it is published: whoever administers may not have the permission to use it.
     open: !refused && TRIAL.test(tool.open ?? "") ? tool.open : null,
     publish: state === "new" ? T.publish(tool.everybody, roles) : state === "update" ? T.update(tool.version) : null };
@@ -38,13 +48,13 @@ export async function mountHandedIn(host, csrf, onPublished) {
   }
   function show(value, done) {
     const silence = T.silence[value.state];
-    said.textContent = [done, silence, value.looked ? T.looked(when(value.looked)) : T.never].filter(Boolean).join(" ");
+    said.textContent = [done, silence, value.more && T.more, value.looked ? T.looked(when(value.looked)) : T.never].filter(Boolean).join(" ");
     if (!value.tools.length) return body.replaceChildren(el("div", { class: "ok-state" }, el("b", { text: T.none[0] }), el("p", { text: T.none[1] })));
     body.replaceChildren(el("ul", { class: "ok-grid ok-list", "aria-label": T.title }, ...value.tools.map((tool) => {
       const row = rowOf(tool), name = el("span", { class: "ok-sr", text: " " + row.title });
       const publish = row.publish && el("button", { class: "ok-btn is-sm is-primary", type: "button" }, row.publish, name.cloneNode(true));
       publish?.addEventListener("click", () => during(publish, T.publishing, async () => {
-        const answer = await send(API + "/publish", { repository: tool.repository, digest: tool.digest }).catch(() => ({ status: 0 }));
+        const answer = await send(API + "/publish", { repository: tool.repository, digest: tool.digest, ...(tool.who ? { who: tool.who } : {}) }).catch(() => ({ status: 0 }));
         const code = answer.body?.error?.code ?? answer.body?.error, ok = answer.status === 200;
         const now = await read(API).catch(() => value);
         show(now, ok ? T.published(row.title, tool.version, answer.body.again) : T.failed[code] ?? T.reasons[code] ?? T.failed.other);
@@ -52,7 +62,7 @@ export async function mountHandedIn(host, csrf, onPublished) {
         if (ok) onPublished?.();
       }));
       return el("li", { class: "ok-card ok-app-card" },
-        el("h3", { class: "ok-item-title" }, row.title + " ", el("span", { class: `ok-badge ${row.badge[1]}`, text: row.badge[0] })), ...row.lines.map((text) => el("p", { text })),
+        el("h3", { class: "ok-item-title" }, row.title + " ", el("span", { class: `ok-badge ${row.badge[1]}`, text: row.badge[0] })), ...row.lines.map((text) => el("p", { text })), ...row.alert.map((text) => el("p", {}, el("b", { text }))),
         (row.open || publish) && el("div", { class: "ok-app-actions" }, row.open && el("a", { class: "ok-btn is-sm", href: row.open }, T.open, name), publish));
     })));
   }

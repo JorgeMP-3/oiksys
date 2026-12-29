@@ -10,7 +10,6 @@ from pathlib import Path
 import shutil
 import sqlite3
 import subprocess
-import private_outside
 from durable import flush_directory, store
 
 KEYS = Path("/var/lib/oiksys-keys")
@@ -76,10 +75,10 @@ def folders(state, name):
     return keys, keep
 
 
-def configure(state, name, address, network, keys, *, private_host=False):
+def configure(state, name, address, network, keys):
     """The service of one way out. It is on the network of its application and on one of its own, the only one with exit."""
     own, keep = folders(state, name)
-    config = {
+    return {
         "extends": {"file": "application.yaml", "service": "way-out"},
         "environment": {"OIKSYS_APPLICATION": name, "OIKSYS_ORIGIN": "https://${PORTAL}", "OIKSYS_OUTSIDE": address},
         "networks": {network: {"aliases": ["way-out"]}, "out-" + name: {}},
@@ -87,15 +86,6 @@ def configure(state, name, address, network, keys, *, private_host=False):
                     f"{state}/applications/{name}/credential:/run/secrets/service:ro",
                     f"{keys}/public.jwk:/run/identity.jwk:ro", f"{own}:/keys", f"{keep}:/keep"],
     }
-
-    # Only the operator can supply a private DNS answer and trust root.
-    # Never inherit these from a package, its writable data or another application.
-    if private_host:
-        host, target, ca = private_outside.binding(state, name, address, TEXT)
-        config["extra_hosts"] = {host: target}
-        config["volumes"].append(f"{ca}:/run/outside.crt:ro")
-        config["environment"]["NODE_EXTRA_CA_CERTS"] = "/run/outside.crt"
-    return config
 
 
 def read(state, name, query):

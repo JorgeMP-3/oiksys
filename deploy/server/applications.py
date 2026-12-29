@@ -15,7 +15,6 @@ import unicodedata
 import zoneinfo
 import agents
 import way_out
-import private_outside
 from durable import flush_directory, flush_filesystem, store
 
 MANIFEST = "oiksys-modulo.json"
@@ -89,15 +88,25 @@ def status(state):
         print(f"Free on the installation filesystem: {shutil.disk_usage(state).free // 1024} KiB.")
 
 
+def incompatible(site, names):
+    def label(name):
+        if re.fullmatch("[a-z][a-z0-9-]{1,30}[a-z0-9]", name):
+            try:
+                return f'{visible(read(site / "modules" / name / MANIFEST)["titulo"])} ({name})'
+            except (OSError, ValueError, KeyError, TypeError):
+                pass
+        return visible(name)
+
+    return ValueError(way_out.TEXT["incompatible"].format(names=", ".join(map(label, sorted(names)))))
+
+
 def require_support(release, site=None):
     if not (release / OPERATOR).is_file():
+        if site and policy(site):
+            raise incompatible(site, policy(site))
         raise ValueError("This release cannot host applications. Use a compatible release or retire "
                          "the installed applications first with remove-app --keep-data.")
-    policies = policy(site) if site else {}
-    for name, entry in policies.items():
-        if "private_outside" in entry:
-            private_outside.check(release, site.parent, name, entry, way_out.TEXT)
-    going = way_out.names(policies)
+    going = way_out.names(policy(site)) if site else []
     if going and not way_out.supported(release):
         raise ValueError("This release has no way out for " + ", ".join(going) + ". Use a compatible release or retire "
                          "it first with remove-app --keep-data.")
@@ -122,12 +131,19 @@ def require_isolation():
         subprocess.run(["docker", "network", "rm", network], check=True, stdout=subprocess.DEVNULL)
 
 
-def catalogue(site, revision, names):
-    permit = ["-e", "OIKSYS_PRIVATE_OUTSIDE=1"] if any("private_outside" in p for p in policy(site).values()) else []
-    routes = json.loads(subprocess.check_output([
-        "docker", "run", "--rm", "--network=none", "-v", f"{site}:/site:ro",
-        *permit, "oiksys-local:" + revision, "node", OPERATOR, "routes"]))
-    if set(names) != {route["id"] for route in routes} or set(names) != set(policy(site)):
+def catalogue(site, revision, names, *, switching=False):
+    try:
+        routes = json.loads(subprocess.check_output([
+            "docker", "run", "--rm", "--network=none", "-v", f"{site}:/site:ro",
+            "oiksys-local:" + revision, "node", OPERATOR, "routes"]))
+    except (subprocess.CalledProcessError, ValueError) as error:
+        if switching:
+            raise incompatible(site, names) from error
+        raise
+    different = (set(names) ^ {route["id"] for route in routes}) | (set(names) ^ set(policy(site)))
+    if different:
+        if switching:
+            raise incompatible(site, different)
         raise ValueError("Check the application manifest, route and allowed roles.")
     # The page of the keys of an application with a way out has an audience of its own.
     if len(routes) + sum("outside" in route for route in routes) > 128:
@@ -186,6 +202,11 @@ def hides(letter):
     return unicodedata.category(letter) in ("Cc", "Cf", "Cs", "Zl", "Zp") or 0xE0000 <= ord(letter) <= 0xE0FFF
 
 
+def visible(label):
+    """Older installations may still have terminal controls in their wording."""
+    return "".join(ascii(c)[1:-1] if hides(c) else c for c in label)
+
+
 def package_manifest(content):
     """What a package asks for, before any of it is printed. Only a package that is going to be added or to update another is
     refused here: the portal goes on reading what is already installed (devkit/modules/application.mjs)."""
@@ -216,7 +237,7 @@ def review(directory):
         way_out.describe(manifest)
     try:
         describe_reads(read_keys(manifest))
-    except (KeyError, TypeError) as error:
+    except (KeyError, TypeError, AttributeError, ValueError) as error:
         raise ValueError("Check the agent_operations in the manifest.") from error
     print("SHA-256", digest(content, directory / "server"))
 
@@ -249,10 +270,27 @@ def read_keys(manifest):
     return {op["id"] + "@" + op["version"]: op for op in manifest.get("agent_operations", [])}
 
 
-def describe_reads(reads):
+def describe_read(key, op):
+    text = way_out.TEXT
+    fields = op["output"]["fields"]
+    count = op["output"]["maxItems"]
+    scope = text["oneClient"] if "client" in op["input"] else text["allClients"]
+    rows = text["oneRow"] if count == 1 else text["rows"].format(count=count)
+    limits = [text["fieldLength"].format(field=name, limit=spec["maxLength"])
+              for name, spec in fields.items() if spec["type"] == "string"]
+    print(text["read"].format(purpose=visible(op["purpose"]), key=key, scope=scope, rows=rows,
+                              fields=", ".join(fields), limits=", ".join(limits) or text["noText"]))
+    print(text["readFrom"].format(path=op["path"], data=text["personal"] if op["datos_personales"] else text["notPersonal"]))
+
+
+def describe_reads(reads, previous=None):
     text = way_out.TEXT
     for key, op in reads.items():
-        print(text["read"].format(purpose=op["purpose"], key=key, fields=", ".join(op["output"]["fields"])))
+        if previous and key in previous:
+            print(text["beforeRead"])
+            describe_read(key, previous[key])
+            print(text["afterRead"])
+        describe_read(key, op)
     if reads:
         print(text["optIn"], flush=True)
 
@@ -318,18 +356,16 @@ def additions(previous, manifest):
     return new, routes, renamed
 
 
-def confirm_update(manifest, address, actions, routes, reads, renamed):
+def confirm_update(manifest, address, actions, routes, reads, renamed, previous):
     text = way_out.TEXT
     print(text["update"].format(name=manifest["titulo"], version=manifest["version"]))
     for key, (before, after) in renamed.items():
-        # Older installations may still have terminal controls in a label.
-        visible = "".join(ascii(c)[1:-1] if hides(c) else c for c in before)
-        print(text["rename"].format(action=key, before=visible, after=after))
+        print(text["rename"].format(action=key, before=visible(before), after=after))
     for key, label in actions.items():
         print(text["action"].format(label=label, action=key))
     if actions:
         print(text["grant"])
-    describe_reads(reads)
+    describe_reads(reads, read_keys(previous))
     if routes:
         way_out.describe(manifest, address, routes)
         if any(action not in actions for rule in routes
@@ -392,7 +428,6 @@ def prepare(state, revision, args):
                     if (state / way_out.KEEP / name).exists() or (way_out.KEYS / name).exists():
                         raise ValueError(way_out.TEXT["oldKeys"])
                     policies[name]["outside"] = address
-                    private_outside.accept(state, name, policies[name], way_out.TEXT)
                     store(site / "roles.json", json.dumps(roles, ensure_ascii=False).encode())
             store(pending / "original.json", manifest_bytes(module))
             store(module / MANIFEST, content)
@@ -402,7 +437,7 @@ def prepare(state, revision, args):
             if reads:
                 store(site / "roles.json", json.dumps(roles, ensure_ascii=False).encode())
             if actions or routes or reads or renamed:
-                confirm_update(manifest, address, actions, routes, reads, renamed)
+                confirm_update(manifest, address, actions, routes, reads, renamed, previous)
                 store(pending / "original-roles.json", (state / "site/roles.json").read_bytes())
                 route["additions"] = {"actions": list(actions), "firstOutside": bool(address and "salida" not in previous["servidor"])}
             store(pending / "plan", json.dumps(route).encode())
@@ -416,7 +451,6 @@ def prepare(state, revision, args):
             directory.chmod(0o755)
         store(module / MANIFEST, content)
         policies[name] = {"roles": args.roles, **({"outside": args.outside} if args.outside else {})}
-        private_outside.accept(state, name, policies[name], way_out.TEXT)
         names.append(name)
     else:
         name = args.id
@@ -694,8 +728,7 @@ def configure(state, revision, door=None):
     zone = time_zone(state / "site")
     agents.publish(state, door)
     names = installed(state)
-    policies = policy(state / "site")
-    applied = bool(names or policies)
+    applied = bool(names or policy(state / "site"))
     rules = state / "routes"
     if not applied:
         if rules.exists():
@@ -750,8 +783,7 @@ def configure(state, revision, door=None):
         if "outside" in route:
             services[app]["environment"]["OIKSYS_OUTSIDE"] = route["outside"]
             networks["out-" + name] = {}
-            services[way_out.service(name)] = way_out.configure(
-                state, name, route["outside"], app, keys, private_host="private_outside" in policies[name])
+            services[way_out.service(name)] = way_out.configure(state, name, route["outside"], app, keys)
     services["portal"] = {
         "environment": {"OIKSYS_IDENTITY_PEERS": json.dumps(peers), "OIKSYS_IDENTITY_KID": "installation",
                         "OIKSYS_IDENTITY_KEY_FILE": "/identity/signing",

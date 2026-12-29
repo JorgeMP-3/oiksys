@@ -35,6 +35,8 @@ Then, from the folder of the tool:
 
 The code names what was shown. If the folder has changed since, what goes up is still what they saw. In a terminal with a person in front, it asks there instead.
 
+**Then the agent tells the person,** in a few plain sentences and without commands: which tool and which version they handed in, that nobody uses it yet, and that whoever administers has to look at it, with the link that `proponer` prints. That link is only for whoever administers.
+
 - **Each tool is a private repository of the company, and each version is a tag, `v0.1.0`.** The kit creates the repository the first time. It uses Git, and the person never has to.
 - **Only what a tool is made of goes up,** with the page already built (`dist/`): its known files, and `src/`, `public/`, `blocks/` and `oiksys/`. `node_modules/`, hidden files and anything else in the folder stay on your computer, and it names what it left out.
 - **The same number never carries other files.** For a change, raise `version`.
@@ -53,7 +55,7 @@ An account of GitHub that whoever administers has invited to the organisation of
 
 ### What whoever administers does
 
-In **Herramientas**, under «Entregadas», they press «Mirar ahora», open the tool, and press «Publicar para…». That publishes it and gives the permission to the roles of its manifest. A later version arrives the same way and keeps the permission as it is. What cannot be published says why. Today this works in the example company, not in an installed portal: [contract](../docs/contracts/oiksys-handed-in-v1.md).
+In **Herramientas**, under «Entregadas», they press «Mirar ahora», open the tool, and press «Publicar para…». That publishes it and gives the permission to the roles of its manifest. A later version arrives the same way. If it is for the same roles, the permission stays as it is. If not, the page says who stops having the tool and who begins, before the button. What cannot be published, or did not arrive, says why on its card. Today this works in the example company, not in an installed portal: [contract](../docs/contracts/oiksys-handed-in-v1.md).
 
 ## 2. Review and publication, by hand
 

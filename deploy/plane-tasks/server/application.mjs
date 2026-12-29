@@ -223,6 +223,12 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
     const { proyectos } = await clientsFor(person, "crear", end);
     return new Map([...projects].filter(([client, project]) => proyectos?.[client] === project));
   }
+  /** The project where they may create at this moment, or null: what they could read when the request came may have changed since. */
+  async function allowed(who, client) {
+    if (!making.ready()) return null;
+    const [creates_, reads] = await Promise.all(["crear", "leer"].map((action) => clientsFor(who.person, action, AbortSignal.timeout(WHO)))), project = creates_.proyectos?.[client];
+    return project && who.projects.get(client) === project && reads.proyectos?.[client] === project ? project : null;
+  }
   const canCreate = (who) => creates(who, AbortSignal.timeout(WHO));
   /** What there is to choose before creating, or before copying `item`: in which clients and, with `client`, what its project has. */
   async function choices(url, who, account, copies) {
@@ -243,7 +249,7 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
   function make(body, who, account, since) {
     if (account.state !== "connected") throw new Refused(409, "no_key");
     return inTurn(`${who.person} ${body.id}`, async () => {
-      const said = await making.make(body, { person: who.person, account: account.account, ask: asker(who.token), since, may: async (client) => (await canCreate(who)).get(client) ?? null, hands: (client, project, end) => onProject(who.person, "pasar", { client, project }, end), taskNamed: (item) => taskNamed(item, who) });
+      const said = await making.make(body, { person: who.person, account: account.account, ask: asker(who.token), since, may: (client) => allowed(who, client), hands: (client, project, end) => onProject(who.person, "pasar", { client, project }, end), taskNamed: (item) => taskNamed(item, who) });
       return said.item ? { ...said, url: linked({ id: said.item }).url } : said;
     });
   }

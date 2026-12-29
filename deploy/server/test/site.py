@@ -507,14 +507,13 @@ class Installation(unittest.TestCase):
             self.assertTrue((self.state / "secrets/smtp").read_text() == (second if commit else first))
             self.assertEqual(len(list(self.state.glob(".mail-*"))), 1)
 
-    def installation(self, existing=False):
-        if not existing:
-            with patch("os.chown"):
-                self.setup(self.args)
+    def installation(self):
+        with patch("os.chown"):
+            self.setup(self.args)
         self.setup.__globals__.update(compose=lambda *args, **options: None, start=lambda: None)
         release = self.state / "release"
         server = release / "deploy/server"
-        server.mkdir(parents=True, exist_ok=existing)
+        server.mkdir(parents=True)
         for name in ("compose.yaml", "Caddyfile", "init.sql", "Dockerfile", "bootstrap.mjs", "iam/configure.py",
                      "iam/invitations.py", "iam/theme.css", "iam/es.json", "test/lab.yaml", "tailnet.yaml",
                      "tailnet-portal.caddy", "public.yaml", "connector.yaml", "connector-tailnet.yaml",
@@ -1002,10 +1001,8 @@ class Installation(unittest.TestCase):
                 (Path(target.split(":")[0]) / "signing").write_text("key")
                 return json.dumps({"kty": "RSA", "kid": "installation", "n": secrets.token_hex(8)}).encode()
             self.assertEqual(command[-1], "routes")
-            env = {**os.environ, "OIKSYS_INSTALLATION_DIR": directory}
-            if "OIKSYS_PRIVATE_OUTSIDE=1" in command:
-                env["OIKSYS_PRIVATE_OUTSIDE"] = "1"
-            return original(["node", SERVER / "application.mjs", "routes"], env=env, stderr=subprocess.PIPE)
+            return original(["node", SERVER / "application.mjs", "routes"],
+                            env={**os.environ, "OIKSYS_INSTALLATION_DIR": directory}, stderr=subprocess.PIPE)
 
         docker = patch("subprocess.check_output", side_effect=node)
         docker.start()
@@ -1523,6 +1520,47 @@ class Installation(unittest.TestCase):
 
     @patch("os.fchown")
     @patch("os.chown")
+    def test_each_direction_checks_the_other_portals_catalogue_before_closing(self, *_):
+        module, args = self.going_out()
+        state = self.state
+        for name in ("plane-tasks", "appointments"):
+            args.directory = REPO / "deploy" / name
+            if name == "appointments":
+                args.outside = None
+            args.digest = module.digest(module.manifest_bytes(args.directory), args.directory / "server")
+            with redirect_stdout(StringIO()):
+                module.prepare(state, "test", args)
+            module.apply(state, MagicMock())
+        release, previous = state / "release", state / "previous"
+        (release / "revision").write_text("current")
+        (release / "deploy/server/compose.yaml").touch()
+
+        def candidate(folder):
+            shutil.copytree(release, folder)
+            (folder / "revision").write_text("other")
+
+        candidate(previous)
+        routes = module.catalogue(self.site, "current", module.installed(state))
+        compose = MagicMock()
+        self.setup.__globals__.update(stage=candidate, build=MagicMock(), compose=compose, rebuild=MagicMock())
+        for rollback, missing in ((True, "appointments"), (False, "plane-tasks")):
+            answer = json.dumps([route for route in routes if route["id"] != missing]).encode()
+            with patch("subprocess.check_output", return_value=answer) as run, self.assertRaisesRegex(ValueError, missing + ".*compatible"):
+                self.ops["switch"](rollback)
+            command, = run.call_args.args
+            self.assertIn("oiksys-local:other", command)
+            self.assertIn("--network=none", command)
+            self.assertIn(f"{self.site}:/site:ro", command)
+            compose.assert_not_called()
+            self.assertEqual(self.ops["revision"](), "current")
+            self.assertFalse((state / "maintenance").exists())
+            self.assertFalse((state / "recovery").exists())
+        self.ops["switch"](True)
+        compose.assert_called_once_with("down")
+        self.assertEqual(self.ops["revision"](), "other")
+
+    @patch("os.fchown")
+    @patch("os.chown")
     def test_review_and_install_describe_agent_reads_and_fields_before_approval(self, *_):
         module, args = self.going_out()
         self.setup.__globals__.update(compose=MagicMock(), revision=lambda: "test", detach=lambda: None,
@@ -1537,6 +1575,15 @@ class Installation(unittest.TestCase):
                 line = next(line for line in details.splitlines() if read in line)
                 self.assertIn(module.read(directory / module.MANIFEST)["agent_operations"][0]["purpose"], line)
                 self.assertIn(fields, line)
+                if name == "plane-tasks":
+                    self.assertIn("Sin indicar un cliente", line)
+                    self.assertIn("200 filas", line)
+                    for length in (2048, 300, 100):
+                        self.assertIn(f"{length} caracteres", line)
+                else:
+                    self.assertIn("debe indicar un cliente", line)
+                    self.assertIn("una fila", line)
+                    self.assertIn("Sin texto libre", line)
                 self.assertIn("Mi perfil", details)
                 command = ["oiksys", "add-app", str(directory), "--digest", digest.strip(), "--roles", *args.roles]
                 if name == "plane-tasks":
@@ -1548,6 +1595,59 @@ class Installation(unittest.TestCase):
                 before_ready, _ = install.getvalue().split("Application ready:")
                 self.assertIn(line, before_ready)
                 self.assertIn("Mi perfil", before_ready)
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_a_wider_read_shows_the_old_and_new_limits_before_the_question(self, *_):
+        module, args = self.application_host()
+        args.directory = self.state.parent / "visits"
+        shutil.copytree(REPO / "deploy/appointments", args.directory)
+        file = args.directory / module.MANIFEST
+        args.digest = module.digest(file.read_bytes(), args.directory / "server")
+        with redirect_stdout(StringIO()) as install:
+            module.prepare(self.state, "test", args)
+        module.apply(self.state, MagicMock())
+        args.action, args.id = "update-app", "appointments"
+        manifest = module.read(file)
+        op = manifest["agent_operations"][0]
+        fields = op["output"]["fields"]
+        op["output"]["fields"] = dict(reversed(fields.items()))
+        file.write_text(json.dumps(manifest))
+        args.digest = module.digest(file.read_bytes(), args.directory / "server")
+        self.confirm.reset_mock()
+        module.prepare(self.state, "test", args)
+        self.confirm.assert_not_called()
+        pending = self.state / ".application-change"
+        self.assertNotIn("additions", module.read(pending / "plan"))
+        self.assertEqual(module.policy(pending / "site"), module.policy(self.site))
+        op["input"] = {}
+        op["path"] = "/api/citas/v1/lista"
+        op["output"]["maxItems"] = 200
+        op["output"]["fields"]["reason"] = {"type": "string", "maxLength": 1500}
+        file.write_text(json.dumps(manifest))
+        args.digest = module.digest(file.read_bytes(), args.directory / "server")
+        with redirect_stdout(StringIO()) as review:
+            module.review(args.directory)
+
+        def accept(question):
+            before, after = shown.getvalue().split("Ahora:")
+            self.assertIn("Antes:", before)
+            self.assertIn("debe indicar un cliente", before)
+            self.assertIn("una fila", before)
+            self.assertIn("/api/citas/v1/proxima", before)
+            self.assertIn("Sin indicar un cliente", after)
+            self.assertIn("200 filas", after)
+            self.assertIn("1500 caracteres", after)
+            self.assertIn("/api/citas/v1/lista", after)
+            for output, part in ((install, before), (review, after)):
+                self.assertIn(next(line for line in output.getvalue().splitlines() if "Lectura para agentes" in line), part)
+            return "sí"
+
+        self.confirm.side_effect = accept
+        with redirect_stdout(StringIO()) as shown, patch("sys.stdin.isatty", return_value=True), patch("sys.stdout.isatty", return_value=True):
+            module.prepare(self.state, "test", args)
+        self.confirm.assert_called_once()
+        self.assertNotEqual(module.policy(pending / "site"), module.policy(self.site))
 
     @patch("os.fchown")
     @patch("os.chown")
@@ -1811,66 +1911,6 @@ class Installation(unittest.TestCase):
         args.directory = self.state.parent / "cuts"
         args.digest = module.digest(module.manifest_bytes(args.directory), args.directory / "server")
         refused(good, "Quita --outside")
-
-    @patch("os.fchown")
-    @patch("os.chown")
-    def test_private_way_out_never_falls_back_to_public_dns(self, *_):
-        module, args = self.going_out()
-        state = self.state
-        folder = state / "private-outside/plane-tasks"
-        folder.mkdir(parents=True)
-        host = "plane.example.test 10.10.30.12"
-        (folder / "host").write_text(host)
-        ca = Path("/etc/ssl/certs/ca-certificates.crt").read_bytes()
-        (folder / "root.crt").write_bytes(ca)
-        with self.assertRaisesRegex(ValueError, "salida privada"):
-            module.prepare(state, "test", args)
-        shutil.copyfile(SERVER / "private_outside.py", state / "release/deploy/server/private_outside.py")
-        with redirect_stdout(StringIO()):
-            module.prepare(state, "test", args)
-        module.apply(state, lambda *cmd: None)
-        identity = state / "identity"
-        identity.mkdir()
-        for file in ("signing", "public.jwk"):
-            (identity / file).write_text("placeholder")
-        module.configure(state, "test")
-        self.assertIs(module.policy(self.site)["plane-tasks"]["private_outside"], True)
-        overlay = state / module.OVERLAY
-        before = overlay.read_bytes()
-        service = module.read(overlay)["services"]["way-out-plane-tasks"]
-        self.assertEqual(service["extra_hosts"], {"plane.example.test": "10.10.30.12"})
-        # The catalogue also refuses a call from an old installer on the current release.
-        result = subprocess.run(["node", SERVER / "application.mjs", "routes"], capture_output=True,
-                                env={**os.environ, "OIKSYS_INSTALLATION_DIR": str(self.site), "OIKSYS_PRIVATE_OUTSIDE": ""})
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn(b"private HTTPS", result.stderr)
-        previous = state / "previous"
-        for path in (module.OPERATOR, self.way_out.PROGRAM):
-            (previous / path).parent.mkdir(parents=True, exist_ok=True)
-            (previous / path).touch()
-        (previous / "revision").write_text("older")
-        (state / "release/revision").write_text("test")
-        self.setup.__globals__["compose"] = lambda *cmd: self.fail("Changed the running installation")
-        with self.assertRaisesRegex(ValueError, "salida privada de plane-tasks"):
-            self.ops["switch"](True)
-        self.assertFalse((state / "maintenance").exists())
-        self.assertEqual(overlay.read_bytes(), before)
-        shutil.rmtree(previous)
-        target = self.installation(existing=True)
-        with redirect_stdout(StringIO()):
-            self.ops["backup"](target)
-        state.rename(state.parent / "original")
-        self.ops["restore"](target)
-        self.assertEqual((folder / "host").read_text(), host)
-        self.assertEqual((folder / "root.crt").read_bytes(), ca)
-        module.configure(state, "test")
-        self.assertEqual(module.read(overlay)["services"]["way-out-plane-tasks"]["extra_hosts"], service["extra_hosts"])
-        shutil.rmtree(folder)
-        with self.assertRaisesRegex(ValueError, "salida privada"):
-            module.configure(state, "test")
-        with self.assertRaisesRegex(ValueError, "salida privada"):
-            self.ops["cold"].check_applications(state)
-        self.assertEqual(module.read(overlay)["services"]["way-out-plane-tasks"]["extra_hosts"], service["extra_hosts"])
 
     @patch("os.fchown")
     @patch("os.chown")
