@@ -349,7 +349,8 @@ sudo deploy/server/oiksys status
 
 A transfer leaves yesterday and earlier days with the previous client. A correction moves the
 entire current assignment to the right client. Removing the account discards that assignment's
-figures. Assigning it again starts today. Only euros are accepted. There are
+figures. Reassigning it to the last client allows up to 35 days of its own period to be read again.
+A different client starts today. Read before a transfer to fill any missing days. Only euros are accepted. There are
 no writes to the network, agent operations, videos to play or entries in Inicio.
 
 Copies include the SQLite figures, pictures and account assignments. The encrypted company key
