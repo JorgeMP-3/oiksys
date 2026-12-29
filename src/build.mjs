@@ -27,7 +27,7 @@ import { versionFrameAssets } from "./frame-asset-versions.mjs";
 import { MATRIX, PROFILE_OPTIONS, BASE_MATRIX, publicRoles } from "./installation-roles.mjs";
 import { guestPage } from "./render-frame-guest.mjs";
 import { frameLibraries } from "./frame-libraries.mjs";
-import { allPage, clientsPage, homePage, toolPage } from "./render-layout.mjs";
+import { allPage, clientsPage, homePage, moduleFrame, toolPage } from "./render-layout.mjs";
 import { adminPage } from "./render-admin.mjs";
 import { profilePage } from "./render-profile.mjs";
 import { connectionsText, guideTitles, helpPage } from "./render-help.mjs";
@@ -163,6 +163,7 @@ export async function build(outDir = join(root, "dist/oiksys"), { pluginsFile = 
     "next/index.html": homePage({ ...common, ...(complete ? {} : { guide: null }) }),
     "next/todo/index.html": allPage(common),
     "_frame/v1/tool.html": toolPage(common), // half a page: the BFF puts the tool in it
+    "_frame/v1/module.html": moduleFrame(common), // the frame around a page of a module: mount.js puts that page in it
     // Not an address: the BFF serves it to a guest at whatever page they ask for.
     "next/invitado/index.html": guestPage({ ...common, guides }),
     "next/clientes/index.html": clientsPage(common),

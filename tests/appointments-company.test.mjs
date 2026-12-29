@@ -334,8 +334,8 @@ for (const { name, wide, launch, context } of browsers()) {
       await enter("empleado", "/citas/");
       await page.route("**/api/citas/v1/mover", cut);
       let release;
-      await page.route("**/_frame/v1/frame.json", async (route) => { await new Promise((done) => { release = done; }); await route.fallback(); });
-      const framed = page.locator(".ok-app .cit"), says = `El cambio no se ha guardado: la cita es ${on("23:43")}.`;
+      await page.route("**/_frame/v1/module.html*", async (route) => { await new Promise((done) => { release = done; }); await route.fallback(); });
+      const framed = page.locator(".ok-frame .cit"), says = `El cambio no se ha guardado: la cita es ${on("23:43")}.`;
       await change(page);
       await unsure(page);
       await page.reload({ waitUntil: "commit" });
