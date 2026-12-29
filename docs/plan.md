@@ -36,7 +36,7 @@ It is where the work stops and what there is gets shown. What is written at the 
 
 ## Next
 
-1. **[A trial with three people](going-live.md),** two weeks, without client data. The owner decides the spending, the three names and the domain. It waits for no second owner: with no other administrators, whoever loses the phone recovers with what exists.
+1. **[A trial with three people](going-live.md),** two weeks, without client data. First the owner tries the installation on the company's server, then decides who to invite and when. It waits for no second owner: with no other administrators, whoever loses the phone recovers with what exists.
 2. **Agents read the applications that a company installs,** ours first. Today the connector does not see Citas. It is what makes one centre of many programs. It needs a plan.
 3. **[One way of working](one-way-of-working.md),** if the trial shows that people write one and somebody else goes back to it.
 4. **One action, and one agent of the company.** [The first plan](https://github.com/JorgeMP-3/oiksys/pull/171) was twelve parts for a list that needs no agent, which is «Sin confirmar». The action is chosen after the trial, in a program that the company uses.
@@ -46,7 +46,7 @@ It is where the work stops and what there is gets shown. What is written at the 
 
 ## Waiting for the owner
 
-- **The trial:** the spending, the date, who the three people are and which domain.
+- **The trial:** how people will connect, who the three people are and when to start.
 - **The school:** whether [the installation](https://github.com/JorgeMP-3/oiksys/issues/89), [the tasks of Plane](https://github.com/JorgeMP-3/oiksys/issues/94), One answer and One request are good. Nothing stops for it.
 - **Later, each when it comes:** connecting a real account of adverts, a server for Plane, and which account pays for an agent of the company if it needs a model.
 
