@@ -47,7 +47,9 @@ test("only fixed Graph reads, an active account and a real bounded PNG can be pu
       adset: { start_time: "2025-01-01" }, campaign: { id: "200", name: mode === "repeat" ? key : "A" },
       creative: { id: "500", title: mode === "encoded" ? Buffer.from(key).toString("base64") : "B",
         image_url: (mode === "host" ? elsewhere : origin) + target + (mode === "query" ? "?more=yes" : "") } }] });
-    const data = [{ account_id: mode === "other" ? "101" : "100", ad_id: "401" }];
+    const { since } = JSON.parse(query.get("time_range"));
+    const data = [{ account_id: mode === "other" ? "101" : "100", ad_id: "401",
+      date_start: mode === "undated" ? undefined : since, date_stop: since }];
     const paging = { next: elsewhere + "?access_token=" + key, cursors: { after: mode === "missing" ? null : "a&fields=business" } };
     return json(["cursor", "missing"].includes(mode) ? { data, paging } : { data });
   }));
@@ -99,7 +101,7 @@ test("only fixed Graph reads, an active account and a real bounded PNG can be pu
     assert.deepEqual(reader.publications(), [whole]);
   }
   for (mode of ["identity", "account", "forward", "host", "redirect", "query", "mime", "html", "svg", "trailing", "truncated",
-    "oversized", "repeat", "encoded", "other", "cursor", "missing"]) {
+    "oversized", "repeat", "encoded", "other", "undated", "cursor", "missing"]) {
     const result = await admin("read", "POST");
     assert.equal(result.manual.state, "failed", mode);
     assert.ok(!repeated(key)(JSON.stringify(result)));

@@ -58,7 +58,7 @@ test("on a phone the administrator connects the invented account and orders a re
     const registry = "/api/admin/client-registry/" + lumbre;
     assert.equal((await api(registry, "PATCH", { version: 1, state: "archived" })).status, 200);
     await page.goto(company.address + home + "_key/");
-    await page.getByText(/se pierden los que faltan desde la última lectura hasta ayer/).waitFor();
+    await page.getByText(/se pierden los días sin leer desde la última lectura hasta ayer/).waitFor();
     await capture(page, "archived");
     let warning;
     page.once("dialog", async dialog => { warning = dialog.message(); await dialog.dismiss(); });

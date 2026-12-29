@@ -8,7 +8,7 @@ export default {
   company: {
     title: "Lectura de Meta", intro: "Las cuentas y las cifras son inventadas. Cada noche, a partir de las dos, se leen los datos hasta ayer.",
     restricted: clientText("No tienes acceso al cliente de esta cuenta. Debe cambiarla alguien que pueda ver ese cliente."),
-    archived: clientText("El cliente de esta cuenta ya no está en activo. Si la traspasas, se conservan los días ya leídos y se pierden los que faltan desde la última lectura hasta ayer. El cliente que recibe la cuenta empieza hoy."),
+    archived: clientText("El cliente de esta cuenta ya no está en activo. Si la traspasas, se conservan los días ya leídos y se pierden los días sin leer desde la última lectura hasta ayer. El cliente que recibe la cuenta empieza hoy."),
     latest: at => at ? "Última lectura completa · " + when(at) : "Todavía no hay una lectura completa.",
     night: "Lectura nocturna", manual: "Lectura manual", now: "Leer ahora", busy: "Leyendo…", refresh: "Actualizar",
     states: {
