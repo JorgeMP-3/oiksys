@@ -20,6 +20,10 @@ const block = (page) => page.locator('[data-block="context"]'), panel = (page) =
 /** Two quick presses in the middle of a button, as many people do, with so many milliseconds between them; or one on each of two. */
 const middle = async (one) => { const { x, y, width, height } = await one.boundingBox(); return [x + width / 2, y + height / 2]; };
 const presses = async (page, touch, between, ...where) => { for (const [n, at] of where.entries()) { if (n && between) await page.waitForTimeout(between); await (touch ? page.touchscreen.tap(...at) : page.mouse.click(...at)); } };
+/** The same from inside the page, `[x, y, milliseconds after the one before]`: a busy machine puts more time between two presses from outside than any person. */
+const quickly = (page, ...steps) => page.evaluate(async (all) => {
+  for (const [x, y, ms] of all) { if (ms) await new Promise((done) => setTimeout(done, ms)); document.elementFromPoint(x, y)?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, view: window, detail: 1, clientX: x, clientY: y })); }
+}, steps);
 // Nobody fills a form in half a second. A press in the same place as the one that opened it would be taken for its second one (twice.js).
 const calm = (page) => page.waitForTimeout(600);
 const leaves = (page) => page.locator(".ok-ask-end").getByRole("button", { name: "Cerrar" }).click();
@@ -167,7 +171,11 @@ for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ?
     assert.equal((await olga.api(`${at}/${crypto.randomUUID()}`, "PUT", { version: 0, title: "Horario", text: "Cierra en agosto." })).status, 200);
     await button(panel(olga.page), "Aprobar").click();
     await panel(olga.page).getByText(/^Mientras lo mirabas ha cambiado/).waitFor();
-    assert.deepEqual([await where.count(), await panel(olga.page).getByRole("radio", { checked: true }).count(), (await texts()).length], [4, 0, 3]);
+    assert.deepEqual([await where.count(), await button(panel(olga.page), "Aprobar").count(), (await texts()).length], [0, 0, 3]);
+    await calm(olga.page);
+    await button(panel(olga.page), "He leído el cambio").click();
+    await calm(olga.page);
+    assert.deepEqual([await where.count(), await panel(olga.page).getByRole("radio", { checked: true }).count()], [4, 0]);
     await panel(olga.page).getByRole("radio", { name: /En lugar de «Cómo paga»/ }).check();
     // The answer to the approval is lost: it says so, and pressing again repeats nothing.
     await olga.page.route("**/approve", async (route) => { await route.fetch(); await route.abort(); }, { times: 1 });
@@ -227,7 +235,7 @@ for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ?
 
   open("two quick presses do each thing once, and nothing of what comes under the finger; two different ones do both", "accounts", async ({ page, as }) => {
     const QUESTION = "¿Quién recoge el pan?", TEXT = "Horario", olga = await as("admin"), desk = olga.page, touch = Boolean(context.hasTouch), sent = [];
-    const twice = async (at, one, between = 180) => { await one.scrollIntoViewIfNeeded(); const where = await middle(one); await presses(at, touch, between, where, where); await calm(at); };
+    const twice = async (at, one) => { await one.scrollIntoViewIfNeeded(); const where = await middle(one); await quickly(at, [...where, 0], [...where, 180]); await calm(at); };
     const id = await client(page, QUICK);
     assert.equal((await olga.api(`/api/bff/v1/clients/${id}/context/${crypto.randomUUID()}`, "PUT", { version: 0, title: TEXT, text: "De siete a tres." })).status, 200);
     for (const one of [page, desk]) one.on("request", (own) => own.method() !== "GET" && own.url().includes("/requests/") && sent.push(own.method() + own.url().replace(/.*\/requests\/[^/]+/, "")));
@@ -285,9 +293,7 @@ for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ?
     if (touch) assert.ok(Math.abs(last[1] - (context.viewport.height - 36)) < 8, `«Aprobar» is at ${last[1]}`);
     await desk.evaluate(() => { globalThis.samePage = true; });
     // Where it goes, and at once the button, twice.
-    await presses(desk, touch, 0, await middle(where), last);
-    await desk.waitForTimeout(180);
-    await presses(desk, touch, 0, last);
+    await quickly(desk, [...await middle(where), 0], [...last, 0], [...last, 180]);
     await desk.locator(".ok-done", { hasText: "Contestado" }).waitFor();
     await calm(desk);
     assert.deepEqual([sent.slice(4), await panel(desk).count(), new URL(desk.url()).pathname, await desk.evaluate(() => globalThis.samePage)], [["POST/approve"], 0, HOME, true]);
@@ -347,5 +353,27 @@ for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ?
     await closed(desk);
     await desk.getByText("Esto ya no está pendiente. Puede que alguien lo haya resuelto.").waitFor();
     assert.deepEqual([await row(desk, QUESTION).count(), await panel(desk).count()], [0, 0]);
+  });
+
+  open("whoever presses again while the answer is on its way approves nothing of what comes with it", "accounts", async ({ page, as }) => {
+    const QUESTION = "¿Cómo pagan allí?", olga = await as("admin"), desk = olga.page, other = await as("admin"), touch = Boolean(context.hasTouch), sent = [];
+    const id = await asks(page, EMPTY, QUESTION), at = `/api/bff/v1/clients/${id}/context`, one = async () => (await other.api(at)).body.texts[0], write = async (was, text) => assert.equal((await other.api(`${at}/${was.id}`, "PUT", { version: was.version, title: "Cómo paga", text })).status, 200);
+    await write(await one(), "A 30 días.");
+    await opens(desk, QUESTION);
+    desk.on("request", (own) => own.method() !== "GET" && sent.push(own.method()));
+    // The answer takes more than a second, and somebody changes the text before it is approved.
+    await desk.route("**/approve", async (route) => { await write(await one(), "A 120 días."); const response = await route.fetch(); await new Promise((done) => setTimeout(done, 1200)); await route.fulfill({ response }); });
+    const where = await middle(button(panel(desk), "Esto ya lo contesta: Cómo paga"));
+    await presses(desk, touch, 0, where);
+    await panel(desk).getByText(/^Mientras lo mirabas ha cambiado/).waitFor();
+    for (const ms of [400, 700]) { await desk.waitForTimeout(ms); await presses(desk, touch, 0, where); }
+    await calm(desk);
+    const { text, confirmed } = await one(), asked = new URL(desk.url()).searchParams.get("abre").split(":")[1];
+    assert.deepEqual([sent, text, confirmed, (await other.api("/api/bff/v1/requests/" + asked)).body.request.state], [["POST"], "A 120 días.", null, "waiting"]);
+    await desk.unroute("**/approve");
+    await button(panel(desk), "He leído el cambio").click();
+    await calm(desk);
+    await button(panel(desk), "Esto ya lo contesta: Cómo paga").click();
+    await desk.locator(".ok-done", { hasText: "Contestado" }).waitFor();
   });
 });

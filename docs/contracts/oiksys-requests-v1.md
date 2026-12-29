@@ -243,8 +243,9 @@ something sent twice leaves nothing. No page shows it yet.
 - **Nothing is sent again by itself.** What is half written stays in that tab, and when no answer came the page says that it is not known
   whether it was kept: pressing again repeats nothing.
 - **What is approved or thrown away is what was on the screen.** The page reads the question again by itself. When the answer, or what
-  is written of the client, is another one, it says so, and nothing can be approved or thrown away before they press «He leído el cambio».
-  Each press sends the `draft_id` and the `known` that were drawn. An answer that somebody else wrote since they began theirs is said before it is replaced.
+  is written of the client, is another one, it says so, and nothing can be approved or thrown away before they press «He leído el cambio»:
+  also when the other one comes with the refusal of a press (`409`). Each press sends the `draft_id` and the `known` that were drawn. The
+  same in the form: an answer that somebody else wrote meanwhile is shown in it, and is replaced only after pressing that.
 - **A form that is open stays** until whoever writes closes it, with their words and with what became of the question, also when it no longer waits for them.
 - **Opening a question answers nothing.** On a phone it takes the place of the list, so the second of two quick presses in the same
   place does nothing when a question has just opened or closed.

@@ -12,7 +12,7 @@ const names = (all, nobody = someone) => {
 };
 
 export default catalogue({
-  someone,
+  someone, agent: "tu agente",
   // The rows of Inicio. The title is the question.
   row: { question: "Pregunta", answered: "Respuesta", asks: (who) => `Pregunta ${who}`, waits: "Hay una respuesta sin aprobar", answers: (who) => `Contesta ${who}` },
   asked: (who, when, program) => `${who}${program ? `, con su agente (${program})` : ""}, ${when}`, by: "Pregunta",

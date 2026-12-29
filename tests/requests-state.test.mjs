@@ -159,6 +159,10 @@ test("somebody else writes the answer meanwhile: theirs is in front, and one's o
   assert.deepEqual([one.now().form.problem.kind, one.now().form.text, one.now().request.draft.text, one.now().request.drafted_by], ["draft", "A 60 días.", "A 90 días.", LUIS]);
   one.answers.type({ text: "A 60." });
   assert.equal(one.now().form.problem.kind, "draft", "what somebody else wrote is still said");
+  // Pressing again, before saying that they have read it, replaces nothing.
+  await one.answers.draft();
+  assert.deepEqual([one.now().form.text, store.all.get("one").draft.text], ["A 60.", "A 90 días."]);
+  one.answers.accept();
   await one.answers.draft();
   assert.deepEqual([one.now().form, one.now().request.draft.text], [null, "A 60."]);
 });
@@ -171,6 +175,11 @@ test("what is known changes while it is looked at: nothing is approved, and wher
   store.texts.push({ id: "pays", title: "Cómo paga", text: "A 15 días." });
   await one.answers.approve();
   assert.deepEqual([one.now().problem, one.now().place, one.now().request.review.texts.length, one.done], ["context", null, 1, []]);
+  // The press of somebody who waits, on what has just come: it approves nothing, whatever it says.
+  one.answers.choose("new");
+  for (const place of [undefined, { choice: "new", text_id: null }, { choice: "still_right", text_id: "pays" }]) await one.answers.approve(place);
+  assert.deepEqual([one.now().problem, one.now().place, store.way.writes.length, one.done], ["context", null, 2, []]);
+  one.answers.accept();
   await one.answers.approve();
   assert.deepEqual([one.now().problem, store.way.writes.length], ["choice", 2], "with two ways, none is taken for granted");
   one.answers.choose("replaces", "pays");
@@ -273,13 +282,19 @@ test("theirs never takes the place of what somebody else wrote since they began,
     if (how !== "read behind the form") one.answers.write();
     await one.answers.draft();
     assert.deepEqual([one.now().form.problem.kind, one.now().form.text, one.now().request.draft.text, store.way.writes], ["draft", "Lo de Olga", "Lo de Luis", []], how);
-    // Closed and taken up again, it has been said already. Another one that comes after is said again.
+    // Pressing again replaces nothing, nor saying that one was read when another has come since.
+    await one.answers.draft();
+    const drawn = frontOf(one.now().request);
+    luis(store, "Otra de Luis");
+    await one.answers.look();
+    one.answers.accept(drawn);
+    await one.answers.draft();
+    assert.deepEqual([one.now().form.problem.kind, one.now().request.draft.text, store.way.writes], ["draft", "Otra de Luis", []], how);
+    one.answers.accept();
+    // Read, closed and taken up again, it has been said already.
     one.answers.close();
     one.answers.accept();
     one.answers.write();
-    luis(store, "Otra de Luis");
-    await one.answers.draft();
-    assert.deepEqual([one.now().form.problem.kind, one.now().request.draft.text], ["draft", "Otra de Luis"], how);
     await one.answers.draft();
     assert.deepEqual([one.now().form, one.now().changed, one.now().problem, one.now().request.draft.text, one.tab.size], [null, null, null, "Lo de Olga", 0], how);
   }
@@ -332,6 +347,24 @@ test("while somebody writes, the question and the form stay until they close it,
     await home.fresh(sure);
     if (how !== "no network") assert.deepEqual([home.state().open, home.find("requests:one"), home.state().gone, tab.size], [null, null, {}, 1], name);
     else assert.deepEqual([Boolean(home.find("requests:one")), tab.size], [!sure, 1], name);
+  }
+});
+
+test("somebody changes it while the approval is on its way: what comes with the refusal is not approved by pressing again", async () => {
+  for (const act of ["approve", "discard"]) {
+    const store = company();
+    store.ask();
+    store.write(LUIS, "/requests/one/draft", { draft_id: null, ...SAID }, "PUT");
+    const one = await panel(store), early = [];
+    // «Esto es lo que hay ahora» is never said over the words of before, not even while it is read again.
+    one.answers.subscribe(() => one.now()?.problem === "draft" && one.now().request.draft.text === SAID.text && early.push(act));
+    store.write(LUIS, "/requests/one/draft", { draft_id: "draft-1", title: ASKED, text: "A 90 días." }, "PUT");
+    for (let n = 0; n < 3; n++) await one.answers[act]();
+    assert.deepEqual([one.now().busy, early], [null, []], act);
+    assert.deepEqual([one.now().problem, one.now().changed, one.now().request.draft.text, store.way.writes.length, store.texts, one.done], ["draft", "draft", "A 90 días.", 1, [], []], act);
+    one.answers.accept();
+    await one.answers[act]();
+    assert.equal(store.way.writes.length, 2, act);
   }
 });
 

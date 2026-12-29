@@ -108,16 +108,16 @@ export function answersView({ answers, me, timeZone, close }) {
   }
 
   // ── The form ──
-  function fields({ request, form: { title, text, problem }, busy }, shut) {
+  function fields({ request, form: { title, text, problem, changed }, busy }, shut) {
     const saving = busy === "drafting", bad = (...kinds) => (kinds.includes(problem?.kind) ? "true" : nothing), next = (event) => { if (event.key !== "Enter" || event.isComposing) return; event.preventDefault(); event.target.form.querySelector("textarea").focus(); };
     return html`<form class="ok-fill" data-ok-kept novalidate @submit=${(event) => { event.preventDefault(); answers.draft(); }}>
       <blockquote class="ok-said-text">${request.question}</blockquote>
       <label><span>${Q.form.name}</span><input type="text" autocomplete="off" enterkeyhint="next" ?autofocus=${!title} ?readonly=${saving} .value=${title} aria-invalid=${bad("noTitle", "longTitle")} aria-describedby=${problem ? "ok-said" : nothing} @keydown=${next} @input=${(event) => answers.type({ title: event.target.value })}></label>
       <label><span>${Q.form.text}</span><textarea rows="6" ?autofocus=${Boolean(title)} ?readonly=${saving} .value=${text} placeholder=${Q.form.example} aria-invalid=${bad("noText", "longText")} aria-describedby=${problem ? "ok-said" : nothing} @input=${(event) => answers.type({ text: event.target.value })}></textarea></label>
-      ${problem ? saidIn(problem.kind === "draft" ? (request.drafted_by?.id === me ? Q.problems.own : Q.problems.draft(whoOf(request.drafted_by))) : wordsOf(Q.problems[problem.kind] ?? Q.problems.down, problem.over), CHANGED.includes(problem.kind)) : nothing}
-      ${problem?.kind === "draft" && request.draft ? box("", request.draft) : nothing}
+      ${problem ? saidIn(problem.kind === "draft" ? (request.drafted_by?.id !== me ? Q.problems.draft(whoOf(request.drafted_by)) : request.drafted_program ? Q.problems.draft(Q.agent) : Q.problems.own) : wordsOf(Q.problems[problem.kind] ?? Q.problems.down, problem.over), CHANGED.includes(problem.kind)) : nothing}
+      ${problem?.kind === "draft" && request.draft ? box("", request.draft, changed ? html`<span class="ok-known-do">${button({ label: Q.kept.read, click: () => answers.accept(frontOf(request)) })}</span>` : nothing) : nothing}
       <p class="ok-quiet">${Q.form.about} ${Q.form.keeps}</p>
-      <div class="ok-ask-end">${button({ label: T.close, click: shut })}${button({ label: saving ? Q.form.looking : Q.form.look, type: "submit", variant: "primary", disabled: saving })}</div>
+      <div class="ok-ask-end">${button({ label: T.close, click: shut })}${button({ label: saving ? Q.form.looking : Q.form.look, type: "submit", variant: "primary", disabled: saving || changed })}</div>
     </form>`;
   }
   // `request` stays while the form closes: it was in front.

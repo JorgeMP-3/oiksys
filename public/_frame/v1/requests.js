@@ -77,12 +77,13 @@ export function createAnswers({ read, send, drafts, finished, left, told = () =>
     return approve.new && !approve.replaces ? { choice: "new", text_id: null } : null;
   }
   const show = (request, change = {}) => { amend({ kind: "ready", request, place: placeOf(request), front: frontOf(request), changed: null, unread: false, ...change }); if (request.state === "answered" && !now.form) told(request.id); };
-  /** What the page has read by itself is not what they had in front: it is said, and nothing is approved or thrown away until they say that they have read it (`accept`). */
+  /** What has been read is not what they had in front, by itself or because the server refused what they pressed: it is said, and nothing is approved or thrown away until they say that they have read it (`accept`). */
   function news(request) {
     const { front, changed } = now, next = frontOf(request), { approve, discard } = request.may;
     if (!front || same(front, next)) return changed ? { problem: null } : {};
     // With nothing to approve nor to throw away, there is nothing to take for what it is not.
-    if (!discard && !Object.values(approve).includes(true)) return { problem: null };
+    const thrown = front.draft !== null && request.state === "waiting";
+    if (!discard && !Object.values(approve).includes(true)) return { problem: thrown ? "dropped" : null };
     const kind = front.draft === next.draft ? "context" : !next.draft ? "dropped" : front.draft ? "draft" : "written";
     return { front, changed: kind, problem: kind };
   }
@@ -90,12 +91,12 @@ export function createAnswers({ read, send, drafts, finished, left, told = () =>
   const writing = (request) => (now.form && (request.state === "answered" || now.form.problem?.kind === "unread") ? { form: { ...now.form, problem: request.state === "answered" ? { kind: "gone" } : null } } : {});
   const requestOf = (body) => (body?.schema_version === SCHEMA && body.request?.id && body.request.may?.approve ? body.request : unread());
 
-  /** Reads it again. With `sure`, what could not be read again does not stay. `said`: they have just been told that it is different. */
-  async function look(sure = false, said = false) {
+  /** Reads it again. With `sure`, what could not be read again does not stay. `after`: what changes with it, when it is read because of a refusal. */
+  async function look(sure = false, after = {}) {
     const { id } = now, own = ++turn, late = () => own !== turn || now?.id !== id;
     try {
       const request = requestOf(await read(addressOf(id)));
-      if (!late()) show(request, { ...(said ? {} : news(request)), ...writing(request) });
+      if (!late()) show(request, { ...after, ...news(request), ...writing(request) });
     } catch (error) {
       if (late()) return;
       if ([403, 404].includes(error?.status)) { amend({ kind: now.form ? now.kind : "gone", ...(now.form ? { form: { ...now.form, problem: { kind: "gone" } } } : { request: null }) }); return now.form ? undefined : left(id); }
@@ -110,7 +111,12 @@ export function createAnswers({ read, send, drafts, finished, left, told = () =>
   }
   const leave = () => { now = null; turn++; };
   /** They have read what is there now, when it is what was drawn where they pressed. */
-  const accept = (drawn = frontOf(now?.request)) => { const there = frontOf(now?.request); if (now?.request && now.changed && same(drawn, there)) amend({ changed: null, problem: null, front: there }); };
+  function accept(drawn = frontOf(now?.request)) {
+    const there = frontOf(now?.request);
+    if (!now?.request || !same(drawn, there)) return;
+    // In the form, what they have read is the answer of somebody else: theirs may take its place now.
+    if (now.form?.changed) { const form = { ...now.form, base: there.draft, changed: false, problem: null }; keep(form); amend({ form }); } else if (now.changed && !now.form) amend({ changed: null, problem: null, front: there });
+  }
   /** Whether what was drawn where they pressed is still what is there. The drawing waits while something is pressed, so the page may know more than they have seen. */
   const current = (drawn) => Boolean(now?.request) && !now.busy && !now.changed && same(drawn, now.front);
 
@@ -122,13 +128,12 @@ export function createAnswers({ read, send, drafts, finished, left, told = () =>
     const { id, request } = now, { draft, question } = request;
     // The question is the title, when it is as short as one.
     const from = half(id) ?? { title: draft?.title ?? (question.length <= MAX_TITLE && !question.includes("\n") ? question : ""), text: draft?.text ?? "", base: draft?.id };
-    amend({ form: { title: from.title, text: from.text, base: from.base ?? null, problem: null }, problem: null });
+    amend({ form: { title: from.title, text: from.text, base: from.base ?? null, changed: false, problem: null }, problem: null });
   }
-  /** Somebody wrote another one since they began. It is said once, with what it says: from then on, that is the one that theirs replaces. */
+  /** Somebody wrote another one since they began. It is said with what it says, and theirs does not take its place before they say that they have read it (`accept`). One that is not there any more is replaced by nothing. */
   function theirs() {
-    const form = { ...now.form, base: now.request.draft?.id ?? null, problem: { kind: now.request.draft ? "draft" : "dropped" } };
-    keep(form);
-    amend({ form });
+    const changed = Boolean(now.request.draft);
+    inForm({ changed, problem: { kind: changed ? "draft" : "dropped" }, ...(changed ? {} : { base: null }) });
   }
   function type(change) {
     if (!now?.form || now.busy) return;
@@ -144,7 +149,7 @@ export function createAnswers({ read, send, drafts, finished, left, told = () =>
     if (unread || ["gone", "denied"].includes(problem?.kind)) left(id);
   }
   async function draft() {
-    if (!now?.form || now.busy) return;
+    if (!now?.form || now.busy || now.form.changed) return;
     const { id, request, form } = now, title = clean(form.title), text = clean(form.text);
     const lacks = !title ? "noTitle" : title.length > MAX_TITLE ? "longTitle" : !text ? "noText" : text.length > MAX_TEXT ? "longText" : null;
     if (lacks) return inForm({ problem: { kind: lacks, over: lacks === "longTitle" ? title.length - MAX_TITLE : text.length - MAX_TEXT } });
@@ -163,10 +168,11 @@ export function createAnswers({ read, send, drafts, finished, left, told = () =>
     }
     if (now?.id !== id) return;
     const kind = problemOf(answer);
-    amend({ busy: null, form: { ...now.form, problem: { kind } } });
-    if (kind !== "draft") return;
-    await look();
-    if (now?.id === id && now.form?.problem?.kind === "draft") theirs();
+    // It is under way until it has been read again: over the words of before, saying that there are others would be false.
+    if (kind === "draft") await look();
+    if (now?.id !== id) return;
+    if (now.form && kind !== "draft") inForm({ problem: { kind } }); else if (now.form && now.form.problem?.kind !== "gone") theirs();
+    amend({ busy: null });
   }
 
   // ── Approving it, and throwing it away ──
@@ -194,13 +200,11 @@ export function createAnswers({ read, send, drafts, finished, left, told = () =>
   async function refused(id, answer) {
     if (now?.id !== id) return;
     const kind = problemOf(answer);
-    amend({ busy: null, problem: kind === "gone" ? null : kind });
-    if (kind === "gone") return left(id);
-    if (!["draft", "context", "denied"].includes(kind)) return;
-    await look(false, kind !== "denied");
+    if (kind === "gone") { amend({ busy: null, problem: null }); return left(id); }
+    // It is under way until it has been read again: over the words of before, saying that there are others would be false.
+    if (["draft", "context", "denied"].includes(kind)) await look(false, { busy: null, problem: kind });
     if (now?.id !== id) return;
-    if (kind === "denied" && !now.changed) amend({ problem: kind });
-    if (kind === "draft" && now.request && !now.request.draft) amend({ problem: "dropped" });
+    if (now.busy) amend({ busy: null, problem: now.problem ?? kind }); else if (kind === "denied" && !now.changed) amend({ problem: kind });
   }
 
   return { open, leave, look, accept, write, type, close, draft, choose, approve, discard, subscribe,
