@@ -558,7 +558,7 @@ async function check() {
   }
   if (updating) {
     const { updateApplication } = await import("./applications.mjs");
-    return updateApplication({ admin, employee: await enroll(sol.email), origin, cli, step: label => { step = label; } });
+    return updateApplication({ admin, employee: await enroll(sol.email), origin, cli, database, step: label => { step = label; } });
   }
   await invite("Luz Visita", "luz@workshop.test", "client");
   await row(admin, "Luz Visita").getByText("De fuera del equipo", { exact: true }).waitFor();

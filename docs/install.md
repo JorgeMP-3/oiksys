@@ -328,7 +328,8 @@ Back up first. If the original storage-free sample is installed, record its perm
 `sudo deploy/server/oiksys remove-app adverts --keep-data` **after updating the portal and before
 adding this version**. The first sample has no stored data. Its permissions must be given again.
 `update-app` refuses a change of storage. For later compatible versions use `update` followed by
-`update-app adverts deploy/adverts`.
+`update-app adverts deploy/adverts`. A version that only adds the panel to Inicio or a client's page
+can now use [this update](#update-an-application) and keep its permissions.
 
 ```sh
 sudo deploy/server/oiksys backup /root/before-adverts.tar.gz
@@ -531,8 +532,15 @@ over existing consent before installing applications that reorder the keys in a 
 An older portal that still uses the original key order for consent will show the converted reads as off during
 a rollback. They work again on returning to the newer portal. To withdraw one, do it in **Mi perfil** on the
 newer portal before going back.
-An action can change its label while keeping its key and permissions. Two actions cannot share a label.
-Replacing an address, dropping an action or changing how data is stored still needs a separate plan.
+
+An application with a page and a read action (`leer`) can add rows to **Inicio**, a block on each client's
+page if it works by client, or both. The installer shows each new place and its address. People with
+read access see the same clients as before. Nobody gains access.
+
+For changes to the title, description, instructions for creating a personal key or name of a permission,
+compare the old and new wording in the terminal. An action keeps its key and permissions. Two actions
+cannot share a label. A changed title must be distinct from those of the other installed applications.
+Removing a place, replacing an address, dropping an action or changing what data is stored still needs a separate plan.
 
 Back up the installation. Allow room for another copy of the application's data. Review the new directory as
 above and set `REVIEWED_SHA256` to the new digest from the reviewer. On the running installation, use
@@ -550,7 +558,7 @@ sudo deploy/server/oiksys update-app appointments /root/citas-v2 --digest "$REVI
 ```
 
 For later updates omit the address. It stays the same. Read the new permissions and what may go outside.
-For additions, changed reads or label changes, check the details and type **sí** in the terminal to continue.
+For additions, changed reads or wording changes, check the details and type **sí** in the terminal to continue.
 A pipe, a blank answer or a refusal leaves the company running as it was. A new route can use a permission
 people already have. **A new action belongs to nobody.**
 Give it afterwards in **Administración**, for example to one role for one client. If the installer finds an old
@@ -877,8 +885,10 @@ The last command needs the repository's test dependencies and Chromium installed
 
 To rehearse an update with more permissions, use a fresh disposable lab with the first invitation unused.
 Run `sudo node deploy/server/test/accounts.mjs --update-app` with Chromium and `script` (util-linux).
-It creates two appointments, cuts the update before confirmation, recovers with `start`, then accepts the new
-action and address and grants the action for one client in Administración.
+It creates three appointments and adds Citas to Inicio and the client's page. It checks both pages with and
+without read access and compares the appointments, permissions and permission history before and after.
+It then cuts a second update before confirmation, recovers with `start`, accepts the new action and address
+and grants the action for one client in Administración.
 
 For the application rehearsal, use a fresh disposable lab and leave the first invitation unused. In place of the
 account recovery drill, run

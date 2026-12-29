@@ -171,6 +171,7 @@ and `dueno` as above, and:
   [can be finished in Inicio](oiksys-work-v1.md#finishing-a-row-of-an-application).
   [Installed applications](oiksys-work-v1.md#installed-applications) says what the first two answer. The portal asks for them only with
   `"menu": true`, because a row opens the page, and for whoever has an action called `leer`. `cliente` also needs `por_cliente`.
+  An update can add either address or both under those conditions. Existing addresses stay in place.
   `busqueda` is reserved: nothing reads it yet.
 - Neither the name nor the path can be one of the portal's. The title cannot be that of a built-in application or of a
   section of the menu.
@@ -231,10 +232,15 @@ The standalone server reserves the page path `/source/` for the release archive.
   check discards the candidate and its private copy of the data. The installer flushes the new package and
   data before confirmation. Failures after confirmation do not roll back the update automatically.
 - A new server tree and `version` alone need no prompt. With explicit terminal confirmation, [`update-app`](../install.md#update-an-application)
-  also accepts new entries and label changes in `acceso.acciones`, additions to [`servidor.salida`](oiksys-way-out-v1.md#2-what-whoever-installs-accepts)
+  also accepts new places in `interfaz`, display text changes, new entries in `acceso.acciones`, additions to [`servidor.salida`](oiksys-way-out-v1.md#2-what-whoever-installs-accepts)
   and new or changed [`agent_operations`](oiksys-app-reads-v1.md#declarations). Each new or changed read starts off.
   No existing read may disappear during an update.
-  For a label change the installer shows the action key and both labels. The same grants still apply to that key.
+- The installer names each new place (`inicio` or `cliente`), its address and the read permission that applies.
+  The current client limits still apply. Changing or removing a place, changing `menu` or `busqueda`, and changes to
+  `datos_propios`, including starting to keep data, are refused.
+- The installer shows the old and new wording for `titulo`, `descripcion`, labels in `acceso.acciones` and
+  instructions in `servidor.salida.clave.pasos`. A changed title cannot match another installed application's title.
+  For a label change it shows the action key too. The same grants still apply to that key.
   On installation and update, action labels must be distinct within the application, ignoring case, equivalent Unicode
   forms (NFKC) and differences in spacing. Existing action keys, routes and write fields retain their order and mappings.
   The remaining manifest must match. A repeated package asks for nothing new.

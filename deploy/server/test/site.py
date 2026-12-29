@@ -1651,6 +1651,107 @@ class Installation(unittest.TestCase):
 
     @patch("os.fchown")
     @patch("os.chown")
+    def test_places_and_words_each_need_consent_and_leave_the_rest_alone(self, *_):
+        module, args = self.application_host()
+        state, compose = self.state, MagicMock()
+        module.prepare(state, "test", args)
+        module.apply(state, compose)
+        module.configure(state, "test")
+        (state / "dist").mkdir()
+        package = state / "applications/cuts"
+        (package / "data/record").write_text("yesterday")
+        kept = [self.site / "roles.json", package / "credential", package / "data/record"]
+        before = [path.read_bytes() for path in kept]
+        args.action, args.id = "update-app", "cuts"
+        file, installed = args.directory / module.MANIFEST, self.site / "modules/cuts" / module.MANIFEST
+        self.setup.__globals__.update(compose=compose, revision=lambda: "test", detach=lambda: None,
+                                      write_pages=lambda site, output: (output / "dist").mkdir())
+        for field, value, words in (
+            ("inicio", "/api/cortes/hoy", ("Inicio", "«Leer»", "(leer)")),
+            ("cliente", "/api/cortes/ficha", ("ficha de cada cliente", "«Leer»", "(leer)")),
+            ("descripcion", "El trabajo del día.", ("Los cortes del taller.",)),
+            ("titulo", "El taller", ("Cortes",)),
+        ):
+            original = installed.read_bytes()
+            candidate = json.loads(original)
+            target = candidate["interfaz"] if field in ("inicio", "cliente") else candidate
+            target[field] = value
+            file.write_text(json.dumps(candidate))
+            args.digest = module.digest(file.read_bytes(), args.directory / "server")
+            compose.reset_mock()
+            self.confirm.return_value = "no"
+            with redirect_stdout(StringIO()) as output, patch("sys.stdin.isatty", return_value=True), \
+                    patch("sys.stdout.isatty", return_value=True):
+                with self.assertRaisesRegex(ValueError, "Sin confirmación"):
+                    self.ops["change_application"](args)
+                for word in (*words, value):
+                    self.assertIn(word, output.getvalue())
+                compose.assert_not_called()
+                self.assertEqual(installed.read_bytes(), original)
+                self.confirm.return_value = "sí"
+                if field == "inicio":
+                    with patch.object(module, "probe_service", side_effect=InterruptedError), self.assertRaises(InterruptedError):
+                        self.ops["change_application"](args)
+                    self.assertEqual(installed.read_bytes(), original)
+                    self.assertTrue(all(path.read_bytes() == data for path, data in zip(kept, before)))
+                with patch.object(module, "probe_service"):
+                    self.ops["change_application"](args)
+            self.assertEqual(module.read(installed), candidate)
+            self.assertTrue(all(path.read_bytes() == data for path, data in zip(kept, before)))
+        with patch("builtins.input", side_effect=AssertionError):
+            module.prepare(state, "test", args)
+        self.assertNotIn("additions", module.read(state / ".application-change/plan"))
+
+    def test_an_existing_place_access_and_storage_are_not_wording(self):
+        module, args = self.application_host()
+        old = module.read(args.directory / module.MANIFEST)
+        old["interfaz"].update(inicio="/api/cortes/hoy", cliente="/api/cortes/ficha")
+        for change in (lambda m: m["interfaz"].pop("inicio"),
+                       lambda m: m["interfaz"].update(cliente="/api/cortes/otra"),
+                       lambda m: m["interfaz"].update(menu=False),
+                       lambda m: m["interfaz"].update(busqueda=["leer"]),
+                       lambda m: m["acceso"].update(por_cliente=False),
+                       lambda m: m["dueno"].update(nombre="Otro"),
+                       lambda m: m["datos_propios"].update(que="El tiempo de cada corte"),
+                       lambda m: m.update(datos_propios=None)):
+            candidate = json.loads(json.dumps(old))
+            candidate["descripcion"] = "Una descripción nueva."
+            change(candidate)
+            with self.assertRaisesRegex(ValueError, "same manifest"):
+                module.additions(old, candidate)
+        with self.assertRaisesRegex(ValueError, "same manifest"):
+            module.additions({**old, "datos_propios": None}, old)
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_a_place_needs_a_page_and_a_read_and_a_new_title_must_be_distinct(self, *_):
+        module, args = self.application_host()
+        file = args.directory / module.MANIFEST
+        cuts = module.read(file)
+        for absent in ("menu", "leer"):
+            old = module.read(file)
+            if absent == "menu":
+                old["interfaz"]["menu"] = False
+            else:
+                del old["acceso"]["acciones"]["leer"]
+            place = {**old["interfaz"], "inicio": "/api/cortes/hoy"}
+            with self.assertRaisesRegex(ValueError, "permiso de lectura"):
+                module.additions(old, {**old, "interfaz": place})
+        module.prepare(self.state, "test", args)
+        module.apply(self.state, MagicMock())
+        args.directory = REPO / "deploy/appointments"
+        args.digest = module.digest(module.manifest_bytes(args.directory), args.directory / "server")
+        with redirect_stdout(StringIO()):
+            module.prepare(self.state, "test", args)
+        module.apply(self.state, MagicMock())
+        args.action, args.id, args.directory = "update-app", "cuts", file.parent
+        file.write_text(json.dumps({**cuts, "titulo": "CITAS"}))
+        args.digest = module.digest(file.read_bytes(), args.directory / "server")
+        with self.assertRaisesRegex(ValueError, "ya tiene ese nombre"):
+            module.prepare(self.state, "test", args)
+
+    @patch("os.fchown")
+    @patch("os.chown")
     def test_changing_only_an_action_label_needs_a_yes_and_keeps_keys_grants_and_read_identity(self, *_):
         module, args = self.going_out()
         name, state = "plane-tasks", self.state
@@ -1811,6 +1912,9 @@ class Installation(unittest.TestCase):
         file = args.directory / module.MANIFEST
         next_version = module.read(file)
         next_version["acceso"]["acciones"]["pause"] = "Pausar"
+        steps = next_version["servidor"]["salida"]["clave"]["pasos"]
+        previous_step = steps[0]
+        steps[0] = "Entra en tu cuenta de Plane."
         rules = next_version["servidor"]["salida"]["rutas"]
         edit = next(place for place, rule in enumerate(rules) if rule["metodo"] == "PATCH")
         rules[edit]["campos"]["paused"] = "pause"
@@ -1833,6 +1937,7 @@ class Installation(unittest.TestCase):
             change(invalid)
             with self.assertRaisesRegex(ValueError, "same manifest"):
                 module.additions(json.loads(original), invalid)
+        next_version["interfaz"]["cliente"] = "/api/tareas/v1/cliente"
         file.write_text(json.dumps(next_version))
         args.digest = module.digest(file.read_bytes(), args.directory / "server")
         with patch.object(args, "outside", "https://other.example.test/demo"), self.assertRaisesRegex(ValueError, "dirección"):
@@ -1852,6 +1957,8 @@ class Installation(unittest.TestCase):
             with redirect_stdout(StringIO()) as output, patch("sys.stdin.isatty", return_value=True), patch("sys.stdout.isatty", return_value=True):
                 module.prepare(state, "test", args)
             self.assertIn("paused: pause", output.getvalue())
+            for word in (previous_step, steps[0], "ficha de cada cliente"):
+                self.assertIn(word, output.getvalue())
             self.assertIn("GET /{proyecto}/history", output.getvalue())
             self.assertNotIn("state: terminar", output.getvalue())
             (pending / "pages/dist").mkdir(parents=True)
