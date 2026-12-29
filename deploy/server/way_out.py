@@ -1,6 +1,6 @@
 """The way out of an application (docs/contracts/oiksys-way-out-v1.md): its container, its folders and what whoever operates reads.
 
-The keys of the people are outside the folder of the installation, which is all that a copy takes.
+The keys of the people and the company are outside the folder of the installation, which is all that a copy takes.
 """
 from contextlib import closing
 import datetime
@@ -39,6 +39,11 @@ def describe(manifest, address=None, routes=None):
     """What whoever installs reads before accepting it."""
     out = manifest["servidor"]["salida"]
     print(TEXT["goes"].format(program=out["programa"], address=address or TEXT["noAddress"]))
+    if out["clave"]["de"] == "empresa":
+        for route in routes or out["rutas"]:
+            print(f"  GET {route['ruta']}?{route['query']} ({route['accion']})")
+        print(TEXT["companyKey"].format(program=out["programa"], pictures=out["clave"]["imagenes"]))
+        return
     for route in routes or out["rutas"]:
         needs = route["accion"] if "accion" in route else ", ".join(f"{field}: {action}" for field, action in route["campos"].items())
         print(f"  {route['metodo']} {route['ruta']} ({needs})")
@@ -100,12 +105,27 @@ def day(at):
     return datetime.datetime.fromtimestamp(at / 1000).strftime("%d/%m/%Y %H:%M")
 
 
+def company_reader(state, name):
+    return bool(read(state, name, "SELECT 1 FROM sqlite_master WHERE type='table' AND name='ties'"))
+
+
 def write_left(state, name, folder):
     """Who had a key, before it is erased: erasing it here does not end it outside. Gives the lines, which are also in `folder`."""
     rows = read(state, name, "SELECT email, since FROM people WHERE state IN ('connected', 'refused') UNION SELECT email, at FROM outside ORDER BY 1, 2")
+    if company_reader(state, name):
+        columns = ["id", "network", "account", "client", "first", "last", "publication", "succeeded"]
+        ties = [dict(zip(columns, row)) for row in read(state, name, "SELECT " + ", ".join(columns) + " FROM ties ORDER BY rowid")]
+        if ties:
+            folder.mkdir(parents=True, exist_ok=True)
+            file = folder / "ties.json"
+            store(file, json.dumps(ties, indent=2).encode(), private=True)
+            flush_directory(folder)
+            print(TEXT["ties"].format(file=file))
+        lines = [TEXT["companyLeft"].format(name=name), *(f"  {day(at)}" for _, at in rows)]
+    else:
+        lines = [TEXT["left"].format(name=name), *(f"  {email} · {day(at)}" for email, at in rows)]
     if not rows:
         return []
-    lines = [TEXT["left"].format(name=name), *(f"  {email} · {day(at)}" for email, at in rows)]
     folder.mkdir(parents=True, exist_ok=True)
     store(folder / LEFT, ("\n".join(lines) + "\n").encode())
     flush_directory(folder)
@@ -131,14 +151,17 @@ def warn_restored(state):
     """A copy only knows of the keys that there were when it was made."""
     for folder in sorted((state / KEEP).glob("*")):
         rounds = read(state, folder.name, "SELECT at FROM rounds")
-        print(TEXT["restored"].format(name=folder.name, at=day(rounds[0][0]) if rounds else TEXT["neverLooked"]))
+        message = "companyRestored" if company_reader(state, folder.name) else "restored"
+        print(TEXT[message].format(name=folder.name, at=day(rounds[0][0]) if rounds else TEXT["neverLooked"]))
 
 
 def warn_door(state, policies):
     """Opening the door for agents ends every connection of before, and these ones too: whoever opens it knows it first."""
     for name in names(policies):
         manifest = json.loads((state / "site/modules" / name / "oiksys-modulo.json").read_text())
-        print(TEXT["door"].format(name=manifest["titulo"], program=manifest["servidor"]["salida"]["programa"]))
+        out = manifest["servidor"]["salida"]
+        message = "companyDoor" if out["clave"]["de"] == "empresa" else "door"
+        print(TEXT[message].format(name=manifest["titulo"], program=out["programa"]))
 
 
 def show_left(state):

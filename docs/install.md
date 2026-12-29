@@ -317,35 +317,43 @@ sudo deploy/server/oiksys update-app appointments deploy/appointments
 
 ### Panel de anuncios, with invented figures
 
-The release also brings **Panel de anuncios**, in `deploy/adverts`: every advert of the clients of a person, with its picture, what it spent, the contacts it brought
-and what each one cost, and which campaigns go badly. Its identifier is `adverts` and its page `/panel-de-anuncios/`. It has no dependencies outside Node.js.
+**Panel de anuncios** combines the original invented cards with one nightly advert of an
+[invented Meta](../samples/ads/invented-meta/README.md#nightly-reader). All figures are invented.
+There is no connection to real advertising networks. Use only a private test server with a name
+ending in `.test`, trusted HTTPS and the fixture's reader enabled. The accepted origin also serves
+the pictures. See the [company read contract](contracts/oiksys-adverts-v1.md).
 
-**Its adverts and its figures are invented, and every screen says so.** It reads no account of Meta or Google. It is for trying the panel before
-[the deliveries that read a real account](adverts.md#order). Like [Citas](#citas-the-first-application), it comes with the release and there is no digest to ask for:
+Back up first. If the original storage-free sample is installed, record its permissions and run
+`sudo deploy/server/oiksys remove-app adverts --keep-data` **after updating the portal and before
+adding this version**. The first sample has no stored data. Its permissions must be given again.
+`update-app` refuses a change of storage. For later compatible versions use `update` followed by
+`update-app adverts deploy/adverts`.
 
 ```sh
 sudo deploy/server/oiksys backup /root/before-adverts.tar.gz
-sudo deploy/server/oiksys add-app deploy/adverts --roles admin member
+sudo deploy/server/oiksys add-app deploy/adverts --roles admin member --outside https://graph.example.test:8090
 sudo deploy/server/oiksys status
 ```
 
-Then, in **Administración**, give **Panel de anuncios → Ver anuncios** and **Clientes → Ver**, for the same clients: without the second, the adverts of
-that client are not seen either. A client gets the adverts of one of three invented advertisers, always the same one: a kitchen shop, a bakery or a driving school.
+1. In **Administración**, grant **Panel de anuncios → Ver anuncios** and **Clientes → Ver** for
+   the same clients. Check individual overrides too. The administrator needs access to the panel.
+2. In **Panel de anuncios → Lectura de Meta** (`/panel-de-anuncios/_key/`), assign account 100 to
+   the bakery. Paste only the fixture's invented word, 16–255 letters, digits, underscores or hyphens.
+   Press **Leer ahora** or wait for the first hourly round from 02:00 in the company time zone.
+   The page distinguishes the last successful read, last night and the manual attempt.
+3. In `/panel-de-anuncios/` find **El pan de la madrugada** and open its picture. Someone without
+   the bakery must see neither the card nor its figures. The panel and the 30-day block on the client's
+   page check access again on every request. The panel refreshes on return and every five minutes.
 
-Open **Panel de anuncios** as one of them, and then as somebody with other clients. Each one sees the adverts of theirs, and no total has what they do not see.
-Taking a client away in Administración takes its adverts away on the next thing that the page asks: at the latest five minutes later, or on coming back to it.
-Take it from the person if they have «Clientes» in their own name, as the first owner of a company does: that counts before their role.
+A transfer leaves yesterday and earlier days with the previous client. A correction removes the
+mistaken assignment's figures. Read again for the right client. Only euros are accepted. There are
+no writes to the network, agent operations, videos to play or entries in Inicio.
 
-**What Panel de anuncios does not do**, to know it before showing it:
-
-- **It changes nothing, here or in Meta or Google.** Nobody can stop an advert or write how much a contact may cost: that figure is invented too.
-- **It stores nothing.** The figures are made each time and end yesterday, so tomorrow the last day is another one. There is nothing of it in the backups.
-- **It puts nothing in Inicio or in the page of a client,** and agents do not read it.
-- **It adds euros only,** and the video of an advert does not play.
-- **It is not the one that will read Meta.** That one goes out of the installation, which cannot be changed later: this one is [taken out](#remove-an-application) and the other installed,
-  and the permissions are given again.
-
-An installation that already has it gets the one of a new release in the two steps of Citas: `update`, and then `update-app adverts deploy/adverts`.
+Copies include the SQLite figures, pictures and account assignments. The encrypted company key
+stays outside in `/var/lib/oiksys-keys/adverts`. Root can open it. After restoring, check the assignments,
+revoke old keys outside and connect again. Opening the agents' door leaves this key valid. Removal
+writes `ties.json` in the retired keys folder and lists keys that might still work outside.
+Keep the assignment file with the retired data.
 
 ### Tareas, the tasks of Plane
 
@@ -709,7 +717,8 @@ If `restore` reports a startup failure, it takes the candidate down and frees th
 
 **A restore also disconnects everybody from the programs that an application goes out to,** such as Plane, because the keys are in no copy. Whoever administers writes
 again which account each person has, and each person connects. The command writes until what day and hour the copy knew of the keys. For the ones connected later, each person
-looks in the other program for the ones called «OikSys» and deletes them.
+looks in the other program for the ones called «OikSys» and deletes them. For the [company reader](#panel-de-anuncios-with-invented-figures)
+the account assignments survive. Whoever administers reviews them and reconnects the company key.
 
 ## Update and return
 

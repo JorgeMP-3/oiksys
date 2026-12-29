@@ -6,6 +6,7 @@
 //   advert?id&days                         -> advert (card + body, button, starts, ends, own verdict, days), campaign, others (cards)
 //   picture?id                             -> image bytes with their type
 //   pictures?ids                           -> up to 60 comma-separated advert IDs as keys with data URLs, omitting unavailable pictures
+//   cliente?client                         -> oiksys-work.v1 block for that client, last 30 days
 // A card has id, client, where, format, text, picture, stopped, warning and the sum for the requested period.
 // Search cards also have site and body. A warning has of (advert or campaign) and group (look or watch), or is null.
 // A campaign has id, client, where, name, stopped, starts, ends, target, mended, days and the fields of judge().
@@ -15,6 +16,7 @@
 import { createPublicKey, verify } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { chosenCampaigns, detail, look, NETWORKS, orders, PERIODS, read, START } from "./panel.mjs";
+import t, { apiece, count, money } from "./es.mjs";
 import { source } from "./source.mjs";
 
 const PAGE = "/panel-de-anuncios/", API = "/api" + PAGE + "v1/";
@@ -22,7 +24,7 @@ const TYPES = { html: "text/html; charset=utf-8", js: "text/javascript", mjs: "t
 const files = new Map([[PAGE, "page.html"], ...["page.js", "page.css", "frame-link.js", "es.mjs", "chart.js", "day-bars.js", "dom.js", "icons.js", "verdict.mjs"].map(name => [PAGE + name, name])]);
 const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 const REQUESTS = {
-  adverts: ["days", "order", "client", "where", "state"], campaigns: ["client", "where"],
+  cliente: ["client"], adverts: ["days", "order", "client", "where", "state"], campaigns: ["client", "where"],
   advert: ["id", "days"], campaign: ["id", "days"], picture: ["id"], pictures: ["ids"],
 };
 const CLIENT = /^cl_[0-9a-z]{1,40}$/, UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -103,7 +105,7 @@ export function adverts({ app, issuer, jwk, authorization, base = "http://proxy:
 
   async function answer(path, choice, who, res, json) {
     const absent = new Refused(404, "not_found");
-    if (choice.client && !who.clients.includes(choice.client)) throw absent;
+    if ((choice.client || path === "cliente") && !who.clients.includes(choice.client)) throw absent;
     const data = await figures(who.clients);
     // This delivery cannot show two currencies. Refuse before adding anything or ranking campaigns by money.
     const currency = data.clients[0]?.currency ?? "EUR";
@@ -123,6 +125,14 @@ export function adverts({ app, issuer, jwk, authorization, base = "http://proxy:
       return send(pictures);
     }
     const panel = read(data);
+    if (path === "cliente") {
+      const { now } = look(panel, choice);
+      const items = now.spent === null ? [] : [
+        { label: t.sampleSpend, text: money(now.spent) + (now.missing ? " · " + t.missing(now.missing) : "") },
+        { label: t.results, text: count(now.results) }, { label: t.each, text: now.cost === null ? t.none : apiece(now.cost) },
+      ];
+      return json(200, { schema_version: "oiksys-work.v1", client_id: choice.client, items });
+    }
     if (path === "adverts") return send({ ...who, ...look(panel, choice) });
     if (path === "campaigns") return send({ ...who, ...chosenCampaigns(panel, choice) });
     const open = path === "advert" ? panel.adverts.find(one => one.id === choice.id) : null;

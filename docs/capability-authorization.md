@@ -97,7 +97,7 @@ All need **service**. The scopes are written in the private file of `OIKSYS_PERM
 
 | Operation | Scope | Proved in |
 |---|---|---|
-| `GET /internal/permisos/v1/personas/{user_id}`, `GET /internal/permisos/v1/clientes`, `GET /internal/permisos/v1/comprobar` | `apps`: it only hears about its own applications. A guest has none, even if a permission was stored for them | scope, `permissions` |
+| `GET /internal/permisos/v1/personas/{user_id}`, `GET /internal/permisos/v1/clientes`, `GET /internal/permisos/v1/comprobar` | `apps` limits each service to its applications. A guest has none. `con=activos` gives active IDs only to the matching installed company reader | scope, `permissions` |
 | `GET /internal/permisos/v1/agentes/{agent_id}` | `apps`, the same | `permissions` |
 | `PUT /internal/permisos/v1/agentes/{agent_id}` | `agent_subjects: "write"`, only for the service `agente` | `permissions` |
 | `POST /internal/app-reads/v1/list` | Only `mcp` with `apps:read`. Only operations permitted now for that connection | `app-reads` |
