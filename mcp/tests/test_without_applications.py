@@ -185,3 +185,53 @@ def test_write_connection_can_prepare_but_never_approve(company, monkeypatch):
     assert not any('approve' in name for name in tools)
     del company.permissions['mcp']['editar']
     assert not {'prepare_task_finish', 'prepare_task_handover'} & {t['name'] for t in company.rpc(token, 'tools/list')['tools']}
+
+
+def test_a_full_door_keeps_a_consent_in_progress_and_a_working_connection(client, company, monkeypatch):
+    from datetime import datetime, timedelta, timezone
+    from plane_mcp import oauth_storage as storage
+    from plane_mcp.models import OAuthClient, PendingAuthorization
+    from plane_mcp.pages import DOOR_FULL
+
+    page = company.receive(name='First reader').json()
+    first = company.client_id
+    pair = company.exchange(company.consent(page['csrf']))
+    waiting = company.receive(name='Second reader').json()
+    with Session(_engine) as db:
+        for program in (first, company.client_id):
+            db.get(OAuthClient, program).created_at = datetime.now(timezone.utc) - timedelta(days=40)
+        # The fixture also holds a place. A connected program no longer takes one.
+        monkeypatch.setattr(storage, 'MAX_CLIENTS', len(db.exec(select(OAuthClient)).all()))
+        monkeypatch.setattr(storage, 'MAX_REQUESTS', len(db.exec(select(PendingAuthorization)).all()) + 1)
+        db.commit()
+    storage.sweep()
+    # Another visitor starts in a separate browser. Keep the consent cookie of the second reader.
+    saved = client.cookies.get('__Host-mcp-connect')
+    client.cookies.clear()
+    visitor = _register(client, [LOOPBACK], 'Visiting reader')
+    start = _authorize_params(visitor, _pkce()[1], LOOPBACK)
+    assert client.get('/oauth/authorize', params=start, follow_redirects=False).status_code == 302
+    full = client.post('/oauth/register', json={'redirect_uris': [LOOPBACK]})
+    assert full.status_code == 503 and full.json() == {'error': 'temporarily_unavailable', 'error_description': DOOR_FULL}
+    page = client.get('/oauth/authorize', params=start, follow_redirects=False)
+    assert page.status_code == 503 and DOOR_FULL in page.text and 'location' not in page.headers
+    assert page.headers['cache-control'] == full.headers['cache-control'] == 'no-store'
+
+    client.cookies.clear()
+    client.cookies.set('__Host-mcp-connect', saved, path='/')
+
+    def still_works(credentials):
+        who = company.rpc(credentials['access_token'], 'tools/call', name='whoami', arguments={})
+        assert who['structuredContent']['display_name'] == 'Marta'
+
+    still_works(pair)
+    refresh = client.post('/oauth/token', data={'grant_type': 'refresh_token', 'client_id': first,
+                           'refresh_token': pair['refresh_token'], 'resource': tokens.resource_url()})
+    assert refresh.status_code == 200
+    still_works(refresh.json())
+    accepted = company.consent(waiting['csrf'])
+    assert accepted.status_code == 200
+    second = company.exchange(accepted)
+    storage.sweep()
+    still_works(second)
+    still_works(refresh.json())

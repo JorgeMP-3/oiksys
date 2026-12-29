@@ -52,6 +52,32 @@ The OAuth scope named `plane` survives for interoperability and grants no direct
 5. The person chooses and accepts or cancels. The POST needs the CSRF token of this request and the exact `Origin`.
    Cancelling returns `access_denied` to the client through the redirect already checked.
 
+### Space for new connections
+
+The connector shares these limits across all addresses and workers of its SQLite database. It checks space and writes
+the row under the same writer lock. The hourly limits per address (by default 2,000 registrations and 5,000 starts) still apply.
+
+| Before a person approves | Places | Maximum stored per row |
+|---|---:|---:|
+| Programs without a connection, including metadata documents where enabled | 512 | 24 KiB |
+| Authorization requests, including used requests until expiry | 1,024 | 16 KiB |
+| Hourly address counters, including invalid registrations | 2,048 per endpoint | 128 bytes |
+
+This bounds the public data at 28.5 MiB (29.89 MB rounded up), counting UTF-8 bytes after JSON escaping and reserving
+space for fixed fields. With the installed 4 KiB SQLite pages, even allowing a leaf and a branch page per row and per
+primary key, plus up to six overflow pages per program, two for its key and four per request, the live pages fit in
+128 MiB (134.22 MB). This allowance excludes connected programs, authenticated data, old free pages SQLite reuses
+and the transient write-ahead log. A larger database from before the update keeps its free space for reuse.
+
+The connector sweeps on startup and each minute, even without new visits. An upgrade backlog drains in batches of
+128 requests and 128 programs per second. It removes expired requests and their short-lived consent state. A program
+without a connection expires after an hour, with protection through any open request's full 15 minutes. A connection
+keeps its program, including on upgrade. No live request or connection is evicted to make room.
+
+At capacity, a new registration gets 503 with `temporarily_unavailable` and an explanation in Spanish. A new
+authorization gets a Spanish 503 page without a redirect. The person can finish an open consent. Code exchange,
+token renewal and connected agents use none of these places.
+
 ### Assertion
 
 `RS256`, `typ=oiksys.mcp-connect.v1+jwt`, and a `kid` among the portal's public keys, installed as a file

@@ -43,10 +43,10 @@ from plane_mcp.installation import PORTAL_ORIGIN
 from plane_mcp.db import _engine, get_session
 from plane_mcp.models import AgentConnection, OAuthClient, OAuthCode, OAuthToken
 from plane_mcp.models import User
-from plane_mcp.db import take_limit
+from plane_mcp import oauth_storage
 from plane_mcp.models import PendingAuthorization
 from plane_mcp.config import encrypt
-from plane_mcp.pages import error_page
+from plane_mcp.pages import DOOR_FULL, REQUEST_TOO_LARGE, error_page
 from plane_mcp.plane import service_call
 import json
 from datetime import datetime, timezone
@@ -151,14 +151,16 @@ async def register(request: Request) -> JSONResponse:
 
 def _register(body: dict, ip: str) -> JSONResponse:
     with Session(_engine) as session:
-        allowed = take_limit(session, "oauth-register-ip", ip, get_settings().limit_oauth_register_h)
-        session.commit()
-        if not allowed:
-            return _oauth_error("invalid_request", "Demasiados registros. Prueba más tarde.", 429)
-        client_id = "plane_cl_" + secrets.token_urlsafe(16)
         try:
+            if not oauth_storage.visitor(session, "oauth-register-ip", ip, get_settings().limit_oauth_register_h):
+                session.commit()
+                return _oauth_error("invalid_request", "Demasiados registros. Prueba más tarde.", 429)
+            client_id = "plane_cl_" + secrets.token_urlsafe(16)
             client = register_client(session, client_id, body)
+        except oauth_storage.Full:
+            return _oauth_error("temporarily_unavailable", DOOR_FULL, 503)
         except ValueError as exc:
+            session.commit()
             return _oauth_error("invalid_redirect_uri" if "redirect" in str(exc) else "invalid_client_metadata",
                                 str(exc))
         session.commit()
@@ -174,12 +176,30 @@ def _register(body: dict, ip: str) -> JSONResponse:
 
 
 # Authorization --------------------------------------------------------------------------------------------------------
+def _start(ip, client, bridge_state, encoded):
+    with Session(_engine) as session:
+        try:
+            if not oauth_storage.visitor(session, "oauth-authorize-ip", ip, get_settings().limit_oauth_authorize_h):
+                session.commit()
+                return _oauth_error("invalid_request", "Too many authorization requests", 429)
+            # Resolution ran before the writer lock. Do not start after concurrent expiry.
+            if client.kind != "first_party" and session.get(OAuthClient, client.client_id) is None:
+                return error_page("Cliente desconocido")
+            oauth_storage.admit_request(session, PendingAuthorization(
+                id=tokens.digest(bridge_state), request_data=encoded, expires_at=int(time.time()) + REQUEST_TTL_SECONDS))
+        except oauth_storage.Full:
+            return error_page(DOOR_FULL, 503)
+        session.commit()
+
+
 @router.get("/oauth/authorize")
 async def authorize(request: Request):
     # Asynchronous: downloading a CIMD cannot hold one of the routes' threads.
     q = request.query_params
     try:
         client = await resolve_client(q.get("client_id", ""), cimd_enabled=get_settings().oauth_cimd_enabled)
+    except oauth_storage.Full:
+        return error_page(DOOR_FULL, 503)
     except ClientError as exc:
         return error_page(str(exc))
     registered = client_redirect_uris(client)
@@ -227,13 +247,12 @@ async def authorize(request: Request):
     if profile:
         data.update(purpose=profile.PURPOSE, resource=profile.resource_url(),
                     scope=profile.token_scope(q.get('scope', '')))
-    with Session(_engine) as session:
-        if not take_limit(session, "oauth-authorize-ip", _client_ip(request), get_settings().limit_oauth_authorize_h):
-            session.commit()
-            return _oauth_error("invalid_request", "Too many authorization requests", 429)
-        session.add(PendingAuthorization(id=tokens.digest(bridge_state),
-                      request_data=json.dumps(data), expires_at=int(time.time())+REQUEST_TTL_SECONDS))
-        session.commit()
+    encoded = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+    if len(encoded.encode()) > oauth_storage.REQUEST_BYTES:
+        return error_page(REQUEST_TOO_LARGE)
+    refusal = await run_in_threadpool(_start, _client_ip(request), client, bridge_state, encoded)
+    if refusal is not None:
+        return refusal
     if profile is None:
         response = RedirectResponse(PORTAL_ORIGIN + "/auth/mcp/connect?" + urlencode({"request": bridge_state}),
                                     status_code=302, headers=NO_STORE)

@@ -28,10 +28,14 @@ def stylesheet() -> str:
         return ''
 
 
-def error_page(message: str) -> HTMLResponse:
+DOOR_FULL = 'Por ahora no hay sitio para conectar más asistentes. Inténtalo más tarde.'
+REQUEST_TOO_LARGE = 'Los datos para conectar el asistente son demasiado largos.'
+
+
+def error_page(message: str, status_code: int = 400) -> HTMLResponse:
     return HTMLResponse(
         '<!doctype html><html lang="es"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width,initial-scale=1"><title>Conectar asistente</title>'
         + stylesheet() + '</head><body class="ox"><main class="page"><h1>No se ha podido conectar</h1>'
         '<p role="alert">' + escape(message) + '</p><p>Vuelve a conectar desde tu asistente.</p></main></body></html>',
-        status_code=400, headers=HEADERS)
+        status_code=status_code, headers=HEADERS)
