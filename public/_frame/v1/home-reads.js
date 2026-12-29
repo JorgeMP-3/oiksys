@@ -1,6 +1,6 @@
 // OikSys frame v1 · what waits for this person: one read per source, each with its own permission, and the server says in
 // the page which ones there are. Inicio lists them and Clientes says them beside each client, so the two say the same.
-import { about, agentRows, applicationRows, clientRows, incomingReader, notificationRows, pieceRows, planeLink, problemRows, signalRows, taskRows } from "./home-model.js";
+import { about, proposalRows, agentRows, applicationRows, clientRows, incomingReader, notificationRows, pieceRows, planeLink, problemRows, signalRows, taskRows } from "./home-model.js";
 import { parseAgentNotices } from "../../agent-notices.js";
 import { answersRead, readRequests } from "./requests.js";
 import { changesSeen, readChanges } from "./context-changes.js";
@@ -29,6 +29,7 @@ export function homeReads({ data, read, pages }) {
     agents: async () => agentRows(parseAgentNotices(await read("/api/agentes/v2/notices?limit=20", { timeout: 10_000 }))),
     clients: async () => clientRows(await read("/api/inicio/avisos")),
     problems: async () => problemRows(await read("/api/problems/v1/home"), { page: pages.guias }),
+    proposals: async () => proposalRows(await read("/api/bff/v1/task-proposals")),
     requests: () => readRequests(read, { me: data.person?.id ?? "", read: answersRead(data.person?.id ?? "").has }),
     context: () => readChanges(read, { seen: changesSeen(data.person?.id ?? "").has }),
     unconfirmed: () => readUnconfirmed(read, { me: data.person?.id ?? "", page: pages.clients }),

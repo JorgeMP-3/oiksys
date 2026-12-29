@@ -1,0 +1,238 @@
+// A connected agent can leave one of its person's tasks for approval. Only the person's session
+// can take it further. The gateway, operation, change and permissions are fixed here.
+import { createHash, randomUUID } from "node:crypto";
+import { agentDoor, connected, ContextError, exactly, fail, invalid, iso, plain } from "./context.mjs";
+import { UUID } from "./roles.mjs";
+import P from "../public/_frame/v1/es-profile.js";
+
+const PREPARE = "/internal/task-proposals/v1/finish";
+const OWN = "/api/bff/v1/task-proposals";
+const APP = "plane-tasks", MINE = "plane-tasks.mine@1", FINISH = "plane-tasks.finish@1";
+const HOME = "/api/tareas/v1/inicio";
+const DAY = 86_400_000, MAX_WAITING = 5, MAX_DAY = 20;
+const hidden = () => fail(404, "not_found");
+const words = text => text.normalize("NFKD").replace(/\p{M}/gu, "").trim().replace(/\s+/gu, " ").toLowerCase();
+const action = { id: FINISH, tipo: "accion", dueno: APP, permission: "terminar", method: "POST", path: HOME,
+  purpose: P.agent.door.finishProposal };
+
+// An installed declaration cannot introduce a write. This approval depends on the exact read installation.
+export function proposalsFor(reads) {
+  const read = reads.get(MINE);
+  if (!read?.salida || read.dueno !== APP || read.path !== HOME) return [];
+  return [{ ...action, stamp: createHash("sha256").update(JSON.stringify([read.stamp, action])).digest("hex") }];
+}
+
+export function mayPropose(who, op, one) {
+  if (op.tipo !== "accion") return true;
+  const grant = who?.permisos[APP]?.[op.permission];
+  return one.areas.mcp === "write" && who?.permisos.mcp?.editar === "*" && (grant === "*" || Array.isArray(grant) && grant.length > 0);
+}
+
+const identity = row => ({ person_id: row.person_id, connection_id: row.connection_id, agents_generation: row.generation });
+const visible = (row, client) => ({ id: row.id, action: row.action, program: row.program, at: iso(row.made), client,
+  item: row.item, revision: row.revision, title: row.title, state: row.state, result: row.result });
+
+export class TaskProposals {
+  #preparing = new Set();
+
+  constructor(reads) {
+    this.reads = reads;
+    this.context = reads.context;
+    const { db, now, permissions } = this.context;
+    Object.assign(this, { db, now, permissions });
+  }
+
+  async connection(given) {
+    this.reads.check({ given });
+    const one = await this.reads.connection(given.person_id, given.connection_id);
+    if (one.areas.mcp !== "write" || one.agents_generation !== given.agents_generation) hidden();
+    return one;
+  }
+
+  // Check both grant ids, even after a withdrawal followed immediately by a new grant.
+  async access(tx, given, item, row) {
+    const [op] = proposalsFor(this.reads.reads);
+    const who = await this.reads.holder(tx, given);
+    if (!op || who?.permisos.mcp?.editar !== "*" || !who.role || row && row.action !== op.id) hidden();
+    const [grants] = await tx.query(`SELECT r.id AS read_grant, a.id AS action_grant FROM oiksys_app_read_grants r
+      JOIN oiksys_app_read_grants a USING (person_id, connection_id, generation)
+      WHERE r.person_id=$1 AND r.connection_id=$2 AND r.generation=$3 AND r.operation=$4 AND r.stamp=$5 AND a.operation=$6 AND a.stamp=$7`,
+      [given.person_id, given.connection_id, given.agents_generation, MINE, this.reads.reads.get(MINE).stamp, op.id, op.stamp]);
+    if (!grants || row && (grants.read_grant !== row.read_grant || grants.action_grant !== row.action_grant)) hidden();
+    const [project] = item.split(".");
+    const { proyectos } = await this.permissions.clients(given.person_id, APP, "leer", tx, true);
+    const ids = Object.keys(proyectos).filter(id => proyectos[id] === project);
+    const [id] = ids;
+    if (ids.length !== 1 || row && row.client_id !== id
+        || !(await this.permissions.check(given.person_id, "clientes", "leer", id, tx)).permitido
+        || !(await this.permissions.check(given.person_id, APP, op.permission, id, tx)).permitido) hidden();
+    const [client] = await tx.query("SELECT id, name FROM oiksys_clients WHERE id=$1 AND state='active'", [id]);
+    this.reads.check({ given });
+    return { ...grants, client_id: id, client: client ?? hidden() };
+  }
+
+  async record(tx, row, event) {
+    await tx.run(`INSERT INTO oiksys_task_proposal_log
+      (proposal_id, person_id, connection_id, program, action, client_id, item, revision, event, at)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`, [row.id, row.person_id, row.connection_id, row.program, row.action,
+      row.client_id, row.item, row.revision, event, this.now()]);
+  }
+
+  // An interrupted approval becomes uncertain. Nothing moves it back into the queue.
+  async clean(tx, person) {
+    const now = this.now();
+    const changed = await tx.query(`UPDATE oiksys_task_proposals p SET
+      result=CASE WHEN result='approved' THEN 'unknown' ELSE 'expired' END, title=NULL, state=NULL
+      WHERE ($1::text IS NULL OR person_id=$1) AND ((result='approved' AND decided<$2) OR (result='prepared' AND
+        (made<$3 OR NOT EXISTS (SELECT 1 FROM oiksys_users u WHERE u.id=p.person_id AND u.agents_generation=p.generation)
+          OR NOT EXISTS (SELECT 1 FROM oiksys_app_read_grants g WHERE g.id=p.read_grant)
+          OR NOT EXISTS (SELECT 1 FROM oiksys_app_read_grants g WHERE g.id=p.action_grant)))) RETURNING *`,
+      [person, now - 60_000, now - DAY]);
+    for (const row of changed) await this.record(tx, row, row.result);
+  }
+
+  prune() {
+    return this.db.tx(tx => this.clean(tx, null));
+  }
+
+  async withinLimit(tx, person, item, revision) {
+    const rows = await tx.query(`SELECT made, item, revision, result FROM oiksys_task_proposals WHERE person_id=$1
+      AND (made>$2 OR (item=$3 AND revision=$4 AND result IN ('done','unknown')))`, [person, this.now() - 26 * 3_600_000, item, revision]);
+    if (rows.some(r => r.item === item && (["prepared", "approved"].includes(r.result) ||
+        r.revision === revision && ["done", "unknown"].includes(r.result)))) fail(409, "already_proposed");
+    if (rows.filter(r => ["prepared", "approved"].includes(r.result)).length >= MAX_WAITING
+        || rows.filter(r => this.context.day(r.made) === this.context.day(this.now())).length >= MAX_DAY) fail(429, "proposal_limit");
+  }
+
+  async prepare(given) {
+    const { item, revision, person_id: person } = given;
+    if (typeof item !== "string" || item.split(".").length !== 2 || !item.split(".").every(id => UUID.test(id))
+        || typeof revision !== "string" || !revision || revision.length > 100) invalid();
+    const phrase = words(plain(given.task, 255, ""));
+    if (!phrase) invalid();
+    if (this.#preparing.has(person)) fail(429, "proposal_limit");
+    this.#preparing.add(person);
+    try {
+      await this.connection(given);
+      const initial = await this.db.tx(async tx => {
+        await this.permissions.lock(tx);
+        const access = await this.access(tx, given, item);
+        await this.clean(tx, person);
+        await this.withinLimit(tx, person, item, revision);
+        return access;
+      });
+      // Only a complete, fresh answer can identify one unambiguous title. Never store text supplied by an agent.
+      const result = await this.reads.read({ ...given, operation: MINE });
+      if (result.status !== "complete") fail(409, result.status);
+      const matches = result.items.filter(one => words(one.title).includes(phrase));
+      const [task] = matches;
+      if (matches.length !== 1 || task.id !== item || task.revision !== revision || task.client.id !== initial.client_id) hidden();
+      const one = await this.connection(given);
+      return await this.db.tx(async tx => {
+        await this.permissions.lock(tx);
+        const { client } = await this.access(tx, given, item, { ...initial, action: FINISH });
+        await this.withinLimit(tx, person, item, revision);
+        const [row] = await tx.query(`INSERT INTO oiksys_task_proposals
+          (id, person_id, connection_id, generation, program, read_grant, action_grant, action, client_id, item, revision, title, state, made, result)
+          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,'prepared') RETURNING *`,
+          [randomUUID(), person, one.id, one.agents_generation, one.program, initial.read_grant, initial.action_grant,
+            FINISH, client.id, item, revision, task.title, task.state, this.now()]);
+        await this.record(tx, row, "prepared");
+        this.reads.check({ given });
+        return visible(row, client);
+      });
+    } finally { this.#preparing.delete(person); }
+  }
+
+  async list(person) {
+    const rows = await this.db.query("SELECT * FROM oiksys_task_proposals WHERE person_id=$1 AND result IN ('prepared','approved') ORDER BY made", [person]);
+    if (!rows.length) return { proposals: [] };
+    const { cuts, client } = this.reads.agents;
+    const active = await cuts.read(() => client.of(person));
+    const proposals = [];
+    await this.permissions.snapshot(async tx => {
+      for (const row of rows) {
+        if (row.result !== "prepared" || this.now() - row.made >= DAY
+            || !active.some(one => one.id === row.connection_id && one.agents_generation === row.generation
+              && one.ended_at === null && one.areas.mcp === "write")) continue;
+        try {
+          const { client } = await this.access(tx, identity(row), row.item, row);
+          proposals.push(visible(row, client));
+        } catch (error) {
+          if (!(error instanceof ContextError && error.status === 404)) throw error;
+        }
+      }
+    });
+    return { proposals };
+  }
+
+  async pending(tx, person, id) {
+    const [row] = await tx.query("SELECT * FROM oiksys_task_proposals WHERE id=$1 AND person_id=$2", [id, person]);
+    if (!row || row.result !== "prepared" || this.now() - row.made >= DAY) hidden();
+    return row;
+  }
+
+  // This is the last live check made by the way out, after waiting for its turn.
+  async approved(claims) {
+    const [row] = await this.db.query(`SELECT * FROM oiksys_task_proposals WHERE id=$1 AND person_id=$2
+      AND result='approved'`, [claims.approval, claims.sub]);
+    if (!row || claims.aud !== APP || claims.canal !== undefined || claims.approved_item !== row.item) hidden();
+    const given = identity(row);
+    await this.connection(given);
+    await this.permissions.snapshot(tx => this.access(tx, given, row.item, row));
+    return { id: row.id, item: row.item, revision: row.revision, action: row.action, generation: row.generation };
+  }
+
+  async decide(person, input, issue) {
+    exactly(input, ["id", "decision"]);
+    const { id, decision } = input;
+    if (typeof id !== "string" || !UUID.test(id) || !["approve", "discard"].includes(decision)) invalid();
+    const approve = decision === "approve";
+    if (approve) await this.connection(identity(await this.pending(this.db, person, id)));
+    const row = await this.db.tx(async tx => {
+      await this.permissions.lock(tx);
+      const current = await this.pending(tx, person, id);
+      if (approve) await this.access(tx, identity(current), current.item, current);
+      // Commit the decision before issuing any pass. A second device cannot claim the same row.
+      const [taken] = await tx.query(`UPDATE oiksys_task_proposals SET decided=$2, result=$3, title=NULL, state=NULL
+        WHERE id=$1 AND result='prepared' RETURNING *`, [id, this.now(), approve ? "approved" : "discarded"]);
+      if (!taken) hidden();
+      await this.record(tx, taken, taken.result);
+      return taken;
+    });
+    if (!approve) return { result: "discarded" };
+    let result = "refused", reason = "unavailable";
+    try {
+      const token = await issue(row);
+      const { fetchImpl } = this.reads;
+      result = "unknown";
+      const response = await fetchImpl("http://gateway-plane-tasks:8080" + HOME, {
+        method: "POST", redirect: "manual", signal: AbortSignal.timeout(13_000),
+        headers: { "X-Oiksys-Identity": token, "content-type": "application/json", accept: "application/json" },
+        body: JSON.stringify({ id: row.item, revision: row.revision, done: true }) });
+      const value = await response.json();
+      if (response.status === 200 && value?.done === true) result = "done";
+      else if ([401, 403, 404, 409, 422].includes(response.status)) {
+        result = "refused";
+        reason = ["changed", "only_inside", "no_key"].includes(value?.error?.code) ? value.error.code : "unavailable";
+      }
+    } catch { /* No retry. Tareas already reads back a lost reply from Plane. */ }
+    await this.db.tx(async tx => {
+      const [updated] = await tx.query("UPDATE oiksys_task_proposals SET result=$2 WHERE id=$1 AND result='approved' RETURNING id", [id, result]);
+      if (updated) await this.record(tx, row, result);
+    });
+    return result === "refused" ? { result, reason } : { result };
+  }
+}
+
+export const proposalRoute = path => path === OWN;
+export async function handleProposal(store, { method, search, person, body, issue }) {
+  if (!store || !person) hidden();
+  if (search) invalid();
+  if (method === "GET") return store.list(person);
+  if (method === "POST") return store.decide(person, await body(), issue);
+  fail(405, "method_not_allowed");
+}
+
+export const createProposalService = ({ store, ...door }) => agentDoor({ ...door, scope: "apps:propose", most: 4096,
+  routes: path => path === PREPARE && (body => store ? store.prepare(connected(body, "item", "revision", "task")) : hidden()) });

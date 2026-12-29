@@ -13,6 +13,12 @@ export default catalogue({
   },
   titles: { home: "Inicio", clients: "Clientes", all: "Menú completo", help: "Ayuda" },
   retry: "Reintentar", close: "Cerrar", cancel: "Cancelar", undo: "Deshacer", leave: { lost: "Si cierras, pierdes lo que has escrito.", yes: "Cerrar de todos modos" }, loading: "Cargando…", more: "Más acciones",
+  proposal: {
+    label: "Cierre preparado", by: "Lo preparó", revision: "Versión", change: "Cambio en Plane",
+    from: (state) => `De «${state}» a terminada`, program: (who, when) => `${who} · ${when}`,
+    note: "Si apruebas, la tarea quedará terminada en Plane para todo el equipo, con tu nombre. El agente solo ha preparado el cambio.",
+    approve: "Terminar la tarea", discard: "Descartar", busy: "Un momento…",
+  },
   home: {
     views: { mine: "Te toca", arrived: "Avisos" },
     groups: { first: "Lo primero", today: "Hoy", week: "Esta semana", later: "Más adelante", unconfirmed: "Sin confirmar", undated: "Sin fecha", shared: "Con otros clientes" },
@@ -49,7 +55,7 @@ export default catalogue({
     // Of what nobody has confirmed only the oldest are in sight: how many are left, and what becomes of the ones that do not come yet.
     unconfirmed: { more: "Ver más", left: (n) => (n === 1 ? "queda 1" : `quedan ${n}`), rest: (n) => `${n === 1 ? "Hay 1 más. Sale" : `Hay ${n} más. Salen`} aquí según confirmas estos textos.` },
     offline: (hour) => `Sin conexión. Lista de las ${hour}.`,
-    missingNames: { tasks: "tus tareas", pieces: "las piezas por revisar", reception: "Recepción", ads: "Anuncios", offers: "las ofertas", ready: "las piezas listas para publicar", notifications: "los avisos de Plane", agents: "los avisos de tus agentes", clients: "los avisos de tus clientes", requests: "las preguntas del equipo", context: "los cambios de «Lo que sabemos»", unconfirmed: "lo que está sin confirmar", problems: "los problemas que se cuentan en Ayuda" },
+    missingNames: { proposals: "las tareas que han preparado tus agentes", tasks: "tus tareas", pieces: "las piezas por revisar", reception: "Recepción", ads: "Anuncios", offers: "las ofertas", ready: "las piezas listas para publicar", notifications: "los avisos de Plane", agents: "los avisos de tus agentes", clients: "los avisos de tus clientes", requests: "las preguntas del equipo", context: "los cambios de «Lo que sabemos»", unconfirmed: "lo que está sin confirmar", problems: "los problemas que se cuentan en Ayuda" },
     left: (n) => (n === null ? "" : n === 0 ? "No queda nada." : n === 1 ? "Queda una." : `Quedan ${n}.`),
     older: (n) => (n ? `Ver ${plural(n, "conversación más antigua", "conversaciones más antiguas")}` : "Ver conversaciones más antiguas"), olderDown: "No se han podido traer las más antiguas.", allInPlane: (n) => (n ? `Ver todos en Plane: hay ${n} más sin leer` : "Ver todos en Plane"), seen: "Vistos",
     held: { mine: (n, late, urgent = 0) => {
@@ -112,7 +118,12 @@ export default catalogue({
   },
   actions: {
     seen: "Visto", approve: "Aprobar", review: "Revisar", see: "Ver", open: "Abrir", openClient: "Abrir el cliente", openSummary: "Ver en Resumen", openPlane: "Abrir en Plane", check: "Comprobar",
-    did: { seen: "Visto", approve: "Aprobada", checked: "Sí se guardó", left: "Ya no está en tu lista", answered: "Contestado", drafted: "Enviado. Falta que alguien lo apruebe", sent: "Pregunta enviada", thrown: "Pregunta descartada", already: "Ya se había enviado, así que no se ha descartado", confirmed: "Confirmado" },
+    did: {
+      proposalDone: "Tarea terminada en Plane", proposalDiscarded: "Propuesta descartada",
+      proposalChanged: "La tarea cambió. Comprueba cómo está en Plane", proposalRefused: "No se pudo aplicar la propuesta. Revisa la tarea y tus permisos",
+      proposalUnknown: "Sin confirmar. Comprueba en Plane cómo está la tarea antes de hacer nada más",
+      proposalGone: "Esta propuesta ya no está disponible", discardUnknown: "No se pudo confirmar el descarte",
+      seen: "Visto", approve: "Aprobada", checked: "Sí se guardó", left: "Ya no está en tu lista", answered: "Contestado", drafted: "Enviado. Falta que alguien lo apruebe", sent: "Pregunta enviada", thrown: "Pregunta descartada", already: "Ya se había enviado, así que no se ha descartado", confirmed: "Confirmado" },
   },
   problems: {
     denied: "Ya no tienes permiso para esto.", gone: "Ya no se puede. Quizá alguien lo ha resuelto.", changed: "Alguien lo ha cambiado antes. Esto es lo que hay ahora.",
