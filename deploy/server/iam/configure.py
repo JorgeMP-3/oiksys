@@ -74,13 +74,17 @@ user = request.context.get("pending_user")
 return getattr(user, "backend", None) != "authentik.core.auth.InbuiltBackend"
 """
 # The portal can legitimately ask an authenticated user to sign in again.
-# Only a login opened directly lacks the provider's application context, and the address of the provider to go on to.
+# Only a login opened directly lacks the provider's application context. The page of the face, and the way back from it, are
+# opened directly too, so there the address of the provider to go on to has to ask for a sign-in. One left open in another
+# tab before somebody signed in does not ask for it.
 # Say whose session is open: whoever reads this may have another account.
 DIRECT_LOGIN = f"""
+from urllib.parse import urlsplit
 from django.http import QueryDict
 user = request.http_request.user
-following = QueryDict(request.http_request.GET.get("query", "")).get("next", "")
-if not user.is_authenticated or request.context.get("application") or following.startswith("/application/o/authorize/"):
+following = urlsplit(QueryDict(request.http_request.GET.get("query", "")).get("next", ""))
+again = following.path == "/application/o/authorize/" and QueryDict(following.query).get("prompt") == "login"
+if not user.is_authenticated or request.context.get("application") or again:
     return False
 request.context["flow_plan"].context["deny_message"] = {TEXT["whoseSession"]!r}.format(email=user.email)
 return True
