@@ -9,17 +9,20 @@
 ## How a change is made
 
 1. **A branch from `integration`,** with a name that says what it does: `fix-event-order`. The pull request goes against `integration` too.
-2. **One change per pull request.** Moving or renaming goes apart from changing what the program does, so that both can be reviewed.
+2. **One change per pull request.** Moving or renaming goes apart from changing what the program does, so that each can be understood, and taken out, alone.
 3. **Commits that explain themselves:** one line that says what changes, in the imperative, and below it why, if it is not obvious.
 4. **The tests with the change.** A correction brings the test that would have caught it.
-5. **Only the tests that the change needs.** They share one machine, and what waits in the queue holds back everybody else.
-   - While you work: the test files of what you touch, or one part (`pnpm test portal`).
-   - The whole `pnpm test`, **once**, on the commit that is going to be joined, with zero failures. Changes that are joined together share one run.
+5. **Only the tests that the change needs, ten minutes at most.** They share one machine, and what waits in the queue holds back everybody else.
+   - The test files of what you touch. If it is a page, that page, in one browser and on a phone size.
    - Only documents, texts, colours or images: the tests that read them, and no more.
-   - Never left out: who can see or change what, stored data, and installing, updating, restoring and going back.
+   - Never left out: who can see or change what, stored data, and installing, updating, restoring and going back, for the part that you touch.
+   - A test that fails and is not of what you changed is run once more, alone. If it passes, go on and say so in the pull request. One that does this twice is made reliable or taken out by whoever knows it: it is not run again and again.
+6. **Use it once, and join it.** When those tests pass and whoever made it has used it as the person it is for, it goes into `integration` that same moment. It waits for no review and for no run of the whole suite. If it breaks something there, whoever made it corrects it within half an hour or takes it out.
+7. **The whole `pnpm test` runs beside the work, never in front of it:** on `integration` every night, and when `main` is going to move. Nobody runs it for one change.
+8. **A review, only where it has to be.** Where a fault would let somebody see, change or lose what is not theirs, or could not be undone. It is one, of something whole and already joined, by someone who did not write it, in half an hour. What was not looked at by then is said. Whoever built it corrects what it finds and shows that point working. Nobody reviews a correction or a review, and the rest of the work goes on meanwhile.
+9. **`main` receives** a commit of `integration` on which the whole suite has passed, counting what passed alone the second time, and whose reviews of point 8 are done. Nothing is installed or published by it. Real people and real data only ever meet what is in `main`.
 
-   Say in the pull request what you ran, with its last line, what you checked by hand, and what you left out.
-6. **Someone who did not write it reviews it.** They read it, use it, and run only the test of what they doubt, not the whole suite again. What is reviewed is joined in `integration`, and the owner of the repository decides when that goes into `main`.
+Say in the pull request what you ran, with its last line, what you checked by hand, and what you left out.
 
 The tests do not run by themselves when a change is pushed: that line is the evidence.
 

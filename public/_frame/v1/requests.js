@@ -66,12 +66,14 @@ export async function readAreasOf(read, client) {
 // What is wrong with a question before it is sent, or null.
 export const lacksOf = (question, area) => { const kind = !question ? "noQuestion" : question.length > MAX_QUESTION ? "longQuestion" : !area ? "noArea" : null; return kind && { kind, over: question.length - MAX_QUESTION }; };
 
-// The answers that this person has read, in this browser: only the identifiers of their questions, and the last ones.
-const READ = (me) => `ok:answers-read:${me}`, KEPT = 100;
-export const answersRead = (me, store = globalThis.localStorage) => {
-  const all = () => { try { const list = JSON.parse(store.getItem(READ(me)) ?? "[]"); return Array.isArray(list) ? list : []; } catch { return []; } };
-  return { has: (id) => all().includes(id), add: (id) => { const list = all(); if (list.includes(id)) return false; try { store.setItem(READ(me), JSON.stringify([...list, id].slice(-KEPT))); } catch { /* private mode */ } return true; } };
+// What this person has read of a list, in this browser: only the identifiers, and the last ones.
+const KEPT = 100;
+export const readHere = (key, store = globalThis.localStorage) => {
+  const all = () => { try { const list = JSON.parse(store.getItem(key) ?? "[]"); return Array.isArray(list) ? list : []; } catch { return []; } };
+  return { has: (id) => all().includes(id), add: (id) => { const list = all(); if (list.includes(id)) return false; try { store.setItem(key, JSON.stringify([...list, id].slice(-KEPT))); } catch { /* private mode */ } return true; } };
 };
+/** The answers to their questions. */
+export const answersRead = (me, store) => readHere(`ok:answers-read:${me}`, store);
 
 /** What both halves share: who hears of a change, and a state that is replaced and never edited. */
 export function heard() {

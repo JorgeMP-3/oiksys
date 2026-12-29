@@ -560,6 +560,34 @@ class Watch(unittest.TestCase):
         self.owner(SECOND)
         self.assertIn("no se avisa a nadie", self.starts())
 
+    def test_a_company_that_is_installed_does_not_take_what_an_earlier_release_turned_on(self):
+        self.ready()
+        place = watch.read(watch.FOLDER, "settings.json")
+        del place["owners"]
+        watch.keep(place)
+        self.owner(SECOND)
+        watch.disown()
+        for start in ("the first one", "any other"):
+            self.systemctl.clear()
+            self.assertEqual(self.starts(), watch.TEXT["off"] + "\n", start)
+            self.assertEqual(self.systemctl, [["--quiet", "disable", "--now", "oiksys-watch.timer"]], start)
+            self.assertIn("no se avisa a nadie", self.order("run"))
+        self.assertEqual(self.place.calls, [])
+        watch.keep({**place, "owners": [FIRST]})
+        watch.disown()
+        self.assertEqual(watch.read(watch.FOLDER, "settings.json"), {**place, "owners": [FIRST]})
+
+    def test_without_a_list_of_owners_nothing_is_turned_on_and_what_was_on_goes_on(self):
+        self.ready()
+        file = watch.FOLDER / "settings.json"
+        before = file.read_text()
+        for text in ("", "null", "[]", "[1]", "{}", json.dumps([FIRST, None]), json.dumps(FIRST)):
+            (self.state / "secrets/owners").write_text(text)
+            self.assertEqual(self.starts(), "", text)
+            self.assertIn("no se puede leer quién es propietario", self.order("set", self.place.address), text)
+            self.assertEqual(file.read_text(), before)
+        self.assertEqual(len(self.place.checks), 3)
+
     def test_a_company_that_lost_its_files_is_told_and_not_taken_for_another(self):
         self.ready()
         (self.state / "secrets/owners").unlink()

@@ -87,7 +87,7 @@ Healthchecks writes the mail, and it has no other language. In Spanish: the name
 
 **A restored company calls nobody.** These settings are outside the installation, so no copy carries them, and `restore` says so when it ends. A rehearsal never says that all is well in the place of the real one. Each server that turns it on gets three checks of its own.
 
-**Another company installed on the same server calls nobody either,** until somebody runs `watch set` there, and then it gets three checks of its own. The calls of the first one have stopped, so its owner gets the mail in ten minutes, unless somebody ran `watch off` and paused its check before. The first one, restored on this server, calls again by itself. If the second one turned it on in the meantime, repeat `watch set`.
+**Another company installed on the same server calls nobody either,** until somebody runs `watch set` there, and then it gets three checks of its own. The calls of the first one have stopped, so its owner gets the mail in ten minutes, unless somebody ran `watch off` and paused its check before. The first one, restored on this server, calls again by itself. If the second one turned it on in the meantime, or if the first one had not started since it was updated to a release of 29 December 2026 or later, `status` says that it is off: repeat `watch set`.
 
 When a company moves for good, run `watch set` on the new server and delete the three of the old one in Healthchecks. A clone of the whole disk does carry the settings: run `watch off` in it before anything else.
 

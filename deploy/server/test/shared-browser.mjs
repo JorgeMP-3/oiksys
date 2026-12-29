@@ -64,20 +64,40 @@ export async function sharedBrowser(tools) {
   async function scan(page, email) {
     await otp(page).waitFor();
     await page.getByText(email, { exact: true }).first().waitFor();
-    assert.equal(await ours(page.locator(".qr-container")), JSON.stringify(copy.samePhone));
+    assert.equal(await ours(page.locator(".qr-container")), JSON.stringify(copy.pasteKey));
+    assert.equal(await page.locator("qr-code:visible, ak-stage-authenticator-totp form > p:visible").count(), 0);
   }
   // On the phone that has the authenticator app there is nothing to scan. The button gives the key.
   async function copied(page) {
     await page.evaluate(() => { navigator.clipboard.write = async ([item]) => { window.copied = await (await item.getType("text/plain")).text(); }; });
-    const button = page.locator(".qr-buttons button:visible").last();
+    const button = page.locator(".qr-buttons button:visible");
+    assert.equal(await button.count(), 1);
     assert.equal(await ours(button), JSON.stringify(copy.copyKey));
     await button.click();
     await page.waitForFunction(() => window.copied);
+    const notice = page.locator("ak-message .pf-c-alert");
+    await notice.waitFor();
+    assert.equal(await ours(notice.locator("#message-title")), JSON.stringify(copy.copied));
+    assert.equal((await notice.innerText()).trim(), "");
+    const { x, width } = await notice.boundingBox();
+    assert.ok(x >= 0 && x + width <= page.viewportSize().width, "The phone cuts the notice");
     return page.evaluate(() => window.copied);
   }
   async function confirm(page) {
     await otp(page).fill(await nextCode(await seedOf(page)));
     await press(page);
+  }
+  // The last code leaves the person in the portal, as themselves, without signing in again.
+  async function enter(page, email, expected) {
+    await confirm(page);
+    await page.waitForURL(url => url.origin === origin && !url.pathname.startsWith("/auth/"));
+    await page.waitForLoadState();
+    const { user } = await page.evaluate(async () => (await fetch("/auth/session")).json());
+    assert.equal(user.id, database(`SELECT user_id FROM oiksys_identities WHERE subject='${subject(email)}'`));
+    assert.equal(user.role, expected);
+    assert.ok(signedIn().split(",").includes(email));
+    changed(email);
+    return seedOf(page);
   }
   // The link was spent and this browser has nothing halfway for it: the page says so, and whose account is open.
   async function dead(page, inside = "") {
@@ -217,16 +237,15 @@ export async function sharedBrowser(tools) {
   const back = await newTab(admin);
   await follow(back, sol);
   await scan(back, sol);
-  await confirm(back);
-  await form(back);
-  changed(sol);
-  const seeds = { [sol]: await seedOf(back) };
-  step("stopping before signing in leads to the way in, and the mail says what to do");
+  const seeds = { [sol]: await enter(back, sol, "member") };
+  step("the mail opened again after finishing says what to do, and they can sign out and in");
+  await follow(back, sol);
+  await dead(back, sol);
+  await leave(back);
+  await signOut(back);
   await back.close();
   await closed(admin);
-  await follow(admin, sol);
-  await dead(admin);
-  await leave(admin);
+  await admin.goto(origin);
   await admin.locator("[data-ok-login]:visible").click();
   await signIn(admin, sol, password[sol], seeds[sol]);
   assert.deepEqual(await session(admin), { status: 200, owner: false, role: "member", guest: false });
@@ -291,11 +310,7 @@ export async function sharedBrowser(tools) {
   await choose(two, luz);
   await type(two, password[luz]);
   await scan(two, luz);
-  await confirm(two);
-  await form(two);
-  changed(luz);
-  seeds[luz] = await seedOf(two);
-  await signIn(two, luz, password[luz], seeds[luz]);
+  seeds[luz] = await enter(two, luz, "client");
   assert.deepEqual(await session(two), { status: 200, owner: false, role: "client", guest: true });
   step("what the administrator left at the code is of no use to the person who came after");
   await follow(one, mar);
@@ -313,12 +328,9 @@ export async function sharedBrowser(tools) {
   assert.equal((await session(two)).status, 401);
   await type(one, password[mar]);
   await scan(one, mar);
-  await confirm(one);
-  await form(one);
-  changed(mar);
-  seeds[mar] = await seedOf(one);
-  await signIn(one, mar, password[mar], seeds[mar]);
+  seeds[mar] = await enter(one, mar, "admin");
   assert.deepEqual(await session(one), { status: 200, owner: false, role: "admin", guest: false });
+  assert.equal(await one.evaluate(async () => (await fetch("/api/admin/invitations")).status), 200, "The second factor counts");
   const clean = await newPage();
   await clean.goto(origin + "/auth/oidc/login");
   await signIn(clean, luz, password[luz], seeds[luz]);
@@ -341,11 +353,7 @@ export async function sharedBrowser(tools) {
   await choose(recovery, luz);
   await type(recovery, password[luz]);
   await scan(recovery, luz);
-  await confirm(recovery);
-  await form(recovery);
-  changed(luz);
-  await signIn(recovery, luz, password[luz], await seedOf(recovery));
-  assert.equal((await session(recovery)).guest, true);
+  await enter(recovery, luz, "client");
 
   step("«¿No eres tú?» ends a recovery that was halfway, and the way back is of no use to whoever signs in next");
   cli("recover", luz);
@@ -392,10 +400,7 @@ export async function sharedBrowser(tools) {
   await choose(recovery, luz);
   await type(recovery, password[luz]);
   await scan(recovery, luz);
-  await confirm(recovery);
-  await form(recovery);
-  changed(luz);
-  await signIn(recovery, luz, password[luz], await seedOf(recovery));
+  await enter(recovery, luz, "client");
 
   step("the person goes on after losing any of the answers to «Continuar»");
   for (const number of [1, 2, 3, 4, 5, 6]) {
@@ -419,10 +424,9 @@ export async function sharedBrowser(tools) {
     await type(phone, password[luz]);
     await scan(phone, luz);
     if (number === 6) {
-      await confirm(phone);
-      await form(phone);
-      changed(luz);
-      seeds[luz] = await seedOf(phone);
+      seeds[luz] = await enter(phone, luz, "client");
+      await phone.locator("[data-ok-guest-logout]:visible").click();
+      await phone.locator("[data-ok-login]:visible").waitFor();
     }
     await phone.context().close();
   }
@@ -476,10 +480,12 @@ export async function sharedBrowser(tools) {
   await dead(late);
   await late.context().close();
   await recovery.reload();
-  await form(recovery);
+  await recovery.waitForURL(url => url.origin === origin && !url.pathname.startsWith("/auth/"));
+  assert.equal((await session(recovery)).role, "member");
   changed(earlier);
 
   step("a sign-in that another tab replaced says what to do and opens nobody else's portal");
+  await signOut(recovery);
   const last = await newTab(recovery);
   await last.goto(origin + "/auth/oidc/login");
   await form(last);

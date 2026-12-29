@@ -10,6 +10,8 @@ import { answersRead, createAnswers } from "./requests.js";
 import { answersView } from "./requests-view.js";
 import { createSending } from "./requests-send.js";
 import { sendingView } from "./requests-send-view.js";
+import { changesSeen, createChanged } from "./context-changes.js";
+import { changedView } from "./context-changes-view.js";
 import { pageOfFragment } from "./menu-model.js";
 import { namedSentence, readAdministrators } from "./admins-model.js";
 import T from "./es-work.js";
@@ -58,15 +60,18 @@ const me = data.person?.id ?? "";
 const kept = { read, send, drafts, finished: (id, what) => home.finished(OWN + id, what), left: () => home.load("requests") };
 sending = createSending(kept);
 answers = createAnswers({ ...kept, told: (id) => answersRead(me).add(id) && home.load("requests") });
-home.subscribe(() => { const { open } = home.state(); for (const one of [answers, sending]) if (one.state() && open !== OWN + one.state().id) one.leave(); });
-const close = () => home.go({ open: null }), panels = [answersView({ answers, me, timeZone: data.time_zone, close }), sendingView({ sending, timeZone: data.time_zone, close })];
-const shown = mountHome(place, { home, data, read, notes: notes.filter(Boolean), administrators, panels: { requests: { panel: (row) => panels[row.prepared ? 1 : 0].panel(row), follow: () => panels.forEach((one) => one.follow()) } } });
-for (const one of [answers, sending]) one.subscribe(shown.draw);
+// What somebody else changed of what they wrote opens in its own panel too, and having it in front is having seen it.
+const changed = createChanged({ read, seen: (one) => changesSeen(me).add(one) && home.load("context"), left: () => home.load("context") });
+home.subscribe(() => { const { open } = home.state(); for (const [own, one] of [[OWN, answers], [OWN, sending], ["context:", changed]]) if (one.state() && open !== own + one.state().id) one.leave(); });
+const shut = () => home.go({ open: null }), o = { timeZone: data.time_zone, close: shut }, toAnswer = answersView({ answers, me, ...o }), toSend = sendingView({ sending, ...o });
+const shown = mountHome(place, { home, data, read, notes: notes.filter(Boolean), administrators, panels: { context: changedView({ changed, ...o }),
+  requests: { panel: (row) => (row.prepared ? toSend : toAnswer).panel(row), follow: () => { toAnswer.follow(); toSend.follow(); } } } });
+for (const one of [answers, sending, changed]) one.subscribe(shown.draw);
 // The conversations without a client had their own block in the previous home, and links that lead to it.
 const pointed = () => { if (location.hash === "#por-clasificar") started.then(() => home.point(toClassify)); };
 addEventListener("hashchange", pointed);
 pointed();
-returned((sure) => Promise.all([home.fresh(sure), shown.again(sure), ...[answers, sending].map((one) => one.state() && one.look(sure))]));
+returned((sure) => Promise.all([home.fresh(sure), shown.again(sure), ...[answers, sending, changed].map((one) => one.state() && one.look(sure))]));
 // A page left open goes on saying what is true: somebody else may have done, or undone, what is on it. It is read again a
 // while after the last time, or after the last thing done here, and not in front of a question that is being answered.
 const EVERY = 120_000;

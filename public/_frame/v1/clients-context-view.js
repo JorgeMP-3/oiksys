@@ -24,10 +24,20 @@ export function contextView({ context, asked, timeZone, textsOf, nameOf, denied,
   const saidOf = ({ written_by: author, written_at: at, confirmed }) => [K.wrote(whoOf(author), when(at)), confirmed && K.confirmed(whoOf(confirmed.by), when(confirmed.at))].filter(Boolean).join(" ");
 
   // ── The texts ──
+  // Only a version returned by the page can be marked. The link carries positions, never the words.
+  let link, followed;
+  function found(id, { version, title, text }) {
+    if (link.get("texto") !== id || Number(link.get("version")) !== version) return { title, text };
+    const start = Number(link.get("desde")), end = Number(link.get("hasta"));
+    const mark = (words) => html`<mark id="ok-found" tabindex="-1">${words}</mark>`;
+    if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || start >= end || end > text.length) return { title: mark(title), text };
+    return { title, text: html`${text.slice(0, start)}${mark(text.slice(start, end))}${text.slice(end)}` };
+  }
   const box = (name, one, said) => html`<div class="ok-known-before"><span class="ok-quiet">${name}</span>${one.title ? html`<b>${one.title}</b>` : nothing}<span class="ok-known-text">${one.text}</span>${said ? html`<span class="ok-quiet">${said}</span>` : nothing}</div>`;
   const half = (client, id, said, own) => html`<div class="ok-known-half"><p>${said}${own.problem?.kind === "unknown" ? " " + K.half.unknown : nothing}</p>
     ${own.saving ? html`<span class="ok-quiet" role="status">${K.busy.saving}</span>` : html`${button({ label: K.acts.go, about: own.title, click: () => context.resume(client, id) })}${button({ label: K.acts.drop, about: own.title, variant: "quiet", click: () => drop(client, own) })}`}</div>`;
   function textOf(text, client, own) {
+    const now = found(text.id, text);
     const { confirmed, last_confirmed: last, may = {} } = text, doing = context.busy(text.id), problem = context.problem(text.id);
     const why = problem && (typeof K.acted[problem.kind] === "string" ? K.acted[problem.kind] : (K.acted[problem.kind] ?? K.acted.down)[problem.action]);
     const acts = [
@@ -36,17 +46,18 @@ export function contextView({ context, asked, timeZone, textsOf, nameOf, denied,
       may.delete && button({ label: doing === "deleted" ? K.busy.deleted : K.acts.remove, about: text.title, variant: "quiet", disabled: Boolean(doing), click: () => remove(client, text) }),
     ].filter(Boolean);
     return html`<article class="ok-known" aria-labelledby="ok-k-${text.id}" aria-busy=${doing ? "true" : nothing}>
-      <header><h4 id="ok-k-${text.id}" tabindex="-1">${text.title}</h4><span class="ok-known-state" ?data-confirmed=${confirmed}>${icon(confirmed ? "check" : "waits")}${confirmed ? K.state.confirmed : K.state.not}</span></header>
-      <p class="ok-known-text" ?data-long=${text.text.length > LONG}>${text.text}</p>
+      <header><h4 id="ok-k-${text.id}" tabindex="-1">${now.title}</h4><span class="ok-known-state" ?data-confirmed=${confirmed}>${icon(confirmed ? "check" : "waits")}${confirmed ? K.state.confirmed : K.state.not}</span></header>
+      <p class="ok-known-text" ?data-long=${text.text.length > LONG}>${now.text}</p>
       ${quiet(`${saidOf(text)}${confirmed ? "" : ` ${may.confirm ? K.waits.you : K.waits.other}`}${last && may.confirm ? ` ${K.waits.over}` : ""}`)}
       ${asked.under(text, client)}
-      ${last ? box(K.before, { title: last.title === text.title ? "" : last.title, text: last.text }, K.confirmed(whoOf(last.confirmed?.by), when(last.confirmed?.at))) : nothing}
+      ${last ? box(K.before, found(text.id, { ...last, title: last.title === text.title ? "" : last.title }), K.confirmed(whoOf(last.confirmed?.by), when(last.confirmed?.at))) : nothing}
       ${why ? problemLine(why) : nothing}
       ${own ? half(client, text.id, K.half.change, own) : nothing}
       ${acts.length ? html`<div class="ok-known-do">${acts}</div>` : nothing}
     </article>`;
   }
   function block(answer, client) {
+    link = new URLSearchParams(location.search);
     if (answer.kind === "denied") return html`${quiet(denied())}${permissions ? html`<div class="ok-known-do">${linkButton({ label: K.denied.open, href: permissions })}</div>` : nothing}`;
     const { texts, writes, deleted: [gone] } = answer, halves = context.halves(client), loose = [...halves].filter(([id]) => !texts.some((one) => one.id === id)), first = !texts.length && !loose.length && !asked.waits(client), begins = first && !writes;
     const acts = [writes && !loose.some(([, own]) => !own.version) && button({ label: first ? K.acts.first : K.acts.more, variant: first ? "primary" : undefined, click: () => context.write(client) }), asked.button(client, begins)].filter(Boolean);
@@ -89,6 +100,12 @@ export function contextView({ context, asked, timeZone, textsOf, nameOf, denied,
   }
   function follow() {
     const now = context.form();
+    const match = document.getElementById("ok-found");
+    if (!now && match && followed !== match) {
+      followed = match;
+      match.focus({ preventScroll: true });
+      match.scrollIntoView({ block: "center" });
+    }
     if (now) {
       shown = now;
       if (form) form.draw();

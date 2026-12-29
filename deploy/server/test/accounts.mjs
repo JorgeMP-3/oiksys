@@ -25,7 +25,7 @@ function mailboxOrigin() {
 }
 
 // Only the mail has them.
-const keys = new Set();
+const keys = new Set(), letters = new Map();
 async function invitation(email) {
   const inbox = mailboxOrigin();
   // Synchronous operator commands can stop and restart Mailpit at the same
@@ -41,6 +41,9 @@ async function invitation(email) {
       assert.ok(url.origin === login && url.pathname === "/if/flow/company-activate/" && url.searchParams.get("invitation_token"));
       assert.ok(HTML.includes("#0047ff") && HTML.includes(url.href));
       assert.ok(!/<img\b|\bsrc=|url\(/i.test(HTML));
+      // What the person needs comes before the button.
+      assert.ok(Text.includes(copy.app) && Text.includes(copy.time) && HTML.indexOf(copy.time) < HTML.indexOf(url.href));
+      letters.set(email, Text);
       keys.add(url.searchParams.get("invitation_token"));
       return url.href;
     }
@@ -122,7 +125,7 @@ async function follow(page, email) {
   const message = mailboxOrigin() + "/view/latest.html?query=to:" + email;
   await page.route(message, route => route.continue(), { times: 1 });
   await page.goto(message);
-  const button = page.getByRole("link", { name: copy.button });
+  const button = page.getByRole("link", { name: new RegExp(`^(${copy.button}|${copy.recoverButton})$`) });
   assert.ok(await button.getAttribute("href") === link);
   await button.click();
 }
@@ -155,19 +158,35 @@ async function enroll(email) {
   const seed = await seedOf(page);
   await otp.first().fill(await nextCode(seed));
   await submit(page);
-  await signIn(page, email, password, seed);
-  if (sharedBrowser && email === settings.FIRST_ADMIN) {
+  await inside(page);
+  if (email === settings.FIRST_ADMIN) {
     ownerSignsIn = page => signIn(page, email, password, seed);
+    // Administering needs a sign-in with the second factor. The enrolment is one.
+    assert.equal(await page.evaluate(async () => (await fetch("/api/admin/invitations")).status), 200);
     await signOut(page);
     await signIn(page, email, password, seed);
     assert.equal((await session(page)).owner, true);
     console.log("The owner signed out and back in after ordinary activation");
+  }
+  if (sharedBrowser && email === settings.FIRST_ADMIN) {
     step = "reauthenticate the signed-in owner through the portal";
     await page.goto(origin + "/auth/oidc/login?reauth=1");
     await signIn(page, email, password, seed);
     console.log("The signed-in owner confirmed the password and factor for the portal");
   }
   return page;
+}
+
+async function inside(page) {
+  step = "return to portal";
+  await page.waitForURL(url => url.origin === origin && !url.pathname.startsWith("/auth/"));
+  await page.waitForTimeout(750);
+  const { port } = new URL(origin);
+  if (sharedBrowser && port) {
+    const names = (await page.context().cookies(origin)).map(cookie => cookie.name);
+    assert.ok(names.includes(`__Host-lab-${port}-nexo`));
+    assert.ok(!names.includes("__Host-nexo"));
+  }
 }
 
 async function signIn(page, email, password, seed) {
@@ -206,14 +225,7 @@ async function signIn(page, email, password, seed) {
   await verification.waitFor();
   await verification.fill(await nextCode(seed));
   await submit(page);
-  step = "return to portal";
-  await page.waitForURL(url => url.origin === origin && !url.pathname.startsWith("/auth/"));
-  await page.waitForTimeout(750);
-  if (sharedBrowser && port) {
-    const names = (await page.context().cookies(origin)).map(cookie => cookie.name);
-    assert.ok(names.includes(`__Host-lab-${port}-nexo`));
-    assert.ok(!names.includes("__Host-nexo"));
-  }
+  await inside(page);
 }
 
 const session = page => page.evaluate(async () => {
@@ -487,6 +499,8 @@ async function check() {
       const { invitations } = await (await fetch("/api/admin/invitations")).json();
       return invitations.find(row => row.email === email);
     }, email);
+    await invitation(email);
+    assert.ok(letters.get(email).includes(copy.invited.split("{company}")[0].replace("{who}", settings.OWNER_NAME)));
     assert.equal(saved.role, role);
     assert.equal(saved.state, "sent");
     assert.ok(saved.expires_at > Date.now() && saved.expires_at <= Date.now() + 86400000);

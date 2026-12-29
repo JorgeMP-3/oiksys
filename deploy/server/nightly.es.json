@@ -18,6 +18,7 @@
   "timer": "El portal está abierto, pero no se ha podido preparar la copia de cada noche ({reason}). Repite oiksys nightly set.",
   "updateFirst": "La versión instalada no sabe hacer la copia de cada noche. Ejecuta antes oiksys update.",
   "noInstall": "No hay ninguna instalación guardada en este servidor.",
+  "noOwners": "No se ha cambiado nada: en este servidor no se puede leer quién es propietario de la empresa (/var/lib/oiksys/secrets/owners), y las copias no dirían de quién son. Recupera ese archivo y repite la orden.",
   "missing": "Falta el programa {program}. En Ubuntu: apt install age openssh-client.",
   "secret": "Esa es la clave secreta, la que abre las copias, y este servidor no puede tenerla. Ya no sirve: haz otra pareja con age-keygen en tu ordenador y pon aquí solo la pública, que empieza por age1. Borra también esta orden del historial de la terminal.",
   "badKey": "Esa clave no sirve para cifrar. Copia entera la pública que escribió age-keygen. Empieza por age1.",

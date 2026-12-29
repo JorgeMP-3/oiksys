@@ -141,14 +141,18 @@ What an installation puts between the portal and its accounts service. `OIKSYS_B
 
 | Order | Body | A good answer |
 |---|---|---|
-| `invitar` | `{"solicitud", "correo", "nombre", "admin"}`. `admin: true` if the person needs the second factor from the start | `{"subject": "<uuid>", "expires_at"?}` |
-| `reenviar` | `{"subject", "solicitud"}` | `{"ok": true, "expires_at"?}` |
+| `invitar` | `{"solicitud", "correo", "nombre", "admin", "invita"?}`. `admin: true` if the person needs the second factor from the start | `{"subject": "<uuid>", "expires_at"?}` |
+| `reenviar` | `{"subject", "solicitud", "invita"?}` | `{"ok": true, "expires_at"?}` |
 | `anular` | `{"solicitud"}`, that of the invitation | `{"ok": true}` |
 | `grupo-mfa` | `{"subject", "opcional"}`. `opcional: false` requires the second factor. With `true` the portal no longer needs it; the gateway may still ask everybody for it | `{"ok": true}` |
 | `logout` | `{"subject", "sid"}`. Only without Plane, each time somebody signs out, and when an account that is nobody's tries to come in. `sid` is the one of their sign-in, or `null` if the portal does not have it | `{"ok": true}` |
 | `suspend` | `{"solicitud"}`, the original invitation ID. Without Plane, sign out all sessions and invalidate any unfinished enrolment, including an open browser flow. Preserve completed credentials | `{"ok": true}` |
 
 - `subject` is the account, the `sub` of its sign-ins. `expires_at` is in milliseconds.
+- **`invita` is the name of who sends it,** of 1 to 150 characters, for the mail to say it. It goes only with
+  `OIKSYS_BFF_IAM_INVITER=1`, because a gateway that refuses fields it does not know would refuse the invitation: without
+  that setting nothing changes for it. It is also absent when the portal has no name for that person. An invitation sent
+  again carries the name of who sends it again.
 - **The same order with the same `solicitud` is the same operation:** the gateway repeats its answer and does not send
   again. Both count: `anular` carries the `solicitud` of `invitar`, and is another operation.
 - Two mails are still possible: if the mail server took the first and the gateway failed before noting it.
@@ -178,6 +182,9 @@ The [standalone server](../install.md) brings its own gateway, for its Authentik
 
 - **It asks everybody for the second factor**, whatever the role or the person has. `grupo-mfa` is answered and changes
   nothing.
+- It takes `invita`. The mail says who invites, to which company and what for, and before the button which application
+  the person needs on the phone and for how long. For the first owner and without a name it invites in nobody's name. The
+  one of `recover` says that the access is being recovered.
 - Its links work once and last 24 hours, and are only in the mail: no log or event keeps them. Opening one spends nothing.
   **Continuar** spends it, and only one browser can. Every step looks again at whether the enrolment comes from the last
   link, so the earlier one stops working when another goes out.
@@ -198,6 +205,9 @@ The [standalone server](../install.md) brings its own gateway, for its Authentik
   browser out of Authentik and of [the portal](#leaving-the-portal-before-an-enrolment) before it asks for a password.
   Whoever stops at any later step and opens the portal reaches the sign-in. The other devices of whoever was signed in
   stay as they were.
+- **The last code of an enrolment signs that person in,** in that browser, with the second factor in the `amr`, and takes
+  them to the portal. It is one request with the end of the link. If its answer is lost, the link no longer works and they
+  sign in with what they have just chosen.
 - **What somebody types goes to the account of the link in their own tab, or to none.** A browser holds one enrolment or
   sign-in at a time, whatever the tab, so opening another link or the sign-in page replaces the one that was halfway.
   Each step checks, before it shows or saves anything, that the enrolment in progress is the one of the link in that tab
