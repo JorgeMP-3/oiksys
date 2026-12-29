@@ -744,3 +744,32 @@ test("a prepared finish uses a unique title from the complete list and caps twen
   assert.equal((await prepare(proposal(extra[0]))).status, 409);
   assert.equal(writes(), 0);
 });
+
+test("a prepared finish needs the same installation, both live grants and a complete list", async t => {
+  const { member, allow, own, mine, store, path, prepare, list, writes, decide, choices, plane } = await canPrepare(t);
+  await member.api(allow, "PUT");
+  plane.fault = ({ project }) => project === cafe ? 503 : null;
+  assert.equal((await prepare()).status, 409);
+  plane.fault = () => null;
+  const gateway = store.fetchImpl;
+  t.mock.method(store, "fetchImpl", async (...args) => {
+    const response = await gateway(...args);
+    assert.equal((await member.api(allow, "DELETE")).status, 200);
+    assert.equal((await member.api(allow, "PUT")).status, 200);
+    return response;
+  }, { times: 1 });
+  assert.deepEqual(await prepare(), missing);
+  const { id } = (await prepare()).body;
+  assert.ok(id);
+  store.reads.set(MINE, { ...store.reads.get(MINE), stamp: "a".repeat(64) });
+  const actions = await choices();
+  const next = own + "/proposals/" + actions.proposals[0].stamp, read = await taskConsent(member, mine);
+  assert.notEqual(next, allow);
+  assert.notEqual(read, path);
+  assert.equal(actions.proposals[0].allowed, false);
+  assert.deepEqual(await list(), []);
+  assert.equal((await member.api(read, "PUT")).status, 200);
+  assert.equal((await member.api(next, "PUT")).status, 200);
+  assert.equal((await decide(id)).status, 404);
+  assert.equal(writes(), 0);
+});

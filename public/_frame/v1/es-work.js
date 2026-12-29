@@ -16,7 +16,7 @@ export default catalogue({
   proposal: {
     label: "Cierre preparado", by: "Lo preparó", revision: "Versión", change: "Cambio en Plane",
     from: (state) => `De «${state}» a terminada`, program: (who, when) => `${who} · ${when}`,
-    note: "Si apruebas, la tarea se marcará como terminada en Plane con tu cuenta. El agente solo la ha preparado.",
+    note: "Si apruebas, la tarea quedará terminada en Plane para todo el equipo, con tu nombre. El agente solo ha preparado el cambio.",
     approve: "Terminar la tarea", discard: "Descartar", busy: "Un momento…",
   },
   home: {
