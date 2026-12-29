@@ -1,7 +1,9 @@
 // Administración: who somebody is, what they can see and why, and what a change sends. Rules only, without a page.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addressOf, admits, adoptionOf, archivedOf, asks, clientNamed, clientsOf, groupOf, locked, mayDo, onlyInPlane, peopleOf, permitBack, permitChange, permitsOf, placeOf, placeOfTab, reasons, roleScopes, seen, settingChanges, thingOf, topicsOf } from "../public/_frame/v1/admin-model.js";
+import { addressOf, admits, adoptionOf, agentsOf, archivedOf, asks, clientNamed, clientsOf, givable, groupOf, limitOf, listOf, locked, mayDo, onlyInPlane, outsideList, ownersOf, ownsList, peopleOf, permitBack, permitChange, permitsOf, placeOf, placeOfTab, reasons, roleScopes, seen, settingChanges, thingOf, topicsOf, valueOf, withinList } from "../public/_frame/v1/admin-model.js";
+import A from "../public/_frame/v1/es-admin.js";
+import { sentenceOf } from "../public/_frame/v1/admin-record.js";
 import { ACTIONS, departureOf, perform, permitValues, whyNot } from "../public/_frame/v1/admin-actions.js";
 
 const id = (n) => `${String(n).repeat(8)}-1111-4111-8111-111111111111`, client = (letter) => "cl_" + letter.repeat(26), ME = id(1), ANA = id(2), NEW = id(3);
@@ -10,6 +12,7 @@ const permitsWith = (exceptions) => permitsOf({
   schema_version: "oiksys.permisos.v1", version: 4, actions: ["leer", "editar", "borrar"], apps: [{ id: "crm", label: "CRM", por_cliente: true }, { id: "tableros", label: "Tableros", por_cliente: true }],
   templates: { studio: { crm: { leer: [NORTH] } } }, exceptions: { [ANA]: exceptions },
 });
+const ISSUER = "https://login.example/", all = { invites: true, accounts: true, factor: true, membership: true, whatsapp: true, adopted: true, departures: true, local: false };
 const permits = permitsWith({ crm: { leer: [NORTH, SOUTH] }, tableros: { editar: [SOUTH] } });
 const ana = { kind: "person", id: ANA, name: "Ana", role: "studio", status: "in", departures: [] };
 
@@ -73,11 +76,25 @@ test("without the invitations, whoever was never seen to come in is «not known�
   assert.equal(mayDo(guessed, { id: ME, owner: true, role: "admin" }, { accounts: true, departures: true, local: false }).off, true);
 });
 
-test("nobody changes their own permissions unless they own the portal", () => {
-  const target = { kind: "person", id: ME };
-  assert.equal(locked({ id: ME, owner: false, role: "management" }, target), true);
-  assert.equal(locked({ id: ME, owner: true, role: "admin" }, target), false);
-  assert.equal(locked(null, target), true);
+test("only an owner decides about themselves, about another owner, and about whoever administers or a role that does", () => {
+  const admins = ["admin", "management"], paid = { id: ME, owner: false, role: "management" }, owner = { ...paid, owner: true };
+  const person = (more) => ({ ...ana, ...more }), role = (id) => ({ kind: "role", id });
+  const refused = [person({ id: ME }), person({ owner: true }), person({ role: "admin" }), person({ role: null, manages: true }), role("management"), role("admin")];
+  assert.deepEqual(refused.map((target) => locked(paid, target, admins)), refused.map(() => true));
+  assert.deepEqual([...refused, ana].map((target) => locked(owner, target, null)), [...refused, ana].map(() => false));
+  assert.deepEqual([locked(paid, ana, admins), locked(paid, role("studio"), admins), locked(paid, { kind: "agent", id: "x" }, null)], [false, false, false]);
+  // Without knowing which roles administer, only an owner changes anything. Without a person, nobody.
+  assert.deepEqual([locked(paid, ana, null), locked(null, ana, admins)], [true, true]);
+  const roles = ["admin", "management", "studio", "client"].map((id) => ({ id }));
+  assert.deepEqual([paid, owner].map((me) => givable(roles, me, admins).map((one) => one.id)), [["studio"], ["admin", "management", "studio"]]);
+  // Nothing is offered of whoever administers, and what the others may be asked for stays.
+  const has = { ...all, admins }, protectedOne = person({ role: "admin", link: { issuer: ISSUER, generation: NEW }, whatsapp: null, invite: null });
+  assert.deepEqual(Object.values(mayDo(protectedOne, paid, has)).filter(Boolean), []);
+  assert.deepEqual([mayDo({ ...protectedOne, role: "studio" }, paid, has).off, mayDo(protectedOne, owner, has).off], [true, true]);
+  // Whoever administers is always asked for a second factor: there is nothing to require.
+  assert.deepEqual([mayDo(protectedOne, owner, has).factor, mayDo({ ...protectedOne, role: "studio" }, owner, has).factor], [false, true]);
+  // What only an owner can do is not waiting for anybody else.
+  assert.deepEqual([groupOf({ ...ana, status: "failed" }, null, false), groupOf({ ...ana, status: "failed" }, null)], ["team", "asks"]);
 });
 
 test("the settings of a company are the ones it has", () => {
@@ -151,8 +168,8 @@ test("a permission of an application that does not admit the role gives nothing,
   assert.deepEqual([admits(deadlines, { kind: "agent", id: "ag" }), admits(crm, person(null)), admits(deadlines, person(null))], [true, true, false]);
 });
 
-const ISSUER = "https://login.example/", known = (...rest) => ({ users: [{ id: ME, display_name: "Olga", role: "admin", is_owner: true, is_guest: false }, ...rest] });
-const agency = { me: { id: ME }, issuer: ISSUER, local: false }, all = { invites: true, accounts: true, factor: true, membership: true, whatsapp: true, adopted: true, departures: true, local: false }, boss = { id: ME, owner: true, role: "admin" };
+const known = (...rest) => ({ users: [{ id: ME, display_name: "Olga", role: "admin", is_owner: true, is_guest: false }, ...rest] });
+const agency = { me: { id: ME }, issuer: ISSUER, local: false }, boss = { id: ME, owner: true, role: "admin" };
 test("whoever has an account and has never come in is in the list, with the mail to come in ready to be sent again", () => {
   const people = peopleOf({ roles: known(), guests: { clients: [] }, accounts: { identities: [{ id: ANA, status: "active", issuer: ISSUER, subject: "2", last_seen: null }] },
     adopted: { people: [{ user_id: ANA, state: "ready", request_id: null }] }, plane: { plane: { people: [{ id: ANA, display_name: null, first_name: "Ana", last_name: "Ruiz", role: "member", active: true }] } } }, agency);
@@ -213,4 +230,83 @@ test("how the leaving of somebody has ended is said, and that an account was alr
   assert.equal((await perform(answer({ baja: { estado: "cancelada" } }), "departure", { row: { id: "x", estado: "rechazada" }, me: boss }, {})).note, "cancelada");
   const link = { person: ana, subject: ANA, issuer: ISSUER };
   assert.deepEqual([(await perform(answer({ resultado: { id: ANA, created: false } }), "link", link, {})).note, (await perform(answer({ resultado: { id: ANA, created: true } }), "link", link, {})).note], ["already", null]);
+});
+
+const PROJECT = id(6), OTHER = id(7), EAST = client("c");
+const listed = (more = {}) => permitsOf({ schema_version: "oiksys.permisos.v1", version: 1, actions: ["leer", "editar", "borrar"], app_actions: { clientes: ["leer"] },
+  apps: [{ id: "crm", label: "CRM", por_cliente: true }, { id: "tableros", label: "Tableros", por_cliente: true }, { id: "clientes", label: "Clientes", por_cliente: true }, { id: "mcp", label: "Agentes", por_cliente: false }],
+  templates: { studio: { clientes: { leer: [NORTH, SOUTH] }, crm: { leer: "*" } } }, team_default: { mcp: { leer: "*" } }, ...more }, { owners: new Map([[PROJECT, NORTH]]) });
+
+test("the list «Clientes» is the limit of the others, and the page says it as the server does", () => {
+  const read = listed({ exceptions: { [ANA]: { tableros: { leer: [SOUTH, EAST, PROJECT, OTHER] } } } }), [list, crm, tableros] = read.apps, own = (value) => withinList(read, value, listOf(read, ana));
+  assert.equal(list.id, "clientes", "the limit goes before what it limits");
+  assert.deepEqual([listOf(read, ana), listOf(read, { ...ana, role: null }), listOf(read, { kind: "role", id: "paid" }), listOf(read, { kind: "agent", id: "x" })], [[NORTH, SOUTH], [], [], "*"]);
+  // A project of a client of the list goes in with it. One of nobody known is in no list, and goes on where it was given.
+  assert.deepEqual(own([SOUTH, EAST, PROJECT, OTHER]), { value: [SOUTH, PROJECT, OTHER], outside: [EAST] });
+  assert.deepEqual([own("*"), withinList(read, [EAST], "*"), withinList(read, [PROJECT], [SOUTH])], [{ value: [NORTH, SOUTH], outside: [] }, { value: [EAST], outside: [] }, { value: [], outside: [PROJECT] }]);
+  assert.deepEqual(limitOf(read, ana, crm, "*"), { value: [NORTH, SOUTH], kind: "all", clients: [NORTH, SOUTH] });
+  assert.deepEqual(limitOf(read, ana, tableros, [SOUTH, EAST]), { value: [SOUTH], kind: "outside", clients: [EAST] });
+  assert.equal(limitOf(read, { ...ana, role: null }, crm, "*").kind, "empty");
+  assert.equal(limitOf(read, ana, list, [EAST]).kind, null, "the list does not limit itself");
+  // An application that gives none of its clients is not one that somebody sees.
+  assert.deepEqual(seen(reasons(listed({ templates: { studio: { crm: { leer: "*" } } } }), ana)), []);
+  assert.deepEqual([...ownersOf({ clients: [{ id: NORTH, plane_history: [PROJECT] }, { id: SOUTH }] })], [[PROJECT, NORTH]]);
+  assert.equal(clientNamed({ clients: [{ id: NORTH, name: "Norte" }], archived: new Map(), has: { clients: "ready" }, permits: read }, PROJECT)[1], "Norte");
+});
+
+test("who has a client outside their list is named, once: the role, and each person with something of their own", () => {
+  const templates = { studio: { clientes: { leer: [NORTH] }, tableros: { leer: [NORTH, SOUTH] }, crm: { leer: "*" } } }, role = { kind: "role", id: "studio" }, bea = { ...ana, id: NEW, name: "Bea" };
+  const who = (exceptions, over = templates) => outsideList(listed({ templates: over, exceptions }), [role], [ana, bea]).map(({ one, clients, apps }) => [one.id, clients, apps]);
+  const own = { [NEW]: { crm: { leer: [EAST, PROJECT], editar: [EAST] } } }, first = ["studio", [SOUTH], ["Tableros"]];
+  // Ana has what her role has, so she is not repeated. «Every client» names nobody.
+  assert.deepEqual(who(own), [first, [NEW, [EAST], ["CRM"]]]);
+  assert.deepEqual(who({ [ANA]: { clientes: { leer: [EAST] } } })[1], [ANA, [NORTH, SOUTH], ["Tableros"]]);
+  assert.deepEqual(who({ [ANA]: { clientes: { leer: [] } } })[1], [ANA, ["*"], ["CRM", "Tableros"]]);
+  assert.deepEqual(who(own, { studio: { ...templates.studio, clientes: { leer: "*" } } }), []);
+  assert.deepEqual([ANA, NEW].map((one) => ownsList(listed({ exceptions: { [ANA]: { clientes: { leer: [] } } } }), one)), [true, false]);
+});
+
+test("a role that gives nothing of an application has nothing taken away from it", () => {
+  assert.deepEqual(reasons(permitsWith({ tableros: { leer: [] } }), ana).taken, []);
+});
+
+test("the permission of the agents is there only where their door is open, and somebody without a role starts with it", () => {
+  const body = { schema_version: "oiksys.permisos.v1", version: 1, actions: ["leer"], apps: [{ id: "mcp", label: "Agentes", por_cliente: false }, { id: "crm", label: "CRM", por_cliente: true }], templates: { studio: { mcp: { leer: "*" }, crm: { leer: "*" } } }, team_default: { mcp: { leer: "*" } } };
+  const apps = (installed, local = true) => permitsOf(body, { local, installed }).apps.map((app) => app.id);
+  assert.deepEqual([apps([]), apps(["mcp"]), apps([], false)], [["crm"], ["mcp", "crm"], ["mcp", "crm"]]);
+  const read = permitsOf(body), [mcp] = read.apps, nobody = { ...ana, role: null };
+  assert.deepEqual([valueOf(read, nobody, mcp, "leer").value, valueOf(read, { ...nobody, guest: true }, mcp, "leer").value], ["*", []]);
+  assert.deepEqual(permitChange(read, nobody, mcp, "leer", []).clients, [], "taking it away is something of their own");
+});
+
+test("the agents of the people: what each one may do goes no further than `mcp`, and an answer that is not understood is an error", () => {
+  const none = { plane: "none", anuncios: "none", crm: "none", tableros: "none", mcp: "none" };
+  const one = { id: ANA, program: "Codex", verified: false, goes_to: null, areas: { ...none, mcp: "read" }, allow_delete: false, created_at: 1_800_000_000, last_used_at: null, connected: false, ended_at: null, ended_by: "access", person: { id: ANA, display_name: "", active: false } };
+  const read = (agents) => agentsOf({ schema_version: "oiksys.admin-agents.v1", agents }), may = (areas, allow_delete = false) => A.connected.may(read([{ ...one, areas: { ...none, ...areas }, allow_delete }])[0].may);
+  assert.deepEqual([may({}), may({ plane: "write" }), may({ mcp: "read" }), may({ mcp: "read" }, true), may({ mcp: "write" }), may({ mcp: "write" }, true)],
+    ["No puede hacer nada", "No puede hacer nada", "Solo lee", "Solo lee", "Lee y cambia", "Lee, cambia y borra"]);
+  assert.equal(may({ plane: "read", anuncios: "write", crm: "read", mcp: "write" }, true), "Lee Plane y CRM; lee, cambia y borra en Anuncios");
+  assert.equal(may({ plane: "write", mcp: "read" }, true), "Lee Plane");
+  assert.equal(may({ context: "read", mcp: "read" }), "Lee lo que sabemos");
+  assert.equal(may({ context: "write", plane: "write", crm: "read", mcp: "write" }), "Lee CRM; lee y cambia Plane; lee lo que sabemos, pregunta a otras áreas y prepara respuestas");
+  assert.deepEqual([read([]), read([one])[0].since, read([one])[0].last, read([one])[0].person.name], [[], 1_800_000_000_000, null, ""]);
+  for (const wrong of [null, {}, { schema_version: "oiksys.admin-agents.v1" }, { schema_version: "oiksys.bff-agents.v1", agents: [] }]) assert.throws(() => agentsOf(wrong));
+  for (const change of [{ connected: undefined }, { person: null }, { program: 7 }, { id: "x" }, { areas: null }]) assert.throws(() => read([{ ...one, ...change }]), JSON.stringify(change));
+});
+
+test("an agent is disconnected when the server says so, and nobody knows when its connector does not answer", async () => {
+  const end = (status, body) => perform(async () => ({ status, body }), "disconnect", { agent: { id: ANA } }, {});
+  assert.equal((await end(200, { agent: { id: ANA, connected: false } })).ok, true);
+  assert.deepEqual([(await end(503, { error: { code: "agents_unavailable" } })).problem.kind, (await end(200, {})).problem.kind, (await end(403, {})).problem.kind], ["unknown", "unknown", "denied"]);
+});
+
+test("a list that is too long says how long it may be", () => {
+  assert.deepEqual([whyNot(400, { error: "too_many_clients", max: 1000 }), whyNot(413, null)], [{ kind: "tooMany", max: 1000 }, { kind: "tooBig" }]);
+  assert.match(A.problems.tooMany(1000), /hasta 1000 clientes/);
+});
+
+test("the record says what the update wrote and what was done with the agents", () => {
+  const read = { permits: listed(), who: (one, nobody) => one?.display_name || nobody, roleName: (role) => role, scope: (thing, value) => (value.length ? "de Norte" : ""), verb: (thing, action) => action };
+  assert.equal(sentenceOf({ kind: "permiso", action: "permission_changed", actor: { id: "bff:clients-list", display_name: null }, target: null, scope: "rol", role: "studio", app: "clientes", operation: "leer", before: null, after: [NORTH] }, read), "La actualización del portal cambió Clientes (leer) del puesto studio: antes, nada; ahora, Norte");
+  assert.equal(sentenceOf({ kind: "agente", action: "agent_ended", program: "Codex", actor: { id: ME, display_name: "Olga" }, target: { id: ANA, display_name: "Ana" } }, read), "Olga desconectó Codex, el agente de Ana");
 });

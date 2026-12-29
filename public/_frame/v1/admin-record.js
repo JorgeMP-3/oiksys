@@ -9,7 +9,8 @@ const plainValue = (value, roleName) => (value === true ? A.yes.toLowerCase() : 
  * @param {object} o  what was read of the settings, the pages and the permissions, and the names of people, roles and scopes
  */
 export function sentenceOf(entry, { config, access, permits, who, roleName, scope, verb }) {
-  const actor = who(entry.actor, entry.kind === "identidad" ? r.host : r.system), target = who(entry.target);
+  // The lists that the update wrote, so that nobody lost anything (docs/contracts/oiksys-permisos-v1.md).
+  const actor = entry.actor?.id === "bff:clients-list" ? r.update : who(entry.actor, entry.kind === "identidad" ? r.host : r.system), target = who(entry.target);
   // What the server does by itself when somebody comes in, or when an application is tried.
   if (Object.hasOwn(r.probe, entry.action)) return r.probe[entry.action];
   if (entry.action === "email_set") return r.emailSet(target);
@@ -21,6 +22,7 @@ export function sentenceOf(entry, { config, access, permits, who, roleName, scop
   if (entry.kind === "membresia") return r.type(actor, target, r.types[entry.before], r.types[entry.after] ?? entry.after);
   if (entry.action === "client_renamed" && entry.before && entry.after) return r.renamed(actor, r.clientVerbs.client_renamed, entry.before, entry.after);
   if (entry.kind === "cliente") return r.client(actor, r.clientVerbs[entry.action] ?? entry.action, entry.client?.name || r.someone);
+  if (Object.hasOwn(r.agents, entry.action)) return r.agents[entry.action](actor, entry.program || r.someone, target);
   if (entry.kind === "permiso") {
     const thing = [...permits.apps, ...permits.tools].find((one) => one.id === entry.app) ?? { label: entry.app, byClient: true, names: {} };
     const value = (one) => (one == null ? (entry.scope === "persona" ? r.asRole : r.nothing) : one === true ? A.yes.toLowerCase() : one === false ? A.no.toLowerCase() : scope(thing, one) || A.yes.toLowerCase()).replace(/^de /, "");

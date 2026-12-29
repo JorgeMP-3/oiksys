@@ -13,9 +13,11 @@ import { button, empty, loading, problemLine } from "./work-controls.js";
 
 const r = A.record, s = A.settings;
 const quiet = (text) => html`<p class="ok-quiet">${text}</p>`, moment = (at) => longMoment(new Date(at).toISOString()), dayOf = (at) => new Intl.DateTimeFormat("sv-SE").format(new Date(at)), hour = (at) => new Intl.DateTimeFormat("es-ES", { hour: "2-digit", minute: "2-digit" }).format(new Date(at));
+/** What went wrong, in the words of this page or in those of every one. */
+export const problemWords = (problem) => { const own = A.problems[problem.kind]; return typeof own === "function" ? own(problem.max) : own ?? problemText(problem); };
 const usd = (value) => new Intl.NumberFormat("es-ES", { style: "currency", currency: "USD", minimumFractionDigits: 2 }).format(value);
 
-export function moreOf({ admin, name, roleName, scope, verb }) {
+export function moreOf({ admin, name, roleName, scope, verb, leads }) {
   // What is being changed in the open topic, until it is saved.
   let draft = {}, draftOf = null, plan = "", links = null, badPlan = false;
   const state = () => admin.state(), who = (one, nobody = r.someone) => (one ? nameOf(one.display_name) || state().people.find((person) => person.id === one.id)?.name || nobody : nobody);
@@ -41,13 +43,12 @@ export function moreOf({ admin, name, roleName, scope, verb }) {
   function settingForm(topic) {
     const key = `${topic.id} ${state().config.version}`, { form } = state(), set = (id, next) => { draft = { ...draft, [id]: next }; if (id === "jev.imagenes" && !next) draft["jev.fotogramas"] = false; form?.quiet ? admin.closeForm() : admin.filter(state().filter); };
     if (draftOf !== key) { draftOf = key; draft = {}; }
-    const now = (one) => draft[one.key] ?? one.value, values = settingChanges(topic.settings, draft), ready = Object.keys(values).length > 0, leaving = topic.id === "admins" && !admin.me.owner && ready && !values["administran.roles"].includes(admin.me.role);
-    const save = (event) => { event.preventDefault(); if (!ready) return; admin.ask("config", { values, quiet: !leaving }); if (!leaving) admin.save(); };
-    return html`<form class="ok-fill" @submit=${save}>${topic.settings.map((one) => (one.type === "roles" ? html`<fieldset><legend>${A.views.roles}</legend>${one.options.map((option) => html`<label class="ok-pick"><input type="checkbox" .checked=${now(one).includes(option.value)} @change=${(event) => set(one.key, event.target.checked ? [...now(one), option.value] : now(one).filter((id) => id !== option.value))}><span>${option.label}</span></label>`)}</fieldset>`
+    const now = (one) => draft[one.key] ?? one.value, values = settingChanges(topic.settings, draft), ready = Object.keys(values).length > 0, fixed = topic.id === "admins" && !admin.me.owner;
+    const save = (event) => { event.preventDefault(); if (!ready) return; admin.ask("config", { values, topic: topic.id, quiet: true }); admin.save(); };
+    return html`<form class="ok-fill" @submit=${save}>${topic.settings.map((one) => (one.type === "roles" ? html`<fieldset><legend>${A.views.roles}</legend>${one.options.map((option) => html`<label class="ok-pick"><input type="checkbox" .checked=${now(one).includes(option.value)} ?disabled=${fixed} @change=${(event) => set(one.key, event.target.checked ? [...now(one), option.value] : now(one).filter((id) => id !== option.value))}><span>${option.label}</span></label>`)}</fieldset>`
       : html`<label class="ok-pick"><input type="checkbox" .checked=${now(one)} ?disabled=${one.key === "jev.fotogramas" && !now(topic.settings.find((other) => other.key === "jev.imagenes"))} @change=${(event) => set(one.key, event.target.checked)}><span>${A.settingNames[one.key]?.[0] ?? one.label}${A.settingNames[one.key]?.[1] ? html`<small>${A.settingNames[one.key][1]}</small>` : nothing}</span></label>`))}
-      ${leaving ? html`<p class="ok-note">${A.notMine}</p>` : nothing}
-      ${form?.quiet && form.problem ? problemLine(A.problems[form.problem.kind] ?? problemText(form.problem), form.problem.kind === "down" ? html`<button type="button" @click=${admin.save}>${T.retry}</button>` : form.problem.kind === "unknown" ? html`<button type="button" @click=${admin.check}>${A.check}</button>` : nothing) : nothing}
-      <div class="adm-save">${button({ label: A.save, type: "submit", variant: "primary", disabled: !ready || form?.saving })}</div></form>`;
+      ${form?.quiet && form.problem ? problemLine(problemWords(form.problem), form.problem.kind === "down" ? html`<button type="button" @click=${admin.save}>${T.retry}</button>` : form.problem.kind === "unknown" ? html`<button type="button" @click=${admin.check}>${A.check}</button>` : nothing) : nothing}
+      ${fixed ? html`<p class="ok-note">${A.only.setting(admin.owners())}</p>` : html`<div class="adm-save">${button({ label: A.save, type: "submit", variant: "primary", disabled: !ready || form?.saving })}</div>`}</form>`;
   }
   function jev() {
     const own = state().jev, j = A.jev;
@@ -69,8 +70,7 @@ export function moreOf({ admin, name, roleName, scope, verb }) {
   function adoption() {
     const d = A.adoption, { adoption: results } = state(), person = (link) => state().people.find((one) => one.id === link.plane_user_id)?.name || link.plane_user_id, again = () => admin.filter(state().filter);
     const review = (event) => { event.preventDefault(); links = adoptionOf(plan); badPlan = !links; admin.forget(); };
-    const says = (one) => (one.ok ? (one.again ? d.again : admin.state().adoptionBack ? d.undone : d.done) : one.status === 0 || one.status >= 500 ? d.lost : `${d.failed}. ${why(whyNot(one.status, { error: { code: one.code } }))}`);
-    const why = (problem) => A.problems[problem.kind] ?? problemText(problem);
+    const says = (one) => (one.ok ? (one.again ? d.again : admin.state().adoptionBack ? d.undone : d.done) : one.status === 0 || one.status >= 500 ? d.lost : `${d.failed}. ${problemWords(whyNot(one.status, { error: { code: one.code } }))}`);
     const start = (back) => () => admin.ask("adopt", { links, back, names: A.first(links.map(person), 4) });
     return html`<form class="ok-fill" @submit=${review}><label><span>${d.plan}</span><textarea rows="5" spellcheck="false" .value=${plan} aria-invalid=${badPlan ? "true" : nothing} @input=${(event) => { plan = event.target.value; if (links || badPlan) { links = null; badPlan = false; again(); } }}></textarea></label>
         ${badPlan ? problemLine(d.bad) : nothing}
@@ -78,10 +78,22 @@ export function moreOf({ admin, name, roleName, scope, verb }) {
         <div class="ok-fill-end">${button({ label: d.review, type: "submit" })}${links ? html`${button({ label: d.back, click: start(true) })}${button({ label: d.join, variant: "primary", click: start(false) })}` : nothing}</div></form>
       ${links ? html`<ul class="ok-todos">${links.map((link, i) => html`<li><span><b>${person(link)}</b>${results?.[i] ? html`<small><span ?data-late=${!results[i].ok}>${says(results[i])}</span></small>` : nothing}</span></li>`)}</ul>${results && results.length < links.length ? quiet(d.stopped) : nothing}` : nothing}`;
   }
+  function connected() {
+    const own = state().connected, k = A.connected;
+    if (!own) return html`<div class="ok-block-wait" aria-hidden="true"><i></i><i></i></div>`;
+    if (own.kind !== "ready") return problemLine(k.down, html`<button type="button" @click=${admin.readConnected}>${T.retry}</button>`);
+    const live = own.agents.filter((one) => one.connected), past = own.agents.filter((one) => !one.connected), whose = ({ person }) => (person.id === admin.me.id ? k.you : person.name || A.unnamed);
+    const from = (one) => (one.verified ? k.backed(one.goesTo) : one.goesTo ? k.elsewhere(one.goesTo) : k.device);
+    return html`${quiet(live.length ? k.count(live.length, new Set(live.map((one) => one.person.id)).size) : k.none)}
+      ${live.length ? html`<ul class="ok-todos">${repeat(live, (one) => one.id, (one) => html`<li data-key=${one.id}><span><b>${one.program}</b><small><span>${leads({ ...one.person, id: one.person.id }, "people", whose(one))}</span><span>${k.may(one.may)}</span></small>
+          <small><span>${from(one)}</span>${one.since ? html`<span>${k.since(moment(one.since))}</span>` : nothing}<span>${one.last ? k.last(moment(one.last)) : k.never}</span></small></span>
+        <span class="adm-do"><button type="button" class="ok-btn" aria-label=${k.endOf(one.program, whose(one))} @click=${() => admin.ask("disconnect", { agent: one, name: whose(one) })}>${k.end}</button></span></li>`)}</ul>${quiet(k.again)}` : nothing}
+      ${past.length ? html`<details class="ok-more-of"><summary>${k.past} <span>${past.length}</span></summary><ul class="ok-panel-list">${past.map((one) => html`<li>${one.program}, ${whose(one)} <span class="ok-quiet">${k.ended(one.ended && moment(one.ended), k.why[one.by])}</span></li>`)}</ul></details>` : nothing}`;
+  }
   function guests() {
     const { people, has } = state(), all = people.filter((one) => one.guest);
     return html`<section class="ok-block-of"><header><h3>${A.guests.who}</h3></header>${all.length ? html`<ul class="ok-todos">${all.map((one) => html`<li><span><b>${name(one)}</b></span></li>`)}</ul>` : has.guests === "ready" ? quiet(A.guests.none) : problemLine(A.guests.down, html`<button type="button" @click=${admin.start}>${T.retry}</button>`)}</section>`;
   }
-  const topic = (one, { panel }) => panel({ kind: A.kinds.setting, sign: "administration", title: s[one.id][0], body: html`<p class="ok-panel-text">${s[one.id][1]}${one.id === "guests" && !admin.local ? ` ${s.guestsPlane}` : ""}</p>${one.settings.length ? settingForm(one) : nothing}${{ jev, tokens, adoption, guests }[one.id]?.() ?? nothing}` });
+  const topic = (one, { panel }) => panel({ kind: A.kinds.setting, sign: "administration", title: s[one.id][0], body: html`<p class="ok-panel-text">${s[one.id][1]}${one.id === "guests" && !admin.local ? ` ${s.guestsPlane}` : ""}</p>${one.settings.length ? settingForm(one) : nothing}${{ jev, tokens, adoption, guests, connected }[one.id]?.() ?? nothing}` });
   return { record, topics, topic };
 }

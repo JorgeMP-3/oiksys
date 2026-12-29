@@ -5,7 +5,7 @@ import { createAdmin } from "../public/_frame/v1/admin-state.js";
 
 const ME = "11111111-1111-4111-8111-111111111111", ANA = "22222222-2222-4222-8222-222222222222", NORTH = "cl_" + "a".repeat(26), SOUTH = "cl_" + "b".repeat(26);
 /** A page over a server that keeps what it is sent. `fail`: how the next write ends. */
-function page({ search = "", down = [], fail = null, more = {}, pages, local = true, kept, uuid = () => "r" } = {}) {
+function page({ search = "", down = [], fail = null, more = {}, pages, local = true, kept, uuid = () => "r", me = { id: ME, owner: true, role: "admin" }, agents = false } = {}) {
   const server = { version: 1, exceptions: {}, writes: [], invitations: [], fail };
   const answers = {
     "/roles.json": () => ({ roles: [{ id: "admin", label: "Administrador" }, { id: "studio", label: "Estudio" }], sections: [] }),
@@ -22,12 +22,13 @@ function page({ search = "", down = [], fail = null, more = {}, pages, local = t
     if (typeof how === "number") return { status: how, body: { error: { code: "x" } } };
     if (url === "/api/admin/permisos") { server.version++; for (const change of body.changes) { const own = server.exceptions[change.user_id] ??= {}; if (change.clients === null) delete own[change.app]; else own[change.app] = { [change.action]: change.clients }; } }
     if (url === "/api/admin/invitations") server.invitations.push({ id: "44444444-4444-4444-8444-444444444444", user_id: "33333333-3333-4333-8333-333333333333", state: "sent", email: body.correo });
+    if (server.wait) await server.wait;
     if (how === "lost") throw new Error("no answer");
     return { status: 200, body: url === "/api/admin/invitations" ? { user_id: "33333333-3333-4333-8333-333333333333" } : {} };
   };
   let query = search, hash = "";
   const address = { search: () => query, hash: () => hash, push: (next) => (query = next), replace: (next) => { query = next; hash = ""; } };
-  return { server, admin: createAdmin({ read, send, address, kept, me: { id: ME, owner: true, role: "admin" }, where: { local, issuer: "", installed: ["crm"], uuid, pages } }), query: () => query, paste: (tab) => { [query, hash] = ["", tab]; } };
+  return { server, admin: createAdmin({ read, send, address, kept, me, where: { agents, local, issuer: "", installed: ["crm"], uuid, pages } }), query: () => query, paste: (tab) => { [query, hash] = ["", tab]; } };
 }
 const ana = (admin) => admin.state().people.find((one) => one.id === ANA);
 const give = (admin, clients) => { admin.pick(null, { target: ana(admin), give: true }); admin.pick("crm"); admin.change({ clients }); };
@@ -177,4 +178,117 @@ test("the mail to come in is asked for once: the same request goes again until t
     sent.push(server.writes[0][2].request_id);
   }
   assert.deepEqual([sent[0] === sent[1], sent[1] === sent[2], sent[2] === sent[3]], [true, true, false]);
+});
+
+test("what somebody else changed after me is not taken back, and it is said", async () => {
+  const { admin, server } = page();
+  await admin.start(); give(admin, [NORTH]); await admin.save();
+  // Somebody else decides something else about the same thing before «Deshacer».
+  server.version++; server.exceptions = { [ANA]: { crm: { leer: [NORTH, SOUTH] } } };
+  await admin.undo();
+  assert.deepEqual([server.writes.length, admin.state().done.problem.kind, admin.state().done.undo], [1, "undoMoved", null]);
+  assert.deepEqual(server.exceptions[ANA].crm.leer, [NORTH, SOUTH]);
+  // What they changed of somebody else does not stop it.
+  const other = page();
+  await other.admin.start(); give(other.admin, [NORTH]); await other.admin.save();
+  other.server.version++; other.server.exceptions[ME] = { crm: { leer: [SOUTH] } };
+  await other.admin.undo();
+  assert.deepEqual([other.admin.state().done, other.server.exceptions[ANA]], [null, {}]);
+});
+
+test("without knowing how things are now nothing is taken back, and it can be tried again", async () => {
+  const down = [], { admin, server } = page({ down });
+  await admin.start(); give(admin, [NORTH]); await admin.save();
+  down.push("/api/admin/permisos");
+  await admin.undo();
+  assert.deepEqual([server.writes.length, admin.state().done.problem.kind, Boolean(admin.state().done.undo), admin.state().stale], [1, "undoUnread", true, true]);
+  down.length = 0;
+  await admin.undo();
+  assert.deepEqual([admin.state().done, admin.state().stale, server.exceptions[ANA]], [null, false, {}]);
+});
+
+test("a question that is closed while it is being saved says how it ended", async () => {
+  const closing = async (fail) => {
+    let answer;
+    const { admin, server } = page({ fail });
+    await admin.start(); give(admin, [NORTH]);
+    server.wait = new Promise((done) => { answer = done; });
+    const saving = admin.save();
+    admin.closeForm(); answer(); await saving;
+    assert.equal(admin.state().form, null);
+    return admin.state().done;
+  };
+  const [good, refused, lost] = [await closing(null), await closing(403), await closing("lost")];
+  assert.deepEqual([good.failed, Boolean(good.undo)], [undefined, true]);
+  assert.deepEqual([refused.failed, refused.problem.kind, refused.undo], [true, "denied", null]);
+  // Its answer was lost and it had been saved: it is read again, and it can be taken back.
+  assert.deepEqual([lost.failed, Boolean(lost.undo)], [undefined, true]);
+});
+
+test("a lost answer of something that was not saved says so, and sends nothing", async () => {
+  const { admin, server } = page();
+  await admin.start(); give(admin, [NORTH]);
+  const { exceptions } = server;
+  server.fail = "lost"; await admin.save();
+  assert.equal(admin.state().form.problem.kind, "unknown");
+  server.exceptions = {};
+  await admin.check();
+  assert.deepEqual([admin.state().form.problem.kind, server.writes.length, Boolean(exceptions[ANA])], ["notDone", 1, true]);
+});
+
+test("what cannot be read again after a change is said, and whoever stops administering is left without the list", async () => {
+  const down = [], more = {}, { admin } = page({ down, more });
+  await admin.start(); give(admin, [NORTH]);
+  down.push("/api/admin/roles");
+  await admin.save();
+  assert.deepEqual([admin.state().kind, admin.state().stale], ["ready", true]);
+  down.length = 0;
+  await admin.start();
+  assert.equal(admin.state().stale, false);
+  const gone = page({ more: { "/api/admin/roles": () => { if (gone.over) throw Object.assign(new Error(), { status: 403 }); return { users: [] }; } } });
+  await gone.admin.start(); gone.over = true; await gone.admin.start();
+  assert.equal(gone.admin.state().kind, "denied");
+});
+
+test("an administrator who is not an owner is offered only what they can do, and is told who can do the rest", async () => {
+  const config = () => ({ version: 1, settings: [{ key: "administran.roles", type: "roles", value: ["admin"], options: [] }] }), BEA = "33333333-3333-4333-8333-333333333333";
+  const users = () => ({ users: [{ id: ME, display_name: "Marta", role: "admin", is_owner: false, is_guest: false, can_manage_roles: true }, { id: ANA, display_name: "Ana", role: "studio", is_owner: false, is_guest: false }, { id: BEA, display_name: "Olga", role: "admin", is_owner: true, is_guest: false }] });
+  const { admin } = page({ me: { id: ME, owner: false, role: "admin" }, more: { "/api/admin/config": config, "/api/admin/roles": users } });
+  await admin.start();
+  const of = (id) => admin.state().people.find((one) => one.id === id);
+  assert.deepEqual([ME, BEA, ANA].map((id) => admin.locked(of(id))), [true, true, false]);
+  assert.deepEqual([admin.givable().map((role) => role.id), admin.owners()], [["studio"], ["Olga"]]);
+  // The settings do not answer: nobody knows who administers, and nothing is offered.
+  const blind = page({ me: { id: ME, owner: false, role: "admin" }, more: { "/api/admin/roles": users } });
+  await blind.admin.start();
+  assert.deepEqual([blind.admin.state().admins, blind.admin.locked(ana(blind.admin)), blind.admin.givable()], [null, true, []]);
+});
+
+test("taking one client away from somebody who has them all starts from the ones they have", async () => {
+  const permits = () => ({ schema_version: "oiksys.permisos.v1", version: 1, app_actions: { clientes: ["leer"] }, apps: [{ id: "clientes", label: "Clientes", por_cliente: true }], templates: { studio: { clientes: { leer: "*" } } }, exceptions: {} });
+  const { admin } = page({ more: { "/api/admin/permisos": permits } });
+  await admin.start();
+  admin.pick("clientes", { target: ana(admin), give: false, actions: ["leer"] });
+  assert.deepEqual([admin.state().form.scope, admin.state().form.clients], ["all", []]);
+  admin.change({ scope: "some" });
+  assert.deepEqual(admin.state().form.clients, [NORTH, SOUTH]);
+  admin.change({ clients: [NORTH] }); admin.change({ scope: "all" }); admin.change({ scope: "some" });
+  assert.deepEqual(admin.state().form.clients, [NORTH], "what was chosen is not started again");
+});
+
+test("an agent whose end is not known is looked for again, and only the list says how it ended", async () => {
+  let connected = true;
+  const agent = () => ({ id: "55555555-5555-4555-8555-555555555555", program: "Codex", verified: false, goes_to: null, areas: { mcp: "read" }, allow_delete: false, created_at: 1, last_used_at: null, connected, ended_at: null, ended_by: null, person: { id: ANA, display_name: "Ana", active: true } });
+  const { admin, server, query } = page({ search: "?ver=ajustes&abre=connected", agents: true, fail: 503, more: { "/api/admin/agents": () => ({ schema_version: "oiksys.admin-agents.v1", agents: [agent()] }) } });
+  await admin.start();
+  await admin.readConnected();
+  assert.deepEqual([admin.one().id, query()], ["connected", "?ver=ajustes&abre=connected"]);
+  admin.ask("disconnect", { agent: admin.state().connected.agents[0], name: "Ana" });
+  await admin.save();
+  assert.equal(admin.state().form.problem.kind, "unknown");
+  await admin.check();
+  assert.equal(admin.state().form.problem.kind, "notDone");
+  connected = false;
+  await admin.check();
+  assert.deepEqual([admin.state().form, admin.state().done.action, server.writes.map(([method]) => method)], [null, "disconnect", ["DELETE"]]);
 });

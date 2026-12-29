@@ -2,11 +2,11 @@
 // back and why it was not done. One list for the panel, the menus and the questions. No DOM and no text
 // (tests/admin-state.test.mjs). A request is sent once: when nobody knows whether it was saved, the person checks.
 import { changed, isUuid, levelOf, permitBack, permitChange, same, settingOf, thingOf, union, valueOf } from "./admin-model.js";
-import { problemOf } from "./work-actions.js";
+import { changeProblem } from "./work-actions.js";
 
 export const URLS = { roles: "/api/admin/roles", permits: "/api/admin/permisos", access: "/api/admin/access", config: "/api/admin/config", clients: "/api/admin/client-registry", matrix: "/roles.json", accounts: "/api/admin/identities",
   factor: "/api/admin/mfa", invites: "/api/admin/invitations", membership: "/api/admin/membership", guests: "/api/admin/clients", whatsapp: "/api/admin/whatsapp-binding", adopted: "/api/admin/adopted-enrollments", departures: "/api/equipo/v1/bajas",
-  plane: "/api/equipo/v1/personas", record: "/api/admin/audit", tokens: "/api/admin/personal-tokens", jev: "/api/admin/jev" };
+  plane: "/api/equipo/v1/personas", record: "/api/admin/audit", tokens: "/api/admin/personal-tokens", jev: "/api/admin/jev", agents: "/api/admin/agents" };
 const order = (command, more) => [URLS.accounts, { orden: command, ...more }], invite = (what) => ({ person }) => [`${URLS.invites}/${encodeURIComponent(person.invite.id)}/${what}`, {}];
 const good = (answer) => answer?.status >= 200 && answer?.status < 300;
 const wrong = (code) => ({ status: 400, body: { error: { code } } });
@@ -55,8 +55,8 @@ const sameChange = (a, b) => same(a.clients, b.clients) && same(a.permitido, b.p
 /**
  * Each action. `ask`: [url, body, method], or `run` when it takes more than one request. `missing`: the field that is
  * not filled in. `undo`: the action that takes it back, read before it is done, as [id, input]. `left`: read before it is
- * done too, says of what there is later whether it is still what this one left. `needs`: the source that says it, when it
- * is not one of those without which there is no list.
+ * done too, says of what there is later whether it is still what this one left: before taking it back, and when its answer
+ * was lost. `needs`: the source that says it, when it is not one of those without which there is no list.
  */
 export const ACTIONS = {
   invite: { ask: ({ name, email, role }) => [URLS.invites, { nombre: name.trim(), correo: email.trim().toLowerCase(), role }],
@@ -77,7 +77,7 @@ export const ACTIONS = {
   factor: { ask: ({ person, required }) => [URLS.factor, { user_id: person.id, required }, "PUT"], undo: ({ person, required }) => ["factor", { person, required: !required }],
     needs: "factor", left: ({ person, required }) => ({ people }) => people.find((one) => one.id === person.id)?.required === required },
   type: { ask: ({ person, type }) => [URLS.membership, { user_id: person.id, member_type: type }, "PUT"], missing: ({ person, type }) => (!type ? "type" : type === person.type ? "same" : null) },
-  off: { run: leave }, on: { run: comeBack },
+  off: { run: leave, left: ({ person }) => ({ people }) => people.find((one) => one.id === person.id)?.status === "out" }, on: { run: comeBack, left: ({ person }) => ({ people }) => ["in", "waiting", "none"].includes(people.find((one) => one.id === person.id)?.status) },
   departure: { ask: ({ row, me }) => [`${URLS.departures}/${row.id}/${{ reactivada: "recuperada", verificar_bff: "comprobar" }[row.estado] ?? (row.estado === "preparada" && row.actor === me.id ? "confirmar" : "reintentar")}`, {}] },
   link: { ask: ({ person, subject, issuer }) => order("enlazar", { issuer, subject: subject.trim().toLowerCase(), plane_user_id: person.id, nombre: person.name }), missing: ({ subject }) => (isUuid(subject?.trim().toLowerCase()) ? null : "subject") },
   unlink: { ask: ({ person }) => order("retirar", { issuer: person.link.issuer, subject: person.link.subject, user_id: person.id, generation: person.link.generation }) },
@@ -85,6 +85,7 @@ export const ACTIONS = {
   whatsappOk: { ask: ({ person }) => [URLS.whatsapp, { action: "confirm", person_id: person.id, binding_id: person.whatsapp.binding_id, version: person.whatsapp.version }] },
   whatsappOff: { ask: ({ person }) => [URLS.whatsapp, { action: "revoke", person_id: person.id }] },
   adopted: { ask: ({ person, request }) => [`${URLS.adopted}/${encodeURIComponent(person.id)}/resend`, { request_id: request }] },
+  disconnect: { ask: ({ agent }) => [`${URLS.agents}/${agent.id}`, {}, "DELETE"], needs: "agents", left: ({ agent }) => ({ connected }) => connected?.agents.some((one) => one.id === agent.id && !one.connected) === true },
   token: { ask: ({ token }) => [`${URLS.tokens}/${token.id}`, {}, "DELETE"] },
   adopt: { run: adopt },
 };
@@ -96,7 +97,8 @@ const CODES = { own_permissions: "own", own_role: "own", mfa_required: "secondFa
 export function whyNot(status, body) {
   const code = typeof body?.error === "string" ? body.error : body?.error?.code;
   if (CODES[code]) return { kind: CODES[code] };
-  return status === 400 ? { kind: "invalid", field: { nombre: "name", correo: "email", role: "role" }[body?.error?.field] ?? null } : problemOf(status, { error: { code } });
+  if (code === "too_many_clients") return { kind: "tooMany", max: body.max };
+  return status === 413 ? { kind: "tooBig" } : status === 400 ? { kind: "invalid", field: { nombre: "name", correo: "email", role: "role" }[body?.error?.field] ?? null } : changeProblem({ status, body: { error: { code } } });
 }
 /** What a yes does not say by itself: how it is now in Plane, or that the account was already theirs. */
 const noteOf = (id, body) => (id === "link" && body?.resultado?.created === false ? "already" : id === "departure" ? departureOf(body?.baja) : null);
@@ -107,6 +109,8 @@ export async function perform(send, id, input, state) {
   const { ask, run } = ACTIONS[id];
   let answer;
   try { answer = await (run ? run(send, input) : send(...ask(input, state))); } catch { return { ok: false, problem: { kind: "unknown" } }; }
+  // The connector that does not answer leaves no way to know whether the agent has ended.
+  if (id === "disconnect" && (answer?.status >= 500 || (good(answer) && answer.body?.agent?.connected !== false))) return { ok: false, problem: { kind: "unknown" } };
   if (!good(answer)) return { ok: false, problem: whyNot(answer?.status, answer?.body) };
   return useless(id, answer.body) ? { ok: false, problem: { kind: "already" } } : { ok: true, body: answer.body, note: answer.note ?? noteOf(id, answer.body), results: answer.results };
 }

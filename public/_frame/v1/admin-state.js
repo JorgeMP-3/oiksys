@@ -1,7 +1,7 @@
 // OikSys frame v1 · what Administración remembers: what each source answered, what is open, the form being filled in and
 // what went wrong. No DOM: whoever draws it subscribes (tests/admin-state.test.mjs). What is open lives in the address,
 // so Back, a refresh and a copied link lead to the same place.
-import { addressOf, archivedOf, asks, clientsOf, found, groupOf, jevOf, locked, mayDo, onlyInPlane, peopleOf, permitsOf, placeOf, placeOfTab, rolesOf, thingOf, topicsOf, valueOf } from "./admin-model.js";
+import { LIST, addressOf, agentsOf, archivedOf, asks, clientsOf, found, givable, groupOf, jevOf, locked, mayDo, onlyInPlane, outsideList, ownersOf, peopleOf, permitsOf, placeOf, placeOfTab, rolesOf, settingOf, thingOf, topicsOf, valueOf } from "./admin-model.js";
 import { ACTIONS, URLS, perform } from "./admin-actions.js";
 
 // Without these there is no list. The others fill it in, and when one does not answer the page says what is missing.
@@ -16,7 +16,7 @@ const SHOWS = { people: [...REST, ...WITH_PLANE], roles: ["access", "config"], s
  * @param {(url: string, body: object, method?: string) => Promise<{ status: number, body: any }>} o.send
  * @param {{ search: () => string, hash: () => string, push: (query: string) => void, replace: (query: string) => void }} o.address
  * @param {{ id: string, owner: boolean, role: string | null }} o.me
- * @param {{ local: boolean, clientsTitle?: string, issuer: string, installed: string[], uuid?: () => string }} o.where  local: a company without Plane
+ * @param {{ local: boolean, clientsTitle?: string, issuer: string, installed: string[], agents?: boolean, uuid?: () => string }} o.where  local: a company without Plane; agents: people connect theirs here
  * @param {{ get: (key: string) => string | null, set: (key: string, value: string | null) => void }} [o.kept]  survives a refresh
  */
 export function createAdmin({ read, send, address, me, where, kept = { get: () => null, set() {} } }) {
@@ -25,28 +25,29 @@ export function createAdmin({ read, send, address, me, where, kept = { get: () =
   const fromTab = () => { const old = placeOfTab(address.hash()); if (old) address.replace(addressOf(old)); return Boolean(old); };
   fromTab();
   let state = { ...placeOf(address.search()), kind: "loading", filter: "", people: [], inPlane: [], roles: [], clients: [], archived: new Map(), permits: null, access: null, config: null, missing: [], has: {}, plane: undefined, form: null, done: null, focus: null,
-    record: { kind: "loading", rows: [], next: null }, topics: [], tokens: null, jev: null, agentsPage: false, adoption: null, adoptionBack: false };
+    record: { kind: "loading", rows: [], next: null }, topics: [], tokens: null, jev: null, connected: null, stale: false, admins: null, agentsPage: false, adoption: null, adoptionBack: false };
   let round = 0, bodies = {};
   const set = (change) => { state = { ...state, ...change }; for (const tell of listeners) tell(); };
   const settled = (id) => read(URLS[id]).then((body) => ({ body }), (error) => ({ fail: error?.status === 404 ? "absent" : error?.code === "mfa_required" ? "secondFactor" : error?.status === 403 ? "denied" : "down" }));
 
   /** From the answers to what is drawn. Plane answers last and only adds a word: nothing moves when it comes. */
   function derive(answers) {
-    const permits = permitsOf(answers.permits, { local, installed: where.installed, clientsTitle: where.clientsTitle }), body = (id) => answers[id] ?? null;
+    const permits = permitsOf(answers.permits, { local, installed: where.installed, clientsTitle: where.clientsTitle, owners: ownersOf(answers.clients) }), body = (id) => answers[id] ?? null;
     const people = peopleOf({ ...answers, plane: state.plane }, { me, issuer: where.issuer, local, accounts: state.has.accounts !== "absent", unread: ["down", "denied", "secondFactor"].includes(state.has.invites) }), config = body("config"), known = clientsOf(body("clients"));
     // The pages go with the name they have in the menu, whoever looks: the matrix keeps the ones they had before.
     const names = answers.matrix?.menuLabels ?? {}, named = (one) => ({ ...one, label: Object.hasOwn(names, one.label) ? names[one.label] : one.label });
     const access = body("access") && { ...body("access"), sections: (body("access").sections ?? []).map(named) };
-    return { kind: "ready", permits, people, inPlane: onlyInPlane(state.plane, people), roles: rolesOf(answers.matrix), clients: known, archived: archivedOf(body("clients")), access, config, sections: answers.matrix?.sections ?? [], topics: topicsOf({ config, tokens: !local && state.has.tokens !== "absent", local, agents: state.agentsPage }) };
+    return { kind: "ready", permits, people, inPlane: onlyInPlane(state.plane, people), roles: rolesOf(answers.matrix), clients: known, archived: archivedOf(body("clients")), access, config, sections: answers.matrix?.sections ?? [], admins: settingOf(config, "administran.roles")?.value ?? null, topics: topicsOf({ config, tokens: !local && state.has.tokens !== "absent", local, agents: state.agentsPage, connected: where.agents }) };
   }
   async function load() {
     const run = ++round, ids = [...NEEDED, ...REST, ...(local ? [] : WITH_PLANE)], answers = await Promise.all(ids.map(settled));
     if (run !== round) return false;
     const failed = Object.fromEntries(ids.map((id, i) => [id, answers[i].fail]).filter(([, fail]) => fail)), lost = NEEDED.map((id) => failed[id]).find(Boolean);
-    // What was on the screen stays there: only a first reading that fails leaves the page without its list.
-    if (lost) { if (state.kind !== "ready") set({ kind: lost === "denied" ? "denied" : "down" }); return false; }
+    // What was on the screen stays there, saying that it may not be how things are now: only a first reading that fails
+    // leaves the page without its list. Whoever does not administer any more is left without it too.
+    if (lost) { set(lost === "denied" ? { kind: "denied", open: null, form: null } : state.kind === "ready" ? { stale: true } : { kind: "down" }); return false; }
     bodies = Object.fromEntries(ids.map((id, i) => [id, answers[i].body ?? null]));
-    try { set({ has: { ...state.has, ...Object.fromEntries(ids.map((id) => [id, failed[id] ?? "ready"])) } }); set({ ...derive(bodies), missing: ids.filter((id) => failed[id] === "down") }); } catch { set({ kind: state.kind === "ready" ? "ready" : "down" }); return false; }
+    try { set({ has: { ...state.has, ...Object.fromEntries(ids.map((id) => [id, failed[id] ?? "ready"])) } }); set({ ...derive(bodies), stale: false, missing: ids.filter((id) => failed[id] === "down") }); } catch { set(state.kind === "ready" ? { stale: true } : { kind: "down" }); return false; }
     return true;
   }
   const again = () => { if (state.kind === "ready") set(derive(bodies)); };
@@ -73,11 +74,20 @@ export function createAdmin({ read, send, address, me, where, kept = { get: () =
     catch (error) { set(error?.status === 404 ? { tokens: null, has: { ...state.has, tokens: "absent" } } : { tokens: { ...(before ?? { tokens: [], audit: [] }), kind: "down" } }); if (error?.status === 404) again(); }
   }
   async function readJev() { try { set({ jev: jevOf(await read(URLS.jev)) ?? { rows: [], state: null } }); } catch { set({ jev: { down: true, rows: [], state: null } }); } }
+  /** The agents of the people. When they do not answer nobody knows which ones there are: the ones of before are not kept. */
+  async function readConnected() {
+    const { body, fail } = await settled("agents");
+    let agents = null;
+    try { if (body) agents = agentsOf(body); } catch { /* not understood */ }
+    set({ connected: agents ? { kind: "ready", agents } : { kind: fail === "denied" ? "denied" : "down", agents: [] }, has: { ...state.has, agents: agents ? "ready" : fail ?? "down" } });
+    return Boolean(agents);
+  }
   /** What only one place needs is read when somebody goes there. */
   function readHere() {
     if (state.view === "record") readRecord();
     if (state.view === "settings" && state.open === "tokens") readTokens();
     if (state.view === "settings" && state.open === "jev") readJev();
+    if (state.view === "settings" && state.open === "connected" && where.agents) readConnected();
   }
   async function start() {
     if (state.kind === "down") set({ kind: "loading" });
@@ -106,12 +116,13 @@ export function createAdmin({ read, send, address, me, where, kept = { get: () =
     return own;
   }
   function ask(action, input = {}) { set({ form: { action, ...input, problem: null, saving: false, request: requestOf(action, input) }, done: null }); }
-  const change = (input) => set({ form: { ...state.form, ...input, problem: null } });
+  // Taking one client away from somebody who has forty is one tick: their list starts with the ones they have now.
+  const change = (input) => set({ form: { ...state.form, ...(state.form.starts && input.scope === "some" ? { clients: state.clients.map((one) => one.id), starts: false } : {}), ...input, problem: null } });
   /** Changing starts from what there is now. Giving starts from nothing: only what somebody ticks is given. */
   function pick(thing, { target = state.form.target, give = state.form?.give ?? false, actions: fixed } = {}) {
     const own = thingOf(state.permits, thing), actions = own ? fixed ?? [own.actions[0]] : [], value = own ? valueOf(state.permits, target, own, actions[0]).value : [];
     const scope = value === "*" ? "all" : value.length || give ? (own?.byClient ? "some" : "all") : "none";
-    const input = { target, give, thing, actions, scope, clients: give || value === "*" ? [] : value };
+    const input = { target, give, thing, actions, scope, clients: give || value === "*" ? [] : value, starts: !give && thing === LIST && value === "*" };
     state.form?.action === "permit" ? change(input) : ask("permit", input);
   }
   async function save() {
@@ -125,7 +136,7 @@ export function createAdmin({ read, send, address, me, where, kept = { get: () =
     if (!result.ok) {
       // Somebody was first: what there is now, with its version for the next try, and what was chosen stays.
       if (["changed", "already"].includes(result.problem.kind)) await load();
-      return isOpen(form) ? set({ form: { ...state.form, saving: false, problem: result.problem } }) : unseen(form, result.problem);
+      return isOpen(form) ? set({ form: { ...state.form, back, saving: false, problem: result.problem } }) : unseen(form, back, result.problem);
     }
     if (form.action === "adopt") { set({ ...shut(form), adoption: result.results, adoptionBack: form.back }); return void await load(); }
     await done(form, back, result);
@@ -133,9 +144,9 @@ export function createAdmin({ read, send, address, me, where, kept = { get: () =
   /** A question can be closed while it is being saved, and another one opened: the answer only touches its own. */
   const isOpen = (form) => state.form?.request === form.request, shut = (form) => (isOpen(form) ? { form: null } : {});
   /** It went wrong, or nobody knows, and its question is no longer there to say it: the bar below does. */
-  async function unseen(form, problem) {
-    const { read, sent } = problem.kind === "unknown" ? await look(form) : {};
-    set({ done: { action: form.action, form, undo: null, note: null, ...(sent ? {} : { failed: true, problem: read ? { kind: "checked" } : problem }) } });
+  async function unseen(form, back, problem) {
+    const { read, sent, there } = problem.kind === "unknown" ? await look(form, back) : {};
+    set({ done: there ? { action: form.action, form, ...back, note: null } : { action: form.action, form, undo: null, note: null, ...(sent ? {} : { failed: true, problem: read ? { kind: back.left ? "notDone" : "checked" } : problem }) } });
   }
   async function done(form, back, { body, note = null }) {
     const waited = isOpen(form);
@@ -144,19 +155,22 @@ export function createAdmin({ read, send, address, me, where, kept = { get: () =
     // Whoever has gone on to something else is not taken away from it.
     if (waited && !state.form && form.action === "invite" && body?.user_id) go({ view: "people", open: body.user_id });
     if (form.action === "token") await readTokens();
+    if (form.action === "disconnect") await readConnected();
     if (["cancelInvite", "off"].includes(form.action) && !state.form && state.open && !one()) go({ view: "people", open: null });
     if (state.view === "record") await readRecord();
   }
-  /** Reads again what nobody knows whether it was saved. An invitation that is there now was sent. */
-  async function look(form) {
-    const before = new Set(state.people.map((person) => person.id)), read = await load();
-    return { read, sent: form.action === "invite" ? state.people.find((person) => !before.has(person.id) && person.invite?.email === form.email.trim().toLowerCase()) : null };
+  /** Reads again what nobody knows whether it was saved. `sent`: the invitation that is there now. `there`: it was saved, because it is as this one left it. */
+  async function look(form, { left } = {}) {
+    const before = new Set(state.people.map((person) => person.id)), read = await reread(ACTIONS[form.action].needs);
+    return { read, there: Boolean(read && left?.(state)), sent: form.action === "invite" ? state.people.find((person) => !before.has(person.id) && person.invite?.email === form.email.trim().toLowerCase()) : null };
   }
+  const reread = async (needs) => (needs === "agents" ? readConnected() : (await load()) && (!needs || state.has[needs] === "ready"));
   /** It is not known whether it was saved: it reads again, and the person sees what there is. Nothing is sent. */
   async function check() {
     const { form } = state;
     set({ form: { ...form, saving: true } });
-    const { read, sent } = await look(form), problem = { kind: read ? "checked" : "unknown" };
+    const { read, sent, there } = await look(form, form.back), problem = { kind: !read ? "unknown" : form.back?.left ? "notDone" : "checked" };
+    if (there) return set({ ...shut(form), done: { action: form.action, form, ...form.back, note: null } });
     if (!isOpen(form)) return set({ done: { action: form.action, form, undo: null, note: null, ...(sent ? {} : { failed: true, problem }) } });
     if (sent) { set({ form: null, done: { action: "invite", form, undo: null } }); return go({ view: "people", open: sent.id }); }
     set({ form: { ...state.form, saving: false, problem } });
@@ -166,7 +180,7 @@ export function createAdmin({ read, send, address, me, where, kept = { get: () =
     const before = state.done;
     if (!before?.undo) return;
     const [action, input] = before.undo, { needs } = ACTIONS[before.action], doing = { ...before, undo: null, problem: null };
-    const read = async () => (await load()) && (!needs || state.has[needs] === "ready"), end = (kind, more) => set({ done: { ...before, undo: more ? before.undo : null, problem: { kind } } });
+    const read = () => reread(needs), end = (kind, more) => set({ done: { ...before, undo: more ? before.undo : null, problem: { kind } } });
     set({ done: doing });
     if (!await read()) return end("undoUnread", true);
     if (!before.left(state)) return end("undoMoved", false);
@@ -187,13 +201,15 @@ export function createAdmin({ read, send, address, me, where, kept = { get: () =
   }
   return {
     start, go, ask, change, pick, save, check, undo, one, agents, roles, readRecord, readTokens, readJev, me, local,
-    state: () => state, filter: (filter) => set({ filter }), closeForm: () => set({ form: null }), dismiss: () => set({ done: null }), forget: () => set({ adoption: null }),
+    readConnected, state: () => state, filter: (filter) => set({ filter }), closeForm: () => set({ form: null }), dismiss: () => set({ done: null }), forget: () => set({ adoption: null }),
     /** The list of this view, by groups, with what was written in the filter. */
-    groups() { const rows = found([...state.people, ...agents()], state.filter), of = new Map(); for (const row of rows) { const id = groupOf(row, state.permits); of.set(id, [...(of.get(id) ?? []), row]); } return of; },
+    groups() { const rows = found([...state.people, ...agents()], state.filter), of = new Map(); for (const row of rows) { const id = groupOf(row, state.permits, !locked(me, row, state.admins)); of.set(id, [...(of.get(id) ?? []), row]); } return of; },
     /** What the open view lacks: `down`, what did not answer; `factor`, who comes in with it sees the invitations. */
     lacks: () => ({ down: state.missing.filter((id) => SHOWS[state.view].includes(id)), factor: state.view === "people" && [state.has.invites, state.has.adopted].includes("secondFactor") }),
-    asks: (person) => asks(person, state.permits), locked: (target) => locked(me, target),
-    may: (person) => mayDo(person, me, { ...Object.fromEntries(Object.entries(state.has).map(([id, kind]) => [id, kind === "ready"])), local }),
+    asks: (person) => (locked(me, person, state.admins) ? null : asks(person, state.permits)), locked: (target) => locked(me, target, state.admins), givable: () => givable(state.roles, me, state.admins), owners: () => state.people.filter((person) => person.owner).map((person) => person.name).filter(Boolean),
+    /** Who has a client in an application that is not in their list. Without the list of clients nobody can be told which. */
+    outside: () => (state.has.clients === "ready" ? outsideList(state.permits, roles(), state.people.filter((person) => !person.guest && !person.unknown && !person.waiting)) : []),
+    may: (person) => mayDo(person, me, { admins: state.admins, ...Object.fromEntries(Object.entries(state.has).map(([id, kind]) => [id, kind === "ready"])), local }),
     href: (open, view = state.view) => addressOf({ view, open }),
     subscribe(tell) { listeners.add(tell); return () => listeners.delete(tell); },
     moved, turned: () => { if (placeOfTab(address.hash())) moved(); },
