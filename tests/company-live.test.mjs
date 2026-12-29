@@ -2,7 +2,7 @@
 // pretended here; tests/bff-oidc.test.mjs writes them.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { mkdir } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { testDb } from "../test-support/pg.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
@@ -10,10 +10,11 @@ import { setImmediate as soon } from "node:timers/promises";
 import { companyService, SERVER } from "../src/company.mjs";
 import { MATRIX } from "../src/installation-roles.mjs";
 
-async function portal(t, { db, accounts = null, write, prepare = async () => {} } = {}) {
+async function portal(t, { db, accounts = null, write, built, prepare = async () => {} } = {}) {
   const root = await tempDir(t, "company-live-"), turns = [], written = [], removed = [], said = [], clock = { at: Date.parse("2026-12-29T10:00:00Z") };
   db ??= await testDb(t);
   await mkdir(join(root, "dist"));
+  if (built) await writeFile(join(root, "dist", "client-noun.json"), JSON.stringify(built));
   await prepare(db);
   const company = companyService({ db, matrix: MATRIX, dist: join(root, "dist"), accounts, now: () => clock.at, log: (...words) => said.push(words.join(" ")), turned: live => turns.push(live.company.name),
     write: write ?? (async ({ company: { name } }) => { const dist = join(root, "w" + written.length); await mkdir(dist); written.push(name); return { dist, remove: async () => removed.push(name) }; }) });
@@ -136,6 +137,28 @@ test("the portal opens with rows that cannot be read, says which, and the compan
     assert.deepEqual([p.company.live().company.name, (await p.company.read(p.request)).versions.length], ["Corregida", versions + 1], what);
     assert.equal((await portal(t, { db })).said.length, 0, what + ": it is mended");
   }
+});
+
+test("a word changed in the site folder after the pages were built is in all of them when the portal opens", async t => {
+  const works = { singular: "obra", plural: "obras", gender: "f" }, words = p => { const { noun, company } = p.company.live(); return [noun, company.noun]; };
+  const p = await portal(t, { built: works });
+  assert.deepEqual([p.written.length, words(p), p.company.live().id, p.said], [1, [null, null], 1, []], "the company says «cliente» now");
+  await p.company.catchUp();
+  await p.save({ menus: (await p.company.read(p.request)).company.menus });
+  assert.equal(p.written.length, 1, "once");
+  // The word they were built with needs no other pages.
+  await p.save({ noun: works });
+  assert.deepEqual([p.written.length, words(p), p.company.live().dist], [1, [works, works], p.company.base.dist]);
+  // It opens also when they cannot be written, with the ones it has, and goes on trying.
+  let room = false;
+  const q = await portal(t, { built: works, write: async () => { if (!room) throw new Error("no room"); return { dist: p.company.base.dist, remove: async () => {} }; } });
+  assert.deepEqual([words(q), q.said], [[works, null], ["The company in use could not be shown: no room"]]);
+  room = true;
+  await q.company.catchUp();
+  assert.deepEqual(words(q)[0], works, "not before its time");
+  q.clock.at += 3000;
+  await q.company.catchUp();
+  assert.deepEqual(words(q), [null, null]);
 });
 
 test("what the server changes is seen by a portal that is running", async t => {
