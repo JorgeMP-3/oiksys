@@ -1,6 +1,12 @@
 // Texts that the server and the build write, in Spanish.
 
 export default {
+  // Above a tool that whoever administers opens before publishing it (src/tools.mjs).
+  trial: {
+    title: (version) => `Estás probando la versión ${version}.`,
+    text: "Esta página solo la abre quien administra. Lee con tus permisos.",
+    back: "Volver a Herramientas",
+  },
   viewBlocks: {
     notices: "Avisos",
     quick: "Accesos rápidos",

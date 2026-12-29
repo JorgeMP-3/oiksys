@@ -275,6 +275,8 @@
 .ok .ok-app-card > .ok-prose { margin-top: 0; }
 /* A link that closes a card («Ficha en Aplicaciones») is as wide as its words, not as the card. */
 .ok .ok-app-card > a.ok-link { justify-self: start; }
+/* «Entregadas» (handed-in.js): its button and when it was pressed, over the list. */
+.ok [data-ok-handed] > .ok-app-actions { margin-bottom: var(--ok-sp-4); }
 .ok .ok-app-more { display: grid; justify-items: start; }
 .ok .ok-app-more .ok-more { margin: 0; }
 .ok .ok-app-head { display: flex; align-items: center; gap: var(--ok-sp-3); }

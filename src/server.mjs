@@ -53,7 +53,7 @@ import { myPieces } from "./my-pieces.mjs";
 import { myClients } from "./my-clients.mjs";
 import { createPersonalTokens } from "./personal-tokens.mjs";
 import { AppReads, createAppReadService } from "./app-reads.mjs";
-import { Agents, agentsRoute, connectorClient, handleAgents } from "./agents.mjs";
+import { Agents, agentsRoute, connectorClient, handleAgents, readConsent } from "./agents.mjs";
 import { ContextError, ContextStore, contextRoute, createContextService, handleContext } from "./context.mjs";
 import { RequestStore, handleRequests, requestsRoute } from "./requests.mjs";
 import { AgentRequests, createRequestsService } from "./requests-agent.mjs";
@@ -68,7 +68,8 @@ import { createMcpPersonService } from "./identity/mcp-person.mjs";
 import { createDirectoryService } from "./directory.mjs";
 import { JevStore, createJevService } from "./jev.mjs";
 import { EventsStore, createEventsService } from "./events.mjs";
-import { FILE_CSP, NO_LOOKUPS, OPEN_FONT, PublishedTools, readBoxCatalogue, boxConfig, withGuard, admissibleDocument, toolCsp, toolPageCsp, toolPage, toolInFrame, mayUse } from "./tools.mjs";
+import { HandedIn, TRIAL, accessOf, handedInRoute, handleHandedIn } from "./handed-in.mjs";
+import { FILE_CSP, NO_LOOKUPS, OPEN_FONT, PublishedTools, readBoxCatalogue, boxConfig, withGuard, admissibleDocument, toolCsp, toolPageCsp, toolPage, toolInFrame, trialNotice, mayUse } from "./tools.mjs";
 import { CLIENT_NOUN, INSTALLATION, SERVICES, builtNoun } from "./installation.mjs";
 import { TeamActions } from "./team-actions.mjs";
 
@@ -157,7 +158,7 @@ const pause = ms => new Promise(done => setTimeout(done, ms));
 // uncertain (5xx, timeout, connection cut), the refresh may have been spent: 401, with no retry.
 const unsent = error => error instanceof OAuthError && error.code === "upstream_unreachable";
 
-export function createBffServer(config, { fetchImpl = fetch, now = Date.now, profileHandler = handleProfile, db: injected, catalogue = packagedCatalogue, toolPermission: toolPermissionOverride, setTimer = setInterval, clearTimer = clearInterval, timingLog, renderFrame = writeFrame } = {}) {
+export function createBffServer(config, { fetchImpl = fetch, now = Date.now, profileHandler = handleProfile, db: injected, catalogue = packagedCatalogue, toolPermission: toolPermissionOverride, setTimer = setInterval, clearTimer = clearInterval, timingLog, renderFrame = writeFrame, collector = null } = {}) {
   // The menu of a role changes with the company while the portal runs, so the matrix is this server's own.
   const matrix = structuredClone(config.matrix), noun = builtNoun(config.dist);
   // All the state lives in PostgreSQL: two instances with the same key share sessions, CSRF and flows.
@@ -266,6 +267,9 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   const publishedTools = config.tools ? new PublishedTools({ dir: config.tools.dir, b2: config.tools.b2, db, now }) : null;
   const toolPermission = toolPermissionOverride ?? (typeof permissions.mayUseTool === "function"
     ? (id, name) => permissions.mayUseTool(id, name) : async () => false);
+  // What the team hands in through its repositories (oiksys-handed-in.v1). `collector` is what is beside the portal, has the
+  // key of the Git host and writes the folder of tools: without it, none of this exists.
+  const handedIn = publishedTools && collector ? new HandedIn({ dir: config.tools.dir, db, collector, permissions, published: publishedTools, now }) : null;
   // The published tools this person can use now (level and panel permission); a tool probe session sees only its tool.
   // The internal view order needs stable IDs. Public tools omit them. Shared by the shell menu and bff.my-tools@1.
   const usableTools = async (identity, session, includeId = false, tx) => {
@@ -849,6 +853,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     const notFound = () => !rest || rest === "/" ? errorPage(req, res, 404)
       : res.writeHead(404, { "content-type": "text/plain; charset=utf-8" }).end("No encontrado");
     if (!publishedTools || !name) return notFound();
+    if (handedIn && TRIAL.test(rest)) return serveTrial(req, res, name, rest, notFound);
     const active = await publishedTools.active(name);
     if (!active) return notFound();
     if (!rest) return res.writeHead(302, { location: `/m/${name}/` }).end();
@@ -895,6 +900,44 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     }
     res.writeHead(200, { "content-type": file.type, "content-length": file.data.length });
     return res.end(req.method === "HEAD" ? undefined : file.data);
+  }
+  // /m/<name>/~<digest>/: a version that has been handed in, for whoever administers to open it before publishing it. The
+  // same box and the same policies, with the permissions of whoever is looking, and no actions.
+  async function serveTrial(req, res, name, rest, notFound) {
+    const [, digest, inside] = TRIAL.exec(rest), isPage = inside === "/", isDocument = isPage || /\.html$/i.test(inside ?? "");
+    const bundle = await handedIn.trial(digest);
+    if (!bundle || bundle.manifest.nombre !== name) return notFound();
+    const base = `/m/${name}/~${digest}/`;
+    if (!inside) return res.writeHead(302, { location: base }).end();
+    const destination = req.headers["sec-fetch-dest"] ?? "";
+    if (isDocument ? !isPage && (destination !== "iframe" || req.headers["sec-fetch-site"] !== "same-origin") : /^i?frame$/.test(destination)) return notFound();
+    let session = null;
+    if (isDocument) {
+      const local = await store.get(cookies(req).get(COOKIE));
+      session = local && local.expires > now() && await pageSession(req, res);
+      if (!session && isPage) return res.writeHead(302, { location: "/" }).end();
+      if (!session?.user.can_manage_roles) return notFound();
+    }
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    if (isPage) {
+      const page = await pageOf(session), built = page && await readFile(join(company.live().dist, "_frame/v1/tool.html"), "utf8").catch(() => null);
+      if (!built) return notFound();
+      const manifest = { ...bundle.manifest, id: digest, ruta: base };
+      const own = { ...boxConfig(manifest, await currentBoxCatalogue()), acceso: accessOf(digest) };
+      res.setHeader("Content-Security-Policy", toolPageCsp(CSP, PUBLIC_ORIGIN, `${name}/~${digest}`));
+      const html = Buffer.from(renderFrame(toolInFrame(built, manifest, own, trialNotice(manifest.version)), page));
+      res.writeHead(200, { "content-type": "text/html; charset=utf-8", "content-length": html.length, "cache-control": "private, no-store" });
+      return res.end(req.method === "HEAD" ? undefined : html);
+    }
+    const file = await handedIn.file(bundle, digest, inside.slice(1)), text = file && isDocument ? admissibleDocument(file.data) : null;
+    if (!file || (isDocument && text === null)) return notFound();
+    res.setHeader("Content-Security-Policy", isDocument ? toolCsp(PUBLIC_ORIGIN, `${name}/~${digest}`) : FILE_CSP);
+    res.setHeader("Cache-Control", "private, no-store");
+    if (isDocument) for (const [header, value] of Object.entries(NO_LOOKUPS)) res.setHeader(header, value);
+    else res.setHeader("Access-Control-Allow-Origin", "*");
+    const data = isDocument ? Buffer.from(withGuard(text)) : file.data;
+    res.writeHead(200, { "content-type": file.type, "content-length": data.length });
+    return res.end(req.method === "HEAD" ? undefined : data);
   }
   const server = createServer((req, res) => {
     // A request target that cannot be read as a URL (a raw «GET //») is not an address: 400 before any service
@@ -948,6 +991,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     if (!portalHost(host)) return res.writeHead(404).end();
     portalHeaders(res);
     let problemRoute = false;
+    let consent;
     try {
       if (!req.url.startsWith("/") || req.url.startsWith("//") || req.url.length > 8192) throw new OAuthError(400, "invalid_url");
       const url = new URL(req.url, PUBLIC_ORIGIN), path = decodeURIComponent(url.pathname);
@@ -955,6 +999,8 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
         || path === '/api/admin/personal-tokens' || path.startsWith('/api/admin/personal-tokens/')) && !config.personalTokens)
         return json(res, 404, { error: { code: 'not_found' } });
       if (agentsRoute(path) && !agents) return json(res, 404, { error: { code: "not_found" } });
+      consent = agents && readConsent(path);
+      if (consent && req.method === "PUT") appReads.granting.add(consent);
       if (path.startsWith('/api/kit/v1/')) return await kitRead(req, res, url);
       if ((path === "/api/views/v1" || path.startsWith("/api/views/v1/")) && !config.views) throw new OAuthError(404, "not_found");
       const probeCookie = cookies(req).get(COOKIE);
@@ -1325,7 +1371,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
         // The agents people have connected (oiksys.agent-connections.v1).
         if (agentsRoute(path)) {
           try {
-            return json(res, 200, await handleAgents(agents, { path, search: url.search, method: req.method, identity, personId: () => ownId(session),
+            return json(res, 200, await handleAgents(agents, { path, consent, search: url.search, method: req.method, identity, personId: () => ownId(session),
               authorized: async tx => Boolean(await currentActor(tx, roles, identity, session.id, now(),
                 () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now })))) }));
           } catch (error) { throw [400, 403, 404, 405, 503].includes(error.status) ? new OAuthError(error.status, error.code) : error; }
@@ -1815,6 +1861,14 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
             () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now }))), publishedTools);
           return json(res, result.status, result.body);
         }
+        // The tools the team has handed in: seeing them, looking again, and publishing one (oiksys-handed-in.v1).
+        if (handedInRoute(path)) {
+          if (url.search) throw new OAuthError(400, "invalid_request");
+          res.setHeader("Cache-Control", "no-store");
+          const result = await handleHandedIn(handedIn, identity, { path, method: req.method, body: () => requestBody(req),
+            authorized: tx => currentActor(tx, roles, identity, session.id, now(), () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now }))) });
+          return json(res, result.status, result.body);
+        }
         if (path === "/api/views/v1" || path.startsWith("/api/views/v1/")) {
           if (identity.is_guest !== false) throw new OAuthError(403, "forbidden");
           if (url.search) throw new OAuthError(400, "invalid_request");
@@ -1995,6 +2049,8 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       else if (!res.headersSent && status === 409) json(res, status, { error: { code: error.code === "read_limit" ? "read_limit" : "read_conflict" } });
       else if (!res.headersSent) json(res, status, { error: status === 401 ? "authentication_required" : status === 403 ? "forbidden" : "request_failed" });
       else res.end();
+    } finally {
+      if (consent) appReads.granting.delete(consent);
     }
     }).catch(error => {
       // Last resort: nothing a request does may reach the process as an unhandled rejection.

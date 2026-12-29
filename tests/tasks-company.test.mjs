@@ -298,3 +298,31 @@ test("Citas and Tareas share one connection but no consent and no hidden client"
     [member.id, other.id, operation, [a]], [owner.id, mine.id, operation, [b]], [owner.id, mine.id, operation, [b]]]);
   assert.doesNotMatch(JSON.stringify(records), /privada|15:20|09:15/);
 });
+
+for (const waiting of ["session", "connector"]) test(`withdrawing a read wins over an earlier grant still waiting for the ${waiting}`, async t => {
+  const wire = connector();
+  const { owner, member, company: { db, readApp, listReads } } = await opened(t, wire);
+  await firstTasks(owner.api, () => [grant(owner.id, "*"), grant(member.id, "*")]);
+  const mine = await wire.connect(db, member.id), path = await taskConsent(member, mine);
+  const started = Promise.withResolvers(), resume = Promise.withResolvers();
+  const [service, method, match] = waiting === "session" ? [db, "query", "FROM sessions"] : [wire, "fetch", "/people/"];
+  const original = service[method];
+  service[method] = async (...args) => {
+    if (args[0].includes(match)) {
+      service[method] = original;
+      started.resolve();
+      await resume.promise;
+    }
+    return original.apply(service, args);
+  };
+  const granting = member.api(path, "PUT");
+  await started.promise;
+  try {
+    assert.equal((await member.api(path, "DELETE")).status, 200);
+  } finally { resume.resolve(); }
+  assert.equal((await granting).status, 404);
+  assert.deepEqual((await listReads(mine)).body.operations, []);
+  assert.equal((await readApp(mine)).status, 404);
+  assert.equal((await member.api(path, "PUT")).status, 200);
+  assert.equal((await readApp(mine)).status, 200);
+});

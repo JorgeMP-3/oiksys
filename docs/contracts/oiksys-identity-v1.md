@@ -23,8 +23,9 @@ Behind [Tailscale Serve](../install.md#private-access-through-tailscale-serve), 
 `oiksys-<portal port>-` after `__Host-` on outgoing portal cookies, including sign-out. It ignores unprefixed
 portal session and flow cookies and removes its own prefix before asking the portal. The optional connector
 uses its own port in the prefix and receives only its own connection cookie. The [lab](../tailnet-lab.md)
-uses `lab-` in place of `oiksys-`. Cookies still cross HTTPS ports. Reserve the entire name for OikSys.
-All production ports send `Strict-Transport-Security: max-age=31536000`. The Tailscale lab omits it.
+uses `lab-` in place of `oiksys-`. Cookies still cross HTTPS ports. Share the name only with trusted services.
+Public installations send `Strict-Transport-Security: max-age=31536000`. Behind Tailscale Serve, both private
+installations and labs omit that header on every port because it affects the entire host.
 
 | `X-Oiksys-Module` | Addresses, also under `/api/` |
 |---|---|

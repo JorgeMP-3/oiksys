@@ -837,7 +837,7 @@ export default catalogue({
       steps: [
         ["Abre el kit con tu agente", "Descarga el kit, abre tu agente en su carpeta y dile qué quieres ver o calcular."],
         ["Pruébala en tu ordenador", "El kit trae un {marca} de prueba con personas y datos inventados: nada toca los datos reales."],
-        ["Proponla", "El kit comprueba que solo lee lo que declara y prepara la petición para publicarla."],
+        ["Entrégala", "Dile a tu agente «entrégala». El kit la comprueba, te enseña lo que va a subir y te pide un sí."],
         ["Se revisa y se publica", "Después de la revisión aparece aquí y en el menú, para quien tenga permiso de usarla."],
       ],
       kit: "Abrir el kit",

@@ -33,6 +33,8 @@
 #cam-title:focus { outline: none; }
 .cam-about { display: flex; flex-wrap: wrap; gap: 0 var(--ok-sp-4); color: var(--ok-fg-2); font-size: var(--ok-t-small); }
 .cam-piece #cam-title + .cam-about { margin-top: calc(-1 * var(--ok-sp-3)); }
+.cam-says { margin-bottom: var(--ok-sp-4); }
+.cam-says[hidden] { display: none; }
 .cam-piece > .ok-alert { scroll-margin-top: var(--ok-sp-5); }
 .cam-piece .ok-alert .cam-file { display: block; font-family: var(--ok-font-num); font-weight: 500; }
 .cam-said { display: grid; gap: var(--ok-sp-1); }

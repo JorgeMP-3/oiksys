@@ -20,7 +20,7 @@ read -r revision
 git switch --detach "$revision"
 ```
 
-Replace the invented names, addresses and logo path below. The company name takes 1–60 characters, starting with a letter or digit. Letters with accents, digits, spaces, dots, commas, middle dots, hyphens and an `&` between spaces are allowed, as in **Muebles Ñandú & Faro**. The page of the company takes more signs. Type the owner's address a second time at the prompt. Read it from a trusted record. The installer stops before creating state or sending an invitation if the addresses differ. It then asks for the SMTP password without echo. It generates every other service credential locally.
+Replace the invented names, addresses and logo path below. The company name takes 1–60 characters, starting with a letter or digit. Letters with accents, digits, spaces, dots, commas, middle dots, hyphens, apostrophes, parentheses and an `&` between spaces are allowed, as in **Muebles Ñandú & Faro**. Type the owner's address a second time at the prompt. Read it from a trusted record. The installer stops before creating state or sending an invitation if the addresses differ. It then asks for the SMTP password without echo. It generates every other service credential locally.
 
 ```sh
 sudo deploy/server/oiksys install portal.workshop.example id.workshop.example \
@@ -41,7 +41,9 @@ All persistent state lives under `/var/lib/oiksys`, accessible only to root. Kee
 
 ## Private access through Tailscale Serve
 
-Reserve one machine name **exclusively for OikSys**. Browsers send cookies across HTTPS ports on that name. Strict Transport Security (HSTS) enforces HTTPS across the name for a year. Tailscale supplies the certificate, whose public record includes the machine name. Leave Funnel off. Limit access in the private network to the intended people and ports. Start with the owner alone.
+**Check the server before installing, updating or restoring.** Run `sudo docker version --format '{{.Server.Version}}'` on the destination. Private access requires **Docker Engine 28.0.0 or later**. [Earlier engines](https://docs.docker.com/engine/network/port-publishing/#publishing-ports) can let other machines on the same network segment reach a port even when `docker port` shows `127.0.0.1`. The installer stops if the server version is older or cannot be verified.
+
+Browsers send cookies across HTTPS ports on the same name. Share the machine name only with services you trust. Serve accepts only HTTPS on the OikSys ports. OikSys omits `Strict-Transport-Security` (HSTS) here so other ports on that name can still use HTTP. Tailscale supplies the certificate, whose public record includes the machine name. Leave Funnel off. Limit access in the private network to the intended people and ports. Start with the owner alone.
 
 Use `tailscale serve status` and check for free local ports. Replace the example with the machine's full lower-case name and two different ports from 1024 to 65535. Keep TCP 80 and 443 closed. Use the same reviewed checkout, trusted SVG, owner confirmation and authenticated STARTTLS mail relay as above. Omit `--lab`, which would keep all mail in a test inbox.
 
@@ -61,11 +63,15 @@ sudo tailscale serve --bg --https=8472 http://127.0.0.1:8472
 tailscale serve status
 ```
 
-From an allowed device check `https://school.music.ts.net:8471/auth/metodos` and `https://school.music.ts.net:8472/if/flow/company-login/` with `curl -sS -D - -o /dev/null`. Both must return 200 and `Strict-Transport-Security: max-age=31536000`. Confirm that a device outside the group cannot connect. The ten password submissions per minute, including successes, are shared across Serve users. Existing sessions continue when the limit is reached.
+From an allowed device check `https://school.music.ts.net:8471/auth/metodos` and `https://school.music.ts.net:8472/if/flow/company-login/` with `curl -sS -D - -o /dev/null`. Both must return 200 without a `Strict-Transport-Security` header. Confirm that a device outside the group cannot connect.
+
+**Everyone shares the sign-in limit** of ten password submissions per minute, including successes. One person with access to the sign-in port can keep everyone else from signing in by submitting eleven passwords every minute. Existing sessions stay open.
 
 Keep [agents](#the-door-for-agents) closed at first. To open them later, use `sudo deploy/server/oiksys open-agents school.music.ts.net:8473` (or `--agents school.music.ts.net:8473` at install). Check for the extra `8085/tcp -> 127.0.0.1:8473`, restrict access and run `sudo tailscale serve --bg --https=8473 http://127.0.0.1:8473`. Remove that route with `sudo tailscale serve --https=8473 off` before `close-agents`.
 
-**For every maintenance command** use a checkout containing `deploy/server/tailnet.yaml`. Earlier installers can expose public ports. The installer refuses a release without private support before switching or restoring it. Keep the same name and ports when restoring. Serve routes and network permissions live outside the backup. Repeat the binding and HTTPS checks after maintenance.
+**For every maintenance command** use a checkout containing `deploy/server/tailnet.yaml`. Running `start` from the last checkout before private support removes the private listeners and takes the company offline. To bring it back, run `sudo deploy/server/oiksys start` from the compatible checkout. This took about a minute in testing.
+
+The installer refuses a release without private support before switching or restoring it. Keep the same name and ports when restoring. Serve routes and network permissions live outside the backup. Repeat the binding and HTTPS checks after maintenance.
 
 ## First account and invitations
 
@@ -98,7 +104,7 @@ sudo deploy/server/oiksys company --name "Green Workshop" --logo /root/new-logo.
 They follow the same rules as in [Install](#install). `--client-noun cliente clientes m` goes back to the usual word. The logo is an SVG; the page also takes a PNG, a JPG or a WebP.
 
 - **What changes.** The portal, the sign-in pages and the next mails. Accounts, permissions, sessions, clients and the records of the applications stay as they are. Whoever has a page open reads the old word until they load another.
-- **How long it takes.** A few seconds, with the portal open. The new pages are written first: if they cannot be written, nothing changes and the command says so.
+- **How long it takes.** A few seconds, with the portal open. The new pages are written first: if they cannot be written, nothing changes and the command says so. If it says that the change is saved and not shown yet, do not repeat it: the portal goes on trying.
 - **Where it is kept.** In the portal's database, so a backup, a restore and an update take it along. The folder `/var/lib/oiksys/site` gives the first version and is not changed by this. A release from before the page of the company reads only that folder: after `rollback`, the name, the logo and the word are the ones of the folder, and they come back with the next `update`. Whatever is changed in the folder meanwhile, by hand or with `oiksys company` of that release, enters as one more version.
 - **What it does not change.** The names of the roles and what people wrote. An application from outside says its own words. Citas follows the word from the release that introduced it: if yours is older, [update it](#citas-the-first-application).
 
@@ -135,8 +141,9 @@ portal. **Its page runs on the portal's origin and can act with the visitor's se
 including its browser code, dependencies, licence and data retention. Provide its corresponding source to users as
 required by its licence. The portal source download covers the release, not packages added later.
 
-During review, record the name, version, owner and SHA-256 printed by this command. It needs neither root nor
-Docker and does not execute the package. Keep the approved digest separately from the package.
+During review, record the name, version, owner and SHA-256 printed by this command. Check each declared agent read
+and its output fields before approving the package. `add-app` shows those same reads during installation.
+The review needs neither root nor Docker and does not execute the package. Keep the approved digest separately from the package.
 
 ```sh
 deploy/server/oiksys review-app ./cuts
@@ -290,7 +297,7 @@ Then, in this order:
 2. In **Administración**, whoever is going to see their tasks needs **Tareas → Ver mis tareas** and **Clientes → Ver**, for the same clients.
    A client that is not in their list «Clientes» gives no tasks, and the same page says who is missing one. With **Terminar mis tareas** as well, they finish theirs from Inicio.
    With **Pasar mis tareas a otra persona**, they hand over one that is only theirs, from its page. Whoever receives it needs to have connected their account, to be in that project of Plane and to see that client in Tareas.
-   With **Crear y copiar piezas**, they create in the clients where they also have **Ver mis tareas**, once there is [a file with the kinds](#the-kinds-of-piece-in-tareas).
+   With **Crear y copiar tareas**, they create in the clients where they also have **Ver mis tareas**, once there is [a file with the kinds](#the-kinds-of-piece-in-tareas).
 3. In **Tareas → Tu conexión con Plane**, whoever administers writes the e-mail that each person has in Plane. They need the first permission too.
 4. Each person opens the same page on their phone, makes a key in Plane with the steps it shows, and pastes it.
 
@@ -319,7 +326,8 @@ The second command says which kinds it has read, or what is wrong. A change need
 
 #### From a Tareas before 1.3.0
 
-**It cannot be updated: it is taken out and installed again,** because the people of a project are now read with «Ver mis tareas» and not with «Pasar», and `update-app` only accepts what is added. It refuses this one and changes nothing.
+**It must be taken out and installed again.** Reading the people of a project now requires «Ver mis tareas» instead
+of «Pasar». `update-app` refuses to change the permission that protects an existing route.
 
 ```sh
 sudo deploy/server/oiksys backup /root/before-tareas.tar.gz
@@ -358,16 +366,27 @@ everybody who may approve it, and a change that was asked for, in the one of who
 Inicio: «Aprobar» waits until the picture of that version has loaded.
 
 **What is kept is a picture to look at, and not the file to print.** The browser draws it again as a JPEG of up to 2 MB, which leaves out where and when a photograph was
-taken. The server takes it apart and writes it again with only what draws it. Beside each version is the name of the original file, which whoever made it keeps where they always do.
+taken. The server takes it apart and writes it again with only what draws it. The browser also draws the small one of the list. Somebody who may upload and does it by hand
+can send two that are not the same: what is approved is the one that the piece shows when it is opened. Beside each version is the name of the original file, which whoever made it keeps where they always do.
 
 Everything is in one database, pictures too, and goes in the [backups](#back-up-and-restore). **Each version takes up to 2 MB of the disk that the
-installation shares**, and with less than 1 GB free Campañas takes no more. A piece is deleted, with all its versions, 730 days after the last thing that happened to it, or after the day it was for if that is later.
+installation shares.** Campañas takes no more when what is free is less than twice what it keeps and 3 GB more, so that there is always room for the nightly copy. Of a disk
+with 40 GB for the installation, it keeps up to 12. A piece is deleted, with all its versions, 730 days after the last thing that happened to it, or after the day it was for if that is later.
 An upload that was left half way is deleted after a day.
+
+**To take a piece away before that,** when the disk has no more room or something was uploaded that should not be there, root does it on the server. The first line says what each piece takes, the
+heaviest first, with its identifier, which is also in its address after `item=`. The second says which one it would be, and with `--yes` at the end takes it away **for good**, with every
+version, picture and decision. Everybody goes on working meanwhile. The backups that were already made still have it:
+
+```sh
+sudo docker exec oiksys-app-campaigns-1 node /server/remove.mjs
+sudo docker exec oiksys-app-campaigns-1 node /server/remove.mjs IDENTIFIER
+```
 
 **What Campañas does not do**, to know it before a company counts on it:
 
 - **It does not say who.** An application does not receive the names of people yet: it says «tú» or «otra persona», and keeps the identifier.
-- **An approval is not taken back**, and a piece is not deleted nor given another name. If something is wrong, another version is uploaded.
+- **An approval is not taken back**, and nobody deletes a piece from the page nor gives it another name. If something is wrong, another version is uploaded.
 - **It takes pictures only.** Of a PDF or a video, a picture of it is uploaded.
 - **It is for the team.** A client who signs in as a guest does not open it.
 
@@ -390,14 +409,17 @@ An installation that already has Campañas gets the one of a new release in the 
 ### Update an application
 
 For an agent to read tasks, first update the portal, then run `sudo deploy/server/oiksys update-app plane-tasks deploy/plane-tasks`
-from a terminal for Tareas 1.4.0 or later. This adds a declaration to 1.3.x. Earlier versions still require reinstallation as described above.
+from a terminal for Tareas 1.4.2. This adds a declaration to 1.3.x. From 1.3.x or 1.4.0, if «Crear y copiar piezas»
+appears, check that its new name is «Crear y copiar tareas». The same people keep it and their Plane accounts and keys.
+Versions before 1.3.0 still require reinstallation as described above.
 The portal offers no read until the declaration is installed.
 
 Use `update-app` for a correction or when a reviewed application asks for more. It keeps existing roles, grants,
 records, service credentials and people's keys. [What it can add](contracts/oiksys-modulo-v1.md#package-for-the-standalone-server)
 includes actions, a way out with more routes or fields at the same address, and new or changed
-[agent reads](contracts/oiksys-app-reads-v1.md#declarations). A changed read needs fresh consent on each connection. Changing a label, replacing
-an address, dropping an action or changing how data is stored still needs a separate plan.
+[agent reads](contracts/oiksys-app-reads-v1.md#declarations). A changed read needs fresh consent on each connection.
+An action can change its label while keeping its key and permissions. Two actions cannot share a label.
+Replacing an address, dropping an action or changing how data is stored still needs a separate plan.
 
 Back up the installation. Allow room for another copy of the application's data. Review the new directory as
 above and set `REVIEWED_SHA256` to the new digest from the reviewer. On the running installation, use
@@ -415,13 +437,14 @@ sudo deploy/server/oiksys update-app appointments /root/citas-v2 --digest "$REVI
 ```
 
 For later updates omit the address. It stays the same. Read the new permissions and what may go outside.
-For additions, type **sí** in the terminal to continue. A pipe, a blank answer or a refusal leaves the company
-running as it was. A new route can use a permission people already have. **A new action belongs to nobody.**
+For additions, changed reads or label changes, check the details and type **sí** in the terminal to continue.
+A pipe, a blank answer or a refusal leaves the company running as it was. A new route can use a permission
+people already have. **A new action belongs to nobody.**
 Give it afterwards in **Administración**, for example to one role for one client. If the installer finds an old
 permission record for the new action it stops. Check the records before trying again.
 
-A correction closes only the application. An addition briefly closes the portal and the door for agents too,
-so both read the new catalogue. The installer stops the application's server and gateway, copies its private
+A change to code and version alone closes only the application. A change that needs confirmation briefly closes
+the portal and the door for agents too, so both read the new catalogue. The installer stops the application's server and gateway, copies its private
 data and checks the new server from a separate process on its private network. Keep the health endpoint independent
 of the gateway and return 200 only after startup and data migrations succeed. The new server has **15 seconds**
 to pass the check, or `timeout_s` plus 5 seconds if longer. Test the migration against a representative data
@@ -496,10 +519,10 @@ can write,** also in other applications, wherever its person may and accepted it
 **An agent connected with an earlier release goes on as it was, and cannot read this, or ask, until it is connected again,** because its
 person never accepted it. The agent says so when it is asked, and that they paste the line of «Mi perfil» once more.
 
-**Reading open tasks.** Update [Tareas](#tareas-the-tasks-of-plane) to 1.4.0 with the portal and connector.
+**Reading open tasks.** Update [Tareas](#tareas-the-tasks-of-plane) to 1.4.2 with the portal and connector.
 Check that Inicio shows the person's tasks. In **Mi perfil → Tu agente** choose «Permitir» beside «Ver mis tareas abiertas con cliente, estado y fecha»
 for that connection and ask «¿Qué tareas tengo?». The [read](contracts/oiksys-app-reads-v1.md) needs no separate
-Plane token for the agent. Withdraw it with «Quitar permiso». Consent survives restarts. A new connection or changed declaration starts off.
+Plane token for the agent. Withdraw it with «Quitar permiso». Consent survives sign-out and restarts. A new connection or changed declaration starts off.
 The agent may remember earlier answers.
 
 **Reading the next appointment.** Update Citas to 1.2.0 or later. Give the same connection its separate permission

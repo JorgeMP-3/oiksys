@@ -242,7 +242,7 @@ def test_agent_task_read_only_uses_the_current_connection(client, ask, monkeypat
     operation = 'plane-tasks.mine@1'
     answers = [httpx.Response(200, json={'operation': operation, 'status': status, 'items': []})
                for status in ('complete', 'incomplete', 'no_key')]
-    answers.extend([httpx.Response(404), httpx.Response(503)])
+    answers.extend([httpx.Response(404), httpx.Response(503), httpx.Response(429)])
 
     def route(request):
         assert (request.method, request.url.path) == ('POST', '/internal/app-reads/v1/read')
@@ -262,10 +262,12 @@ def test_agent_task_read_only_uses_the_current_connection(client, ask, monkeypat
         assert read()['structuredContent']['status'] == status
     refused, unavailable = read(), read()
     assert refused['isError'] and unavailable['isError'] and refused['content'] != unavailable['content']
+    later = read()
+    assert later['isError'] and 'ask again in a minute' in later['content'][0]['text']
     assert seen == [{'person_id': MARTA, 'agents_generation': FIRST, 'connection_id': ask.connection,
-                     'program': 'Claude Code', 'operation': operation}] * 5
+                     'program': 'Claude Code', 'operation': operation}] * 6
     allow(ask.connection, mcp='none')
-    assert read()['isError'] and len(seen) == 5
+    assert read()['isError'] and len(seen) == 6
 
 
 def test_discovery_changes_in_the_same_chat_without_refreshing_tool_names(client, ask, monkeypatch):

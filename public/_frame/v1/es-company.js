@@ -21,7 +21,7 @@ export default {
     later: "La página de entrada y los correos aún no tienen este nombre. OikSys lo vuelve a intentar solo.",
   },
 
-  name: { label: "Nombre de la empresa", missing: "Escribe el nombre de la empresa.", long: "Como mucho, 60 letras.", invalid: "Solo letras, números, espacios, puntos, comas, guiones y «&» con un espacio detrás." },
+  name: { label: "Nombre de la empresa", missing: "Escribe el nombre de la empresa.", long: "Como mucho, 60 letras.", invalid: "Solo letras, números, espacios, puntos, comas, guiones, apóstrofos, paréntesis y «&» con un espacio detrás." },
   logo: { label: "Logotipo", hint: "Sale al entrar. PNG, JPG, SVG o WebP.", add: "Subir un logotipo", change: "Cambiar el logotipo", reading: "Preparando la imagen…", light: "Sobre claro", dark: "Sobre oscuro",
     problems: { type: "No se ha podido abrir como imagen. Prueba con un PNG o un JPG.", empty: "La imagen está vacía o es de un solo color.", heavy: "La imagen es demasiado complicada. Prueba con otra más sencilla." },
     on: { light: "En oscuro lleva un fondo blanco, porque si no sus colores no se verían.", dark: "Lleva un fondo oscuro, porque si no sus colores no se verían." } },

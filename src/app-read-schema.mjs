@@ -27,6 +27,10 @@ function valid(spec, value, project) {
 
 // An installed package can never supply the client name or extra fields.
 export async function resultOf(response, { id, output }, clients) {
+  if (response.status === 429) {
+    await response.body?.cancel();
+    fail(429, "try_later");
+  }
   if (response.status !== 200 || !/^application\/json\b/i.test(response.headers.get("content-type") ?? "")) {
     await response.body?.cancel();
     unavailable();
