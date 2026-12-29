@@ -199,7 +199,7 @@ The [standalone server](../install.md) brings its own gateway, for its Authentik
 - It takes `company` and keeps the name, so a restart of the service does not bring back the one of the site folder.
 - It takes `invita`. The mail says who invites, to which company and what for, and before the button that it is opened on the
   phone and what the phone will ask. For the first owner and without a name it invites in nobody's name. The
-  one of `recover` says that the access is being recovered.
+  one of `recover` says that the access is being recovered, and to whoever never entered it is the invitation again.
 - Its links work once and last 24 hours, and are only in the mail: no log or event keeps them. Opening one spends nothing.
   **Continuar** spends it, and only one browser can. Every step looks again at whether the enrolment comes from the last
   link, so the earlier one stops working when another goes out.
