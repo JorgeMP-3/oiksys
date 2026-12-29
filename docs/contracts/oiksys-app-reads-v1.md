@@ -37,7 +37,8 @@ declaration. It is public and grants no access. A stale page cannot allow a diff
 They return `{allowed}`. Old and new connections start off. No ten-minute grant carries over.
 The portal keeps the choice across restarts in `oiksys_app_read_grants` for that person, connection, generation,
 operation and stamp. The stamp covers installation identity, exact declaration and outside address.
-Withdrawal deletes the grant. Live calls check the same grant ID at each use of the pass and before delivery,
+Withdrawal cancels all earlier grants for this person, connection and declaration still waiting in the portal,
+even if there was no saved choice. It deletes the grant under the same lock used for granting. Live calls check the same grant ID at each use of the pass and before delivery,
 so allowing again cannot revive an earlier call. A disconnected agent never regains access through an old grant.
 
 ## Delivery
