@@ -37,15 +37,7 @@ Below is how that is carried out. Another agent [tried to prove the first versio
 
 ## One job through all nine
 
-Marta looks after a bakery. She asks her agent to claim a late payment.
-
-1. The **agent** enters as Marta. **Permissions** say that the bakery is one of her **clients**.
-2. **Context** answers: «Pays at 30 days. Luis confirmed it on Tuesday».
-3. A **skill** gives the steps this company follows to claim a payment.
-4. A **tool** creates the task in the application that the company uses, after Marta says yes to the **request** of her agent.
-5. The **record** keeps that Marta's agent did it. In the **portal**, Marta sees all of it.
-
-If Marta stops looking after the bakery, the next question gets nothing, from her or from her agent. What an agent already read cannot be taken back.
+Marta asks her agent to claim a late payment from a bakery: [the example](idea.md#one-example-from-beginning-to-end), step by step, with what works today.
 
 ## Proposed rules
 

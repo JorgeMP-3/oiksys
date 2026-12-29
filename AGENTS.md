@@ -20,6 +20,6 @@ Decided by the owner on 2026-12-23.
 ## Run and test
 
 - `pnpm install --frozen-lockfile`, `pnpm build` and `pnpm start` open the example company at <http://localhost:4393/>.
-- `pnpm test` runs every test of the three pieces and needs Docker. Some parts: `pnpm test start portal kit example connector`, any of them.
+- `pnpm test` runs every test of the portal, the connector and the kit, and needs Docker. Some parts: `pnpm test start portal kit example connector`, any of them.
 - One test of the portal: `node --test --test-global-setup=test-support/tmp.mjs tests/<name>.test.mjs`. Of the kit: `node --test devkit/tests/<name>.test.mjs`.
 - Versions, the browser of the tests and what is skipped: `README.md`.

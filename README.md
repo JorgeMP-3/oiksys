@@ -1,18 +1,31 @@
 # OikSys
 
-OikSys is the centre that joins the applications of a company, those it already uses and those its people make with AI: one place for its people, their permissions, its clients and its agents. [What it is, in one page](docs/idea.md). Each company runs its own copy, with its own name, brand and data, without changing the program.
+**OikSys is the place from which a company works with all its programs and its AI agents.** People enter with one account, and each of them sees only what is theirs to see.
 
-This repository holds three pieces:
+Today anybody can make an application with AI in an afternoon, but each one lives apart: people, permissions and clients have to be set up again in every one. OikSys sets that up once, and the applications use it. It connects the programs of a company and does not replace them. It is for companies of any trade, and each one runs its own copy, with its name, its colours and its data.
 
-| Piece | What it is | Where |
-|---|---|---|
-| **Portal** | The website people open, and the server behind it: sessions, permissions, clients and menu | `src/`, `public/`, `content/` |
-| **Connector** | The door for AI agents. It speaks MCP (Model Context Protocol), the common language agents such as Claude or ChatGPT use to operate other programs | [`mcp/`](mcp/README.md) |
-| **Kit** | What a person and their agent use to build a tool that lives inside the portal, tried against a simulated OikSys | [`devkit/`](devkit/README.md) |
+```mermaid
+flowchart LR
+  core["<b>The Core</b><br>accounts, permissions, clients,<br>what the company knows,<br>who did what"]
+  people(["People"]) --> core
+  agents(["Their AI agents"]) --> core
+  core --> made["<b>Applications made for OikSys</b>"]
+  core --> joined["<b>Programs the company already has</b>"]
+```
 
-**Status: in development, before its first version.** [Install on a Linux server](docs/install.md) for a private portal with HTTPS, PostgreSQL and real accounts. The example below opens without an account or persistent data. See [what the examples simulate](docs/not-included.md) and [the plan](docs/plan.md) for remaining work and decisions.
+| Part | What it is |
+|---|---|
+| **The Core** | The base that every company needs, in nine pieces |
+| **The applications** | What a company can work without. It installs the ones it wants: made for OikSys, or programs it already has, connected |
+| **What goes round them** | The installer, the backups, and the kit with which a person and their agent make an application |
+
+**State: in development. No company uses it yet.** Seven of the nine pieces of the Core work, with invented data. [What works today](docs/idea.md#what-works-today) says the rest.
+
+**Read next:** [what OikSys is](docs/idea.md), in one page with an example · [the Core](docs/core.md) · [how it is built](docs/architecture.md) · [the plan](docs/plan.md)
 
 ## Start it
+
+The example opens an invented company, without an account, and forgets everything when it stops. See [what it simulates](docs/not-included.md). For a private portal with HTTPS, PostgreSQL and real accounts, [install it on a Linux server](docs/install.md).
 
 You need a Mac or a Linux computer, a terminal and an internet connection. Copy each block into the terminal and wait until it finishes.
 
@@ -72,7 +85,7 @@ ssh -L 4393:127.0.0.1:4393 <user>@<computer>
 
 Run `python3 deploy/server/test/site.py` for the installer checks after installing the Node.js dependencies, and `sudo python3 deploy/server/test/nightly.py` on a machine for tests for the [nightly copy](docs/nightly-copy.md). `python3 deploy/server/test/watch.py` tries the [notice when it falls](docs/fall-notice.md). `python3 deploy/server/test/weekly.py` tries the [mail of every Friday](docs/weekly-count.md). The [full installation rehearsal](docs/install.md#rehearse-without-public-dns-or-outgoing-mail) runs separately on a disposable Docker host. It binds ports 80 and 443 and starts Authentik. Only on that fresh lab, run `sudo node deploy/server/test/accounts.mjs --recovery` to exercise sign-in, permissions, account recovery and release changes in Chromium. It stops services and moves the installation during restore.
 
-One command runs every test of the three pieces:
+One command runs every test of the portal, the connector and the kit:
 
 ```sh
 pnpm test
@@ -130,15 +143,15 @@ To run only some parts, name them. Without Docker, `pnpm test start portal kit e
 | `deploy/herramientas/` | [Publish, update or withdraw a reviewed tool](deploy/herramientas/README.md) |
 | `deploy/example/` | The invented agency with Plane |
 | `deploy/workshop/` | The invented carpentry workshop with its own roles, clients and cutting calculator |
-| `mcp/` | The connector for agents |
-| `devkit/` | The kit to build tools |
+| `mcp/` | [The connector](mcp/README.md), the door for agents. It speaks MCP (Model Context Protocol), the common language agents use to operate other programs |
+| `devkit/` | [The kit](devkit/README.md), with which a person and their agent make a small application, that its pages call a *tool*, and try it against a simulated OikSys |
 | `example/` | A tool made with the kit, kept as a person would keep theirs |
 | `openapi/` | The interface of the portal's server, in OpenAPI |
 | `docs/` | [The documentation](docs/README.md): how it is built, what each piece promises and what is missing |
 | `tests/`, `test-support/` | The tests of the portal and what they share. The connector and the kit keep theirs in their folders |
 | `tools/` | The command that runs every test, and the exact versions |
 
-New here? Read [the idea](docs/idea.md), then [how it is built](docs/architecture.md), which also explains the names you will meet in the code.
+New to the code? [How it is built](docs/architecture.md) also explains the names you will meet in it.
 
 ## Contribute
 

@@ -1,46 +1,103 @@
 # What OikSys is
 
-**With AI, anybody makes an application in an afternoon. OikSys is what makes it fit with the rest of the company.**
+**OikSys is the place from which a company works with all its programs and its AI agents.** People enter with one account, and each of them sees only what is theirs to see.
 
-From the owner's words of 29 December 2026. This page is the idea: [the plan](plan.md) says how much of it works today.
+An *AI agent* is a program such as Claude or ChatGPT that, besides answering, does things in other programs.
 
-## The problem
+## The problem it solves
 
-An office has a program for its tasks and another for its messages, and neither knows about the other. Now its people also make small applications with an AI agent: one to approve posters, another to follow payments. They are made fast and they live apart. Each one needs its own accounts, its own list of clients and its own rules about who may see what. Somebody sets all of it up again every time, and when a person leaves, somebody has to remember every place.
+With AI, anybody can make an application in an afternoon. But each one lives apart: the people, their permissions and the clients have to be set up again in every one of them. The programs that a company already has are no different. The one for tasks knows nothing of the one for messages.
 
-## What it is
+**OikSys sets that up once, and the applications use it.** It connects the programs of a company. It does not replace them.
 
-**OikSys is the one centre of control.** It keeps, once, what every application needs: the people and their permissions, the clients, what the company knows, and who did what. That base is called [the Core](core.md), and the applications rest on it. People come in through a portal and their agents through a door of their own, with the same permissions.
+## Who it is for
 
-**It also gives an agent what it needs to make an application that fits:** [the kit](../devkit/README.md), with instructions, templates and an invented OikSys to try it in.
-
-There are two kinds of applications:
-
-| | Made for OikSys | Already there |
-|---|---|---|
-| **What they are** | What the people of the company make with their own agent, of any provider | Programs the company uses, such as ClickUp, Slack or Plane |
-| **How they join** | They fit completely. Accounts, clients and permissions are waiting for them | By a link, by sharing data, or as each case asks. They keep what is theirs |
-
-## Who it is for, and what changes for them
-
-Companies first, of any trade. Each one has its own copy, with its name, its colours and its data.
+Companies of any trade. Each one runs its own copy, on its own server, with its name, its colours and its data.
 
 - **Whoever works there** has one account and one place to begin, and so does their agent.
-- **Whoever makes an application** is not a programmer. They say what they need, and their agent does not start from nothing.
-- **Whoever runs the company** sees in one place who may do what, and takes it away in one place.
+- **Whoever needs an application** can make it with their own agent, without being a programmer, and does not begin from nothing.
+- **Whoever runs the company** decides in one place who may see and do what, and takes it away in the same place.
 
-## What it is not
+## How it is organised
 
-- **Not a replacement for the programs that work.** The tasks stay in the program for tasks.
-- **Not an AI.** Each person brings their own agent. OikSys says what it may see and do.
-- **Not one service with everybody's data in it.** A company installs its own.
+OikSys has three parts: the Core, the applications, and what goes round them. One rule separates the first two: **if a company can work without it, it is an application. If it cannot, it is the Core.**
+
+```mermaid
+flowchart TB
+  subgraph core["1 · THE CORE, what every company needs"]
+    who["<b>Who comes in</b><br><br>Portal<br>People and permissions<br>Agents"]
+    knows["<b>What the company knows</b><br><br>Clients<br>Context<br>Skills"]
+    does["<b>What gets done</b><br><br>Tools<br>Requests<br>Record"]
+  end
+  people(["People"]) -- "by the portal" --> core
+  agents(["Their AI agents"]) -- "by a door of their own" --> core
+  core --> made["<b>2 · Applications made for OikSys</b><br>Citas, Campañas, Anuncios,<br>and those that people make"]
+  core --> joined["<b>2 · Programs that already exist</b><br>connected, such as Plane"]
+  around["<b>3 · What goes round them</b><br>Installer, backups, kit"] -.- core
+```
+
+### 1. The Core
+
+The base that every company needs. It is nine pieces, in three groups:
+
+| | Piece | What it is |
+|---|---|---|
+| **Who comes in** | **Portal** | The website that people open, on a phone or on a computer |
+| | **People and permissions** | One account each, and what each one may see and do |
+| | **Agents** | The AI agents that people connect. Each one may do what its person may, or less |
+| **What the company knows** | **Clients** | One list, that every application uses |
+| | **Context** | What is known of a client, who confirmed it and when |
+| | **Skills** | How the company does each job, step by step |
+| **What gets done** | **Tools** | What an agent can read or do in the applications |
+| | **Requests** | Questions from one area of the company to another. A person approves the answer, and it is kept |
+| | **Record** | Who did what, person or agent |
+
+[The Core](core.md) says where each piece ends, and its rules.
+
+### 2. The applications
+
+They rest on the Core, and each company installs the ones it wants. There are two kinds:
+
+- **Made for OikSys.** People, permissions and clients are already there for them. Some come from this project: Citas (appointments), Campañas (approving designs) and Anuncios (the figures of adverts). Others are made by the people of a company with their own agent.
+- **Programs that already exist.** They are connected by a link, by sharing data or as each one allows, and keep what is theirs. The first is Plane, a free program for tasks.
+
+### 3. What goes round them
+
+- **The installer** puts OikSys on a server and updates it.
+- **The backups** leave the server every night, encrypted.
+- **[The kit](../devkit/README.md)** gives an agent what it needs to make an application that fits: instructions, templates, and a simulated OikSys to try it in.
+
+## What works today
+
+**On 29 December 2026 OikSys is in development, and no company uses it.** Everything has been tried with invented data only.
+
+| | |
+|---|---|
+| **Works** | Seven pieces of the Core: portal, people and permissions, clients, context, agents, requests and record. The installer, the backups, Citas, and the tasks of Plane |
+| **Half made** | Tools: there is a catalogue without a screen, and agents do not see the applications that a company installs |
+| **Under way** | Campañas and Anuncios |
+| **Not started** | Skills |
+| **Later** | Installing applications made by others. The kit already makes them and tries them on a computer, but a company installs only ours. ClickUp, another program for tasks |
+
+[The Core](core.md#the-nine-pieces) has the limits of each piece today, and [the plan](plan.md) what comes next.
 
 ## One example, from beginning to end
 
-1. An office of ten people works with ClickUp and Slack. It installs OikSys and writes its people and its clients once.
-2. Nora designs posters, and the wrong one has been printed twice. She tells her agent: «I need somebody to approve each poster before it goes out».
-3. Her agent makes the application with the kit. It does not ask for accounts or for a list of clients, because they are there. Nora tries it with invented data.
-4. Somebody reviews it, and it is installed. The owner decides who uses it.
-5. Marta looks after the bakery. The poster is waiting for her on her phone, with a wrong price. She asks for a change, Nora uploads another, and Marta approves it.
-6. It stays in the record. Whoever asks which poster is the good one gets the same answer from the portal and from their agent, and the task in ClickUp is finished without opening ClickUp.
-7. A year later Nora leaves. Her account is closed once, and she and her agent stop seeing all of it. What ClickUp and Slack keep by themselves is closed there.
+Marta looks after a bakery that is late with a payment. She asks her agent to claim it.
+
+| | What happens | Today |
+|---|---|---|
+| **1** | Her **agent** enters as Marta. **Permissions** say that the bakery is one of her **clients** | Works |
+| **2** | It reads in the **context**: «Pays at 30 days. Luis confirmed it on Tuesday» | Works |
+| **3** | A **skill** gives it the steps that this company follows to claim a payment | To come |
+| **4** | Marta says yes to the **request** of her agent, and a **tool** creates the task in the program that the company uses | To come |
+| **5** | The **record** keeps that Marta's agent did it, and she sees all of it in the **portal** | To come, with step 4 |
+| **6** | One day Marta stops looking after the bakery. From then on neither she nor her agent gets an answer about it | Works |
+
+What an agent has already read cannot be taken back.
+
+## What it is not
+
+- **Not a replacement for the programs of a company.** The tasks stay in the program for tasks.
+- **Not an AI.** Each person brings their own agent, of any provider.
+- **Not a service that holds the data of many companies.** Each company installs its own copy, and no two share one.
