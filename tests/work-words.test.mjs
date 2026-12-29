@@ -20,25 +20,25 @@ const OWN = { name: "El Cliente Azul", origin: "https://portal.cliente.example" 
 // The dialogs where somebody writes its name, and the one that asks before putting it away.
 const ASKS = { create: ({ singular, gender }) => new RegExp(`^Nuev${gender === "f" ? "a" : "o"} ${singular}$`), rename: () => /^Cambiar nombre$/, archive: () => /^¿Archivar .+\?$/ };
 // The numbers are floors, so that a walk that reads nothing does not pass: how many texts have the word, and how many something of the company.
-const COMPANIES = [["agency", "deploy/example", classroom, 60, 8], ["workshop", "deploy/workshop", site, 20, 3, tenant], ["new-company", null, patient, 15, 3]];
+const COMPANIES = [["agency", "deploy/example", classroom, 60, 8], ["workshop", "deploy/workshop", tenant, 20, 3, site], ["new-company", null, patient, 15, 3]];
 
-for (const [company, from, noun, least, written, later] of COMPANIES) test(`${company}, with «${noun.plural}»: every page says it, to everybody, and agrees with it`, { skip: existsSync(chromium.executablePath()) ? false : "the engine is not installed" }, async (t) => {
+for (const [company, from, noun, least, written, before] of COMPANIES) test(`${company}, with «${noun.plural}»: every page says it, to everybody, and agrees with it`, { skip: existsSync(chromium.executablePath()) ? false : "the engine is not installed" }, async (t) => {
   const dir = await tempDir(t, "words-");
   if (from) {
     await cp(from, dir, { recursive: true });
     const settings = JSON.parse((await readFile(join(dir, "site.json"), "utf8")).replace(/(?:oiksys|taller)\.example/g, "cliente.example"));
-    await writeFile(join(dir, "site.json"), JSON.stringify({ ...settings, installation: { ...settings.installation, ...OWN, clientNoun: noun } }));
+    await writeFile(join(dir, "site.json"), JSON.stringify({ ...settings, installation: { ...settings.installation, ...OWN, clientNoun: before ?? noun } }));
     // What a company writes itself is read letter by letter: the names of its roles, what each section is for and its news. The walk knows it by its «azul».
     const own = (key, value) => (["label", "description", "body", "title"].includes(key) && typeof value === "string" ? value.replace(/clientes?/gi, "$& azul") : value);
     for (const file of ["roles.json", "news.json"]) await writeFile(join(dir, file), JSON.stringify(JSON.parse(await readFile(join(dir, file), "utf8"), own)));
   } else await writeSite(dir, { applications: ["appointments"], own: { ...OWN, clientNoun: noun } });
   const env = { ...process.env, OIKSYS_INSTALLATION_DIR: dir }, run = (...args) => promisify(execFile)(process.execPath, args, { env, maxBuffer: 2 ** 24 });
-  // One of them changes its word when its portal is already built, and turns it on again: until it is built again, all of it goes on with the one before.
-  if (later) {
+  // One of them changes its word in its folder when its portal is already built, and turns it on again: all of it says the new one.
+  if (before) {
     env.OIKSYS_WALK_BUILT = join(dir, "built");
     await run("deploy/server/build-site.mjs", env.OIKSYS_WALK_BUILT);
     const settings = JSON.parse(await readFile(join(dir, "site.json"), "utf8"));
-    await writeFile(join(dir, "site.json"), JSON.stringify({ ...settings, installation: { ...settings.installation, clientNoun: later } }));
+    await writeFile(join(dir, "site.json"), JSON.stringify({ ...settings, installation: { ...settings.installation, clientNoun: noun } }));
   }
   const { stdout } = await run("test-support/word-walk.mjs", company);
   const { engines, onPhone, said, dialogs, own, late, left, odd, changed, other, alone, narrow } = JSON.parse(stdout.trim().split("\n").at(-1));
