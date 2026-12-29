@@ -4,6 +4,7 @@ from pathlib import Path
 import re
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+HOST = re.compile(r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}")
 TEXT = json.loads(Path(__file__).with_name("es.json").read_text())
 
 
@@ -24,7 +25,7 @@ def mapping(items):
 
 def name(value, field, limit=60, prefix=False):
     require(isinstance(value, str) and value.strip() and (prefix or value == value.strip())
-            and len(value.encode("utf-16-le")) <= limit * 2 and value.isprintable(), field)
+            and value.isprintable() and len(value.encode("utf-16-le")) <= limit * 2, field)
     return value
 
 
@@ -49,6 +50,10 @@ def check_waits(kind):
 def read(path):
     try:
         data = json.loads(Path(path).read_text(), object_pairs_hook=mapping)
+    except UnicodeDecodeError:
+        raise SystemExit(TEXT["encoding"]) from None
+    except OSError:
+        raise SystemExit(TEXT["unreadable"]) from None
     except json.JSONDecodeError as error:
         raise SystemExit(TEXT["syntax"].format(error.lineno)) from None
     fields = "file_limit_mib host mail owner workspace timezone projects columns labels months kinds choices carried".split()
@@ -62,11 +67,13 @@ def read(path):
     mail = data["mail"]
     require(isinstance(mail, dict) and set(mail) == {"host", "user", "from"}, "mail")
     for host in (data["host"], mail["host"]):
-        require(re.fullmatch(r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}", name(host, "host", 253)), "host")
+        require(HOST.fullmatch(name(host, "host", 253)), "host")
     require(mail["host"] != data["host"], "mail.host")
     name(mail["user"], "mail.user", 255)
     for field, value in [("owner", data["owner"]), ("mail.from", mail["from"])]:
-        require(re.fullmatch(r"[a-z0-9._+%-]+@[a-z0-9.-]+\.[a-z]{2,}", name(value, field, 254)), field)
+        local, _, domain = name(value, field, 254).partition("@")
+        require(len(local) <= 64 and re.fullmatch(r"[a-z0-9_+%-]+(?:\.[a-z0-9_+%-]+)*", local)
+                and HOST.fullmatch(domain), field, "email")
     require(re.fullmatch("[a-z][a-z0-9-]{0,47}", name(data["workspace"], "workspace")), "workspace")
     try:
         ZoneInfo(name(data["timezone"], "timezone"))

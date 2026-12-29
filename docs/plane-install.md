@@ -24,7 +24,7 @@ The contents of `deploy/plane` must not be writable by other users. Verify the a
    installation file after setup do not synchronize the projects.
 2. Run `deploy/plane/plane validate /root/board.json` before setting up the system. On a matching portal
    release without Tareas, run `/var/lib/oiksys/release/deploy/plane/join --check` before provisioning.
-   This requires bundled Tareas 1.7.0 or later and private routing. On the dedicated Plane host
+   This requires bundled Tareas 1.7.2 or later and private routing. On the dedicated Plane host
    run `deploy/plane/plane install /root/board.json --defer-board` as root. For a standalone Plane
    with no portal, omit `--defer-board` to create the board immediately. The password prompt is private. Automation
    can pass a single line on stdin with `--password-stdin`. Never use a command argument or shell trace.
@@ -102,6 +102,7 @@ after the transfer.
 
 ```bash
 set -euo pipefail
+incus exec "$destination" -T -- test ! -e /var/lib/plane
 incus exec "$source" -T -- tar -C / -cf - var/lib/plane |
   incus exec "$destination" -T -- tar -C / -xpf -
 incus exec "$source" -T -- systemd-creds decrypt /var/lib/plane/plane.creds - |
@@ -165,3 +166,24 @@ attachment still in place. Never use a production workspace for this check.
 Record peak memory, disk, wall time and any blocked requests. At 3.55 GB/month (about 3.31 GiB/month),
 allow at least 42.6 GB for one year of files alone, plus images, the OS, database, dumps and update space.
 A 24 GiB allocation is temporary. Check free space monthly and expand before free space falls below 8 GiB.
+
+## 1.5.1 rehearsal on 29 December 2026
+
+These results use invented data only. The dedicated system containers used two CPUs, a 3 GiB
+memory limit, no swap and a 24 GiB Incus root quota on shared storage. Docker Engine 29.1.3 and
+Compose 2.40.3 ran the pinned images. Time varies with downloads.
+
+| Check | Result |
+| --- | --- |
+| Empty installation and HTTPS check | 8 min 31 s including image pulls. Ten services, two private projects. |
+| First visits via a local HTTPS terminator | Two isolated Chromium profiles from different IPs opened the same piece by email code in 24 s, with 414 and 385 distinct assets and no 429 responses. |
+| File and traffic | The stock file picker accepted 256 MiB at 390 × 844. Every byte matched. The system container's eth0 sent one link-local ICMPv6 packet to ff02::2 and no service traffic during sign-in, attachment upload and readback. |
+| Tareas 1.7.2 | The real portal test harness, application and way out used a private address and CA in Docker with outside DNS disabled. The gateway was simulated. A visitor without a Plane session followed «Abrir en Plane», entered the code and reached «Publicar». Finishing «Diseño» left it in «Hecho» and the piece open. «Publicar» appeared in the other person's Inicio in 1.27 s. «Publicar vídeo» stayed hidden. Tareas created a video and four steps in 1.99 s. Both labels were verified in Plane. |
+| Local nightly snapshot | The installation's backup program called the hook, validated the dump and snapshotted the system container. The source was stopped before recovery. |
+| Empty recovery | The restore command took 167 s. Including both email logins, the four steps, the comment, file readback and a new dump, the trial took 4 min 8 s. The separate Tareas check passed all 15 checks before and after recovery. |
+
+The upload run peaked at 2.32 GiB including the browser. Installation and recovery reached the 3 GiB
+cgroup limit including cache, with no OOM kills. After upload, the system container used 1.53 GiB of
+memory and 5.98 GiB of disk including browser tooling, a test portal image and two 256 MiB files.
+These measurements do not establish capacity under concurrent production load. No off-host backup,
+real mail relay, tailnet service, production machine or 1.5.3 upgrade was exercised in this run.

@@ -3,13 +3,13 @@
 set -euo pipefail
 cd /var/lib/oiksys
 src=${1:?absolute path to the connection directory or --check}
-# Require private routing and a Tareas that understands both waits and finishes.
+# Require private routing and a Tareas that understands waits, finishes and sign-in-safe task links.
 (cd release/deploy/server && python3 -B - <<'PY'
 import json
 import re
 from way_out import private_target
 version = json.load(open("../plane-tasks/oiksys-modulo.json"))["version"]
-if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version) or tuple(map(int, version.split("."))) < (1, 7, 0):
+if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version) or tuple(map(int, version.split("."))) < (1, 7, 2):
     raise SystemExit(json.load(open("../plane/es.json"))["tasks"])
 PY
 )

@@ -104,6 +104,20 @@ class Config(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "JSON"):
             board.read(path)
 
+    def test_unreadable_board_and_email(self):
+        path = self.root / "board.json"
+        with self.assertRaisesRegex(SystemExit, "ruta"):
+            board.read(path)
+        path.write_bytes(b"\xff")
+        with self.assertRaisesRegex(SystemExit, "UTF-8"):
+            board.read(path)
+        for email in ("first..last@example.test", "user@example..test", "user@-host.test", "a" * 65 + "@example.test"):
+            path.write_text(json.dumps({**self.example, "owner": email}))
+            with self.subTest(email=email), self.assertRaisesRegex(SystemExit, "correo"):
+                board.read(path)
+        path.write_text(json.dumps({**self.example, "owner": "first.last+plane@example.test"}))
+        self.assertEqual(board.read(path)["owner"], "first.last+plane@example.test")
+
     def test_network_and_images(self):
         for version in ("1.5.1", "1.5.3"):
             config = stack.compose(self.example, version)
