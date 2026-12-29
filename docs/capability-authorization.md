@@ -86,6 +86,7 @@ All need **service**. The scopes are written in the private file of `OIKSYS_PERM
 | `GET /internal/permisos/v1/agentes/{agent_id}` | `apps`, the same | `permissions` |
 | `PUT /internal/permisos/v1/agentes/{agent_id}` | `agent_subjects: "write"`, only for the service `agente` | `permissions` |
 | `POST /internal/context/v1/read` | `context:read`, only for the service `mcp`. Then the connection has to be alive, and its person has to have `mcp · leer` and the two permissions to read that client | `context` |
+| `POST /internal/requests/v1/areas`, `POST /internal/requests/v1/ask`, `POST /internal/requests/v1/list`, `POST /internal/requests/v1/read`, `POST /internal/requests/v1/draft`, `POST /internal/requests/v1/waiting` | `requests:agent`, only for the service `mcp`. Then the connection has to be alive, and its person has to have `mcp · leer`, `mcp · editar` to ask or draft, and what [the request](contracts/oiksys-requests-v1.md#who-may) asks of a person. Nothing here approves | `requests-agent` |
 | `GET /internal/client-registry/v1/clients` | `client_registry: "read"`: the whole registry | scope, `clients` |
 | `GET /internal/directorio/v1/destinatarios`, `GET /internal/directorio/v1/nombres` | `directorio: "read"`, for its own applications | scope, `directory` |
 | `GET /internal/capacidades/v1/personas/{persona}` | The service `mcp` | scope, `capabilities` |

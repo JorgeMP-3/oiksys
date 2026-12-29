@@ -58,7 +58,9 @@ export function mayDo({ areas, deletes }, may = true) {
   const level = (area) => ["none", "read", deletes ? "delete" : "write"][Math.min(rank(area), top)];
   const apps = Object.keys(areas).filter((area) => area !== "mcp" && rank(area) > 0);
   if (!apps.length) return t.alone[level("mcp")];
-  return `${apps.map((area) => `${(area === "context" ? t.known : T.permissions.apps[area]) ?? area}: ${t.levels[level(area)]}`).join(" · ")}. ${apps.some((area) => level(area) !== "read") ? t.asYou : t.onlyReads}`;
+  const says = (area) => area === "context" && level(area) !== "read" ? t.asks : t.levels[level(area)], changes = apps.filter((area) => level(area) !== "read");
+  const end = !changes.length ? t.onlyReads : changes.every((area) => area === "context") ? t.neverApproves : t.asYou;
+  return `${apps.map((area) => `${(area === "context" ? t.known : T.permissions.apps[area]) ?? area}: ${says(area)}`).join(" · ")}. ${end}`;
 }
 
 /** When, as a person says it. The contract gives whole seconds. */

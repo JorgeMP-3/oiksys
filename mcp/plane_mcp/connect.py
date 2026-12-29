@@ -254,8 +254,7 @@ async def consent(request: Request):
             response = HTMLResponse('<!doctype html><html lang="es"><head><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=' + safe_target + '"></head><body><a href="' + safe_target + '">Volver al asistente</a></body></html>', headers={**HEADERS, 'Refresh': '0;url=' + target})
             response.delete_cookie('__Host-mcp-connect', path='/', secure=tokens.issuer().startswith('https://'), httponly=True, samesite='lax')
             return response
-        if (form.get('decision') != 'allow' or any(level not in ('none', 'read', 'write') for level in levels.values())
-                or levels['context'] == 'write'):  # an agent only reads what is known of a client
+        if form.get('decision') != 'allow' or any(level not in ('none', 'read', 'write') for level in levels.values()):
             return error()
         person_id, generation = consent.user_id, consent.agents_generation
     profile = None

@@ -1568,11 +1568,17 @@ class Installation(unittest.TestCase):
         self.assertEqual(set(services), {"mcp"})
         self.assertEqual((services["mcp"]["scopes"], services["mcp"]["apps"]), (["identidad:person"], ["clientes", "mcp"]))
         # Only what the release that starts knows: with one word more, its portal would not start.
-        (self.state / "release/src").mkdir(exist_ok=True)
-        (self.state / "release/src/context.mjs").touch()
-        module.configure(self.state, "test", self.ops["door"]())
-        self.assertEqual(module.read(self.state / "identity/services")["mcp"], {**services["mcp"], "scopes": ["identidad:person", "context:read"]})
-        (self.state / "release/src/context.mjs").unlink()
+        source = self.state / "release/src"
+        source.mkdir(exist_ok=True)
+        known = ["identidad:person"]
+        # A release with the requests of people and not yet those of their agents has `requests.mjs` and not the scope.
+        for file, scope in (("context.mjs", "context:read"), ("requests.mjs", None), ("requests-agent.mjs", "requests:agent")):
+            (source / file).touch()
+            known += [scope] * bool(scope)
+            module.configure(self.state, "test", self.ops["door"]())
+            self.assertEqual(module.read(self.state / "identity/services")["mcp"], {**services["mcp"], "scopes": known})
+        for file in source.iterdir():
+            file.unlink()
         module.configure(self.state, "test", self.ops["door"]())
         self.assertEqual(module.read(self.state / "identity/services"), services)
         own = self.state / "connector/secrets"

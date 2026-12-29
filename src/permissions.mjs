@@ -577,6 +577,11 @@ export class PermissionsStore {
     };
     return tx ? read(tx) : this.snapshot(read);
   }
+  /** The clients that a person reaches with each of these pairs, `[app, action]`, reading them once, in the transaction of whoever calls. */
+  async reaches(userId, pairs, tx) {
+    const registry = await tx.query(REGISTRY), found = await this.person(userId, tx);
+    return pairs.map(([appId, action]) => new Set(allowedClients(found?.member_type === "team" ? found.permisos[appId]?.[action] : undefined, registry).clientes));
+  }
   // One snapshot for the menu, using the same scope reduction as clients(). An unreadable exception denies access.
   // An installed application whose permissions are not by client is read with a plain `leer`.
   async readableModules(userId) {
@@ -626,8 +631,8 @@ export function parseServices(text, report = console.error) {
   for (const [name, value] of Object.entries(raw)) {
     const apps = value?.apps, scopes = value?.scopes ?? [], directory = value?.directorio, jev = value?.jev, agentSubjects = value?.agent_subjects;
     if (!/^[a-z][a-z0-9-]{0,31}$/.test(name) || !/^[0-9a-f]{64}$/.test(value?.token_sha256 ?? "") || hashes.has(value.token_sha256)
-      || !Array.isArray(scopes) || new Set(scopes).size !== scopes.length || scopes.some(s => !["identidad:resolve", "identidad:person", "mcp-connect-consent", "context:read"].includes(s))
-      || ["mcp-connect-consent", "context:read"].some(s => scopes.includes(s)) && name !== "mcp"
+      || !Array.isArray(scopes) || new Set(scopes).size !== scopes.length || scopes.some(s => !["identidad:resolve", "identidad:person", "mcp-connect-consent", "context:read", "requests:agent"].includes(s))
+      || ["mcp-connect-consent", "context:read", "requests:agent"].some(s => scopes.includes(s)) && name !== "mcp"
       || ![undefined, "write"].includes(agentSubjects) || agentSubjects === "write" && name !== "agente"
       || ![undefined, "read"].includes(directory) || ![undefined, "productor"].includes(jev)
       || !Array.isArray(apps) || (!apps.length && !scopes.length && jev === undefined && agentSubjects === undefined) || new Set(apps).size !== apps.length
