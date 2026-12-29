@@ -172,7 +172,7 @@ Each task of a client where this person has `terminar` carries `completion`: «T
 |---|---|---|
 | 1 | Plane, now: the task is of this project, open, and has this account among its `assignees` | 404, or 409 `changed` if it is already finished |
 | 2 | Its `updated_at` is the `revision` that the person saw | 409 `changed`, with the row as it is now |
-| 3 | The project, whose states are read before the task, has **one** in the group `completed` | 409 `only_inside`: it is finished in Plane |
+| 3 | The project, whose states are read before the task, has the state in which it ends: the one that the company [names](#the-kinds-of-piece), for a step or for a piece, if it is of the group `completed`; without a name, the **only one** of that group | 409 `only_inside`: it is finished in Plane. Also if the file of the company cannot be read |
 | 4 | The portal, last of all: `clientes` with `terminar` and `con=proyectos` has this project | 403 `forbidden`. The way out asks the same again |
 | 5 | Less than 5 seconds have passed since the request arrived. Then `PATCH {"state"}`, once, waiting 4 seconds | 503 `unavailable`: it was not sent |
 | 6 | Plane has not refused it. With a 4xx nothing was saved | 403 `forbidden`, if Plane says that one; 503 `unavailable`, with any other |
@@ -218,7 +218,8 @@ They are of each company: `/data/kinds.json` in the container, `kinds.json` besi
   "kinds": [{ "id": "video", "name": "Vídeo", "labels": ["Vídeo"], "steps": ["Diseño", "Montaje"],
               "waits": { "Montaje": ["Diseño"] } }],
   "choices": [{ "name": "Dónde sale", "prefix": "Sale en: " }],
-  "carried": ["Formato: "] }
+  "carried": ["Formato: "],
+  "finishes": { "step": "Hecho", "piece": "Publicado" } }
 ```
 
 | Field | What it is |
@@ -227,6 +228,7 @@ They are of each company: `/data/kinds.json` in the container, `kinds.json` besi
 | `waits` | Optional, in each kind: for some of its steps, the ones of the same kind that have to be [finished before](#waiting-for-another-step). A step that is not there, and a circle, are refused. An application before 1.6.0 refuses a file that has it: first the application, then the file |
 | `choices` | Families of labels that whoever creates can mark or leave: the ones of the project that begin with `prefix`, shown without it |
 | `carried` | Beginnings of the labels that also go with a copy, without asking |
+| `finishes` | Optional: the name of the state in which «Terminar» leaves a step (`step`), and any other task (`piece`). Both have to be of the group `completed` in each project. It is for a board where a design that is finished is not something published. A project without that state is not guessed: it is finished in Plane. An application before 1.7.0 refuses a file that has it |
 
 #### How to ask for it
 

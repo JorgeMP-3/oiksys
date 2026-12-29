@@ -149,7 +149,8 @@ test("of a large project only the open tasks are read, one page after another, a
   }
   const many = Array.from({ length: 20 }, (_, n) => [`cl_${n}`, uuid(4, n)]);
   world.clock += 61_000; world.linked = Object.fromEntries(many); world.can[olga] = many.map(([client]) => client);
-  world.plane.before = () => new Promise((go) => setTimeout(go, 20));
+  // Long enough for a busy machine to have the six at once.
+  world.plane.before = () => new Promise((go) => setTimeout(go, 200));
   for (const [n, [, id]] of many.entries()) world.plane.projects[id] = project([task(1000 + n, { assignees: [olgaThere] })]);
   assert.equal((await world.list(olga)).items.length, 20);
   assert.equal(world.plane.most, 6);
@@ -638,8 +639,8 @@ test("without a file nobody is offered to create, and with one that is not under
   world.kinds = () => { throw Error("kinds: it is not JSON"); };
   assert.deepEqual([(await world.list(olga)).creates, (await world.ask("/api/tareas/v1/crear")).body.error.code], [false, "kinds_unreadable"]);
   const file = (more) => JSON.stringify({ schema_version: "oiksys.plane-tasks.kinds.v1", kinds: [{ id: "a", name: "A", steps: ["Uno"] }], ...more });
-  assert.deepEqual(readKinds(file({})), { kinds: [{ id: "a", name: "A", steps: ["Uno"], labels: [], waits: {} }], choices: [], carried: [] });
-  for (const bad of ["{", "[]", file({ schema_version: "2" }), file({ kinds: [] }), file({ kinds: [{ id: "a", name: "A", steps: ["Uno", "Uno"] }] }), file({ kinds: [{ id: "A", name: "A", steps: [] }] }), file({ other: 1 }), file({ choices: [{ name: "Sale en" }] }), file({ carried: [""] })]) assert.throws(() => readKinds(bad), /^Error: kinds: /, bad);
+  assert.deepEqual(readKinds(file({})), { finishes: {}, kinds: [{ id: "a", name: "A", steps: ["Uno"], labels: [], waits: {} }], choices: [], carried: [] });
+  for (const bad of ["{", "[]", file({ schema_version: "2" }), file({ kinds: [] }), file({ kinds: [{ id: "a", name: "A", steps: ["Uno", "Uno"] }] }), file({ kinds: [{ id: "A", name: "A", steps: [] }] }), file({ other: 1 }), file({ choices: [{ name: "Sale en" }] }), file({ carried: [""] }), file({ finishes: { task: "Hecho" } }), file({ finishes: { step: "" } }), file({ finishes: { piece: 1 } }), file({ finishes: null })]) assert.throws(() => readKinds(bad), /^Error: kinds: /, bad);
 });
 
 // ---- A step that waits for another one
@@ -722,6 +723,24 @@ test("the file says which step waits for which, and a circle or a step that is n
   const file = (waits) => JSON.stringify({ schema_version: "oiksys.plane-tasks.kinds.v1", kinds: [{ id: "a", name: "A", steps: ["Uno", "Dos", "Tres"], waits }] });
   assert.deepEqual(readKinds(file({ Tres: ["Uno", "Dos"], Dos: ["Uno"] })).kinds[0].waits, { Tres: ["Uno", "Dos"], Dos: ["Uno"] });
   for (const bad of [null, [], { Cuatro: ["Uno"] }, { Dos: ["Cuatro"] }, { Dos: [] }, { Dos: "Uno" }, { Dos: ["Dos"] }, { Uno: ["Dos"], Dos: ["Uno"] }, { Dos: ["Uno", "Uno"] }]) assert.throws(() => readKinds(file(bad)), /^Error: kinds: /, JSON.stringify(bad));
+});
+
+test("a step ends in the state that the company says, and a piece in another one", async (t) => {
+  const more = { finishes: { step: "Hecha", piece: "Archivada" } }, world = await studio(t, { kinds: { ...WAITS, ...more }, finishes: { [olga]: ["cl_a"], [hugo]: ["cl_a"] } }), both = ["Pendiente", "Por hacer", "Hecha", "Archivada"];
+  world.plane.projects[mill].states = both;
+  await post(world, four(1));
+  const finish = async (name, person) => { const { id, updated_at: revision } = within(world, name), { status, body } = await world.ask("/api/tareas/v1/inicio", { person, method: "POST", body: { id: `${mill}.${id}`, revision, done: true } }); return [status, body.error?.code ?? body.done, within(world, name).state]; };
+  assert.deepEqual(await finish("Diseño · Nimbo", hugo), [200, true, "Hecha"]);
+  assert.deepEqual((await shown(world)).map(([title]) => title), ["Publicar · Nimbo"], "and what waited for it appears at once");
+  assert.deepEqual(await finish("Nimbo", olga), [200, true, "Archivada"]);
+  // The project lacks it, though there is another one; and what is not known is not chosen.
+  world.plane.projects[mill].states = ["Pendiente", "Por hacer", "Archivada"];
+  assert.deepEqual(await finish("Publicar · Nimbo", olga), [409, "only_inside", "Pendiente"]);
+  world.plane.projects[mill].states = both;
+  world.kinds = () => { throw Error("kinds: it is not JSON"); };
+  assert.deepEqual(await finish("Publicar · Nimbo", olga), [409, "only_inside", "Pendiente"]);
+  world.kinds = WAITS;
+  assert.deepEqual(await finish("Publicar · Nimbo", olga), [409, "only_inside", "Pendiente"], "without the company saying it, two are too many, as before");
 });
 
 test("what a row says of a step that is ready fits in it, and says that there are more places", () => {
