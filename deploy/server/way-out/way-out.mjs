@@ -66,7 +66,7 @@ function turns() {
  *   `path`, the one of the application, without bars; `credential`, its own, to ask the portal; `address`, the accepted one; `salida`, what its manifest declares
  * @returns the function that answers each request, with `round()`, which looks at every key
  */
-export function wayOut({ application, path, issuer, jwk, credential, address, salida, operations = [], keep, base = "http://proxy:8081/internal/", destination = "http://app-" + application + ":8083", wait = WAIT }) {
+export function wayOut({ application, path, issuer, jwk, credential, address, salida, operations = [], keep, base = "http://proxy:8081/internal/", destination = "http://app-" + application + ":8083", calendar, wait = WAIT }) {
   const taskRead = operations.find(op => op.id + "@" + op.version === TASKS)?.salida;
   const permitsList = taskRead?.metodo === "GET" && taskRead.accion === "leer" && taskRead.maxPages === 40
     && taskRead.ruta === "/api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/" && "?" + taskRead.query === LIST;
@@ -142,7 +142,7 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
   }
   const authorization = "Bearer " + credential;
   const company = salida.clave.de === "empresa"
-    ? companyReader({ keep, application, origin, salida, authorization, destination, portal, repeated, no }) : null;
+    ? companyReader({ keep, application, origin, salida, authorization, destination, calendar, portal, repeated, no }) : null;
   /** What the portal knows of a person now. An answer that is not whole is none. */
   async function person(id) {
     const said = await portal("permisos/v1/personas/" + id, { authorization });

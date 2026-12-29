@@ -7,7 +7,7 @@ const COMPANY = "company", CLIENT = /^cl_[0-9a-hjkmnp-tv-z]{26}$/, ACCOUNT = /^[
 const day = date => [date.getFullYear(), date.getMonth() + 1, date.getDate()].map(n => String(n).padStart(2, "0")).join("-");
 const offset = (date, n) => new Date(Date.parse(date) + n * 864e5).toISOString().slice(0, 10);
 
-export function companyReader({ keep, application, origin, salida, authorization, destination, portal, repeated, no }) {
+export function companyReader({ keep, application, origin, salida, authorization, destination, calendar = keep.now, portal, repeated, no }) {
   const { db, now } = keep, network = salida.clave.red;
   const run = (sql, ...args) => db.prepare(sql).run(...args);
   db.exec(`CREATE TABLE IF NOT EXISTS ties (
@@ -20,7 +20,7 @@ export function companyReader({ keep, application, origin, salida, authorization
   const current = () => db.prepare("SELECT * FROM ties WHERE network=? AND last IS NULL").get(network);
   const reading = kind => db.prepare("SELECT day, at, state FROM readings WHERE kind=? AND tie=?").get(kind, current()?.id ?? "") ?? null;
   const publications = () => db.prepare("SELECT * FROM ties WHERE publication IS NOT NULL").all();
-  const today = () => day(new Date(now()));
+  const today = () => day(new Date(calendar()));
   const saved = () => keep.row(COMPANY);
   const address = tie => tie.network + ":" + tie.account;
   let busy = false;
@@ -149,7 +149,7 @@ export function companyReader({ keep, application, origin, salida, authorization
       const tie = current(), night = reading("night");
       keyFor(tie);
       // A backup may stop the portal or interrupt this very round. Retry when it comes back.
-      if (tie && new Date(now()).getHours() >= 2 && (night?.day !== today() || ["portal", "cut"].includes(night.state)))
+      if (tie && new Date(calendar()).getHours() >= 2 && (night?.day !== today() || ["portal", "cut"].includes(night.state)))
         await collect("night", null);
       keep.rounded();
       await prune().catch(() => {});
