@@ -1,7 +1,6 @@
 // Tareas and the page of its key in a browser, on a computer and on a phone, in a company just installed: the first day, from
 // saying which account each person has to seeing a task in Inicio, finishing it and handing it over, and what is read when something is missing.
 import assert from "node:assert/strict";
-import { tmpdir } from "node:os";
 import { after, before, describe, test } from "node:test";
 import { bookshop, cafe, companyWithTasks, firstTasks, memberThere, ownerThere, someTasks } from "../test-support/company-with-tasks.mjs";
 import { connector } from "../test-support/connected-agents.mjs";
@@ -449,7 +448,8 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       await panel(page).getByText("No se ha guardado.").waitFor();
       assert.ok(company.plane.asked.every(({ method }) => method === "GET"));
       assert.equal(task.state, "En curso");
-    }, false, [], tmpdir());
+    // A folder where its record should be: it cannot be opened.
+    }, false, [], import.meta.dirname);
 
     open("a task is finished from Inicio, asking first, and it does not come back", async (tools) => {
       const { page, company, api, go } = tools, title = "Revisar el presupuesto de la estantería", sent = () => company.plane.asked.filter(({ method }) => method === "PATCH").length;
