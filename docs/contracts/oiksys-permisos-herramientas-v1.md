@@ -49,4 +49,4 @@ the 409, the limit of changes, Origin and CSRF, and the owner restriction on adm
 `oiksys.permisos.v1`, and so is the log, which keeps the tool's ID with the previous value and the new one.
 
 Publishing a tool that has been [handed in](oiksys-handed-in-v1.md#publishing-it) writes the same rows and the same log, for
-the roles of its manifest, the first time and never again.
+the roles of its manifest: all of them the first time, and afterwards only the ones that begin to have it.
