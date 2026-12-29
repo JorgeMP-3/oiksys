@@ -4,19 +4,23 @@
 Only on a disposable lab.
 
 Usage, as root: cancel.py [SECONDS] [BROWSERS]
+                cancel.py --night   report slow answers, require every page and a healthy login worker
 """
 from contextlib import suppress
 from http.client import HTTPException, HTTPSConnection
 import json
+import os
 from pathlib import Path
 import random
 import socket
 import ssl
+import subprocess
 import sys
 from threading import Thread
 import time
 
-seconds = float(sys.argv[1]) if len(sys.argv) > 1 else 60
+night = sys.argv[1:] == ["--night"]
+seconds = float(sys.argv[1]) if len(sys.argv) > 1 and not night else 60
 browsers = int(sys.argv[2]) if len(sys.argv) > 2 else 4
 LIMIT, GIVE_UP, HALVES = 5, 60, 10
 config = json.loads(Path("/var/lib/oiksys/settings.json").read_text())
@@ -26,6 +30,7 @@ PATH = "/api/v3/flows/executor/company-login/?query="
 context = ssl.create_default_context()
 if not port:
     context.load_verify_locations("/var/lib/oiksys/caddy/caddy/pki/authorities/local/root.crt")
+since = f"{time.time():.6f}"
 end = time.monotonic() + seconds
 cancelled, answers, waits = [], [], []
 
@@ -116,6 +121,17 @@ late = sum(wait > LIMIT for wait in waits)
 wrong = [answer for answer in answers if answer != 200]
 print(f"{len(cancelled)} requests cancelled, {held} never finished. {len(waits)} people asked: slowest {max(waits):.1f} s, "
       f"{late} over {LIMIT} s, {len(wrong)} without the page {sorted(set(map(str, wrong)))}")
-assert len(cancelled) > seconds, "Too few cancelled requests to prove anything"
-assert held == HALVES, "The unfinished requests did not last, so they prove nothing"
-assert not late and not wrong, "Somebody was left without the sign-in page"
+if night:
+    # Inspect only this minute. Both streams belong to the service and must stay out of the report.
+    logs = subprocess.check_output(["docker", "logs", "--since", since, "oiksys-login-1"], stderr=subprocess.STDOUT)
+    timeouts, aborts = logs.count(b"WORKER TIMEOUT"), logs.count(b"SIGABRT")
+    load = os.getloadavg()[0]
+    print(f"Login worker: {timeouts} WORKER TIMEOUT, {aborts} SIGABRT, load {load:.2f}")
+    if load > 32 and late:
+        print("Repeat sign-ins when idle")
+    assert not timeouts and not aborts, "A login worker stopped"
+    assert answers and not wrong, "Somebody was left without the sign-in page"
+else:
+    assert len(cancelled) > seconds, "Too few cancelled requests to prove anything"
+    assert held == HALVES, "The unfinished requests did not last, so they prove nothing"
+    assert not late and not wrong, "Somebody was left without the sign-in page"

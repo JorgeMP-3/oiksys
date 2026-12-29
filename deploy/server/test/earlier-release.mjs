@@ -3,12 +3,13 @@
 //   node deploy/server/test/earlier-release.mjs company   fills a lab just installed from the earlier release, and stops it
 //   node deploy/server/test/earlier-release.mjs trial     updates it to this commit, goes back, updates again, copies and restores
 //   node deploy/server/test/earlier-release.mjs look      takes the pictures again, of the company as it is now
+//   node deploy/server/test/earlier-release.mjs night     the unattended check from a fresh earlier installation
 //
 // What each person finds is read before the first change and compared after every step. accounts.mjs --applications
 // updates an installation to a copy of itself; this one crosses two real releases. How to run it: earlier-release.md.
 // The passwords and the keys of the phones are random, of invented people, and stay in a private folder of this host.
 import assert from "node:assert/strict";
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from "node:fs";
 import https from "node:https";
@@ -281,7 +282,7 @@ async function look(label, pages) {
 
 // ---- The company
 
-async function company() {
+async function company(nightly = false) {
   assert.ok(!existsSync(KEPT), "This company already exists");
   mkdirSync(KEPT, { mode: 0o700 });
   const people = structuredClone(PEOPLE), pages = {};
@@ -302,12 +303,19 @@ async function company() {
   at("another logo, and Citas, which writes the pages again");
   const logo = readFileSync(new URL("./workshop.svg", import.meta.url), "utf8").replace("Taller Azul", "Taller Verde").replaceAll("#0047ff", "#0a7d3c");
   for (const name of ["logo", "favicon"]) writeFileSync(`${STATE}/site/public/brand/${name}.svg`, logo);
-  await operator("add Citas", INSTALLED, "add-app", APPOINTMENTS, "--digest", digest(APPOINTMENTS), "--roles", "admin", "member");
+  // The earlier installer must see its own application manifest, even when the candidate adds permissions.
+  const appointments = STATE + "/release/deploy/appointments";
+  await must("add Citas", INSTALLED, "add-app", appointments, "--digest", digest(appointments, INSTALLED), "--roles", "admin", "member");
 
   at("permissions and appointments");
   await go(owner, "/next/");
-  await grants(owner, clients);
   const { id: sol } = (await get(pages.sol, "/auth/session")).data.user;
+  if (nightly) {
+    // Give Sol every active client first. The ordinary grants below replace that with two.
+    await permissions(owner, [{ kind: "persona", user_id: sol, app: "clientes", action: "leer", clients: "*" }]);
+    assert.equal((await get(pages.sol, "/api/bff/v1/my-clients")).data.clients.length, 4);
+  }
+  await grants(owner, clients);
   const note = (page, client, date, time, reason) => send(page, "/api/citas/v1/lista", { id: randomUUID(), client: clients[client], date, time, reason }, 201);
   await go(pages.sol, "/next/");
   await permissions(owner, [{ kind: "persona", user_id: sol, app: APP, action: "editar", clients: [clients.Nogal] }]);
@@ -323,10 +331,68 @@ async function company() {
   assert.deepEqual([found.owner.clients.length, found.sol.clients.length, found.mar.clients.length], [4, 2, 1], "Clients on screen");
   assert.deepEqual([found.owner.appointments.length, found.sol.appointments.length, found.mar.appointments, found.luz.appointments], [4, 3, 403, 403]);
   await park(pages);
+  if (nightly) return { pages, people, found, logos: await logos() };
   writeFileSync(KEPT + "/company.json", JSON.stringify({ people, clients, found, logos: await logos(), revision: revision(), made }), { mode: 0o600 });
   await operator("stop", INSTALLED, "stop");
   tell(`the company is ready in ${revision().slice(0, 8)}: 4 people, 1 invitation not opened, 5 clients (1 archived), 4 appointments, its logo`);
 }
+
+// Keep the same four sessions through the upgrade. The manual trial below also exercises a broken release,
+// app replacement and screen captures. None of those needs to delay the nightly check of grants and data.
+async function night() {
+  const earlier = revision(), next = run("git", "-C", REPO, "rev-parse", "HEAD");
+  assert.notEqual(earlier, next);
+  const { pages, people, found, logos: brand } = await company(true);
+  const same = async (label, commit) => {
+    at(label);
+    assert.equal(revision(), commit);
+    assert.deepEqual(await everybody(pages), found, label);
+    assert.deepEqual(await logos(), brand);
+    await park(pages);
+    console.log("Night verified " + label);
+  };
+  await must("update", NEW, "update");
+  await same("upgrade", next);
+  // The browser is parked and the candidate is running. Nothing else uses the lab during the timing check.
+  const checkSignIn = () => {
+    console.log("Checking cancelled sign-ins");
+    const { status, stdout } = spawnSync("python3", [REPO + "deploy/server/test/cancel.py", "--night"], { encoding: "utf8" });
+    process.stdout.write(stdout ?? "");
+    return { passed: status === 0, busy: stdout?.includes("Repeat sign-ins when idle") };
+  };
+  const first = process.argv.includes("--cancel") && checkSignIn();
+  if (first?.passed && !first.busy) console.log("Cancelled sign-ins passed");
+  const archive = KEPT + "/backup.tar.gz", before = generations();
+  await must("backup", NEW, "backup", archive);
+  assert.equal(statSync(archive).mode & 0o077, 0);
+  await must("stop", NEW, "stop");
+  // A different host has neither the stopped services nor the tagged portal image.
+  const containers = () => run("docker", "ps", "-aq", "--filter", "label=com.docker.compose.project=oiksys");
+  run("docker", "rm", "-v", ...containers().split(/\s+/));
+  assert.equal(containers(), "");
+  run("docker", "image", "rm", "oiksys-local:" + next);
+  renameSync(STATE, KEPT + "/original");
+  assert.ok(!existsSync(STATE));
+  await must("restore", NEW, "restore", archive);
+  const restored = generations();
+  assert.ok(before.size >= 4);
+  for (const [id, generation] of before) assert.ok(restored.has(id) && restored.get(id) !== generation);
+  for (const [who, page] of Object.entries(pages)) {
+    if ((await get(page, "/auth/session")).status !== 200) {
+      await page.context().close();
+      pages[who] = await comeBack(people[who]);
+    }
+  }
+  await same("restore", next);
+  if (first && (!first.passed || first.busy)) {
+    // The last idle minute on the candidate, before the earlier release replaces it.
+    if (checkSignIn().passed) console.log("Cancelled sign-ins passed on retry");
+    else { console.log("Cancelled sign-ins failed twice"); fails("Cancelled sign-ins"); }
+  }
+  await must("rollback", NEW, "rollback");
+  await same("rollback", earlier);
+}
+
 async function permissions(page, changes) {
   const { version } = (await get(page, "/api/admin/permisos")).data;
   await send(page, "/api/admin/permisos", { version, changes }, 200, "PUT");
@@ -343,7 +409,7 @@ async function grants(owner, clients, onlyAppointments = false) {
 
 // ---- The operator
 
-const digest = (folder) => run(NEW, "review-app", folder).match(/^SHA-256 ([0-9a-f]{64})$/m)[1];
+const digest = (folder, cli = NEW) => run(cli, "review-app", folder).match(/^SHA-256 ([0-9a-f]{64})$/m)[1];
 const park = (pages) => Promise.all(Object.values(pages).map((page) => again(() => page.goto(origin + "/auth/metodos"))));
 /** One command, how long it takes, how long the company is closed, and whether Citas answers when it says that it has ended. */
 async function operator(label, file, ...args) {
@@ -361,8 +427,10 @@ async function operator(label, file, ...args) {
   const status = await new Promise((done) => child.on("exit", done)), ended = Date.now();
   over = true;
   const [portal, accounts] = await watching;
-  mkdirSync(PICTURES, { recursive: true });
-  writeFileSync(`${PICTURES}${label.replace(/\W+/g, "-")}.log`, output);
+  if (process.argv[2] !== "night") {
+    mkdirSync(PICTURES, { recursive: true });
+    writeFileSync(`${PICTURES}${label.replace(/\W+/g, "-")}.log`, output);
+  }
   tell(`${label}: exit ${status}, ${seconds(start, ended)} s, the portal closed for ${portal} s and the accounts for ${accounts} s`);
   if (!["stop", "remove-app"].includes(args[0]) && existsSync(`${STATE}/applications/${APP}`)) {
     const first = await ask(settings.PORTAL, "/api/citas/salud");
@@ -528,8 +596,8 @@ function installedDigest() {
 }
 
 try {
-  const order = { company, trial, look: lookAgain }[process.argv[2]];
-  assert.ok(order, "Say company, trial or look");
+  const order = { company, trial, night, look: lookAgain }[process.argv[2]];
+  assert.ok(order, "Say company, trial, night or look");
   await order();
   assert.equal(external.size, 0, "A page asked for something outside");
   if (reloaded) tell(`${reloaded} pages were loaded again because Docker changed the network under the browser of this server`);
@@ -540,7 +608,7 @@ try {
   // Never the address: it may have the key of an invitation.
   console.error("FAILED at", step, "\n", String(error.stack).replace(/https?:\/\/[^\s)"']+/g, (url) => { try { return new URL(url).pathname; } catch { return "?"; } }).slice(0, 4000));
   mkdirSync(PICTURES, { recursive: true });
-  for (const [n, page] of opened.entries()) if (!page.isClosed()) { console.error(new URL(page.url()).pathname, await page.title().catch(() => "")); await page.screenshot({ path: `${PICTURES}failed-${n}.png` }).catch(() => {}); }
+  if (process.argv[2] !== "night") for (const [n, page] of opened.entries()) if (!page.isClosed()) { console.error(new URL(page.url()).pathname, await page.title().catch(() => "")); await page.screenshot({ path: `${PICTURES}failed-${n}.png` }).catch(() => {}); }
   console.log(said.join("\n"));
   process.exitCode = 1;
 } finally { await browser.close(); }
