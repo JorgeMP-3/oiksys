@@ -43,6 +43,7 @@ fields shown.
 | `PUT /api/bff/v1/clients/<client>/context/<id>` | `{"version", "title", "text"}` | Writes a new text, with `version: 0`, or a new version of one |
 | `POST /api/bff/v1/clients/<client>/context/<id>/confirm` | `{"version"}` | Confirms that version. Doing it again on a confirmed one leaves the new name and date |
 | `DELETE /api/bff/v1/clients/<client>/context/<id>` | `{"version"}` | Deletes the text and all its versions. It cannot be undone |
+| `GET /api/bff/v1/context-changes` | | What others changed of what this person wrote, of any client ([below](#telling-whoever-wrote-it)) |
 
 `<client>` is a `cl_…`. `<id>` is a UUID, and **the page makes it for a new text,** once for each form
 (`crypto.randomUUID()`), so a save that is sent twice never makes two.
@@ -103,6 +104,34 @@ Errors are `{"error": {"code": "…"}}`, and `version` goes beside `error`. What
 (no session, a guest who may not enter, `Origin` or CSRF) is `{"error": "…"}`, as in its other routes, so a page goes by the
 status. When the database fails, the 503 of the portal is `{"error": "request_failed"}` too. On `GET`, 403 to somebody of the team means that only the permission is missing: the page can say where it is given.
 A `DELETE` that is repeated answers 404.
+
+### Telling whoever wrote it
+
+Whoever wrote a text is told when somebody else changes it, so that they do not go on saying the old one. Inicio has one line in
+«Avisos» for each text ([`oiksys-work.v1`](oiksys-work-v1.md#2-the-rows-of-inicio)), and opens what it says now with the last
+thing confirmed. `GET /api/bff/v1/context-changes` gives what the line needs:
+
+```json
+{"schema_version": "oiksys.context.v1",
+ "changes": [{"id": "<uuid>", "version": 3, "title": "Cómo paga y cuándo", "was": "Cómo paga",
+  "client": {"id": "cl_…", "name": "Panadería Calamiga"},
+  "by": {"id": "<uuid>", "display_name": "Marta Gil"}, "at": "2026-12-28T17:40:00.000Z"}]}
+```
+
+- **One for each text, with its last version,** however many times it was changed, the newest first. `was` is the title of the last
+  thing this person wrote there, when it is another one, or `null`.
+- **To whoever wrote an earlier version, when the last one is of somebody else.** Confirming is not a change. Whoever confirmed that last
+  version is not told: they have read it, and [whoever approves a request](oiksys-requests-v1.md#approving) that replaces a text
+  confirms it.
+- **Only while they may read that text.** Without either of the two permissions, or with the client archived, there is no line, no title and
+  no count. A deleted text has none either: what is kept of a deletion does not say who had written it.
+- `at` is when the change took the place of the other. For an approved request that is its approval, and not `written_at`.
+- Those of the last 30 days, and 50 at most.
+- **Nothing is kept for this.** Which ones a person has seen is in their browser, each one with its version: a later change of that
+  text is new again. In another browser they have not been seen.
+- The agent of a person is not told: the route is only of the portal.
+
+It answers 400 to parameters, 401, 403 to a guest, 405 and 503, as the others.
 
 ## For the agent of a person
 
