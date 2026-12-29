@@ -144,17 +144,21 @@ test("the portal signs the pass of the key only for an application that goes out
 
 test("ten minutes of task reads for one connection: the same open rows as Inicio, with no buttons, and no trace of a client withdrawn", async t => {
   const wire = connector();
-  const { owner, member, company: { db, plane, readApp }, set } = await opened(t, wire);
+  const { owner, member, company: { db, plane, readApp, listReads }, set } = await opened(t, wire);
   const [a, b] = await firstTasks(owner.api, () => [grant(owner.id, "*"), grant(member.id, "*")]);
   const mine = await wire.connect(db, member.id), other = await wire.connect(db, member.id), theirs = await wire.connect(db, owner.id);
   const path = "/api/bff/v1/agents/" + mine.id + "/tasks";
   const hidden = { status: 404, body: { error: { code: "not_found" } } };
   assert.deepEqual(await readApp(mine), hidden);
+  assert.deepEqual(await listReads(mine), { status: 200, body: { operations: [] } });
   assert.equal((await owner.api(path, "PUT")).status, 404);
   assert.equal((await member.api(path, "PUT", undefined, { "x-csrf-token": "bad" })).status, 403);
   const start = Date.now(), allowed = await member.api(path, "PUT");
   assert.equal(allowed.status, 200);
   assert.ok(allowed.body.until >= start + 600000 && allowed.body.until <= Date.now() + 600000);
+  assert.deepEqual(await listReads(mine), { status: 200, body: { operations: [
+    { id: "plane-tasks.mine@1", purpose: "Ver mis tareas abiertas con cliente, estado y fecha", inputs: [] }] } });
+  assert.deepEqual((await listReads(other)).body.operations, []);
   assert.deepEqual(await readApp(other), hidden);
   assert.deepEqual(await readApp(theirs), hidden);
   assert.deepEqual(await readApp(mine, { operation: "absent" }), hidden);
@@ -185,6 +189,7 @@ test("ten minutes of task reads for one connection: the same open rows as Inicio
   await db.run("ALTER TABLE oiksys_app_reads DROP CONSTRAINT full_disk");
   assert.equal((await member.api(path, "DELETE")).status, 200);
   assert.deepEqual(await readApp(mine), hidden);
+  assert.deepEqual(await listReads(mine), { status: 200, body: { operations: [] } });
 });
 
 test("a withdrawal while waiting for Plane stops the whole answer, even its size", async t => {
