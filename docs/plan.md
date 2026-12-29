@@ -37,6 +37,7 @@ Under way. A limit is when the work stops and what there is gets shown:
 | **[Adverts](adverts.md),** one panel with all of them, installed. It only reads | In an invented agency, a person sees every advert of their clients, with its picture and its figures, all invented. Reading Meta comes after | 30 December, 12:00 |
 | **Four faults of the kit** | A tool made with it, published in the example portal, opens for a colleague with its figures. Today the page is blank | 30 December, 14:00 |
 | **[Installing for real in a private network](going-live.md#how-people-get-in)** | The owner of a new company signs in from the mail, under the Tailscale name of its machine, and an update leaves it private | 30 December, 18:00 |
+| **An installed application can ask for more** in an update | Citas gets one more action and one more address with the yes of whoever installs. It keeps its data and permissions, and nobody has the new action until it is given | 30 December, 20:00 |
 
 What is written at the same time is cheap; whole suites are not, and there are three places for them. The base goes first when the machine is short.
 
@@ -47,7 +48,7 @@ In this order. The hours are of agents, and an estimate.
 | | What | Ends when | Costs | Waits for |
 |---|---|---|---|---|
 | 1 | **[OikSys on the company's own server](going-live.md)** | The owner signs in from their own devices, and the next day a restored copy has what they wrote | About 3 hours of the owner | The memory of that server, the private installation above and the owner's yes to turn it on |
-| 2 | **Agents read the applications that a company installs,** ours first | In a company with Citas, Marta's agent says when the bakery comes next. The agent of somebody without that client gets nothing | Its plan says it: 30 December, 12:00 | Nothing. Today the connector does not see Citas, and this is what makes one centre of many programs |
+| 2 | **Agents reach the applications that a company installs,** first Citas and the tasks of Plane | Marta's agent says when the bakery comes next and which tasks she has in Plane. Then it finishes one of them, once she says yes in the portal. The agent of somebody without that client gets nothing | Its plan says it: 29 December, 14:45 | Nothing. The owner asked for Plane on 29 December, as very important. Today the connector sees neither |
 | 3 | **[A trial with three people](going-live.md#the-first-two-weeks),** without client data | Two weeks have passed, and the line below is true or not | An hour of each person, and the owner's help on the first day | 1, and the owner: who they are and when. It waits for no second owner |
 | 4 | **[One way of working](one-way-of-working.md)** | Two people's agents follow the same steps, and the next day the change of one | 16 hours | 3, if people write one and somebody else goes back to it |
 | 5 | **One action, and one agent of the company** | A person approves one exact change in a program that the company uses, and it is done once | A new plan. [The first](https://github.com/JorgeMP-3/oiksys/pull/171) was twelve parts for a list that needs no agent, which is «Sin confirmar» | 3, which shows which action is worth it |
@@ -67,7 +68,7 @@ In this order. The hours are of agents, and an estimate.
 None of this is cancelled. It goes after what is above.
 
 - **Applications made by others,** [the goal of 7 November](https://github.com/JorgeMP-3/oiksys/issues/85): installing from an address, and bringing one that was made elsewhere. They need [the barrier](https://github.com/JorgeMP-3/oiksys/pull/119), which is written, has not had its main trial, and stays parked. Until then a company installs only ours. Tools of the kit that only read do not need it: they open in [a closed box](contracts/oiksys-caja-v1.md), without a way out.
-- [ClickUp](https://github.com/JorgeMP-3/oiksys/issues/94), the tasks of Plane through the agent of a person, and [notices](https://github.com/JorgeMP-3/oiksys/issues/90).
+- [ClickUp](https://github.com/JorgeMP-3/oiksys/issues/94) and [notices](https://github.com/JorgeMP-3/oiksys/issues/90).
 - [Opening the code](https://github.com/JorgeMP-3/oiksys/issues/96).
 
 ## Where the rest is
