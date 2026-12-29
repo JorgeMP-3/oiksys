@@ -204,6 +204,37 @@ An installation that already has Citas gets the one of a new release in two step
 sudo deploy/server/oiksys update-app appointments deploy/appointments
 ```
 
+### Panel de anuncios, with invented figures
+
+The release also brings **Panel de anuncios**, in `deploy/adverts`: every advert of the clients of a person, with its picture, what it spent, the contacts it brought
+and what each one cost, and which campaigns go badly. Its identifier is `adverts` and its page `/panel-de-anuncios/`. It has no dependencies outside Node.js.
+
+**Its adverts and its figures are invented, and every screen says so.** It reads no account of Meta or Google. It is for trying the panel before
+[the deliveries that read a real account](adverts.md#order). Like [Citas](#citas-the-first-application), it comes with the release and there is no digest to ask for:
+
+```sh
+sudo deploy/server/oiksys backup /root/before-adverts.tar.gz
+sudo deploy/server/oiksys add-app deploy/adverts --roles admin member
+sudo deploy/server/oiksys status
+```
+
+Then, in **Administración**, give **Panel de anuncios → Ver anuncios** and **Clientes → Ver**, for the same clients: without the second, the adverts of
+that client are not seen either. A client gets the adverts of one of three invented advertisers, always the same one: a kitchen shop, a bakery or a driving school.
+
+Open **Panel de anuncios** as one of them, and then as somebody with other clients. Each one sees the adverts of theirs, and no total has what they do not see.
+Taking a client away in Administración takes its adverts away on the next thing that the page asks: at the latest five minutes later, or on coming back to it.
+
+**What Panel de anuncios does not do**, to know it before showing it:
+
+- **It changes nothing, here or in Meta or Google.** Nobody can stop an advert or write how much a contact may cost: that figure is invented too.
+- **It stores nothing.** The figures are made each time and end yesterday, so tomorrow the last day is another one. There is nothing of it in the backups.
+- **It puts nothing in Inicio or in the page of a client,** and agents do not read it.
+- **It adds euros only,** and the video of an advert does not play.
+- **It is not the one that will read Meta.** That one goes out of the installation, which cannot be changed later: this one is [taken out](#remove-an-application) and the other installed,
+  and the permissions are given again.
+
+An installation that already has it gets the one of a new release in the two steps of Citas: `update`, and then `update-app adverts deploy/adverts`.
+
 ### Tareas, the tasks of Plane
 
 The release also brings **Tareas**, in `deploy/plane-tasks`: each person sees the open tasks they have in your Plane, in Inicio and in
@@ -246,6 +277,47 @@ Tareas keeps who finished or handed over each task from OikSys, which one, to wh
 An installation that already has Tareas gets the one of a new release in this order: **first the portal,** with [`update`](#update-and-return), and then
 `update-app plane-tasks deploy/plane-tasks`, as [below](#update-an-application). The other way round, a portal of before does not understand all that the new one answers: Inicio says
 «No se ha podido leer Tareas» to whoever something is missing for, until the portal is updated. The page of Tareas works meanwhile, and nothing is lost.
+
+### Campañas, what somebody has to approve
+
+The release also brings **Campañas**, in `deploy/campaigns`. Somebody uploads the picture of a piece, a poster for example, for a client. Who
+looks after that client sees it on their phone, asks for a change or approves it, and later both know which file is the good one. Its identifier is `campaigns` and
+its page `/campanas/`. It has no dependencies outside Node.js. Like [Citas](#citas-the-first-application), it comes with the release and there is no digest to ask for:
+
+```sh
+sudo deploy/server/oiksys backup /root/before-campanas.tar.gz
+sudo deploy/server/oiksys add-app deploy/campaigns --roles admin member
+sudo deploy/server/oiksys status
+```
+
+Then, in **Administración**, give each one what they need, for the same clients:
+
+| What they do | What to give |
+|---|---|
+| See the pieces of a client, with every version and what was said of it | **Campañas → Ver las piezas** and **Clientes → Ver** |
+| Upload a piece, and another version of it | Also **Campañas → Subir piezas y versiones** |
+| Approve a version, or ask for changes | Also **Campañas → Aprobar o pedir cambios** |
+
+**Whoever uploaded a version does not decide on it**, even with that permission: there have to be two people. A version that waits is in the Inicio of
+everybody who may approve it, and a change that was asked for, in the one of whoever uploaded it. They open Campañas and are not finished from
+Inicio: «Aprobar» waits until the picture of that version has loaded.
+
+**What is kept is a picture to look at, and not the file to print.** The browser draws it again as a JPEG of up to 2 MB, which leaves out where and when a photograph was
+taken. The server takes it apart and writes it again with only what draws it. Beside each version is the name of the original file, which whoever made it keeps where they always do.
+
+Everything is in one database, pictures too, and goes in the [backups](#back-up-and-restore). **Each version takes up to 2 MB of the disk that the
+installation shares**, and with less than 1 GB free Campañas takes no more. A piece is deleted, with all its versions, 730 days after the last thing that happened to it, or after the day it was for if that is later.
+An upload that was left half way is deleted after a day.
+
+**What Campañas does not do**, to know it before a company counts on it:
+
+- **It does not say who.** An application does not receive the names of people yet: it says «tú» or «otra persona», and keeps the identifier.
+- **An approval is not taken back**, and a piece is not deleted nor given another name. If something is wrong, another version is uploaded.
+- **It takes pictures only.** Of a PDF or a video, a picture of it is uploaded.
+- **It is for the team.** A client who signs in as a guest does not open it.
+
+An installation that already has Campañas gets the one of a new release in the two steps of Citas: `update`, and then
+`update-app campaigns deploy/campaigns`. The pieces, the pictures and the permissions stay.
 
 ### Recover from a full disk
 

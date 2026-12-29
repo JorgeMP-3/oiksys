@@ -6,6 +6,7 @@ import test from "node:test";
 
 process.env.OIKSYS_INSTALLATION_DIR = fileURLToPath(new URL("../deploy/workshop/", import.meta.url));
 const { company } = await import("../test-support/context-company.mjs");
+const { ContextStore } = await import("../src/context.mjs");
 
 const [OWNER, READER, GUEST] = [randomUUID(), randomUUID(), randomUUID()];
 const READ = ["clientes.leer", "context.leer"], ALL = [...READ, "context.editar", "context.confirmar"];
@@ -96,6 +97,47 @@ test("the database filter keeps accented words and literal punctuation, and the 
   assert.deepEqual(await f.find("(.+)"), NONE);
   assert.deepEqual(await f.find("\u0301\u0301"), NONE);
   assert.equal((await f.find("llegar como")).resultados[0].url, `/next/clientes/?cliente=${f.here}&texto=${id}&version=1`);
+});
+
+test("signs do not send every text to the portal and a common match stops after one batch", async t => {
+  const f = await office(t);
+  const line = "¿Cuándo llega el envío? — Mañana, según la dirección. Cuesta 5 € y «no» se devuelve. “Avisar”.";
+  await f.db.run(`WITH texts AS (INSERT INTO oiksys_context SELECT gen_random_uuid(), $1, $2, n FROM generate_series(1, 70) n RETURNING id)
+    INSERT INTO oiksys_context_versions SELECT id, 1, 'Nota', $3, $2, 1 FROM texts`, [f.here, OWNER, line]);
+  // Count what actually crossed the database boundary, independently of the ten results in the box.
+  const store = f.server.permisosStore, snapshot = store.snapshot.bind(store), batches = [];
+  store.snapshot = fn => snapshot(tx => fn({ ...tx, query: async (...args) => {
+    const rows = await tx.query(...args);
+    if (rows[0]?.body) batches.push(rows.length);
+    return rows;
+  } }));
+  for (const q of ["envio inexistente", "??", "中文", "(.*)"]) assert.deepEqual(await f.find(q), NONE);
+  assert.deepEqual(batches, []);
+  assert.equal((await f.find("envio")).estado, "parcial");
+  assert.ok(batches.length === 1 && batches[0] < 70);
+  for (const q of ["5€", "??", "中文", "(.*)", "👋"]) {
+    const id = randomUUID();
+    assert.equal((await f.write(OWNER, f.here, id, 0, { title: "Otro", text: q })).status, 200);
+    assert.deepEqual((await f.find(q)).resultados.map(item => item.id), [id]);
+  }
+});
+
+test("an expired answer search never starts reading and a timeout is local to the search", async t => {
+  const f = await office(t), permissions = f.server.permisosStore;
+  const context = new ContextStore(f.db, permissions), catalogue = permissions.checkCatalogue.bind(permissions);
+  let checked = false;
+  permissions.checkCatalogue = async (id, tx) => {
+    checked = true;
+    const [row] = await tx.query("SELECT setting::int AS ms FROM pg_settings WHERE name='statement_timeout'");
+    assert.ok(row.ms > 0 && row.ms <= 1000);
+    return catalogue(id, tx);
+  };
+  await assert.rejects(context.searchable(READER, [], performance.now() - 1, () => false), /timeout/);
+  assert.equal(checked, false);
+  const before = await f.db.query("SHOW statement_timeout");
+  assert.deepEqual(await f.find("nothing"), NONE);
+  assert.equal(checked, true);
+  assert.deepEqual(await f.db.query("SHOW statement_timeout"), before);
 });
 
 test("an unreadable permission fails only the answers, and a box opened before the update still works", async t => {

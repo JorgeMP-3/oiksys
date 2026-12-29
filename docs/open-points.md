@@ -30,6 +30,8 @@ What is [known of a client](contracts/oiksys-context-v1.md) leaves two small poi
 - **The time of a 404** tells a client that is hidden from one that is archived or does not exist, by a few milliseconds. Whoever once had the client could learn that it is still active.
 - **An old permission of an installed application called `context`** would open the texts. The release before admits that name and keeps the permissions of applications that are gone. None is known.
 
+**Where the yes to an action goes** is not said, and planning [One action](core.md#the-order) has to decide it: in the Core a request is a question that somebody answers, in [the example](idea.md#one-example-from-beginning-to-end) it is also the yes of Marta to a change, and rule 9 puts that yes in the portal.
+
 A [full application's page](one-file-per-module.md) runs on the portal's origin and can act with the visitor's session. Manifest permissions limit its server. Until separate origins are available, restrict installation to code trusted as much as the portal. Review each release and verify that the proxy strips cookies and authorisation headers before forwarding requests to modules.
 
 ### During a trial

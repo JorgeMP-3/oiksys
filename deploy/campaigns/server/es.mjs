@@ -1,0 +1,57 @@
+// The Spanish text of Campañas: what its page shows and what it puts in Inicio and in the page of a client. In the page, a company
+// with a word of its own for its clients reads that one (docs/contracts/oiksys-shell-v1.md). What the server says has no such word.
+const { clientText = (text) => text, agree = (masculine) => masculine } = globalThis.oiksysWords ?? {};
+const refused = clientText("Ya no puedes subir piezas de ese cliente. Lo da quien administra, en Administración.");
+const by = (own) => (own ? "ti" : "otra persona");
+
+export default {
+  title: "Campañas", loading: "Cargando las piezas…", retry: "Reintentar", back: "Volver a Campañas", close: "Cerrar", hidden: "Sin nombre",
+  groups: { review: "Por aprobar", changes: "Cambios pedidos", approved: "Aprobadas" }, more: "Ver más aprobadas",
+  client: clientText("Cliente"), everybody: clientText("Todos los clientes"),
+  state: { review: "Por aprobar", changes: "Cambios pedidos", approved: "Aprobada" }, version: (n) => `Versión ${n}`,
+  // When it is needed.
+  due: { today: "Para hoy", tomorrow: "Para mañana", day: (day) => `Para el ${day}`, late: (day) => `Era para el ${day}` },
+  moment: { today: (time) => `hoy a las ${time}`, yesterday: (time) => `ayer a las ${time}`, day: (day, time) => `el ${day} a las ${time}` },
+
+  // One piece: which one is good, what was said and what can be done.
+  good: (n) => `La buena es la versión ${n}`, still: (n, good) => `La versión ${n} espera el visto bueno. Mientras tanto, la buena es la ${good}`, stillChanges: (n, good) => `La versión ${n} no vale. La buena sigue siendo la ${good}`,
+  approvedBy: (own, when) => `Aprobada por ${by(own)}, ${when}.`, askedBy: (n, own, when) => `Cambios pedidos por ${by(own)} en la versión ${n}, ${when}`, sentBy: (own, when) => `Subida por ${by(own)}, ${when}`,
+  notMine: "La has subido tú: la aprueba otra persona.", waits: "Espera a que alguien la apruebe.", original: "Archivo original",
+  versions: "Versiones", see: (n) => `Ver la versión ${n}`, seeing: (n, last) => `Estás viendo la versión ${n}. La última es la ${last}.`, noDecision: "Sin decidir: llegó otra versión antes.",
+  picture: (name, n) => `${name}, versión ${n}`, pictureLoading: "Cargando la imagen…", pictureFailed: "No se ha podido cargar la imagen. Sin verla no se puede aprobar.", pictureLost: "No se ha podido cargar la imagen.",
+  larger: "Ver a tamaño real", newer: (n) => `Ha llegado la versión ${n}. Lo que ves es la anterior.`,
+  approve: "Aprobar", changes: "Pedir cambios", cancel: "Cancelar", upload: "Subir una pieza", another: (n) => `Subir la versión ${n}`,
+  what: "Qué hay que cambiar", draft: "Lo que escribas se guarda en esta pestaña mientras no lo envíes.", empty: "Escribe qué hay que cambiar.",
+  sure: (n, name) => `¿Aprobar la versión ${n} de «${name}»?`, sureAbout: (file) => `Quedará como la buena: ${file}. No se puede deshacer. Si luego hay que cambiarla, se sube otra versión.`, sureYes: (n) => `Aprobar la versión ${n}`,
+  sending: "Enviando…", approved: (n) => `Aprobada. La buena es la versión ${n}.`, asked: "Cambios pedidos. Quien subió esta versión lo ve en su Inicio.",
+  // What happened to somebody who pressed when it was no longer the same.
+  late: { version: (n) => `No se ha guardado: ha llegado la versión ${n}. Mírala antes de decidir.`, approved: "Otra persona la ha aprobado antes.", changes: "Otra persona ha pedido cambios antes.", draft: "Lo que habías escrito sigue aquí." },
+  denied: "Ya no tienes permiso para eso. Lo da quien administra, en Administración.", failed: "No se ha podido guardar. Prueba otra vez.", unsure: "No ha llegado la respuesta y no se sabe si se ha guardado. Reintenta: no se hace dos veces.",
+  unread: "No se han podido leer las piezas.", old: "No se ha podido poner al día lo que ves. Puede haber cambiado algo.", unknown: clientText("Esa pieza no está, o es de un cliente que no ves."),
+
+  // Uploading: the first version of a piece, or another one.
+  form: {
+    first: "Subir una pieza", next: (n, name) => `Versión ${n} de «${name}»`, image: "Imagen", pick: "Elegir imagen", change: "Cambiar la imagen", drop: "o arrástrala aquí", reading: "Preparando la imagen…", chosen: "Así se verá",
+    name: "Nombre de la pieza", example: "Cartel de Reyes", who: clientText("Cliente"), choose: clientText("Elige un cliente"), due: "Para cuándo", day: "Elige el día",
+    file: "Nombre del archivo original", about: "El que hay que abrir para imprimirla o cambiarla, como cartel-reyes-v1.psd. Aquí solo se guarda su nombre.",
+    save: "Subir", sending: "Subiendo la imagen…", saving: "Guardando…", leave: "Cancelar", missing: "Elige una imagen.",
+    unreadable: (name) => `Aquí no se puede abrir «${name}». Guárdala como JPG o PNG y elígela otra vez.`, heavy: "Esa imagen pesa demasiado. Guárdala más pequeña y elígela otra vez.",
+    cut: "La imagen no ha llegado entera. No se ha guardado nada: prueba otra vez.", slow: "La imagen no ha llegado a tiempo. No se ha guardado nada: prueba otra vez, si puedes con mejor conexión.",
+    noRoom: "No se ha guardado: queda poco sitio en el servidor. Díselo a quien administra.", wrong: "No se ha guardado. Revisa el nombre, el día y el archivo original.", invalid: "El servidor no ha aceptado esa imagen. Guárdala como JPG y elígela otra vez.",
+    refused, ahead: (n) => `No se ha guardado: otra persona ha subido antes la versión ${n}.`, kept: (n) => `Versión ${n} subida. Quien la aprueba la ve en su Inicio.`,
+  },
+  none: { title: "Aún no hay piezas", upload: "Sube la primera. Quien la aprueba la verá en su Inicio.", look: "Cuando alguien suba una, saldrá aquí.", filtered: clientText("No hay piezas de ese cliente") },
+
+  // Inicio and the page of a client.
+  home: { review: (n) => `Por aprobar, versión ${n}`, look: "Ábrela para ver la imagen y aprobarla, o para pedir un cambio.", changes: (n) => `Cambios pedidos en la versión ${n}` },
+  several: (names) => (names.length > 3 ? `${names.slice(0, 2).join(", ")} y ${names.length - 2} más` : names.join(", ")), lastGood: "Última aprobada", goodOf: (name, file) => `${name}: ${file}`,
+
+  // Who may see pieces and has no client yet: the company has none, or none of this person's is active.
+  anyone: "quien administra", another_: "otra persona que administra",
+  waiting: {
+    company: { title: clientText("Primero hace falta un cliente"), own: clientText(agree("Cada pieza es de un cliente de la empresa, y no hay ninguno en activo. Regístralo en Clientes y vuelve a Campañas.", "Cada pieza es de un cliente de la empresa, y no hay ninguna en activo. Regístrala en Clientes y vuelve a Campañas.")),
+      others: (who) => `${clientText("Cada pieza es de un cliente de la empresa")}, y no hay ${agree("ninguno", "ninguna")} en activo. Pide a ${who} que ${agree("lo registre", "la registre")}: después, las piezas salen aquí.`, go: clientText("Ir a Clientes"), href: "/next/clientes/" },
+    person: { title: clientText("No tienes ningún cliente en activo"), own: clientText(agree("Los clientes que tienes en Campañas ya no están en activo. Puedes darte otros en Administración.", "Los clientes que tienes en Campañas ya no están en activo. Puedes darte otras en Administración.")),
+      others: (who) => `${clientText("Los clientes que tienes en Campañas ya no están en activo")}. Si necesitas ${agree("otros, pídeselos", "otras, pídeselas")} a ${who}.`, go: "Ir a Administración", href: "/equipo/" },
+  },
+};
