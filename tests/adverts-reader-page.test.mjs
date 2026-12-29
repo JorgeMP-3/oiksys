@@ -16,7 +16,7 @@ test("on a phone the administrator connects the invented account and orders a re
   const { address, key, fixture } = await inventedMeta(t);
   const company = await start({ address });
   t.after(company.close);
-  const { lumbre } = await prepareAgency(company);
+  const { lumbre, timon } = await prepareAgency(company);
   const browser = await phone.launch();
   t.after(() => browser.close());
   const options = { browser, context: phone.context, origin: company.address, ready: ".pan-card" };
@@ -54,5 +54,14 @@ test("on a phone the administrator connects the invented account and orders a re
     assert.equal((await api("/api" + home + "v1/advert?id=" + id)).status, 404);
     assert.equal((await api("/api" + home + "_key/me")).status, 403);
     await capture(page, "luis");
+  });
+  const { ANA } = await import("../test-support/tools.mjs");
+  await company.db.run("UPDATE role_assignments SET role='admin' WHERE user_id=$1", [ANA]);
+  await company.db.run("UPDATE permisos_rol SET clients=$1 WHERE role='admin' AND app='adverts'", [JSON.stringify([timon])]);
+  await openOn(t, { ...options, path: home + "_key/?rol=member", ready: ".way .ok-card" }, async ({ page }) => {
+    await page.getByText(/cliente al que no tienes acceso/).waitFor();
+    assert.equal(await page.locator(".way button, .way input, .way select").count(), 0);
+    assert.ok(!/Lumbre|100|Completada/.test(await page.locator(".way").innerText()));
+    await capture(page, "limited");
   });
 });

@@ -62,7 +62,7 @@ export function nightStore(db, { authorization, wayOut = "http://way-out:8082", 
   }
 
   async function receive(req, res) {
-    if (req.method !== "POST" || !["/read", "/prune"].includes(req.url) || req.headers.authorization !== authorization
+    if (req.method !== "POST" || !["/read", "/prune", "/correct"].includes(req.url) || req.headers.authorization !== authorization
       || req.headers["x-oiksys-identity"]) return res.writeHead(403).end();
     try {
       const chunks = [];
@@ -73,7 +73,15 @@ export function nightStore(db, { authorization, wayOut = "http://way-out:8082", 
       }
       const input = JSON.parse(Buffer.concat(chunks));
       if (req.url === "/read") store(input);
-      else {
+      else if (req.url === "/correct") {
+        // Keep the entire stored window, including days that Graph will no longer return.
+        const { before, publication, id, client } = input;
+        const copied = db.prepare(`INSERT INTO snapshots
+          SELECT ?,?,network,account,?,report,picture FROM snapshots
+          WHERE publication=? AND tie=? AND network=? AND account=? AND client=?`)
+          .run(publication, id, client, before.publication, before.id, before.network, before.account, before.client);
+        check(copied.changes === 1);
+      } else {
         check(Array.isArray(input.keep) && input.keep.every(id => typeof id === "string"));
         db.prepare("DELETE FROM snapshots WHERE publication NOT IN (SELECT value FROM json_each(?))").run(JSON.stringify(input.keep));
         // Transferred and disconnected accounts receive no fresh reports to roll the window forward.

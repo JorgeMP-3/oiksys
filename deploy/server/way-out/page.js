@@ -77,8 +77,7 @@ function team(me, { people, pending }, users) {
 
 async function company(me, note) {
   const c = t.company, tie = me.tie;
-  const { clients } = await read("/api/bff/v1/my-clients").catch(() => ({ clients: [] }));
-  const names = new Map(clients.map(({ id, name }) => [id, name]));
+
   const button = (label, run, primary = false) => el("button", { class: primary ? "ok-btn is-primary" : "ok-btn", type: "button", onclick: run }, label);
   const field = (label, input) => el("label", { class: "ok-field" }, label, input);
   const section = (title, ...children) => el("section", { class: "ok-card" }, el("h2", { class: "ok-h2" }, title), ...children);
@@ -89,6 +88,14 @@ async function company(me, note) {
     await load(() => code ? alert(c.errors[code] ?? t.errors.other(me.program), "is-bad") : message ? alert(message, "is-good") : null);
   }
   const now = button(c.now, () => send("read", "POST"), true);
+  if (me.restricted) {
+    const remove = button(c.untie, () => { if (confirm(c.confirm)) send("tie", "DELETE", { previous: me.retire }, c.removed); });
+    host.replaceChildren(section(c.title, alert(me.retire ? c.archived : c.restricted),
+      ...(me.retire ? [remove] : []), el("a", { class: "ok-btn", href: "/" + path + "/" }, t.go)));
+    return;
+  }
+  const { clients } = await read("/api/bff/v1/my-clients").catch(() => ({ clients: [] }));
+  const names = new Map(clients.filter(one => me.clients.includes(one.id)).map(({ id, name }) => [id, name]));
   now.disabled = !tie || !me.until || me.busy;
   const result = (kind, run) => run && alert(c.result(kind, run.at, c.states[run.state]),
     run.state === "read" ? "is-good" : ["failed", "cut", "portal", "delivery", "key_refused"].includes(run.state) ? "is-bad" : "is-warn");

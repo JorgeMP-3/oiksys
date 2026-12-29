@@ -14,10 +14,14 @@ Backups include that database and the panel's SQLite data. Removal saves the ass
 
 - A transfer closes the old assignment through yesterday. The old client keeps those days. The new
   client starts today and can first see figures tomorrow. The two adverts have different local IDs.
-- A correction withdraws the wrong assignment immediately. It removes its snapshots and picture,
-  retrying cleanup on the next round if interrupted. «Leer ahora» reads afresh for the right client,
-  respecting the last transfer boundary. To correct an account number, remove its assignment and connect again.
-  Previously made backups still contain their own assignments. Review them before reopening a restored site.
+- A correction moves the entire current assignment, including the picture and days older than the
+  refresh window, to the right client. It keeps the original first day. The panel stages a copy
+  with new IDs. Only after acknowledgement does the way out switch the assignment atomically.
+  If staging fails, it reports the failure and leaves the assignment unchanged. A retry or the next
+  round removes obsolete snapshots. Check older backups before reopening a restored site.
+- Removing the assignment immediately withdraws the publication and key. It closes the row without
+  figures. If that account returns later, its new assignment starts on the day it returns. Only a
+  first-ever assignment reads earlier days. To fix an account number, remove it and connect again.
 - Every panel request checks the live person and their active clients with `leer`, then looks up only
   publications for those clients. This includes totals, the client block, detail and both picture routes.
   A foreign ID gets the same 404 as an absent ID, or is omitted from a batch. Unreadable permissions
@@ -25,7 +29,11 @@ Backups include that database and the panel's SQLite data. Removal saves the ass
 
 ## The key and the read
 
-Only the administrator's live `clave:adverts` session can use `/api/panel-de-anuncios/_key/`.
+Only a live administrator session for `clave:adverts` can use `/api/panel-de-anuncios/_key/`.
+Every call checks the administrator's current `leer` clients, including **both** sides of a change.
+For an account outside that list, `GET me` only reports restricted access. All changes and reads
+of it get 403, even with its ID. An administrator with `todos` may remove an archived client's
+assignment using a returned retirement ID. They see no client, account or figures for it.
 `GET me` gives the assignment, key expiry, outstanding deletions, last success, last automatic run and
 last manual run. `PUT tie` takes `{network,account,client,previous}` with the previous assignment ID
 or null. A change requires `reason` of `transfer` or `correction`. `DELETE tie` takes `{previous}` and
@@ -59,7 +67,7 @@ No person, agent or application credential can use this key to forward a request
 the completed read to the private application port 8083 (`POST /read`), outside the gateway.
 The application writes a fresh snapshot. Only after acknowledgement does the way out atomically
 publish its ID and success. A failure or cut leaves the old publication readable. The application
-credential authenticates these internal writes, `POST /prune` and `GET /_publications` at the way out.
+credential authenticates these internal writes, `POST /correct`, `POST /prune` and `GET /_publications` at the way out.
 
 Data include network, account, client, campaign, group, creative and advert IDs, the picture and
 daily spend, leads, views, clicks and sales value. Each run refreshes up to 35 days through yesterday,

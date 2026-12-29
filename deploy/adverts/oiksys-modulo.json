@@ -2,7 +2,7 @@
   "schema": "oiksys-modulo.v1",
   "nombre": "adverts",
   "tipo": "aplicacion",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "titulo": "Panel de anuncios",
   "descripcion": "Los anuncios de Meta y Google de cada cliente, con sus imágenes, gastos y contactos. Incluye una lectura nocturna.",
   "ruta": "/panel-de-anuncios/",
