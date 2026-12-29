@@ -79,14 +79,13 @@ export class Agents {
   async mayConnect(person) { return (await this.permissions.check(person, "mcp", "leer")).permitido; }
 
   async own(person) {
-    const [connections, people, may, tasks] = await Promise.all([this.cuts.read(() => this.client.of(person)), this.people([person]),
+    const [connections, people, may, offered] = await Promise.all([this.cuts.read(() => this.client.of(person)), this.people([person]),
       this.mayConnect(person), this.reads?.offered(person)]);
     return { schema_version: "oiksys.bff-agents.v1", address: this.address, may_connect: may,
       agents: connections.map(one => {
         const agent = this.shown(one, people.get(person));
-        const grant = this.reads?.grant(one.id);
-        if (agent.connected && grant?.person === person && grant.generation === one.agents_generation) agent.tasks_until = grant.until;
-        else if (agent.connected && tasks && may && ["read", "write"].includes(one.areas.mcp)) agent.tasks_until = null;
+        const reads = agent.connected && offered?.(one, may);
+        if (reads?.length) agent.reads = reads;
         return agent;
       }) };
   }
@@ -130,13 +129,13 @@ export async function handleAgents(agents, { path, search, method, identity, per
   const admin = path.startsWith(ADMIN), base = admin ? ADMIN : OWN;
   if (identity.is_guest !== false || (admin && !identity.can_manage_roles)) fail(403, "forbidden");
   if (search) fail(400, "invalid_request");
-  const match = !admin && /^\/api\/bff\/v1\/agents\/([^/]+)\/tasks$/.exec(path);
+  const match = !admin && /^\/api\/bff\/v1\/agents\/([^/]+)\/reads\/([^/]+)$/.exec(path);
   if (match && UUID.test(match[1])) {
-    if (!agents.reads?.installed) fail(404, "not_found");
+    if (!agents.reads) fail(404, "not_found");
     if (!["PUT", "DELETE"].includes(method)) fail(405, "method_not_allowed");
     const person = await personId();
     if (!person) fail(403, "forbidden");
-    return agents.reads.consent(person, match[1].toLowerCase(), method === "PUT");
+    return agents.reads.consent(person, match[1].toLowerCase(), match[2], method === "PUT");
   }
   const id = path === base ? null : path.slice(base.length + 1).toLowerCase();
   if (id !== null && !UUID.test(id)) fail(404, "not_found");
