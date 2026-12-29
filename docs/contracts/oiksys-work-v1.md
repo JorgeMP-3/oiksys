@@ -483,6 +483,6 @@ way to «Ya no tienes permiso para esto»; if it does not answer, that name goes
 - The page of one person never has the name, the menu or a row of another, also on going back (`tests/work-frame.test.mjs`).
 - What each source answers, turned into rows (`tests/home-model.test.mjs`), and each way of failing (`tests/home-state.test.mjs`).
 - In the workshop, no answer and no page has the word Plane (`tests/work-home.test.mjs`).
-- In a company that has just been installed, with the roles of the installer, whoever adds the first client reads why they do not
-  see it, gives the permission where they are told and sees it (`tests/just-installed.test.mjs`, and the rehearsal of an
-  installation). So does whoever administers without being an owner, who is told whom to ask, and an owner with an exception of their own.
+- In a new company the first owner adds the first client, sees it in Inicio and Clientes, opens it and confirms a first text
+  without visiting Administración. Another team member sees none of it (`tests/just-installed.test.mjs` and the installation
+  rehearsal). An administrator without access is told whom to ask. An owner who has withdrawn access can find where to restore it.

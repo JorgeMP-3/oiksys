@@ -14,6 +14,7 @@ The owner accepted this on 28 December 2026. Production is off, and only the own
 - **[Tasks of Plane](plane-plan.md):** seeing them in Inicio, finishing one and handing it to somebody else, with invented tasks.
 - **Before the trial:** [the nightly copy](nightly-copy.md) outside the server, the notice when it falls, and [only an owner decides who administers](https://github.com/JorgeMP-3/oiksys/pull/158).
 - **For any company:** [Webs](https://github.com/JorgeMP-3/oiksys/pull/120), each company's own word for its clients, and Inicio, Clientes and Menú with the interface that the owner chose.
+- **A new company** gives its [first owner](contracts/oiksys-permisos-v1.md#the-first-owner-of-a-new-company) access to every client and to what the company knows about them.
 
 Under way:
 
@@ -43,7 +44,6 @@ A limit includes the review. It is where the work stops and what there is gets s
 - **The trial:** who the three people are and when it starts, on which server, and where the copies, the mail and the notice when it falls go, which is spending.
 - **One request:** who may approve, whether it is only for questions at first, and whether each question of an agent waits for its person.
 - **[Adverts](https://github.com/JorgeMP-3/oiksys/issues/135):** which campaign they would look at first in [the trial page](https://github.com/JorgeMP-3/oiksys/tree/JorgeMP-3/ads-sample/samples/ads), and whether the real application follows.
-- **A new company:** whether its owner sees every client from the first day. Today they give themselves two permissions first.
 - **The agents of the company,** when their step comes: which account pays for them.
 
 ## Not now

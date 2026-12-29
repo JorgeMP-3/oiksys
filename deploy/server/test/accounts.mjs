@@ -7,6 +7,7 @@ import { isDeepStrictEqual } from "node:util";
 import { setTimeout as wait } from "node:timers/promises";
 import { chromium, devices, webkit } from "playwright-core";
 import { firstClient } from "../../../test-support/first-client.mjs";
+import { apiOf } from "../../../test-support/work-browser.mjs";
 import { rehearse } from "./recovery.mjs";
 import { sharedBrowser as walk } from "./shared-browser.mjs";
 import copy from "../iam/es.json" with { type: "json" };
@@ -278,6 +279,7 @@ async function checkPasswordPolicy() {
 async function protectOwner(owner, admin) {
   step = "check owner protection from another administrator";
   assert.deepEqual(await session(admin), { status: 200, owner: false, role: "admin", guest: false });
+  assert.deepEqual((await apiOf(admin)("/api/bff/v1/my-clients")).body.clients, []);
   const id = await owner.evaluate(async () => (await (await fetch("/auth/session")).json()).user.id);
   assert.match(id, /^[0-9a-f-]{36}$/);
   const { issuer, subject } = await admin.evaluate(async id =>
@@ -438,7 +440,7 @@ async function check() {
   assert.deepEqual(await session(admin), { status: 200, owner: true, role: "admin", guest: false });
   if (!sharedBrowser) {
     await firstClient(admin, { origin, name: "Nogal", step: label => { step = label; } });
-    console.log("The owner added the first client, read why it was not in sight, gave the permission and saw it");
+    console.log("The owner added the first client, saw it on both pages and confirmed a text without changing permissions");
     await admin.locator('a[href="/equipo/"]:visible').first().click();
   }
   step = "load accounts";
@@ -477,6 +479,7 @@ async function check() {
   await restartDelivery("sol@workshop.test", "luz@workshop.test");
   const employee = await enroll("sol@workshop.test");
   assert.deepEqual(await session(employee), { status: 200, owner: false, role: "member", guest: false });
+  assert.deepEqual((await apiOf(employee)("/api/bff/v1/my-clients")).body.clients, []);
   await employee.screenshot({ path: pictures + "/employee.png" });
   const guest = await enroll("luz@workshop.test");
   assert.deepEqual(await session(guest), { status: 200, owner: false, role: "client", guest: true });
@@ -526,6 +529,13 @@ async function check() {
   assert.equal((await session(guest)).status, 200);
   console.log("Removal ended the employee session and preserved the guest session");
   if (process.argv.includes("--recovery")) {
+    step = "withdraw an initial grant before backup";
+    const api = apiOf(admin), panel = "/api/admin/permisos", { version } = (await api(panel)).body;
+    const changes = [{ kind: "persona", user_id: id, app: "context", action: "confirmar", clients: null }];
+    assert.equal((await api(panel, "PUT", { version, changes })).status, 200);
+    const grants = () => database(`SELECT app || '.' || action FROM permisos_persona WHERE user_id='${id}' ORDER BY app,action`);
+    const retained = "clientes.leer\ncontext.editar\ncontext.leer";
+    assert.equal(grants(), retained);
     step = "run maintenance with the original owner unlinked";
     database(`DELETE FROM oiksys_identities WHERE user_id='${id}'`);
     await second.goto(origin + "/equipo/");
@@ -535,6 +545,7 @@ async function check() {
       await row(second, "Luz Visita").waitFor();
       assert.equal((await session(second)).role, "admin");
       assert.equal(database(`SELECT count(*) FROM oiksys_identities WHERE user_id='${id}'`), "0");
+      assert.equal(grants(), retained, label);
       assert.equal((await session(guest)).guest, true);
       assert.equal((await session(employee)).status, 401);
       await guest.reload();

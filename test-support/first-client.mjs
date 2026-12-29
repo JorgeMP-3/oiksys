@@ -1,9 +1,8 @@
-// The first thing an owner does in a company just installed, on screen: add a client from Inicio. Registering it does not
-// let anybody see it, so both pages say so, and say where that permission is given. The browser test
+// The first owner can add a client from Inicio and confirm what is known of it without visiting Administración. The browser test
 // (tests/just-installed.test.mjs) and the rehearsal of an installation (deploy/server/test/accounts.mjs) do it alike.
 import assert from "node:assert/strict";
 
-const CLIENTS = "/next/clientes/", OWN = /\/equipo\/\?abre=[0-9a-f-]{36}$/, said = async (place) => (await place.innerText()).replace(/\s+/g, " ").trim();
+const CLIENTS = "/next/clientes/", said = async (place) => (await place.innerText()).replace(/\s+/g, " ").trim();
 
 /** Gives a permission to whoever is open in Administración, for all the clients or for the ones that are named. `actions`: besides the first one, which is already chosen. */
 export async function givePermission(page, thing, clients = null, actions = []) {
@@ -19,9 +18,9 @@ export async function givePermission(page, thing, clients = null, actions = []) 
 
 /**
  * @param {object} page  of an owner, in Inicio, before there is any client
- * @param {{ origin: string, name: string, step?: (label: string) => void }} o
+ * @param {{ origin: string, name: string, step?: (label: string) => void, capture?: (page: object, kind: string) => Promise<void> }} o
  */
-export async function firstClient(page, { origin, name, step = () => {} }) {
+export async function firstClient(page, { origin, name, step = () => {}, capture }) {
   const start = page.locator("#ok-g-start + ul"), none = page.locator(".ok-none"), seen = page.locator(".ok-client").getByText(name, { exact: true });
   const go = async (path, ready) => { await page.goto(origin + path); await ready.waitFor(); };
   step("add the first client from Inicio");
@@ -34,23 +33,27 @@ export async function firstClient(page, { origin, name, step = () => {} }) {
   await page.getByRole("button", { name: "Nuevo cliente" }).click();
   await page.getByLabel("Nombre del cliente").fill(name);
   await page.getByRole("button", { name: "Crear cliente" }).click();
-  await page.locator(".ok-done-problem").waitFor();
-
-  // As they come back, on another day too: neither page asks for the first one again, nor says that there is none.
-  step("read in Clientes and in Inicio why it is not there");
-  await go(CLIENTS, none);
-  assert.match(await said(none), /^Hay un cliente y no lo ves No tienes permiso para verlo\. Dátelo en Administración, en tu nombre o en tu puesto\./);
-  assert.match(await none.getByRole("link").getAttribute("href"), OWN);
-  await go("/next/", start);
-  assert.match(await said(start), /^Hay un cliente y no lo ves/);
-  assert.equal(await page.getByText("Añade tu primer cliente").count(), 0);
-  const [whole, lines] = await start.locator(".ok-row-context > span").evaluate((one) => [one.scrollWidth <= one.clientWidth, Math.round(one.getBoundingClientRect().height / parseFloat(getComputedStyle(one).lineHeight))]);
-  assert.ok(whole && lines <= 3, `what to do is read to the end, and not in a narrow column: ${lines} lines`);
-
-  step("give the permission where Inicio says, and see the client");
-  await start.getByRole("link").click();
-  await page.waitForURL(OWN);
-  await givePermission(page, "Clientes");
+  await seen.waitFor();
+  assert.equal(await page.locator(".ok-done-problem").count(), 0);
+  step("find the client on both pages and open it");
   await go(CLIENTS, seen);
+  await go("/next/", seen);
+  assert.equal(await start.count(), 0);
+  await capture?.(page, "first-home");
+  await seen.click();
+  step("write and confirm the first thing known of the client");
+  const block = page.locator('[data-block="context"]'), ask = page.locator(".ok-ask");
+  await block.getByRole("button", { name: "Escribir", exact: true }).click();
+  await ask.locator("input").fill("Cómo paga");
+  await ask.locator("textarea").fill("A 30 días.");
+  await ask.getByRole("button", { name: "Guardar", exact: true }).click();
+  await ask.waitFor({ state: "detached" });
+  await block.getByRole("button", { name: "Confirmar: Cómo paga", exact: true }).click();
+  const confirmed = block.getByText("Confirmado", { exact: true });
+  await confirmed.waitFor();
+  await page.reload();
+  await confirmed.waitFor();
+  assert.match(await said(block), /Cómo paga.*A 30 días\./);
+  await capture?.(page, "first-client");
   await go("/next/", seen);
 }
