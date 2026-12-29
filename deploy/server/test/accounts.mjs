@@ -229,6 +229,32 @@ async function account(page) {
     .filter(node => node.getClientRects().length).length === 1);
   await page.locator("[data-ok-who] > summary:visible").click();
 }
+/**
+ * This browser is on the server. When Docker changes the networks, as at the end of each command of the installer, Chromium
+ * drops what it is loading (ERR_NETWORK_CHANGED). People are on another machine: load it again, and say so.
+ * Anything else, and the last attempt, fails as always.
+ */
+async function reload(page, ready) {
+  for (let attempt = 1; ; attempt++) {
+    const dropped = [];
+    const note = request => {
+      if (/NETWORK_CHANGED/.test(request.failure()?.errorText)) dropped.push(new URL(request.url()).pathname);
+    };
+    page.on("requestfailed", note);
+    try {
+      await page.reload();
+      await ready.waitFor();
+      if (!dropped.length) return;
+    } catch (error) {
+      if (attempt === 6 || !(dropped.length || /ERR_NETWORK_CHANGED|interrupted by another/.test(error.message))) throw error;
+    } finally {
+      page.off("requestfailed", note);
+    }
+    assert.ok(attempt < 6, "The network of the server never settled");
+    console.log("Loaded again, the network of the server changed:", step, dropped.join(" "));
+    await wait(1000);
+  }
+}
 const row = (page, name) => page.locator("li.adm-row").filter({ hasText: name });
 
 const cli = (...args) => execFileSync("deploy/server/oiksys", args, { stdio: "pipe", encoding: "utf8" });
@@ -531,13 +557,12 @@ async function check() {
     await second.goto(origin + "/equipo/");
     await rehearse(async label => {
       step = label;
-      await second.reload();
-      await row(second, "Luz Visita").waitFor();
+      await reload(second, row(second, "Luz Visita"));
       assert.equal((await session(second)).role, "admin");
       assert.equal(database(`SELECT count(*) FROM oiksys_identities WHERE user_id='${id}'`), "0");
       assert.equal((await session(guest)).guest, true);
       assert.equal((await session(employee)).status, 401);
-      await guest.reload();
+      await reload(guest, guest.locator('a[href^="/source/"]'));
       await source(guest);
       await row(second, "Sol Taller").getByText("Sin acceso", { exact: true }).waitFor();
       // The guest page shows the exact revision in its source link.
