@@ -36,7 +36,8 @@ test("Plan: real-browser switch, deep links, themes and 360px without horizontal
   await context.addInitScript(() => { localStorage.setItem("ok:theme", "company"); localStorage.setItem("ok:mode", "light"); });
   const page = await context.newPage(), base = `http://127.0.0.1:${server.address().port}`;
   page.on("pageerror", (error) => errors.push(error.message));
-  const ready = async () => { await page.locator("[data-ok-plan-board] .ok-card").first().waitFor(); await page.evaluate(() => document.fonts.ready); };
+  // While it loads the board has a card too, an empty one: on a busy machine that one is seen first.
+  const ready = async () => { await page.locator("[data-ok-plan]:not([aria-busy]) [data-ok-plan-board] .ok-card").first().waitFor(); await page.evaluate(() => document.fonts.ready); };
   const open = async (query) => { await page.goto(base + "/next/planificador/?month=2026-11" + query); await ready(); };
   const capture = async (name) => {
     if (process.env.PLAN_CAPTURES === "1") process.stdout.write(`PLAN_PNG ${name} ${(await page.screenshot({ fullPage: true })).toString("base64")}\n`);
