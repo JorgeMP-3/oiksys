@@ -141,8 +141,9 @@ portal. **Its page runs on the portal's origin and can act with the visitor's se
 including its browser code, dependencies, licence and data retention. Provide its corresponding source to users as
 required by its licence. The portal source download covers the release, not packages added later.
 
-During review, record the name, version, owner and SHA-256 printed by this command. Check each declared agent read
-and its output fields before approving the package. `add-app` shows those same reads during installation.
+During review, record the name, version, owner and SHA-256 printed by this command. Check whether each agent read
+requires one client or can return all permitted clients. Check the row limit, fields and maximum length of each text
+before approving the package. `add-app` shows those same reads during installation.
 The review needs neither root nor Docker and does not execute the package. Keep the approved digest separately from the package.
 
 ```sh
@@ -182,9 +183,10 @@ Resolve the cause and obtain the reviewed files again before retrying `add-app`.
 The private installation stores each package and, when declared, its database under
 `/var/lib/oiksys/applications/<id>/`. Stop, start, backup, restore, update and rollback include installed
 applications. Portal updates and rollbacks change the portal release
-and Node runtime, retaining application code and data. A switch to a release without application support requires
-retiring all applications first. Check compatibility and
-the application's own records after recovery. Keep backups private, including those from before a removal.
+and Node runtime, retaining application code and data. Before closing the portal, both commands ask the destination
+release to read the installed applications. If it cannot read one, the installer names it and leaves the current
+release running. Use a compatible release. For example, a release without agent reads cannot load Citas 1.2.0
+or Tareas 1.4.2 with their read declarations. Keep backups private, including those from before a removal.
 
 **Disk space is shared with PostgreSQL.** There is no automatic quota on `/data`. An application can fill the
 filesystem and interrupt the whole installation. Monitor free space and retention before enabling writes.
@@ -417,7 +419,12 @@ The portal offers no read until the declaration is installed.
 Use `update-app` for a correction or when a reviewed application asks for more. It keeps existing roles, grants,
 records, service credentials and people's keys. [What it can add](contracts/oiksys-modulo-v1.md#package-for-the-standalone-server)
 includes actions, a way out with more routes or fields at the same address, and new or changed
-[agent reads](contracts/oiksys-app-reads-v1.md#declarations). A changed read needs fresh consent on each connection.
+[agent reads](contracts/oiksys-app-reads-v1.md#declarations). Compare the previous and proposed limits before
+accepting a changed read. It needs fresh consent on each connection. Update the portal first so it can carry
+over existing consent before installing applications that reorder the keys in a declaration.
+An older portal that still uses the original key order for consent will show the converted reads as off during
+a rollback. They work again on returning to the newer portal. To withdraw one, do it in **Mi perfil** on the
+newer portal before going back.
 An action can change its label while keeping its key and permissions. Two actions cannot share a label.
 Replacing an address, dropping an action or changing how data is stored still needs a separate plan.
 

@@ -6,9 +6,13 @@ import { createHash } from "node:crypto";
 export const LIMITS = { repositories: 1000, versions: 300, files: 2000, file: 5_000_000, all: 40_000_000 };
 const SHA = /^[0-9a-f]{40}$/, VERSION = /^v((?:0|[1-9]\d{0,5})\.(?:0|[1-9]\d{0,5})\.(?:0|[1-9]\d{0,5}))$/;
 const NAME = /^[A-Za-z0-9._-]{1,100}$/, PART = /^(?!\.{1,2}$)[^/\\\0]+$/;
-// `refused` is of this version, and stays. Any other fault is of the moment, and is asked again.
+// A tag that somebody meant as a version and is not one: `v0.1`, `0.1.0`, `V0.1.0` or `v0.1.0-beta`.
+const NEARLY = /^v?(\d{1,6})(?:\.(\d{1,6}))?(?:\.(\d{1,6}))?(?:[-+.].{0,80})?$/i;
+const after = (a, b) => { for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i] > b[i]; return false; };
+// `refused` is of this version, and stays. Any other fault is of the moment, and is asked again. With `host`, it is of
+// the whole host and not of one repository.
 export const refuse = (reason) => Object.assign(new Error(reason), { refused: reason });
-const down = (reason) => Object.assign(new Error(reason), { reason });
+const down = (reason, host = false) => Object.assign(new Error(reason), { reason, host });
 
 /** @param {{ address: string, key: string, fetchImpl?: typeof fetch }} options `address`: the organisation, as in the kit */
 export function repositories({ address, key, fetchImpl = fetch }) {
@@ -21,33 +25,44 @@ export function repositories({ address, key, fetchImpl = fetch }) {
       response = await fetchImpl(api + route, { redirect: "error", signal: AbortSignal.timeout(30_000),
         headers: { accept, authorization: `Bearer ${key}`, "x-github-api-version": "2022-11-28", "user-agent": "oiksys-collector" } });
     } catch { throw down("unreachable"); }
-    if ([401, 403].includes(response.status)) throw down(response.headers.get("x-ratelimit-remaining") === "0" ? "unreachable" : "key_refused");
+    if (response.status === 429 || (response.status === 403 && response.headers.get("x-ratelimit-remaining") === "0")) throw down("unreachable", true);
+    if ([401, 403].includes(response.status)) throw down("key_refused", response.status === 401);
     if (!response.ok) throw down("unreachable");
     return response;
   }
+  // `more`: there are more than fit, and these are the first ones in the order of the host.
   async function pages(route, most) {
     const all = [];
-    for (let page = 1; all.length < most; page++) {
+    for (let page = 1; all.length <= most; page++) {
       const some = await (await ask(`${route}?per_page=100&page=${page}`)).json().catch(() => null);
       if (!Array.isArray(some)) throw down("unreachable");
       all.push(...some);
       if (some.length < 100) break;
     }
-    return all;
+    return { all: all.slice(0, most), more: all.length > most };
   }
 
   return {
     async list() {
-      return (await pages(`/orgs/${owner}/repos`, LIMITS.repositories))
-        .filter((one) => Number.isSafeInteger(one?.id) && NAME.test(one.name ?? "") && one.archived !== true)
+      const { all, more } = await pages(`/orgs/${owner}/repos`, LIMITS.repositories);
+      return { more, repositories: all.filter((one) => Number.isSafeInteger(one?.id) && NAME.test(one.name ?? ""))
         // What does not say that it is private is taken for public.
-        .map((one) => ({ id: one.id, name: one.name, private: one.private === true }));
+        .map((one) => ({ id: one.id, name: one.name, private: one.private === true, archived: one.archived === true })) };
     },
+    /** After a fault of one repository: whether the host still answers. It throws if it does not. */
+    async answers() {
+      try { await ask(`/orgs/${owner}/repos?per_page=1`); } catch (error) { throw Object.assign(error, { host: true }); }
+    },
+    /** `nearly`: the last tag that is not a version and looks like a later one, so that whoever put it knows. */
     async versions(name) {
-      return (await pages(`/repos/${owner}/${name}/tags`, LIMITS.versions)).flatMap((tag) => {
+      const { all, more } = await pages(`/repos/${owner}/${name}/tags`, LIMITS.versions), versions = [], close = [];
+      for (const tag of all) {
         const version = VERSION.exec(tag?.name ?? "")?.[1];
-        return version && SHA.test(tag.commit?.sha ?? "") ? [{ version, commit: tag.commit.sha }] : [];
-      });
+        if (version && SHA.test(tag.commit?.sha ?? "")) versions.push({ version, commit: tag.commit.sha });
+        else if (NEARLY.test(tag?.name ?? "")) close.push({ name: tag.name, at: NEARLY.exec(tag.name).slice(1, 4).map((part) => Number(part ?? 0)) });
+      }
+      const last = close.sort((a, b) => (after(a.at, b.at) ? -1 : 1))[0];
+      return { versions, more, nearly: last && versions.every(({ version }) => after(last.at, version.split(".").map(Number))) ? last.name : null };
     },
     /** The files of a commit, each one checked against the name Git gives its content. Nothing of them is run. */
     async files({ id, name }, commit) {
@@ -70,7 +85,8 @@ export function repositories({ address, key, fetchImpl = fetch }) {
       // The questions go by name, and a name can pass to another repository between two of them.
       const still = await (await ask(`/repos/${owner}/${name}`)).json().catch(() => null);
       if (still?.id !== id) throw down("unreachable");
-      if (still.private !== true) throw refuse("public");
+      // Public for a moment is not of the version: the next look brings it, or says that the repository is public.
+      if (still.private !== true) throw down("public");
       return files;
     },
   };

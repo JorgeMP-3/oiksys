@@ -1,6 +1,6 @@
 // Widgets of pieces, ads and a client's results. The data is synthetic.
-// - Always: the normalization in work-item-data.js, ad-data.js and result-data.js, with node --test.
-// - With PROFILE_BROWSER_MODULE (Playwright from the synthetic environment) and WIDGET_HTML (the piezas.html built in
+// - Always: the normalization in ad-data.js and result-data.js, with node --test.
+// - With PROFILE_BROWSER_MODULE (Playwright from the synthetic environment) and WIDGET_HTML (the anuncios.html built in
 //   the image; anuncios.html and resultados.html are looked for next to it): a synthetic host that does what the
 //   2026-01-26 spec asks (isolated iframe, default CSP, ui/initialize, tool-result, theme change). WIDGET_SHOTS, if it
 //   exists, receives the screenshots.
@@ -10,79 +10,11 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { once } from 'node:events';
-import { workItems, visible } from './src/widgets/work-item-data.js';
 import { ads } from './src/widgets/ad-data.js';
 import { results } from './src/widgets/result-data.js';
 
 const UUID = '0b6f7f6e-5d1c-4a7e-9a55-1f7f0e6b2c11';
-const result = {
-  results: [
-    { id: UUID, sequence_id: 12, project__identifier: 'NORTE', name: 'Creatividad de noviembre',
-      state: { id: UUID, name: 'En diseño', group: 'started', color: '#3366ff' },
-      assignees: [{ id: UUID, display_name: 'Ana Sintética', email: 'ana@example.test' }, { id: UUID, first_name: 'Luis', last_name: 'Prueba' }] },
-    { id: UUID, sequence_id: 7, name: 'Vídeo con un título bastante largo para que tenga que partirse en dos líneas en el móvil',
-      state: { id: UUID, name: 'En revisión', group: 'started', color: 'url(x)' }, assignees: [] },
-    { id: UUID, name: 'Sin expandir', state: UUID, assignees: [UUID, { id: UUID, email: 'solo@example.test' }] },
-    // Free text from Plane with an email or a UUID inside: it is never painted.
-    { id: UUID, sequence_id: 9, project__identifier: 'NORTE', name: `Enviar a ana@example.test el ${UUID}`,
-      state: { id: UUID, name: UUID, group: 'started', color: '#3366ff' },
-      assignees: [{ id: UUID, display_name: 'ana@example.test' }, { id: UUID, display_name: UUID }, { id: UUID, display_name: `id_${UUID}` },
-                  { id: UUID, display_name: '  ', first_name: 'Eva', last_name: 'eva@example.test' }] },
-  ],
-  next_cursor: '10:1:0',
-};
 const LONG = 'x'.repeat(200);
-const longExample = { results: [{ id: UUID, sequence_id: 3, project__identifier: 'NORTE', name: `Título ${LONG}`,
-  state: { id: UUID, name: `Estado${LONG}`, group: 'started' }, assignees: [{ id: UUID, display_name: `Responsable${LONG}` }] }],
-  next_cursor: null };
-const emptyPage = { results: [], next_cursor: '10:5:0' };
-// An empty last page: the call may have come in with a cursor, so it does not speak of the whole project either.
-const lastPage = { results: [], next_cursor: null };
-
-test('work items show only visible names and hide UUIDs and emails', () => {
-  const { rows, hasMore } = workItems(result);
-  assert.equal(hasMore, true);
-  assert.deepEqual(rows.map(f => f.reference), ['NORTE-12', '#7', '', 'NORTE-9']);
-  assert.deepEqual(rows[0].assignees, ['Ana Sintética', 'Luis Prueba']);
-  assert.deepEqual(rows[0].state, { name: 'En diseño', color: '#3366ff', tone: 'learn' });
-  assert.equal(rows[1].state.color, null);
-  assert.equal(rows[2].state, null);
-  assert.deepEqual(rows[2].assignees, []);
-  assert.equal(rows[3].name, 'Enviar a … el …');
-  assert.equal(rows[3].state, null);
-  assert.deepEqual(rows[3].assignees, ['id_…', 'Eva …']);
-  assert.doesNotMatch(JSON.stringify(rows), /[0-9a-f]{8}-[0-9a-f]{4}|@example/);
-});
-
-test('work items omit names made of an email or UUID', () => {
-  for (const name of ['ana@example.test', ` ${UUID} `, UUID.replaceAll('-', '').toUpperCase(), '<ana@example.test>', '… @', ''])
-    assert.equal(visible(name), '', name);
-  // A UUID stuck to `_` or to another letter is hidden too (`\b` did not see it).
-  for (const [name, clean] of [[`id_${UUID}`, 'id_…'], [`x${UUID}y`, 'x…y'], [`${UUID}_n`, '…_n'],
-                                  [`Pieza ${UUID.replaceAll('-', '')}_2`, 'Pieza …_2']])
-    assert.equal(visible(name), clean, name);
-  // A UUID the connector cut with «…» does not leave its start in sight either; a normal word that was cut does.
-  for (const [name, clean] of [[`Para … ${UUID.slice(0, 26)}…`, 'Para … …'], [`Anuncio ${UUID.slice(0, 8)}…`, 'Anuncio …'],
-                                  ['Curso de diseño de producto…', 'Curso de diseño de producto…']])
-    assert.equal(visible(name), clean, name);
-  assert.equal(visible('Ana  Sintética'), 'Ana Sintética');
-  assert.equal(visible('Revisar con luis@example.test'), 'Revisar con …');
-  const row = workItems({ results: [{ name: 'ana@example.test', state: { name: 'luis@example.test' }, assignees: [{ display_name: UUID }] }] }).rows[0];
-  assert.deepEqual([row.name, row.state, row.assignees], ['Sin título', null, []]);
-});
-
-test('empty pages preserve the next cursor', () => {
-  assert.deepEqual(workItems(emptyPage), { rows: [], hasMore: true });
-  assert.deepEqual(workItems(lastPage), { rows: [], hasMore: false });
-});
-
-test('work items tolerate unexpected input', () => {
-  assert.deepEqual(workItems(undefined), { rows: [], hasMore: false });
-  assert.deepEqual(workItems({ results: 'x', next_cursor: null }), { rows: [], hasMore: false });
-  assert.equal(workItems({ results: Array.from({ length: 80 }, () => ({ name: 'p' })) }).rows.length, 50);
-  assert.equal(workItems({ results: [null, 3, { name: 5 }] }).rows[0].name, 'Sin título');
-});
-
 const CSP = "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' data:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'self'";
 
 // The fonts a chat gives. The default one of the machine, which can be of any width, and one that is always wider than
@@ -117,16 +49,14 @@ frame.srcdoc = html;
 const browserModule = process.env.PROFILE_BROWSER_MODULE, built = process.env.WIDGET_HTML;
 const skipBrowser = !(browserModule && built);
 
-const WORK_ITEMS = { file: 'piezas.html', columns: ['Pieza', 'Estado', 'Responsable'] };
-// Below 420 px the verdict goes inside the ad's cell and its column is not seen.
 const ADS = { file: 'anuncios.html', columns: width => ['Anuncio', 'Gasto', 'Leads', 'CPL', ...(width < 420 ? [] : ['Veredicto'])] };
 
-async function openHost(t, { file, columns } = WORK_ITEMS) {
+async function openHost(t, { file, columns }) {
   const { chromium } = await import(browserModule);
   const widget = (await readFile(join(dirname(built), file), 'utf8')).replaceAll('__OIKSYS_MARCA__', 'Marca sintética');
   const browser = await chromium.launch({ headless: true });
   t.after(() => browser.close());
-  const scenario = { theme: 'light', result, font: FONTS[0] };
+  const scenario = { theme: 'light', result: wall, font: FONTS[0] };
   const server = createServer((req, res) => {
     if (req.url !== '/') return res.writeHead(404).end();
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
@@ -166,60 +96,6 @@ async function openHost(t, { file, columns } = WORK_ITEMS) {
   };
 }
 
-test('the work item table is accessible, follows the host theme and makes no network requests', { skip: skipBrowser }, async t => {
-  const openPage = await openHost(t);
-  for (const [theme, width] of [['light', 640], ['dark', 640], ['dark', 360]]) {
-    const { page, app, table, text } = await openPage({ theme, width, data: result, expected: /Creatividad de noviembre/, name: 'base' });
-    assert.equal(await table.locator('tbody tr').count(), 4);
-    for (const expectedText of ['NORTE-12', 'En diseño', 'Ana Sintética, Luis Prueba', 'Sin asignar', 'Enviar a … el …', 'id_…, Eva …', 'página siguiente', 'en esta página'])
-      assert.ok(text.includes(expectedText), expectedText);
-    // A normal word (fewer than 12 letters) is never broken: each one takes a single line.
-    const brokenWords = await table.locator('tbody td').evaluateAll(cells => cells.flatMap(cell => {
-      const out = [], walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
-      for (let node; (node = walker.nextNode());) {
-        for (const m of node.data.matchAll(/\S{2,11}/g)) {
-          const r = document.createRange(); r.setStart(node, m.index); r.setEnd(node, m.index + m[0].length);
-          if (new Set([...r.getClientRects()].map(x => Math.round(x.top))).size > 1) out.push(m[0]);
-        }
-      }
-      return out;
-    }));
-    assert.deepEqual(brokenWords, [], `broken words at ${width}px`);
-    const background = await app.locator('[data-slot="table-container"]').evaluate(e => getComputedStyle(e).backgroundColor);
-    assert.equal(background, theme === 'dark' ? 'rgb(20, 21, 25)' : 'rgb(255, 255, 255)');
-    await page.close();
-  }
-});
-
-test('long single words in work item titles, states and assignees fit the table', { skip: skipBrowser }, async t => {
-  const openPage = await openHost(t);
-  for (const width of [640, 360]) {
-    const { page, table, text } = await openPage({ theme: 'light', width, data: longExample, expected: /Título x+/, name: 'long' });
-    for (const expectedText of ['NORTE-3', 'Estadoxxx', 'Responsablexxx']) assert.ok(text.includes(expectedText), expectedText);
-    // No cell, nor the state's badge, goes out of its box.
-    const overflows = await table.locator('td, td [data-slot="badge"], td span').evaluateAll(nodes => nodes.map(e => e.scrollWidth - e.clientWidth));
-    assert.ok(Math.max(...overflows) <= 0, `content exceeds container by ${overflows}`);
-    await page.close();
-  }
-});
-
-test('an empty page with a cursor describes only that page', { skip: skipBrowser }, async t => {
-  const openPage = await openHost(t);
-  const { page, text } = await openPage({ theme: 'light', width: 640, data: emptyPage, expected: /En esta página no hay piezas en curso/, name: 'empty' });
-  assert.ok(text.includes('Hay más resultados'));
-  assert.doesNotMatch(text, /No hay piezas en curso|proyecto/);
-  await page.close();
-});
-
-test('an empty last page describes only that page', { skip: skipBrowser }, async t => {
-  const openPage = await openHost(t);
-  const { page, text } = await openPage({ theme: 'light', width: 360, data: lastPage, expected: /No hay piezas en curso en estos resultados/, name: 'last' });
-  assert.doesNotMatch(text, /proyecto|Hay más resultados|página siguiente/);
-  await page.close();
-});
-
-// Ads: the compact result of get_analysis_wall, as `project_report` leaves it (figures as text, the currency in
-// `contexts`, several groups of metrics in `metrics` without adding them up) and a row of detail=true.
 const wall = {
   schema: 'analysis.wall.v1', mode: 'ads', project_id: UUID, project_name: 'Norte Sintética', count: 9, next_cursor: 'signed-abc',
   results: [

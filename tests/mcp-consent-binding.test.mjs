@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createHash, generateKeyPairSync, sign, verify } from 'node:crypto';
+import { createHash, generateKeyPairSync, sign } from 'node:crypto';
 import { Readable } from 'node:stream';
 import { testDb } from '../test-support/pg.mjs';
 import { ConsentBindings, createBindingResolver } from '../src/mcp-consent-binding.mjs';
@@ -51,18 +51,14 @@ test('acceptance, exact replay, conflict, completion and terminal revoke', async
   assert.deepEqual(await store.accept(accepted), { status: 'accepted' });
   await assert.rejects(store.accept({ ...accepted, consent_hash: 'b'.repeat(64) }), code('receipt_conflict'));
   assert.deepEqual(await store.status(REQUEST, CONN, RECEIPT), { status: 'accepted' });
-  assert.deepEqual(await store.proof(REQUEST, CONN, () => 'synthetic-proof'), { proof: 'synthetic-proof' });
   const completion = { request: REQUEST, connection_id: CONN, receipt_id: COMPLETE,
     accepted_at: NOW / 1000, completed_at: NOW / 1000 + 1 };
   state.now = NOW + 901_000;
-  await assert.rejects(store.proof(REQUEST, CONN, () => 'proof'), code('unavailable'));
   assert.deepEqual(await store.complete(completion), { status: 'completed' });
   assert.deepEqual(await store.complete(completion), { status: 'completed' });
-  assert.deepEqual(await store.proof(REQUEST, CONN, () => 'proof'), { proof: 'proof' });
   assert.deepEqual(await store.revoke(REQUEST, CONN), { status: 'terminal' });
   assert.deepEqual(await store.revoke(REQUEST, CONN), { status: 'terminal' });
   await assert.rejects(store.accept(accepted), code('receipt_conflict'));
-  await assert.rejects(store.proof(REQUEST, CONN, () => 'proof'), code('unavailable'));
 });
 
 test('first acceptance delivered after the deadline is terminal', async t => {
@@ -95,10 +91,10 @@ test('generation invalidation is terminal, service failure is not', async t => {
   const { db, store, state } = await fixture(t);
   await store.accept(accepted);
   state.unavailable = true;
-  await assert.rejects(store.proof(REQUEST, CONN, () => 'proof'));
+  await assert.rejects(store.status(REQUEST, CONN, RECEIPT));
   assert.equal((await db.query('SELECT state FROM mcp_consent_bindings'))[0].state, 'accepted');
   state.unavailable = false; state.current = false;
-  await assert.rejects(store.proof(REQUEST, CONN, () => 'proof'), code('unavailable'));
+  assert.equal((await store.status(REQUEST, CONN, RECEIPT)).status, 'terminal');
   assert.equal((await db.query('SELECT state FROM mcp_consent_bindings'))[0].state, 'terminal');
   state.current = true;
   await assert.rejects(store.accept(accepted), code('receipt_conflict'));
@@ -178,7 +174,7 @@ test('internal service authenticates dedicated scope and validates signed receip
   const hash = createHash('sha256').update(token).digest('hex');
   const services = parseServices(JSON.stringify({ mcp: { token_sha256: hash, apps: [], scopes: ['mcp-connect-consent'] } }));
   const service = createConsentBindingService({ enabled: true, store, services, isProxy: async () => true,
-    receiptKeys: [key], signer: () => 'synthetic-proof', now: () => clock });
+    receiptKeys: [key], now: () => clock });
   const invoke = async (raw, auth = 'Bearer ' + token, handler = service, path = 'consent-receipts') => {
     const req = Readable.from([Buffer.from(raw)]);
     Object.assign(req, { url: '/internal/mcp-connect/v1/' + path, method: 'POST',
@@ -189,6 +185,8 @@ test('internal service authenticates dedicated scope and validates signed receip
   };
   const first = await invoke(JSON.stringify({ receipt }));
   assert.equal(first.status, 200); assert.deepEqual(first.body, { status: 'accepted' });
+  const obsolete = await invoke(JSON.stringify({ request: REQUEST, connection_id: CONN }), 'Bearer ' + token, service, 'plane-proof');
+  assert.equal(obsolete.status, 404);
   assert.equal(first.headers['cache-control'], 'no-store');
   assert.equal((await invoke(JSON.stringify({ receipt }))).status, 200);
   clock += 1000;
@@ -198,10 +196,10 @@ test('internal service authenticates dedicated scope and validates signed receip
   assert.equal((await invoke(JSON.stringify({ receipt }), 'Bearer wrong')).status, 401);
   const unscoped = parseServices(JSON.stringify({ mcp: { token_sha256: hash, apps: ['plane'] } }));
   const withoutScope = createConsentBindingService({ enabled: true, store, services: unscoped, isProxy: async () => true,
-    receiptKeys: [key], signer: () => 'proof', now: () => NOW });
+    receiptKeys: [key], now: () => NOW });
   assert.equal((await invoke(JSON.stringify({ receipt }), 'Bearer ' + token, withoutScope)).status, 403);
   const publicPeer = createConsentBindingService({ enabled: true, store, services, isProxy: async () => false,
-    receiptKeys: [key], signer: () => 'proof', now: () => NOW });
+    receiptKeys: [key], now: () => NOW });
   assert.equal((await invoke(JSON.stringify({ receipt }), 'Bearer ' + token, publicPeer)).status, 404);
   const ack = { connection_id: CONN, revocation_id: REVOCATION, plane_ack_at: NOW / 1000, ack_summary: ACK_HASH };
   assert.equal((await invoke(JSON.stringify(ack), 'Bearer ' + token, withoutScope, 'revocation-ack')).status, 403);
@@ -217,7 +215,6 @@ test('concurrent receipt and revocation finish terminal, never with a usable pro
   const { db, store } = await fixture(t);
   await Promise.allSettled([store.accept(accepted), store.revoke(REQUEST, CONN)]);
   assert.equal((await db.query('SELECT state FROM mcp_consent_bindings'))[0].state, 'terminal');
-  await assert.rejects(store.proof(REQUEST, CONN, () => 'proof'), code('unavailable'));
 });
 
 test('closed configuration does not load key files or service dependencies', async () => {
@@ -264,7 +261,6 @@ test('Plane acknowledgement requires pending revocation and deduplicates immutab
   const [row] = await db.query('SELECT state, plane_revoke_pending, plane_ack_received_at FROM mcp_consent_bindings');
   assert.equal(row.state, 'terminal'); assert.equal(row.plane_revoke_pending, false);
   assert.equal(Number(row.plane_ack_received_at), NOW);
-  await assert.rejects(store.proof(REQUEST, CONN, () => 'proof'), code('unavailable'));
   const second = 'b'.repeat(43);
   await store.handoff(second, BINDING, state.now + 900_000);
   await store.revoke(second, OTHER_CONN);
@@ -273,17 +269,8 @@ test('Plane acknowledgement requires pending revocation and deduplicates immutab
   assert.equal(other.plane_revoke_pending, true); assert.equal(other.revocation_id, null);
 });
 
-test('Plane proof is separately scoped, short lived and server-bound', async t => {
-  const { store } = await fixture(t);
-  await store.accept(accepted);
-  const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+test('the portal no longer signs Plane credentials', () => {
+  const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
   const signer = createIdentitySigner({ privateKey, kid: 'synthetic' });
-  const { proof } = await store.proof(REQUEST, CONN, signer.planeCredential);
-  const [header, payload, signature] = proof.split('.');
-  assert.equal(verify('RSA-SHA256', Buffer.from(header + '.' + payload), publicKey, Buffer.from(signature, 'base64url')), true);
-  const claims = JSON.parse(Buffer.from(payload, 'base64url').toString());
-  assert.equal(claims.aud, 'oiksys-plane-mcp-credential');
-  assert.equal(claims.sub, PERSON); assert.equal(claims.connection_id, CONN);
-  assert.equal(claims.workspace_slug, 'synthetic'); assert.equal(claims.link_id, LINK);
-  assert.equal(claims.exp - claims.iat, 60);
+  assert.equal(signer.planeCredential, undefined);
 });

@@ -7,9 +7,9 @@ import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { planeTasks } from "../deploy/plane-tasks/server/application.mjs";
 import { readKinds } from "../deploy/plane-tasks/server/kinds.mjs";
-import { textFor } from "../deploy/plane-tasks/server/pieces.mjs";
 import { planeReader } from "../deploy/plane-tasks/server/plane.mjs";
 import { openRecord } from "../deploy/plane-tasks/server/record.mjs";
+import { textFor } from "../deploy/plane-tasks/server/text.mjs";
 import { applicationRows, listsOf } from "../public/_frame/v1/home-model.js";
 import { inventedPlane, largeProject, listening, standInWayOut, stateId, task, uuid } from "../test-support/invented-plane.mjs";
 
@@ -826,4 +826,72 @@ test("what was created with 1.3.0 is taken by the record of now", () => {
   assert.deepEqual([record.unfinished("p").map(({ tasks }) => tasks), rows({ written: db }).slice(-2)], [[["a0", "a1", null]], [["cl_a", 0, null, "video", null], ["cl_a", 1, "Diseño", "video", null]]]);
   record.made({ person: "p", id: "3", part: 2, task: "a2" });
   assert.deepEqual(rows({ written: db }).at(-1), ["cl_a", 2, "Montaje", "video", null], "and one that was half way goes on");
+});
+
+test("no form of an address, an identifier or something embedded of the first client is left in the text of a copy", () => {
+  const O = "https://plane.example.test/demo", P = mill, I = uuid(7, 1), url = `${O}/projects/${P}/issues/${I}`, path = `/demo/projects/${P}/issues/${I}`, more = { outside: O, people: new Map([["here", {}]]) }, of = (html) => textFor(html, more);
+  // The first ones are what Plane 1.5.1 keeps of a link, a file and a callout, looked at in its own `validate_html_content`. It takes an embedded task away, and it is here in case another version does not.
+  const forms = [`<p><a target="_blank" class="x" href="${url}" rel="noopener noreferrer">x</a></p>`, `<a href="${path}">x</a>`, `<a href="//plane.example.test${path}">x</a>`, `<div data-type="attachment-component" data-name="Contrato.pdf"></div>`, `<div data-block-type="callout-component" data-emoji-url="${url}"><p>x</p></div>`,
+    `<issue-embed-component entity_identifier="${I}" project_identifier="${P}"></issue-embed-component>`, `<attachment-component src="${I}" data-file-name="Contrato.pdf"></attachment-component>`, `<image-component src="${I}" />`, `<mention-component entity_identifier="${I}" entity_name="issue_mention"></mention-component>`,
+    ...[url.replace("https", "http"), url.toUpperCase(), url.replace(".test/", ".test:443/"), url.replace(".test/", ".test./"), url.replace("/demo/", "/%64emo/"), url.replace("plane.", "%70lane."), `https://plane.example.test/api/assets/v2/workspaces/demo/projects/${P}/`, `https://other.example.test/?u=${encodeURIComponent(url)}`, `https://plane.example.test@other.example.test/${P}`].flatMap((one) => [`<a href='${one}'>x</a>`, `<a\nhref = ${one}>x</a>`]),
+    `<p>${url}</p>`, `<p>plane.example.test${path}</p>`, `<p>demo/projects/${P}</p>`, `<p>${O}<br>/projects/${P}</p>`, `<p>${url.replace("example", "exa\u200bmple")}</p>`, `<p>${url.replaceAll("/", "&#x2F;")}</p>`, `<p>${P.replaceAll("-", "")}</p>`, `<p title="${url}" data-url="${path}">x</p>`, `<im<img x>g src="${path}">`, `<a title=">" href="${path}">x</a>`, `<a href="${path}"><a href="${path}">x</a></a>`, `<!-- ${url} --><p>x</p>`, `<script>${url}</script>`, `<a href="${path}`];
+  for (const html of forms) assert.doesNotMatch(of("<p>a</p>" + html).replaceAll("-", ""), new RegExp([P, I].map((one) => one.replaceAll("-", "")).join("|") + "|plane\\.example|Contrato|MOL-", "i"), html);
+  // What is written by whoever knows, stays.
+  const same = '<h2>Uno</h2><p>Con <strong>negrita</strong>, <em>cursiva</em> &amp; 3 &lt; 4&nbsp;€</p><ol start="3"><li><p>a</p></li></ol><ul data-type="taskList"><li data-type="taskItem" data-checked="false"><p>b</p></li></ul><table><tbody><tr><td><p>c</p></td></tr></tbody></table><hr><p>d<br>e</p>';
+  assert.equal(of(same), same);
+  assert.equal(of('<p class="x" style="color:red" onclick="y()">a</p><td colspan="2">b</td>'), "<p>a</p><td>b</td>");
+  assert.equal(of(`<p>(${url}), y <a href="https://files.example.test/${uuid(9, 9)}?a=1&amp;b=2">esto</a> https://files.example.test/${uuid(9, 9)}</p>`), `<p>(…), y <a href="https://files.example.test/${uuid(9, 9)}?a=1&amp;b=2">esto</a> https://files.example.test/${uuid(9, 9)}</p>`, "an address of another place stays");
+  assert.equal(of("<p>a<strong>b"), "<p>a<strong>b</strong></p>");
+  assert.deepEqual(['<a href="javascript:x()">a</a>', '<a href="mailto:a@example.test">a</a>', "1 < 2 <3", "<b><i>x</b>y</i>"].map(of), ["a", "a", "1 &lt; 2 &lt;3", "<b><i>x</i></b>y"]);
+});
+
+test("a long text made on purpose does not hold everybody back", () => {
+  const more = { outside: "https://plane.example.test/demo", people: new Map() };
+  for (const one of ["<input ", '<input value="  ', "<a ", '<a href="x">', "<img ", "<!--", "<script>", "&#x", "%2", "<", "plane.example.test/", "<p>Una frase.</p>"]) {
+    const began = performance.now();
+    textFor(one.repeat(256 * 1024 / one.length), more);
+    assert.ok(performance.now() - began < 1500, `${one}: 256 KB in ${Math.round(performance.now() - began)} ms`);
+  }
+});
+
+test("the name of a step and the title of a copy say no address either", async (t) => {
+  const world = await studio(t, both()), address = `https://plane.example.test/demo/projects/${mill}`;
+  Object.assign(world.plane.projects[mill].tasks[0], { name: `Paseo ${address}` }); world.plane.projects[mill].tasks[1].name = `Diseño de ${address} · Paseo ${address}`;
+  const said = await look(world);
+  assert.deepEqual([said.title, said.steps[0].name], ["Paseo …", "Diseño de …"]);
+  // Nor when whoever asks is not the page.
+  assert.equal((await post(world, copied(said, 1, { title: `Paseo ${address}`, steps: [{ name: `Diseño ${address}`, people: [] }] }))).done, true);
+  assert.deepEqual(inPlane(world, bakery).map(({ name }) => name), ["Paseo …", "Diseño … · Paseo …"]);
+});
+
+test("a permission to read that is taken away half way stops what is missing, and the people too", async (t) => {
+  const world = await giving(t);
+  world.plane.after = ({ method }) => { if (method === "POST") world.can[olga] = ["cl_b"]; };
+  assert.deepEqual([await post(world, piece(1)), inPlane(world).length], [[403, "forbidden"], 1]);
+  world.can[olga] = ["cl_a", "cl_b"]; world.plane.after = ({ method, text }) => { if (method === "POST" && text.includes("Montaje ·")) world.can[olga] = ["cl_b"]; };
+  assert.deepEqual([await post(world, { id: uuid(60, 1) }), inPlane(world).length, world.sent().length], [[403, "forbidden"], 3, 0]);
+  world.can[olga] = ["cl_a", "cl_b"]; world.plane.after = () => {};
+  assert.deepEqual([(await post(world, { id: uuid(60, 1) })).done, inPlane(world)[1].assignees], [true, [hugoThere]]);
+});
+
+test("what somebody does in Plane while a piece is created is not undone, and one whose person left ends", async (t) => {
+  const world = await giving(t);
+  world.plane.after = ({ method, text }) => { if (method === "POST" && text.includes("Montaje ·")) world.plane.projects[mill].tasks.at(-2).assignees = [olgaThere]; };
+  assert.deepEqual([(await post(world, piece(1))).kept, inPlane(world)[1].assignees], [["Diseño"], [olgaThere]]);
+  // Plane gives it by default to somebody: that is nobody's decision, and the one who was chosen has it.
+  world.plane.after = () => {}; world.plane.projects[mill].normally = olgaThere;
+  assert.deepEqual([(await post(world, piece(2))).kept, inPlane(world).at(-2).assignees], [[], [hugoThere]]);
+  // Without the permission to hand over, the step of somebody who is no longer there is created without them.
+  world.hands = {}; delete world.plane.projects[mill].normally;
+  world.plane.after = ({ method }) => { if (method === "POST") world.plane.projects[mill].left = [hugoThere]; };
+  const said = await post(world, piece(3));
+  assert.deepEqual([said.done, said.made, said.kept, inPlane(world).slice(-2).map(({ assignees }) => assignees)], [true, 3, ["Diseño"], [[], [olgaThere]]]);
+});
+
+test("of one that was left half way it is said how many parts there are", async (t) => {
+  const world = await studio(t);
+  world.plane.fault = ({ method, text }) => (method === "POST" && text.includes("Diseño ·") ? 400 : null);
+  await post(world, piece(1));
+  await post(world, { id: uuid(60, 1), leave: true });
+  assert.deepEqual((({ done, made, of }) => [done, made, of])(await post(world, { id: uuid(60, 1) })), [true, 1, 3]);
 });

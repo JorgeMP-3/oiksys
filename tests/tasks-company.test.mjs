@@ -2,11 +2,13 @@
 // the portal gives to the way out (docs/contracts/oiksys-way-out-v1.md, section 9), and that a key only passes where it has to.
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
-import { generateKeyPairSync, randomUUID } from "node:crypto";
+import { createHash, generateKeyPairSync, randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { bookshop, cafe, companyWithTasks, firstTasks, ownerThere, memberThere, someTasks } from "../test-support/company-with-tasks.mjs";
 import { connector } from "../test-support/connected-agents.mjs";
+import { task, uuid } from "../test-support/invented-plane.mjs";
+import { endAllAgents } from "../src/agents-generation.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
 
 const BESIDE = "appointments", start = await companyWithTasks({ after }, { beside: BESIDE }), APP = "plane-tasks", KEY = "clave:plane-tasks";
@@ -149,6 +151,61 @@ async function taskConsent(member, mine, allowed = false) {
   return "/api/bff/v1/agents/" + mine.id + "/reads/" + read.stamp;
 }
 
+test("the first start keeps earlier Citas and Tareas consent through reordered declarations", async t => {
+  const wire = connector();
+  const { owner, member, company: { db, signer, readApp, listReads }, set } = await opened(t, wire);
+  const [a] = await firstTasks(owner.api, () => [grant(owner.id, "*"), grant(member.id, "*")]);
+  await set([{ ...grant(member.id, "*"), app: BESIDE }]);
+  const mine = await wire.connect(db, member.id), other = await wire.connect(db, member.id);
+  const { AppReads } = await import("../src/app-reads.mjs");
+  const { INSTALLED } = await import("../src/modules.mjs");
+  const { PermissionsStore } = await import("../src/permissions.mjs");
+  const { MATRIX } = await import("../src/installation-roles.mjs");
+  const context = { db, permissions: new PermissionsStore(db, MATRIX) };
+  const before = new Map(INSTALLED);
+  const prior = (app, op) => createHash("sha256").update(JSON.stringify([
+    app.readInstances[op.id + "@" + op.version], op, app.outside])).digest("hex");
+  const reverse = obj => Object.fromEntries(Object.entries(obj).reverse());
+  const start = async () => {
+    const reads = new AppReads({ context, signer });
+    await reads.prepare();
+    return reads;
+  };
+  for (const app of before.values()) {
+    const op = app.manifest.agent_operations[0], id = op.id + "@" + op.version;
+    for (const connection of [mine, other]) {
+      const stamp = prior(app, connection === mine ? op : { ...op, path: op.path + "/different" });
+      await db.run(`INSERT INTO oiksys_app_read_grants (person_id, connection_id, generation, operation, stamp, at)
+        VALUES ($1,$2,$3,$4,$5,123)`, [member.id, connection.id, connection.agents_generation, id, stamp]);
+    }
+  }
+  const saved = () => db.query("SELECT * FROM oiksys_app_read_grants ORDER BY id");
+  const original = await saved(), first = await start(), converted = await saved();
+  assert.deepEqual(converted, original.map(row => row.connection_id === mine.id
+    ? { ...row, stamp: first.reads.get(row.operation).stamp } : row));
+  assert.equal((await listReads(mine)).body.operations.length, 2);
+  assert.deepEqual((await listReads(other)).body.operations, []);
+  assert.equal((await readApp(mine)).status, 200);
+  assert.equal((await readApp(mine, { operation: "appointments.next@1", client: a })).status, 200);
+  try {
+    for (const [name, app] of before) {
+      const op = app.manifest.agent_operations[0], fields = reverse(op.output.fields);
+      const changed = reverse({ ...op, output: reverse({ ...op.output, fields }) });
+      INSTALLED.set(name, { ...app, manifest: { ...app.manifest, agent_operations: [changed] } });
+    }
+    const next = await start();
+    for (const [id, op] of first.reads) assert.equal(next.reads.get(id).stamp, op.stamp);
+    assert.deepEqual(await saved(), converted);
+    const tasks = INSTALLED.get(APP);
+    INSTALLED.set(APP, { ...tasks, outside: "https://other.example.test/demo" });
+    assert.notEqual((await start()).reads.get("plane-tasks.mine@1").stamp, first.reads.get("plane-tasks.mine@1").stamp);
+  } finally { for (const [name, app] of before) INSTALLED.set(name, app); }
+  assert.equal((await member.api(await taskConsent(member, mine, true), "DELETE")).status, 200);
+  await start();
+  assert.deepEqual((await listReads(mine)).body.operations.map(op => op.id), ["appointments.next@1"]);
+  assert.equal((await readApp(mine)).status, 404);
+});
+
 test("persistent task reads for one connection: the same open rows as Inicio, with no buttons, and no trace of a client withdrawn", async t => {
   const wire = connector();
   const { owner, member, company: { db, plane, readApp, listReads }, set } = await opened(t, wire);
@@ -271,7 +328,11 @@ test("Citas and Tareas share one connection but no consent and no hidden client"
   };
   const hidden = { status: 404, body: { error: { code: "not_found" } } };
   assert.equal((await owner.api(await taskConsent(owner, mine), "PUT")).status, 200);
-  assert.deepEqual(await next(mine, b), hidden);
+  for (const id of [operation, "other.uninstalled@1"]) {
+    wire.asked.length = 0;
+    assert.deepEqual(await readApp(mine, { operation: id, client: b }), hidden);
+    assert.deepEqual(wire.asked, ["GET people/" + owner.id]);
+  }
   await allow(owner, mine);
   await allow(member, other);
   assert.deepEqual((await listReads(other)).body.operations.map(r => [r.id, r.inputs]), [[operation, ["client"]]]);
@@ -287,7 +348,7 @@ test("Citas and Tareas share one connection but no consent and no hidden client"
   assert.match(page.text, /15:20/);
   assert.match(page.text, /Reunión privada/);
   const expected = (date, time) => ({ status: 200, body: { operation, status: "complete", items: [{ date, time, client: { id: b, name } }] } });
-  assert.deepEqual(await next(mine, name.toLowerCase()), expected("2030-01-09", "15:20"));
+  assert.deepEqual(await next(mine, "  cafe   de la PLAZUELA "), expected("2030-01-09", "15:20"));
   visits.move({ id, revision: 0, date: "2030-01-10", time: "09:15" });
   assert.deepEqual(await next(mine, b), expected("2030-01-10", "09:15"));
   for (const client of [b, name, "Ausente", "cl_absent"]) assert.deepEqual(await next(other, client), hidden);
@@ -297,6 +358,11 @@ test("Citas and Tareas share one connection but no consent and no hidden client"
   assert.deepEqual(records.map(r => [r.person_id, r.connection_id, r.operation, JSON.parse(r.clients)]), [
     [member.id, other.id, operation, [a]], [owner.id, mine.id, operation, [b]], [owner.id, mine.id, operation, [b]]]);
   assert.doesNotMatch(JSON.stringify(records), /privada|15:20|09:15/);
+  await set([{ ...grant(owner.id, "*"), app: "clientes" }]);
+  assert.deepEqual(await next(mine, b), expected("2030-01-10", "09:15"), "the same grant is usable again");
+  await db.run("UPDATE oiksys_clients SET name=$1 WHERE id=$2", ["Cafe  de la Plazuela", a]);
+  assert.deepEqual(await next(mine, name), hidden, "two visible matches");
+  assert.deepEqual((await next(other, name)).body.items, [], "only one visible match");
 });
 
 for (const waiting of ["session", "connector"]) test(`withdrawing a read wins over an earlier grant still waiting for the ${waiting}`, async t => {
@@ -325,4 +391,175 @@ for (const waiting of ["session", "connector"]) test(`withdrawing a read wins ov
   assert.equal((await readApp(mine)).status, 404);
   assert.equal((await member.api(path, "PUT")).status, 200);
   assert.equal((await readApp(mine)).status, 200);
+});
+
+const MINE = "plane-tasks.mine@1", NEXT = "appointments.next@1";
+const missing = { status: 404, body: { error: { code: "not_found" } } };
+
+async function allowBoth(person, agent) {
+  const { reads } = (await person.api("/api/bff/v1/agents")).body.agents.find(one => one.id === agent.id);
+  assert.deepEqual(reads.map(r => [r.id, r.allowed]).sort(), [[NEXT, false], [MINE, false]]);
+  const paths = {};
+  for (const { id, stamp } of reads) {
+    paths[id] = "/api/bff/v1/agents/" + agent.id + "/reads/" + stamp;
+    assert.equal((await person.api(paths[id], "PUT")).status, 200);
+  }
+  return paths;
+}
+
+test("three projects and two accounts: the same open rows as Inicio and only each person's appointments", async t => {
+  const wire = connector();
+  const { owner, member, company: { db, plane, visits, readApp, listReads }, set } = await opened(t, wire);
+  const [a, b] = await firstTasks(owner.api, () => [grant(owner.id, "*"), grant(member.id, "*")]);
+  const third = uuid(3, 3), assignees = [ownerThere, memberThere];
+  plane.projects[third] = { members: { [ownerThere]: 20, [memberThere]: 15 }, tasks: [
+    task(31, { name: "Reponer los moldes", assignees }), task(32, { state: "Cancelada", assignees }),
+    task(33, { name: "Revisar el horno", assignees: [memberThere], target_date: "2030-01-08" })] };
+  const names = ["Librería Papel de Río", "Café de la Plazuela", "Panadería Nueva"];
+  const c = (await owner.api("/api/admin/client-registry", "POST", { name: names[2], plane_project_id: third })).body.id;
+  assert.ok(c);
+  const clients = [a, b, c];
+  await set([owner, member].map(person => ({ ...grant(person.id, "*"), app: BESIDE })));
+  const date = "2030-01-09", reason = "Consulta privada";
+  for (const [i, client] of clients.entries()) {
+    visits.make({ id: randomUUID(), client, date, time: "1" + i + ":15", reason }, owner.id);
+  }
+  const next = (agent, client) => readApp(agent, { operation: NEXT, client });
+  const compare = async (person, agent, expected) => {
+    const home = (await person.api("/api/tareas/v1/inicio")).body.items;
+    assert.equal(home.length, expected);
+    const items = home.map(({ id, title, due, context, revision, client }) => ({ id, title, due, state: context, revision,
+      client: { id: client.id, name: names[clients.indexOf(client.id)] } }));
+    assert.deepEqual(await readApp(agent), { status: 200, body: { operation: MINE, status: "complete", items } });
+    return items;
+  };
+  const [one, two] = await Promise.all([wire.connect(db, owner.id), wire.connect(db, member.id, { program: "Codex" })]);
+  for (const [person, agent, account, count] of [[owner, one, people[0], 6], [member, two, people[1], 4]]) {
+    await named(owner, person, account.email);
+    assert.equal((await person.api("/api/tareas/_key/me", "PUT", { key: account.key })).status, 200);
+    await allowBoth(person, agent);
+    assert.deepEqual((await listReads(agent)).body.operations.map(r => r.id).sort(), [NEXT, MINE]);
+    await compare(person, agent, count);
+    for (const [i, client] of clients.entries()) {
+      const time = "1" + i + ":15";
+      const page = await person.api("/api/citas/v1/cliente?client=" + client);
+      assert.ok(page.text.includes(time) && page.text.includes(reason));
+      assert.deepEqual(await next(agent, names[i]), { status: 200, body: { operation: NEXT, status: "complete",
+        items: [{ date, time, client: { id: client, name: names[i] } }] } });
+    }
+  }
+  await set([{ ...grant(member.id, [a, b]), app: "clientes" }]);
+  const before = plane.asked.length;
+  assert.deepEqual((await compare(member, two, 2)).map(row => row.client.id).sort(), [a, b].sort());
+  assert.equal(plane.asked.slice(before).some(request => request.project === third), false);
+  for (const input of [c, names[2], "No existe"]) assert.deepEqual(await next(two, input), missing);
+  assert.equal((await next(one, c)).body.items[0].client.id, c);
+  const records = await db.query("SELECT * FROM oiksys_app_reads ORDER BY id");
+  assert.doesNotMatch(JSON.stringify(records), /moldes|horno|Consulta privada|12:15/);
+  assert.deepEqual(JSON.parse(records.filter(row => row.connection_id === two.id).at(-1).clients).sort(), [a, b].sort());
+});
+
+// Observe the actual store the HTTP server prepared. Pause its gateway or reopen its catalogue,
+// leaving the database, passes, application servers and all permission checks in place.
+async function readingBoth(t) {
+  const { AppReads } = await import("../src/app-reads.mjs");
+  const boot = t.mock.method(AppReads.prototype, "prepare");
+  const wire = connector();
+  const { owner, member, company: { db, visits, readApp, listReads }, set } = await opened(t, wire);
+  const store = boot.mock.calls[0].this;
+  boot.mock.restore();
+  const [a, b] = await firstTasks(owner.api, () => [grant(owner.id, "*"), grant(member.id, "*")]);
+  await set([{ ...grant(member.id, "*"), app: BESIDE }]);
+  visits.make({ id: randomUUID(), client: b, date: "2030-01-09", time: "15:20", reason: "Reunión privada" }, owner.id);
+  await named(owner, member, people[1].email);
+  assert.equal((await member.api("/api/tareas/_key/me", "PUT", { key: people[1].key })).status, 200);
+  const mine = await wire.connect(db, member.id), paths = await allowBoth(member, mine);
+  const next = agent => readApp(agent, { operation: NEXT, client: b });
+  const list = async agent => (await listReads(agent)).body.operations.map(r => r.id).sort();
+  assert.deepEqual(await list(mine), [NEXT, MINE]);
+  return { store, wire, db, owner, member, set, a, b, mine, paths, next, readApp, list };
+}
+
+test("a prepared reply cannot pass a withdrawal, a lost client or a disconnection", async t => {
+  const { store, db, member, set, a, mine, paths, next, readApp, list } = await readingBoth(t);
+  const gateway = store.fetchImpl;
+  async function during(read, withdraw) {
+    let ready;
+    t.mock.method(store, "fetchImpl", async (...args) => {
+      const response = await gateway(...args);
+      ready = await response.clone().json();
+      await withdraw();
+      return response;
+    }, { times: 1 });
+    const answer = await read(mine);
+    assert.deepEqual([ready.status, ready.items.length], ["complete", 1]);
+    assert.deepEqual(answer, missing);
+  }
+  await during(next, async () => {
+    assert.equal((await member.api(paths[NEXT], "DELETE")).status, 200);
+    assert.equal((await member.api(paths[NEXT], "PUT")).status, 200);
+  });
+  await during(next, () => set([{ ...grant(member.id, [a]), app: "clientes" }]));
+  assert.deepEqual(await next(mine), missing);
+  await during(readApp, async () => {
+    assert.equal((await member.api("/api/bff/v1/agents/" + mine.id, "DELETE")).status, 200);
+  });
+  assert.deepEqual(await list(mine), []);
+  assert.deepEqual(await readApp(mine), missing);
+  assert.deepEqual(await db.query("SELECT * FROM oiksys_app_reads"), []);
+});
+
+test("an update keeps the unchanged read alone, and a restored copy grants neither read", async t => {
+  const { AppReads } = await import("../src/app-reads.mjs");
+  const { INSTALLED } = await import("../src/modules.mjs");
+  const { store, wire, db, owner, member, mine, paths, next, readApp, list, b } = await readingBoth(t);
+  const original = INSTALLED.get(BESIDE);
+  t.after(() => INSTALLED.set(BESIDE, original));
+  const [op] = original.manifest.agent_operations;
+  const wider = { ...op, output: { ...op.output, maxItems: 2 } };
+  const added = { ...op, id: "appointments.last", path: "/api/citas/v1/last" };
+  const fresh = () => randomUUID().replaceAll("-", "");
+  const extra = added.id + "@" + added.version;
+  INSTALLED.set(BESIDE, { ...original, manifest: { ...original.manifest, agent_operations: [wider, added] },
+    readInstances: { [NEXT]: fresh(), [extra]: fresh() } });
+  store.reads = new AppReads(store).reads;
+  await store.prepare();
+  const choices = async agent => {
+    const { reads } = (await member.api("/api/bff/v1/agents")).body.agents.find(one => one.id === agent.id);
+    return Object.fromEntries(reads.map(row => [row.id, row]));
+  };
+  const allow = (agent, choice) => member.api("/api/bff/v1/agents/" + agent.id + "/reads/" + choice.stamp, "PUT");
+  assert.deepEqual(await list(mine), [MINE]);
+  assert.equal((await readApp(mine)).body.items.length, 2);
+  assert.deepEqual(await next(mine), missing);
+  assert.deepEqual(await readApp(mine, { operation: extra, client: b }), missing);
+  assert.equal((await member.api(paths[NEXT], "PUT")).status, 404);
+  const update = await choices(mine);
+  assert.deepEqual([update[MINE].allowed, update[NEXT].allowed, update[extra].allowed], [true, false, false]);
+  assert.equal((await allow(mine, update[NEXT])).status, 200);
+  assert.equal((await next(mine)).body.items[0].time, "15:20");
+  assert.deepEqual(await list(mine), [NEXT, MINE]);
+
+  // The restore command does this before opening the copy. Both grants and the old connector still exist.
+  await endAllAgents(db);
+  assert.equal((await db.query("SELECT * FROM oiksys_app_read_grants")).length, 2);
+  assert.deepEqual(await list(mine), []);
+  assert.deepEqual(await readApp(mine), missing);
+  assert.deepEqual(await next(mine), missing);
+  assert.equal((await allow(mine, update[NEXT])).status, 404);
+  const replacement = await wire.connect(db, member.id), restored = await choices(replacement);
+  assert.deepEqual(Object.values(restored).map(row => row.allowed), [false, false, false]);
+  assert.deepEqual(await list(replacement), []);
+  assert.deepEqual(await readApp(replacement), missing);
+  assert.deepEqual(await next(replacement), missing);
+  assert.equal((await allow(replacement, restored[MINE])).status, 200);
+  assert.deepEqual(await readApp(replacement), { status: 200, body: { operation: MINE, status: "no_key", items: [] } });
+  assert.equal((await member.api("/api/tareas/v1/lista")).body.state, "ended");
+  assert.equal((await named(owner, member, people[1].email)).status, 200);
+  assert.equal((await member.api("/api/tareas/_key/me", "PUT", { key: people[1].key })).status, 200);
+  const items = (await member.api("/api/tareas/v1/inicio")).body.items;
+  assert.equal(items.length, 2);
+  assert.deepEqual((await readApp(replacement)).body.items.map(row => row.id), items.map(row => row.id));
+  assert.deepEqual(await next(replacement), missing);
+  assert.deepEqual(await list(replacement), [MINE]);
 });

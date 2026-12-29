@@ -9,7 +9,6 @@ export default {
   thisDevice: 'El acceso será para un programa de este dispositivo.',
   ceiling: 'Los permisos de tu panel siguen aplicándose a cada acción.',
   known: 'Lo que sabemos de cada cliente',
-  // One of these is what the person accepts: with other words, another VERSION in consent_flow.py.
   can: 'Podrá leer lo mismo que puedes ver tú.',
   asks: 'Podrá preparar preguntas a otras áreas sobre un cliente, pedir que completen una respuesta y preparar respuestas a lo que pregunten a la tuya.',
   sends: 'Ninguna pregunta sale sola: te espera en «Te toca», y la envías tú, en tu nombre, a las personas de esa área que pueden responder sobre ese cliente.',

@@ -9,6 +9,13 @@ const READ = "/internal/app-reads/v1/read";
 const hidden = () => fail(404, "not_found");
 const version = value => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 
+// Manifest objects have no key order. Arrays, including the list of statuses, do.
+function ordered(value) {
+  if (Array.isArray(value)) return value.map(ordered);
+  if (value === null || typeof value !== "object") return value;
+  return Object.fromEntries(Object.keys(value).sort().map(key => [key, ordered(value[key])]));
+}
+
 const permitted = (who, op) => who?.role && who.permisos[op.dueno]?.leer && who.permisos.clientes?.leer;
 
 function catalogue(signer) {
@@ -18,8 +25,9 @@ function catalogue(signer) {
     for (const op of app.manifest.agent_operations ?? []) {
       const id = op.id + "@" + op.version, instance = app.readInstances[id];
       if (!instance) continue;
-      const stamp = version([instance, op, app.outside]);
-      reads.set(id, { ...op, id, stamp, url: "http://gateway-" + app.id + ":8080" + op.path,
+      const stamp = version([instance, ordered(op), app.outside]);
+      const previousStamp = version([instance, op, app.outside]);
+      reads.set(id, { ...op, id, stamp, previousStamp, url: "http://gateway-" + app.id + ":8080" + op.path,
         listed: { id, purpose: op.purpose, inputs: Object.keys(op.input) } });
     }
   }
@@ -33,6 +41,19 @@ export class AppReads {
   constructor({ context, agents, signer, fetchImpl }) {
     Object.assign(this, { context, agents, signer, fetchImpl });
     this.reads = catalogue(signer);
+  }
+
+  // The portal is updated before its applications. While the installed declarations
+  // still have their original order, carry over only exact matches from that portal.
+  async prepare() {
+    if (!this.reads.size) return;
+    await this.context.db.tx(async tx => {
+      await this.context.permissions.lock(tx);
+      for (const { id, stamp, previousStamp } of this.reads.values()) {
+        if (stamp !== previousStamp) await tx.run(`UPDATE oiksys_app_read_grants SET stamp=$1
+          WHERE operation=$2 AND stamp=$3`, [stamp, id, previousStamp]);
+      }
+    });
   }
 
   // Even if a permission was lost, its person can still remove a stored consent.
@@ -66,10 +87,10 @@ export class AppReads {
 
   async access(tx, call) {
     const { given, op } = call, person = given.person_id;
-    if (!permitted(await this.holder(tx, given), op)) hidden();
+    const who = await this.holder(tx, given);
     const [grant] = await tx.query(`SELECT id FROM oiksys_app_read_grants WHERE person_id=$1 AND connection_id=$2
-      AND generation=$3 AND operation=$4 AND stamp=$5`, [person, given.connection_id, given.agents_generation, op.id, op.stamp]);
-    if (!grant || call.grant && call.grant !== grant.id) hidden();
+      AND generation=$3 AND operation=$4 AND stamp=$5`, [person, given.connection_id, given.agents_generation, op?.id ?? "", op?.stamp ?? ""]);
+    if (!grant || !op || !permitted(who, op) || call.grant && call.grant !== grant.id) hidden();
     call.grant = grant.id;
     inputOf(op, given);
     const permissions = this.context.permissions;
@@ -79,8 +100,9 @@ export class AppReads {
     const rows = await tx.query("SELECT id, name FROM oiksys_clients WHERE state='active' AND id = ANY($1) ORDER BY id",
       [clientes.filter(id => open.has(id))]);
     if (given.client !== undefined) {
-      const name = s => s.trim().normalize("NFKC").toLowerCase();
-      const matches = rows.filter(row => row.id === given.client || name(row.name) === name(given.client));
+      const name = s => s.normalize("NFKD").replace(/\p{M}/gu, "").trim().replace(/\s+/gu, " ").toLowerCase();
+      const requested = name(given.client);
+      const matches = rows.filter(row => row.id === given.client || name(row.name) === requested);
       if (matches.length !== 1) hidden();
       return matches;
     }
@@ -151,7 +173,6 @@ export class AppReads {
   }
 
   async list(given) {
-    if (!this.reads.size) return { operations: [] };
     try {
       await this.active({ given });
       const operations = await this.context.permissions.snapshot(async tx => {
@@ -170,9 +191,9 @@ export class AppReads {
   }
 
   async read(given) {
-    const op = this.reads.get(given.operation) ?? hidden();
+    await this.active({ given });
+    const op = this.reads.get(given.operation);
     const call = { given, op };
-    await this.active(call);
     const clients = await this.context.permissions.snapshot(tx => this.access(tx, call));
     this.check(call);
     const now = this.context.now();

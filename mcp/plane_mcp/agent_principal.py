@@ -5,9 +5,7 @@ The bridge of ``oiksys-agent`` calls with its own service credential
 agent, its generation, the run and the run's interlocutor. Nothing here is
 cached as a positive decision: every call verifies the assertion, consumes its
 ``jti``, asks the Agentes module for the agent's current authority, applies the
-read-only ceiling and checks Permisos for the agent and, in a conversation, for
-the person who wrote. Plane reads use a dedicated read-only service bot and the
-delegation v1 field allowlist; never a person's connection.
+read-only ceiling and serves only approved status records.
 """
 import hashlib
 import hmac
@@ -15,7 +13,6 @@ import os
 import re
 import stat
 from contextvars import ContextVar
-from types import SimpleNamespace
 
 import httpx
 
@@ -25,9 +22,8 @@ DENIED = 'Agent call unavailable'
 SCHEMA = 'oiksys.agents.v2'
 STATUS_ARGUMENTS = frozenset({'query', 'project', 'app', 'topic', 'due_after', 'due_before', 'limit'})
 
-# Set only by the HTTP layer for one request, and by this module around one Plane read.
+# Set only by the HTTP layer for one request.
 request_assertion = ContextVar('agent_request_assertion', default=None)
-current_bot_call = ContextVar('agent_bot_call', default=None)
 
 
 def _uuid(value):
@@ -92,11 +88,6 @@ def is_service(access):
     return bool(access and access.claims and access.claims.get('service_principal') == SERVICE)
 
 
-def bot_credential():
-    from plane_mcp.config import get_settings
-    return _secret(get_settings().agent_plane_token_file, minimum=16)
-
-
 def module_token():
     from plane_mcp.config import get_settings
     return _secret(get_settings().agents_service_token_file, minimum=32)
@@ -150,48 +141,6 @@ async def authority(http, claims):
     return parse_authority(body, claims)
 
 
-class _Intersection:
-    """Registry view where a project passes only if both scopes allow it."""
-
-    def __init__(self, registry, person_scope):
-        self._registry = registry
-        self._person_scope = person_scope
-        self.revision = registry.revision
-
-    def allows(self, scope, project):
-        # Unlike a person's panel, an agent never reads a project without one unambiguous OikSys client.
-        from plane_mcp.delegation_assertion import _uuid as strict
-        if not (isinstance(project, str) and strict(project) and project not in self._registry.ambiguous
-                and str(self._registry.owners.get(project, '')).startswith('cl_')):
-            return False
-        if not self._registry.allows(scope, project):
-            return False
-        return self._person_scope is None or self._registry.allows(self._person_scope, project)
-
-
-async def plane_panel(permissions, agent_id, person):
-    """The agent's ``plane · leer`` scope, narrowed by the interlocutor's; None denies."""
-    if permissions is None:
-        return None
-    agent = await permissions.agent_snapshot(agent_id)
-    scope = agent and agent.scopes.get('plane', {}).get('leer')
-    if not scope:
-        return None
-    person_scope, person_etag = None, ''
-    if person is not None:
-        # The interlocutor's own reading rights, without requiring their ``mcp`` grant:
-        # they are talking to an OikSys agent, not connecting their own.
-        snapshot = await permissions.snapshot(person)
-        person_scope = snapshot and snapshot.scopes.get('plane', {}).get('leer')
-        if not person_scope:
-            return None
-        person_etag = snapshot.etag
-    registry = await permissions.registry()
-    if registry is None:
-        return None
-    return SimpleNamespace(etag=agent.etag + person_etag), scope, _Intersection(registry, person_scope)
-
-
 def _audit(engine, audit_id=None, **fields):
     from sqlalchemy.exc import SQLAlchemyError
     from sqlmodel import Session
@@ -210,12 +159,9 @@ def _audit(engine, audit_id=None, **fields):
         raise PermissionError('audit') from None
 
 
-async def execute(*, assertion, keys, name, arguments, engine, authority_http, permissions,
-                  read_status, read_plane):
+async def execute(*, assertion, keys, name, arguments, engine, authority_http, read_status):
     """Authorize and run one agent call. Every failure is the same opaque denial.
 
-    ``read_status(arguments)`` runs ``get_project_status``; ``read_plane(panel,
-    name, arguments, plane_user_id)`` runs one Plane read inside the boundary.
     The HTTP layer has already authenticated the ``agent-bridge`` service.
     """
     from plane_mcp import agent_assertion
@@ -247,25 +193,10 @@ async def execute(*, assertion, keys, name, arguments, engine, authority_http, p
         reason = 'tool'
         if name not in tools:
             raise PermissionError(reason)
-        if name == 'get_project_status':
-            reason = 'arguments'
-            if not isinstance(arguments, dict) or set(arguments) - STATUS_ARGUMENTS:
-                raise PermissionError(reason)
-            value = await read_status(arguments)
-        else:
-            reason = 'arguments'
-            if not isinstance(arguments, dict) or 'assignee' in arguments:
-                raise PermissionError(reason)  # An agent has no «me».
-            reason = 'plane_unavailable'
-            plane_user = _uuid(get_settings().agent_plane_user_id)
-            if not plane_user or not bot_credential():
-                raise PermissionError(reason)
-            reason = 'permission'
-            panel = await plane_panel(permissions, claims['agent_id'], claims['person'])
-            if panel is None:
-                raise PermissionError(reason)
-            subject = 'agent:' + claims['agent_id'] + ':' + (claims['person'] or '-')
-            value = await read_plane(panel, name, arguments, plane_user, subject)
+        reason = 'arguments'
+        if name != 'get_project_status' or not isinstance(arguments, dict) or set(arguments) - STATUS_ARGUMENTS:
+            raise PermissionError(reason)
+        value = await read_status(arguments)
         outcome, reason = 'ok', 'allowed'
         return value
     except (PermissionError, ValueError):

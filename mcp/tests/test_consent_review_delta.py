@@ -8,7 +8,7 @@ from plane_mcp import consent_v2_backfill as migration
 pytestmark=pytest.mark.oiksys_guard
 
 @pytest.mark.parametrize('modern',[False,True])
-@pytest.mark.parametrize('kind',['month_campaign','unlink_analysis_ad'])
+@pytest.mark.parametrize('kind',['unlink_analysis_ad'])
 def test_native_owned_undo_keeps_v1_write_consent(monkeypatch,modern,kind):
     async def scenario():
         bridge=setup_undo(monkeypatch,modern=modern,kind=kind,allow_delete=False)
@@ -25,12 +25,8 @@ def test_native_owned_undo_keeps_v1_write_consent(monkeypatch,modern,kind):
                 action.undo_data = json.dumps({'source': 'anuncios'})
                 db.add(action)
                 db.commit()
-        if kind=='month_campaign':
-            from plane_mcp.tools import _month_campaign as helper
-            function='undo_month_campaign'
-        else:
-            from plane_mcp.tools import _analysis_link_undo as helper
-            function='undo_link'
+        from plane_mcp.tools import _analysis_link_undo as helper
+        function='undo_link'
         invoked=[]
         async def native(*a,**kw):
             invoked.append(True)

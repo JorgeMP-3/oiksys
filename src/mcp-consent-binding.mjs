@@ -39,7 +39,7 @@ export class ConsentBindings {
   }
 
   // Identity changes and consent operations take the same lock before any row
-  // locks. This keeps disable and receipt/proof atomic without a lock inversion.
+  // locks. This keeps disable and receipt atomic without a lock inversion.
   tx(fn) {
     return this.db.tx(async tx => {
       await tx.query("SELECT pg_advisory_xact_lock(hashtext('oiksys.identity-map'))");
@@ -218,22 +218,6 @@ export class ConsentBindings {
       if (row.state !== 'terminal' && !await this._live(tx, row)) return { status: 'terminal' };
       return { status: row.state === 'terminal' ? 'terminal' : row.state === 'completed' ? 'accepted' : row.state };
     });
-  }
-
-  async proof(request, conn, signer) {
-    check(id(conn) && typeof signer === 'function');
-    const result = await this.tx(async tx => {
-      const row = await this._locked(tx, request);
-      check(row.connection_id === conn && ['accepted', 'completed'].includes(row.state), 'unavailable', 503);
-      if (!await this._live(tx, row)) return null;
-      // After the handoff deadline, an unresolved completion is reconciled first.
-      check(row.state === 'completed' || this.now() < Number(row.handoff_expires_at), 'unavailable', 503);
-      return { proof: signer({ userId: row.user_id, request, connectionId: conn, workspace: row.workspace_slug,
-        linkIssuer: row.link_issuer, linkSubject: row.link_subject, planeUserId: row.plane_user_id,
-        linkId: row.plane_link_id, now: this.now() }) };
-    });
-    if (!result) throw failure('unavailable', 503);
-    return result;
   }
 
   async acknowledgePlaneRevocation({ connection_id: conn, revocation_id: revocation, plane_ack_at: ackAt, ack_summary: summary }) {

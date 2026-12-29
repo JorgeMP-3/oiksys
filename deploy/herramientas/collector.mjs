@@ -34,7 +34,8 @@ async function bring(dir, source, repository, { version, commit }) {
   const files = await source.files(repository, commit), work = await mkdtemp(join(tmpdir(), "oiksys-collected-"));
   let staged;
   try {
-    for (const [path, bytes] of files) { await mkdir(dirname(join(work, path)), { recursive: true }); await writeFile(join(work, path), bytes, { flag: "wx" }); }
+    try { for (const [path, bytes] of files) { await mkdir(dirname(join(work, path)), { recursive: true }); await writeFile(join(work, path), bytes, { flag: "wx" }); } }
+    catch (error) { throw OURS.has(error.code) ? error : refuse("strange_files"); } // A file and a folder with one name.
     if (checkSecrets(work).errors.length) throw refuse("secret");
     try { staged = await stageBundle(dir, work, false); }
     catch (error) { throw OURS.has(error.code) ? error : refuse(REASONS[error.message] ?? "invalid"); }
@@ -47,31 +48,45 @@ async function bring(dir, source, repository, { version, commit }) {
   } finally { await staged?.cleanup(); await rm(work, { recursive: true, force: true }); }
 }
 
-/** Asks once, and leaves the index as it is now. What was already brought is never brought again nor changed. */
+/**
+ * Asks once, and leaves the index as it is now. What was already brought is never brought again nor changed. A fault of one
+ * repository stays in it, said in its `notices`: what it had is kept and the ones after it arrive. Only a host that does not
+ * answer, a key that it does not accept or a fault of this computer stops the look.
+ */
 export async function look({ dir, source, now = Date.now }) {
   await mkdir(dir, { recursive: true });
   const before = await readIndex(dir), known = new Map(before.repositories.map((one) => [one.id, one])), found = [];
   try {
-    for (const repository of await source.list()) {
-      const { id, name } = repository, old = known.get(id)?.versions ?? {};
-      if (!repository.private) { found.push({ id, name, public: true, versions: old }); continue; }
-      const versions = { ...old };
-      for (const { version, commit } of await source.versions(name)) {
-        if (versions[version]) { versions[version] = { ...versions[version], moved: versions[version].commit !== commit }; continue; }
-        try { versions[version] = { commit, at: now(), ...await bring(dir, source, repository, { version, commit }) }; }
-        catch (error) { if (!error.refused) throw error; versions[version] = { commit, at: now(), refused: error.refused }; }
-      }
-      if (Object.keys(versions).length) found.push({ id, name, public: false, versions });
+    const list = await source.list();
+    for (const repository of list.repositories) {
+      const { id, name, archived } = repository, versions = { ...known.get(id)?.versions }, notices = [], unread = [];
+      if (!repository.private) { found.push({ id, name, public: true, versions }); continue; }
+      // Throws what is not of this repository. What it has brought until then is kept.
+      const ofThis = async (error) => { if (error.host || OURS.has(error.code)) throw error; await source.answers(); };
+      try {
+        const tags = await source.versions(name).catch(async (error) => { await ofThis(error); notices.push({ code: "unread", versions: [] }); return { versions: [] }; });
+        if (archived && tags.versions.length) notices.push({ code: "archived" });
+        if (tags.nearly) notices.push({ code: "tag", tag: tags.nearly });
+        if (tags.more) notices.push({ code: "more_versions" });
+        for (const { version, commit } of tags.versions) {
+          if (versions[version]) { versions[version] = { ...versions[version], moved: versions[version].commit !== commit }; continue; }
+          if (archived) continue; // Nothing new comes from it, and its row says so.
+          try { versions[version] = { commit, at: now(), ...await bring(dir, source, repository, { version, commit }) }; }
+          catch (error) { if (error.refused) versions[version] = { commit, at: now(), refused: error.refused }; else { await ofThis(error); unread.push(version); } }
+        }
+        if (unread.length) notices.push({ code: "unread", versions: unread.slice(0, 5) });
+      } finally { if (Object.keys(versions).length || notices.length) found.push({ id, name, public: false, archived, versions, notices }); }
     }
-    // One that is no longer there is remembered, so that its numbers never carry other files if it comes back.
-    for (const [id, old] of known) if (!found.some((one) => one.id === id)) found.push({ ...old, gone: true });
-    const index = { looked: now(), state: "ok", repositories: found };
+    // One that is no longer there is remembered, so that its numbers never carry other files if it comes back. If there are
+    // more than fit, it may be there.
+    for (const [id, old] of known) if (!found.some((one) => one.id === id)) found.push(list.more ? old : { ...old, gone: true });
+    const index = { looked: now(), state: "ok", more: list.more, repositories: found };
     await writeIndex(dir, index);
     return index;
   } catch (error) {
     // What was brought before the fault stays, and the rest is as it was: a silence is not «there is nothing».
     const partial = [...new Map([...before.repositories, ...found].map((one) => [one.id, one])).values()];
-    const index = { looked: before.looked, state: error.reason ?? "failed", repositories: partial };
+    const index = { looked: before.looked, state: error.reason ?? "failed", more: before.more === true, repositories: partial };
     await writeIndex(dir, index);
     return index;
   }

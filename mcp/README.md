@@ -6,8 +6,8 @@ OikSys as that person: it sees and changes what they can, never more.
 - FastAPI and `mcp==2.3.0`: stateless Streamable HTTP at `/mcp`, JSON responses, no redirects. OAuth with PKCE.
 - Every call checks three things: what the person allowed this agent to do, their OikSys permissions (asked to the
   portal) and the permissions of the application that holds the data. Any doubt denies.
-- Plane holds the design work and is reached through its API. The tools call routes that OikSys's Plane adds to the
-  community edition; on a Plane without them, those tools answer an error, never an empty result.
+- [Installed reads](../docs/contracts/oiksys-app-reads-v1.md) use `list_app_reads` and `read_app`. Only Tareas
+  reaches stock Plane through the way out. No native Plane tools or personal Plane credentials enter the agent path.
 - What each family of tools does and guarantees: [`docs/tools.md`](docs/tools.md). Contracts with the portal's sign-in:
   [`docs/contracts/`](docs/contracts/).
 
@@ -24,7 +24,7 @@ docker run --rm -p 127.0.0.1:8095:8000 \
 curl http://127.0.0.1:8095/healthz
 ```
 
-It starts as the invented company of [`deploy/example`](../deploy/example). Without a Plane and a portal behind it
+It starts as the invented company of [`deploy/example`](../deploy/example). Without a portal and [person sign-in](../docs/contracts/oiksys-mcp-connect-v1.md)
 nobody can sign in, and `/mcp` answers 401.
 
 ## Tests
@@ -32,7 +32,7 @@ nobody can sign in, and `/mcp` answers 401.
 `mcp/test.sh` shares the files between containers that run at the same time, as the service's user, with the
 repository read-only and no network. `MCP_TEST_PARTS` sets how many (6; each needs about 250 MB) and
 `MCP_TEST_IMAGE` uses an image that is already built. It ends with the skipped tests, each with its reason, and the
-total. Integration tests need a real Plane, its source code or MinIO. Three widget tests need Node alongside Python.
+total. Some widget tests need Node alongside Python.
 The image keeps them separate, so the widget suite exercises the same projections in Node.
 
 `pnpm test connector`, from the root of the repository, runs the same script and also opens the consent page and the
@@ -50,7 +50,7 @@ with an invalid one. The required ones:
 | Variable | What it is |
 |---|---|
 | `PLANE_MCP_PUBLIC_BASE_URL` | Public origin of the connector |
-| `PLANE_MCP_PLANE_BASE_URL`, `PLANE_MCP_PLANE_PUBLIC_URL` | Plane inside the network, and for the browser |
+| `PLANE_MCP_PLANE_BASE_URL`, `PLANE_MCP_PLANE_PUBLIC_URL` | Legacy first-party sign-in only |
 | `PLANE_MCP_ENCRYPTION_KEY_FILE` | Fernet key that encrypts the credentials it keeps |
 | `PLANE_MCP_SERVICE_SECRET_FILE` | Secret shared with Plane, 32 characters or more |
 | `PLANE_MCP_OIKSYS_BFF_URL`, `PLANE_MCP_OIKSYS_BFF_TOKEN_FILE` | The portal's internal address and the credential to ask it for permissions. Without them every tool is denied |
@@ -61,12 +61,11 @@ Optional parts stay closed until they are configured:
 | Part | Settings | Files with a fixed name |
 |---|---|---|
 | The portal's own sign-in, and the one of Issues | `PLANE_MCP_NEXO_CLIENT_SECRET_FILE`, `PLANE_MCP_ISSUES_CLIENT_SECRET_FILE` | |
-| The ClickUp archive. [Before turning it on](docs/tools.md#before-turning-the-clickup-archive-on) | `PLANE_MCP_CLICKUP_AUDIOVISUAL_MAPPING_FILE` | `clickup-token` |
 | [Ad tools](#anuncios) served by Anuncios | `ANUNCIOS_TOOLS`, `ANUNCIOS_SERVICE_URL`, `ANUNCIOS_SERVICE_TOKEN_FILE` | |
 | [CRM operations](#crm-providers) | `PLANE_MCP_OIKSYS_CRM_TOKEN_FILE`, `PLANE_MCP_OIKSYS_CRM_PROVIDERS` | |
 | Events | `PLANE_MCP_EVENTOS_ENABLED`, `PLANE_MCP_EVENTOS_SECRETOS_FILE`, `PLANE_MCP_EVENTOS_ORIGENES` | |
 | Capabilities | `OIKSYS_MCP_CAPACIDADES` | |
-| Agents with their own identity | `PLANE_MCP_AGENTS_V2_ENABLED`, `PLANE_MCP_AGENT_PLANE_USER_ID` | `agent-bridge-token`, `agent-bridge-keys.json`, `agentes-service-token`, `agent-plane-bot-token` |
+| Agents with their own identity | `PLANE_MCP_AGENTS_V2_ENABLED` | `agent-bridge-token`, `agent-bridge-keys.json`, `agentes-service-token` |
 
 [`deploy/compose.yaml`](deploy/compose.yaml) runs it next to Plane:
 
@@ -84,37 +83,12 @@ State is one SQLite file in the `/state` volume: connections, encrypted credenti
 it with the service stopped, `-wal` and `-shm` included. Columns are added at start and an older image can still read
 the file.
 
-## Add a tool
+## Add an application read
 
-Add `plane_mcp/tools/<group>.py` with `register(server, bridge)`. It is found by itself: names starting with `_` are
-shared code, and there is no list to edit.
-
-```python
-from typing import Any
-from plane_mcp.mcp_server import READ
-from plane_mcp.tools._common import Slug, Id, project
-
-
-def register(server, bridge):
-    @server.tool(structured_output=True, annotations=READ)
-    async def get_example(workspace_slug: Slug, project_id: Id) -> dict[str, Any]:
-        return await bridge.api(project(workspace_slug, project_id) + "example/", area="work")
-```
-
-- `bridge.api(path, params=None, *, area, access="read", method="GET", json=None, non_destructive_delete=False)` only
-  takes absolute `/api/v1/` paths. It calls Plane with the person's own credential, checks what they allowed on every
-  call and passes a denial on as a tool error. Credentials never enter a result.
-- `area` is `work`, `structure` or `analysis`; `access` is `read`, `write` or `delete`. A method other than
-  GET needs at least `write`, and `DELETE` needs `delete`. If a `DELETE` keeps the content (restore, reset a
-  preference), say so with `non_destructive_delete=True` in the code, never as an argument of the tool.
-- Every tool also needs its OikSys permission in [`plane_mcp/oiksys_tool_policies.py`](plane_mcp/oiksys_tool_policies.py).
-  One that is not there is denied.
-- Create or edit with `actions.mutation(...)`: it records the action before the request, so that a lost answer stays
-  `pending` instead of being repeated, and keeps what is needed to undo it.
-- What cannot be undone goes through `bridge.structural(...)`: the first call returns a preview and a `confirm_token`,
-  and only the second one, with the same arguments and the data unchanged, applies it.
-- Lists use `per_page <= 50` with `cursor`; `page(value, detail)` and `compact(value, detail)` shorten the answer. An
-  unknown figure is `null`, never zero.
+Declare the read in the application's manifest and serve it at the declared GET. The portal checks inputs, permissions
+and output, as described in [the contract](../docs/contracts/oiksys-app-reads-v1.md). Each connection starts with
+the new read off. Adding a read never needs another MCP tool. Connector adapters for other services have an explicit
+list in `PlaneMCP` and a closed policy in [the tool catalogue](plane_mcp/oiksys_tool_policies.py).
 
 ## Anuncios
 

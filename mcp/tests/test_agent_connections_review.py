@@ -82,7 +82,7 @@ def test_reduced_consent_revokes_previous_connection_after_plane_link_added(clie
         assert tokens.verify_access(db,pair.access_token) is None,'old write token survived same-person reduced consent across a Plane link change'
 
 
-def test_link_change_between_consent_and_code_exchange_is_denied(client, connect_fixture, monkeypatch):
+def test_person_only_consent_is_independent_of_plane_link_changes(client, connect_fixture, monkeypatch):
     request, sign = connect_fixture
     monkeypatch.setattr(get_settings(), 'principal_mode', 'person')
     verifier = 's' * 64
@@ -108,5 +108,9 @@ def test_link_change_between_consent_and_code_exchange_is_denied(client, connect
     generation[0] = '44444444-4444-4444-8444-444444444444'
     exchanged = client.post('/oauth/token', data={'grant_type': 'authorization_code', 'client_id': 'synthetic-client',
         'redirect_uri': data['redirect_uri'], 'code': code, 'code_verifier': verifier, 'resource': tokens.resource_url()})
-    assert exchanged.status_code == 400
-    assert exchanged.json()['error'] == 'invalid_grant'
+    assert exchanged.status_code == 200
+    with Session(_engine) as db:
+        access = tokens.verify_access(db, exchanged.json()['access_token'])
+        connection = db.get(AgentConnection, access.connection_id)
+        assert connection.user_id == 'person:' + PERSON
+        assert not connection.plane_generation and not connection.plane_token_encrypted

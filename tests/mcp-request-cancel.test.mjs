@@ -31,7 +31,6 @@ test('unlinked tombstone gives definitive no_binding without identity and surviv
   assert.deepEqual(await store.cancelRequest(REQUEST), { status: 'no_binding' });
   const [row] = await db.query('SELECT * FROM mcp_consent_bindings');
   assert.equal(row.user_id, null); assert.equal(row.connection_id, null); assert.equal(row.plane_revoke_pending, false);
-  await assert.rejects(store.proof(REQUEST, CONN, () => 'proof'), { code: 'unavailable' });
   await assert.rejects(store.handoff(REQUEST, BINDING, NOW + 900_000), { code: 'receipt_conflict' });
 });
 

@@ -124,14 +124,16 @@ def test_private_resource_has_no_redirects_cookie_auth_or_person_selector(client
     assert response.status_code == 400
 
 
-def test_dcr_with_nexo_name_and_callback_still_uses_ordinary_consent(client, nexo_enabled):
+def test_dcr_with_nexo_name_and_callback_still_uses_ordinary_consent(client, nexo_enabled, monkeypatch):
+    from plane_mcp.config import get_settings
+    monkeypatch.setattr(get_settings(), 'connect_enabled', True)
     cid = _register(client, redirect_uris=[CALLBACK], name='Nexo')
     _, challenge = _pkce()
     response = client.get('/oauth/authorize', follow_redirects=False,
         params=_authorize_params(cid, challenge, CALLBACK, purpose='nexo', verified='true'))
     assert response.status_code == 302
     calls = [request.url.path for request in nexo_enabled if request.url.path.startswith('/auth/mcp/')]
-    assert calls == ['/auth/mcp/requests/']
+    assert calls == []
     assert 'Nexo' not in cid and cid != 'nexo'
     response = client.get('/oauth/authorize', follow_redirects=False,
         params=_authorize_params(cid, challenge, CALLBACK, scope='nexo', resource=RESOURCE))
