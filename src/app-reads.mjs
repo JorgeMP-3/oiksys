@@ -38,8 +38,8 @@ export class AppReads {
   #calls = new Map();
   granting = new Set(); // Pending PUTs in this portal, registered before even looking up the session.
 
-  constructor({ context, agents, signer, fetchImpl }) {
-    Object.assign(this, { context, agents, signer, fetchImpl });
+  constructor({ context, agents, signer, fetchImpl, noun = () => null }) {
+    Object.assign(this, { context, agents, signer, fetchImpl, noun });
     this.reads = catalogue(signer);
   }
 
@@ -215,7 +215,8 @@ export class AppReads {
         [given.person_id, given.connection_id, op.id, JSON.stringify(clients.filter(one => !op.salida || one.project).map(one => one.id)), this.context.now()]);
     });
     this.check(call);
-    return result;
+    const noun = this.noun();
+    return noun ? { ...result, client_noun: noun } : result;
   }
 }
 

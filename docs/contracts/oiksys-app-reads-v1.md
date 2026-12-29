@@ -69,6 +69,9 @@ application's `leer`. Within that intersection it matches a client ID or a uniqu
 surrounding whitespace and repeated spaces.
 An absent, ambiguous or hidden client gives the same 404. Only that client is named in the pass lookup and record for a one-client read.
 
+When the company uses its own word for a client, a successful read also includes `client_noun`
+with `singular`, `plural` and `gender` from the live portal settings. Use it for labels. Do not rewrite names or task titles.
+
 ### Next appointment
 
 `appointments.next@1` requires `client`. Citas accepts the agent pass only on `GET /api/citas/v1/proxima`

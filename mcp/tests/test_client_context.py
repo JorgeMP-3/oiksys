@@ -240,7 +240,8 @@ def test_the_instructions_begin_with_when_to_call_it():
 def test_agent_task_read_only_uses_the_current_connection(client, ask, monkeypatch):
     seen = []
     operation = 'plane-tasks.mine@1'
-    answers = [httpx.Response(200, json={'operation': operation, 'status': status, 'items': []})
+    noun = {'singular': 'alumno', 'plural': 'alumnos', 'gender': 'm'}
+    answers = [httpx.Response(200, json={'operation': operation, 'status': status, 'items': [], 'client_noun': noun})
                for status in ('complete', 'incomplete', 'no_key')]
     answers.extend([httpx.Response(404), httpx.Response(503), httpx.Response(429)])
 
@@ -259,7 +260,9 @@ def test_agent_task_read_only_uses_the_current_connection(client, ask, monkeypat
         assert read(**fields)['isError']
     assert seen == []
     for status in ('complete', 'incomplete', 'no_key'):
-        assert read()['structuredContent']['status'] == status
+        result = read()['structuredContent']
+        assert result['status'] == status and result['client_noun'] == noun
+        assert 'Use client_noun' in result['message']
     refused, unavailable = read(), read()
     assert refused['isError'] and unavailable['isError'] and refused['content'] != unavailable['content']
     later = read()
