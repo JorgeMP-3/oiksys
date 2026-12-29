@@ -1,5 +1,6 @@
 // Reads from Plane the open tasks of one person («Seeing», docs/contracts/oiksys-plane-tasks-v1.md), and changes one («Finishing»). The list of Plane 1.5.1
 // has no filter by person, so the open tasks of each project are read, whoever has them. What could not be read is said, never left out.
+// It also reads what a new piece needs, and creates each of its parts («Creating»).
 export class Refused extends Error { constructor(status, code) { super(code); Object.assign(this, { status, code }); } }
 
 const FIELDS = "id,name,target_date,priority,state,assignees,updated_at", QUERY = `expand=state&fields=${FIELDS}`;
@@ -7,6 +8,9 @@ const CLOSED = new Set(["completed", "cancelled"]), DAY = /^\d{4}-\d\d-\d\d$/;
 const PAGE = 250, AT_ONCE = 6, MOST = 40, TIME = 8000, KEEP = 30_000;
 // After a change that nobody knows whether it was saved, how long nothing of that project is kept: Plane may still save it.
 const LATE = 30_000;
+/** With what it creates, so that Plane says which one it was if the same is asked twice. */
+export const MARK = "oiksys";
+const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 /** `why` something did not come: `unread`, nobody knows what it has; `outside`, this person is not in that project; `no_key`, theirs no longer works; `forbidden`, the way out says that they may not. */
 class Missing extends Error { constructor(why) { super(why); this.why = why; } }
@@ -27,7 +31,7 @@ function taskOf(one, project, account) {
   if (typeof one?.id !== "string" || !Array.isArray(one.assignees) || (one.state !== null && typeof one.state?.group !== "string")) missing("unread");
   if (!one.assignees.includes(account)) return null;
   return { id: `${project}.${one.id}`, title: String(one.name ?? "").trim(), due: DAY.test(one.target_date) ? one.target_date : null, state: one.state?.name ?? "",
-    priority: one.priority ?? "none", open: !CLOSED.has(one.state?.group), shared: one.assignees.length > 1, revision: one.updated_at };
+    priority: one.priority ?? "none", open: !CLOSED.has(one.state?.group), ...("parent" in one ? { step: one.parent !== null } : {}), shared: one.assignees.length > 1, revision: one.updated_at };
 }
 
 /** What Plane answered, once it is known that it was Plane. `code`, only when the way out answered instead of it. */
@@ -56,11 +60,11 @@ export function planeReader({ now = Date.now, time = TIME } = {}) {
   async function settled(project, work) { for (;;) { const turn = turnOf(project), read = await work(); if (turnOf(project) === turn) return read; } }
 
   /**
-   * @param {{ person: string, account: string, projects: Map<string, string>, ask: (path: string, signal: AbortSignal) => Promise<{ status: number, code?: string, body?: any }> }} o
+   * @param {{ person: string, account: string, fresh?: boolean, projects: Map<string, string>, ask: (path: string, signal: AbortSignal) => Promise<{ status: number, code?: string, body?: any }> }} o
    *   `projects`, the project of each client; `ask`, a GET inside the projects of the workspace, with the key of this person
    * @returns {Promise<{ client: string, tasks: object[], why: null | "unread" | "outside", some: boolean }[]>}  `some`: something of it was read
    */
-  async function list({ person, account, projects, ask }) {
+  async function list({ person, account, projects, ask, fresh = false }) {
     const limit = gate(AT_ONCE), end = AbortSignal.timeout(time), began = now();
     let asked = 0, stopped = false;
     for (const [key, { at }] of kept) if (began - at >= KEEP) kept.delete(key);
@@ -97,7 +101,7 @@ export function planeReader({ now = Date.now, time = TIME } = {}) {
       }
     }
     async function read([client, project]) {
-      const key = keyOf({ person, account }, project), before = kept.get(key), last = forgotten.get(key);
+      const key = keyOf({ person, account }, project), before = !fresh && kept.get(key), last = forgotten.get(key);
       if (before) return { client, tasks: before.tasks, why: null, some: true };
       try {
         const one = await settled(project, async () => {
@@ -106,7 +110,7 @@ export function planeReader({ now = Date.now, time = TIME } = {}) {
           return first.whole || first.failed ? first : pass(project).catch((error) => { if (error.why === "no_key" || !(error instanceof Missing)) throw error; return first; });
         });
         if (one.failed === "no_key") missing("no_key");
-        if (one.whole && quiet(project) && forgotten.get(key) === last) kept.set(key, { at: began, tasks: one.tasks });
+        if (!fresh && one.whole && quiet(project) && forgotten.get(key) === last) kept.set(key, { at: began, tasks: one.tasks });
         return { client, tasks: one.tasks, why: one.whole ? null : "unread", some: true };
       } catch (error) {
         if (!(error instanceof Missing) || error.why === "no_key") throw error;
@@ -120,12 +124,12 @@ export function planeReader({ now = Date.now, time = TIME } = {}) {
   /** What did not come of one task, as it is answered. */
   function refusal(error) {
     if (!(error instanceof Missing)) return error;
-    return error.why === "no_key" ? new Refused(409, "no_key") : error.why === "forbidden" ? new Refused(403, "forbidden") : new Refused(503, "unavailable");
+    return error.why === "no_key" ? new Refused(409, "no_key") : error.why === "forbidden" ? new Refused(403, "forbidden") : Object.assign(new Refused(503, "unavailable"), { outside: error.why === "outside" });
   }
   /** One task, as it is in Plane at this moment, or null: it is not there, or not of this account. `end`, until when it is waited for. */
   async function one({ account, client, project, id, ask, end = AbortSignal.timeout(time) }) {
     try {
-      const task = await settled(project, async () => taskOf(bodyOf(await ask(`${project}/work-items/${id}/?${QUERY}`, end).catch(() => missing("unread"))), project, account));
+      const task = await settled(project, async () => taskOf(bodyOf(await ask(`${project}/work-items/${id}/?${QUERY},parent`, end).catch(() => missing("unread"))), project, account));
       return task && { ...task, client };
     } catch (error) {
       if (error.why === "outside") return null;
@@ -140,13 +144,69 @@ export function planeReader({ now = Date.now, time = TIME } = {}) {
       return results.filter(({ group }) => group === "completed").map(({ id }) => id);
     } catch (error) { throw refusal(error); }
   }
-  /** Who may have a task of a project in Plane, by account, with the name they have there. Plane also lists who is no longer in it, with `is_active`. */
+  /** Who may have a task of a project in Plane, by account, with the name that is seen there and the whole one. Plane also lists who is no longer in it, with `is_active`. */
   async function members({ project, ask, end }) {
     try {
       const { results, next_page_results: more } = bodyOf(await ask(`${project}/project-members-lite/?per_page=1000`, end).catch(() => missing("unread"))) ?? {};
       if (!Array.isArray(results) || more || !results.every((one) => typeof one?.id === "string")) missing("unread");
-      return new Map(results.filter((one) => one.is_active === true && one.is_bot === false && one.role >= 15).map((one) => [one.id, String(one.display_name ?? "").trim()]));
+      return new Map(results.filter((one) => one.is_active === true && one.is_bot === false && one.role >= 15).map((one) => [one.id, { name: String(one.display_name ?? "").trim(), whole: `${one.first_name ?? ""} ${one.last_name ?? ""}`.trim() }]));
     } catch (error) { throw refusal(error); }
+  }
+  /** The labels of a project: its name and which one it is. Of two with the same name, the first. */
+  async function labels({ project, ask, end }) {
+    try {
+      const { results, next_page_results: more } = bodyOf(await ask(`${project}/labels/?per_page=1000`, end).catch(() => missing("unread"))) ?? {};
+      if (!Array.isArray(results) || more || !results.every((one) => typeof one?.id === "string" && typeof one.name === "string")) missing("unread");
+      return new Map(results.toReversed().map((one) => [one.name.trim(), one.id]));
+    } catch (error) { throw refusal(error); }
+  }
+  /** What a copy needs of a piece, or null: it is not there. */
+  async function piece({ project, id, ask, end }) {
+    try {
+      const one = bodyOf(await ask(`${project}/work-items/${id}/?expand=labels&fields=id,name,description_html,labels,assignees,parent`, end).catch(() => missing("unread")));
+      if (typeof one?.name !== "string" || !Array.isArray(one.assignees) || !Array.isArray(one.labels) || !one.labels.every((label) => typeof label?.name === "string") || one.parent === undefined) missing("unread");
+      return { name: one.name.trim(), text: one.description_html, labels: one.labels.map(({ name }) => name.trim()), people: one.assignees, parent: one.parent };
+    } catch (error) {
+      if (error.why === "outside") return null;
+      throw refusal(error);
+    }
+  }
+  /** The steps of a piece, in the order in which they were made. Plane does not give them by themselves, so its whole project is read: one that is missing would be missing in the copy. */
+  async function steps({ project, id, ask, end }) {
+    const limit = gate(AT_ONCE), page = (n) => limit(async () => {
+      const body = bodyOf(await ask(`${project}/work-items/?per_page=${PAGE}&order_by=sequence_id&fields=id,name,parent,assignees,sequence_id&cursor=${PAGE}:${n}:0`, end).catch(() => missing("unread")));
+      if (!Array.isArray(body?.results) || !Number.isSafeInteger(body.total_count) || !body.results.every((one) => typeof one?.id === "string" && Array.isArray(one.assignees) && one.parent !== undefined)) missing("unread");
+      return body;
+    });
+    try {
+      const first = await page(0), pages = Math.ceil(first.total_count / PAGE);
+      if (pages > MOST) missing("unread");
+      const all = [first, ...await Promise.all(Array.from({ length: Math.max(0, pages - 1) }, (_, n) => page(n + 1)))], found = new Map(all.flatMap(({ results }) => results).map((one) => [one.id, one]));
+      if (found.size !== first.total_count || all.some(({ total_count }) => total_count !== first.total_count)) missing("unread");
+      return [...found.values()].filter(({ parent }) => parent === id).sort((a, b) => a.sequence_id - b.sequence_id).map((one) => ({ name: String(one.name ?? "").trim(), people: one.assignees }));
+    } catch (error) { throw refusal(error); }
+  }
+  /** Which one was created with this identifier, or null if there is none. */
+  async function find({ project, external_id, ask, wait }) {
+    try {
+      const said = await ask(`${project}/work-items/?${new URLSearchParams({ external_source: MARK, external_id, fields: "id" })}`, AbortSignal.timeout(wait)).catch(() => missing("unread"));
+      if (said.status === 404 && !said.code) return null;
+      const { id } = bodyOf(said) ?? {};
+      return UUID.test(id) ? id : missing("unread");
+    } catch (error) { throw refusal(error); }
+  }
+  /** Creates one, once: which one it is and whose, a refusal, when it is known that it was not saved, or `unknown`. Plane answers 409 with the first one to whoever repeats an identifier. */
+  async function create({ project, body, ask, times }) {
+    const over = changing(project);
+    let known = false;
+    try {
+      const { status, code, body: said } = await ask(`${project}/work-items/`, AbortSignal.timeout(times.change), body, "POST").catch(() => ({}));
+      if (!code && [201, 409].includes(status) && UUID.test(said?.id)) { known = true; return { task: said.id, people: status === 201 ? said.assignees : null }; }
+      const why = code ? ![502, 504].includes(status) && (["no_key", "forbidden"].includes(code) ? code : "unread") : status >= 400 && status < 500 && (status === 403 ? "forbidden" : status === 429 ? "unread" : "refused");
+      if (!why) return "unknown";
+      known = true;
+      return status === 429 ? new Refused(503, "too_many") : why === "refused" ? new Refused(409, "refused") : refusal(new Missing(why));
+    } finally { over(known); }
   }
   /**
    * Sends a change of a task, once, and says what became of it: `done`, `unknown`, or the refusal: nothing was saved. `is(task)`: whether the task,
@@ -167,5 +227,5 @@ export function planeReader({ now = Date.now, time = TIME } = {}) {
   }
   /** What this person had read of a project is no longer so. Of the others nothing is touched: nobody has asked yet whether this one may change anything. */
   function forget(who, project) { const key = keyOf(who, project); kept.delete(key); forgotten.set(key, {}); }
-  return { list, one, endings, members, change, forget };
+  return { list, one, endings, members, labels, piece, steps, find, create, change, forget };
 }

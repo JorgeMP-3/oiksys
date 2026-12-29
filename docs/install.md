@@ -290,6 +290,7 @@ Then, in this order:
 2. In **Administración**, whoever is going to see their tasks needs **Tareas → Ver mis tareas** and **Clientes → Ver**, for the same clients.
    A client that is not in their list «Clientes» gives no tasks, and the same page says who is missing one. With **Terminar mis tareas** as well, they finish theirs from Inicio.
    With **Pasar mis tareas a otra persona**, they hand over one that is only theirs, from its page. Whoever receives it needs to have connected their account, to be in that project of Plane and to see that client in Tareas.
+   With **Crear y copiar piezas**, they create in the clients where they also have **Ver mis tareas**, once there is [a file with the kinds](#the-kinds-of-piece-in-tareas).
 3. In **Tareas → Tu conexión con Plane**, whoever administers writes the e-mail that each person has in Plane. They need the first permission too.
 4. Each person opens the same page on their phone, makes a key in Plane with the steps it shows, and pastes it.
 
@@ -303,7 +304,30 @@ The keys are in `/var/lib/oiksys-keys`, outside the installation, and **no copy 
 its copy of a key and not the key: when somebody leaves, the page of the connection says which ones may still work in Plane, and they
 are deleted there.
 
-Tareas keeps who finished or handed over each task from OikSys, which one, to whom and when, and never its title. What is more than 730 days old is deleted.
+Tareas keeps who created, copied, finished or handed over each task from OikSys, which one, to whom and when, and never its title, except the one of a piece that was left half way, for a week at most. What is more than 730 days old is deleted.
+
+#### The kinds of piece in Tareas
+
+People create a task with its steps, and copy it to another client, once the company has said which kinds it has. It is a file, and without it nobody is offered to create:
+
+```sh
+sudo install -m 644 kinds.json /var/lib/oiksys/applications/plane-tasks/data/kinds.json
+sudo docker exec oiksys-app-plane-tasks-1 node /server/kinds.mjs
+```
+
+The second command says which kinds it has read, or what is wrong. A change needs no restart. [The contract](contracts/oiksys-plane-tasks-v1.md#the-kinds-of-piece) says what each field is. The labels have to be in each project of Plane, with the same name. `backup` takes the file, as the rest of the data of Tareas.
+
+#### From a Tareas before 1.3.0
+
+**It cannot be updated: it is taken out and installed again,** because the people of a project are now read with «Ver mis tareas» and not with «Pasar», and `update-app` only accepts what is added. It refuses this one and changes nothing.
+
+```sh
+sudo deploy/server/oiksys backup /root/before-tareas.tar.gz
+sudo deploy/server/oiksys update
+sudo deploy/server/oiksys remove-app plane-tasks --keep-data
+```
+
+Then install it as above, with the same `--outside`. **This is lost, and somebody has to do it again:** which account of Plane each person has, the key of each person, and the permissions of everybody in Tareas. `remove-app` writes who had a key: each of them deletes it in Plane, where it is called «OikSys», and makes another. The projects of the clients stay, and so does everything in Plane. The record of before stays in the retired folder, and the new one begins empty.
 
 An installation that already has Tareas gets the one of a new release in this order: **first the portal,** with [`update`](#update-and-return), and then
 `update-app plane-tasks deploy/plane-tasks`, as [below](#update-an-application). The other way round, a portal of before does not understand all that the new one answers: Inicio says
@@ -466,6 +490,12 @@ can write,** also in other applications, wherever its person may and accepted it
 
 **An agent connected with an earlier release goes on as it was, and cannot read this, or ask, until it is connected again,** because its
 person never accepted it. The agent says so when it is asked, and that they paste the line of «Mi perfil» once more.
+
+**Reading open tasks.** Update [Tareas](#tareas-the-tasks-of-plane) to 1.3.1 with the portal and connector.
+Check that Inicio shows the person's tasks. In **Mi perfil → Tu agente** choose «Dejarle ver mis tareas 10 minutos»
+for that connection and ask «¿Qué tareas tengo?». The [read](contracts/oiksys-app-reads-v1.md) needs no separate
+Plane token for the agent. Withdraw it with «Quitar permiso de tareas». A restart also ends consent.
+The agent may remember earlier answers.
 
 **What ends a connection, for good.** Its person or an administrator ends it in the portal. «Quitar el acceso» and `recover`
 end all those of that person, and [restoring a backup](#back-up-and-restore) ends everybody's. The next call of that

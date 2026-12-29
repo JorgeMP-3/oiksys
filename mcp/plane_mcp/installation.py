@@ -56,4 +56,5 @@ def called(name):
 
 
 PLANE = 'plane' in read()['installation']  # as in the portal, only leaving it out says that there is none
+TASKS = (Path(os.environ.get('OIKSYS_INSTALLATION_DIR') or EXAMPLE) / 'modules/plane-tasks/oiksys-modulo.json').is_file()
 TIME_ZONE = read()['installation'].get('timeZone', 'Europe/Madrid')
