@@ -55,11 +55,11 @@ test('search isolates adapter failures, timeouts and limits', async () => {
 });
 
 test('inaccessible clients and tools cannot affect results, ordering or partial status', async () => {
-  const allowedClient = {id:'cl_allowed', name:'Match visible'};
-  const hiddenClients = Array.from({length:12}, (_, i) => ({id:`cl_hidden_${i}`, name:`Match hidden ${i}`}));
+  const allowedClient = {id:'cl_allowed', name:'Match visible · Río'};
+  const hiddenClients = Array.from({length:12}, (_, i) => ({id:`cl_hidden_${i}`, name:`Match hidden ${i} · Río`}));
   const tool = (id, title) => ({id, titulo:title, ruta:`/m/${id}/`, publicacion:{nivel:'general'}});
-  const allowedTool = tool('00000000-0000-4000-8000-000000000010', 'Match visible');
-  const hiddenTools = Array.from({length:12}, (_, i) => tool(`00000000-0000-4000-8000-${String(i + 20).padStart(12, '0')}`, `Match hidden ${i}`));
+  const allowedTool = tool('00000000-0000-4000-8000-000000000010', 'Match visible · Río');
+  const hiddenTools = Array.from({length:12}, (_, i) => tool(`00000000-0000-4000-8000-${String(i + 20).padStart(12, '0')}`, `Match hidden ${i} · Río`));
   const run = async includeHidden => {
     const permissions = {
       snapshot: fn => fn({query: async () => includeHidden ? [...hiddenClients, allowedClient] : [allowedClient]}),
@@ -69,7 +69,7 @@ test('inaccessible clients and tools cannot affect results, ordering or partial 
     const tools = {published: async () => includeHidden ? [...hiddenTools, allowedTool] : [allowedTool]};
     const toolPermission = async (person, id) => person === ANA && id === allowedTool.id;
     const adapters = searchAdapters({permissions, tools, toolPermission, context:{searchable:async () => []}});
-    const context = id => ({identity:{id, role:'paid', is_guest:false}, session:{tokens:{}}, query:'match'});
+    const context = id => ({identity:{id, role:'paid', is_guest:false}, session:{tokens:{}}, query:'rio MATCH'});
     return [await search(adapters, context(ANA)), await search(adapters, context(OWNER))];
   };
   const baseline = await run(false), withHidden = await run(true);

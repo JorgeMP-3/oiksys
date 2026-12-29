@@ -85,6 +85,19 @@ test("one result per text, all words in one visible version, and no trace of rep
   assert.deepEqual(await f.records(), [], "a search is not an agent read");
 });
 
+test("the database filter keeps accented words and literal punctuation, and the excerpt keeps the match in a long sentence", async t => {
+  const f = await office(t), id = randomUUID();
+  const text = "Antes ".repeat(120) + "pingüino en el CAÑÓN (.*) " + "después ".repeat(120);
+  assert.equal((await f.write(OWNER, f.here, id, 0, { title: "Cómo llegar", text })).status, 200);
+  const [found] = (await f.find("canon PINGUINO")).resultados;
+  assert.match(found.contexto, /^….+CAÑÓN.+…$/);
+  assert.ok(found.contexto.length <= 162);
+  assert.equal((await f.find("(.*)")).resultados[0].id, id);
+  assert.deepEqual(await f.find("(.+)"), NONE);
+  assert.deepEqual(await f.find("\u0301\u0301"), NONE);
+  assert.equal((await f.find("llegar como")).resultados[0].url, `/next/clientes/?cliente=${f.here}&texto=${id}&version=1`);
+});
+
 test("an unreadable permission fails only the answers, and a box opened before the update still works", async t => {
   const f = await office(t);
   await f.write(OWNER, f.here, randomUUID(), 0, { title: "Río", text: "Reservado" });

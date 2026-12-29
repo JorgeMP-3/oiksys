@@ -15,6 +15,16 @@ const matches = (words, text) => words.length > 0 && words.every(word => text.in
 const sentences = new Intl.Segmenter('es', {granularity:'sentence'});
 const letters = new Intl.Segmenter('es', {granularity:'grapheme'});
 
+// Keep obvious misses in Postgres. Test up to two long runs of letters or digits, never user-supplied
+// pattern syntax. Pass through anything outside this alphabet (including separate accent marks) for
+// the full Unicode comparison below. A match here alone never gives a result.
+const variants = { a:'áÁ', e:'éÉ', i:'íÍ', o:'óÓ', u:'úÚüÜ', n:'ñÑ' };
+const other = `[^\\u0001-\\u007f${Object.values(variants).join('')}]`;
+function candidates(words) {
+  const runs = words.flatMap(word => word.match(/[a-z0-9]+/g) ?? []).sort((a, b) => b.length - a.length);
+  return runs.slice(0, 2).map(run => other + '|' + run.replace(/[aeioun]/g, c => `[${c}${variants[c]}]`));
+}
+
 // Positions in the original text, including accents written as a separate character.
 function passage(text, offset, length) {
   const parts = letters.segment(text);
@@ -48,7 +58,7 @@ function answer(row, words, previous) {
 async function answers(context, identity, words) {
   if (identity.is_guest !== false || !words.length) return [];
   const results = [];
-  for (const row of await context.searchable(identity.id)) {
+  for (const row of await context.searchable(identity.id, candidates(words))) {
     // All the words in one version. Prefer today's words when both match, and count the text only once.
     const found = answer(row, words, false) ?? (row.k_body && answer(row, words, true));
     if (found) results.push(found);

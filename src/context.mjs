@@ -61,7 +61,7 @@ export class ContextStore {
   }
 
   /** All the readable texts at once, without the authors or the same words twice. */
-  async searchable(person) {
+  async searchable(person, patterns) {
     return this.permissions.snapshot(async tx => {
       // The client page starts with the directory, which requires a readable catalogue.
       await this.permissions.checkCatalogue(person, tx);
@@ -70,7 +70,10 @@ export class ContextStore {
       return tx.query(`SELECT c.id, c.client_id, o.name, v.version, v.title, v.body,
           k.version AS k_version, k.title AS k_title, CASE WHEN k.version <> v.version THEN k.body END AS k_body
         ${VERSIONS} JOIN oiksys_clients o ON o.id = c.client_id
-        WHERE c.client_id = ANY($1) ORDER BY lower(o.name), c.client_id, c.created_at, c.id`, [clients.map(one => one.id)]);
+        WHERE c.client_id = ANY($1) AND (
+          (v.title || ' ' || v.body) COLLATE "C" ~* ALL($2::text[]) OR
+          (k.version <> v.version AND (k.title || ' ' || k.body) COLLATE "C" ~* ALL($2::text[])))
+        ORDER BY lower(o.name), c.client_id, c.created_at, c.id`, [clients.map(one => one.id), patterns]);
     });
   }
 
