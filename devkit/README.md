@@ -53,7 +53,7 @@ From the folder of the tool:
 ```sh
 ../../devkit comprobar .            # everything: a minute or two
 ../../devkit comprobar . --rapido   # only what does not need to install or build
-../../devkit proponer .             # checks it and leaves one file to send, in devkit/propuestas/
+../../devkit proponer .             # checks it, shows what goes up and, with a yes, hands it in
 ```
 
 [`check/README.md`](check/README.md) lists what is looked at. Before proposing it, fill in `oiksys-modulo.json`: the description, who answers for it (`dueno`) and who it is for (`publicacion`). What comes next is in [`publishing.md`](publishing.md).
@@ -69,7 +69,7 @@ From the folder of the tool:
 | `preparar <folder> [--no-publicadas]` | Writes its `oiksys/` folder again: do it when the kit changes |
 | `simular [folder …] [--puerto 4810]` | Serves the simulator and the build of each tool. The reads of a build only work inside OikSys: to see data, `pnpm dev` |
 | `comprobar <folder> [--rapido] [--renombrar]` | What is checked before proposing it |
-| `proponer <folder> [--seco]` | Checks it and leaves one file with the tool and its text, to send; `--seco` only shows the text |
+| `proponer <folder> [--seco \| --entregar <code>]` | Checks it, leaves its file and shows what would go up. `--entregar`, with the code it gives, uploads it to its repository. `--seco` leaves nothing |
 | `catalogo` | What a tool can read of OikSys or propose to it |
 
 ## What is here
@@ -89,7 +89,7 @@ From the folder of the tool:
 ## For whoever maintains the kit
 
 - **Language.** Code, comments, tests and documents are in English. What a person reads on a screen is in Spanish, in files with `es` in their name (`es.mjs`, `es.ts`). What `@oiksys/client` and `oiksys/server` export has English names too. Three things keep Spanish names: the commands, which a person types; the fields of `oiksys-modulo.json` ([`oiksys-modulo.v1`](../docs/contracts/oiksys-modulo-v1.md)); and the messages between the tool and the portal ([`oiksys-caja.v1`](../docs/contracts/oiksys-caja-v1.md)).
-- **Which OikSys it works for** is in `installation.json`: its address and the repository that receives the proposals. With `null`, `proponer` only leaves the file to send. `administrator`, optional, has the `name` and `mail` of who receives it, and `proponer` says them. The one here belongs to an invented company; `OIKSYS_KIT_INSTALLATION` points at another file.
+- **Which OikSys it works for** is in `installation.json`: its address and, in `repositories`, the organisation of GitHub where the tools are handed in. Without it, `proponer` uploads nothing and only leaves the file to send. `administrator`, optional, has the `name` and `mail` of who receives it, and `proponer` says them. The one here belongs to an invented company; `OIKSYS_KIT_INSTALLATION` points at another file.
 - **The roles a tool can be for** come from the company's `roles.json`, beside that file or in the folder `OIKSYS_INSTALLATION_DIR` names. Without it, the kit uses the ones of the invented company, `default-roles.json`: `node scripts/roles.mjs` renews that copy.
 - **The colours** of the simulator are a copy of the portal's: `node scripts/tokens.mjs` renews it.
 - **After changing** `ui/`, `client/`, `server/`, `base/` or the catalogue, the tools that already exist need `./devkit preparar <folder>` before `comprobar` accepts them.

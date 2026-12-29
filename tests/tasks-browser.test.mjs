@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import { bookshop, cafe, companyWithTasks, firstTasks, memberThere, ownerThere, someTasks } from "../test-support/company-with-tasks.mjs";
+import { connector } from "../test-support/connected-agents.mjs";
 import { apiOf, browsers, openOn } from "../test-support/work-browser.mjs";
 
 const start = await companyWithTasks({ after }), KEY = "/tareas/_key/";
@@ -15,8 +16,8 @@ for (const { name, wide: computer, launch, context } of browsers()) {
     let browser;
     before(async () => { browser = await launch(); });
     after(() => browser?.close());
-    const open = (title, use) => test(title, { timeout: 120_000 }, async (t) => {
-      const company = await start({ projects: someTasks(), people });
+    const open = (title, use, agents = false) => test(title, { timeout: 120_000 }, async (t) => {
+      const wire = agents ? connector() : null, company = await start({ projects: someTasks(), people, wire });
       t.after(company.close);
       await openOn(t, { browser, context, origin: company.address, path: "/__entrar?quien=dueno", ready: "[data-ok-home]" }, async (tools) => {
         const { page, origin, api } = tools, { users } = (await api("/api/admin/people")).body, id = (who) => users.find((one) => one.display_name === who).id;
@@ -25,11 +26,36 @@ for (const { name, wide: computer, launch, context } of browsers()) {
         // What is prepared says whether it was done: without it, whoever fails is the next one, far from here.
         const put = async (path, body) => { const { status, body: answer } = await api(`/api${KEY}${path}`, "PUT", body); assert.equal(status, 200, `${path}: ${status} ${JSON.stringify(answer)}`); };
         const name = (person, account) => put("people/" + person, { account }), connect = (key) => put("me", { key });
-        await use({ ...tools, company, owner, member, first, second, grant, name, connect, go: async (path) => { await page.goto(origin + path); await page.locator("main:not([aria-busy])").waitFor(); }, enter: (who) => page.goto(`${origin}/__entrar?quien=${who}`) });
+        await use({ ...tools, wire, company, owner, member, first, second, grant, name, connect, go: async (path) => { await page.goto(origin + path); await page.locator("main:not([aria-busy])").waitFor(); }, enter: (who) => page.goto(`${origin}/__entrar?quien=${who}`) });
       });
     });
     const field = (page) => page.getByLabel("Pega aquí la clave"), press = (page, name) => page.getByRole("button", { name, exact: true }).click(), alerts = (page) => page.locator(".way .ok-alert");
     const paste = async (page, key) => { await field(page).fill(key); await press(page, "Conectar"); };
+
+    open("allow this agent to see my open tasks from Inicio, then stop it", async ({ page, wire, company, owner, name, connect, go }) => {
+      const mine = await wire.connect(company.db, owner);
+      await name(owner, people[0].email);
+      await connect(people[0].key);
+      await go("/next/perfil/?ver=agente");
+      const allow = page.getByRole("button", { name: "Dejarle ver mis tareas 10 minutos" });
+      await allow.click();
+      const stop = page.getByRole("button", { name: "Quitar permiso de tareas" });
+      await stop.waitFor();
+      assert.equal(await wide(page), 0);
+      if (process.env.AGENTS_SCREENSHOTS) for (const colorScheme of ["light", "dark"]) {
+        await page.emulateMedia({ colorScheme });
+        await page.screenshot({ path: `${process.env.AGENTS_SCREENSHOTS}/tasks-${computer ? "computer" : "phone"}-${colorScheme}.png` });
+      }
+      const result = await company.readApp(mine);
+      assert.equal(result.body.status, "complete");
+      assert.equal(result.body.items.length, 5);
+      await go("/next/");
+      for (const { title } of result.body.items) await page.locator(".ok-row", { hasText: title }).first().waitFor();
+      await go("/next/perfil/?ver=agente");
+      await stop.click();
+      await allow.waitFor();
+      assert.equal((await company.readApp(mine)).status, 404);
+    }, true);
 
     open("the owner says who is who, connects, and opens a task from Inicio", async ({ page, company, go }) => {
       await go("/tareas/");
@@ -97,6 +123,16 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       assert.match(await said(page.locator(".tar")), /Conecta tu cuenta de Plane/);
     });
 
+    open("a pass that runs out on its way to the tasks is not noticed", async ({ page, owner, name, connect, go }) => {
+      let times = 0;
+      await name(owner, "lucia@example.test");
+      await connect("plane_api_owner");
+      await page.route("**/api/tareas/v1/lista", (route) => (++times === 1 ? route.fulfill({ status: 401, json: { error: { code: "expired" } } }) : route.fallback()));
+      await go("/tareas/");
+      await page.getByText(/tareas abiertas/).first().waitFor();
+      assert.equal(times, 2);
+    });
+
     open("when Plane does not answer, or not for everything, it says so and never that there are none", async ({ page, company, owner, name, connect, go }) => {
       await name(owner, "lucia@example.test");
       await connect("plane_api_owner");
@@ -129,6 +165,61 @@ for (const { name, wide: computer, launch, context } of browsers()) {
     // The list takes no touch for a quarter of a second after a row has left it (`settling`, work-controls.js).
     const rowOf = (page, title) => page.locator(".ok-row", { hasText: title }), panel = (page) => page.locator(".ok-panel"), openRow = async (page, title) => { await page.waitForTimeout(300); await rowOf(page, title).locator(".ok-row-main").click(); await panel(page).getByText(title).first().waitFor(); };
     const finish = async (page) => { await panel(page).getByRole("button", { name: "Terminar", exact: true }).click(); await page.getByRole("dialog").getByRole("button", { name: "Terminar", exact: true }).click(); };
+
+    open("a piece is created with its steps, is opened from Tareas, and is copied to another client", async ({ page, company, api, owner, name, connect, go }) => {
+      const { version } = (await api("/api/admin/permisos")).body, inPlane = (project) => company.plane.projects[project].tasks.filter(({ created_by }) => created_by === ownerThere).map((one) => [one.name, one.assignees, one.target_date, one.labels]);
+      await name(owner, "lucia@example.test");
+      await connect("plane_api_owner");
+      const field = (name) => page.locator(`form.tar-piece [name="${name}"]`), mark = (label) => page.locator("form.tar-piece").getByLabel(label, { exact: true });
+      await go("/tareas/");
+      assert.equal(await page.getByRole("button", { name: "Crear", exact: true }).count(), 0, "without the permission it is not offered");
+      assert.equal((await api("/api/admin/permisos", "PUT", { version, changes: [{ kind: "persona", user_id: owner, app: "plane-tasks", action: "crear", clients: "*" }] })).status, 200);
+      await go("/tareas/");
+      await press(page, "Crear");
+      await field("client").selectOption({ label: "Librería Papel de Río" });
+      await field("kind").selectOption({ label: "Vídeo" });
+      await field("title").fill("Paseo por la librería");
+      await field("due").fill("2027-01-15");
+      await mark("web").check();
+      await field("step-0").selectOption({ label: "Mateo" });
+      await field("step-1").selectOption({ label: "Lucía" });
+      assert.equal(await wide(page), 0);
+      // The first answer is lost, and the page asks again for the same one.
+      let lost = 0;
+      company.plane.fault = ({ method }) => (method === "POST" && !lost++ ? "lost" : null);
+      await press(page, "Crear");
+      await page.getByText("«Paseo por la librería» ya está en Plane, en Librería Papel de Río, con sus 2 pasos.").waitFor();
+      assert.deepEqual(inPlane(bookshop), [["Paseo por la librería", [ownerThere], "2027-01-15", ["Sale en: web", "Vídeo"]], ["Diseño gráfico · Paseo por la librería", [memberThere], "2027-01-15", []], ["Vídeo · Paseo por la librería", [ownerThere], "2027-01-15", []]]);
+      assert.match(await said(page.locator(".tar-one")), /Paseo por la librería Cliente Librería Papel de Río/);
+
+      await press(page, "Copiar a otro cliente");
+      await field("client").waitFor();
+      assert.deepEqual(await field("client").locator("option").allInnerTexts(), ["Café de la Plazuela"]);
+      await field("title").waitFor();
+      assert.deepEqual([await field("title").inputValue(), await field("due").inputValue(), await mark("web").isChecked(), await field("step-0").locator("option:checked").innerText()], ["Paseo por la librería", "", true, "Mateo"]);
+      assert.equal(await wide(page), 0);
+      await press(page, "Copiar");
+      await page.getByText("ya está en Plane, en Café de la Plazuela, con sus 2 pasos.").waitFor();
+      assert.deepEqual(inPlane(cafe), [["Paseo por la librería", [ownerThere], undefined, ["Sale en: web", "Vídeo"]], ["Diseño gráfico · Paseo por la librería", [memberThere], undefined, []], ["Vídeo · Paseo por la librería", [ownerThere], undefined, []]].map(([a, b, , d]) => [a, b, null, d]));
+    });
+
+    open("one that was left half way is said in the list, and going on creates only what is missing", async ({ page, company, api, owner, name, connect, go, first }) => {
+      const { version } = (await api("/api/admin/permisos")).body, id = "00000000-0000-4000-8000-000000000001";
+      assert.equal((await api("/api/admin/permisos", "PUT", { version, changes: [{ kind: "persona", user_id: owner, app: "plane-tasks", action: "crear", clients: "*" }] })).status, 200);
+      await name(owner, "lucia@example.test");
+      await connect("plane_api_owner");
+      company.plane.fault = ({ method, text }) => (method === "POST" && text.includes("Diseño gráfico ·") ? 429 : null);
+      assert.deepEqual((({ status, body }) => [status, body.done, body.made])(await api("/api/tareas/v1/crear", "POST", { id, client: first, kind: "image", title: "Cartel", labels: [], steps: [{ name: "Diseño gráfico", people: [memberThere] }] })), [200, false, 1]);
+      company.plane.fault = () => null;
+      await go("/tareas/");
+      await page.getByText("«Cartel» se quedó a medias: hay 1 de 2 en Plane.").waitFor();
+      // The pass that runs out on its way is not noticed here either.
+      let times = 0;
+      await page.route("**/api/tareas/v1/crear", (route) => (++times === 1 ? route.fulfill({ status: 401, json: { error: { code: "expired" } } }) : route.fallback()));
+      await press(page, "Seguir");
+      await page.getByText("«Cartel» ya está en Plane, en Librería Papel de Río, con su paso.").waitFor();
+      assert.deepEqual([times, company.plane.projects[bookshop].tasks.filter((one) => one.name.includes("Cartel")).length], [2, 2]);
+    });
 
     open("a task is finished from Inicio, asking first, and it does not come back", async (tools) => {
       const { page, company, api, go } = tools, title = "Revisar el presupuesto de la estantería", sent = () => company.plane.asked.filter(({ method }) => method === "PATCH").length;

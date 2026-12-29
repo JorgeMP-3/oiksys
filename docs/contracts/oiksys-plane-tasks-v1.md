@@ -1,6 +1,6 @@
 # The tasks of Plane in OikSys: `oiksys.plane-tasks.v1`
 
-> **State: step 1 is built and [reviewed](https://github.com/JorgeMP-3/oiksys/pull/144); steps 2 and 3 are built and their code is not reviewed yet.** The code is in
+> **State: step 1 is built and [reviewed](https://github.com/JorgeMP-3/oiksys/pull/144); steps 2 and 3 are built and their code is not reviewed yet. Creating and copying were added on 29 December and are not reviewed yet either.** The code is in
 > [`deploy/plane-tasks`](../../deploy/plane-tasks). Written on 28 December 2026. The owner decided what it does: a person sees
 > their tasks, finishes one and hands one over, each with their own account of Plane, so that the change carries their name.
 > [The plan](../plane-plan.md) says why. How the key is kept and erased is in
@@ -9,7 +9,7 @@
 It is an [application of the installation](oiksys-modulo-v1.md#installation-applications), like [Citas](../../deploy/appointments), for **Plane
 Community 1.5.1 as its authors publish it**. The Core knows nothing of it: a company without Plane does not install it, and `installation.plane`
 is not used. It comes in three steps: **1**, see; **2**, finish; **3**, hand over. This document covers the three, so that the key is not
-opened again for the last two.
+opened again for the last two. [Creating a piece and copying it](#creating) came afterwards, because the owner asked for it.
 
 **How it is proved:** (T) `tests/plane-tasks.test.mjs`, with an invented Plane; (S) on an installed server; (P) with Plane 1.5.1. What the way out refuses is proved without this application, in its own contract.
 
@@ -18,11 +18,11 @@ opened again for the last two.
 | Field of the manifest | Value |
 |---|---|
 | `nombre`, `ruta`, `titulo` | `plane-tasks`, `/tareas/`, «Tareas» |
-| `acceso` | By client. `leer`, «Ver mis tareas»; `terminar`, «Terminar mis tareas»; `pasar`, «Pasar mis tareas a otra persona» |
+| `acceso` | By client. `leer`, «Ver mis tareas»; `terminar`, «Terminar mis tareas»; `pasar`, «Pasar mis tareas a otra persona»; `crear`, «Crear y copiar piezas» |
 | `interfaz` | A page, and `inicio`. No block on the page of a client |
 | `servidor.timeout_s` | 12. A reading ends in 8, and Inicio waits 15 |
-| `datos_propios` | SQLite: who finished or handed over each task from OikSys, and when. 730 days |
-| `capacidades` | None. Neither an agent nor a tool uses it |
+| `datos_propios` | SQLite: who created, copied, finished or handed over each task from OikSys, and when. 730 days. And [the kinds of piece](#the-kinds-of-piece) of the company, a file that whoever installs writes |
+| `capacidades` | None. [The read by an agent](oiksys-app-reads-v1.md) is separate. For changes, [what one will need](#how-to-ask-for-it) is in the server |
 
 Whoever installs gives the address of Plane with its workspace. [The way out](oiksys-way-out-v1.md#1-what-an-application-declares) has these routes, under `/api/v1/workspaces/{espacio}/projects/{proyecto}/`:
 
@@ -30,10 +30,12 @@ Whoever installs gives the address of Plane with its workspace. [The way out](oi
 |---|---|---|---|
 | `GET work-items/` and `GET work-items/*/` | The tasks | `leer` | 1 |
 | `GET states/` | Which state is «done» | `terminar` | 2 |
-| `GET project-members-lite/` | Who can receive a task | `pasar` | 3 |
+| `GET project-members-lite/` | Who can receive a task, or do a step | `leer`. **The application asks the portal about `pasar` or `crear` before it looks for anybody,** because a GET has only one action | 3, and creating |
 | `PATCH work-items/*/`, only `state` and `assignees` | Finishing and handing over | `terminar` for `state`, `pasar` for `assignees` | 2 and 3 |
+| `GET labels/` | Which labels a piece can have | `crear` | Creating |
+| `POST work-items/`, only `name`, `description_html`, `target_date`, `labels`, `assignees`, `parent`, `external_source` and `external_id` | Creating a piece and each step | `crear`, for all of them | Creating |
 
-The three permissions and all the routes are declared from step 1, because [an update cannot change the manifest](../install.md#update-an-application). Until its step comes,
+The first three permissions and their routes are declared from step 1, because [an update could not change the manifest](../install.md#update-an-application). It can now add to it, and `crear` does more: the people of a project are read with `leer`, so that whoever creates and may not hand over can choose them. So **whoever had Tareas takes it out and installs it again,** and [loses the keys and the names of the accounts](../install.md#tareas-the-tasks-of-plane). Until its step comes,
 an action answers 404 and nothing on the page offers it. **Before step 2 it was the way out that sent no change,** also if this application asked for one.
 
 ## 2. Who is who
@@ -84,7 +86,7 @@ clients, with each of the four combinations; (P) the same, and somebody without 
 
 ### What every request does first
 
-1. It checks the [pass](oiksys-identity-v1.md#the-pass) and refuses one with `canal`: 403.
+1. It checks the [pass](oiksys-identity-v1.md#the-pass) and refuses one with `canal` (403) except the [agent read of Inicio](oiksys-app-reads-v1.md).
 2. At the same time, it asks the portal `/me`, for the session and the team, and `clientes` with `con=proyectos`, for the clients and their projects; and the way out `_account`, for the account and its key.
 3. A client or a project that is not in that answer does not exist: 404.
 
@@ -166,13 +168,97 @@ It is done from the page of the task, in Tareas. `GET /api/tareas/v1/tarea` says
 - The way out says who has connected their account, with [`_accounts`](oiksys-way-out-v1.md#what-it-answers). `personas` leaves out whoever does not see this client, with the same question that `pasar` asks again at the end.
 - The names are the ones of Plane. Two people with the same one there also carry the one they have in OikSys, «Lucía (Lucía Roble)», because what is given to the wrong one cannot be taken back from here. Two with the same name in both cannot be told apart.
   The answer of Plane has e-mails, and they are never sent to the page.
-- Whoever may not hand it over gets 403 `forbidden` before anybody is looked for, so they learn nothing of who could receive it. It rests on the line of [the manifest](#1-the-application) that asks for `pasar` to read the members of a project.
+- Whoever may not hand it over gets 403 `forbidden` before anybody is looked for, so they learn nothing of who could receive it. This application asks for `pasar` before it reads the members of a project: the way out gives them to whoever has `leer`.
+
+### Creating
+
+A piece is a task of Plane with a task inside it for each step. A person chooses the client, the kind, the title, the day and who does each step, and it appears in Plane under their name.
+**It is of whoever creates it,** so that it is in their list. Each step is of any active member of that project with role 15 or 20, also one who has not connected their account in OikSys.
+
+| What | How it goes to Plane |
+|---|---|
+| The name of a step | `<step> · <title>`: a list of Plane does not say of which piece a step is |
+| The day of a step | The one of the piece: without a day it is at the end of Inicio |
+| The state | None is sent, and Plane gives the one that its project has by default |
+| A step without anybody | It can be asked for. Plane gives it to whoever its project has by default, if there is one, and then the answer says it in `given` |
+| `external_source`, `external_id` | `oiksys`, and a hash of the person and the `id` of the request, with the number of the part. It says nothing of the client or of the original |
+
+**To create in a client a person needs `crear` and `leer` there.** Without the second they would not see what they create. A client that lacks either, one without a project and one that does not exist give the same 404.
+
+#### The kinds of piece
+
+They are of each company: `/data/kinds.json` in the container, `kinds.json` beside the data of the application on the server. **Without that file nobody is offered to create or to copy.** One that is not understood gives 503 `kinds_unreadable`, and the rest of Tareas goes on. It is read each time, so a change needs no restart. `node /server/kinds.mjs`, in the container, says whether it is right.
+
+```json
+{ "schema_version": "oiksys.plane-tasks.kinds.v1",
+  "kinds": [{ "id": "video", "name": "Vídeo", "labels": ["Vídeo"], "steps": ["Diseño", "Montaje"] }],
+  "choices": [{ "name": "Dónde sale", "prefix": "Sale en: " }],
+  "carried": ["Formato: "] }
+```
+
+| Field | What it is |
+|---|---|
+| `kinds` | From 1 to 20. `steps`, up to 20 different names of 60 characters. `labels`, the ones that each piece of that kind carries. If the project of Plane lacks one, nothing of that kind can be created there, 409 `label_missing`, because a saved view that looks for it would not have the piece |
+| `choices` | Families of labels that whoever creates can mark or leave: the ones of the project that begin with `prefix`, shown without it |
+| `carried` | Beginnings of the labels that also go with a copy, without asking |
+
+#### How to ask for it
+
+The page only draws. **The whole operation is in the server,** and whoever comes later, such as the agent of a person, asks for the same. Today a pass with `canal` is refused, as in all the rest.
+
+| Address | Answer |
+|---|---|
+| `GET /api/tareas/v1/crear` | `{"clients": ["cl_…"]}`: where this person may create now |
+| `GET /api/tareas/v1/crear?client=` | `{"client", "people": [{"id", "name"}], "choices": [{"name", "options": [{"id", "name", "on"}]}], "kinds": [{"id", "name", "steps", "missing"}]}`. The `id` of a person is the one of their account in Plane. Never an e-mail |
+| `GET /api/tareas/v1/copiar?item=` | The same `clients`, without the one of the piece |
+| `GET /api/tareas/v1/copiar?item=&client=` | What the copy would have: `title`, `steps`, with `people` and `away`, the names of who is not in that project, `choices` with the ones that are on, `left`, the labels that do not go, and `people` |
+| `POST /api/tareas/v1/crear` | `{"id", "client", "kind" or "from", "title", "due", "labels", "steps": [{"name", "people"}]}`. **`id` is a UUID that whoever asks makes for this piece,** and is the same however many times it is asked for. `due` can be missing, and `people` can be empty |
+| The same, `{"id"}` | Goes on with one that was left half way |
+| The same, `{"id", "leave": true}` | Leaves it as it is, and it is not said any more. What is in Plane stays |
+
+It answers `{"done": true, "item", "url", "made", "of", "given"}`, or **`{"done": false, "made", "of", "wait", "given"}`: ask again after `wait` seconds.** One request may not be enough: the gateway waits 12 seconds and a piece can have many steps. Each part leaves in the first six seconds of a request, is waited for four, and is looked for during one and a half.
+
+| Order | What it checks | Otherwise |
+|---|---|---|
+| 1 | The request is whole, and the longest name has 255 characters at most | 422 `invalid_request`, `title_too_long` |
+| 2 | The portal: `crear` and `leer` in this client | 404 |
+| 3 | The project, now: this person is a member with role 15 or 20, and so is whoever does a step; the labels are of it and are of `choices`; the kind has these steps | 409 `outside`, `cannot_do_it`, `label_gone`, `label_missing`, `kind_gone` |
+| 4 | Each part fits in the 16 KiB of the way out | 409 `text_too_long` |
+| 5 | The portal again. The way out asks it once more before each part | 403 `forbidden` |
+| 6 | Plane does not refuse it | 409 `refused`, if nothing was created, and `half_refused` |
+
+**One piece, also if it is cut half way:**
+
+- What was asked for is written down before anything leaves, and which parts are in Plane. The list, `GET lista`, gives in `unfinished` the ones that this person left half way, also after closing the page or on another device.
+- The parts go one after another, the piece first, and two requests with the same `id` wait for each other. The same `id` with other data is 409 `different`.
+- When nobody knows what became of a part it is looked for by its `external_id`. If it is not there, **it is not sent again for 30 seconds:** Plane looks for another one before it saves, and not while it saves, so one that was on its way and a second one would be two.
+- Plane answers 409 with the first one to whoever repeats an `external_id`. That is a yes.
+
+*Proved:* (T) two people and two clients; the permission taken away before and while it is looked at; Plane that saves and does not answer; the same one asked for twice at once; a piece that needs three requests; each row; a file that is missing and one that is wrong.
+
+### Copying
+
+From a task of theirs that is not a step, a person copies it to another client. It needs `leer` where the piece is, and `crear` and `leer` where it goes. It is the same request with `from` instead of `kind`, with these differences:
+
+| It goes | It does not |
+|---|---|
+| The title, that can be changed before | The files and the images of the text |
+| The text, with its boxes to tick again | The days, the month, the model, the state, the priority, the comments and the links |
+| The steps, in their order, with their people if they are in the other project | Who is not there: it is said by their name, and another one is chosen |
+| The labels of the kinds, of `choices` and of `carried` that the other project has | The other labels, that are said before |
+
+- **Nothing in the copy says that there is an original.** There is no link, and the text loses every address of this Plane and the mentions of who is not in the other project. *Not covered:* what somebody wrote in the text with their own words. Which one it was is only in the record of this application.
+- Plane does not give the steps of a piece, so the whole project is read, in pages of 250 and 40 at most. If it is not whole, 503: a step that is missing would be missing in the copy.
+- A text that does not fit is said before anything is created. It cannot be cut in two.
+
+*Proved:* (T) everything that goes and does not; whoever may not create in the other client, or does not see the first one, or whose piece it is not; a text of 18 KB; a project that cannot be read whole.
 
 ### What is said of a change, and what is recorded
 
 - **`result_unknown` is not a no.** The page says that nobody knows whether it was saved, and reads again. Neither the application nor the way out sends it twice. A hand-over whose answer was lost is no longer theirs when the page reads it again: if the last thing that this person did to that task from here was to hand it over, and Plane did not refuse it, the 404 is `handed_over` and the page says «Esa tarea ya no es tuya.» It does not say why, because somebody may have changed it in Plane since
 - One line before sending and another with the result: the moment, the person, the action, the client, the project, the task, who receives it, and `sent`, `done`, `refused` or `unknown`. Never the title.
   One that stays in `sent` is an unknown one. If it cannot be written, the change is not sent. A reading is not recorded.
+- Of a piece, one line for each part, with the same results, and of which one it is a copy. The title, the names of the steps and who does them are kept while something of it is missing, and for a week at most. One that Plane refuses whole leaves no line.
 - The author is the owner of the key, in the task and in its history. Plane writes the history a little later, in another process.
 
 *Proved, for 2 and 3:* (T) each row; the permission withdrawn after the task was read; Plane that saves and does not answer; Plane that saves something else; two changes at the same time. (P) the name of each person in the history of Plane.
@@ -192,10 +278,10 @@ projects, tasks, comments, files, labels and states, and, if they administer, in
 
 | Limit | Where it is | How it is proved |
 |---|---|---|
-| The five routes of section 1, and one workspace | Way out | (T) every other public route of 1.5.1, taken from its source, gets 403 `not_declared` |
+| The seven routes of section 1, and one workspace | Way out | (T) every other public route of 1.5.1, taken from its source, gets 403 `not_declared` |
 | Only the projects of the clients of that person, each with the action it needs | Way out | (T) [its own cases](oiksys-way-out-v1.md#who-asks-and-for-what) |
-| In a change, only `state` and `assignees` | Way out | (T) a title, a description, a date |
-| One of the two at a time, and never both | Application | (T) |
+| In a change, only `state` and `assignees`; in what is created, the eight fields of section 1 | Way out | (T) a title, a description, a date |
+| One of `state` and `assignees` at a time, and never both | Application | (T) |
 | Only while that person is asking | Way out | (T) |
 
 **OikSys cannot delete a key in Plane.** That needs the session of its owner, and somebody who administers Plane cannot delete the one of another. So:
@@ -222,6 +308,8 @@ Read on 28 December 2026 in the published source of Plane, tag `v1.5.1`, commit 
 | Reading a task needs to be an active member of the project, and changing it, role 15 or 20. A guest only gets what they created, unless the project says otherwise, so their list here is as short as there | `app/permissions/project.py:135`, `api/views/issue.py:199` |
 | A change has no condition, and `assignees` replaces the whole list. Whoever receives has to be an active member with role 15 or more | `api/views/issue.py:838`, `api/serializers/issue.py:267`, `:131` |
 | Taking somebody out of the workspace closes its projects to them and does not touch their keys | `app/views/workspace/member.py:173` |
+| What is created: `external_source` and `external_id` are looked for before saving, and 409 gives the first one. Labels, people and the parent have to be of the project, or it is 400. Without people it gets the default one of the project, if there is one | `api/views/issue.py:538`, `api/serializers/issue.py:120`, `:226` |
+| With `external_id` and `external_source`, the list gives that one alone, or 404 | `api/views/issue.py:404` |
 | A task opens at `/<workspace>/projects/<project>/issues/<task>` | `apps/web/app/routes/core.ts:145` |
 | When a key is made, the page downloads a file with it. It offers a week, a month, three months, a year, another day or never | `apps/web/components/api-token/modal/create-token-modal.tsx:52`, `form.tsx:40` |
 
@@ -265,4 +353,4 @@ Read on 28 December 2026 in the published source of Plane, tag `v1.5.1`, commit 
 
 ## 7. Not in this
 
-The agent of a person doing the same; tasks of several people; other fields; creating tasks; comments and files; several projects for one client; a single sign-in with Plane; other versions of Plane; ClickUp.
+An agent changing a task; tasks of several people; other fields; comments and files; changing a piece that was created, or its steps; several projects for one client; a single sign-in with Plane; other versions of Plane; ClickUp.

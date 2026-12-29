@@ -100,9 +100,10 @@ let code;
 switch (command) {
   case "entorno": code = environment() ? 0 : 1; break;
   case "proponer": {
+    const asked = args.includes("--entregar"), shown = option(args, "--entregar");
     const dirs = args.filter((arg) => !arg.startsWith("--"));
-    if (dirs.length !== 1 || args.some((arg) => arg.startsWith("--") && arg !== "--seco") || !statSync(dirs[0], { throwIfNoEntry: false })?.isDirectory()) { console.error(es.usagePropose); code = 2; break; }
-    code = await propose(path.resolve(dirs[0]), args.includes("--seco"));
+    if (dirs.length !== 1 || args.some((arg) => arg.startsWith("--") && arg !== "--seco") || (asked && (!shown || args.includes("--seco"))) || !statSync(dirs[0], { throwIfNoEntry: false })?.isDirectory()) { console.error(es.usagePropose); code = 2; break; }
+    code = await propose(path.resolve(dirs[0]), { dry: args.includes("--seco"), approved: shown });
     break;
   }
   case "crear": code = create(args); break;

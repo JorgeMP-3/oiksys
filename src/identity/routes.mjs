@@ -88,7 +88,7 @@ function readIdentity(identity) {
 // session without deleting its row yet (a removal in the map of the own login) counts on the next request.
 // `capabilities(userId)`, if given, returns the current capability reading only the BFF's database: withdrawing
 // the administration counts on the next request, without waiting for the 15 s assertion to expire.
-export function createIdentityHandler({ sessions, signer, authenticate, isInternalRequest, revalidate, secondFactor, secondFactorHolder, capabilities, membership, membershipMode, clientsPanel = '0', panelClients, applicationAllowed, b2, personalTokenActive, now = Date.now }) {
+export function createIdentityHandler({ sessions, signer, authenticate, isInternalRequest, revalidate, secondFactor, secondFactorHolder, capabilities, membership, membershipMode, clientsPanel = '0', panelClients, applicationAllowed, b2, personalTokenActive, appReads, now = Date.now }) {
   // `secondFactor(session, userId, hermes)`: false when that person must not enter Agentes from that session without the
   // second factor. Asked on every assertion of the agente audience, fresh or cached; without it, Agentes stays
   // closed. `hermes`: Hermes's panel (/agentes/hermes/), where the proof is required whatever the grant says right now.
@@ -205,6 +205,11 @@ export function createIdentityHandler({ sessions, signer, authenticate, isIntern
       // forward_auth preserves the original query; authority comes only from forwarded URI/session.
       if ((path === ME || target !== null) && req.url !== path) fail(400, 'invalid_request');
       if (target !== null && !UUID.test(target)) fail(400, 'invalid_request');
+      if (claims?.canal === 'agent') {
+        if (path !== ME || !appReads) fail(401, 'invalid_identity');
+        json(res, 200, await appReads.me(claims));
+        return true;
+      }
       await prune();
       if (path === VERIFY) {
         const method = req.headers['x-forwarded-method'], uri = req.headers['x-forwarded-uri'];

@@ -34,7 +34,7 @@ Plan of 29 December 2026, corrected the same day after another agent tried to pr
 | | Delivery | Ends when | Hours, supposed |
 |---|---|---|---|
 | **0** | **The screen,** as a page with invented figures | The owner finds in it, without help, a stopped advert and the one that spent most of a client | Done today |
-| **1** | **The panel, installed.** It only reads and stores nothing: the figures and the targets come with it | In an invented agency, with two accounts, the example above works. **Written and tested on 29 December;** not installed in a company yet | 4 |
+| **1** | **The panel, installed.** It only reads and stores nothing: the figures and the targets come with it | In an invented agency, with two accounts, the example above works. **Done on 29 December:** installed in an invented company, and tried there with two accounts at the size of a phone | 4 |
 | **2** | **One advert of an invented Meta,** with its picture, read at night with nobody there. The contract is written with it: which account is of which client, who may ask, where the key is, and from where the pictures come | It is in the panel for whoever has that client, and for nobody else | 5. It touches the Core and keys |
 | **3** | **All of that invented Meta,** with its history | The panel shows the same as it has, also after a night that failed and a figure corrected later | 6 to 8 |
 | **4** | **One real account of Meta,** put by the owner | Its figures match the ones of Meta | 2, and what Meta takes |

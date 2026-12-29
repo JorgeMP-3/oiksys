@@ -65,7 +65,7 @@
 }
 /* No room for both: the piece takes the place of the list, and the way back is the first thing. */
 @container ok-sheet (max-width: 55.99rem) {
-  [data-open] > .ok-ph, [data-open] .cam-list, .cam-close { display: none; }
+  [data-open] > .ok-ph, [data-open] .cam-list, .cam-top > .cam-close { display: none; }
   .cam-top { justify-content: flex-start; margin-block: calc(-1 * var(--ok-sp-2)); }
   .cam-back { display: inline-flex; }
 }
@@ -93,6 +93,7 @@
 .cam-pick > img { max-width: 100%; max-height: 16rem; border: 1px solid var(--ok-line); }
 .cam-pick > img[hidden] { display: none; }
 .cam-pick > small { color: var(--ok-fg-2); font-size: var(--ok-t-small); }
+.cam-pick > small:empty { display: none; }
 .ok .cam-larger { width: calc(100vw - 2rem); max-width: none; height: calc(100dvh - 2rem); overflow: hidden; }
 .cam-larger[open] { display: flex; flex-direction: column; }
 .cam-larger > .ok-dialog-h { padding-block: var(--ok-sp-2); }
