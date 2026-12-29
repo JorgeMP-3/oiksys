@@ -100,6 +100,12 @@ def chosen(state):
     return whose.chosen(read("settings.json"), state, untold=True)
 
 
+def disown():
+    # Settings that cannot be read are of nobody, and do not stop an installation.
+    with suppress(ValueError):
+        whose.disown(read("settings.json"), lambda place: write("settings.json", place))
+
+
 def now():
     return datetime.now(timezone.utc).replace(microsecond=0)
 
@@ -239,9 +245,13 @@ def is_open():
     return bool(subprocess.check_output(["docker", "ps", "-q", "--filter", "name=^/oiksys-proxy-1$"]).strip())
 
 
-def archive_closed(host, good):
+def archive_closed(host, place, good):
     """The archive of the whole company, in a file without a name, the moment it closed for it and its version."""
     with hold(host.lock, BUSY):
+        # While it waited, another company may have taken the place of this one, and even have turned on its own copies.
+        # What is archived now would go out with the key of the first. Nothing is written down: the notes may be of the other.
+        if (chosen(host.state) or {}).get("id") != place["id"]:
+            sys.exit(TEXT["off"])
         if (host.state / "maintenance").exists() or (host.state / "recovery").exists() or (host.state / "installing").exists():
             raise Failure("halfway", final=True)
         # Whoever stopped it, perhaps because the company lives in another server now, does not want it opened at night.
@@ -261,7 +271,7 @@ def archive_closed(host, good):
 
 def one_night(host, place, night):
     patiently(lambda: there(place), REACH)
-    archive, taken, version = archive_closed(host, night.get("good"))
+    archive, taken, version = archive_closed(host, place, night.get("good"))
     # Only printed: the installer is free again, and what its lock says belongs to whoever takes it now.
     print(TEXT["encrypting"], flush=True)
     with archive:
@@ -384,6 +394,9 @@ def try_place(place):
 def choose(host, args):
     if not supported(host.release):
         sys.exit(TEXT["updateFirst"])
+    if not whose.identifiers(host.state):
+        # Without them the settings would not say whose they are, and the next company would take them for its own.
+        sys.exit(TEXT["noOwners"])
     for program in ("age", "sftp", "ssh-keygen", "ssh-keyscan", "systemctl"):
         if not shutil.which(program):
             sys.exit(TEXT["missing"].format(program=program))

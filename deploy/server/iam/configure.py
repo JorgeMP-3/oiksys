@@ -187,8 +187,10 @@ plan["redirect_stage_target"] = {PORTAL!r} + "/auth/oidc/leave?" + urlencode(dic
 return True
 """
 # The account is complete: from here on the link is worth nothing, and the person is in. They have just chosen the password
-# and typed a good code, in this browser and for this account. Nobody gets further than before: whoever has the browser
-# during an enrolment left halfway can already start it again with a password of their own.
+# and typed a good code, in this browser and for this account. What it costs: whoever sits down at the page of the code that
+# somebody left halfway types a code and is in without knowing the password, and the person of the link signs in later as
+# always and is not told. It takes that same browser, in the 15 minutes after «Continuar». Without this step they had to
+# start again with a password of their own, and the first one stopped working.
 # Continuing deleted every earlier factor, so the confirmed one is that of this enrolment. Without one, nobody is signed in.
 # The portal lets somebody administer only if the sign-in says that it had a second factor. Authentik reads that from here,
 # where its own sign-in writes it. The same request signs them in: if its answer is lost, they sign in from the portal.

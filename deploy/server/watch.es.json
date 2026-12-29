@@ -71,6 +71,7 @@
   "notNow": "Ahora no se puede probar: la última llamada no dijo que todo funciona. Mira oiksys status.",
   "updateFirst": "La versión instalada no sabe avisar. Ejecuta antes oiksys update.",
   "noInstall": "No hay ninguna instalación guardada en este servidor.",
+  "noOwners": "No se ha cambiado nada: en este servidor no se puede leer quién es propietario de la empresa (/var/lib/oiksys/secrets/owners), y los avisos no dirían de quién son. Recupera ese archivo y repite la orden.",
   "badPlace": "Escribe la dirección de Healthchecks entera, empezando por https://.",
   "terminal": "Ejecútalo en una terminal, porque pide una clave.",
   "key": "API key de ese proyecto de Healthchecks, la que puede escribir. No se guarda: ",

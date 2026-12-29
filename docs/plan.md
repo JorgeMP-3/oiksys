@@ -1,6 +1,6 @@
 # The plan
 
-**What for:** people and their agents work from one place, with the same permissions, on the programs a company already uses. **The base comes first:** [the Core](core.md), nine pieces that every company needs. Applications rest on it.
+What is done, what comes next and what waits. What OikSys is for: [the idea](idea.md). **The base comes first:** [the Core](core.md), with its nine pieces and its steps.
 
 The owner accepted this on 28 December 2026. Since the 29th, whoever leads the plan decides what is built inside it, with invented data, and the owner tries it and corrects. Production is off, and only the owner turns it on.
 
@@ -30,23 +30,23 @@ Under way on 29 December. A limit includes the review:
 | **«Sin confirmar» in «Te toca»** | Whoever may confirm sees the texts that nobody has confirmed | 21:00 |
 | **Each question of an agent waits for its person** | Nothing goes out until they say yes in the portal | 22:00 |
 | **Entering with the face or the fingerprint** | The owner tries it on a real iPhone. Codes stay for whoever cannot | 23:00 |
-| **[Adverts](https://github.com/JorgeMP-3/oiksys/issues/135),** the real application, which only reads | It installs in an invented company, with invented figures. Reading Meta and Google comes after | 30 December, 12:00 |
+| **[Adverts](adverts.md),** one panel with all of them, installed. It only reads | In an invented agency, a person sees every advert of their clients, with its picture and its figures, all invented. Reading Meta comes after | 30 December, 12:00 |
 
 It is where the work stops and what there is gets shown. What is written at the same time is cheap; whole suites are not, and there are three places for them. The base goes first when the machine is short.
 
 ## Next
 
-1. **[A trial with three people](going-live.md),** two weeks, without client data. The owner decides the spending, the three names and the domain. It waits for no second owner: with no other administrators, whoever loses the phone recovers with what exists.
+1. **[A trial with three people](going-live.md),** two weeks, without client data. First the owner tries the installation on the company's server, then decides who to invite and when. It waits for no second owner: with no other administrators, whoever loses the phone recovers with what exists.
 2. **Agents read the applications that a company installs,** ours first. Today the connector does not see Citas. It is what makes one centre of many programs. It needs a plan.
 3. **[One way of working](one-way-of-working.md),** if the trial shows that people write one and somebody else goes back to it.
 4. **One action, and one agent of the company.** [The first plan](https://github.com/JorgeMP-3/oiksys/pull/171) was twelve parts for a list that needs no agent, which is «Sin confirmar». The action is chosen after the trial, in a program that the company uses.
 5. **The rest of [what leaves the portal](out-of-the-portal.md),** when two people have used Campañas more than once.
 
-**It works if** those three people find an answer without asking a colleague, and go back to it in the second week without being told.
+**It works if** those three people find an answer in OikSys, or through their agent, without asking a colleague, and go back to it in the second week without being told.
 
 ## Waiting for the owner
 
-- **The trial:** the spending, the date, who the three people are and which domain.
+- **The trial:** how people will connect, who the three people are and when to start.
 - **The school:** whether [the installation](https://github.com/JorgeMP-3/oiksys/issues/89), [the tasks of Plane](https://github.com/JorgeMP-3/oiksys/issues/94), One answer and One request are good. Nothing stops for it.
 - **Later, each when it comes:** connecting a real account of adverts, a server for Plane, and which account pays for an agent of the company if it needs a model.
 

@@ -89,8 +89,8 @@ export async function enroll(browser, email) {
   await otp.first().waitFor();
   await otp.first().fill(code(person.seed));
   await submit(page);
-  await page.locator('input[name="uidField"]:visible, input[name="uid_field"]:visible').first().waitFor();
-  await signIn(page, email);
+  // The last code leaves them in the portal.
+  await page.waitForURL(inside);
   return page;
 }
 

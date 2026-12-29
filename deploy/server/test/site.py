@@ -1402,6 +1402,45 @@ class Installation(unittest.TestCase):
             self.assertEqual("olga@example.test" in output.getvalue(), there)
             self.assertEqual(str(file) in output.getvalue(), there)
 
+    @patch("os.chown")
+    def test_only_an_installation_takes_what_does_not_say_whose_it_is_as_of_another_company(self, *_):
+        self.setup(self.args, "test")
+        (self.state / "dist").mkdir()
+        for name in ("nightly", "watch", "weekly"):
+            module = self.ops[name]
+            folder = self.state.parent / name
+            folder.mkdir()
+            for change in (patch.object(module, "FOLDER", folder), patch.object(module, "after_start")):
+                change.start()
+                self.addCleanup(change.stop)
+        nightly, watch = self.ops["nightly"], self.ops["watch"]
+        cut = MagicMock(side_effect=InterruptedError)
+        self.setup.__globals__.update({name: lambda *_args, **_more: None for name in (
+            "clean_relay", "build", "compose", "serve", "check_site", "flush_filesystem", "door")},
+            revision=lambda *_: "test", first_start=cut)
+        self.ops["applications"].configure, configure = lambda *_: [], self.ops["applications"].configure
+        self.addCleanup(setattr, self.ops["applications"], "configure", configure)
+
+        def starts():
+            nightly.write("settings.json", {"on": True})
+            watch.keep({"on": True})
+            with redirect_stdout(StringIO()):
+                self.ops["start"]()
+
+        def mine():
+            return [bool(module.chosen(self.state)) for module in (nightly, watch)]
+
+        with self.assertRaises(InterruptedError):
+            starts()
+        self.assertEqual(mine(), [False, False], "also if the installation is cut")
+        cut.side_effect = None
+        starts()
+        self.assertEqual(mine(), [False, False])
+        self.assertFalse((self.state / "installing").exists())
+        # An update or any other start, and a restored company.
+        starts()
+        self.assertEqual(mine(), [True, True])
+
     def test_an_installation_that_begins_has_no_key_of_another(self):
         target = self.installation()
         keys, tasks = self.way_out.KEYS, self.state / "way-out/plane-tasks"

@@ -6,12 +6,13 @@ its first owner for itself, and that one does travel in the copies.
 """
 from contextlib import suppress
 import json
+import uuid
 
 
 def identifiers(state):
-    """Of the owners that there are now."""
-    with suppress(OSError, ValueError):
-        return [one.lower() for one in json.loads((state / "secrets/owners").read_text())]
+    """Of the owners that there are now. None of them if the list cannot be read or has anything else in it."""
+    with suppress(OSError, ValueError, TypeError, AttributeError):
+        return [str(uuid.UUID(one)) for one in json.loads((state / "secrets/owners").read_text())]
     return []
 
 
@@ -28,6 +29,13 @@ def chosen(place, state, untold):
         return None
     mine = ours(place, state)
     return place if mine or mine is None and untold else None
+
+
+def disown(place, keep):
+    """For a company that is being installed. It has not written any settings yet, so those that do not say whose they are
+    belong to another one. That is written in them, because at the next start nothing else would tell."""
+    if place and not place.get("owners"):
+        keep({**place, "owners": ["another company"]})
 
 
 def signed(place, state):

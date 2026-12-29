@@ -1,12 +1,12 @@
 # The search: `oiksys-busqueda.v1`
 
-`GET /api/bff/v1/buscar?q=…&fuentes=clientes,herramientas` finds clients and tools by their name, among those the person
-may see now. It is on by default; `OIKSYS_BFF_BUSCADOR=0` and a restart turn it off. Nothing is stored in either case.
+`GET /api/bff/v1/buscar?q=…` finds clients and tools by name and answers in «Lo que sabemos» by title and text,
+among those the person may read now. It is on by default. `OIKSYS_BFF_BUSCADOR=0` and a restart turn it off.
 
 | Parameter | Rule |
 |---|---|
-| `q` | Required. 2 to 100 characters without the spaces around it. Capitals do not matter |
-| `fuentes` | Optional. `clientes`, `herramientas` or both, separated by a comma and without repeats. Without it, both |
+| `q` | Required. 2 to 100 characters after trimming. Each space-separated term must occur as a substring, in any order, ignoring case and accents |
+| `fuentes` | Optional. Any of `clientes`, `herramientas`, `respuestas`, separated by commas without repeats. All by default |
 
 ```json
 {"schema_version": "oiksys-busqueda.v1",
@@ -15,18 +15,30 @@ may see now. It is on by default; `OIKSYS_BFF_BUSCADOR=0` and a restart turn it 
 ```
 
 - **`estado`:** `ok`; `parcial` if there were more than the 10 that are given; `error` if the source failed or took more
-  than one second. An `error` has no results and does not touch the other source. Finding nothing is `ok` with an empty
+  than one second. An `error` has no results and does not touch the other sources. Finding nothing is `ok` with an empty
   list: it never says that something exists and cannot be seen.
-- **`tipo`** is `cliente` or `herramienta`, and `url` is where it opens.
-- `estado: "sin_permiso"` and a text `contexto` in a result are reserved. No source sends them.
+- **`tipo`** is `cliente`, `herramienta` or `respuesta`, and `url` is where it opens. `estado: "sin_permiso"` remains reserved.
+- The box asks without `fuentes` so it also works against an older server that knows only the first two.
+  An absent `respuestas` group then means an older server. An explicit error is always reported.
 
 | Source | What it looks in | Where it leads |
 |---|---|---|
 | `clientes`, with Plane | Active clients with `anuncios · leer` or `clientes · leer` | `/anuncios/?cliente=<id>` with the first, `/next/clientes/?cliente=<id>` with only the second |
 | `clientes`, without Plane | Those of [`bff.my-clients@1`](oiksys-bff-my-clients-v1.md) | `/next/clientes/?cliente=<id>` |
 | `herramientas` | The published tools that the person [may use](oiksys-permisos-herramientas-v1.md). None if tools are off | `/m/<nombre>/` |
+| `respuestas` | [The texts of active clients](oiksys-context-v1.md) with both `clientes · leer` and `context · leer` on that client | `/next/clientes/?cliente=<client>&texto=<id>&version=<version>` |
 
-There is no index: each search looks at the permissions of the moment, and the page it leads to checks them again.
+There is no index. The answers are read in the same snapshot as the permissions, before applying the limit.
+The client page checks again when opened.
+
+An answer appears once per text, in client name and ID order, then creation time and text ID. All terms must occur in
+one version's title and body together. The latest version wins. Only if it does not match can the last confirmed version
+shown below it match (`anterior: true`). Deleted texts, other versions, questions and drafts never count.
+
+- `id` is the text UUID. `titulo` combines the client name and the matching title. `contexto` is plain text from the
+  matching sentence, shortened around a match if long, or the start of the body for a title alone.
+- For a body match the URL adds `&desde=<start>&hasta=<end>` with zero-based UTF-16 offsets, end exclusive.
+  The page marks that range only in the version it just read. The URL carries no search terms.
 
 | Answer | When |
 |---|---|

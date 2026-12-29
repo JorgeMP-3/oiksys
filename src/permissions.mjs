@@ -226,15 +226,19 @@ export class PermissionsStore {
         if (pending.some(id => !unseen.has(id))) return invalid;
         }
       }
-      for (const id of new Set(clean.filter(c => c.kind === "agente").map(c => c.subject))) {
+      const agents = clean.filter(c => c.kind === "agente");
+      for (const id of new Set(agents.map(c => c.subject))) {
         if (!(await tx.query("SELECT 1 FROM agent_subjects WHERE agent_id=$1 AND state <> 'deleted'", [id])).length) return invalid;
       }
       const current = await this.version(tx);
       if (current !== body.version) return { status: 409, body: { error: "version_conflict", version: current } };
+      const grants = await this.agentChanges(tx, agents);
+      if (!await this.mayGrantAgents(tx, actor.id, grants))
+        return { status: 403, body: { error: "agent_grant_out_of_scope" } };
       const templates = await this.templates(tx), { tree: exceptions, invalid: unreadable } = await this.exceptionRows(tx);
       const mfa = this.roles?.mfa ? await this.mfaBefore(tx, clean) : null;
       await this.write(tx, actor.id, clean.filter(c => !c.herramienta && c.kind !== "agente"), templates, exceptions, unreadable);
-      await this.writeAgents(tx, actor.id, clean.filter(c => c.kind === "agente"));
+      await this.writeAgents(tx, actor.id, grants);
       await this.writeTools(tx, actor.id, clean.filter(c => c.herramienta));
       if (mfa) await this.mfaAfter(tx, mfa);
       return { status: 200, body: { version: await this.version(tx) } };
@@ -276,12 +280,40 @@ export class PermissionsStore {
     }
     return tree;
   }
-  async writeAgents(tx, actorId, changes) {
+  // Read once under bff.ajustes. The authorization and the audit compare against the same grant.
+  async agentChanges(tx, changes) {
+    const grants = [];
     for (const c of changes) {
       const [row] = await tx.query("SELECT clients FROM agent_grants WHERE agent_id=$1 AND app=$2 AND action=$3", [c.subject, c.app, c.action]);
       const before = row ? stored(c.app, row.clients) : null;
       if (row && before === undefined) throw new Error("invalid_agent_grant");
-      if (same(before, c.clients)) continue;
+      if (!same(before, c.clients)) grants.push({ ...c, before });
+    }
+    return grants;
+  }
+  // Only additions require access. A previous grant can also name the same client by an old Plane project.
+  async mayGrantAgents(tx, actorId, grants) {
+    if (!grants.length || this.roles.owners.has(actorId)) return true;
+    let permissions, index;
+    for (const { app, before, clients } of grants) {
+      if (before === "*" || !clients?.length) continue;
+      const kept = new Set(before);
+      const added = clients === "*" ? "*" : clients.filter(id => !kept.has(id));
+      if (!added.length) continue;
+      permissions ??= (await this.person(actorId, tx))?.permisos ?? {};
+      const mine = permissions[app]?.leer;
+      if (added === "*") {
+        if (mine !== "*") return false;
+      } else {
+        index ??= registryIndex(await tx.query(REGISTRY));
+        if (added.some(id => !clientAllowed(before, id, index) && !clientAllowed(mine, id, index))) return false;
+      }
+    }
+    return true;
+  }
+  async writeAgents(tx, actorId, changes) {
+    for (const c of changes) {
+      const { before } = c;
       if (c.clients === null) await tx.run("DELETE FROM agent_grants WHERE agent_id=$1 AND app=$2 AND action=$3", [c.subject, c.app, c.action]);
       else await tx.run(`INSERT INTO agent_grants VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (agent_id,app,action)
         DO UPDATE SET clients=excluded.clients, updated_by=excluded.updated_by, updated_at=excluded.updated_at`,
@@ -299,7 +331,8 @@ export class PermissionsStore {
       await tx.run(`INSERT INTO agent_subjects VALUES ($1,$2,$3) ON CONFLICT (agent_id) DO UPDATE SET name=excluded.name,state=excluded.state`, [id, name, state]);
       if (state === "deleted") {
         const rows = await tx.query("SELECT app,action FROM agent_grants WHERE agent_id=$1", [id]);
-        await this.writeAgents(tx, "service:agente", rows.map(r => ({kind:"agente",subject:id,app:r.app,action:r.action,clients:null})));
+        const changes = rows.map(r => ({ subject: id, app: r.app, action: r.action, clients: null }));
+        await this.writeAgents(tx, "service:agente", await this.agentChanges(tx, changes));
       }
       return true;
     });

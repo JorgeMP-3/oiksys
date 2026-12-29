@@ -118,6 +118,9 @@ With the session of whoever administers (`can_manage_roles`; otherwise 403). The
 The two writes answer with the client and `schema_version: "oiksys.client-registry.cliente.v1"`. `reason` is optional
 text, up to 500 characters, kept with the link. OikSys does not ask Plane whether the project exists.
 
+The first link of a project already granted to a company agent can give that agent a client. On both `POST` and
+`PATCH`, [the same grant rule](oiksys-permisos-v1.md#administration) applies before linking.
+
 ```json
 { "schema_version": "oiksys.client-registry.links.v1", "client_id": "cl_…", "links": [
   { "link_version": 2, "project_id": null, "from": "…", "to": null, "actor": "<person UUID>", "reason": "…" },
@@ -129,6 +132,7 @@ Errors are `{"error": {"code": "…"}}`, plus the fields named here:
 | Answer | When |
 |---|---|
 | 400 `invalid_client` | A name, state, project or reason that is not valid; an unknown field; a `PATCH` that changes nothing |
+| 403 `agent_grant_out_of_scope` | The link would give an agent a new client that the administrator cannot read in that application. An owner can make the link |
 | 404 `not_found` | No client with that ID |
 | 409 `version_conflict` (with `version`) | Somebody changed the client after it was read. Read it again |
 | 409 `plane_project_taken` (with `client_id`) | That project is, or has been, another client's |
@@ -142,4 +146,5 @@ Each change is written in the log of the panel (`oiksys.audit.v1`, `kind: "clien
 
 `node src/seed-clients.mjs < clients.json`, where the portal's server runs, reads
 `[{"plane_project_id": "<UUID>", "name": "…"}]`. It only rehearses; `--aplicar` saves. It can be repeated: a project that
-already belongs to a client creates nothing, and a different name is reported.
+already belongs to a client creates nothing, and a different name is reported. If the first load would turn a project
+grant into a new client for a company agent, it stops with `agent_grant_out_of_scope`. An owner can link it first.
