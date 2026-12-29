@@ -39,11 +39,9 @@
     const place = JSON.parse(sessionStorage.getItem("ok:place"));
     if (place?.path === location.pathname && !location.search && !location.hash) history.replaceState(null, "", place.path + place.rest);
   } catch { /* private mode, or nothing kept */ }
-  // A link without a version is of a page that the portal did not write: the one of a module. Its frame, and the look of it, are
-  // asked for now and not when mount.js arrives, so that they are there when something is first painted.
+  // A link without a version is of a page that the portal did not write: the one of a module. Its frame is asked for now, and not
+  // when mount.js arrives, so that it is there when something is first painted.
   if (document.currentScript?.getAttribute("src") === "/_frame/v1/pre.js") {
-    const sheet = (file) => document.head.append(Object.assign(document.createElement("link"), { rel: "preload", as: "style", href: `/_frame/v1/${file}` }));
-    sheet("work.css");
     globalThis.oiksysFrame = fetch(`/_frame/v1/module.html?${new URLSearchParams({ at: location.pathname })}`, { credentials: "same-origin", cache: "no-store" }).catch(() => null);
   }
 })();

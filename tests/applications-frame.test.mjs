@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import { companyWithApplications, firstWeek, PAGES } from "../test-support/company-with-applications.mjs";
-import { browsers, keyboard, openOn } from "../test-support/work-browser.mjs";
+import { apiOf, browsers, keyboard, openOn } from "../test-support/work-browser.mjs";
 
 const start = await companyWithApplications({ after }), FRAME = "/_frame/v1/module.html", REFUSED = /Content Security Policy|Refused to/;
 const cookieOf = async (company, who) => (await fetch(`${company.address}/__entrar?quien=${who}`, { redirect: "manual" })).headers.getSetCookie().map((line) => line.split(";")[0]).join("; ");
@@ -59,7 +59,7 @@ for (const { name, wide, launch, context } of browsers()) {
         assert.deepEqual(await shape(page), home, label);
         assert.equal(await menu(page).locator("[aria-current]").count(), 1, label);
         // Its own title is for whoever listens to the page: on the screen it is once.
-        assert.equal(await page.locator(".ok-stage h1:not([data-ok-titled])").count(), 0, label);
+        assert.ok((await page.locator(".ok-stage h1").boundingBox()).height <= 1, label);
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${label} fits`);
         await menu(page).locator('a[href="/next/"]').first().click();
         await page.locator("[data-ok-home]").waitFor();
@@ -107,23 +107,66 @@ for (const { name, wide, launch, context } of browsers()) {
       assert.equal(await menu(page).locator('a[href="/equipo/"]').count(), 0);
     });
 
+    open("the session ends with an application open: nothing of it stays, and the way back is the same address", async ({ page, to }) => {
+      await to("/citas/?semana=2026-12-28");
+      await framed(page).waitFor();
+      await page.locator(".cit").getByText("Fotos del local").first().waitFor();
+      await page.context().clearCookies();
+      await page.evaluate(() => dispatchEvent(new Event("focus")));
+      await page.locator("[data-ok-frame]").waitFor({ state: "detached" });
+      await page.waitForURL((url) => url.searchParams.get("next") === "/citas/" || url.pathname !== "/citas/");
+      assert.ok(!(await page.locator("body").innerText()).includes("Fotos del local"));
+      // The sign-in leads straight to that address, and not by Inicio.
+      await page.evaluate(() => fetch("/__entrar?quien=dueno", { redirect: "manual" }));
+      await to("/citas/");
+      await framed(page).waitFor();
+      assert.equal(new URL(page.url()).search, "?semana=2026-12-28");
+    });
+
+    test("what somebody may open changes while an application is open: the menu changes around it, and it goes when it is not theirs", { timeout: 90_000 }, async (t) => {
+      const own = await start();
+      t.after(own.close);
+      await firstWeek(own);
+      const [theirs, owner] = await Promise.all([browser.newContext(context), browser.newContext(context)]);
+      t.after(() => Promise.all([theirs.close(), owner.close()]));
+      const [page, admin] = await Promise.all([theirs.newPage(), owner.newPage()]), put = apiOf(admin);
+      page.setDefaultTimeout(20_000);
+      await admin.goto(own.address + "/__entrar?quien=dueno");
+      const take = async (app, actions) => {
+        const { version } = (await put("/api/admin/permisos")).body;
+        assert.equal((await put("/api/admin/permisos", "PUT", { version, changes: actions.map((action) => ({ kind: "rol", role: "member", app, action, clients: [] })) })).status, 200);
+        await page.evaluate(() => dispatchEvent(new Event("focus")));
+      };
+      await page.goto(own.address + "/__entrar?quien=empleado");
+      await page.goto(own.address + "/campanas/");
+      await framed(page).waitFor();
+      await framed(page).evaluate((host) => { host.dataset.same = "1"; });
+      assert.equal(await menu(page).locator('a[href="/citas/"]').count(), 1);
+      await take("appointments", ["leer", "editar", "llegada"]);
+      await menu(page).locator('a[href="/citas/"]').waitFor({ state: "detached" });
+      assert.equal(await framed(page).getAttribute("data-same"), "1", "the content is the one that was there");
+      await take("campaigns", ["leer", "editar"]);
+      await framed(page).waitFor({ state: "detached" });
+      await page.getByText("Sin acceso a Campañas").filter({ visible: true }).first().waitFor();
+      assert.equal(await page.locator(".cam-list").count(), 0);
+    });
+
     if (!wide) open("what an application keeps at the foot of a phone is over the tabs, also with a form open", async ({ page, to }) => {
       await to("/campanas/");
       await framed(page).waitFor();
       await page.locator(".cam-list a, .cam-list button").first().click();
-      const foot = page.locator(".cam-do");
-      await foot.waitFor();
-      const under = async (place) => { const [own, bar] = await Promise.all([place.boundingBox(), page.locator(".ok-bar").boundingBox()]); return own.y + own.height - bar.y; };
-      assert.ok(await under(foot) <= 1, "the buttons are over the tabs");
+      // In one look: the application paints itself again when each of its answers comes.
+      const over = () => page.waitForFunction(() => { const own = document.querySelector(".cam-do")?.getBoundingClientRect(), bar = document.querySelector(".ok-bar").getBoundingClientRect(); return own?.height > 0 && bar.height > 0 && own.bottom <= bar.top + 1; });
+      await over();
       await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
-      assert.ok(await under(foot) <= 1, "and at the end of the page");
-      // With the keyboard, the tabs leave.
-      await foot.getByRole("button").first().click();
+      await over();
+      // With the keyboard the tabs leave, and what is being written is in sight.
+      await page.locator(".cam-do").getByRole("button").first().click();
       const text = page.locator("textarea:visible").first();
       if (await text.count()) {
         await text.focus();
         await keyboard(page, 420);
-        assert.ok(await text.isVisible());
+        assert.ok(await text.evaluate((field) => field.getBoundingClientRect().top < 420));
         await keyboard(page);
       }
     });

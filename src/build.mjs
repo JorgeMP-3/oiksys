@@ -215,7 +215,7 @@ export async function build(outDir = join(root, "dist/oiksys"), { pluginsFile = 
   // leaves first, so a release never mixes two versions. The icons are one set (src/icons.mjs).
   const frameDir = join(outDir, "_frame/v1");
   await writeFile(join(frameDir, "icons.js"), `export default ${JSON.stringify(ICONS)};\nexport const APP_ICONS = ${JSON.stringify(APP_ICONS)};\n`);
-  // What a module's page needs to put the frame around itself (mount.js), with the visible name in place.
+  // What a page that links the shell needs to put the menu beside itself (bridge.js), with the visible name in place.
   await writeFile(join(frameDir, "frame.json"), withNames(JSON.stringify(frameManifest(common))));
   for (const [name, bytes] of await frameLibraries()) {
     await mkdir(dirname(join(frameDir, name)), { recursive: true });

@@ -76,8 +76,9 @@ async function mount() {
   host.id ||= "ok-main";
   frame.querySelector(".ok-skip").hash = host.id;
   if (!host.hasAttribute("tabindex")) host.tabIndex = -1;
-  // The band has the title. The same one in the content is only for whoever listens to the page; another one is seen.
-  const said = () => { for (const own of host.querySelectorAll(".ok-ph h1")) own.toggleAttribute("data-ok-titled", own.textContent.trim() === title.textContent.trim()); };
+  // The band has the title. The same one in the content is only for whoever listens to the page; another one is seen. It is said on
+  // the host, which stays: a module that paints itself again measures where everything is before anybody can look at its title.
+  const said = () => { const own = host.querySelector(".ok-ph h1"); if (own) host.toggleAttribute("data-ok-titled", own.textContent.trim() === title.textContent.trim()); };
   new MutationObserver(said).observe(host, { childList: true, characterData: true, subtree: true });
   said();
   adopt(page);

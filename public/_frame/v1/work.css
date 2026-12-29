@@ -693,11 +693,11 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .ok-stage.is-old { padding-inline: var(--ok-gutter); }
 .ok-work .ok-stage.is-old > .ok-sheet { width: 100%; max-width: none; margin: 0; padding: 1rem 0 4rem; border: 0; background: none; box-shadow: none; }
 /* Its title is already in the band. */
-.ok-work .is-old > :not([data-ok-frame]) .ok-ph h1, .ok-work .ok-ph [data-ok-titled] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.ok-work .is-old > :not([data-ok-frame]) .ok-ph h1, .ok-work [data-ok-titled] .ok-ph h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 /* Where it was alone it leaves no gap, and what was beside it stays at the end of its line. */
-.ok-work .ok-ph:has(> .ok-ph-main:only-child > [data-ok-titled]:only-child) { margin: 0; }
-.ok-work .ok-ph-main:has(> [data-ok-titled]:only-child) { flex-basis: 0; }
+.ok-work [data-ok-titled] .ok-ph:has(> .ok-ph-main:only-child > h1:only-child) { margin: 0; }
+.ok-work [data-ok-titled] .ok-ph-main:has(> h1:only-child) { flex-basis: 0; }
 
 /* ── A page of a module, inside the frame (mount.js) ──────────────────────── */
 /* The window moves, as before the frame came, and not a box in it: so the module goes back to the place where the person was, and
