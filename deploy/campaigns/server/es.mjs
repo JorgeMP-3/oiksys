@@ -27,7 +27,7 @@ export default {
   // What happened to somebody who pressed when it was no longer the same.
   late: { version: (n) => `No se ha guardado: ha llegado la versión ${n}. Mírala antes de decidir.`, approved: "Otra persona la ha aprobado antes.", changes: "Otra persona ha pedido cambios antes.", draft: "Lo que habías escrito sigue aquí." },
   denied: "Ya no tienes permiso para eso. Lo da quien administra, en Administración.", failed: "No se ha podido guardar. Prueba otra vez.", unsure: "No ha llegado la respuesta y no se sabe si se ha guardado. Reintenta: no se hace dos veces.",
-  unread: "No se han podido leer las piezas.", old: "No se ha podido poner al día lo que ves. Puede haber cambiado algo.", unknown: clientText("Esa pieza no está, o es de un cliente que no ves."),
+  unread: "No se han podido leer las piezas.", old: "No se ha podido poner al día lo que ves. Puede haber cambiado algo.", nameless: clientText("No se han podido leer los nombres de los clientes."), unreadOne: "No se ha podido leer esta pieza.", unknown: clientText("Esa pieza no está, o es de un cliente que no ves."),
 
   // Uploading: the first version of a piece, or another one.
   form: {

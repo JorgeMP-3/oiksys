@@ -132,11 +132,21 @@ test("whoever opens the page with a pass that ran out on its way goes for anothe
   assert.deepEqual([await ask("/api/citas/v1/lista", late), await ask("/api/citas/v1/lista", late, written), await ask(item, late, { method: "POST" }), app.find(id(1))], [[401, null], [401, null], [401, null], null]);
 });
 
+test("nothing is written of a client that is archived while the request arrives", async (t) => {
+  // `comprobar` goes on saying yes to it, and the list no longer has it.
+  let clients = ["cl_a"];
+  const portal = await listen(t, (req, res) => { const path = req.url.split("?")[0]; res.end(JSON.stringify(path === "/permisos/v1/clientes" ? { clientes: clients } : answers[path])); if (path === "/permisos/v1/clientes") clients = []; }), app = visits();
+  const own = await listen(t, appointments({ app: "appointments", issuer: "test", jwk, authorization: "Bearer test", visits: app, base: portal + "/" }));
+  const { status } = await fetch(own + "/api/citas/v1/lista", { method: "POST", headers: { "x-oiksys-identity": passOf(0) }, body: JSON.stringify({ id: id(1), client: "cl_a", date: TODAY, time: "09:15", reason: "Clase" }) });
+  assert.deepEqual([status, app.find(id(1))], [404, null]);
+});
+
 test("a portal that takes more than two seconds is waited for, and one that does not answer leaves nothing saved, before the gateway gives up", { timeout: 20_000 }, async (t) => {
   const pass = passOf(0);
   /** One appointment, with a portal whose first answers take `late`; null, they never come. */
   async function noting(late) {
-    const app = visits(), portal = await listen(t, (req, res) => { const path = req.url.split("?")[0]; if (late !== null) setTimeout(() => res.end(JSON.stringify(answers[path])), path.endsWith("comprobar") ? 0 : late); });
+    let asked = 0;
+    const app = visits(), portal = await listen(t, (req, res) => { const path = req.url.split("?")[0]; if (late !== null) setTimeout(() => res.end(JSON.stringify(answers[path])), ++asked > 2 ? 0 : late); });
     const own = await listen(t, appointments({ app: "appointments", issuer: "test", jwk, authorization: "Bearer test", visits: app, base: portal + "/" })), began = Date.now();
     const { status } = await fetch(own + "/api/citas/v1/lista", { method: "POST", headers: { "x-oiksys-identity": pass }, body: JSON.stringify({ id: id(1), client: "cl_a", date: TODAY, time: "09:15", reason: "Clase" }) });
     return [status, Boolean(app.find(id(1))), Date.now() - began < 5000];
