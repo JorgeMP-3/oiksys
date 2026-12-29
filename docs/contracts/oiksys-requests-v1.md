@@ -436,7 +436,7 @@ What an agent may do, in `tests/requests-agent.test.mjs`, the same way, and the 
 | Each answer leaves its record, without words, and what cannot be recorded is not given | `what is recorded` |
 | 20 writes a day for all the agents of a person, also with two at once for the last one; the person goes on by hand, what is repeated does not count, and nobody uses up the share of another | `the limit of a day` |
 | The agent of a person does not make that person wait, and whoever may not write is refused before the area is read | `the agent of a person does not make` |
-| An agent cut off leaves its question and its draft, and a call that was still waiting does nothing | `an agent that is cut off half way` |
+| An agent cut off leaves its question and its draft, and a call that was still waiting does nothing: whoever presses, with the portal busy, and when the answer of the connector is lost | `an agent that is cut off half way`, the two of `«Desconectar»` |
 | The proxy of an installed company lets the six actions through, and only inside | `the proxy of an installed company`, `deploy/server/test/door.sh` |
 | Two real programs do it in an installed company, one after the other | `deploy/server/test/agents.mjs --requests` |
 
