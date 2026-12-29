@@ -12,7 +12,8 @@ export function openRecord(db, { retention, now = Date.now }) {
     CREATE INDEX IF NOT EXISTS changes_by_moment ON changes (at);
     CREATE TABLE IF NOT EXISTS creations (person TEXT NOT NULL, id TEXT NOT NULL, at INTEGER NOT NULL, client TEXT NOT NULL, project TEXT NOT NULL, source TEXT, digest TEXT NOT NULL, asked TEXT, over INTEGER, PRIMARY KEY (person, id));
     CREATE TABLE IF NOT EXISTS parts (person TEXT NOT NULL, id TEXT NOT NULL, part INTEGER NOT NULL, sent INTEGER, task TEXT, result TEXT CHECK (result IN ('sent', 'done', 'refused', 'unknown')), PRIMARY KEY (person, id, part));
-    CREATE TABLE IF NOT EXISTS pieces (project TEXT NOT NULL, task TEXT NOT NULL, client TEXT NOT NULL, piece TEXT NOT NULL, part INTEGER NOT NULL, step TEXT, kind TEXT, origin TEXT, PRIMARY KEY (project, task))`);
+    CREATE TABLE IF NOT EXISTS pieces (project TEXT NOT NULL, task TEXT NOT NULL, client TEXT NOT NULL, piece TEXT NOT NULL, part INTEGER NOT NULL, step TEXT, kind TEXT, origin TEXT, PRIMARY KEY (project, task));
+    CREATE INDEX IF NOT EXISTS pieces_by_piece ON pieces (project, piece)`);
   grow(db);
   const add = db.prepare("INSERT INTO changes (at, person, action, client, project, task, receiver) VALUES (?, ?, ?, ?, ?, ?, ?)"), end = db.prepare("UPDATE changes SET result = ?, ended = ? WHERE n = ?"), old = db.prepare("DELETE FROM changes WHERE at < ?"),
     last = db.prepare("SELECT action FROM changes WHERE person = ? AND project = ? AND task = ? AND result <> 'refused' ORDER BY n DESC LIMIT 1");
@@ -21,7 +22,7 @@ export function openRecord(db, { retention, now = Date.now }) {
     leaves = db.prepare("UPDATE parts SET sent = ?, result = 'sent', people = ? WHERE person = ? AND id = ? AND part = ?"), came = db.prepare("UPDATE parts SET result = ?, sent = CASE WHEN ? = 'refused' THEN NULL ELSE sent END WHERE person = ? AND id = ? AND part = ?"),
     made = db.prepare("UPDATE parts SET task = ?, result = 'done' WHERE person = ? AND id = ? AND part = ?"), over = db.prepare("UPDATE creations SET over = ?, asked = NULL WHERE person = ? AND id = ?"),
     late = db.prepare("UPDATE creations SET over = ?, asked = NULL WHERE over IS NULL AND at < ?"), gone = ["creations WHERE at < ?", "parts WHERE NOT EXISTS (SELECT 1 FROM creations c WHERE c.person = parts.person AND c.id = parts.id)"].map((what) => db.prepare("DELETE FROM " + what)),
-    named = db.prepare("UPDATE parts SET people = ? WHERE person = ? AND id = ? AND part = ?"), origin = db.prepare("SELECT origin FROM pieces WHERE project = ? AND task = ?"), kind = db.prepare("SELECT kind FROM pieces WHERE project = ? AND task = ?"),
+    named = db.prepare("UPDATE parts SET people = ? WHERE person = ? AND id = ? AND part = ?"), origin = db.prepare("SELECT origin FROM pieces WHERE project = ? AND task = ?"), kind = db.prepare("SELECT kind FROM pieces WHERE project = ? AND task = ?"), stepIs = db.prepare("SELECT piece, step, kind FROM pieces WHERE project = ? AND task = ? AND part > 0"), others = db.prepare("SELECT task, step FROM pieces WHERE project = ? AND piece = ? AND part > 0 AND task <> ?"),
     keep = db.prepare(KEEP + " AND p.person = ? AND p.id = ? AND p.part = ?"),
     never = db.prepare("DELETE FROM creations WHERE person = ? AND id = ?");
   const together = (work) => { db.exec("BEGIN"); try { work(); db.exec("COMMIT"); } catch (error) { db.exec("ROLLBACK"); throw error; } };
@@ -55,6 +56,8 @@ export function openRecord(db, { retention, now = Date.now }) {
     /** The first one of which this task, or the piece that it is a step of, is a copy: `project.task`, or null. */
     origin: (project, task) => origin.get(project, task)?.origin ?? null,
     kindOf: (project, task) => kind.get(project, task)?.kind ?? null,
+    /** Which step of which kind this task was created as, with the `others` of its piece, or null: it was not created here, or it is no step. */
+    stepOf(project, task) { const one = stepIs.get(project, task); return one ? { step: one.step, kind: one.kind, others: others.all(project, one.piece, task) } : null; },
     /** Nothing else is going to be created of it, and what was written is not needed. */
     over(person, id) { over.run(now(), person, id); },
     /** Nothing of it was created. */

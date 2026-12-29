@@ -5,6 +5,7 @@
 .tar-list a:hover b { text-decoration: underline; }
 .tar-list b { font-weight: 600; overflow-wrap: anywhere; }
 .tar-list small { grid-column: 1; color: var(--ok-fg-2); font-size: var(--ok-t-small); overflow-wrap: anywhere; }
+.tar-list .is-ready { color: var(--ok-fg); font-weight: 600; }
 .tar-list time, .tar-list span { font-size: var(--ok-t-small); color: var(--ok-fg-2); white-space: nowrap; }
 .tar-list .is-late { color: var(--ok-bad, var(--ok-fg)); font-weight: 600; }
 .tar-foot { margin: var(--ok-sp-5) 0 0; font-size: var(--ok-t-small); }
