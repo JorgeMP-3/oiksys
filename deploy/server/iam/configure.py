@@ -3,13 +3,15 @@ import json
 import os
 import re
 import time
+from datetime import timedelta
 from pathlib import Path
 
 from django.db import transaction
+from django.utils.timezone import now
 from authentik.brands.models import Brand
 from authentik.core.models import Application, User
 from authentik.crypto.models import CertificateKeyPair
-from authentik.flows.models import Flow, FlowStageBinding
+from authentik.flows.models import Flow, FlowStageBinding, FlowToken
 from authentik.policies.expression.models import ExpressionPolicy
 from authentik.policies.models import PolicyBinding
 from authentik.policies.password.models import PasswordPolicy
@@ -111,6 +113,8 @@ if grant and grant.user.last_login and (
 mine = bool(grant) and plan.get("invitation_token") == link
 if mine:
     plan["pending_user"] = grant.user
+# The enrolment of this tab has just signed its person in, and nobody else since.
+entered = bool(plan.get("finished")) and plan["invitation_token"] == link and plan.get("pending_user") == http.user
 """
 # From the password on, nobody may be signed in here, neither in Authentik nor in the portal.
 INSIDE = TAB + """
@@ -118,7 +122,7 @@ mine = mine and bool(plan.get("portal_closed")) and not http.user.is_authenticat
 """
 MINE = "return mine"
 EXPIRED = TAB + f"""
-if grant:
+if grant or entered:
     return False
 message = {TEXT["reopen"]!r} if address.get("state") else {TEXT["expired"]!r}
 if http.user.is_authenticated:
@@ -131,7 +135,7 @@ return True
 # Start this tab again from its first page if the plan belongs to another invitation, if somebody has signed in since
 # or if it was lost. The page says so. Only a request with nothing typed in it may begin a new plan.
 OTHER = """
-if mine:
+if mine or entered:
     return False
 typed = http.method == "POST" and {"password", "code"} & set(http.data)
 if "invitation_token" not in plan and not typed:
@@ -182,12 +186,25 @@ proof = hmac.new(key, ("leave:" + plan["state"]).encode(), hashlib.sha256).hexdi
 plan["redirect_stage_target"] = {PORTAL!r} + "/auth/oidc/leave?" + urlencode(dict(state=plan["state"], proof=proof))
 return True
 """
-# The account is complete: from here on the link is worth nothing.
-DONE = INSIDE + """
-if mine:
-    grant.delete()
-    plan["finished"] = True
-return mine or bool(plan.get("finished") and plan.get("invitation_token") == link)
+# The account is complete: from here on the link is worth nothing, and the person is in. They have just chosen the password
+# and typed a good code, in this browser and for this account. Nobody gets further than before: whoever has the browser
+# during an enrolment left halfway can already start it again with a password of their own.
+# Continuing deleted every earlier factor, so the confirmed one is that of this enrolment. Without one, nobody is signed in.
+# The portal lets somebody administer only if the sign-in says that it had a second factor. Authentik reads that from here,
+# where its own sign-in writes it. The same request signs them in: if its answer is lost, they sign in from the portal.
+ENTER = INSIDE + f"""
+from authentik.stages.authenticator_totp.models import TOTPDevice
+if not mine:
+    return False
+plan["redirect"] = {PORTAL + "/auth/oidc/login"!r}
+device = TOTPDevice.objects.filter(user=grant.user, confirmed=True).first()
+if not device:
+    return False
+plan["auth_method"] = "password"
+plan["auth_method_args"] = dict(mfa_devices=[device])
+grant.delete()
+plan["finished"] = True
+return True
 """
 # «¿No eres tú?» and «Volver al portal»: whoever leaves by them ends what was halfway in this browser. Opening this flow
 # has already replaced the plan.
@@ -292,6 +309,10 @@ def apply():
     stage_policy(login, signed_in, DIRECT_LOGIN, True)
     stage_policy(login, identify, ALLOW_LOGIN, False)
     stage_policy(login, pause, DENY_UNVERIFIED, True)
+    # The enrolment used to end in a step that spent the grant and asked for a sign-in. Whoever was halfway when that step
+    # goes would end without spending it, for the next person to use. Those enrolments end here.
+    if FlowStageBinding.objects.filter(target__slug="company-activate", stage__name="company-done").delete()[0]:
+        FlowToken.objects.filter(flow__slug="company-activate", expires__lt=now() + timedelta(minutes=MINUTES)).delete()
     title = TEXT["activate"].format(company=COMPANY)
     account = prompt("account", "company_account", 0, text=ACCOUNT, expression=True)
     # A mail preview or a second look changes nothing. This page is where the person agrees to sign out here.
@@ -305,14 +326,12 @@ def apply():
     choose.validation_policies.set([length])
     totp = stage(AuthenticatorTOTPStage, "totp", digits=6)
     save = stage(UserWriteStage, "save", user_creation_mode="never_create")
-    # Require a fresh password + TOTP login. Setup alone never creates an SSO session.
-    done = stage(RedirectStage, "done", mode="static", target_static=PORTAL + "/auth/oidc/login", keep_context=False)
     portal = stage(RedirectStage, "portal", mode="static", target_static=PORTAL, keep_context=False)
     mine = policy("mine", INSIDE + MINE)
     activate = activation(title, [
         (start, policy("start", TAB + MINE), False), (stage(UserLogoutStage, "leave"), policy("leave", LEAVE), False),
         (portal, policy("portal", PORTAL_SESSION), False), (choose, mine, True), (totp, mine, True),
-        (save, mine, True), (done, policy("done", DONE), True)])
+        (save, mine, True), (session, policy("enter", ENTER), True)])
     cancel = stage(RedirectStage, "cancel", mode="static", target_static=PORTAL, keep_context=False)
     stage_policy(flow("cancel", COMPANY, "stage_configuration", [cancel]), cancel, CANCEL, False)
     # Links used to have a first page in a flow of their own. The proxy takes them to this one.

@@ -489,6 +489,9 @@ def start():
     clean_relay()
     marker = STATE / "installing"
     if marker.is_file():
+        # Before anything that can be cut: the mark goes away once the portal opens, and the next start is like any other.
+        nightly.disown()
+        watch.disown()
         first_start(marker)
     config = json.loads(SETTINGS.read_text())
     build()

@@ -53,7 +53,9 @@ const view = row => ({
 });
 
 export class ClientRegistry {
-  constructor(db, now = Date.now, outbox = false) { this.db = db; this.now = now; this.outbox = outbox; }
+  constructor(db, now = Date.now, outbox = false, permissions = null) {
+    this.db = db; this.now = now; this.outbox = outbox; this.permissions = permissions;
+  }
 
   // The whole registry, from a single snapshot. The same for the panel and for the modules.
   async list() {
@@ -88,9 +90,16 @@ export class ClientRegistry {
   async link(tx, id, previous, project, actor, reason, at) {
     if (project) {
       // The first client a project is linked to owns it for ever; it never goes to another.
-      await tx.run("INSERT INTO oiksys_plane_owners VALUES ($1, $2, $3) ON CONFLICT (project_id) DO NOTHING", [project, id, at]);
       const [owner] = await tx.query("SELECT client_id FROM oiksys_plane_owners WHERE project_id=$1", [project]);
-      if (owner.client_id !== id) throw new RegistryError(409, "plane_project_taken", { client_id: owner.client_id });
+      if (owner && owner.client_id !== id) throw new RegistryError(409, "plane_project_taken", { client_id: owner.client_id });
+      if (!owner) {
+        // A grant for this project alone would now include the client and all its projects. Check it
+        // under bff.ajustes, before the project becomes an alias. A first load has no person to grant it.
+        const affected = await tx.query("SELECT app, clients::jsonb AS before FROM agent_grants WHERE lower(clients)::jsonb ? $1", [project]);
+        if (affected.length && !await this.permissions?.mayGrantAgents(tx, actor, affected.map(row => ({ ...row, clients: [id] }))))
+          throw new RegistryError(403, "agent_grant_out_of_scope");
+        await tx.run("INSERT INTO oiksys_plane_owners VALUES ($1, $2, $3)", [project, id, at]);
+      }
     }
     await tx.run("UPDATE oiksys_client_plane_links SET valid_to=$2 WHERE client_id=$1 AND valid_to IS NULL", [id, at]);
     await tx.run(`INSERT INTO oiksys_client_plane_links (client_id, link_version, project_id, valid_from, actor, reason)

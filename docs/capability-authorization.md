@@ -43,8 +43,8 @@ accounts, invitations, roles or grants. This includes an administrator changing 
 |---|---|---|
 | `GET /api/admin/access`, `PUT /api/admin/access` | Only owners change section access for roles that administer | scope, `access` |
 | `GET /api/admin/config`, `PUT /api/admin/config` | Only owners change `administran.roles` | scope, `bff-oauth` |
-| `GET /api/admin/permisos`, `PUT /api/admin/permisos` | Only owners change administrator templates or exceptions, including tools and removing an exception | scope, `permissions`, `permissions-tools` |
-| `GET /api/admin/client-registry`, `POST /api/admin/client-registry`, `PATCH /api/admin/client-registry/{id}`, `GET /api/admin/client-registry/{id}/plane-links` | | scope, `clients`, `bff-oauth` |
+| `GET /api/admin/permisos`, `PUT /api/admin/permisos` | Only owners change administrator templates or exceptions, including tools and removing an exception. Other administrators can add to a company agent only what they can read in that application | scope, `permissions`, `permissions-tools`, `permissions-bridge` |
+| `GET /api/admin/client-registry`, `POST /api/admin/client-registry`, `PATCH /api/admin/client-registry/{id}`, `GET /api/admin/client-registry/{id}/plane-links` | A first Plane link that adds a client to a company agent follows the same rule | scope, `clients`, `bff-oauth`, `administrator-boundary` |
 | `GET /api/admin/roles`, `PUT /api/admin/roles` | Only owners assign or remove administrator roles or change the role of an owner | scope, `bff-oauth` |
 | `GET /api/admin/membership`, `PUT /api/admin/membership` | An owner cannot become a guest | scope, `membership` |
 | `GET /api/admin/people`, `GET /api/admin/clients` | Names, never addresses | scope, `bff-oauth` |

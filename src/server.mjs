@@ -187,12 +187,12 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   const settings = new SettingsStore(db, config.matrix, now, noun);
   const roles = new RoleStore(db, config.matrix, config.ownerIds, now, settings);
   roles.membership = membership;
-  const registry = new ClientRegistry(db, now, Boolean(config.eventsOutbox));
   const sectionAccess = new AccessStore(db, config.matrix, roles, now);
   const views = new ViewsStore({ db, matrix: config.matrix, roles, access: sectionAccess, now, noun });
   // Permissions by person (oiksys.permisos.v1). The API for services only exists with credentials and with the
   // peer «proxy» of the identity of the modules: it arrives through the internal listener.
   const permissions = new PermissionsStore(db, config.matrix, roles, now, noun);
+  const registry = new ClientRegistry(db, now, Boolean(config.eventsOutbox), permissions);
   // Nobody is answered before both are ready: who is of the team, and the lists that limit each application.
   const membershipReady = membership.prepare().then(() => permissions.prepareList()).then(() => true, () => false);
   const permissionsService = createPermissionsService({ store: permissions, services: config.permissions?.services ?? null,

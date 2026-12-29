@@ -63,6 +63,37 @@ test("invitations, changes of role and removal check the current assignment and 
   assert.equal((await f.db.query("SELECT status FROM oiksys_users WHERE id=$1", [old.user_id]))[0].status, "active");
 });
 
+test("company agents: first linking a Plane project checks any client it would add", async t => {
+  const [owner, admin, peer, project] = Array.from({ length: 4 }, () => randomUUID());
+  const f = await company(t, { names: { [owner]: "Sol", [admin]: "Luz", [peer]: "Mar" }, roles: { [admin]: "admin", [peer]: "admin" } });
+  const registry = "/api/admin/client-registry", permissions = "/api/admin/permisos";
+  const agent_id = "ag_aaaaaaaaaaaaaaaaaaaa", store = f.server.permisosStore;
+  await store.setAgent(agent_id, "Informe", "active");
+  const home = await f.client("Taller"), other = await f.client("Escuela");
+  const grant = { kind: "agente", agent_id, app: "plane", action: "leer", clients: [project] };
+  const write = async (who, ...changes) => f.as(who, "PUT", permissions, { version: await store.version(), changes });
+  const link = (who, client, version = 1) => f.as(who, "PATCH", registry + "/" + client, { version, plane_project_id: project });
+  const before = (await f.as(admin, "GET", registry)).body;
+  assert.equal((await write(owner, grant)).status, 200);
+  assert.equal((await store.checkAgent(agent_id, "plane", "leer", other)).permitido, false);
+  assert.equal((await link(admin, other, 0)).status, 409);
+  for (const result of [await link(admin, other), await f.as(admin, "POST", registry, { name: "Nueva", plane_project_id: project })]) {
+    assert.equal(result.status, 403);
+    assert.equal(result.body.error.code, "agent_grant_out_of_scope");
+  }
+  assert.deepEqual((await f.as(admin, "GET", registry)).body, before);
+  const own = app => ({ kind: "persona", user_id: admin, app, action: "leer", clients: [home] });
+  assert.equal((await write(owner, own("clientes"), own("plane"))).status, 200);
+  assert.equal((await link(peer, home)).status, 403, "same role, different clients");
+  assert.equal((await link(admin, home)).status, 200);
+  assert.equal((await store.checkAgent(agent_id, "plane", "leer", home)).permitido, true);
+  assert.equal((await link(admin, other)).status, 409, "a project belongs to one client for good");
+  const second = randomUUID();
+  assert.equal((await write(owner, { ...grant, clients: [project, second] })).status, 200);
+  assert.equal((await f.as(owner, "PATCH", registry + "/" + other, { version: 1, plane_project_id: second })).status, 200);
+  assert.equal((await store.checkAgent(agent_id, "plane", "leer", other)).permitido, true);
+});
+
 test("only owners change administrators, including older grants, exceptions and the access of a person's agent", async t => {
   const [owner, admin, peer, member] = Array.from({ length: 4 }, () => randomUUID());
   const f = await company(t, {

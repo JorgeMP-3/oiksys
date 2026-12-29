@@ -19,7 +19,7 @@
    - Never left out: who can see or change what, stored data, and installing, updating, restoring and going back.
 
    Say in the pull request what you ran, with its last line, what you checked by hand, and what you left out.
-6. **Someone who did not write it reviews it.** They read it, use it, and run only the test of what they doubt, not the whole suite again. What is reviewed is joined in `integration`, and the owner of the repository decides when that goes into `main`.
+6. **Someone who did not write it reviews it.** They read it, use it, and run only the test of what they doubt, not the whole suite again. What is reviewed is joined in `integration`. `main` moves forward to a commit of `integration` each time the whole suite passes on it. Nothing is installed or published by it.
 
 The tests do not run by themselves when a change is pushed: that line is the evidence.
 
