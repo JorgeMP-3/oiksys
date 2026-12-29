@@ -2,10 +2,70 @@
 import { mayUse } from './tools.mjs';
 import { SERVICES } from './installation.mjs';
 import { myClients } from './my-clients.mjs';
+import { clientPageOf } from '../public/_frame/v1/client-id.js';
+import PAGES from '../public/_frame/v1/pages.js';
 
 export const SEARCH_LIMIT = 10;
 export const SEARCH_TIMEOUT_MS = 1000;
-export const SEARCH_SOURCES = ['clientes', 'herramientas'];
+export const SEARCH_SOURCES = ['clientes', 'herramientas', 'respuestas'];
+
+const fold = text => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const wordsOf = query => fold(query).split(/\s+/).filter(Boolean);
+const matches = (words, text) => words.length > 0 && words.every(word => text.includes(word));
+const sentences = new Intl.Segmenter('es', {granularity:'sentence'});
+const letters = new Intl.Segmenter('es', {granularity:'grapheme'});
+
+// Keep obvious misses in Postgres. Test up to two long runs of letters or digits, never user-supplied
+// pattern syntax. Pass through anything outside this alphabet (including separate accent marks) for
+// the full Unicode comparison below. A match here alone never gives a result.
+const variants = { a:'áÁ', e:'éÉ', i:'íÍ', o:'óÓ', u:'úÚüÜ', n:'ñÑ' };
+const other = `[^\\u0001-\\u007f${Object.values(variants).join('')}]`;
+function candidates(words) {
+  const runs = words.flatMap(word => word.match(/[a-z0-9]+/g) ?? []).sort((a, b) => b.length - a.length);
+  return runs.slice(0, 2).map(run => other + '|' + run.replace(/[aeioun]/g, c => `[${c}${variants[c]}]`));
+}
+
+// Positions in the original text, including accents written as a separate character.
+function passage(text, offset, length) {
+  const parts = letters.segment(text);
+  let start = 0, end = 0, at = 0;
+  for (const {index, segment} of parts) {
+    if (at <= offset) start = index;
+    at += fold(segment).length;
+    if (at >= offset + length) { end = index + segment.length; break; }
+  }
+  const {index, segment} = sentences.segment(text).containing(start);
+  const limit = 160, stop = index + segment.trimEnd().length;
+  const left = parts.containing(Math.max(index, Math.min(start - 60, stop - limit))).index;
+  const right = parts.containing(Math.min(stop, Math.max(left + limit, end)))?.index ?? text.length;
+  const line = text.slice(left, right).trim().replace(/\s+/g, ' ');
+  return {excerpt:(left > index ? '…' : '') + line + (right < stop ? '…' : ''), start, end};
+}
+
+function answer(row, words, previous) {
+  const {id, client_id: client, name} = row;
+  const [version, title, text] = previous ? [row.k_version, row.k_title, row.k_body] : [row.version, row.title, row.body];
+  const body = fold(text), heading = fold(title);
+  if (!matches(words, heading + ' ' + body)) return null;
+  const word = words.find(one => !heading.includes(one)) ?? words.find(one => body.includes(one));
+  const {excerpt, start, end} = passage(text, word ? body.indexOf(word) : 0, word?.length ?? 0);
+  const url = clientPageOf(client, PAGES.clients, {id, version});
+  if (!url) return null;
+  return {tipo:'respuesta', id, titulo:`${name} · ${title}`, contexto:excerpt, ...(previous ? {anterior:true} : {}),
+    url:word ? `${url}&desde=${start}&hasta=${end}` : url};
+}
+
+async function answers(context, identity, words) {
+  if (identity.is_guest !== false || !words.length) return [];
+  const results = [];
+  for (const row of await context.searchable(identity.id, candidates(words))) {
+    // All the words in one version. Prefer today's words when both match, and count the text only once.
+    const found = answer(row, words, false) ?? (row.k_body && answer(row, words, true));
+    if (found) results.push(found);
+    if (results.length > SEARCH_LIMIT) break;
+  }
+  return results;
+}
 
 // The older bff.clientes capability is specific to Ads. Search can also open a directory entry on its own.
 async function clientRows(permissions, personId, includeDirectory) {
@@ -27,23 +87,26 @@ export async function visibleClients(permissions, personId) {
   return (await clientRows(permissions, personId, false)).map(({id, name}) => ({id, name}));
 }
 
-export function searchAdapters({permissions, tools, toolPermission: toolPermissionOverride}) {
+export function searchAdapters({permissions, context, tools, toolPermission: toolPermissionOverride}) {
   const directory = identity => SERVICES.plane ? clientRows(permissions, identity.id, true)
     : myClients(permissions, identity, false).then(result => result.clients);
   return [
-    { fuente: 'clientes', capability: SERVICES.plane ? 'bff.clientes@1' : 'bff.my-clients@1', search: async ({identity, query}) =>
-      (await directory(identity)).filter(c => c.name.toLocaleLowerCase().includes(query)).map(c =>
-        ({tipo:'cliente', id:c.id, titulo:c.name, url:`${c.ads ? '/anuncios/' : '/next/clientes/'}?cliente=${encodeURIComponent(c.id)}`})) },
+    { fuente: 'clientes', capability: SERVICES.plane ? 'bff.clientes@1' : 'bff.my-clients@1', search: async ({identity, query}) => {
+      const words = wordsOf(query);
+      return (await directory(identity)).filter(c => matches(words, fold(c.name))).map(c =>
+        ({tipo:'cliente', id:c.id, titulo:c.name, url:`${c.ads ? '/anuncios/' : '/next/clientes/'}?cliente=${encodeURIComponent(c.id)}`}));
+    }},
     { fuente: 'herramientas', capability: null, search: async ({identity, session, query}) => {
       if (!tools) return [];
-      const results = [];
+      const results = [], words = wordsOf(query);
       for (const tool of await tools.published()) {
         if (session.tokens.provider === 'sonda' && tool.id !== session.tokens.toolId) continue;
-        if (await mayUse(identity, tool, toolPermissionOverride) && tool.titulo.toLocaleLowerCase().includes(query))
+        if (await mayUse(identity, tool, toolPermissionOverride) && matches(words, fold(tool.titulo)))
           results.push({tipo:'herramienta', id:tool.id, titulo:tool.titulo, url:tool.ruta});
       }
       return results;
-    }}
+    }},
+    { fuente: 'respuestas', capability: null, search: ({identity, query}) => answers(context, identity, wordsOf(query)) }
   ];
 }
 

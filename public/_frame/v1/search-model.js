@@ -14,14 +14,15 @@ export function retryDelay(header) {
   return seconds > 0 ? Math.min(Math.round(seconds * 1000), RETRY_MAX) : RETRY_DEFAULT;
 }
 // The sources of oiksys-busqueda.v1, in the order their groups are shown.
-export const SOURCES = ["clientes", "herramientas"];
+export const SOURCES = ["clientes", "herramientas", "respuestas"];
 
 // What is asked for the text in the box: trimmed, and nothing with fewer than MIN characters.
 export function queryOf(text) {
   const query = String(text ?? "").trim().slice(0, MAX);
   return query.length >= MIN ? query : "";
 }
-export const searchUrl = (query) => `/api/bff/v1/buscar?q=${encodeURIComponent(query)}&fuentes=${SOURCES.join(",")}`;
+// Each server knows its sources. An older one rejects an explicit request for `respuestas`.
+export const searchUrl = (query) => `/api/bff/v1/buscar?q=${encodeURIComponent(query)}`;
 
 // A result goes where the contract says, and only inside the portal: a path of this origin.
 const inside = (url) => typeof url === "string" && /^\/(?![/\\])/.test(url);
@@ -32,23 +33,26 @@ const inside = (url) => typeof url === "string" && /^\/(?![/\\])/.test(url);
  * In the frame a client goes to its own page (`clients`: the address of Clients in pages.js) when its ID is an
  * OikSys client ID; any other result keeps the address the BFF gives.
  * @param {{ clients?: string }} [o]
- * @returns {{ groups: { id: string, items: { title: string, url: string, context: string }[] }[], failed: string[],
+ * @returns {{ groups: { id: string, items: { title: string, url: string, context: string, previous?: boolean }[] }[], failed: string[],
  *   more: string[], total: number, down: boolean }}  down: no source answered.
  */
 export function resultsOf(body, { clients } = {}) {
   if (!Array.isArray(body?.fuentes)) throw new Error("search_answer");
   const groups = [], failed = [], more = [];
-  for (const id of SOURCES) {
+  // The two original sources are required. On an older server the third one does not exist.
+  const sources = SOURCES.filter(id => id !== "respuestas" || body.fuentes.some(entry => entry?.fuente === id));
+  for (const id of sources) {
     const section = body.fuentes.find((entry) => entry?.fuente === id);
     if (section?.estado === "sin_permiso") continue;
     if (!section || !["ok", "parcial"].includes(section.estado) || !Array.isArray(section.resultados)) { failed.push(id); continue; }
     const items = section.resultados.map((result) => ({ result, url: (id === "clientes" && clientPageOf(result?.id, clients)) || result?.url }))
       .filter(({ result, url }) => typeof result?.titulo === "string" && result.titulo.trim() && inside(url))
-      .map(({ result, url }) => ({ title: result.titulo.trim(), url, context: typeof result.contexto === "string" ? result.contexto.trim() : "" }));
+      .map(({ result, url }) => ({ title: result.titulo.trim(), url, context: typeof result.contexto === "string" ? result.contexto.trim() : "",
+        ...(id === "respuestas" && result.anterior === true ? { previous: true } : {}) }));
     if (items.length) groups.push({ id, items });
     if (section.estado === "parcial") more.push(id);
   }
-  return { groups, failed, more, total: groups.reduce((sum, group) => sum + group.items.length, 0), down: failed.length === SOURCES.length };
+  return { groups, failed, more, total: groups.reduce((sum, group) => sum + group.items.length, 0), down: failed.length === sources.length };
 }
 
 /**

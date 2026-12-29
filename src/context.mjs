@@ -8,6 +8,8 @@ import { authenticatedService } from "./permissions.mjs";
 import { UUID } from "./roles.mjs";
 
 export const CONTEXT_SCHEMA = "oiksys.context.v1", MAX_TITLE = 80, MAX_TEXT = 2000, SHOWN_DELETIONS = 20;
+// For how long whoever wrote a text is told that somebody else changed it, longer than a holiday, and how many texts at most.
+export const TOLD_FOR = 30 * 86_400_000, TOLD_MOST = 50;
 
 export class ContextError extends Error {
   constructor(status, code, extra = {}) { super(code); this.status = status; this.code = code; this.extra = extra; }
@@ -36,6 +38,13 @@ export function plain(value, max, allowed) {
 }
 export const iso = at => new Date(Number(at)).toISOString();
 
+// The page and search see the same two versions, even after an edit or another confirmation.
+const VERSIONS = `FROM oiksys_context c
+  JOIN LATERAL (SELECT * FROM oiksys_context_versions WHERE context_id = c.id ORDER BY version DESC LIMIT 1) v ON true
+  LEFT JOIN LATERAL (SELECT w.*, y.person, y.at AS confirmed_at FROM oiksys_context_confirmations y
+    JOIN oiksys_context_versions w ON w.context_id = y.context_id AND w.version = y.version
+    WHERE y.context_id = c.id ORDER BY y.version DESC, y.id DESC LIMIT 1) k ON true`;
+
 export class ContextStore {
   constructor(db, permissions, now = Date.now, timeZone = TIME_ZONE) {
     this.db = db; this.permissions = permissions; this.now = now;
@@ -53,15 +62,27 @@ export class ContextStore {
     return { client, edit: await may("context", "editar"), confirm: await may("context", "confirmar") };
   }
 
-  // The last version of each text, and the last one that somebody confirmed, which may be the same.
+  /** All the readable texts at once, without the authors or the same words twice. */
+  async searchable(person, patterns) {
+    return this.permissions.snapshot(async tx => {
+      // The client page starts with the directory, which requires a readable catalogue.
+      await this.permissions.checkCatalogue(person, tx);
+      const clients = await this.readable(tx, person);
+      if (!clients.length) return [];
+      return tx.query(`SELECT c.id, c.client_id, o.name, v.version, v.title, v.body,
+          k.version AS k_version, k.title AS k_title, CASE WHEN k.version <> v.version THEN k.body END AS k_body
+        ${VERSIONS} JOIN oiksys_clients o ON o.id = c.client_id
+        WHERE c.client_id = ANY($1) AND (
+          (v.title || ' ' || v.body) COLLATE "C" ~* ALL($2::text[]) OR
+          (k.version <> v.version AND (k.title || ' ' || k.body) COLLATE "C" ~* ALL($2::text[])))
+        ORDER BY lower(o.name), c.client_id, c.created_at, c.id`, [clients.map(one => one.id), patterns]);
+    });
+  }
+
   async texts(tx, clientId, id = null) {
     const rows = await tx.query(`SELECT c.id, c.author AS owner, v.version, v.title, v.body, v.author, v.at,
         k.version AS k_version, k.title AS k_title, k.body AS k_body, k.author AS k_author, k.at AS k_at, k.person, k.confirmed_at
-      FROM oiksys_context c
-      JOIN LATERAL (SELECT * FROM oiksys_context_versions WHERE context_id = c.id ORDER BY version DESC LIMIT 1) v ON true
-      LEFT JOIN LATERAL (SELECT w.*, y.person, y.at AS confirmed_at FROM oiksys_context_confirmations y
-        JOIN oiksys_context_versions w ON w.context_id = y.context_id AND w.version = y.version
-        WHERE y.context_id = c.id ORDER BY y.version DESC, y.id DESC LIMIT 1) k ON true
+      ${VERSIONS}
       WHERE c.client_id = $1${id ? " AND c.id = $2" : ""} ORDER BY c.created_at, c.id`, id ? [clientId, id] : [clientId]);
     const who = await this.people(tx, rows.flatMap(row => [row.author, row.k_author, row.person]));
     return rows.map(row => {
@@ -97,6 +118,24 @@ export class ContextStore {
       return { schema_version: CONTEXT_SCHEMA, client, may_write: access.edit,
         texts: texts.map(one => ({ ...one.view, may: this.may(access, person, owner, one) })),
         deleted: deleted.map(row => ({ by: who(row.person), at: iso(row.at) })) };
+    });
+  }
+
+  /** The texts where somebody else has replaced what this person wrote, the newest change first: one for each text, with its last version, and only
+   * while they may read it. Whoever confirmed that version, as whoever approves a request does, has read it and is told nothing. What a request wrote counts
+   * from its approval, when it took the place of the other. */
+  async changes(person) {
+    return this.permissions.snapshot(async tx => {
+      const rows = await tx.query(`SELECT * FROM (SELECT c.id, c.client_id, o.name, v.version, v.title, v.author, mine.title AS was, coalesce(r.answered_at, v.at) AS at
+        FROM oiksys_context c JOIN oiksys_clients o ON o.id = c.client_id AND o.state = 'active'
+        JOIN LATERAL (SELECT * FROM oiksys_context_versions WHERE context_id = c.id ORDER BY version DESC LIMIT 1) v ON v.author <> $2
+        JOIN LATERAL (SELECT title FROM oiksys_context_versions WHERE context_id = c.id AND author = $2 ORDER BY version DESC LIMIT 1) mine ON true
+        LEFT JOIN oiksys_requests r ON r.text_id = c.id AND r.text_version = v.version AND r.choice = 'replaces'
+        WHERE c.client_id = ANY($1) AND NOT EXISTS (SELECT 1 FROM oiksys_context_confirmations y WHERE y.context_id = c.id AND y.version = v.version AND y.person = $2)) changed
+        WHERE at > $3 ORDER BY at DESC, id LIMIT ${TOLD_MOST}`, [await this.reads(tx, person), person, this.now() - TOLD_FOR]);
+      const who = await this.people(tx, rows.map(row => row.author));
+      return { schema_version: CONTEXT_SCHEMA, changes: rows.map(row => ({ id: row.id, version: row.version, title: row.title, was: row.was === row.title ? null : row.was,
+        client: { id: row.client_id, name: row.name }, by: who(row.author), at: iso(row.at) })) };
     });
   }
 
@@ -178,22 +217,27 @@ export class ContextStore {
       return answer;
     });
   }
-  async readable(tx, person) {
+  /** The clients whose texts this person may read now. */
+  async reads(tx, person) {
     const [listed, known] = [await this.permissions.clients(person, "clientes", "leer", tx), await this.permissions.clients(person, "context", "leer", tx)];
-    const ids = listed.clientes.filter(id => known.clientes.includes(id));
+    return listed.clientes.filter(id => known.clientes.includes(id));
+  }
+  async readable(tx, person) {
     return tx.query(`SELECT c.id, c.name, (SELECT count(*)::int FROM oiksys_context t WHERE t.client_id = c.id) AS texts
-      FROM oiksys_clients c WHERE c.id = ANY($1) AND c.state = 'active' ORDER BY lower(c.name), c.id`, [ids]);
+      FROM oiksys_clients c WHERE c.id = ANY($1) AND c.state = 'active' ORDER BY lower(c.name), c.id`, [await this.reads(tx, person)]);
   }
 }
 
 const ROUTE = /^\/api\/bff\/v1\/clients\/([^/]+)\/context(?:\/([^/]+)(\/confirm)?)?$/;
-export const contextRoute = path => ROUTE.test(path);
+const CHANGES = "/api/bff/v1/context-changes";
+export const contextRoute = path => path === CHANGES || ROUTE.test(path);
 
 /** `authorized(tx)`: who the person is now, read again inside the transaction that writes, or null. The caller has checked the session, and `Origin` and CSRF in a write. */
 export async function handleContext(store, { path, search, method, body, identity, authorized }) {
-  const [, clientId, text, confirming] = ROUTE.exec(path);
+  const [, clientId, text, confirming] = ROUTE.exec(path) ?? [];
   if (identity.is_guest !== false) fail(403, "forbidden");
   if (search) invalid();
+  if (path === CHANGES) return method === "GET" ? store.changes(identity.id) : fail(405, "method_not_allowed");
   if (!(text === undefined ? ["GET"] : confirming ? ["POST"] : ["PUT", "DELETE"]).includes(method)) fail(405, "method_not_allowed");
   if (text === undefined) return store.page(identity.id, identity.is_owner === true, clientId);
   if (!UUID.test(text)) invalid();
