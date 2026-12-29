@@ -17,11 +17,14 @@ const yes = (answer) => answer?.status >= 200 && answer.status < 300;
 const unread = () => { throw Object.assign(new Error("requests_invalid"), { status: 502, code: "requests_invalid" }); };
 const clean = (value) => value.replaceAll("\r\n", "\n").trim();
 // «Cómo pagan» names an answer. «Les podemos ofrecer 45 días» would say yes over one that says no: that one keeps its marks.
-const NAMES = /^(?:(?:a|con|de|desde|en|hacia|hasta|para|por|según|sobre) )?(?:el |la |los |las )?(?:qu[eé]|cu[aá]l(?:es)?|qui[eé]n(?:es)?|c[oó]mo|cu[aá]ndo|cu[aá]nt[oa]s?|a?d[oó]nde)(?!\p{L})/iu;
+// Without its accent nobody knows which one it is («Cuando llamen les ofrecemos el 10 %», «Que les decimos que sí»), and with
+// more than a thing asked in it («Qué hacemos, les decimos que sí», «Por qué no les llamamos»), neither: the marks stay.
+const NAMES = /^(?:(?:a|con|de|desde|en|hacia|hasta|para|por|según|sobre) )?(?:el |la |los |las )?(?:qué|cuál(?:es)?|quién(?:es)?|cómo|cuándo|cuánt[oa]s?|a?dónde)(?!\p{L})/iu;
+const MORE = /[,;:]|(?<!\p{L})(?:que|si|sí|no|tal)(?!\p{L})/iu;
 /** The title that a question suggests for its answer: what is asked first, without what is said around it. Without that, the whole question when it is as short as a title. */
 export function titleOf(question) {
   const all = question.trim(), [, first = ""] = /¿([^¿?\n]+)\?/.exec(all) ?? /^([^.!?¿\n]+)\?/.exec(all) ?? [], asked = first.trim();
-  const upper = asked && asked[0].toLocaleUpperCase("es") + asked.slice(1), title = NAMES.test(asked) ? upper : asked && `¿${upper}?`;
+  const upper = asked && asked[0].toLocaleUpperCase("es") + asked.slice(1), title = NAMES.test(asked) && !MORE.test(asked) ? upper : asked && `¿${upper}?`;
   if (title && title.length <= MAX_TITLE) return title;
   return all.length <= MAX_TITLE && !all.includes("\n") ? all : "";
 }
@@ -235,30 +238,42 @@ export function createAsking({ read, send, drafts, done, told = () => {}, known 
   const amend = (change) => { form = { ...form, ...change }; tell(); };
 
   // ── What they have asked ──
-  /** Reads what they asked about that client, one round at a time: whoever comes during one gets another. */
-  function load(client) {
+  /**
+   * Reads what they asked about that client, one round at a time: whoever comes during one gets another. `quiet`: by itself, a
+   * while later. Then what could not be read again stays as it was, and one that does not wait any more goes when what answers
+   * it is there (`known`, which reads both).
+   */
+  function load(client, quiet = false) {
     const own = reading.get(client);
-    if (own) { own.again = true; return own.round; }
-    const mine = { again: false, round: null };
+    if (own) { own.again = true; own.quiet &&= quiet; return own.round; }
+    const mine = { again: false, quiet, round: null };
     reading.set(client, mine);
     return mine.round = (async () => {
+      let over = false;
       do {
         mine.again = false;
-        try {
-          const body = await read(`${ALL}?client=${encodeURIComponent(client)}`);
-          if (body?.schema_version !== SCHEMA || !Array.isArray(body.mine)) unread();
-          lists.set(client, { kind: "ready", rows: body.mine, more: body.more_mine ?? 0 });
-        } catch (error) { lists.set(client, [403, 404].includes(error?.status) ? { kind: "ready", rows: [], more: 0 } : { kind: "down", rows: lists.get(client)?.rows ?? [], more: 0 }); }
+        const list = await read(`${ALL}?client=${encodeURIComponent(client)}`).then((body) => (body?.schema_version === SCHEMA && Array.isArray(body.mine) ? { kind: "ready", rows: body.mine, more: body.more_mine ?? 0 } : unread()))
+          .catch((error) => ([403, 404].includes(error?.status) ? { kind: "ready", rows: [], more: 0 } : mine.quiet ? null : { kind: "down", rows: rowsOf(client), more: 0 }));
+        if (mine.quiet && list && rowsOf(client).some((one) => !one.answered && !list.rows.some(({ id, answered }) => id === one.id && !answered))) over = true; else if (list) lists.set(client, list);
       } while (mine.again);
       reading.delete(client);
       tell();
+      if (over) await known(client);
     })();
+  }
+  // Whether there is somebody else who can answer about each client: `false` when there is nobody, and nothing while nobody knows.
+  const others = new Map();
+  /** It is said where they would press, before they write anything. While there is somebody, the form reads who they are. */
+  async function meet(client) {
+    if (others.get(client)) return;
+    const list = await areasOf(client).catch(() => null);
+    if (list) { others.set(client, list.length > 0); tell(); }
   }
   /** To be called when the block of a client may say something new: what it knows, and what was asked, are read together. */
   function seen(client, answer) {
     if (!client || looked.get(client) === answer) return;
     looked.set(client, answer);
-    if (answer?.kind === "ready") return load(client);
+    if (answer?.kind === "ready") return Promise.all([load(client), meet(client)]);
     if (answer?.kind === "denied") { lists.delete(client); tell(); }
   }
   const rowsOf = (client) => lists.get(client)?.rows ?? [];
@@ -271,13 +286,17 @@ export function createAsking({ read, send, drafts, done, told = () => {}, known 
     tell();
     return readAreas();
   }
+  async function areasOf(client) {
+    const body = await read(`/api/bff/v1/clients/${encodeURIComponent(client)}/request-areas`);
+    return body?.schema_version === SCHEMA && Array.isArray(body.areas) ? body.areas : unread();
+  }
   async function readAreas() {
     const { id, client } = form, mine = () => form?.id === id;
     amend({ areas: { kind: "loading", list: [] } });
     try {
-      const body = await read(`/api/bff/v1/clients/${encodeURIComponent(client)}/request-areas`);
-      if (body?.schema_version !== SCHEMA || !Array.isArray(body.areas)) unread();
-      if (mine()) amend({ areas: { kind: "ready", list: body.areas }, area: body.areas.length === 1 ? body.areas[0].id : body.areas.some((one) => one.id === form.area) ? form.area : null });
+      const list = await areasOf(client);
+      others.set(client, list.length > 0);
+      if (mine()) amend({ areas: { kind: "ready", list }, area: list.length === 1 ? list[0].id : list.some((one) => one.id === form.area) ? form.area : null });
     } catch (error) { if (mine()) amend({ areas: { kind: "down", list: [] }, ...([403, 404].includes(error?.status) ? { problem: { kind: error.status === 404 ? "gone" : "denied" } } : {}) }); }
   }
   const keep = () => drafts.set(key(form.client), form.question.trim() ? JSON.stringify({ id: form.id, question: form.question, area: form.area }) : null);
@@ -339,6 +358,10 @@ export function createAsking({ read, send, drafts, done, told = () => {}, known 
   }
 
   return { seen, load, ask, areas: readAreas, type, close, submit, withdraw, subscribe,
+    /** A while later, with the page still open: whether somebody has answered what waits. Without anything that waits, nothing is read. */
+    again: (client) => (rowsOf(client).some((one) => !one.answered) ? load(client, true) : undefined),
+    /** Nobody else can answer about that client now. Until it is known, it is not said. */
+    alone: (client) => others.get(client) === false,
     form: () => form, half: (client) => Boolean(half(client)), busy: (id) => acts.get(id) === "busy", problem: (id) => (acts.get(id) === "busy" ? null : acts.get(id) ?? null),
     /** What they asked about that client: what waits, and what was answered less than a week ago. */
     of(client) {
