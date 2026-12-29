@@ -105,7 +105,7 @@ If any of the three cannot be read: 503, and nothing is asked of Plane. *Proved:
 - **It keeps the ones that have this account among their `assignees` and are not in a state of the groups `completed` or `cancelled`.** Plane ignores a filter by person in that list, so the application does it.
 - A project is whole when no task came twice, Plane counted the same on every page, and an open task never came after a closed one. Otherwise something moved between two pages: it reads that project again, once. If it is not whole then, that project is incomplete. *One gap stays:* in a project with more than 250 open tasks, if one that had been read is closed while the next page is on its way, another one can be missing until the next reading.
 - Six requests at a time, forty at most and 8 seconds for everything. Plane allows 60 a minute to each key. An [agent](oiksys-app-reads-v1.md#the-way-out) can use at most 40 per minute across its person's connections. A 429 stops the agent read even if a part was ready.
-- Inicio gets 200 tasks at most, the first ones by day. With more, the row that says that tasks are missing says how many there are, and the page has them all.
+- Inicio gets 200 tasks at most: what [waits for this person](#waiting-for-another-step), and then the first ones by day. With more, the row that says that tasks are missing says how many there are, and the page has them all.
 - The page «Tareas» reads again by itself every minute and when somebody comes back to it. **When that reading fails, what it shows stays, with a line that says so. When it is refused, nothing stays:** it empties and opens again, and the portal says why. Refused is any 4xx except 429.
 - What was read stays 30 seconds in memory, for that person, and is only used with a permission and a key that have just been asked about. A change made from OikSys
   forgets that project for everybody, and nothing that began to be read before the result is known is kept. A 404 or a 409 because the task had changed forgets only what is kept of that person: nobody has asked yet whether they may change anything. After `result_unknown` it is never known, and nothing of that project is kept for 30 seconds. So a task handed over leaves one list and enters the other at once. What is changed in Plane can take those 30 seconds.
@@ -143,6 +143,25 @@ the day, the state, the priority and «Abrir en Plane». Any other task is 404, 
 
 *Proved:* (T) each row of the table; a project of 2,500 tasks with one of the person on each page; tasks shared, finished, cancelled and of others; between two pages, a task created, and one archived while another comes back; a key that dies between its check and the reading. (P) a
 large invented project, measured once: how long it takes, and whether 1,000 for each page is right.
+
+#### Waiting for another step
+
+The [kinds of piece](#the-kinds-of-piece) of a company can say which step waits for which (`waits`). Without that, everything is as above. With it, a person who opens Inicio sees what waits for them and nothing that cannot be done yet:
+
+| How the steps it waits for are | In Inicio | In «Tareas» |
+|---|---|---|
+| One is open | It is not there | It is there, with «Espera a Diseño» |
+| All are finished | First, in «Hoy», the one that has waited longest before the others. `due` is **the day of today**, so that the order is the one of waiting, and `context` says since when, where the piece goes out (its labels of `choices`) and the real day: «Te espera desde las 13:05 · web y Meta · Vence el 7 de enero» | First, with the same words |
+| One is cancelled, or was taken away, or Plane does not say since when it is finished, or it could not be looked at | As if its kind said nothing | The same |
+
+- **Nothing passes through OikSys for it to appear.** It is what Plane says at that reading, so it is the same if the step was finished inside Plane, up to 30 seconds later. If it is opened again, what waited for it waits again.
+- The piece itself, while one of its steps is open, is not in Inicio, and «Tareas» says which ones are left. When all are finished it is there, because closing it is what is left.
+- Of what was created here, the record says which step each one is and which the others are, also if somebody changed its name. Of a piece made inside Plane, the name of each step does, or what goes before « · ». If two kinds have that step and do not agree on what it waits for, it waits for nothing.
+- The list also reads `parent` and `completed_at`, which cost Plane nothing more. The labels of the piece, and a finished step that did not come with the list, are read one by one: twenty in each reading, within its 8 seconds, and kept for ten minutes. If the labels cannot be read, the row does not say where.
+- **The name of a step that somebody else does is seen by whoever does another one of the same piece,** and nothing else of it: not who does it, nor its day.
+- The [operation of the agents](oiksys-app-reads-v1.md#the-way-out) does not have any of this: it goes on giving every task with its day and its state in Plane.
+
+*Proved:* (T) finished inside Plane, and opened again; the image ready and the video not; cancelled, taken away and without a moment; a piece made inside Plane; thirteen pieces in a project of 600 tasks; what the agent asks for, against the manifest.
 
 ### Finishing (step 2)
 
@@ -196,7 +215,8 @@ They are of each company: `/data/kinds.json` in the container, `kinds.json` besi
 
 ```json
 { "schema_version": "oiksys.plane-tasks.kinds.v1",
-  "kinds": [{ "id": "video", "name": "Vídeo", "labels": ["Vídeo"], "steps": ["Diseño", "Montaje"] }],
+  "kinds": [{ "id": "video", "name": "Vídeo", "labels": ["Vídeo"], "steps": ["Diseño", "Montaje"],
+              "waits": { "Montaje": ["Diseño"] } }],
   "choices": [{ "name": "Dónde sale", "prefix": "Sale en: " }],
   "carried": ["Formato: "] }
 ```
@@ -204,6 +224,7 @@ They are of each company: `/data/kinds.json` in the container, `kinds.json` besi
 | Field | What it is |
 |---|---|
 | `kinds` | From 1 to 20. `steps`, up to 20 different names of 60 characters. `labels`, the ones that each piece of that kind carries. If the project of Plane lacks one, nothing of that kind can be created there, 409 `label_missing`, because a saved view that looks for it would not have the piece |
+| `waits` | Optional, in each kind: for some of its steps, the ones of the same kind that have to be [finished before](#waiting-for-another-step). A step that is not there, and a circle, are refused. An application before 1.6.0 refuses a file that has it: first the application, then the file |
 | `choices` | Families of labels that whoever creates can mark or leave: the ones of the project that begin with `prefix`, shown without it |
 | `carried` | Beginnings of the labels that also go with a copy, without asking |
 
