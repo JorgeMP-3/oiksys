@@ -258,9 +258,9 @@ changing or deleting anything. Giving an answer back does not exist yet, and is 
 what leaves: **what the agent asks goes out as it writes it, in the name of its person, to the people of that area who may answer about that client.** With these words
 `consent_version` is `2`.
 
-- **Nobody has to approve a question before it is sent.** The tool tells the agent to show its person the exact words and the client before sending, and gives them back when they are sent. A person who does not want it
-  deletes it in the portal. Decided on 29 December by whoever coordinates, and the owner may change it.
-
+- **The agent offers before it asks others.** If its person has not told it to ask, it says the exact words, the client and the area, and waits for their yes. If they have, as in
+  «pregúntaselo a quien lo sepa», it sends the question without asking again, and says the words. Only the words of the tools say so: the portal does not know whether there was a yes, and checks nothing.
+  A person who does not want what was sent deletes it in the portal. Decided on 29 December by whoever coordinates, after using it, and the owner may change it.
 - **Whoever connected before goes on as they were,** and reads what is known of a client. The three tools answer `not_allowed`, and where to
   connect the agent again. Nothing is asked to the portal.
 - The connector looks at the consent, because it is the one that keeps it: `write` in `context` and also in `mcp`, as for every other write. The portal looks at everything else, on each call.
@@ -337,7 +337,7 @@ Three tools of the connector. Each answer has a `result` and a `message` in Engl
 | `result` | What the agent hears |
 |---|---|
 | `asked` | It waits for that area, with its `id`, and its exact words to say them. The answer does not come in this conversation: it will be in what is known of the client |
-| `which_area` | Nothing was sent. `areas` has the ones that can answer about that client, and if there is only one it says that it is the one to ask. The same if the one it said cannot |
+| `which_area` | Nothing was sent. `areas` has the ones that can answer about that client, and if there is only one it says that it is the one to ask. The agent offers it before it sends anything. The same if the one it said cannot |
 | `nobody_can_answer` | Nothing was sent, because no area can answer about that client now. Whoever administers gives those permissions |
 | `already_waiting` | Nothing was sent. `requests` has what this person asked that area about that client and has no answer: if it is the same, say that it waits; if not, `another_matter` |
 | `requests`, `no_requests` | The lists. The words of each question are read one at a time |

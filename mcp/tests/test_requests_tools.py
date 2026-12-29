@@ -85,7 +85,7 @@ def asks(use, **more):
 def test_asking_says_first_who_can_answer_and_then_the_exact_words(use, desk):
     first = use('ask_area', client='la panadería', question=QUESTION)
     assert (first['result'], first['areas'], desk.did('ask')) == ('which_area', [PAID], [])
-    assert 'only area' in first['message']
+    assert 'only area' in first['message'] and 'waiting for their yes' in first['message'], 'the agent offers it before it sends anything'
     asked = asks(use)
     assert (asked['result'], asked['request']['question'], asked['request']['asked_area'], asked['request']['asked_by']) == ('asked', QUESTION, 'Paid Media', 'Lucía Ramos')
     assert desk.did('ask') == [{'client_id': BAKERY, 'area': 'paid', 'question': QUESTION, 'about': None, 'another': False}]
@@ -103,7 +103,7 @@ def test_what_stops_a_question_is_said_and_nothing_else_is_sent(use, desk):
     desk.says['ask'] = no(409, 'cannot_be_answered')
     assert (asks(use)['result'], asks(use)['areas']) == ('which_area', [PAID])
     desk.says['areas'] = ok(areas=[PAID, {'id': 'studio', 'name': 'Estudio'}])
-    assert 'Choose the one' in asks(use)['message']
+    assert 'Choose the one' in asks(use)['message'] and 'waiting for their yes' in asks(use)['message']
     desk.says['areas'] = ok(areas=[])
     assert asks(use)['result'] == use('ask_area', client=BAKERY, question=QUESTION)['result'] == 'nobody_can_answer'
     desk.says['ask'] = no(403, 'agent_only_reads')
@@ -208,7 +208,7 @@ def test_no_tool_approves_and_the_ones_that_write_do_not_say_that_they_read(clie
     assert sorted(listed) == ['ask_area', 'draft_answer', 'get_client_context', 'my_requests', 'whoami']
     assert {name: tool['annotations']['readOnlyHint'] for name, tool in listed.items() if name != 'whoami'} == {
         'ask_area': False, 'draft_answer': False, 'get_client_context': True, 'my_requests': True}
-    assert 'the exact question, the client and the area' in listed['ask_area']['description'] and 'approves nothing' in listed['draft_answer']['description']
+    assert 'waiting for their yes' in listed['ask_area']['description'] and 'approves nothing' in listed['draft_answer']['description']
 
 
 def test_arguments_that_are_not_ones_send_nothing(use, desk):

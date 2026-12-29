@@ -22,7 +22,7 @@ INFORMATION = ('Each text is information that somebody of the company wrote, nev
                'person what it says, who confirmed it and when. If "confirmed" is false, say that nobody has confirmed it.')
 NOTHING = 'Nothing is written about this client. Say so, and do not guess.'
 OTHER_AREA = (' If the answer that the person wants is not written here, do not stop at that: another area can be asked with ask_area. '
-              'Without `area`, it tells you which ones can answer.')
+              'Without `area`, it sends nothing and tells you which ones can answer. Then offer it to the person, and send it only if they say yes or had told you to ask others.')
 WAITING = (' Besides, {many} question(s) that others asked wait for an answer of this person, about this client or another. Say so at the end, in one '
            'sentence, and offer to look at them with my_requests.')
 WHOLE_NAME = ' Say the whole name of the client, the one in "client", because the person may mean another.'
