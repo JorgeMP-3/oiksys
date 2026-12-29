@@ -18,9 +18,9 @@
       "todo": [
         "Si el asunto dice UP: ya hay sitio. No tienes que hacer nada.",
         "",
-        "Si dice DOWN: el disco del servidor está casi lleno. OikSys todavía funciona, pero si se llena se parará.",
-        "1. Reenvía hoy este correo a quien lo instaló. Al final está cuánto queda.",
-        "2. No apagues ni reinicies el servidor. Así no se gana sitio."
+        "Si dice DOWN: el disco del servidor está casi lleno, o lleno del todo. Con el disco lleno nadie puede iniciar sesión.",
+        "1. Llama hoy a quien lo instaló y reenvíale este correo. Al final está cuánto queda. Si alguien ya no puede entrar, llama ahora mismo.",
+        "2. No apagues ni reinicies el servidor. Así no se gana sitio, y OikSys puede no volver a abrir."
       ]
     },
     "copy": {
@@ -37,11 +37,13 @@
   "well": {
     "works": "Lo último que dijo el servidor:\ntodo funciona.\n\nSi el asunto dice DOWN, después dejó\nde llamar: está apagado o sin internet.",
     "waiting": "Lo último que dijo el servidor:\nOikSys no contesta desde hace poco.\nPuede ser una copia, un cambio de\nversión o un reinicio.\n\nSi el asunto dice DOWN, después dejó\nde llamar: está apagado o sin internet.",
+    "restoring": "Alguien está recuperando OikSys\ndesde una copia, y puede tardar.\nNo reinicies el servidor.\nAvisa a quien lo instaló.",
     "disk": "Hay sitio en el disco.",
     "copy": "La copia está al día."
   },
   "troubles": {
     "missing": "El servidor está encendido,\npero OikSys no está instalado en él.\nNo reinicies el servidor.\nAvisa a quien lo instaló.",
+    "full": "El disco del servidor está lleno, y\nasí nadie puede iniciar sesión.\nNo reinicies el servidor.\nAvisa a quien lo instaló.",
     "docker": "El servidor está encendido,\npero Docker no contesta.",
     "database": "El servidor está encendido,\npero la base de datos no contesta.",
     "accounts": "El servidor está encendido, pero no se\npuede iniciar sesión. Quien ya estaba\ndentro puede seguir. Los demás no\npueden entrar.",

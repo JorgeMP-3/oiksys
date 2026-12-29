@@ -192,6 +192,16 @@ class Watch(unittest.TestCase):
                 # Another one within the hour would not be the first.
                 self.after(62)
 
+    def test_a_full_disk_is_a_fall_though_everything_answers(self):
+        self.ready()
+        self.free = 0
+        self.assertEqual(self.after(10)[1], 8)
+        self.assertIn("nadie puede iniciar sesión", " ".join(self.text.split()))
+        self.assertIn("No reinicies el servidor", self.text)
+        self.free = GIGABYTE
+        self.assertEqual(self.after(2)[0], [True])
+        self.assertEqual(self.after(2, "disk")[0], [False], "there is little left, and people can enter")
+
     def test_what_the_installer_closes_on_purpose_is_not_told_until_half_an_hour(self):
         self.ready()
         with open(self.host.lock, "w") as installer:
@@ -398,6 +408,29 @@ class Watch(unittest.TestCase):
         self.restart(2)
         self.assertEqual(self.after(4)[0], [False, False])
 
+    def test_the_mail_of_a_long_restore_says_not_to_restart(self):
+        # The program that calls is moved away. The company was well, had just stopped, or had already fallen.
+        for before, minutes, mails in (("well", 2, [("DOWN", 10)]), ("broken", 4, [("DOWN", 10)]), ("broken", 20, [])):
+            with self.subTest((before, minutes)):
+                self.ready()
+                self.mails(minutes, lambda _: before)
+                self.place.calls.clear()
+                watch.before_restore()
+                (_, well, text), = self.place.calls
+                self.assertEqual(well, self.owner_reads == "UP", "nobody hears that it is back")
+                self.assertIn("No reinicies el servidor", text)
+                self.heard = self.minutes
+                self.assertEqual(self.mails(14, lambda _: "off"), mails)
+                # When its data is back the calls go on, with the company still closed, and one says that it works.
+                said = self.mails(80, lambda minute: "closed" if minute < 6 else "well")
+                self.assertEqual([word for word, _ in said], ["UP"])
+        self.place.down = True
+        watch.before_restore()
+        self.place.calls.clear()
+        with patch.object(watch, "FOLDER", self.work / "another-server"):
+            watch.before_restore()
+        self.assertEqual(self.place.calls, [], "another server calls nobody")
+
     # Whoever breaks
 
     def test_a_call_that_does_not_arrive_is_seen_in_status_without_its_address(self):
@@ -492,17 +525,18 @@ class Watch(unittest.TestCase):
 
     def test_the_steps_of_the_mail_do_not_call_a_fall_a_false_alarm(self):
         well, troubles = watch.TEXT["well"], watch.TEXT["troubles"]
-        said = {**troubles, "waiting": well["waiting"], "trial": watch.TEXT["trial"]}
+        said = {**troubles, "waiting": well["waiting"], "restoring": well["restoring"], "trial": watch.TEXT["trial"]}
         # The steps look for these words, and the mail shows each line apart.
         self.assertIn("todo funciona", well["works"])
         self.assertEqual([name for name, text in said.items() if "todo funciona" in " ".join(text.split())], [])
         self.assertEqual({name for name, text in said.items() if "No reinicies el servidor" in text},
-                         {"missing", "long", "unsteady"})
+                         {"missing", "full", "restoring", "long", "unsteady"})
 
     def test_the_page_of_the_owner_has_the_steps_of_the_mail(self):
         page = (SERVER.parents[1] / "docs/fall-notice.md").read_text().replace("**", "")
-        for step in watch.TEXT["checks"]["works"]["todo"][3:]:
-            self.assertIn(f"> {step}\n", page)
+        for name in ("works", "disk"):
+            for step in watch.TEXT["checks"][name]["todo"][3:]:
+                self.assertIn(f"> {step}\n", page)
 
     # Turning it on
 
