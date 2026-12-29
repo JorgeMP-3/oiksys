@@ -25,7 +25,8 @@ export function contextView({ context, asked, timeZone, textsOf, nameOf, denied,
 
   // ── The texts ──
   // Only a version returned by the page can be marked. The link carries positions, never the words.
-  let link, followed;
+  // With `corregir`, whoever comes to correct it finds its form open, once.
+  let link, followed, corrects = null;
   function found(id, { version, title, text }) {
     if (link.get("texto") !== id || Number(link.get("version")) !== version) return { title, text };
     const start = Number(link.get("desde")), end = Number(link.get("hasta"));
@@ -38,6 +39,7 @@ export function contextView({ context, asked, timeZone, textsOf, nameOf, denied,
     ${own.saving ? html`<span class="ok-quiet" role="status">${K.busy.saving}</span>` : html`${button({ label: K.acts.go, about: own.title, click: () => context.resume(client, id) })}${button({ label: K.acts.drop, about: own.title, variant: "quiet", click: () => drop(client, own) })}`}</div>`;
   function textOf(text, client, own) {
     const now = found(text.id, text);
+    if (now.title !== text.title && link.has("corregir") && text.may?.edit) corrects = () => context.write(client, text);
     const { confirmed, last_confirmed: last, may = {} } = text, doing = context.busy(text.id), problem = context.problem(text.id);
     const why = problem && (typeof K.acted[problem.kind] === "string" ? K.acted[problem.kind] : (K.acted[problem.kind] ?? K.acted.down)[problem.action]);
     const acts = [
@@ -99,6 +101,13 @@ export function contextView({ context, asked, timeZone, textsOf, nameOf, denied,
     </form>`;
   }
   function follow() {
+    if (corrects) {
+      const write = corrects;
+      corrects = null;
+      link.delete("corregir");
+      history.replaceState(null, "", `${location.pathname}?${link}`);
+      return write();
+    }
     const now = context.form();
     const match = document.getElementById("ok-found");
     if (!now && match && followed !== match) {

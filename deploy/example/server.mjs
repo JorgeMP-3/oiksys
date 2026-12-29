@@ -21,12 +21,13 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { currentMonth, monthName, shiftMonth } from "../../public/planner-model.js";
 import { packagedCatalogue } from "../../src/capabilities.mjs";
 import { CSP } from "../../src/serve.mjs";
+import { INSTALLATION } from "../../src/installation.mjs";
 import { bff, toolManifest, publishTool, ANA, BEA, OWNER, GUEST } from "../../test-support/tools.mjs";
 import { keepWritten } from "./kept.mjs";
 import { accounts, directory, ids, members, names as directoryNames, projects, PROJECTS } from "./directory.mjs";
 import { writeFrame } from "../../src/frame-person.mjs";
 import { workRoutes } from "../work-routes.mjs";
-import { ADVERTS, FIGURES } from "../work-demo.mjs";
+import { ADVERTS, FIGURES, workDemo } from "../work-demo.mjs";
 import { MATRIX } from "../../src/installation-roles.mjs";
 import { appOf, appPage, guestPlanePage, withOwnAddresses } from "./app-pages.mjs";
 import { exampleAdmin } from "./tool-admin.mjs";
@@ -141,26 +142,55 @@ let batchMode = "si";
 // The CRM results of a client as Anuncios reads them (GET /clients/<id>/crm, oiksys-ads.crm.v1). ?crm-cliente=ok|unlinked|no_window|not_in_crm|404|503:
 // ok has two sources, one without sales yet; «Academia Trazal» is never in the CRM.
 let crmClientMode = "ok";
-// The days a read asks for, as Anuncios takes them (period=last_30_days|month, or custom with from and to), and how
-// much of thirty days they are: the invented figures grow with them, so that changing the period changes something.
+// The days a read asks for, by the names the catalogue gives them (or custom, with from and to), the same number of days
+// before them, and how much of thirty days they are: the invented figures grow with them, so that changing the period
+// changes something. Null when the period is not one of the catalogue. How many days ago each one begins and ends:
+const PERIODS = { today: [0, 0], yesterday: [1, 1], last_7_days: [7, 1], last_30_days: [30, 1], lifetime: [365, 0] };
 function windowOf(query) {
-  const iso = date => date.toISOString().slice(0, 10), DAY = 86400_000, now = new Date();
-  const today = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())), yesterday = new Date(today - DAY);
-  const custom = query?.get("period") === "custom", month = query?.get("period") === "month";
-  const from = custom ? query.get("from") : iso(month ? new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1)) : new Date(today - 30 * DAY)), to = custom ? query.get("to") : iso(month ? today : yesterday);
-  return { from, to, share: ((Date.parse(to) - Date.parse(from)) / DAY + 1) / 30 };
+  const iso = date => new Date(date).toISOString().slice(0, 10), DAY = 86400_000, now = new Date(), key = query?.get("period") ?? "last_30_days";
+  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  let from, to;
+  if (key === "custom") [from, to] = [query.get("from"), query.get("to")];
+  else if (key === "month") [from, to] = [iso(today).slice(0, 8) + "01", iso(today)];
+  else if (Object.hasOwn(PERIODS, key)) [from, to] = PERIODS[key].map(ago => iso(today - ago * DAY));
+  const days = (Date.parse(to) - Date.parse(from)) / DAY + 1;
+  if (!(days >= 1)) return null;
+  const before = key === "lifetime" ? [null, null] : [iso(Date.parse(from) - days * DAY), iso(Date.parse(from) - DAY)];
+  return { key, from, to, comparison_from: before[0], comparison_to: before[1], days, share: days / 30 };
 }
+const money = n => (n == null ? null : n.toFixed(2));   // a figure goes as text, as Anuncios gives it
+// What the client at `index` spent and got in some days, and in the same number of days before.
+function figuresAt(index, { share, comparison_from }) {
+  const [spend, leads, prevSpend, prevLeads] = FIGURES[index].map((n, at) => (at % 2 ? Math.round(n * share) : n * share));
+  const metrics = (spent, got) => ({ spend: money(spent), leads: got, cpl: money(got ? spent / got : null) });
+  return { current: metrics(spend, leads), previous: comparison_from && metrics(prevSpend, prevLeads) };
+}
+const percent = (now, before) => (now == null || !Number(before) ? null : money((now - before) / before * 100));
 function crmOfClient(id, index, query) {
   if (crmClientMode === "404" || crmClientMode === "503") return [Number(crmClientMode), { error: crmClientMode === "404" ? "not_found" : "unavailable" }];
   const status = (index < 0 || index >= 3) ? "not_in_crm" : crmClientMode;
-  const { from, to, share } = windowOf(query), part = n => n == null ? null : Math.round(n * share);
+  const when = windowOf(query), { from, to, share } = when, part = n => n == null ? null : Math.round(n * share);
+  const amount = FIGURES[index] ? figuresAt(index, when).current.spend : null;
+  const cost = (total, complete) => (!complete || total == null || amount == null ? { value: null, reason: "no_acreditado" } : total ? { value: money(amount / total), reason: null } : { value: null, reason: "sin_resultados" });
   const source = (provider, source_name, leads, appointments, sales, complete = true) => ({ source_id: `src-${provider}`, provider, source_name, timezone_name: "Europe/Madrid", complete,
-    counts: { leads_total: part(leads), appointments_total: part(appointments), sales_total: part(sales) }, null_reasons: sales == null ? { sales_total: ["provisional"] } : {} });
-  return [200, { schema: "oiksys-ads.crm.v1", client_id: id, status, data_origin: "synthetic", from, to, spend: { currency: "EUR", amount: "1200.00", reason: null },
+    counts: { leads_total: part(leads), appointments_total: part(appointments), sales_total: part(sales) }, null_reasons: sales == null ? { sales_total: ["provisional"] } : {},
+    cost: { lead: cost(part(leads), complete), appointment: cost(part(appointments), complete), sale: cost(part(sales), complete) } });
+  return [200, { schema: "oiksys-ads.crm.v1", client_id: id, status, data_origin: "synthetic", from, to, spend: { currency: "EUR", amount, reason: amount == null ? "gasto_incompleto" : null },
     sources: status === "ok" ? [source("CRM Ejemplo", null, 214, 61, 9), source("CRM Web", "Formulario web", 88, 20, null, false)] : [] }];
 }
 // All names and IDs come from my-clients. The invented amounts refer only to the initial records.
 function clientBlocks(clients) {
+  const pieces = workDemo({ company: "agency", clients, ids });
+  const board = (query, me, visible) => pieces.answer("GET", new URL("http://localhost/api/sections/studio?" + query), null, { me, visible })[1];
+  // The pieces of Plane that whoever asks has, as src/my-pieces.mjs gives them (oiksys.bff-my-pieces.v1).
+  function ownPieces({ user, visible }) {
+    const linked = linkMode === "ok", mine = new Set(user.projects?.map(project => project.id));
+    const { pending, to_review } = linked ? board("mine=1", user.id, visible.filter(client => mine.has(client.plane_project_id))) : { pending: [], to_review: [] };
+    const work = ({ work_item: { id, name, href } }) => ({ id, identifier: id.toUpperCase(), name, plane_url: INSTALLATION.plane + href });
+    return { schema_version: "oiksys.bff-my-pieces.v1", alcance: "estudio-piezas", vinculado: linked,
+      pending: pending.map(row => ({ ...work(row), phase: row.phase, client_id: row.client?.id ?? null, due_date: row.due_date })),
+      to_review: to_review.map(row => ({ ...work(row), what: row.what, since: row.since })), next_cursor: { pending: null, to_review: null } };
+  }
   async function ads({ path, url, json, error, visible, entries, user }) {
     const route = path.slice("/api/anuncios/v1".length);
     const crm = route.endsWith("/crm");
@@ -169,37 +199,53 @@ function clientBlocks(clients) {
     const own = visible.filter(client => grant.clientes.includes(client.id));
     if (mode === "403" || mode === "503") return error(Number(mode), mode === "403" ? "forbidden" : "unavailable");
     const indexOf = id => clients.findIndex(client => client.id === id);
-    const totals = i => {
-      if (mode === "vacio" || !FIGURES[i]) return { groups: [] };
-      const { from, to, share } = windowOf(url.searchParams), [spend, leads, prevSpend, prevLeads] = FIGURES[i].map((n, at) => at % 2 ? Math.round(n * share) : Math.round(n * share * 100) / 100);
-      const of = Math.round(share * 30), short = (missing) => ({ coverage: { requested_days: of, days_with_rows: Math.max(0, of - missing), failed_days: 0 } });
-      const group = { currency: mode === "moneda" && i === 2 ? "USD" : "EUR", definition_id: "leads",
-        data_origin: "synthetic", period: { from, to }, current: { spend, leads }, previous: { spend: prevSpend, leads: prevLeads },
-        change: { leads_percent: (leads - prevLeads) / prevLeads * 100 } };
-      if (i !== 0 || mode !== "moneda") return { groups: [group] };
+    // The pieces of the client's project in Plane, for who is in that project (oiksys-ads.encargos.v1).
+    const workItemsOf = (id, workItem) => {
+      const project = own.find(client => client.id === id).plane_project_id;
+      if (!user.projects?.some(one => one.id === project)) return error(404, "not_found");
+      const { pending, to_review } = board("project_id=" + project, user.id, own);
+      const results = [...pending, ...to_review].map(({ work_item: { id: key, name } }) => ({ id: key, name, sequence_id: Number(key.slice(1)) }));
+      if (!workItem) return json(200, { schema_version: "oiksys-ads.encargos.v1", client_id: id, results });
+      const found = results.find(one => one.id === workItem);
+      return found ? json(200, { schema_version: "oiksys-ads.encargo.v1", client_id: id, work_item: { ...found, state: null }, ads: [], has_more: false }) : error(404, "not_found");
+    };
+    const when = windowOf(url.searchParams);
+    if (!when) return error(400, "invalid_filter");
+    const totals = (id, i = indexOf(id)) => {
+      const account = (n) => `cuenta-${i + 1}-${n}`, { key, from, to, comparison_from, comparison_to, days } = when;
+      const period = (n) => ({ account_id: account(n), key, from, to, comparison_from, comparison_to, timezone: "Europe/Madrid" });
+      const answer = (groups) => ({ schema: "oiksys-ads.totals.v1", client_id: id, periods: groups.length || FIGURES[i] ? Array.from({ length: Math.max(1, groups.length) }, (_, n) => period(n + 1)) : [], groups });
+      if (mode === "vacio" || !FIGURES[i]) return answer([]);
+      const group = (n, currency, { current, previous }, missing = 0) => ({ currency, definition_id: "leads", data_origin: "synthetic", account_ids: [account(n)], period: { from, to }, current, previous,
+        change: Object.fromEntries(["spend", "leads", "cpl"].map(name => [name + "_percent", percent(current[name], previous?.[name])])),
+        coverage: { requested_days: days, days_with_rows: Math.max(0, days - missing), failed_days: 0 } });
+      const figures = figuresAt(i, when);
+      if (i !== 0 || mode !== "moneda") return answer([group(1, mode === "moneda" && i === 2 ? "USD" : "EUR", figures)]);
       // With ?anuncios=moneda the first client lacks a day, and has an account in dollars that lacks five. Without it, no page doubts a figure that the others give for good.
-      return { groups: [{ ...group, ...short(1) }, { ...group, currency: "USD", current: { spend: "120.00", leads: 4 }, previous: { spend: "96.00", leads: 3 }, change: { leads_percent: 100 / 3 }, ...short(5) }] };
+      return answer([group(1, "EUR", figures, 1), group(2, "USD", { current: { spend: "120.00", leads: 4, cpl: "30.00" }, previous: { spend: "96.00", leads: 3, cpl: "32.00" } }, 5)]);
     };
     if (route === "/clients") return json(200, { clients: mode === "vacio" ? [] : own.map(({ id, name }) => ({ id, name, wall_enabled: true })) });
     if (route === "/clients/totals") {
       if (batchMode === "no") return error(405, "method_not_allowed");
       return json(200, { schema: "oiksys-ads.clients-totals.v1", clients: own.map(({ id }) => ({
-        client_id: id, ...(mode === "parcial" && indexOf(id) === 1 ? { error: { code: "unavailable" } } : { totals: totals(indexOf(id)) }) })) });
+        client_id: id, ...(mode === "parcial" && indexOf(id) === 1 ? { error: { code: "unavailable" } } : { totals: totals(id) }) })) });
     }
-    const id = /^\/clients\/([^/]+)\/(?:totals|crm|ads)$/.exec(route)?.[1];
+    const [, id, workItem] = /^\/clients\/([^/]+)\/(?:totals|crm|ads|encargos(?:\/([^/]+))?)$/.exec(route) ?? [];
     if (!own.some(client => client.id === id)) return error(404, "not_found");
+    if (route.includes("/encargos")) return workItemsOf(id, workItem);
     const index = indexOf(id);
     if (crm) return json(...crmOfClient(id, index, url.searchParams));
     if (mode === "parcial" && index === 1) return error(503, "unavailable");
     if (route.endsWith("/ads")) return json(200, advertsOf(id, index, url.searchParams));
-    return json(200, totals(index));
+    return json(200, totals(id));
   }
   return {
-    handles: path => path.startsWith("/api/anuncios/v1/") || ["/api/sections/planner", "/api/sections/results"].includes(path),
+    handles: path => path.startsWith("/api/anuncios/v1/") || ["/api/bff/v1/my-pieces", "/api/sections/planner", "/api/sections/results"].includes(path),
     answer(context) {
       const { path, url, json, error, visible, entries, req } = context;
       if (req.method !== "GET") return error(405, "method_not_allowed");
       if (path.startsWith("/api/anuncios/")) return ads(context);
+      if (path.endsWith("my-pieces")) return json(200, ownPieces(context));
       const plan = path.endsWith("planner");
       if (!entries.has(plan ? "plan" : "results")) return error(403, "forbidden");
       const project = url.searchParams.get("project_id");

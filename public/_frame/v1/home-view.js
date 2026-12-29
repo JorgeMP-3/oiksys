@@ -19,6 +19,8 @@ const SOURCE_ICON = { tasks: "task", pieces: "piece", reception: "chat", ads: "a
 const FIRST = ["review", "seen", "see", "open", "openPlane"];
 // With no more than these, one look is enough and nobody chooses whose they are.
 const MANY = 6;
+// Of what nobody has confirmed, the oldest: some old answers do not bury the rest, and no button is there to show only one more.
+const FEW = 5;
 const dueAt = ({ due, hour, today }) => [longDay(due, today), hour].filter(Boolean).join(", ");
 const names = (people) => people.map((person) => person.name).join(", ");
 
@@ -31,12 +33,12 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
   const left = settling(place), at = heights();
   // What is only of this screen: their clients, where nothing sends rows yet or none is registered.
   const ofPlane = ({ id }) => ["connect_plane", "connect_ask"].includes(id), unlinked = notes.some(ofPlane);
-  const ui = { clients: null, registered: null, apart: false, tried: false, older: false, closed: new Set() }, seen = { open: null, focus: null, asked: false, rows: 0, came: 0 };
+  const ui = { clients: null, registered: null, apart: false, tried: false, older: false, pending: false, closed: new Set() }, seen = { open: null, focus: null, asked: false, rows: 0, came: 0 };
   const set = (change) => { Object.assign(ui, change); draw(); };
 
   // Where nothing sends rows yet: this company has none of the applications that would.
   // Their agents only bring notices, and what people ask or tell each other comes from no application.
-  const bare = () => Object.entries(home.state().sources).every(([id, { kind }]) => ["agents", "requests", "context", "problems"].includes(id) || kind === "absent");
+  const bare = () => Object.entries(home.state().sources).every(([id, { kind }]) => ["agents", "requests", "context", "unconfirmed", "problems"].includes(id) || kind === "absent");
   // Whether the list can be of one client: with little, one look is enough.
   const several = () => clientsIn(home.lists(true).mine, home.state().clients).length > 1 && countOf(home.lists()) > MANY;
   // With something to list, the clients are asked for by whoever may register the first one, and to choose one of them.
@@ -128,6 +130,13 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
     const { missing, partial, more: further, again } = home.lacks(), isApp = (id) => id.startsWith("app:"), parts = partial.filter((id) => !isApp(id)), apps = partial.filter(isApp), none = !flat(lists, view).length, mine = view === "mine", late = home.late();
     // With no rows to come, the page has their clients and not only a sentence. Until they have been read there is nothing to say of them.
     const instead = mine && bare(), unread = instead && (!ui.clients || ["loading", "down"].includes(ui.registered)), waiting = of("loading").length > 0 || (unread && (!ui.tried || ui.registered === "loading"));
+    // Those of every client say below how many are left and what becomes of them. Of one alone, that there are more is said above.
+    const far = state.only ? 0 : (state.sources.unconfirmed?.beyond ?? 0), above = further.filter(({ id }) => id !== "unconfirmed" || state.only);
+    function unconfirmed(items) {
+      ui.pending ||= items.slice(FEW).some((row) => row.key === open);
+      const all = ui.pending || items.length <= FEW + 1, some = all ? items : items.slice(0, FEW), left = items.length - some.length + far;
+      return html`${rows(some, "unconfirmed")}${!all ? html`<button class="ok-older" type="button" @click=${() => { set({ pending: true }); focusRow(items[FEW].key, true); }}>${t.unconfirmed.more} <span>${t.unconfirmed.left(left)}</span></button>` : left ? html`<p class="ok-list-note">${t.unconfirmed.rest(left)}</p>` : nothing}`;
+    }
     const rows = (items, id) => html`<ul class="ok-rows">${repeat(items, (row) => row.key, (row) => rowOf(row, view, row.key === open, id))}</ul>`;
     const group = (id, name, count, content, late = false, beside = nothing) => html`<section aria-labelledby="ok-g-${id}"><h2 class="ok-group" id="ok-g-${id}" ?data-late=${late}>${name} <span>${count}</span></h2>${beside}${content}</section>`;
     // It moves no row. In «Te toca» it lies over the name of a group, so it goes after the notices; «Avisos» has no groups,
@@ -145,10 +154,10 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
     return html`<section class="ok-list-area" aria-label=${t.views[view]} aria-busy=${String(waiting)} @keydown=${walk}>
       ${own}
       ${!navigator.onLine && state.read ? html`<p class="ok-problem is-list" role="status"><span>${t.offline(shortMoment(state.read))}</span></p>` : again.length ? listProblem([missing.length && t.missing(named(missing)), parts.length && t.partial(named(parts)), apps.length && t.incomplete(named(apps))].filter(Boolean).join(" "), () => again.forEach((id) => home.load(id))) : nothing}
-      ${mine && further.length ? html`<p class="ok-own-note" role="status"><span>${further.length > 1 ? t.moreOfAll(new Intl.ListFormat("es").format(further.map(({ id }) => t.moreNames[id]))) : t.moreIn[further[0].id][0]}</span>${further.map(({ id, href }) => (href ? html`<a href=${href} target=${/^https?:/.test(href) ? "_blank" : nothing} rel=${/^https?:/.test(href) ? "noopener" : nothing}>${t.moreIn[id][1]}</a>` : nothing))}</p>` : nothing}
+      ${mine && above.length ? html`<p class="ok-own-note" role="status"><span>${above.length > 1 ? t.moreOfAll(new Intl.ListFormat("es").format(above.map(({ id }) => t.moreNames[id]))) : t.moreIn[above[0].id][0]}</span>${above.map(({ id, href }) => (href ? html`<a href=${href} target=${/^https?:/.test(href) ? "_blank" : nothing} rel=${/^https?:/.test(href) ? "noopener" : nothing}>${t.moreIn[id][1]}</a>` : nothing))}</p>` : nothing}
       ${mine ? held : nothing}
       ${mine && state.only && none ? html`<section aria-labelledby="ok-g-only"><h2 class="ok-group" id="ok-g-only">${t.which.one}</h2>${whose()}</section>` : nothing}
-      ${mine ? repeat(lists.mine, ({ id }) => id, ({ id, rows: items }, i) => group(id, t.groups[id], items.length, rows(items, id), id === "first" && items.some((row) => row.urgency === "late"), i ? nothing : whose())) : none ? nothing : rows(flat(lists, view))}
+      ${mine ? repeat(lists.mine, ({ id }) => id, ({ id, rows: items }, i) => group(id, t.groups[id], items.length + (id === "unconfirmed" ? far : 0), id === "unconfirmed" ? unconfirmed(items) : rows(items, id), id === "first" && items.some((row) => row.urgency === "late"), i ? nothing : whose())) : none ? nothing : rows(flat(lists, view))}
       ${!none ? nothing : waiting ? loading() : again.length || (mine && (further.length || sources.some(([, source]) => source.next))) ? nothing : unread ? listProblem(t.noClients, () => readClients()) : html`${unlinked ? nothing : empty(mine && home.lacking().length ? t.unseen(named(home.lacking())) : t.empty[view])}${mine ? start() : nothing}`}
       ${instead && ui.clients?.length
         ? group("clients", t.clients, ui.clients.length, html`<ul class="ok-rows">${ui.clients.map((one) => html`<li class="ok-client"><a class="ok-row-main" href=${clientPageOf(one.id, PAGES.clients)}><b>${one.name}</b></a></li>`)}</ul>`) : nothing}
