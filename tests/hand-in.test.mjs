@@ -3,23 +3,22 @@
 // is public or of another tool.
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import os from "node:os";
+import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { gitHost } from "../test-support/git-host.mjs";
+import { tempDir } from "../test-support/tmp.mjs";
 import { installation } from "../devkit/installation.mjs";
 
 // A copy of the kit, as a team has it: what it writes in its own folders does not cross with the tests that read the repository.
-const place = mkdtempSync(path.join(os.tmpdir(), "devkit-copy-")), kit = path.join(place, "devkit"), cli = path.join(kit, "bin/devkit.mjs");
+const place = await tempDir({ after }, "devkit-copy-"), kit = path.join(place, "devkit"), cli = path.join(kit, "bin/devkit.mjs");
 cpSync(fileURLToPath(new URL("../devkit", import.meta.url)), kit, { recursive: true, filter: (file) => !/[\\/](?:node_modules|dist|herramientas|propuestas)$/.test(file) });
-after(() => rmSync(place, { recursive: true, force: true }));
 const { keep, kept } = await import(pathToFileURL(path.join(kit, "bin/hand-in.mjs")));
 const name = `test-hand-in-${process.pid}`, tool = path.join(kit, "herramientas", name);
 
 async function trial(t) {
-  const dir = mkdtempSync(path.join(os.tmpdir(), "devkit-hand-in-")), bin = path.join(dir, "bin"), log = path.join(dir, "gh-log");
+  const dir = await tempDir(t, "devkit-hand-in-"), bin = path.join(dir, "bin"), log = path.join(dir, "gh-log");
   mkdirSync(bin);
   const stub = (command, body) => { writeFileSync(path.join(bin, command), `#!/bin/sh\n${body}\n`); chmodSync(path.join(bin, command), 0o755); };
   // The build says what the source says, so that another source gives another page.
@@ -37,7 +36,7 @@ async function trial(t) {
     child.on("close", (status) => done({ status, said: out.join("") }));
   });
   const remains = [`${name}-0.1.0`, `${name}-0.2.0`, `${name}-0.0.9`].flatMap((one) => [`${one}.zip`, `${one}.git`]).map((one) => path.join(kit, "propuestas", one));
-  t.after(async () => { await host.close(); for (const one of [tool, dir, ...remains]) rmSync(one, { recursive: true, force: true }); });
+  t.after(async () => { await host.close(); for (const one of [tool, ...remains]) rmSync(one, { recursive: true, force: true }); });
   assert.equal((await devkit("crear", name)).status, 0);
   rmSync(log, { force: true }); // `crear` looks at whether gh is installed
   const manifest = (more) => {
@@ -135,10 +134,10 @@ test("it stops at a repository that is public or of another tool, a key, a .env 
 });
 
 test("the login of the person goes only to the organisation, and stays out of the arguments and the files", async (t) => {
-  const dir = mkdtempSync(path.join(os.tmpdir(), "devkit-login-")), host = await gitHost({ dir: path.join(dir, "host"), members: ["the-login"] });
+  const dir = await tempDir(t, "devkit-login-"), host = await gitHost({ dir: path.join(dir, "host"), members: ["the-login"] });
   const manifest = { nombre: `${name}-l`, titulo: "Prueba", version: "0.1.0", dueno: { nombre: "Persona", correo: "persona@empresa.example" } };
   const left = path.join(kit, "propuestas", `${manifest.nombre}-0.1.0.git`);
-  t.after(async () => { await host.close(); for (const one of [dir, left]) rmSync(one, { recursive: true, force: true }); });
+  t.after(async () => { await host.close(); rmSync(left, { recursive: true, force: true }); });
   cpSync(path.join(kit, "templates/light-tool"), path.join(dir, "tool"), { recursive: true });
   const own = path.join(dir, "tool"), tree = kept(manifest, keep(manifest, own, ["index.html"]));
   // In a process of its own: Git waits for the answer of the stand-in, which lives in this one.
