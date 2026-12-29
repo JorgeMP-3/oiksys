@@ -23,6 +23,10 @@ An installation application's optional `agent_operations` contains at most 16 cl
   An unexpected field or invalid item stops the entire response.
 - Only Tareas declares `salida`, the exact subset below. The way out enforces both its own limits and the installed declaration.
 
+`review-app` and `add-app` list each read's purpose, versioned ID and output fields alongside the client.
+`update-app` lists new or changed reads the same way before asking for confirmation. Each person still chooses
+which reads to allow in Mi perfil.
+
 The installer stores a random identifier for each installed read in `roles.json` under `applications.<name>.read_instances`.
 A new package version keeps it when the declaration is unchanged. An added or changed read requires terminal confirmation
 and gets a fresh identifier. Reinstalling also generates fresh identifiers. Recovery restores manifest and policy together.
