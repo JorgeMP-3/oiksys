@@ -1,4 +1,13 @@
 {
+  "update": "Esto es lo nuevo que pide {name} en la versión {version}:",
+  "action": "  Permiso para «{label}» ({action}).",
+  "grant": "Nadie recibe los permisos nuevos al actualizar. Se dan después en Administración.",
+  "pause": "Para actualizar se cerrará el portal unos instantes.",
+  "confirm": "¿Aceptas estos cambios? Escribe sí para actualizar: ",
+  "cancelled": "Sin confirmación en una terminal, la aplicación queda como estaba.",
+  "sameAddress": "La dirección de salida no puede cambiar. Las claves guardadas son para la dirección anterior.",
+  "oldKeys": "Ya hay datos de una salida anterior. Revísalos antes de conectar esta aplicación.",
+  "conflict": "Hay permisos guardados para una acción nueva. Revisa esos permisos antes de actualizar.",
   "goes": "Esta aplicación sale a {program}, en {address}. Solo pide esto, con el permiso que va entre paréntesis:",
   "noAddress": "la dirección que se acepte al instalarla",
   "key": "Cada persona pone su propia clave de {program}. La guarda OikSys y la aplicación no la ve nunca.",
