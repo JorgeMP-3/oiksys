@@ -305,7 +305,8 @@ for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ?
     // Long enough for «Aprobar» to be where the bar of the phone comes back.
     await form(desk).locator("textarea").fill(Array.from({ length: 24 }, (_, n) => `Día ${n + 1}: lo recoge la encargada.`).join("\n"));
     await twice(desk, button(form(desk), "Ver cómo queda"));
-    assert.deepEqual([await form(desk).count(), sent], [0, ["PUT", "PUT/draft"]]);
+    await closed(desk);
+    assert.deepEqual(sent, ["PUT", "PUT/draft"]);
     await twice(desk, button(panel(desk), "Descartar"));
     assert.deepEqual([await form(desk).count(), sent.length], [1, 2]);
     await twice(desk, button(form(desk), "Descartar"));
