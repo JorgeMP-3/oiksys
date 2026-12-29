@@ -173,7 +173,7 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       const field = (name) => page.locator(`form.tar-piece [name="${name}"]`), mark = (label) => page.locator("form.tar-piece").getByLabel(label, { exact: true });
       await go("/tareas/");
       assert.equal(await page.getByRole("button", { name: "Crear", exact: true }).count(), 0, "without the permission it is not offered");
-      assert.equal((await api("/api/admin/permisos", "PUT", { version, changes: [{ kind: "persona", user_id: owner, app: "plane-tasks", action: "crear", clients: "*" }] })).status, 200);
+      assert.equal((await api("/api/admin/permisos", "PUT", { version, changes: ["crear", "pasar"].map((action) => ({ kind: "persona", user_id: owner, app: "plane-tasks", action, clients: "*" })) })).status, 200);
       await go("/tareas/");
       await press(page, "Crear");
       await field("client").selectOption({ label: "Librería Papel de Río" });
@@ -201,6 +201,10 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       await press(page, "Copiar");
       await page.getByText("ya está en Plane, en Café de la Plazuela, con sus 2 pasos.").waitFor();
       assert.deepEqual(inPlane(cafe), [["Paseo por la librería", [ownerThere], undefined, ["Sale en: web", "Vídeo"]], ["Diseño gráfico · Paseo por la librería", [memberThere], undefined, []], ["Vídeo · Paseo por la librería", [ownerThere], undefined, []]].map(([a, b, , d]) => [a, b, null, d]));
+      const first = page.locator(".tar-one dl").getByRole("link", { name: "«Paseo por la librería», de Librería Papel de Río" });
+      assert.match(await first.getAttribute("href"), new RegExp(`/projects/${bookshop}/issues/${company.plane.projects[bookshop].tasks.find(({ created_by }) => created_by === ownerThere).id}$`));
+      assert.equal(await wide(page), 0);
+      assert.equal(company.plane.asked.filter(({ method }) => method === "PATCH").length, 2, "the people of one step of each go afterwards");
     });
 
     open("one that was left half way is said in the list, and going on creates only what is missing", async ({ page, company, api, owner, name, connect, go, first }) => {

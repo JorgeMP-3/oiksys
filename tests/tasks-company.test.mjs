@@ -254,3 +254,73 @@ test("task consent lasts on an open connection and cannot outlive its generation
   assert.equal((await readApp(mine)).status, 404);
   assert.equal((await member.api(path, "PUT")).status, 404);
 });
+
+test("Citas and Tareas share one connection but no consent and no hidden client", async t => {
+  const wire = connector();
+  const { owner, member, company: { db, visits, readApp, listReads }, set } = await opened(t, wire);
+  const [a, b] = await firstTasks(owner.api, () => [grant(owner.id, "*"), grant(member.id, "*")]);
+  await set([{ ...grant(owner.id, "*"), app: BESIDE }, { ...grant(member.id, [a]), app: BESIDE }]);
+  const mine = await wire.connect(db, owner.id), other = await wire.connect(db, member.id, { program: "Codex" });
+  const operation = "appointments.next@1", name = "Café de la Plazuela";
+  const next = (who, client) => readApp(who, { operation, client });
+  const allow = async (person, agent) => {
+    const { reads } = (await person.api("/api/bff/v1/agents")).body.agents.find(one => one.id === agent.id);
+    const choice = reads.find(one => one.id === operation);
+    assert.equal(choice.allowed, false);
+    assert.equal((await person.api("/api/bff/v1/agents/" + agent.id + "/reads/" + choice.stamp, "PUT")).status, 200);
+  };
+  const hidden = { status: 404, body: { error: { code: "not_found" } } };
+  assert.equal((await owner.api(await taskConsent(owner, mine), "PUT")).status, 200);
+  assert.deepEqual(await next(mine, b), hidden);
+  await allow(owner, mine);
+  await allow(member, other);
+  assert.deepEqual((await listReads(other)).body.operations.map(r => [r.id, r.inputs]), [[operation, ["client"]]]);
+  assert.equal((await listReads(mine)).body.operations.length, 2);
+  assert.deepEqual(await readApp(other), hidden);
+  assert.equal((await next(mine)).status, 400);
+  assert.equal((await readApp(mine, { client: b })).status, 400);
+  assert.deepEqual(await next(other, a), { status: 200, body: { operation, status: "complete", items: [] } });
+  const id = randomUUID(), reason = "Reunión privada";
+  visits.make({ id, client: b, date: "2030-01-09", time: "15:20", reason }, owner.id);
+  visits.make({ id: randomUUID(), client: b, date: "2030-01-07", time: "13:45", reason }, owner.id);
+  const page = await owner.api("/api/citas/v1/cliente?client=" + b);
+  assert.match(page.text, /15:20/);
+  assert.match(page.text, /Reunión privada/);
+  const expected = (date, time) => ({ status: 200, body: { operation, status: "complete", items: [{ date, time, client: { id: b, name } }] } });
+  assert.deepEqual(await next(mine, name.toLowerCase()), expected("2030-01-09", "15:20"));
+  visits.move({ id, revision: 0, date: "2030-01-10", time: "09:15" });
+  assert.deepEqual(await next(mine, b), expected("2030-01-10", "09:15"));
+  for (const client of [b, name, "Ausente", "cl_absent"]) assert.deepEqual(await next(other, client), hidden);
+  await set([{ ...grant(owner.id, [a]), app: "clientes" }]);
+  for (const client of [b, name]) assert.deepEqual(await next(mine, client), hidden);
+  const records = await db.query("SELECT * FROM oiksys_app_reads ORDER BY id");
+  assert.deepEqual(records.map(r => [r.person_id, r.connection_id, r.operation, JSON.parse(r.clients)]), [
+    [member.id, other.id, operation, [a]], [owner.id, mine.id, operation, [b]], [owner.id, mine.id, operation, [b]]]);
+  assert.doesNotMatch(JSON.stringify(records), /privada|15:20|09:15/);
+});
+
+test("withdrawing a read wins over an earlier grant still waiting for the connector", async t => {
+  const wire = connector();
+  const { owner, member, company: { db, readApp, listReads } } = await opened(t, wire);
+  await firstTasks(owner.api, () => [grant(owner.id, "*"), grant(member.id, "*")]);
+  const mine = await wire.connect(db, member.id), path = await taskConsent(member, mine);
+  const started = Promise.withResolvers(), resume = Promise.withResolvers(), fetch = wire.fetch;
+  wire.fetch = async (...args) => {
+    if (args[0].includes("/people/")) {
+      wire.fetch = fetch;
+      started.resolve();
+      await resume.promise;
+    }
+    return fetch(...args);
+  };
+  const granting = member.api(path, "PUT");
+  await started.promise;
+  try {
+    assert.equal((await member.api(path, "DELETE")).status, 200);
+  } finally { resume.resolve(); }
+  assert.equal((await granting).status, 404);
+  assert.deepEqual((await listReads(mine)).body.operations, []);
+  assert.equal((await readApp(mine)).status, 404);
+  assert.equal((await member.api(path, "PUT")).status, 200);
+  assert.equal((await readApp(mine)).status, 200);
+});

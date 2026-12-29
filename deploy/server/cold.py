@@ -94,6 +94,7 @@ def validate(root):
     for database in databases:
         require((database / "PG_VERSION").read_text().strip() == "18")
         require((database / "pg_filenode.map").stat().st_size)
+    return settings
 
 
 def check_applications(root):

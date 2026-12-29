@@ -41,7 +41,9 @@ All persistent state lives under `/var/lib/oiksys`, accessible only to root. Kee
 
 ## Private access through Tailscale Serve
 
-Reserve one machine name **exclusively for OikSys**. Browsers send cookies across HTTPS ports on that name. Strict Transport Security (HSTS) enforces HTTPS across the name for a year. Tailscale supplies the certificate, whose public record includes the machine name. Leave Funnel off. Limit access in the private network to the intended people and ports. Start with the owner alone.
+**Check the server before installing, updating or restoring.** Run `sudo docker version --format '{{.Server.Version}}'` on the destination. Private access requires **Docker Engine 28.0.0 or later**. [Earlier engines](https://docs.docker.com/engine/network/port-publishing/#publishing-ports) can let other machines on the same network segment reach a port even when `docker port` shows `127.0.0.1`. The installer stops if the server version is older or cannot be verified.
+
+Browsers send cookies across HTTPS ports on the same name. Share the machine name only with services you trust. Serve accepts only HTTPS on the OikSys ports. OikSys omits `Strict-Transport-Security` (HSTS) here so other ports on that name can still use HTTP. Tailscale supplies the certificate, whose public record includes the machine name. Leave Funnel off. Limit access in the private network to the intended people and ports. Start with the owner alone.
 
 Use `tailscale serve status` and check for free local ports. Replace the example with the machine's full lower-case name and two different ports from 1024 to 65535. Keep TCP 80 and 443 closed. Use the same reviewed checkout, trusted SVG, owner confirmation and authenticated STARTTLS mail relay as above. Omit `--lab`, which would keep all mail in a test inbox.
 
@@ -61,11 +63,15 @@ sudo tailscale serve --bg --https=8472 http://127.0.0.1:8472
 tailscale serve status
 ```
 
-From an allowed device check `https://school.music.ts.net:8471/auth/metodos` and `https://school.music.ts.net:8472/if/flow/company-login/` with `curl -sS -D - -o /dev/null`. Both must return 200 and `Strict-Transport-Security: max-age=31536000`. Confirm that a device outside the group cannot connect. The ten password submissions per minute, including successes, are shared across Serve users. Existing sessions continue when the limit is reached.
+From an allowed device check `https://school.music.ts.net:8471/auth/metodos` and `https://school.music.ts.net:8472/if/flow/company-login/` with `curl -sS -D - -o /dev/null`. Both must return 200 without a `Strict-Transport-Security` header. Confirm that a device outside the group cannot connect.
+
+**Everyone shares the sign-in limit** of ten password submissions per minute, including successes. One person with access to the sign-in port can keep everyone else from signing in by submitting eleven passwords every minute. Existing sessions stay open.
 
 Keep [agents](#the-door-for-agents) closed at first. To open them later, use `sudo deploy/server/oiksys open-agents school.music.ts.net:8473` (or `--agents school.music.ts.net:8473` at install). Check for the extra `8085/tcp -> 127.0.0.1:8473`, restrict access and run `sudo tailscale serve --bg --https=8473 http://127.0.0.1:8473`. Remove that route with `sudo tailscale serve --https=8473 off` before `close-agents`.
 
-**For every maintenance command** use a checkout containing `deploy/server/tailnet.yaml`. Earlier installers can expose public ports. The installer refuses a release without private support before switching or restoring it. Keep the same name and ports when restoring. Serve routes and network permissions live outside the backup. Repeat the binding and HTTPS checks after maintenance.
+**For every maintenance command** use a checkout containing `deploy/server/tailnet.yaml`. Running `start` from the last checkout before private support removes the private listeners and takes the company offline. To bring it back, run `sudo deploy/server/oiksys start` from the compatible checkout. This took about a minute in testing.
+
+The installer refuses a release without private support before switching or restoring it. Keep the same name and ports when restoring. Serve routes and network permissions live outside the backup. Repeat the binding and HTTPS checks after maintenance.
 
 ## First account and invitations
 
@@ -290,7 +296,7 @@ Then, in this order:
 2. In **Administración**, whoever is going to see their tasks needs **Tareas → Ver mis tareas** and **Clientes → Ver**, for the same clients.
    A client that is not in their list «Clientes» gives no tasks, and the same page says who is missing one. With **Terminar mis tareas** as well, they finish theirs from Inicio.
    With **Pasar mis tareas a otra persona**, they hand over one that is only theirs, from its page. Whoever receives it needs to have connected their account, to be in that project of Plane and to see that client in Tareas.
-   With **Crear y copiar piezas**, they create in the clients where they also have **Ver mis tareas**, once there is [a file with the kinds](#the-kinds-of-piece-in-tareas).
+   With **Crear y copiar tareas**, they create in the clients where they also have **Ver mis tareas**, once there is [a file with the kinds](#the-kinds-of-piece-in-tareas).
 3. In **Tareas → Tu conexión con Plane**, whoever administers writes the e-mail that each person has in Plane. They need the first permission too.
 4. Each person opens the same page on their phone, makes a key in Plane with the steps it shows, and pastes it.
 
@@ -501,6 +507,10 @@ Check that Inicio shows the person's tasks. In **Mi perfil → Tu agente** choos
 for that connection and ask «¿Qué tareas tengo?». The [read](contracts/oiksys-app-reads-v1.md) needs no separate
 Plane token for the agent. Withdraw it with «Quitar permiso». Consent survives restarts. A new connection or changed declaration starts off.
 The agent may remember earlier answers.
+
+**Reading the next appointment.** Update Citas to 1.2.0 or later. Give the same connection its separate permission
+for the next appointment. Ask «¿Cuándo viene la panadería?» using the name as listed in Clientes. The answer
+contains the date and time in the company zone. The reason remains private.
 
 **What ends a connection, for good.** Its person or an administrator ends it in the portal. «Quitar el acceso» and `recover`
 end all those of that person, and [restoring a backup](#back-up-and-restore) ends everybody's. The next call of that
