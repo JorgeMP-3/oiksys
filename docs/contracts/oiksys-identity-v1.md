@@ -26,7 +26,8 @@ unchanged. The browser still sends cookies to other HTTPS ports on that host.
 
 | `X-Oiksys-Module` | Addresses, also under `/api/` |
 |---|---|
-| `anuncios`, `crm`, `tableros`, `equipo`, `issues` | `/<module>/` |
+| `anuncios`, `crm`, `tableros`, `issues` | `/<module>/` |
+| `equipo` | Only `/api/equipo/` |
 | `agente` | `/agentes/` |
 | The ID of an application of the installation | [Its `ruta`](oiksys-modulo-v1.md#installation-applications) |
 | `herramienta` | `/api/m/<nombre>/`, the [full modules](oiksys-modulo-v1.md#full-modules-b2) |
@@ -41,8 +42,11 @@ unchanged. The browser still sends cookies to other HTTPS ports on that host.
 On the [standalone server](../install.md#install-a-reviewed-application), each installed application has a private
 gateway named `proxy` on its own network. Its only internal requests are GETs for `/internal/identity/v1/me` and
 `/internal/permisos/v1/*`. The installation proxy writes the gateway's actual address as `X-Oiksys-Peer`.
-The portal identifies each application by its own gateway on the front network. The public proxy still sends
-`/equipo/` to the portal, which checks who may manage roles before serving the page.
+The portal identifies each application by its own gateway on the front network.
+
+The page `/equipo/`, Administración, is of the portal in every installation: the public proxy sends it there, and the
+portal checks who may manage roles before serving it. Where there is Plane, the module `equipo` keeps only
+`/api/equipo/`. A proxy that still sends `/equipo/` to that module shows the page of before.
 
 ## `verify`
 
