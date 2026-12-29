@@ -1478,6 +1478,10 @@ class Installation(unittest.TestCase):
         old["acceso"]["acciones"]["leer"] = "Leer\x85"
         installed.write_text(json.dumps(old))
         self.assertEqual([route["id"] for route in module.catalogue(self.site, "test", ["cuts"])], ["cuts"])
+        with redirect_stdout(StringIO()) as said, patch("sys.stdin.isatty", return_value=True), patch("sys.stdout.isatty", return_value=True):
+            module.prepare(state, "test", args)
+        self.assertIn(r"Leer\x85", said.getvalue())
+        self.assertNotIn("\x85", said.getvalue())
 
     @patch("os.fchown")
     @patch("os.chown")
@@ -1516,6 +1520,94 @@ class Installation(unittest.TestCase):
 
     @patch("os.fchown")
     @patch("os.chown")
+    def test_review_and_install_describe_agent_reads_and_fields_before_approval(self, *_):
+        module, args = self.going_out()
+        self.setup.__globals__.update(compose=MagicMock(), revision=lambda: "test", detach=lambda: None,
+                                      rebuild=lambda: module.configure(self.state, "test"), check_site=MagicMock())
+        for name, read, fields in (("plane-tasks", "plane-tasks.mine@1", "id, title, state, due, revision"),
+                                   ("appointments", "appointments.next@1", "date, time")):
+            with self.subTest(name=name):
+                directory = REPO / "deploy" / name
+                with redirect_stdout(StringIO()) as review, patch("sys.argv", ["oiksys", "review-app", str(directory)]):
+                    self.ops["main"]()
+                details, digest = review.getvalue().split("SHA-256 ")
+                line = next(line for line in details.splitlines() if read in line)
+                self.assertIn(module.read(directory / module.MANIFEST)["agent_operations"][0]["purpose"], line)
+                self.assertIn(fields, line)
+                self.assertIn("Mi perfil", details)
+                command = ["oiksys", "add-app", str(directory), "--digest", digest.strip(), "--roles", *args.roles]
+                if name == "plane-tasks":
+                    command.extend(["--outside", args.outside])
+                with redirect_stdout(StringIO()) as install, patch("sys.argv", command), patch("os.getuid", return_value=0), \
+                        patch.object(module, "require_isolation"), open(self.state.parent / "lock", "a") as lock, \
+                        patch.dict(self.setup.__globals__, open=lambda *_: lock):
+                    self.ops["main"]()
+                before_ready, _ = install.getvalue().split("Application ready:")
+                self.assertIn(line, before_ready)
+                self.assertIn("Mi perfil", before_ready)
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_changing_only_an_action_label_needs_a_yes_and_keeps_keys_grants_and_read_identity(self, *_):
+        module, args = self.going_out()
+        name, state = "plane-tasks", self.state
+        current = args.directory
+        args.directory = state.parent / "tasks"
+        shutil.copytree(current, args.directory)
+        file = args.directory / module.MANIFEST
+        old = module.read(file)
+        old["version"] = "1.4.0"
+        old["acceso"]["acciones"]["crear"] = "Crear y copiar piezas"
+        file.write_text(json.dumps(old))
+        args.digest = module.digest(file.read_bytes(), args.directory / "server")
+        with redirect_stdout(StringIO()):
+            module.prepare(state, "test", args)
+        compose = MagicMock()
+        module.apply(state, compose)
+        module.configure(state, "test")
+        self.connected("one", "two")
+        (state / "dist").mkdir()
+        installed = self.site / "modules" / name / module.MANIFEST
+        preserved = [state / "applications" / name / "credential", self.site / "roles.json", state / "way-out" / name / "accounts.db",
+                     *(self.way_out.KEYS / name / person for person in ("one", "two"))]
+        before = {path: path.read_bytes() for path in preserved}
+        args.action, args.id, args.outside, args.directory = "update-app", name, None, current
+        args.digest = module.digest(module.manifest_bytes(current), current / "server")
+        self.setup.__globals__.update(compose=compose, revision=lambda: "test", detach=lambda: None,
+                                      write_pages=lambda site, output: (output / "dist").mkdir())
+        compose.reset_mock()
+        self.confirm.reset_mock()
+        self.confirm.return_value = "no"
+        for terminal in (False, True):
+            with redirect_stdout(StringIO()), patch("sys.stdin.isatty", return_value=terminal), patch("sys.stdout.isatty", return_value=True), \
+                    self.assertRaisesRegex(ValueError, "terminal"):
+                self.ops["change_application"](args)
+            self.assertEqual(module.read(installed), old)
+            compose.assert_not_called()
+        self.confirm.assert_called_once()
+        self.confirm.reset_mock()
+
+        def accept(question):
+            self.assertIn("«Crear y copiar piezas» (crear) pasa a llamarse «Crear y copiar tareas»", output.getvalue())
+            self.assertNotIn("plane-tasks.mine@1", output.getvalue())
+            self.assertNotIn("permisos nuevos", output.getvalue())
+            return "sí"
+
+        self.confirm.side_effect = accept
+        with redirect_stdout(StringIO()) as output, patch("sys.stdin.isatty", return_value=True), patch("sys.stdout.isatty", return_value=True), \
+                patch.object(module, "probe_service"):
+            self.ops["change_application"](args)
+        self.confirm.assert_called_once()
+        self.assertEqual(installed.read_bytes(), module.manifest_bytes(current))
+        self.assertEqual({path: path.read_bytes() for path in preserved}, before)
+        self.assertFalse(any("revoke" in call.args or "exec" in call.args for call in compose.call_args_list))
+        self.assertTrue(any("portal" in call.args for call in compose.call_args_list))
+        with patch("builtins.input", side_effect=AssertionError):
+            module.prepare(state, "test", args)
+        self.assertNotIn("additions", module.read(state / ".application-change/plan"))
+
+    @patch("os.fchown")
+    @patch("os.chown")
     def test_application_reads_need_a_terminal_and_keep_only_unchanged_identities(self, *_):
         module, args = self.going_out()
         state, name = self.state, "plane-tasks"
@@ -1524,6 +1616,9 @@ class Installation(unittest.TestCase):
         file = args.directory / module.MANIFEST
         candidate = module.read(file)
         reads = candidate.pop("agent_operations")
+        version = candidate["version"]
+        candidate["version"] = "1.3.0"
+        candidate["acceso"]["acciones"]["crear"] = "Crear y copiar piezas"
         pending = state / ".application-change"
 
         def prepare():
@@ -1543,6 +1638,8 @@ class Installation(unittest.TestCase):
         old = module.policy(self.site)[name]
         args.action, args.id, args.outside = "update-app", name, None
         candidate["agent_operations"] = reads
+        candidate["version"] = version
+        candidate["acceso"]["acciones"]["crear"] = "Crear y copiar tareas"
         with redirect_stdout(StringIO()), patch("sys.stdin.isatty", return_value=False), self.assertRaisesRegex(ValueError, "terminal"):
             prepare()
         self.assertEqual(module.policy(self.site)[name], old)
@@ -1552,6 +1649,7 @@ class Installation(unittest.TestCase):
             with redirect_stdout(StringIO()) as output, patch("sys.stdin.isatty", return_value=True), patch("sys.stdout.isatty", return_value=True):
                 prepare()
             self.assertIn("plane-tasks.mine@1", output.getvalue())
+            self.assertIn("«Crear y copiar piezas» (crear) pasa a llamarse «Crear y copiar tareas»", output.getvalue())
             self.assertIn("Mi perfil", output.getvalue())
             (pending / "pages/dist").mkdir(parents=True)
             (state / "maintenance").write_text("application-update")
@@ -1614,9 +1712,16 @@ class Installation(unittest.TestCase):
         edit = next(place for place, rule in enumerate(rules) if rule["metodo"] == "PATCH")
         rules[edit]["campos"]["paused"] = "pause"
         rules.append({"metodo": "GET", "ruta": "/{proyecto}/history", "accion": "leer"})
+        for label in ("Ver mis tareas", " VER  MIS TAREAS "):
+            invalid = json.loads(json.dumps(next_version))
+            invalid["acceso"]["acciones"]["crear"] = label
+            with self.assertRaisesRegex(ValueError, "mismo nombre"):
+                module.additions(json.loads(original), invalid)
         for change in (lambda m: m["acceso"]["acciones"].pop("leer"),
-                       lambda m: m["acceso"]["acciones"].update(leer="Another meaning"),
+                       lambda m: m["acceso"]["acciones"].update(otro=m["acceso"]["acciones"].pop("crear")),
+                       lambda m: m["acceso"]["acciones"].update(leer=m["acceso"]["acciones"].pop("leer")),
                        lambda m: m["servidor"]["salida"]["rutas"].reverse(),
+                       lambda m: m["servidor"]["salida"]["rutas"][edit].update(campos={"assignees": "pasar", "state": "terminar"}),
                        lambda m: m["servidor"]["salida"]["rutas"][0].update(accion="pause"),
                        lambda m: m["servidor"]["salida"]["rutas"][edit]["campos"].update(state="pause"),
                        lambda m: m["servidor"]["salida"]["clave"].update(cabecera="Another"),
