@@ -53,6 +53,7 @@ function read(days) {
 
 function add(days, target) {
   const known = days.filter(day => day.spend !== null);
+  if (days.length && !known.length) return { spent: null, results: null, cost: null, expected: null, over: null };
   const spent = known.reduce((sum, day) => sum + day.spend, 0);
   const results = known.reduce((sum, day) => sum + day.results, 0);
   return {
@@ -69,7 +70,7 @@ const dayBefore = (date, days) => new Date(Date.parse(date) - days * 864e5).toIS
  * @param {{date: string, spend: number|null, results: number|null}[]} days in order. A day in which the campaign did not
  *   exist is left out. One that could not be read has `null` twice.
  * @param {number|null} target cents that one result may cost at most
- * @returns {{verdict: string, group: string, why: string|null, spent: number, results: number, cost: number|null,
+ * @returns {{verdict: string, group: string, why: string|null, spent: number|null, results: number|null, cost: number|null,
  *   expected: number|null, over: number|null, missing: string[], recent: object, before: object, atStake: number|null}}
  *   `why` says which rule left it in «unknown». `over` is what was spent beyond what its results are worth. `atStake`
  *   is the part of it that the verdict speaks of, and orders the list.
@@ -88,6 +89,7 @@ export function judge(days, target, rules = RULES) {
   // The earlier rules compared with the average of the company when nobody gave a target. Then a company where all goes
   // badly saw nothing wrong. Here, without a target nothing is said.
   if (goal === null) return say("unknown", "no-target");
+  if (total.spent === null) return say("unknown", "missing-days");
   if (!total.spent) return say("unknown", "no-spend");
   if (missing.length > days.length * rules.missingShare) return say("unknown", "missing-days");
   const active = days.filter(day => day.spend).length;
@@ -105,7 +107,7 @@ export function judge(days, target, rules = RULES) {
 
   // The earlier rule only looked at the last week. A campaign that was always like this is not getting worse: it also has
   // to cost more than before.
-  const dearer = before.results > 0 && (recent.cost === null || recent.cost > before.cost);
+  const dearer = recent.spent !== null && before.results > 0 && (recent.cost === null || recent.cost > before.cost);
   if (dearer && atMost(recent.results, recent.expected) < rules.chance) return say("worse", null, recent.over);
   return say(verdict, verdict === "unknown" ? "few-results" : null);
 }

@@ -1,81 +1,120 @@
-// What the panel shows, from the figures alone: which adverts, in what order, and what they add up to. No words, no page.
-import { DAYS, dayAt } from "./figures.mjs";
+// What the panel shows, from the figures alone. Only the clients of this request reach here.
 import { judge, rank, RULES } from "./verdict.mjs";
 
 export const NETWORKS = ["Meta", "Google"];
-export const PERIODS = [7, 14, DAYS];
-export const START = Object.freeze({ client: "", where: "", days: 14, state: "", order: "spent" });
+export const PERIODS = [7, 30, 90];
+export const START = Object.freeze({ client: "", where: "", days: 30, state: "", order: "spent" });
 
-/**
- * Every campaign and every advert, once, with what is said of them. It is judged with all the days there are, and not with
- * the period on the screen: with seven days, nearly everything would be «not known yet». Nothing is said of what has stopped.
- */
-export function read(clients) {
-  const campaigns = clients.flatMap(client => client.campaigns.map(one => {
-    const said = judge(one.days, client.target);
-    // What was put right last week still carries the weeks before: then nobody is sent to look at it.
-    const mended = said.group === "look" && judge(one.days.slice(-RULES.recentDays), client.target).group === "good";
-    return { ...one, client, target: client.target, ...said, mended };
-  }));
-  const adverts = campaigns.flatMap(campaign => campaign.adverts.map(advert => ({ ...advert, campaign, client: campaign.client, where: campaign.where, stopped: campaign.stopped, own: judge(advert.days, campaign.target) })));
-  return { clients, campaigns, adverts };
+// The source reuses immutable day arrays. Keep only the verdict of each such array, never who may see it.
+// A different history, target or window always gets its own reading.
+const readings = new WeakMap();
+function assess(history, target, from) {
+  const previous = readings.get(history);
+  if (previous?.from === from && previous.target === target) return previous;
+  const days = history.filter(day => day.date >= from);
+  const verdict = judge(days, target);
+  const mended = verdict.group === "look" && judge(days.slice(-RULES.recentDays), target).group === "good";
+  const reading = { from, target, days, verdict, mended };
+  readings.set(history, reading);
+  return reading;
 }
 
-/** What the card warns of. The campaign speaks, because one advert seldom has figures enough, and the advert when its own are. */
+/** The last five calendar weeks, whatever the period on the screen and even if the campaign has stopped. */
+export function read({ clients, dates }) {
+  const from = dates.at(-35), campaigns = [], adverts = [];
+  for (const { id: client, target, campaigns: list } of clients) for (const one of list) {
+    const { id, where, name, starts, ends } = one, stopped = ends !== null;
+    const { days, verdict, mended } = assess(one.days, target, from);
+    const campaign = { id, client, where, name, stopped, starts, ends, target, mended: !stopped && mended, days, ...verdict };
+    campaigns.push(campaign);
+    for (const advert of one.adverts) {
+      const own = assess(advert.days, target, from);
+      adverts.push({ ...advert, campaign, client, where, stopped: advert.ends !== null, own: own.verdict, judged: own.days });
+    }
+  }
+  return { dates, campaigns, adverts };
+}
+
 export function warning({ stopped, own, campaign }) {
-  if (stopped) return null;
+  if (stopped || campaign.mended) return null;
   if (own.group === "look") return { of: "advert", group: "look" };
-  if (campaign.mended) return null;
   if (campaign.group === "look" || campaign.group === "watch") return { of: "campaign", group: campaign.group };
   return null;
 }
 
-/** Spent, results, and what each one cost. A day that could not be read is counted apart and never as a zero. `unread`: none could. */
+/** No activity costs nothing. With only unread days the amount is unknown. */
 export function add(days) {
-  const known = days.filter(day => day.spend !== null);
-  const spent = known.reduce((n, day) => n + day.spend, 0), results = known.reduce((n, day) => n + day.results, 0);
-  return { spent, results, cost: results ? spent / results : null, missing: days.length - known.length, unread: days.length > 0 && !known.length };
+  let spent = 0, results = 0, missing = 0;
+  for (const day of days) {
+    if (day.spend === null) missing++;
+    else { spent += day.spend; results += day.results; }
+  }
+  if (missing && missing === days.length) return { spent: null, results: null, cost: null, missing };
+  return { spent, results, cost: results ? spent / results : null, missing };
 }
-
-const between = (days, from, to) => days.filter(day => day.date >= from && day.date <= to);
 
 const ORDERS = {
   spent: (a, b) => b.spent - a.spent,
-  // Spending without a single contact is the dearest there is. Infinity less infinity is no number, so those are compared apart.
+  // Spending without a single contact is the dearest there is.
   dearest: (a, b) => a.cost === null && b.cost === null ? b.spent - a.spent : (b.cost ?? Infinity) - (a.cost ?? Infinity),
   cheapest: (a, b) => a.cost === null && b.cost === null ? a.spent - b.spent : (a.cost ?? Infinity) - (b.cost ?? Infinity),
-  newest: (a, b) => b.days[0].date.localeCompare(a.days[0].date) || b.spent - a.spent,
+  newest: (a, b) => b.starts.localeCompare(a.starts) || b.spent - a.spent,
 };
+export const orders = Object.keys(ORDERS);
 
-const fits = (one, { client, where, state }) => (!client || one.client.id === client) && (!where || one.where === where) &&
+const fits = (one, { client, where, state }) => (!client || one.client === client) && (!where || one.where === where) &&
   (!state || (state === "stopped") === one.stopped);
 
-/** The campaigns of that choice, the worst first. What has stopped goes apart. */
 export function chosenCampaigns({ campaigns }, choice) {
   const some = campaigns.filter(one => fits(one, choice));
-  return { running: rank(some.filter(one => !one.stopped)), stopped: some.filter(one => one.stopped) };
+  return { running: rank(some.filter(one => !one.stopped)), stopped: rank(some.filter(one => one.stopped)) };
 }
 
-/**
- * @param {{client: string, where: string, days: number, state: string, order: string}} choice
- * @returns the adverts that spent something in the period, `silent`, how many of the choice did not, and three sums that are
- *   always the ones of those adverts: `now`, `before`, of as many days earlier, or `null` when there are none, and `byDay`.
- */
-export function look({ adverts }, choice) {
-  const from = dayAt(DAYS - choice.days), to = dayAt(DAYS - 1);
-  const some = adverts.filter(one => fits(one, choice));
-  const shown = some.map(one => { const period = between(one.days, from, to); return { ...one, period, ...add(period) }; })
-    .filter(one => one.period.length).sort(ORDERS[choice.order]);
-  const earlier = DAYS - choice.days * 2;
-  const before = earlier < 0 ? null : add(some.flatMap(one => between(one.days, dayAt(earlier), dayAt(DAYS - choice.days - 1))));
-  const byDay = Array.from({ length: choice.days }, (_, n) => {
-    const date = dayAt(DAYS - choice.days + n), day = { date, missing: 0 };
-    for (const where of NETWORKS) {
-      const sum = add(shown.filter(one => one.where === where).flatMap(one => between(one.period, date, date)));
-      day[where] = { spent: sum.spent, results: sum.results };
-      day.missing += sum.missing;
+function card(one, period) {
+  const { id, client, where, format, text, picture, stopped } = one;
+  return { id, client, where, format, text, picture, stopped, ...add(period), warning: warning(one),
+    ...(format === "search" ? { site: one.site, body: one.body } : {}) };
+}
+
+/** A detail page keeps the chosen period, even when the advert was outside the list. */
+export function detail({ dates, adverts }, campaign, days, open) {
+  const from = dates.at(-days);
+  const cards = adverts.filter(one => one.campaign === campaign && one !== open)
+    .map(one => card(one, one.days.filter(day => day.date >= from)));
+  if (!open) return { campaign, adverts: cards };
+  const { body, button, starts, ends, own, judged } = open;
+  return { campaign, others: cards, advert: { ...card(open, open.days.filter(day => day.date >= from)), body, button, starts, ends, own, days: judged } };
+}
+
+/** One pass over each chosen history. The comparison includes adverts that ran only in the earlier period. */
+export function look({ dates, adverts }, choice) {
+  const period = dates.slice(-choice.days), from = period[0], earlier = dates.at(-2 * choice.days);
+  const daily = new Map(period.map(date => [date, { Meta: [], Google: [] }]));
+  const shown = [], now = [], before = [];
+  let silent = 0;
+  for (const one of adverts) {
+    if (!fits(one, choice)) continue;
+    const current = [];
+    for (const day of one.days) {
+      if (day.date >= from) {
+        current.push(day);
+        daily.get(day.date)[one.where].push(day);
+      } else if (earlier && day.date >= earlier) before.push(day);
+    }
+    const item = card(one, current);
+    if (item.spent === 0 && !item.missing) silent++;
+    else { shown.push({ ...item, starts: one.starts }); now.push(...current); }
+  }
+  const compare = ORDERS[choice.order];
+  shown.sort((a, b) => (a.spent === null) - (b.spent === null) || compare(a, b));
+  const byDay = Array.from(daily, ([date, networks]) => {
+    const day = { date, missing: 0 };
+    for (const network of NETWORKS) {
+      const { spent, results, missing } = add(networks[network]);
+      day[network] = spent === null ? null : { spent, results };
+      day.missing += missing;
     }
     return day;
   });
-  return { adverts: shown, silent: some.length - shown.length, now: add(shown.flatMap(one => one.period)), before, byDay, from, to };
+  return { adverts: shown.map(({ starts, ...item }) => item), silent, now: add(now), before: earlier ? add(before) : null, byDay };
 }
