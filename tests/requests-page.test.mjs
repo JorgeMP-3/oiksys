@@ -224,13 +224,12 @@ for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ?
     const QUESTION = "¿Quién recoge el pan?", TEXT = "Horario", olga = await as("admin"), desk = olga.page, touch = Boolean(context.hasTouch), sent = [];
     // What has just opened or closed takes no second press in the same place for half a second (twice.js).
     const calm = () => Promise.all([page.waitForTimeout(700), desk.waitForTimeout(700)]);
-    const twice = async (at, one, between = 180) => { const where = await middle(one); await presses(at, touch, between, where, where); await calm(); };
+    const twice = async (at, one, between = 180) => { await one.scrollIntoViewIfNeeded(); const where = await middle(one); await presses(at, touch, between, where, where); await calm(); };
     const id = await client(page, QUICK);
     assert.equal((await olga.api(`/api/bff/v1/clients/${id}/context/${crypto.randomUUID()}`, "PUT", { version: 0, title: TEXT, text: "De siete a tres." })).status, 200);
     for (const one of [page, desk]) one.on("request", (own) => own.method() !== "GET" && own.url().includes("/requests/") && sent.push(own.method() + own.url().replace(/.*\/requests\/[^/]+/, "")));
 
     await block(page).getByText(TEXT, { exact: true }).or(button(block(page), "Preguntar")).first().waitFor();
-    await button(block(page), "Preguntar").scrollIntoViewIfNeeded();
     await twice(page, button(block(page), "Preguntar"));
     assert.deepEqual([await form(page).count(), await form(page).getByRole("radio", { checked: true }).count(), sent], [1, 0, []]);
     await form(page).locator("textarea").fill(QUESTION);
