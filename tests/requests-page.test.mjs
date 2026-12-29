@@ -147,7 +147,8 @@ for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ?
     await page.goBack();
     await panel(page).waitFor({ state: "detached" });
     await page.locator(".ok-list-area[aria-busy=false]").waitFor();
-    assert.equal(await row(page, QUESTION).count(), 0, "read, it goes with the ones that were seen");
+    // Read, it goes with the ones that were seen, once the list has been read again.
+    await row(page, QUESTION).waitFor({ state: "detached" });
     await client(page, EMPTY);
     await block(page).getByText(`Contesta a tu pregunta: «${QUESTION}»`).waitFor();
     assert.match(await block(page).locator(".ok-known").innerText(), /Confirmado\s+No\. A 30 días, por transferencia\.\nA 45 ya lo pidieron\.\s+Lo escribió Olga Ejemplo, .+ Lo confirmó Olga Ejemplo, /);
