@@ -48,15 +48,16 @@ export function nightStore(db, { authorization, wayOut = "http://way-out:8082", 
     CREATE TABLE IF NOT EXISTS snapshots (publication TEXT PRIMARY KEY, tie TEXT NOT NULL, network TEXT NOT NULL,
       account TEXT NOT NULL, client TEXT NOT NULL, report TEXT NOT NULL, picture BLOB NOT NULL);`);
   const reports = db.prepare("SELECT report FROM snapshots WHERE publication=? AND tie=? AND network=? AND account=? AND client=?");
-  const lookup = tie => {
+  const lookup = (tie, allowMissing = false) => {
     const row = reports.get(tie.publication, tie.id, tie.network, tie.account, tie.client);
+    if (!row && allowMissing) return null;
     check(row);
     return JSON.parse(row.report);
   };
 
   function store(input) {
     const { publication, tie, data } = input;
-    const report = history(input, tie.publication ? lookup(tie) : null);
+    const report = history(input, tie.publication ? lookup(tie, true) : null);
     db.prepare("INSERT INTO snapshots VALUES(?,?,?,?,?,?,?)").run(publication, tie.id, tie.network,
       tie.account, tie.client, JSON.stringify(report), Buffer.from(data.image, "base64"));
   }

@@ -104,8 +104,11 @@ export function companyReader({ keep, application, origin, salida, authorization
       else if (remove) run("UPDATE ties SET last=?,publication=NULL,succeeded=NULL WHERE id=?", offset(today(), -1), before.id);
       else if (before) run("DELETE FROM ties WHERE id=?", before.id);
       if (!remove) {
-        const known = db.prepare("SELECT 1 FROM ties WHERE network=? AND account=? LIMIT 1").get(network, account);
-        const first = before && !transfer ? before.first : known ? today() : null;
+        // A correction keeps this assignment's boundary. A reconnection can go back only to the
+        // latest assignment of the same client, never past an intervening owner.
+        const last = before ?? db.prepare("SELECT client, first FROM ties WHERE network=? AND account=? ORDER BY rowid DESC LIMIT 1").get(network, account);
+        const correction = before && !transfer;
+        const first = !last ? null : correction || last.client === client ? last.first : today();
         const scheduled = new Date(calendar()).getHours() < 2 ? today() : offset(today(), 1);
         run("INSERT INTO ties(id,network,account,client,first,scheduled,publication,succeeded) VALUES(?,?,?,?,?,?,?,?)",
           id, network, account, client, first, scheduled, copied, copied ? before.succeeded : null);
