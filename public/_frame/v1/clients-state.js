@@ -33,7 +33,14 @@ export function createClients({ reads, blocks, send, address, manages = false, f
     if (change.work || change.list) { const lists = listsOf(Object.values(state.work).flatMap((source) => source.rows), { timeZone }), { clients } = state.list; beside = byClient(lists, clients); same = unclear(lists, clients); refs = refsOf(clients); }
     for (const tell of listeners) tell();
   };
-  const query = (changes) => { const params = new URLSearchParams(address.search()); for (const [name, value] of Object.entries(changes)) value ? params.set(name, value) : params.delete(name); const text = params.toString(); return text ? "?" + text : ""; };
+  const query = (changes) => {
+    const params = new URLSearchParams(address.search());
+    // A link to another client, or a copy of the client's address, leaves the match behind.
+    if ("cliente" in changes) for (const name of ["texto", "version", "desde", "hasta"]) params.delete(name);
+    for (const [name, value] of Object.entries(changes)) value ? params.set(name, value) : params.delete(name);
+    const text = params.toString();
+    return text ? "?" + text : "";
+  };
   const client = () => clientOf(state.list.clients, state.chosen);
   const keyOf = (one, id) => `${one.id} ${id} ${reads.block(id)?.periodic ? state.period.key : ""}`;
 

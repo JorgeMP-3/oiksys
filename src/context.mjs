@@ -38,6 +38,13 @@ export function plain(value, max, allowed) {
 }
 export const iso = at => new Date(Number(at)).toISOString();
 
+// The page and search see the same two versions, even after an edit or another confirmation.
+const VERSIONS = `FROM oiksys_context c
+  JOIN LATERAL (SELECT * FROM oiksys_context_versions WHERE context_id = c.id ORDER BY version DESC LIMIT 1) v ON true
+  LEFT JOIN LATERAL (SELECT w.*, y.person, y.at AS confirmed_at FROM oiksys_context_confirmations y
+    JOIN oiksys_context_versions w ON w.context_id = y.context_id AND w.version = y.version
+    WHERE y.context_id = c.id ORDER BY y.version DESC, y.id DESC LIMIT 1) k ON true`;
+
 export class ContextStore {
   constructor(db, permissions, now = Date.now, timeZone = TIME_ZONE) {
     this.db = db; this.permissions = permissions; this.now = now;
@@ -55,15 +62,27 @@ export class ContextStore {
     return { client, edit: await may("context", "editar"), confirm: await may("context", "confirmar") };
   }
 
-  // The last version of each text, and the last one that somebody confirmed, which may be the same.
+  /** All the readable texts at once, without the authors or the same words twice. */
+  async searchable(person, patterns) {
+    return this.permissions.snapshot(async tx => {
+      // The client page starts with the directory, which requires a readable catalogue.
+      await this.permissions.checkCatalogue(person, tx);
+      const clients = await this.readable(tx, person);
+      if (!clients.length) return [];
+      return tx.query(`SELECT c.id, c.client_id, o.name, v.version, v.title, v.body,
+          k.version AS k_version, k.title AS k_title, CASE WHEN k.version <> v.version THEN k.body END AS k_body
+        ${VERSIONS} JOIN oiksys_clients o ON o.id = c.client_id
+        WHERE c.client_id = ANY($1) AND (
+          (v.title || ' ' || v.body) COLLATE "C" ~* ALL($2::text[]) OR
+          (k.version <> v.version AND (k.title || ' ' || k.body) COLLATE "C" ~* ALL($2::text[])))
+        ORDER BY lower(o.name), c.client_id, c.created_at, c.id`, [clients.map(one => one.id), patterns]);
+    });
+  }
+
   async texts(tx, clientId, id = null) {
     const rows = await tx.query(`SELECT c.id, c.author AS owner, v.version, v.title, v.body, v.author, v.at,
         k.version AS k_version, k.title AS k_title, k.body AS k_body, k.author AS k_author, k.at AS k_at, k.person, k.confirmed_at
-      FROM oiksys_context c
-      JOIN LATERAL (SELECT * FROM oiksys_context_versions WHERE context_id = c.id ORDER BY version DESC LIMIT 1) v ON true
-      LEFT JOIN LATERAL (SELECT w.*, y.person, y.at AS confirmed_at FROM oiksys_context_confirmations y
-        JOIN oiksys_context_versions w ON w.context_id = y.context_id AND w.version = y.version
-        WHERE y.context_id = c.id ORDER BY y.version DESC, y.id DESC LIMIT 1) k ON true
+      ${VERSIONS}
       WHERE c.client_id = $1${id ? " AND c.id = $2" : ""} ORDER BY c.created_at, c.id`, id ? [clientId, id] : [clientId]);
     const who = await this.people(tx, rows.flatMap(row => [row.author, row.k_author, row.person]));
     return rows.map(row => {

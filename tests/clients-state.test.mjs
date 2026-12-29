@@ -31,6 +31,15 @@ test("the open client, the filter and the period are in the address, and Back fi
   assert.equal(clients.state().focus.key, ID(1), "whoever closes a client goes back to it");
 });
 
+test("the position of a match stays out of the client's own link and the next client", async () => {
+  const { clients, query } = setup({ search: `?cliente=${ID(1)}&texto=one&version=3&desde=7&hasta=12` });
+  await clients.start();
+  assert.equal(clients.link(ID(1)), "?cliente=" + ID(1));
+  assert.equal(clients.href(ID(2)), "?cliente=" + ID(2));
+  clients.open(null);
+  assert.equal(query(), "");
+});
+
 test("a client that is not of this person is not shown, and nothing is asked about it", async () => {
   const { clients, asked } = setup({ search: "?cliente=" + ID(9) });
   await clients.start();
