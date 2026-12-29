@@ -320,8 +320,9 @@ sudo deploy/server/oiksys update-app appointments deploy/appointments
 **Panel de anuncios** combines the original invented cards with one nightly advert of an
 [invented Meta](../samples/ads/invented-meta/README.md#nightly-reader). All figures are invented.
 There is no connection to real advertising networks. Use only a private test server with a name
-ending in `.test`, trusted HTTPS and the fixture's reader enabled. The accepted origin also serves
-the pictures. See the [company read contract](contracts/oiksys-adverts-v1.md).
+ending in `.test`, trusted HTTPS and the fixture's reader enabled. An isolated lab can use HTTP
+on the private network of the way out. The accepted origin also serves the pictures.
+See the [company read contract](contracts/oiksys-adverts-v1.md).
 
 Back up first. If the original storage-free sample is installed, record its permissions and run
 `sudo deploy/server/oiksys remove-app adverts --keep-data` **after updating the portal and before
@@ -336,7 +337,8 @@ sudo deploy/server/oiksys status
 ```
 
 1. In **Administración**, grant **Panel de anuncios → Ver anuncios** and **Clientes → Ver** for
-   the same clients. Check individual overrides too. The administrator needs access to the panel.
+   the same clients. Check individual overrides too. The administrator needs access to the panel for
+   both clients when changing an assignment. A full grant allows removal after a client is archived.
 2. In **Panel de anuncios → Lectura de Meta** (`/panel-de-anuncios/_key/`), assign account 100 to
    the bakery. Paste only the fixture's invented word, 16–255 letters, digits, underscores or hyphens.
    Press **Leer ahora** or wait for the first hourly round from 02:00 in the company time zone.
@@ -345,8 +347,10 @@ sudo deploy/server/oiksys status
    the bakery must see neither the card nor its figures. The panel and the 30-day block on the client's
    page check access again on every request. The panel refreshes on return and every five minutes.
 
-A transfer leaves yesterday and earlier days with the previous client. A correction removes the
-mistaken assignment's figures. Read again for the right client. Only euros are accepted. There are
+A transfer leaves yesterday and earlier days with the previous client. A correction moves the
+entire current assignment to the right client. Removing the account discards that assignment's
+figures. Reassigning it to the last client allows up to 35 days of its own period to be read again.
+A different client starts today. Read before a transfer to fill any missing days. Only euros are accepted. There are
 no writes to the network, agent operations, videos to play or entries in Inicio.
 
 Copies include the SQLite figures, pictures and account assignments. The encrypted company key

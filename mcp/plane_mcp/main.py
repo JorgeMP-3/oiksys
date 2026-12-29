@@ -13,7 +13,7 @@ from plane_mcp.oauth import router
 from plane_mcp.connect import router as connect_router, active as connect_active, error as connect_error
 from plane_mcp.agent_connections import router as connections_router
 from plane_mcp.mcp_server import PlaneMCP
-from plane_mcp import revocations, branding, project_status, delegated_plane, agent_principal
+from plane_mcp import oauth_storage, revocations, branding, project_status, delegated_plane, agent_principal
 from plane_mcp.nexo import router as nexo_router
 from plane_mcp.issues import router as issues_router
 from plane_mcp.config import get_settings
@@ -26,7 +26,7 @@ mcp = PlaneMCP()
 async def lifespan(app):
     init_db()
     stop = asyncio.Event()
-    tasks = [asyncio.create_task(revocations.run(stop))]
+    tasks = [asyncio.create_task(revocations.run(stop)), asyncio.create_task(oauth_storage.run(stop))]
     try:
         async with mcp.run():
             yield

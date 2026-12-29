@@ -1,0 +1,72 @@
+// On a disposable Linux host with local Docker, as root. Start a private copy of the real service.
+// Simulate an interrupted compiler with its own UID. No company, credentials or other services.
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
+import { once } from "node:events";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { request } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { setTimeout as wait } from "node:timers/promises";
+
+import { rebuild } from "../../herramientas/rebuild.mjs";
+
+const dir = mkdtempSync(join(tmpdir(), "build-recovery-")), id = "build-" + randomBytes(6).toString("hex");
+const run = (file, args, input) => execFileSync(file, args, { input, encoding: "utf8", stdio: ["pipe", "pipe", "inherit"] }).trim();
+const docker = (...args) => run("docker", args);
+const base = join(dir, "base.yaml"), name = id + "-rebuilder-1", image = "oiksys-rebuilder:" + id;
+writeFileSync(base, "services:\n  portal:\n    image: unused\n");
+const compose = (...args) => docker("compose", "-p", id, "-f", base, "-f", "deploy/server/tools.yaml", ...args);
+Object.assign(process.env, { REVISION: id, STATE: dir, LAB: "1", TOOLS_ADDRESS: "http://localhost/workshop" });
+
+try {
+  const archive = execFileSync("git", ["archive", "HEAD"], { maxBuffer: 128 * 1024 * 1024 });
+  run("docker", ["build", "-q", "--target", "rebuilder", "-f", "deploy/server/Dockerfile", "-t", image, "-"], archive);
+  compose("up", "-d", "rebuilder");
+  const socketPath = join(docker("volume", "inspect", "-f", "{{.Mountpoint}}", id + "_build-socket"), "build.sock");
+  const asCompiler = (...args) => docker("exec", "--user", "65534:65534", name, ...args);
+  const html = Buffer.from("<!DOCTYPE html><html><body>Hola</body></html>");
+  const files = new Map([["oiksys-modulo.json", Buffer.from('{"ruta":"/m/taller/"}')], ["index.html", html], ["dist/index.html", html]]);
+  for (const [file, bytes] of files) if (!file.startsWith("dist/")) writeFileSync(join(dir, file), bytes);
+  const good = () => rebuild(dir, files, socketPath);
+  const restarts = () => Number(docker("inspect", "-f", "{{.RestartCount}}", name));
+  async function restarted(before) {
+    for (let i = 0; i < 80; i++) {
+      if (restarts() > before) return;
+      await wait(100);
+    }
+    assert.fail("rebuilder did not restart");
+  }
+  await good();
+  // A failed job can leave an empty workspace which cannot be written to by the next compiler.
+  asCompiler("chmod", "0555", "/work");
+  await assert.rejects(good(), { refused: "build_failed" });
+  await good();
+  assert.equal(asCompiler("ls", "-A", "/work"), "");
+  console.log("The next tool built successfully after a failed job left a read-only workspace.");
+
+  let before = restarts();
+  const cut = request({ socketPath, path: "/build", method: "POST", agent: false });
+  cut.on("error", () => {});
+  cut.write("[");
+  for (let i = 0; i < 40 && !asCompiler("ls", "-A", "/work"); i++) await wait(100);
+  assert.equal(asCompiler("ls", "-A", "/work"), "tool");
+  const closed = once(cut, "close").catch(() => {});
+  cut.destroy();
+  await closed;
+  await restarted(before);
+  await good();
+  console.log("A cut in the input released the builder for the next tool.");
+
+  before = restarts();
+  docker("exec", "-d", "--user", "65534:65534", name, "sleep", "20");
+  await assert.rejects(good(), { code: "ECONNRESET" });
+  await restarted(before);
+  await good();
+  console.log("A leftover process was discarded and the next tool built successfully.");
+} finally {
+  compose("down", "-v");
+  docker("image", "rm", image);
+  rmSync(dir, { recursive: true, force: true });
+}

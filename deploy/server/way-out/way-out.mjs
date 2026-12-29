@@ -567,15 +567,15 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
       if (req.url !== route || !["me", "tie", "read"].includes(what)) no(404, "not_found");
       if (["canal", "herramienta", "intento", "approval"].some(field => Object.hasOwn(pass.claims, field))) no(403, "forbidden");
       const body = req.method === "PUT" || what === "tie" && req.method === "DELETE" ? await bodyOf(req) : {};
-      const [me, granted] = await Promise.all([portal("identity/v1/me", { "X-Oiksys-Identity": pass.token }),
-        portal("permisos/v1/personas/" + by, { authorization })]);
-      const clients = granted?.permisos?.[application]?.leer;
-      if (me?.schema_version !== "oiksys.identity.v1" || granted?.schema_version !== "oiksys.permisos.v1"
-        || me.user?.id !== by || me.user.member_type !== "team" || me.capabilities?.manage_people !== true
-        || me.authorization_version !== pass.claims.authorization_version || granted?.user_id !== by || granted.member_type !== "team"
-        || !(clients === "*" || Array.isArray(clients) && clients.length && clients.every(id => typeof id === "string" && /^cl_[0-9a-z]{26}$/.test(id)))) no(403, "forbidden");
+      const [me, scope] = await Promise.all([portal("identity/v1/me", { "X-Oiksys-Identity": pass.token }),
+        portal("permisos/v1/clientes?" + new URLSearchParams({ persona: by, app: application, accion: "leer" }), { authorization })]);
+      if (me?.schema_version !== "oiksys.identity.v1" || me.user?.id !== by || me.user.member_type !== "team"
+        || me.capabilities?.manage_people !== true || me.authorization_version !== pass.claims.authorization_version
+        || scope?.schema_version !== "oiksys.permisos.v1" || scope.user_id !== by || scope.app !== application || scope.accion !== "leer"
+        || typeof scope.todos !== "boolean" || !Array.isArray(scope.clientes) || (!scope.todos && !scope.clientes.length)
+        || !scope.clientes.every(id => typeof id === "string" && /^cl_[0-9a-hjkmnp-tv-z]{26}$/.test(id))) no(403, "forbidden");
       if (req.method === "POST" && (req.headers["transfer-encoding"] || Number(req.headers["content-length"] ?? 0))) no(422, "invalid_request");
-      return json(200, await company.administer(by, req.method, what, body));
+      return json(200, await company.administer(by, req.method, what, body, scope));
     }
     // Each time, and not once for each pass: here everything changes something or shows it.
     const [me, { may, generation }] = await Promise.all([portal("identity/v1/me", { "X-Oiksys-Identity": pass.token }), person(by)]);

@@ -37,9 +37,16 @@ def get_session():
         yield session
 
 
-def take_limit(session, namespace, identity, limit, window=3600):
-    key = f'{namespace}:{identity}:{int(time.time()) // window}'
+def take_limit(session, namespace, identity, limit, window=3600, *, max_keys=None):
+    """False at the caller's rate limit. None if there is no room for a new counter."""
     now = int(time.time())
+    key = f'{namespace}:{identity}:{now // window}'
+    # This DELETE also serializes admission of new counters across SQLite workers.
     session.exec(text('DELETE FROM ratebucket WHERE expires_at < :now').bindparams(now=now))
+    if max_keys is not None and session.get(models.RateBucket, key) is None:
+        count = session.exec(text('SELECT count(*) FROM ratebucket WHERE id GLOB :pattern')
+                             .bindparams(pattern=namespace + ':*')).scalar_one()
+        if count >= max_keys:
+            return None
     row = session.exec(text('INSERT INTO ratebucket (id, count, expires_at) VALUES (:key, 1, :expiry) ON CONFLICT(id) DO UPDATE SET count=count+1 RETURNING count').bindparams(key=key, expiry=now+window)).first()
     return row[0] <= limit

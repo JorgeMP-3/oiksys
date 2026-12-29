@@ -12,12 +12,18 @@ The way out keeps the assignments, dates, successful publication IDs and read st
 Backups include that database and the panel's SQLite data. Removal saves the assignments in
 `retired/*-keys/ties.json` alongside the retained data, even if the command is interrupted.
 
-- A transfer closes the old assignment through yesterday. The old client keeps those days. The new
-  client starts today and can first see figures tomorrow. The two adverts have different local IDs.
-- A correction withdraws the wrong assignment immediately. It removes its snapshots and picture,
-  retrying cleanup on the next round if interrupted. «Leer ahora» reads afresh for the right client,
-  respecting the last transfer boundary. To correct an account number, remove its assignment and connect again.
-  Previously made backups still contain their own assignments. Review them before reopening a restored site.
+- A transfer keeps only days already read for the old client. If the last read was before today,
+  use «Leer ahora» first. Missed days cannot be filled after transfer. The new client starts today
+  and can first see figures tomorrow. The two adverts have different local IDs.
+- A correction moves the entire current assignment, including the picture and days older than the
+  refresh window, to the right client. It keeps the original first day. The panel stages a copy
+  with new IDs. Only after acknowledgement does the way out switch the assignment atomically.
+  If staging fails, it reports the failure and leaves the assignment unchanged. A retry or the next
+  round removes obsolete snapshots. Check older backups before reopening a restored site.
+- Removing the assignment immediately withdraws the publication and key. It closes the row without
+  figures. Reconnecting to the same last client keeps the previous start date, allowing a fresh
+  read of up to 35 days of its own period. For another client the new assignment starts on the day
+  it returns, even if they had it earlier. To fix an account number, remove it and connect again.
 - Every panel request checks the live person and their active clients with `leer`, then looks up only
   publications for those clients. This includes totals, the client block, detail and both picture routes.
   A foreign ID gets the same 404 as an absent ID, or is omitted from a batch. Unreadable permissions
@@ -25,7 +31,11 @@ Backups include that database and the panel's SQLite data. Removal saves the ass
 
 ## The key and the read
 
-Only the administrator's live `clave:adverts` session can use `/api/panel-de-anuncios/_key/`.
+Only a live administrator session for `clave:adverts` can use `/api/panel-de-anuncios/_key/`.
+Every call checks the administrator's current `leer` clients, including **both** sides of a change.
+For an account outside that list, `GET me` only reports restricted access. All changes and reads
+of it get 403, even with its ID. An administrator with `todos` may remove an archived client's
+assignment using a returned retirement ID. They see no client, account or figures for it.
 `GET me` gives the assignment, key expiry, outstanding deletions, last success, last automatic run and
 last manual run. `PUT tie` takes `{network,account,client,previous}` with the previous assignment ID
 or null. A change requires `reason` of `transfer` or `correction`. `DELETE tie` takes `{previous}` and
@@ -51,15 +61,18 @@ does not replace the last night's status.
 Only the declared GETs go out. The key travels in `Authorization: Bearer`. The reader constructs the
 query itself from the account, dates and a bounded cursor (12 pages at most). Graph [can include the
 key in a continuation](https://developers.facebook.com/docs/graph-api/reference/object/likes/).
-The reader discards paging links without following them and checks what remains for key echoes.
+The reader discards paging links without following them. It checks for case-insensitive key
+echoes in plain text, URL and JSON escaping and base64. It looks for 16 consecutive characters
+or the entire key if shorter than 32. Shorter fragments and other encodings can escape detection.
 It fetches a temporary picture once, without credentials or redirects, from `/pictures/` at the
 accepted origin. Only a decoded and rewritten PNG up to 1200 × 1200 and 1 MiB is accepted.
 
 No person, agent or application credential can use this key to forward a request. The way out sends
 the completed read to the private application port 8083 (`POST /read`), outside the gateway.
 The application writes a fresh snapshot. Only after acknowledgement does the way out atomically
-publish its ID and success. A failure or cut leaves the old publication readable. The application
-credential authenticates these internal writes, `POST /prune` and `GET /_publications` at the way out.
+publish its ID and success. A failure or cut leaves the old publication readable. A missing snapshot
+blocks the affected panel until a new read publishes a fresh window without that history. The application
+credential authenticates these internal writes, `POST /correct`, `POST /prune` and `GET /_publications` at the way out.
 
 Data include network, account, client, campaign, group, creative and advert IDs, the picture and
 daily spend, leads, views, clicks and sales value. Each run refreshes up to 35 days through yesterday,
