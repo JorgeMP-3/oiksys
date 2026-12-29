@@ -90,9 +90,9 @@ export async function checkPlane({ address, key, say = () => {}, manifest = MANI
       });
       await check("reading a piece and its steps, to copy it", async () => {
         const one = await reader().piece(at({ id: piece }));
-        expect(one?.name === "Anuncio" && one.text.includes("<strong>texto</strong>") && same([...one.labels].sort(), ["Sale en: web", "Vídeo"]) && same(one.people, [account]) && one.parent === null, "something of it is missing");
+        expect(one?.name === "Anuncio" && one.text.includes("<strong>texto</strong>") && same([...one.labels].sort(), [...labels.keys()].sort()) && same(one.people, [account]) && one.parent === null, "something of it is missing");
         expect(same((await reader().steps(at({ id: piece }))).map(({ name }) => name), ["Diseño · Anuncio", "Publicar · Anuncio"]), "its steps are not there, or not in their order");
-        expect(await reader().nameOf(at({ id: piece })) === "Anuncio" && same((await reader().marks(at({ id: piece })))?.sort(), ["Sale en: web", "Vídeo"]), "its name or its labels are missing");
+        expect(await reader().nameOf(at({ id: piece })) === "Anuncio" && same((await reader().marks(at({ id: piece })))?.sort(), [...labels.keys()].sort()), "its name or its labels are missing");
       });
       await check("the list of a person, and the one of an agent", async () => {
         const mine = await list(), agent = await list(true), names = (one) => one.tasks.map(({ title }) => title).sort();
@@ -104,8 +104,8 @@ export async function checkPlane({ address, key, say = () => {}, manifest = MANI
       await check("finishing a task", async () => {
         const before = await reader().one({ account, client: "client", project, id: first, ask }), states = await reader().endings(at());
         expect(before?.open && typeof before.revision === "string", "it is not open, or it does not say when it changed");
-        expect(states.length === 1, `there are ${states.length} states in which a task is finished in a new project, and not one`);
-        const said = await reader().change({ project, id: first, body: { state: states[0] }, ask, times: TIMES, is: ({ state }) => state === states[0] }), after = await reader().one({ account, client: "client", project, id: first, ask });
+        expect(states.length === 1 && states[0].name, `there are ${states.length} states in which a task is finished in a new project, and not one with its name`);
+        const [{ id: over }] = states, said = await reader().change({ project, id: first, body: { state: over }, ask, times: TIMES, is: ({ state }) => state === over }), after = await reader().one({ account, client: "client", project, id: first, ask });
         expect(said === "done" && after && !after.open, "it was not saved");
         expect(after.revision !== before.revision, "the moment of its last change is the same");
       });
