@@ -234,6 +234,33 @@ for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ?
     assert.deepEqual([await panel(olga.page).count(), await row(olga.page, QUESTION).count()], [0, 0]);
   });
 
+  open("the page of a client that stays open says by itself that somebody has answered, and does not read while something is written", "accounts", async ({ page, as }) => {
+    const QUESTION = "¿Abren los lunes?", ANSWER = "Sí, de 9 a 14.", olga = await as("admin"), id = await client(page, QUICK), waits = block(page).locator(".ok-asked", { hasText: QUESTION });
+    await page.clock.install();
+    await page.reload();
+    await asks(page, QUICK, QUESTION);
+    await waits.getByText("Esperando respuesta").waitFor();
+    let reads = 0;
+    page.on("request", (request) => { reads += request.url().includes("/requests?client=") ? 1 : 0; });
+    // With a question half written nothing is read, however long it takes.
+    await button(block(page), "Preguntar otra cosa").click();
+    await form(page).locator("textarea").fill("¿Y los sábados?");
+    await page.clock.fastForward(120_000);
+    assert.equal(reads, 0);
+    await leaves(page);
+    await closed(page);
+    const mine = (await olga.api("/api/bff/v1/requests")).body.to_answer.find((one) => one.question === QUESTION), at = `/api/bff/v1/requests/${mine.id}`;
+    const drafted = (await olga.api(`${at}/draft`, "PUT", { draft_id: null, title: QUESTION, text: ANSWER })).body.request;
+    await page.clock.fastForward(31_000);
+    await waits.getByText("Falta aprobar la respuesta").waitFor();
+    assert.equal((await olga.api(`${at}/approve`, "POST", { draft_id: drafted.draft.id, known: drafted.review.known, choice: "new", text_id: null })).status, 200);
+    await page.clock.fastForward(31_000);
+    await block(page).getByText(`Contesta a tu pregunta: «${QUESTION}»`).waitFor();
+    assert.deepEqual([await waits.count(), await block(page).getByText(ANSWER).count(), new URL(page.url()).searchParams.get("cliente")], [0, 1, id]);
+    // What was half written is still there, for a question that nobody has answered.
+    await button(block(page), "Seguir escribiendo").waitFor();
+  });
+
   open("two quick presses do each thing once, and nothing of what comes under the finger; two different ones do both", "accounts", async ({ page, as }) => {
     const QUESTION = "¿Quién recoge el pan?", TEXT = "Horario", olga = await as("admin"), desk = olga.page, touch = Boolean(context.hasTouch), sent = [];
     const twice = async (at, one) => { await one.scrollIntoViewIfNeeded(); const where = await middle(one); await quickly(at, [...where, 0], [...where, 180]); await calm(at); };
@@ -247,7 +274,9 @@ for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ?
     await form(page).locator("textarea").fill(QUESTION);
     await form(page).getByRole("radio", { name: "Olga Ejemplo" }).check();
     await twice(page, button(form(page), "Preguntar"));
-    assert.deepEqual([await form(page).count(), await block(page).locator(".ok-asked").count(), sent], [0, 1, ["PUT"]]);
+    await closed(page);
+    await block(page).locator(".ok-asked").waitFor();
+    assert.deepEqual([await block(page).locator(".ok-asked").count(), sent], [1, ["PUT"]]);
 
     // On a phone the question takes the place of the list: the row is where the button that answers it without another question will be.
     await opens(desk, QUESTION);
@@ -276,7 +305,8 @@ for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ?
     // Long enough for «Aprobar» to be where the bar of the phone comes back.
     await form(desk).locator("textarea").fill(Array.from({ length: 24 }, (_, n) => `Día ${n + 1}: lo recoge la encargada.`).join("\n"));
     await twice(desk, button(form(desk), "Ver cómo queda"));
-    assert.deepEqual([await form(desk).count(), sent], [0, ["PUT", "PUT/draft"]]);
+    await closed(desk);
+    assert.deepEqual(sent, ["PUT", "PUT/draft"]);
     await twice(desk, button(panel(desk), "Descartar"));
     assert.deepEqual([await form(desk).count(), sent.length], [1, 2]);
     await twice(desk, button(form(desk), "Descartar"));
@@ -320,15 +350,22 @@ for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ?
     await back();
     await says("El dueño.");
     await goesOn();
-    // It changes with the finger on the button: what is on the screen is still the one of before.
+    // It changes with the finger on the button: what is on the screen is still the one of before, for the second that a press may
+    // take (`unmoved`). On a busy machine the reading may take longer than that: then it is drawn, the button goes, and nothing is approved.
     await panel(desk).getByRole("radio", { name: "Como un texto más" }).check();
     await approve.scrollIntoViewIfNeeded();
     await change("Nadie.");
     by = { drafted_by: { id: crypto.randomUUID(), display_name: "Luis Pardo" } };
     await desk.mouse.move(...await middle(approve));
+    await desk.evaluate(() => {
+      const at = globalThis.held = {}, text = () => document.querySelector(".ok-kept-text p")?.innerText, before = text();
+      addEventListener("pointerdown", () => { at.down = performance.now(); }, { capture: true, once: true });
+      new MutationObserver(() => { if (text() !== before) at.drawn ??= performance.now(); }).observe(document.body, { subtree: true, childList: true, characterData: true });
+    });
     await desk.mouse.down();
     await back();
-    assert.equal(await kept.innerText(), "El dueño.");
+    const { down, drawn = Infinity } = await desk.evaluate(() => globalThis.held);
+    assert.ok(drawn - down > 990, `it was drawn ${drawn - down} ms after the press began`);
     await desk.mouse.up();
     await says("Nadie.", "Alguien");
     await goesOn();

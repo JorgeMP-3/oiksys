@@ -1,6 +1,6 @@
 // OikSys frame v1 · what waits for this person: one read per source, each with its own permission, and the server says in
 // the page which ones there are. Inicio lists them and Clientes says them beside each client, so the two say the same.
-import { about, agentRows, applicationRows, clientRows, incomingReader, notificationRows, pieceRows, planeLink, signalRows, taskRows } from "./home-model.js";
+import { about, agentRows, applicationRows, clientRows, incomingReader, notificationRows, pieceRows, planeLink, problemRows, signalRows, taskRows } from "./home-model.js";
 import { parseAgentNotices } from "../../agent-notices.js";
 import { answersRead, readRequests } from "./requests.js";
 
@@ -26,6 +26,7 @@ export function homeReads({ data, read, pages }) {
     // With the `read` of the page, as the others: what is cut because they are leaving is not said to have failed.
     agents: async () => agentRows(parseAgentNotices(await read("/api/agentes/v2/notices?limit=20", { timeout: 10_000 }))),
     clients: async () => clientRows(await read("/api/inicio/avisos")),
+    problems: async () => problemRows(await read("/api/problems/v1/home"), { page: pages.guias }),
     requests: () => readRequests(read, { me: data.person?.id ?? "", read: answersRead(data.person?.id ?? "").has }),
   };
   // The applications of the installation that send rows: the server says which ones, and where each is asked (oiksys-work-v1.md).

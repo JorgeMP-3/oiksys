@@ -102,10 +102,13 @@ test("Inicio lists what this person can take further, and for a week the answers
 
 test("the title of an answer is what was asked, and what cannot be cut stays as it is", () => {
   for (const [question, title] of [
-    ["¿Cómo pagan? Quiero preparar el presupuesto de febrero.", "Cómo pagan"], ["Hola, ¿cómo pagan?\nEs para febrero.", "Cómo pagan"], ["¿Cómo pagan? ¿Y cuándo?", "Cómo pagan"], ["¿¿Cómo pagan??", "Cómo pagan"], ["Como pagan? Es para febrero", "Como pagan"],
+    ["¿Cómo pagan? Quiero preparar el presupuesto de febrero.", "Cómo pagan"], ["Hola, ¿cómo pagan?\nEs para febrero.", "Cómo pagan"], ["¿Cómo pagan? ¿Y cuándo?", "Cómo pagan"], ["¿¿Cómo pagan??", "Cómo pagan"], ["Cómo pagan? Es para febrero", "Cómo pagan"],
     ["¿Con quién hablo de los pedidos?", "Con quién hablo de los pedidos"], ["¿De qué color es el logo?", "De qué color es el logo"], ["¿Dónde se recoge?", "Dónde se recoge"],
     // Without its marks, a question of yes or no is a statement, and the answer may be the opposite.
     ["¿Les podemos ofrecer 45 días? Es para hoy.", "¿Les podemos ofrecer 45 días?"], ["Pagan el IVA aparte? Gracias", "¿Pagan el IVA aparte?"], ["¿Pagan el I.V.A. aparte?", "¿Pagan el I.V.A. aparte?"], ["¿Quieren verlo?", "¿Quieren verlo?"],
+    // Without its accent it may be a statement too, and with more in it than what is asked, a proposal.
+    ["¿Cuando llamen les ofrecemos el 10 %?", "¿Cuando llamen les ofrecemos el 10 %?"], ["¿Que les decimos que sí?", "¿Que les decimos que sí?"], ["¿Como siempre?", "¿Como siempre?"], ["Como pagan? Es para febrero", "¿Como pagan?"], ["¿Donde siempre?", "¿Donde siempre?"],
+    ["¿Qué les decimos, que sí?", "¿Qué les decimos, que sí?"], ["¿Qué tal un 10 %?", "¿Qué tal un 10 %?"], ["¿Por qué no les ofrecemos el 10 %?", "¿Por qué no les ofrecemos el 10 %?"], ["¿Cómo que pagan tarde?", "¿Cómo que pagan tarde?"], ["¿Qué te parece si les ofrecemos el 10 %?", "¿Qué te parece si les ofrecemos el 10 %?"],
     ["Buenas. Como pagan?", "Buenas. Como pagan?"], ["Necesito el teléfono de la encargada", "Necesito el teléfono de la encargada"], ["¿?", "¿?"],
     [`¿Qué ${"x".repeat(76)}? Gracias`, "Qué " + "x".repeat(76)], [`¿Qué ${"x".repeat(77)}?`, ""], ["Uno.\nDos.", ""]]) assert.equal(titleOf(question), title, question);
 });
@@ -464,7 +467,7 @@ test("a question is asked once, to one of the areas that can answer, and is ther
   assert.equal(one.asking.form().problem, null);
   await one.asking.submit();
   assert.deepEqual([one.asking.form(), one.done, one.tab.size, one.asking.of(HOTEL.id).waiting.map(({ question, can_answer: people }) => [question, people])], [null, [["asked", ASKED, HOTEL.id]], 0, [[ASKED, [OLGA]]]]);
-  assert.equal(store.way.reads.filter((url) => url.endsWith("/request-areas")).length, 1, "the areas are asked for once");
+  assert.equal(store.way.reads.filter((url) => url.endsWith("/request-areas")).length, 2, "whether there is anybody, with the block, and who they are, in the form");
   assert.equal(one.asking.eyes(), "ok-q-" + [...store.all.keys()][0]);
   // The block says the same thing again when the page is drawn: it is not read each time.
   const block = { kind: "ready", texts: [] }, reads = () => store.way.reads.length;
@@ -562,6 +565,65 @@ test("a question that has just been answered is not withdrawn: whoever asked get
   again.write(OLGA, `/requests/${id}/approve`, { draft_id: "draft-1", known: "", choice: "new", text_id: null }, "POST");
   await three.asking.submit();
   assert.deepEqual([three.asking.form(), three.done, three.known, three.asking.of(HOTEL.id).waiting, three.asking.of(HOTEL.id).answered.map(({ id: one }) => one)], [null, [["answered", ASKED, HOTEL.id]], [[HOTEL.id, 1]], [], [id]]);
+});
+
+test("a page that stays open finds by itself the answer to what waits, and reading it takes nothing from anybody", async () => {
+  const store = company(), one = page(store), lists = () => store.way.reads.filter((url) => url.includes("?client=")).length, state = () => { const { kind, waiting, answered } = one.asking.of(HOTEL.id); return [kind, waiting.map(({ id }) => id), answered.map(({ id }) => id)]; };
+  const answer = (id) => { store.write(OLGA, `/requests/${id}/draft`, { draft_id: null, ...SAID }, "PUT"); store.write(OLGA, `/requests/${id}/approve`, { draft_id: store.all.get(id).draft.id, known: store.texts.map((text) => text.id + text.text).join(" "), choice: "new", text_id: null }, "POST"); };
+  await one.asking.load(HOTEL.id);
+  await one.asking.again(HOTEL.id);
+  assert.equal(lists(), 1, "without anything that waits, nothing is read");
+  store.ask();
+  store.ask("two", "¿Quién decide?");
+  await one.asking.load(HOTEL.id);
+  await one.asking.again(HOTEL.id);
+  assert.deepEqual([lists(), state(), one.known], [3, ["ready", ["one", "two"], []], []]);
+  // It could not be read by itself: what is on screen stays, and nothing is said. Read because of something they did, it is said.
+  store.way.refuse = () => 503;
+  await one.asking.again(HOTEL.id);
+  assert.deepEqual(state(), ["ready", ["one", "two"], []]);
+  const quiet = one.asking.again(HOTEL.id);
+  one.asking.load(HOTEL.id);
+  await quiet;
+  assert.deepEqual(state(), ["down", ["one", "two"], []]);
+  store.way.refuse = null;
+  // Answered: what is known of the client is read first, so that the question goes when its answer is there.
+  answer("one");
+  await one.asking.again(HOTEL.id);
+  assert.deepEqual([one.known, state()[1]], [[[HOTEL.id, 1]], ["one", "two"]]);
+  await one.asking.seen(HOTEL.id, { kind: "ready", texts: store.texts });
+  assert.deepEqual([state(), one.done], [["ready", ["two"], ["one"]], []]);
+  // Withdrawn in another tab, or of a client that is not theirs any more, it does not wait either.
+  store.write(BEA, "/requests/two", {}, "DELETE");
+  await one.asking.again(HOTEL.id);
+  assert.equal(one.known.length, 2);
+  store.way.refuse = () => 403;
+  await one.asking.again(HOTEL.id);
+  assert.equal(one.known.length, 3);
+});
+
+test("where nobody else can answer it is known before anything is written, and it is looked at again while it is so", async () => {
+  const store = company(), one = page(store), areas = store.way.areas, asked = () => store.way.reads.filter((url) => url.endsWith("/request-areas")).length, block = () => ({ kind: "ready", texts: [] });
+  // Until it is known, or if it cannot be read, they may ask.
+  assert.equal(one.asking.alone(HOTEL.id), false);
+  store.way.refuse = (url) => url.endsWith("/request-areas") && 503;
+  await one.asking.seen(HOTEL.id, block());
+  assert.deepEqual([one.asking.alone(HOTEL.id), one.asking.of(HOTEL.id).kind], [false, "ready"]);
+  store.way.refuse = null;
+  store.way.areas = [];
+  await one.asking.seen(HOTEL.id, block());
+  assert.deepEqual([one.asking.alone(HOTEL.id), asked()], [true, 2]);
+  // The owner comes back to the tab after giving that permission.
+  store.way.areas = areas;
+  await one.asking.seen(HOTEL.id, block());
+  await one.asking.seen(HOTEL.id, block());
+  assert.deepEqual([one.asking.alone(HOTEL.id), asked()], [false, 3]);
+  // There was somebody when the page opened, and not when the form did.
+  store.way.areas = [];
+  await one.fill(ASKED, null);
+  assert.equal(one.asking.alone(HOTEL.id), true);
+  one.asking.close();
+  assert.equal(one.asking.half(HOTEL.id), true);
 });
 
 test("an area that can no longer answer is chosen again, and with one alone there is nothing to choose", async () => {

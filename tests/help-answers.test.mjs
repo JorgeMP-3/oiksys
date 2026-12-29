@@ -64,6 +64,7 @@ const FOLLOW = {
     await s.page.getByLabel("Qué ha pasado").waitFor();
     await s.page.keyboard.press("Escape");
     await s.see("Problemas", s.page.locator(".ok-views:visible").getByRole("link", { name: /^Problemas/ }));
+    if (/en Inicio/.test(s.said)) await s.also("inicio");
   },
   pedir: async (s) => {
     await s.go(`${HELP}?abrir=pedir`);
@@ -71,6 +72,7 @@ const FOLLOW = {
     for (const label of [T.toolForm.title, T.toolForm.body]) await s.page.getByLabel(label).first().waitFor();
     await s.go(HELP);
     await s.see("Problemas", s.page.locator(".ok-views:visible").getByRole("link", { name: /^Problemas/ }));
+    if (/en Inicio/.test(s.said)) await s.also("inicio");
   },
   iphone: async (s) => {
     await s.go(HOME);
