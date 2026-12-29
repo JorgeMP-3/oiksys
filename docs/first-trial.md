@@ -56,9 +56,9 @@ Three people with the role **Equipo**, and the owner, who answers within the wor
 >
 > **Si algo falla** o cambias de móvil, escribe a quien te invitó: qué hacías y qué ha salido. No tienes que arreglar nada.
 >
-> **Qué contamos:** cuántas respuestas se escriben y se leen, y cuántos volvéis la segunda semana. Queda registrado quién lee qué, por seguridad, pero no lo miramos para esto. Lo que hablas con tu agente no lo vemos. Los dos viernes te haremos tres preguntas.
+> **Qué contamos:** cuántas respuestas se escriben, cuántas veces las lee un agente, cuántas preguntas se hacen y se contestan, y cuántos volvéis la segunda semana. Solo totales, sin nombres. Por seguridad queda registrado lo que lee tu agente, y lo que escribes y preguntas tú, pero no lo miramos para esto. Lo que lees tú en la página no se registra, y lo que hablas con tu agente no lo vemos. Los dos viernes te haremos tres preguntas.
 
-**What is counted,** once a week, only as totals, from the record of step 1: answers written, answers read by people and by agents, and how many of the three read on two different days. No names, texts or searches. The portal keeps only the last visit today (`identity-map.mjs:47`). On Fridays: what did you find, what did you have to ask a colleague, what stopped you.
+**What is counted,** once a week, only as totals: answers written, times an agent read them, questions asked and answered, how many people came in, and how many on two different days. No names, texts or searches. The days come from the sign-ins that the accounts service keeps. What a person reads on a page is not recorded, and counting it would need a table that follows each one, so it is left out. On Fridays: what did you find, what did you have to ask a colleague, what stopped you.
 
 **What it means.** Nobody reminds them in the second week. With fewer than nine answers written in the first, find out why before counting.
 
