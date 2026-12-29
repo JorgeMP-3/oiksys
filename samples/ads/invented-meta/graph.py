@@ -115,6 +115,8 @@ class Graph(BaseHTTPRequestHandler):
         key = auth.removeprefix("Bearer ")
         if key == auth or not hmac.compare_digest(hashlib.sha256(key.encode()).hexdigest(), self.server.digest):
             return 401, {}
+        if fixture.mode == "expired":
+            return 400, {"error": {"code": 190}}
         fixture.reads += 1
         if path == ACCOUNT:
             return 200, dict(id=ACCOUNT, account_id="100", currency="USD" if fixture.mode == "dollars" else "EUR")
@@ -175,7 +177,7 @@ class Fixture:
             if method == "POST":
                 mode = fields.get("mode", self.mode)
                 interrupt = fields.get("interrupt", "")
-                if mode not in ("complete", "gap", "corrected", "dollars") or interrupt not in ("", "create", "status", "read"):
+                if mode not in ("complete", "gap", "corrected", "dollars", "expired") or interrupt not in ("", "create", "status", "read"):
                     raise ValueError
                 self.mode, self.interrupt = mode, interrupt
             return 200, dict(mode=self.mode, writes=self.writes, reports=len(self.reports), reads=self.reads, pictures=self.pictures)

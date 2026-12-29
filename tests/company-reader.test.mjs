@@ -40,6 +40,7 @@ test("only fixed Graph reads, an active account and a real bounded PNG can be pu
     if (query.has("time_range")) query.set("time_range", url.searchParams.get("time_range"));
     if (query.toString() !== url.searchParams.toString()) crossed = true;
     if (mode === "refused") return json({ message: key }, 401);
+    if (mode === "expired") return json({ error: { code: 190, message: key } }, 400);
     if (mode === "forward") return res.writeHead(302, { location: elsewhere }).end();
     if (url.pathname === "/act_100") return json({ id: "act_100", account_id: mode === "identity" ? "101" : "100", currency: "EUR" });
     if (url.pathname.endsWith("/ads")) return json({ data: [{ id: "401", account_id: mode === "account" ? "101" : "100",
@@ -90,7 +91,13 @@ test("only fixed Graph reads, an active account and a real bounded PNG can be pu
   await reader.round();
   assert.equal((await admin("me")).night.state, "read", "the backup ended");
   const [whole] = reader.publications();
-  for (mode of ["identity", "account", "refused", "forward", "host", "redirect", "query", "mime", "html", "svg", "trailing", "truncated",
+  for (mode of ["refused", "expired"]) {
+    const result = await admin("read", "POST");
+    assert.equal(result.manual.state, "key_refused");
+    assert.ok(!repeated(key)(JSON.stringify(result)));
+    assert.deepEqual(reader.publications(), [whole]);
+  }
+  for (mode of ["identity", "account", "forward", "host", "redirect", "query", "mime", "html", "svg", "trailing", "truncated",
     "oversized", "repeat", "encoded", "other", "cursor", "missing"]) {
     const result = await admin("read", "POST");
     assert.equal(result.manual.state, "failed", mode);
@@ -104,12 +111,29 @@ test("only fixed Graph reads, an active account and a real bounded PNG can be pu
   assert.deepEqual(reader.publications(), [whole], "lost acknowledgement cannot select the new snapshot");
   assert.equal(crossed, false);
   for (const path of [dir, folder]) for (const file of readdirSync(path)) assert.ok(!repeated(key)(readFileSync(join(path, file))));
+  clock += 86400_000;
+  mode = "forward";
+  await reader.round();
+  assert.equal((await admin("me")).night.state, "failed");
+  clock += 3600_000;
+  mode = "";
+  await reader.round();
+  assert.equal((await admin("me")).night.state, "read");
+  assert.notDeepEqual(reader.publications(), [whole]);
+  clock += 86400_000;
+  mode = "expired";
+  await reader.round();
+  assert.equal((await admin("me")).night.state, "key_refused");
+  const stopped = calls, latest = reader.publications();
+  clock += 3600_000;
+  await reader.round();
+  assert.equal(calls, stopped, "a rejected credential does not cause hourly retries");
   // A restore retains the ties but never the file of the key.
   unlinkSync(join(folder, "company"));
   const before = calls;
   await reader.round();
   assert.equal((await admin("read", "POST")).manual.state, "no_key");
   assert.equal(calls, before);
-  assert.deepEqual(reader.publications(), [whole]);
+  assert.deepEqual(reader.publications(), latest);
   assert.equal((await admin("me")).pending.length, 1);
 });

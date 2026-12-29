@@ -43,5 +43,6 @@ or when replaced and refuses credentials. `/act_100/insights` serves the same ro
 A continuation deliberately echoes the word in `paging.next`. Never log the responses or follow that address.
 Rebuild the approved query with `paging.cursors.after`. For 401 alone the complete 35 days give €40.95
 and 35 leads. The last 30 give €35.85 and 30 leads. On loopback, `POST /fixture` also accepts
-`interrupt=read` to cut the second page and `mode=dollars` to return a non-euro account.
+`interrupt=read` to cut the second page, `mode=dollars` for a non-euro account and `mode=expired`
+for a rejected key (error 190).
 `GET /fixture` counts authorized reads and picture downloads.

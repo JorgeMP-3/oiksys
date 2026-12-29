@@ -4,11 +4,18 @@ import { pixelPng } from "../../../src/pixel-png.mjs";
 
 const MAX = 1024 * 1024, SIZE = { width: 1200, height: 1200, bytes: MAX };
 
+export class KeyRefused extends Error {}
+
 async function bytes(url, type, signal, authorization) {
   const headers = { accept: type };
   if (authorization) headers.authorization = authorization;
   const response = await fetch(url, { headers, signal, redirect: "error" });
-  if (response.status !== 200 || response.headers.get("content-type")?.split(";")[0] !== type) {
+  if (authorization && response.status === 401) {
+    await response.body?.cancel();
+    throw new KeyRefused();
+  }
+  const graphError = authorization && [400, 403].includes(response.status);
+  if ((!graphError && response.status !== 200) || response.headers.get("content-type")?.split(";")[0] !== type) {
     await response.body?.cancel();
     throw Error();
   }
@@ -18,7 +25,12 @@ async function bytes(url, type, signal, authorization) {
     if ((size += chunk.length) > MAX) throw Error();
     chunks.push(chunk);
   }
-  return Buffer.concat(chunks);
+  const raw = Buffer.concat(chunks);
+  if (graphError) {
+    if (JSON.parse(raw)?.error?.code === 190) throw new KeyRefused();
+    throw Error();
+  }
+  return raw;
 }
 
 export function graph({ origin, salida, account, key, repeated, signal }) {
@@ -34,6 +46,7 @@ export function graph({ origin, salida, account, key, repeated, signal }) {
     const page = JSON.parse(await bytes(url, "application/json", signal, "Bearer " + key));
     // Some Graph continuations contain the key. Never follow, log or forward one. Take only the cursor.
     const { paging, ...body } = page;
+    if (body.error?.code === 190) throw new KeyRefused();
     if (body.error || (paging !== undefined && (!paging || typeof paging !== "object" || Array.isArray(paging)))) throw Error();
     const more = paging?.next !== undefined, next = more ? paging.cursors?.after : null;
     if (more && (typeof paging.next !== "string" || !paging.next || typeof next !== "string" || !/^[a-zA-Z0-9_=-]{1,512}$/.test(next))) throw Error();

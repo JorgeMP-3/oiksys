@@ -91,7 +91,7 @@ async function company(me, note) {
   const now = button(c.now, () => send("read", "POST"), true);
   now.disabled = !tie || !me.until || me.busy;
   const result = (kind, run) => run && alert(c.result(kind, run.at, c.states[run.state]),
-    run.state === "read" ? "is-good" : ["failed", "cut", "portal", "delivery"].includes(run.state) ? "is-bad" : "is-warn");
+    run.state === "read" ? "is-good" : ["failed", "cut", "portal", "delivery", "key_refused"].includes(run.state) ? "is-bad" : "is-warn");
   const readings = el("section", { class: "ok-card" },
     tie && el("h2", { class: "ok-h2" }, c.tied(tie.account, names.get(tie.client) ?? tie.client)),
     el("p", {}, c.latest(tie?.succeeded)), result(c.night, me.night), result(c.manual, me.manual),
