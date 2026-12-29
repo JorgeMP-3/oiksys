@@ -50,8 +50,8 @@ const texts = () => {
   for (let node; (node = walk.nextNode());) {
     if (node.nodeType === Node.TEXT_NODE) {
       const own = node.parentElement, field = own.closest("select");
-      // What can be chosen is read with the name of its field: «Obra: Todas».
-      if (!own.closest("script, style, template, noscript")) found.push(field ? `${(field.labels?.[0]?.innerText ?? field.getAttribute("aria-label") ?? "").split("\n")[0]}: ${node.data}` : node.data);
+      // What can be chosen is read with the name of its field: «Obra: Todas». Inside what is folded, `innerText` is empty.
+      if (!own.closest("script, style, template, noscript")) found.push(field ? `${(field.labels?.[0]?.innerText || field.labels?.[0]?.firstElementChild?.textContent || field.getAttribute("aria-label") || "").split("\n")[0]}: ${node.data}` : node.data);
       continue;
     }
     for (const name of ["aria-label", "title", "placeholder", "alt", "aria-description"]) if (node.hasAttribute(name)) found.push(node.getAttribute(name));
