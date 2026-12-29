@@ -902,14 +902,15 @@ test("platform settings (oiksys.config.v1): Administración administers; version
   for (const values of [{"no.existe":true},{"personas.incluir_clientes":"sí"},{"administran.roles":["client"]},{"administran.roles":["admin","admin"]},{}])
     assert.equal((await send(owner,"/api/admin/config","PUT",{version:1,values})).status,400,JSON.stringify(values));
   assert.equal((await f.authenticated(member.cookie,"/api/admin/config",{method:"PUT",headers:{origin:PUBLIC_ORIGIN,"content-type":"application/json"},body:JSON.stringify({version:1,values:{"personas.incluir_clientes":false}})})).status,403,"without CSRF");
-  // Removing Administración leaves it without the panel on the next request; the owners go on.
-  assert.equal((await send(member,"/api/admin/config","PUT",{version:1,values:{"administran.roles":["admin"]}})).status,200);
+  // Only an owner can remove Administración. Refuse even a mixed batch without writing its other change.
+  assert.equal((await send(member,"/api/admin/config","PUT",{version:1,values:{"administran.roles":["admin"],"personas.incluir_clientes":false}})).status,403);
+  assert.equal((await send(owner,"/api/admin/config","PUT",{version:1,values:{"administran.roles":["admin"]}})).status,200);
   assert.equal((await me(member)).can_manage_roles,false);
   assert.equal((await f.authenticated(member.cookie,"/api/admin/config")).status,403);
   assert.equal((await me(owner)).can_manage_roles,true);
   const audit=await f.db.query("SELECT actor_id, key, previous_value, new_value FROM settings_audit ORDER BY id");
   assert.deepEqual(audit.map(a=>[a.actor_id,a.key,JSON.parse(a.previous_value),JSON.parse(a.new_value)]),
-    [[MEMBER,"personas.incluir_clientes",false,true],[MEMBER,"administran.roles",["admin","management","administration"],["admin"]]]);
+    [[MEMBER,"personas.incluir_clientes",false,true],[OWNER,"administran.roles",["admin","management","administration"],["admin"]]]);
 });
 
 for (const revoked of ["role", "setting"]) for (const endpoint of ["config", "roles"]) {
@@ -925,8 +926,10 @@ for (const revoked of ["role", "setting"]) for (const endpoint of ["config", "ro
       if (identity.id === MEMBER) authenticated.resolve();
       return current;
     };
-    const body = JSON.stringify(endpoint === "roles" ? { user_id: MEMBER, role: "management" }
-      : { version: revoked === "setting" ? 1 : 0, values: { "administran.roles": [revoked === "setting" ? "administration" : "studio"] } });
+    const target = "00000000-0000-4000-8000-000000000004";
+    await f.server.roleStore.seen({ id: target, is_guest: false });
+    const body = JSON.stringify(endpoint === "roles" ? { user_id: target, role: "studio" }
+      : { version: revoked === "setting" ? 1 : 0, values: { "personas.incluir_clientes": true } });
     const response = Promise.withResolvers();
     const pending = httpRequest(`http://127.0.0.1:${f.server.address().port}/api/admin/${endpoint}`, { method: "PUT",
       headers: { cookie: member.cookie, origin: PUBLIC_ORIGIN, "x-csrf-token": token, "content-type": "application/json", "content-length": Buffer.byteLength(body) } }, res => {
@@ -1109,10 +1112,11 @@ test("access by role and section (oiksys.access.v1): only sections of the BFF, w
   assert.equal((await f.authenticated(member.cookie,"/api/admin/access")).status,403);
   assert.equal((await put(member.cookie,memberCsrf,1,[{role:"paid",section:"studio",level:"none"}])).status,403);
 
-  // A role that administers but is not admin does not change its own access; that of another role, yes.
+  // Only an owner changes access for roles which administer.
   assert.equal((await send(owner.cookie,csrf,"/api/admin/roles","PUT",{user_id:MEMBER,role:"administration"})).status,200);
   const own=await put(member.cookie,memberCsrf,1,[{role:"administration",section:"results",level:"full"}]);
   assert.equal(own.status,403); assert.deepEqual(await own.json(),{error:"own_role"});
+  assert.equal((await put(member.cookie,memberCsrf,1,[{role:"agile",section:"studio",level:"none"},{role:"admin",section:"home",level:"none"}])).status,403);
   assert.equal((await put(member.cookie,memberCsrf,1,[{role:"agile",section:"studio",level:"partial"}])).status,200);
 
   // Only the sections of the BFF: the modules and Administración stay fixed.

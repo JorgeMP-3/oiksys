@@ -138,6 +138,17 @@ function askSubject(row, options, withRole) {
 // `pending`: it is not known whether the last write finished. Until «Comprobar» is pressed, everything is read-only.
 // Each reading has its number: one that ends after a newer one paints nothing.
 let generation = 0;
+async function panelActor(session) {
+  const me = parseMe(session);
+  if (!me || me.owner) return me;
+  const config = await call(CONFIG_URL);
+  if (config.status === 200) try {
+    const roles = parseConfig(config.body).settings.find(s => s.key === "administran.roles")?.value;
+    if (Array.isArray(roles) && roles.every(id => typeof id === "string") && roles.includes(me.role)) me.adminRoles = roles;
+  } catch { /* Leave the protected controls read-only. */ }
+  return me;
+}
+
 async function accounts(section, me, notice = "", pending = false) {
   const mine = ++generation;
   const status = el("p", "adm-status", pending ? notice + " " + PENDING : notice); status.setAttribute("role", "status");
@@ -150,7 +161,8 @@ async function accounts(section, me, notice = "", pending = false) {
     status.after(check);
   }
   const ready = () => { const check = section.querySelector("[data-check]"); if (check) check.disabled = false; };
-  const [roles, ids, matrix, mfa, deactivations, adopted] = await Promise.all([call(ROLES_URL), call(IDENTITIES_URL), call(MATRIX_URL), call("/api/admin/mfa"), local ? null : call(DEACTIVATIONS_URL), local ? null : call(ADOPTED_ENROLLMENTS_URL)]);
+  const [roles, ids, matrix, mfa, deactivations, adopted, membership] = await Promise.all([call(ROLES_URL), call(IDENTITIES_URL), call(MATRIX_URL),
+    call("/api/admin/mfa"), local ? null : call(DEACTIVATIONS_URL), local ? null : call(ADOPTED_ENROLLMENTS_URL), call("/api/admin/membership")]);
   if (mine !== generation) return;
   let users, options;
   try {
@@ -165,6 +177,11 @@ async function accounts(section, me, notice = "", pending = false) {
   if (!people && !notice) status.textContent = accountMessage(ids.status === 404 ? 404 : 503);
   section.dataset.state = "ready";
   const rows = accountRows(users, people, actor(me, pending));
+  const assignable = options.filter(option => !ownRowLocked(me, option.id));
+  const protectedIds = new Set(rows.filter(row => !row.canRole).map(row => row.id));
+  if (Array.isArray(membership.body?.people)) for (const person of membership.body.people)
+    if (person.owner_only || person.is_owner) protectedIds.add(person.user_id);
+  if (me && !me.owner) section.append(el("p", "adm-help", me.adminRoles ? ES.ownerOnly.people : ES.ownerOnly.unavailable));
   const table = el("table", "ok-table is-dense"), body = el("tbody");
   const head = el("tr"); for (const name of ["Persona", `Rol en ${BRAND}`, "Estado", ""]) { const th = el("th", name ? undefined : "adm-acts", name); th.scope = "col"; head.append(th); }
   const thead = el("thead"); thead.append(head); table.append(thead, body);
@@ -175,7 +192,7 @@ async function accounts(section, me, notice = "", pending = false) {
   if (!local || localSession?.capabilities?.invitations) {
     // The guest role is available only at invitation time, never as a role assigned to a team member.
     const guest = local && matrix.body.roles.find(role => role?.id === "client" && typeof role.label === "string");
-    await invitations(section, me, guest ? [...options, guest] : options, pending, lock, reload, () => mine === generation);
+    await invitations(section, me, guest ? [...assignable, guest] : assignable, protectedIds, pending, lock, reload, () => mine === generation);
   }
   if (mine !== generation) return;
   for (const row of rows) {
@@ -185,7 +202,7 @@ async function accounts(section, me, notice = "", pending = false) {
     const roleCell = el("td"), roleBox = el("div", "adm-role"), select = el("select"), save = el("button", "ok-btn is-sm", "Confirmar");
     select.setAttribute("aria-label", "Rol de " + row.name); save.type = "button";
     if (!row.role) select.append(new Option(row.proposed ? "Sin confirmar (propuesto abajo)" : "Sin confirmar", "", true, true));
-    for (const option of options) select.append(new Option(option.label + (option.id === row.proposed && option.id !== row.role ? " · propuesto" : ""), option.id, false, option.id === row.role));
+    for (const option of assignable) select.append(new Option(option.label + (option.id === row.proposed && option.id !== row.role ? " · propuesto" : ""), option.id, false, option.id === row.role));
     if (!row.role && row.proposed) select.value = row.proposed;
     select.disabled = !row.canRole;
     const dirty = () => { save.disabled = !row.canRole || !select.value || select.value === row.role; };
@@ -196,7 +213,9 @@ async function accounts(section, me, notice = "", pending = false) {
       const result = await call(ROLES_URL, { method: "PUT", body: roleBody(row.id, role), csrf: me.csrf });
       return reload(roleOutcome(result.status, result.body, row.id, role));
     });
-    roleBox.append(select, save); roleCell.append(roleBox);
+    if (!permissionsLocked(me, "persona", row.id, row)) roleBox.append(select, save);
+    else roleBox.textContent = options.find(option => option.id === row.role)?.label ?? STATUS.unknown;
+    roleCell.append(roleBox);
     const actionCell = el("td", "adm-acts");
     if ((!local || localSession?.capabilities?.invitations) && mfa.status === 200 && Array.isArray(mfa.body?.required_people)) {
       const required = mfa.body.required_people.includes(row.id);
@@ -247,6 +266,7 @@ async function accounts(section, me, notice = "", pending = false) {
     }
     for (const open of openDeactivations) {
       actionCell.append(el("p", "adm-state-note", deactivationMessage(open)));
+      if (!row.canRole) continue;
       if (open.estado === "reactivada") {
         const link = el("a", "ok-btn is-sm", "Recuperar en Plane");
         link.href = PLANE_HOME; link.target = "_blank"; link.rel = "noopener noreferrer";
@@ -269,7 +289,7 @@ async function accounts(section, me, notice = "", pending = false) {
       const label = row.loginAction === "enlazar" ? "Enlazar login" : "Retirar login", button = el("button", "ok-btn is-sm", label);
       button.type = "button"; button.setAttribute("aria-label", `${label} de ${row.name}`);
       button.addEventListener("click", async () => {
-        const chosen = row.loginAction === "enlazar" ? await askSubject(row, options, mfa.status === 200) : { subject: row.link.subject };
+        const chosen = row.loginAction === "enlazar" ? await askSubject(row, assignable, mfa.status === 200) : { subject: row.link.subject };
         const subject = chosen?.subject;
         const roleNote = chosen?.role ? ` Se confirmará también el rol ${options.find(option => option.id === chosen.role)?.label ?? chosen.role}.` : "";
         if (!subject || !await ask(loginConfirmText(row, row.loginAction, subject) + roleNote, label)) return;
@@ -312,11 +332,13 @@ async function accounts(section, me, notice = "", pending = false) {
           message: result.status === 202 ? "Solicitud de alta guardada. Consulta su estado." :
             result.status > 0 && result.status < 500 ? "No se pudo solicitar el alta." : "No se sabe si se guardó la solicitud." });
       });
-      line.append(button); box.append(line);
+      if (me?.owner || !protectedIds.has(id)) line.append(button);
+      else line.append(ES.ownerOnly.account);
+      box.append(line);
     }
     section.append(box);
   }
-  await membershipControls(section, me, pending, lock, reload, () => mine === generation);
+  membershipControls(section, me, pending, lock, reload, membership);
   if (!local) await whatsappControls(section, me, pending, lock, reload, () => mine === generation);
   ready();
 }
@@ -364,9 +386,8 @@ async function whatsappControls(section, me, pending, lock, reload, current) {
   section.append(box);
 }
 
-async function membershipControls(section, me, pending, lock, reload, current) {
-  const result = await call('/api/admin/membership');
-  if (!current() || result.status === 404) return;
+function membershipControls(section, me, pending, lock, reload, result) {
+  if (result.status === 404) return;
   const box = el('div', 'adm-block');
   box.append(el('h3', undefined, 'Clasificación de personas'));
   if (result.status !== 200 || !Array.isArray(result.body?.people)) {
@@ -380,6 +401,10 @@ async function membershipControls(section, me, pending, lock, reload, current) {
     heading.scope = 'row';
     if (person.is_owner === true && person.member_type === 'team') {
       cell.textContent = ES.classification.owner;
+      row.append(heading, cell); tbody.append(row); continue;
+    }
+    if (!me?.owner && person.owner_only !== false) {
+      cell.textContent = ES.ownerOnly.classification[person.member_type ?? "unknown"] + " · " + ES.ownerOnly.account;
       row.append(heading, cell); tbody.append(row); continue;
     }
     select.setAttribute('aria-label', `Clasificación de ${name}`);
@@ -399,7 +424,7 @@ async function membershipControls(section, me, pending, lock, reload, current) {
   table.append(tbody); box.append(table); section.append(box);
 }
 
-async function invitations(section, me, options, pending, lock, reload, current) {
+async function invitations(section, me, options, protectedIds, pending, lock, reload, current) {
   const url = "/api/admin/invitations", response = await call(url);
   if (!current()) return;
   if (response.status === 404) return;
@@ -441,6 +466,11 @@ async function invitations(section, me, options, pending, lock, reload, current)
     text.append(who, el("span", "adm-visually-hidden", " · "), state);
     const acts = el("span", "adm-acts");
     item.append(text, acts);
+    if (me && !me.owner && (protectedIds.has(row.user_id) || ownRowLocked(me, row.role))) {
+      acts.className = "adm-inv-locked";
+      acts.textContent = ES.ownerOnly.account;
+      list.append(item); continue;
+    }
     for (const [action, label, allowed] of [["resend", "Reenviar", row.state === "sent"],
       // At the limit of attempts: it tries again what did not go out, with the counter at zero.
       ["retry", "Reintentar", row.state === "rejected" && row.retryable === true],
@@ -566,7 +596,7 @@ async function access(section, me, notice = "", pending = false) {
   }
   const wrap = el("div", "ok-table-wrap adm-table-wrap"); wrap.append(table);
   section.append(el("p", "adm-help", local ? ES.local.fixed : FIXED_NOTE));
-  if (me && !me.owner && me.role !== "admin") section.append(el("p", "adm-help", "La fila de tu propio rol solo la cambia un administrador."));
+  if (me && !me.owner) section.append(el("p", "adm-help", me.adminRoles ? ES.ownerOnly.access : ES.ownerOnly.unavailable));
   section.append(wrap);
   save.addEventListener("click", async () => {
     for (const node of [save, ...selects]) node.disabled = true;
@@ -584,10 +614,11 @@ async function access(section, me, notice = "", pending = false) {
 // uncertain write leaves the block read-only until «Comprobar», like the others.
 const KIND_LABEL = { none: "Nada", all: clientText("Todos los clientes"), some: clientText("Algunos clientes") };
 const APP_NOTE = { mcp: ES.connectorPermission, [LIST]: local ? ES.local.directoryPermission : ES.directoryPermission };
-let permissionsGeneration = 0;
+let permissionsGeneration = 0, refreshPeople;
 const permissionsView = { mode: "rol", role: null, person: null, agent: null };
 async function permissions(section, me, session, notice = "", pending = false) {
-  const mine = ++permissionsGeneration;
+  const mine = ++permissionsGeneration, peopleAtRead = generation;
+  if (refreshPeople) section.removeEventListener("adm:open", refreshPeople);
   const status = el("p", "adm-status", pending ? notice + " " + PENDING : notice); status.setAttribute("role", "status");
   section.replaceChildren(el("h2", "ok-h2", "Permisos"),
     el("p", "adm-help", local ? ES.local.permissions : clientText("Qué puede hacer cada persona en cada aplicación y con qué clientes. El rol es la plantilla; a una persona se le puede dar o quitar algo aparte. Lo que no se da, no se puede.")),
@@ -635,6 +666,11 @@ async function permissions(section, me, session, notice = "", pending = false) {
   save.type = discard.type = "button";
   const pendingNote = el("p", "adm-help adm-perm-pending"); pendingNote.setAttribute("aria-live", "polite");
   const addClient = local ? el("button", "ok-btn is-sm", ES.local.addClient) : null;
+  // An invitation or promotion in the accounts tab changes who can be edited. Keep any unsaved grants.
+  refreshPeople = () => {
+    if (!pending && peopleAtRead !== generation && !permissionChanges(read, draft).length) permissions(section, me, session);
+  };
+  section.addEventListener("adm:open", refreshPeople);
   const changed = () => {
     const n = permissionChanges(read, draft).length;
     if (addClient) addClient.disabled = !editable || n !== 0;
@@ -749,11 +785,12 @@ async function permissions(section, me, session, notice = "", pending = false) {
     if (missing.length) outside.append(told("given", ES.limit.given(listLabel, roles, missing.length - roles), missing.map(({ kind, key, clients, apps }) => ({ kind, key,
       name: kind === "rol" ? ES.limit.role(roleName.get(key) ?? key) : people.find(u => u.id === key).name, detail: ES.limit.where(clients.map(clientName), apps) }))));
     if (!key) { summary.textContent = mode === "rol" ? "No hay roles que editar." : mode === "agente" ? ES.agentPermissions.none : "No hay personas del equipo."; return; }
-    const locked = permissionsLocked(me, mode, key), person = people.find(u => u.id === key);
+    const person = people.find(u => u.id === key), locked = permissionsLocked(me, mode, key, person);
     summary.textContent = mode === "rol"
       ? `Plantilla de ${roleName.get(key)}: lo que tiene cada persona con este rol, salvo sus excepciones.`
       : mode === "agente" ? ES.agentPermissions.summary : `${person.name} · ${person.role ? "rol " + (roleName.get(person.role) ?? person.role) : "sin rol confirmado"}. «Como su rol» quita la excepción.`;
-    if (locked && me) summary.append(el("span", "adm-perm-lock", mode === "rol" ? " Es tu propio rol: solo lo cambia un propietario o un administrador." : " Son tus propios permisos: solo los cambia un propietario."));
+    if (locked && me) summary.append(el("span", "adm-perm-lock", " " + (!me.adminRoles ? ES.ownerOnly.unavailable :
+      mode === "rol" ? ES.ownerOnly.role : key === me.id ? ES.ownerOnly.self : ES.ownerOnly.person)));
     for (const app of read.apps.filter(app => mode !== "agente" || app.agent)) {
       const row = el("div", "adm-perm-app"), head = el("div", "adm-perm-name"); row.dataset.app = app.id;
       head.append(el("h3", "adm-perm-t", app.label));
@@ -1068,7 +1105,7 @@ async function start() {
   // Only where people can connect one: with that door closed, no page speaks of agents.
   const agentSection = el("section", "ok-card adm-block adm-agents"); agentSection.dataset.agents = "";
   if (local) {
-    const me = parseMe(localSession), some = localSession.capabilities?.agents === true;
+    const me = await panelActor(localSession), some = localSession.capabilities?.agents === true;
     if (some) main.querySelector("[data-audit]").before(agentSection);
     tabs();
     await Promise.all([accounts(main.querySelector("[data-accounts]"), me), clients(main.querySelector("[data-clients]"), me),
@@ -1093,7 +1130,7 @@ async function start() {
   const some = session.body?.capabilities?.agents === true;
   if (some) { auditSection.before(agentSection); addTab("agentes"); }
   // With no complete session (id, is_owner, role and CSRF), the list is seen but nothing can be touched.
-  const me = parseMe(session.body), readOnly = me ? "" : "No he podido comprobar quién eres: la lista es de solo lectura. Recarga la página.";
+  const me = await panelActor(session.body), readOnly = me ? "" : "No he podido comprobar quién eres: la lista es de solo lectura. Recarga la página.";
   await Promise.all([accounts(section, me, readOnly), clients(clientSection, me, readOnly),
     jevSection(jevBlock, me, readOnly), access(accessSection, me, readOnly), permissions(permissionsSection, me, session.body, readOnly),
     ...(some ? [agents(agentSection, me, readOnly)] : []), audit(auditSection)]);

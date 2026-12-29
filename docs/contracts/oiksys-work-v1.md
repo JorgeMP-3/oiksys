@@ -426,7 +426,7 @@ another page ends in «Y más en Piezas», and one that could not be read says i
 
 **Without access it says whom to ask, by name:** when the list itself or Anuncios answers 403, and when they see no client.
 The names are the ones of [`oiksys.bff-administrators.v1`](oiksys-bff-administrators-v1.md), without the person who is looking;
-until they come, and without them, «quien administra», or «otra persona que administra» for whoever administers too. A role without the block of Anuncios is told nothing.
+until they come, and without them, «quien administra», or «un propietario» for whoever administers too. A role without the block of Anuncios is told nothing.
 
 **What the adverts add up to is the first row**, with more than one client and nothing filtered: spend, leads and cost per lead of the
 last 30 days, each with its change, and of how many clients, with how many did not answer. It is what the adverts count, and not what
@@ -463,8 +463,7 @@ neither which names are on screen, nor what has just been done, nor what is bein
 **The reason is never guessed.** A list can be empty because of the role, of an exception of the person, or because Plane has not
 said in which projects they are. So the page says that they have no permission, and not whose fault it is; with
 `plane_membership_known: false`, that without Plane they need one. An owner (`own_permissions`) is told to give it to themselves, by
-role or by person. Anybody else may be refused their own (`own_permissions` of [`oiksys-permisos-v1`](oiksys-permisos-v1.md)), and
-reads the names of who can.
+role or by person. An administrator who is not an owner reads the names of the owners who can give them access.
 
 **A list that cannot be read:** an empty one is no longer said to be empty. One with clients stays. If this person has changed
 something since it was read, it says, with «Reintentar», that it is the one of before, whichever read fails; on a phone, where an

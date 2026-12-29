@@ -35,5 +35,5 @@ export default catalogue({
   remove: { title: (title) => `¿Borrar «${title}»?`, text: "Se borra también lo que decía antes, y no se puede recuperar.", half: "El cambio que tienes a medias también se pierde.", secret: "Si era una contraseña, cámbiala: las copias de seguridad la guardan un tiempo.", yes: "Borrar" },
   drop: { title: "¿Descartar lo que has escrito?", yes: "Descartar" },
   deleted: (who, when) => `${who} borró un texto, ${when}.`,
-  did: { written: "Guardado", confirmed: "Confirmado", deleted: "Borrado", asked: "Preguntado", withdrawn: "Pregunta retirada" },
+  did: { written: "Guardado", confirmed: "Confirmado", deleted: "Borrado", asked: "Preguntado", withdrawn: "Pregunta retirada", answered: "Ya tiene respuesta" },
 });

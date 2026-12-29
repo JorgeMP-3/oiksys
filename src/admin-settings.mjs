@@ -13,7 +13,7 @@ export function descriptor(matrix, noun = CLIENT_NOUN) {
   const roles = matrix.roles.filter(role => role.id !== "client").map(role => ({ value: role.id, label: role.label }));
   return [
     { key: "administran.roles", type: "roles", label: "Quién administra", default: (matrix.administrators ?? []).filter(id => roles.some(r => r.value === id)),
-      help: "Los roles que dan altas y bajas, confirman roles y cambian estos ajustes. Los propietarios administran siempre.", options: roles },
+      help: T.local.adminRolesSetting, options: roles },
     { key: "mfa.roles", type: "roles", label: "Segundo factor obligatorio por rol", default: [],
       help: "También se exige siempre a quien administra.", options: roles },
     { key: "personas.incluir_clientes", type: "boolean", label: person("Clientes en el directorio", "Personas invitadas en el directorio"), default: false, group: "clientes",
@@ -84,6 +84,8 @@ export class SettingsStore {
     return this.db.tx(async tx => {
       await tx.query("SELECT pg_advisory_xact_lock(hashtext('bff.ajustes'))");
       if (authorized && !await authorized(tx)) return { status: 403, body: { error: "forbidden" } };
+      if (!actor.is_owner && Object.hasOwn(changes, "administran.roles"))
+        return { status: 403, body: { error: "forbidden" } };
       // It shares the lock with the assignments: a revocation leaves no authority in a pending PUT.
       const before = await this.values(tx);
       // The frames go on top of the images (otherwise the producer fails): it is checked against what is in force,

@@ -41,7 +41,7 @@ The two are separate systems, so the service keeps an **intention** that survive
 | Step | Request | What happens |
 |---|---|---|
 | 1 | `POST /api/equipo/v1/bajas` `{"user_id": "<UUID in OikSys>"}` | The intention is prepared, with the person's link to Plane as it is now. 409 if the person already has one in a state that blocks (below) |
-| 2 | `POST /api/admin/identities`, `desactivar` | The portal removes the person from OikSys and ends their sessions. It does not wait for Plane |
+| 2 | `POST /api/admin/identities`, `desactivar` | The portal removes the person from OikSys and ends their sessions. Only an owner can remove an administrator. The portal does not wait for Plane |
 | 3 | `POST /api/equipo/v1/bajas/<id>/confirmar` `{}` | Only whoever prepared it. The service checks that the person is removed and the link is the same, and removes them from Plane. If not, it cancels without touching Plane |
 
 `GET /api/equipo/v1/bajas` gives `{"schema_version": "oiksys-team.bajas.v1", "bajas": [{"id", "persona", "actor",

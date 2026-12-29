@@ -8,7 +8,7 @@ import { browsers, openOn } from "../test-support/work-browser.mjs";
 
 const start = await justInstalled({ after });
 
-for (const { name, launch, context } of browsers()) {
+for (const { name, wide, launch, context } of browsers()) {
   describe(name, { skip: launch ? false : "the engine is not installed" }, () => {
     let browser;
     before(async () => { browser = await launch(); });
@@ -58,6 +58,111 @@ for (const { name, launch, context } of browsers()) {
     const may = (api, ...changes) => put(api, "permisos", { changes: changes.map((one) => ({ app: "clientes", action: "leer", ...one })) });
     const read = async (place) => (await place.innerText()).replace(/\s+/g, " ");
 
+    open("the owner appoints administrators and they manage only the rest of the team", "dueno", async ({ page, origin, api }) => {
+      const accounts = page.locator("[data-accounts]"), permissions = page.locator("[data-permisos]");
+      const tab = id => page.locator("#tab-" + id).click();
+      const role = name => accounts.getByLabel("Rol de " + name, { exact: true });
+      const row = name => accounts.locator("tr[data-status]").filter({ hasText: name });
+      const choices = field => field.locator("option").evaluateAll(options => options.map(o => o.value));
+      const invited = accounts.getByLabel("Rol de la invitación");
+      const invite = async (name, value) => {
+        await accounts.getByLabel("Nombre", { exact: true }).fill(name);
+        await accounts.getByLabel("Correo", { exact: true }).fill(name + "@example.test");
+        await invited.selectOption(value);
+        await accounts.getByRole("button", { name: "Invitar", exact: true }).click();
+        await row(name).waitFor();
+      };
+      const enter = async who => {
+        await page.goto(origin + "/__entrar?quien=" + who);
+        await page.goto(origin + "/equipo/#altas");
+        await invited.waitFor();
+        await row("Mateo Lino").waitFor();
+      };
+      const deactivate = async name => {
+        await row(name).getByRole("button", { name: "Dar de baja" }).click();
+        // On a phone the confirmation can land under the same finger. The frame ignores a double tap for 500 ms.
+        await page.getByRole("dialog").waitFor();
+        await page.waitForTimeout(600);
+        const [response] = await Promise.all([
+          page.waitForResponse(r => r.url().endsWith("/api/admin/identities") && r.request().method() === "POST"),
+          page.getByRole("dialog").getByRole("button", { name: "Dar de baja" }).click(),
+        ]);
+        assert.equal(response.status(), 200);
+        assert.equal((await response.json()).resultado, true);
+        await row(name).getByRole("button", { name: "Reactivar" }).waitFor();
+      };
+      const capture = async kind => {
+        if (!process.env.ADMIN_SCREENSHOTS) return;
+        if (kind !== "permissions" && !wide)
+          await row("Mateo Lino").evaluate(node => node.scrollIntoView({ block: "center" }));
+        for (const colorScheme of ["light", "dark"]) {
+          await page.emulateMedia({ colorScheme });
+          await page.evaluate(() => document.fonts.ready);
+          await page.screenshot({ path: `${process.env.ADMIN_SCREENSHOTS}/${kind}-${page.viewportSize().width}-${colorScheme}.png` });
+        }
+      };
+      for (const name of ["Panadería Trigal", "Taller Roble"])
+        assert.equal((await api("/api/admin/client-registry", "POST", { name })).status, 201);
+      await enter("dueno");
+      await role("Mateo Lino").selectOption("admin");
+      await row("Mateo Lino").getByRole("button", { name: "Confirmar" }).click();
+      await accounts.getByText("Rol confirmado y registrado.").waitFor();
+      await invite("Vera", "admin");
+      await accounts.getByRole("button", { name: "Reenviar invitación de Vera" }).waitFor();
+      await capture("owner");
+      await enter("empleado");
+      await accounts.getByText(/Solo un propietario puede nombrar/).waitFor();
+      assert.deepEqual(await choices(invited), ["", "member", "client"]);
+      for (const name of ["Mateo Lino", "Lucía Roble", "Vera"]) {
+        assert.equal(await role(name).count(), 0);
+        assert.equal(await row(name).getByText("Dar de baja").count(), 0);
+        assert.equal(await accounts.getByLabel("Clasificación de " + name).count(), 0);
+      }
+      assert.equal(await accounts.getByRole("button", { name: /invitación de Vera/ }).count(), 0);
+      const invitation = accounts.locator(".adm-inv-list li").filter({ hasText: "Vera" });
+      await invitation.getByText("Solo un propietario puede cambiar esta cuenta.").waitFor();
+      if (!wide) {
+        const state = await invitation.locator(".adm-state").boundingBox(), note = await invitation.locator(".adm-inv-locked").boundingBox();
+        assert.ok(note.y >= state.y + state.height && note.x + note.width <= context.viewport.width);
+      }
+      await capture("administrator");
+      await invite("Alba", "member");
+      assert.deepEqual(await choices(role("Alba")), ["member"]);
+      await accounts.getByLabel("Clasificación de Bruno Olmo").selectOption("team");
+      await accounts.locator("tr").filter({ hasText: "Bruno Olmo" }).getByText("Guardar").click();
+      await role("Bruno Olmo").selectOption("member");
+      await row("Bruno Olmo").getByRole("button", { name: "Confirmar" }).click();
+      await accounts.getByText("Rol confirmado y registrado.").waitFor();
+      await tab("ajustes");
+      const setting = page.getByRole("group", { name: "Quién administra" });
+      assert.equal(await setting.getByLabel("Equipo").isDisabled(), true);
+      await page.getByText(/Solo un propietario puede elegir/).waitFor();
+      await tab("acceso");
+      assert.equal(await page.getByLabel("Administrador, Inicio").isDisabled(), true);
+      assert.equal(await page.getByLabel("Equipo, Inicio").isDisabled(), false);
+      await page.getByText(/Solo un propietario puede cambiar el acceso/).waitFor();
+      await tab("permisos");
+      assert.equal(await permissions.locator("#perm-rol-clientes-leer").isDisabled(), true);
+      await permissions.getByText(/Solo un propietario puede cambiar sus permisos/).waitFor();
+      await permissions.getByText("Por persona").click();
+      const pick = permissions.getByLabel("Persona", { exact: true }), scope = permissions.locator("#perm-persona-clientes-leer");
+      for (const name of ["Mateo Lino", "Vera"]) {
+        await pick.selectOption({ label: name });
+        assert.equal(await scope.isDisabled(), true);
+      }
+      await capture("permissions");
+      await pick.selectOption({ label: "Alba" });
+      await scope.selectOption("all");
+      await permissions.getByText("Guardar 1 cambio").click();
+      await permissions.getByText(/Guardado y registrado/).waitFor();
+      const alba = (await api("/api/admin/roles")).body.users.find(u => u.display_name === "Alba");
+      assert.equal((await api("/api/admin/permisos")).body.exceptions[alba.id].clientes.leer, "*");
+      await tab("altas");
+      await deactivate("Alba");
+      await enter("dueno");
+      await deactivate("Vera");
+    });
+
     open("whoever administers without being an owner is told who may let them see the client", "dueno", async ({ page, origin, api }) => {
       const enter = async (who) => { await page.goto(`${origin}/__entrar?quien=${who}`); await page.locator("[data-ok-home] .ok-none").waitFor(); }, told = /No tienes permiso para verlo\. En Administración, en «Permisos», te lo puede dar Lucía Roble\./;
       await put(api, "config", { values: { "administran.roles": ["admin", "member"] } });
@@ -75,7 +180,7 @@ for (const { name, launch, context } of browsers()) {
       await start.getByRole("link").click();
       const panel = page.locator("[data-permisos]");
       await panel.getByLabel("Rol", { exact: true }).selectOption("member");
-      await panel.getByText(/Es tu propio rol/).waitFor();
+      await panel.getByText(/Solo un propietario puede cambiar sus permisos/).waitFor();
       assert.equal(await panel.locator("#perm-rol-clientes-leer").isDisabled(), true);
       await enter("dueno");
       await may(api, { kind: "rol", role: "member", clients: "*" });

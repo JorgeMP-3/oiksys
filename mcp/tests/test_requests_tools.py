@@ -114,6 +114,15 @@ def test_what_stops_a_question_is_said_and_nothing_else_is_sent(use, desk):
     assert asks(use, about=SECOND)['result'] == 'no_such_client'
 
 
+def test_after_the_most_of_a_day_the_agent_says_it_and_what_the_person_can_do(use, desk):
+    desk.says['ask'] = desk.says['draft'] = no(409, 'daily_limit', limit=20)
+    asked = asks(use)
+    assert asked == use('draft_answer', id=FIRST, title='Cómo paga', text='A 30 días.')
+    assert (asked['result'], set(asked)) == ('daily_limit', {'result', 'message'})
+    for words in ('Nothing was written', '20 times today', 'all of them together', 'by hand in the portal, https://', 'tomorrow'):
+        assert words in asked['message']
+
+
 def test_a_client_that_is_not_theirs_is_the_same_as_in_the_other_tool(use, desk):
     sent = len(desk.sent)
     for name in ('Cristalería Oculta', 'óptica'):

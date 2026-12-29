@@ -147,6 +147,7 @@ span.adm-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 
   .adm-inv-list { grid-template-columns: minmax(0, 1fr) max-content; }
   .adm-inv-list li { row-gap: 6px; padding: 10px 12px; }
   .adm-inv-who { grid-column: 1 / -1; white-space: normal; overflow-wrap: anywhere; }
+  .adm-inv-locked { grid-column: 1 / -1; color: var(--ok-fg-2); }
   /* The date on one line and the time below («4 nov 2026,» and «13:26»): the rest of the width, for the text. */
   .adm-audit .ok-table td.adm-when { width: 7rem; min-width: 7rem; white-space: normal; }
   .adm-perm-app { grid-template-columns: 1fr; gap: 10px; }

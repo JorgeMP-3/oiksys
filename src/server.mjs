@@ -205,7 +205,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     isProxy: config.identity?.isInternalRequest ?? null });
   const requestsService = createRequestsService({ store: new AgentRequests(requests), services: config.permissions?.services ?? null,
     isProxy: config.identity?.isInternalRequest ?? null });
-  const agents = config.agents ? new Agents({ db, permissions, address: config.agents.address, now,
+  const agents = config.agents ? new Agents({ db, permissions, address: config.agents.address, now, ended: context.ended,
     client: connectorClient({ ...config.agents, fetchImpl }) }) : null;
   const planeIdentityService = createPlaneIdentityService({ db, services: config.permissions?.services ?? null,
     isProxy: config.identity?.isInternalRequest ?? null });
@@ -1369,7 +1369,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
           if (url.search) throw new OAuthError(400, "invalid_request");
           if (identity.is_guest !== false) throw new OAuthError(403, "forbidden");
           let result;
-          try { result = await administrators(db, membership, roles); } catch { throw new OAuthError(503, "unavailable"); }
+          try { result = await administrators(db, membership, roles, identity); } catch { throw new OAuthError(503, "unavailable"); }
           res.setHeader("Cache-Control", "private, no-store");
           return json(res, 200, result);
         }
@@ -1451,9 +1451,12 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
             () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now }))));
           let suspension;
           const sync = {
-            before: async (tx, order, data) => {
+            before: async (tx, order, data, people) => {
+              // Check before touching either the accounts service or the local directory.
+              if (!await roles.mayManage(tx, identity.id, { people, roles: order === "enlazar" ? [data.role] : [] }))
+                throw new IdentityError("forbidden");
               if (!SERVICES.plane && invitations && order === "activar") {
-                try { await invitations.beforeActivation(tx, data.user_id); }
+                try { await invitations.beforeActivation(tx, data.user_id, identity.id); }
                 catch (error) {
                   if (error instanceof InvitationError) throw new IdentityError(error.code);
                   throw new OAuthError(503, "iam_unavailable");
@@ -1525,7 +1528,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
           let result;
           try { result = await identities.administer(body?.orden, body, identity.id, authorized, sync); }
           catch (error) {
-            if (!(error instanceof IdentityError)) throw error;
+            if (!(error instanceof IdentityError || error instanceof InvitationError && error.code === "forbidden")) throw error;
             return json(res, error.code === "forbidden" ? 403 : 400, { error: { code: error.code } });
           }
           if (suspension) await invitations.process(suspension);
@@ -1583,8 +1586,9 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
             const body = await requestBody(req);
             if (!body || typeof body !== "object" || Array.isArray(body) || Object.keys(body).length !== 1 || !("request_id" in body))
               throw new AdoptedResendError(400, "invalid_request");
-            const authorized = tx => currentActor(tx, roles, identity, session.id, now(),
-              () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now })));
+            const authorized = async tx => await currentActor(tx, roles, identity, session.id, now(),
+              () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now })))
+              && roles.mayManage(tx, identity.id, { people: [personId] });
             await adoptedResends.resend(identity, personId, body.request_id, authorized);
             return json(res, 202, { ok: true });
           } catch (error) {
@@ -1618,12 +1622,17 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
         if (path === "/api/admin/membership") {
           if (!identity.can_manage_roles) throw new OAuthError(403, "forbidden");
           if (url.search) throw new OAuthError(400, "invalid_request");
-          if (req.method === 'GET') return json(res, 200, { people: (await membership.list()).map(row => ({
-            user_id: row.user_id, name: row.name.includes('@') ? '' : row.name, is_owner: membership.owners.has(row.user_id), member_type: row.member_type })) });
+          if (req.method === 'GET') {
+            const admins = await roles.adminRoles();
+            return json(res, 200, { people: (await membership.list()).map(row => ({
+              user_id: row.user_id, name: row.name.includes('@') ? '' : row.name, is_owner: membership.owners.has(row.user_id),
+              owner_only: membership.owners.has(row.user_id) || admins.includes(row.role), member_type: row.member_type })) });
+          }
           if (req.method !== 'PUT') throw new OAuthError(405, 'method_not_allowed');
           const body = await requestBody(req);
-          const authorized = tx => currentActor(tx, roles, identity, session.id, now(),
-            () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now })));
+          const authorized = async tx => await currentActor(tx, roles, identity, session.id, now(),
+            () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now })))
+            && roles.mayManage(tx, identity.id, { people: [body.user_id] });
           const beforeChange = async (tx, userId, before, after) => {
             if (mfa) {
               if (after === 'team') {

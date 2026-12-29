@@ -614,7 +614,7 @@ for (const { name, wide, launch, context } of browsers()) {
       // Seeing none is not that there is none.
       registry = { json: { clients: Array.from({ length: 61 }, (_, n) => ({ id: "cl_" + n, name: "Cliente " + n, state: "active", version: 1 })) } };
       await page.reload();
-      assert.match(await first.innerText(), /^Hay 61 clientes y no ves ninguno\s+No tienes permiso para verlos\. En Administración, en «Permisos», te lo puede dar otra persona que administra\.$/);
+      assert.match(await first.innerText(), /^Hay 61 clientes y no ves ninguno\s+No tienes permiso para verlos\. En Administración, en «Permisos», te lo puede dar un propietario\.$/);
       assert.equal(await first.getAttribute("href"), "/equipo/#permisos");
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
       // Without knowing of which ones they are in Plane, that they may not see them is not known.

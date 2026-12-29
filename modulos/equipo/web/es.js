@@ -2,6 +2,17 @@
 import { agree, clientText, phrase } from "./words.js?v=asset-cache-1411";
 const few = names => names.slice(0, 2).join(names.length > 2 ? ", " : " y ") + (names.length > 2 ? ` y ${names.length - 2} más` : "");
 export default {
+  ownerOnly: {
+    people: "Solo un propietario puede nombrar, invitar o dar de baja a quien administra el portal.",
+    account: "Solo un propietario puede cambiar esta cuenta.",
+    setting: "Solo un propietario puede elegir qué roles administran el portal.",
+    access: "Solo un propietario puede cambiar el acceso de los roles que administran el portal.",
+    role: "Este rol administra el portal. Solo un propietario puede cambiar sus permisos.",
+    person: "Esta persona administra el portal. Solo un propietario puede cambiar sus permisos.",
+    self: "Administras el portal. Solo un propietario puede cambiar tus permisos.",
+    unavailable: "No se pudo comprobar qué roles administran el portal. Recarga la página para hacer cambios.",
+    classification: { team: "Equipo", client: "Invitada", unknown: "Sin clasificar" },
+  },
   classification: {
     owner: "Equipo · Propietario",
     unavailable: "No se ha podido actualizar la lista de personas. Recarga la página.",
@@ -20,7 +31,7 @@ export default {
     directoryPermission: clientText("El límite de las demás aplicaciones: ninguna da un cliente que no esté aquí. Los agentes de la empresa van aparte."),
     help: "Solo quien está en el equipo puede tener un rol. Las personas sin clasificar entran como invitadas.",
     clients: "Aquí decides si las personas invitadas pueden entrar.",
-    fixed: "En Ajustes puedes elegir qué roles administran el portal.",
+    fixed: "En Ajustes puedes ver qué roles administran el portal.",
     confirm: (name, action) => action === "desactivar"
       ? `¿Dar de baja a ${name}? Se cerrarán sus sesiones.`
       : `¿Reactivar a ${name}? Podrá volver a entrar con su cuenta.`,

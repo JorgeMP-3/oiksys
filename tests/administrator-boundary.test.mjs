@@ -1,0 +1,128 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+
+process.env.OIKSYS_INSTALLATION_DIR = fileURLToPath(new URL("../deploy/workshop/", import.meta.url));
+const { company } = await import("../test-support/context-company.mjs");
+const { MATRIX } = await import("../src/installation-roles.mjs");
+
+test("invitations, changes of role and removal check the current assignment and the original invitation", async t => {
+  const [owner, admin] = [randomUUID(), randomUUID()], calls = [];
+  const f = await company(t, {
+    names: { [owner]: "Sol", [admin]: "Luz" }, roles: { [admin]: "admin" },
+    accountsGateway: { async send(order) { calls.push(order); return order === "invitar" ? { subject: randomUUID() } : { ok: true }; } },
+  });
+  const invite = (who, role, name) => f.as(who, "POST", "/api/admin/invitations", { nombre: name, correo: name + "@example.test", role });
+  const action = (who, id, order) => f.as(who, "POST", `/api/admin/invitations/${id}/${order}`, {});
+  const assign = (who, user_id, role) => f.as(who, "PUT", "/api/admin/roles", { user_id, role });
+  const status = (who, user_id, order) => f.as(who, "POST", "/api/admin/identities", { user_id, orden: order });
+  assert.equal((await invite(admin, "admin", "luna")).status, 403);
+  assert.deepEqual(calls, []);
+  const original = await invite(owner, "admin", "luna"), normal = await invite(admin, "carpentry", "alma");
+  assert.deepEqual([original.status, normal.status], [202, 202]);
+  const { id, user_id } = original.body;
+  assert.equal((await assign(admin, user_id, "carpentry")).status, 403);
+  assert.equal((await assign(admin, normal.body.user_id, "admin")).status, 403);
+  assert.equal((await assign(owner, normal.body.user_id, "admin")).status, 200);
+  const before = [...calls];
+  for (const target of [original.body, normal.body]) {
+    assert.equal((await status(admin, target.user_id, "desactivar")).status, 403);
+    for (const name of ["cancel", "resend"]) assert.equal((await action(admin, target.id, name)).status, 403);
+  }
+  assert.deepEqual(calls, before);
+  assert.equal((await action(owner, id, "resend")).status, 202);
+  await f.db.run("UPDATE invitations SET state='rejected',attempts=5,failure_reason='unavailable' WHERE id=$1", [id]);
+  assert.equal((await action(admin, id, "retry")).status, 403);
+  assert.equal((await action(owner, id, "retry")).status, 202);
+  assert.equal((await status(owner, user_id, "desactivar")).status, 200);
+  assert.equal((await status(admin, user_id, "activar")).status, 403);
+  assert.equal((await status(owner, user_id, "activar")).status, 200);
+  assert.equal((await assign(owner, user_id, "carpentry")).status, 200);
+  assert.equal((await action(admin, id, "cancel")).status, 403);
+  assert.equal((await action(owner, id, "cancel")).status, 202);
+  assert.equal((await assign(owner, normal.body.user_id, "carpentry")).status, 200);
+  assert.equal((await action(admin, normal.body.id, "resend")).status, 202);
+  assert.equal((await status(admin, normal.body.user_id, "desactivar")).status, 200);
+  assert.equal((await status(admin, normal.body.user_id, "activar")).status, 200);
+  assert.equal((await action(admin, normal.body.id, "cancel")).status, 202);
+
+  // The same login now belongs to an administrator. The old ID must not suspend that account.
+  const old = (await invite(admin, "carpentry", "abril")).body;
+  const [link] = await f.db.query("SELECT issuer, subject FROM oiksys_identities WHERE user_id=$1", [old.user_id]);
+  const identity = order => f.as(owner, "POST", "/api/admin/identities", { orden: order, ...link });
+  assert.equal((await identity("retirar")).status, 200);
+  const current = (await identity("crear")).body.resultado.id;
+  assert.equal((await f.as(owner, "PUT", "/api/admin/membership", { user_id: current, member_type: "team" })).status, 200);
+  assert.equal((await assign(owner, current, "admin")).status, 200);
+  const count = calls.length;
+  assert.equal((await status(admin, old.user_id, "desactivar")).status, 403);
+  assert.equal((await action(admin, old.id, "resend")).status, 403);
+  assert.equal((await action(admin, old.id, "cancel")).status, 403);
+  assert.equal(calls.length, count);
+  assert.equal((await f.db.query("SELECT status FROM oiksys_users WHERE id=$1", [old.user_id]))[0].status, "active");
+});
+
+test("only owners change administrators, including older grants, exceptions and the access of a person's agent", async t => {
+  const [owner, admin, peer, member] = Array.from({ length: 4 }, () => randomUUID());
+  const f = await company(t, {
+    names: { [owner]: "Sol", [admin]: "Luz", [peer]: "Mar", [member]: "Mel" },
+    matrix: { ...MATRIX, roles: [...MATRIX.roles, { id: "office", label: "Oficina", access: { home: "full" } }] },
+    roles: { [admin]: "admin", [peer]: "office", [member]: "carpentry" },
+    accountsGateway: { async send() { return { ok: true }; } },
+  });
+  const put = (who, path, body) => f.as(who, "PUT", "/api/admin/" + path, body);
+  const role = (who, user_id, role) => put(who, "roles", { user_id, role, is_owner: true });
+  const assign = (who, user_id, member_type) => put(who, "membership", { user_id, member_type });
+  const settings = (who, version, roles) => put(who, "config", { version, values: { "administran.roles": roles } });
+  const permissions = async () => (await f.as(owner, "GET", "/api/admin/permisos")).body;
+  const [a, b] = [await f.client("Taller"), await f.client("Escuela")];
+  const personal = (user_id, clients) => ({ kind: "persona", user_id, app: "clientes", action: "leer", clients });
+  const template = (role, clients) => ({ kind: "rol", role, app: "clientes", action: "leer", clients });
+  const grants = (who, version, ...changes) => put(who, "permisos", { version, changes });
+  // The exceptions limit a broader role grant. Removing one would reveal the other client.
+  await f.give(admin, a, "clientes.leer", "context.leer");
+  await f.give(peer, b, "clientes.leer", "context.leer");
+  assert.equal((await grants(owner, (await permissions()).version, template("admin", "*"), template("office", "*"))).status, 200);
+  // Make a previously ordinary role administer, without changing its assignments or grants.
+  assert.equal((await settings(owner, 0, ["admin", "office"])).status, 200);
+  const before = await permissions();
+  for (const who of [admin, peer]) {
+    const view = await f.as(who, "GET", "/auth/session?view_as=carpentry");
+    assert.equal(view.body.user.can_manage_roles, true);
+    assert.equal(view.body.user.is_owner, false);
+    assert.deepEqual((await f.as(who, "GET", "/api/bff/v1/administrators")).body.administrators, [{ name: "Sol" }]);
+    assert.equal((await settings(who, 1, ["carpentry"])).status, 403);
+    for (const user of [owner, admin, peer]) {
+      assert.equal((await role(who, user, "carpentry")).status, 403);
+      for (const clients of ["*", null, [], [a, b]]) {
+        const change = personal(user.toUpperCase(), clients);
+        assert.equal((await grants(who, before.version, personal(member, "*"), change)).status, 403);
+      }
+    }
+    for (const target of ["admin", "office"]) {
+      assert.equal((await role(who, member, target)).status, 403);
+      assert.equal((await grants(who, before.version, template(target, null))).status, 403);
+      assert.equal((await put(who, "access", { version: 0, changes: [{ role: target, section: "home", level: "none" }] })).status, 403);
+    }
+    assert.equal((await assign(who, admin, "client")).status, 403);
+    assert.equal((await assign(who, peer, "client")).status, 403);
+  }
+  assert.deepEqual(await permissions(), before);
+  for (const [who, visible, hidden] of [[admin, a, b], [peer, b, a]]) {
+    assert.deepEqual((await f.as(who, "GET", "/api/bff/v1/my-clients")).body.clients.map(c => c.id), [visible]);
+    for (const read of [f.page, f.agent]) {
+      assert.equal((await read(who, visible)).status, 200);
+      assert.equal((await read(who, hidden)).status, 404, "a hidden client does not exist for this person");
+    }
+  }
+  assert.equal((await grants(peer, before.version, personal(member, [a]), template("carpentry", [b]))).status, 200);
+  assert.equal((await assign(admin, member, "client")).status, 200);
+  assert.equal((await assign(admin, member, "team")).status, 200);
+  assert.equal((await assign(owner, peer, "client")).status, 200);
+  assert.equal((await assign(admin, peer, "team")).status, 403, "the stored assignment would be restored");
+  assert.equal((await settings(owner, 1, ["admin"])).status, 200);
+  assert.equal((await assign(admin, peer, "team")).status, 200, "office no longer administers");
+  assert.equal((await role(admin, member, "office")).status, 200);
+  assert.equal((await grants(admin, (await permissions()).version, template("office", [b]), personal(peer, [a]))).status, 200);
+});

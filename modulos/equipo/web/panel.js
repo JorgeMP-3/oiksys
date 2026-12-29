@@ -1,6 +1,7 @@
 // Administration panel: a block per owner of settings, read and saved with oiksys.config.v1. If an owner fails,
 // only its block says so. Everything with DOM and textContent: nothing inline (CSP).
 import { BRAND } from "./marca.js?v=asset-cache-1411";
+import ES from "./es.js?v=asset-cache-1411";
 import { DEACTIVATIONS_URL, deactivationMessage, MATRIX_URL, parseDeactivations, PLANE_HOME } from "./admin-model.js?v=asset-cache-1411";
 import { IDENTITIES_URL, ISSUES, OWNERS, PEOPLE_URLS, PLANE_ROLES, adoptionMessage, adoptionOrders, changes, message, parseAdoption, parseConfig,
   peopleView, putBody, toggleRole } from "./panel-model.js?v=asset-cache-1411";
@@ -9,6 +10,7 @@ const root = document.querySelector("[data-panel]"), note = document.querySelect
 const blocks = document.querySelector("[data-panel-blocks]");
 const el = (tag, cls, text) => { const node = document.createElement(tag); if (cls) node.className = cls; if (text !== undefined) node.textContent = text; return node; };
 let csrf = null;
+let isOwner = false;
 // The frame's own way of asking: with it, the end of the session is said once for the whole page. Without it, fetch, and
 // each block says it.
 const ask = (await import("/_frame/v1/session.js").catch(() => null))?.ask ?? ((...request) => fetch(...request));
@@ -31,6 +33,7 @@ function field(setting, draft, onChange) {
     label.append(input, el("span", "adm-label", setting.label)); box.append(label);
   } else {
     const set = el("fieldset", "adm-roles"); set.append(el("legend", "adm-label", setting.label));
+    set.disabled = setting.key === "administran.roles" && !isOwner;
     for (const option of setting.options ?? []) {
       const label = el("label", "adm-check"), input = el("input");
       input.type = "checkbox"; input.checked = draft[setting.key].includes(option.value);
@@ -38,6 +41,7 @@ function field(setting, draft, onChange) {
       label.append(input, el("span", undefined, option.label)); set.append(label);
     }
     box.append(set);
+    if (set.disabled) box.append(el("p", "adm-help", ES.ownerOnly.setting));
   }
   if (setting.help) box.append(el("p", "adm-help", setting.help));
   return box;
@@ -210,7 +214,7 @@ function adoption() {
 }
 
 async function start() {
-  try { await session(); }
+  try { isOwner = (await session())?.is_owner === true; }
   catch (error) {
     // With no session nothing else is asked for: People says so in its place (the note above is only for the screen
     // reader).
@@ -230,6 +234,7 @@ async function start() {
 }
 export function startLocalSettings(current) {
   csrf = current?.csrf_token;
+  isOwner = current?.user?.is_owner === true;
   if (csrf && current.user?.can_manage_roles === true) return block(OWNERS[0], blocks);
 }
 

@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import test from "node:test";
 
 process.env.OIKSYS_INSTALLATION_DIR = fileURLToPath(new URL("../deploy/workshop/", import.meta.url));
-const { MATRIX } = await import("../src/installation-roles.mjs"), { company } = await import("../test-support/context-company.mjs"), { RequestStore } = await import("../src/requests.mjs");
+const { MATRIX } = await import("../src/installation-roles.mjs"), { company } = await import("../test-support/context-company.mjs"), { RequestStore } = await import("../src/requests.mjs"), { connector } = await import("../test-support/connected-agents.mjs");
 
 const [OWNER, ASKER, ANSWERER, WRITER, READER, STRANGER, GUEST] = [1, 2, 3, 4, 6, 7, 8].map(n => `00000000-0000-4000-8000-00000000000${n}`);
 const NAMES = { [OWNER]: "Luis Pardo", [ASKER]: "Lucía Ramos", [ANSWERER]: "Marta Gil", [WRITER]: "Pedro Salas", [READER]: "Inés Olmo", [STRANGER]: "Hugo Prado", [GUEST]: "Clara Soto" };
@@ -21,8 +21,8 @@ const told = ({ status, body }) => [status, body], refused = ({ status, body }) 
 
 /** Lucía asks, and Marta and Pedro are of Paid: she also confirms. Inés reads that client, and Hugo does not have it. Each has an agent that may
  * write, except those that a test takes away. */
-async function agency(t) {
-  const f = await company(t, { names: NAMES, guests: [GUEST], roles: ROLES, matrix }), at = (id, step = "") => `/api/bff/v1/requests/${id}${step}`;
+async function agency(t, more = {}) {
+  const f = await company(t, { names: NAMES, guests: [GUEST], roles: ROLES, matrix, ...more }), at = (id, step = "") => `/api/bff/v1/requests/${id}${step}`;
   const connection = Object.fromEntries(Object.keys(NAMES).map(id => [id, randomUUID()]));
   const agent = async (who, action, fields = {}, { program = "Claude Code", ...more } = {}) => {
     const [{ agents_generation }] = await f.db.query("SELECT agents_generation FROM oiksys_users WHERE id=$1", [who]);
@@ -152,6 +152,43 @@ test("the draft of an agent: never over the one of somebody else, and a lost ans
   assert.deepEqual(rows, [{ asked_program: "Claude Code", drafted_by: ANSWERER, drafted_program: null, drafted_connection: null }]);
 });
 
+test("the limit of a day: 20 questions and drafts for all the agents of a person, by hand it goes on, and nobody uses up the share of another", async t => {
+  const f = await agency(t), enough = [409, { error: { code: "daily_limit" }, limit: 20 }], words = n => ({ another: true, question: `¿Pregunta ${n}?` });
+  const other = { connection: randomUUID(), program: "Codex" }, ids = [];
+  // As `n` more questions of each of her two agents, without asking them.
+  const earlier = n => Promise.all([f.connection[ASKER], other.connection].map(one => f.db.run("INSERT INTO oiksys_request_log (request_id, action, person, at, connection, program) SELECT $1, 'asked', $2, $3, $4, 'Claude Code' FROM generate_series(1, $5::int)", [ids[0], ASKER, f.clock.now, one, n])));
+  const asks = async (from, to) => { for (let n = from; n <= to; n++) { const { status, body } = await f.ask(ASKER, words(n), n % 2 ? {} : other); assert.equal(status, 200, "question " + n); ids.push(body.request.id); } };
+  f.clock.now = Date.parse("2026-11-12T22:58:00Z"); await f.ask(ASKER, words("de ayer"));  // two minutes before midnight in the company
+  f.clock.now += 180_000; await asks(1, 5); await earlier(7);  // 19
+  // What is repeated, refused or done by hand does not count, and neither is what was asked given back when it is deleted.
+  for (let n = 0; n < 3; n++) assert.equal((await f.ask(ASKER, words(1))).body.request.id, ids[0]);
+  assert.deepEqual(refused(await f.ask(ASKER, { question: "¿Otra?" })), [409, "already_waiting"]);
+  assert.equal((await f.as(ASKER, "PUT", f.at(randomUUID()), { client_id: f.bakery, area: "paid", question: "¿A mano?", about: null })).status, 200);
+  assert.equal((await f.as(ASKER, "DELETE", f.at(ids[1]))).status, 200);
+  // Two at once for the last one: one is kept.
+  const last = await Promise.all([f.ask(ASKER, words(20)), f.ask(ASKER, words(21), other)]);
+  assert.deepEqual(last.map(one => one.status).sort(), [200, 409]);
+  for (const more of [{}, other]) assert.deepEqual(told(await f.ask(ASKER, words(22), more)), enough);
+  const row = async () => (await f.db.query("SELECT count(*)::int AS n FROM oiksys_requests"))[0].n, had = await row();
+  assert.equal((await f.ask(ASKER, words(1))).body.request.id, ids[0], "and what was kept is still answered");
+  assert.deepEqual([(await f.read(ASKER, ids[0])).status, (await f.for(ASKER, "list")).status, await row()], [200, 200, had]);
+  assert.equal((await f.as(ASKER, "PUT", f.at(randomUUID()), { client_id: f.bakery, area: "paid", question: "¿Y a mano?", about: null })).status, 200);
+  assert.deepEqual([refused(await f.ask(ASKER, { ...words(23), area: "studio" })), told(await f.ask(ASKER, { ...words(23), client_id: MISSING }))], [[409, "cannot_be_answered"], NOBODY], "what is not possible is said first");
+
+  // The one of Marta has its own, where each draft counts, and it stays with what it wrote.
+  let draft = null;
+  await f.db.run("INSERT INTO oiksys_request_log (request_id, action, person, at, connection) SELECT $1, 'drafted', $2, $3, $4 FROM generate_series(1, 17)", [ids[0], ANSWERER, f.clock.now, f.connection[ANSWERER]]);
+  for (let n = 18; n <= 20; n++) { const { status, body } = await f.draft(ANSWERER, ids[0], draft, { ...PAYS, text: "A " + n + " días." }); assert.equal(status, 200, "draft " + n); draft = body.request.draft.id; }
+  assert.deepEqual([told(await f.draft(ANSWERER, ids[0], draft, PAYS)), told(await f.draft(ANSWERER, ids[2]))], [enough, enough]);
+  assert.deepEqual([(await f.draft(ANSWERER, ids[0], draft, { ...PAYS, text: "A 20 días." })).body.request.draft.id, (await f.draft(WRITER, ids[2])).status], [draft, 200]);
+  assert.equal((await f.approve(ANSWERER, ids[0])).status, 200);
+  assert.equal((await f.as(ANSWERER, "PUT", f.at(ids[3], "/draft"), { draft_id: null, ...PAYS })).status, 200);
+
+  // The next day of the company it starts again.
+  f.clock.now = Date.parse("2026-11-13T22:59:00Z"); assert.deepEqual(told(await f.ask(ASKER, words(22))), enough);
+  f.clock.now += 120_000; await asks(22, 23); await earlier(9); assert.deepEqual(told(await f.ask(ASKER, words(24))), enough);
+});
+
 test("what is recorded: each answer leaves who, with which agent and what, without words, and what cannot be recorded is not given", async t => {
   const f = await agency(t), text = randomUUID(), codex = { program: "Codex" };
   await f.write(WRITER, f.bakery, text, 0, OTHER);
@@ -199,6 +236,38 @@ test("a permission that is being taken away while the area is read is seen, also
     await f.db.run("UPDATE oiksys_users SET status='active' WHERE id=$1", [ANSWERER]);
     await f.db.run("UPDATE oiksys_requests SET draft_id=NULL, draft_title=NULL, draft_text=NULL, drafted_by=NULL, drafted_at=NULL, drafted_connection=NULL, drafted_program=NULL");
   }
+});
+
+test("an agent that is cut off half way: what it sent stays with its person, and what was still waiting does nothing", real, async t => {
+  const wire = connector(), f = await agency(t, { wire }), log = async () => (await f.log()).length;
+  for (const who of [ASKER, ANSWERER]) await wire.connect(f.db, who, { id: f.connection[who] });
+  const { id } = (await f.ask(ASKER)).body.request; await f.draft(ANSWERER, id);
+  /** While somebody changes the permissions a call waits, and meanwhile the agent is cut off. */
+  const cutWhile = async (who, send) => {
+    const held = Promise.withResolvers(), ready = Promise.withResolvers();
+    const changing = f.db.tx(async tx => { await f.server.permisosStore.lock(tx); ready.resolve(); await held.promise; });
+    await ready.promise;
+    const sent = send().then(got => [Date.now(), told(got)]); await new Promise(resolve => setTimeout(resolve, 700));
+    const cut = await f.as(who, "DELETE", "/api/bff/v1/agents/" + f.connection[who]), at = Date.now();
+    held.resolve(); await changing;
+    const [heard, got] = await sent;
+    assert.deepEqual([cut.status, heard >= at], [200, true]);
+    return got;
+  };
+  const over = [403, { error: { code: "connection_over" } }], had = await log();
+  assert.deepEqual(await cutWhile(ASKER, () => f.ask(ASKER, { another: true, question: "¿Y otra?" })), over);
+  assert.deepEqual(await cutWhile(ANSWERER, () => f.draft(ANSWERER, id, null, OTHER)), over);
+  for (const [who, action, fields] of [[ASKER, "list"], [ASKER, "read", { id }], [ASKER, "areas", { client_id: f.bakery }], [ASKER, "waiting"], [ANSWERER, "read", { id }]]) assert.deepEqual(told(await f.for(who, action, fields)), over, action);
+  assert.deepEqual([told(await f.agent(ASKER, f.bakery, { connection: f.connection[ASKER].toUpperCase() })), await log(), (await f.db.query("SELECT id FROM oiksys_requests")).length], [over, had, 1]);
+  // The connector ends that of Pedro and nobody hears it. Whoever administers presses again, and reads that it is over.
+  const his = await wire.connect(f.db, WRITER, { id: f.connection[WRITER] }), press = () => f.as(OWNER, "DELETE", "/api/admin/agents/" + his.id);
+  wire.fails = method => method === "POST" && "lost";
+  assert.deepEqual([(await press()).status, his.ended_by, (await f.read(WRITER, id)).status], [503, "administrator", 200]);
+  wire.fails = () => null;
+  assert.deepEqual([(await press()).status, told(await f.read(WRITER, id))], [200, over]);
+  // Another agent of hers goes on, and what the two had sent is as it was: Marta approves it by hand.
+  assert.deepEqual((await f.for(ASKER, "list", {}, { connection: randomUUID() })).body.mine.map(one => [one.id, one.state]), [[id, "drafted"]]);
+  assert.deepEqual([(await f.see(ANSWERER, id)).draft.text, (await f.approve(ANSWERER, id)).status], [PAYS.text, 200]);
 });
 
 test("the agent of a person does not make that person wait, and whoever may not write is refused before the area is read", async t => {
