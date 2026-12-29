@@ -45,6 +45,8 @@ operation and stamp. The stamp covers installation identity, exact declaration a
 Withdrawal cancels all earlier grants for this person, connection and declaration still waiting in the portal,
 including those still waiting for the first session lookup, even if there was no saved choice. It deletes the grant under the same lock used for granting. Live calls check the same grant ID at each use of the pass and before delivery,
 so allowing again cannot revive an earlier call. A disconnected agent never regains access through an old grant.
+Losing access to an application or a client leaves the choice visible and revocable in «Mi perfil».
+Restoring that access makes the same grant usable again on the same connection, generation and declaration.
 
 ## Delivery
 
@@ -52,16 +54,19 @@ The connector needs the person's `mcp` read consent. It sends a POST through the
 `/internal/app-reads/v1/read` with its service credential, the dedicated `apps:read` scope and exactly
 `person_id`, `connection_id`, `agents_generation`, `program`, `operation` and, only when declared, `client`. The first four come from the connection.
 Discovery posts those same four fields to `/internal/app-reads/v1/list` with the same scope and checks.
-The portal checks the connection with the connector, the active team member, role, generation, consent and
-`mcp · leer`. It intersects the active clients of `clientes · leer` and the application's `leer`. It matches a client ID or a unique trimmed, case-insensitive name only in that intersection.
+The portal checks the connection with the connector before looking up the operation. It verifies active team
+membership, role, generation, consent and `mcp · leer`. It intersects the active clients of `clientes · leer` and the
+application's `leer`. Within that intersection it matches a client ID or a unique name, ignoring case, accents,
+surrounding whitespace and repeated spaces.
 An absent, ambiguous or hidden client gives the same 404. Only that client is named in the pass lookup and record for a one-client read.
 
 ### Next appointment
 
 `appointments.next@1` requires `client`. Citas accepts the agent pass only on `GET /api/citas/v1/proxima`
 without a query. It checks the single client supplied by the live `/me` against its own current read permission.
-The same selection as the client page gives `status: "complete"` and either one item with `client`, `date` and `time`
-in the company's time zone, or an empty array for no upcoming appointment. The private reason never leaves Citas through this read.
+The read skips marked arrivals and slots at or before the current minute in the company's time zone.
+The client page still allows recording late arrivals. The response gives `status: "complete"` and either one item
+with `client`, `date` and `time`, or an empty array for no upcoming appointment. The private reason never leaves Citas through this read.
 
 ### Open tasks
 
