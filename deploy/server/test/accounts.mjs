@@ -497,6 +497,10 @@ async function check() {
     const { applications } = await import("./applications.mjs");
     return applications({ admin, employee, guest, origin, newPage, cli, database, session, step: label => { step = label; } });
   }
+  if (process.argv.includes("--problems")) {
+    const { problems } = await import("./problems.mjs");
+    return problems({ admin, employee, guest, origin, newPage, invite, enroll, database, pictures, step: label => { step = label; } });
+  }
   await invite("Mar Taller", "mar@workshop.test", "admin");
   const second = await enroll("mar@workshop.test");
   const id = await protectOwner(admin, second);
@@ -557,7 +561,7 @@ try {
   console.log("No event or log keeps the link of an invitation");
   assert.equal(external.size, 0, "A page requested an external resource");
 } catch (error) {
-  console.error("Failed at", step, error.name, error.cause?.code ?? "", error.stack?.match(/(?:accounts|applications|shared-browser).mjs:\d+/g)?.join(", "));
+  console.error("Failed at", step, error.name, error.cause?.code ?? "", error.stack?.match(/(?:accounts|applications|problems|shared-browser).mjs:\d+/g)?.join(", "));
   for (const page of pages) {
     if (page.isClosed()) continue;
     console.error(new URL(page.url()).pathname, await page.title());

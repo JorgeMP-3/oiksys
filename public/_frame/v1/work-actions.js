@@ -24,8 +24,9 @@ export function onTheWay() {
 
 /** The request of each action: where, and what. */
 const REQUESTS = {
-  // The module of the agents has its own route for this, and it cannot be taken back.
-  seen: (row) => [`/api/agentes/v2/notices/${encodeURIComponent(row.id)}/read`, {}],
+  // The module of the agents and the problems have their own route for this, and it cannot be taken back. Of a problem, up to
+  // the message that was seen: one that has come since is still new.
+  seen: (row) => (row.source === "problems" ? [`/api/problems/v1/${encodeURIComponent(row.id)}/seen`, { last: row.last }] : [`/api/agentes/v2/notices/${encodeURIComponent(row.id)}/read`, {}]),
   approve: (row, { request }) => ["/api/sections/studio/format-approvals", { request_id: request, items: [row.approval] }],
   // To the application of the row, where its rows are read (oiksys-work.v1, «Finishing a row of an application»).
   finish: (row) => [row.finish.url, { id: row.id, revision: row.finish.revision, done: true }],
@@ -86,8 +87,8 @@ export const wayOut = (problem) => ({ down: "retry", notSaved: "retry", unknown:
 export const problemText = (problem) => problem.text ?? T.problems[problem.kind] ?? T.problems.down;
 
 /** A write of the browser: the session's token, JSON both ways, and an answer that is not JSON is an empty one. */
-export const sender = (csrf, { timeout = 15_000 } = {}) => async (url, body, method = "POST") => {
-  const response = await ask(url, { method, signal: AbortSignal.timeout(timeout),
+export const sender = (csrf, { timeout = 15_000 } = {}) => async (url, body, method = "POST", { timeout: own = timeout } = {}) => {
+  const response = await ask(url, { method, signal: AbortSignal.timeout(own),
     headers: { "content-type": "application/json", "x-csrf-token": await csrf() }, body: JSON.stringify(body) });
   return { status: response.status, body: await response.json().catch(() => null) };
 };

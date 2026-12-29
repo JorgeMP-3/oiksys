@@ -220,6 +220,32 @@ for (const { name, launch, context } of browsers()) {
       await page.locator(".ok-client").getByText("Panadería Trigal", { exact: true }).waitFor();
     });
 
+    open("where nobody else can answer about a client it is read before writing, with the way to solve it or whom to ask", "dueno", async ({ page, origin, api }) => {
+      const role = (name, app, ...actions) => actions.map((action) => ({ kind: "rol", role: name, app, action, clients: "*" })), block = page.locator('[data-block="context"]'), press = block.getByRole("button", { name: "Preguntar", exact: true });
+      const { body: { id } } = await api("/api/admin/client-registry", "POST", { name: "Panadería Trigal" }), enter = async (who) => { await page.goto(`${origin}/__entrar?quien=${who}`); await page.goto(`${origin}/next/clientes/?cliente=${id}`); };
+      await may(api, ...role("admin", "clientes", "leer"), ...role("admin", "context", "leer"), ...role("member", "clientes", "leer"), ...role("member", "context", "leer"));
+      await enter("empleado");
+      const asks = async () => { await block.getByText("Ahora no puedes preguntar: nadie más puede contestar sobre este cliente. Pide a Lucía Roble que otra persona del equipo pueda contestar.").waitFor(); assert.deepEqual([await press.count(), await block.getByRole("link").count()], [0, 0]); };
+      await asks();
+      await enter("dueno");
+      // Whoever administers without being an owner may not be able to give it.
+      await put(api, "config", { values: { "administran.roles": ["admin", "member"] } });
+      await enter("empleado");
+      await asks();
+      await enter("dueno");
+      await block.getByText("Da permiso a otra persona del equipo para ver este cliente y para leer, escribir y confirmar «Lo que sabemos». Si aún no está, invítala antes.").waitFor();
+      assert.equal(await press.count(), 0);
+      // The way leads to the people. There they give it to somebody for this client, with the words they have just read.
+      await block.getByRole("link", { name: "Abrir Administración" }).click();
+      await page.waitForURL("**/equipo/");
+      await page.locator(".adm-row", { hasText: "Mateo Lino" }).getByRole("link").click();
+      await givePermission(page, "Lo que sabemos", ["Panadería Trigal"], ["Escribir", "Confirmar"]);
+      // Back in the page of the client, they can ask, and it says whom.
+      await page.goto(`${origin}/next/clientes/?cliente=${id}`);
+      await press.click();
+      await page.locator(".ok-ask").getByText("Mateo Lino").waitFor();
+    });
+
     open("an owner whose own exception hides the clients is not told that it is their role, and finds where to change it", "dueno", async ({ page, origin, api }) => {
       const { id } = (await api("/auth/session")).body.user;
       assert.equal((await api("/api/admin/client-registry", "POST", { name: "Panadería Trigal" })).status, 201);

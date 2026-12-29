@@ -134,9 +134,10 @@ export function answersView({ answers, me, timeZone, close }) {
 
 /**
  * Asking from the page of a client, and what became of what one asked.
- * @param {{ asking: ReturnType<typeof import("./requests.js").createAsking>, timeZone?: string, nameOf: (client: string) => string }} o
+ * @param {{ asking: ReturnType<typeof import("./requests.js").createAsking>, timeZone?: string, nameOf: (client: string) => string, alone: () => string, administration?: string | null }} o
+ *   alone: how it is solved that nobody else can answer, in words. administration: where, for the owner
  */
-export function askingView({ asking, timeZone, nameOf }) {
+export function askingView({ asking, timeZone, nameOf, alone, administration = null }) {
   const when = (iso) => momentOf(iso, Date.now(), timeZone), namesOf = (people, nobody) => Q.ask.names(people.map(({ display_name: name }) => name), nobody);
   /** Which question of theirs a text answers, under it. */
   const under = (text, client) => asking.of(client).answered.filter(({ answered }) => answered.text_id === text.id).map(({ question }) => quiet(Q.own.answers(lineOf(question))));
@@ -174,6 +175,8 @@ export function askingView({ asking, timeZone, nameOf }) {
   }
   const form = dialog({ form: asking.form, title: ({ client }) => Q.ask.title(nameOf(client)), fields, closed: asking.close });
   return { under, own, waits: (client) => asking.of(client).waiting.length > 0, follow: () => { form(); lookAt(asking.eyes()); },
-    /** `first`: there is nothing else to do there. */
-    button: (client, first = false) => button({ label: asking.half(client) ? Q.resume : asking.of(client).waiting.length ? Q.ask.more : Q.ask.open, variant: first ? "primary" : undefined, click: () => asking.ask(client) }) };
+    /** `first`: there is nothing else to do there. With nobody else to answer there is no button, but for what was already half written. */
+    button: (client, first = false) => asking.alone(client) && !asking.half(client) ? null : button({ label: asking.half(client) ? Q.resume : asking.of(client).waiting.length ? Q.ask.more : Q.ask.open, variant: first ? "primary" : undefined, click: () => asking.ask(client) }),
+    /** Said where they would press, before they write: that nobody else can answer, and how it is solved. */
+    alone: (client) => !asking.alone(client) ? nothing : html`<div class="ok-known-alone">${quiet(alone())}${administration ? linkButton({ label: Q.alone.open, href: administration }) : nothing}</div>` };
 }

@@ -34,9 +34,10 @@ for (const { name, launch, context } of browsers()) {
     open("the owner is told where to give a permission, and is not sent to ask anybody nor to what is not there", "dueno", async ({ page, go, answers }) => {
       await go(HELP);
       const said = await answers(), all = Object.values(said).join(" ");
-      assert.deepEqual(Object.keys(said).filter((title) => /problema|Plane|primer día|interfaz nueva|junto|Pedir/i.test(title)), [], "nothing of what this company does not have");
+      assert.deepEqual(Object.keys(said).filter((title) => /Plane|primer día|interfaz nueva|junto/i.test(title)), [], "nothing of what this company does not have");
       assert.match(said["Falta algo que deberías ver"], /puede que no tengas permiso para verlo\. Dátelo en Administración\./);
       assert.doesNotMatch(all + await page.locator("main").innerText(), /quien administra|[Pp]ídeselo|Pregúntaselo|\{|null|undefined/);
+      assert.match(said["Contar un problema y seguirlo"], /Los que cuenta tu equipo están en Inicio, en «Te toca»/);
       // Each one opens what it says, and what it names is there.
       const follow = async (title, link) => { await go(HELP); await page.locator(".ok-row-main", { hasText: title }).click(); await page.locator(".ok-panel").getByRole("link", { name: link }).click(); };
       await follow("Añadir una ficha en Clientes", "Abrir Clientes");
@@ -53,19 +54,23 @@ for (const { name, launch, context } of browsers()) {
       await page.locator(".ok-help-end").getByText("Pregúntaselo a Lucía Roble.").waitFor();
       const said = await answers();
       assert.match(said["Falta algo que deberías ver"], /Pídeselo a Lucía Roble\./);
+      // Nobody shares a problem there: whoever tells it reads it, and what they are answered.
+      assert.match(said["Contar un problema y seguirlo"], /Lo recibe quien administra\. Cuando te contesten, lo verás en Inicio, en «Avisos», y en «Problemas»\./);
+      assert.doesNotMatch(Object.values(said).join(" "), /compart/);
       assert.deepEqual(Object.keys(said).filter((title) => /Añadir una ficha|Dejar entrar/.test(title)), []);
       assert.doesNotMatch(Object.values(said).join(" "), /Dátelo/);
     });
 
-    open("the addresses of before open Ayuda and say what this company does not have yet, and the menu has only Ayuda", "dueno", async ({ page, go }) => {
-      for (const [address, text] of [["/next/incidencias/", "Todavía no se pueden contar problemas desde aquí."], ["/next/noticias/", "Todavía no hay novedades publicadas."]]) {
-        await go(address);
-        assert.equal(new URL(page.url()).pathname, HELP);
-        await page.getByRole("status").getByText(text).waitFor();
-        await page.locator(".ok-row", { hasText: "Encontrar algo deprisa" }).waitFor();
-      }
+    open("the addresses of before open Ayuda, and the menu has only Ayuda", "dueno", async ({ page, go }) => {
+      await go("/next/noticias/");
+      assert.equal(new URL(page.url()).pathname, HELP);
+      await page.getByRole("status").getByText("Todavía no hay novedades publicadas.").waitFor();
+      await page.locator(".ok-row", { hasText: "Encontrar algo deprisa" }).waitFor();
+      await page.goto(new URL("/next/incidencias/", page.url()).href);
+      await page.getByText("Nadie ha contado ningún problema").waitFor();
+      assert.deepEqual([new URL(page.url()).pathname, new URL(page.url()).searchParams.get("ver")], [HELP, "problemas"]);
       await page.goto(new URL("/next/todo/", page.url()).href);
-      assert.match(await page.locator("main").getByRole("link", { name: /^Ayuda/ }).innerText(), /^Ayuda\s+Guías\.?$/, "nor does Menú completo say that there are news");
+      assert.match(await page.locator("main").getByRole("link", { name: /^Ayuda/ }).innerText(), /^Ayuda\s+Guías\.?$/, "Menú completo does not say that there are news");
       const menu = await page.locator(".ok-side a, .ok-tabbar a").evaluateAll((all) => [...new Set(all.map((one) => one.getAttribute("href")))]);
       assert.deepEqual([menu.includes(HELP), menu.filter((href) => /noticias|incidencias/.test(href))], [true, []]);
     });

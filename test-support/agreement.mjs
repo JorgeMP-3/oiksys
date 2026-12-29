@@ -56,7 +56,7 @@ const KNOWN = {
   "a role": ["Confirmado", "rol confirmado", "pídelo en {profile} › «{role}»", "Puesto: Ninguno", "Departamento: Ninguno"],
   "the menu and its button": ["menú y un", "o en el tuyo si lo has cambiado", "Púlsalo, al pie del menú", "lo que no pongas en él", "Siempre el primero"],
   "the notice of the space": ["el propietario puede ajustarlo en «Permisos y espacio»"],
-  "a problem": ["Contar un problema y seguirlo"],
+  "a problem": ["Contar un problema y seguirlo", "Nadie más administra: queda apuntado aquí", "Cuando alguien cuente uno", "Todavía no has contado ninguno"],
   "a text of what is known": ["Escríbelo sin copiar", "Alguien lo ha cambiado antes y no se ha podido leer", "cópialo antes de cerrar"],
   "an answer, or what was asked": ["did.answered: Contestado", "did.drafted: Enviado. Falta que alguien lo apruebe", "did.asked: Preguntado", "Esto ya lo contesta", "Míralo otra vez antes de aprobar", "y lo leerá quien ya puede leerlo", "Elige a quién se lo preguntas"],
   "OikSys": ["Instalarlo en un", "Ponerlo en claro o en oscuro", "los colores de tu empresa si los tiene"],

@@ -1,6 +1,6 @@
 // Ayuda (/next/guias/): the answers, the problems of the person and the news, in one page. The build writes in the
 // document the guides and the news of the installation; what depends on the person is decided by help.js in the browser
-// with what the server wrote of them (src/frame-person.mjs), and the problems are read from their module.
+// with what the server wrote of them (src/frame-person.mjs), and the problems are read from the portal, or from Incidencias.
 import H from "../public/_frame/v1/es-help.js";
 import { NOW } from "../public/_frame/v1/help-model.js";
 import F from "../public/_frame/v1/es.js";
@@ -78,9 +78,8 @@ export function helpPage({ site, lockup, guides = null, news = { items: [] }, ap
   }));
   const about = { guides: guides ? [...guidesOf(guides), ...written(), ...sheets] : [], tools: guides ? { ...guides.tools, aplicaciones: F.apps.title } : {}, projects: site.issueProjects ?? {}, issues: site.issuesEnabled === true,
     tokens: SERVICES.plane, connections: Boolean(connections), whole: guides ? { "primer-dia": FIRST_DAY_GUIDE, interfaz: INTERFACE_GUIDE, iphone: PAGES["guia-movil"], android: PAGES["guia-movil"] } : {}, team: INSTALLATION.name };
-  // Without Incidencias there is nowhere to keep a problem: neither its view nor its button is offered.
-  const kit = kitOf(site), views = [["guides", "?"], ...(about.issues ? [["problems", "?ver=problemas"]] : []), ...(items.length ? [["news", "?ver=novedades"]] : [])];
+  const kit = kitOf(site), views = [["guides", "?"], ["problems", "?ver=problemas"], ...(items.length ? [["news", "?ver=novedades"]] : [])];
   return workDocument({ site, lockup, current: "help", title: H.title, script: "/_frame/v1/help.js", styles: ["/_frame/v1/help.css"],
-    views: views.map(([id, href]) => ({ id, label: H.views[id], href })), ...(about.issues ? { action: { id: "tell", label: H.tell } } : {}),
+    views: views.map(([id, href]) => ({ id, label: H.views[id], href })), action: { id: "tell", label: H.tell },
     main: `<div class="ok-app-root" data-ok-help="${esc(JSON.stringify(about))}"${kit ? ` data-ok-kit="${esc(kit)}"` : ""} ${newsAttribute(items, apps)}></div>\n${connections ? `<template data-ok-connections>${connections}</template>\n` : ""}${newsBodies(items)}` });
 }

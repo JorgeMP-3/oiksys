@@ -5,11 +5,12 @@ import assert from "node:assert/strict";
 
 const CLIENTS = "/next/clientes/", OWN = /\/equipo\/\?abre=[0-9a-f-]{36}$/, said = async (place) => (await place.innerText()).replace(/\s+/g, " ").trim();
 
-/** Gives a permission to whoever is open in Administración, for all the clients or for the ones that are named. */
-export async function givePermission(page, thing, clients = null) {
+/** Gives a permission to whoever is open in Administración, for all the clients or for the ones that are named. `actions`: besides the first one, which is already chosen. */
+export async function givePermission(page, thing, clients = null, actions = []) {
   const asked = page.locator("dialog[open]");
   await page.locator(".ok-panel").getByRole("button", { name: "Dar un permiso" }).click();
   await asked.getByRole("combobox", { name: "Qué" }).selectOption({ label: thing });
+  for (const name of actions) await asked.getByRole("checkbox", { name, exact: true }).check();
   await asked.getByRole("radio", { name: clients ? /^Solo est/ : /^Tod[oa]s/ }).check();
   for (const name of clients ?? []) await asked.getByRole("checkbox", { name }).check();
   await asked.getByRole("button", { name: "Dar un permiso" }).click();

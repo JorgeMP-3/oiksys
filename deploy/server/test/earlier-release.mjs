@@ -15,6 +15,7 @@ import https from "node:https";
 import { fileURLToPath } from "node:url";
 import { setTimeout as wait } from "node:timers/promises";
 import { chromium, devices } from "playwright-core";
+import { png } from "../../../test-support/problems-cases.mjs";
 
 const REPO = fileURLToPath(new URL("../../../", import.meta.url)), STATE = "/var/lib/oiksys", KEPT = "/var/lib/oiksys-trial";
 const NEW = REPO + "deploy/server/oiksys", INSTALLED = STATE + "/release/deploy/server/oiksys", APPOINTMENTS = REPO + "deploy/appointments";
@@ -188,6 +189,19 @@ async function finds(who, page) {
   Object.assign(found, { templates, exceptions });
   return found;
 }
+/** What each one reads in Ayuda, with its pictures. An earlier release may not have it: apart from what is compared in both. */
+const problems = async (pages) => Object.fromEntries(await Promise.all(Object.entries(pages).map(async ([who, page]) => {
+  const { status, data } = await get(page, "/api/problems/v1");
+  if (status !== 200) return [who, status];
+  return [who, await Promise.all(data.items.map(async ({ id }) => {
+    const { item } = (await get(page, "/api/problems/v1/" + id)).data;
+    const pictures = await Promise.all(item.messages.filter(({ picture }) => picture).map(({ picture }) => again(() => page.evaluate(async (src) => {
+      const answer = await fetch(src), sum = await crypto.subtle.digest("SHA-256", await answer.arrayBuffer());
+      return [answer.status, new Uint8Array(sum).toHex()];
+    }, picture.src))));
+    return { item, pictures };
+  }))];
+})));
 const everybody = async (pages) => Object.fromEntries(await Promise.all(Object.entries(pages).map(async ([who, page]) => [who, await finds(who, page)])));
 const logos = async () => (await Promise.all([[settings.PORTAL, "/brand/logo.svg"], [settings.LOGIN, "/static/brand/logo.svg"]].map(([host, path]) => ask(host, path)))).map(({ status, body }) => (status === 200 ? sha(body).slice(0, 12) : status));
 const ask = (host, path) => new Promise((done) => {
@@ -208,11 +222,15 @@ const RULES = `SELECT f.slug, s.name, fb."order", fb.evaluate_on_plan, fb.re_eva
   LEFT JOIN authentik_policies_policybinding b ON b.target_id=fb.policybindingmodel_ptr_id LEFT JOIN authentik_policies_policy p ON p.policy_uuid=b.policy_id`;
 const PERMISSIONS = ["model", "object"].map((kind) => `SELECT r.name, c.app_label, c.model, p.codename, ${kind === "object" ? "g.object_pk" : "''"} AS object
   FROM guardian_role${kind}permission g JOIN authentik_rbac_role r ON r.uuid=g.role_id JOIN auth_permission p ON p.id=g.permission_id JOIN django_content_type c ON c.id=p.content_type_id`).join(" UNION ALL ");
+const sql = (database, text) => run("docker", "exec", "oiksys-postgres-1", "psql", "-U", "postgres", "-d", database, "-v", "ON_ERROR_STOP=1", "-tAc", text);
+// Restoring gives everybody a new one, so that no agent of before is valid (oiksys-agent-connections-v1.md). `generations`
+// asks that it did; the rest of each person has to be as it was.
+const whole = (table) => (table === "public.oiksys_users" ? "(to_jsonb(t) - 'agents_generation')" : "t");
+const generations = () => new Map(sql("bff", "SELECT id, agents_generation FROM oiksys_users").split("\n").map((line) => line.split("|")));
 /** What is stored, table by table, without a browser: how many rows and what they say. */
 function inside() {
-  const sql = (database, text) => run("docker", "exec", "oiksys-postgres-1", "psql", "-U", "postgres", "-d", database, "-v", "ON_ERROR_STOP=1", "-tAc", text);
   const read = (database) => sql(database, "SELECT quote_ident(schemaname) || '.' || quote_ident(tablename) FROM pg_tables WHERE schemaname NOT IN ('pg_catalog','information_schema') ORDER BY 1").split("\n");
-  const sums = (database) => sql(database, read(database).map((table) => `SELECT '${database} ${table} ' || count(*) || ' ' || md5(coalesce(string_agg(t::text, '|' ORDER BY t::text), '')) FROM ${table} t`).join(" UNION ALL "));
+  const sums = (database) => sql(database, read(database).map((table) => `SELECT '${database} ${table} ' || count(*) || ' ' || md5(coalesce(string_agg(${whole(table)}::text, '|' ORDER BY ${whole(table)}::text), '')) FROM ${table} t`).join(" UNION ALL "));
   const says = [["sign-in rules", RULES], ["role permissions", PERMISSIONS]].map(([name, text]) => sql("authentik", `SELECT '${name} ' || count(*) || ' ' || md5(string_agg(t::text, '|' ORDER BY t::text)) FROM (${text}) t`));
   const book = run("docker", "exec", `oiksys-app-${APP}-1`, "node", "-e", `const { DatabaseSync } = require("node:sqlite"); const db = new DatabaseSync("/data/appointments.db", { readOnly: true });
     for (const table of ["visits", "cancelled"]) { const all = db.prepare("SELECT * FROM " + table + " ORDER BY id").all(); console.log("citas " + table + " " + all.length + " " + require("node:crypto").createHash("md5").update(JSON.stringify(all)).digest("hex")); }`);
@@ -406,6 +424,11 @@ async function trial() {
   at("work in the new release");
   await send(owner, "/api/citas/v1/lista", { id: randomUUID(), client: clients.Nogal, date: day(3), time: "12:15", reason: "Apuntada en la nueva" }, 201);
   await send(owner, "/api/admin/client-registry", { name: "Librería Tilo" }, 201);
+  const { item } = await send(pages.sol, "/api/problems/v1", { request_id: randomUUID(), kind: "problem", title: "No me deja mover una cita", text: "", page: "Citas", device: null, picture: { png: png({ width: 390, height: 844 }).toString("base64") } }, 201);
+  await send(owner, `/api/problems/v1/${item.id}/messages`, { request_id: randomUUID(), revision: 1, text: "Ya se puede.", picture: null, state: "solved" }, 201);
+  const told = await problems(pages);
+  assert.deepEqual([told.owner.length, told.sol[0].item.unread, told.sol[0].pictures[0][0], told.mar, told.luz], [1, 1, 200, [], 403]);
+  const stillTold = async (label) => { assert.deepEqual(await problems(pages), told, label); tell(`${label}: the problem, its answer and its picture are there, for the same people`); };
   expected = await everybody(pages);
   assert.deepEqual([expected.owner.appointments.length, expected.owner.clients.length], [kept.found.owner.appointments.length + 2, kept.found.owner.clients.length + 1]);
   await look("1-updated", pages);
@@ -415,6 +438,7 @@ async function trial() {
   await same("back in the earlier release, with what was added in the new one", earlier);
   await must("update again", NEW, "update");
   await same("updated again", next);
+  await stillTold("updated again");
   at("open now the invitation sent by the earlier release");
   try {
     people.nube = { ...LATER };
@@ -437,7 +461,7 @@ async function trial() {
   await park(pages);
 
   const archive = `${KEPT}/copy-${Date.now()}.tar.gz`;
-  const before = inside();
+  const before = inside(), agents = generations();
   await must("copy", NEW, "backup", archive);
   assert.equal(statSync(archive).mode & 0o077, 0);
   await same("after the copy", next);
@@ -468,11 +492,15 @@ async function trial() {
   const strange = different.filter((name) => !MOVES.has(name));
   if (strange.length) fails(`not as it was in the copy: ${strange.join(", ")}`);
   tell(`inside the restored copy: ${Object.keys(before).length} tables and files as they were, but ${different.length} that the accounts service or the installer write by themselves`);
+  const now = generations(), alike = [...agents].filter(([id, one]) => !now.has(id) || now.get(id) === one);
+  if (!agents.size || alike.length) fails(`restoring did not end the agents of ${alike.length} of ${agents.size} people`);
+  else tell(`restoring ended the agents of the ${agents.size} people`);
   tell(`inside: ${count(after, "bff public.oiksys_users")} people, ${count(after, "authentik public.authentik_stages_authenticator_totp_totpdevice")} phones, ${count(after, "citas visits")} appointments`);
   const status = (await get(owner, "/auth/session")).status;
   tell(`after the restoration the browsers ${status === 200 ? "are still signed in" : "have to sign in again"} (${status})`);
   if (status !== 200) { at("sign in again, with the same password and phone"); await Promise.all(Object.keys(PEOPLE).map(async (who) => { await pages[who].context().close(); pages[who] = await comeBack(people[who]); })); }
   await same("restored in an empty place", next);
+  await stillTold("restored in an empty place");
   await look("2-restored", pages);
 }
 async function lookAgain() {

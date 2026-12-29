@@ -11,6 +11,7 @@ import { displayDate } from "../../display-dates.js";
 import { approvalsOf } from "../../format-candidates.js";
 import { CLIENT_ID, refsOf } from "./client-id.js";
 import { planeLink, readableReason, urgencyOf, URGENCY } from "./work-model.js";
+import { placeOfProblem } from "./problems-model.js";
 import T from "./es-work.js";
 
 const t = T.home;
@@ -232,6 +233,20 @@ export function notificationRows(value, { link }) {
 export function agentRows(notices) {
   return list(notices).map((item) => row("agents", item.id, "notice", { title: item.title, context: item.agent_name, body: item.body, at: instant(item.created_at), unread: !item.read, href: item.link,
     actions: [...(item.read ? [] : ["seen"]), ...(item.link ? ["open"] : [])] }));
+}
+
+const TOLD = ["told", "answered", "solved", "reopened"];
+/**
+ * What people tell to whoever administers, and what they are answered (oiksys-problems.v1). The first waits for this person
+ * until somebody answers; the rest is news, and goes when they have read it.
+ */
+export function problemRows(value, { page }) {
+  if (value?.schema_version !== "oiksys-problems.v1" || !Array.isArray(value.items)) invalid("problems");
+  return Object.assign(value.items.filter((item) => text(item?.id) && text(item.title) && TOLD.includes(item.what)).map((item) => {
+    const asks = item.what === "told", tool = item.kind === "tool", who = text(item.from?.name) || t.someone;
+    return row("problems", item.id, asks ? "decision" : "notice", { title: text(item.title), context: (asks && tool ? t.told.asked : t.told[item.what])(who), body: text(item.text), at: instant(item.at), last: item.last,
+      ...(tool ? { icon: "tool", label: t.aTool } : {}), ...(asks ? { since: instant(item.at) } : { unread: true }), href: placeOfProblem(page, item.id), actions: [...(asks || !item.last ? [] : ["seen"]), "open"] });
+  }), about({ more: value.more > 0 ? [{ id: "problems", href: `${page}?ver=problemas` }] : [] }));
 }
 
 const LONG = { title: 200, context: 120, client: 200, text: 2000 };
