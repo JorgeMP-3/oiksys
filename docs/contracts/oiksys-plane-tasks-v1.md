@@ -232,9 +232,12 @@ It answers `{"done": true, "item", "url", "made", "of", "given", "kept"}`, or **
 
 - What was asked for is written down before anything leaves, and which parts are in Plane. The list, `GET lista`, gives in `unfinished` the ones that this person left half way, also after closing the page or on another device.
 - The parts go one after another, the piece first, and two requests with the same `id` wait for each other. The same `id` with other data is 409 `different`.
+- **`crear` and `leer` are asked for before each part,** and before the people are set. The way out only asks for the action of each route.
+- A step that Plane refuses because its person left the project is created without them, and `kept` says it.
+- `made` counts the parts that are in Plane, also of one that was left as it is.
 - When nobody knows what became of a part it is looked for by its `external_id`. If it is not there, **it is not sent again for 30 seconds:** Plane looks for another one before it saves, and not while it saves, so one that was on its way and a second one would be two.
 - Plane answers 409 with the first one to whoever repeats an `external_id`. That is a yes.
-- **The people of the steps are one more place to go on from:** `made` is already `of`, and `done` is false. Whoever goes on reads each step before setting its people. If somebody gave it to another person meanwhile, that is not undone.
+- **The people of the steps are one more place to go on from:** `made` is already `of`, and `done` is false. Who has each step is read before setting its people, always. If somebody gave it to another person meanwhile, that is not undone.
 - `kept` has the steps whose chosen people could not be set: that case, `pasar` taken away in between, or somebody who left the project. The piece is finished all the same, and the page says to set them in Plane.
 
 *Proved:* (T) two people and two clients; the permission taken away before and while it is looked at; Plane that saves and does not answer; the same one asked for twice at once; a piece that needs three requests; each row; a file that is missing and one that is wrong.
@@ -246,13 +249,26 @@ From a task of theirs that is not a step, a person copies it to another client. 
 | It goes | It does not |
 |---|---|
 | The title, that can be changed before | The files and the images of the text |
-| The text, with its boxes to tick again | The days, the month, the model, the state, the priority, the comments and the links |
+| The text, [written again from what is known](#the-text), with its boxes to tick again | The days, the month, the model, the state, the priority, the comments and the links |
 | The steps, in their order, with their people if they are in the other project | Who is not there: it is said by their name, and another one is chosen |
 | The labels of the kinds, of `choices` and of `carried` that the other project has | The other labels, that are said before |
 
-- **In Plane nothing in the copy says that there is an original,** because everybody in that project would read it. There is no link, and the text loses every address of this Plane and the mentions of who is not in the other project. *Not covered:* what somebody wrote in the text with their own words. Which one it was is only [in this application](#which-one-it-comes-from-and-what-each-part-is).
+- **In Plane nothing in the copy says that there is an original,** because everybody in that project would read it. There is no link, and the text, the title and the names of the steps lose every address of this Plane. *Not covered:* what somebody wrote with their own words, such as the name of a client or `MOL-12`. Which one it was is only [in this application](#which-one-it-comes-from-and-what-each-part-is).
 - Plane does not give the steps of a piece, so the whole project is read, in pages of 250 and 40 at most. If it is not whole, 503: a step that is missing would be missing in the copy.
-- A text that does not fit is said before anything is created. It cannot be cut in two.
+- A text that does not fit is said before anything is created. It cannot be cut in two. One of more than 256 KB is not even read.
+- To several clients at once, whoever asks makes one request for each one, each with its own `id` and its own result. The page does so, one after another.
+
+#### The text
+
+It is read once from beginning to end, and **only what is known is written again.** What a later version of Plane adds stays out until somebody puts it in the list.
+
+| Stays | Goes |
+|---|---|
+| Paragraphs, headings, lists, boxes, quotations, code, bold and the like, tables, without their attributes | Colours, sizes and every other attribute |
+| A link with `http` or `https` to another machine | Any other link: its text stays |
+| A mention of somebody who is in the other project | Any other mention, images, files and embedded tasks or pages |
+| A word of the text | A word that has the name of the machine of this Plane, with or without `https`, coded or with other capitals, `<workspace>/projects` and the like, or an identifier like the ones of its projects and tasks: «…» |
+
 
 *Proved:* (T) everything that goes and does not; whoever may not create in the other client, or does not see the first one, or whose piece it is not; a text of 18 KB; a project that cannot be read whole.
 
