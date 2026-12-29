@@ -53,6 +53,6 @@
       ]
     }
   } },
-  "acceso": { "por_cliente": true, "acciones": { "leer": "Ver mis tareas", "terminar": "Terminar mis tareas", "pasar": "Pasar mis tareas a otra persona", "crear": "Crear y copiar piezas" } },
+  "acceso": { "por_cliente": true, "acciones": { "leer": "Ver mis tareas", "terminar": "Terminar mis tareas", "pasar": "Pasar mis tareas a otra persona", "crear": "Crear y copiar tareas" } },
   "interfaz": { "menu": true, "inicio": "/api/tareas/v1/inicio" }
 }

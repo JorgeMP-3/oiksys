@@ -75,7 +75,7 @@ function arrived(said, title, names) {
   writing = false;
   item = said.item;
   history.replaceState(null, "", "?item=" + encodeURIComponent(item));
-  load(false, el("p", { class: "ok-alert is-good", role: "status" }, t.piece.done(title, names.get(said.client), said.of - 1), ...(said.given.length ? [" ", t.piece.given(new Intl.ListFormat("es").format(said.given))] : [])));
+  load(false, el("p", { class: "ok-alert is-good", role: "status" }, t.piece.done(title, names.get(said.client), said.of - 1), ...["given", "kept"].flatMap((what) => (said[what]?.length ? [" ", t.piece[what](new Intl.ListFormat("es").format(said[what]))] : []))));
 }
 async function goOn(one, leave = false) {
   writing = true;
@@ -128,7 +128,8 @@ function handOver(one) {
 function drawOne({ one, names }, ...notes) {
   const field = (name, value) => [el("dt", {}, name), el("dd", {}, value)];
   head(...notes, el("article", { class: "tar-one" }, el("a", { class: "ok-link", href: "/tareas/" }, t.all), el("h2", {}, one.title), one.open ? null : alert(t.closed, ""),
-    el("dl", {}, ...(names.has(one.client) ? field(t.fields.client, names.get(one.client)) : []), ...field(t.fields.due, dueOf(one, one.today)), ...field(t.fields.state, one.state), ...field(t.fields.priority, t.priority[one.priority] ?? one.priority)),
+    el("dl", {}, ...(names.has(one.client) ? field(t.fields.client, names.get(one.client)) : []), ...field(t.fields.due, dueOf(one, one.today)), ...field(t.fields.state, one.state), ...field(t.fields.priority, t.priority[one.priority] ?? one.priority),
+      ...(one.origin ? field(t.piece.from, el("a", { class: "ok-link", href: one.origin.url, rel: "noopener noreferrer" }, t.piece.fromWhere(one.origin.title, names.get(one.origin.client)))) : [])),
     el("a", { class: "ok-btn is-primary", href: one.url, rel: "noopener noreferrer" }, t.open), el("p", {}, t.openAbout),
     one.hand ? one.shared ? el("p", {}, t.hand.shared) : button(t.hand.start, () => handOver(one)) : null, one.copies ? button(t.piece.copy, () => write(one)) : null));
 }

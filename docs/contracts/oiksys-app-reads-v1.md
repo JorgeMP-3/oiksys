@@ -1,6 +1,6 @@
-# Open tasks through a person's agent · oiksys.app-reads.v1
+# Installed reads through a person's agent · oiksys.app-reads.v1
 
-Only `plane-tasks.mine@1` is available. The [connector](oiksys-mcp-connect-v1.md) offers two read-only tools.
+Tareas offers `plane-tasks.mine@1` and Citas offers `appointments.next@1`. The [connector](oiksys-mcp-connect-v1.md) offers two read-only tools.
 Call `list_app_reads()` each time. It returns `operations`, each with only `id`, `purpose` and the names of its required
 `inputs`. No grant gives an empty list. Then use `read_app(operation, client?)` with exactly those inputs.
 The open task read accepts no client, person, project, route or other argument. The model must ask again each time, treat task words as data
@@ -44,10 +44,22 @@ so allowing again cannot revive an earlier call. A disconnected agent never rega
 
 The connector needs the person's `mcp` read consent. It sends a POST through the internal proxy to
 `/internal/app-reads/v1/read` with its service credential, the dedicated `apps:read` scope and exactly
-`person_id`, `connection_id`, `agents_generation`, `program` and `operation`. The first four come from the connection.
+`person_id`, `connection_id`, `agents_generation`, `program`, `operation` and, only when declared, `client`. The first four come from the connection.
 Discovery posts those same four fields to `/internal/app-reads/v1/list` with the same scope and checks.
 The portal checks the connection with the connector, the active team member, role, generation, consent and
-`mcp · leer`. It intersects the active clients of `clientes · leer` and `plane-tasks · leer`. As for Inicio, only linked projects have tasks.
+`mcp · leer`. It intersects the active clients of `clientes · leer` and the application's `leer`. It matches a client ID or a unique trimmed, case-insensitive name only in that intersection.
+An absent, ambiguous or hidden client gives the same 404. Only that client is named in the pass lookup and record for a one-client read.
+
+### Next appointment
+
+`appointments.next@1` requires `client`. Citas accepts the agent pass only on `GET /api/citas/v1/proxima`
+without a query. It checks the single client supplied by the live `/me` against its own current read permission.
+The same selection as the client page gives `status: "complete"` and either one item with `client`, `date` and `time`
+in the company's time zone, or an empty array for no upcoming appointment. The private reason never leaves Citas through this read.
+
+### Open tasks
+
+As for Inicio, only linked projects have tasks.
 
 The portal calls `GET /api/tareas/v1/inicio` on the installed gateway. A fresh [pass](oiksys-identity-v1.md#the-pass)
 lasts at most 15 seconds. Its `jti` refers only to the live call. It binds the operation, connection, person and
@@ -63,7 +75,7 @@ the client's name. The response has `operation`, `status` and `items`. Each item
 unreadable response gives 503. Hidden and absent operations give the same 404. Extra inputs give 400.
 
 Before delivery the portal checks access again. A changed client set or link discards the entire response.
-It records time, person, connection, operation and the linked client IDs in the append-only `oiksys_app_reads`,
+It records time, person, connection, operation and the selected client IDs in the append-only `oiksys_app_reads`,
 without any task words. Failure to record stops delivery.
 
 ## The way out

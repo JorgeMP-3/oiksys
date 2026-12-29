@@ -68,7 +68,8 @@ export default catalogue({
     note: "Todavía no la ha visto nadie. Si la envías, sale en tu nombre, con estas palabras.", send: "Enviar", sending: "Enviando…", change: "Cambiar", discard: "Descartar", discarding: "Descartando…",
     nobody: (area) => `Ahora no puede contestar nadie${area ? ` de ${area}` : ""}. Pulsa «Cambiar» para elegir a quién va.`, title: "Cambiar la pregunta",
     throwing: { title: "¿Descartar esta pregunta?", text: "No la ha visto nadie. Se borra y no se puede recuperar.", yes: "Descartar" },
-    acted: { unknown: "No se sabe si se ha enviado. Puedes pulsar otra vez: no saldrá repetida.", down: "No se ha enviado.", denied: "Ya no tienes permiso para esto.", notThrown: "No se ha descartado.", unsure: "No se sabe si se ha descartado. Puedes pulsar otra vez." },
+    acted: { unknown: "No se sabe si se ha enviado. Puedes pulsar otra vez: no saldrá repetida.", down: "No se ha enviado.",
+      invalid: "No se ha enviado: lleva caracteres que no se ven. Pulsa «Cambiar» para quitarlos y lee la pregunta antes de enviarla.", denied: "Ya no tienes permiso para esto.", notThrown: "No se ha descartado.", unsure: "No se sabe si se ha descartado. Puedes pulsar otra vez." },
     problems: {
       unknown: "No ha llegado la respuesta y no se sabe si se ha enviado. Lo que has escrito sigue aquí. Pulsa «Enviar» otra vez: no saldrá repetida.",
       gone: "Esta pregunta ya se envió o se descartó. Lo que has escrito sigue aquí: cópialo antes de cerrar.",
