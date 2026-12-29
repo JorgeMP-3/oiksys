@@ -244,6 +244,47 @@ An installation that already has Tareas gets the one of a new release in this or
 `update-app plane-tasks deploy/plane-tasks`, as [below](#update-an-application). The other way round, a portal of before does not understand all that the new one answers: Inicio says
 «No se ha podido leer Tareas» to whoever something is missing for, until the portal is updated. The page of Tareas works meanwhile, and nothing is lost.
 
+### Campañas, what somebody has to approve
+
+The release also brings **Campañas**, in `deploy/campaigns`. Somebody uploads the picture of a piece, a poster for example, for a client. Who
+looks after that client sees it on their phone, asks for a change or approves it, and later both know which file is the good one. Its identifier is `campaigns` and
+its page `/campanas/`. It has no dependencies outside Node.js. Like [Citas](#citas-the-first-application), it comes with the release and there is no digest to ask for:
+
+```sh
+sudo deploy/server/oiksys backup /root/before-campanas.tar.gz
+sudo deploy/server/oiksys add-app deploy/campaigns --roles admin member
+sudo deploy/server/oiksys status
+```
+
+Then, in **Administración**, give each one what they need, for the same clients:
+
+| What they do | What to give |
+|---|---|
+| See the pieces of a client, with every version and what was said of it | **Campañas → Ver las piezas** and **Clientes → Ver** |
+| Upload a piece, and another version of it | Also **Campañas → Subir piezas y versiones** |
+| Approve a version, or ask for changes | Also **Campañas → Aprobar o pedir cambios** |
+
+**Whoever uploaded a version does not decide on it**, even with that permission: there have to be two people. A version that waits is in the Inicio of
+everybody who may approve it, and a change that was asked for, in the one of whoever uploaded it. They open Campañas and are not finished from
+Inicio: «Aprobar» waits until the picture of that version has loaded.
+
+**What is kept is a picture to look at, and not the file to print.** The browser draws it again as a JPEG of up to 2 MB, which leaves out where and when a photograph was
+taken. The server takes it apart and writes it again with only what draws it. Beside each version is the name of the original file, which whoever made it keeps where they always do.
+
+Everything is in one database, pictures too, and goes in the [backups](#back-up-and-restore). **Each version takes up to 2 MB of the disk that the
+installation shares**, and with less than 1 GB free Campañas takes no more. A piece is deleted, with all its versions, 730 days after the last thing that happened to it, or after the day it was for if that is later.
+An upload that was left half way is deleted after a day.
+
+**What Campañas does not do**, to know it before a company counts on it:
+
+- **It does not say who.** An application does not receive the names of people yet: it says «tú» or «otra persona», and keeps the identifier.
+- **An approval is not taken back**, and a piece is not deleted nor given another name. If something is wrong, another version is uploaded.
+- **It takes pictures only.** Of a PDF or a video, a picture of it is uploaded.
+- **It is for the team.** A client who signs in as a guest does not open it.
+
+An installation that already has Campañas gets the one of a new release in the two steps of Citas: `update`, and then
+`update-app campaigns deploy/campaigns`. The pieces, the pictures and the permissions stay.
+
 ### Recover from a full disk
 
 1. Check both space and inodes with `df -h /var/lib/oiksys` and `df -i /var/lib/oiksys`. If an application is

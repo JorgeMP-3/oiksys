@@ -1,0 +1,293 @@
+// Campañas in a company just installed, with the real portal: the story of a poster from its first version to the good one, what
+// somebody reads when a picture or an answer is lost, and what they read when it changes while they look at it.
+import assert from "node:assert/strict";
+import { after, before, describe, test } from "node:test";
+import { crc32, deflateSync } from "node:zlib";
+import { companyWithCampaigns } from "../test-support/company-with-campaigns.mjs";
+import { firstDay } from "../test-support/company-with-appointments.mjs";
+import { browsers, keyboard, openOn } from "../test-support/work-browser.mjs";
+
+const start = await companyWithCampaigns({ after }), TODAY = "2026-12-29", BAKERY = "Panadería Calamiga";
+const all = (action, app = "campaigns") => ({ kind: "rol", role: "member", app, action, clients: "*" });
+const said = async (place) => (await place.innerText()).replace(/\s+/g, " ").trim();
+/** A picture of one colour, `[red, green, blue, opacity]`, as a program would write it. */
+function png(width, height, colour) {
+  const part = (kind, body) => { const bytes = Buffer.concat([Buffer.from(kind), body]), out = Buffer.alloc(bytes.length + 8); out.writeUInt32BE(body.length); bytes.copy(out, 4); out.writeUInt32BE(crc32(bytes), bytes.length + 4); return out; };
+  const size = Buffer.alloc(13); size.writeUInt32BE(width); size.writeUInt32BE(height, 4); size.set([8, 6], 8);
+  const line = Buffer.concat([Buffer.from([0]), Buffer.concat(Array.from({ length: width }, () => Buffer.from(colour)))]);
+  return Buffer.concat([Buffer.from("89504e470d0a1a0a", "hex"), part("IHDR", size), part("IDAT", deflateSync(Buffer.concat(Array.from({ length: height }, () => line)))), part("IEND", Buffer.alloc(0))]);
+}
+const image = (name, colour = [200, 30, 30, 255], width = 300, height = 420) => ({ name, mimeType: "image/png", buffer: png(width, height, colour) });
+
+for (const { name, wide, launch, context } of browsers()) {
+  describe(name, { skip: launch ? false : "the engine is not installed" }, () => {
+    let browser;
+    before(async () => { browser = await launch(); });
+    after(() => browser?.close());
+    /** Nora is the owner, and Marta the other person: she sees the bakery and decides on its pieces. */
+    const open = (title, use) => test(title, { timeout: 120_000 }, async (t) => {
+      const company = await start({ day: () => TODAY });
+      t.after(company.close);
+      await openOn(t, { browser, context, origin: company.address, path: "/__entrar?quien=dueno", ready: "[data-ok-home]" }, async (tools) => {
+        const { page, origin, api } = tools, enter = async (who, path) => { await page.goto(`${origin}/__entrar?quien=${who === "nora" ? "dueno" : "empleado"}`); await page.goto(origin + path); }, first = await firstDay(api);
+        await use({ ...tools, company, enter, ...first, ready: async () => {
+          const { id: client } = await first.client(BAKERY);
+          await first.put([...["leer", "editar"].map((action) => ({ ...all(action), role: "admin" })), { ...all("leer", "clientes"), role: "admin" }, all("leer"), all("aprobar"), all("leer", "clientes")]);
+          return client;
+        } });
+      });
+    });
+    const box = (page) => page.getByRole("dialog"), piece = (page) => page.locator(".cam-piece"), press = (page, what) => page.getByRole("button", { name: what, exact: true }), shot = (page) => page.locator(".cam-shot > img");
+    /** The whole form, up to «Subir». */
+    async function fill(page, { file = image("cartel-reyes-v1.png"), name = "Cartel de Reyes", due = "2027-01-03", original } = {}) {
+      await box(page).getByLabel("Imagen", { exact: true }).setInputFiles(file);
+      await box(page).getByRole("img", { name: "Así se verá" }).waitFor();
+      if (name) { await box(page).getByLabel("Nombre de la pieza").fill(name); await box(page).getByLabel("Para cuándo").fill(due); }
+      if (original) await box(page).getByLabel("Nombre del archivo original").fill(original);
+    }
+    const upload = async (page, more) => { await press(page, "Subir una pieza").click(); await fill(page, more); await press(page, "Subir").click(); };
+    /** A version that is already there, uploaded by the first person of the company. */
+    async function made(tools, { id = crypto.randomUUID(), name = "Cartel de Reyes" } = {}) {
+      const client = await tools.ready();
+      await tools.page.goto(tools.origin + "/campanas/");
+      await upload(tools.page, { name });
+      await tools.page.getByText("Versión 1 subida.").waitFor();
+      return { client, id: new URL(tools.page.url()).searchParams.get("item") };
+    }
+    /** Another version, as if Nora sent it from her computer while Marta looks at the one before. */
+    function another(company, id) {
+      const db = company.pieces, { client, n, made_by: who } = db.find(id), picture = crypto.randomUUID(), last = db.detail(id, who, { edit: new Set(), approve: new Set() }).versions[0];
+      db.keep({ id: picture, client, small: { bytes: db.small(last.picture) }, picture: { bytes: db.picture(last.picture), width: last.width, height: last.height } }, who);
+      db.add({ id, after: n, picture, file: `cartel-reyes-v${n + 1}.psd` }, who);
+    }
+    const stateOf = (company, id) => { const { n, what, text } = company.pieces.find(id); return [n, what, text]; };
+
+    open("the story: she uploads it, the other one asks for a change from Inicio, a second version is approved, and both read which is the good one", async (tools) => {
+      const { page, enter, ready, company } = tools;
+      await ready();
+      await page.goto(tools.origin + "/campanas/");
+      await page.getByText("Aún no hay piezas").waitFor();
+      await upload(page, { original: "cartel-reyes-v1.psd" });
+      await page.getByText("Versión 1 subida. Quien la aprueba la ve en su Inicio.").waitFor();
+      await shot(page).waitFor();
+      assert.deepEqual([await press(page, "Aprobar").count(), await press(page, "Pedir cambios").count()], [0, 0]);
+      await page.getByText("La has subido tú: la aprueba otra persona.").waitFor();
+
+      await enter("marta", "/next/");
+      const row = page.getByRole("link", { name: /Cartel de Reyes/ }).first();
+      await page.getByText("Por aprobar, versión 1").first().waitFor();
+      await row.click();
+      await page.waitForURL(/\/campanas\/\?item=/);
+      await shot(page).waitFor();
+      await press(page, "Pedir cambios").click();
+      assert.equal(await press(page, "Aprobar").count(), 0, "while a change is written there is no «Aprobar»");
+      await page.getByLabel("Qué hay que cambiar").fill("El precio es 12 €, no 21 €");
+      await press(page, "Pedir cambios").click();
+      await page.getByText("Cambios pedidos. Quien subió esta versión lo ve en su Inicio.").waitFor();
+      assert.equal(await press(page, "Aprobar").count(), 0);
+
+      await enter("nora", "/next/");
+      await page.getByText("Cambios pedidos en la versión 1").first().waitFor();
+      await page.getByRole("link", { name: /Cartel de Reyes/ }).first().click();
+      await piece(page).locator(".cam-said").getByText("El precio es 12 €, no 21 €").waitFor();
+      await press(page, "Subir la versión 2").click();
+      await fill(page, { name: null, file: image("cartel-reyes-v2.png", [30, 120, 40, 255]) });
+      assert.equal(await box(page).getByLabel("Nombre del archivo original").inputValue(), "cartel-reyes-v2.png");
+      await press(page, "Subir").click();
+      await page.getByText("Versión 2 subida.").waitFor();
+
+      await enter("marta", "/campanas/");
+      await page.getByRole("link", { name: /Cartel de Reyes/ }).click();
+      await shot(page).waitFor();
+      await press(page, "Aprobar").click();
+      await box(page).getByRole("heading", { name: "¿Aprobar la versión 2 de «Cartel de Reyes»?" }).waitFor();
+      await press(page, "Aprobar la versión 2").click();
+      await page.getByText("Aprobada. La buena es la versión 2.").waitFor();
+      for (const who of ["marta", "nora"]) {
+        await enter(who, "/campanas/");
+        await page.getByRole("link", { name: /Cartel de Reyes.*cartel-reyes-v2\.png/ }).click();
+        assert.match(await said(piece(page).locator(".ok-alert.is-good").first()), /^La buena es la versión 2 cartel-reyes-v2\.png Aprobada por (ti|otra persona), hoy a las /);
+      }
+      assert.deepEqual(company.pieces.home({ reads: { has: () => true }, can: { edit: new Set(), approve: new Set() }, person: "" }).items, []);
+    });
+
+    open("it is not approved without having seen it: «Aprobar» waits for the picture, and one that does not come is said", async (tools) => {
+      const { page, enter, company } = tools, { id } = await made(tools);
+      let answer = null, release;
+      const held = new Promise((done) => { release = done; });
+      await page.route("**/api/campanas/v1/imagen?*", (route) => answer(route));
+      answer = async (route) => { await held; return route.abort(); };
+      await enter("marta", "/campanas/?item=" + id);
+      await page.getByText("Cargando la imagen…").waitFor();
+      assert.deepEqual([await press(page, "Aprobar").isDisabled(), await press(page, "Pedir cambios").isDisabled()], [true, false]);
+      release();
+      await page.getByText("No se ha podido cargar la imagen. Sin verla no se puede aprobar.").waitFor();
+      assert.equal(await press(page, "Aprobar").isDisabled(), true);
+      // Something that is not a picture is not one that has been seen.
+      answer = (route) => route.fulfill({ status: 200, contentType: "image/jpeg", body: "no" });
+      await press(page, "Reintentar").click();
+      await page.getByText("No se ha podido cargar la imagen. Sin verla no se puede aprobar.").waitFor();
+      answer = (route) => route.fallback();
+      await press(page, "Reintentar").click();
+      await shot(page).waitFor();
+      assert.equal(await press(page, "Aprobar").isDisabled(), false);
+      assert.deepEqual(stateOf(company, id), [1, null, null]);
+    });
+
+    open("a version that comes while somebody writes does not take their place, their words or the one they were seeing", async (tools) => {
+      const { page, enter, company } = tools, { id } = await made(tools), what = page.getByLabel("Qué hay que cambiar");
+      await enter("marta", "/campanas/?item=" + id);
+      await shot(page).waitFor();
+      await press(page, "Pedir cambios").click();
+      await what.fill("Más grande");
+      another(company, id);
+      await page.evaluate(() => dispatchEvent(new Event("focus")));
+      await page.getByText("Ha llegado la versión 2. Lo que ves es la anterior.").waitFor();
+      assert.deepEqual([await what.inputValue(), await what.evaluate((field) => field === document.activeElement), await press(page, "Pedir cambios").isDisabled(), await press(page, "Aprobar").count()], ["Más grande", true, true, 0]);
+      await press(page, "Ver la versión 2").first().click();
+      await shot(page).waitFor();
+      assert.equal(await what.inputValue(), "Más grande");
+      await press(page, "Pedir cambios").click();
+      await page.getByText("Cambios pedidos.", { exact: false }).first().waitFor();
+      assert.deepEqual(stateOf(company, id), [2, "changes", "Más grande"]);
+    });
+
+    open("whoever decides when it was already late reads what happened, and nothing is written over it", async (tools) => {
+      const { page, enter, company } = tools, { id } = await made(tools), what = page.getByLabel("Qué hay que cambiar");
+      await enter("marta", "/campanas/?item=" + id);
+      await shot(page).waitFor();
+      await press(page, "Pedir cambios").click();
+      await what.fill("Más grande");
+      another(company, id);
+      await press(page, "Pedir cambios").click();
+      await page.getByText("No se ha guardado: ha llegado la versión 2. Mírala antes de decidir. Lo que habías escrito sigue aquí.").waitFor();
+      assert.deepEqual([await what.inputValue(), stateOf(company, id)], ["Más grande", [2, null, null]]);
+      await press(page, "Ver la versión 2").first().click();
+      await press(page, "Cancelar").click();
+      await shot(page).waitFor();
+      company.pieces.decide({ id, n: 2, key: crypto.randomUUID(), decision: "changes", text: "Otra letra" }, "33333333-3333-4333-8333-333333333333");
+      await press(page, "Aprobar").click();
+      await press(page, "Aprobar la versión 2").click();
+      await page.getByText("Otra persona ha pedido cambios antes.").waitFor();
+      await piece(page).locator(".cam-said").getByText("Otra letra").waitFor();
+      assert.deepEqual([await press(page, "Aprobar").count(), stateOf(company, id)], [0, [2, "changes", "Otra letra"]]);
+    });
+
+    // The server does what it was asked, and nobody is told.
+    const unheard = async (route) => { await route.fetch(); await route.abort(); };
+    open("an answer that is lost does not make two versions nor two decisions, and nobody is told what is not known", async (tools) => {
+      const { page, enter, company, ready, origin } = tools, times = { subida: 0, pieza: 0, decision: 0 };
+      let lost = () => false;
+      await page.route("**/api/campanas/v1/*", async (route) => {
+        const what = new URL(route.request().url()).pathname.split("/").at(-1);
+        if (route.request().method() !== "POST") return route.fallback();
+        times[what] += 1;
+        return lost(what, times[what]) ? unheard(route) : route.fallback();
+      });
+      await ready();
+      await page.goto(origin + "/campanas/");
+      // The picture arrives, and nobody is told: it is sent again by whoever presses. The version is asked for twice by itself.
+      lost = (what, time) => what !== "decision" && time === 1;
+      await upload(page, {});
+      await box(page).getByText(/^La imagen no ha llegado a tiempo\. No se ha guardado nada/).waitFor();
+      await press(page, "Subir").click();
+      await page.getByText("Versión 1 subida.").waitFor();
+      const { items } = company.pieces.list({ reads: { has: () => true }, can: { edit: new Set(), approve: new Set() }, person: "" }), [{ id }] = items;
+      assert.deepEqual([items.length, items[0].n, times], [1, 1, { subida: 2, pieza: 2, decision: 0 }]);
+
+      await enter("marta", "/campanas/?item=" + id);
+      await shot(page).waitFor();
+      lost = (what) => what === "decision";
+      await press(page, "Pedir cambios").click();
+      await page.getByLabel("Qué hay que cambiar").fill("Más grande");
+      await press(page, "Pedir cambios").click();
+      // It was saved, and what is read then says so.
+      await page.getByText("Cambios pedidos.", { exact: false }).first().waitFor();
+      assert.deepEqual([stateOf(company, id), times.decision], [[1, "changes", "Más grande"], 2]);
+    });
+
+    open("what is half written is there after loading the page again, and the next person in this tab does not find it", async (tools) => {
+      const { page, enter } = tools, { id } = await made(tools), what = page.getByLabel("Qué hay que cambiar");
+      await enter("marta", "/campanas/?item=" + id);
+      await press(page, "Pedir cambios").click();
+      await what.fill("Falta la dirección");
+      await page.reload();
+      await what.waitFor();
+      assert.equal(await what.inputValue(), "Falta la dirección");
+      await enter("nora", "/campanas/?item=" + id);
+      await shot(page).waitFor();
+      assert.deepEqual([await what.count(), await page.evaluate(() => Object.keys(sessionStorage).filter((key) => key.includes("campaigns")))], [0, []]);
+    });
+
+    open("of a file that is not a picture nothing is sent, a large one is made to fit, and what was transparent is white", async (tools) => {
+      const { page, company, ready, origin, writes } = tools;
+      await ready();
+      await page.goto(origin + "/campanas/");
+      await press(page, "Subir una pieza").click();
+      await press(page, "Subir").click();
+      const file = box(page).getByLabel("Imagen", { exact: true }), original = box(page).getByLabel("Nombre del archivo original");
+      for (const [name, body] of [["cartel-reyes.psd", "8BPS"], ["cartel.png", "<!doctype html><script>alert(1)</script>"]]) {
+        await file.setInputFiles({ name, mimeType: "image/png", buffer: Buffer.from(body) });
+        await box(page).getByText(`Aquí no se puede abrir «${name}».`, { exact: false }).waitFor();
+        assert.equal(await original.inputValue(), name, "its name is the one of the original, most of the times");
+      }
+      assert.deepEqual(writes.filter((path) => path.startsWith("/api/campanas")), []);
+      await fill(page, { file: image("grande.png", [0, 0, 0, 0], 3000, 4000), original: "grande.psd" });
+      await press(page, "Subir").click();
+      await page.getByText("Versión 1 subida.").waitFor();
+      await shot(page).waitFor();
+      const [{ picture, id }] = company.pieces.list({ reads: { has: () => true }, can: { edit: new Set(), approve: new Set() }, person: "" }).items, { versions: [{ width, height }] } = company.pieces.detail(id, "", { edit: new Set(), approve: new Set() });
+      assert.deepEqual([width * height <= 6_000_000, Math.abs(width / height - 0.75) < 0.001, company.pieces.picture(picture).length < 2_000_000], [true, true, true]);
+      const corner = await shot(page).evaluate((img) => { const paper = document.createElement("canvas").getContext("2d"); paper.drawImage(img, 0, 0); return [...paper.getImageData(1, 1, 1, 1).data]; });
+      assert.deepEqual(corner, [255, 255, 255, 255]);
+    });
+
+    open("whoever may see pieces before there is a client reads what is missing; whoever may not, or not that one, finds nothing", async (tools) => {
+      const { page, enter, client, put, api, origin } = tools, waits = page.locator(".cam .ok-state"), statusOf = async (path) => (await api("/api/campanas/v1/" + path)).status;
+      await enter("marta", "/campanas/");
+      await page.waitForURL("**/_shell/sin-acceso/campaigns/");
+      assert.equal(await statusOf("lista"), 403);
+      await enter("nora", "/next/");
+      await put([all("leer"), { ...all("leer"), role: "admin" }, { ...all("leer", "clientes"), role: "admin" }]);
+      await page.goto(origin + "/campanas/");
+      await waits.waitFor();
+      assert.match(await said(waits), /^Primero hace falta un cliente .* Regístralo en Clientes y vuelve a Campañas\. Ir a Clientes$/);
+      const { id: bakery } = await client(BAKERY), { id: choir } = await client("Coral del Puerto");
+      await put([{ ...all("editar"), role: "admin" }, { ...all("leer"), clients: [choir] }, all("aprobar"), { ...all("leer", "clientes"), clients: [choir] }]);
+      await page.goto(origin + "/campanas/?client=" + bakery);
+      await upload(page, {});
+      await page.getByText("Versión 1 subida.").waitFor();
+      const item = new URL(page.url()).searchParams.get("item"), { picture } = tools.company.pieces.find(item);
+      await enter("marta", "/campanas/?item=" + item);
+      await page.getByText("Esa pieza no está, o es de un cliente que no ves.").waitFor();
+      assert.doesNotMatch(await page.locator("body").innerText(), /Calamiga|Reyes/);
+      assert.deepEqual([await statusOf("pieza?item=" + item), await statusOf("imagen?v=" + picture), await statusOf("lista")], [404, 404, 200]);
+    });
+
+    if (!wide) open("on a phone what decides is at hand, over the field when the keyboard is open, and nothing is wider than the screen", async (tools) => {
+      const { page, enter } = tools, { id } = await made(tools), at = (place) => place.evaluate((node) => { const { top, bottom, height } = node.getBoundingClientRect(); return { top, bottom, height }; });
+      const fits = async (where) => assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, where);
+      await enter("marta", "/campanas/?item=" + id);
+      await shot(page).waitFor();
+      const { bottom, height } = await at(press(page, "Aprobar"));
+      assert.deepEqual([bottom <= 844, bottom > 780, height >= 44], [true, true, true], "at the foot of the screen, without scrolling");
+      await fits("the piece");
+      await press(page, "Pedir cambios").click();
+      const what = page.getByLabel("Qué hay que cambiar");
+      await keyboard(page, 480);
+      const send = await at(press(page, "Pedir cambios")), field = await at(what);
+      assert.deepEqual([send.bottom <= field.top, send.top > 0, field.top < 480], [true, true, true], "over the field, and both over the keyboard");
+      await what.fill("Más grande");
+      await press(page, "Pedir cambios").tap();
+      await page.getByText("Cambios pedidos.", { exact: false }).first().waitFor();
+      await keyboard(page);
+      await page.getByRole("link", { name: "Volver a Campañas" }).click();
+      await page.getByRole("link", { name: /Cartel de Reyes/ }).waitFor();
+      await fits("the list");
+      await enter("nora", "/campanas/");
+      await press(page, "Subir una pieza").click();
+      assert.equal((await at(press(page, "Subir"))).top < 80, true, "what sends the form is at the top, where no keyboard reaches");
+      await fits("the form");
+    });
+  });
+}

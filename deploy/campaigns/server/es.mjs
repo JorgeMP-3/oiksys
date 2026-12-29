@@ -7,7 +7,7 @@ const by = (own) => (own ? "ti" : "otra persona");
 export default {
   title: "Campañas", loading: "Cargando las piezas…", retry: "Reintentar", back: "Volver a Campañas", close: "Cerrar", hidden: "Sin nombre",
   groups: { review: "Por aprobar", changes: "Cambios pedidos", approved: "Aprobadas" }, more: "Ver más aprobadas",
-  client: "Cliente", everybody: clientText("Todos los clientes"),
+  client: clientText("Cliente"), everybody: clientText("Todos los clientes"),
   state: { review: "Por aprobar", changes: "Cambios pedidos", approved: "Aprobada" }, version: (n) => `Versión ${n}`,
   // When it is needed.
   due: { today: "Para hoy", tomorrow: "Para mañana", day: (day) => `Para el ${day}`, late: (day) => `Era para el ${day}` },
@@ -34,7 +34,7 @@ export default {
     first: "Subir una pieza", next: (n, name) => `Versión ${n} de «${name}»`, image: "Imagen", pick: "Elegir imagen", change: "Cambiar la imagen", drop: "o arrástrala aquí", reading: "Preparando la imagen…", chosen: "Así se verá",
     name: "Nombre de la pieza", example: "Cartel de Reyes", who: clientText("Cliente"), choose: clientText("Elige un cliente"), due: "Para cuándo",
     file: "Nombre del archivo original", about: "El que hay que abrir para imprimirla o cambiarla, como cartel-reyes-v1.psd. Aquí solo se guarda su nombre.",
-    save: "Subir", sending: "Subiendo la imagen…", saving: "Guardando…", leave: "Cancelar", missing: "Elige primero la imagen.",
+    save: "Subir", sending: "Subiendo la imagen…", saving: "Guardando…", leave: "Cancelar", missing: "Elige una imagen.",
     unreadable: (name) => `Aquí no se puede abrir «${name}». Guárdala como JPG o PNG y elígela otra vez.`, heavy: "Esa imagen pesa demasiado. Guárdala más pequeña y elígela otra vez.",
     cut: "La imagen no ha llegado entera. No se ha guardado nada: prueba otra vez.", slow: "La imagen no ha llegado a tiempo. No se ha guardado nada: prueba otra vez, si puedes con mejor conexión.",
     noRoom: "No se ha guardado: queda poco sitio en el servidor. Díselo a quien administra.", wrong: "No se ha guardado. Revisa el nombre, el día y el archivo original.", invalid: "El servidor no ha aceptado esa imagen. Guárdala como JPG y elígela otra vez.",
