@@ -4,6 +4,8 @@
 export class Refused extends Error { constructor(status, code) { super(code); Object.assign(this, { status, code }); } }
 
 const FIELDS = "id,name,target_date,priority,state,assignees,updated_at", QUERY = `expand=state&fields=${FIELDS}`;
+// What the list of a person also reads: of which piece each one is, and since when it is finished. The operation of the agents asks for what its manifest says.
+const AROUND = QUERY + ",parent,completed_at";
 const CLOSED = new Set(["completed", "cancelled"]), DAY = /^\d{4}-\d\d-\d\d$/;
 const PAGE = 250, AT_ONCE = 6, MOST = 40, TIME = 8000, KEEP = 30_000;
 // After a change that nobody knows whether it was saved, how long nothing of that project is kept: Plane may still save it.
@@ -31,8 +33,11 @@ function taskOf(one, project, account) {
   if (typeof one?.id !== "string" || !Array.isArray(one.assignees) || (one.state !== null && typeof one.state?.group !== "string")) missing("unread");
   if (!one.assignees.includes(account)) return null;
   return { id: `${project}.${one.id}`, title: String(one.name ?? "").trim(), due: DAY.test(one.target_date) ? one.target_date : null, state: one.state?.name ?? "",
-    priority: one.priority ?? "none", open: !CLOSED.has(one.state?.group), ...("parent" in one ? { step: one.parent !== null } : {}), shared: one.assignees.length > 1, revision: one.updated_at };
+    priority: one.priority ?? "none", open: !CLOSED.has(one.state?.group), ...("parent" in one ? { step: one.parent !== null, parent: one.parent } : {}), shared: one.assignees.length > 1, revision: one.updated_at };
 }
+
+/** How a step is: `over`, whether it is closed, and `at`, since when it is finished: null if it was cancelled, or Plane does not say it. */
+const endOf = ({ id, name, state, completed_at: at }) => ({ id, name: String(name ?? "").trim(), over: CLOSED.has(state?.group), at: state?.group === "completed" && Number.isFinite(Date.parse(at)) ? new Date(at).toISOString() : null });
 
 /** What Plane answered, once it is known that it was Plane. `code`, only when the way out answered instead of it. */
 function bodyOf({ status, code, body }) {
@@ -62,7 +67,8 @@ export function planeReader({ now = Date.now, time = TIME } = {}) {
   /**
    * @param {{ person: string, account: string, fresh?: boolean, projects: Map<string, string>, ask: (path: string, signal: AbortSignal) => Promise<{ status: number, code?: string, body?: any }> }} o
    *   `projects`, the project of each client; `ask`, a GET inside the projects of the workspace, with the key of this person
-   * @returns {Promise<{ client: string, tasks: object[], why: null | "unread" | "outside", some: boolean }[]>}  `some`: something of it was read
+   * @returns {Promise<{ client: string, tasks: object[], why: null | "unread" | "outside", some: boolean }[]>}  `some`: something of it was read.
+   *   Each task has `around`, if it is not `fresh`: of what was read, the other steps of its piece or, of a piece, its own ones, whoever has them
    */
   async function list({ person, account, projects, ask, fresh = false }) {
     const limit = gate(AT_ONCE), end = AbortSignal.timeout(time), began = now();
@@ -71,7 +77,7 @@ export function planeReader({ now = Date.now, time = TIME } = {}) {
     const page = (project, cursor) => limit(async () => {
       if (stopped || end.aborted || asked >= MOST) missing("unread");
       asked++;
-      const answer = await ask(`${project}/work-items/?per_page=${PAGE}&order_by=state__group&${QUERY}${cursor ? "&cursor=" + cursor : ""}`, end).catch(() => missing("unread"));
+      const answer = await ask(`${project}/work-items/?per_page=${PAGE}&order_by=state__group&${fresh ? QUERY : AROUND}${cursor ? "&cursor=" + cursor : ""}`, end).catch(() => missing("unread"));
       // Plane counts what is asked with a key: asking more only makes it last longer.
       if (answer.status === 429) {
         stopped = true;
@@ -84,7 +90,8 @@ export function planeReader({ now = Date.now, time = TIME } = {}) {
      * task, and an old project is mostly closed. It is whole when none came twice and Plane counted the same every time. One that is
      * closed after it was read, with more pages to come, moves another one out of sight until the next reading (the gap of «Seeing», in the contract). */
     async function pass(project) {
-      const ids = new Set(), counts = new Set(), tasks = [];
+      const ids = new Set(), counts = new Set(), tasks = [], steps = new Map();
+      const said = (more) => ({ tasks: fresh ? tasks : tasks.map((one) => ({ ...one, around: (steps.get(one.parent ?? one.id.split(".")[1]) ?? []).filter(({ id }) => !one.id.endsWith(id)) })), ...more });
       let rows = 0, closed = false;
       const take = ({ total_count, results }) => {
         counts.add(total_count);
@@ -92,15 +99,16 @@ export function planeReader({ now = Date.now, time = TIME } = {}) {
           const task = taskOf(one, project, account), over = CLOSED.has(one.state?.group);
           if (closed && !over) missing("unread");
           if (task?.open && !ids.has(one.id)) tasks.push(task);
+          if (one.parent && !ids.has(one.id)) steps.set(one.parent, [...(steps.get(one.parent) ?? []), endOf(one)]);
           closed = over; rows++; ids.add(one.id);
         }
       };
       for (let n = 0, cursor = ""; ; cursor = `${PAGE}:${++n}:0`) {
         let body;
         try { take(body = await page(project, cursor)); }
-        catch (error) { if (!n || !(error instanceof Missing)) throw error; return { tasks, failed: error.why }; }
-        if (closed || !body.next_page_results) return { tasks, whole: counts.size === 1 && ids.size === rows && (closed || counts.has(rows)) };
-        if (!body.results.length) return { tasks, failed: "unread" };
+        catch (error) { if (!n || !(error instanceof Missing)) throw error; return said({ failed: error.why }); }
+        if (closed || !body.next_page_results) return said({ whole: counts.size === 1 && ids.size === rows && (closed || counts.has(rows)) });
+        if (!body.results.length) return said({ failed: "unread" });
       }
     }
     async function read([client, project]) {
@@ -220,6 +228,16 @@ export function planeReader({ now = Date.now, time = TIME } = {}) {
     const { status, code, body } = await ask(`${project}/work-items/${id}/?fields=id,name`, end);
     return !code && status === 200 && typeof body?.name === "string" ? body.name.trim() : null;
   }
+  /** How another step is, whoever has it, or null: it is not known, or it is not there. */
+  async function ended({ project, id, ask, end }) {
+    const { status, code, body } = await ask(`${project}/work-items/${id}/?expand=state&fields=id,name,state,completed_at`, end);
+    return !code && status === 200 && typeof body?.state?.group === "string" ? endOf(body) : null;
+  }
+  /** The labels of a piece, or null. */
+  async function marks({ project, id, ask, end }) {
+    const { status, code, body } = await ask(`${project}/work-items/${id}/?expand=labels&fields=id,labels`, end);
+    return !code && status === 200 && Array.isArray(body?.labels) && body.labels.every((one) => typeof one?.name === "string") ? body.labels.map(({ name }) => name.trim()) : null;
+  }
   /** Who has a step now, by account. `null`, it is not there any more; `undefined`, it is not known. */
   async function assigned({ project, id, ask, wait }) {
     const { status, code, body } = await ask(`${project}/work-items/${id}/?fields=id,assignees`, AbortSignal.timeout(wait)).catch(() => ({}));
@@ -252,5 +270,5 @@ export function planeReader({ now = Date.now, time = TIME } = {}) {
   }
   /** What this person had read of a project is no longer so. Of the others nothing is touched: nobody has asked yet whether this one may change anything. */
   function forget(who, project) { const key = keyOf(who, project); kept.delete(key); forgotten.set(key, {}); }
-  return { list, one, endings, members, labels, piece, steps, find, create, nameOf, assigned, assign, change, forget };
+  return { list, one, endings, members, labels, piece, steps, find, create, nameOf, ended, marks, assigned, assign, change, forget };
 }
