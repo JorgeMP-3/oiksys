@@ -93,15 +93,27 @@ def other_way(address):
     going["next"] = address
     http.session["authentik/flows/get"] = going
 """
+# As it opens, the page of the face tells Authentik which device it shows, in a request of its own that solves nothing. If that
+# one ends after the answer of the face, it writes the session of before over the new one, and the page asks for ever. Its
+# reply is not used, so what it leaves in the session is not kept.
+NOTICE = """
+http = request.http_request
+notice = http.method == "POST" and "selected_challenge" in http.data and "webauthn" not in http.data
+if notice:
+    http.session.save = lambda *args, **kwargs: None
+"""
 # Sign in with the key of a phone or a computer, which its owner opens with the face, the fingerprint or the PIN. A key says
 # in each answer if it has looked at the person. One that has not is refused, here and by Authentik. The key brings the
 # account, so there is no name to type. A key of another company of this machine, or one deleted by a recovery, opens nothing.
+# An answer to a question that another tab has replaced ends too: the page would go on answering the old one.
 FACE_LOGIN = f"""
+import json
 from urllib.parse import urlencode
 from django.http import QueryDict
 from webauthn.helpers import base64url_to_bytes
 from authentik.stages.authenticator_webauthn.models import WebAuthnDevice
-http = request.http_request
+from authentik.stages.authenticator_webauthn.stage import PLAN_CONTEXT_WEBAUTHN_CHALLENGE as QUESTION
+{NOTICE}
 plan = request.context["flow_plan"].context
 {OTHER_WAY}
 keys = WebAuthnDevice.objects.filter(user__is_active=True)
@@ -113,15 +125,20 @@ if answer is None:
 else:
     flags = base64url_to_bytes(answer["response"]["authenticatorData"])[32]
     good = bool(flags & 4) and keys.filter(credential_id=answer["id"]).exists()
+    asked = json.loads(base64url_to_bytes(answer["response"]["clientDataJSON"]))["challenge"]
+    if good and base64url_to_bytes(asked) != plan.get(QUESTION):
+        plan["deny_message"] = {TEXT["faceAgain"]!r}
+        good = False
 if good:
     following = QueryDict(http.GET.get("query", "")).get("next", "")
     other_way("/if/flow/company-login/?" + urlencode(dict(next=following)))
     plan["pending_user_identifier"] = {TEXT["faceWho"]!r}
 return good
 """
-# Only a key that Authentik has checked may go on to the session. A failed policy skips its stage.
-DENY_FACE = """
-return request.context["flow_plan"].context.get("auth_method") != "auth_webauthn_pwl"
+# Only a key that Authentik has checked may go on to the session. A failed policy skips its stage. The notice does not either.
+DENY_FACE = f"""
+{NOTICE}
+return notice or request.context["flow_plan"].context.get("auth_method") != "auth_webauthn_pwl"
 """
 # Once somebody goes on, how long an enrolment left halfway stays open in that browser. The first page says it too.
 MINUTES = 15

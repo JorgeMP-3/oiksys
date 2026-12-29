@@ -28,12 +28,14 @@ export const faces = tools => async function walk() {
   }
   // The window of the phone stays open until `answer`.
   const slow = page => page.addInitScript(() => {
-    const original = navigator.credentials.create.bind(navigator.credentials);
-    navigator.credentials.create = async options => {
-      const key = await original(options);
-      await new Promise(resolve => { window.answer = resolve; });
-      return key;
-    };
+    for (const name of ["create", "get"]) {
+      const original = navigator.credentials[name].bind(navigator.credentials);
+      navigator.credentials[name] = async options => {
+        const key = await original(options);
+        await new Promise(resolve => { window.answer = resolve; });
+        return key;
+      };
+    }
   });
   const answer = async page => { await page.waitForFunction(() => window.answer); await page.evaluate(() => window.answer()); };
   // The browser obeys the page and refuses by itself a device that has not looked. An altered page asks for nothing, and for
@@ -122,6 +124,34 @@ export const faces = tools => async function walk() {
   await button(admin, "/auth/oidc/login?reauth=1");
   await inside(admin, "admin");
   assert.deepEqual(Object.keys(saved()), [owner]);
+  step("a slow server does not ask for ever: what the page tells it as it opens may end after the answer of the face");
+  let notices = 0;
+  const executor = url => url.pathname === "/api/v3/flows/executor/company-face/";
+  await admin.route(executor, async route => {
+    const data = route.request().method() === "POST" ? route.request().postDataJSON() : {};
+    if (data.selected_challenge && !data.webauthn) {
+      notices++;
+      await admin.waitForResponse(answer => executor(new URL(answer.url())) && answer.request().postDataJSON()?.webauthn);
+    }
+    await route.continue();
+  });
+  await leaves(admin);
+  await button(admin);
+  await inside(admin, "admin");
+  assert.equal(notices, 1);
+  await admin.unrouteAll({ behavior: "wait" });
+  step("a page that another tab has replaced says so, and does not ask for ever");
+  const tab = await newPage(), [key] = await phone.keys();
+  const twin = await newTab(tab);
+  for (const page of [tab, twin]) {
+    await slow(page);
+    await (await device(page)).add(key);
+    await button(page);
+    await page.waitForFunction(() => window.answer);
+  }
+  await answer(tab);
+  await tab.getByText(copy.faceAgain).waitFor();
+  assert.equal((await session(await visit(tab))).status, 401);
 
   await admin.goto(origin + "/equipo/");
   const people = {};
