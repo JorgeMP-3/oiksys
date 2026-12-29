@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import test from "node:test";
 
 process.env.OIKSYS_INSTALLATION_DIR = fileURLToPath(new URL("../deploy/workshop/", import.meta.url));
-const { MATRIX } = await import("../src/installation-roles.mjs"), { company } = await import("../test-support/context-company.mjs");
+const { MATRIX } = await import("../src/installation-roles.mjs"), { company } = await import("../test-support/context-company.mjs"), { RequestStore } = await import("../src/requests.mjs");
 
 const [OWNER, ASKER, ANSWERER, WRITER, READER, STRANGER, GUEST] = [1, 2, 3, 4, 6, 7, 8].map(n => `00000000-0000-4000-8000-00000000000${n}`);
 const NAMES = { [OWNER]: "Luis Pardo", [ASKER]: "Lucía Ramos", [ANSWERER]: "Marta Gil", [WRITER]: "Pedro Salas", [READER]: "Inés Olmo", [STRANGER]: "Hugo Prado", [GUEST]: "Clara Soto" };
@@ -199,6 +199,24 @@ test("a permission that is being taken away while the area is read is seen, also
     await f.db.run("UPDATE oiksys_users SET status='active' WHERE id=$1", [ANSWERER]);
     await f.db.run("UPDATE oiksys_requests SET draft_id=NULL, draft_title=NULL, draft_text=NULL, drafted_by=NULL, drafted_at=NULL, drafted_connection=NULL, drafted_program=NULL");
   }
+});
+
+test("the agent of a person does not make that person wait, and whoever may not write is refused before the area is read", async t => {
+  const f = await agency(t), { id } = (await f.ask(ASKER)).body.request;
+  const reads = Array.from({ length: 20 }, () => f.read(ANSWERER, id));
+  let left = reads.length;
+  for (const one of reads) one.then(() => left--);
+  assert.equal((await f.see(ANSWERER, id)).id, id);
+  assert.ok(left > 10, `${left} reads left when her page had its answer`);
+  assert.deepEqual(new Set((await Promise.all(reads)).map(one => one.status)), new Set([200]));
+
+  await f.may(ASKER, false);
+  const { crowd } = RequestStore.prototype; let counted = 0;
+  t.after(() => { RequestStore.prototype.crowd = crowd; });
+  RequestStore.prototype.crowd = function (...given) { counted++; return crowd.apply(this, given); };
+  assert.deepEqual([refused(await f.ask(ASKER, { question: "¿Y a 60?" })), counted], [[403, "agent_only_reads"], 0]);
+  await f.may(ASKER, true);
+  assert.deepEqual(refused(await f.ask(ASKER, { area: "paid\0", question: "¿Y a 60?" })), [400, "invalid_request"]);
 });
 
 test("the proxy of an installed company lets each of these actions through, and nothing else beside them", async () => {

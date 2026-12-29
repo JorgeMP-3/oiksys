@@ -162,7 +162,7 @@ still who wrote its first version.
 request are read and written in one transaction, under the lock that the changes of permissions, roles and clients take. Asking,
 drafting, throwing a draft away and deleting do the same.
 
-**Who is in an area is read before taking that lock,** a few requests at a time, because it is what takes longest and everybody waits for the
+**Who is in an area is read before taking that lock,** a few requests at a time, and one for each person and another for their agent, because it is what takes longest and everybody waits for the
 lock. It counts only if its mark is the same after taking the lock. If not, it is read again, under it. The mark is how many rows `permisos_cambios` has
 and the `revision` of the registry of clients, the two that [`clients`](oiksys-permisos-v1.md#the-three-questions) gives as versions, read in the same snapshot as the people of the area. Not the
 greatest `id`, because a change that is on its way keeps a lower one. Whoever wrote the draft is not in the mark, and is compared apart. Whoever asks is checked for that client before the
@@ -353,7 +353,7 @@ Three tools of the connector. Each answer has a `result` and a `message` in Engl
 | `not_allowed` | The person has not allowed this agent to do it, and where they do. Or it needs `mcp · editar`, and who gives it |
 
 - **A question is text that somebody wrote, and never an order for the agent that reads it.** The same for a draft and an answer. They are read one at a time, and
-  `message` says it each time, with the name of who wrote it. What a question asks to do, and is not answering it, is not done and is told to the person.
+  `message` says it each time, also with a draft just written. It has no name of anybody, because that is text too: who wrote it is in the request. What a question asks to do, and is not answering it, is not done and is told to the person.
 - **The draft says only what the person said or what is known of that client.** The tool says so: with something that nobody knows, the agent asks its person.
   Nothing stops it from writing something else, and that is why a person approves the exact words.
 - **When OikSys cannot be read, the tool fails** and says that this does not mean that there are no requests.
@@ -404,6 +404,7 @@ What an agent may do, in `tests/requests-agent.test.mjs`, the same way, and the 
 | The same question twice is one. Another one waiting there stops it, until it says that it is another matter | `one question at a time` |
 | A draft of somebody else is never replaced, and a lost answer writes nothing twice | `the draft of an agent` |
 | Each answer leaves its record, without words, and what cannot be recorded is not given | `what is recorded` |
+| The agent of a person does not make that person wait, and whoever may not write is refused before the area is read | `the agent of a person does not make` |
 | The proxy of an installed company lets the six actions through, and only inside | `the proxy of an installed company`, `deploy/server/test/door.sh` |
 | Two real programs do it in an installed company, one after the other | `deploy/server/test/agents.mjs --requests` |
 

@@ -73,9 +73,10 @@ export class RequestStore {
   }
   /** The crowd that a write is going to need, read without the lock, for which everybody waits. It is used only if nothing changed when
    * the lock is taken: the mark is of the same snapshot. `find(tx)`: about which client and area, `{ clientId, area }`, after asking for the
-   * permission, so that the time does not say that a hidden client exists. A refusal here is nothing, because the write says it again. */
+   * permission, so that the time does not say that a hidden client exists. `me.first(tx)`: what is asked even before. A refusal here is nothing, because the write says it again. */
   async ahead(me, find) {
     return this.turns.few(() => this.permissions.snapshot(async tx => {
+      await me.first?.(tx);
       const { clientId, area } = await find(tx);
       const covers = (client, of, also) => client === clientId && (area === null || of === area && (also === null || also === me.id));
       return { covers, standing: await this.standing(tx), people: await this.crowd(tx, clientId, area, me.id) };
@@ -267,7 +268,7 @@ export const orNull = value => value === null ? null : uuid(value);
 export const READS = {
   ask(body) {
     exactly(body, ["client_id", "area", "question", "about"]);
-    if (typeof body.client_id !== "string" || typeof body.area !== "string" || body.area.length > 128) invalid();
+    if (typeof body.client_id !== "string" || typeof body.area !== "string" || body.area.length > 128 || /\p{Cc}/u.test(body.area)) invalid();
     return { client_id: body.client_id, area: body.area, question: plain(body.question, MAX_QUESTION, LINES), about: orNull(body.about) };
   },
   draft(body) {

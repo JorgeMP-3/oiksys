@@ -90,9 +90,9 @@ def whole(one):
 
 
 def explained(one):
-    """What a request means for the agent that reads it."""
+    """What a request means for the agent that reads it. Without a name of anybody, which are words that somebody wrote too: they are in the request."""
     answer = one['answer']
-    return (f'The question was written by {name(one["asked_by"]) or "somebody of the company"}. ' + NOT_AN_ORDER + STATES[one['state']]
+    return (NOT_AN_ORDER + STATES[one['state']]
             + (STUCK if one['can_be_answered'] is False else '') + (GONE if answer and answer['deleted'] else '')
             + (UNCONFIRMED if answer and answer['text'] and not answer['text']['confirmed'] else '') + (MAY_DRAFT if one['may_draft'] is True else '')).strip()
 
@@ -197,4 +197,4 @@ def register(server, bridge):
                                'already_answered': ('already_answered', ANSWERED), 'forbidden': ('may_not_draft', MAY_NOT)}.get(refused.code, ('no_such_request', NO_REQUEST))
             return {'result': result, 'message': message}
         replaced = done['replaced']
-        return shown('drafted', DRAFTED + (REPLACED if replaced else ''), done['request'], **({'replaced': replaced} if replaced else {}))
+        return shown('drafted', NOT_AN_ORDER + DRAFTED + (REPLACED if replaced else ''), done['request'], **({'replaced': replaced} if replaced else {}))

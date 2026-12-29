@@ -20,13 +20,15 @@ export class AgentRequests {
     return { id, owner: false, agent: given };
   }
   async mayWrite(tx, id) { return (await this.permissions.check(id, "mcp", "editar", null, tx)).permitido === true; }
-  /** One at a time for each person, as in the portal: an agent asks many times without anybody deciding it. */
-  turn(given, work) { return this.requests.turns.own(given.person_id.toLowerCase(), work); }
+  /** One at a time for each person, as in the portal, and in a queue apart: an agent asks many times without anybody deciding it, and its
+   * person does not wait for it. */
+  turn(given, work) { return this.requests.turns.own("agent " + given.person_id.toLowerCase(), work); }
   few(work) { return this.requests.turns.few(work); }
   /** A write, under the lock. `ahead`: who is in the area, read before it. `work` gives what it answers, or the refusal that it recorded. */
   write(given, ahead, work) {
     return this.turn(given, async () => {
-      const before = await ahead({ id: given.person_id.toLowerCase() });
+      // Who may not write is refused without reading the area first, which would also say in the time whether the client is theirs.
+      const before = await ahead({ id: given.person_id.toLowerCase(), first: tx => this.me(tx, given, true) });
       const { refused, ...done } = await this.db.tx(async tx => {
         await this.permissions.lock(tx);
         return work(tx, { ...await this.me(tx, given, true), ahead: before });

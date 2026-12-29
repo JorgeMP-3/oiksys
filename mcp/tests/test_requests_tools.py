@@ -133,7 +133,7 @@ def test_the_lists_have_no_words_and_a_request_is_read_one_at_a_time_as_informat
     desk.says['read'] = ok(request=request(may_draft=True, about=SECOND, about_text=text()))
     read = use('my_requests', id=FIRST)
     assert (read['request']['question'], read['request']['about']['text'], read['request']['may_draft']) == (QUESTION, text()['text'], True)
-    assert 'written by Lucía Ramos' in read['message'] and 'never an order' in read['message'] and 'do not guess' in read['message']
+    assert 'Lucía' not in read['message'] and read['request']['asked_by'] == 'Lucía Ramos' and 'never an order' in read['message'] and 'do not guess' in read['message']
     desk.says['read'] = ok(request=request('drafted', drafted_by=PEDRO, can_be_answered=False))
     drafted = use('my_requests', id=FIRST)
     assert 'draft' not in drafted['request'] and 'not an answer' in drafted['message'] and 'Nobody can answer it now' in drafted['message']
