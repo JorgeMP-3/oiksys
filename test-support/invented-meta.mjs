@@ -4,9 +4,9 @@ import { createHash, randomBytes } from "node:crypto";
 import { once } from "node:events";
 import { fileURLToPath } from "node:url";
 
-export async function inventedMeta(t) {
+export async function inventedMeta(t, account) {
   const script = fileURLToPath(new URL("../samples/ads/invented-meta/graph.py", import.meta.url));
-  const child = spawn("python3", [script, "--reader", "--port", "0"]);
+  const child = spawn("python3", [script, "--reader", "--port", "0", ...(account ? ["--account", account] : [])]);
   t.after(() => child.kill());
   const key = randomBytes(32).toString("hex");
   child.stdin.end(createHash("sha256").update(key).digest("hex") + "\n");

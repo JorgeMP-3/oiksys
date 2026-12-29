@@ -355,11 +355,13 @@ sudo deploy/server/oiksys status
    the same clients. Check individual overrides too. The administrator needs access to the panel for
    both clients when changing an assignment. A full grant allows transfer or removal after a client is archived.
 2. In **Panel de anuncios → Lectura de Meta** (`/panel-de-anuncios/_key/`), assign account 100 to
-   the bakery. Paste only the fixture's invented word, 16–255 letters, digits, underscores or hyphens.
+   the bakery or 700 to the school itself. Use the same account as the private fixture.
+   Paste only the fixture's invented word, 16–255 letters, digits, underscores or hyphens.
    Press **Leer ahora** or wait for the first hourly round from 02:00 in the company time zone.
    The page distinguishes the last successful read, last night and the manual attempt.
-3. In `/panel-de-anuncios/` find **El pan de la madrugada** and open its picture. Someone without
-   the bakery must see neither the card nor its figures. The panel and the 30-day block on the client's
+3. In `/panel-de-anuncios/` find **El pan de la madrugada** or **Canta con nosotros los martes**
+   and open its picture. Someone without access to the assigned client must see neither the card
+   nor its figures. The panel and the 30-day block on the client's
    page check access again on every request. The panel refreshes on return and every five minutes.
 
 A transfer leaves yesterday and earlier days with the previous client. A correction moves the
