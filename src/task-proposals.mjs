@@ -115,7 +115,7 @@ export class TaskProposals {
         || !(await this.permissions.check(given.person_id, "clientes", "leer", id, tx)).permitido
         || !(await this.permissions.check(given.person_id, APP, op.permission, id, tx)).permitido) hidden();
     const [client] = await tx.query("SELECT id, name FROM oiksys_clients WHERE id=$1 AND state='active'", [id]);
-    const receiver = action === HANDOVER ? await this.receiver(tx, given.person_id, id, project, row?.receiver_name ?? given.to, row) : {};
+    const receiver = row && action === HANDOVER ? await this.receiver(tx, given.person_id, id, project, row.receiver_name, row) : {};
     this.reads.check({ given });
     return { ...grants, action, ...receiver, client_id: id, client: client ?? hidden() };
   }
@@ -197,6 +197,8 @@ export class TaskProposals {
         const access = await this.access(tx, given, item);
         await this.clean(tx, person);
         await this.withinLimit(tx, person, item, revision, active);
+        // A task already waiting must give the same answer for every proposed name.
+        if (access.action === HANDOVER) Object.assign(access, await this.receiver(tx, person, access.client_id, item.split(".")[0], given.to));
         return access;
       });
       // Only a complete, fresh answer can identify one unambiguous title. Never store text supplied by an agent.

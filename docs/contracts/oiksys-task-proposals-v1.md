@@ -50,7 +50,8 @@ needs a place held by a hidden proposal, the portal expires that hidden row in t
 the same task and then the oldest. A failed preparation takes no place. A decision in progress still blocks
 the same task. The daily count includes discarded and expired rows. A pending proposal expires after 24 hours. A duplicate or unreadable list gives 409, a full
 queue gives 429 and hidden or absent tasks give the same 404. A 409 `already_proposed` refers to a pending
-decision. A 409 `revision_used` means a change succeeded or could have succeeded. Consult Plane before acting.
+decision. For a task already waiting, this check precedes recipient lookup and is the same for every name.
+A 409 `revision_used` means a change succeeded or could have succeeded. Consult Plane before acting.
 No request chooses a route, body, state or actor.
 The result is `prepared`. The agent says which client, task and change are waiting and that nothing has changed.
 

@@ -781,6 +781,14 @@ for (const removed of ["client", "agent"]) test("a sixth proposal fits when five
   assert.equal(expired.length, 1);
   assert.ok(old.includes(expired[0].proposal_id));
   assert.equal((await decide(expired[0].proposal_id)).status, 404);
+  if (removed === "agent") {
+    const index = old.findIndex(id => id !== expired[0].proposal_id);
+    const one = extra[index];
+    const same = await propose(other, { item: bookshop + "." + one.id, task: one.name, revision: one.updated_at });
+    assert.equal(same.status, 200);
+    assert.deepEqual(await db.query("SELECT result FROM oiksys_task_proposals WHERE id=$1", [old[index]]), [{ result: "expired" }]);
+    assert.deepEqual(await list(), [fresh.body, same.body]);
+  }
   assert.equal(writes(), 0);
 });
 
@@ -951,6 +959,9 @@ test("a prepared handover waits for separate consent and hands over only to the 
   assert.equal(proposal.status, 200);
   const { id } = proposal.body;
   assert.equal(proposal.body.receiver, to);
+  const duplicate = await hand();
+  assert.equal(duplicate.status, 409);
+  assert.deepEqual(await hand({ to: "Nobody" }), duplicate);
   assert.deepEqual(await list(), [proposal.body]);
   assert.equal((await decide(id, "approve", member, { to: member.id })).status, 400);
   assert.equal(writes(), 0);
