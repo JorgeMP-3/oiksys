@@ -446,6 +446,16 @@ for (const { name, wide, launch, context } of browsers()) {
       await note(page).waitFor({ state: "hidden" });
     });
 
+    open("a pass that runs out on its way to the week is not noticed", async (tools) => {
+      const { page, enter } = tools;
+      let times = 0;
+      await booked(tools, [TODAY, "16:00"]);
+      await page.route("**/api/citas/v1/lista?*", (route) => (++times === 1 ? route.fulfill({ status: 401, json: { error: { code: "expired" } } }) : route.fallback()));
+      await enter("empleado", "/citas/");
+      await week(page).getByText("16:00").waitFor();
+      assert.deepEqual([times, await note(page).isVisible()], [2, false]);
+    });
+
     open("what somebody is writing is not touched while others work", async (tools) => {
       const { page, company, enter } = tools;
       await booked(tools, [TODAY, "16:00"]);

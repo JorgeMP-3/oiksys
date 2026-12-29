@@ -289,6 +289,7 @@ for (const { name, wide, launch, context } of browsers()) {
       await enter("nora", "/campanas/");
       await press(page, "Subir una pieza").click();
       assert.equal((await at(press(page, "Subir"))).top < 80, true, "what sends the form is at the top, where no keyboard reaches");
+      assert.equal(await page.getByText("arrástrala").isVisible(), false, "there is nothing to drag with a finger");
       await fits("the form");
     });
   });
