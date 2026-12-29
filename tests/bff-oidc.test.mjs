@@ -140,7 +140,7 @@ async function fixture(t, { oidc = true, entrada = true, identity = false, plane
     // It writes the lists of clients when it starts, in a transaction of its own: a stall that a test sets now is not for that one.
     await server.membershipReady;
     const origin = `http://127.0.0.1:${server.address().port}`;
-    return Object.assign((path, options = {}) => fetch(origin + path, { redirect: "manual", ...options }), { origin });
+    return Object.assign((path, options = {}) => fetch(origin + path, { redirect: "manual", ...options }), { origin, server });
   }
   const request = await instance({}, serverOptions);
   const map = new IdentityMap({ db });
@@ -2456,5 +2456,73 @@ test("without agente · administrar, the session and the connection with Plane g
     assert.equal((await after.json()).plane_connected, true, label);
     assert.equal((await verify(request, cookie)).status, 204, label + ": verify after connecting");
     assert.deepEqual(await link(), linked, label + ": the Plane link is untouched");
+  }
+});
+
+async function administrator(f) {
+  await f.map.linkPlaneUser(ISSUER, SUB, OWNER, ADMIN);
+  await f.db.run("INSERT INTO identities VALUES ($1,'Persona Uno',false)", [OWNER]);
+  return signedIn(f);
+}
+async function signedIn(f) {
+  const cookie = f.sessionCookie(await (await f.login()).callback()), session = await (await f.request("/auth/session", { headers: { cookie } })).json();
+  return { cookie, "content-type": "application/json", origin: "https://oiksys.example", "x-csrf-token": session.csrf_token };
+}
+test("the company changes for everybody on the next page, also before signing in and in another portal, and closes nobody's session", async t => {
+  const f = await fixture(t), api = "/api/company/v1", headers = await administrator(f), second = await f.instance(), entry = async (from = f.request) => (await from("/next/")).text();
+  const initial = await f.request(api, { headers });
+  assert.equal(initial.status, 200);
+  assert.match(initial.headers.get("cache-control"), /no-store/);
+  const { company, revision, roles, sign_in } = await initial.json();
+  assert.deepEqual([revision, roles.some(role => role.id === "client"), sign_in], [1, false, null]);
+  assert.equal(await entry(), "entry page");
+  const body = JSON.stringify({ company: { ...company, name: "Estudio Añil", noun: { singular: "obra", plural: "obras", gender: "f" } }, revision, request_id: "save" });
+  const put = (extra = {}, sent = body) => f.request(api, { headers: { ...headers, ...extra }, method: "PUT", body: sent });
+  for (const extra of [{ origin: "https://other.example" }, { "x-csrf-token": "" }]) assert.equal((await put(extra)).status, 403);
+  assert.equal((await put({}, " ".repeat(600_001))).status, 413);
+  const invalid = await put({}, JSON.stringify({ company: { ...company, name: "<b>" }, revision, request_id: "invalid" }));
+  assert.deepEqual([invalid.status, await invalid.json()], [422, { error: { code: "company_invalid", part: "name", problem: "invalid" } }]);
+  assert.equal(await entry(), "entry page");
+  const saved = await put();
+  assert.equal(saved.status, 200);
+  assert.equal((await saved.json()).company.name, "Estudio Añil");
+  assert.match(await entry(), /instalación de Estudio Añil/);
+  assert.match(await (await f.request("/next/clientes/", { headers })).text(), /<title>Obras · OikSys<\/title>[^]*Estudio Añil/);
+  assert.equal((await f.request("/auth/session", { headers })).status, 200);
+  assert.equal((await (await f.request("/healthz")).json()).company, 2);
+  // Another portal on the same data looks from time to time, and keeps the change whole when it starts again.
+  await second.server.company.catchUp();
+  assert.match(await entry(second), /Estudio Añil/);
+  const third = await f.instance();
+  assert.match(await entry(third), /Estudio Añil/);
+  const conflict = await second(api, { method: "PUT", headers, body: body.replace('"save"', '"other"') });
+  assert.deepEqual([conflict.status, await conflict.json()], [409, { error: { code: "version_conflict", by: "Persona Uno" } }]);
+  assert.equal((await put()).status, 200, "the same press again");
+  assert.equal((await second(api + "/back", { method: "POST", headers, body: JSON.stringify({ revision: 2, request_id: "restore", version: 1 }) })).status, 200);
+  assert.deepEqual((await (await f.request(api, { headers })).json()).company, company);
+});
+
+test("a logo that one person sends is loaded by everybody as a drawing, and nothing in it runs", async t => {
+  const f = await fixture(t), headers = await administrator(f), { company, revision } = await (await f.request("/api/company/v1", { headers })).json();
+  const png = "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAD0lEQVR4AWP4z8DwnwEIAAz8Af85AT1GAAAAAElFTkSuQmCC";
+  const saved = await (await f.request("/api/company/v1", { method: "PUT", headers, body: JSON.stringify({ revision, request_id: "logo", company: { ...company, logo: { png, on: "light" } } }) })).json();
+  assert.match(saved.logo_src, /^\/brand\/company\/[0-9a-f]{16}\.svg$/);
+  for (const path of [saved.logo_src, "/brand/logo.svg"]) {
+    const answer = await f.request(path);
+    assert.deepEqual([answer.status, answer.headers.get("content-type")], [200, "image/svg+xml"], path);
+    assert.match(answer.headers.get("content-security-policy"), /default-src 'none'.*sandbox/);
+    assert.match(await answer.text(), new RegExp(`^<svg .*${png.slice(0, 20)}`));
+  }
+  assert.ok((await (await f.request("/next/")).text()).includes(`src="${saved.logo_src}"`));
+});
+
+for (const guest of [true, false]) test(`the page of the company does not answer ${guest ? "a guest" : "somebody of the team who does not administer"}, nor anybody signed out`, async t => {
+  const f = await fixture(t);
+  await f.map.linkPlaneUser(ISSUER, SUB, PLANE, ADMIN);
+  await f.db.run("INSERT INTO identities VALUES ($1,'Persona Dos',$2)", [PLANE, guest]);
+  const headers = await signedIn(f);
+  for (const [method, suffix] of [["GET", ""], ["PUT", ""], ["POST", "/back"]]) {
+    assert.equal((await f.request("/api/company/v1" + suffix, { method, headers })).status, 403);
+    assert.equal((await f.request("/api/company/v1" + suffix, { method })).status, 401);
   }
 });

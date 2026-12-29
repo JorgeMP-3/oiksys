@@ -8,7 +8,8 @@ const reply = (res, status, body) => res.writeHead(status, {
 }).end(JSON.stringify(body));
 const error = (res, status, code) => reply(res, status, { error: { code } });
 
-export function createMcpPersonService({ db, membership, enabled, services, isProxy }) {
+/** `company`: what the company is called now. */
+export function createMcpPersonService({ db, membership, company, enabled, services, isProxy }) {
   return async (req, res) => {
     const url = req.url ?? '', path = url.split('?')[0];
     if (!path.startsWith(PREFIX) || !path.endsWith('/mcp')) return false;
@@ -38,7 +39,7 @@ export function createMcpPersonService({ db, membership, enabled, services, isPr
       // Names in the legacy snapshot can contain email addresses; the service contract excludes email.
       const name = typeof row.name === 'string' && !row.name.includes('@') ? row.name : '';
       reply(res, 200, { schema_version: 'oiksys.mcp-person.v1', user_id: row.id, status: 'active',
-        member_type: guest ? 'client' : 'team', display_name: name, agents_generation: row.agents_generation, plane });
+        member_type: guest ? 'client' : 'team', display_name: name, agents_generation: row.agents_generation, plane, company: company() });
     } catch {
       if (!res.headersSent) error(res, 503, 'unavailable');
       else res.end();

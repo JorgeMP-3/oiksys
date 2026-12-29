@@ -245,6 +245,10 @@ test('the gate requires the own login and a private token different from the OID
   const own = { ...env, OIKSYS_OIDC_CLIENT_SECRET_FILE: oidc, OIKSYS_BFF_IAM_TOKEN_FILE: token };
   assert.equal((await loadConfig({ ...own, OIKSYS_BFF_IAM_INVITER: '1' })).accountsGateway.namesInviter, true);
   await assert.rejects(() => loadConfig({ ...own, OIKSYS_BFF_IAM_INVITER: 'yes' }), /OIKSYS_BFF_IAM_INVITER/);
+  // The same with the name of the company, when somebody changes it.
+  assert.equal(config.accountsGateway.namesCompany, false);
+  assert.equal((await loadConfig({ ...own, OIKSYS_BFF_IAM_COMPANY: '1' })).accountsGateway.namesCompany, true);
+  await assert.rejects(() => loadConfig({ ...own, OIKSYS_BFF_IAM_COMPANY: 'yes' }), /OIKSYS_BFF_IAM_COMPANY/);
   await assert.rejects(() => loadConfig({ ...env, OIKSYS_OIDC_CLIENT_SECRET_FILE: oidc, OIKSYS_BFF_IAM_TOKEN_FILE: oidc }), /different file/);
   await chmod(token, 0o644);
   await assert.rejects(() => loadConfig({ ...env, OIKSYS_OIDC_CLIENT_SECRET_FILE: oidc, OIKSYS_BFF_IAM_TOKEN_FILE: token }), /only its owner/);

@@ -1,4 +1,5 @@
 {
   "origin": "https://oiksys.example",
-  "proposals": null
+  "proposals": null,
+  "administrator": { "name": "Olga Ejemplo", "mail": "olga@oiksys.example" }
 }

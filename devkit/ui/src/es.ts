@@ -9,4 +9,9 @@ export default {
   search: "Buscar",
   clearSearch: "Vaciar la búsqueda",
   percentagePoints: "p. p.",
+  failed: {
+    title: "No se ha podido mostrar",
+    description: "Ha fallado la herramienta, no tú. Vuelve a intentarlo y, si sigue igual, avisa a quien la hizo.",
+    retry: "Reintentar",
+  },
 };

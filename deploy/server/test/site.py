@@ -258,7 +258,7 @@ class Installation(unittest.TestCase):
                 self.assertEqual([call.kwargs["server_hostname"] for call in sockets], [self.args.portal, self.args.login])
 
     def test_bad_name_or_missing_logo_leaves_no_state(self):
-        self.args.name = "Muebles Ñandú & Faro"
+        self.args.name = "Muebles <Ñandú>"
         with self.assertRaisesRegex(SystemExit, "company name"):
             self.setup(self.args)
         self.args.name = "Muebles Ñandú y Faro"
@@ -303,152 +303,45 @@ class Installation(unittest.TestCase):
                          {"singular": "persona usuaria", "plural": "personas usuarias", "gender": "f"})
 
     def company(self, **changes):
-        """An open installation, and what the command does to it without Docker."""
+        """An open installation, and what the command asks of its portal without Docker."""
         self.installation()
+        program = self.state / "release/deploy/server/company.mjs"
+        program.parent.mkdir(parents=True, exist_ok=True)
+        program.touch()
         calls = []
-
-        def write_pages(site, folder):
-            calls.append("pages")
-            (folder / "dist").mkdir()
-            shutil.copy(site / "site.json", folder / "dist")
-            (folder / "dist/client-noun.json").touch()
-
-        def start():
-            calls.append("start")
-            if not (self.state / "dist").exists():
-                (self.state / "dist").mkdir()
-                shutil.copy(self.site / "site.json", self.state / "dist")
-                (self.state / "dist/client-noun.json").touch()
-
-        start()
-        calls.clear()
-        self.setup.__globals__.update(write_pages=write_pages, start=start, detach=lambda: None,
-                                      compose=lambda *args: calls.append(args))
+        self.setup.__globals__["compose"] = lambda *args, **options: calls.append((args, options))
         return SimpleNamespace(**{"name": None, "logo": None, "client_noun": None, **changes}), calls
 
-    def said(self):
-        """What the site and its pages say of the company. They always have to agree."""
-        site, pages = (json.loads((self.state / name / "site.json").read_text()) for name in ("site", "dist"))
-        self.assertEqual(site, pages)
-        logos = {(self.site / "public/brand" / name).read_text() for name in ("logo.svg", "favicon.svg")}
-        self.assertEqual(len(logos), 1)
-        return site["installation"]["name"], site["installation"].get("clientNoun", {}).get("plural"), *logos
-
-    CLOSED = ("rm", "-sf", "proxy", "portal", "invitations")
-
-    def test_a_company_changes_its_word_its_name_and_its_logo_and_keeps_the_rest(self):
+    def test_a_change_of_the_company_is_asked_of_the_open_portal_and_the_folder_stays(self):
         logo = self.state.parent / "new.svg"
         logo.write_text('<svg xmlns="http://www.w3.org/2000/svg"/>\n')
-        args, calls = self.company(client_noun=["alumno", "alumnos", "m"])
+        args, calls = self.company(name="Pérez & Hijos, S.L.", logo=logo, client_noun=["alumno", "alumnos", "m"])
         before = {path: path.read_bytes() for path in self.state.rglob("*") if path.is_file()}
-        modes = {path: path.stat().st_mode for path in [self.site, *self.site.rglob("*")]}
-        self.ops["change_company"](args)
-        # The pages are written while everybody is still working.
-        self.assertEqual(calls, ["pages", self.CLOSED, "start"])
-        self.assertEqual(self.said(), ("Taller Azul", "alumnos", self.args.logo.read_text().strip()))
-        self.ops["change_company"](SimpleNamespace(name="Escuela Añil", logo=logo, client_noun=None))
-        self.assertEqual(self.said(), ("Escuela Añil", "alumnos", logo.read_text().strip()))
-        after = {path: path.read_bytes() for path in self.state.rglob("*") if path.is_file()}
-        self.assertEqual({path.relative_to(self.state).as_posix() for path in after if after[path] != before.get(path)},
-                         {"site/site.json", "dist/site.json", "site/public/brand/logo.svg", "site/public/brand/favicon.svg"})
-        self.assertEqual(set(before), set(after))
-        self.assertEqual(modes, {path: path.stat().st_mode for path in [self.site, *self.site.rglob("*")]})
+        with redirect_stdout(StringIO()) as said:
+            self.ops["change_company"](args)
+        (command, options), = calls
+        self.assertEqual(command, ("exec", "-T", "portal", "node", "deploy/server/company.mjs"))
+        self.assertEqual(json.loads(options["input"]), {"name": "Pérez & Hijos, S.L.", "logo": logo.read_text().strip(),
+                                                        "clientNoun": {"singular": "alumno", "plural": "alumnos", "gender": "m"}})
+        self.assertIn("sin cerrarse", said.getvalue())
+        self.assertEqual(before, {path: path.read_bytes() for path in self.state.rglob("*") if path.is_file()})
 
-    def test_the_connector_starts_again_with_the_new_name_only_while_its_door_is_open(self):
-        # It reads the name once, from the folder that the command replaces, and says it when somebody connects an agent.
+    def test_a_change_of_the_company_that_cannot_be_made_says_so_and_asks_nothing(self):
         args, calls = self.company(name="Escuela Añil")
-        self.ops["agents"].change(self.state / "settings.json", "agents.workshop.test")
-        connections = self.state / "connector/state/mcp.sqlite3"
-        connections.parent.mkdir(parents=True)
-        connections.write_text("connections")
-        self.ops["change_company"](args)
-        self.assertEqual(calls, ["pages", (*self.CLOSED, "connector"), "start"])
-        self.assertEqual(connections.read_text(), "connections")
-        self.assertFalse((self.state / "end-agents").exists(), "nobody has to connect again because of a name")
-        # Compose does not know that service while the door is closed.
-        calls.clear()
-        self.ops["agents"].change(self.state / "settings.json", "")
-        self.ops["change_company"](args)
-        self.assertEqual(calls, ["pages", self.CLOSED, "start"])
-
-    def test_a_change_that_cannot_be_written_closes_nothing(self):
-        args, calls = self.company(client_noun=["alumno", "alumnos", "m"])
-        before = self.said()
-
-        def broken(site, folder):
-            (folder / "dist").mkdir()
-            raise subprocess.CalledProcessError(1, ["docker", "run"])
-
-        written = self.setup.__globals__["write_pages"]
-
-        def older(site, folder):
-            written(site, folder)
-            calls.clear()
-            (folder / "dist/client-noun.json").unlink()
-
-        self.setup.__globals__["write_pages"] = older
-        with redirect_stderr(StringIO()), self.assertRaisesRegex(self.ops["OperatorError"], "antes oiksys update"):
-            self.ops["change_company"](args)
-        self.setup.__globals__["write_pages"] = broken
-        with redirect_stderr(StringIO()) as errors, self.assertRaises(subprocess.CalledProcessError):
-            self.ops["change_company"](args)
-        self.assertIn("Todo sigue como estaba.", errors.getvalue())
-        for wrong in (dict(name="A & B"), dict(client_noun=["Alumno", "alumnos", "m"]), dict(logo=self.site / "absent.svg"), {}):
-            with self.assertRaises(SystemExit):
+        for wrong in (dict(name="A &B"), dict(name="A_B"), dict(client_noun=["Alumno", "alumnos", "m"]), dict(logo=self.site / "absent.svg"), {}):
+            with self.subTest(wrong=wrong), self.assertRaises(SystemExit):
                 self.ops["change_company"](SimpleNamespace(**{"name": None, "logo": None, "client_noun": None, **wrong}))
-        self.assertEqual((calls, self.said()), ([], before))
-        self.assertFalse((self.state / "maintenance").exists() or (self.state / ".company-change").exists())
+        self.assertEqual(calls, [])
 
-    def test_a_portal_that_does_not_open_with_the_change_goes_back(self):
-        args, calls = self.company(name="Escuela Añil")
-        before, start = self.said(), self.setup.__globals__["start"]
+        def closed(*command, **options):
+            raise subprocess.CalledProcessError(1, command)
 
-        def fail():
-            start()
-            if self.said() != before:
-                raise self.ops["OperatorError"]("closed")
-
-        self.setup.__globals__["start"] = fail
-        with redirect_stderr(StringIO()) as errors, self.assertRaisesRegex(self.ops["OperatorError"], "closed"):
+        self.setup.__globals__["compose"] = closed
+        with self.assertRaisesRegex(self.ops["OperatorError"], "Todo sigue como estaba"):
             self.ops["change_company"](args)
-        self.assertIn("Vuelven el nombre", errors.getvalue())
-        self.assertEqual(calls, ["pages", self.CLOSED, "start", self.CLOSED, "start"])
-        self.assertEqual(self.said(), before)
-        self.assertFalse((self.state / "maintenance").exists() or (self.state / ".company-change").exists())
-
-    def test_a_folder_of_the_company_that_is_a_relative_link_comes_back(self):
-        args, _calls = self.company(name="Escuela Añil")
-        self.site.rename(self.state / "company-files")
-        self.site.symlink_to("company-files")
-        before, start = self.said(), self.setup.__globals__["start"]
-
-        def fail():
-            start()
-            if self.said() != before:
-                raise self.ops["OperatorError"]("closed")
-
-        self.setup.__globals__["start"] = fail
-        with redirect_stderr(StringIO()), self.assertRaisesRegex(self.ops["OperatorError"], "closed"):
+        (self.state / "release/deploy/server/company.mjs").unlink()
+        with self.assertRaisesRegex(self.ops["OperatorError"], "antes oiksys update"):
             self.ops["change_company"](args)
-        self.assertEqual(self.said(), before)
-        self.assertEqual(os.readlink(self.site), "company-files")
-
-    def test_a_link_out_of_the_folder_of_the_company_is_refused_with_its_name(self):
-        args, calls = self.company(name="Escuela Añil")
-        before, outside = self.said(), self.state.parent / "note.svg"
-        outside.write_text("a file of the server")
-        (self.site / "public/looks").mkdir()
-        link = self.site / "public/looks/note.svg"
-        for target in (outside, "../../../../note.svg", "/nowhere", "absent.svg"):
-            link.symlink_to(target)
-            with self.subTest(target=target), self.assertRaisesRegex(SystemExit, "public/looks/note.svg"):
-                self.ops["change_company"](args)
-            link.unlink()
-        self.assertEqual((calls, self.said()), ([], before))
-        self.assertFalse((self.state / ".company-change").exists())
-        link.symlink_to("../brand/logo.svg")
-        self.ops["change_company"](args)
-        self.assertEqual(link.read_text(), (self.site / "public/brand/logo.svg").read_text())
 
     def test_a_logo_cut_in_half_is_refused(self):
         logo = self.state.parent / "half.svg"
@@ -456,43 +349,29 @@ class Installation(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "not a whole SVG"):
             self.ops["company_logo"](logo)
 
-    def test_start_goes_back_from_a_change_of_the_company_cut_at_any_point(self):
-        # A power cut runs no handler: every step that changes the disk is stopped before it and the state is what it was.
-        args, calls = self.company(name="Escuela Añil", client_noun=["alumno", "alumnos", "m"])
-        before, whole = self.said(), self.state.parent / "whole"
-        shutil.copytree(self.state, whole, symlinks=True)
-        rename, rmtree, kept, step = Path.rename, shutil.rmtree, self.state.parent / "cut", 0
-        while True:
-            left = [step]
-
-            def cut(change):
-                def changed(*args, **options):
-                    if not left[0] and not kept.exists():
-                        shutil.copytree(self.state, kept, symlinks=True)
-                    left[0] -= 1
-                    return change(*args, **options)
-                return changed
-
-            with patch.object(Path, "rename", cut(rename)), patch.object(Path, "replace", cut(Path.replace)), \
-                    patch.object(shutil, "rmtree", cut(rmtree)):
-                self.ops["change_company"](args)
-            if not kept.exists():
-                break
-            self.assertNotEqual(self.said(), before)
-            rmtree(self.state)
-            kept.rename(self.state)
-            marked = (self.state / "maintenance").exists()
-            with self.subTest(step=step), redirect_stdout(StringIO()):
-                if marked:
+    def test_start_goes_back_from_a_change_of_the_company_that_the_release_before_left_half_way(self):
+        # That release closed the portal: it kept the folder of before beside the new one, and wrote what it was doing.
+        for link in (False, True):
+            with self.subTest(link=link):
+                self.company()
+                before = (self.site / "site.json").read_text()
+                pending = self.state / ".company-change"
+                pending.mkdir()
+                if link:
+                    self.site.rename(self.state / "company-files")
+                    self.site.symlink_to("company-files")
+                self.site.rename(pending / "original")
+                self.site.mkdir()
+                (self.site / "site.json").write_text("{}")
+                (self.state / "maintenance").write_text("company")
+                self.setup.__globals__["rebuild"] = lambda: None
+                with redirect_stdout(StringIO()) as said:
                     self.ops["repair"]()
-                    self.assertEqual(self.said(), before)
-                    self.assertFalse((self.state / ".company-change").exists())
-                self.said()
-                self.assertFalse((self.state / "maintenance").exists())
-            rmtree(self.state)
-            shutil.copytree(whole, self.state, symlinks=True)
-            step += 1
-        self.assertGreater(step, 5)
+                self.assertIn("se quedó a medias", said.getvalue())
+                self.assertEqual((self.site / "site.json").read_text(), before)
+                self.assertEqual(self.site.is_symlink(), link)
+                self.assertFalse((self.state / "maintenance").exists() or pending.exists())
+                shutil.rmtree(self.state)
 
     def test_status_answers_without_the_log_of_the_accounts_and_keeps_it_when_they_fail(self):
         self.installation()
