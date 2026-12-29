@@ -87,7 +87,7 @@ def test_asking_says_first_who_can_answer_and_then_the_exact_words(use, desk):
     assert (first['result'], first['areas'], desk.did('ask')) == ('which_area', [PAID], [])
     assert 'only area' in first['message']
     asked = asks(use)
-    assert (asked['result'], asked['request']['question'], asked['request']['area'], asked['request']['asked_by']) == ('asked', QUESTION, 'Paid Media', 'Lucía Ramos')
+    assert (asked['result'], asked['request']['question'], asked['request']['asked_area'], asked['request']['asked_by']) == ('asked', QUESTION, 'Paid Media', 'Lucía Ramos')
     assert desk.did('ask') == [{'client_id': BAKERY, 'area': 'paid', 'question': QUESTION, 'about': None, 'another': False}]
     assert 'exactly the words' in asked['message'] and 'does not come in this conversation' in asked['message']
     asks(use, about=SECOND, another_matter=True)

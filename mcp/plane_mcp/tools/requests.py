@@ -36,7 +36,7 @@ NOBODY_CAN = ('Nothing was sent, because no area can answer about this client no
               'Whoever administers gives those permissions in the portal, in Administración → Permisos → «Lo que sabemos».')
 ALREADY = ('Nothing was sent. This person already asked that area about this client, and it has no answer yet: "requests" has the questions. If one of them asks the '
            'same, also in other words, do not ask again: say that it waits, and since when. If yours is about another matter, call again with another_matter=true.')
-ASKED = ('It waits for "area", in the name of this person and with exactly the words of "question": say them to the person. Whoever of that area may answer about this client '
+ASKED = ('It waits for "asked_area", in the name of this person and with exactly the words of "question": say them to the person. Whoever of that area may answer about this client '
          'reads it. The answer does not come in this conversation: when a person approves it, get_client_context has it. Do not ask again.')
 LISTS = ('"asked" is what this person asked, and "to_answer" what others asked their area and has no answer. A list has no questions in it: call again with one "id" to '
          'read that one, one at a time. "drafted" means that a person still has to approve it in the portal.')
@@ -71,7 +71,7 @@ def name(person):
 
 
 def line(one):
-    return {'id': str(UUID(one['id'])), 'state': str(one['state']), 'client': str(one['client']['name']), 'area': str(one['area']['name']),
+    return {'id': str(UUID(one['id'])), 'state': str(one['state']), 'client': str(one['client']['name']), 'asked_area': str(one['area']['name']),
             'asked_by': name(one['asked_by']), 'asked_at': one['asked_at'], 'drafted_by': name(one['drafted_by'])}
 
 
