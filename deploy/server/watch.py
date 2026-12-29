@@ -98,6 +98,10 @@ def keep(place):
     store(FOLDER / "settings.json", (json.dumps(place) + "\n").encode(), True, os.getuid())
 
 
+def disown():
+    whose.disown(read(FOLDER, "settings.json"), keep)
+
+
 def forget():
     """What was said until now, to another place or of another company."""
     for folder in (SEEN, FOLDER):
@@ -355,6 +359,9 @@ def create(place, key, identifier):
 def choose(host, args):
     if not supported(host.release):
         sys.exit(TEXT["updateFirst"])
+    if not whose.identifiers(host.state):
+        # Without them the settings would not say whose they are, and the next company would take them for its own.
+        sys.exit(TEXT["noOwners"])
     lab, place = json.loads((host.state / "settings.json").read_text())["LAB"] == "1", args.place.rstrip("/")
     if not is_address(place, lab):
         sys.exit(TEXT["badPlace"])
