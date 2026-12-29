@@ -129,7 +129,7 @@ An answer of the way out itself has the header `X-Oiksys-Way-Out` with its code.
 | 403 `not_declared` | The method, the route or a field is not declared |
 | 409 `no_key` | This person has no key that works |
 | 502 `outside_failed`, 504 `outside_timeout` | The outside did not answer well. **For a change it means that nobody knows whether it was done:** the application reads again and does not repeat it |
-| 503 `unavailable` | The portal could not say who is asking or what they may do |
+| 503 `unavailable` | The portal could not say who is asking or what they may do, or the outside could not confirm the owner of the personal key. No change was sent |
 
 `GET http://way-out:8082/_account` tells the application about the person who asks, never a key: `{"user_id", "account", "state", "until"}`. `account` is the identifier in the
 outside program, and the other two are the ones of [section 8](#8-addresses-of-the-key). An application asks it first, together with its questions to the portal, so that the pass arrives while it is valid.
@@ -196,13 +196,23 @@ The way out asks `clave.quien` with the key that has just arrived, at the accept
 | Of a person for whom nobody has named an account | 409 `account_not_named` | No. It does not even go out |
 | Any, while the program does not answer | 503 `outside_unavailable` | No |
 
-The first time, the e-mail has to be the named one, without regard to capitals, and the identifier of the account is tied to the person. After
-that only the identifier counts. **Naming an account always starts again,** also with the same e-mail: it undoes that tie and ends the key.
-**With any answer other than 200 the key that there was stays and works.**
+A personal key must match the named e-mail, ignoring case. The first connection also binds the outside account ID.
+Every replacement must match both. **Naming an account always starts again**, even with the same e-mail.
+A rejected replacement leaves the current key alone unless the answer shows that its own account has changed.
 
 *How it is proved:* (T) each row, with what is in `/keys` before and after, and two people who connect the same account at the same moment: one of them gets it. (P) the first, the third and the fifth.
 
-*Later:* an account that changes hands. If `clave.quien` gives another e-mail than the named one, the key stops being used and whoever administers is told. Until then somebody could see, and sign as, whoever has that account now.
+**When a personal account changes hands.** The way out asks `clave.quien` at each session `/_account`, including
+when the application can serve a cached list. Pages of that read can share its check within the pass. A direct
+read without that check verifies the owner itself. An agent's fresh list shares one check per call, before
+the first permitted project. Each change verifies the owner again after queuing, before the final permission check.
+A timeout or unreadable answer stops the operation and keeps the key. If the ID or e-mail differs, the way out
+ends the connection, erases the key and records `account_changed` in the list in section 7. The key page tells
+the person and whoever administers to review the account and revoke the key in Plane. It shows only the
+previously named address. An administrator must name the account again. An answer for an old key cannot
+erase a replacement. Plane can still change an account between verifying it and using it.
+
+*How it is proved* (T) cached and direct reads, an agent list, a change, reconnection, a change of case, a failed lookup and recovery. (P) the administrator's warning.
 
 ## 6. How a key ends
 
@@ -236,7 +246,7 @@ where it was made.**
 
 ## 7. What is still valid outside, and who finds out
 
-OikSys can delete its copy, not the key. For each key that it erases it asks `clave.quien` once more, for 3 seconds at most. **There is one line in a list
+OikSys can delete its copy, not the key. When erasing a key it asks `clave.quien` once more for up to 3 seconds, except for `account_changed`, where the answer just confirmed the key still works and the line stays. **There is one line in a list
 unless the program itself says that the key is of no use:** a 401 or 403 with the words of `clave.quien.rechazo`. Any other refusal can be of something in front of it, like a proxy, that refuses everybody, and a manifest without `rechazo` always leaves the line. It says the person, the account, the day and the reason, without the key. The lines are written from the first delivery, and before the file goes.
 
 | Who | How they find out | What they do |

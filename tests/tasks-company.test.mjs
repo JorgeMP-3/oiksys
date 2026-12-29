@@ -914,13 +914,14 @@ test("a prepared handover that ran out of time before sending can be prepared an
   assert.notEqual(next.body.id, id);
   const began = performance.now(), steps = [];
   plane.before = async ({ method, path }) => {
-    steps.push({ method, at: Math.round(performance.now() - began), what: path.endsWith("/project-members-lite/") ? "members" : "task" });
+    steps.push({ method, at: Math.round(performance.now() - began), what: path.endsWith("/users/me/") ? "owner" : path.endsWith("/project-members-lite/") ? "members" : "task" });
     await new Promise(resolve => setTimeout(resolve, 1000));
   };
   const last = await decide(next.body.id);
   t.diagnostic("Handover with one-second replies in ms: " + JSON.stringify(steps) + ", total " + Math.round(performance.now() - began));
   assert.deepEqual(last.body, { result: "done" });
-  assert.deepEqual(steps.map(one => one.method), ["GET", "GET", "PATCH", "GET"]);
+  assert.deepEqual(steps.map(one => one.method + " " + one.what),
+    ["GET owner", "GET members", "GET task", "GET owner", "PATCH task", "GET task"]);
   assert.equal(writes(), 1);
   assert.deepEqual((await db.query("SELECT event FROM oiksys_task_proposal_log ORDER BY id")).map(row => row.event),
     ["prepared", "approved", "refused", "prepared", "approved", "done"]);
