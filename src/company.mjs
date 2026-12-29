@@ -35,9 +35,9 @@ export async function roleMenus(tx, { matrix, access, permissions, published, no
  * @param {(live: { noun: object | null, menus: object }) => void} o.turned  what goes with the version changes with it
  */
 export function companyService({ db, matrix, dist, accounts = null, now = Date.now, turned, write = writePages, patience = 6000, log = console.error }) {
-  const folder = folderCompany(matrix), store = new CompanyStore(db, folder, now);
+  const folder = folderCompany(matrix), store = new CompanyStore(db, folder, now), going = new Set();
   const base = { id: 1, ...folder, dist, assets: publicAssets(dist), noun: builtNoun(dist), remove: async () => {} };
-  let live = base, queue = Promise.resolve(), told = null;
+  let live = base, queue = Promise.resolve(), told = null, refused = null;
   // One at a time: two saves, or a save and the look for changes, never write or turn at once.
   const alone = work => { const mine = queue.then(work); queue = mine.catch(() => {}); return mine; };
 
@@ -52,20 +52,22 @@ export function companyService({ db, matrix, dist, accounts = null, now = Date.n
     live = { ...pages, id: next.id, company: next.company, svg: next.svg };
     turned(live);
     // A page that was being read goes on until it ends.
-    if (before.dist !== live.dist) setTimeout(() => before.remove().catch(() => {}), 60_000).unref();
+    if (before.dist === live.dist || before.dist === base.dist) return;
+    going.add(before);
+    setTimeout(() => { going.delete(before); before.remove().catch(() => {}); }, 60_000).unref();
   }
+  /** Whether who signs in and who gets a mail reads the name of now: null where the installation has no accounts of its own. A gateway that is not told has the one of the folder. */
+  const signIn = () => { const { name } = live.company; return !accounts ? null : !accounts.namesCompany && name === base.company.name ? "yes" : !accounts.namesCompany || refused === name ? "never" : told === name ? "yes" : "later"; };
   /**
    * Its name, for the sign-in of the accounts and the mails. One that is starting is told again later. A gateway that did
-   * not say that it takes the name is never told, and keeps the one it has.
-   * @returns {Promise<"yes" | "later" | "never">}
+   * not say that it takes the name is never told, and keeps the one it has; one that refuses this name is not asked twice.
    */
   async function tell() {
     const { name } = live.company;
-    if (!accounts?.namesCompany) return "never";
-    if (told === name) return "yes";
+    if (signIn() !== "later") return;
     // Whoever saves does not wait for one that hangs. What it answers later counts all the same.
-    const said = accounts.send("company", { name }).then(() => { told = name; return "yes"; }, () => "later");
-    return Promise.race([said, new Promise(resolve => setTimeout(resolve, patience, "later").unref())]);
+    const said = accounts.send("company", { name }).then(() => { told = name; }, error => { if (error.code === "iam_rejected") refused = name; });
+    await Promise.race([said, new Promise(resolve => setTimeout(resolve, patience).unref())]);
   }
   const catchUp = () => alone(async () => {
     const [row] = await db.query("SELECT value::json->>'id' AS id FROM settings WHERE key='company.current'");
@@ -76,13 +78,15 @@ export function companyService({ db, matrix, dist, accounts = null, now = Date.n
     store,
     base,
     live: () => live,
-    /** Where the pages have its logo now, for the page that changes it. */
-    shown: () => ({ logo_src: live.svg && (live.dist === base.dist ? SITE.installation.logo : logoAddress(live.svg)) }),
+    /** What the page that changes it needs and is in no version: where the pages have its logo, and how the sign-in is. */
+    shown: () => ({ sign_in: signIn(), logo_src: live.svg && (live.dist === base.dist ? SITE.installation.logo : logoAddress(live.svg)) }),
     /** Before anybody is answered. If its pages cannot be written, the portal opens with the ones of the installation. */
     async open() {
       await alone(() => store.takeFolder());
       await catchUp().catch(error => log("The company in use could not be shown:", error.message));
     },
+    /** The pages that were written go with the portal. */
+    close: () => { for (const { remove } of [...going, live]) remove().catch(() => {}); },
     /** What was saved by another process, or could not be shown or told then. */
     catchUp,
     read: (request) => store.perform("get", null, request),
@@ -96,7 +100,8 @@ export function companyService({ db, matrix, dist, accounts = null, now = Date.n
         catch (error) { if (pages !== live && pages !== base) await pages.remove(); throw error; }
         turn({ id: answer.revision, ...checked.next }, pages);
       }
-      return { ...answer, sign_in: await tell() };
+      await tell();
+      return answer;
     }),
   };
 }

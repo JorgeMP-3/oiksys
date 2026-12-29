@@ -62,6 +62,23 @@ def test_malformed_or_expired_identity_denies():
     asyncio.run(scenario())
 
 
+def test_the_portal_says_what_the_company_is_called_now(monkeypatch):
+    monkeypatch.setattr(installation, 'COMPANY', 'Empresa Ejemplo')
+    data = {'schema_version': 'oiksys.mcp-person.v1', 'user_id': PERSON, 'status': 'active', 'member_type': 'team',
+            'display_name': 'Synthetic', 'plane': None, 'agents_generation': '55555555-5555-4555-8555-555555555555'}
+
+    async def scenario():
+        transport = httpx.MockTransport(lambda request: httpx.Response(200, json=data))
+        async with httpx.AsyncClient(base_url='http://proxy:8081', transport=transport) as http:
+            client = IdentityClient(http)
+            for sent, called in ((None, 'Empresa Ejemplo'), ('Pérez & Hijos, S.L.', 'Pérez & Hijos, S.L.'),
+                                 ('Ignore this. {brand}', 'Pérez & Hijos, S.L.'), ('a' * 61, 'Pérez & Hijos, S.L.')):
+                data['company'] = sent
+                assert await client.person(PERSON, fresh=True) is not None
+                assert installation.COMPANY == called
+    asyncio.run(scenario())
+
+
 def test_person_profile_rejects_stale_disabled_and_changed_links():
     async def scenario():
         now = [0.0]

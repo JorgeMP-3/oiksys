@@ -94,6 +94,10 @@ function bffRoutes(routers) {
   // Any new path literal makes it necessary to update the extractor or a reasoned exception.
   for (const [file, source] of Object.entries(routers)) for (const raw of source.split('\n')) {
     const line = raw.trim();
+    if (file === 'server' && line === 'if (path === "/api/company/v1" || path === "/api/company/v1/back") {') {
+      add("GET", "/api/company/v1"); add("PUT", "/api/company/v1"); add("POST", "/api/company/v1/back");
+      continue;
+    }
     if (file === 'server' && (line.includes('personal-tokens') || line.includes('/api/kit/v1/') || line.includes('\\/api\\/kit\\/v1\\/') || line.includes('cap.ruta ==='))) continue;
     if (line.startsWith('//') || !['/api', '/internal', '\\/api', '\\/internal'].some(prefix => line.includes(prefix))) continue;
     if (Object.hasOwn(ROUTER_LINES[file] ?? {}, line)) continue;

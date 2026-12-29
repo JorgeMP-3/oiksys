@@ -269,6 +269,8 @@ export function said(say) {
   return before?.who === data.person?.id && before?.page === location.pathname ? before.what : null;
 }
 
+/** Where the views do not fit, the open one is in sight. The page does not move. */
+const shown = (view) => { if (!view) return; const strip = view.parentElement, { left, right } = view.getBoundingClientRect(), box = strip.getBoundingClientRect(); if (right > box.right || left < box.left) strip.scrollLeft += right > box.right ? right - box.right + 16 : left - box.left - 16; };
 /** The band of the page: the number beside the title, the numbers of the views, the main action and the way back. */
 export function band({ onAction, onView, onBack } = {}) {
   const views = $$("[data-ok-view]"), action = $("[data-ok-action]"), back = $("[data-ok-back]"), number = $("[data-ok-count]"), plain = (event) => !(event.metaKey || event.ctrlKey || event.shiftKey || event.button);
@@ -278,7 +280,7 @@ export function band({ onAction, onView, onBack } = {}) {
   return {
     // The page may have been emptied meanwhile, because the session ended: what is still being read finds no band.
     count: (n) => { number.textContent = n == null ? "" : n; },
-    view: (id, counts = {}) => { for (const view of views) { view.dataset.okView === id ? view.setAttribute("aria-current", "true") : view.removeAttribute("aria-current"); $("[data-ok-view-count]", view).textContent = counts[view.dataset.okView] || ""; } },
+    view: (id, counts = {}) => { for (const view of views) { view.dataset.okView === id ? view.setAttribute("aria-current", "true") : view.removeAttribute("aria-current"); $("[data-ok-view-count]", view).textContent = counts[view.dataset.okView] || ""; } shown($(".ok-views [aria-current]")); },
     offer: (on) => { if (action) action.hidden = !on; },
     /** A page is open over the list: where there is no room for both, the band shows the way back (work.css). */
     open: (on) => { if (back) back.hidden = !on; document.body.toggleAttribute("data-ok-open", on); },

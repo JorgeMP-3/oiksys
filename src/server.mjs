@@ -226,7 +226,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   const whatsapp = config.whatsappBinding ? new WhatsAppBindings(db, config.whatsappBinding.key, now) : null;
   // A missing proxy credential closes the internal service; the mTLS listener is installed separately.
   const whatsappService = createWhatsAppDelegationService({ store: whatsapp, proxyKey: config.delegationProxyKey, clientHeader: 'x-oiksys-service-client' });
-  const mcpPersonService = createMcpPersonService({ db, membership, enabled: config.mcpPerson,
+  const mcpPersonService = createMcpPersonService({ db, membership, company: () => company.live().company.name, enabled: config.mcpPerson,
     services: config.permissions?.services ?? null, isProxy: config.identity?.isInternalRequest ?? null });
   // oiksys.directorio.v1: the same credential and the same peer as permisos, with a scope of its own. The
   // address is only that of the issuer of the own login configured; without the own login, everybody comes out in
@@ -2002,7 +2002,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   const timer = setTimer(() => { flushRevocations().catch(() => {}); invitations?.drain().catch(() => {}); adoptedResends?.drain().catch(() => {}); if (mfa?.gateway) mfa.drain().catch(() => {});
     events.prune().catch(() => {}); teamActions?.recoverPending().catch(() => {}); homeTimes.tick(); company.catchUp().catch(() => {}); if (consentStore) { consentStore.expireUnassigned().catch(() => {}); consentStore.scrubTerminals().catch(() => {}); } }, 30_000).unref();
   server.once("listening", () => { problems.prune().catch(() => {}); });
-  server.on("close", () => { clearTimer(timer); homeTimes.close(); if (!injected) db.close().catch(() => {}); });
+  server.on("close", () => { clearTimer(timer); homeTimes.close(); company.close(); if (!injected) db.close().catch(() => {}); });
   Object.defineProperty(server, "noun", { get: () => company.live().noun });
   return Object.assign(server, { db, company, pageFor, membershipReady, sessionStore: store, roleStore: roles, websStore: webs.store, permisosStore: permissions, flushRevocations });
 }

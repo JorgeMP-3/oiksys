@@ -48,6 +48,25 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 /** What has changed between two companies, as the names of the parts. */
 export const changedParts = (a, b) => [["name", (one) => one.name], ["logo", (one) => one.logo?.id ?? null], ["noun", (one) => one.noun],
   ["menus", (one) => Object.keys(a.menus).map((role) => one.menus[role] ?? null)]].filter(([, of]) => !same(of(a), of(b))).map(([part]) => part);
+/**
+ * Somebody saved while another person was changing it. What only one of them touched is kept from both, and `both` says the
+ * parts where each one wrote something: there the one that has not been saved stays, and the person has to read it.
+ */
+export function joined(base, mine, theirs) {
+  const own = changedParts(base, mine), other = changedParts(base, theirs), clash = (part) => own.includes(part) && other.includes(part) && changedParts(mine, theirs).includes(part);
+  const menus = Object.fromEntries(Object.entries(theirs.menus).map(([role, menu]) => [role, same(mine.menus[role] ?? null, base.menus[role] ?? null) ? menu : mine.menus[role]]));
+  const sameRole = Object.keys(theirs.menus).some((role) => ![mine, theirs].some((one) => same(one.menus[role] ?? null, base.menus[role] ?? null)) && !same(mine.menus[role], theirs.menus[role]));
+  return { company: { ...theirs, ...Object.fromEntries(["name", "logo", "noun"].filter((part) => own.includes(part)).map((part) => [part, mine[part]])), menus },
+    both: ["name", "logo", "noun", "menus"].filter((part) => (part === "menus" ? sameRole : clash(part))) };
+}
+/**
+ * The menu of a role: what is in it, in its order, and what is left for «Menú completo». An entry that is not there today
+ * (an application that is off) keeps its place in what is saved, and is not drawn.
+ */
+export function placesOf(menu, entries) {
+  const known = new Map(entries.map((entry) => [entry.id, entry])), chosen = (menu ?? entries.map((entry) => entry.id)).filter((id) => known.has(id));
+  return { chosen: chosen.map((id) => known.get(id)), rest: entries.filter((entry) => !chosen.includes(entry.id)), away: (menu ?? []).filter((id) => !known.has(id)) };
+}
 /** The first thing that is not right, as { part, problem }, or null. */
 export function problemOf({ name, noun }) {
   const [wrong, word] = [nameProblem(name), nounProblem(noun)];

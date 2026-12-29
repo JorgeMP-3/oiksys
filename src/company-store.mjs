@@ -29,7 +29,7 @@ export function folderCompany(matrix, own = SITE.installation) {
 }
 
 function chosenLogo(sent, before, svgAllowed) {
-  if (same(sent?.id, before?.id) && !sent?.png) return { logo: before };
+  if (same(sent?.id, before?.id) && !sent?.png && !sent?.svg) return { logo: before };
   // Whoever has the server already writes the site folder: their SVG is taken as the one of the folder is.
   const own = svgAllowed && typeof sent?.svg === "string" ? keptLogo(sent.svg) : typeof sent?.png === "string" ? companyLogo(sent) : null;
   requireValue(own, "logo_invalid");
@@ -40,7 +40,8 @@ function chosenLogo(sent, before, svgAllowed) {
 function prepare(sent, before, entries, server) {
   requireValue(record(sent) && record(sent.menus) && Object.hasOwn(sent, "noun") && Object.hasOwn(sent, "logo"));
   const name = sent.name === before.name ? before.name : typeof sent.name === "string" ? tidy(sent.name) : "";
-  const noun = sent.noun === null ? null : { singular: tidy(sent.noun?.singular), plural: tidy(sent.noun?.plural), gender: sent.noun?.gender };
+  // «Cliente» is what OikSys says by itself.
+  const usual = sent.noun?.singular === "cliente" && sent.noun.plural === "clientes" && sent.noun.gender === "m", noun = sent.noun === null || usual ? null : { singular: tidy(sent.noun?.singular), plural: tidy(sent.noun?.plural), gender: sent.noun?.gender };
   for (const [part, problem] of [["name", name !== before.name && nameProblem(name)], ["noun", !same(noun, before.noun) && nounProblem(noun)]])
     if (problem) throw new CompanyError(422, "company_invalid", { part, problem });
   requireValue(Object.keys(sent.menus).length === Object.keys(before.menus).length);

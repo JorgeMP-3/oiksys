@@ -52,7 +52,7 @@ export function companyLogo({ png, on }) {
     const { width, height, data } = PNG.sync.read(bytes);
     for (let i = 0; i < data.length; i += 4) if (!data[i + 3]) data.fill(0, i, i + 3);
     // A pale logo would not be seen on a light page, and the sign-in of the accounts is always light: it brings its ground.
-    const edge = on === "dark" ? Math.round(height * 0.2) : 0, w = width + 2 * edge, h = height + 2 * edge;
+    const edge = on === "dark" ? Math.ceil(height * 0.2) : 0, w = width + 2 * edge, h = height + 2 * edge;
     return keptLogo(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" data-on="${on}">${edge ? `<rect width="${w}" height="${h}" rx="${edge}" fill="#141519"/>` : ""}`
       + `<image x="${edge}" y="${edge}" width="${width}" height="${height}" href="data:image/png;base64,${PNG.sync.write({ width, height, data }).toString("base64")}"/></svg>`, { on });
   } catch { return null; }

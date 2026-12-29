@@ -54,19 +54,20 @@ All persistent state lives under `/var/lib/oiksys`, accessible only to root. Kee
 
 ## Change the name, the logo or the word for clients
 
-One command changes any of the three in an installation that is already in use. Give only what changes.
+Whoever administers changes them in **Administración**, under **Empresa**, with the menu of each role. Everybody has it on the next page they open, and nobody is signed out. The page keeps the last twenty versions and goes back to any of them.
+
+The same change can be made from the server. Give only what changes.
 
 ```sh
 sudo deploy/server/oiksys company --client-noun alumno alumnos m
 sudo deploy/server/oiksys company --name "Green Workshop" --logo /root/new-logo.svg
 ```
 
-They follow the same rules as in [Install](#install). `--client-noun cliente clientes m` goes back to the usual word. A link inside `/var/lib/oiksys/site` that is broken or leads out of it stops the command, which says its name.
+They follow the same rules as in [Install](#install). `--client-noun cliente clientes m` goes back to the usual word. The logo is an SVG; the page also takes a PNG, a JPG or a WebP.
 
-- **What changes.** The portal, the sign-in pages and the next invitations. Accounts, permissions, sessions, clients and the records of the applications stay as they are. Whoever has a page open reads the old word until they load another.
-- **How long it takes.** The new pages are written while everybody goes on working. If they cannot be written, nothing changes and the command says so. Then the portal and the sign-in close until the services start again. It took between 29 and 72 seconds in test installations, the longest on a busy machine.
-- **With [the door for agents](#the-door-for-agents) open,** it closes and opens with them. Its connections stay, and the consent page says the new name.
-- **If it does not open,** the command puts back what there was. If it is interrupted after closing the portal, `sudo deploy/server/oiksys start` does it. Then repeat the command.
+- **What changes.** The portal, the sign-in pages and the next mails. Accounts, permissions, sessions, clients and the records of the applications stay as they are. Whoever has a page open reads the old word until they load another.
+- **How long it takes.** A few seconds, with the portal open. The new pages are written first: if they cannot be written, nothing changes and the command says so.
+- **Where it is kept.** In the portal's database, so a backup, a restore and an update take it along. The folder `/var/lib/oiksys/site` gives the first version and is not changed by this. A release from before the page of the company reads only that folder: after `rollback`, the name, the logo and the word are the ones of the folder, and they come back with the next `update`. Whatever is changed in the folder meanwhile, by hand or with `oiksys company` of that release, enters as one more version.
 - **What it does not change.** The names of the roles and what people wrote. An application from outside says its own words. Citas follows the word from the release that introduced it: if yours is older, [update it](#citas-the-first-application).
 
 ## Lost phone or password
