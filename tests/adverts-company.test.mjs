@@ -63,7 +63,11 @@ test("no session, no permission, no client in the company and no active client o
   const registry = "/api/admin/client-registry";
   const { id, version } = (await owner.api(registry, "POST", { name: "Escuela de ejemplo" })).body;
   await owner.give(grant("member", [id]));
-  assert.deepEqual((await member.get("adverts")).clients, [id]);
+  const before = await member.get("adverts");
+  assert.deepEqual([before.clients, before.adverts, before.networks, before.waiting], [[id], [], [], "account"]);
+  const campaigns = await member.get("campaigns");
+  assert.deepEqual([campaigns.running, campaigns.stopped, campaigns.waiting], [[], [], "account"]);
+  assert.deepEqual((await member.get("cliente?client=" + id)).items, []);
   assert.equal((await owner.api(registry + "/" + id, "PATCH", { version, state: "archived" })).status, 200);
   const waiting = await member.get("campaigns");
   assert.deepEqual([waiting.waiting, waiting.clients, waiting.running, waiting.stopped], ["person", [], [], []]);

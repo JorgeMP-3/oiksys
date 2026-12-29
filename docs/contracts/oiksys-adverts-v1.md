@@ -93,8 +93,14 @@ The first complete read after installation, update from 2.0.2 or reconnection co
 90 days through yesterday, in ranges of at most 35 days. Each subsequent read refreshes the last
 35. Neither crosses the assignment's first day. The panel omits the change against the previous
 period if it has only part of that period. It groups adverts by assignment and campaign, sums
-their daily figures and judges the campaign once. A published account replaces the example Meta
-cards and pictures for that client. The bakery ships without any example Meta cards.
+their daily figures and judges the campaign once.
+
+By default the panel shows only published adverts. A new client has no example cards, pictures
+or spend block. Its temporary invented target is €9 per contact. The two lists return the networks
+of the permitted adverts and distinguish a missing active client from a missing first read (`waiting: "account"`) or a read with no adverts (`"adverts"`). Only administrators see how to set up the read.
+The optional `/data/sample-agency` marker enables the original agency cards at startup. In that
+rehearsal a published account replaces the example Meta cards and pictures for that client.
+The bakery ships without any example Meta cards.
 
 Data include network, account, client, campaign, group, creative and advert IDs, the picture and
 daily spend, leads, views, clicks and sales value. Within an advert's dates an omitted day and a

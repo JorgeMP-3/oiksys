@@ -54,7 +54,7 @@ export async function companyWithApplications(t, options = {}) {
       const kinds = readKinds(JSON.stringify({ schema_version: "oiksys.plane-tasks.kinds.v1", kinds: [{ id: "image", name: "Imagen", steps: ["Diseño gráfico"] }], choices: [] }));
       kept.appointments = appointments({ ...shared("appointments"), visits });
       kept.campaigns = campaigns({ ...shared("campaigns"), pieces: own });
-      kept.adverts = adverts({ ...shared("adverts"), figures: source(day) });
+      kept.adverts = adverts({ ...shared("adverts"), figures: source(day, { sampleAgency: true }) });
       kept[TASKS] = planeTasks({ ...shared(TASKS), outside, wayOut: at(KEY) + "/", record: openRecord(new DatabaseSync(":memory:"), { retention: 730 }), kinds: () => kinds });
       kept[KEY] = wayOut({ application: TASKS, path: "tareas", issuer: IDENTITY_ISSUER, jwk: signer.jwk, credential: token[TASKS], address: outside, salida, operations, base,
         keep: openKeep({ folder, db: new DatabaseSync(":memory:"), credential: token[TASKS], application: TASKS, address: outside }) });
