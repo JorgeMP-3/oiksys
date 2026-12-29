@@ -212,7 +212,8 @@ GET /internal/permisos/v1/personas/<user_id>
   does this for people and for agents.
 
 - **An application that [goes out](oiksys-way-out-v1.md) also gets `agents_generation`,** the UUID that changes when the access of this person ends,
-  or `null` if nobody has that `<user_id>`. The keys it keeps are good for one generation. No other service gets it.
+  or `null` if nobody has that `<user_id>`. The keys it keeps are good for one generation.
+  And `name`, the one that person has in OikSys, or `null` for whoever is not of the team now. No other service gets either.
 
 `member_type` is `client` for a guest and `null` for somebody unknown, removed or not classified, both with empty
 `permisos`.

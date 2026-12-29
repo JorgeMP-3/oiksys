@@ -439,12 +439,31 @@ test("what cannot be handed over is said as it is, and Plane receives nothing", 
   assert.deepEqual(await world.hand(1), [403, "forbidden"]);
   world.hands[olga] = ["cl_a"]; after(() => { world.can[hugo] = []; });
   assert.deepEqual(await world.hand(1), [409, "cannot_receive"]);
-  world.can[hugo] = ["cl_a"]; world.plane.after = () => {};
+  world.can[hugo] = ["cl_a"];
+  // So does the account: it is not given to the one they had.
+  const his = world.accounts[hugo];
+  for (const other of [{ ...his, state: "named" }, { ...his, account: there(ivy) }]) { world.accounts[hugo] = his; after(() => { world.accounts[hugo] = other; }); assert.deepEqual(await world.hand(1), [409, "cannot_receive"], JSON.stringify(other)); }
+  world.accounts[hugo] = his; world.plane.after = () => {};
   world.accounts[olga].may = () => false;
   assert.deepEqual([await world.hand(1), await world.whom(1)], [[403, "forbidden"], [403, "forbidden"]]);
   delete world.accounts[olga].may;
   for (const what of ["project-members-lite", "work-items"]) { world.plane.fault = ({ path }) => (path.includes(what) ? 500 : null); assert.deepEqual(await world.hand(1), [503, "unavailable"], what); }
   assert.deepEqual([world.sent().length, world.lines(), world.of(1)], [0, [], [olgaThere]]);
+});
+
+test("two people who are called the same in Plane are told apart by their name in OikSys, and never by an e-mail", async (t) => {
+  const world = await company(t, handing()), one = { id: there(ivy), name: "Ivy", email: "ivy@example.test", key: ivy };
+  people.push(one);
+  t.after(() => { people.splice(people.indexOf(one), 1); });
+  Object.assign(world.accounts[hugo], { name: "Hugo Prado" }); Object.assign(world.accounts[ivy], { name: "Hugo Vega" });
+  world.can[ivy] = ["cl_a"];
+  assert.deepEqual(await world.whom(1), ["Hugo", "Ivy"]);
+  one.name = "hugo";
+  assert.deepEqual(await world.whom(1), ["Hugo (Hugo Prado)", "hugo (Hugo Vega)"]);
+  one.name = "";
+  assert.deepEqual(await world.whom(1), ["Hugo", "Hugo Vega"]);
+  world.accounts[ivy].name = null;
+  assert.deepEqual(await world.whom(1), ["Hugo", "Persona sin nombre en Plane"]);
 });
 
 test("a hand-over that nobody knows about is looked at, and later it is said that it is no longer theirs", async (t) => {

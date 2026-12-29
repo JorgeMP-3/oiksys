@@ -18,7 +18,7 @@ export default {
   },
   title: "Tareas", loading: "Cargando tus tareas…", all: "Todas mis tareas", retry: "Reintentar",
   none: "No tienes tareas abiertas.", unread: "No se han podido leer tus tareas de Plane.", old: "No se han podido poner al día tus tareas. Puede haber cambiado algo.",
-  gone: "Esa tarea ya no está, o ya no es tuya.", handedOver: "Esa tarea ya no es tuya: se la has pasado a otra persona.", hidden: clientText(agree("un cliente que no ves en Clientes", "una cliente que no ves en Clientes")), connection: "Tu conexión con Plane",
+  gone: "Esa tarea ya no está, o ya no es tuya.", handedOver: "Esa tarea ya no es tuya.", hidden: clientText(agree("un cliente que no ves en Clientes", "una cliente que no ves en Clientes")), connection: "Tu conexión con Plane",
   count: (n) => (n === 1 ? "1 tarea abierta" : `${n} tareas abiertas`), late: (on) => `Venció el ${on}`, due: (on) => `Vence el ${on}`, dueToday: "Vence hoy", noDue: "Sin fecha",
   priority: { urgent: "Urgente", high: "Alta", medium: "Media", low: "Baja", none: "Sin prioridad" }, closed: "Ya no está abierta",
   // Handing a task over, with the question before and what is said afterwards.
@@ -28,8 +28,8 @@ export default {
     nobody: clientText(agree("Nadie más puede recibirla todavía. Hace falta que esa persona haya conectado su cuenta de Plane, esté en este proyecto y vea a este cliente en OikSys.", "Nadie más puede recibirla todavía. Hace falta que esa persona haya conectado su cuenta de Plane, esté en este proyecto y vea a esta cliente en OikSys.")),
     unread: "No se ha podido mirar quién puede recibirla.", shared: "Esta tarea es de varias personas. Quién la lleva se cambia en Plane.",
     // Why it was not handed over, by what is answered.
-    not: { changed: "Alguien la ha cambiado antes. Mírala otra vez.", shared: "Esta tarea es de varias personas. Quién la lleva se cambia en Plane.", cannot_receive: "Esa persona ya no puede recibirla. Elige a otra.", forbidden: "Ya no tienes permiso para pasar tareas de aquí.", failed: "No se ha pasado. Vuelve a intentarlo." },
-    unknown: "No se sabe si se ha pasado. Aquí sale como está ahora en Plane.",
+    not: { changed: "Alguien la ha cambiado antes. Mírala otra vez.", shared: "Esta tarea es de varias personas. Quién la lleva se cambia en Plane.", cannot_receive: "Esa persona ya no puede recibirla. Elige a otra.", forbidden: "Ya no tienes permiso para pasar tareas de aquí.", no_key: "No se ha pasado: tu cuenta de Plane ya no está conectada.", failed: "No se ha pasado. Vuelve a intentarlo." },
+    unknown: "No se sabe si se ha pasado. Si la ves aquí, sigue siendo tuya.",
   },
   fields: { client: clientText("Cliente"), due: "Fecha", state: "Estado", priority: "Prioridad" }, open: "Abrir en Plane", openAbout: "Se abre Plane. Puede pedirte que entres.",
   // What there is to say of what was read. `who`, the names, already joined.

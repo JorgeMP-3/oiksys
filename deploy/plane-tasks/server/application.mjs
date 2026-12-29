@@ -175,10 +175,11 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
       return { against: () => (states.length === 1 ? null : "only_inside"), body: { state: states[0] }, is: ({ state }) => state === states[0] };
     });
   }
-  /** The other people of OikSys who may have a task of this project in Plane, with their account and the name they have there. */
+  const accountsNow = async (token, end) => (await read(wayOut + "_accounts", { "X-Oiksys-Identity": token }, end)).accounts;
+  /** The other people of OikSys who may have a task of this project in Plane, with their account, the name they have there and the one they have here (`here`). */
   async function connected({ project, ask, end }, { person, token }) {
-    const [members, { accounts }] = await Promise.all([reader.members({ project, ask, end }), read(wayOut + "_accounts", { "X-Oiksys-Identity": token }, end)]);
-    return accounts.filter((one) => one.user_id !== person && members.has(one.account)).map((one) => ({ id: one.user_id, account: one.account, name: members.get(one.account) || t.nameless }));
+    const [members, accounts] = await Promise.all([reader.members({ project, ask, end }), accountsNow(token, end)]);
+    return accounts.filter((one) => one.user_id !== person && members.has(one.account)).map((one) => ({ id: one.user_id, account: one.account, name: members.get(one.account) || one.name || t.nameless, here: one.name }));
   }
   /** Hands a task over to `to`, a person of OikSys. */
   function hand({ item, revision, to }, who, account, left) {
@@ -186,17 +187,21 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
     return changeTask({ item, revision }, "pasar", who, account, left, async (named) => {
       const receiver = (await connected(named, who)).find(({ id }) => id === to), theirs = [receiver?.account];
       return { against: (task) => (task.shared ? "shared" : receiver ? null : "cannot_receive"), receiver: to, body: { assignees: theirs }, is: ({ assignees }) => JSON.stringify(assignees) === JSON.stringify(theirs),
-        // Without this client, it would leave one list and appear in none.
-        asks: async (end) => (await onProject(to, "leer", named, end) ? null : "cannot_receive") };
+        // Without this client, or with another account by now, it would leave one list and appear in none.
+        asks: async (end) => {
+          const [sees, accounts] = await Promise.all([onProject(to, "leer", named, end), accountsNow(who.token, end)]);
+          return sees && accounts.some((one) => one.user_id === to && one.account === receiver.account) ? null : "cannot_receive";
+        } };
     });
   }
-  /** Who can receive a task, by their name in Plane. Nothing else of them goes to the page. */
+  /** Who can receive a task, by their name in Plane. Two with the same one also carry the one they have in OikSys. Nothing else of them goes to the page. */
   async function receivers(item, who, account, end) {
     const named = taskNamed(item, who);
     if (account.state !== "connected") throw new Refused(409, "no_key");
     if (!await onProject(who.person, "pasar", named, end)) throw new Refused(403, "forbidden");
     const some = await connected({ ...named, ask: asker(who.token), end }, who), sees = await Promise.all(some.map(({ id }) => onProject(id, "leer", named, end)));
-    return { people: some.filter((_, n) => sees[n]).map(({ id, name }) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name, "es") || a.id.localeCompare(b.id)) };
+    const people = some.filter((_, n) => sees[n]), called = (name) => people.filter((one) => one.name.toLocaleLowerCase("es") === name.toLocaleLowerCase("es")).length;
+    return { people: people.map(({ id, name, here }) => ({ id, name: here && called(name) > 1 ? `${name} (${here})` : name })).sort((a, b) => a.name.localeCompare(b.name, "es") || a.id.localeCompare(b.id)) };
   }
 
   async function answer(req, url, who, account, left) {

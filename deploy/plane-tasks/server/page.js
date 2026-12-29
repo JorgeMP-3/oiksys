@@ -73,7 +73,7 @@ function handOver(one) {
       who.replaceChildren(el("option", { value: "" }, t.hand.pick), ...people.map(({ id, name }) => el("option", { value: id }, name)));
       go.disabled = !people.length;
       say(...before, ...(people.length ? [el("label", { class: "ok-field" }, el("span", { class: "ok-field-label" }, t.hand.who), el("div", { class: "ok-select" }, who)), el("p", {}, t.hand.about)] : [el("p", {}, t.hand.nobody)]));
-    } catch (error) { say(error.status === 403 ? alert(t.hand.not.forbidden) : el("div", { role: "alert" }, el("p", {}, t.hand.unread), button(t.retry, () => offer()))); }
+    } catch (error) { say(error.status === 403 || error.code === "no_key" ? alert(t.hand.not[error.code] ?? t.hand.not.forbidden) : el("div", { role: "alert" }, el("p", {}, t.hand.unread), button(t.retry, () => offer()))); }
   }
   async function submit(event) {
     event.preventDefault();
@@ -86,8 +86,9 @@ function handOver(one) {
     sending = false;
     go.textContent = t.hand.send;
     for (const one of [go, leave, who]) one.disabled = false;
-    // Another person may do: it is asked here again. With the rest, what it says is about the task, as it is now.
-    if (said === "cannot_receive") return offer(alert(t.hand.not.cannot_receive));
+    // Another person may do: it is asked here again, if they have not closed the window meanwhile (the second Escape does, whatever is said to the first).
+    // With the rest, what it says is about the task, as it is now.
+    if (said === "cannot_receive" && box.open) return offer(alert(t.hand.not.cannot_receive));
     box.close();
     if (said === "done") { item = null; history.replaceState(null, "", "/tareas/"); }
     load(false, said === "done" ? alert(t.hand.done(one.title, name), "is-good") : alert(said === "unknown" ? t.hand.unknown : t.hand.not[said] ?? t.hand.not.failed));

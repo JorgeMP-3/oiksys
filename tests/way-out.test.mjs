@@ -164,9 +164,10 @@ test("if the portal does not say, the answer is no and nothing is erased", async
 });
 
 test("the accounts of the others are the ones that are connected and whose access goes on, without a key or an e-mail", async (t) => {
-  const world = await installed(t), all = async (person) => (await world.ask("/_accounts", { person })).body.accounts?.map(({ user_id, account, ...more }) => [user_id, account, ...Object.keys(more)]);
+  const world = await installed(t), all = async (person) => (await world.ask("/_accounts", { person })).body.accounts?.map(({ user_id, account, name, ...more }) => [user_id, account, name, ...Object.keys(more)]);
+  world.team.get(hugo).name = "Hugo Prado";
   await world.ready(); await world.ready(hugo, "hugo@example.test", "key-hugo"); await world.ready(ada, "ada@example.test", "key-ada");
-  const everybody = [[ada, adaThere], [hugo, hugoThere], [olga, olgaThere]];
+  const everybody = [[ada, adaThere, null], [hugo, hugoThere, "Hugo Prado"], [olga, olgaThere, null]];
   assert.deepEqual(await all(olga), everybody);
   // Whoever lost every permission does not come, whoever came in again since then has to be named again, and whoever cannot use it asks for nothing.
   world.team.get(ada).permisos = {};

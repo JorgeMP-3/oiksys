@@ -262,13 +262,34 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       await page.getByText("No se sabe si se ha pasado.").waitFor();
       assert.deepEqual([await question.count(), await start.count(), tasks[0].assignees], [0, 1, [ownerThere]]);
       company.plane.fault = () => null;
+      // The other one stops seeing that client, and she closes the window before the answer comes: the second Escape does. The page says it.
+      await start.click();
+      await question.getByLabel("Persona").selectOption({ label: "Mateo" });
+      const may = async (action, clients) => { const { version: now } = (await api("/api/admin/permisos")).body; assert.equal((await api("/api/admin/permisos", "PUT", { version: now, changes: [{ ...grant(member, clients), action }] })).status, 200); };
+      await may("leer", null);
+      await page.route("**/v1/pasar", async (route) => { await page.waitForTimeout(1000); await route.continue(); });
+      await question.getByRole("button", { name: "Pasar", exact: true }).click();
+      for (let n = 0; n < 3; n++) { await page.keyboard.press("Escape"); await page.waitForTimeout(100); }
+      await page.getByText("Esa persona ya no puede recibirla.").waitFor();
+      await page.unroute("**/v1/pasar");
+      if (await question.count()) await question.getByRole("button", { name: "Cancelar" }).click();
+      await may("leer", "*");
+      // Her key stops working.
+      await start.click();
+      await question.getByLabel("Persona").selectOption({ label: "Mateo" });
+      company.plane.dead.add("plane_api_owner");
+      await question.getByRole("button", { name: "Pasar", exact: true }).click();
+      await page.getByText("No se ha pasado: tu cuenta de Plane ya no está conectada.").waitFor();
+      company.plane.dead.delete("plane_api_owner");
+      assert.deepEqual([sent(), tasks[0].assignees], [1, [ownerThere]]);
+      await go(here);
       await start.click();
       await question.getByLabel("Persona").selectOption({ label: "Mateo" });
       await twice(page, question.getByRole("button", { name: "Pasar", exact: true }), 100);
       await page.getByText(`«${title}» es ahora de Mateo.`).waitFor();
       assert.deepEqual([new URL(page.url()).search, await page.locator(".tar-list", { hasText: title }).count(), sent(), tasks[0].assignees], ["", 0, 2, [memberThere]]);
       await go(here);
-      await page.getByText("Esa tarea ya no es tuya: se la has pasado a otra persona.").waitFor();
+      await page.getByText("Esa tarea ya no es tuya.").waitFor();
       // One of several people is not handed over from here.
       const shared = company.plane.projects[cafe].tasks[0];
       await go(`/tareas/?item=${cafe}.${shared.id}`);

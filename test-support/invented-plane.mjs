@@ -98,7 +98,7 @@ export async function listening(t, server) {
 
 /**
  * In the place of the way out (docs/contracts/oiksys-way-out-v1.md): who is who, and the key of whoever asks.
- * It checks nothing of what the real one has to check. `accounts`: by person of OikSys, `{ account, state, until, key }`.
+ * It checks nothing of what the real one has to check. `accounts`: by person of OikSys, `{ account, state, until, key }`, and `name`, the one they have in OikSys.
  */
 export async function standInWayOut(t, plane, accounts) {
   const own = (res, status, code) => res.writeHead(status, { "content-type": "application/json", "x-oiksys-way-out": code }).end(JSON.stringify({ error: { code } }));
@@ -106,7 +106,7 @@ export async function standInWayOut(t, plane, accounts) {
     const person = JSON.parse(Buffer.from((req.headers["x-oiksys-identity"] ?? "..").split(".")[1] || "e30", "base64url")).sub, one = accounts[person] ?? { state: "not_named" };
     if (one.down) return own(res, 503, "unavailable");
     if (req.url === "/_account") return res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ user_id: person, account: one.account ?? null, state: one.state, until: one.until ?? null }));
-    if (req.url === "/_accounts") return res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ accounts: Object.entries(accounts).filter(([, { state }]) => state === "connected").map(([user_id, { account }]) => ({ user_id, account })) }));
+    if (req.url === "/_accounts") return res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ accounts: Object.entries(accounts).filter(([, { state }]) => state === "connected").map(([user_id, { account, name = null }]) => ({ user_id, account, name })) }));
     if (one.state !== "connected") return own(res, 409, "no_key");
     let body;
     if (req.method !== "GET") { body = ""; for await (const chunk of req) body += chunk; }
