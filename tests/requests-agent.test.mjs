@@ -152,6 +152,43 @@ test("the draft of an agent: never over the one of somebody else, and a lost ans
   assert.deepEqual(rows, [{ asked_program: "Claude Code", drafted_by: ANSWERER, drafted_program: null, drafted_connection: null }]);
 });
 
+test("the limit of a day: 20 questions and drafts for all the agents of a person, by hand it goes on, and nobody uses up the share of another", async t => {
+  const f = await agency(t), enough = [409, { error: { code: "daily_limit" }, limit: 20 }], words = n => ({ another: true, question: `¿Pregunta ${n}?` });
+  const other = { connection: randomUUID(), program: "Codex" }, ids = [];
+  // As `n` more questions of each of her two agents, without asking them.
+  const earlier = n => Promise.all([f.connection[ASKER], other.connection].map(one => f.db.run("INSERT INTO oiksys_request_log (request_id, action, person, at, connection, program) SELECT $1, 'asked', $2, $3, $4, 'Claude Code' FROM generate_series(1, $5::int)", [ids[0], ASKER, f.clock.now, one, n])));
+  const asks = async (from, to) => { for (let n = from; n <= to; n++) { const { status, body } = await f.ask(ASKER, words(n), n % 2 ? {} : other); assert.equal(status, 200, "question " + n); ids.push(body.request.id); } };
+  f.clock.now = Date.parse("2026-11-12T22:58:00Z"); await f.ask(ASKER, words("de ayer"));  // two minutes before midnight in the company
+  f.clock.now += 180_000; await asks(1, 5); await earlier(7);  // 19
+  // What is repeated, refused or done by hand does not count, and neither is what was asked given back when it is deleted.
+  for (let n = 0; n < 3; n++) assert.equal((await f.ask(ASKER, words(1))).body.request.id, ids[0]);
+  assert.deepEqual(refused(await f.ask(ASKER, { question: "¿Otra?" })), [409, "already_waiting"]);
+  assert.equal((await f.as(ASKER, "PUT", f.at(randomUUID()), { client_id: f.bakery, area: "paid", question: "¿A mano?", about: null })).status, 200);
+  assert.equal((await f.as(ASKER, "DELETE", f.at(ids[1]))).status, 200);
+  // Two at once for the last one: one is kept.
+  const last = await Promise.all([f.ask(ASKER, words(20)), f.ask(ASKER, words(21), other)]);
+  assert.deepEqual(last.map(one => one.status).sort(), [200, 409]);
+  for (const more of [{}, other]) assert.deepEqual(told(await f.ask(ASKER, words(22), more)), enough);
+  const row = async () => (await f.db.query("SELECT count(*)::int AS n FROM oiksys_requests"))[0].n, had = await row();
+  assert.equal((await f.ask(ASKER, words(1))).body.request.id, ids[0], "and what was kept is still answered");
+  assert.deepEqual([(await f.read(ASKER, ids[0])).status, (await f.for(ASKER, "list")).status, await row()], [200, 200, had]);
+  assert.equal((await f.as(ASKER, "PUT", f.at(randomUUID()), { client_id: f.bakery, area: "paid", question: "¿Y a mano?", about: null })).status, 200);
+  assert.deepEqual([refused(await f.ask(ASKER, { ...words(23), area: "studio" })), told(await f.ask(ASKER, { ...words(23), client_id: MISSING }))], [[409, "cannot_be_answered"], NOBODY], "what is not possible is said first");
+
+  // The one of Marta has its own, where each draft counts, and it stays with what it wrote.
+  let draft = null;
+  await f.db.run("INSERT INTO oiksys_request_log (request_id, action, person, at, connection) SELECT $1, 'drafted', $2, $3, $4 FROM generate_series(1, 17)", [ids[0], ANSWERER, f.clock.now, f.connection[ANSWERER]]);
+  for (let n = 18; n <= 20; n++) { const { status, body } = await f.draft(ANSWERER, ids[0], draft, { ...PAYS, text: "A " + n + " días." }); assert.equal(status, 200, "draft " + n); draft = body.request.draft.id; }
+  assert.deepEqual([told(await f.draft(ANSWERER, ids[0], draft, PAYS)), told(await f.draft(ANSWERER, ids[2]))], [enough, enough]);
+  assert.deepEqual([(await f.draft(ANSWERER, ids[0], draft, { ...PAYS, text: "A 20 días." })).body.request.draft.id, (await f.draft(WRITER, ids[2])).status], [draft, 200]);
+  assert.equal((await f.approve(ANSWERER, ids[0])).status, 200);
+  assert.equal((await f.as(ANSWERER, "PUT", f.at(ids[3], "/draft"), { draft_id: null, ...PAYS })).status, 200);
+
+  // The next day of the company it starts again.
+  f.clock.now = Date.parse("2026-11-13T22:59:00Z"); assert.deepEqual(told(await f.ask(ASKER, words(22))), enough);
+  f.clock.now += 120_000; await asks(22, 23); await earlier(9); assert.deepEqual(told(await f.ask(ASKER, words(24))), enough);
+});
+
 test("what is recorded: each answer leaves who, with which agent and what, without words, and what cannot be recorded is not given", async t => {
   const f = await agency(t), text = randomUUID(), codex = { program: "Codex" };
   await f.write(WRITER, f.bakery, text, 0, OTHER);
