@@ -255,7 +255,7 @@ Asking again gives the same. `connect` is only there when the person can do it a
 
 **If any of the three is missing,** the build leaves out what explains them together: Guías, Aplicaciones with the page of each one, Conexiones and the first page of Conectar. The menu does not have them and their addresses answer 404.
 
-Without Plane, `GET /auth/metodos` answers `{"plane":false,"propio":true,"unico":true}`, the portal serves Administración at `/equipo/` if the installation has that section, and `capabilities.invitations` says whether invitations can be sent.
+The portal serves Administración at `/equipo/` if the installation has that section, and `capabilities.invitations` of `/auth/session` says whether invitations can be sent. Without Plane, `GET /auth/metodos` answers `{"plane":false,"propio":true,"unico":true}`.
 
 ## Versions
 

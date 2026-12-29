@@ -167,7 +167,7 @@ for (const { name, launch, context } of browsers()) {
 
     open("nothing of it for who may not connect one, for a guest, nor with the door closed", async ({ page, origin, go, part, button }) => {
       const answers = (url, change) => page.route(url, async (route) => { const answer = await route.fetch(), body = await answer.json(); change(body); await route.fulfill({ response: answer, json: body }); });
-      const row = page.locator(".ok-row-main", { hasText: "Tu agente" }), permits = async () => { await page.goto(origin + "/next/perfil/?ver=permisos"); await part.getByText("Lo que puedes abrir").waitFor(); await part.locator(".ok-block-wait").waitFor({ state: "detached" }); };
+      const row = page.locator(".ok-row-main", { hasText: "Tu agente" }), permits = async () => { await page.goto(origin + "/next/perfil/?ver=permisos"); await part.getByText("Lo que puedes abrir").waitFor(); await page.waitForFunction(() => !document.querySelector(".ok-panel .ok-block-wait")); };
       await wire.connect(db, OWNER);
       await answers("**/api/bff/v1/agents", (body) => { body.may_connect = false; });
       await go();
