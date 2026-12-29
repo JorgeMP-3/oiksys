@@ -3,9 +3,11 @@
 // "mcpUrl"), which the build and the BFF image both carry. Each value is checked once, at start: an address that is
 // not an exact https origin stops the BFF instead of falling back to another one, and nothing here is ever taken from
 // a request. Issuers and callbacks are compared by exact match wherever they are used.
+import { hashOfBytes } from "./asset-hash.mjs";
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { nameProblem } from "../public/_frame/v1/company-model.js";
 
 // The login's providers are OikSys's own (deploy/server/iam/configure.py): only the login's address is the installation's.
 const LOGIN_APP = "/application/o/oiksys-app/", LOGIN_PLANE = "/application/o/oiksys-plane/";
@@ -67,12 +69,22 @@ export function installationTimeZone(site) {
     + "Use the name of a zone, such as Europe/Madrid, Atlantic/Canary or America/Mexico_City");
 }
 
+/** The address of a logo that was changed: it goes with its content, so that nobody keeps the one of before. */
+export const logoAddress = svg => `/brand/company/${hashOfBytes(svg)}.svg`;
+
 // Everything that belongs to the company lives in one directory (deploy/example/README.md). Without
 // OIKSYS_INSTALLATION_DIR it is the invented company of the repository.
 export const INSTALLATION_DIR = process.env.OIKSYS_INSTALLATION_DIR ? resolve(process.env.OIKSYS_INSTALLATION_DIR)
   : fileURLToPath(new URL("../deploy/example", import.meta.url));
 export const installationFile = name => join(INSTALLATION_DIR, name);
 export const SITE = JSON.parse(readFileSync(installationFile("site.json"), "utf8"));
+// The company as its people changed it (src/company-pages.mjs), for the build that writes its pages again: name, clientNoun
+// and the text of the logo. What it does not say stays as in site.json.
+export const CHANGED = process.env.OIKSYS_COMPANY_FILE ? JSON.parse(readFileSync(process.env.OIKSYS_COMPANY_FILE, "utf8")) : null;
+if (CHANGED) {
+  const { name, clientNoun, logo } = CHANGED;
+  Object.assign(SITE.installation, { name, clientNoun: clientNoun ?? undefined, ...(logo ? { logo: logoAddress(logo) } : {}) });
+}
 // Plain Spanish nouns, with their own plural (it is not always singular + s).
 export function clientNoun(value) {
   if (value === undefined) return null;
@@ -101,7 +113,7 @@ export const SERVICES = Object.freeze({ plane: !!INSTALLATION.plane, correo: !!I
 // The company's name in the texts of the pages: {company}, or {COMPANY} in capitals. It goes into HTML, JSON and
 // scripts as it is, so only plain names are accepted.
 export const COMPANY = SITE.installation.name;
-if (typeof COMPANY !== "string" || !/^[\p{L}\p{N}][\p{L}\p{N} .·-]{0,59}$/u.test(COMPANY)) throw new Error("Invalid installation name");
+if (typeof COMPANY !== "string" || nameProblem(COMPANY)) throw new Error("Invalid installation name");
 export const companyText = text => text.replaceAll("{company}", COMPANY).replaceAll("{COMPANY}", COMPANY.toUpperCase());
 
 // The browser scripts of public/ are not rendered: each declares an address once, as a literal followed by the

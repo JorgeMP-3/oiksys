@@ -55,10 +55,12 @@ export function brandLockup({ site, mark, wordmark, form = BRAND_FORM }) {
 /**
  * The company's own logo, inlined so that its dark shapes (`currentColor`) follow light and dark, or "" when the
  * installation has none. `logo` is the text of its SVG, read by the build: only its root tag is touched, to give it the
- * frame's class and the company's name.
+ * frame's class and the company's name. One that somebody sent as a picture is a picture here too, with the ground it needs.
  */
 export function companyLogo({ site, logo = "" }) {
   const { name, logo: path } = installation(site), svg = String(logo).trim();
+  const [, on] = /^<svg [^>]*data-on="(\w+)"/.exec(svg) ?? [];
+  if (path && on) return `<img class="ok-company-logo" src="${path}" alt="${esc(name)}" data-on="${on}">`;
   return path && /^<svg[\s>]/.test(svg) ? svg.replace(/^<svg/, `<svg class="ok-company-logo" role="img" aria-label="${esc(name)}"`) : "";
 }
 
