@@ -18,6 +18,7 @@ from authentik.policies.password.models import PasswordPolicy
 from authentik.providers.oauth2.models import OAuth2Provider, RedirectURI, RedirectURIMatchingMode, ScopeMapping
 from authentik.stages.authenticator_totp.models import AuthenticatorTOTPStage
 from authentik.stages.authenticator_validate.models import AuthenticatorValidateStage
+from authentik.stages.authenticator_webauthn.models import AuthenticatorWebAuthnStage
 from authentik.stages.deny.models import DenyStage
 from authentik.stages.identification.models import IdentificationStage
 from authentik.stages.password.models import PasswordStage
@@ -32,10 +33,12 @@ SITE_NAME = json.loads(Path("/site.json").read_text())["installation"]["name"]
 PORTAL = "https://" + os.environ["PORTAL"]
 CLIENT = "oiksys-app"
 SCOPES = ["goauthentik.io/providers/oauth2/scope-" + s for s in ("openid", "email", "profile")]
-# Reserve the empty identifier (never a login name) for a per-source counter.
+# Reserve an identifier for a per-source counter. Nobody can type it, because Authentik trims what is typed. The empty one
+# is no longer good: Authentik lowers its score each time a page asks a visitor without a name for a face.
 # Authentik's ordinary reputation combines successes and failures, caps scores
 # per user and does not refresh expired rows on conflict. Count each password
 # submission once, before authentication, including retries in an open plan.
+COUNTER = " company-login"
 ATTEMPTS = 10
 WINDOW = 60
 LIMIT_EVENT = "company_login_limit"
@@ -53,7 +56,7 @@ if "uid_field" not in request.http_request.data:
     return False
 with transaction.atomic():
     counters = Reputation.objects.including_expired().select_for_update()
-    counter, created = counters.get_or_create(ip=str(ak_client_ip), identifier="")
+    counter, created = counters.get_or_create(ip=str(ak_client_ip), identifier={COUNTER!r})
     instant = now()
     if created or counter.expires <= instant:
         counter.score = 0
@@ -71,14 +74,75 @@ user = request.context.get("pending_user")
 return getattr(user, "backend", None) != "authentik.core.auth.InbuiltBackend"
 """
 # The portal can legitimately ask an authenticated user to sign in again.
-# Only a login opened directly lacks the provider's application context.
+# Only a login opened directly lacks the provider's application context. The page of the face, and the way back from it, are
+# opened directly too, so there the address of the provider to go on to has to ask for a sign-in. One left open in another
+# tab before somebody signed in does not ask for it.
 # Say whose session is open: whoever reads this may have another account.
 DIRECT_LOGIN = f"""
+from urllib.parse import urlsplit
+from django.http import QueryDict
 user = request.http_request.user
-if not user.is_authenticated or request.context.get("application"):
+following = urlsplit(QueryDict(request.http_request.GET.get("query", "")).get("next", ""))
+again = following.path == "/application/o/authorize/" and QueryDict(following.query).get("prompt") == "login"
+if not user.is_authenticated or request.context.get("application") or again:
     return False
 request.context["flow_plan"].context["deny_message"] = {TEXT["whoseSession"]!r}.format(email=user.email)
 return True
+"""
+# The only link that Authentik puts in the pages that ask for a face is «¿No eres tú?», and it carries where the session says
+# that the person was going. There it is the other way in, for whoever cannot use a face: the proxy takes it to this address.
+OTHER_WAY = """
+def other_way(address):
+    going = http.session["authentik/flows/get"].copy()
+    going["next"] = address
+    http.session["authentik/flows/get"] = going
+"""
+# As it opens, the page of the face tells Authentik which device it shows, in a request of its own that solves nothing. If that
+# one ends after the answer of the face, it writes the session of before over the new one, and the page asks for ever. Its
+# reply is not used, so what it leaves in the session is not kept.
+NOTICE = """
+http = request.http_request
+notice = http.method == "POST" and "selected_challenge" in http.data and "webauthn" not in http.data
+if notice:
+    http.session.save = lambda *args, **kwargs: None
+"""
+# Sign in with the key of a phone or a computer, which its owner opens with the face, the fingerprint or the PIN. A key says
+# in each answer if it has looked at the person. One that has not is refused, here and by Authentik. The key brings the
+# account, so there is no name to type. A key of another company of this machine, or one deleted by a recovery, opens nothing.
+# An answer to a question that another tab has replaced ends too: the page would go on answering the old one.
+FACE_LOGIN = f"""
+import json
+from urllib.parse import urlencode
+from django.http import QueryDict
+from webauthn.helpers import base64url_to_bytes
+from authentik.stages.authenticator_webauthn.models import WebAuthnDevice
+from authentik.stages.authenticator_webauthn.stage import PLAN_CONTEXT_WEBAUTHN_CHALLENGE as QUESTION
+{NOTICE}
+plan = request.context["flow_plan"].context
+{OTHER_WAY}
+keys = WebAuthnDevice.objects.filter(user__is_active=True)
+if http.user.is_authenticated:
+    keys = keys.filter(user=http.user)
+answer = http.data.get("webauthn") if http.method == "POST" else None
+if answer is None:
+    good = not http.user.is_authenticated or keys.exists()
+else:
+    flags = base64url_to_bytes(answer["response"]["authenticatorData"])[32]
+    good = bool(flags & 4) and keys.filter(credential_id=answer["id"]).exists()
+    asked = json.loads(base64url_to_bytes(answer["response"]["clientDataJSON"]))["challenge"]
+    if good and base64url_to_bytes(asked) != plan.get(QUESTION):
+        plan["deny_message"] = {TEXT["faceAgain"]!r}
+        good = False
+if good:
+    following = QueryDict(http.GET.get("query", "")).get("next", "")
+    other_way("/if/flow/company-login/?" + urlencode(dict(next=following)))
+    plan["pending_user_identifier"] = {TEXT["faceWho"]!r}
+return good
+"""
+# Only a key that Authentik has checked may go on to the session. A failed policy skips its stage. The notice does not either.
+DENY_FACE = f"""
+{NOTICE}
+return notice or request.context["flow_plan"].context.get("auth_method") != "auth_webauthn_pwl"
 """
 # Once somebody goes on, how long an enrolment left halfway stays open in that browser. The first page says it too.
 MINUTES = 15
@@ -137,7 +201,7 @@ return True
 OTHER = """
 if mine or entered:
     return False
-typed = http.method == "POST" and {"password", "code"} & set(http.data)
+typed = http.method == "POST" and {"password", "code", "response"} & set(http.data)
 if "invitation_token" not in plan and not typed:
     plan.update(invitation_token=link, pending_user=grant.user)
     return False
@@ -150,6 +214,9 @@ return True
 # session, spends the link. Whoever starts again with a link they had spent has nobody to sign out, and keeps the session.
 LEAVE = TAB + """
 import secrets
+# The first page has done its work. Its text has the link inside, and Authentik copies into its record of events what the
+# pages held when it saves a password.
+plan.pop("prompt_data", None)
 if not mine or grant.key != link:
     return False
 plan["key"] = secrets.token_urlsafe(48)
@@ -167,10 +234,13 @@ from django.utils.timezone import now
 from authentik.core.models import Token
 from authentik.providers.oauth2.models import OAuth2Provider
 from authentik.stages.authenticator_totp.models import TOTPDevice
+from authentik.stages.authenticator_webauthn.models import WebAuthnDevice
 if mine and address.get("state"):
     plan["portal_closed"] = True
     plan["redirect_stage_target"] = "/if/flow/company-activate/?" + urlencode(dict(invitation_token=link))
     return True
+if mine and address.get("way") == "codes":
+    plan["codes"] = True
 if not mine or plan.get("portal_closed"):
     plan.pop("redirect_stage_target", None)
     return False
@@ -180,29 +250,59 @@ if plan["key"] == link or not Token.objects.filter(pk=grant.pk, key__in=[link, p
     del plan["key"]
     return False
 TOTPDevice.objects.filter(user=grant.user).delete()
+WebAuthnDevice.objects.filter(user=grant.user).delete()
 plan["state"] = str(int(time.time()) + 300) + "." + secrets.token_urlsafe(32)
 key = OAuth2Provider.objects.get(name={CLIENT!r}).client_secret.encode()
 proof = hmac.new(key, ("leave:" + plan["state"]).encode(), hashlib.sha256).hexdigest()
 plan["redirect_stage_target"] = {PORTAL!r} + "/auth/oidc/leave?" + urlencode(dict(state=plan["state"], proof=proof))
 return True
 """
-# The account is complete: from here on the link is worth nothing, and the person is in. They have just chosen the password
-# and typed a good code, in this browser and for this account. What it costs: whoever sits down at the page of the code that
-# somebody left halfway types a code and is in without knowing the password, and the person of the link signs in later as
-# always and is not told. It takes that same browser, in the 15 minutes after «Continuar». Without this step they had to
-# start again with a password of their own, and the first one stopped working.
-# Continuing deleted every earlier factor, so the confirmed one is that of this enrolment. Without one, nobody is signed in.
-# The portal lets somebody administer only if the sign-in says that it had a second factor. Authentik reads that from here,
-# where its own sign-in writes it. The same request signs them in: if its answer is lost, they sign in from the portal.
+# The device keeps a key for this account, and that is all the enrolment. Authentik asks it to look at the person, but saves
+# the key even if it says that it has not. That key would be somebody's without anybody's face, so it is not saved, and the
+# person goes on with a password and codes. So does whoever asks for them, here or on the first page.
+FACE = INSIDE + f"""
+from urllib.parse import urlencode
+from webauthn.helpers import base64url_to_bytes, parse_attestation_object
+{OTHER_WAY}
+if not mine:
+    return False
+if address.get("way") == "codes":
+    plan["codes"] = True
+if plan.get("codes"):
+    return False
+other_way("/if/flow/company-activate/?" + urlencode(dict(invitation_token=link, way="codes")))
+if http.method != "POST":
+    return True
+plan["codes"] = True
+answer = parse_attestation_object(base64url_to_bytes(http.data["response"]["response"]["attestationObject"]))
+plan["codes"] = not answer.auth_data.flags.uv
+return not plan["codes"]
+"""
+CODES = INSIDE + """
+from authentik.stages.authenticator_webauthn.models import WebAuthnDevice
+return mine and not WebAuthnDevice.objects.filter(user=grant.user).exists()
+"""
+# The account is complete: from here on the link is worth nothing, and the person is in. They have just shown their face, or
+# chosen the password and typed a good code, in this browser and for this account. What it costs: whoever sits down at the
+# page of the code that somebody left halfway types a code and is in without knowing the password, and the person of the link
+# signs in later as always and is not told. It takes that same browser, in the 15 minutes after «Continuar». Without this
+# step they had to start again with a password of their own, and the first one stopped working. Asking for the password when
+# that page is loaded again would send back whoever goes to their code app and finds that the phone has loaded it again.
+# Continuing deleted every earlier key and factor, so the one there is belongs to this enrolment. Without one, nobody is
+# signed in. The portal lets somebody administer only if the sign-in says that it had a second factor. Authentik reads that
+# from here, where its own sign-in writes it: a key counts as one, because it is a device and what opens it. The same request
+# signs them in: if its answer is lost, they sign in from the portal.
 ENTER = INSIDE + f"""
 from authentik.stages.authenticator_totp.models import TOTPDevice
+from authentik.stages.authenticator_webauthn.models import WebAuthnDevice
 if not mine:
     return False
 plan["redirect"] = {PORTAL + "/auth/oidc/login"!r}
-device = TOTPDevice.objects.filter(user=grant.user, confirmed=True).first()
+key = WebAuthnDevice.objects.filter(user=grant.user).first()
+device = key or TOTPDevice.objects.filter(user=grant.user, confirmed=True).first()
 if not device:
     return False
-plan["auth_method"] = "password"
+plan["auth_method"] = "auth_webauthn_pwl" if key else "password"
 plan["auth_method_args"] = dict(mfa_devices=[device])
 grant.delete()
 plan["finished"] = True
@@ -224,7 +324,14 @@ return {TEXT["account"]!r}.format(email="<strong>" + escape(user.email) + "</str
 """
 START = f"""
 again = http_request.session.get("company_again") == str(user.uuid)
-return ({TEXT["again"]!r} + "<br><br>" if again else "") + {TEXT["start"]!r}
+from urllib.parse import urlencode
+from django.http import QueryDict
+from django.utils.html import escape
+address = QueryDict(http_request.GET.get("query", ""))
+codes = address.get("way") == "codes"
+other = dict(invitation_token=address.get("invitation_token", ""), **({{}} if codes else dict(way="codes")))
+return ({TEXT["again"]!r} + "<br><br>" if again else "") + ({TEXT["startCodes"]!r} if codes else {TEXT["start"]!r}) + (
+    '<br><br><a href="?' + escape(urlencode(other)) + '">' + ({TEXT["useFace"]!r} if codes else {TEXT["useCodes"]!r}) + "</a>")
 """
 
 
@@ -251,7 +358,8 @@ def company():
 
 def titles(name):
     """The flows whose title says the name of the company."""
-    return dict(login=TEXT["signIn"].format(company=name), activate=TEXT["activate"].format(company=name),
+    sign_in = TEXT["signIn"].format(company=name)
+    return dict(login=sign_in, face=sign_in, activate=TEXT["activate"].format(company=name),
                 cancel=name, authorize=name)
 
 
@@ -275,8 +383,9 @@ def activation(title, steps):
     expired = stage(DenyStage, "expired", deny_message=TEXT["reopen"]), policy("expired", EXPIRED)
     restart = stage(DenyStage, "other")
     keep = []
-    # The guards also follow the last step: a tab that loses it still ends in one of them.
-    for order, (item, rule, inside) in enumerate([*steps, (None, None, True)], 1):
+    # The guards also follow the last step: a tab that loses it still ends in one of them. The numbers stay from one version
+    # to the next, for the plans that are open during an update.
+    for order, item, rule, inside in [*steps, (80, None, None, True)]:
         other = policy("other-inside" if inside else "other", (INSIDE if inside else TAB) + OTHER)
         # If a check fails to run, refuse. Never skip to the next step.
         for offset, target, rule, invalid, failure in [
@@ -286,7 +395,7 @@ def activation(title, steps):
             # A plan already open in a browser refers to these by ID, and a binding without policies lets everybody
             # through. A restart of this service keeps them.
             binding, _ = FlowStageBinding.objects.update_or_create(
-                target=obj, stage=target, order=order * 10 + offset, defaults=dict(
+                target=obj, stage=target, order=order + offset, defaults=dict(
                     evaluate_on_plan=False, re_evaluate_policies=True, policy_engine_mode="all",
                     invalid_response_action=invalid))
             bound, _ = PolicyBinding.objects.update_or_create(target=binding, policy=rule, order=0,
@@ -322,6 +431,8 @@ def apply():
     identify = stage(IdentificationStage, "identify", user_fields=["email"], password_stage=password,
                      case_insensitive_matching=True, pretend_user_exists=True, show_matched_user=True,
                      enrollment_flow=None, recovery_flow=None, passwordless_flow=None)
+    keys = stage(AuthenticatorValidateStage, "face", device_classes=["webauthn"], webauthn_user_verification="required",
+                 not_configured_action="deny", last_auth_threshold="seconds=0")
     verify = stage(AuthenticatorValidateStage, "verify", device_classes=["totp"],
                    not_configured_action="deny", last_auth_threshold="seconds=0")
     session = stage(UserLoginStage, "session", remember_device="seconds=0", session_duration="hours=8")
@@ -334,6 +445,13 @@ def apply():
     stage_policy(login, signed_in, DIRECT_LOGIN, True)
     stage_policy(login, identify, ALLOW_LOGIN, False)
     stage_policy(login, pause, DENY_UNVERIFIED, True)
+    refused = stage(DenyStage, "face-refused", deny_message=TEXT["faceRefused"])
+    face = flow("face", title["face"], "authentication", [signed_in, keys, refused, session])
+    stage_policy(face, signed_in, DIRECT_LOGIN, True)
+    stage_policy(face, keys, FACE_LOGIN, False)
+    stage_policy(face, refused, DENY_FACE, True)
+    identify.passwordless_flow = face
+    identify.save()
     # The enrolment used to end in a step that spent the grant and asked for a sign-in. Whoever was halfway when that step
     # goes would end without spending it, for the next person to use. Those enrolments end here.
     if FlowStageBinding.objects.filter(target__slug="company-activate", stage__name="company-done").delete()[0]:
@@ -351,11 +469,14 @@ def apply():
     totp = stage(AuthenticatorTOTPStage, "totp", digits=6)
     save = stage(UserWriteStage, "save", user_creation_mode="never_create")
     portal = stage(RedirectStage, "portal", mode="static", target_static=PORTAL, keep_context=False)
-    mine = policy("mine", INSIDE + MINE)
+    register = stage(AuthenticatorWebAuthnStage, "key", user_verification="required", resident_key_requirement="required")
+    codes = policy("mine", CODES)
     activate = activation(title["activate"], [
-        (start, policy("start", TAB + MINE), False), (stage(UserLogoutStage, "leave"), policy("leave", LEAVE), False),
-        (portal, policy("portal", PORTAL_SESSION), False), (choose, mine, True), (totp, mine, True),
-        (save, mine, True), (session, policy("enter", ENTER), True)])
+        (10, start, policy("start", TAB + MINE), False),
+        (20, stage(UserLogoutStage, "leave"), policy("leave", LEAVE), False),
+        (30, portal, policy("portal", PORTAL_SESSION), False), (35, register, policy("key", FACE), True),
+        (40, choose, codes, True), (50, totp, codes, True), (60, save, codes, True),
+        (70, session, policy("enter", ENTER), True)])
     cancel = stage(RedirectStage, "cancel", mode="static", target_static=PORTAL, keep_context=False)
     stage_policy(flow("cancel", title["cancel"], "stage_configuration", [cancel]), cancel, CANCEL, False)
     # Links used to have a first page in a flow of their own. The proxy takes them to this one.

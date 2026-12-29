@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import t from "./es.mjs";
 import { pieces } from "./pieces.mjs";
 import { planeReader, Refused } from "./plane.mjs";
+import { waits } from "./waits.mjs";
 
 const TYPES = { html: "text/html; charset=utf-8", js: "text/javascript", mjs: "text/javascript", css: "text/css" };
 const files = new Map([["/tareas/", "page.html"], ["/tareas/page.js", "page.js"], ["/tareas/piece.js", "piece.js"], ["/tareas/page.css", "page.css"], ["/tareas/es.mjs", "es.mjs"], ["/tareas/frame-link.js", "frame-link.js"]]
@@ -20,6 +21,8 @@ const TIMES = { before: 5000, change: 4000, after: 2000 };
 const PARTS = { last: 6000, change: 4000, after: 1500 };
 // Inicio is one screen. With more than these, the first ones by day, and a row says that there are more.
 const ROWS = 200;
+// What fits under the name of a row of Inicio (docs/contracts/oiksys-work-v1.md).
+const CONTEXT = 120;
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/, STATES = new Set(["not_named", "named", "connected", "refused", "ended"]);
 const part = (text) => JSON.parse(Buffer.from(text, "base64url"));
 const localDay = (at) => [at.getFullYear(), at.getMonth() + 1, at.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
@@ -34,6 +37,8 @@ function turns() {
     return mine;
   };
 }
+/** What waits for this person goes first, the longest first; then, by day. */
+const inOrder = (a, b) => (a.ready && b.ready ? a.ready.since.localeCompare(b.ready.since) : Boolean(b.ready) - Boolean(a.ready)) || byDay(a, b);
 const byDay = (a, b) => (a.due ?? "9").localeCompare(b.due ?? "9") || a.title.localeCompare(b.title, "es") || a.id.localeCompare(b.id);
 
 /**
@@ -44,6 +49,7 @@ const byDay = (a, b) => (a.due ?? "9").localeCompare(b.due ?? "9") || a.title.lo
  */
 export function planeTasks({ app, issuer, jwk, authorization, outside, base = "http://proxy:8081/internal/", wayOut = "http://way-out:8082/", now = Date.now, reader = planeReader({ now }), record, times = TIMES, parts = PARTS, kinds = () => null }) {
   const inTurn = turns(), key = createPublicKey({ format: "jwk", key: jwk }), projectsOf = `out/api/v1/workspaces/${outside.split("/").at(-1)}/projects/`;
+  const flow = waits({ reader, record, kinds, now });
   const making = pieces({ reader, record, outside, kinds, now, times: parts });
 
   async function read(url, headers, signal) {
@@ -113,25 +119,27 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
     const out = { state: account.state, renew: null, items: [], unread: [], outside: [], unlinked, waiting };
     if (waiting || account.state !== "connected") return out;
     if (Date.parse(account.until) - now() < RENEW) out.renew = localDay(new Date(account.until));
+    const ask = asker(token), began = performance.now();
     let read;
-    try { read = await reader.list({ person, account: account.account, projects, fresh: agent, ask: asker(token) }); }
+    try { read = await reader.list({ person, account: account.account, projects, fresh: agent, ask }); }
     catch (error) { if (error.code === "no_key") return { ...out, state: "refused", renew: null }; throw error; }
     // Nothing at all is a fault, and not a day without tasks.
     if (read.some(({ why }) => why === "unread") && !read.some(({ some }) => some)) throw Error();
     for (const { client, why } of read) if (why) out[why].push(client);
-    out.items = read.flatMap(({ tasks }) => tasks).map(named).sort(byDay);
+    const tasks = read.flatMap((one) => one.tasks), said = agent ? tasks : await flow(tasks, { ask, end: AbortSignal.timeout(Math.max(1, Math.round(READ - (performance.now() - began)))) });
+    out.items = said.map(({ step, parent, ...task }) => named(task)).sort(inOrder);
     return out;
   }
   /** What Inicio shows. What is not a task has the day of today: without one it would be the last thing on the page. */
-  function rows({ state, renew, items, unread, outside: closed, waiting }, projects, finishes) {
-    const today = localDay(new Date(now())), say = (id, title, context) => ({ id: "aviso." + id, title, due: today, context }), all = projects.size > 0 && closed.length === projects.size;
+  function rows({ state, renew, items: open, unread, outside: closed, waiting }, projects, finishes) {
+    const today = localDay(new Date(now())), items = open.filter((one) => !one.waits && !one.left), say = (id, title, context) => ({ id: "aviso." + id, title, due: today, context }), all = projects.size > 0 && closed.length === projects.size;
     const said = waiting ? [] : state === "not_named" ? [say("nombrar", t.home.unnamed, t.home.unnamedAbout)] : state === "named" ? [say("conectar", t.home.connect, t.home.connectAbout)]
       : state !== "connected" ? [say("conectar", t.home.again, t.home.againAbout)]
       : [unread.length || items.length > ROWS ? say("faltan", t.home.missing, items.length > ROWS && !unread.length ? t.home.more(items.length) : t.home.missingAbout) : null,
         all ? say("fuera", t.home.outside, t.home.outsideAbout) : null, renew ? say("renovar", t.home.renew(renew), t.home.renewAbout) : null].filter(Boolean);
     // Whether asking again may bring what is missing, or of which clients it will not come.
     const incomplete = unread.length ? true : waiting ? [] : state !== "connected" || all || items.length > ROWS ? [...projects.keys()] : closed;
-    return { schema_version: "oiksys-work.v1", ...(incomplete === true || incomplete.length ? { incomplete } : {}), items: [...said, ...items.slice(0, ROWS).map(({ id, title, due, client, state: context, revision }) => ({ id, title, due, client: { id: client }, context, revision,
+    return { schema_version: "oiksys-work.v1", ...(incomplete === true || incomplete.length ? { incomplete } : {}), items: [...said, ...items.slice(0, ROWS).map(({ id, title, due, client, state, ready, revision }) => ({ id, title, due: ready ? today : due, client: { id: client }, context: ready ? t.ready(ready, due, today, CONTEXT) : state, revision,
       ...(finishes.has(client) && revision ? { completion: t.home.completion } : {}) }))] };
   }
   const linked = (task) => { const [project, id] = task.id.split("."); return { ...task, url: `${outside}/projects/${project}/issues/${id}` }; };
@@ -178,12 +186,21 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
     if (said !== "done") throw said;
     return { done: true };
   }
+  /** In which state a task ends, or undefined: only a person can say it. The company names one for the steps and one for the rest (`finishes`, kinds.mjs); of what it does not name, the only one that there is. */
+  function endOf({ step }, states) {
+    let named;
+    // Without knowing what the company says, it could end where it should not.
+    try { named = kinds()?.finishes?.[step ? "step" : "piece"]; } catch { return undefined; }
+    const some = named === undefined ? states : states.filter(({ name }) => name === named);
+    return some.length === 1 ? some[0].id : undefined;
+  }
   /** Finishes a task. */
   function finish({ id: item, revision, done }, who, account, left) {
     if (done !== true) throw new Refused(422, "invalid_request");
     return changeTask({ item, revision }, "terminar", who, account, left, async ({ project, ask, end }) => {
       const states = await reader.endings({ project, ask, end });
-      return { against: () => (states.length === 1 ? null : "only_inside"), body: { state: states[0] }, is: ({ state }) => state === states[0] };
+      let end_;
+      return { against: (task) => ((end_ = endOf(task, states)) ? null : "only_inside"), get body() { return { state: end_ }; }, is: ({ state }) => state === end_ };
     });
   }
   const accountsNow = async (token, end) => (await read(wayOut + "_accounts", { "X-Oiksys-Identity": token }, end)).accounts;

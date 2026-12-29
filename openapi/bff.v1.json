@@ -12607,6 +12607,8 @@
             "properties": {
               "operation": { "type": "string" },
               "status": { "enum": ["complete", "incomplete", "no_key"] },
+              "client_noun": { "type": "object", "required": ["singular", "plural", "gender"], "additionalProperties": false,
+                "properties": { "singular": { "type": "string", "maxLength": 40 }, "plural": { "type": "string", "maxLength": 40 }, "gender": { "enum": ["m", "f"] } } },
               "items": { "type": "array", "maxItems": 200, "items": {
                 "type": "object", "required": ["client"], "maxProperties": 17,
                 "additionalProperties": { "type": ["string", "null"], "maxLength": 2048 },

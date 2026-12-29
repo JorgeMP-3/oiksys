@@ -215,7 +215,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     isProxy: config.identity?.isInternalRequest ?? null });
   const agents = config.agents ? new Agents({ db, permissions, address: config.agents.address, now, cuts: context.cuts,
     client: connectorClient({ ...config.agents, fetchImpl }) }) : null;
-  const appReads = agents && new AppReads({ context, agents, signer: config.identity?.signer, fetchImpl });
+  const appReads = agents && new AppReads({ context, agents, signer: config.identity?.signer, fetchImpl, noun: () => company.live().noun });
   if (agents) agents.reads = appReads;
   // Finish the upgrades to membership, client lists and read consent before answering anyone.
   const membershipReady = membership.prepare().then(() => permissions.prepareList()).then(() => company.open())
@@ -1361,6 +1361,8 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
           ...(config.search && !identity.is_guest ? { search: true } : {}),
           // And its person's view (oiksys-views.v1) on this one: only while Views are on and for the team.
           ...(config.views && !identity.is_guest ? { views: true } : {}),
+          // And the tools that have been handed in (oiksys-handed-in.v1): only with a collector, for whoever administers.
+          ...(handedIn && !identity.is_guest && identity.can_manage_roles ? { handed_in: true } : {}),
           ...(config.planeAutolink ? { plane_autolink_attempted: Boolean(session.tokens.planeAutolinkAttempted) } : {}),
           login_propio: session.tokens.provider === OIDC || Boolean(session.tokens.oidc),
           capabilities: { invitations: Boolean(invitations), format_approvals: Boolean(config.formatApprovalsEnabled && session.tokens.scope === APPROVAL_SCOPE && see("studio")),
