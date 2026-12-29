@@ -21,7 +21,7 @@ A company that installs OikSys today has none of the four, so nobody is waiting 
 |---|---|
 | **It is approved only inside Campañas, once that picture has loaded.** Its rows in Inicio never carry `completion` | Inicio drops a picture that it does not know and still draws the button (`applicationRows`, `home-model.js`). A page left open or an earlier portal would approve unseen |
 | One write checks that the version is the last one and has no decision. Otherwise, 409. A pass with `canal` is refused | Two people at once, or a program instead of a person |
-| **The manifest is final from version 1.0.0:** `timeout_s: 60`; actions `leer`, `editar` and `aprobar`; `inicio` and `cliente`, which may answer with an empty list; SQLite, 730 days | `update-app` accepts no change except `version` (`applications.py`), and reinstalling starts empty |
+| **The manifest is final from version 1.0.0:** `timeout_s: 60`; actions `leer`, `editar` and `aprobar`; `inicio` and `cliente`, which may answer with an empty list; SQLite, 730 days | [`update-app`](install.md#update-an-application) can add actions or a way out but cannot change those fields, and reinstalling starts empty |
 | An upload has two steps: the file goes to a private place, and a second, short request makes the version. It checks person, client and permission again. What is left half way is deleted after a day | The pass may have 3 seconds left when a file starts to arrive. If the answer is lost, asking again makes no second version |
 | The browser draws the picture again as a JPEG, 2 MB at most. The server checks kind and size, and serves it with `nosniff` | It loses its place and date, and a page cannot pass for a picture |
 

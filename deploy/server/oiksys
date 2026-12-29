@@ -571,7 +571,7 @@ def change_door(name):
 
 
 def finish_application_update(confirmed):
-    name = applications.finish_update(STATE, compose, confirmed)
+    name = applications.finish_update(STATE, compose, confirmed, revision(), door())
     (STATE / "maintenance").unlink()
     flush_directory(STATE)
     shutil.rmtree(STATE / ".application-change")
@@ -590,10 +590,16 @@ def change_application(args=None):
             shutil.rmtree(pending, ignore_errors=True)
             raise
         if args.action == "update-app":
+            # Only the operator still at the terminal can accept new requests.
+            detach()
+            if "additions" in applications.read(pending / "plan"):
+                pages = pending / "pages"
+                pages.mkdir()
+                write_pages(pending / "site", pages)
             applications.store(marker, b"application-update")
             flush_directory(STATE)
             try:
-                applications.try_update(STATE, revision(), compose)
+                applications.try_update(STATE, revision(), compose, door())
                 applications.store(marker, b"application-ready")
             except BaseException:
                 finish_application_update(False)
@@ -955,8 +961,8 @@ def main():
     for action in (add, update):
         action.add_argument("directory", type=Path)
         action.add_argument("--digest", help="SHA-256 recorded by the reviewer. Not for an application of the release")
+        action.add_argument("--outside", help="the address of the program it goes out to, if it declares one")
     add.add_argument("--roles", required=True, nargs="+", help="eligible team roles, no grants")
-    add.add_argument("--outside", help="the address of the program it goes out to, if it declares one")
     remove = commands.add_parser("remove-app", help="retire an application and revoke its grants")
     remove.add_argument("id")
     remove.add_argument("--keep-data", required=True, action="store_true",
@@ -1036,7 +1042,8 @@ def main():
     elif args.action in ("add-app", "update-app", "remove-app"):
         if args.action != "remove-app":
             print("Application pages share the portal origin and can act with the visitor's session.")
-        detach()
+        if args.action != "update-app":
+            detach()
         change_application(args)
     elif args.action in ("open-agents", "close-agents"):
         change_door(getattr(args, "name", None))

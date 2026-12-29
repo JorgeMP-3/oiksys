@@ -1070,7 +1070,7 @@ class Installation(unittest.TestCase):
         module, args = self.application_host()
         state, marker = self.state, self.state / "maintenance"
         calls = []
-        self.setup.__globals__.update(revision=lambda: "test", compose=lambda *cmd: calls.append(cmd))
+        self.setup.__globals__.update(revision=lambda: "test", detach=lambda: None, compose=lambda *cmd: calls.append(cmd))
         with patch.object(module, "flush_filesystem", side_effect=OSError("write failed")), self.assertRaises(OSError):
             self.ops["change_application"](args)
         self.assertEqual(calls, [])
@@ -1182,7 +1182,7 @@ class Installation(unittest.TestCase):
                 (current / "data/record").write_text("modified")
                 installed.write_bytes(manifest.read_bytes())
             confirmed = stage == "confirmed"
-            self.setup.__globals__.update(compose=record)
+            self.setup.__globals__.update(compose=record, revision=lambda: "test")
             (state / "maintenance").write_text("application-ready" if confirmed else "application-update")
             with redirect_stdout(StringIO()):
                 self.ops["repair"]()
@@ -1290,6 +1290,173 @@ class Installation(unittest.TestCase):
             for person in people:
                 db.execute("INSERT INTO people VALUES (?, ?, ?, 1798455600000)", (person, person + "@example.test", state))
                 (self.way_out.KEYS / name / person).write_text("marked key")
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_only_a_yes_in_a_terminal_can_add_an_action_or_an_address(self, *_):
+        module, args = self.going_out()
+        state = self.state
+        outside = args.outside
+        out = module.read(args.directory / module.MANIFEST)["servidor"]["salida"]
+        args.directory, args.outside = self.state.parent / "cuts", None
+        file = args.directory / module.MANIFEST
+
+        def reviewed():
+            args.digest = module.digest(file.read_bytes(), args.directory / "server")
+
+        reviewed()
+        module.prepare(state, "test", args)
+        module.apply(state, lambda *cmd: None)
+        args.action, args.id = "update-app", "cuts"
+        self.setup.__globals__.update(revision=lambda: "test", detach=self.fail, compose=self.fail)
+        before = file.read_bytes()
+        candidate = module.read(file)
+        candidate["acceso"]["acciones"]["pause"] = "Pausar el trabajo"
+        out["rutas"] = [{**out["rutas"][0], "accion": "pause"}]
+        candidate["servidor"]["salida"] = out
+        file.write_text(json.dumps(candidate))
+        reviewed()
+        with self.assertRaisesRegex(ValueError, "--outside"):
+            self.ops["change_application"](args)
+        args.outside = outside
+        for tty, answer in ((False, "sí"), (True, ""), (True, "no"), (True, EOFError())):
+            self.confirm.reset_mock()
+            self.confirm.side_effect = [answer]
+            with redirect_stdout(StringIO()) as output, patch("sys.stdin.isatty", return_value=tty), \
+                    patch("sys.stdout.isatty", return_value=True), self.assertRaisesRegex(ValueError, "Sin confirmación"):
+                self.ops["change_application"](args)
+            self.assertEqual(self.confirm.call_count, int(tty))
+            for word in ("Pausar el trabajo", "Administración", outside, "GET ", "(pause)", "su propia clave"):
+                self.assertIn(word, output.getvalue())
+            self.assertNotIn("Editar", output.getvalue())
+            self.assertFalse((state / "maintenance").exists())
+            self.assertFalse((state / ".application-change").exists())
+            self.assertEqual((self.site / "modules/cuts" / module.MANIFEST).read_bytes(), before)
+            self.assertNotIn("outside", module.policy(self.site)["cuts"])
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_an_action_alone_cannot_revive_a_grant_and_a_failed_probe_rolls_back(self, *_):
+        module, args = self.application_host()
+        state = self.state
+        module.prepare(state, "test", args)
+        calls = []
+
+        def compose(*cmd, **options):
+            calls.append(cmd)
+            if cmd[0] == "exec":
+                self.assertIn("actions=pause", cmd)
+                return SimpleNamespace(stdout=unused)
+
+        module.apply(state, compose)
+        module.configure(state, "test")
+        (state / "dist").mkdir()
+        args.id, args.action = "cuts", "update-app"
+        file = args.directory / module.MANIFEST
+        candidate = module.read(file)
+        candidate["acceso"]["acciones"]["pause"] = "Pausar"
+        file.write_text(json.dumps(candidate))
+        args.digest = module.digest(file.read_bytes(), args.directory / "server")
+        self.setup.__globals__.update(compose=compose, revision=lambda: "test", detach=lambda: None,
+                                      write_pages=lambda site, output: (output / "dist").mkdir())
+        self.confirm.return_value = "sí"
+        for unused, error in (("f", "permisos guardados"), ("", "permisos guardados"), ("t", "probe")):
+            with redirect_stdout(StringIO()), patch("sys.stdin.isatty", return_value=True), patch("sys.stdout.isatty", return_value=True), \
+                    patch.object(module, "probe_service", side_effect=ValueError("probe")) as probe, self.assertRaisesRegex(ValueError, error):
+                self.ops["change_application"](args)
+            self.assertEqual(probe.called, unused == "t")
+            self.assertFalse((state / "maintenance").exists())
+            self.assertNotIn("pause", module.read(self.site / "modules/cuts" / module.MANIFEST)["acceso"]["acciones"])
+        self.assertNotIn("revoke", str(calls))
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_new_rules_keep_the_old_order_meanings_keys_and_address_even_after_a_cut(self, *_):
+        module, args = self.going_out()
+        state, name = self.state, "plane-tasks"
+        calls = []
+
+        def compose(*cmd, **options):
+            calls.append(cmd)
+            if cmd[0] == "exec":
+                self.assertIn("agent_grants", options["input"])
+                return SimpleNamespace(stdout="t")
+
+        with redirect_stdout(StringIO()):
+            module.prepare(state, "test", args)
+        module.apply(state, compose)
+        module.configure(state, "test")
+        self.connected("one")
+        (state / "dist").mkdir()
+        (state / "dist/page").write_text("before")
+        key = self.way_out.KEYS / name / "one"
+        package = state / "applications" / name
+        credential = (package / "credential").read_bytes()
+        installed = self.site / "modules" / name / module.MANIFEST
+        original = installed.read_bytes()
+        policy = (self.site / "roles.json").read_bytes()
+        args.action, args.id = "update-app", name
+        args.directory = self.state.parent / "tasks"
+        shutil.copytree(REPO / "deploy/plane-tasks", args.directory)
+        file = args.directory / module.MANIFEST
+        next_version = module.read(file)
+        next_version["acceso"]["acciones"]["pause"] = "Pausar"
+        rules = next_version["servidor"]["salida"]["rutas"]
+        rules[-1]["campos"]["paused"] = "pause"
+        rules.append({"metodo": "GET", "ruta": "/{proyecto}/history", "accion": "leer"})
+        for change in (lambda m: m["acceso"]["acciones"].pop("leer"),
+                       lambda m: m["acceso"]["acciones"].update(leer="Another meaning"),
+                       lambda m: m["servidor"]["salida"]["rutas"].reverse(),
+                       lambda m: m["servidor"]["salida"]["rutas"][0].update(accion="pause"),
+                       lambda m: m["servidor"]["salida"]["rutas"][-2]["campos"].update(state="pause"),
+                       lambda m: m["servidor"]["salida"]["clave"].update(cabecera="Another"),
+                       lambda m: m["servidor"].pop("salida")):
+            invalid = json.loads(json.dumps(next_version))
+            change(invalid)
+            with self.assertRaisesRegex(ValueError, "same manifest"):
+                module.additions(json.loads(original), invalid)
+        file.write_text(json.dumps(next_version))
+        args.digest = module.digest(file.read_bytes(), args.directory / "server")
+        with patch.object(args, "outside", "https://other.example.test/demo"), self.assertRaisesRegex(ValueError, "dirección"):
+            module.prepare(state, "test", args)
+        args.outside = None
+        self.confirm.return_value = "sí"
+        pending = state / ".application-change"
+        run = subprocess.run
+
+        def probe(command, **options):
+            if command[0] == "docker":
+                return subprocess.CompletedProcess(command, 0)
+            return run(command, **options)
+
+        self.setup.__globals__.update(compose=compose, revision=lambda: "test")
+        for confirmed in (False, True):
+            with redirect_stdout(StringIO()) as output, patch("sys.stdin.isatty", return_value=True), patch("sys.stdout.isatty", return_value=True):
+                module.prepare(state, "test", args)
+            self.assertIn("paused: pause", output.getvalue())
+            self.assertIn("GET /{proyecto}/history", output.getvalue())
+            self.assertNotIn("state: terminar", output.getvalue())
+            (pending / "pages/dist").mkdir(parents=True)
+            (pending / "pages/dist/page").write_text("after")
+            (state / "maintenance").write_text("application-update")
+            with patch("subprocess.run", side_effect=probe):
+                module.try_update(state, "test", compose, None)
+            self.assertEqual(installed.read_bytes(), file.read_bytes())
+            if confirmed:
+                (state / "maintenance").write_text("application-ready")
+            with redirect_stdout(StringIO()):
+                self.ops["repair"]()
+            self.assertEqual((state / "dist/page").read_text(), "after" if confirmed else "before")
+            self.assertEqual(installed.read_bytes(), file.read_bytes() if confirmed else original)
+            self.assertEqual(module.policy(self.site), json.loads(policy)["applications"])
+            self.assertEqual((package / "credential").read_bytes(), credential)
+            self.assertEqual(key.read_text(), "marked key")
+        self.assertTrue(any("way-out-plane-tasks" in cmd and "portal" in cmd and "proxy" in cmd for cmd in calls))
+        self.assertNotIn("revoke", str(calls))
+        # The same package now has nothing to ask for.
+        with patch("builtins.input", side_effect=AssertionError):
+            module.prepare(state, "test", args)
+        self.assertNotIn("additions", module.read(pending / "plan"))
 
     @patch("os.fchown")
     @patch("os.chown")
