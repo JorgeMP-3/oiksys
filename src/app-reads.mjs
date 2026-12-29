@@ -28,7 +28,7 @@ function catalogue(signer) {
 
 export class AppReads {
   #calls = new Map();
-  #granting = new Set();
+  granting = new Set(); // Pending PUTs in this portal, registered before even looking up the session.
 
   constructor({ context, agents, signer, fetchImpl }) {
     Object.assign(this, { context, agents, signer, fetchImpl });
@@ -87,21 +87,17 @@ export class AppReads {
     return rows.map(row => ({ ...row, project: proyectos?.[row.id] ?? null }));
   }
 
-  async consent(personId, id, stamp, allow) {
+  async consent(personId, attempt, allow) {
+    const { id, stamp } = attempt;
     const op = [...this.reads.values()].find(one => one.stamp === stamp) ?? hidden();
-    // Like AgentCuts, this only tracks calls still waiting in this portal. Register before the first await.
-    const attempt = { id, stamp, withdrawn: new Set() };
-    if (allow) this.#granting.add(attempt);
-    try {
-      const person = await personId() ?? fail(403, "forbidden");
-      if (!allow) {
-        for (const pending of this.#granting) {
-          if (pending.id === id && pending.stamp === stamp) pending.withdrawn.add(person);
-        }
+    const person = await personId() ?? fail(403, "forbidden");
+    if (!allow) {
+      for (const pending of this.granting) {
+        if (pending.id === id && pending.stamp === stamp) pending.withdrawn.add(person);
       }
-      const one = allow ? await this.connection(person, id) : null;
-      return await this.saveConsent(person, op, one, attempt);
-    } finally { this.#granting.delete(attempt); }
+    }
+    const one = allow ? await this.connection(person, id) : null;
+    return this.saveConsent(person, op, one, attempt);
   }
 
   async saveConsent(person, op, one, { id, stamp, withdrawn }) {
