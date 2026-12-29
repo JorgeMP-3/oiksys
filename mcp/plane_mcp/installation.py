@@ -26,12 +26,17 @@ def read(directory=None):
     return json.loads(path.read_text(encoding='utf-8'))
 
 
+def plain(name):
+    """The name goes into the instructions an agent reads, so only plain names are accepted (same rule as the portal)."""
+    return (isinstance(name, str) and len(name) <= 60 and '_' not in name
+            and re.fullmatch(r'[^\W_](?:[\w .,·-]|&(?= ))*', name) is not None)
+
+
 def load(directory=None):
     """Name, portal origin and connector origin of the installation in `directory`."""
     site = read(directory)
     company = site['installation']['name']
-    # The name goes into the instructions an agent reads, so only plain names are accepted (same rule as the portal).
-    if not isinstance(company, str) or len(company) > 60 or not re.fullmatch(r'[^\W_](?:[\w .·-]*)', company) or '_' in company:
+    if not plain(company):
         raise ValueError('Invalid installation name')
     url = site['mcpUrl']
     parts = urlsplit(url) if isinstance(url, str) else None
@@ -41,5 +46,14 @@ def load(directory=None):
 
 
 COMPANY, PORTAL_ORIGIN, MCP_ORIGIN = load()
+
+
+def called(name):
+    """What the company is called now, as the portal says with each person: whoever administers changes it there."""
+    global COMPANY
+    if plain(name):
+        COMPANY = name
+
+
 PLANE = 'plane' in read()['installation']  # as in the portal, only leaving it out says that there is none
 TIME_ZONE = read()['installation'].get('timeZone', 'Europe/Madrid')
