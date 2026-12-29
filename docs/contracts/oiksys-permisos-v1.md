@@ -298,7 +298,8 @@ Only the service named for that installed application, with the application in i
 `clave.de: "empresa"`. Other services get 403, including one with access to every application under another name.
 Only those two parameters. The IDs are all the active registry entries, without names or projects. This list checks
 whether a tie is still active. It grants no access to a person. The reader asks afresh for every run and skips the
-account if its client is absent. Any other value of `con` is 400.
+account if its client is absent. If the list is unavailable or malformed, the reader reads no account and shows
+the failed night to the administrator. It retries that day, so a short backup outage clears itself. Any other value of `con` is 400.
 
 The three answers, and that of an agent, carry a strong `ETag`, `"<hash of the body>"`, and are 304 with the same
 `If-None-Match`. Whatever is between the portal and the service leaves it as it is: with a weak one (`W/"…"`) the connector

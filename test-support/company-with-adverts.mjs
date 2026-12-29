@@ -12,7 +12,7 @@ import { justInstalled } from "./just-installed.mjs";
 const APP = "adverts", MINE = /^\/(?:api\/)?panel-de-anuncios(?:\/|$)/;
 
 /** Prepares the installation and gives what starts a company in it, as justInstalled(). */
-export const companyWithAdverts = async (t, options = {}) => withAdverts(await justInstalled(t, { ...options, own: { name: "Agencia Tejado", ...options.own }, applications: [APP] }));
+export const companyWithAdverts = async (t, options = {}) => withAdverts(await justInstalled(t, { ...options, own: { name: "Agencia Tejado", ...options.own }, applications: [APP], outside: { [APP]: "https://graph.example.test" } }));
 
 /** What starts a company, as `start` does, with «Panel de anuncios» beside it. Its installation already has the application. `day`: today, for its server. */
 async function withAdverts(start) {
