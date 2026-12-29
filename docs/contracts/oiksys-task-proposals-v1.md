@@ -54,6 +54,8 @@ decision. For a task already waiting, this check precedes recipient lookup and i
 A 409 `revision_used` means a change succeeded or could have succeeded. Consult Plane before acting.
 No request chooses a route, body, state or actor.
 The result is `prepared`. The agent says which client, task and change are waiting and that nothing has changed.
+Any other answer, or none in time, is no confirmation. The agent does not repeat it. It sends the person to «Te toca»
+and tells them to ask again if it is not there. Asking again is safe, because a waiting proposal gives 409.
 
 ### Handover
 

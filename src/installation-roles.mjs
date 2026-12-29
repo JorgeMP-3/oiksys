@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { availableName, discover } from "../devkit/modules/application.mjs";
-import { ICONS } from "./icons.mjs";
+import { applicationIcon, ICONS } from "./icons.mjs";
 import { installationFile, INSTALLATION, SERVICES, SITE } from "./installation.mjs";
 
 const identifier = value => typeof value === "string" && /^[a-z][a-z0-9_-]{0,40}$/.test(value)
@@ -68,8 +68,7 @@ export function loadInstallation(file = installationFile("roles.json"), report) 
   const base = applications.length ? structuredClone(matrix) : matrix;
   for (const app of applications) {
     if (!app.page) continue;
-    const chosen = SITE.installation?.applicationIcons?.[app.id];
-    const icon = typeof chosen === "string" && Object.hasOwn(ICONS, chosen) ? chosen : "apps";
+    const icon = applicationIcon(app.id, SITE.installation?.applicationIcons?.[app.id]);
     matrix.sections.push({ id: app.id, label: app.label, group: "applications", status: "module", icon,
       description: app.manifest.descripcion, href: app.manifest.ruta, health: app.health });
     for (const role of matrix.roles) role.access[app.id] = app.roles.includes(role.id) ? "full" : "none";
