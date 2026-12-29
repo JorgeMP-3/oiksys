@@ -15,14 +15,14 @@ const matches = (words, text) => words.length > 0 && words.every(word => text.in
 const sentences = new Intl.Segmenter('es', {granularity:'sentence'});
 const letters = new Intl.Segmenter('es', {granularity:'grapheme'});
 
-// Keep obvious misses in Postgres. Test up to two long runs of letters or digits, never user-supplied
-// pattern syntax. Pass through anything outside this alphabet (including separate accent marks) for
-// the full Unicode comparison below. A match here alone never gives a result.
+// PostgreSQL can rule out misses in Spanish text, including punctuation, currency signs and emoji.
+// Other characters (including separate accent marks) still need the full Unicode comparison below.
+// Encode every literal as a code point so even a query like «(.*)» is data, never pattern syntax.
 const variants = { a:'áÁ', e:'éÉ', i:'íÍ', o:'óÓ', u:'úÚüÜ', n:'ñÑ' };
-const other = `[^\\u0001-\\u007f${Object.values(variants).join('')}]`;
+const other = String.raw`[^\u0001-\u007f\u00a0-\u00bf\u2002-\u206f\u20a0-\u20cf\U0001f000-\U0001faff${Object.values(variants).join('')}]`;
+const literal = c => variants[c] ? `[${c}${variants[c]}]` : '\\U' + c.codePointAt(0).toString(16).padStart(8, '0');
 function candidates(words) {
-  const runs = words.flatMap(word => word.match(/[a-z0-9]+/g) ?? []).sort((a, b) => b.length - a.length);
-  return runs.slice(0, 2).map(run => other + '|' + run.replace(/[aeioun]/g, c => `[${c}${variants[c]}]`));
+  return words.toSorted((a, b) => b.length - a.length).slice(0, 2).map(word => other + '|' + Array.from(word, literal).join(''));
 }
 
 // Positions in the original text, including accents written as a separate character.
@@ -55,15 +55,15 @@ function answer(row, words, previous) {
     url:word ? `${url}&desde=${start}&hasta=${end}` : url};
 }
 
-async function answers(context, identity, words) {
+async function answers(context, identity, words, deadline) {
   if (identity.is_guest !== false || !words.length) return [];
   const results = [];
-  for (const row of await context.searchable(identity.id, candidates(words))) {
+  await context.searchable(identity.id, candidates(words), deadline, row => {
     // All the words in one version. Prefer today's words when both match, and count the text only once.
     const found = answer(row, words, false) ?? (row.k_body && answer(row, words, true));
     if (found) results.push(found);
-    if (results.length > SEARCH_LIMIT) break;
-  }
+    return results.length > SEARCH_LIMIT;
+  });
   return results;
 }
 
@@ -106,7 +106,8 @@ export function searchAdapters({permissions, context, tools, toolPermission: too
       }
       return results;
     }},
-    { fuente: 'respuestas', capability: null, search: ({identity, query}) => answers(context, identity, wordsOf(query)) }
+    { fuente: 'respuestas', capability: null, search: ({identity, query}, deadline = performance.now() + SEARCH_TIMEOUT_MS) =>
+      answers(context, identity, wordsOf(query), deadline) }
   ];
 }
 
@@ -114,8 +115,9 @@ export async function search(adapters, context, timeoutMs = SEARCH_TIMEOUT_MS) {
   const sections = await Promise.all(adapters.map(async adapter => {
     let timer;
     try {
+      const deadline = performance.now() + timeoutMs;
       const results = await Promise.race([
-        Promise.resolve().then(() => adapter.search(context)),
+        Promise.resolve().then(() => adapter.search(context, deadline)),
         new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('timeout')), timeoutMs); })
       ]);
       return {fuente:adapter.fuente, estado:results.length > SEARCH_LIMIT ? 'parcial' : 'ok', resultados:results.slice(0, SEARCH_LIMIT)};
