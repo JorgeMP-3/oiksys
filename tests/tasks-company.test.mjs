@@ -200,3 +200,23 @@ test("a withdrawal while waiting for Plane stops the whole answer, even its size
   assert.deepEqual(await readApp(mine), { status: 404, body: { error: { code: "not_found" } } });
   assert.equal((await db.query("SELECT * FROM oiksys_app_reads")).length, 1);
 });
+
+test("task consent expires even on an open connection and cannot outlive its generation or MCP access", async t => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+  const wire = connector(), { owner, member, company: { db, readApp } } = await opened(t, wire);
+  await firstTasks(owner.api, () => [grant(owner.id, "*"), grant(member.id, "*")]);
+  const mine = await wire.connect(db, member.id), path = "/api/bff/v1/agents/" + mine.id + "/tasks";
+  const until = (await member.api(path, "PUT")).body.until;
+  assert.equal(until, Date.now() + 600000);
+  t.mock.timers.tick(599999);
+  assert.equal((await readApp(mine)).status, 200);
+  t.mock.timers.tick(1);
+  assert.equal((await readApp(mine)).status, 404);
+  assert.equal((await member.api(path, "PUT")).status, 200);
+  mine.areas.mcp = "none";
+  assert.equal((await readApp(mine)).status, 404);
+  mine.areas.mcp = "read";
+  await db.run("UPDATE oiksys_users SET agents_generation=$2 WHERE id=$1", [member.id, randomUUID()]);
+  assert.equal((await readApp(mine)).status, 404);
+  assert.equal((await member.api(path, "PUT")).status, 404);
+});
