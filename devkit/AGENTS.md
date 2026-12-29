@@ -95,6 +95,7 @@ console.log(done.summary);
 - Components of **`@oiksys/ui`** (`Button`, `Table`, `Stat`, `EmptyState`, `Segmented`, `Badge`…) and Tailwind classes with the tokens of OikSys (`bg-surface`, `text-fg-2`, `text-display`, `gap-section`, `px-page`…). See `oiksys/ui/src/components/` and the [examples](examples/). Do not add another library of components.
 - It works in light and dark by itself: never write a colour by hand.
 - Every screen has its states: loading, empty («No ves ningún cliente»), no access, not available and ready.
+- `ToolBoundary`, in `src/main.tsx`, stays round the whole tool: if a screen fails, whoever opened it reads «No se ha podido mostrar», with «Reintentar», instead of a blank page. The error is in the console of the browser. It does not replace the states above.
 - The texts go in `src/es.ts` and the title of the tab in `index.html`.
 
 ## Rules

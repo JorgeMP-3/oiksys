@@ -74,10 +74,13 @@ export class ViewsStore {
    *   roles: the RoleStore (who administers); access: the AccessStore (the role's access to each section).
    */
   constructor({ db, matrix, roles, access, now = Date.now, noun = CLIENT_NOUN }) {
-    this.text = (text) => clientText(text, noun);
+    this.call(noun);
     this.db = db; this.matrix = matrix; this.roles = roles; this.access = access; this.now = now;
     this.roleIds = matrix.roles.map(r => r.id).filter(id => id !== "client");
   }
+
+  /** Its texts with the company's word for a client, that can change while the portal runs. */
+  call(noun) { this.text = (text) => clientText(text, noun); }
 
   // What this person may arrange. tools: [{ id, title, path }], the published tools they can use now.
   async catalogue(person, tools, handle = this.db) {

@@ -31,7 +31,6 @@ from plane_mcp.plane import call_api
 from plane_mcp.presentation import output_dates
 from plane_mcp.config import get_settings
 from plane_mcp import installation
-from plane_mcp.installation import COMPANY
 from plane_mcp.oiksys_identity import IdentityClient, Unavailable
 from plane_mcp.oiksys_permissions import PermissionClient, _uuid, _client_id
 from plane_mcp.oiksys_context import ContextClient
@@ -108,7 +107,7 @@ def instructions():
         text = INSTRUCTIONS if get_settings().crm_providers else INSTRUCTIONS.replace(CRM_INSTRUCTIONS, '')
     else:
         text = (WITHOUT_PLANE + (CRM_INSTRUCTIONS if get_settings().crm_providers else '')).strip()
-    return text.replace('{brand}', branding.NAME).replace('{company}', COMPANY)
+    return text.replace('{brand}', branding.NAME).replace('{company}', installation.COMPANY)
 
 
 def offered(name):
@@ -150,6 +149,8 @@ class TokenVerifier:
             identity = self._bridge._identity if self._bridge else None
             if not identity or await agent_connections.holds(identity, value.person_id, value.connection_id) is False:
                 return None
+            # The portal has just said what the company is called: an agent that connects now reads that name.
+            self._bridge.server._lowlevel_server.instructions = instructions()
         subject = value.person_id if get_settings().principal_mode == 'person' and value.person_id else value.user_id
         return AccessToken(token=token, client_id=value.client_id, scopes=value.scope.split(),
                expires_at=value.expires_at, resource=value.resource, subject=subject,

@@ -17,6 +17,7 @@ export * from "./components/popover";
 export * from "./components/toast";
 export * from "./components/stat";
 export * from "./components/empty-state";
+export * from "./components/tool-boundary";
 export * from "./components/filter-bar";
 export * from "./components/sidebar";
 export * from "./components/chart";
