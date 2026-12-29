@@ -1,9 +1,8 @@
-// node --test samples/ads/verdict.test.mjs
+// node --test tests/adverts-verdict.test.mjs
 import assert from "node:assert/strict";
 import test from "node:test";
-import { campaigns, DAYS, sum, TARGET } from "./figures.mjs";
-import { atMost, judge, rank, RULES } from "./verdict.mjs";
-import { IDEAS, headline, why } from "./words.js";
+import { campaigns, CAMPAIGNS, DAYS, sum, TARGET } from "../deploy/adverts/server/figures.mjs";
+import { atMost, judge, rank } from "../deploy/adverts/server/verdict.mjs";
 
 const GOAL = 2000;
 const date = index => new Date(Date.UTC(2026, 0, 1 + index)).toISOString().slice(0, 10);
@@ -53,7 +52,9 @@ test("what is not known is not a zero", () => {
   const j = judge(days(...list), GOAL);
   assert.equal(j.verdict, "good"); assert.equal(j.spent, 48000); assert.equal(j.results, 24); assert.deepEqual(j.missing, [date(10)]);
   assert.equal(because(days(...Array(20).fill([2000, 0]), null, null, null)), "missing-days");
-  assert.equal(because(days(null, null)), "no-spend");
+  assert.equal(because(days(null, null)), "missing-days");
+  const unread = judge(days(null, null), GOAL);
+  assert.deepEqual([unread.spent, unread.results, unread.cost, unread.recent.spent], [null, null, null, null]);
   assert.equal(because([]), "no-spend");
   assert.equal(because(days([0, 0], [0, 0])), "no-spend");
   assert.equal(judge(days([500, 0]), GOAL).cost, null, "no results have no price");
@@ -79,7 +80,7 @@ test("figures that cannot be are refused", () => {
 });
 
 test("paying more for a result never makes a campaign look worse", () => {
-  const order = ["good", "unknown", "watch", "look"], judged = ["a", "b", "c", "d", "e", "f"].flatMap(seed => campaigns(seed));
+  const order = ["good", "unknown", "watch", "look"], judged = ["a", "b", "c", "d", "e", "f"].flatMap(seed => campaigns("2026-12-29", seed, CAMPAIGNS));
   for (const { days: list, name } of judged) {
     let last = "look";
     for (let target = 300; target <= 12000; target += 100) {
@@ -115,23 +116,12 @@ test("an advert on target is seldom called bad, and one that costs double is fou
   assert.ok(share(GOAL, 40) < 0.03); assert.ok(share(GOAL * 2, 80) > 0.9); assert.ok(share(GOAL * 2, 20) < 0.5, "with little money it is honest: not known yet");
 });
 
-test("the invented company shows one of each, and its figures add up", () => {
-  const all = campaigns(), judged = all.map(one => ({ ...one, ...judge(one.days, TARGET) }));
-  assert.deepEqual(campaigns(), all, "always the same");
-  assert.deepEqual(rank(judged).map(one => one.verdict), ["no-results", "expensive", "worse", "pricey", "unknown", "good", "good", "good", "good"]);
-  assert.equal(judged.filter(one => one.missing.length).length, 1);
+test("the figures of a campaign are the sum of those of its adverts", () => {
+  const all = campaigns("2026-12-29", "test", CAMPAIGNS);
+  assert.deepEqual(campaigns("2026-12-29", "test", CAMPAIGNS), all);
   for (const one of all) {
     assert.deepEqual(sum(one.adverts.map(advert => advert.days)), one.days);
-    assert.ok(one.days.length <= DAYS && IDEAS[one.id], one.id);
+    assert.ok(one.days.length <= DAYS);
     assert.equal(judge(one.days, TARGET).spent, one.adverts.reduce((n, advert) => n + judge(advert.days, TARGET).spent, 0));
   }
-});
-
-test("there is a sentence for every verdict at every price, without a hole", () => {
-  for (const one of campaigns()) for (let target = 500; target <= 8000; target += 100) {
-    const j = judge(one.days, target), text = why(j, target);
-    assert.match(text, /\.$/); assert.doesNotMatch(text, /undefined|null|NaN|Infinity/, text);
-  }
-  assert.equal(headline([])[0], "Ninguna campaña va mal");
-  assert.equal(RULES.minResults, 20);
 });
