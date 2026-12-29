@@ -385,6 +385,7 @@ def build(release=None):
 
 def build_tools(release):
     tools.require_support(release)
+    build_image(tools.BUILDER, "deploy/server/Dockerfile", tools.TEXT["build"], release, "--target", "rebuilder")
     build_image(tools.IMAGE, "deploy/server/Dockerfile", tools.TEXT["build"], release, "--target", "tools")
 
 
@@ -905,7 +906,7 @@ def clean_images():
             if (path / "revision").is_file()}
     if not keep:
         return
-    for name in ("oiksys-local", agents.IMAGE, tools.IMAGE):
+    for name in ("oiksys-local", agents.IMAGE, tools.IMAGE, tools.BUILDER):
         images = run("docker", "image", "ls", "--format", "{{.Tag}}", name, stdout=subprocess.PIPE, text=True)
         for tag in images.stdout.splitlines():
             if re.fullmatch("[0-9a-f]{40}", tag) and tag not in keep:

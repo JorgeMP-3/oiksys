@@ -13,6 +13,7 @@ import { pathToFileURL } from "node:url";
 import { loadCatalogue } from "../../devkit/catalogue/catalogue.mjs";
 import { checkSecrets } from "../../devkit/check/check.mjs";
 import { gitApi } from "./git-api.mjs";
+import { rebuild } from "./rebuild.mjs";
 import { listen } from "./socket.mjs";
 import { stageBundle } from "./bundle.mjs";
 import { refuse, repositories } from "./repositories.mjs";
@@ -50,7 +51,7 @@ async function writeIndex(dir, index) {
 }
 
 // One version, once: its files are looked at in a folder that is thrown away, and only the page and the manifest stay.
-async function bring(dir, source, repository, { version, commit }) {
+async function bring(dir, source, repository, { version, commit }, verify, previous) {
   const files = await source.files(repository, commit), work = await mkdtemp(join(tmpdir(), "oiksys-collected-"));
   let staged;
   try {
@@ -63,17 +64,19 @@ async function bring(dir, source, repository, { version, commit }) {
     if (manifest.version !== version) throw refuse("other_version");
     const catalogue = loadCatalogue().capabilities;
     if (manifest.capacidades.some((asked) => catalogue.find((one) => one.id === asked.id)?.tipo === "accion")) throw refuse("writes");
+    if (previous && digest !== previous.digest) throw refuse("other_version");
+    if (verify) await verify(work, files);
     if (!await lstat(join(dir, digest)).catch(() => null)) await rename(staged.dist, join(dir, digest));
-    return { digest };
+    return verify ? { digest, rebuilt: true } : { digest };
   } finally { await staged?.cleanup(); await rm(work, { recursive: true, force: true }); }
 }
 
 /**
- * Asks once, and leaves the index as it is now. What was already brought is never brought again nor changed. A fault of one
+ * Asks once, and leaves the index as it is now. A trial from before server builds is checked once at its original commit. A fault of one
  * repository stays in it, said in its `notices`: what it had is kept and the ones after it arrive. Only a host that does not
  * answer, a key that it does not accept or a fault of this computer stops the look.
  */
-export async function look({ dir, source, now = Date.now }) {
+export async function look({ dir, source, now = Date.now, verify }) {
   await mkdir(dir, { recursive: true });
   const before = await readIndex(dir), known = new Map(before.repositories.map((one) => [one.id, one])), found = [];
   try {
@@ -89,10 +92,16 @@ export async function look({ dir, source, now = Date.now }) {
         if (tags.nearly) notices.push({ code: "tag", tag: tags.nearly });
         if (tags.more) notices.push({ code: "more_versions" });
         for (const { version, commit } of tags.versions) {
-          if (versions[version]) { versions[version] = { ...versions[version], moved: versions[version].commit !== commit }; continue; }
+          const previous = versions[version];
+          if (previous) {
+            versions[version] = { ...previous, moved: previous.commit !== commit };
+            if (!verify || !previous.digest || previous.rebuilt === true) continue;
+          }
           if (archived) continue; // Nothing new comes from it, and its row says so.
-          try { versions[version] = { commit, at: now(), ...await bring(dir, source, repository, { version, commit }) }; }
-          catch (error) { if (error.refused) versions[version] = { commit, at: now(), refused: error.refused }; else { await ofThis(error); unread.push(version); } }
+          // An upgrade never lets a moved tag replace the bytes already known by this number.
+          const pin = previous ? { commit: previous.commit, at: previous.at, moved: previous.commit !== commit } : { commit, at: now() };
+          try { versions[version] = { ...pin, ...await bring(dir, source, repository, { version, commit: pin.commit }, verify, previous) }; }
+          catch (error) { if (error.refused) versions[version] = { ...pin, refused: error.refused }; else { await ofThis(error); unread.push(version); } }
         }
         if (unread.length) notices.push({ code: "unread", versions: unread.slice(0, 5) });
       } finally { if (Object.keys(versions).length || notices.length) found.push({ id, name, public: false, archived, versions, notices }); }
@@ -116,7 +125,7 @@ export async function look({ dir, source, now = Date.now }) {
 export async function serve({ dir, address, key, socket, api, lab = false }) {
   const source = repositories({ address, key, ...(api ? { fetchImpl: gitApi(api, lab) } : {}) });
   let looking = null;
-  const refresh = () => looking ??= look({ dir, source }).catch(() => ({ state: "failed" })).finally(() => { looking = null; });
+  const refresh = () => looking ??= look({ dir, source, verify: api ? rebuild : undefined }).catch(() => ({ state: "failed" })).finally(() => { looking = null; });
   const server = createServer(async (req, res) => {
     if (req.method !== "POST" || req.url !== "/look") return res.writeHead(404).end();
     const { state } = await refresh();

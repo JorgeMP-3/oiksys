@@ -136,9 +136,8 @@ Replace the placeholder with the administrator's ID. Keep the link private. The 
 
 ## Tools handed in by the team
 
-**Use invented data only.** A handed-in tool is a page built by its author. The collector checks it but cannot yet
-prove that the build came from the code alongside it. Use a company with invented people and clients. Only light
-tools that read can be published. Actions and tools with a server stay off.
+**Use invented data only.** The server builds each new version from its source and compares the entire page.
+The code itself can still do harm. Only light tools that read can be published. Actions and tools with a server stay off.
 
 The setting is off on every installation. It adds no service, key or network until the operator enables it.
 Choose a dedicated organisation with only private repositories for tools. Give the collector a fine-grained
@@ -159,6 +158,15 @@ can open the tool from their menu. A refused key or an unreachable Git host leav
 If the command is interrupted, run `sudo deploy/server/oiksys start`. Check the connection again and repeat the
 command if the change did not take effect. A different organisation cannot be substituted in place.
 
+The [isolated build](contracts/oiksys-handed-in-v1.md#rebuilding-on-an-installed-server) uses one CPU and up to
+1 GiB of RAM. Allow space for the optional image. On the amd64 rehearsal host Docker reported 757 MB in total,
+about 296 MB unique with the base image shared. Build caches need additional space. No dependency is installed
+from a handed-in repository.
+
+Earlier trials stay closed until the server checks the original commit. A published version keeps working.
+If a page differs, cannot be built or the original commit is missing, ask the author to use the current kit and
+deliver a higher version with `./devkit proponer`. Moving the tag cannot fix that version.
+
 Only the collector mounts the private reader file. The portal mounts the tools read-only. A separate publisher
 switches the version. The collector has no network interface to other services. An independent relay lets its
 TLS connection reach only `api.github.com:443`. A lab never starts that relay and uses only the local test host.
@@ -178,7 +186,8 @@ node deploy/server/test/tools.mjs
 ```
 
 This installs a fresh lab, uses the local Git stand-in, enables tools through the operator command and walks the
-administrator and colleague through the browser. It updates to a second local commit of the same source, backs up,
+administrator and colleague through the browser. It builds a tool with the kit, checks the refusal of a hand-edited
+page at phone width, then publishes the same tool with the ordinary build. It updates to a second local commit of the same source, backs up,
 moves the original away, restores into the empty state directory and rolls back. Each time it reads from the Git
 host again and checks the published files and grants. Only in a lab may the test feed its random key on standard
 input. The private copy and original are left under `/var/lib/oiksys-test-*` on the disposable host.

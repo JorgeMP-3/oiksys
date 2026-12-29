@@ -10,7 +10,7 @@ import { dirname, join } from "node:path";
 import test, { after, before } from "node:test";
 import { publishCopy } from "../deploy/example/repositories.mjs";
 import { look } from "../deploy/herramientas/collector.mjs";
-import { repositories } from "../deploy/herramientas/repositories.mjs";
+import { refuse, repositories } from "../deploy/herramientas/repositories.mjs";
 import { rowOf } from "../public/_frame/v1/handed-in.js";
 import { PUBLIC_ORIGIN } from "../src/oauth-client.mjs";
 import { build } from "../test-support/build.mjs";
@@ -43,12 +43,15 @@ async function start(t) {
     git("update-ref", `refs/tags/v${version}`, commit);
     return commit;
   }
-  let env = null, cut = false, source = repositories({ address: host.address, key: KEY });
+  let env = null, cut = false, verify, source = repositories({ address: host.address, key: KEY });
   const kept = () => join(env.toolsRoot, ".handed-in");
-  env = await bff(t, { dist: join(built, "dist"), members: { [STUDIO]: 15, [ADMIN]: 15 }, collector: { look: () => look({ dir: kept(), source }), publish: operation => {
+  const activated = [];
+  const collector = { look: () => look({ dir: kept(), source, verify }), publish: operation => {
     if (cut && operation.command === "activate") { cut = false; throw new Error("interrupted"); }
+    if (operation.command === "activate") activated.push(operation.version);
     return publishCopy(() => env)(operation);
-  } } });
+  } };
+  env = await bff(t, { dist: join(built, "dist"), members: { [STUDIO]: 15, [ADMIN]: 15 }, collector });
   for (const id of [STUDIO, ADMIN]) await env.server.roleStore.seen({ id, display_name: "Persona", is_guest: false });
   await env.server.db.run("INSERT INTO role_assignments VALUES ($1,'studio',$3,0), ($2,'admin',$3,0)", [STUDIO, ADMIN, OWNER]);
   const as = async (id) => {
@@ -59,7 +62,8 @@ async function start(t) {
       document: async (base) => { const r = await get(`${base}index.html`, { "sec-fetch-dest": "iframe", "sec-fetch-site": "same-origin" }); return { status: r.status, text: await r.text(), csp: r.headers.get("content-security-policy") }; },
       menu: async () => (await (await get("/api/herramientas/v1")).json()).herramientas.map((one) => one.nombre) };
   };
-  return { host, hand, env, as, kept, interrupt: () => { cut = true; }, use: (next) => { source = next; } };
+  const upgrade = check => { collector.requireRebuild = true; verify = check; };
+  return { host, hand, env, as, kept, upgrade, activated, interrupt: () => { cut = true; }, use: (next) => { source = next; } };
 }
 
 test("from the repository to Ana: opened, published with its permission, changed, and the permission stays", { timeout: 120_000 }, async (t) => {
@@ -333,18 +337,52 @@ test("the key of the collector goes only to its address, and a silence does not 
   for (const address of ["http://github.com/empresa", "ftp://localhost/empresa", "https://github.com/a/b"]) assert.throws(() => repositories({ address, key: KEY }), /invalid_address/);
 });
 
+test("an upgrade closes legacy trials until the pinned files have passed a rebuild, even if a tag moved", async t => {
+  const { hand, as, upgrade } = await start(t), owner = await as(OWNER);
+  await hand("gasto", "0.1.0", files("gasto", "0.1.0", "original"));
+  const [original] = (await owner.look()).tools;
+  await hand("gasto", "0.1.0", files("gasto", "0.1.0", "replacement"));
+  let builds = 0;
+  upgrade(async (work, tree) => {
+    builds++;
+    assert.match(tree.get("dist/assets/app-AbCd1234.js").toString(), /original/);
+    if (builds === 1) throw new Error("temporarily_unavailable");
+  });
+  const [pending] = (await (await owner.get(API)).json()).tools;
+  assert.equal(pending.reason, "build_pending");
+  assert.equal((await owner.get(original.open)).status, 404);
+  assert.equal((await owner.get(API + "/" + original.digest)).status, 404);
+  assert.equal((await owner.publish(original)).status, 404);
+  assert.equal((await owner.look()).tools[0].reason, "build_pending");
+  const [checked] = (await owner.look()).tools;
+  assert.equal(checked.digest, original.digest);
+  assert.ok(checked.moved);
+  assert.equal((await owner.publish(checked)).status, 200);
+  assert.equal((await owner.look()).tools[0].state, "published");
+  assert.equal(builds, 2);
+});
+
 test("a later delivery can finish an interrupted first publication and concurrent publications grant once", async t => {
-  const { hand, env, as, interrupt } = await start(t), olga = await as(OWNER);
+  const { hand, env, as, interrupt, upgrade, activated } = await start(t), olga = await as(OWNER);
   await hand("gasto", "0.1.0", files("gasto", "0.1.0", "one"));
   const [one] = (await olga.look()).tools;
   interrupt();
   assert.equal((await olga.publish(one)).status, 503);
   assert.deepEqual(await (await as(ANA)).menu(), []);
+  upgrade(async (work, tree) => {
+    const { nombre, version } = JSON.parse(tree.get("oiksys-modulo.json"));
+    if (nombre === "gasto" && version === "0.1.0") throw refuse("build_failed");
+  });
+  const [failed] = (await olga.look()).tools;
+  assert.equal(failed.reason, "build_failed");
+  assert.ok(rowOf(failed).lines.some(line => line.includes("kit actual")));
+  assert.equal((await olga.publish(one)).status, 404);
   await hand("gasto", "0.2.0", files("gasto", "0.2.0", "two", to("studio")));
   const [two] = (await olga.look()).tools;
   assert.equal(two.state, "update");
   assert.ok(two.who);
   assert.equal((await olga.publish(two)).status, 200);
+  assert.deepEqual(activated, ["0.2.0"], "a refused pending page must never become active");
   assert.equal(await readlink(join(env.toolsRoot, "gasto/actual")), "0.2.0");
   assert.deepEqual(await (await as(STUDIO)).menu(), ["gasto"]);
   assert.deepEqual(await (await as(ANA)).menu(), []);

@@ -10,6 +10,7 @@ answers 404 at these addresses until the operator enables [handed-in tools](../i
 | | Has the key | Reaches the Git host | Writes the folder of tools | Decides who may |
 |---|---|---|---|---|
 | The collector, `deploy/herramientas/collector.mjs` | Yes | Yes, only its API, and only to read | `.handed-in/` | No |
+| The installed rebuilder, `deploy/rebuild/server.mjs` | No | No | No | No |
 | The publisher, `deploy/herramientas/publisher.mjs` | No | No | The published tools | No |
 | The portal | **No** | No | No | Yes |
 
@@ -82,7 +83,7 @@ With the session of whoever administers (`can_manage_roles`): 403 for anybody el
   fit, so one may be missing.
 - `state` of a tool: `new`, `update`, `published` or `refused`. A refused one says its `reason`, and has neither `digest`
   nor `open` unless it is the name that clashes: `public`, `secret`, `personal`, `writes`, `other_version`, `too_big`,
-  `strange_files`, `invalid`, `damaged`, `archived`, `nobody`, `no_version` (none arrived), `name_in_use` or `renamed`.
+  `strange_files`, `invalid`, `build_pending`, `build_failed`, `build_mismatch`, `damaged`, `archived`, `nobody`, `no_version` (none arrived), `name_in_use` or `renamed`.
 - `notices` is what did not arrive from that repository: `unread` (these `versions`, or none if not even the list could be
   read), `tag` (a later one that is not a version, like `v0.1`), `more_versions` or `archived`.
 - `name` is the repository, and the page shows it on each card. `twins`: the other repositories whose tool, not refused,
@@ -127,10 +128,46 @@ A live version with the same number and different files is refused as `other_ver
 
 Of each version published this way, `tool_bundles` keeps the commit, who published it and when.
 
-## What it does not prove
+## Rebuilding on an installed server
 
-That the page comes from the code beside it: whoever made the tool built it. Building it again is a later part of the
-plan, and comes before any real data. Until then, only invented tools.
+The installed collector sends the [kit's list of source files](../../devkit/bin/pack.mjs) from that commit over a
+private Unix socket. It leaves out `dist/`, the expected fingerprint, Git metadata and everything outside that list.
+The server image contains the dependencies of its own light-tool template, installed from the frozen lockfile with
+install scripts disabled. The job uses the release's Vite and UI plugins. It skips package scripts, installs, and
+discovery of Vite and PostCSS configuration. The example company has no rebuild service.
+
+The ordinary kit build was byte-for-byte reproducible in separate directories and in the isolated image.
+After the compiler exits, the supervisor checks the resulting tree independently. It refuses links, special files
+and oversized output. It returns only `failed` or the SHA-256 of every served file in sorted path order, with
+each file prefixed by the JSON array of its relative path and byte length and a newline. Vite's private `.vite/`
+metadata is ignored. The collector compares the whole page, including extra or missing assets. Only a match yields
+`rebuilt: true` and a trial. The trial's own digest also covers the original manifest.
+
+- `build_mismatch` means the submitted page differs from what its source produced.
+- `build_failed` means missing input, a build failure or invalid output. An older delivery that lacks the source,
+  uses extra packages or needs a different kit may fail either check. Use the current kit and its dependencies,
+  increment the version and run `./devkit proponer` again. The same number always keeps its result.
+- `build_pending` closes an older cached trial immediately on upgrade, including bookmarked trials and publication
+  requests. While the tag is listed, the collector retries its original commit and requires the original digest
+  even if the tag moved. If the commit is unavailable, submit a new version. A lost connection to the builder is
+  retried. It can never count as a match.
+
+Already published copies and grants survive upgrades. A later delivery can complete an interrupted publication
+without activating an unchecked earlier page. A successful comparison establishes reproducibility. The code
+itself can still be harmful. Use invented data only and [review what it does](oiksys-caja-v1.md#known-limit).
+
+### What the compiler can do
+
+**Assume arbitrary code execution.** For example, a Tailwind `@plugin` directive in CSS can load JavaScript from
+the repository. Every job runs as UID and GID 65534 without capabilities or permission to gain privileges. The
+container has no external network, database, Docker socket, site, key or tool folders. Its only shared volume holds
+the supervisor's socket (0660 in a 0710 folder, root and the collector group). The compiler cannot enter that
+folder. Only the supervisor can change UID and GID. It discards the compiler's output streams.
+
+The read-only image has a 128 MiB scratch filesystem in memory, at most 8,192 inodes, one CPU, 1 GiB of RAM,
+no swap and 64 tasks. The supervisor runs one build at a time, checks for surviving processes before reading
+the result and clears the workspace with a fresh unprivileged process. A 35-second timeout, surviving processes
+or a failed cleanup ends the container and discards the scratch filesystem. No build state enters a backup.
 
 ## Installed services
 
