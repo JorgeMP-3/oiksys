@@ -1,12 +1,39 @@
 # Which project to start from? 29 December 2026
 
-**Keep the [panel](adverts.md) and use the two official HTTP APIs through the [portal](contracts/oiksys-way-out-v1.md).**<br>
-The closest manager, Ad Studio, can enable a Google campaign but lacks the corresponding ad creation route.<br>
-AdLoop is worth copying for its approval design. Its fallback depends on the agent’s interface.<br>
-Keep the decision to spend in the portal so every agent works under the same person’s current permissions.<br>
-Try Google writes first in a test account. Keep Meta writes simulated until an isolated account is verified.
+**One was missed in the first search, and it changes the answer: [Ad Studio, of theLeadRouter](https://github.com/jasonakatiff/theleadrouter-ad-studio).** It is a whole application where people and agents launch and run adverts, free under MIT, and it already does for Meta most of what [deliveries 2 to 4 of the panel](adverts.md#order) were going to build.<br>
+**It is being tried today, until 14:15, with an invented Meta,** before we write any reader of ours. If it holds, it stays outside as the hands, and OikSys keeps the panel, who sees which client, and the yes of a person.<br>
+**The panel that is being built does not change.** Its figures come through one door, and this only decides what is behind it.
 
-## Shortlist
+## Ad Studio, read and not run
+
+Read in its code at [`9ab2cc6`](https://github.com/jasonakatiff/theleadrouter-ad-studio/tree/9ab2cc6), of 28 December 2026: 39,000 lines of Python, 125 files of tests, four people since January.
+
+| What we need | Has it? |
+|---|---|
+| **Meta: create, publish, pause, resume and budget of one advert** | Yes, with a queue that survives a restart and does not repeat an order whose result is not known |
+| **The figures of each advert, by day, stored** | Yes: spent, views, clicks, results and their value. An advert that was not made in it has to be added one by one, and brings 35 days |
+| **Google** | Half. It reads campaigns and adverts and stores nothing. It creates, pauses and enables campaigns, and **creates no adverts** |
+| **Each person, their accounts** | For Meta: workspaces, and a permission by account and person. For Google and TikTok, not found |
+| **Agents** | A key for each, for reading or for writing, that expires and can be taken away. It can do what its person can |
+| **A person says yes before it is published** | **No.** With a writing key an agent publishes alone: the «confirm» is sent by the same agent. This is what OikSys has to put in front |
+| **What it brings** | Four programs, PostgreSQL among them. It calls itself a release candidate and changes every day. Its writing of texts and pictures wants a key of Gemini |
+
+**Ending the doubt, cheapest first:** in a container, against a Meta of ours that is invented. Does it start without a key of anybody, and with how much memory? Does our panel get from it the figures of a day, with a reading key? Can one advert be paused, and is the order refused without OikSys?
+
+## The others that people follow
+
+By stars in GitHub. Many stars here do not mean a program that one can install.
+
+| Project | What it is | For us |
+|---|---|---|
+| [claude-ads](https://github.com/AgriciDaniel/claude-ads) · 12,169 · MIT | Instructions and sums for an agent that judges adverts from an exported file | To read for [the reviewer](https://github.com/JorgeMP-3/oiksys/issues/189) |
+| [google-ads-meta-ads-mcp](https://github.com/irinabuht12-oss/google-ads-meta-ads-mcp) · 9,885 · MIT | **No program inside,** only the door to a service of $89 a month | No |
+| [NotFair](https://github.com/nowork-studio/notfair-plugin) · 4,461 · MIT | Good instructions for agents. The connection passes through their service | No |
+| [paid-media-agent, of LangChain](https://github.com/langchain-ai/paid-media-agent) · 156 · Apache-2.0 | An analyst in Slack. The adverts pass through Pipeboard, and it lives in LangSmith | Copy [how a person says yes](https://github.com/langchain-ai/paid-media-agent/blob/main/docs/architecture/writes-and-approvals.md): to that exact change, once, with an end, and read again afterwards. The best that was found |
+| [meta-ads-mcp, of mikusnuz](https://github.com/mikusnuz/meta-ads-mcp) · 106 · MIT | 134 actions of Meta in small TypeScript, with no service in between. Creates paused. Nobody approves | **The second way for Meta,** if Ad Studio does not hold: its calls, inside ours |
+| [mureo](https://github.com/logly/mureo) · 67 · Apache-2.0 | Runs at home, for one person: Meta and Google, asks before each change, writes it down and can undo it. One author. The edition for agencies is paid | The second way for Google, with AdLoop below |
+
+## What the first search compared
 
 GitHub columns give licence, non-bot contributor count since repository creation, latest GitHub release and test directory. Counts indicate participation, not current staffing. For [AGPL-3.0](https://www.gnu.org/licenses/agpl-3.0.html#section10) distribution I would accept MIT and Apache-2.0 with notices and AGPL-3.0 under its terms. Exclude both restricted licences below. MCP means Model Context Protocol, the interface agents use to call tools.
 
@@ -26,9 +53,9 @@ Neither SDK needs a database or user sign-in of its own. All live integrations n
 
 ## Changes to [the plan](adverts.md#order)
 
-1. Keep delivery 1. At 2, bind each network account to a client server-side. Separate scheduled reads from interactive writes. Fetch pictures through the portal. Keep invented performance data.
-2. At 5, use a [Google test manager and child](https://developers.google.com/google-ads/api/docs/best-practices/test-accounts) with a Google login separate from production management, a Test access Cloud project and OAuth. Require `customer.test_account` before testing create, enable and pause. No live advertiser, serving, billing or performance figures. Enabling tests a status change only.
-3. For Meta, [setup](https://developers.facebook.com/docs/marketing-api/get-started) describes an active account. [Ad creation](https://developers.facebook.com/docs/marketing-api/reference/ad-account/ads) supports `validate_only` with authorized access. It saves nothing to pause or publish. I could not verify sandbox provisioning or activation in the [official index](https://developers.facebook.com/documentation/ads-commerce/llms.txt).
-4. After 6, expose pause, create paused and publish separately. Require one human approval tied to account, exact creative, budget and expiry for activation. Recheck permissions before sending, audit the result and read back after a timeout before retrying.
+1. **Delivery 1, no change.** Before 2, the trial of Ad Studio. If it holds, deliveries 2 to 4 read from it instead of from Meta.
+2. **At 5,** a [Google test manager and child](https://developers.google.com/google-ads/api/docs/best-practices/test-accounts): adverts can be created, enabled and paused there without spending, and there are no figures. It needs a Google login apart from the one of production.
+3. **For Meta,** [creating an advert](https://developers.facebook.com/docs/marketing-api/reference/ad-account/ads) admits `validate_only`, which checks and saves nothing. No account for tests could be confirmed.
+4. **After 6,** pausing, creating paused and publishing are three permissions. Publishing needs the yes of a person to that account, that exact advert and that budget, once and with an end. Afterwards it is read again, and an order whose result is not known is never repeated.
 
-**Unchecked** — No installs, benchmarks, accounts, API calls or test runs. Creative coverage, live delivery, dependency licences and active maintainer counts remain unverified.
+**Not checked.** Nothing was installed or run, and no account was used. The six of the second table were read by their page, and the code only of Ad Studio and meta-ads-mcp.
