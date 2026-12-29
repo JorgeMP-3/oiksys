@@ -37,14 +37,10 @@ assertion of the earlier delegation (`Oiksys-Delegation`) is not valid here, nor
    `{"schema_version": "oiksys.agents.v2", "agent_id", "state", "generation_id", "class", "tools",
    "run": {"run_id", "open", "person_id", "trigger_kind"}}`. The agent is `active`, the generation is the current one,
    and the run is open and belongs to the same `person`.
-3. **Tool:** in the agent's `tools` and in the ceiling, which only reads: `get_project_status`, `list_projects`,
-   `get_project`, `list_work_items`, `filter_work_items`, `search_work_items`, `get_work_item`,
-   `get_work_item_by_identifier`, `list_work_item_steps` and `list_states`.
-4. **Data:** the agent's permission for the app and the client in `oiksys.permisos.v1` and, if there is a `person`,
-   that person's too. An agent reads at most what it was given and, in a conversation, at most what the other person
-   may read. `get_project_status` needs neither: it is already a filtered summary.
-5. **Plane:** through a read-only account made for agents, never someone's connection, only in projects whose client
-   passed point 4 and with a closed list of fields. Without that account: `plane_unavailable`.
+3. The authority must grant `get_project_status`, the sole tool in the current ceiling.
+4. It reads a prefiltered status snapshot and accepts only its approved parameters.
+5. The previous Plane bot and all native project, task and step tools are retired. Even an old assertion or
+   authority response naming one cannot open it. This principal cannot act as a person's connected agent.
 6. **Record:** decision, reason, agent, generation, run, person and tool. Never arguments, results or text.
 
 Something missing, old, ambiguous or down denies. No earlier «yes» is reused.

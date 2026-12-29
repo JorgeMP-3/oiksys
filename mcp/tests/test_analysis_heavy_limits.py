@@ -77,7 +77,7 @@ def test_per_person_limit_and_light_tools_unaffected(monkeypatch):
         await started.wait()
         with pytest.raises(ToolError, match='busy'):
             await bridge.server.call_tool('get_analysis_crm_gap_alert', {})
-        assert await bridge.server.call_tool('get_work_item', {}) == 'ok'
+        assert await bridge.server.call_tool('list_app_reads', {}) == 'ok'
         person.set('b')
         second = asyncio.create_task(bridge.server.call_tool('get_analysis_crm_gap_alert', {}))
         await asyncio.sleep(0.01)

@@ -124,9 +124,38 @@ def test_a_guest_and_whoever_lost_the_permission_cannot_connect(client, company,
 def test_only_the_applications_it_has_are_offered(monkeypatch):
     from plane_mcp import agent_connections
     from plane_mcp.config import get_settings
-    assert agent_connections.offered() == agent_connections.AREAS
+    assert agent_connections.offered() == tuple(a for a in agent_connections.AREAS if a != 'plane')
     monkeypatch.setattr(installation, 'PLANE', False)
     assert agent_connections.offered() == ('context', 'mcp')
     monkeypatch.setattr(get_settings(), 'capability_tools', '1')
     assert agent_connections.offered() == ('anuncios', 'crm', 'tableros', 'context', 'mcp')
     assert mcp_server.offered('list_my_changes') and not mcp_server.offered('list_projects') and not mcp_server.offered('mi_dia')
+
+
+def test_example_grants_no_native_access_even_with_all_the_old_switches(company, monkeypatch, simulated_plane):
+    import json
+    from plane_mcp.config import get_settings
+    from plane_mcp import plane, plane_credentials
+    monkeypatch.setattr(installation, 'PLANE', True)
+    for switch in ('connect_outbox_enabled', 'plane_credential_client_enabled'):
+        monkeypatch.setattr(get_settings(), switch, True)
+    page = company.receive(name='Codex').json()
+    assert 'plane' not in page['areas']
+    choices = {area: 'none' for area in page['areas'] if area not in ('context', 'mcp')}
+    for level in ('read', 'write'):
+        assert company.consent(page['csrf'], plane=level, **choices).status_code == 400
+    token = company.exchange(company.consent(page['csrf'], **choices))['access_token']
+    with Session(_engine) as db:
+        connection = db.exec(select(AgentConnection)).one()
+        assert connection.user_id == 'person:' + MARTA and not connection.plane_generation
+        assert not connection.plane_token_encrypted and not connection.plane_token_id
+        assert json.loads(connection.levels)['plane'] == 'none'
+    names = {tool['name'] for tool in company.rpc(token, 'tools/list')['tools']}
+    assert {'whoami', 'list_app_reads', 'read_app', 'get_client_context', 'ask_area'} <= names
+    for name in ('list_projects', 'get_work_item', 'list_work_items', 'list_work_item_steps', 'get_work_item_by_identifier',
+                 'set_work_item_audiovisual', 'create_work_item', 'delete_work_item', 'mi_dia', 'cap_plane.encargos_v1'):
+        assert name not in names
+        assert company.rpc(token, 'tools/call', name=name, arguments={})['isError']
+    assert not hasattr(plane_credentials, 'issue') and not hasattr(plane_credentials, 'status')
+    assert not hasattr(plane, 'call_api') and not hasattr(mcp, 'api')
+    assert simulated_plane['requests'] == []

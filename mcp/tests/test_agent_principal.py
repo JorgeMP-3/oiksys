@@ -96,9 +96,7 @@ def test_assertion_accepts_exact_claims_and_rejects_everything_else():
 
 
 def test_ceiling_is_read_only_and_exact():
-    assert agent_assertion.CEILING == {
-        'get_project_status', 'list_projects', 'get_project', 'list_work_items', 'filter_work_items',
-        'search_work_items', 'get_work_item', 'get_work_item_by_identifier', 'list_work_item_steps', 'list_states'}
+    assert agent_assertion.CEILING == {'get_project_status'}
 
 
 # --- authority ---------------------------------------------------------------------------------
@@ -113,7 +111,7 @@ def authority_body(**overrides):
 
 def test_authority_must_match_the_assertion():
     claims = {'agent_id': AGENT, 'generation_id': GENERATION, 'run_id': RUN, 'person': PERSON}
-    assert agent_principal.parse_authority(authority_body(), claims) == {'get_project_status', 'list_work_items'}
+    assert agent_principal.parse_authority(authority_body(), claims) == {'get_project_status'}
     assert agent_principal.parse_authority(authority_body(tools=['get_project_status', 'create_work_item']),
                                            claims) == {'get_project_status'}
     run = authority_body()['run']
@@ -205,7 +203,6 @@ def agents(client, tmp_path, monkeypatch):
                                                       'description': 'hidden', 'state': None}],
                                          'next_page_results': False})
     monkeypatch.setattr(plane, 'transport', httpx.MockTransport(native))
-    monkeypatch.setattr(agent_principal, 'bot_credential', agent_principal.bot_credential)
 
     from plane_mcp import project_status
     monkeypatch.setattr(project_status, 'read_snapshot',
@@ -261,48 +258,14 @@ def test_project_status_for_an_agent_with_the_tool(agents):
         assert row.correlation and 'campaña' not in json.dumps(row.model_dump(), default=str)
 
 
-def test_plane_reads_are_narrowed_by_the_interlocutor_and_allowlisted(agents):
-    args = {'workspace_slug': 'synthetic', 'project_id': PROJECT}
-    result = allowed(agents.call('list_work_items', args))
-    assert result['structuredContent']['results'][0]['name'] == 'Synthetic title'
-    assert 'hidden' not in json.dumps(result)
-    # The agent may read every project; the person who wrote may not read OUTSIDE.
-    assert denied(agents.call('list_work_items', {'workspace_slug': 'synthetic', 'project_id': OUTSIDE}))
-    # Revoking the person's grant between two messages denies the next call.
-    agents.state['person_scope'] = None
-    assert denied(agents.call('list_work_items', args))
-    agents.state['person_scope'] = frozenset({PROJECT})
-    agents.state['agent_scope'] = None
-    assert denied(agents.call('list_work_items', args))
-    assert all(method == 'GET' for method, _ in agents.state['plane_requests'])
-
-
-def test_agent_bot_read_does_not_renew_a_person_connection(agents, monkeypatch):
-    from plane_mcp import consent_renewal
-    monkeypatch.setattr(agents.settings, 'connect_outbox_enabled', True)
-    async def no_person_renewal(_connection_id):
-        raise AssertionError('agent bot must not renew a person connection')
-    monkeypatch.setattr(consent_renewal, 'ensure', no_person_renewal)
-    allowed(agents.call('list_work_items', {'workspace_slug': 'synthetic', 'project_id': PROJECT}))
-    assert agents.state['plane_requests']
-
-
-def test_background_run_uses_only_the_agent_grants(agents):
-    run = authority_body()['run']
-    agents.state['authority'] = authority_body(run={**run, 'person_id': None, 'trigger_kind': 'event'})
-    args = {'workspace_slug': 'synthetic', 'project_id': OUTSIDE}
-    allowed(agents.call('list_work_items', args, agents.signer.sign('list_work_items', args, person=None)))
-    # A forged interlocutor on a background run is refused.
-    assert denied(agents.call('list_work_items', args, agents.signer.sign('list_work_items', args)))
-
-
 def test_denials(agents):
     args = {'query': 'x'}
     token = agents.signer.sign('get_project_status', args)
     allowed(agents.call('get_project_status', args, token))
     assert denied(agents.call('get_project_status', args, token))  # replay
     assert 'replay' in reasons()
-    # A tool in the ceiling but not given to this agent.
+    # Even explicitly granted native tools are no longer in the ceiling.
+    assert denied(agents.call('list_work_items', {'workspace_slug': 's', 'project_id': PROJECT}))
     assert denied(agents.call('search_work_items', {'workspace_slug': 's', 'query': 'x'}))
     # Writes are outside the ceiling whatever the agent's tools say.
     agents.state['authority'] = authority_body(tools=['create_work_item'])
@@ -338,13 +301,6 @@ def test_denials(agents):
     assert {'transport', 'headers'} <= set(reasons())
 
 
-def test_plane_bot_missing_denies(agents, tmp_path, monkeypatch):
-    monkeypatch.setattr(agents.settings, 'agent_plane_token_file', str(tmp_path / 'absent'))
-    assert denied(agents.call('list_work_items', {'workspace_slug': 's', 'project_id': PROJECT}))
-    assert 'plane_unavailable' in reasons()
-    assert agents.state['plane_requests'] == []
-
-
 def test_flag_off_rejects_the_credential(agents, monkeypatch):
     monkeypatch.setattr(agents.settings, 'agents_v2_enabled', False)
     assert agents.call('get_project_status', {}).status_code in (401, 403)
@@ -363,21 +319,6 @@ def test_agent_credential_is_distinct(tmp_path, monkeypatch):
     monkeypatch.setattr(settings, 'whatsapp_agent_token_file', str(tmp_path / 'absent'))
     assert not agent_principal.service_token_valid(shared)
     assert not agent_principal.service_token_valid('plane_at_' + 'a' * 40)
-
-
-def test_agent_reads_only_projects_with_one_registered_client(agents):
-    """«*» never reaches an unmapped or ambiguous project."""
-    run = authority_body()['run']
-    for authority, person in ((authority_body(run={**run, 'person_id': None, 'trigger_kind': 'schedule'}), None),
-                              (authority_body(), PERSON)):
-        agents.state['authority'] = authority
-        agents.state['person_scope'] = '*'
-        for project in (UNMAPPED, AMBIGUOUS):
-            args = {'workspace_slug': 'synthetic', 'project_id': project}
-            assert denied(agents.call('list_work_items', args, agents.signer.sign('list_work_items', args, person=person)))
-        args = {'workspace_slug': 'synthetic', 'project_id': PROJECT}
-        allowed(agents.call('list_work_items', args, agents.signer.sign('list_work_items', args, person=person)))
-    assert not any(UNMAPPED in path or AMBIGUOUS in path for _, path in agents.state['plane_requests'])
 
 
 def test_public_https_ingress_denies_the_agent(agents):

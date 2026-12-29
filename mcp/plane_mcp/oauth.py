@@ -218,6 +218,8 @@ async def authorize(request: Request):
     identity = client_identity(client, redirect_uri, warned=get_settings().connect_enabled and not profile)
     if any(len(str(v)) > 2048 for v in q.values()):
         return fail("invalid_request", "Authorization parameter too long")
+    if profile is None and not get_settings().connect_enabled:
+        return _oauth_error("server_error", "Portal connection unavailable", 503)
     bridge_state = secrets.token_urlsafe(32)
     data = {"client_id": client.client_id, "client_name": identity.name,
             "client_host": identity.host, "verified": identity.verified,
@@ -232,16 +234,16 @@ async def authorize(request: Request):
         session.add(PendingAuthorization(id=tokens.digest(bridge_state),
                       request_data=json.dumps(data), expires_at=int(time.time())+REQUEST_TTL_SECONDS))
         session.commit()
-    if get_settings().connect_enabled and profile is None:
+    if profile is None:
         response = RedirectResponse(PORTAL_ORIGIN + "/auth/mcp/connect?" + urlencode({"request": bridge_state}),
                                     status_code=302, headers=NO_STORE)
         response.set_cookie("__Host-mcp-connect", bridge_state, max_age=REQUEST_TTL_SECONDS,
                             httponly=True, secure=tokens.issuer().startswith("https://"), samesite="lax", path="/")
         return response
     try:
-        pending = await legacy_plane_request(profile, {"state": bridge_state,
+        pending = await service_call(profile.REQUEST_PATH, {"state": bridge_state,
                    "client_name": identity.name, "client_host": identity.host,
-                   "verified": identity.verified, **({'scope': data['scope']} if profile else {})})
+                   "verified": identity.verified, 'scope': data['scope']})
     except Exception as exc:
         logging.getLogger(__name__).warning("Plane authorization handshake failed (%s)", type(exc).__name__)
         return _oauth_error("server_error", "Plane connection unavailable", 503)
@@ -250,15 +252,6 @@ async def authorize(request: Request):
     response.set_cookie("plane_mcp_state", bridge_state, max_age=REQUEST_TTL_SECONDS,
                         httponly=True, secure=tokens.issuer().startswith("https://"), samesite="lax", path="/oauth/callback")
     return response
-
-
-async def legacy_plane_request(profile, data):
-    """The current provider: Plane authenticates and issues the token when the person consents."""
-    return await service_call(profile.REQUEST_PATH if profile else "requests", data)
-
-
-async def legacy_plane_exchange(code, state):
-    return await service_call("exchange", {"code": code, "state": state})
 
 
 @router.get("/oauth/callback")
@@ -276,19 +269,20 @@ async def plane_callback(request: Request, state: str = Query(max_length=2048),
         if claimed.rowcount != 1:
             return error_page("La solicitud ya se ha usado.")
         data = json.loads(pending.request_data)
+        profile = first_party.profile(data['client_id'])
+        if (not profile or data.get('purpose') != profile.PURPOSE or data.get('resource') != profile.resource_url()
+                or not profile.valid_scope(data.get('scope', ''))):
+            return error_page(f'La autorización de {branding.NAME} no es válida.')
         session.commit()
     if error:
         response = RedirectResponse(_with_params(data["redirect_uri"], error="access_denied",
                    state=data["state"], iss=tokens.issuer()), status_code=303, headers=NO_STORE)
     else:
         try:
-            exchanged = await legacy_plane_exchange(code, state)
+            exchanged = await service_call('exchange', {'code': code, 'state': state})
         except Exception:
             return error_page("Plane no ha confirmado la autorización.")
-        profile = first_party.profile(data['client_id'])
-        if profile is not None and (not profile.valid_scope(data['scope'])
-                or data.get('purpose') != profile.PURPOSE
-                or exchanged.get('purpose') != profile.PURPOSE
+        if (exchanged.get('purpose') != profile.PURPOSE
                 or exchanged.get('allow_delete') is not False
                 or exchanged.get('levels') != profile.native_levels(data['scope'])):
             try:
@@ -309,7 +303,7 @@ async def plane_callback(request: Request, state: str = Query(max_length=2048),
             session.flush()
             oauth_code = tokens.issue_code(session, user=user, connection=connection,
                          redirect_uri=data["redirect_uri"], code_challenge=data["code_challenge"],
-                         resource=data.get('resource', tokens.resource_url()), scope=data.get('scope', tokens.SCOPE))
+                         resource=data['resource'], scope=data['scope'])
             session.commit()
         response = RedirectResponse(_with_params(data["redirect_uri"], code=oauth_code,
                     state=data["state"], iss=tokens.issuer()), status_code=303, headers=NO_STORE)

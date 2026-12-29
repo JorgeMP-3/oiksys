@@ -76,6 +76,7 @@ def enabled(tmp_path, monkeypatch):
     monkeypatch.setattr(events, 'get_settings', lambda: settings)
     from plane_mcp.tools import client_changes
     monkeypatch.setattr(client_changes, 'get_settings', lambda: settings)
+    monkeypatch.setattr(get_settings(), 'events_enabled', True)
     return path
 
 
@@ -326,8 +327,7 @@ def test_signed_delivery_exposes_only_readable_notices(enabled, monkeypatch):
             seen = {(c['tipo'], c['client_id']) for c in r['cambios']}
             assert seen == {('plane.pieza.revision_decidida', CL_A), ('crm.resultados.actualizados', CL_B)}
             item = next(c for c in r['cambios'] if c['client_id'] == CL_A)
-            assert item['leer_con'] == {'herramienta': 'get_work_item',
-                                         'argumentos': {'project_id': P_A, 'work_item_id': WORK_ITEM}}
+            assert item['leer_con'] is None  # The native tool is retired.
             assert item['datos'] == {'decision': 'aprobada', 'version_video': 2, 'artefacto_sha256': 'a' * 64}
             crm = next(c for c in r['cambios'] if c['client_id'] == CL_B)
             assert crm['leer_con'] is None  # CL_B has no Plane project: no read would work

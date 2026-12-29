@@ -1,4 +1,4 @@
-"""The new consent; off until Plane offers issuing by service."""
+"""A connection belongs to a person in the portal."""
 import json
 import re
 import secrets
@@ -12,7 +12,7 @@ from uuid import UUID
 import httpx
 import jwt
 from fastapi import APIRouter, Request
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from sqlalchemy import delete, update
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session
@@ -176,9 +176,6 @@ async def receive(request: Request):
             session.add(ConnectConsent(request_id=pending.id, user_id=claims['sub'],
                                        agents_generation=claims['agents_generation'],
                                        csrf_hash=tokens.digest(csrf), expires_at=pending.expires_at))
-            if get_settings().connect_outbox_enabled:
-                from plane_mcp.consent_outbox import prepare_cancellation
-                prepare_cancellation(session, request_id, claims['sub'], pending.expires_at)
             session.commit()
         except IntegrityError:
             session.rollback()
@@ -214,22 +211,6 @@ async def consent(request: Request):
     with Session(_engine) as session:
         pending = session.get(PendingAuthorization, tokens.digest(request_id))
         consent = session.get(ConnectConsent, tokens.digest(request_id))
-        if pending and pending.used and get_settings().connect_outbox_enabled and form.get('decision') == 'allow':
-            from plane_mcp import consent_flow
-            try:
-                redirect, oauth_state, code = consent_flow.recover(session, request_id, form.get('csrf', ''),
-                    levels, form.get('allow_delete') == 'yes', int(time.time()))
-                from plane_mcp.models import OAuthCode
-                from plane_mcp.identity import AgentCall
-                from plane_mcp.consent_binding import current as current_binding
-                saved = session.get(OAuthCode, tokens.digest(code))
-                call = AgentCall(saved.user_id, saved.auth_version, saved.connection_id, saved.client_id)
-                session.close()  # Never hold the SQLite read session over BFF I/O.
-                if not await current_binding(call):
-                    return error(503)
-                return _success(redirect, oauth_state, code)
-            except (ValueError, TypeError, consent_flow.Unavailable):
-                return error(403)
         if (not pending or pending.used or pending.expires_at <= time.time() or not consent
                 or consent.expires_at <= time.time() or not secrets.compare_digest(consent.csrf_hash, tokens.digest(form.get('csrf', '')))):
             return error(403)
@@ -239,14 +220,6 @@ async def consent(request: Request):
             if claimed.rowcount != 1:
                 session.rollback()
                 return error()
-            if get_settings().connect_outbox_enabled:
-                from plane_mcp.models import ConsentDelivery
-                from plane_mcp.consent_outbox import terminate
-                if session.get(ConsentDelivery, pending.id):
-                    terminate(session, pending.id)
-                else:
-                    from plane_mcp.consent_outbox import cancel_before_accept
-                    cancel_before_accept(session, pending.id)
             session.delete(consent)
             session.commit()
             target = _with_params(data['redirect_uri'], error='access_denied', state=data['state'], iss=tokens.issuer())
@@ -264,24 +237,9 @@ async def consent(request: Request):
             return error(503 if may is None else 403)
         if not still_theirs(profile, generation):
             return error_page('Tu acceso ha cambiado desde que se abrió esta página.')
-    if (get_settings().connect_outbox_enabled and levels['plane'] != 'none'
-            and (profile is None or profile.plane_user_id)):
-        from plane_mcp import consent_flow
-        try:
-            redirect, oauth_state, code = await consent_flow.authorize(request_id, form.get('csrf', ''),
-                levels, form.get('allow_delete') == 'yes')
-            return _success(redirect, oauth_state, code)
-        except Exception:
-            return error(503)
     if get_settings().principal_mode != 'person':
         return error(503)
-    if not profile.plane_user_id:
-        levels['plane'] = 'none'
-    elif levels['plane'] != 'none':
-        # A linked connection with Plane access still needs cut 2's native token.
-        return error(503)
-    # A non-UUID namespace prevents an unlinked person from ever becoming a Plane subject.
-    legacy_subject = profile.plane_user_id or 'person:' + person_id
+    subject = 'person:' + person_id
     with Session(_engine) as session:
         pending = session.get(PendingAuthorization, tokens.digest(request_id))
         consent = session.get(ConnectConsent, tokens.digest(request_id))
@@ -296,33 +254,21 @@ async def consent(request: Request):
         if claimed.rowcount != 1:
             session.rollback()
             return error()
-        user = session.get(User, legacy_subject) or User(id=legacy_subject)
+        user = session.get(User, subject) or User(id=subject)
         session.add(user)
-        connection = AgentConnection(user_id=legacy_subject, person_id=person_id,
-            plane_generation=profile.generation, client_id=data['client_id'], client_name=data['client_name'],
+        connection = AgentConnection(user_id=subject, person_id=person_id,
+            client_id=data['client_id'], client_name=data['client_name'],
             levels=json.dumps(levels), allow_delete=form.get('allow_delete') == 'yes', **origin(data, consent.agents_generation))
         session.add(connection)
         session.flush()
         oauth_code = tokens.issue_code(session, user=user, connection=connection,
             redirect_uri=data['redirect_uri'], code_challenge=data['code_challenge'],
             resource=data.get('resource', tokens.resource_url()), scope=data.get('scope', tokens.SCOPE))
-        if get_settings().connect_outbox_enabled:
-            from plane_mcp.consent_outbox import cancel_before_accept
-            cancel_before_accept(session, pending.id)
         session.delete(consent)
         session.commit()
     target = _with_params(data['redirect_uri'], code=oauth_code, state=data['state'], iss=tokens.issuer())
     safe_target = escape(target, quote=True)
-    note = '' if profile.plane_user_id or not installation.PLANE else '<p>Plane no está conectado; esta conexión no incluye Plane.</p>'
-    response = HTMLResponse('<!doctype html><html lang="es"><head><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=' + safe_target + '"></head><body>' + note + '<a href="' + safe_target + '">Volver al asistente</a></body></html>', headers={**HEADERS, 'Refresh': '0;url=' + target})
+    response = HTMLResponse('<!doctype html><html lang="es"><head><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=' + safe_target + '"></head><body><a href="' + safe_target + '">Volver al asistente</a></body></html>', headers={**HEADERS, 'Refresh': '0;url=' + target})
     response.delete_cookie('__Host-mcp-connect', path='/', secure=tokens.issuer().startswith('https://'), httponly=True, samesite='lax')
 
-    return response
-
-
-def _success(redirect, state_value, code):
-    response = RedirectResponse(_with_params(redirect, code=code, state=state_value, iss=tokens.issuer()),
-                                status_code=303, headers=HEADERS)
-    response.delete_cookie('__Host-mcp-connect', path='/', secure=tokens.issuer().startswith('https://'),
-                           httponly=True, samesite='lax')
     return response

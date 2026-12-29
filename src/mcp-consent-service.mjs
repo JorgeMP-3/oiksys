@@ -3,7 +3,7 @@ import { authenticatedService } from './permissions.mjs';
 import { parseFlat, verifyConsentReceipt } from './mcp-consent-receipt.mjs';
 
 const PREFIX = '/internal/mcp-connect/v1/';
-const routes = new Set(['consent-receipts', 'authorization-complete', 'consent-status', 'revoke', 'plane-proof', 'revocation-ack', 'request-cancel']);
+const routes = new Set(['consent-receipts', 'authorization-complete', 'consent-status', 'revoke', 'revocation-ack', 'request-cancel']);
 const respond = (res, status, body) => res.writeHead(status, {
   'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store',
   'x-content-type-options': 'nosniff',
@@ -22,14 +22,14 @@ async function body(req) {
   return parseFlat(Buffer.concat(chunks).toString('utf8'));
 }
 
-export function createConsentBindingService({ enabled, store, services, isProxy, receiptKeys, signer, now = Date.now }) {
+export function createConsentBindingService({ enabled, store, services, isProxy, receiptKeys, now = Date.now }) {
   return async (req, res) => {
     const url = req.url ?? '', path = url.split('?')[0];
     if (!path.startsWith(PREFIX)) return false;
     const name = path.slice(PREFIX.length);
     if (!enabled || !routes.has(name)) { err(res, 404, 'not_found'); return true; }
     try {
-      if (!store || !services || !isProxy || !receiptKeys || !signer) { err(res, 503, 'unavailable'); return true; }
+      if (!store || !services || !isProxy || !receiptKeys) { err(res, 503, 'unavailable'); return true; }
       let internal;
       try { internal = await isProxy(req, 'proxy'); } catch { err(res, 503, 'unavailable'); return true; }
       if (internal !== true) { err(res, 404, 'not_found'); return true; }
@@ -63,8 +63,7 @@ export function createConsentBindingService({ enabled, store, services, isProxy,
         result = await store.status(data.request, data.connection_id, data.receipt_id);
       } else {
         if (!fields(data, ['request', 'connection_id'])) { err(res, 400, 'invalid_request'); return true; }
-        result = name === 'revoke' ? await store.revoke(data.request, data.connection_id)
-          : await store.proof(data.request, data.connection_id, signer);
+        result = await store.revoke(data.request, data.connection_id);
       }
       respond(res, 200, result);
     } catch (error) {

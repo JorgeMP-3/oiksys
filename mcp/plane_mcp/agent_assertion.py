@@ -23,10 +23,7 @@ CLAIMS = frozenset({'iss', 'aud', 'agent_id', 'generation_id', 'run_id', 'person
 AGENT_ID = re.compile(r'ag_[a-z2-7]{20}')
 
 # The v2 read-only ceiling (contract §5.3 point 3). Extending it is a contract change.
-CEILING = frozenset({
-    'get_project_status', 'list_projects', 'get_project', 'list_work_items', 'filter_work_items',
-    'search_work_items', 'get_work_item', 'get_work_item_by_identifier', 'list_work_item_steps', 'list_states',
-})
+CEILING = frozenset({'get_project_status'})
 
 
 def valid_agent_id(value):

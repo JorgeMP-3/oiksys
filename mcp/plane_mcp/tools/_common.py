@@ -1,10 +1,10 @@
 from typing import Annotated, Any
-from urllib.parse import quote
 from uuid import UUID
 
 from pydantic import Field
 from mcp.server.mcpserver.exceptions import ToolError
 
+ConfirmToken = Annotated[str | None, Field(min_length=1, max_length=200)]
 Slug = Annotated[str, Field(min_length=1, max_length=100, pattern=r'^[a-zA-Z0-9_-]+$')]
 Id = Annotated[str, Field(min_length=32, max_length=36)]
 ClientRef = Annotated[str, Field(min_length=29, max_length=36,
@@ -21,19 +21,7 @@ def uuid(value):
     try:
         return str(UUID(value))
     except ValueError:
-        raise ToolError('Expected a UUID; resolve PROJ-123 with get_work_item_by_identifier') from None
-
-
-def workspace(slug):
-    return '/api/v1/workspaces/' + quote(slug, safe='') + '/'
-
-
-def project(slug, project_id):
-    return workspace(slug) + 'projects/' + uuid(project_id) + '/'
-
-
-def item(slug, project_id, work_item_id):
-    return project(slug, project_id) + 'work-items/' + uuid(work_item_id) + '/'
+        raise ToolError('Expected a UUID') from None
 
 
 COMPACT_FIELDS = {

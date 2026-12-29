@@ -34,25 +34,12 @@ def setup_undo(monkeypatch,*,modern,kind,ads='write',allow_delete=False):
     monkeypatch.setattr(bridge.server,'_call_authorized',native)
     return bridge
 
-@pytest.mark.parametrize('modern',[False,True])
-def test_own_creation_undo_without_delete_checkbox(monkeypatch,modern):
-    async def scenario():
-        bridge=setup_undo(monkeypatch,modern=modern,kind='delete_created')
-        async def snapshot(*a,**kw):return {'id':'synthetic'}
-        async def deleted(*a,**kw):return None
-        monkeypatch.setattr(bridge,'api',snapshot)
-        monkeypatch.setattr(actions,'call_api',deleted)
-        async def no_children(*a):return None
-        monkeypatch.setattr(actions,'_check_created_steps',no_children)
-        result=await bridge.server.call_tool('undo_change',{'action_id':ACTION})
-        assert result['status']=='undone'
-    asyncio.run(scenario())
 
-@pytest.mark.parametrize("kind", ["crm_mapping", "crm_import", "unlink_analysis_ad", "unknown"])
+@pytest.mark.parametrize("kind", ["delete_created", "restore", "restore_offer", "month_campaign", "crm_mapping", "crm_import", "unlink_analysis_ad", "unknown"])
 def test_retired_undo_is_denied_before_any_request(monkeypatch, kind):
     from mcp.server.mcpserver.exceptions import ToolError
     bridge = setup_undo(monkeypatch, modern=True, kind=kind)
-    with pytest.raises(ToolError, match="no available undo"):
+    with pytest.raises(ToolError, match="no available undo|Permission denied"):
         asyncio.run(bridge.server.call_tool('undo_change', {'action_id': ACTION}))
 
 
