@@ -49,11 +49,13 @@ export function contextView({ context, asked, timeZone, textsOf, nameOf, denied,
   function block(answer, client) {
     if (answer.kind === "denied") return html`${quiet(denied())}${permissions ? html`<div class="ok-known-do">${linkButton({ label: K.denied.open, href: permissions })}</div>` : nothing}`;
     const { texts, writes, deleted: [gone] } = answer, halves = context.halves(client), loose = [...halves].filter(([id]) => !texts.some((one) => one.id === id)), first = !texts.length && !loose.length && !asked.waits(client), begins = first && !writes;
+    const acts = [writes && !loose.some(([, own]) => !own.version) && button(first ? { label: K.acts.first, variant: "primary", click: () => context.write(client, null, K.first) } : { label: K.acts.more, click: () => context.write(client) }), asked.button(client, begins)].filter(Boolean);
     return html`${repeat(texts, ({ id }) => id, (text) => textOf(text, client, halves.get(text.id)))}
       ${first ? html`<div class="ok-known-first"><h4>${K.empty.title}</h4><p>${writes ? K.empty.write : K.empty.read}</p></div>` : nothing}
       ${loose.map(([id, own]) => half(client, id, K.half.new(own.title.trim()), own))}
       ${asked.own(client)}
-      <div class="ok-known-do">${writes && !loose.some(([, own]) => !own.version) ? html`${button(first ? { label: K.acts.first, variant: "primary", click: () => context.write(client, null, K.first) } : { label: K.acts.more, click: () => context.write(client) })}` : nothing}${asked.button(client, begins)}</div>
+      ${acts.length ? html`<div class="ok-known-do">${acts}</div>` : nothing}
+      ${asked.alone(client)}
       ${gone ? quiet(K.deleted(whoOf(gone.by), when(gone.at))) : nothing}`;
   }
 
