@@ -91,9 +91,26 @@ between dump and snapshot are not atomic. For an exact cut, block writes and dra
 
 To recover, isolate an empty dedicated system container, block relay delivery and keep its entry points
 private. From the same snapshot recover the root-owned `/var/lib/plane` tree (including hidden objects)
-and the systemd host credential store at `/var/lib/systemd/credential.secret` into that empty system,
-preserving modes and remapping instance IDs. Never replace an existing host key. Use the same reviewed
-installer version. Leave Docker volumes empty. Run `deploy/plane/plane restore` as root. It refuses
+into that empty system, preserving modes and remapping instance IDs. Restore the credential
+using the original machine identity and its systemd host key. For a fresh identity, mount an isolated
+copy of the snapshot with the original identity, Docker and Plane sockets disabled and networking
+blocked. Re-encrypt the Plane credential through a pipe directly into the new host. Never replace a
+system host key or write decrypted bytes to disk. For example, on a trusted Incus host with both
+instances isolated, `source` naming the offline snapshot clone and `destination` the newly prepared
+empty container, leave Docker disabled on the clone throughout. Stop the clone immediately
+after the transfer.
+
+```bash
+set -euo pipefail
+incus exec "$source" -T -- tar -C / -cf - var/lib/plane |
+  incus exec "$destination" -T -- tar -C / -xpf -
+incus exec "$source" -T -- systemd-creds decrypt /var/lib/plane/plane.creds - |
+  incus exec "$destination" -T -- systemd-creds encrypt --with-key=host --name=plane.creds - /var/lib/plane/copy.creds
+incus exec "$destination" -T -- mv /var/lib/plane/copy.creds /var/lib/plane/plane.creds
+incus stop "$source"
+```
+
+Use the same reviewed installer version. Leave Docker volumes empty. Run `deploy/plane/plane restore` as root. It refuses
 an existing stack, restores PostgreSQL in a transaction, starts the matching images and checks HTTPS.
 Check the piece, steps, comment and downloaded bytes before routing anyone to it. Restoring application
 data does not restore pending broker messages. Reconcile notifications before reconnecting mail.
@@ -110,21 +127,40 @@ any writes made since the copy.
 Run `python3 -B deploy/plane/test/config.py` and `python3 -B deploy/plane/test/smtp.py` in isolation.
 In a disposable container with the repository's locked Playwright and Chromium run
 `python3 -B deploy/plane/test/trial.py install`, then recover in another empty container with
-`python3 -B deploy/plane/test/trial.py restore`. The latter changes only the invented mailbox credentials
-for its new local relay. A disposable HTTPS terminator forwards two fresh browser profiles over
+`python3 -B deploy/plane/test/trial.py restore`. To exercise an existing test installation with
+the example and the disposable relay, use `trial.py exercise`. The last two modes replace the
+invented mailbox credentials for their new local relay. A disposable HTTPS terminator forwards two fresh browser profiles over
 the HTTP socket. The test requires two visible sign-in forms in under a minute, separate per-address
 authentication counters, two email codes, the expected signed-in users and distinct recorded IPs.
 It rejects HTTP 429 responses and failed assets. Repeat with the installation's actual terminator
 before admitting users. Capture traffic at the system container's interface during login and upload.
-The phone-size browser uses the web upload endpoints with synthetic bytes. Check the upload form separately.
+The 390 × 844 browser opens the stock attachment picker and uploads a synthetic MP4 of the configured
+size. The download check streams and compares every byte, including after recovery.
 
-With a test portal, use `trial.py install --join`. At each `JOIN` line the outer runner performs that
+To exercise the installation with a standalone portal, set up an empty disposable
+[`--lab` installation](install.md#rehearse-without-public-dns-or-outgoing-mail) with the invented
+names `rehearsal.example.ts.net:8471` and `rehearsal.example.ts.net:8472`. These only select
+loopback listeners. Do not configure Tailscale. Run `python3 -B deploy/plane/test/paired.py` in
+that system container. This lab uses the private Docker bridge address for Plane. It exercises
+the release's installer, application installation and private connection, both completed columns
+and publication of the validated installation file.
+
+With a separate test portal, use `trial.py install --join`. At each `JOIN` line the outer runner performs that
 step and confirms its name on stdin. For `application`, install Tareas as in step 4. For `kinds`, transfer
 and publish the file as in step 5. For `handoff`, link the invented client to NUBE and connect both
-invented accounts. Run [handoff](../deploy/plane/test/handoff.mjs) with the test portal origin and
-the owner's and member's authenticated Playwright pages. It checks that «Publicar» waits for «Diseño»,
+invented accounts. Run [handoff](../deploy/plane/test/handoff.mjs) with the test portal origin,
+the owner's and member's authenticated Playwright pages and a callback for the next email code.
+The member opens «Abrir en Plane» with no Plane session and must reach the task after typing the
+code. The test checks that «Publicar» waits for «Diseño»,
 finishes «Diseño» from Inicio, and looks for «Publicar» in the other person's Inicio while «Publicar
-vídeo» still waits. After confirmation the fixture checks «Hecho» in Plane and the open piece.
+vídeo» still waits. After confirmation the fixture checks «Hecho» in Plane and the open piece. Call
+`createVideo(ask, client)` with the authorized portal request helper and the test client ID to
+create a second piece with «Vídeo», «Sale en: web» and four steps through Tareas.
+
+On the disposable example, run `python3 -B deploy/plane/test/access.py` with Node available.
+This passes a temporary key to [the Tareas check](../deploy/plane-tasks/check-plane.mjs) over
+stdin and revokes it on exit. Repeat for each eligible release with the original project and
+attachment still in place. Never use a production workspace for this check.
 
 Record peak memory, disk, wall time and any blocked requests. At 3.55 GB/month (about 3.31 GiB/month),
 allow at least 42.6 GB for one year of files alone, plus images, the OS, database, dumps and update space.

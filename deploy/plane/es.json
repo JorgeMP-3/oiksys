@@ -14,6 +14,7 @@
   "password": "Contraseña del servidor de correo: ",
   "early": "La versión 1.5.3 aún no ha cumplido los 14 días.",
   "busy": "Ya hay una operación en marcha.",
+  "compose": "Falta Docker Compose. Instala docker-compose-v2 en el contenedor y vuelve a intentarlo.",
   "stop": "Operación interrumpida en {}. No abras el acceso. Comprueba el estado y la copia.",
   "ready": "Plane responde por HTTPS, con registro y creación de espacios cerrados.",
   "exists": "Ya hay datos. Para recuperar usa un contenedor vacío.",

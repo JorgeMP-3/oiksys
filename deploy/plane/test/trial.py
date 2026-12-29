@@ -65,9 +65,9 @@ if __name__ == "__main__":
     size = example["file_limit_mib"] * 1024**2
     steps = next(k["steps"] for k in example["kinds"] if k["id"] == "video")
     action = sys.argv[1]
-    if action not in ("install", "restore"):
-        raise SystemExit("trial.py install|restore")
-    if action == "restore":
+    if action not in ("install", "restore", "exercise"):
+        raise SystemExit("trial.py install|restore|exercise")
+    if action != "install":
         data = json.loads(Path("/var/lib/plane/board.json").read_text())
         if data != example:
             raise SystemExit("example only")
@@ -85,11 +85,13 @@ if __name__ == "__main__":
             checkpoint("application")
             subprocess.run([here / "plane", "board"], check=True)
             checkpoint("kinds")
-        else:
+        elif action == "restore":
             subprocess.run([here / "plane", "restore"], check=True)
+        else:
+            subprocess.run([here / "plane", "check"], check=True)
         print(f"{action} {time.monotonic() - start:.1f} s", flush=True)
         # Another machine receives a fresh test mailbox. Configure it only in this invented drill.
-        if action == "restore":
+        if action != "install":
             Path("/var/lib/plane/relay-ca.pem").write_bytes(mail.cert.read_bytes())
             api = subprocess.check_output(["docker", "ps", "-q", "--filter", "name=^/plane-api-1$"]).strip()
             subprocess.run(["docker", "exec", "-i", api, "python", "manage.py", "shell", "-c",
@@ -97,12 +99,13 @@ if __name__ == "__main__":
                             "from plane.license.utils.encryption import encrypt_data as enc; "
                             "C.objects.filter(key='EMAIL_HOST_PASSWORD').update(value=enc(sys.stdin.read()))"],
                            input=mail.password.encode(), check=True)
+            subprocess.run(["docker", "exec", api, "python", "manage.py", "clear_cache"], check=True)
         def fixture(mode):
             result = subprocess.check_output(["docker", "exec", "-i", "plane-api-1", "python", "manage.py", "shell", "-c",
                                              (here / "test/fixture.py").read_text()], input=json.dumps([mode, steps, size]).encode())
             return next(line[8:] for line in result.decode().splitlines() if line.startswith("FIXTURE "))
 
-        ids = fixture("create" if action == "install" else "restored")
+        ids = fixture("restored" if action == "restore" else "create")
         with terminator() as edge, subprocess.Popen(
             ["node", here / "test/phone.mjs", ids, str(size), edge], stdin=subprocess.PIPE, start_new_session=True
         ) as browser:

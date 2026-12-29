@@ -10,6 +10,7 @@ import { join } from "node:path";
 import { json } from "node:stream/consumers";
 import { connect } from "node:tls";
 import { once } from "node:events";
+import { requestCode, signIn } from "./code.mjs";
 
 const host = "plane.example.test", origin = `https://${host}`;
 const ca = execFileSync("docker", ["exec", process.argv[4], "cat", "/data/caddy/pki/authorities/local/root.crt"]);
@@ -66,31 +67,16 @@ function checkResponses() {
   if (failures.size) throw Error([...failures].join(", "));
 }
 
-async function requestCode({page, email}) {
-  await page.locator("input#email").fill(email);
-  await page.locator("form:has(input#email) button[type=submit]").click();
-  await page.locator("form[action$='/auth/magic-sign-in/'] input#unique-code").waitFor();
-}
-
-async function signIn({page, email}, codes) {
-  await page.locator('input[name=csrfmiddlewaretoken][value]:not([value=""])').waitFor({state: "attached"});
-  await page.locator("input#unique-code").fill(codes[email]).catch(() => { throw Error("Code input failed"); });
-  const [user] = await Promise.all([
-    page.waitForResponse(r => r.url() === origin + "/api/users/me/" && r.ok()),
-    page.locator("form:has(input#unique-code) button[type=submit]").click(),
-  ]);
-  if ((await user.json()).email !== email) throw Error("Unexpected user");
-}
-
 try {
   const phone = await visitor("127.0.0.3", {viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true});
   const desktop = await visitor("127.0.0.4");
   phone.email = "owner@example.test";
   desktop.email = "member@example.test";
   const visitors = [phone, desktop];
+  const ids = JSON.parse(process.argv[2]);
   const start = performance.now();
   await Promise.all(visitors.map(async ({page, assets}) => {
-    await page.goto(origin + "/");
+    await page.goto(origin + "/equipo/browse/NUBE-" + ids.sequence + "/");
     await page.locator("input#email:enabled").waitFor();
     if (!assets.size) throw Error("Expected a cold visit");
   }));
@@ -101,60 +87,52 @@ try {
   await Promise.all(visitors.map(requestCode));
   const codes = await json(process.stdin);
   await Promise.all(visitors.map(v => signIn(v, codes)));
+  await Promise.all(visitors.map(({page}) => page.waitForFunction(() => [...document.querySelectorAll("textarea")].some(
+    field => field.value === "Winter offer" && field.getClientRects().length))));
   checkResponses();
-  console.log("Two email sign-ins, unique assets per visitor", visitors.map(v => v.assets.size));
+  const open = (performance.now() - start) / 1000;
+  if (open >= 60) throw Error("The two first visits did not reach the piece in one minute");
+  console.log("Two email sign-ins reached the piece in", open.toFixed(1), "s, unique assets", visitors.map(v => v.assets.size));
   await desktop.page.close();
   const {page} = phone;
-  const ids = JSON.parse(process.argv[2]);
-  await page.goto(origin + "/equipo/projects/" + ids.project + "/issues/");
-  await page.waitForTimeout(3000);
   const size = Number(process.argv[3]);
+  // The stock web app detects the file type from its bytes. Supply an MP4 file
+  // type box and a free-space box, then verify every byte without a 256 MiB buffer.
+  const header = Buffer.from("000000186674797069736f6d0000020069736f6d6d7034320000000066726565", "hex");
+  header.writeUInt32BE(size - 24, 24);
   if (!ids.asset) {
-    // A sparse file keeps the phone drill within the memory of the service container.
-    const path = join(work, "sample.mp4"), fd = openSync(path, "wx");
+    const path = join(work, "phone.mp4"), fd = openSync(path, "wx");
     try {
-      writeSync(fd, Buffer.from([17]), 0, 1, 0);
+      writeSync(fd, header);
       writeSync(fd, Buffer.from([71]), 0, 1, size - 1);
     } finally { closeSync(fd); }
-    await page.evaluate(() => {
-      const field = document.createElement("input");
-      field.type = "file";
-      field.id = "trial-upload";
-      document.body.appendChild(field);
-    });
-    await page.locator("#trial-upload").setInputFiles(path);
+    const [chooser] = await Promise.all([
+      page.waitForEvent("filechooser"),
+      page.getByRole("button", {name: /^(Adjuntar|Attach)$/}).first().click(),
+    ]);
+    const base = `/api/assets/v2/workspaces/equipo/projects/${ids.project}/issues/${ids.issue}/attachments/`;
+    const [reply] = await Promise.all([
+      page.waitForResponse(r => r.request().method() === "PATCH" && new URL(r.url()).pathname.startsWith(base),
+        {timeout: 90000}),
+      chooser.setFiles(path),
+    ]);
+    if (!reply.ok()) throw Error("Upload " + reply.status());
+    ids.asset = new URL(reply.url()).pathname.split("/").at(-2);
+    console.log("Attachment uploaded using the stock Plane file picker");
   }
-  await page.evaluate(async ({project,issue,asset,size}) => {
+  await page.evaluate(async ({project,issue,asset,size,header}) => {
     const base = `/api/assets/v2/workspaces/equipo/projects/${project}/issues/${issue}/attachments/`;
-    const csrf = await (await fetch("/auth/get-csrf-token/")).json();
-    const headers = {"Content-Type":"application/json","X-CSRFToken":csrf.csrf_token};
-    const type = "video/mp4", name = "sample.mp4";
-    if (!asset) {
-      const result = await fetch(base, {method:"POST", headers, body: JSON.stringify({name, type, size})});
-      if (!result.ok) throw Error("Prepare " + result.status);
-      const info = await result.json();
-      const form = new FormData();
-      for (const [k,v] of Object.entries(info.upload_data.fields)) form.append(k,v);
-      const [file] = document.querySelector("#trial-upload").files;
-      if (file.size !== size || file.type !== type) throw Error("Input changed");
-      form.append("file", file);
-      const sent = await fetch(info.upload_data.url, {method:"POST",body:form});
-      if (!sent.ok) throw Error("Upload " + sent.status);
-      asset = info.asset_id;
-      const done = await fetch(base + asset + "/", {method:"PATCH", headers, body:"{}"});
-      if (!done.ok) throw Error("Confirm " + done.status);
-    }
     const response = await fetch(base + asset + "/");
     if (!response.ok) throw Error("Retrieve " + response.status);
     let count = 0;
     for await (const chunk of response.body) {
-      if (chunk.some((value, i) => value !== (count + i === 0 ? 17 : count + i === size - 1 ? 71 : 0))) {
+      if (chunk.some((value, i) => value !== (header[count + i] ?? (count + i === size - 1 ? 71 : 0)))) {
         throw Error("Content changed");
       }
       count += chunk.length;
     }
     if (count !== size) throw Error("Size changed");
-  }, {...ids, size});
+  }, {...ids, size, header: [...header]});
   checkResponses();
   console.log("390 x 844,", size / 1024 ** 2, "MiB verified");
 } finally {

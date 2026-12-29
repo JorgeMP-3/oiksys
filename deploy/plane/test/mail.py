@@ -62,6 +62,10 @@ class Session(socketserver.StreamRequestHandler):
                 self.send(b"250 OK")
 
 
+class MailServer(socketserver.ThreadingTCPServer):
+    allow_reuse_address = True
+
+
 def start(port=587):
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     fd = os.memfd_create("ephemeral")
@@ -73,7 +77,7 @@ def start(port=587):
         context.load_cert_chain(cert, key)
     finally:
         os.close(fd)
-    server = socketserver.ThreadingTCPServer(("127.0.0.1", port), Session)
+    server = MailServer(("127.0.0.1", port), Session)
     server.context = context
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return server
