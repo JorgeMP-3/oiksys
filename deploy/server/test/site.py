@@ -2049,14 +2049,28 @@ class Installation(unittest.TestCase):
         args.digest = module.digest(module.manifest_bytes(latest), latest / "server")
         compose = MagicMock()
         self.setup.__globals__.update(compose=compose, revision=lambda: "test")
-        self.confirm.return_value = "no"
-        with redirect_stdout(StringIO()), patch("sys.stdin.isatty", return_value=True), patch("sys.stdout.isatty", return_value=True), \
-                self.assertRaises(ValueError):
-            self.ops["change_application"](args)
-        compose.assert_not_called()
-        self.assertEqual(module.read(installed), old)
-        self.confirm.return_value = "sí"
-        for additions in (True, False):
+        for change in ("queries", "code", "place"):
+            additions = change != "code"
+            if change == "place":
+                # Only this disposable candidate adds a place on the home page.
+                candidate = module.read(installed)
+                candidate["interfaz"]["inicio"] = "/api/panel-de-anuncios/v1/home"
+                file.write_text(json.dumps(candidate))
+                args.directory = file.parent
+                args.digest = module.digest(file.read_bytes(), args.directory / "server")
+            if additions:
+                # Refusal happens before shutdown. There is nothing to restart in this case.
+                compose.reset_mock()
+                before = installed.read_bytes()
+                self.confirm.return_value = "no"
+                with redirect_stdout(StringIO()) as output, patch("sys.stdin.isatty", return_value=True), \
+                        patch("sys.stdout.isatty", return_value=True), self.assertRaisesRegex(ValueError, "Sin confirmación"):
+                    self.ops["change_application"](args)
+                self.assertIn("Inicio" if change == "place" else "limit=100", output.getvalue())
+                compose.assert_not_called()
+                self.assertFalse(marker.exists())
+                self.assertEqual(installed.read_bytes(), before)
+                self.confirm.return_value = "sí"
             for confirmed in (False, True):
                 compose.reset_mock()
                 before, contents = installed.read_bytes(), sample.read_text()
@@ -2082,7 +2096,7 @@ class Installation(unittest.TestCase):
                     self.ops["repair"]()
                 self.assertFalse(marker.exists())
                 self.assertTrue(any("up" in call.args and "way-out-adverts" in call.args for call in compose.call_args_list))
-                self.assertEqual(installed.read_bytes(), module.manifest_bytes(latest) if confirmed else before)
+                self.assertEqual(installed.read_bytes(), module.manifest_bytes(args.directory) if confirmed else before)
                 self.assertEqual(sample.read_text(), contents + " updated" if confirmed else contents)
 
     @patch("os.fchown")
