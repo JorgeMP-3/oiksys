@@ -1,5 +1,4 @@
-// The cases of docs/contracts/oiksys-problems-v1.md: a server that passes them is right. They only speak HTTP, so the same ones
-// run against the examples (tests/problems-demo.test.mjs) and against the portal (tests/problems-server.test.mjs).
+// The cases of docs/contracts/oiksys-problems-v1.md: a server that passes them is right. They only speak HTTP.
 //
 // `start(t)` gives a company where nobody has told anything yet:
 //   as(who)            → { get(path), post(path, body, headers?) }, each → { status, headers, body, bytes }. `path`: after /api/problems/v1
@@ -8,6 +7,7 @@
 //   pass(ms)           lets that time go by, with every session still open
 //   admin(who, is)     makes somebody administer, or stop doing it, with their session open
 //   account(who, open) closes or opens an account. Afterwards `as` signs in again if it can
+//   member(who, type)  makes somebody "team" or "client", with their session open
 //   rename(who, name)  changes how somebody is called
 //   restart()          starts the portal again with the same database, or null where nothing is kept
 //   audit()            → [{ action, by, of }] of the record of Administración, the last first
@@ -228,6 +228,19 @@ export const CASES = [
     assert.deepEqual([item.unread, item.author.active, item.waits_for], [1, true, "author"], "with their account open again, they read it");
   }, "account"],
 
+  ["whoever is now a guest reads nothing, and nobody waits for them either", async ({ as, member }) => {
+    const noa = await as("noa"), olga = await as("olga"), { id } = await told(noa);
+    await member("noa", "client");
+    assert.equal((await noa.get(`/${id}`)).status, 403);
+    let item = (await olga.get(`/${id}`)).body.item;
+    assert.deepEqual([item.author.active, item.waits_for], [false, "admin"]);
+    item = await ok(olga.post(`/${id}/messages`, said(1, "¿En qué página?")));
+    assert.deepEqual([item.waits_for, (await olga.get("")).body.items[0].waits_for], [null, null]);
+    await member("noa", "team");
+    item = (await noa.get(`/${id}`)).body.item;
+    assert.deepEqual([item.unread, item.author.active, item.waits_for], [1, true, "author"], "back in the team, they read it");
+  }, "member"],
+
   ["each one is called as they are called today, and never by their address", async ({ as, rename }) => {
     const noa = await as("noa"), olga = await as("olga"), { id } = await told(noa);
     await rename("noa", "Noa Nuevo");
@@ -263,6 +276,19 @@ export const CASES = [
     await told(nuria);
     await pass(HOUR + 1000);
     await told(noa);
+  }, "pass"],
+
+  ["pictures that are refused count too, and a page that is wrong is refused before looking at the picture", async ({ as, pass }) => {
+    const [noa, nuria] = await Promise.all(["noa", "nuria"].map(as)), bad = base64(Buffer.from("nothing"));
+    await told(noa);
+    for (let n = 0; n < 2; n++) assert.equal(code(await noa.post("", problem({ page: "dos\nlíneas", picture: bad }))), "invalid_request");
+    for (let n = 1; n < LIMITS.hourly; n++) assert.equal(code(await noa.post("", problem({ picture: bad }))), "picture_invalid", `${n}`);
+    const more = await noa.post("", problem({ picture: bad })), wait = Number(more.headers.get("retry-after"));
+    assert.deepEqual([more.status, code(more), code(await noa.post("", problem()))], [429, "too_many", "too_many"]);
+    assert.ok(wait >= 1 && wait <= 3600, String(wait));
+    await told(nuria);
+    await pass(HOUR + 1000);
+    await told(noa, { picture: base64(png()) });
   }, "pass"],
 
   ["the list has first the open ones, by pages, each one once", async ({ as, pass }) => {

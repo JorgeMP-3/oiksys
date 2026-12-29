@@ -1,7 +1,7 @@
-import { API as PROBLEMS } from '../public/_frame/v1/problems-model.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { API as PROBLEMS } from '../public/_frame/v1/problems-model.js';
 
 const read = file => readFile(new URL(`../${file}`, import.meta.url), 'utf8');
 const operations = doc => new Set(Object.entries(doc.paths).flatMap(([path, item]) =>
@@ -242,8 +242,8 @@ function bffRoutes(routers) {
     assert.ok(detail.test(suffix));
     add('GET', PROBLEMS + suffix);
   }
-  const actions = capture(problems, /const \[, id, action\] = .*\\\/\(([a-z|]+)\)\$\/\.exec\(route\)/, 'problem writes');
-  for (const action of actions.split('|')) add('POST', PROBLEMS + '/{id}/' + action);
+  const writes = capture(problems, /const \[, id, action\] = .*\\\/\(([a-z|]+)\)\$\/\.exec\(route\)/, 'problem writes');
+  for (const action of writes.split('|')) add('POST', PROBLEMS + '/{id}/' + action);
   return found;
 }
 const readRouters = async () => Object.fromEntries(await Promise.all([
