@@ -251,7 +251,7 @@ for (const { name, wide, launch, context } of browsers()) {
       await enter("nora", "/next/");
       await put([all("leer"), { ...all("leer"), role: "admin" }, { ...all("leer", "clientes"), role: "admin" }]);
       await page.goto(origin + "/campanas/");
-      await waits.waitFor();
+      await waits.locator("p").waitFor();
       assert.match(await said(waits), /^Primero hace falta un cliente .* Regístralo en Clientes y vuelve a Campañas\. Ir a Clientes$/);
       const { id: bakery } = await client(BAKERY), { id: choir } = await client("Coral del Puerto");
       await put([{ ...all("editar"), role: "admin" }, { ...all("leer"), clients: [choir] }, all("aprobar"), { ...all("leer", "clientes"), clients: [choir] }]);
@@ -350,8 +350,8 @@ for (const { name, wide, launch, context } of browsers()) {
       const fits = async (where) => assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, where);
       await enter("marta", "/campanas/?item=" + id);
       await shot(page).waitFor();
-      const { bottom, height } = await at(press(page, "Aprobar"));
-      assert.deepEqual([bottom <= 844, bottom > 780, height >= 44], [true, true, true], "at the foot of the screen, without scrolling");
+      const { bottom, height } = await at(press(page, "Aprobar")), { top: tabs } = await at(page.locator(".ok-bar"));
+      assert.deepEqual([bottom <= tabs, bottom > tabs - 20, height >= 44], [true, true, true], "at the foot of the screen, over the tabs, without scrolling");
       await fits("the piece");
       assert.equal(await page.getByRole("link", { name: "Cerrar" }).count(), 0, "one way back to the list, not two");
       await press(page, "Pedir cambios").click();

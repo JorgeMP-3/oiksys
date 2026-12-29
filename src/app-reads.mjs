@@ -178,6 +178,7 @@ export class AppReads {
     if (this.#calls.get(claims.jti) !== call) hidden();
     return { schema_version: "oiksys.identity.v1", user: { id: claims.sub, member_type: "team" },
       authorization_version: claims.authorization_version, valid_until: new Date(claims.exp * 1000).toISOString(),
+      ...(call.preparing ? { preparing: call.preparing } : {}),
       agents_generation: call.given.agents_generation, clientes: clients.map(({ id }) => ({ id, nivel: "read" })),
       proyectos: Object.fromEntries(clients.filter(one => one.project).map(one => [one.id, one.project])) };
   }
@@ -200,10 +201,11 @@ export class AppReads {
     }
   }
 
-  async read(given) {
+  async read(given, preparing) {
     await this.active({ given });
     const op = this.reads.get(given.operation);
-    const call = { given, op };
+    // Only the portal's proposal path supplies preparation details, never an agent input.
+    const call = { given, op, preparing };
     const clients = await this.context.permissions.snapshot(tx => this.access(tx, call));
     this.check(call);
     const now = this.context.now();
@@ -215,6 +217,10 @@ export class AppReads {
     try {
       const response = await this.fetchImpl(op.url, { method: "GET", redirect: "manual",
         headers: { "X-Oiksys-Identity": token, accept: "application/json" }, signal: AbortSignal.timeout(12_000) });
+      if (preparing && response.status === 403) {
+        await response.body?.cancel();
+        hidden();
+      }
       result = await resultOf(response, op, clients);
     } finally { this.#calls.delete(claims.jti); }
     await this.active(call);

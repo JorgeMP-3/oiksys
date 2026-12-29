@@ -84,7 +84,7 @@ async function goOn(one, leave = false) {
   writing = true;
   const say = el("p", { role: "status" }, t.piece.working(one.made, one.of));
   head(say);
-  const said = await finishPiece({ read, body: { id: one.id, ...(leave ? { leave } : {}) }, say: (made, of) => { say.textContent = t.piece.working(made, of); } });
+  const said = await finishPiece({ read, body: { id: one.id, ...(leave ? { leave } : {}) }, say: (made, of, busy) => { say.textContent = t.piece.working(made, of) + (busy ? " " + t.piece.busy : ""); } });
   if (said.item && !leave) return arrived({ ...said, client: one.client }, one.title, await clientNames());
   writing = false;
   load(false, said.done ? null : alert(said.code === "unknown" ? t.piece.unknown : t.piece.not[said.code] ?? t.piece.not.failed));

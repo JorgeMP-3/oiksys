@@ -12,6 +12,8 @@ const BODY = 16 * 1024;
 const TEXT = 256 * 1024;
 // How many people are set at once.
 const TOGETHER = 4;
+// For how long what was read to fill in the form is of use to create, and to fill in the one of another client. Plane counts what is asked with each key.
+const READ = 60_000, SAME = 20_000;
 export const BETWEEN = " · ";
 const no = (status, code) => { throw new Refused(status, code); };
 const real = (day) => DAY.test(day) && !Number.isNaN(Date.parse(day)) && new Date(day).toISOString().startsWith(day);
@@ -38,9 +40,19 @@ export function stepName(name, title, known) {
  */
 export function pieces({ reader, record, outside, kinds, now, times }) {
   const known = () => { try { return kinds(); } catch { return no(503, "kinds_unreadable"); } };
+  // What each person has just read, by what it is. Whoever asks for it has just been looked at.
+  const kept = new Map();
+  /** Reads something, or gives what this person read of it not long ago. `most`, how long ago; with 0 it is read whatever there is. */
+  async function lately(key, work, most) {
+    for (const [one, { at }] of kept) if (now() - at >= READ) kept.delete(one);
+    if (kept.has(key) && now() - kept.get(key).at < most) return kept.get(key).said;
+    const said = await work();
+    kept.set(key, { at: now(), said });
+    return said;
+  }
   /** What a project has for a piece. Whoever asks has to be able to have one: it will be theirs. */
-  async function placeOf({ project, ask, end }, account) {
-    const [labels, people] = await Promise.all([reader.labels({ project, ask, end }), reader.members({ project, ask, end })]).catch((error) => { throw error.outside ? new Refused(409, "outside") : error; });
+  async function placeOf({ project, ask, end }, account, anew = true) {
+    const [labels, people] = await lately(`place ${account} ${project}`, () => Promise.all([reader.labels({ project, ask, end }), reader.members({ project, ask, end })]), anew ? 0 : READ).catch((error) => { throw error.outside ? new Refused(409, "outside") : error; });
     if (!people.has(account)) no(409, "outside");
     return { labels, people };
   }
@@ -64,7 +76,7 @@ export function pieces({ reader, record, outside, kinds, now, times }) {
   }
   /** What a copy would have, to be looked at and changed before it is asked for. */
   async function proposal(from, place, account) {
-    const said = known(), [source, steps, { labels, people }] = await Promise.all([sourceOf(from, account), reader.steps(from), placeOf(place, account)]), { left, chosen } = labelsOf(source, labels, said);
+    const said = known(), [source, steps, { labels, people }] = await Promise.all([sourceOf(from, account), lately(`steps ${account} ${from.project}.${from.id}`, () => reader.steps(from), SAME), placeOf(place, account)]), { left, chosen } = labelsOf(source, labels, said);
     const known_ = said.kinds.flatMap((one) => one.steps), away = steps.some((one) => one.people.some((id) => !people.has(id)));
     // Only when somebody is not in the other project is it asked how they are called here.
     const here = away ? await reader.members(from) : people;
@@ -80,8 +92,12 @@ export function pieces({ reader, record, outside, kinds, now, times }) {
   }
 
   /** The body of each part, whole and looked at, before anything leaves. The piece goes first; its steps still need to know which one it is. */
-  async function parts(what, { place, from, account, external }) {
-    const said = known(), { labels, people } = await placeOf(place, account), [source] = await Promise.all([from ? sourceOf(from, account) : null]);
+  async function parts(what, o) {
+    // With what was read for the form. If with that it cannot be, it is looked at again before saying so.
+    try { return await partsWith(what, o, false); } catch (error) { if (!(error instanceof Refused) || error.status !== 409) throw error; return partsWith(what, o, true); }
+  }
+  async function partsWith(what, { place, from, account, external }, anew) {
+    const said = known(), { labels, people } = await placeOf(place, account, anew), source = from ? await sourceOf(from, account) : null;
     const kind = from ? null : said.kinds.find(({ id }) => id === what.kind) ?? no(409, "kind_gone");
     if (kind && JSON.stringify(kind.steps) !== JSON.stringify(what.steps.map(({ name }) => name))) no(409, "kind_gone");
     const needs = kind?.labels ?? [];
@@ -161,7 +177,7 @@ export function pieces({ reader, record, outside, kinds, now, times }) {
           ended("refused");
           // Nothing is there and nothing will be: what was written can be changed and asked for again.
           if (!n) record.never(person, id);
-          if (made.code === "too_many") { if (!n) throw new Refused(503, "unavailable"); return later(20); }
+          if (made.code === "too_many") { if (!n) throw made; return later(20); }
           throw n && made.code === "refused" ? new Refused(409, "half_refused") : made;
         }
         if (made === "unknown") { ended("unknown"); return later(3); }

@@ -604,7 +604,7 @@ async function canPrepare(t) {
   const prepare = (body = input) => propose(mine, body);
   const decide = (id, decision = "approve", as = member, extra) => as.api(PROPOSALS, "POST", { id, decision, ...extra });
   const list = async (as = member) => (await as.api(PROPOSALS)).body.proposals;
-  return { owner, member, as, store, db, plane, a, b, set, mine, task, input, tasks, path, own, allow, choices, prepare, writes, decide, list };
+  return { owner, member, as, store, db, plane, wire, keep: company.keep, written: company.written, a, b, set, mine, task, input, tasks, path, own, allow, choices, prepare, propose, writes, decide, list };
 }
 
 test("a prepared finish waits for its person and only one of two approvals reaches Plane", async t => {
@@ -745,6 +745,53 @@ test("a prepared finish uses a unique title from the complete list and caps twen
   assert.equal(writes(), 0);
 });
 
+for (const removed of ["client", "agent"]) test("a sixth proposal fits when five are hidden by a removed " + removed, async t => {
+  const { member, plane, db, set, b, allow, own, mine, wire, propose, prepare, list, writes, decide, tasks } = await canPrepare(t);
+  await member.api(allow, "PUT");
+  const extra = Array.from({ length: 5 }, (_, i) => task(100 + i, { name: "Invented order " + (100 + i), assignees: [memberThere] }));
+  plane.projects[bookshop].tasks.push(...extra);
+  const old = [];
+  for (const one of extra) {
+    const { body } = await prepare({ item: bookshop + "." + one.id, task: one.name, revision: one.updated_at });
+    assert.equal(body.verified, false);
+    old.push(body.id);
+  }
+  assert.equal((await list()).length, 5);
+  const other = await wire.connect(db, member.id, { program: "Mateo Lino", verified: true });
+  other.areas.mcp = "write";
+  assert.equal((await member.api(await taskConsent(member, other), "PUT")).status, 200);
+  assert.equal((await member.api(allow.replace(mine.id, other.id), "PUT")).status, 200);
+  const { id: item, title, revision } = tasks.find(one => one.client.id === b);
+  const sixth = (task = title) => propose(other, { item, task, revision });
+  assert.equal((await sixth()).status, 429);
+  if (removed === "client") await set([grant(member.id, [b])]);
+  else assert.equal((await member.api(own, "DELETE")).status, 200);
+  assert.deepEqual(await list(), []);
+  assert.equal((await sixth("Missing task")).status, 404);
+  assert.equal((await db.query("SELECT id FROM oiksys_task_proposals WHERE result='prepared'")).length, 5);
+  const fresh = await sixth();
+  assert.equal(fresh.status, 200);
+  assert.equal(fresh.body.verified, true);
+  assert.deepEqual(await list(), [fresh.body]);
+  if (removed === "client") {
+    await set([grant(member.id, "*")]);
+    assert.equal((await list()).length, 5);
+  }
+  const expired = await db.query("SELECT proposal_id FROM oiksys_task_proposal_log WHERE event='expired'");
+  assert.equal(expired.length, 1);
+  assert.ok(old.includes(expired[0].proposal_id));
+  assert.equal((await decide(expired[0].proposal_id)).status, 404);
+  if (removed === "agent") {
+    const index = old.findIndex(id => id !== expired[0].proposal_id);
+    const one = extra[index];
+    const same = await propose(other, { item: bookshop + "." + one.id, task: one.name, revision: one.updated_at });
+    assert.equal(same.status, 200);
+    assert.deepEqual(await db.query("SELECT result FROM oiksys_task_proposals WHERE id=$1", [old[index]]), [{ result: "expired" }]);
+    assert.deepEqual(await list(), [fresh.body, same.body]);
+  }
+  assert.equal(writes(), 0);
+});
+
 test("a prepared finish needs the same installation, both live grants and a complete list", async t => {
   const { member, allow, own, mine, store, path, prepare, list, writes, decide, choices, plane } = await canPrepare(t);
   await member.api(allow, "PUT");
@@ -772,4 +819,204 @@ test("a prepared finish needs the same installation, both live grants and a comp
   assert.equal((await member.api(next, "PUT")).status, 200);
   assert.equal((await decide(id)).status, 404);
   assert.equal(writes(), 0);
+});
+
+async function canHandOver(t) {
+  const world = await canPrepare(t);
+  const { member, owner, set, choices, own, input, propose, mine } = world;
+  await set([grant(member.id, "*", "pasar")]);
+  await named(owner, owner, people[0].email);
+  assert.equal((await owner.api("/api/tareas/_key/me", "PUT", { key: people[0].key })).status, 200);
+  const choice = (await choices()).proposals.find(one => one.id === "plane-tasks.handover@1");
+  assert.equal(choice.allowed, false);
+  const to = "Lucía Roble", permit = own + "/proposals/" + choice.stamp;
+  const hand = (extra = {}) => propose(mine, { ...input, to, ...extra }, "handover");
+  return { ...world, to, permit, hand };
+}
+
+test("a prepared handover refuses both spellings of lookalike names, even after a rename", async t => {
+  const { member, owner, db, to, permit, hand, list, writes, decide } = await canHandOver(t);
+  await member.api(permit, "PUT");
+  const rename = (person, name) => db.run("UPDATE identities SET name=$2 WHERE user_id=$1", [person.id, name]);
+  const { id } = (await hand()).body;
+  await rename(member, "Lucía R\u043eble");
+  assert.deepEqual(await list(), []);
+  assert.equal((await decide(id)).status, 404);
+  assert.equal((await decide(id, "discard")).status, 200);
+  for (const other of ["Lucia Roble", "LucíaRoble", "Lucía\u200b Roble", "Lucía Roble\u3164",
+    "Lucía R\u2800oble", "Lucía R\u043eble", "Lucía Roble\u2067", "Lucía\u00a0Roble", to.normalize("NFD")]) {
+    // Each spelling is the actual recipient's name once.
+    for (const [first, second] of [[to, other], [other, to]]) {
+      await rename(owner, first);
+      await rename(member, second);
+      assert.deepEqual(await hand({ to: first }), missing, JSON.stringify(first));
+    }
+  }
+  await rename(member, "Mateo Lino");
+  for (const name of ["Lucía R\u043eble", "Lucía\u200b Roble", "Lucía Roble\u3164", "Lucía✅ Roble", "Lucía12"]) {
+    await rename(owner, name);
+    assert.deepEqual(await hand({ to: name }), missing);
+  }
+  await rename(owner, "Lucía O’Neill-R. García");
+  assert.equal((await hand({ to: "Lucía O'Neill-R. García" })).status, 200);
+  assert.equal(writes(), 0);
+});
+
+test("a prepared handover refuses another connected Plane account of the same recipient", async t => {
+  const { member, owner, plane, keep, permit, hand, decide, writes } = await canHandOver(t);
+  await member.api(permit, "PUT");
+  const { id } = (await hand()).body;
+  assert.ok(id);
+  const project = plane.projects[bookshop], another = uuid(1, 41);
+  project.members[another] = 15;
+  keep.connect({ person: owner.id, account: another, key: people[0].key });
+  assert.deepEqual((await decide(id)).body, { result: "refused", reason: "cannot_receive" });
+  assert.equal(writes(), 0);
+  assert.deepEqual(project.tasks[2].assignees, [memberThere]);
+  keep.remove(owner.id, "named");
+  assert.deepEqual(await hand(), missing);
+});
+
+test("a prepared finish refuses a different open state even with the same revision", async t => {
+  const { member, plane, allow, prepare, decide, writes } = await canPrepare(t);
+  await member.api(allow, "PUT");
+  const { id, revision } = (await prepare()).body;
+  assert.ok(id);
+  const one = plane.projects[bookshop].tasks[2];
+  one.state = "En curso";
+  assert.equal(one.updated_at, revision);
+  assert.equal((await decide(id)).body.result, "refused");
+  assert.equal(writes(), 0);
+  assert.equal(one.state, "En curso");
+});
+
+test("a prepared handover that ran out of time before sending can be prepared and approved again", async t => {
+  const { member, plane, store, written, permit, hand, list, writes, decide, db } = await canHandOver(t);
+  await member.api(permit, "PUT");
+  const { id } = (await hand()).body;
+  const fetchApp = store.fetchImpl, replies = [];
+  store.fetchImpl = async (url, options) => {
+    const response = await fetchApp(url, options);
+    if (options.method === "POST") replies.push([response.status, await response.clone().json()]);
+    return response;
+  };
+  plane.fault = ({ path }) => path.endsWith("/project-members-lite/") ? "hang" : null;
+  const first = await decide(id);
+  assert.deepEqual(replies, [[503, { error: { code: "unavailable" } }]]);
+  assert.equal(written.prepare("SELECT COUNT(*) AS n FROM changes").get().n, 0);
+  assert.equal(writes(), 0);
+  assert.deepEqual(first.body, { result: "refused", reason: "unavailable" });
+  assert.equal((await decide(id)).status, 404);
+  assert.deepEqual(await list(), []);
+  plane.fault = () => null;
+  const next = await hand();
+  assert.equal(next.status, 200);
+  assert.notEqual(next.body.id, id);
+  const began = performance.now(), steps = [];
+  plane.before = async ({ method, path }) => {
+    steps.push({ method, at: Math.round(performance.now() - began), what: path.endsWith("/project-members-lite/") ? "members" : "task" });
+    await new Promise(resolve => setTimeout(resolve, 1000));
+  };
+  const last = await decide(next.body.id);
+  t.diagnostic("Handover with one-second replies in ms: " + JSON.stringify(steps) + ", total " + Math.round(performance.now() - began));
+  assert.deepEqual(last.body, { result: "done" });
+  assert.deepEqual(steps.map(one => one.method), ["GET", "GET", "PATCH", "GET"]);
+  assert.equal(writes(), 1);
+  assert.deepEqual((await db.query("SELECT event FROM oiksys_task_proposal_log ORDER BY id")).map(row => row.event),
+    ["prepared", "approved", "refused", "prepared", "approved", "done"]);
+  assert.equal((await hand()).body.error.code, "revision_used");
+});
+
+test("a prepared finish with an uncertain result stays blocked even with a gateway error", async t => {
+  const { member, allow, store, prepare, decide, writes, list, input, plane } = await canPrepare(t);
+  await member.api(allow, "PUT");
+  const fetchApp = store.fetchImpl;
+  for (const reply of [() => Response.json({ error: { code: "result_unknown" } }, { status: 502 }),
+    () => Response.json({ error: { code: "gateway" } }, { status: 503 }), () => { throw Error("lost"); }]) {
+    const proposal = await prepare(input);
+    assert.equal(proposal.status, 200);
+    store.fetchImpl = (url, options) => options.method === "POST" ? reply() : fetchApp(url, options);
+    assert.deepEqual((await decide(proposal.body.id)).body, { result: "unknown" });
+    assert.deepEqual(await list(), []);
+    const again = await prepare(input);
+    assert.equal(again.status, 409);
+    assert.equal(again.body.error.code, "revision_used");
+    input.revision = plane.projects[bookshop].tasks[2].updated_at = new Date(Date.parse(input.revision) + 60_000).toISOString();
+  }
+  assert.equal(writes(), 0);
+});
+
+test("a prepared handover waits for separate consent and hands over only to the named project member", async t => {
+  const { member, owner, db, plane, input, to, permit, allow, prepare, hand, list, writes, decide } = await canHandOver(t);
+  assert.equal((await member.api(allow, "PUT")).status, 200);
+  assert.deepEqual(await hand(), missing);
+  assert.equal((await member.api(allow, "DELETE")).status, 200);
+  assert.equal((await member.api(permit, "PUT")).status, 200);
+  assert.deepEqual(await prepare(), missing);
+  assert.equal((await prepare({ ...input, to })).status, 400);
+  for (const other of ["Mateo Lino", "Lucía", "Nobody", owner.id, people[0].email]) assert.deepEqual(await hand({ to: other }), missing);
+  const proposal = await hand({ to: " LUCÍA   ROBLE " });
+  assert.equal(proposal.status, 200);
+  const { id } = proposal.body;
+  assert.equal(proposal.body.receiver, to);
+  const duplicate = await hand();
+  assert.equal(duplicate.status, 409);
+  assert.deepEqual(await hand({ to: "Nobody" }), duplicate);
+  assert.deepEqual(await list(), [proposal.body]);
+  assert.equal((await decide(id, "approve", member, { to: member.id })).status, 400);
+  assert.equal(writes(), 0);
+  assert.deepEqual((await decide(id)).body, { result: "done" });
+  assert.equal((await decide(id)).status, 404);
+  assert.equal(writes(), 1);
+  assert.deepEqual(JSON.parse(plane.asked.find(r => r.method === "PATCH").text), { assignees: [ownerThere] });
+  assert.deepEqual(plane.projects[bookshop].tasks[2].assignees, [ownerThere]);
+  const log = await db.query("SELECT action, receiver_id, event FROM oiksys_task_proposal_log ORDER BY id");
+  assert.ok(log.every(one => one.receiver_id === owner.id && one.action === "plane-tasks.handover@1"));
+  assert.deepEqual(log.map(one => one.event), ["prepared", "approved", "done"]);
+});
+
+test("a prepared handover stops for a shared task, an absent member, or a recipient whose access changes", async t => {
+  const { member, owner, db, plane, a, b, permit, hand, set, list, writes, decide } = await canHandOver(t);
+  await member.api(permit, "PUT");
+  const project = plane.projects[bookshop], one = project.tasks[2];
+  const pending = async () => { const result = await hand(); assert.equal(result.status, 200); return result.body.id; };
+  const shared = await pending();
+  one.assignees = [memberThere, ownerThere];
+  assert.deepEqual((await decide(shared)).body, { result: "refused", reason: "shared" });
+  one.assignees = [memberThere];
+  const gone = await pending();
+  project.left = [ownerThere];
+  assert.deepEqual((await decide(gone)).body, { result: "refused", reason: "cannot_receive" });
+  project.left = [];
+  const waiting = await pending();
+  await set([grant(owner.id, [b])]);
+  assert.deepEqual(await list(), []);
+  assert.equal((await decide(waiting)).status, 404);
+  await set([grant(owner.id, [a, b])]);
+  await db.run("UPDATE identities SET name=$2 WHERE user_id=$1", [member.id, "Lucía Roble"]);
+  assert.equal((await decide(waiting)).status, 404, "two people now have the same name");
+  await db.run("UPDATE identities SET name=$2 WHERE user_id=$1", [member.id, "Mateo Lino"]);
+  let cut = false;
+  plane.after = async ({ path }) => {
+    if (path.endsWith("/project-members-lite/")) {
+      await set([{ ...grant(owner.id, [b]), app: "clientes" }]);
+      cut = true;
+    }
+  };
+  assert.notEqual((await decide(waiting)).body.result, "done");
+  assert.ok(cut);
+  assert.equal(writes(), 0);
+});
+
+test("a prepared handover with a lost reply reads back the new assignment exactly once", async t => {
+  const { member, permit, hand, plane, writes, decide } = await canHandOver(t);
+  await member.api(permit, "PUT");
+  const { id } = (await hand()).body;
+  plane.fault = ({ method }) => method === "PATCH" ? "lost" : null;
+  const results = await Promise.all([decide(id), decide(id)]);
+  assert.deepEqual(results.map(r => r.status).sort(), [200, 404]);
+  assert.equal(results.find(r => r.status === 200).body.result, "done");
+  assert.equal(plane.asked.at(-1).method, "GET");
+  assert.deepEqual(plane.projects[bookshop].tasks[2].assignees, [ownerThere]);
+  assert.equal(writes(), 1);
 });

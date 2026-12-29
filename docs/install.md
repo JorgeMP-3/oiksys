@@ -327,6 +327,8 @@ are deleted there.
 
 Tareas keeps who created, copied, finished or handed over each task from OikSys, which one, to whom and when, and never its title, except the one of a piece that was left half way, for a week at most. What is more than 730 days old is deleted.
 
+**Before updating Plane,** look at the new version in a Plane for tests, with [the command that does there all that Tareas needs](contracts/oiksys-plane-tasks-v1.md#another-version-of-plane). It says what fails.
+
 #### The kinds of piece in Tareas
 
 People create a task with its steps, and copy it to another client, once the company has said which kinds it has. It is a file, and without it nobody is offered to create:
@@ -835,6 +837,10 @@ sudo python3 deploy/server/test/cancel.py
 on a lab. For a minute, four clients leave before their answer while somebody else asks for the sign-in page every
 second. It fails if anybody waits more than 5 seconds or does not get the page. Run it with nothing else heavy on the
 machine: its limit is a time.
+
+For unattended checks on a shared machine, `cancel.py --night` reports the number of people who waited more than
+five seconds and the slowest answer. The check fails if anyone does not get the sign-in page or the login service
+logs a `WORKER TIMEOUT` or `SIGABRT` during the check.
 
 For a quick check without starting services, run `python3 deploy/server/test/site.py` after installing the repository's Node.js dependencies. It generates an isolated installation, checks file permissions and builds the standalone pages.
 

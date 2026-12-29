@@ -92,7 +92,10 @@ application. Its authorization version covers the ordered client IDs, names and 
 peer asks `/me` with this pass. It returns the team user ID, authorization version, expiry, generation, `clientes`
 with read level and their `proyectos` after checking again. Tareas checks its own permission list independently.
 
-Tareas bypasses the 30-second cache and uses the same open rows as Inicio, without notices or buttons.
+Tareas bypasses the 30-second cache and returns the person's open tasks with their Plane dates and states.
+With [`waits`](oiksys-plane-tasks-v1.md#waiting-for-another-step), Inicio can show fewer tasks. It hides blocked
+steps and pieces with open steps, and can move a ready step to today. This read has no dependency information.
+A task being open does not establish that work on it can start.
 The portal bounds the response to 1 MiB and 200 rows, checks each task against its client and project, and adds
 the client's name. The response has `operation`, `status` and `items`. Each item carries `id`, `revision`, `title`,
 `client: {id, name}`, `state` and `due` (calendar date or null). Only `complete` with no items means no visible tasks.

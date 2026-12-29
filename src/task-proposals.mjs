@@ -4,22 +4,48 @@ import { createHash, randomUUID } from "node:crypto";
 import { agentDoor, connected, ContextError, exactly, fail, invalid, iso, plain } from "./context.mjs";
 import { UUID } from "./roles.mjs";
 import P from "../public/_frame/v1/es-profile.js";
+import { tidy } from "../public/_frame/v1/company-model.js";
 
 const PREPARE = "/internal/task-proposals/v1/finish";
+const PREPARE_HANDOVER = "/internal/task-proposals/v1/handover";
 const OWN = "/api/bff/v1/task-proposals";
 const APP = "plane-tasks", MINE = "plane-tasks.mine@1", FINISH = "plane-tasks.finish@1";
 const HOME = "/api/tareas/v1/inicio";
+const HANDOVER = "plane-tasks.handover@1";
+const PASS = "/api/tareas/v1/pasar";
 const DAY = 86_400_000, MAX_WAITING = 5, MAX_DAY = 20;
 const hidden = () => fail(404, "not_found");
 const words = text => text.normalize("NFKD").replace(/\p{M}/gu, "").trim().replace(/\s+/gu, " ").toLowerCase();
-const action = { id: FINISH, tipo: "accion", dueno: APP, permission: "terminar", method: "POST", path: HOME,
+// An exact spelling selects a person. A looser comparison can only veto that choice.
+// Keep even invalid directory entries in the collision check. A name the page would
+// clean up must not make its visible twin appear unique.
+const exactName = value => tidy(value).toLowerCase();
+const letters = value => value.replace(/[^\p{L}]/gu, "");
+const scripts = [/\p{Script=Latin}/u, /\p{Script=Cyrillic}/u, /\p{Script=Greek}/u];
+function usableName(value) {
+  if (!/^[\p{L}\p{M} .’'-]+$/u.test(value) || /\p{Default_Ignorable_Code_Point}/u.test(value)) return false;
+  const chars = [...letters(value)];
+  return chars.length > 0 && !scripts.some(script => chars.some(c => script.test(c)) && !chars.every(c => script.test(c)));
+}
+function nameKey(value) {
+  // Common Cyrillic and Greek lookalikes of Latin letters are ambiguous even
+  // when the unsafe spelling is on the other person's record.
+  return exactName(value).normalize("NFKD").replace(/[\p{M}\p{Cc}\p{Cf}\p{Z}\p{Default_Ignorable_Code_Point}\u2800]/gu, "")
+    .replace(/[аα]/gu, "a").replace(/в/gu, "b").replace(/с/gu, "c").replace(/[еε]/gu, "e")
+    .replace(/н/gu, "h").replace(/[іι]/gu, "i").replace(/ј/gu, "j").replace(/[кκ]/gu, "k")
+    .replace(/м/gu, "m").replace(/[оο]/gu, "o").replace(/[рρ]/gu, "p").replace(/ѕ/gu, "s")
+    .replace(/т/gu, "t").replace(/[хχ]/gu, "x").replace(/у/gu, "y");
+}
+const finish = { id: FINISH, tipo: "accion", dueno: APP, permission: "terminar", method: "POST", path: HOME,
   purpose: P.agent.door.finishProposal };
+const handover = { ...finish, id: HANDOVER, permission: "pasar", path: PASS, purpose: P.agent.door.handoverProposal };
 
 // An installed declaration cannot introduce a write. This approval depends on the exact read installation.
 export function proposalsFor(reads) {
   const read = reads.get(MINE);
   if (!read?.salida || read.dueno !== APP || read.path !== HOME) return [];
-  return [{ ...action, stamp: createHash("sha256").update(JSON.stringify([read.stamp, action])).digest("hex") }];
+  return [finish, handover].map(action => ({ ...action,
+    stamp: createHash("sha256").update(JSON.stringify([read.stamp, action])).digest("hex") }));
 }
 
 export function mayPropose(who, op, one) {
@@ -29,8 +55,12 @@ export function mayPropose(who, op, one) {
 }
 
 const identity = row => ({ person_id: row.person_id, connection_id: row.connection_id, agents_generation: row.generation });
-const visible = (row, client) => ({ id: row.id, action: row.action, program: row.program, at: iso(row.made), client,
-  item: row.item, revision: row.revision, title: row.title, state: row.state, result: row.result });
+const writer = (active, given) => active.find(one => one.id === given.connection_id && one.ended_at === null
+  && one.agents_generation === given.agents_generation && one.areas.mcp === "write");
+const visible = (row, client, one) => ({ id: row.id, action: row.action, program: row.program,
+  verified: one.verified && one.program === row.program, at: iso(row.made), client,
+  item: row.item, revision: row.revision, title: row.title, state: row.state, result: row.result,
+  ...(row.receiver_name ? { receiver: row.receiver_name } : {}) });
 
 export class TaskProposals {
   #preparing = new Set();
@@ -44,16 +74,34 @@ export class TaskProposals {
 
   async connection(given) {
     this.reads.check({ given });
-    const one = await this.reads.connection(given.person_id, given.connection_id);
-    if (one.areas.mcp !== "write" || one.agents_generation !== given.agents_generation) hidden();
-    return one;
+    const { cuts, client } = this.reads.agents;
+    const active = await cuts.read(() => client.of(given.person_id));
+    return { one: writer(active, given) ?? hidden(), active };
+  }
+
+  // Match a whole OikSys name. Never give the agent a directory or accept a target identifier
+  // from it. Check the same named person when listing, approving and just before the write.
+  async receiver(tx, person, client, project, name, row) {
+    const people = await tx.query(`SELECT u.id, COALESCE(NULLIF(i.name, ''), p.name) AS name FROM oiksys_users u
+      LEFT JOIN identities i ON i.user_id=u.id LEFT JOIN identities p ON p.user_id=u.plane_user_id WHERE u.status='active'`);
+    if (!usableName(name)) hidden();
+    const key = nameKey(name);
+    const matches = people.filter(one => one.name && nameKey(one.name) === key);
+    const [target] = matches;
+    if (matches.length !== 1 || !usableName(target.name) || exactName(target.name) !== exactName(name)
+        || target.id === person || row && (row.receiver_id !== target.id || row.receiver_name !== target.name)
+        || (await this.permissions.person(target.id, tx))?.member_type !== "team"
+        || !(await this.permissions.check(target.id, "clientes", "leer", client, tx)).permitido
+        || (await this.permissions.clients(target.id, APP, "leer", tx, true)).proyectos?.[client] !== project) hidden();
+    return { receiver_id: target.id, receiver_name: target.name };
   }
 
   // Check both grant ids, even after a withdrawal followed immediately by a new grant.
   async access(tx, given, item, row) {
-    const [op] = proposalsFor(this.reads.reads);
+    const action = row?.action ?? (given.to === undefined ? FINISH : HANDOVER);
+    const op = proposalsFor(this.reads.reads).find(one => one.id === action);
     const who = await this.reads.holder(tx, given);
-    if (!op || who?.permisos.mcp?.editar !== "*" || !who.role || row && row.action !== op.id) hidden();
+    if (!op || who?.permisos.mcp?.editar !== "*" || !who.role) hidden();
     const [grants] = await tx.query(`SELECT r.id AS read_grant, a.id AS action_grant FROM oiksys_app_read_grants r
       JOIN oiksys_app_read_grants a USING (person_id, connection_id, generation)
       WHERE r.person_id=$1 AND r.connection_id=$2 AND r.generation=$3 AND r.operation=$4 AND r.stamp=$5 AND a.operation=$6 AND a.stamp=$7`,
@@ -67,22 +115,23 @@ export class TaskProposals {
         || !(await this.permissions.check(given.person_id, "clientes", "leer", id, tx)).permitido
         || !(await this.permissions.check(given.person_id, APP, op.permission, id, tx)).permitido) hidden();
     const [client] = await tx.query("SELECT id, name FROM oiksys_clients WHERE id=$1 AND state='active'", [id]);
+    const receiver = row && action === HANDOVER ? await this.receiver(tx, given.person_id, id, project, row.receiver_name, row) : {};
     this.reads.check({ given });
-    return { ...grants, client_id: id, client: client ?? hidden() };
+    return { ...grants, action, ...receiver, client_id: id, client: client ?? hidden() };
   }
 
   async record(tx, row, event) {
     await tx.run(`INSERT INTO oiksys_task_proposal_log
-      (proposal_id, person_id, connection_id, program, action, client_id, item, revision, event, at)
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`, [row.id, row.person_id, row.connection_id, row.program, row.action,
-      row.client_id, row.item, row.revision, event, this.now()]);
+      (proposal_id, person_id, connection_id, program, action, client_id, item, revision, event, at, receiver_id)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`, [row.id, row.person_id, row.connection_id, row.program, row.action,
+      row.client_id, row.item, row.revision, event, this.now(), row.receiver_id]);
   }
 
   // An interrupted approval becomes uncertain. Nothing moves it back into the queue.
   async clean(tx, person) {
     const now = this.now();
     const changed = await tx.query(`UPDATE oiksys_task_proposals p SET
-      result=CASE WHEN result='approved' THEN 'unknown' ELSE 'expired' END, title=NULL, state=NULL
+      result=CASE WHEN result='approved' THEN 'unknown' ELSE 'expired' END, title=NULL, state=NULL, receiver_name=NULL
       WHERE ($1::text IS NULL OR person_id=$1) AND ((result='approved' AND decided<$2) OR (result='prepared' AND
         (made<$3 OR NOT EXISTS (SELECT 1 FROM oiksys_users u WHERE u.id=p.person_id AND u.agents_generation=p.generation)
           OR NOT EXISTS (SELECT 1 FROM oiksys_app_read_grants g WHERE g.id=p.read_grant)
@@ -95,13 +144,42 @@ export class TaskProposals {
     return this.db.tx(tx => this.clean(tx, null));
   }
 
-  async withinLimit(tx, person, item, revision) {
-    const rows = await tx.query(`SELECT made, item, revision, result FROM oiksys_task_proposals WHERE person_id=$1
-      AND (made>$2 OR (item=$3 AND revision=$4 AND result IN ('done','unknown')))`, [person, this.now() - 26 * 3_600_000, item, revision]);
-    if (rows.some(r => r.item === item && (["prepared", "approved"].includes(r.result) ||
-        r.revision === revision && ["done", "unknown"].includes(r.result)))) fail(409, "already_proposed");
-    if (rows.filter(r => ["prepared", "approved"].includes(r.result)).length >= MAX_WAITING
-        || rows.filter(r => this.context.day(r.made) === this.context.day(this.now())).length >= MAX_DAY) fail(429, "proposal_limit");
+  // The list and the waiting limit use the same live connection and access checks.
+  async shown(tx, active, row) {
+    const given = identity(row), one = writer(active, given);
+    if (!one || row.result !== "prepared" || this.now() - row.made >= DAY) return null;
+    try {
+      const { client } = await this.access(tx, given, row.item, row);
+      return visible(row, client, one);
+    } catch (error) {
+      if (error instanceof ContextError && error.status === 404) return null;
+      throw error;
+    }
+  }
+
+  async withinLimit(tx, person, item, revision, active, inserting = false) {
+    const rows = await tx.query(`SELECT * FROM oiksys_task_proposals WHERE person_id=$1
+      AND (made>$2 OR (item=$3 AND revision=$4 AND result IN ('done','unknown'))) ORDER BY made`, [person, this.now() - 26 * 3_600_000, item, revision]);
+    if (rows.some(r => r.item === item && r.revision === revision && ["done", "unknown"].includes(r.result))) fail(409, "revision_used");
+    if (rows.some(r => r.item === item && r.result === "approved")) fail(409, "already_proposed");
+    const waiting = rows.filter(r => r.result === "prepared");
+    let replace = waiting.find(r => r.item === item);
+    if (replace && await this.shown(tx, active, replace)) fail(409, "already_proposed");
+    if (rows.filter(r => this.context.day(r.made) === this.context.day(this.now())).length >= MAX_DAY) fail(429, "proposal_limit");
+    if (!replace && waiting.length >= MAX_WAITING) {
+      for (const row of waiting) {
+        if (!await this.shown(tx, active, row)) { replace = row; break; }
+      }
+      if (!replace) fail(429, "proposal_limit");
+    }
+    // Retire only the hidden row needed for this new proposal, in the same transaction.
+    // If access returns, no sixth row can appear and no old approval can be revived.
+    if (inserting && replace) {
+      const [expired] = await tx.query(`UPDATE oiksys_task_proposals SET result='expired', title=NULL, state=NULL, receiver_name=NULL
+        WHERE id=$1 AND result='prepared' RETURNING *`, [replace.id]);
+      if (!expired) fail(409, "already_proposed");
+      await this.record(tx, expired, "expired");
+    }
   }
 
   async prepare(given) {
@@ -109,37 +187,40 @@ export class TaskProposals {
     if (typeof item !== "string" || item.split(".").length !== 2 || !item.split(".").every(id => UUID.test(id))
         || typeof revision !== "string" || !revision || revision.length > 100) invalid();
     const phrase = words(plain(given.task, 255, ""));
-    if (!phrase) invalid();
+    if (!phrase || given.to !== undefined && (typeof given.to !== "string" || given.to.length > 200)) invalid();
     if (this.#preparing.has(person)) fail(429, "proposal_limit");
     this.#preparing.add(person);
     try {
-      await this.connection(given);
+      const { active } = await this.connection(given);
       const initial = await this.db.tx(async tx => {
         await this.permissions.lock(tx);
         const access = await this.access(tx, given, item);
         await this.clean(tx, person);
-        await this.withinLimit(tx, person, item, revision);
+        await this.withinLimit(tx, person, item, revision, active);
+        // A task already waiting must give the same answer for every proposed name.
+        if (access.action === HANDOVER) Object.assign(access, await this.receiver(tx, person, access.client_id, item.split(".")[0], given.to));
         return access;
       });
       // Only a complete, fresh answer can identify one unambiguous title. Never store text supplied by an agent.
-      const result = await this.reads.read({ ...given, operation: MINE });
+      const id = randomUUID();
+      const result = await this.reads.read({ ...given, operation: MINE }, { id, item, receiver: initial.receiver_id });
       if (result.status !== "complete") fail(409, result.status);
       const matches = result.items.filter(one => words(one.title).includes(phrase));
       const [task] = matches;
       if (matches.length !== 1 || task.id !== item || task.revision !== revision || task.client.id !== initial.client_id) hidden();
-      const one = await this.connection(given);
+      const { one, active: current } = await this.connection(given);
       return await this.db.tx(async tx => {
         await this.permissions.lock(tx);
-        const { client } = await this.access(tx, given, item, { ...initial, action: FINISH });
-        await this.withinLimit(tx, person, item, revision);
+        const { client } = await this.access(tx, given, item, initial);
+        await this.withinLimit(tx, person, item, revision, current, true);
         const [row] = await tx.query(`INSERT INTO oiksys_task_proposals
-          (id, person_id, connection_id, generation, program, read_grant, action_grant, action, client_id, item, revision, title, state, made, result)
-          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,'prepared') RETURNING *`,
-          [randomUUID(), person, one.id, one.agents_generation, one.program, initial.read_grant, initial.action_grant,
-            FINISH, client.id, item, revision, task.title, task.state, this.now()]);
+          (id, person_id, connection_id, generation, program, read_grant, action_grant, action, client_id, item, revision, title, state, made, result, receiver_id, receiver_name)
+          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,'prepared',$15,$16) RETURNING *`,
+          [id, person, one.id, one.agents_generation, one.program, initial.read_grant, initial.action_grant,
+            initial.action, client.id, item, revision, task.title, task.state, this.now(), initial.receiver_id ?? null, initial.receiver_name ?? null]);
         await this.record(tx, row, "prepared");
         this.reads.check({ given });
-        return visible(row, client);
+        return visible(row, client, one);
       });
     } finally { this.#preparing.delete(person); }
   }
@@ -152,15 +233,8 @@ export class TaskProposals {
     const proposals = [];
     await this.permissions.snapshot(async tx => {
       for (const row of rows) {
-        if (row.result !== "prepared" || this.now() - row.made >= DAY
-            || !active.some(one => one.id === row.connection_id && one.agents_generation === row.generation
-              && one.ended_at === null && one.areas.mcp === "write")) continue;
-        try {
-          const { client } = await this.access(tx, identity(row), row.item, row);
-          proposals.push(visible(row, client));
-        } catch (error) {
-          if (!(error instanceof ContextError && error.status === 404)) throw error;
-        }
+        const proposal = await this.shown(tx, active, row);
+        if (proposal) proposals.push(proposal);
       }
     });
     return { proposals };
@@ -176,11 +250,13 @@ export class TaskProposals {
   async approved(claims) {
     const [row] = await this.db.query(`SELECT * FROM oiksys_task_proposals WHERE id=$1 AND person_id=$2
       AND result='approved'`, [claims.approval, claims.sub]);
-    if (!row || claims.aud !== APP || claims.canal !== undefined || claims.approved_item !== row.item) hidden();
+    if (!row || claims.aud !== APP || claims.canal !== undefined || claims.approved_item !== row.item
+        || (claims.approved_receiver ?? null) !== row.receiver_id) hidden();
     const given = identity(row);
     await this.connection(given);
     await this.permissions.snapshot(tx => this.access(tx, given, row.item, row));
-    return { id: row.id, item: row.item, revision: row.revision, action: row.action, generation: row.generation };
+    return { id: row.id, item: row.item, revision: row.revision, action: row.action, generation: row.generation,
+      ...(row.receiver_id ? { receiver: row.receiver_id } : {}) };
   }
 
   async decide(person, input, issue) {
@@ -194,7 +270,8 @@ export class TaskProposals {
       const current = await this.pending(tx, person, id);
       if (approve) await this.access(tx, identity(current), current.item, current);
       // Commit the decision before issuing any pass. A second device cannot claim the same row.
-      const [taken] = await tx.query(`UPDATE oiksys_task_proposals SET decided=$2, result=$3, title=NULL, state=NULL
+      const [taken] = await tx.query(`UPDATE oiksys_task_proposals SET decided=$2, result=$3, title=NULL, state=NULL,
+        receiver_name=CASE WHEN $3='approved' THEN receiver_name ELSE NULL END
         WHERE id=$1 AND result='prepared' RETURNING *`, [id, this.now(), approve ? "approved" : "discarded"]);
       if (!taken) hidden();
       await this.record(tx, taken, taken.result);
@@ -206,19 +283,24 @@ export class TaskProposals {
       const token = await issue(row);
       const { fetchImpl } = this.reads;
       result = "unknown";
-      const response = await fetchImpl("http://gateway-plane-tasks:8080" + HOME, {
+      const hand = row.action === HANDOVER;
+      const response = await fetchImpl("http://gateway-plane-tasks:8080" + (hand ? PASS : HOME), {
         method: "POST", redirect: "manual", signal: AbortSignal.timeout(13_000),
         headers: { "X-Oiksys-Identity": token, "content-type": "application/json", accept: "application/json" },
-        body: JSON.stringify({ id: row.item, revision: row.revision, done: true }) });
+        body: JSON.stringify(hand ? { item: row.item, revision: row.revision, to: row.receiver_id }
+          : { id: row.item, revision: row.revision, done: true }) });
       const value = await response.json();
       if (response.status === 200 && value?.done === true) result = "done";
-      else if ([401, 403, 404, 409, 422].includes(response.status)) {
+      // Only Tareas' explicit 503 unavailable guarantees the change was not applied.
+      // A broken gateway response or a lost reply after sending remains uncertain.
+      else if ([401, 403, 404, 409, 422].includes(response.status)
+          || response.status === 503 && value?.error?.code === "unavailable") {
         result = "refused";
-        reason = ["changed", "only_inside", "no_key"].includes(value?.error?.code) ? value.error.code : "unavailable";
+        reason = ["changed", "only_inside", "no_key", "shared", "cannot_receive"].includes(value?.error?.code) ? value.error.code : "unavailable";
       }
     } catch { /* No retry. Tareas already reads back a lost reply from Plane. */ }
     await this.db.tx(async tx => {
-      const [updated] = await tx.query("UPDATE oiksys_task_proposals SET result=$2 WHERE id=$1 AND result='approved' RETURNING id", [id, result]);
+      const [updated] = await tx.query("UPDATE oiksys_task_proposals SET result=$2, receiver_name=NULL WHERE id=$1 AND result='approved' RETURNING id", [id, result]);
       if (updated) await this.record(tx, row, result);
     });
     return result === "refused" ? { result, reason } : { result };
@@ -235,4 +317,5 @@ export async function handleProposal(store, { method, search, person, body, issu
 }
 
 export const createProposalService = ({ store, ...door }) => agentDoor({ ...door, scope: "apps:propose", most: 4096,
-  routes: path => path === PREPARE && (body => store ? store.prepare(connected(body, "item", "revision", "task")) : hidden()) });
+  routes: path => path === PREPARE ? body => store ? store.prepare(connected(body, "item", "revision", "task")) : hidden()
+    : path === PREPARE_HANDOVER && (body => store ? store.prepare(connected(body, "item", "revision", "task", "to")) : hidden()) });
