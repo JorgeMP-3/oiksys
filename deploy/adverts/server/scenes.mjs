@@ -1,6 +1,9 @@
 // The picture of each advert, drawn here: nobody's photo and nobody's brand. A search advert has none, so its text is the picture.
-import { el, svg } from "./dom.js";
-import { P } from "./panel-words.js";
+// The elements and their attributes are constants from the drawings below. No request text enters the SVG.
+function svg(tag, attributes, ...children) {
+  const attrs = Object.entries(attributes).map(([name, value]) => ` ${name}="${value}"`).join("");
+  return children.length ? `<${tag}${attrs}>${children.join("")}</${tag}>` : `<${tag}${attrs}/>`;
+}
 
 const r = (x, y, width, height, fill, rx = 0, more = {}) => svg("rect", { x, y, width, height, fill, rx, ...more });
 const c = (cx, cy, radius, fill, more = {}) => svg("circle", { cx, cy, r: radius, fill, ...more });
@@ -32,16 +35,11 @@ const SCENES = {
 const wall = text => { let n = 0; for (const letter of text) n = (n * 31 + letter.charCodeAt(0)) >>> 0; return WALLS[n % WALLS.length]; };
 function scene(kind, id) {
   const [up, down] = wall(id);
-  return svg("svg", { class: "pan-scene", viewBox: "0 0 100 100", "aria-hidden": "true" }, r(0, 0, 100, 100, up), r(0, 84, 100, 16, down), ...SCENES[kind]());
+  return [r(0, 0, 100, 100, up), r(0, 84, 100, 16, down), ...SCENES[kind]()];
 }
-const play = () => svg("svg", { class: "pan-play", viewBox: "0 0 24 24", "aria-hidden": "true" }, svg("circle", { cx: 12, cy: 12, r: 11 }), svg("path", { d: "M9.6 7.4v9.2l7.2-4.6Z" }));
 
-/** How the advert is seen: its picture, the four of a group, or the text as it is read in a search. */
-export function picture(advert) {
-  const { kind, kinds, format, id, client, text, body } = advert, word = P.formats[format];
-  if (kind === "search") return el("div", { class: "pan-picture is-search" },
-    el("small", {}, el("b", {}, P.sponsored), ` · ${client.site}`), el("strong", {}, text), el("p", {}, body));
-  return el("div", { class: `pan-picture${kinds ? " is-group" : ""}` },
-    kinds ? kinds.map((one, n) => scene(one, id + n)) : scene(kind, id),
-    format === "video" ? play() : "", word ? el("span", { class: "pan-format" }, word) : "");
+export function picture({ kind, kinds, id }) {
+  const children = kinds ? kinds.map((one, n) =>
+    svg("g", { transform: `translate(${n % 2 * 50} ${Math.floor(n / 2) * 50}) scale(0.5)` }, ...scene(one, id + n))) : scene(kind, id);
+  return svg("svg", { xmlns: "http://www.w3.org/2000/svg", viewBox: "0 0 100 100" }, ...children);
 }
