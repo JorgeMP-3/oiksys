@@ -162,6 +162,31 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     assert.deepEqual(await texts(page).locator("h4").allInnerTexts(), ["Quién decide"]);
   });
 
+  open("what has just been saved can be confirmed where it is, over the bar that says so, also with the earlier one under it", "admin", async ({ page }) => {
+    await client(page, OPTICIAN);
+    // Its corners and its middle are its own: nothing covers them.
+    const inSight = (label) => button(block(page), label).evaluate((one) => {
+      const { left, right, top, bottom } = one.getBoundingClientRect(), own = (x, y) => document.elementFromPoint(x, y)?.closest("button") === one;
+      return Boolean(document.querySelector(".ok-done")) && [[left + 4, top + 4], [right - 4, bottom - 4], [(left + right) / 2, (top + bottom) / 2]].every(([x, y]) => own(x, y));
+    });
+    const long = Array.from({ length: 24 }, (_, i) => `${i + 1}. Un paso de los que se olvidan, escrito entero.`).join("\n");
+    for (const [title, text] of [["Quién recoge", "Marcos, por la puerta de atrás y antes de las dos de la tarde."], ["Qué no le gusta", "Que le llamen por la tarde. Escríbele, y contesta esa misma noche."], ["Cómo se cierra", long]]) {
+      await write(page, "Escribir otra cosa", text, title);
+      await save(page);
+      assert.equal(await inSight(`Confirmar: ${title}`), true, title);
+      await button(block(page), `Confirmar: ${title}`).click();
+      await texts(page).filter({ hasText: title }).getByText("Confirmado", { exact: true }).waitFor();
+    }
+    await write(page, "Cambiar: Qué no le gusta", "Que le llamen por la mañana. Mejor después de las seis.");
+    await save(page);
+    const changed = texts(page).filter({ hasText: "Qué no le gusta" });
+    assert.match(await changed.innerText(), /Falta confirmarlo\. Puedes hacerlo tú, y sustituirá a lo de abajo\.\s+Lo último confirmado\s+Que le llamen por la tarde/);
+    assert.equal(await inSight("Confirmar: Qué no le gusta"), true, "with the earlier one under it");
+    await button(block(page), "Confirmar: Qué no le gusta").click();
+    await changed.getByText("Confirmado", { exact: true }).waitFor();
+    assert.doesNotMatch(await changed.innerText(), /Lo último confirmado|sustituirá/);
+  });
+
   open("still loading, nothing written and not read are three things", "admin", async ({ page }) => {
     let free, down = false;
     await page.route("**/context", async (route) => { if (down) return route.fulfill({ status: 503, json: { error: "request_failed" } }); await new Promise((go) => { free = go; }); await route.continue(); });

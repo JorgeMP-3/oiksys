@@ -13,7 +13,8 @@ export default catalogue({
   state: { confirmed: "Confirmado", not: "Sin confirmar" },
   someone: "alguien del equipo",
   wrote: (who, when) => `Lo escribió ${who}, ${when}.`, confirmed: (who, when) => `Lo confirmó ${who}, ${when}.`,
-  waits: { you: "Falta confirmarlo.", other: "Falta que alguien lo confirme." },
+  // `over`: with an earlier one confirmed under it, for whoever may confirm, also what they have written themselves.
+  waits: { you: "Falta confirmarlo.", other: "Falta que alguien lo confirme.", over: "Puedes hacerlo tú, y sustituirá a lo de abajo." },
   before: "Lo último confirmado",
   busy: { confirmed: "Confirmando…", deleted: "Borrando…", saving: "Guardando…" },
   half: { new: (title) => (title ? `Tienes a medias «${title}».` : "Tienes un texto a medias."), change: "Tienes un cambio a medias.", unknown: "No se sabe si se guardó." },
