@@ -43,6 +43,8 @@ const endOf = ({ id, name, state, completed_at: at }) => ({ id, name: String(nam
 function bodyOf({ status, code, body }) {
   if (code) missing(["no_key", "forbidden"].includes(code) ? code : "unread");
   if ([401, 403, 404].includes(status)) missing("outside");
+  // `busy`: with this key nothing else is admitted for a while.
+  if (status === 429) throw Object.assign(new Missing("unread"), { busy: true });
   if (status !== 200) missing("unread");
   return body;
 }
@@ -135,7 +137,7 @@ export function planeReader({ now = Date.now, time = TIME } = {}) {
   /** What did not come of one task, as it is answered. */
   function refusal(error) {
     if (!(error instanceof Missing)) return error;
-    return error.why === "no_key" ? new Refused(409, "no_key") : error.why === "forbidden" ? new Refused(403, "forbidden") : Object.assign(new Refused(503, "unavailable"), { outside: error.why === "outside" });
+    return error.why === "no_key" ? new Refused(409, "no_key") : error.why === "forbidden" ? new Refused(403, "forbidden") : Object.assign(new Refused(503, "unavailable"), { outside: error.why === "outside", busy: error.busy === true });
   }
   /** One task, as it is in Plane at this moment, or null: it is not there, or not of this account. `end`, until when it is waited for. */
   async function one({ account, client, project, id, ask, end = AbortSignal.timeout(time) }) {
