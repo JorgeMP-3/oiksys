@@ -1,0 +1,93 @@
+// Whoever may confirm finds in «Te toca» what nobody has confirmed, and confirms or corrects it, in a company just installed: Lucía, the
+// owner, writes, and Mateo confirms. In Safari on a phone (WebKit). Who sees which texts is in tests/context-unconfirmed.test.mjs.
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { after, before, describe, test } from "node:test";
+import { justInstalled } from "../test-support/just-installed.mjs";
+import { apiOf, browsers, openOn } from "../test-support/work-browser.mjs";
+
+const HOME = "/next/", OFFICE = "La oficina", STORE = "Almacén", { launch, context } = browsers().find(({ name }) => name === "webkit, phone");
+const start = await justInstalled({ after });
+
+describe("webkit, phone", { skip: launch ? false : "the engine is not installed" }, () => {
+  let browser;
+  before(async () => { browser = await launch(); });
+  after(() => browser?.close());
+
+  test("the oldest ones with how many are left; one is confirmed there, another is corrected, and both go from the list of everybody", { timeout: 200_000 }, async (t) => {
+    const company = await start();
+    t.after(company.close);
+    const own = await browser.newContext(context), boss = await own.newPage();
+    t.after(() => own.close());
+    await boss.goto(company.address + "/__entrar?quien=dueno");
+    const asOwner = apiOf(boss), ok = async (sent) => { const got = await sent; assert.ok(got.status < 300, JSON.stringify(got)); return got.body; };
+    const place = (name) => ok(asOwner("/api/admin/client-registry", "POST", { name })).then(({ id }) => id), office = await place(OFFICE), store = await place(STORE);
+    const may = async (who, clients) => ok(asOwner("/api/admin/permisos", "PUT", { version: (await ok(asOwner("/api/admin/permisos"))).version,
+      changes: [["clientes", "leer"], ["context", "leer"], ["context", "editar"], ["context", "confirmar"]].map(([app, action]) => ({ kind: "persona", user_id: who, app, action, clients })) }));
+    const whoIs = async (asks) => (await ok(asks("/auth/session"))).user.id, theirs = async () => (await ok(asOwner("/api/bff/v1/context-unconfirmed"))).total;
+    await may(await whoIs(asOwner), [office, store]);
+    const write = (client, title, text) => ok(asOwner(`/api/bff/v1/clients/${client}/context/${randomUUID()}`, "PUT", { version: 0, title, text }));
+    await write(office, "Cómo se piden las vacaciones", "Por correo, a Lucía.");
+    await write(store, "Quién abre", "Mateo, a las nueve.");
+    for (const n of [1, 2, 3, 4, 5]) await write(n % 2 ? office : store, "Nota " + n, "Lo que se sabe hoy.");
+
+    await openOn(t, { browser, context, origin: company.address, path: "/__entrar?quien=empleado", ready: ".ok-list-area" }, async ({ page, api }) => {
+      const group = page.locator("section[aria-labelledby=ok-g-unconfirmed]"), rows = group.locator(".ok-row"), panel = page.locator(".ok-panel"), done = page.locator(".ok-done");
+      const read = async (what) => (await what.innerText()).replace(/\s+/g, " ").trim(), opens = async (row) => { await row.locator(".ok-row-main").click(); await panel.locator(".ok-kept-text").waitFor(); return read(panel); };
+      const home = async () => { await page.goto(company.address + HOME); await page.locator('.ok-list-area[aria-busy="false"]').waitFor(); };
+      const who = await whoIs(api);
+      await home();
+      assert.equal(await group.count(), 0, "without the permission there is nothing");
+      await may(who, [office, store]);
+      await home();
+      assert.match(await read(group.locator(".ok-group")), /^sin confirmar 7$/i);
+      assert.equal(await rows.count(), 5);
+      assert.match(await read(rows.first()), /^Cómo se piden las vacaciones La oficina · Lo escribió Lucía Roble/);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+
+      // Read, and confirmed there. The next one comes in its place.
+      assert.match(await opens(rows.first()), /Sin confirmar.*Cómo se piden las vacaciones.*La oficina.*Por correo, a Lucía\. Lo escribió Lucía Roble, hoy a las [\d:]+\. Si está bien, confírmalo\. Si no, corrígelo\. Confirmar Corregir$/);
+      await panel.getByRole("button", { name: /^Confirmar/ }).click();
+      await panel.waitFor({ state: "detached" });
+      assert.match(await read(done), /^Confirmado Cómo se piden las vacaciones/);
+      await rows.filter({ hasText: "Quién abre" }).waitFor();
+      assert.equal(await theirs(), 6, "nor does anybody else have it");
+      assert.equal(await rows.count(), 6, "six are shown, and not a button for one");
+      assert.match(await read(group.locator(".ok-group")), /^sin confirmar 6$/i);
+
+      // The next one is wrong: its form opens where it is, and what is saved is confirmed there.
+      await opens(rows.first());
+      await panel.getByRole("link", { name: "Corregir" }).click();
+      const form = page.locator(".ok-ask"), text = page.locator(".ok-known", { hasText: "Quién abre" });
+      await form.getByText("Cambiar «Quién abre»").waitFor();
+      assert.doesNotMatch(page.url(), /corregir/, "only once");
+      await form.locator("textarea").fill("Pedro, a las diez.");
+      await form.getByRole("button", { name: "Guardar" }).click();
+      await text.getByText("Pedro, a las diez.").waitFor();
+      await text.getByRole("button", { name: /^Confirmar/ }).click();
+      await text.getByText("Confirmado", { exact: true }).waitFor();
+      assert.equal(await theirs(), 5);
+
+      // Clientes says the same beside each client, and there it opens in its own page.
+      await page.goto(company.address + HOME + "clientes/");
+      const beside = page.locator(".ok-client", { hasText: OFFICE });
+      await beside.getByText("Nota 1").waitFor();
+      assert.match(await read(beside), /Nota 1.*Sin confirmar.*y 2 más/);
+      await beside.locator("a").first().click();
+      await page.locator("[data-block=mine]").getByRole("link", { name: "Nota 3" }).click();
+      await page.locator("#ok-found", { hasText: "Nota 3" }).waitFor();
+      const third = page.locator(".ok-known", { hasText: "Nota 3" });
+      await third.getByRole("button", { name: /^Confirmar/ }).click();
+      await page.locator("[data-block=mine]").getByRole("link", { name: "Nota 3" }).waitFor({ state: "detached" });
+
+      // Somebody else confirms the one that is open: it is not theirs to do any more.
+      await home();
+      assert.equal(await rows.count(), 4);
+      const [first] = (await ok(api("/api/bff/v1/context-unconfirmed"))).unconfirmed;
+      await ok(asOwner(`/api/bff/v1/clients/${first.client.id}/context/${first.id}/confirm`, "POST", { version: first.version }));
+      await rows.first().locator(".ok-row-main").click();
+      await page.getByText("Esto ya no está pendiente").waitFor();
+      assert.equal(await rows.count(), 3);
+    });
+  });
+});

@@ -53,5 +53,5 @@ export function createChanged({ read, seen, left }) {
     look();
     return now;
   }
-  return { open, look, state: () => now, leave: () => { now = null; turn++; }, subscribe: (heard) => { listeners.add(heard); return () => listeners.delete(heard); } };
+  return { open, look, amend, state: () => now, leave: () => { now = null; turn++; }, subscribe: (heard) => { listeners.add(heard); return () => listeners.delete(heard); } };
 }

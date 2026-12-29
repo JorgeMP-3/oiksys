@@ -10,6 +10,8 @@ import { UUID } from "./roles.mjs";
 export const CONTEXT_SCHEMA = "oiksys.context.v1", MAX_TITLE = 80, MAX_TEXT = 2000, SHOWN_DELETIONS = 20;
 // For how long whoever wrote a text is told that somebody else changed it, longer than a holiday, and how many texts at most.
 export const TOLD_FOR = 30 * 86_400_000, TOLD_MOST = 50;
+// How many of the texts without confirming go in one answer. How many there are in all goes with them.
+export const UNCONFIRMED_MOST = 50;
 
 export class ContextError extends Error {
   constructor(status, code, extra = {}) { super(code); this.status = status; this.code = code; this.extra = extra; }
@@ -139,6 +141,22 @@ export class ContextStore {
     });
   }
 
+  /** The texts whose last version nobody has confirmed, also with an earlier one confirmed, of the clients where this person may read and confirm now.
+   * The oldest first, and `total` says how many there are, of those alone. */
+  async unconfirmed(person) {
+    return this.permissions.snapshot(async tx => {
+      const { clientes: confirms } = await this.permissions.clients(person, "context", "confirmar", tx), reads = await this.reads(tx, person);
+      const all = await tx.query(`SELECT c.id, c.client_id, o.name, v.version, v.title, v.author, v.at
+        FROM oiksys_context c JOIN oiksys_clients o ON o.id = c.client_id AND o.state = 'active'
+        JOIN LATERAL (SELECT version, title, author, at FROM oiksys_context_versions WHERE context_id = c.id ORDER BY version DESC LIMIT 1) v ON true
+        WHERE c.client_id = ANY($1) AND NOT EXISTS (SELECT 1 FROM oiksys_context_confirmations y WHERE y.context_id = c.id AND y.version = v.version)
+        ORDER BY v.at, c.id`, [reads.filter(id => confirms.includes(id))]);
+      const theirs = all.filter(row => mayConfirm({ confirm: true }, person, row.author)), first = theirs.slice(0, UNCONFIRMED_MOST), who = await this.people(tx, first.map(row => row.author));
+      return { schema_version: CONTEXT_SCHEMA, total: theirs.length, unconfirmed: first.map(row => ({ id: row.id, version: row.version, title: row.title,
+        client: { id: row.client_id, name: row.name }, by: who(row.author), at: iso(row.at) })) };
+    });
+  }
+
   // The three writes take the transaction of whoever calls and check the permission in it, under the lock that the changes of
   // permissions, roles and clients take: what was allowed when it began is still allowed when it is written.
   async write(tx, person, owner, clientId, id, change) {
@@ -229,15 +247,15 @@ export class ContextStore {
 }
 
 const ROUTE = /^\/api\/bff\/v1\/clients\/([^/]+)\/context(?:\/([^/]+)(\/confirm)?)?$/;
-const CHANGES = "/api/bff/v1/context-changes";
-export const contextRoute = path => path === CHANGES || ROUTE.test(path);
+const CHANGES = "/api/bff/v1/context-changes", UNCONFIRMED = "/api/bff/v1/context-unconfirmed";
+export const contextRoute = path => path === CHANGES || path === UNCONFIRMED || ROUTE.test(path);
 
 /** `authorized(tx)`: who the person is now, read again inside the transaction that writes, or null. The caller has checked the session, and `Origin` and CSRF in a write. */
 export async function handleContext(store, { path, search, method, body, identity, authorized }) {
   const [, clientId, text, confirming] = ROUTE.exec(path) ?? [];
   if (identity.is_guest !== false) fail(403, "forbidden");
   if (search) invalid();
-  if (path === CHANGES) return method === "GET" ? store.changes(identity.id) : fail(405, "method_not_allowed");
+  if (path === CHANGES || path === UNCONFIRMED) return method !== "GET" ? fail(405, "method_not_allowed") : path === CHANGES ? store.changes(identity.id) : store.unconfirmed(identity.id);
   if (!(text === undefined ? ["GET"] : confirming ? ["POST"] : ["PUT", "DELETE"]).includes(method)) fail(405, "method_not_allowed");
   if (text === undefined) return store.page(identity.id, identity.is_owner === true, clientId);
   if (!UUID.test(text)) invalid();
