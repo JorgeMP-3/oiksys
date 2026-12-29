@@ -51,6 +51,8 @@
   "goesOn": "Sigue en marcha.",
   "companyChanged": "Hecho: el portal ya lo muestra, sin cerrarse. También se cambia en Administración, en Empresa.",
   "companyUnchanged": "El cambio no se ha hecho. Todo sigue como estaba. El portal tiene que estar abierto: mira oiksys status.",
+  "companyLater": "El cambio está guardado, pero el portal todavía no lo muestra. Lo sigue intentando solo: no hace falta repetirlo. Si en unos minutos sigue igual, mira oiksys status.",
+  "companyUnknown": "No se sabe si el cambio se ha hecho. Míralo en Administración, en Empresa, antes de repetirlo.",
   "companyOlder": "La versión que está funcionando no sabe cambiar la empresa con el portal abierto. Ejecuta antes oiksys update.",
   "companyReturns": "Un cambio del nombre, el logo o la palabra se quedó a medias. Vuelven los de antes.",
   "steps": {

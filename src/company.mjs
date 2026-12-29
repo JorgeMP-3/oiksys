@@ -8,7 +8,15 @@ import { personMenu } from "./person-menu.mjs";
 import { publicAssets } from "./serve.mjs";
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+/** Folders of pages that are kept for who was reading them, and how long to wait after something failed. */
+const GOING = 2, SOON = 3000, LONGEST = 60_000;
 const written = ({ company, svg }) => ({ name: company.name, noun: company.noun, svg });
+
+/** Whatever fails again waits twice as long as the last time, up to a minute. Something else to try does not wait. */
+function patience(now) {
+  let what, until = 0, wait = 0;
+  return { may: one => one !== what || now() >= until, failed: one => { wait = one === what ? Math.min(wait * 2, LONGEST) : SOON; what = one; until = now() + wait; } };
+}
 
 /**
  * What each role may open today, in the order that OikSys brings: its template and never a person, with their exceptions,
@@ -34,11 +42,13 @@ export async function roleMenus(tx, { matrix, access, permissions, published, no
  * @param {{ namesCompany?: boolean, send: (order: string, data: object) => Promise<object> } | null} [o.accounts]  who shows the name when signing in and in the mails
  * @param {(live: { noun: object | null, menus: object }) => void} o.turned  what goes with the version changes with it
  */
-export function companyService({ db, matrix, dist, accounts = null, now = Date.now, turned, write = writePages, patience = 6000, log = console.error }) {
-  const folder = folderCompany(matrix), store = new CompanyStore(db, folder, now), going = new Set();
+export function companyService({ db, matrix, dist, accounts = null, now = Date.now, turned, write = writePages, log = console.error }) {
+  const folder = folderCompany(matrix), store = new CompanyStore(db, folder, now), going = [];
   const base = { id: 1, ...folder, dist, assets: publicAssets(dist), noun: builtNoun(dist), remove: async () => {} };
-  let live = base, queue = Promise.resolve(), told = null, refused = null;
-  // One at a time: two saves, or a save and the look for changes, never write or turn at once.
+  let live = base, queue = Promise.resolve(), told = null, refused = null, telling = false, looking = null;
+  const names = patience(now), looks = patience(now);
+  // One save at a time, and whoever turns: two of them never write or turn at once. Nobody waits here for the accounts, nor
+  // for the pages of a look for changes.
   const alone = work => { const mine = queue.then(work); queue = mine.catch(() => {}); return mine; };
 
   async function pagesOf(next) {
@@ -47,43 +57,57 @@ export function companyService({ db, matrix, dist, accounts = null, now = Date.n
     const { dist: own, remove } = await write(next);
     return { dist: own, assets: publicAssets(own), noun: next.company.noun, remove };
   }
+  const drop = pages => { const at = going.indexOf(pages); if (at >= 0) { going.splice(at, 1); pages.remove().catch(() => {}); } };
   function turn(next, pages) {
     const before = live;
     live = { ...pages, id: next.id, company: next.company, svg: next.svg };
     turned(live);
-    // A page that was being read goes on until it ends.
+    tell();
     if (before.dist === live.dist || before.dist === base.dist) return;
-    going.add(before);
-    setTimeout(() => { going.delete(before); before.remove().catch(() => {}); }, 60_000).unref();
+    // A page that was being read goes on until it ends. Only of the last ones: saving without end would fill the disk.
+    going.push(before);
+    if (going.length > GOING) drop(going[0]);
+    setTimeout(drop, 60_000, before).unref();
   }
   /** Whether who signs in and who gets a mail reads the name of now: null where the installation has no accounts of its own. A gateway that is not told has the one of the folder. */
   const signIn = () => { const { name } = live.company; return !accounts ? null : !accounts.namesCompany && name === base.company.name ? "yes" : !accounts.namesCompany || refused === name ? "never" : told === name ? "yes" : "later"; };
   /**
-   * Its name, for the sign-in of the accounts and the mails. One that is starting is told again later. A gateway that did
-   * not say that it takes the name is never told, and keeps the one it has; one that refuses this name is not asked twice.
+   * Its name, for the sign-in of the accounts and the mails. Nobody waits for the answer. One order at a time, so that the
+   * last name is the last to arrive. A gateway that did not say that it takes the name is never told, and keeps the one it
+   * has; one that refuses this name is not asked twice.
    */
-  async function tell() {
+  function tell() {
     const { name } = live.company;
-    if (signIn() !== "later") return;
-    // Whoever saves does not wait for one that hangs. What it answers later counts all the same.
-    const said = accounts.send("company", { name }).then(() => { told = name; }, error => { if (error.code === "iam_rejected") refused = name; });
-    await Promise.race([said, new Promise(resolve => setTimeout(resolve, patience).unref())]);
+    if (telling || signIn() !== "later" || !names.may(name)) return;
+    telling = true;
+    accounts.send("company", { name }).then(() => { told = name; }, error => { if (error.code === "iam_rejected") refused = name; else names.failed(name); })
+      .finally(() => { telling = false; if (live.company.name !== name) tell(); });
   }
-  const catchUp = () => alone(async () => {
-    const [row] = await db.query("SELECT value::json->>'id' AS id FROM settings WHERE key='company.current'");
-    if (Number(row?.id ?? 1) !== live.id) { const next = await store.current(); turn(next, await pagesOf(next)); }
-    await tell();
-  });
+  async function look() {
+    const seen = live, id = await store.version();
+    if (id !== seen.id && looks.may(id)) {
+      const next = await store.current();
+      // A save turned meanwhile: the next look sees what there is.
+      if (live !== seen || next.id === seen.id) return;
+      const pages = await pagesOf(next).catch(error => { looks.failed(id); throw error; });
+      await alone(async () => { if (live === seen) turn(next, pages); else if (pages !== seen && pages !== base) await pages.remove(); });
+    }
+    tell();
+  }
+  const catchUp = () => looking ??= look().finally(() => { looking = null; });
   return {
     store,
     base,
     live: () => live,
     /** What the page that changes it needs and is in no version: where the pages have its logo, and how the sign-in is. */
     shown: () => ({ sign_in: signIn(), logo_src: live.svg && (live.dist === base.dist ? SITE.installation.logo : logoAddress(live.svg)) }),
-    /** Before anybody is answered. If its pages cannot be written, the portal opens with the ones of the installation. */
+    /** Before anybody is answered. It opens always: what cannot be read or written is the one of the installation, and the log says it. */
     async open() {
-      await alone(() => store.takeFolder());
-      await catchUp().catch(error => log("The company in use could not be shown:", error.message));
+      const said = what => error => log(what, error.message);
+      await store.takeFolder().catch(said("What changed in the site folder could not be taken:"));
+      const lost = await store.lost().catch(() => []);
+      if (lost.length) log("The company of the site folder is used where these settings are missing or cannot be read:", lost.join(", "));
+      await catchUp().catch(said("The company in use could not be shown:"));
     },
     /** The pages that were written go with the portal. */
     close: () => { for (const { remove } of [...going, live]) remove().catch(() => {}); },
@@ -100,7 +124,6 @@ export function companyService({ db, matrix, dist, accounts = null, now = Date.n
         catch (error) { if (pages !== live && pages !== base) await pages.remove(); throw error; }
         turn({ id: answer.revision, ...checked.next }, pages);
       }
-      await tell();
       return answer;
     }),
   };

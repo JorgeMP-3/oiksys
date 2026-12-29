@@ -1,7 +1,7 @@
 // OikSys frame v1 · what the page of the company remembers (Administración, «Empresa»): the company as it is saved, the one
 // being tried, and what went wrong. No DOM here: whoever draws it subscribes (tests/company-state.test.mjs). What is not
 // saved yet stays in this tab, so going to another page and coming back loses nothing.
-import { changedParts, joined, problemOf } from "./company-model.js";
+import { changedParts, joined, problemOf, tidy } from "./company-model.js";
 import { changeProblem } from "./work-actions.js";
 
 const API = "/api/company/v1", DRAFT = "company", DONE = "company:done";
@@ -14,8 +14,9 @@ const sent = (company) => ({ ...company, logo: company.logo && (company.logo.png
  * @param {(url: string, body: object, method: string, options: { timeout: number }) => Promise<{ status: number, body: any }>} o.send
  * @param {{ get: (key: string) => string | null, set: (key: string, value: string | null) => void }} o.kept
  * @param {() => void} o.saved  the company has changed for everybody: the page is loaded again, with its new menu and words
+ * @param {(run: () => void) => void} [o.soon]
  */
-export function createCompany({ read, send, kept, saved, uuid = () => crypto.randomUUID() }) {
+export function createCompany({ read, send, kept, saved, uuid = () => crypto.randomUUID(), soon = (run) => setTimeout(run, 3000) }) {
   const listeners = new Set(), stored = (key) => { try { return JSON.parse(kept.get(key)); } catch { return null; } };
   let state = { kind: "loading", server: null, draft: null, role: null, saving: false, problem: null, shown: null, done: null }, begun = false;
   const set = (change) => { state = { ...state, ...change }; for (const tell of listeners) tell(); };
@@ -37,7 +38,13 @@ export function createCompany({ read, send, kept, saved, uuid = () => crypto.ran
       kept.set(DONE, null);
       if (before && before.revision === body.revision) { set({ kind: "ready", server: body, draft: before.draft }); remember(); } else take(body, before ?? {});
       set({ role: state.role ?? body.roles[0]?.id ?? null, done: done?.revision === body.revision ? done : null });
+      if (body.sign_in === "later") soon(signIn);
     } catch (error) { set({ kind: error?.status === 403 ? "denied" : "down" }); }
+  }
+  /** The accounts are told after a save, without making anybody wait: a moment later it is known whether they have the name. */
+  async function signIn() {
+    const now = await read(API).catch(() => null);
+    if (now?.revision === state.server.revision) set({ server: { ...state.server, sign_in: now.sign_in } });
   }
   const change = (next) => { set({ draft: { ...state.draft, ...next }, problem: null, shown: null, done: null }); remember(); };
 
@@ -83,7 +90,7 @@ export function createCompany({ read, send, kept, saved, uuid = () => crypto.ran
       if (problem.action === "back") return kept.set(DRAFT, null), saved();
       // A logo gets its name when it is saved: a new one is there when the one of before is not.
       const { logo } = now.company, ours = draft.logo?.png ? logo && logo.id !== before.company.logo?.id : changedParts({ ...now.company, logo: draft.logo }, now.company).length === 0;
-      if (ours && !changedParts({ ...now.company, logo: null }, { ...draft, logo: null }).length) return finish(now, "save", before.revision);
+      if (ours && !changedParts({ ...now.company, logo: null }, { ...draft, name: tidy(draft.name), logo: null }).length) return finish(now, "save", before.revision);
       take(now, { base: before.company, draft });
     },
     subscribe(tell) { listeners.add(tell); return () => listeners.delete(tell); },

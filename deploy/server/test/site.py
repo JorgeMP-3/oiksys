@@ -337,15 +337,35 @@ class Installation(unittest.TestCase):
                 self.ops["change_company"](SimpleNamespace(**{"name": None, "logo": None, "client_noun": None, **wrong}))
         self.assertEqual(calls, [])
 
-        def closed(*command, **options):
-            raise subprocess.CalledProcessError(1, command)
+        def ends(code):
+            def closed(*command, **options):
+                raise subprocess.CalledProcessError(code, command)
+            self.setup.__globals__["compose"] = closed
 
-        self.setup.__globals__["compose"] = closed
+        ends(1)
         with self.assertRaisesRegex(self.ops["OperatorError"], "Todo sigue como estaba"):
             self.ops["change_company"](args)
+        # Saved, and the portal does not show it yet: it is not said that nothing has changed.
+        ends(3)
+        with redirect_stderr(StringIO()) as said, self.assertRaises(SystemExit) as end:
+            self.ops["change_company"](args)
+        self.assertEqual(end.exception.code, 3)
+        self.assertRegex(said.getvalue(), "está guardado, pero el portal todavía no lo muestra")
+        for code in (2, 137):
+            ends(code)
+            with self.subTest(code=code), self.assertRaisesRegex(self.ops["OperatorError"], "No se sabe si"):
+                self.ops["change_company"](args)
         (self.state / "release/deploy/server/company.mjs").unlink()
         with self.assertRaisesRegex(self.ops["OperatorError"], "antes oiksys update"):
             self.ops["change_company"](args)
+
+    def test_a_name_is_kept_as_the_portal_keeps_it(self):
+        for name, kept in {"L'Olivera": "L’Olivera", "Panaderi\u0301a": "Panadería", "Uno (Dos)": "Uno (Dos)"}.items():
+            with self.subTest(name=name):
+                self.assertEqual(self.ops["company_name"](name), kept)
+        for name in ("\u3164", "Sol\u1160", "(Uno)", "a" * 61):
+            with self.subTest(name=ascii(name)), self.assertRaisesRegex(SystemExit, "company name"):
+                self.ops["company_name"](name)
 
     def test_a_logo_cut_in_half_is_refused(self):
         logo = self.state.parent / "half.svg"
