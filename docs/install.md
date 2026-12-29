@@ -513,10 +513,10 @@ can write,** also in other applications, wherever its person may and accepted it
 **An agent connected with an earlier release goes on as it was, and cannot read this, or ask, until it is connected again,** because its
 person never accepted it. The agent says so when it is asked, and that they paste the line of «Mi perfil» once more.
 
-**Reading open tasks.** Update [Tareas](#tareas-the-tasks-of-plane) to 1.4.0 with the portal and connector.
+**Reading open tasks.** Update [Tareas](#tareas-the-tasks-of-plane) to 1.4.1 with the portal and connector.
 Check that Inicio shows the person's tasks. In **Mi perfil → Tu agente** choose «Permitir» beside «Ver mis tareas abiertas con cliente, estado y fecha»
 for that connection and ask «¿Qué tareas tengo?». The [read](contracts/oiksys-app-reads-v1.md) needs no separate
-Plane token for the agent. Withdraw it with «Quitar permiso». Consent survives restarts. A new connection or changed declaration starts off.
+Plane token for the agent. Withdraw it with «Quitar permiso». Consent survives sign-out and restarts. A new connection or changed declaration starts off.
 The agent may remember earlier answers.
 
 **Reading the next appointment.** Update Citas to 1.2.0 or later. Give the same connection its separate permission
