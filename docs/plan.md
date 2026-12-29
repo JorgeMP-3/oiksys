@@ -43,7 +43,7 @@ Under way. A limit is when the work stops and what there is gets shown:
 |---|---|---|
 | **Entering with the face or the fingerprint** | The owner tries it on a real iPhone. Codes stay for whoever cannot | 23:00 |
 | **The applications look like the rest of OikSys** | On a phone, Tareas, Citas, Campañas and Anuncios have the same tabs below as Inicio | 30 December, 12:00 |
-| **[The tools a team hands in, on an installed company](tools-from-github.md)** | A restored copy and an update keep the tools and their permissions | 31 December, 12:00 |
+| **[The tools a team hands in, on an installed company](tools-from-github.md)** | A restored copy and an update keep the tools and their permissions | 30 December, 14:00 |
 
 What is written at the same time is cheap; whole suites are not, and there are three places for them. The base goes first when the machine is short.
 
