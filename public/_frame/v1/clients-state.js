@@ -363,7 +363,7 @@ export function createClients({ reads, blocks, send, address, manages = false, f
     /** Whether a source has not answered yet, and whether this person has any. */
     workReading: () => WORK.length > 0 && (!state.together || WORK.some((id) => state.work[id].kind === "loading")), 
     // The questions of the others are of no application: with nothing else, there is a part for them only when there is one.
-    hasWork: () => WORK.some((id) => id !== "requests" && state.work[id].kind !== "absent") || Boolean(client() && beside.get(client().id)?.length),
+    hasWork: () => WORK.some((id) => !["requests", "context"].includes(id) && state.work[id].kind !== "absent") || Boolean(client() && beside.get(client().id)?.length),
     /** Whether a source has more than what it has given: the rest is where Inicio says. */
     workMore: () => WORK.some((id) => state.work[id].more),
     href: (id) => query({ cliente: id }) || "?",
