@@ -4,7 +4,6 @@ import { about, contacts, longDay, money, pair } from "./words.js";
 /** Euros of a contact: with cents only when it is cheap enough for them to matter. */
 export const price = cents => cents < 1000 ? pair(Math.round(cents), 1)[0].replace(",00", "") : money(cents);
 export const euros = n => `${Math.round(n)} €`;
-const adverts = n => n === 1 ? "1 anuncio" : `${n} anuncios`;
 
 export const V = {
   title: "Revisor de anuncios",
@@ -60,16 +59,15 @@ const FAULT = {
 
 /** What was true of an advert, in one or two sentences. */
 export function truth({ target, truth: { before, now, fault } }, best, nearly) {
-  if (fault) return { fault: FAULT[fault.kind](fault), says: `Un contacto costaba ${price(before)}. Desde el ${longDay(fault.since)} cuesta ${price(now)}, y puede costar ${price(target)}. ${BEST[best]}` };
-  return { fault: null, says: `En realidad, cada contacto cuesta ${price(now)}, y puede costar ${price(target)}. ${nearly ? "Está casi en el límite: daba casi igual." : BEST[best]}` };
+  if (fault) return { fault: FAULT[fault.kind](fault), says: `Un contacto costaba ${price(before)}. Desde el ${longDay(fault.since)} cuesta ${price(now)}, y el máximo es ${price(target)}. ${BEST[best]}` };
+  return { fault: null, says: `En realidad, cada contacto cuesta ${price(now)}, y el máximo es ${price(target)}. ${nearly ? "Está casi en el límite: daba casi igual." : BEST[best]}` };
 }
 
-const few = 6;
+const few = 10;
 /** Why the reviewer said what it said, from the figures that it saw. */
 export function why({ choice, due, got, sure }) {
   const figures = `tenía que traer ${about(due) === "menos de 1" ? "menos de 1 contacto" : `unos ${contacts(Math.round(due)).replace("unos 1 ", "1 ")}`} y trajo ${got}`;
-  if (choice === "stop") return `El revisor lo para: ${figures}. ${sure >= 0.95 ? "Casi todos los anuncios" : `De cada 10 anuncios, ${Math.floor(sure * 10)}`} con esas cifras salen caros.`;
+  if (choice === "stop") return `El revisor lo para: ${figures}. ${sure >= 0.95 ? "Con esas cifras, casi todos salen caros" : `De cada 10 anuncios con esas cifras, ${Math.floor(sure * 10)} salen caros`}.`;
   if (choice === "go") return `El revisor lo deja seguir: ${figures}.`;
   return `El revisor espera: ${figures}. ${due < few ? "Con tan pocas cifras, todavía no se sabe." : "Está demasiado cerca del límite para decidir ya."}`;
 }
-export { adverts };

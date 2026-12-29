@@ -15,7 +15,7 @@ export const QUESTIONS = Object.freeze({
 });
 export const SURE = 0.8;
 
-/** All that a model gets: what anybody sees, and the questions. No client, no account, no figures, and no truth. */
+/** All that a model gets: what anybody sees, and the questions. No account, no figures, no truth, and no client, unless the advert itself names it. */
 export const ask = ({ text, body, button, kind, caption }) => ({ today: TODAY, title: text, text: body, button, picture: kind === "search" ? null : { kind, caption },
   questions: Object.fromEntries(Object.entries(QUESTIONS).map(([name, question]) => [name, { question, options: OPTIONS }])) });
 
