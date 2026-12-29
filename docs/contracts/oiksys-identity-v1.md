@@ -177,7 +177,8 @@ Everybody signs in with the company's own accounts. An account goes in only if i
 in may give it a name to show, and never makes it of the team or of anything. A person not classified sees the page of a
 guest and nothing else, also if they are an owner. In `/auth/session`, `user.plane_role` is `null`, `user.projects` is
 empty, and `plane_connected` and `plane_connectable` are `false`. The first owner is linked
-[with the portal stopped](../without-plane.md#first-sign-in).
+[with the portal stopped](../without-plane.md#first-sign-in). That same transaction records the first owner's
+[initial personal grants](oiksys-permisos-v1.md#the-first-owner-of-a-new-company).
 
 The [emergency sign-in](../without-plane.md#emergency-sign-in) only works for an administrator of the team, looked at when
 the link is made, when it is used and on each request.

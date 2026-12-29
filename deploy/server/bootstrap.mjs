@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import text from './es.json' with { type: 'json' };
 import { loadConfig } from './src/config.mjs';
 import { connect, migrate, MigrationHistoryError } from './src/db.mjs';
-import { IdentityMap } from './src/auth-oidc/identity-map.mjs';
+import { installOwner } from './src/auth-oidc/first-owner.mjs';
 import { recover } from './src/auth-oidc/recovery.mjs';
 import { endAllAgents } from './src/agents-generation.mjs';
 
@@ -39,7 +39,7 @@ try {
     const { subject } = await config.accountsGateway.send('invitar', {
       solicitud: id, correo: process.env.FIRST_ADMIN, nombre: process.env.OWNER_NAME || text.owner, admin: true,
     });
-    await new IdentityMap({ db }).firstOwner(issuer, subject, id);
+    await installOwner(db, issuer, subject, id);
   } else {
     if (!owner?.subject || owner.status !== 'active') console.warn(text.ownerUnavailable);
     for (const row of await db.query('SELECT user_id FROM pending_recoveries ORDER BY requested_at'))
