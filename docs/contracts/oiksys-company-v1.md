@@ -60,7 +60,8 @@ role.
 `public/_frame/v1/company-model.js` holds the rules, and the page and the server both use it.
 
 - **`name`**: up to 60 characters. It starts with a letter or a number and has none of `< > { } " \` and the backtick.
-- **`logo`**: `null`, or an image. It is sent as `{ png, on }`, with the file in base64, or as `{ id }` for the one it has.
+- **`logo`**: an image, or `null` in an installation that never had one. It is sent as `{ png, on }`, with the file in base64,
+  or as `{ id }` for the one it has. It can be changed and not taken away.
   `on` says over which ground it is seen: `light`, `dark` or `any`. One of `light` gets a light ground also at night.
 - **`noun`**: `null` for «cliente», or the three fields of the [installation vocabulary](installation-vocabulary.md).
 - **`menus`**: for each role of the team, entries in order with Inicio first, or `null` for the order OikSys brings.

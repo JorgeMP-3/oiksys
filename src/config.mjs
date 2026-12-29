@@ -203,6 +203,7 @@ export async function loadConfig(env = process.env) {
   if (![undefined, "0", "1"].includes(env.OIKSYS_BFF_HOME_TIMING)) throw new Error("Invalid OIKSYS_BFF_HOME_TIMING");
   const homeTiming = env.OIKSYS_BFF_HOME_TIMING !== "0";
   if (![undefined, "0", "1"].includes(env.OIKSYS_BFF_ALTAS_RESEND)) throw new Error("Invalid OIKSYS_BFF_ALTAS_RESEND");
+  if (![undefined, "0", "1"].includes(env.OIKSYS_BFF_IAM_INVITER)) throw new Error("Invalid OIKSYS_BFF_IAM_INVITER");
   if (![undefined, "0", "1"].includes(env.OIKSYS_BFF_IAM_COMPANY)) throw new Error("Invalid OIKSYS_BFF_IAM_COMPANY");
   const adoptedResend = env.OIKSYS_BFF_ALTAS_RESEND === "1";
   if (![undefined, '0', 'sombra', '1'].includes(env.OIKSYS_BFF_MIEMBRO_LOCAL)) throw new Error('Invalid OIKSYS_BFF_MIEMBRO_LOCAL');
@@ -258,7 +259,7 @@ export async function loadConfig(env = process.env) {
     if ([...loaded, ...otherFiles].some(other => other.identity === file.identity))
       throw new Error("Each private file must be a different file");
     accountsGateway = new AccountsGateway({ token: file.data.toString("utf8").trim(), origin: env.OIKSYS_BFF_IAM_ORIGIN,
-      namesCompany: env.OIKSYS_BFF_IAM_COMPANY === "1" });
+      namesInviter: env.OIKSYS_BFF_IAM_INVITER === "1", namesCompany: env.OIKSYS_BFF_IAM_COMPANY === "1" });
   }
   const { clientRegistry, permissions } = await serviceConfig(env, identity, loaded.map(file => file.identity));
   const planeLink = await loadPlaneLinkConfig(env, { oidc, workspace }, loaded.map(file => file.identity));

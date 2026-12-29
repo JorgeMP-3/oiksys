@@ -4,13 +4,14 @@ export class GatewayError extends Error {
 }
 
 export class AccountsGateway {
-  // namesCompany: this gateway takes the name of the company when it changes (oiksys-company.v1). Any other refuses the order.
-  constructor({ token, origin, namesCompany = false, fetchImpl = fetch }) {
+  // What this gateway takes. Any other refuses the whole order: namesInviter, the name of who invites (oiksys.invitaciones.v1);
+  // namesCompany, the name of the company when it changes (oiksys-company.v1).
+  constructor({ token, origin, namesInviter = false, namesCompany = false, fetchImpl = fetch }) {
     if (typeof token !== "string" || !/^[A-Za-z0-9_-]{32,256}$/.test(token)) throw new Error("Token de puerta inválido");
     const url = new URL(origin);
     if (url.origin !== origin || url.username || url.password || !["http:", "https:"].includes(url.protocol))
       throw new Error("Origen de puerta inválido");
-    this.token = token; this.origin = origin; this.namesCompany = namesCompany; this.fetch = fetchImpl;
+    this.token = token; this.origin = origin; this.namesInviter = namesInviter; this.namesCompany = namesCompany; this.fetch = fetchImpl;
   }
   async send(command, data) {
     if (!["invitar", "reenviar", "anular", "grupo-mfa", "logout", "recover", "suspend", "company"].includes(command)) throw new Error("Orden inválida");
