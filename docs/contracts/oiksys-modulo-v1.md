@@ -155,6 +155,10 @@ and `dueno` as above, and:
 | `acceso` | yes | `{"por_cliente", "acciones"}`: whether its permissions are by client, and from 1 to 32 actions, `^[a-z][a-z0-9-]{0,31}$`, each with its name in Spanish of 1 to 60 characters: `{"leer": "Leer"}` |
 | `interfaz` | yes | `{"menu"}`: whether it has a page. With `false` it is only an API |
 
+- **No text of a package has characters that are not seen or that change what is read,** because whoever installs reads them in a terminal
+  before saying yes: control and format characters, separators of lines and paragraphs, and U+E0000 to U+E0FFF. `review-app`, `add-app`
+  and `update-app` refuse them. An application that was installed before with some of them is still read and goes on
+  working, but it cannot be updated with a package that has them.
 - `capacidades`, `permisos` and `publicacion` only inform: they register nothing and give nothing.
 - `acceso` limits what the server of the application answers. It does not limit its page, which runs under the portal's
   own address and [can do what the person who opens it can](../one-file-per-module.md#what-you-are-trusting).

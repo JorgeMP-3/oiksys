@@ -10292,6 +10292,23 @@
               }
             }
           ],
+          "requestBody": {
+            "required": false,
+            "description": "To throw away a question that an agent of this person prepared, only if it still waits to be sent. Without it, the question is erased whatever its state is",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "state": {
+                      "const": "prepared"
+                    }
+                  }
+                }
+              }
+            }
+          },
           "security": [
             {
               "sesion": []
@@ -10336,6 +10353,15 @@
             },
             "405": {
               "description": "Method not allowed"
+            },
+            "409": {
+              "description": "It has been sent already, and only one that waits was to be thrown away"
+            },
+            "413": {
+              "description": "Body too large"
+            },
+            "415": {
+              "description": "The body is not JSON"
             },
             "503": {
               "description": "It cannot be read or kept: never an empty answer"
