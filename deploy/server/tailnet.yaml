@@ -9,6 +9,7 @@ services:
       LOGIN_SITE: http://${TAILNET_HOST}:8084
       PORTAL_PORT: ${PORTAL_PORT}
       COOKIE_PREFIX: ${COOKIE_PREFIX}
-      HSTS: ${TAILNET_HSTS}
+      # Serve enforces HTTPS on our ports. HSTS would also upgrade unrelated HTTP services on this name.
+      HSTS: -Strict-Transport-Security
     volumes:
       - ./tailnet-portal.caddy:/etc/caddy/portal/cookies.caddy:ro
