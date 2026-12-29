@@ -457,6 +457,32 @@ async function rehearse() {
       console.log(sql("SELECT program || ', ' || count(*) || ' texts' FROM oiksys_context_reads WHERE versions <> '[]' GROUP BY program ORDER BY program"));
     }
 
+    if (options.includes("--requests")) {
+      // The owner's programs ask the area of Marta, hers drafts, and she approves by hand.
+      const marta = await invite(browser, owner, "Marta Gil", "marta@workshop.test"), hers = await new Client("La de Marta").connect(marta);
+      const [me, she] = await Promise.all([owner, marta].map(page => page.evaluate(async () => (await (await fetch("/auth/session")).json()).user.id)));
+      const client = (await send(owner, "POST", "/api/admin/client-registry", { name: "Hotel Cala Surna" })).body.id, all = [client], question = "¿Les podemos ofrecer pagar a 45 días?";
+      await give(owner, me, { clientes: { leer: all }, context: { leer: all, editar: [], confirmar: [] }, mcp: { editar: [] } });
+      await give(owner, she, { clientes: { leer: all }, context: { leer: all, editar: all, confirmar: all }, mcp: { editar: "*" } });
+      const says = async (program, name, input) => (await program.ask(model, name, input)).answer.join().replaceAll("\\", "");
+      const tool = async (name, input = {}) => (await hers.call("tools/call", { name, arguments: input })).value.result.structuredContent;
+      const [first, second] = programs, asks = { client: "el Hotel Cala Surna", area: "member", question };
+      assert.match(await says(first, "ask_area", asks), /not_allowed.*«Editar»/, "Until whoever administers lets it");
+      await give(owner, me, { mcp: { editar: "*" } });
+      assert.match(await says(first, "ask_area", { ...asks, area: undefined }), /which_area.*"member"/);
+      assert.match(await says(first, "ask_area", asks), /"result":\s*"asked"/);
+      assert.match(await says(second, "ask_area", asks), /"result":\s*"asked"/, "The same words from another program are the same question");
+      const { to_answer: [found], ...rest } = await tool("my_requests"), id = found.id;
+      assert.deepEqual([rest.asked, (await tool("whoami")).questions_waiting, (await tool("my_requests", { id })).request.question], [[], 1, question]);
+      assert.equal((await tool("draft_answer", { id, title: "Cómo paga", text: "A 30 días. A 45 no." })).result, "drafted");
+      assert.match(await says(second, "get_client_context", { client: asks.client }), /nothing_written/, "A draft is not an answer");
+      const { body: { request } } = await send(marta, "GET", "/api/bff/v1/requests/" + id);
+      assert.equal((await send(marta, "POST", "/api/bff/v1/requests/" + id + "/approve", { draft_id: request.draft.id, known: request.review.known, choice: "new", text_id: null })).status, 200);
+      for (const program of [first, second]) assert.match(await says(program, "get_client_context", { client: asks.client }), /A 30 días\. A 45 no\..*"confirmed_by":\s*"Marta Gil"/);
+      console.log("Both programs asked an area, the agent of Marta drafted, she approved it, and both read the answer");
+      console.log(sql("SELECT program || ', ' || action || ' ' || count(*) FROM oiksys_request_log GROUP BY program, action ORDER BY 1"));
+    }
+
     if (options.includes("--removed")) {
       const sol = await invite(browser, owner, "Sol Taller", "sol@workshop.test");
       const id = await sol.evaluate(async () => (await (await fetch("/auth/session")).json()).user.id);

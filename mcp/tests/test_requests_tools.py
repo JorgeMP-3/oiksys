@@ -85,6 +85,7 @@ def asks(use, **more):
 def test_asking_says_first_who_can_answer_and_then_the_exact_words(use, desk):
     first = use('ask_area', client='la panadería', question=QUESTION)
     assert (first['result'], first['areas'], desk.did('ask')) == ('which_area', [PAID], [])
+    assert 'only area' in first['message']
     asked = asks(use)
     assert (asked['result'], asked['request']['question'], asked['request']['area'], asked['request']['asked_by']) == ('asked', QUESTION, 'Paid Media', 'Lucía Ramos')
     assert desk.did('ask') == [{'client_id': BAKERY, 'area': 'paid', 'question': QUESTION, 'about': None, 'another': False}]
@@ -101,6 +102,8 @@ def test_what_stops_a_question_is_said_and_nothing_else_is_sent(use, desk):
     assert 'another_matter=true' in already['message']
     desk.says['ask'] = no(409, 'cannot_be_answered')
     assert (asks(use)['result'], asks(use)['areas']) == ('which_area', [PAID])
+    desk.says['areas'] = ok(areas=[PAID, {'id': 'studio', 'name': 'Estudio'}])
+    assert 'Choose the one' in asks(use)['message']
     desk.says['areas'] = ok(areas=[])
     assert asks(use)['result'] == use('ask_area', client=BAKERY, question=QUESTION)['result'] == 'nobody_can_answer'
     desk.says['ask'] = no(403, 'agent_only_reads')

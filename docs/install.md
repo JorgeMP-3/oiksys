@@ -306,7 +306,7 @@ sudo docker exec oiksys-postgres-1 psql -U postgres -d bff -c \
 
 **When nobody has written it,** the agent can [ask the area that knows](contracts/oiksys-requests-v1.md#for-the-agent-of-a-person), and the agent of somebody of
 that area can draft the answer. A person approves it in the portal: no agent does. It takes two more permissions, in «Permisos»: **Agentes → Editar** for whoever
-asks or drafts, and **Lo que sabemos → Editar** for whoever drafts, with **Confirmar** for whoever approves. **Agentes → Editar opens everything that an agent
+asks or drafts, and **Lo que sabemos → Escribir** for whoever drafts, with **Confirmar** for whoever approves. **Agentes → Editar opens everything that an agent
 can write,** also in other applications, wherever its person may and accepted it when they connected it.
 
 **An agent connected with an earlier release goes on as it was, and cannot read this, or ask, until it is connected again,** because its
@@ -579,6 +579,7 @@ the others go on. With `--restore` it goes back to a backup made before that, ki
 again each time and calls the door all along with the earlier connections. None of them may come back. With
 `--close` it closes the door, is killed half way, and opens it again. With `--application` it also installs [Citas](#citas-the-first-application) and takes it away, and the door has to stay as it was. With `--removed` it
 invites a second person, removes them with a page of consent open and presses it afterwards, which may not connect. With
-`--context` both programs read what is known of an invented client, confirmed and not, until it is taken away from the person.
+`--context` both programs read what is known of an invented client, confirmed and not, until it is taken away from the person. With
+`--requests` both ask the area of a second person, the agent of that person drafts, they approve it by hand, and both programs read the answer.
 
 `sh deploy/server/test/door.sh` needs only Docker and checks, with the real Caddy, what the address of the agents lets through.

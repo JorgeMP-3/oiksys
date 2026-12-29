@@ -31,6 +31,7 @@ ASK = ('Ask another area of the company something about a client, when get_clien
        'that text lacks something.')
 WHICH_AREA = ('Nothing was sent. These are the areas that can answer about this client. Choose the one whose work it is and call again with its "id". If it is not '
               'clear which, ask the person.')
+ONE_AREA = ('Nothing was sent. This is the only area that can answer about this client, whatever its name says, so it is the one to ask: call again with its "id".')
 NOBODY_CAN = ('Nothing was sent, because no area can answer about this client now: in none of them is there somebody else who may write and confirm it. Tell the person. '
               'Whoever administers gives those permissions in the portal, in Administración → Permisos → «Lo que sabemos».')
 ALREADY = ('Nothing was sent. This person already asked that area about this client, and it has no answer yet: "requests" has the questions. If one of them asks the '
@@ -119,7 +120,7 @@ def register(server, bridge):
     async def areas(connection, client_id):
         given = (await call(connection, 'areas', client_id=client_id))['areas']
         found = [{'id': str(one['id']), 'name': str(one['name'])} for one in given]
-        return {'result': 'which_area', 'message': WHICH_AREA, 'areas': found} if found else {'result': 'nobody_can_answer', 'message': NOBODY_CAN}
+        return {'result': 'which_area', 'message': ONE_AREA if len(found) == 1 else WHICH_AREA, 'areas': found} if found else {'result': 'nobody_can_answer', 'message': NOBODY_CAN}
 
     @server.tool(structured_output=True, annotations=WRITE, description=ASK)
     async def ask_area(client: Annotated[str, Field(min_length=1, max_length=200)], question: Annotated[str, Field(min_length=1, max_length=1000)],
