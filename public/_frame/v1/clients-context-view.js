@@ -38,7 +38,7 @@ export function contextView({ context, asked, timeZone, textsOf, nameOf, denied,
     return html`<article class="ok-known" aria-labelledby="ok-k-${text.id}" aria-busy=${doing ? "true" : nothing}>
       <header><h4 id="ok-k-${text.id}" tabindex="-1">${text.title}</h4><span class="ok-known-state" ?data-confirmed=${confirmed}>${icon(confirmed ? "check" : "waits")}${confirmed ? K.state.confirmed : K.state.not}</span></header>
       <p class="ok-known-text" ?data-long=${text.text.length > LONG}>${text.text}</p>
-      ${quiet(`${saidOf(text)}${confirmed ? "" : ` ${may.confirm ? K.waits.you : K.waits.other}`}`)}
+      ${quiet(`${saidOf(text)}${confirmed ? "" : ` ${may.confirm ? K.waits.you : K.waits.other}`}${last && may.confirm ? ` ${K.waits.over}` : ""}`)}
       ${asked.under(text, client)}
       ${last ? box(K.before, { title: last.title === text.title ? "" : last.title, text: last.text }, K.confirmed(whoOf(last.confirmed?.by), when(last.confirmed?.at))) : nothing}
       ${why ? problemLine(why) : nothing}
@@ -104,9 +104,11 @@ export function contextView({ context, asked, timeZone, textsOf, nameOf, denied,
     } else if (form) { const own = form; form = said = null; own.close(); }
     const eyes = document.getElementById(context.eyes() ?? "");
     eyes?.focus({ preventScroll: true });
+    // The whole text, down to «Confirmar»: what has just been saved is not finished yet. Of a long one, its end.
+    const whole = eyes?.closest(".ok-known") ?? eyes, long = whole?.offsetHeight > innerHeight - 2 * HEAD, seen = long ? whole.lastElementChild : whole;
     // What is in sight already stays where it is.
-    const { top = 0, bottom = 0 } = eyes?.getBoundingClientRect() ?? {};
-    if (eyes && (top < HEAD || bottom > innerHeight - HEAD)) eyes.scrollIntoView({ block: "center" });
+    const { top = 0, bottom = 0 } = seen?.getBoundingClientRect() ?? {};
+    if (seen && (top < HEAD || bottom > innerHeight - HEAD)) seen.scrollIntoView({ block: long ? "end" : "center" });
   }
   return { block, follow };
 }
