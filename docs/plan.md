@@ -37,6 +37,7 @@ Under way. A limit is when the work stops and what there is gets shown:
 | **[Adverts](adverts.md),** one panel with all of them, installed. It only reads | In an invented agency, a person sees every advert of their clients, with its picture and its figures, all invented. Reading Meta comes after | 30 December, 12:00 |
 | **Four faults of the kit** | A tool made with it, published in the example portal, opens for a colleague with its figures. Today the page is blank | 30 December, 14:00 |
 | **[Installing for real in a private network](going-live.md#how-people-get-in)** | The owner of a new company signs in from the mail, under the Tailscale name of its machine, and an update leaves it private | 30 December, 18:00 |
+| **An installed application can ask for more** in an update | Citas gets one more action and one more address with the yes of whoever installs. It keeps its data and permissions, and nobody has the new action until it is given | 30 December, 20:00 |
 
 What is written at the same time is cheap; whole suites are not, and there are three places for them. The base goes first when the machine is short.
 
