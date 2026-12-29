@@ -33,7 +33,6 @@ services:
       PLANE_MCP_ISSUES_CLIENT_SECRET_FILE: ${PLANE_MCP_ISSUES_CLIENT_SECRET_FILE:-}
       # The other optional parts of README.md. Without a value here, Compose passes the one in .env, or nothing: then
       # the default of plane_mcp/config.py counts. A setting that is not in this list never reaches the connector.
-      PLANE_MCP_CLICKUP_AUDIOVISUAL_MAPPING_FILE:
       ANUNCIOS_TOOLS:
       ANUNCIOS_SERVICE_URL:
       ANUNCIOS_SERVICE_TOKEN_FILE:

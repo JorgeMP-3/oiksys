@@ -82,6 +82,11 @@ def test_the_whole_way_without_naming_what_the_company_does_not_have(client, com
     for name in ('mi_dia', 'list_my_changes', 'list_client_changes', 'list_projects', 'undo_change', 'get_analysis_wall'):
         refused = company.rpc(token, 'tools/call', name=name, arguments={})
         assert refused['isError'] is True
+        if name in ('mi_dia', 'list_projects'):
+            assert 'OikSys no longer has this tool' in refused['content'][0]['text']
+            assert 'list_app_reads' in refused['content'][0]['text']
+        else:
+            assert 'list_app_reads' not in refused['content'][0]['text']
         answers.append(refused)
     for answer in [*answers, who, page.json()]:
         assert not re.search(ELSEWHERE, json.dumps(answer, ensure_ascii=False).replace('list_projects', '')), answer

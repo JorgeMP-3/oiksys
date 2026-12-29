@@ -43,7 +43,7 @@ export async function inventedPlane(t, { workspace = "demo", people = [], projec
     if (space !== workspace || !role) return [403, { detail: "You do not have permission to perform this action." }];
     const fields = query.get("fields")?.split(",").filter(Boolean), expands = query.get("expand")?.split(",") ?? [];
     const named = Object.entries(project.labels ?? {});
-    const drawn = ({ created, archived, state, external, ...rest }) => { const all = { parent: null, description_html: "<p></p>", ...rest, sequence_id: created, labels: (rest.labels ?? []).map((name) => (expands.includes("labels") ? { id: project.labels[name], name, color: "#60646C" } : project.labels[name])), state: state && (expands.includes("state") ? { id: stateId(state), name: state, color: "#60646C", group: GROUPS[state] } : stateId(state)) }; return fields ? Object.fromEntries(Object.entries(all).filter(([name]) => fields.includes(name))) : all; };
+    const drawn = ({ created, archived, state, external, ...rest }) => { const all = { parent: null, completed_at: null, description_html: "<p></p>", ...rest, sequence_id: created, labels: (rest.labels ?? []).map((name) => (expands.includes("labels") ? { id: project.labels[name], name, color: "#60646C" } : project.labels[name])), state: state && (expands.includes("state") ? { id: stateId(state), name: state, color: "#60646C", group: GROUPS[state] } : stateId(state)) }; return fields ? Object.fromEntries(Object.entries(all).filter(([name]) => fields.includes(name))) : all; };
     if (what === "states") { const all = project.states ?? STATES; return [200, { grouped_by: null, total_count: all.length, next_page_results: false, results: all.map((name) => ({ id: stateId(name), name, group: GROUPS[name], default: name === "Pendiente" })) }]; }
     if (what === "labels") return [200, { grouped_by: null, total_count: named.length, next_page_results: false, results: named.map(([name, id]) => ({ id, name, color: "#60646C" })) }];
     if (what === "project-members-lite") { const all = Object.entries(project.members); return [200, { grouped_by: null, total_count: all.length, next_page_results: false, results: all.map(([account, one]) => { const { name = "", whole = name, email = "", bot = false } = people.find(({ id }) => id === account) ?? {}; return { id: account, first_name: whole, last_name: "", email, avatar: "", avatar_url: null, display_name: name, role: one, is_active: active(account) > 0, is_bot: bot }; }) }]; }
@@ -74,7 +74,7 @@ export async function inventedPlane(t, { workspace = "demo", people = [], projec
       const strangers = (change.assignees ?? []).filter((account) => active(account) < 15);
       if (strangers.length) return [400, { non_field_errors: [`Assignees ${JSON.stringify(strangers)} are not active members of this project`] }];
       // The date moves with each change.
-      Object.assign(found, { state, updated_at: `2026-12-28T11:00:00.${String(++changes).padStart(6, "0")}Z`, updated_by: person.id, ...("assignees" in change ? { assignees: change.assignees } : {}) });
+      Object.assign(found, { state, ...("state" in change ? { completed_at: GROUPS[state] === "completed" ? new Date(now()).toISOString() : null } : {}), updated_at: `2026-12-28T11:00:00.${String(++changes).padStart(6, "0")}Z`, updated_by: person.id, ...("assignees" in change ? { assignees: change.assignees } : {}) });
       return [200, drawn(found)];
     }
     const per = Number(query.get("per_page") ?? 1000), [size, page = 0] = (query.get("cursor") ?? `${per}:0:0`).split(":").map(Number);

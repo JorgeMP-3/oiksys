@@ -25,7 +25,7 @@ const { servidor: { salida }, agent_operations: operations } = JSON.parse(readFi
 export const [ownerThere, memberThere] = [uuid(2, 1), uuid(2, 2)], [bookshop, cafe] = [uuid(3, 1), uuid(3, 2)];
 
 /** The file with the kinds of piece of this company, as whoever installs writes it. */
-const KINDS = readKinds(JSON.stringify({ schema_version: "oiksys.plane-tasks.kinds.v1", kinds: [{ id: "image", name: "Imagen", steps: ["Diseño gráfico"] }, { id: "video", name: "Vídeo", labels: ["Vídeo"], steps: ["Diseño gráfico", "Vídeo"] }], choices: [{ name: "Dónde sale", prefix: "Sale en: " }] }));
+const kindsWith = (image = {}, video = {}) => readKinds(JSON.stringify({ schema_version: "oiksys.plane-tasks.kinds.v1", kinds: [{ id: "image", name: "Imagen", steps: ["Diseño gráfico"], ...image }, { id: "video", name: "Vídeo", labels: ["Vídeo"], steps: ["Diseño gráfico", "Vídeo"], ...video }], choices: [{ name: "Dónde sale", prefix: "Sale en: " }] }));
 const labels = (kind) => ({ Vídeo: uuid(kind, 1), "Sale en: web": uuid(kind, 2), "Sale en: escaparate": uuid(kind, 3) });
 
 /** Prepares the installation and gives what starts a company in it, as justInstalled(). `beside`: another application of `deploy/`, that is installed and has its credential but does not run. */
@@ -33,8 +33,9 @@ export const companyWithTasks = async (t, { beside, ...options } = {}) => withTa
 
 async function withTasks(t, start, beside) {
   const { createIdentitySigner, IDENTITY_ISSUER } = await import("../src/identity/jwt.mjs"), { parseServices, tokenHash } = await import("../src/permissions.mjs"), { PUBLIC_ORIGIN } = await import("../src/oauth-client.mjs"), { applicationOf } = await import("../src/modules.mjs");
-  /** `projects`, `people`: the ones of the invented Plane. `now`: the clock of the application and of the way out. */
-  return async ({ projects = {}, people = [], wire, ...more } = {}) => {
+  /** `projects`, `people`: the ones of the invented Plane. `kinds`, what its two kinds have of their own. `now`: the clock of the application and of the way out. */
+  return async ({ projects = {}, people = [], kinds = [], wire, ...more } = {}) => {
+    const file = kindsWith(...kinds);
     const plane = await inventedPlane(t, { projects, people });
     const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 }), signer = createIdentitySigner({ privateKey: privateKey.export({ type: "pkcs8", format: "pem" }), kid: "test-key", modules: { [APP]: ["team"], ["clave:" + APP]: ["team"], ...(beside ? { [beside]: ["team"] } : {}) } });
     const token = randomBytes(40).toString("hex"), folder = mkdtempSync(join(tmpdir(), "company-keys-")), address = plane.address + "/demo", received = [];
@@ -57,7 +58,7 @@ async function withTasks(t, start, beside) {
         return true;
       }
       // The portal answers both at its own address, which is not known before.
-      tasks ??= planeTasks({ app: APP, issuer: IDENTITY_ISSUER, jwk: signer.jwk, authorization: "Bearer " + token, outside: address, base: base + "/internal/", wayOut: out.own + "/", record, kinds: () => KINDS });
+      tasks ??= planeTasks({ app: APP, issuer: IDENTITY_ISSUER, jwk: signer.jwk, authorization: "Bearer " + token, outside: address, base: base + "/internal/", wayOut: out.own + "/", record, kinds: () => file });
       way ??= wayOut({ application: APP, path: "tareas", issuer: IDENTITY_ISSUER, jwk: signer.jwk, credential: token, address, salida, operations, keep, base: base + "/internal/" });
       const appointment = calendarServer && url.pathname.startsWith("/api/citas/");
       if (!appointment && !MINE.test(url.pathname)) return false;

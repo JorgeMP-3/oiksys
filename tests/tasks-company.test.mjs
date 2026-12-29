@@ -361,7 +361,9 @@ test("Citas and Tareas share one connection but no consent and no hidden client"
   await set([{ ...grant(owner.id, "*"), app: "clientes" }]);
   assert.deepEqual(await next(mine, b), expected("2030-01-10", "09:15"), "the same grant is usable again");
   await db.run("UPDATE oiksys_clients SET name=$1 WHERE id=$2", ["Cafe  de la Plazuela", a]);
-  assert.deepEqual(await next(mine, name), hidden, "two visible matches");
+  assert.deepEqual(await next(mine, name), expected("2030-01-10", "09:15"));
+  assert.deepEqual((await next(mine, " CAFE de la   PLAZUELA ")).body.items, []);
+  assert.deepEqual(await next(mine, "Càfe de la Plazuela"), hidden, "two matches only after ignoring accents");
   assert.deepEqual((await next(other, name)).body.items, [], "only one visible match");
 });
 
