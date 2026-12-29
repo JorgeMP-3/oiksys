@@ -1,6 +1,6 @@
 // OikSys frame v1 · «Entregadas», in Herramientas and only for whoever administers: what the team has handed in, to open it
-// and publish it (GET and POST /api/admin/handed-in, oiksys-handed-in.v1). A company without its collector answers 404, and
-// then the page says nothing of it. The button carries the digest of what its row shows, so that is what is published.
+// and publish it (GET and POST /api/admin/handed-in, oiksys-handed-in.v1). The session says whether the company has
+// a collector (`handed_in`): without one, nothing is asked. The button carries the digest of what its row shows, so that is what is published.
 import { el, read } from "./dom.js";
 import { sender } from "./work-actions.js";
 import T from "./es-handed-in.js";

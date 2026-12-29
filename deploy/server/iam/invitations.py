@@ -20,6 +20,7 @@ from authentik.flows.models import FlowToken
 from authentik.flows.planner import FlowPlan
 from authentik.providers.oauth2.id_token import hash_session_key
 from authentik.stages.authenticator_totp.models import TOTPDevice
+from authentik.stages.authenticator_webauthn.models import WebAuthnDevice
 
 sys.path.insert(0, "/app")
 from configure import company, configure, rename, TEXT
@@ -75,6 +76,7 @@ def send(address, url, who=None, recovery=False):
 def reset(user):
     FlowToken.objects.including_expired().filter(user=user).delete()
     TOTPDevice.objects.filter(user=user).delete()
+    WebAuthnDevice.objects.filter(user=user).delete()
     user.set_unusable_password()
     user.attributes.pop("grant", None)
 
@@ -114,7 +116,9 @@ def issue(user, request_id, who=None, recovery=False):
     # browser already had.
     token = FlowToken.objects.create(identifier="invite-" + str(user.uuid), user=user, flow=flow, expires=expires,
                                      _plan=FlowToken.pickle(FlowPlan(flow.pk.hex)))
-    send(user.email, "https://" + os.environ["LOGIN"] + "/if/flow/company-activate/?invitation_token=" + token.key, who, recovery)
+    # Whoever never entered has nothing to recover: theirs is still the invitation.
+    send(user.email, "https://" + os.environ["LOGIN"] + "/if/flow/company-activate/?invitation_token=" + token.key, who,
+         recovery and user.last_login is not None)
 
 
 @transaction.atomic
@@ -185,7 +189,7 @@ def handle(path, data):
         issue(user, identifier(data["solicitud"]), inviter(data))
         return {"ok": True, "expires_at": int(user.attributes["grant"]["expires"] * 1000)}
     else:
-        # The installation requires TOTP for everyone. Lifting a role requirement
+        # The installation requires a second factor of everyone. Lifting a role requirement
         # can never weaken this independent site-wide minimum.
         check(path == "/grupo-mfa" and set(data) == {"subject", "opcional"}
               and isinstance(data["opcional"], bool))

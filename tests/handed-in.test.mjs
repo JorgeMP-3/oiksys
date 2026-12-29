@@ -5,8 +5,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import test, { after, before } from "node:test";
 import { publishCopy } from "../deploy/example/repositories.mjs";
@@ -26,9 +25,8 @@ const files = (name, version, text, more) => ({ "oiksys-modulo.json": manifest(n
   "dist/index.html": `<!doctype html><html lang="es"><title>x</title><script type="module" src="/m/${name}/assets/app-AbCd1234.js"></script>`, "dist/assets/app-AbCd1234.js": `document.body.append(${JSON.stringify(text)}, "/m/${name}/assets/x");` });
 
 // The pages are built once for all: they are only read.
-let built = null;
-before(async () => { built = await mkdtemp(join(tmpdir(), "handed-in-dist-")); await build(join(built, "dist")); });
-after(() => rm(built, { recursive: true, force: true }));
+const built = await tempDir({ after }, "handed-in-dist-");
+before(() => build(join(built, "dist")));
 
 async function start(t) {
   const dir = await tempDir(t, "handed-in-"), host = await gitHost({ dir: join(dir, "host"), readers: [KEY] });
@@ -115,6 +113,9 @@ test("only whoever administers sees, opens and publishes, and an administrator d
   await hand("gasto", "0.1.0", files("gasto", "0.1.0", "x")); await hand("todos", "0.1.0", files("todos", "0.1.0", "x", { publicacion: { nivel: "general" } }));
   const tools = (await olga.look()).tools, [spending, everyone] = tools;
   assert.equal(tools.length, 2);
+  // The page asks only if the session says so: to whoever administers, and in a company with a collector.
+  const without = await bff(t, { dist: join(built, "dist") }), said = async (one, id) => (await (await one.request("/auth/session", await one.signIn(id))).json()).handed_in;
+  assert.deepEqual([await said(env, OWNER), await said(env, ADMIN), await said(env, ANA), await said(without, OWNER)], [true, true, undefined, undefined]);
   for (const [path, method] of [[API, "GET"], [`${API}/${spending.digest}`, "GET"]]) assert.equal((await ana.get(path)).status, 403, method + path);
   assert.deepEqual([(await ana.post(API + "/look", {})).status, (await ana.publish(spending)).status, (await ana.get(spending.open)).status, (await ana.document(spending.open)).status], [403, 403, 404, 404]);
   assert.deepEqual([(await env.request(API)).status, (await env.request(spending.open)).status], [401, 302], "without a session");

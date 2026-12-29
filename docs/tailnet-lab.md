@@ -5,8 +5,10 @@ already on the same private Tailscale network as the computer running **Tailscal
 reach the inbox can use the invitations. Use a network and a machine you trust, close the inbox as soon as
 you have the message and use a private browser window. Never enable Funnel.
 
-**Before opening the invitation**, have an authenticator app ready. If the QR code is on the same phone,
-press **Copiar la clave** under the code and paste it into the app's manual setup. Keep the key private.
+The invitation asks for the face, the fingerprint or the PIN of the phone. **For a password and codes instead**, have
+an authenticator app ready. On the phone, press **Copiar la clave** and paste it into the app's manual setup. Keep the key
+private. The key that the phone keeps for the face belongs to the name of the machine, without the port, so the phone offers
+those of every lab on that machine. Each lab opens only with its own, and refuses the others.
 Ask the server operator to be available until the owner has signed in.
 
 1. On the computer run `tailscale serve status`. Choose three free ports and replace the example name below
