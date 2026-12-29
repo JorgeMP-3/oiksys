@@ -1,10 +1,14 @@
 # Which project to start from? 29 December 2026
 
-**One was missed in the first search, and it changes the answer: [Ad Studio, of theLeadRouter](https://github.com/jasonakatiff/theleadrouter-ad-studio).** It is a whole application where people and agents launch and run adverts, free under MIT, and it already does for Meta most of what [deliveries 2 to 4 of the panel](adverts.md#order) were going to build.<br>
-**It is being tried today, until 14:15, with an invented Meta,** before we write any reader of ours. If it holds, it stays outside as the hands, and OikSys keeps the panel, who sees which client, and the yes of a person.<br>
-**The panel that is being built does not change.** Its figures come through one door, and this only decides what is behind it.
+**From none, whole. Ours goes on, and takes parts of others.** The best that was found, [Ad Studio, of theLeadRouter](https://github.com/jasonakatiff/theleadrouter-ad-studio), was missed in the first search and [tried on the 29th against an invented Meta](adverts-ad-studio.md).
 
-## Ad Studio, read and not run
+- **It works:** it starts without a key of anybody, reads each advert by day, publishes and pauses, and does not repeat an order whose answer was cut.
+- **It does not save us work:** what its reader and its store would save, about 4 to 6 hours, goes in joining it to OikSys. It is one more service to keep, with some 1 GB of memory and changes every day.
+- **Two faults that matter here.** A person saw the adverts of a client who was not theirs. And a day that Meta did not send disappeared without a word.
+
+**What we take:** [its calls to Meta](https://github.com/jasonakatiff/theleadrouter-ad-studio/blob/9ab2cc6/backend/app/delivery/provider.py) and [how it retries](https://github.com/jasonakatiff/theleadrouter-ad-studio/blob/9ab2cc6/backend/app/delivery/queue.py), under MIT, and from LangChain [how a person says yes](https://github.com/langchain-ai/paid-media-agent/blob/main/docs/architecture/writes-and-approvals.md). The [invented Meta](../samples/ads/invented-meta/) of the trial is the one of deliveries 2 and 3.
+
+## Ad Studio, what was read before the trial
 
 Read in its code at [`9ab2cc6`](https://github.com/jasonakatiff/theleadrouter-ad-studio/tree/9ab2cc6), of 28 December 2026: 39,000 lines of Python, 125 files of tests, four people since January.
 
@@ -18,8 +22,6 @@ Read in its code at [`9ab2cc6`](https://github.com/jasonakatiff/theleadrouter-ad
 | **A person says yes before it is published** | **No.** With a writing key an agent publishes alone: the «confirm» is sent by the same agent. This is what OikSys has to put in front |
 | **What it brings** | Four programs, PostgreSQL among them. It calls itself a release candidate and changes every day. Its writing of texts and pictures wants a key of Gemini |
 
-**Ending the doubt, cheapest first:** in a container, against a Meta of ours that is invented. Does it start without a key of anybody, and with how much memory? Does our panel get from it the figures of a day, with a reading key? Can one advert be paused, and is the order refused without OikSys?
-
 ## The others that people follow
 
 By stars in GitHub. Many stars here do not mean a program that one can install.
@@ -30,7 +32,7 @@ By stars in GitHub. Many stars here do not mean a program that one can install.
 | [google-ads-meta-ads-mcp](https://github.com/irinabuht12-oss/google-ads-meta-ads-mcp) · 9,885 · MIT | **No program inside,** only the door to a service of $89 a month | No |
 | [NotFair](https://github.com/nowork-studio/notfair-plugin) · 4,461 · MIT | Good instructions for agents. The connection passes through their service | No |
 | [paid-media-agent, of LangChain](https://github.com/langchain-ai/paid-media-agent) · 156 · Apache-2.0 | An analyst in Slack. The adverts pass through Pipeboard, and it lives in LangSmith | Copy [how a person says yes](https://github.com/langchain-ai/paid-media-agent/blob/main/docs/architecture/writes-and-approvals.md): to that exact change, once, with an end, and read again afterwards. The best that was found |
-| [meta-ads-mcp, of mikusnuz](https://github.com/mikusnuz/meta-ads-mcp) · 106 · MIT | 134 actions of Meta in small TypeScript, with no service in between. Creates paused. Nobody approves | **The second way for Meta,** if Ad Studio does not hold: its calls, inside ours |
+| [meta-ads-mcp, of mikusnuz](https://github.com/mikusnuz/meta-ads-mcp) · 106 · MIT | 134 actions of Meta in small TypeScript, with no service in between. Creates paused. Nobody approves | **The nearest to our language:** its calls, inside ours, beside the ones of Ad Studio |
 | [mureo](https://github.com/logly/mureo) · 67 · Apache-2.0 | Runs at home, for one person: Meta and Google, asks before each change, writes it down and can undo it. One author. The edition for agencies is paid | The second way for Google, with AdLoop below |
 
 ## What the first search compared
@@ -53,9 +55,9 @@ Neither SDK needs a database or user sign-in of its own. All live integrations n
 
 ## Changes to [the plan](adverts.md#order)
 
-1. **Delivery 1, no change.** Before 2, the trial of Ad Studio. If it holds, deliveries 2 to 4 read from it instead of from Meta.
+1. **Deliveries 1 to 4, no change.** 2 and 3 read the invented Meta that the trial left.
 2. **At 5,** a [Google test manager and child](https://developers.google.com/google-ads/api/docs/best-practices/test-accounts): adverts can be created, enabled and paused there without spending, and there are no figures. It needs a Google login apart from the one of production.
 3. **For Meta,** [creating an advert](https://developers.facebook.com/docs/marketing-api/reference/ad-account/ads) admits `validate_only`, which checks and saves nothing. No account for tests could be confirmed.
 4. **After 6,** pausing, creating paused and publishing are three permissions. Publishing needs the yes of a person to that account, that exact advert and that budget, once and with an end. Afterwards it is read again, and an order whose result is not known is never repeated.
 
-**Not checked.** Nothing was installed or run, and no account was used. The six of the second table were read by their page, and the code only of Ad Studio and meta-ads-mcp.
+**Not checked.** Only Ad Studio was run, and no account was used. The six of the second table were read by their page, and the code only of Ad Studio and meta-ads-mcp.

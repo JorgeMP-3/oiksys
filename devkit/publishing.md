@@ -24,13 +24,19 @@ Then, from the folder of the tool:
 
 ```sh
 ../../devkit comprobar .
-../../devkit proponer . --seco    # shows the text, sends nothing
+../../devkit proponer . --seco    # shows the text, leaves no file and sends nothing
 ../../devkit proponer .
 ```
 
-`proponer` checks everything again and prepares the text. If the installation of the kit names a repository for proposals and you have GitHub's `gh` with a session, it asks and opens the issue for you. The kit of this repository names none, so it prints the text: send it to whoever maintains the OikSys of your company.
+`proponer` checks everything again and leaves **one file**, `devkit/propuestas/<name>-<version>.zip`, with the tool and its text (`PROPUESTA.md`). It says where the file is and who to send it to: the `administrator` of `installation.json`, or, without one, whoever administers the OikSys of your company. Sending it is all that whoever made the tool has to do.
+
+Only what a tool is made of goes in the file: its known files, and `src/`, `public/`, `blocks/`, `server/`, `migrations/` and `oiksys/`. `node_modules/`, `dist/`, `.git`, hidden files and anything else in the folder stay on your computer, and it names what it left out. A secret, a `.env` or the address of your folder written in a file stops it. What it checks is a copy with only what goes in the file.
+
+If the installation of the kit names a repository for proposals and you have GitHub's `gh` with a session, it also asks and opens the issue for you. The kit of this repository names none.
 
 ## 2. Its repository and its first pull request
+
+This part is for a company that keeps each tool in a repository. Without one, whoever administers OikSys unpacks the file in `devkit/herramientas/` of their copy and goes on in section 3.
 
 Whoever maintains OikSys creates the repository, `oiksys-mod-<name>`, and gives you access. The folder of the tool can stay where it is, next to the kit. From it:
 

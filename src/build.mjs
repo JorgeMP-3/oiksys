@@ -32,7 +32,7 @@ import { adminPage } from "./render-admin.mjs";
 import { profilePage } from "./render-profile.mjs";
 import { connectionsText, guideTitles, helpPage } from "./render-help.mjs";
 import { catalogue, clientText, invited } from "../public/_frame/v1/client-words.js";
-import { BUILT_NOUN, CLIENT_NOUN, COMPANY, COMPANY_THEME, INSTALLATION, SERVICES, INSTALLATION_DIR, SITE, installationFile, installationScript, installationText } from "./installation.mjs";
+import { BUILT_NOUN, CHANGED, CLIENT_NOUN, COMPANY, COMPANY_THEME, INSTALLATION, SERVICES, INSTALLATION_DIR, SITE, installationFile, installationScript, installationText } from "./installation.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -87,7 +87,7 @@ export async function build(outDir = join(root, "dist/oiksys"), { pluginsFile = 
   const [mark, wordmark, frameMark] = await Promise.all(["oiksys-mark-small.svg", "oiksys-wordmark.svg", "oiksys-mark.svg"].map(async (file) => (await readFile(join(root, "public/_frame/v1/brand", file), "utf8")).trim()));
   // OikSys goes first, with the company that uses it under it; the company's own logo is for the entry page.
   const frameBrand = brandLockup({ site, mark, wordmark }), logoPath = installation(site).logo;
-  const frameCompany = companyLogo({ site, logo: logoPath && await readFile(join(installationPublic, logoPath), "utf8") });
+  const frameCompany = companyLogo({ site, logo: logoPath && (CHANGED?.logo ?? await readFile(join(installationPublic, logoPath), "utf8")) });
   // Incidencias has a card in Aplicaciones, but it does not enter the catalogue of the profile (apps.json).
   const extra = [...(site.issuesEnabled ? [issuesApp] : []), websApp];
   const architectureFile = apps[0]?.architecture;
@@ -103,8 +103,14 @@ export async function build(outDir = join(root, "dist/oiksys"), { pluginsFile = 
 
   await rm(outDir, { recursive: true, force: true });
   await cp(join(root, "public"), outDir, { recursive: true });
-  // The installation's own files (logo, tab icons, recordings) go on top of the product's.
-  if (existsSync(installationPublic)) await cp(installationPublic, outDir, { recursive: true, filter: source => !source.endsWith("-sin-musica.mp4") && !NAMED_POSTER.test(source) });
+  // The installation's own files (logo, tab icons, recordings) go on top of the product's. The recordings do not change with
+  // the company: the portal goes on serving the ones of the first build.
+  if (existsSync(installationPublic)) await cp(installationPublic, outDir, { recursive: true, filter: source => !source.endsWith(CHANGED ? ".mp4" : "-sin-musica.mp4") && !NAMED_POSTER.test(source) });
+  // The logo that the company changed by itself: at its own address, and at the one that the sign-in of the accounts asks for.
+  if (CHANGED?.logo) {
+    await mkdir(join(outDir, "brand/company"), { recursive: true });
+    for (const path of [installation(site).logo, "/brand/logo.svg"]) await writeFile(join(outDir, path), CHANGED.logo);
+  }
   // <video>.oiksys.webp is published as <video>.webp, and the one of the earlier name is not.
   const videoDir = join(installationPublic, "guias/video");
   for (const file of existsSync(videoDir) ? await readdir(videoDir) : []) {

@@ -21,7 +21,7 @@ test('person service is disabled by default and requires its independent scope',
   }));
   const db = { query: async () => [row] }, membership = { resolve: async (_, legacy) => legacy };
   const server = createServer(async (req, res) => {
-    if (!await createMcpPersonService({ db, membership, enabled, services, isProxy: async () => proxy })(req, res)) res.writeHead(418).end();
+    if (!await createMcpPersonService({ company: () => 'Empresa Ejemplo', db, membership, enabled, services, isProxy: async () => proxy })(req, res)) res.writeHead(418).end();
   });
   server.listen(0, '127.0.0.1'); await once(server, 'listening');
   t.after(() => new Promise(resolve => server.close(resolve)));
@@ -34,7 +34,7 @@ test('person service is disabled by default and requires its independent scope',
   assert.equal((await get(path, TOKEN, 'POST')).status, 405);
   assert.equal((await get(path + '?x=1')).status, 400);
   assert.deepEqual(await (await get()).json(), { schema_version: 'oiksys.mcp-person.v1', user_id: PERSON,
-    status: 'active', member_type: 'team', display_name: 'Synthetic', agents_generation: AGENTS, plane: null });
+    status: 'active', member_type: 'team', display_name: 'Synthetic', agents_generation: AGENTS, plane: null, company: 'Empresa Ejemplo' });
   row.plane_user_id = PLANE; row.plane_link_generation = GEN;
   assert.deepEqual((await (await get()).json()).plane, { linked: true, plane_user_id: PLANE, generation: GEN });
   row.plane_link_generation = null;

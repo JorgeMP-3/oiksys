@@ -14,7 +14,7 @@ const names = (all, nobody = someone) => {
 export default catalogue({
   someone, agent: "tu agente",
   // The rows of Inicio. The title is the question.
-  row: { question: "Pregunta", answered: "Respuesta", asks: (who) => `Pregunta ${who}`, waits: "Hay una respuesta sin aprobar", answers: (who) => `Contesta ${who}` },
+  row: { prepared: "Pregunta sin enviar", toSend: "La preparó tu agente", question: "Pregunta", answered: "Respuesta", asks: (who) => `Pregunta ${who}`, waits: "Hay una respuesta sin aprobar", answers: (who) => `Contesta ${who}` },
   asked: (who, when, program) => `${who}${program ? `, con su agente (${program})` : ""}, ${when}`, by: "Pregunta",
   down: "No se ha podido leer la pregunta.", gone: "Esto ya no está pendiente.",
   // What is already written, before answering.
@@ -60,6 +60,18 @@ export default catalogue({
       denied: "Ya no tienes permiso para preguntar esto. Lo que has escrito sigue aquí: cópialo antes de cerrar.", gone: "Ya no ves este cliente. Lo que has escrito sigue aquí: cópialo antes de cerrar.",
       area: "Ahí ya no puede contestar nadie. Elige otra vez.", different: "La pregunta de antes sí se envió, y está en «Lo que sabemos». Si envías esta, serán dos.",
       withdrawn: "Esta pregunta ya se envió, y después se retiró. Si quieres hacerla otra vez, pulsa «Preguntar».",
+    },
+  },
+  // What their agent prepared, in Inicio: only they have it, and only they send it.
+  prepared: {
+    whom: "A quién", from: (people, area) => (area && people !== area ? `${people}, de ${area}` : people), about: "Sobre", text: (title) => `El texto «${title}»`, by: "La preparó", agent: (program, when) => `Tu agente${program ? ` (${program})` : ""}, ${when}`,
+    note: "Todavía no la ha visto nadie. Si la envías, sale en tu nombre, con estas palabras.", send: "Enviar", sending: "Enviando…", change: "Cambiar", discard: "Descartar", discarding: "Descartando…",
+    nobody: (area) => `Ahora no puede contestar nadie${area ? ` de ${area}` : ""}. Pulsa «Cambiar» para elegir a quién va.`, title: "Cambiar la pregunta",
+    throwing: { title: "¿Descartar esta pregunta?", text: "No la ha visto nadie. Se borra y no se puede recuperar.", yes: "Descartar" },
+    acted: { unknown: "No se sabe si se ha enviado. Puedes pulsar otra vez: no saldrá repetida.", down: "No se ha enviado.", denied: "Ya no tienes permiso para esto.", notThrown: "No se ha descartado.", unsure: "No se sabe si se ha descartado. Puedes pulsar otra vez." },
+    problems: {
+      unknown: "No ha llegado la respuesta y no se sabe si se ha enviado. Lo que has escrito sigue aquí. Pulsa «Enviar» otra vez: no saldrá repetida.",
+      gone: "Esta pregunta ya se envió o se descartó. Lo que has escrito sigue aquí: cópialo antes de cerrar.",
     },
   },
   // Nobody else can answer: the owner reads how it is solved, and the others, whom to ask.

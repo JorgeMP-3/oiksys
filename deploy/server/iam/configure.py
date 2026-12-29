@@ -28,7 +28,7 @@ from authentik.stages.user_logout.models import UserLogoutStage
 from authentik.stages.user_write.models import UserWriteStage
 
 TEXT = json.loads(Path("/app/es.json").read_text())
-COMPANY = json.loads(Path("/site.json").read_text())["installation"]["name"]
+SITE_NAME = json.loads(Path("/site.json").read_text())["installation"]["name"]
 PORTAL = "https://" + os.environ["PORTAL"]
 CLIENT = "oiksys-app"
 SCOPES = ["goauthentik.io/providers/oauth2/scope-" + s for s in ("openid", "email", "profile")]
@@ -244,6 +244,27 @@ def flow(name, title, kind, stages=()):
     return obj
 
 
+def company():
+    """The name of now. The portal tells it, and it is kept here. Until then it is the one of the site folder."""
+    return Brand.objects.get(default=True).attributes.get("company", SITE_NAME)
+
+
+def titles(name):
+    """The flows whose title says the name of the company."""
+    return dict(login=TEXT["signIn"].format(company=name), activate=TEXT["activate"].format(company=name),
+                cancel=name, authorize=name)
+
+
+def rename(name):
+    """Change the name everywhere it is read. Nothing else moves: whoever is signing in or enrolling goes on."""
+    for key, title in titles(name).items():
+        Flow.objects.filter(slug="company-" + key).update(title=title)
+    Application.objects.filter(slug=CLIENT).update(name=name)
+    brand = Brand.objects.select_for_update().get(default=True)
+    brand.branding_title = brand.attributes["company"] = name
+    brand.save()
+
+
 def policy(name, expression):
     return ExpressionPolicy.objects.update_or_create(name="company-" + name, defaults=dict(expression=expression))[0]
 
@@ -306,7 +327,9 @@ def apply():
     session = stage(UserLoginStage, "session", remember_device="seconds=0", session_duration="hours=8")
     pause = stage(DenyStage, "pause", deny_message=TEXT["pause"])
     signed_in = stage(DenyStage, "signed-in", deny_message=TEXT["alreadySignedIn"])
-    login = flow("login", TEXT["signIn"].format(company=COMPANY), "authentication",
+    name = company()
+    title = titles(name)
+    login = flow("login", title["login"], "authentication",
                  [signed_in, identify, pause, verify, session])
     stage_policy(login, signed_in, DIRECT_LOGIN, True)
     stage_policy(login, identify, ALLOW_LOGIN, False)
@@ -315,7 +338,6 @@ def apply():
     # goes would end without spending it, for the next person to use. Those enrolments end here.
     if FlowStageBinding.objects.filter(target__slug="company-activate", stage__name="company-done").delete()[0]:
         FlowToken.objects.filter(flow__slug="company-activate", expires__lt=now() + timedelta(minutes=MINUTES)).delete()
-    title = TEXT["activate"].format(company=COMPANY)
     account = prompt("account", "company_account", 0, text=ACCOUNT, expression=True)
     # A mail preview or a second look changes nothing. This page is where the person agrees to sign out here.
     start = stage(PromptStage, "start")
@@ -330,24 +352,24 @@ def apply():
     save = stage(UserWriteStage, "save", user_creation_mode="never_create")
     portal = stage(RedirectStage, "portal", mode="static", target_static=PORTAL, keep_context=False)
     mine = policy("mine", INSIDE + MINE)
-    activate = activation(title, [
+    activate = activation(title["activate"], [
         (start, policy("start", TAB + MINE), False), (stage(UserLogoutStage, "leave"), policy("leave", LEAVE), False),
         (portal, policy("portal", PORTAL_SESSION), False), (choose, mine, True), (totp, mine, True),
         (save, mine, True), (session, policy("enter", ENTER), True)])
     cancel = stage(RedirectStage, "cancel", mode="static", target_static=PORTAL, keep_context=False)
-    stage_policy(flow("cancel", COMPANY, "stage_configuration", [cancel]), cancel, CANCEL, False)
+    stage_policy(flow("cancel", title["cancel"], "stage_configuration", [cancel]), cancel, CANCEL, False)
     # Links used to have a first page in a flow of their own. The proxy takes them to this one.
     Flow.objects.filter(slug="company-start").delete()
     ExpressionPolicy.objects.filter(name="company-grant").delete()
-    authorize = flow("authorize", COMPANY, "authorization")
+    authorize = flow("authorize", title["authorize"], "authorization")
     brand = Brand.objects.select_for_update().get(default=True)
     brand.flow_authentication = login
     brand.flow_recovery = activate
-    brand.branding_title = COMPANY
+    brand.branding_title = name
     brand.branding_logo = brand.branding_favicon = "/static/brand/logo.svg"
     brand.branding_default_flow_background = ""
-    brand.branding_custom_css = re.sub(r"\{(\w+)\}", lambda name: TEXT[name[1]], Path("/app/theme.css").read_text())
-    brand.attributes = {"settings": {"locale": "es", "theme": "light"}}
+    brand.branding_custom_css = re.sub(r"\{(\w+)\}", lambda word: TEXT[word[1]], Path("/app/theme.css").read_text())
+    brand.attributes = {"settings": {"locale": "es", "theme": "light"}, "company": name}
     brand.save()
     provider, _ = OAuth2Provider.objects.update_or_create(name=CLIENT, defaults=dict(
         client_id=CLIENT, client_secret=Path("/run/secrets/oidc").read_text(), client_type="confidential",
@@ -357,7 +379,7 @@ def apply():
         access_code_validity="minutes=1", access_token_validity="minutes=5",
         redirect_uris=[RedirectURI(RedirectURIMatchingMode.STRICT, PORTAL + "/auth/oidc/callback")]))
     provider.property_mappings.set(ScopeMapping.objects.filter(managed__in=SCOPES))
-    Application.objects.update_or_create(slug=CLIENT, defaults=dict(name=COMPANY, provider=provider))
+    Application.objects.update_or_create(slug=CLIENT, defaults=dict(name=name, provider=provider))
 
 
 def configure():

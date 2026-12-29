@@ -4,7 +4,9 @@ Use a dedicated **Linux x86-64** server with root access, Docker Engine, Compose
 
 ## Install
 
-1. Point both DNS names directly at the server's public IPv4 address with **A records only**. Do not publish AAAA records for either name. Open TCP 80 and 443 over IPv4 for Caddy. The installation listens on IPv4 only so Docker preserves each source address for sign-in limits. Keep administrative access private. Use a trusted, self-contained SVG logo beginning with `<svg `. It becomes part of the portal HTML.
+Choose [private access through Tailscale Serve](#private-access-through-tailscale-serve) or public access. For private access skip the public DNS and firewall changes in step 1 and use the private example below for the install command.
+
+1. **Public access.** Point both DNS names directly at the server's public IPv4 address with **A records only**. Do not publish AAAA records for either name. Open TCP 80 and 443 over IPv4 for Caddy. The installation listens on IPv4 only so Docker preserves each source address for sign-in limits. Keep administrative access private. Use a trusted, self-contained SVG logo beginning with `<svg `. It becomes part of the portal HTML.
 2. Get an authenticated SMTP relay with STARTTLS for invitations. It must accept the sender address you choose. This is separate from connecting personal mailboxes. Prepare a phone with an app for time-based one-time passwords (TOTP). Check that the server and phone clocks are correct.
 3. Check out the reviewed release. Only files committed in Git at `HEAD` go into the release. Anyone signed in, including guests, can download that exact tree. Keep site files, credentials, personal information and local changes outside it.
 
@@ -18,7 +20,7 @@ read -r revision
 git switch --detach "$revision"
 ```
 
-Replace the invented names, addresses and logo path below. The company name takes 1–60 characters, starting with a letter or digit. Letters with accents, digits, spaces, dots, middle dots and hyphens are allowed. Spell out other punctuation such as `&`, as in **Muebles Ñandú y Faro**. Type the owner's address a second time at the prompt. Read it from a trusted record. The installer stops before creating state or sending an invitation if the addresses differ. It then asks for the SMTP password without echo. It generates every other service credential locally.
+Replace the invented names, addresses and logo path below. The company name takes 1–60 characters, starting with a letter or digit. Letters with accents, digits, spaces, dots, commas, middle dots, hyphens and an `&` between spaces are allowed, as in **Muebles Ñandú & Faro**. The page of the company takes more signs. Type the owner's address a second time at the prompt. Read it from a trusted record. The installer stops before creating state or sending an invitation if the addresses differ. It then asks for the SMTP password without echo. It generates every other service credential locally.
 
 ```sh
 sudo deploy/server/oiksys install portal.workshop.example id.workshop.example \
@@ -33,9 +35,37 @@ sudo deploy/server/oiksys install portal.workshop.example id.workshop.example \
 
 `--time-zone` is where the company's day begins and ends. Inicio and its applications take today from there, wherever each person's phone is. Use the name of the zone in the [IANA database](https://www.iana.org/time-zones), such as `America/Mexico_City`. Without it the company gets `Europe/Madrid`. To change it later, edit `installation.timeZone` in `/var/lib/oiksys/site/site.json` and run `sudo deploy/server/oiksys stop` and then `start`. A name that does not exist stops the command, which says which one it is. If the server has no list to look for it in, the command asks for the package `tzdata`.
 
-`--owner-name` is how the lists of people name the owner. Without it they say **Propietario**. Port 587 is the default. Use `--smtp-port` to change it. Caddy obtains and renews public certificates automatically. The portal and accounts each own a separate database on the private PostgreSQL server. The first start applies hundreds of Authentik migrations. The installer checks both HTTPS names against the local proxy before reporting success. Open each address from outside the server too.
+`--owner-name` is how the lists of people name the owner. Without it they say **Propietario**. Port 587 is the default. Use `--smtp-port` to change it. For public access Caddy obtains and renews certificates automatically. The portal and accounts each own a separate database on the private PostgreSQL server. The first start applies hundreds of Authentik migrations. The installer checks both addresses against the local proxy before reporting success. Open each address from outside the server too.
 
 All persistent state lives under `/var/lib/oiksys`, accessible only to root. Keep it on a protected disk. The installation has its own network, accounts and data. The `site` subdirectory holds the branding, public addresses and `roles.json` with three initial roles, **Administrador**, **Equipo** and **Invitado**. Leave Plane, the password manager and personal mail disconnected. Adding an integration later requires its own setup and credentials. People can connect their own agents once you open [the door for agents](#the-door-for-agents), which stays closed until you ask for it.
+
+## Private access through Tailscale Serve
+
+Reserve one machine name **exclusively for OikSys**. Browsers send cookies across HTTPS ports on that name. Strict Transport Security (HSTS) enforces HTTPS across the name for a year. Tailscale supplies the certificate, whose public record includes the machine name. Leave Funnel off. Limit access in the private network to the intended people and ports. Start with the owner alone.
+
+Use `tailscale serve status` and check for free local ports. Replace the example with the machine's full lower-case name and two different ports from 1024 to 65535. Keep TCP 80 and 443 closed. Use the same reviewed checkout, trusted SVG, owner confirmation and authenticated STARTTLS mail relay as above. Omit `--lab`, which would keep all mail in a test inbox.
+
+```sh
+sudo deploy/server/oiksys install school.music.ts.net:8471 school.music.ts.net:8472 \
+  "Blue Workshop" owner@workshop.example /root/logo.svg \
+  --owner-name "Olga Ejemplo" --smtp-host smtp.workshop.example \
+  --smtp-user invitations@workshop.example --sender invitations@workshop.example
+sudo docker port oiksys-proxy-1
+```
+
+Check for exactly `8083/tcp -> 127.0.0.1:8471` and `8084/tcp -> 127.0.0.1:8472`. The installer probes those HTTP listeners locally. If Serve runs elsewhere, arrange private loopback forwarding first. On the machine running Serve:
+
+```sh
+sudo tailscale serve --bg --https=8471 http://127.0.0.1:8471
+sudo tailscale serve --bg --https=8472 http://127.0.0.1:8472
+tailscale serve status
+```
+
+From an allowed device check `https://school.music.ts.net:8471/auth/metodos` and `https://school.music.ts.net:8472/if/flow/company-login/` with `curl -sS -D - -o /dev/null`. Both must return 200 and `Strict-Transport-Security: max-age=31536000`. Confirm that a device outside the group cannot connect. The ten password submissions per minute, including successes, are shared across Serve users. Existing sessions continue when the limit is reached.
+
+Keep [agents](#the-door-for-agents) closed at first. To open them later, use `sudo deploy/server/oiksys open-agents school.music.ts.net:8473` (or `--agents school.music.ts.net:8473` at install). Check for the extra `8085/tcp -> 127.0.0.1:8473`, restrict access and run `sudo tailscale serve --bg --https=8473 http://127.0.0.1:8473`. Remove that route with `sudo tailscale serve --https=8473 off` before `close-agents`.
+
+**For every maintenance command** use a checkout containing `deploy/server/tailnet.yaml`. Earlier installers can expose public ports. The installer refuses a release without private support before switching or restoring it. Keep the same name and ports when restoring. Serve routes and network permissions live outside the backup. Repeat the binding and HTTPS checks after maintenance.
 
 ## First account and invitations
 
@@ -44,7 +74,7 @@ All persistent state lives under `/var/lib/oiksys`, accessible only to root. Kee
 - Each page says whose account it is. A browser holds one enrolment or sign-in at a time. If another invitation or the sign-in page is opened in another tab, the first one goes back to its first page when used, says that it has to start again and saves nothing typed until then. They delete the entry they had already added to their code app, because the key is new. If the other person presses **Continuar** or signs in, the enrolment that was halfway ends and its link no longer works: send them another one.
 - Invitation and recovery links expire in 24 hours and work once: **Continuar** spends them. From then on the person has 15 minutes to finish in that same browser, where the same message also opens the enrolment again. After that time, or in another browser, the page says that the link no longer works. Resend it from their page in **Administración**, or repeat `recover`. On a shared computer, do not leave before you are in the portal, and sign out when you go: during those 15 minutes, whoever sits down there could go on with your enrolment and be in your account without you noticing. If you must, press **¿No eres tú?** or close the private window, and ask for another link. Unopened links survive a restart of the delivery service. Before the owner's first sign-in, `sudo deploy/server/oiksys resend` sends a new link and invalidates the old one.
 - In Inicio, press **Añade tu primer cliente**. The first owner of a new company sees that client in **Clientes** and **Inicio**. Open it and under **Lo que sabemos** press **Escribir**, save the text and confirm it.
-- The installer records [four personal permissions](contracts/oiksys-permisos-v1.md#the-first-owner-of-a-new-company) for all current and future clients. Find them under the owner's name in **Administración** and their history in **Registro**. An owner can change or withdraw them. An update, a restore or a restart preserves the company's choices. A later owner receives no automatic access. When changing owners, review the former owner's personal permissions too, because those remain.
+- The installer records [four personal permissions](contracts/oiksys-permisos-v1.md#the-first-owner-of-a-new-company) for all current and future clients. Find them under the owner's name in **Administración** and their history in **Registro**. An owner can change or withdraw them. An update, a restore or a restart preserves the company's choices. A later owner receives no automatic access. When changing owners, review the former owner's personal permissions too, because those remain. With them, somebody who stays as an administrator can still give an agent of the company every client.
 - The rest of the team starts without access to any client. To share the list, open **Administración**, choose a person, or a role in **Puestos**, press **Dar un permiso** and give **Clientes**, for all the clients or some of them. **This list is the limit of every application by client:** nobody has in one a client that is not here, so taking it from here takes it from all of them at once. To take one from somebody who has all, press **Cambiar** beside **Clientes**, choose **Solo estos clientes** and untick it. From then on, a client that is registered later has to be ticked for them.
 - Open **Administración** at `/equipo/` and press **Invitar**. Enter a name, address and the least privileged role needed: the page calls it **puesto**. The person receives their own invitation, which stops working when they finish. The same second factor is required for every role. Confirm delivery in the list, under **Aún no han entrado**. In the page of that person you can resend or cancel an unfinished invitation.
 - Only an owner can appoint, invite or remove an administrator, change their permissions or choose which roles administer. Existing administrators and grants stay in place after an update.
@@ -56,19 +86,20 @@ All persistent state lives under `/var/lib/oiksys`, accessible only to root. Kee
 
 ## Change the name, the logo or the word for clients
 
-One command changes any of the three in an installation that is already in use. Give only what changes.
+Whoever administers changes them in **Administración**, under **Empresa**, with the menu of each role. Everybody has it on the next page they open, and nobody is signed out. The page keeps the last twenty versions and goes back to any of them.
+
+The same change can be made from the server. Give only what changes.
 
 ```sh
 sudo deploy/server/oiksys company --client-noun alumno alumnos m
 sudo deploy/server/oiksys company --name "Green Workshop" --logo /root/new-logo.svg
 ```
 
-They follow the same rules as in [Install](#install). `--client-noun cliente clientes m` goes back to the usual word. A link inside `/var/lib/oiksys/site` that is broken or leads out of it stops the command, which says its name.
+They follow the same rules as in [Install](#install). `--client-noun cliente clientes m` goes back to the usual word. The logo is an SVG; the page also takes a PNG, a JPG or a WebP.
 
-- **What changes.** The portal, the sign-in pages and the next invitations. Accounts, permissions, sessions, clients and the records of the applications stay as they are. Whoever has a page open reads the old word until they load another.
-- **How long it takes.** The new pages are written while everybody goes on working. If they cannot be written, nothing changes and the command says so. Then the portal and the sign-in close until the services start again. It took between 29 and 72 seconds in test installations, the longest on a busy machine.
-- **With [the door for agents](#the-door-for-agents) open,** it closes and opens with them. Its connections stay, and the consent page says the new name.
-- **If it does not open,** the command puts back what there was. If it is interrupted after closing the portal, `sudo deploy/server/oiksys start` does it. Then repeat the command.
+- **What changes.** The portal, the sign-in pages and the next mails. Accounts, permissions, sessions, clients and the records of the applications stay as they are. Whoever has a page open reads the old word until they load another.
+- **How long it takes.** A few seconds, with the portal open. The new pages are written first: if they cannot be written, nothing changes and the command says so.
+- **Where it is kept.** In the portal's database, so a backup, a restore and an update take it along. The folder `/var/lib/oiksys/site` gives the first version and is not changed by this. A release from before the page of the company reads only that folder: after `rollback`, the name, the logo and the word are the ones of the folder, and they come back with the next `update`. Whatever is changed in the folder meanwhile, by hand or with `oiksys company` of that release, enters as one more version.
 - **What it does not change.** The names of the roles and what people wrote. An application from outside says its own words. Citas follows the word from the release that introduced it: if yours is older, [update it](#citas-the-first-application).
 
 ## Lost phone or password
@@ -203,6 +234,37 @@ An installation that already has Citas gets the one of a new release in two step
 sudo deploy/server/oiksys update-app appointments deploy/appointments
 ```
 
+### Panel de anuncios, with invented figures
+
+The release also brings **Panel de anuncios**, in `deploy/adverts`: every advert of the clients of a person, with its picture, what it spent, the contacts it brought
+and what each one cost, and which campaigns go badly. Its identifier is `adverts` and its page `/panel-de-anuncios/`. It has no dependencies outside Node.js.
+
+**Its adverts and its figures are invented, and every screen says so.** It reads no account of Meta or Google. It is for trying the panel before
+[the deliveries that read a real account](adverts.md#order). Like [Citas](#citas-the-first-application), it comes with the release and there is no digest to ask for:
+
+```sh
+sudo deploy/server/oiksys backup /root/before-adverts.tar.gz
+sudo deploy/server/oiksys add-app deploy/adverts --roles admin member
+sudo deploy/server/oiksys status
+```
+
+Then, in **Administración**, give **Panel de anuncios → Ver anuncios** and **Clientes → Ver**, for the same clients: without the second, the adverts of
+that client are not seen either. A client gets the adverts of one of three invented advertisers, always the same one: a kitchen shop, a bakery or a driving school.
+
+Open **Panel de anuncios** as one of them, and then as somebody with other clients. Each one sees the adverts of theirs, and no total has what they do not see.
+Taking a client away in Administración takes its adverts away on the next thing that the page asks: at the latest five minutes later, or on coming back to it.
+
+**What Panel de anuncios does not do**, to know it before showing it:
+
+- **It changes nothing, here or in Meta or Google.** Nobody can stop an advert or write how much a contact may cost: that figure is invented too.
+- **It stores nothing.** The figures are made each time and end yesterday, so tomorrow the last day is another one. There is nothing of it in the backups.
+- **It puts nothing in Inicio or in the page of a client,** and agents do not read it.
+- **It adds euros only,** and the video of an advert does not play.
+- **It is not the one that will read Meta.** That one goes out of the installation, which cannot be changed later: this one is [taken out](#remove-an-application) and the other installed,
+  and the permissions are given again.
+
+An installation that already has it gets the one of a new release in the two steps of Citas: `update`, and then `update-app adverts deploy/adverts`.
+
 ### Tareas, the tasks of Plane
 
 The release also brings **Tareas**, in `deploy/plane-tasks`: each person sees the open tasks they have in your Plane, in Inicio and in
@@ -326,9 +388,10 @@ An installation that already has Campañas gets the one of a new release in the 
 
 ### Update an application
 
-Use `update-app` for a correction that preserves the manifest apart from `version`. It keeps the application's
-grants, roles, routes, service credential and stored records. Changing what a grant means or how data is stored
-requires a separate migration plan. Removing and reinstalling would start with empty storage and no grants.
+Use `update-app` for a correction or when a reviewed application asks for more. It keeps existing roles, grants,
+records, service credentials and people's keys. [What it can add](contracts/oiksys-modulo-v1.md#package-for-the-standalone-server)
+is limited to actions and a way out, including more routes or fields at the same address. Changing a label, replacing
+an address, dropping an action or changing how data is stored still needs a separate plan.
 
 Back up the installation. Allow room for another copy of the application's data. Review the new directory as
 above and set `REVIEWED_SHA256` to the new digest from the reviewer. On the running installation, use
@@ -338,15 +401,29 @@ sudo deploy/server/oiksys update-app cuts /root/cuts-v2 --digest "$REVIEWED_SHA2
 sudo deploy/server/oiksys status
 ```
 
-Only this application closes during the change. The installer stops its server and gateway, copies its private
+**The first time it goes out**, add `--outside` with the address, just as when installing. For example, if a reviewed
+version of Citas adds reminders through Agenda, use
+
+```sh
+sudo deploy/server/oiksys update-app appointments /root/citas-v2 --digest "$REVIEWED_SHA256" --outside https://agenda.example.test
+```
+
+For later updates omit the address. It stays the same. Read the new permissions and what may go outside.
+For additions, type **sí** in the terminal to continue. A pipe, a blank answer or a refusal leaves the company
+running as it was. A new route can use a permission people already have. **A new action belongs to nobody.**
+Give it afterwards in **Administración**, for example to one role for one client. If the installer finds an old
+permission record for the new action it stops. Check the records before trying again.
+
+A correction closes only the application. An addition briefly closes the portal and the door for agents too,
+so both read the new catalogue. The installer stops the application's server and gateway, copies its private
 data and checks the new server from a separate process on its private network. Keep the health endpoint independent
 of the gateway and return 200 only after startup and data migrations succeed. The new server has **15 seconds**
 to pass the check, or `timeout_s` plus 5 seconds if longer. Test the migration against a representative data
 volume first. A failed startup returns an error and reopens the previous package with the untouched original data.
 The installer flushes the code, copied data and startup writes to disk before confirming the update.
 After an interruption run `oiksys start`.
-It restores the previous version unless the new server already passed the check and the installer recorded that
-decision. A later failure does not trigger an automatic rollback. Check the version in `status`, open the page and verify
+It restores the previous version, data, manifest and way out unless the installer already recorded its
+decision to open the new version. A later failure does not trigger an automatic rollback. Check the version in `status`, open the page and verify
 the records with two team accounts. `rollback` changes the portal release only.
 
 ### Remove an application
@@ -368,10 +445,10 @@ grants. Repeat any later removals before opening the restored host to the team.
 ## The door for agents
 
 People connect their own agent, such as Claude Code or Codex, to the company. The agent enters as that person and does
-nothing that they cannot do. **The door has a name of its own and is closed until you give it one.** While it is closed
+nothing that they cannot do. **The door has an address of its own and is closed until you give it one.** While it is closed
 nothing of it runs, no address answers and no page speaks of it. It needs no application and no Plane.
 
-Point a third DNS name at the server, like the other two. Give it during the installation with
+For [private access](#private-access-through-tailscale-serve) use a third port on the same name. For public access point a third DNS name at the server, like the other two. Give it during the installation with
 `--agents agents.workshop.example`, or later on the running company:
 
 ```sh
@@ -486,7 +563,7 @@ The command refuses to overwrite an installation. If the terminal disconnects, r
 
 After a **power failure during restore**, keep traffic blocked. If `/var/lib/oiksys` exists on the previously empty host, run `sudo deploy/server/oiksys start` and check the restored accounts. Otherwise repeat `restore` with the original archive. An interrupted extraction can leave a private directory named `/var/lib/.oiksys-restore-…` containing credentials. Once the operation has stopped, remove only the temporary directory you have verified belongs to that attempt. Never delete the installed directory.
 
-If `restore` reports a startup failure, it takes the candidate down and frees the destination. Correct the cause and repeat `restore` with the original archive. It rebuilds the portal image from the archived release and needs network access to the pinned dependencies. Point the two names at the replacement and verify the owner, a restricted user, a guest and a disabled user. A restore returns the access decisions and sessions **of people** to their state at backup time. Reapply later removals before reopening traffic.
+If `restore` reports a startup failure, it takes the candidate down and frees the destination. Correct the cause and repeat `restore` with the original archive. It rebuilds the portal image from the archived release and needs network access to the pinned dependencies. Reconnect Serve or point the public names at the replacement. Verify the owner, a restricted user, a guest and a disabled user. A restore returns the access decisions and sessions **of people** to their state at backup time. Reapply later removals before reopening traffic.
 
 **A restore ends every connection of an agent, also the good ones.** The archive cannot say who was cut after it was made. The connections end before the door answers anybody, also if the restore was interrupted and started again. Tell people that they have to connect their agents again.
 
@@ -498,7 +575,7 @@ looks in the other program for the ones called «OikSys» and deletes them.
 
 **Before you update, look at [the keys of Webs](#keys-of-webs-when-plane-is-connected)** if this portal has Plane connected and something publishes in Webs by itself. Some of those keys stop until a person does something.
 
-Use a maintenance window. Keep the old checkout available. Before updating, verify that both names have A records pointing to this server and no AAAA records. Allow old IPv6 DNS entries to expire before switching. Check out the next reviewed commit, use its backup command on the running installation and then update. Archives made before the inventory was introduced need the original matching restore command. Make a fresh checked copy before upgrading.
+Use a maintenance window. Keep the old checkout available. For private access check [Serve and the installer version](#private-access-through-tailscale-serve). For public access verify that both names have A records pointing to this server and no AAAA records. Allow old IPv6 DNS entries to expire before switching. Check out the next reviewed commit, use its backup command on the running installation and then update. Archives made before the inventory was introduced need the original matching restore command. Make a fresh checked copy before upgrading.
 
 ```sh
 git fetch origin
@@ -644,6 +721,11 @@ sudo node deploy/server/test/accounts.mjs --recovery
 The last command needs the repository's test dependencies and Chromium installed for the test user, as in the [README](../README.md#test-it). Use a fresh lab once per run. It checks matching login errors, sets the lab counter to its limit, checks the refusal and the operator report, and then checks access from an unaffected network. It restarts delivery before opening the owner's first invitation, the employee and guest invitations, and a guest recovery message. In each case it uses the original link. The owner adds the first client from Inicio, sees it in both pages and writes and confirms a first text without changing permissions. A new team member sees no clients. It consumes the invitations, sets randomly generated passwords in memory and writes screenshots under `test-results/install/`. It never displays the credentials. The separate boundary check verifies certificates with Caddy's local CA and checks public routes and published ports.
 
 **Use `--recovery` only on a disposable lab host.** It removes the owner link in the test database, stops the services, backs up, restores into an empty directory, upgrades, rolls back and tries a broken release. At each step it checks another administrator, a guest and a disabled employee, and verifies that the owner’s withdrawn permission stays withdrawn. It interrupts recovery after delivery, stops and starts the server, checks the pending request and signs in with a replacement link. It then disables the owner in the database and recovers again after restart. A test process checks the first outgoing event after restore with the cursor from before the backup. The original data and private archive stay under `/var/lib/oiksys-test-*` until you dispose of that host. Omit the flag for the account checks alone.
+
+To rehearse an update with more permissions, use a fresh disposable lab with the first invitation unused.
+Run `sudo node deploy/server/test/accounts.mjs --update-app` with Chromium and `script` (util-linux).
+It creates two appointments, cuts the update before confirmation, recovers with `start`, then accepts the new
+action and address and grants the action for one client in Administración.
 
 For the application rehearsal, use a fresh disposable lab and leave the first invitation unused. In place of the
 account recovery drill, run
