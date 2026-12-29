@@ -1,5 +1,5 @@
 // A company the day it is installed: the roles and the settings the installer writes (deploy/server/oiksys), an owner, one
-// more person, a guest, and nothing else: no client, no permission, no application. The examples come with all of that, so
+// more person, a guest and the owner's initial grants. No clients or applications yet. The examples come with those, so
 // what only goes wrong on the first day is not seen in them. To look at it: `PORT=4395 node test-support/just-installed.mjs`.
 import { copyFile, cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
