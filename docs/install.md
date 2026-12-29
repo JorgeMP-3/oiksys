@@ -496,10 +496,10 @@ can write,** also in other applications, wherever its person may and accepted it
 **An agent connected with an earlier release goes on as it was, and cannot read this, or ask, until it is connected again,** because its
 person never accepted it. The agent says so when it is asked, and that they paste the line of «Mi perfil» once more.
 
-**Reading open tasks.** Update [Tareas](#tareas-the-tasks-of-plane) to 1.3.1 with the portal and connector.
-Check that Inicio shows the person's tasks. In **Mi perfil → Tu agente** choose «Dejarle ver mis tareas 10 minutos»
+**Reading open tasks.** Update [Tareas](#tareas-the-tasks-of-plane) to 1.4.0 with the portal and connector.
+Check that Inicio shows the person's tasks. In **Mi perfil → Tu agente** choose «Permitir» beside «Ver mis tareas abiertas con cliente, estado y fecha»
 for that connection and ask «¿Qué tareas tengo?». The [read](contracts/oiksys-app-reads-v1.md) needs no separate
-Plane token for the agent. Withdraw it with «Quitar permiso de tareas». A restart also ends consent.
+Plane token for the agent. Withdraw it with «Quitar permiso». Consent survives restarts. A new connection or changed declaration starts off.
 The agent may remember earlier answers.
 
 **What ends a connection, for good.** Its person or an administrator ends it in the portal. «Quitar el acceso» and `recover`

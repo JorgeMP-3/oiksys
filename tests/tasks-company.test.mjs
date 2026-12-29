@@ -142,20 +142,45 @@ test("the portal signs the pass of the key only for an application that goes out
   assert.equal(ROUTES.find(({ id }) => id === APP).outside, "https://plane.example.test/demo");
 });
 
-test("ten minutes of task reads for one connection: the same open rows as Inicio, with no buttons, and no trace of a client withdrawn", async t => {
+async function taskConsent(member, mine, allowed = false) {
+  const agent = (await member.api("/api/bff/v1/agents")).body.agents.find(one => one.id === mine.id);
+  const read = agent.reads.find(one => one.id === "plane-tasks.mine@1");
+  assert.equal(read.allowed, allowed);
+  return "/api/bff/v1/agents/" + mine.id + "/reads/" + read.stamp;
+}
+
+test("persistent task reads for one connection: the same open rows as Inicio, with no buttons, and no trace of a client withdrawn", async t => {
   const wire = connector();
   const { owner, member, company: { db, plane, readApp, listReads }, set } = await opened(t, wire);
   const [a, b] = await firstTasks(owner.api, () => [grant(owner.id, "*"), grant(member.id, "*")]);
   const mine = await wire.connect(db, member.id), other = await wire.connect(db, member.id), theirs = await wire.connect(db, owner.id);
-  const path = "/api/bff/v1/agents/" + mine.id + "/tasks";
+  const path = await taskConsent(member, mine);
   const hidden = { status: 404, body: { error: { code: "not_found" } } };
   assert.deepEqual(await readApp(mine), hidden);
   assert.deepEqual(await listReads(mine), { status: 200, body: { operations: [] } });
   assert.equal((await owner.api(path, "PUT")).status, 404);
   assert.equal((await member.api(path, "PUT", undefined, { "x-csrf-token": "bad" })).status, 403);
-  const start = Date.now(), allowed = await member.api(path, "PUT");
+  assert.equal((await member.api(path.slice(0, -2) + "xx", "PUT")).status, 404);
+  const allowed = await member.api(path, "PUT");
   assert.equal(allowed.status, 200);
-  assert.ok(allowed.body.until >= start + 600000 && allowed.body.until <= Date.now() + 600000);
+  assert.deepEqual(allowed.body, { allowed: true });
+  assert.equal(await taskConsent(member, mine, true), path);
+  const { AppReads } = await import("../src/app-reads.mjs");
+  const { INSTALLED } = await import("../src/modules.mjs");
+  const app = INSTALLED.get(APP), op = app.manifest.agent_operations[0], id = op.id + "@" + op.version;
+  const context = { permissions: { snapshot: fn => db.tx(fn), person: async () => ({ role: "member", permisos: { clientes: { leer: true }, [APP]: { leer: true } } }) } };
+  const afterRestart = async () => {
+    const store = new AppReads({ context, signer: { allowsMember: () => true } });
+    return (await store.offered(member.id))(mine, true).find(r => r.id === id);
+  };
+  assert.equal((await afterRestart()).allowed, true);
+  try {
+    const wider = { ...op, output: { ...op.output, fields: { ...op.output.fields, extra: { type: "date" } } } };
+    INSTALLED.set(APP, { ...app, manifest: { ...app.manifest, agent_operations: [wider] } });
+    assert.equal((await afterRestart()).allowed, false);
+    INSTALLED.set(APP, { ...app, readInstances: { [id]: "a".repeat(32) } });
+    assert.equal((await afterRestart()).allowed, false);
+  } finally { INSTALLED.set(APP, app); }
   assert.deepEqual(await listReads(mine), { status: 200, body: { operations: [
     { id: "plane-tasks.mine@1", purpose: "Ver mis tareas abiertas con cliente, estado y fecha", inputs: [] }] } });
   assert.deepEqual((await listReads(other)).body.operations, []);
@@ -198,27 +223,30 @@ test("a withdrawal while waiting for Plane stops the whole answer, even its size
   const mine = await wire.connect(db, member.id);
   await named(owner, member, people[1].email);
   await member.api("/api/tareas/_key/me", "PUT", { key: people[1].key });
-  assert.equal((await member.api("/api/bff/v1/agents/" + mine.id + "/tasks", "PUT")).status, 200);
+  assert.equal((await member.api(await taskConsent(member, mine), "PUT")).status, 200);
   plane.fault = ({ project }) => project === cafe ? 503 : null;
   assert.equal((await readApp(mine)).body.status, "incomplete");
   plane.fault = () => null;
+  const path = await taskConsent(member, mine, true);
+  plane.after = async ({ project }) => {
+    if (project !== cafe) return;
+    assert.equal((await member.api(path, "DELETE")).status, 200);
+    assert.equal((await member.api(path, "PUT")).status, 200);
+  };
+  assert.equal((await readApp(mine)).status, 404, "a new choice cannot revive the call that was cut");
   plane.after = async ({ project }) => { if (project === cafe) await set([{ ...grant(member.id, [a]), app: "clientes" }]); };
   assert.deepEqual(await readApp(mine), { status: 404, body: { error: { code: "not_found" } } });
   assert.equal((await db.query("SELECT * FROM oiksys_app_reads")).length, 1);
 });
 
-test("task consent expires even on an open connection and cannot outlive its generation or MCP access", async t => {
+test("task consent lasts on an open connection and cannot outlive its generation or MCP access", async t => {
   t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
   const wire = connector(), { owner, member, company: { db, readApp } } = await opened(t, wire);
   await firstTasks(owner.api, () => [grant(owner.id, "*"), grant(member.id, "*")]);
-  const mine = await wire.connect(db, member.id), path = "/api/bff/v1/agents/" + mine.id + "/tasks";
-  const until = (await member.api(path, "PUT")).body.until;
-  assert.equal(until, Date.now() + 600000);
-  t.mock.timers.tick(599999);
-  assert.equal((await readApp(mine)).status, 200);
-  t.mock.timers.tick(1);
-  assert.equal((await readApp(mine)).status, 404);
+  const mine = await wire.connect(db, member.id), path = await taskConsent(member, mine);
   assert.equal((await member.api(path, "PUT")).status, 200);
+  t.mock.timers.tick(660000);
+  assert.equal((await readApp(mine)).status, 200);
   mine.areas.mcp = "none";
   assert.equal((await readApp(mine)).status, 404);
   mine.areas.mcp = "read";
