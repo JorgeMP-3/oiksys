@@ -12,7 +12,7 @@ const BODY = 16 * 1024;
 const TEXT = 256 * 1024;
 // How many people are set at once.
 const TOGETHER = 4;
-const BETWEEN = " · ";
+export const BETWEEN = " · ";
 const no = (status, code) => { throw new Refused(status, code); };
 const real = (day) => DAY.test(day) && !Number.isNaN(Date.parse(day)) && new Date(day).toISOString().startsWith(day);
 const ids = (value, most) => Array.isArray(value) && value.length <= most && value.every((one) => typeof one === "string" && UUID.test(one)) && new Set(value).size === value.length;

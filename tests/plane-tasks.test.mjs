@@ -2,10 +2,12 @@
 // and a Plane that are invented.
 import assert from "node:assert/strict";
 import { generateKeyPairSync, randomUUID, sign } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { planeTasks } from "../deploy/plane-tasks/server/application.mjs";
+import t_ from "../deploy/plane-tasks/server/es.mjs";
 import { readKinds } from "../deploy/plane-tasks/server/kinds.mjs";
 import { planeReader } from "../deploy/plane-tasks/server/plane.mjs";
 import { openRecord } from "../deploy/plane-tasks/server/record.mjs";
@@ -636,8 +638,99 @@ test("without a file nobody is offered to create, and with one that is not under
   world.kinds = () => { throw Error("kinds: it is not JSON"); };
   assert.deepEqual([(await world.list(olga)).creates, (await world.ask("/api/tareas/v1/crear")).body.error.code], [false, "kinds_unreadable"]);
   const file = (more) => JSON.stringify({ schema_version: "oiksys.plane-tasks.kinds.v1", kinds: [{ id: "a", name: "A", steps: ["Uno"] }], ...more });
-  assert.deepEqual(readKinds(file({})), { kinds: [{ id: "a", name: "A", steps: ["Uno"], labels: [] }], choices: [], carried: [] });
+  assert.deepEqual(readKinds(file({})), { kinds: [{ id: "a", name: "A", steps: ["Uno"], labels: [], waits: {} }], choices: [], carried: [] });
   for (const bad of ["{", "[]", file({ schema_version: "2" }), file({ kinds: [] }), file({ kinds: [{ id: "a", name: "A", steps: ["Uno", "Uno"] }] }), file({ kinds: [{ id: "A", name: "A", steps: [] }] }), file({ other: 1 }), file({ choices: [{ name: "Sale en" }] }), file({ carried: [""] })]) assert.throws(() => readKinds(bad), /^Error: kinds: /, bad);
+});
+
+// ---- A step that waits for another one
+
+const WAITS = readKinds(JSON.stringify({ schema_version: "oiksys.plane-tasks.kinds.v1", kinds: [{ id: "image", name: "Imagen", steps: ["Diseño", "Publicar"], waits: { Publicar: ["Diseño"] } },
+  { id: "video", name: "Vídeo", labels: ["Vídeo"], steps: ["Diseño", "Publicar", "Vídeo", "Publicar vídeo"], waits: { Publicar: ["Diseño"], "Publicar vídeo": ["Vídeo"] } }], choices: [{ name: "Sale en", prefix: "Sale en: " }] }));
+const four = (n, more = {}) => piece(n, { title: "Nimbo", labels: ["Sale en: web", "Sale en: escaparate"].map((name) => LABELS(41)[name]), steps: [["Diseño", hugoThere], ["Publicar", olgaThere], ["Vídeo", hugoThere], ["Publicar vídeo", olgaThere]].map(([name, one]) => ({ name, people: [one] })), ...more });
+const within = (world, name, where = mill) => world.plane.projects[where].tasks.find((one) => one.name === name);
+/** Somebody moves a task inside Plane: nothing goes by OikSys. What was kept in memory is no longer of use afterwards. */
+const inside = (world, name, state = "Hecha", where = mill) => { Object.assign(within(world, name, where), { state, completed_at: state === "Hecha" ? new Date(world.clock).toISOString() : null }); world.clock += 60_000; };
+const shown = async (world, person = olga) => (await world.home(person)).items.map(({ title, due, context }) => [title, due, context]);
+
+test("a step appears in Inicio when the one it waits for is finished inside Plane, and the image does not wait for the video", async (t) => {
+  const world = await studio(t, { kinds: WAITS }), today = "2026-12-28", hour = (at) => new Date(at).toLocaleTimeString("es-ES", { hour: "numeric", minute: "2-digit" });
+  assert.equal((await post(world, four(1))).done, true);
+  assert.deepEqual(await shown(world), [], "neither what waits nor the piece with its steps open");
+  assert.deepEqual(await shown(world, hugo), [["Diseño · Nimbo", "2027-01-07", "Pendiente"], ["Vídeo · Nimbo", "2027-01-07", "Pendiente"]], "what waits for nobody is as it was");
+  const said = async () => (await world.list(olga)).items.map(({ title, waits, left, ready }) => [title, waits ?? left ?? ready?.where]);
+  assert.deepEqual(await said(), [["Nimbo", ["Diseño", "Publicar", "Vídeo", "Publicar vídeo"]], ["Publicar · Nimbo", ["Diseño"]], ["Publicar vídeo · Nimbo", ["Vídeo"]]].map(([title, names]) => [title, title === "Nimbo" ? names.toReversed() : names]));
+  const first = world.clock;
+  inside(world, "Diseño · Nimbo");
+  assert.deepEqual(await shown(world), [["Publicar · Nimbo", today, `Te espera desde las ${hour(first)} · web y escaparate · Vence el 7 de enero`]]);
+  assert.deepEqual((await said())[0], ["Publicar · Nimbo", ["web", "escaparate"]], "in the page it goes first");
+  world.clock += 3600_000;
+  const then = world.clock;
+  inside(world, "Vídeo · Nimbo");
+  assert.deepEqual((await shown(world)).map(([title, , context]) => [title, context.split(" · ")[0]]), [["Publicar · Nimbo", `Te espera desde las ${hour(first)}`], ["Publicar vídeo · Nimbo", `Te espera desde las ${hour(then)}`]], "the one that waits longest goes first");
+  // It is opened again: it waits again.
+  inside(world, "Diseño · Nimbo", "En curso");
+  assert.deepEqual((await shown(world)).map(([title]) => title), ["Publicar vídeo · Nimbo"]);
+  for (const name of ["Diseño", "Publicar", "Publicar vídeo"]) inside(world, `${name} · Nimbo`);
+  assert.deepEqual(await shown(world), [["Nimbo", "2027-01-07", "Pendiente"]], "with every step finished, the piece is what is left to close");
+});
+
+test("what is not known of the other step is not said: it is there as it was before", async (t) => {
+  const world = await studio(t, { kinds: WAITS }), plain = ["Publicar · Nimbo", "2027-01-07", "Pendiente"], publish = async () => (await shown(world)).find(([title]) => title === "Publicar · Nimbo");
+  await post(world, four(1));
+  inside(world, "Diseño · Nimbo", "Cancelada");
+  assert.deepEqual(await publish(), plain, "cancelled is not ready");
+  inside(world, "Diseño · Nimbo");
+  Object.assign(within(world, "Diseño · Nimbo"), { completed_at: null });
+  assert.deepEqual(await publish(), plain, "Plane does not say since when");
+  const tasks = world.plane.projects[mill].tasks;
+  tasks.splice(tasks.indexOf(within(world, "Diseño · Nimbo")), 1);
+  world.clock += 60_000;
+  assert.deepEqual(await publish(), plain, "it was taken away");
+  world.kinds = () => { throw Error("kinds: it is not JSON"); };
+  assert.equal((await shown(world)).length, 3, "a file that is not understood hides nothing");
+});
+
+test("of a large project, how the other step is and where it goes out are asked once, and with no more than twenty requests", async (t) => {
+  const world = await studio(t, { kinds: WAITS });
+  for (let n = 1; n <= 13; n++) { await post(world, four(n, { title: "P" + n })); world.clock += 60_000; }
+  for (let n = 1; n <= 13; n++) inside(world, `Diseño · P${n}`);
+  // So many open ones that what is finished does not come with them.
+  world.plane.projects[mill].tasks.push(...Array.from({ length: 260 }, (_, n) => task(2000 + n)), ...Array.from({ length: 300 }, (_, n) => task(3000 + n, { state: "Hecha" })));
+  const before = world.plane.asked.length, single = () => world.plane.asked.slice(before).filter(({ path }) => /work-items\/[^/]+\/$/.test(path)).length;
+  await world.home(olga);
+  assert.equal(single(), 20);
+  world.clock += 60_000;
+  const said = await shown(world);
+  assert.deepEqual([single(), said.length, said.every(([, , context]) => /^Te espera .* · web y escaparate · /.test(context))], [26, 13, true], "the rest comes the next time, and nothing twice");
+  world.clock += 60_000;
+  await world.home(olga);
+  assert.equal(single(), 26);
+});
+
+test("a piece made inside Plane is understood by the names of its steps, and what the agent gets does not change", async (t) => {
+  const parent = uuid(7, 1), world = await studio(t, { kinds: WAITS, projects: { [bakery]: project([]), [mill]: { ...project([task(1, { name: "Pan", assignees: [olgaThere], labels: ["Sale en: web"] }), task(2, { name: "Diseño", parent, assignees: [hugoThere] }), task(3, { name: "Publicar", parent, assignees: [olgaThere], target_date: "2027-01-07" }),
+    task(4, { name: "Publicar", assignees: [olgaThere] }), task(5, { name: "Otra", assignees: [olgaThere] }), task(6, { name: "Una parte", parent: uuid(7, 5) })]), labels: LABELS(41) } } });
+  assert.deepEqual((await shown(world)).map(([title]) => title), ["Otra", "Publicar"], "one without a piece is a task like any other, and so is one whose parts are no steps");
+  inside(world, "Diseño");
+  assert.match((await shown(world))[0].join(), /^Publicar,2026-12-28,Te espera desde .* · web · Vence el 7 de enero$/);
+  const manifest = JSON.parse(readFileSync(new URL("../deploy/plane-tasks/oiksys-modulo.json", import.meta.url))), asked = [];
+  const [{ tasks }] = await planeReader().list({ person: olga, account: olgaThere, projects: new Map([["cl_a", mill]]), fresh: true, ask: async (path) => { asked.push(path.split("?")[1]); return { status: 200, body: { results: [{ id: uuid(7, 9), name: "Publicar", target_date: "2027-01-07", state: { name: "Pendiente", group: "backlog" }, assignees: [olgaThere], updated_at: "x" }], total_count: 1, next_page_results: false } }; } });
+  assert.deepEqual([asked, tasks.map(({ due, state, around }) => [due, state, around])], [[manifest.agent_operations[0].salida.query], [["2027-01-07", "Pendiente", undefined]]], "what the agent asks for is what its manifest says");
+});
+
+test("the file says which step waits for which, and a circle or a step that is not there is refused", () => {
+  const file = (waits) => JSON.stringify({ schema_version: "oiksys.plane-tasks.kinds.v1", kinds: [{ id: "a", name: "A", steps: ["Uno", "Dos", "Tres"], waits }] });
+  assert.deepEqual(readKinds(file({ Tres: ["Uno", "Dos"], Dos: ["Uno"] })).kinds[0].waits, { Tres: ["Uno", "Dos"], Dos: ["Uno"] });
+  for (const bad of [null, [], { Cuatro: ["Uno"] }, { Dos: ["Cuatro"] }, { Dos: [] }, { Dos: "Uno" }, { Dos: ["Dos"] }, { Uno: ["Dos"], Dos: ["Uno"] }, { Dos: ["Uno", "Uno"] }]) assert.throws(() => readKinds(file(bad)), /^Error: kinds: /, JSON.stringify(bad));
+});
+
+test("what a row says of a step that is ready fits in it, and says that there are more places", () => {
+  const today = "2026-12-28", at = (text) => new Date(text).toISOString(), where = Array.from({ length: 12 }, (_, n) => "Escaparate número " + n);
+  assert.equal(t_.ready({ since: at("2026-12-28T13:05:00"), where: ["web"] }, null, today), "Te espera desde las 13:05 · web · Sin fecha");
+  assert.equal(t_.ready({ since: at("2026-12-27T01:05:00"), where: [] }, today, today), "Te espera desde ayer a la 1:05 · Vence hoy");
+  assert.equal(t_.ready({ since: at("2026-12-20T09:00:00"), where: [] }, "2026-12-27", today), "Te espera desde el 20 de diciembre · Venció el 27 de diciembre");
+  const long = t_.ready({ since: at("2026-12-28T13:05:00"), where }, "2027-01-07", today, 120);
+  assert.ok(long.length <= 120 && long.includes(", y más · Vence el 7 de enero"), long);
 });
 
 test("Plane refuses a part: what is there is said, and nothing is asked for again by itself", async (t) => {
