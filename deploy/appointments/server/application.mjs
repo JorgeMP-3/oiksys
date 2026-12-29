@@ -25,7 +25,8 @@ export function appointments({ app, issuer, jwk, authorization, visits, base = "
 
   async function portal(path, headers, signal) {
     const response = await fetch(base + path, { headers, signal });
-    if ([401, 403].includes(response.status)) throw new Refused(response.status, response.status === 401 ? "authentication_required" : "forbidden");
+    // Of the credential of this application, it is a fault. Of the pass, it ran out on the way.
+    if ([401, 403].includes(response.status)) throw new Refused(response.status, response.status === 403 ? "forbidden" : headers.authorization ? "authentication_required" : "expired");
     if (!response.ok) throw Error();
     return response.json();
   }
@@ -34,7 +35,9 @@ export function appointments({ app, issuer, jwk, authorization, visits, base = "
     if (!signature || rest.length) throw new Refused(401, "authentication_required");
     const { alg, kid, typ } = part(header), pass = part(claims), now = Math.floor(Date.now() / 1000);
     if (alg !== "RS256" || kid !== jwk.kid || typ !== "oiksys.identity.v1+jwt" || !verify("RSA-SHA256", Buffer.from(header + "." + claims), key, Buffer.from(signature, "base64url"))
-      || pass.aud !== app || pass.iss !== issuer || pass.iat !== pass.nbf || pass.nbf > now || now >= pass.exp || pass.exp - pass.iat > 15) throw new Refused(401, "authentication_required");
+      || pass.aud !== app || pass.iss !== issuer || pass.iat !== pass.nbf || pass.nbf > now || pass.exp - pass.iat > 15) throw new Refused(401, "authentication_required");
+    // The portal gives the same one for some seconds, and it may arrive with three left (REUSE_MARGIN, src/identity/routes.mjs).
+    if (now >= pass.exp) throw new Refused(401, "expired");
     if (pass.member_type !== "team") throw new Refused(403, "forbidden");
     // The clients are the ones of now: the pass may have been made some seconds before the last one was registered.
     const [me, { clientes }] = await Promise.all([portal("identity/v1/me", { "X-Oiksys-Identity": token }, signal), clientsFor(pass.sub, "leer", signal)]);
@@ -113,6 +116,8 @@ export function appointments({ app, issuer, jwk, authorization, visits, base = "
       }
       return json(...await answer(req, url, who, signal));
     } catch (error) {
+      // Whoever opens the page does not read a code: it is asked for again, and the portal gives another pass, or the sign-in.
+      if (error.code === "expired" && file && ["GET", "HEAD"].includes(req.method)) return res.writeHead(302, { location: url.pathname + url.search, "cache-control": "no-store" }).end();
       return error instanceof Refused ? json(error.status, { error: { code: error.code } }) : json(503, { error: { code: "unavailable" } });
     }
   };

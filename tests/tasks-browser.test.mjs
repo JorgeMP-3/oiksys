@@ -97,6 +97,16 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       assert.match(await said(page.locator(".tar")), /Conecta tu cuenta de Plane/);
     });
 
+    open("a pass that runs out on its way to the tasks is not noticed", async ({ page, owner, name, connect, go }) => {
+      let times = 0;
+      await name(owner, "lucia@example.test");
+      await connect("plane_api_owner");
+      await page.route("**/api/tareas/v1/lista", (route) => (++times === 1 ? route.fulfill({ status: 401, json: { error: { code: "expired" } } }) : route.fallback()));
+      await go("/tareas/");
+      await page.getByText(/tareas abiertas/).first().waitFor();
+      assert.equal(times, 2);
+    });
+
     open("when Plane does not answer, or not for everything, it says so and never that there are none", async ({ page, company, owner, name, connect, go }) => {
       await name(owner, "lucia@example.test");
       await connect("plane_api_owner");
