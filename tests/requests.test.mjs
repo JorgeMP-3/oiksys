@@ -496,6 +496,10 @@ test("the lists say whose turn it is, and of one client, who can answer: only to
   assert.deepEqual([await turn(ANSWERER), await turn(WRITER), await turn(CONFIRMER)], [{ [id]: true, [other]: true }, { [id]: true }, { [id]: false }]);
   const draft = (await f.draft(WRITER, id)).body.request;
   assert.deepEqual([(await turn(ANSWERER))[id], await turn(WRITER), await turn(CONFIRMER)], [true, { [id]: false }, { [id]: true }], "with a draft it is of whoever may approve it");
+  // Pedro does not write there any more: nobody can approve what he wrote, and it is still the turn of Nora, who can throw it away.
+  await f.give(WRITER, f.bakery, ...READS);
+  assert.deepEqual([(await turn(CONFIRMER))[id], (await f.see(CONFIRMER, id)).body.request.may], [true, { draft: false, discard: true, approve: { new: false, replaces: false, still_right: false }, delete: false }]);
+  await f.give(WRITER, f.bakery, ...EDITS);
   await f.approve(ANSWERER, id, await f.seen(ANSWERER, id));
   const [{ answered }] = (await one(ASKER)).mine;
   assert.deepEqual([draft.state, answered.by, (await can())], ["drafted", person(ANSWERER), [[]]]);

@@ -69,7 +69,7 @@ export function addressOf(search, { view, open = null, only }) {
 }
 
 const base = { client: null, context: "", due: null, at: null, href: null, out: false, body: "", facts: [], people: [], actions: [], unread: false, urgent: false, shared: false };
-const row = (source, id, kind, own) => ({ ...base, key: `${source}:${id}`, source, id, kind, ...own });
+export const row = (source, id, kind, own) => ({ ...base, key: `${source}:${id}`, source, id, kind, ...own });
 // What a source sends without an identifier can only be opened. Its key is made of what does not change between two reads.
 const nameless = (...parts) => "?" + parts.filter(Boolean).join("|");
 

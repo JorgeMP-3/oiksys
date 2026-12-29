@@ -4,6 +4,7 @@ import { data, session, read, send, drafts, band, returned, said, startFrame, PA
 import { createClients } from "./clients-state.js";
 import { clientReads } from "./clients-reads.js";
 import { createContext } from "./clients-context.js";
+import { answersRead, createAsking } from "./requests.js";
 import { homeReads } from "./home-reads.js";
 import { planeLink } from "./work-model.js";
 import { connectHref } from "./plane-link.js";
@@ -21,6 +22,8 @@ const reads = clientReads({ read, blocks, work, manages, link: (href) => planeLi
 const clients = createClients({ reads, blocks, send, address, manages, figures: has("ads"), timeZone: data.time_zone, done: said(() => clients.state().done) });
 const context = createContext({ read, send, drafts, me: data.person?.id ?? "", tell: (...did) => clients.tell(...did),
   block: { get: (id) => clients.said(id, "context"), put: (id, answer) => clients.say(id, "context", answer), again: async (id) => clients.client()?.id === id && clients.retry("context"), gone: () => clients.fresh() } });
+// What this person asks about a client, from its page.
+const asking = createAsking({ read, send, drafts, done: (...did) => clients.tell(...did), told: (id) => answersRead(data.person?.id ?? "").add(id) });
 
 const top = band({ onAction: () => clients.ask("create"), onBack: () => clients.open(null) });
 const show = () => {
@@ -37,13 +40,14 @@ clients.subscribe(() => {
   const one = clients.client();
   if (!began && clients.state().list.kind === "ready") { began = true; if (one) context.back(one.id); }
   context.seen(one?.id);
+  if (one) asking.seen(one.id, clients.said(one.id, "context"));
 });
 show();
 top.offer(manages);
 addEventListener("popstate", clients.moved);
 returned(clients.fresh);
 clients.start();
-mountClients(document.querySelector("[data-ok-clients]"), { clients, context, data, blocks, costs: reads.costs, manages,
+mountClients(document.querySelector("[data-ok-clients]"), { clients, context, asks: asking, data, blocks, costs: reads.costs, manages,
   // Nobody asks themselves.
   administrators: async () => namedSentence("{who}", (await readAdministrators()).filter((name) => name !== data.person?.name), T.clients.admins),
   // Whether they can connect their account by themselves, only the session knows.
