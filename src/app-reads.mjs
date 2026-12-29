@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { agentDoor, connected, ContextError, fail } from "./context.mjs";
 import { INSTALLED } from "./modules.mjs";
 import { inputOf, resultOf } from "./app-read-schema.mjs";
+import { proposalsFor, mayPropose } from "./task-proposals.mjs";
 
 const LIST = "/internal/app-reads/v1/list";
 const READ = "/internal/app-reads/v1/read";
@@ -62,10 +63,12 @@ export class AppReads {
     return this.context.permissions.snapshot(async tx => {
       const who = await this.context.permissions.person(person, tx);
       const grants = await tx.query("SELECT connection_id, generation, stamp FROM oiksys_app_read_grants WHERE person_id=$1", [person]);
-      return (one, may) => [...this.reads.values()].flatMap(op => {
+      const choices = [...this.reads.values(), ...proposalsFor(this.reads)];
+      return (one, may) => choices.flatMap(op => {
         const allowed = grants.some(g => g.connection_id === one.id && g.generation === one.agents_generation && g.stamp === op.stamp);
-        const available = may && ["read", "write"].includes(one.areas.mcp) && permitted(who, op);
-        return allowed || available ? [{ id: op.id, purpose: op.purpose, stamp: op.stamp, allowed }] : [];
+        const available = may && ["read", "write"].includes(one.areas.mcp) && permitted(who, op) && mayPropose(who, op, one);
+        return allowed || available ? [{ id: op.id, purpose: op.purpose, stamp: op.stamp, allowed,
+          ...(op.tipo === "accion" ? { proposal: true } : {}) }] : [];
       });
     });
   }
@@ -111,7 +114,8 @@ export class AppReads {
 
   async consent(personId, attempt, allow) {
     const { id, stamp } = attempt;
-    const op = [...this.reads.values()].find(one => one.stamp === stamp) ?? hidden();
+    const choices = attempt.proposal ? proposalsFor(this.reads) : [...this.reads.values()];
+    const op = choices.find(one => one.stamp === stamp) ?? hidden();
     const person = await personId() ?? fail(403, "forbidden");
     if (!allow) {
       for (const pending of this.granting) {
@@ -130,7 +134,11 @@ export class AppReads {
       } else {
         const who = await this.holder(tx, { ...one, connection_id: id });
         // Once we own the lock a later DELETE must follow this write. A completed one already marked it.
-        if (withdrawn.has(person) || !permitted(who, op)) hidden();
+        if (withdrawn.has(person) || !permitted(who, op) || !mayPropose(who, op, one)) hidden();
+        // A changed definition or a new connection generation must get a new id. A waiting
+        // change remembers both grant ids and must not survive a fresh consent.
+        await tx.run(`DELETE FROM oiksys_app_read_grants WHERE person_id=$1 AND connection_id=$2 AND operation=$3
+          AND (generation<>$4 OR stamp<>$5)`, [person, id, op.id, one.agents_generation, stamp]);
         await tx.run(`INSERT INTO oiksys_app_read_grants (person_id, connection_id, generation, operation, stamp, at)
           VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (person_id, connection_id, operation) DO UPDATE
           SET generation=EXCLUDED.generation, stamp=EXCLUDED.stamp, at=EXCLUDED.at`,

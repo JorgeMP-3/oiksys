@@ -58,6 +58,39 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       assert.equal((await company.readApp(mine)).status, 404);
     }, true);
 
+    open("review a prepared finish in Te toca, discard it, then approve a fresh one", async ({ page, wire, company, api, grant, owner, name, connect, go }) => {
+      const mine = await wire.connect(company.db, owner);
+      mine.areas.mcp = "write";
+      const { version } = (await api("/api/admin/permisos")).body;
+      assert.equal((await api("/api/admin/permisos", "PUT", { version, changes: [
+        { ...grant(owner, "*"), action: "terminar" }, { ...grant(owner, "*"), app: "mcp", action: "editar" }] })).status, 200);
+      await name(owner, people[0].email);
+      await connect(people[0].key);
+      await go("/next/perfil/?ver=agente");
+      for (const purpose of ["Ver mis tareas abiertas con cliente, estado y fecha", "Preparar el cierre de una tarea para que yo lo apruebe"]) {
+        await press(page, "Permitir · " + purpose);
+        await page.getByRole("button", { name: "Quitar permiso · " + purpose }).waitFor();
+      }
+      assert.equal(await wide(page), 0);
+      const { id: item, revision, title: task } = (await company.readApp(mine)).body.items.find(one => one.title === "Factura de noviembre");
+      for (const [label, result] of [["Descartar", "Propuesta descartada"], ["Terminar la tarea", "Tarea terminada en Plane"]]) {
+        const { body } = await company.propose(mine, { item, revision, task });
+        assert.equal(body.result, "prepared");
+        await go("/next/");
+        await page.locator('[data-key="proposals:' + body.id + '"] .ok-row-main').click();
+        const panel = page.locator(".ok-panel");
+        await panel.getByText(task, { exact: true }).waitFor();
+        const text = await said(panel);
+        for (const what of [mine.program, body.client.name, revision, body.state, "a terminada"]) assert.ok(text.includes(what), text);
+        assert.equal(await wide(page), 0);
+        assert.equal(company.plane.asked.filter(req => req.method === "PATCH").length, 0);
+        await press(panel, label);
+        await page.getByText(result, { exact: false }).first().waitFor();
+      }
+      assert.equal(company.plane.asked.filter(req => req.method === "PATCH").length, 1);
+      assert.ok(!(await company.readApp(mine)).body.items.some(one => one.id === item));
+    }, true);
+
     open("the owner says who is who, connects, and opens a task from Inicio", async ({ page, company, go }) => {
       await go("/tareas/");
       assert.match(await said(page.locator(".tar")), /Falta saber cuál es tu cuenta de Plane/);

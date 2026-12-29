@@ -159,3 +159,23 @@ def test_example_grants_no_native_access_even_with_all_the_old_switches(company,
     assert not hasattr(plane_credentials, 'issue') and not hasattr(plane_credentials, 'status')
     assert not hasattr(plane, 'call_api') and not hasattr(mcp, 'api')
     assert simulated_plane['requests'] == []
+
+
+def test_write_connection_can_prepare_but_never_approve(company, monkeypatch):
+    company.permissions['mcp']['editar'] = '*'
+    snapshot = PermissionClient.snapshot
+
+    async def current(self, person):
+        photo = await snapshot(self, person)
+        return type(photo)(photo.etag, company.permissions, photo.role)
+
+    monkeypatch.setattr(PermissionClient, 'snapshot', current)
+    csrf = company.receive().json()['csrf']
+    accepted = company.consent(csrf, mcp='write')
+    assert accepted.status_code == 200
+    token = company.exchange(accepted)['access_token']
+    tools = {t['name']: t for t in company.rpc(token, 'tools/list')['tools']}
+    assert tools['prepare_task_finish']['annotations']['readOnlyHint'] is False
+    assert not any('approve' in name for name in tools)
+    del company.permissions['mcp']['editar']
+    assert 'prepare_task_finish' not in {t['name'] for t in company.rpc(token, 'tools/list')['tools']}
