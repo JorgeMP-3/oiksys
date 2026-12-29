@@ -54,7 +54,7 @@ Three people with the role **Equipo**, and the owner, who answers within the wor
 >
 > **No pongas** datos de clientes, contraseñas ni nada personal. Lo que lee tu agente llega también a la empresa que lo hace.
 >
-> **Si algo falla** o cambias de móvil, escribe a quien te invitó: qué hacías y qué ha salido. No tienes que arreglar nada.
+> **Si algo falla,** abre Ayuda y toca «Contar un problema»: qué hacías y qué ha salido. Si no puedes entrar o cambias de móvil, escribe a quien te invitó. No tienes que arreglar nada.
 >
 > **Qué contamos:** cuántas respuestas se escriben, cuántas veces las lee un agente, cuántas preguntas se hacen y se contestan, y cuántos volvéis la segunda semana. Solo totales, sin nombres. Por seguridad queda registrado lo que lee tu agente, y lo que escribes y preguntas tú, pero no lo miramos para esto. Lo que lees tú en la página no se registra, y lo que hablas con tu agente no lo vemos. Los dos viernes te haremos tres preguntas.
 
