@@ -134,18 +134,19 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       const { version } = (await api("/api/admin/permisos")).body, inPlane = (project) => company.plane.projects[project].tasks.filter(({ created_by }) => created_by === ownerThere).map((one) => [one.name, one.assignees, one.target_date, one.labels]);
       await name(owner, "lucia@example.test");
       await connect("plane_api_owner");
+      const field = (name) => page.locator(`form.tar-piece [name="${name}"]`), mark = (label) => page.locator("form.tar-piece").getByLabel(label, { exact: true });
       await go("/tareas/");
       assert.equal(await page.getByRole("button", { name: "Crear", exact: true }).count(), 0, "without the permission it is not offered");
       assert.equal((await api("/api/admin/permisos", "PUT", { version, changes: [{ kind: "persona", user_id: owner, app: "plane-tasks", action: "crear", clients: "*" }] })).status, 200);
       await go("/tareas/");
       await press(page, "Crear");
-      await page.getByLabel("Cliente").selectOption({ label: "Librería Papel de Río" });
-      await page.getByLabel("Tipo").selectOption({ label: "Vídeo" });
-      await page.getByLabel("Título").fill("Paseo por la librería");
-      await page.getByLabel("Fecha").fill("2027-01-15");
-      await page.getByLabel("web").check();
-      await page.getByLabel("Diseño gráfico").selectOption({ label: "Mateo" });
-      await page.getByLabel("Vídeo", { exact: true }).last().selectOption({ label: "Lucía" });
+      await field("client").selectOption({ label: "Librería Papel de Río" });
+      await field("kind").selectOption({ label: "Vídeo" });
+      await field("title").fill("Paseo por la librería");
+      await field("due").fill("2027-01-15");
+      await mark("web").check();
+      await field("step-0").selectOption({ label: "Mateo" });
+      await field("step-1").selectOption({ label: "Lucía" });
       assert.equal(await wide(page), 0);
       // The first answer is lost, and the page asks again for the same one.
       let lost = 0;
@@ -156,10 +157,10 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       assert.match(await said(page.locator(".tar-one")), /Paseo por la librería Cliente Librería Papel de Río/);
 
       await press(page, "Copiar a otro cliente");
-      await page.getByLabel("Cliente").waitFor();
-      assert.deepEqual(await page.getByLabel("Cliente").locator("option").allInnerTexts(), ["Café de la Plazuela"]);
-      await page.getByLabel("Título").waitFor();
-      assert.deepEqual([await page.getByLabel("Título").inputValue(), await page.getByLabel("Fecha").inputValue(), await page.getByLabel("web").isChecked(), await page.getByLabel("Diseño gráfico").locator("option:checked").innerText()], ["Paseo por la librería", "", true, "Mateo"]);
+      await field("client").waitFor();
+      assert.deepEqual(await field("client").locator("option").allInnerTexts(), ["Café de la Plazuela"]);
+      await field("title").waitFor();
+      assert.deepEqual([await field("title").inputValue(), await field("due").inputValue(), await mark("web").isChecked(), await field("step-0").locator("option:checked").innerText()], ["Paseo por la librería", "", true, "Mateo"]);
       assert.equal(await wide(page), 0);
       await press(page, "Copiar");
       await page.getByText("ya está en Plane, en Café de la Plazuela, con sus 2 pasos.").waitFor();

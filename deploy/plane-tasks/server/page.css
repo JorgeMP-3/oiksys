@@ -31,6 +31,7 @@
 .tar-piece legend { margin-bottom: var(--ok-sp-1); padding: 0; font-size: var(--ok-t-small); font-weight: 500; }
 .tar-piece .tar-marks { display: flex; flex-wrap: wrap; gap: 0 var(--ok-sp-4); }
 .tar-piece .tar-marks legend { float: left; width: 100%; }
+.tar-piece .tar-marks .ok-check { margin-top: 0; }
 .tar-piece .tar-do { display: flex; flex-wrap: wrap; gap: var(--ok-sp-3); }
 /* On a phone the day goes under the task, and the button takes the whole line. */
 @media (max-width: 37.5rem) {
