@@ -86,7 +86,14 @@ def register(server, bridge):
             if response.status_code in (400, 403, 404):
                 raise ToolError(PROPOSAL_REFUSALS[action])
             if response.status_code == 429:
-                raise ToolError('Limit reached. Ask the person to review «Te toca». Do not retry.')
+                reason = response.json().get('error', {}).get('code') if response.content else None
+                if reason == 'handover_limit':
+                    raise ToolError('No handover prepared. Too many unsuccessful attempts on this connection. '
+                                    'Wait ten minutes or hand it over in «Tareas». Do not try other names.')
+                if reason == 'try_later':
+                    raise ToolError('Plane is busy. Ask again in a minute. Do not retry automatically.')
+                raise ToolError('No proposal prepared. Check «Te toca» for pending changes. If the daily limit was '
+                                'reached, ask again tomorrow. Do not retry automatically.')
             if response.status_code == 409:
                 conflict = response.json().get('error', {}).get('code')
                 if conflict == 'revision_used':

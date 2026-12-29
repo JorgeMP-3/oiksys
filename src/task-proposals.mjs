@@ -14,6 +14,7 @@ const HOME = "/api/tareas/v1/inicio";
 const HANDOVER = "plane-tasks.handover@1";
 const PASS = "/api/tareas/v1/pasar";
 const DAY = 86_400_000, MAX_WAITING = 5, MAX_DAY = 20;
+const CONNECTION_WAITING = 3, CONNECTION_DAY = 10, HANDOVER_WINDOW = 10 * 60_000, HANDOVER_LIMIT = 5;
 const hidden = () => fail(404, "not_found");
 const words = text => text.normalize("NFKD").replace(/\p{M}/gu, "").trim().replace(/\s+/gu, " ").toLowerCase();
 // An exact spelling selects a person. A looser comparison can only veto that choice.
@@ -141,7 +142,10 @@ export class TaskProposals {
   }
 
   prune() {
-    return this.db.tx(tx => this.clean(tx, null));
+    return this.db.tx(async tx => {
+      await this.clean(tx, null);
+      await tx.run("DELETE FROM oiksys_handover_attempts WHERE at <= $1", [this.now() - HANDOVER_WINDOW]);
+    });
   }
 
   // The list and the waiting limit use the same live connection and access checks.
@@ -157,26 +161,41 @@ export class TaskProposals {
     }
   }
 
-  async withinLimit(tx, person, item, revision, active, inserting = false) {
+  async withinLimit(tx, given, active, inserting = false) {
+    const { person_id: person, connection_id: connection, item, revision } = given;
     const rows = await tx.query(`SELECT * FROM oiksys_task_proposals WHERE person_id=$1
       AND (made>$2 OR (item=$3 AND revision=$4 AND result IN ('done','unknown'))) ORDER BY made`, [person, this.now() - 26 * 3_600_000, item, revision]);
     if (rows.some(r => r.item === item && r.revision === revision && ["done", "unknown"].includes(r.result))) fail(409, "revision_used");
     if (rows.some(r => r.item === item && r.result === "approved")) fail(409, "already_proposed");
     const waiting = rows.filter(r => r.result === "prepared");
-    let replace = waiting.find(r => r.item === item);
-    if (replace && await this.shown(tx, active, replace)) fail(409, "already_proposed");
-    if (rows.filter(r => this.context.day(r.made) === this.context.day(this.now())).length >= MAX_DAY) fail(429, "proposal_limit");
-    if (!replace && waiting.length >= MAX_WAITING) {
-      for (const row of waiting) {
-        if (!await this.shown(tx, active, row)) { replace = row; break; }
-      }
-      if (!replace) fail(429, "proposal_limit");
+    const same = waiting.find(r => r.item === item), replace = new Set();
+    if (same) {
+      if (await this.shown(tx, active, same)) fail(409, "already_proposed");
+      replace.add(same);
     }
-    // Retire only the hidden row needed for this new proposal, in the same transaction.
-    // If access returns, no sixth row can appear and no old approval can be revived.
-    if (inserting && replace) {
+    const mine = r => r.connection_id === connection, today = this.context.day(this.now());
+    const daily = rows.filter(r => this.context.day(r.made) === today);
+    if (daily.length >= MAX_DAY || daily.filter(mine).length >= CONNECTION_DAY) fail(429, "proposal_limit");
+    // Make room for this connection first. A hidden row of another agent may free the
+    // task or a shared place, but cannot lift this agent's own cap.
+    const room = async (group, maximum) => {
+      const remaining = group.filter(r => !replace.has(r));
+      let needed = remaining.length + 1 - maximum;
+      if (needed <= 0) return;
+      for (const row of remaining) {
+        if (await this.shown(tx, active, row)) continue;
+        replace.add(row);
+        needed--;
+        if (!needed) return;
+      }
+      fail(429, "proposal_limit");
+    };
+    await room(waiting.filter(mine), CONNECTION_WAITING);
+    await room(waiting, MAX_WAITING);
+    // Expire only as part of a successful insertion. Restoring access cannot overfill either limit.
+    if (inserting) for (const row of replace) {
       const [expired] = await tx.query(`UPDATE oiksys_task_proposals SET result='expired', title=NULL, state=NULL, receiver_name=NULL
-        WHERE id=$1 AND result='prepared' RETURNING *`, [replace.id]);
+        WHERE id=$1 AND result='prepared' RETURNING *`, [row.id]);
       if (!expired) fail(409, "already_proposed");
       await this.record(tx, expired, "expired");
     }
@@ -191,20 +210,35 @@ export class TaskProposals {
     if (this.#preparing.has(person)) fail(429, "proposal_limit");
     this.#preparing.add(person);
     try {
-      const { active } = await this.connection(given);
+      const { active } = await this.connection(given), id = randomUUID();
       const initial = await this.db.tx(async tx => {
         await this.permissions.lock(tx);
         const access = await this.access(tx, given, item);
         await this.clean(tx, person);
-        await this.withinLimit(tx, person, item, revision, active);
+        await this.withinLimit(tx, given, active);
         // A task already waiting must give the same answer for every proposed name.
-        if (access.action === HANDOVER) Object.assign(access, await this.receiver(tx, person, access.client_id, item.split(".")[0], given.to));
+        if (access.action === HANDOVER) {
+          // Reserve before looking up a name, under the same lock as other preparations.
+          // Keep the reservation for every failed match, including a real name paired with a false task.
+          const [recent] = await tx.query(`SELECT count(*)::int AS n FROM oiksys_handover_attempts
+            WHERE person_id=$1 AND connection_id=$2 AND at>$3`, [person, given.connection_id, this.now() - HANDOVER_WINDOW]);
+          if (recent.n >= HANDOVER_LIMIT) fail(429, "handover_limit");
+          await tx.run("INSERT INTO oiksys_handover_attempts (id, person_id, connection_id, at) VALUES ($1,$2,$3,$4)",
+            [id, person, given.connection_id, this.now()]);
+          try { Object.assign(access, await this.receiver(tx, person, access.client_id, item.split(".")[0], given.to)); }
+          catch (error) {
+            if (error instanceof ContextError && error.status === 404) return null; // Commit the attempt before refusing.
+            throw error;
+          }
+        }
         return access;
       });
-      // Only a complete, fresh answer can identify one unambiguous title. Never store text supplied by an agent.
-      const id = randomUUID();
-      const result = await this.reads.read({ ...given, operation: MINE }, { id, item, receiver: initial.receiver_id });
+      // A name that did not match must not skip the cost of the task read and reveal the directory
+      // by its timing. An ordinary list cannot bind an approval. Never store text supplied by an agent.
+      const binding = initial ? { id, item, receiver: initial.receiver_id } : undefined;
+      const result = await this.reads.read({ ...given, operation: MINE }, binding);
       if (result.status !== "complete") fail(409, result.status);
+      if (!initial) hidden();
       const matches = result.items.filter(one => words(one.title).includes(phrase));
       const [task] = matches;
       if (matches.length !== 1 || task.id !== item || task.revision !== revision || task.client.id !== initial.client_id) hidden();
@@ -212,12 +246,13 @@ export class TaskProposals {
       return await this.db.tx(async tx => {
         await this.permissions.lock(tx);
         const { client } = await this.access(tx, given, item, initial);
-        await this.withinLimit(tx, person, item, revision, current, true);
+        await this.withinLimit(tx, given, current, true);
         const [row] = await tx.query(`INSERT INTO oiksys_task_proposals
           (id, person_id, connection_id, generation, program, read_grant, action_grant, action, client_id, item, revision, title, state, made, result, receiver_id, receiver_name)
           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,'prepared',$15,$16) RETURNING *`,
           [id, person, one.id, one.agents_generation, one.program, initial.read_grant, initial.action_grant,
             initial.action, client.id, item, revision, task.title, task.state, this.now(), initial.receiver_id ?? null, initial.receiver_name ?? null]);
+        if (initial.action === HANDOVER) await tx.run("DELETE FROM oiksys_handover_attempts WHERE id=$1", [id]);
         await this.record(tx, row, "prepared");
         this.reads.check({ given });
         return visible(row, client, one);
