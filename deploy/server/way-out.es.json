@@ -1,5 +1,7 @@
 {
-  "update": "Esto es lo nuevo que pide {name} en la versión {version}:",
+  "update": "Estos son los cambios de {name} en la versión {version}:",
+  "rename": "  El permiso «{before}» ({action}) pasa a llamarse «{after}». Quien lo tiene lo conserva.",
+  "duplicate": "Dos permisos tienen el mismo nombre. Cada uno debe tener un nombre distinto.",
   "action": "  Permiso para «{label}» ({action}).",
   "read": "  Lectura para agentes «{purpose}» ({key}). Campos junto al cliente: {fields}.",
   "optIn": "Cada persona tendrá que autorizar estas lecturas en Mi perfil.",

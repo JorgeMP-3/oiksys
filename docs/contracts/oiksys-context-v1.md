@@ -60,6 +60,13 @@ stays. It is the same for a new text and for a change, and when somebody presses
 are removed, and one with nothing that can be seen is refused. They are counted as a browser counts them for `maxlength`
 (UTF-16 units), so an emoji is two or more.
 
+**What cannot be seen is refused,** by hand and by an agent: 400 `invalid_request`. An order in characters that no screen draws would go
+out with the yes of somebody who could not read it. They are the control characters, those that change the direction of the text
+(U+202A to U+202E and U+2066 to U+2069) and those from U+E0000 to U+E0FFF, with which the flags of England, Scotland and Wales are
+written too. Any other emoji passes, and so do accents and the characters that join letters. The page takes the last two groups out of
+what somebody types or pastes, because they could not find them. **What was written before with some of them is still read as it is,**
+and changing it in the page takes them out.
+
 **Nothing limits how many texts a client has.** Every answer carries all of them, so thousands of long ones make it slow, for
 the page and for the agent.
 

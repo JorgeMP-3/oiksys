@@ -2,6 +2,7 @@
 // function, so they cannot give two answers. The permission is asked here, on every read and every write, in the same
 // transaction as the texts.
 import { AgentCuts } from "./agent-cuts.mjs";
+import { UNSEEN, legible } from "./characters.mjs";
 import { CLIENT_ID } from "./clients.mjs";
 import { TIME_ZONE } from "./installation.mjs";
 import { authenticatedService } from "./permissions.mjs";
@@ -30,12 +31,12 @@ export const exactly = (body, keys) => {
 // What a text admits besides its letters: a title is one line, and a text keeps its lines and its tabs.
 export const LINES = /[\n\t\p{Zl}\p{Zp}]/gu;
 const seen = value => Number.isInteger(value) && value >= 0 && value < 2 ** 31 ? value : invalid();
-// With something that can be seen, and without control characters: a text keeps its lines and its tabs, a title has neither.
-const SEEN = /[^\p{Cc}\p{Cf}\p{Z}\p{Default_Ignorable_Code_Point}\u2800]/u;
+/** Every text that is written goes through here, by hand and by an agent. A text keeps its lines and its tabs, a title has neither. What
+ * is written already is read as it is, also with characters that are refused now. */
 export function plain(value, max, allowed) {
   if (typeof value !== "string") invalid();
   const text = value.replaceAll("\r\n", "\n").trim();
-  if (!SEEN.test(text) || text.length > max || !text.isWellFormed() || /[\p{Cc}\p{Zl}\p{Zp}]/u.test(text.replace(allowed, ""))) invalid();
+  if (text.length > max || !legible(text, allowed)) invalid();
   return text;
 }
 export const iso = at => new Date(Number(at)).toISOString();
@@ -291,7 +292,8 @@ const CONNECTION = ["person_id", "agents_generation", "connection_id"], isUuid =
 export function connected(body, ...fields) {
   exactly(body, [...CONNECTION, "program", ...fields]);
   if (!CONNECTION.every(key => isUuid(body[key]))) invalid();
-  return { ...body, program: plain(body.program, 300, "") };
+  // The name that an agent gave itself when it was connected: with something unseen in it, it goes on working without that.
+  return { ...body, program: plain(typeof body.program === "string" ? body.program.replace(UNSEEN, "") : null, 300, "") };
 }
 /** A door for the connector, which speaks for the agent of a person. `services`: those of oiksys.permisos.v1. `isProxy(req)`: the
  * connection comes from the peer «proxy». `routes(path)`: what answers there, given the body, or nothing. `scope`: the one that opens it. */

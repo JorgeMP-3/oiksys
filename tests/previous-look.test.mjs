@@ -25,6 +25,11 @@ test("the retired look is recognised independently of the file name, case and op
   for (const text of [company, "--ok-warn: #a04000;", "--ok-warn:#ffb070;", "--ok-warn-soft:#fff0e5;",
     "/nexo/me", "nexo-avisos.v1", "--nexo: #0047ff;"])
     assert.deepEqual(check(text), [], text);
+  // A picture written in the code needs review. One that the code receives when it runs is not there to be looked at.
+  for (const text of ['"data:image/png;base64,iVBORw0K"', '"data:image/png;base64," + "iVBORw0K"', "`data:image/png;base64,iVBORw0K${rest}`", '"data:image/svg+xml;base64," + one.svg'])
+    assert.deepEqual(previousLook("view.js", Buffer.from(text)), ["unreviewed inline media"], text);
+  for (const text of ['"data:image/png;base64," + one.png', "`data:image/png;base64,${bytes}`"])
+    assert.deepEqual(previousLook("view.js", Buffer.from(text)), [], text);
   for (const file of ["brand/new.png", "video/cover.webp", "brand/new.woff2"])
     assert.ok(previousLook(file, Buffer.from("changed")).length, file);
   assert.deepEqual(previousLook("doc.md", Buffer.from("Example (#982), also #850.")), []);

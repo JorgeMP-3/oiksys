@@ -85,7 +85,7 @@ its person sends it.** The portal does it, and not the words of the tools.
 - **It is of its person alone.** To everybody else, an owner who may delete any request included, it is one that does not exist, in every route and in every count.
 - **Its person finds it in «Te toca»** of Inicio, with its exact words, the client, the area and who of it would read it now. They send it as it is, send it with other words or to
   another area, or throw it away. **Sending it is asking it by hand** with its `<id>`: `PUT /requests/<id>`, with everything that asking looks at. Throwing it away is
-  `DELETE /requests/<id>`.
+  `DELETE /requests/<id>` with `{"state": "prepared"}`, which takes only one that still waits: if it was sent meanwhile, in another tab, it stays and the page says so.
 - **What goes is what was on the screen,** because the page sends the words and the area. While it waits nothing changes it: an agent that has something else to say prepares another one.
 - **Once it is sent it is a question like any other,** asked when it was sent. With the words of the agent, `asked_program` says which one. With others, they are of the person, and it is `null`.
 - **Nothing sends it or deletes it by itself.** It waits, with its date, until its person decides. An agent that is cut off, or that may not write any more, leaves what it had
@@ -107,7 +107,7 @@ fields shown.
 | `PUT /api/bff/v1/requests/<id>/draft` | `{"draft_id", "title", "text"}` | Writes the draft, or replaces the one with that `draft_id`. `null` if there is none |
 | `DELETE /api/bff/v1/requests/<id>/draft` | `{"draft_id"}` | Throws that draft away. The request is `waiting` again |
 | `POST /api/bff/v1/requests/<id>/approve` | `{"draft_id", "known", "choice", "text_id"}` | Approves |
-| `DELETE /api/bff/v1/requests/<id>` | | Erases the question and the draft. It cannot be undone |
+| `DELETE /api/bff/v1/requests/<id>` | | Erases the question and the draft. It cannot be undone. With `{"state": "prepared"}`, only if it has not been sent |
 
 `<id>` is a UUID that the page makes, once for each question, so one that is sent twice never makes two. One that
 somebody else already used, which nobody can guess, answers 404. The server makes the others: that of each draft, and that of a
@@ -226,6 +226,7 @@ The other writes can be sent twice too, and the permission is asked first:
 | 409 `cannot_be_answered` | That area cannot answer about that client, or is not one |
 | 409 `different_request` | That `<id>` is already another question of the same person. Or it is one that their agent prepared, and `client_id` or `about` is another: those are not changed, but `about` may be `null` |
 | 409 `draft_changed`, `context_changed`, `already_answered` | As above |
+| 409 `already_sent` | It was to be thrown away only if it had not been sent, and it has. Nothing is erased |
 | 503 | It cannot be read or kept. It never means that there is no request |
 
 The errors have the shape of [those of the context](oiksys-context-v1.md#in-the-portal), also in what the portal refuses before

@@ -1,0 +1,60 @@
+// OikSys frame v1 · the Spanish text of «Entregadas», the tools the team has handed in, for whoever administers.
+const list = (names) => (names.length < 2 ? names[0] ?? "" : `${names.slice(0, -1).join(", ")} y ${names.at(-1)}`);
+
+export default {
+  title: "Entregadas",
+  note: "Solo lo ve quien administra",
+  look: "Mirar ahora",
+  looking: "Mirando…",
+  looked: (when) => `Mirado ${when}.`,
+  never: "Todavía no se ha mirado.",
+  loading: "Cargando lo que se ha entregado…",
+  none: ["No hay nada entregado", "Cuando alguien le diga «entrégala» a su agente, pulsa «Mirar ahora» y aparecerá aquí."],
+  down: "No se ha podido leer lo que se ha entregado.",
+  retry: "Reintentar",
+  // Why «Mirar ahora» brought nothing new. What was there stays.
+  silence: {
+    unreachable: "GitHub no responde ahora. Sigue lo que ya había.",
+    key_refused: "GitHub no acepta la clave con la que se miran las herramientas. Hay que poner otra. Sigue lo que ya había.",
+    failed: "No se ha podido mirar. Sigue lo que ya había.",
+  },
+  states: { new: ["Nueva", "is-accent"], update: ["Cambio", "is-info"], published: ["Publicada", "is-good"], refused: ["No se puede publicar", "is-bad"] },
+  by: (owner, version) => `La entrega ${owner}. Versión ${version}.`,
+  version: (version) => (version ? `Versión ${version}.` : ""),
+  inUse: (version) => `Ahora se usa la ${version}.`,
+  forWhom: (everybody, roles) => `Es para ${everybody ? "todo el equipo" : list(roles)}.`,
+  sameUse: "La seguirán usando los mismos que ahora.",
+  reads: (what) => (what.length ? `Lee ${list(what)}.` : "No lee nada de OikSys."),
+  what: {
+    "anuncios.totales": "el gasto y los leads de los anuncios", "crm.resultados": "los leads, las citas y las ventas del CRM", "plane.encargos": "los encargos de cada cliente", "plane.encargo": "un encargo",
+    "bff.clientes": "la lista de clientes", "bff.my-clients": "los clientes de cada persona", "bff.my-tools": "sus herramientas", "bff.my-permissions": "sus permisos", "bff.my-pieces": "sus piezas",
+  },
+  open: "Abrir",
+  publish: (everybody, roles) => `Publicar para ${everybody ? "todo el equipo" : list(roles)}`,
+  update: (version) => `Publicar la ${version}`,
+  publishing: "Publicando…",
+  published: (title, version, again) => (again ? `${title}: la ${version} ya estaba publicada.` : `${title}: publicada la ${version}.`),
+  moved: "Después de entregarla cambiaron los ficheros de esta versión. Vale la primera que llegó. Para un cambio hace falta otro número.",
+  reasons: {
+    public: "Su repositorio es público y cualquiera puede leerlo. Hazlo privado en GitHub.",
+    secret: "Lleva una clave o un fichero .env. Hay que cambiar esa clave ya, y entregar otra versión sin ella.",
+    personal: "Es una herramienta personal. Quien la hizo tiene que elegir para quién es, y entregar otra versión.",
+    other_version: "El número de la versión no es el que lleva escrito la herramienta. Hay que entregarla otra vez con ./devkit proponer.",
+    writes: "Propone cambios en otra aplicación, y por aquí solo se publican las que leen.",
+    too_big: "Tiene demasiados ficheros, o alguno es demasiado grande.",
+    strange_files: "Tiene enlaces o ficheros que no son de una herramienta.",
+    invalid: "No pasa las comprobaciones. Hay que entregarla otra vez con ./devkit proponer.",
+    damaged: "Su copia no es la que llegó. Hay que entregar otra versión.",
+    name_in_use: "Ya hay otra herramienta con ese nombre, y esta no puede ocupar su sitio. Quien la hizo tiene que ponerle otro.",
+    renamed: "Ha cambiado de nombre, y con él perdería sus permisos. Tiene que volver al de antes.",
+  },
+  // What the button can be told.
+  failed: {
+    own_permissions: "También es para quien administra, y ese permiso solo puede darlo la persona dueña.",
+    older_version: "Ya se usa una versión posterior.",
+    nobody: "No es para ningún puesto de tu empresa.",
+    area_title_conflict: "El nombre de su apartado del menú no es el que ya se usa.",
+    not_found: "Esa versión ya no está. Pulsa «Mirar ahora».",
+    other: "No se ha podido publicar. Prueba otra vez.",
+  },
+};

@@ -47,3 +47,6 @@ Only whoever administers (`can_manage_roles`), in Administración. With `OIKSYS_
 a published tool. If the tools are off, 503 `herramientas_no_disponibles` and none of the changes is applied. The version,
 the 409, the limit of changes, Origin and CSRF, and the owner restriction on administrators' permissions are those of
 `oiksys.permisos.v1`, and so is the log, which keeps the tool's ID with the previous value and the new one.
+
+Publishing a tool that has been [handed in](oiksys-handed-in-v1.md#publishing-it) writes the same rows and the same log, for
+the roles of its manifest, the first time and never again.

@@ -142,7 +142,33 @@ def change_relay(args):
     start()
 
 
-def preflight():
+def private_engine_problem():
+    """Before Engine 28 a neighbour on the same network could reach a published loopback port."""
+    try:
+        version = subprocess.check_output(["docker", "version", "--format", "{{.Server.Version}}"],
+                                          text=True, stderr=subprocess.DEVNULL).strip()
+    except (OSError, subprocess.CalledProcessError, UnicodeError):
+        return TEXT["unknownEngine"]
+    match = re.fullmatch(r"([0-9]+)\.[0-9]+\.[0-9]+(?:[-+~][a-zA-Z0-9.+~_-]+)?", version)
+    if not match:
+        return TEXT["unknownEngine"]
+    if int(match[1]) < 28 or version.startswith(("28.0.0-", "28.0.0~")):
+        return TEXT["privateEngine"].format(version=version)
+
+
+def private_installation(lab, portal, login):
+    return not lab and tailnet_ports(lab, portal, login) is not None
+
+
+def preflight(*, private=True, restore=False):
+    """Check that the server can host any installation unless a public site or lab was requested."""
+    if private:
+        problem = private_engine_problem()
+        if problem:
+            sys.exit(problem)
+    # A restore carries its own source and does not require a Git checkout.
+    if restore:
+        return
     if os.uname().machine != "x86_64":
         sys.exit("This release requires Linux x86-64.")
     for program in ("git", "tar", "docker", "sync"):
@@ -157,9 +183,11 @@ def preflight():
 
 
 def company_name(name):
-    if not re.fullmatch(r"[^\W_](?:[\w .,·-]|&(?= ))*", name) or "_" in name or len(name) > 60:
-        sys.exit("Start the company name with a letter or digit. Use up to 60 letters, digits, "
-                 "spaces, dots, commas, middle dots, hyphens or an & followed by a space.")
+    # As the portal does (public/_frame/v1/company-model.js). The four letters are the ones that nobody sees.
+    name = unicodedata.normalize("NFC", name).replace("'", "’")
+    if not re.fullmatch(r"(?!.*[\u115f\u1160\u3164\uffa0])[^\W_](?:[\w .,·’()-]|&(?= ))*", name) or "_" in name or len(name) > 60:
+        sys.exit("Start the company name with a letter or digit. Use up to 60 letters, digits, spaces, dots, "
+                 "commas, middle dots, hyphens, apostrophes, parentheses or an & followed by a space.")
     return name
 
 
@@ -200,7 +228,7 @@ def setup(args, initial_revision=None):
         sys.exit(str(error))
     if not re.fullmatch(r"[a-z0-9._%+-]+@" + HOST, args.owner):
         sys.exit("Invalid first administrator address.")
-    company_name(args.name)
+    args.name = company_name(args.name)
     noun = {"clientNoun": client_noun(args.client_noun)} if args.client_noun else {}
     if not re.fullmatch(r"[^\x00-\x1f@]{0,150}", args.owner_name):
         sys.exit("Use up to 150 characters for the owner's name, without an address.")
@@ -376,7 +404,8 @@ def compose(*args, initializing=False, connector=False, **options):
         manifests = tailnet_files(RELEASE, lab, agent)
         config.update(TAILNET_HOST=config["PORTAL"].split(":")[0],
                       COOKIE_PREFIX="lab" if lab else "oiksys",
-                      TAILNET_HSTS="-Strict-Transport-Security" if lab else "Strict-Transport-Security max-age=31536000",
+                      # Earlier tailnet manifests take this policy from the installer.
+                      TAILNET_HSTS="-Strict-Transport-Security",
                       **{name + "_PORT": port for name, port in ports.items()})
         files.extend(["-f", manifests[0]])
     elif (RELEASE / "deploy/server/public.yaml").is_file():
@@ -653,7 +682,11 @@ def change_company(args):
     try:
         compose("exec", "-T", "portal", "node", "deploy/server/company.mjs", input=json.dumps(changes).encode())
     except subprocess.CalledProcessError as error:
-        raise OperatorError(TEXT["companyUnchanged"]) from error
+        # What deploy/server/company.mjs ends with. Any other number is of a program that was cut.
+        if error.returncode == 3:
+            print(TEXT["companyLater"], file=sys.stderr)
+            sys.exit(3)
+        raise OperatorError(TEXT["companyUnchanged" if error.returncode == 1 else "companyUnknown"]) from error
     print(TEXT["companyChanged"])
 
 
@@ -691,7 +724,7 @@ def backup(target):
     print(TEXT["backupReady"], target)
 
 
-def restore(source):
+def restore(source, *, announced=False):
     if STATE.exists():
         sys.exit("Restore needs an empty host.")
     if source.stat().st_mode & 0o077:
@@ -703,9 +736,13 @@ def restore(source):
                 cold.verify(STATE.name, stream)
                 stream.seek(0)
                 run("tar", "--numeric-owner", "-C", folder, "-xpzf", "-", stdin=stream)
-            cold.validate(candidate)
+            settings = cold.validate(candidate)
         except (ValueError, KeyError, OSError, tarfile.TarError, EOFError) as error:
             raise OperatorError(TEXT["incomplete"]) from error
+        private = private_installation(settings["LAB"] == "1", settings["PORTAL"], settings["LOGIN"])
+        preflight(private=private, restore=True)
+        if not announced:
+            watch.before_restore()
         (candidate / cold.INVENTORY).unlink()
         # It goes in with the installation: a restore that is cut and started again still ends them.
         agents.end_earlier(candidate)
@@ -1001,10 +1038,13 @@ def main():
         sys.exit("Maintenance in progress. Wait for it to finish, then run oiksys status." + (f"\n{step}" if step else ""))
     with suppress(OSError):
         LOCK.write_text("")
-    if args.action in ("install", "update"):
-        preflight()
     if args.action not in ("install", "restore") and not SETTINGS.exists():
         sys.exit(TEXT["noInstall"])
+    if args.action == "install":
+        preflight(private=private_installation(args.lab, args.portal, args.login))
+    elif args.action == "update":
+        settings = json.loads(SETTINGS.read_text())
+        preflight(private=private_installation(settings["LAB"] == "1", settings["PORTAL"], settings["LOGIN"]))
     if (STATE / "maintenance").exists() or (STATE / "recovery").exists():
         if args.action != "start":
             marker = STATE / "maintenance"
@@ -1027,10 +1067,14 @@ def main():
         elif args.action not in ("install", "start", "smtp", "stop") or (
                 not RELEASE.exists() and args.action not in ("install", "start")):
             sys.exit(TEXT["continueInstall"])
-    if args.action == "restore" and not STATE.exists():
-        watch.before_restore()
-    if args.action == "restore" and str(args.archive) == "-":
-        args.archive = nightly.received(STATE.parent)
+    if args.action == "restore":
+        # A long download needs the usual warning against restarting the server. If this engine
+        # might refuse the copy, wait until we know which installation it contains.
+        announced = not STATE.exists() and watch.chosen(STATE) is not None and not private_engine_problem()
+        if announced:
+            watch.before_restore()
+        if str(args.archive) == "-":
+            args.archive = nightly.received(STATE.parent)
     if args.action in ("backup", "restore", "update", "rollback"):
         detach()
     if args.action == "install":
@@ -1050,7 +1094,7 @@ def main():
     elif args.action == "backup":
         backup(args.archive)
     elif args.action == "restore":
-        restore(args.archive)
+        restore(args.archive, announced=announced)
         nightly.status(STATE)
         watch.status(STATE)
         weekly.status(STATE, RELEASE)

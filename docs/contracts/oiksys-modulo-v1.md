@@ -155,6 +155,10 @@ and `dueno` as above, and:
 | `acceso` | yes | `{"por_cliente", "acciones"}`: whether its permissions are by client, and from 1 to 32 actions, `^[a-z][a-z0-9-]{0,31}$`, each with its name in Spanish of 1 to 60 characters: `{"leer": "Leer"}` |
 | `interfaz` | yes | `{"menu"}`: whether it has a page. With `false` it is only an API |
 
+- **No text of a package has characters that are not seen or that change what is read,** because whoever installs reads them in a terminal
+  before saying yes: control and format characters, separators of lines and paragraphs, and U+E0000 to U+E0FFF. `review-app`, `add-app`
+  and `update-app` refuse them. An application that was installed before with some of them is still read and goes on
+  working, but it cannot be updated with a package that has them.
 - `capacidades`, `permisos` and `publicacion` only inform: they register nothing and give nothing.
 - `acceso` limits what the server of the application answers. It does not limit its page, which runs under the portal's
   own address and [can do what the person who opens it can](../one-file-per-module.md#what-you-are-trusting).
@@ -223,10 +227,13 @@ The standalone server reserves the page path `/source/` for the release archive.
   check discards the candidate and its private copy of the data. The installer flushes the new package and
   data before confirmation. Failures after confirmation do not roll back the update automatically.
 - A new server tree and `version` alone need no prompt. With explicit terminal confirmation, [`update-app`](../install.md#update-an-application)
-  also accepts new entries in `acceso.acciones`, additions to [`servidor.salida`](oiksys-way-out-v1.md#2-what-whoever-installs-accepts)
+  also accepts new entries and label changes in `acceso.acciones`, additions to [`servidor.salida`](oiksys-way-out-v1.md#2-what-whoever-installs-accepts)
   and new or changed [`agent_operations`](oiksys-app-reads-v1.md#declarations). Each new or changed read starts off.
   No existing read may disappear during an update.
-  The remaining manifest, including old action names and labels, must match. A repeated package asks for nothing new.
+  For a label change the installer shows the action key and both labels. The same grants still apply to that key.
+  On installation and update, action labels must be distinct within the application, ignoring case, equivalent Unicode
+  forms (NFKC) and differences in spacing. Existing action keys, routes and write fields retain their order and mappings.
+  The remaining manifest must match. A repeated package asks for nothing new.
   The installer reloads the catalogue and preserves grants. Each grant names one action, even for all clients.
   No person, role or agent receives a new action. A stored row for a newly declared action blocks the update.
   The previous manifest, policy, pages, package and data return together on recovery before confirmation.

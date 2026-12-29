@@ -693,6 +693,8 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .ok-work .is-old .ok-ph h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 /* ── A tool of the team, in its box ─────────────────────────────────────── */
+.ok-stage > .caja-prueba { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; margin: 0; padding: .625rem var(--ok-gutter); border-bottom: 1px solid var(--ok-line); font-size: .875rem; }
+.ok-stage > .caja-prueba > a { margin-left: auto; }
 .ok-stage > iframe { flex: 1; width: 100%; border: 0; background: var(--ok-surface); }
 .ok-stage > [data-caja-cerrada] { padding: 3rem var(--ok-gutter); color: var(--ok-fg-3); }
 

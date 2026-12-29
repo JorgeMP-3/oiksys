@@ -37,6 +37,9 @@ class Installation(unittest.TestCase):
                                       RELEASE=self.state / "release", LOCK=Path(work.name) / "lock")
         self.way_out = self.ops["way_out"]
         self.way_out.KEYS = Path(work.name) / "keys"
+        monitor = patch.object(self.ops["watch"], "FOLDER", Path(work.name) / "watch")
+        monitor.start()
+        self.addCleanup(monitor.stop)
         self.args = SimpleNamespace(lab=True, name="Taller Azul", owner="owner@workshop.test", owner_name="Olmo Ejemplo",
                                     portal="portal.workshop.test", login="id.workshop.test", agents=None,
                                     logo=SERVER / "test/workshop.svg", time_zone="Atlantic/Canary", client_noun=None)
@@ -129,7 +132,7 @@ class Installation(unittest.TestCase):
     def test_install_command_and_advice_before_first_boot(self, *_):
         self.addCleanup(os.umask, os.umask(0o077))
         calls = []
-        self.setup.__globals__.update(open=mock_open(), head=lambda: "original", preflight=lambda: None,
+        self.setup.__globals__.update(open=mock_open(), head=lambda: "original", preflight=lambda **_: None,
                                       detach=lambda: None, start=lambda: calls.append("started"))
         args = ["oiksys", "install", self.args.portal, self.args.login, self.args.name,
                 self.args.owner, str(self.args.logo), "--lab"]
@@ -334,15 +337,35 @@ class Installation(unittest.TestCase):
                 self.ops["change_company"](SimpleNamespace(**{"name": None, "logo": None, "client_noun": None, **wrong}))
         self.assertEqual(calls, [])
 
-        def closed(*command, **options):
-            raise subprocess.CalledProcessError(1, command)
+        def ends(code):
+            def closed(*command, **options):
+                raise subprocess.CalledProcessError(code, command)
+            self.setup.__globals__["compose"] = closed
 
-        self.setup.__globals__["compose"] = closed
+        ends(1)
         with self.assertRaisesRegex(self.ops["OperatorError"], "Todo sigue como estaba"):
             self.ops["change_company"](args)
+        # Saved, and the portal does not show it yet: it is not said that nothing has changed.
+        ends(3)
+        with redirect_stderr(StringIO()) as said, self.assertRaises(SystemExit) as end:
+            self.ops["change_company"](args)
+        self.assertEqual(end.exception.code, 3)
+        self.assertRegex(said.getvalue(), "está guardado, pero el portal todavía no lo muestra")
+        for code in (2, 137):
+            ends(code)
+            with self.subTest(code=code), self.assertRaisesRegex(self.ops["OperatorError"], "No se sabe si"):
+                self.ops["change_company"](args)
         (self.state / "release/deploy/server/company.mjs").unlink()
         with self.assertRaisesRegex(self.ops["OperatorError"], "antes oiksys update"):
             self.ops["change_company"](args)
+
+    def test_a_name_is_kept_as_the_portal_keeps_it(self):
+        for name, kept in {"L'Olivera": "L’Olivera", "Panaderi\u0301a": "Panadería", "Uno (Dos)": "Uno (Dos)"}.items():
+            with self.subTest(name=name):
+                self.assertEqual(self.ops["company_name"](name), kept)
+        for name in ("\u3164", "Sol\u1160", "(Uno)", "a" * 61):
+            with self.subTest(name=ascii(name)), self.assertRaisesRegex(SystemExit, "company name"):
+                self.ops["company_name"](name)
 
     def test_a_logo_cut_in_half_is_refused(self):
         logo = self.state.parent / "half.svg"
@@ -539,12 +562,64 @@ class Installation(unittest.TestCase):
         with patch("sys.stdin.isatty", return_value=True), patch("getpass.getpass", return_value=secrets.token_urlsafe()):
             return self.installation()
 
+    @patch("os.getuid", return_value=0)
+    @patch("fcntl.flock")
+    @patch("subprocess.check_output", return_value="27.5.1\n")
+    def test_old_engine_stops_private_install_and_update_before_any_work(self, engine, *_):
+        self.addCleanup(os.umask, os.umask(0o077))
+        self.setup.__globals__.update(open=mock_open(), run=self.fail, detach=self.fail, clean_images=self.fail)
+        args = ["oiksys", "install", "school.music.ts.net:8451", "school.music.ts.net:8452",
+                self.args.name, self.args.owner, str(self.args.logo)]
+        with patch("sys.argv", args), self.assertRaisesRegex(SystemExit, r"27\.5\.1.*28\.0\.0"):
+            self.ops["main"]()
+        self.confirm.assert_not_called()
+        self.assertFalse(self.state.exists())
+        self.private_installation()
+        with patch("sys.argv", ["oiksys", "update"]), self.assertRaisesRegex(SystemExit, r"27\.5\.1.*28\.0\.0"):
+            self.ops["main"]()
+        self.assertEqual(engine.call_count, 2)
+        for call in engine.call_args_list:
+            self.assertEqual(call.args[0], ["docker", "version", "--format", "{{.Server.Version}}"])
+        self.assertFalse((self.state / "maintenance").exists())
+
+    def test_only_private_production_requires_a_verified_engine_version(self):
+        private = ("school.music.ts.net:8451", "school.music.ts.net:8452")
+        for version in ("28.0.0", "29.1.3", "28.2.2-0ubuntu1~24.04.1"):
+            with self.subTest(version=version), patch("subprocess.check_output", return_value=version):
+                self.ops["preflight"](restore=True)
+        with patch("subprocess.check_output", return_value="28.0.0-rc.1"), self.assertRaisesRegex(SystemExit, "rc.1"):
+            self.ops["preflight"](restore=True)
+        for result in ("", "unknown", "28.invalid", subprocess.CalledProcessError(1, ["docker", "version"])):
+            with self.subTest(result=result), patch("subprocess.check_output", side_effect=[result]), \
+                    self.assertRaisesRegex(SystemExit, r"28\.0\.0"):
+                self.ops["preflight"](restore=True)
+        for lab, names in ((True, private), (True, ("school.test", "login.school.test")),
+                           (False, ("school.example", "login.school.example"))):
+            with self.subTest(lab=lab, names=names), patch("shutil.which", return_value=True), \
+                    patch.dict(self.setup.__globals__, run=MagicMock()), \
+                    patch("subprocess.check_output", return_value="--wait-timeout") as output:
+                gated = self.ops["private_installation"](lab, *names)
+                self.ops["preflight"](private=gated)
+                self.ops["preflight"](private=gated, restore=True)
+                output.assert_called_once_with(["docker", "compose", "up", "--help"], text=True)
+
     def test_private_mail_and_ports_survive_restore_without_local_certificates(self):
         target = self.private_installation()
         with redirect_stdout(StringIO()):
             self.ops["backup"](target)
         self.state.rename(self.state.parent / "original")
-        self.ops["restore"](target)
+        with patch("subprocess.check_output", return_value="27.5.1"), \
+                patch.object(self.ops["watch"], "before_restore", self.fail), \
+                patch.object(self.way_out, "empty", self.fail), \
+                patch.dict(self.setup.__globals__, compose=self.fail, start=self.fail), \
+                self.assertRaisesRegex(SystemExit, r"27\.5\.1.*28\.0\.0"):
+            self.ops["restore"](target)
+        self.assertFalse(self.state.exists())
+        self.assertFalse(list(self.state.parent.glob(".data-restore-*")))
+        with patch("subprocess.check_output", return_value="28.0.0"), \
+                patch.object(self.ops["watch"], "before_restore") as notice:
+            self.ops["restore"](target)
+            notice.assert_called_once_with()
         with patch("subprocess.run") as run:
             self.ops["compose"]("up")
         command, env = run.call_args.args[0], run.call_args.kwargs["env"]
@@ -552,7 +627,7 @@ class Installation(unittest.TestCase):
         self.assertNotIn("public.yaml", command)
         self.assertNotIn("test/lab.yaml", command)
         self.assertEqual((env["LAB"], env["SMTP_USER"], env["SMTP_HOST"]), ("0", self.args.smtp_user, self.args.smtp_host))
-        self.assertEqual(env["TAILNET_HSTS"], "Strict-Transport-Security max-age=31536000")
+        self.assertEqual(env["TAILNET_HSTS"], "-Strict-Transport-Security")
         self.assertEqual(env["AGENTS"], "")
         self.assertTrue((self.state / "secrets/smtp").stat().st_size)
 
@@ -748,14 +823,22 @@ class Installation(unittest.TestCase):
 
     @patch("os.getuid", return_value=0)
     @patch("fcntl.flock")
-    def test_restore_detaches_before_creating_a_private_candidate(self, *_):
+    def test_restore_announces_before_reading_the_pipe_only_when_the_engine_can_host_any_copy(self, *_):
         self.addCleanup(os.umask, os.umask(0o077))
+        watch = self.ops["watch"]
+        watch.FOLDER.mkdir()
+        watch.write(watch.FOLDER, "settings.json", {"on": True, "host": "monitor.school.test"})
         calls = []
         self.setup.__globals__.update(open=mock_open(), detach=lambda: calls.append("detach"),
-                                      restore=lambda archive: calls.append(archive), report_door=lambda required: None)
-        with patch("sys.argv", ["oiksys", "restore", "copy.tar.gz"]):
-            self.ops["main"]()
-        self.assertEqual(calls, ["detach", Path("copy.tar.gz")])
+                                      restore=lambda archive, announced: calls.append(("restore", announced)),
+                                      report_door=lambda required: None)
+        for version, announced in (("27.5.1", False), ("28.0.0", True)):
+            calls.clear()
+            with patch("sys.argv", ["oiksys", "restore", "-"]), patch("subprocess.check_output", return_value=version), \
+                    redirect_stdout(StringIO()), patch.object(watch, "before_restore", lambda: calls.append("notice")), \
+                    patch.object(self.ops["nightly"], "received", lambda folder: calls.append("pipe")):
+                self.ops["main"]()
+            self.assertEqual(calls, (["notice"] if announced else []) + ["pipe", "detach", ("restore", announced)])
 
     def test_the_operator_reads_each_step_while_the_operation_goes_on(self):
         self.setup.__globals__["QUIET"] = 0.3
@@ -1334,6 +1417,72 @@ class Installation(unittest.TestCase):
             self.assertEqual((self.site / "modules/cuts" / module.MANIFEST).read_bytes(), before)
             self.assertNotIn("outside", module.policy(self.site)["cuts"])
 
+    def test_the_installer_refuses_every_character_that_the_portal_refuses_in_a_question(self):
+        source = """import { legible } from "./src/characters.mjs"; const all = [];
+            for (let point = 0; point <= 0x10ffff; point++) if (!legible("a" + String.fromCodePoint(point) + "b")) all.push(point);
+            console.log(JSON.stringify(all));"""
+        refused = json.loads(subprocess.check_output(["node", "--input-type=module", "-e", source], cwd=REPO))
+        module, _ = self.application_host()
+        self.assertGreater(len(refused), 4096)
+        self.assertEqual([hex(point) for point in refused if not module.hides(chr(point))], [])
+        self.assertEqual([letter for letter in "aÁñüç¿€ 日ش·«»—\u0301\ufe0f" if module.hides(letter)], [])
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_a_package_with_something_unseen_is_refused_before_it_is_printed_and_an_installed_one_is_still_read(self, *_):
+        module, args = self.application_host()
+        state, file = self.state, args.directory / module.MANIFEST
+        base = module.read(file)
+        unseen = {"c1": "\x9b1A\x9b2K\x9b1G  Permiso para «Ver los avisos", "bidi": "Ver \u202e)sosiva", "invisible": "Ver\u200b", "line": "Ver\u2028otra\x85línea",
+                  "tag": "Ver\U000e0041", "emoji": "Ver 👩\u200d🎨", "half": "Ver \ud83d"}
+
+        def package(change):
+            manifest = json.loads(json.dumps(base))
+            change(manifest)
+            file.write_text(json.dumps(manifest))
+            args.digest = module.digest(file.read_bytes(), args.directory / "server")
+
+        def refused(run):
+            said = StringIO()
+            with redirect_stdout(said), patch("sys.stdin.isatty", return_value=True), patch("sys.stdout.isatty", return_value=True), \
+                    self.assertRaisesRegex(ValueError, r"characters that are not seen.*U\+[0-9A-F]{4}"):
+                run()
+            self.assertEqual(said.getvalue(), "")
+
+        for label in unseen.values():
+            for change in (lambda m: m["acceso"]["acciones"].update(leer=label), lambda m: m.update(titulo=label), lambda m: m["dueno"].update(nombre=label)):
+                package(change)
+                refused(lambda: module.prepare(state, "test", args))
+                refused(lambda: module.review(args.directory))
+        self.assertEqual(module.installed(state), [])
+        package(lambda m: None)
+        with redirect_stdout(StringIO()):
+            module.prepare(state, "test", args)
+        module.apply(state, lambda *_, **__: None)
+        args.action, args.id = "update-app", "cuts"
+        self.confirm.reset_mock()
+        self.confirm.return_value = "sí"
+        for name, label in unseen.items():
+            package(lambda m: m["acceso"]["acciones"].update(exportar="Exportar todo", avisos=label))
+            with self.subTest(name):
+                refused(lambda: module.prepare(state, "test", args))
+        self.confirm.assert_not_called()
+        package(lambda m: m["acceso"]["acciones"].update(exportar="Exportar todo", avisos="Ver los avisos"))
+        with redirect_stdout(StringIO()) as said, patch("sys.stdin.isatty", return_value=True), patch("sys.stdout.isatty", return_value=True):
+            module.prepare(state, "test", args)
+        self.assertEqual(module.read(state / ".application-change/plan")["additions"]["actions"], ["exportar", "avisos"])
+        self.assertIn("Ver los avisos", said.getvalue())
+        # One that is installed with it since before.
+        installed = self.site / "modules/cuts" / module.MANIFEST
+        old = module.read(installed)
+        old["acceso"]["acciones"]["leer"] = "Leer\x85"
+        installed.write_text(json.dumps(old))
+        self.assertEqual([route["id"] for route in module.catalogue(self.site, "test", ["cuts"])], ["cuts"])
+        with redirect_stdout(StringIO()) as said, patch("sys.stdin.isatty", return_value=True), patch("sys.stdout.isatty", return_value=True):
+            module.prepare(state, "test", args)
+        self.assertIn(r"Leer\x85", said.getvalue())
+        self.assertNotIn("\x85", said.getvalue())
+
     @patch("os.fchown")
     @patch("os.chown")
     def test_an_action_alone_cannot_revive_a_grant_and_a_failed_probe_rolls_back(self, *_):
@@ -1371,6 +1520,94 @@ class Installation(unittest.TestCase):
 
     @patch("os.fchown")
     @patch("os.chown")
+    def test_review_and_install_describe_agent_reads_and_fields_before_approval(self, *_):
+        module, args = self.going_out()
+        self.setup.__globals__.update(compose=MagicMock(), revision=lambda: "test", detach=lambda: None,
+                                      rebuild=lambda: module.configure(self.state, "test"), check_site=MagicMock())
+        for name, read, fields in (("plane-tasks", "plane-tasks.mine@1", "id, title, state, due, revision"),
+                                   ("appointments", "appointments.next@1", "date, time")):
+            with self.subTest(name=name):
+                directory = REPO / "deploy" / name
+                with redirect_stdout(StringIO()) as review, patch("sys.argv", ["oiksys", "review-app", str(directory)]):
+                    self.ops["main"]()
+                details, digest = review.getvalue().split("SHA-256 ")
+                line = next(line for line in details.splitlines() if read in line)
+                self.assertIn(module.read(directory / module.MANIFEST)["agent_operations"][0]["purpose"], line)
+                self.assertIn(fields, line)
+                self.assertIn("Mi perfil", details)
+                command = ["oiksys", "add-app", str(directory), "--digest", digest.strip(), "--roles", *args.roles]
+                if name == "plane-tasks":
+                    command.extend(["--outside", args.outside])
+                with redirect_stdout(StringIO()) as install, patch("sys.argv", command), patch("os.getuid", return_value=0), \
+                        patch.object(module, "require_isolation"), open(self.state.parent / "lock", "a") as lock, \
+                        patch.dict(self.setup.__globals__, open=lambda *_: lock):
+                    self.ops["main"]()
+                before_ready, _ = install.getvalue().split("Application ready:")
+                self.assertIn(line, before_ready)
+                self.assertIn("Mi perfil", before_ready)
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_changing_only_an_action_label_needs_a_yes_and_keeps_keys_grants_and_read_identity(self, *_):
+        module, args = self.going_out()
+        name, state = "plane-tasks", self.state
+        current = args.directory
+        args.directory = state.parent / "tasks"
+        shutil.copytree(current, args.directory)
+        file = args.directory / module.MANIFEST
+        old = module.read(file)
+        old["version"] = "1.4.0"
+        old["acceso"]["acciones"]["crear"] = "Crear y copiar piezas"
+        file.write_text(json.dumps(old))
+        args.digest = module.digest(file.read_bytes(), args.directory / "server")
+        with redirect_stdout(StringIO()):
+            module.prepare(state, "test", args)
+        compose = MagicMock()
+        module.apply(state, compose)
+        module.configure(state, "test")
+        self.connected("one", "two")
+        (state / "dist").mkdir()
+        installed = self.site / "modules" / name / module.MANIFEST
+        preserved = [state / "applications" / name / "credential", self.site / "roles.json", state / "way-out" / name / "accounts.db",
+                     *(self.way_out.KEYS / name / person for person in ("one", "two"))]
+        before = {path: path.read_bytes() for path in preserved}
+        args.action, args.id, args.outside, args.directory = "update-app", name, None, current
+        args.digest = module.digest(module.manifest_bytes(current), current / "server")
+        self.setup.__globals__.update(compose=compose, revision=lambda: "test", detach=lambda: None,
+                                      write_pages=lambda site, output: (output / "dist").mkdir())
+        compose.reset_mock()
+        self.confirm.reset_mock()
+        self.confirm.return_value = "no"
+        for terminal in (False, True):
+            with redirect_stdout(StringIO()), patch("sys.stdin.isatty", return_value=terminal), patch("sys.stdout.isatty", return_value=True), \
+                    self.assertRaisesRegex(ValueError, "terminal"):
+                self.ops["change_application"](args)
+            self.assertEqual(module.read(installed), old)
+            compose.assert_not_called()
+        self.confirm.assert_called_once()
+        self.confirm.reset_mock()
+
+        def accept(question):
+            self.assertIn("«Crear y copiar piezas» (crear) pasa a llamarse «Crear y copiar tareas»", output.getvalue())
+            self.assertNotIn("plane-tasks.mine@1", output.getvalue())
+            self.assertNotIn("permisos nuevos", output.getvalue())
+            return "sí"
+
+        self.confirm.side_effect = accept
+        with redirect_stdout(StringIO()) as output, patch("sys.stdin.isatty", return_value=True), patch("sys.stdout.isatty", return_value=True), \
+                patch.object(module, "probe_service"):
+            self.ops["change_application"](args)
+        self.confirm.assert_called_once()
+        self.assertEqual(installed.read_bytes(), module.manifest_bytes(current))
+        self.assertEqual({path: path.read_bytes() for path in preserved}, before)
+        self.assertFalse(any("revoke" in call.args or "exec" in call.args for call in compose.call_args_list))
+        self.assertTrue(any("portal" in call.args for call in compose.call_args_list))
+        with patch("builtins.input", side_effect=AssertionError):
+            module.prepare(state, "test", args)
+        self.assertNotIn("additions", module.read(state / ".application-change/plan"))
+
+    @patch("os.fchown")
+    @patch("os.chown")
     def test_application_reads_need_a_terminal_and_keep_only_unchanged_identities(self, *_):
         module, args = self.going_out()
         state, name = self.state, "plane-tasks"
@@ -1379,6 +1616,9 @@ class Installation(unittest.TestCase):
         file = args.directory / module.MANIFEST
         candidate = module.read(file)
         reads = candidate.pop("agent_operations")
+        version = candidate["version"]
+        candidate["version"] = "1.3.0"
+        candidate["acceso"]["acciones"]["crear"] = "Crear y copiar piezas"
         pending = state / ".application-change"
 
         def prepare():
@@ -1398,6 +1638,8 @@ class Installation(unittest.TestCase):
         old = module.policy(self.site)[name]
         args.action, args.id, args.outside = "update-app", name, None
         candidate["agent_operations"] = reads
+        candidate["version"] = version
+        candidate["acceso"]["acciones"]["crear"] = "Crear y copiar tareas"
         with redirect_stdout(StringIO()), patch("sys.stdin.isatty", return_value=False), self.assertRaisesRegex(ValueError, "terminal"):
             prepare()
         self.assertEqual(module.policy(self.site)[name], old)
@@ -1407,6 +1649,7 @@ class Installation(unittest.TestCase):
             with redirect_stdout(StringIO()) as output, patch("sys.stdin.isatty", return_value=True), patch("sys.stdout.isatty", return_value=True):
                 prepare()
             self.assertIn("plane-tasks.mine@1", output.getvalue())
+            self.assertIn("«Crear y copiar piezas» (crear) pasa a llamarse «Crear y copiar tareas»", output.getvalue())
             self.assertIn("Mi perfil", output.getvalue())
             (pending / "pages/dist").mkdir(parents=True)
             (state / "maintenance").write_text("application-update")
@@ -1469,9 +1712,16 @@ class Installation(unittest.TestCase):
         edit = next(place for place, rule in enumerate(rules) if rule["metodo"] == "PATCH")
         rules[edit]["campos"]["paused"] = "pause"
         rules.append({"metodo": "GET", "ruta": "/{proyecto}/history", "accion": "leer"})
+        for label in ("Ver mis tareas", " VER  MIS TAREAS "):
+            invalid = json.loads(json.dumps(next_version))
+            invalid["acceso"]["acciones"]["crear"] = label
+            with self.assertRaisesRegex(ValueError, "mismo nombre"):
+                module.additions(json.loads(original), invalid)
         for change in (lambda m: m["acceso"]["acciones"].pop("leer"),
-                       lambda m: m["acceso"]["acciones"].update(leer="Another meaning"),
+                       lambda m: m["acceso"]["acciones"].update(otro=m["acceso"]["acciones"].pop("crear")),
+                       lambda m: m["acceso"]["acciones"].update(leer=m["acceso"]["acciones"].pop("leer")),
                        lambda m: m["servidor"]["salida"]["rutas"].reverse(),
+                       lambda m: m["servidor"]["salida"]["rutas"][edit].update(campos={"assignees": "pasar", "state": "terminar"}),
                        lambda m: m["servidor"]["salida"]["rutas"][0].update(accion="pause"),
                        lambda m: m["servidor"]["salida"]["rutas"][edit]["campos"].update(state="pause"),
                        lambda m: m["servidor"]["salida"]["clave"].update(cabecera="Another"),

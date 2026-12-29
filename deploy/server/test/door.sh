@@ -25,7 +25,7 @@ refuse() { case "$2" in *"$3"*) echo "FAIL $1: it contains $3"; failed=1 ;; *) e
 proxy() { # further options of docker run
 	docker rm -f "$net-proxy" >/dev/null 2>&1 || true
 	docker run -d --name "$net-proxy" --network "$net" -e PORTAL=lab.test:1 -e LOGIN=lab.test:2 -e PORTAL_SITE=http://lab.test:8083 \
-		-e LOGIN_SITE=http://lab.test:8084 -e AGENTS_SITE=http://lab.test:8085 -e TLS= -e HSTS=-Strict-Transport-Security \
+		-e LOGIN_SITE=http://lab.test:8084 -e AGENTS_SITE=http://lab.test:8085 -e TLS= \
 		-v "$PWD/Caddyfile:/etc/caddy/Caddyfile:ro" -v "$PWD/connector.caddy:/etc/caddy/agents/site.caddy:ro" "$@" "$image" >/dev/null
 	for _ in 1 2 3 4 5 6 7 8 9 10; do docker exec "$net-proxy" wget -q -O /dev/null --header "Host: lab.test" http://127.0.0.1:8085/mcp 2>/dev/null && return; sleep 0.5; done
 	docker logs "$net-proxy" 2>&1 | grep '"error"' | tail -3; echo "Caddy does not start"; exit 1
@@ -37,6 +37,7 @@ answer=$(ask /mcp --header "Authorization: Bearer agent" --header "X-Oiksys-Iden
 expect "the token of the agent reaches the connector" "$answer" "token=[Bearer agent]"
 expect "nobody names themselves from outside" "$answer" "identity=[]"
 expect "the connector knows that it is HTTPS" "$answer" "proto=[https]"
+expect "a public installation keeps HSTS" "$answer" "Strict-Transport-Security: max-age=31536000"
 expect "the connector decides its referrer policy" "$answer" "Referrer-Policy: same-origin"
 refuse "and it is the only one" "$answer" "no-referrer"
 for path in / /healthz /internal/connections/v1/all /internal/context/v1/read /internal/requests/v1/list /internal/ /api/bff/v1/agents /auth/metodos /oauth/connect/../../internal/connections/v1/all //internal/connections/v1/all /mcp/../healthz; do
@@ -45,8 +46,10 @@ done
 
 # Behind Tailscale Serve the browser sends every cookie to all three ports.
 for prefix in lab oiksys; do
-    proxy -e AGENTS_PORT=8493 -e COOKIE_PREFIX="$prefix" -v "$PWD/tailnet-connector.caddy:/etc/caddy/agents-tailnet/cookies.caddy:ro"
+    proxy -e HSTS=-Strict-Transport-Security -e AGENTS_PORT=8493 -e COOKIE_PREFIX="$prefix" \
+        -v "$PWD/tailnet-connector.caddy:/etc/caddy/agents-tailnet/cookies.caddy:ro"
     answer=$(ask /oauth/authorize --header "Cookie: a=1; __Host-$prefix-8493-mcp-connect=mine; __Host-$prefix-8491-nexo=portal")
+    refuse "$prefix: the connector leaves other ports alone" "$answer" "Strict-Transport-Security"
     expect "$prefix: the connector receives its own cookie and no other" "$answer" "cookie=[__Host-mcp-connect=mine]"
     expect "$prefix: its cookie carries the port" "$answer" "Set-Cookie: __Host-$prefix-8493-mcp-connect=new"
     for cookie in "__Host-$prefix-8491-nexo=portal; __Host-mcp-connect=other" "x__Host-$prefix-8493-mcp-connect=bad" "__Host-$prefix-8494-mcp-connect=other"; do

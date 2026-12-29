@@ -41,6 +41,7 @@ accounts, invitations, roles or grants. This includes an administrator changing 
 
 | Operation | What it adds | Proved in |
 |---|---|---|
+| `GET /api/admin/handed-in`, `POST /api/admin/handed-in/look`, `POST /api/admin/handed-in/publish`, `GET /api/admin/handed-in/{digest}` | Only whoever administers; publishing for administrator roles, only an owner | `handed-in` |
 | `GET /api/admin/access`, `PUT /api/admin/access` | Only owners change section access for roles that administer | scope, `access` |
 | `GET /api/admin/config`, `PUT /api/admin/config` | Only owners change `administran.roles` | scope, `bff-oauth` |
 | `GET /api/admin/permisos`, `PUT /api/admin/permisos` | Only owners change administrator templates or exceptions, including tools and removing an exception. Other administrators can add to a company agent only what they can read in that application | scope, `permissions`, `permissions-tools`, `permissions-bridge` |
@@ -77,7 +78,7 @@ accounts, invitations, roles or grants. This includes an administrator changing 
 | `PATCH /api/profile` | The person of the session, and only their proposal of role and department. It gives neither. Not for guests | `profile-http` |
 | `GET /api/whatsapp-binding`, `POST /api/whatsapp-binding` | **Own data**, with an OikSys sign-in, checked again when writing | `bff-oidc` |
 | `GET /api/bff/v1/personal-tokens`, `DELETE /api/bff/v1/personal-tokens/{id}` | **Own data** | `personal-tokens` |
-| `PUT /api/bff/v1/agents/{id}/tasks`, `DELETE /api/bff/v1/agents/{id}/tasks` | Own session, origin and CSRF. Consent to read tasks for ten minutes or withdrawal | `agents` |
+| `PUT /api/bff/v1/agents/{id}/reads/{stamp}`, `DELETE /api/bff/v1/agents/{id}/reads/{stamp}` | Own session, origin and CSRF. Allow one declared read for this connection or withdrawal | `agents` |
 | `GET /api/bff/v1/agents`, `DELETE /api/bff/v1/agents/{id}` | **Own data**. The connector refuses one that is not of that person | `agents` |
 | `GET /api/bff/v1/clients/{client}/context`, `PUT /api/bff/v1/clients/{client}/context/{id}`, `POST /api/bff/v1/clients/{client}/context/{id}/confirm`, `DELETE /api/bff/v1/clients/{client}/context/{id}` | **Team**, with `clientes · leer` and `context · leer` on that client. Writing, confirming and deleting ask for more, again inside the transaction ([who may](contracts/oiksys-context-v1.md#who-may)) | `context` |
 | `GET /api/bff/v1/context-changes` | **Own data**, for the team: the texts that this person wrote and somebody else changed, only of the clients where they have the two permissions of the row above now | `context` |

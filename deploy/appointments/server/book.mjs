@@ -32,11 +32,18 @@ export function book(db, { retention, day = localDay, now = Date.now }) {
   };
   const mayUndo = (visit, person) => !visit.arrived_by || visit.arrived_by === person;
   const came = (visit) => visit.date < day() || Boolean(visit.arrived_by);
+  const coming = visits => visits.find(visit => !came(visit));
   return {
     today: day,
+    next(client) {
+      // Someone may still mark an earlier arrival on the page. The agent only sees future slots.
+      const current = new Date(now()), today = day(current), time = current.toTimeString().slice(0, 5);
+      const visit = ofClient.all(client).find(v => !v.arrived_by && (v.date > today || v.date === today && v.time > time));
+      return visit ? { date: visit.date, time: visit.time } : null;
+    },
     find: (id) => one.get(String(id)) ?? null,
     /** Which one is opened from the page of a client: the next one, or the last one they came to. */
-    ofClient(client) { const visits = ofClient.all(client); return visits.find((visit) => !came(visit)) ?? visits.at(-1) ?? null; },
+    ofClient(client) { const visits = ofClient.all(client); return coming(visits) ?? visits.at(-1) ?? null; },
     forget() {
       const last = addDays(day(), -retention);
       db.prepare("DELETE FROM cancelled WHERE date < ?").run(last);
@@ -98,7 +105,7 @@ export function book(db, { retention, day = localDay, now = Date.now }) {
     record(client) {
       const visits = ofClient.all(client);
       const said = (label, visit) => (visit ? [{ label, text: t.visit(short(visit.date), visit.time, visit.reason) }] : []);
-      return { ...work([...said(t.last, visits.findLast(came)), ...said(t.coming, visits.find((visit) => !came(visit)))]), client_id: client };
+      return { ...work([...said(t.last, visits.findLast(came)), ...said(t.coming, coming(visits))]), client_id: client };
     },
   };
 }

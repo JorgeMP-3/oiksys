@@ -18,10 +18,10 @@ opened again for the last two. [Creating a piece and copying it](#creating) came
 | Field of the manifest | Value |
 |---|---|
 | `nombre`, `ruta`, `titulo` | `plane-tasks`, `/tareas/`, «Tareas» |
-| `acceso` | By client. `leer`, «Ver mis tareas»; `terminar`, «Terminar mis tareas»; `pasar`, «Pasar mis tareas a otra persona»; `crear`, «Crear y copiar piezas» |
+| `acceso` | By client. `leer`, «Ver mis tareas»; `terminar`, «Terminar mis tareas»; `pasar`, «Pasar mis tareas a otra persona»; `crear`, «Crear y copiar tareas» |
 | `interfaz` | A page, and `inicio`. No block on the page of a client |
 | `servidor.timeout_s` | 12. A reading ends in 8, and Inicio waits 15 |
-| `datos_propios` | SQLite: who created, copied, finished or handed over each task from OikSys, and when. 730 days. And [the kinds of piece](#the-kinds-of-piece) of the company, a file that whoever installs writes |
+| `datos_propios` | SQLite: who created, copied, finished or handed over each task from OikSys, and when. 730 days. Apart, without any person and as long as the application lasts, [what each thing created is](#which-one-it-comes-from-and-what-each-part-is). And [the kinds of piece](#the-kinds-of-piece) of the company, a file that whoever installs writes |
 | `capacidades` | None. [The read by an agent](oiksys-app-reads-v1.md) is separate. For changes, [what one will need](#how-to-ask-for-it) is in the server |
 
 Whoever installs gives the address of Plane with its workspace. [The way out](oiksys-way-out-v1.md#1-what-an-application-declares) has these routes, under `/api/v1/workspaces/{espacio}/projects/{proyecto}/`:
@@ -35,7 +35,11 @@ Whoever installs gives the address of Plane with its workspace. [The way out](oi
 | `GET labels/` | Which labels a piece can have | `crear` | Creating |
 | `POST work-items/`, only `name`, `description_html`, `target_date`, `labels`, `assignees`, `parent`, `external_source` and `external_id` | Creating a piece and each step | `crear`, for all of them | Creating |
 
-The first three permissions and their routes are declared from step 1, because [an update could not change the manifest](../install.md#update-an-application). It can now add to it, and `crear` does more: the people of a project are read with `leer`, so that whoever creates and may not hand over can choose them. So **whoever had Tareas takes it out and installs it again,** and [loses the keys and the names of the accounts](../install.md#tareas-the-tasks-of-plane). Until its step comes,
+**Before 1.3.0**, reading the people of a project required `pasar`. It now requires `leer` so whoever creates a task can
+choose people without permission to hand it over. That route change requires [reinstallation](../install.md#from-a-tareas-before-130).
+From 1.3.0 onwards, [updating](../install.md#update-an-application) to 1.4.2 keeps accounts, keys and grants.
+The label of `crear` changes from «Crear y copiar piezas» to «Crear y copiar tareas» if it still has the old wording.
+The first three permissions and their routes were declared in step 1. Until its step comes,
 an action answers 404 and nothing on the page offers it. **Before step 2 it was the way out that sent no change,** also if this application asked for one.
 
 ## 2. Who is who
@@ -100,7 +104,7 @@ If any of the three cannot be read: 503, and nothing is asked of Plane. *Proved:
 - **That order gives the open tasks first, so nothing is asked for after the first closed one.** Plane goes to its database once for each task, and an old project is mostly closed. The pages of a project are asked one after another.
 - **It keeps the ones that have this account among their `assignees` and are not in a state of the groups `completed` or `cancelled`.** Plane ignores a filter by person in that list, so the application does it.
 - A project is whole when no task came twice, Plane counted the same on every page, and an open task never came after a closed one. Otherwise something moved between two pages: it reads that project again, once. If it is not whole then, that project is incomplete. *One gap stays:* in a project with more than 250 open tasks, if one that had been read is closed while the next page is on its way, another one can be missing until the next reading.
-- Six requests at a time, forty at most and 8 seconds for everything. Plane allows 60 a minute to each key.
+- Six requests at a time, forty at most and 8 seconds for everything. Plane allows 60 a minute to each key. An [agent](oiksys-app-reads-v1.md#the-way-out) can use at most 40 per minute across its person's connections. A 429 stops the agent read even if a part was ready.
 - Inicio gets 200 tasks at most, the first ones by day. With more, the row that says that tasks are missing says how many there are, and the page has them all.
 - The page «Tareas» reads again by itself every minute and when somebody comes back to it. **When that reading fails, what it shows stays, with a line that says so. When it is refused, nothing stays:** it empties and opens again, and the portal says why. Refused is any 4xx except 429.
 - What was read stays 30 seconds in memory, for that person, and is only used with a permission and a key that have just been asked about. A change made from OikSys
@@ -178,6 +182,7 @@ A piece is a task of Plane with a task inside it for each step. A person chooses
 | What | How it goes to Plane |
 |---|---|
 | The name of a step | `<step> · <title>`: a list of Plane does not say of which piece a step is |
+| Who does a step | Plane tells nobody of what they are given when it is created, only of what they are given afterwards. **So whoever also has `pasar` in that client creates the steps of other people without anybody, and sets their people in a second request,** once the piece is whole. For whoever does not have it, they go in the first request, and each one finds their step in Inicio without a notice. The piece and the steps of whoever creates always go in the first one: nobody is told of their own |
 | The day of a step | The one of the piece: without a day it is at the end of Inicio |
 | The state | None is sent, and Plane gives the one that its project has by default |
 | A step without anybody | It can be asked for. Plane gives it to whoever its project has by default, if there is one, and then the answer says it in `given` |
@@ -216,7 +221,7 @@ The page only draws. **The whole operation is in the server,** and whoever comes
 | The same, `{"id"}` | Goes on with one that was left half way |
 | The same, `{"id", "leave": true}` | Leaves it as it is, and it is not said any more. What is in Plane stays |
 
-It answers `{"done": true, "item", "url", "made", "of", "given"}`, or **`{"done": false, "made", "of", "wait", "given"}`: ask again after `wait` seconds.** One request may not be enough: the gateway waits 12 seconds and a piece can have many steps. Each part leaves in the first six seconds of a request, is waited for four, and is looked for during one and a half.
+It answers `{"done": true, "item", "url", "made", "of", "given", "kept"}`, or **`{"done": false, "made", "of", "wait", "given"}`: ask again after `wait` seconds.** One request may not be enough: the gateway waits 12 seconds and a piece can have many steps. Each part leaves in the first six seconds of a request, is waited for four, and is looked for during one and a half.
 
 | Order | What it checks | Otherwise |
 |---|---|---|
@@ -233,6 +238,8 @@ It answers `{"done": true, "item", "url", "made", "of", "given"}`, or **`{"done"
 - The parts go one after another, the piece first, and two requests with the same `id` wait for each other. The same `id` with other data is 409 `different`.
 - When nobody knows what became of a part it is looked for by its `external_id`. If it is not there, **it is not sent again for 30 seconds:** Plane looks for another one before it saves, and not while it saves, so one that was on its way and a second one would be two.
 - Plane answers 409 with the first one to whoever repeats an `external_id`. That is a yes.
+- **The people of the steps are one more place to go on from:** `made` is already `of`, and `done` is false. Whoever goes on reads each step before setting its people. If somebody gave it to another person meanwhile, that is not undone.
+- `kept` has the steps whose chosen people could not be set: that case, `pasar` taken away in between, or somebody who left the project. The piece is finished all the same, and the page says to set them in Plane.
 
 *Proved:* (T) two people and two clients; the permission taken away before and while it is looked at; Plane that saves and does not answer; the same one asked for twice at once; a piece that needs three requests; each row; a file that is missing and one that is wrong.
 
@@ -247,11 +254,22 @@ From a task of theirs that is not a step, a person copies it to another client. 
 | The steps, in their order, with their people if they are in the other project | Who is not there: it is said by their name, and another one is chosen |
 | The labels of the kinds, of `choices` and of `carried` that the other project has | The other labels, that are said before |
 
-- **Nothing in the copy says that there is an original.** There is no link, and the text loses every address of this Plane and the mentions of who is not in the other project. *Not covered:* what somebody wrote in the text with their own words. Which one it was is only in the record of this application.
+- **In Plane nothing in the copy says that there is an original,** because everybody in that project would read it. There is no link, and the text loses every address of this Plane and the mentions of who is not in the other project. *Not covered:* what somebody wrote in the text with their own words. Which one it was is only [in this application](#which-one-it-comes-from-and-what-each-part-is).
 - Plane does not give the steps of a piece, so the whole project is read, in pages of 250 and 40 at most. If it is not whole, 503: a step that is missing would be missing in the copy.
 - A text that does not fit is said before anything is created. It cannot be cut in two.
 
 *Proved:* (T) everything that goes and does not; whoever may not create in the other client, or does not see the first one, or whose piece it is not; a text of 18 KB; a project that cannot be read whole.
+
+### Which one it comes from, and what each part is
+
+`GET /api/tareas/v1/tarea` has `origin`: `{"title", "client", "url"}` in a copy and in each of its steps, and the page leads to the original in Plane. **Only for whoever has `leer` in the client of the original at that moment and whose own key opens it in Plane,** whoever it belongs to. For anybody else, for what is not a copy and when it cannot be known it is `null`, the three alike. The project of a client that they may not read is not even asked for.
+
+- **A copy of a copy leads to the first one.** If somebody may read the second and not the first, it is `null`.
+- For each part that is in Plane the application keeps its client, its project, its task, the piece it is of, its number, the name of its step, the `id` of its kind and the first original. **There is no person, no title and no moment in it, so it does not go away after 730 days.** Finishing a task and `update-app` leave it as it was. It is lost with `remove-app`, whose retired folder has it.
+- The kind of a copy is the one of the original. Of an original that was not created here, it is the only kind whose labels it has. Otherwise it is empty.
+- Of what was created with 1.3.0 the origin is known, but not the kind or the names of the steps, which were erased when each piece was whole.
+
+*Proved:* (T) two people and two clients; a step of somebody who may not read the original, and then may; somebody who may in OikSys and not in Plane; a copy of a copy; Plane that does not answer; finishing it; 800 days; a record of 1.3.0. (P) who is told in Plane 1.5.1: one notice for each other person, none for whoever creates.
 
 ### What is said of a change, and what is recorded
 

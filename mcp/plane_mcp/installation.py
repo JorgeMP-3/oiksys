@@ -29,7 +29,7 @@ def read(directory=None):
 def plain(name):
     """The name goes into the instructions an agent reads, so only plain names are accepted (same rule as the portal)."""
     return (isinstance(name, str) and len(name) <= 60 and '_' not in name
-            and re.fullmatch(r'[^\W_](?:[\w .,·-]|&(?= ))*', name) is not None)
+            and re.fullmatch(r'(?!.*[\u115f\u1160\u3164\uffa0])[^\W_](?:[\w .,·’()-]|&(?= ))*', name) is not None)
 
 
 def load(directory=None):

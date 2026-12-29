@@ -6,13 +6,16 @@ import { spawn, spawnSync } from "node:child_process";
 import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { test } from "node:test";
-import { fileURLToPath } from "node:url";
+import { after, test } from "node:test";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { gitHost } from "../test-support/git-host.mjs";
-import { keep, kept } from "../devkit/bin/hand-in.mjs";
 import { installation } from "../devkit/installation.mjs";
 
-const kit = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../devkit"), cli = path.join(kit, "bin/devkit.mjs");
+// A copy of the kit, as a team has it: what it writes in its own folders does not cross with the tests that read the repository.
+const place = mkdtempSync(path.join(os.tmpdir(), "devkit-copy-")), kit = path.join(place, "devkit"), cli = path.join(kit, "bin/devkit.mjs");
+cpSync(fileURLToPath(new URL("../devkit", import.meta.url)), kit, { recursive: true, filter: (file) => !/[\\/](?:node_modules|dist|herramientas|propuestas)$/.test(file) });
+after(() => rmSync(place, { recursive: true, force: true }));
+const { keep, kept } = await import(pathToFileURL(path.join(kit, "bin/hand-in.mjs")));
 const name = `test-hand-in-${process.pid}`, tool = path.join(kit, "herramientas", name);
 
 async function trial(t) {

@@ -68,7 +68,7 @@ export function catalogueSnapshot() {
 
 // The real BFF, with Postgres in WASM; Plane (/nexo/me), synthetic. `toolsRoot`: another folder of tools already published
 // (for example, by the kit); `catalogue`: another snapshot of the catalogue.
-export async function bff(t, { rolesMatrix = matrix, tools = true, permission, buildPages = false, dist: built = null, names = {}, toolsRoot: givenRoot = null, catalogue = catalogueSnapshot, search = false, views = false, key = randomBytes(32), now = Date.now, actions = false, signer = null, ownerFetch = null, planeFetch = null, members = {}, projects = () => [], approvals = false, renderFrame, clientsPanel, services = {} } = {}) {
+export async function bff(t, { rolesMatrix = matrix, tools = true, permission, buildPages = false, dist: built = null, names = {}, toolsRoot: givenRoot = null, catalogue = catalogueSnapshot, collector, search = false, views = false, key = randomBytes(32), now = Date.now, actions = false, signer = null, ownerFetch = null, planeFetch = null, members = {}, projects = () => [], approvals = false, renderFrame, clientsPanel, services = {} } = {}) {
   const directory = await tempDir(t, "tools-bff-"), toolsRoot = givenRoot ?? join(directory, "herramientas"), dist = built ?? join(directory, "dist");
   if (!givenRoot) await mkdir(toolsRoot);
   if (buildPages) await build(dist); else if (!built) await mkdir(dist);
@@ -84,7 +84,7 @@ export async function bff(t, { rolesMatrix = matrix, tools = true, permission, b
     ownerIds: [OWNER], formatApprovalsEnabled: approvals, matrix: rolesMatrix, workspace: "demo", search, clientsPanel, ...services,
     get views() { return typeof views === "function" ? views() : views; },
     ...(signer ? { identity: { signer, isInternalRequest: async () => true } } : {}), tools: tools ? { dir: toolsRoot, actions } : null }, {
-    db, now, renderFrame, toolPermission: permission ? async (personId, toolId, tx) => {
+    db, now, renderFrame, collector, toolPermission: permission ? async (personId, toolId, tx) => {
       // Inside a write's transaction (views), the same handle: PGlite has one connection.
       const [tool] = await (tx ?? db).query("SELECT name FROM tool_registry WHERE id=$1", [toolId]);
       return permission(personId, tool?.name, toolId, tx);

@@ -92,10 +92,10 @@ const GET = { method: "GET", credentials: "same-origin", redirect: "error", cach
 
 // One relay per frame: it limits what is in flight and allows cancelling. `fetchImpl` carries the cookie of whoever is
 // looking. Before each read it asks the BFF again whether whoever is looking may use this tool and in this version (GET
-// /api/herramientas/v1/<name>): opening the box does not give permission for ever. If not, it denies that one and all
+// /api/herramientas/v1/<name>, or `config.acceso` for a version that is only being tried): opening the box does not give permission for ever. If not, it denies that one and all
 // that follow (`caja_revocada` or `caja_desactualizada`) and calls `onRevoke` so that the page closes the box.
 export function createRelay(config, { origin, fetchImpl = fetch, maxInFlight = 8, onRevoke = () => {}, confirm = async () => false } = {}) {
-  const inFlight = new Map(), access = new URL(`/api/herramientas/v1/${encodeURIComponent(config.nombre)}`, origin).href;
+  const inFlight = new Map(), access = new URL(config.acceso ?? `/api/herramientas/v1/${encodeURIComponent(config.nombre)}`, origin).href;
   let revoked = null;
   const revoke = (id, status, code) => { if (!revoked) { revoked = { status, code }; queueMicrotask(onRevoke); } return failure(id, status, code); };
   async function attend(message) {
