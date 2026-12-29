@@ -145,23 +145,33 @@ export class ContextStore {
     return { ...text.view, may: this.may(access, person, owner, text) };
   }
 
-  /** For the agent of a person: the connection says who it is, and nothing is answered that is not written down. */
-  async forAgent({ person_id: given, agents_generation: generation, connection_id: connection, program, client_id: clientId }) {
+  /** Who the agent acts for: the person of a connection that still holds, and who may have an agent. */
+  async holder(tx, { person_id: given, agents_generation: generation }) {
     const person = given.toLowerCase();
+    const [holds] = await tx.query("SELECT 1 FROM oiksys_users WHERE id=$1 AND status='active' AND agents_generation=$2", [person, generation]);
+    if (!holds || (await this.permissions.person(person, tx))?.member_type !== "team") fail(403, "connection_over");
+    if (!(await this.permissions.check(person, "mcp", "leer", null, tx)).permitido) fail(403, "forbidden");
+    return person;
+  }
+  /** What was given to an agent: the version of each text, and never its words. Without a client, it was the list of the clients. */
+  async record(tx, person, { connection_id: connection, program }, clientId, texts = []) {
+    const versions = texts.flatMap(text => [text, text.last_confirmed].filter(Boolean).map(one => [text.id, one.version]));
+    await tx.run(`INSERT INTO oiksys_context_reads (person_id, connection_id, program, client_id, versions, at) VALUES ($1, $2, $3, $4, $5, $6)`,
+      [person, connection, program, clientId, JSON.stringify(versions), this.now()]);
+  }
+  /** For the agent of a person: the connection says who it is, and nothing is answered that is not written down. */
+  async forAgent(given) {
+    const clientId = given.client_id;
     return this.db.tx(async tx => {
       await tx.query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ");
-      const [holds] = await tx.query("SELECT 1 FROM oiksys_users WHERE id=$1 AND status='active' AND agents_generation=$2", [person, generation]);
-      if (!holds || (await this.permissions.person(person, tx))?.member_type !== "team") fail(403, "connection_over");
-      if (!(await this.permissions.check(person, "mcp", "leer", null, tx)).permitido) fail(403, "forbidden");
-      let answer, versions = [];
+      const person = await this.holder(tx, given);
+      let answer;
       if (clientId === null) answer = { schema_version: CONTEXT_SCHEMA, clients: await this.readable(tx, person) };
       else {
         const { client, texts } = await this.read(tx, person, clientId);
         answer = { schema_version: CONTEXT_SCHEMA, client, texts: texts.map(one => one.view) };
-        versions = answer.texts.flatMap(text => [text, text.last_confirmed].filter(Boolean).map(one => [text.id, one.version]));
       }
-      await tx.run(`INSERT INTO oiksys_context_reads (person_id, connection_id, program, client_id, versions, at) VALUES ($1, $2, $3, $4, $5, $6)`,
-        [person, connection, program, clientId, JSON.stringify(versions), this.now()]);
+      await this.record(tx, person, given, clientId, answer.texts);
       return answer;
     });
   }
@@ -195,12 +205,19 @@ export async function handleContext(store, { path, search, method, body, identit
   });
 }
 
-const READ = "/internal/context/v1/read";
-/** services: those of oiksys.permisos.v1. isProxy(req): the connection comes from the peer «proxy». */
-export function createContextService({ store, services, isProxy }) {
-  return async function readForAgent(req, res) {
-    const url = req.url ?? "";
-    if (url.split("?")[0] !== READ) return false;
+const CONNECTION = ["person_id", "agents_generation", "connection_id"], isUuid = value => typeof value === "string" && UUID.test(value);
+/** The body of a call for an agent: the four fields of its connection, and exactly these others. */
+export function connected(body, ...fields) {
+  exactly(body, [...CONNECTION, "program", ...fields]);
+  if (!CONNECTION.every(key => isUuid(body[key]))) invalid();
+  return { ...body, program: plain(body.program, 300, "") };
+}
+/** A door for the connector, which speaks for the agent of a person. `services`: those of oiksys.permisos.v1. `isProxy(req)`: the
+ * connection comes from the peer «proxy». `routes(path)`: what answers there, given the body, or nothing. `scope`: the one that opens it. */
+export function agentDoor({ services, isProxy, scope, most, routes }) {
+  return async function forTheConnector(req, res) {
+    const url = req.url ?? "", path = url.split("?")[0], does = routes(path);
+    if (!does) return false;
     const answer = (status, value) => res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "private, no-store" }).end(JSON.stringify(value));
     try {
       if (!services || !isProxy) fail(404, "not_found");
@@ -209,19 +226,23 @@ export function createContextService({ store, services, isProxy }) {
       if (proxy !== true) fail(404, "not_found");
       if (req.method !== "POST") fail(405, "method_not_allowed");
       const service = authenticatedService(services, req.headers.authorization) ?? fail(401, "invalid_service");
-      if (!service.scopes.includes("context:read")) fail(403, "scope_forbidden");
-      if (url !== READ || !/^application\/json(?:\s*;|$)/i.test(req.headers["content-type"] ?? "")) invalid();
+      if (!service.scopes.includes(scope)) fail(403, "scope_forbidden");
+      if (url !== path || !/^application\/json(?:\s*;|$)/i.test(req.headers["content-type"] ?? "")) invalid();
       let size = 0, body; const chunks = [];
-      for await (const chunk of req) { size += chunk.length; if (size > 4096) fail(413, "body_too_large"); chunks.push(chunk); }
+      for await (const chunk of req) { size += chunk.length; if (size > most) fail(413, "body_too_large"); chunks.push(chunk); }
       try { body = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks))); } catch { invalid(); }
-      exactly(body, ["person_id", "agents_generation", "connection_id", "program", "client_id"]);
-      if (["person_id", "agents_generation", "connection_id"].some(key => typeof body[key] !== "string" || !UUID.test(body[key]))
-        || !(body.client_id === null || typeof body.client_id === "string" && body.client_id.length <= 64)) invalid();
-      answer(200, await store.forAgent({ ...body, program: plain(body.program, 300, "") }));
+      answer(200, await does(body));
     } catch (error) {
-      if (error instanceof ContextError) answer(error.status, { error: { code: error.code } });
+      if (error instanceof ContextError) answer(error.status, { error: { code: error.code }, ...error.extra });
       else answer(503, { error: { code: "unavailable" } });
     }
     return true;
   };
 }
+
+const READ = "/internal/context/v1/read";
+export const createContextService = ({ store, ...door }) => agentDoor({ ...door, scope: "context:read", most: 4096, routes: path => path === READ && (body => {
+  const given = connected(body, "client_id");
+  if (!(given.client_id === null || typeof given.client_id === "string" && given.client_id.length <= 64)) invalid();
+  return store.forAgent(given);
+}) });

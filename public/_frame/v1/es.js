@@ -850,6 +850,9 @@ export default catalogue({
       alone: { read: "Solo ver, y nunca más que tú. No puede cambiar ni borrar nada.", write: "Ver y cambiar, y nunca más que tú. No puede borrar nada.", delete: "Ver, cambiar y borrar, y nunca más que tú." },
       known: "Lo que sabemos",
       levels: { read: "ver", write: "ver y cambiar", delete: "ver, cambiar y borrar" },
+      // Of what is known, an agent changes nothing: it asks and drafts, and a person approves.
+      asks: "ver, preguntar a otras áreas y preparar respuestas",
+      neverApproves: "No puede aprobar, cambiar ni borrar nada.",
       asYou: "Nunca más que tú.",
       onlyReads: "No puede cambiar ni borrar nada.",
       nothing: "Nada ahora. Tu cuenta no tiene permiso para usar agentes.",

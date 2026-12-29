@@ -239,15 +239,15 @@ import /etc/caddy/agents/*.caddy
 		method GET
 		path /internal/identity/v1/me /internal/identity/v1/people/*/mcp /internal/permisos/v1/*
 	}
-	# It writes down who read, so it is not a GET.
-	@context {
+	# They write down who read, asked or drafted, so none is a GET.
+	@agent {
 		method POST
-		path /internal/context/v1/read
+		path /internal/context/v1/read /internal/requests/v1/areas /internal/requests/v1/ask /internal/requests/v1/draft /internal/requests/v1/list /internal/requests/v1/read /internal/requests/v1/waiting
 	}
 	handle @lookup {
 		import inside
 	}
-	handle @context {
+	handle @agent {
 		import inside
 	}
 	@exchange path /application/o/token/ /application/o/oiksys-app/jwks/

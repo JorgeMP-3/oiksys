@@ -337,7 +337,12 @@ sudo docker exec oiksys-postgres-1 psql -U postgres -d bff -c \
   "SELECT to_timestamp(at / 1000), person_id, program, client_id, versions FROM oiksys_context_reads ORDER BY id DESC LIMIT 20"
 ```
 
-**An agent connected with an earlier release goes on as it was, and cannot read this until it is connected again,** because its
+**When nobody has written it,** the agent can [ask the area that knows](contracts/oiksys-requests-v1.md#for-the-agent-of-a-person), and the agent of somebody of
+that area can draft the answer. A person approves it in the portal: no agent does. It takes two more permissions, in «Permisos»: **Agentes → Editar** for whoever
+asks or drafts, and **Lo que sabemos → Escribir** for whoever drafts, with **Confirmar** for whoever approves. **Agentes → Editar opens everything that an agent
+can write,** also in other applications, wherever its person may and accepted it when they connected it.
+
+**An agent connected with an earlier release goes on as it was, and cannot read this, or ask, until it is connected again,** because its
 person never accepted it. The agent says so when it is asked, and that they paste the line of «Mi perfil» once more.
 
 **What ends a connection, for good.** Its person or an administrator ends it in the portal. «Dar de baja» and `recover`
@@ -448,7 +453,7 @@ Rollback retains data and additive database migrations. `update` and `rollback` 
 
 **The list «Clientes» is the limit of every application** from the release that brings database migration 40. The first start writes in each list the clients that each role and person already reached, so nobody loses or gains one in an application, nor what is known of one. The log of **Administración** shows those changes as «La actualización del portal». **A rollback to a release before it gives back what was only taken from the list,** because that release does not look at it. Before you roll back, take those clients from each application too, and shorten any list of more than 500 clients: that release cannot read it, and closes «Clientes» to whoever has it. **The lists are not written again when you update a second time.** What is given in an application meanwhile, also after an update that fails and returns by itself, needs its client in the list: the command says so when it goes back, and afterwards **Permisos** says above which roles and people have a client in an application that is not in their list. Whoever was given **Todos los clientes** in an application has then those of their list, and **Permisos** names them only if that list is empty.
 
-**The door for agents** stays as it was, and an update disconnects nobody. The images of the connector are kept like those of the portal. An update does not open the door, and a company installed before it existed goes on with it closed until you run [`open-agents`](#the-door-for-agents). A rollback to a release without the door closes it and says so. When you return to one that has it, the door opens again at its name and everybody connects their agents again. A rollback to one with the door and without what is known of a client keeps every agent connected: they stop finding that tool, and have it back with the next update.
+**The door for agents** stays as it was, and an update disconnects nobody. The images of the connector are kept like those of the portal. An update does not open the door, and a company installed before it existed goes on with it closed until you run [`open-agents`](#the-door-for-agents). A rollback to a release without the door closes it and says so. When you return to one that has it, the door opens again at its name and everybody connects their agents again. A rollback to one with the door and without what is known of a client, or without the questions between areas, keeps every agent connected: they stop finding those tools, and have them back with the next update.
 
 If a migration differs from the recorded database history, setup names the changed SQL file and stops. Restore the original file in the release and put the intended change in a new migration. Leave the database fingerprints intact.
 
@@ -608,6 +613,7 @@ the others go on. With `--restore` it goes back to a backup made before that, ki
 again each time and calls the door all along with the earlier connections. None of them may come back. With
 `--close` it closes the door, is killed half way, and opens it again. With `--application` it also installs [Citas](#citas-the-first-application) and takes it away, and the door has to stay as it was. With `--removed` it
 invites a second person, removes them with a page of consent open and presses it afterwards, which may not connect. With
-`--context` both programs read what is known of an invented client, confirmed and not, until it is taken away from the person.
+`--context` both programs read what is known of an invented client, confirmed and not, until it is taken away from the person. With
+`--requests` both ask the area of a second person, the agent of that person drafts, they approve it by hand, and both programs read the answer.
 
 `sh deploy/server/test/door.sh` needs only Docker and checks, with the real Caddy, what the address of the agents lets through.

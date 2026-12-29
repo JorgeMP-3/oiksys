@@ -204,7 +204,7 @@ test("the record cannot be rewritten, and a role that had lost the permission to
     VALUES ('someone','rol',$1,'mcp','leer',NULL,$2,5)`, [role, value]);
   await audit("paid", '"*"'); await audit("paid", null); await audit("studio", null); await audit("studio", '"*"');
   await db.run("INSERT INTO permisos_rol VALUES ('studio','mcp','leer','\"*\"','someone',5)");
-  assert.deepEqual(await migrate(db), [38, 39, 40, 41]);
+  assert.deepEqual(await migrate(db), [38, 39, 40, 41, 42]);
   assert.deepEqual(await db.query("SELECT role, clients FROM permisos_rol ORDER BY role"), [{ role: "paid", clients: "[]" }, { role: "studio", clients: '"*"' }]);
   await db.run("INSERT INTO agent_audit (actor_id,person_id,connection_id,program,action,at) VALUES ('a','b',$1,'Codex','agent_end_requested',1)", [randomUUID()]);
   await assert.rejects(db.run("DELETE FROM agent_audit"));

@@ -51,7 +51,9 @@ export default {
     tooMany: (max, all) => phrase`No se ha guardado: en una lista caben hasta ${max} clientes. Elige «${all}» o acorta la lista.`,
     tooBig: "No se ha guardado: son demasiados cambios de una vez. Hazlos por partes.",
   },
-  connectorPermission: "Lo que puede hacer el agente de cada persona, además de lo que dé cada aplicación. Sin esto, su agente no hace nada.",
+  connectorPermission: "Lo que puede hacer el agente de cada persona, además de lo que dé cada aplicación. Sin esto, su agente no hace nada. Con «Editar» puede preguntar a otras áreas y preparar respuestas, que siempre aprueba una persona.",
+  // Where there is something else that an agent may write in.
+  connectorOpensMore: "«Editar» también le deja cambiar cosas en las demás aplicaciones, donde su persona pueda y lo aceptara al conectarlo.",
   agentPermissions: {
     mode: 'Por agente', agent: 'Agente', paused: ' · pausado', none: 'No hay agentes.',
     summary: 'Permisos propios del agente para consultar datos.',
@@ -72,7 +74,8 @@ export default {
     onDevice: "Nombre sin comprobar", elsewhere: host => `Nombre sin comprobar. Está en ${host}`,
     backed: host => host ? `Comprobado. Está en ${host}` : "Su sitio está comprobado",
     apps: { plane: "Plane", anuncios: "Anuncios", crm: "CRM", tableros: "Tableros", context: "lo que sabemos" },
-    may: { nothing: "Nada", read: "Solo leer", write: "Leer y cambiar", readIn: list => `Leer ${list}`, writeIn: list => `Leer y cambiar ${list}`, erase: "Borrar" },
+    may: { nothing: "Nada", read: "Solo leer", write: "Leer y cambiar", readIn: list => `Leer ${list}`, writeIn: list => `Leer y cambiar ${list}`, erase: "Borrar",
+      asks: "Leer lo que sabemos, preguntar a otras áreas y preparar respuestas" },
     end: "Desconectar", endOf: (program, person) => `Desconectar ${program}, de ${person}`,
     confirm: (program, person) => `¿Desconectar ${program}, de ${person}? Se rechazará lo siguiente que pida. Su persona puede volver a conectarlo mientras tenga permiso.`,
     ending: "Desconectando…",

@@ -74,7 +74,7 @@ def test_the_whole_way_without_naming_what_the_company_does_not_have(client, com
     hello = company.rpc(token, 'initialize', protocolVersion='2025-06-18', capabilities={}, clientInfo={'name': 'x', 'version': '1'})
     assert 'whoami' in hello['instructions'] and installation.COMPANY in hello['instructions']
     listed = company.rpc(token, 'tools/list')
-    assert [tool['name'] for tool in listed['tools']] == ['get_client_context', 'whoami']
+    assert sorted(tool['name'] for tool in listed['tools']) == ['ask_area', 'draft_answer', 'get_client_context', 'my_requests', 'whoami']
     answers = [hello, listed, company.rpc(token, 'resources/list'), company.rpc(token, 'resources/templates/list'), company.rpc(token, 'prompts/list')]
     who = company.rpc(token, 'tools/call', name='whoami', arguments={})
     assert (who['isError'], who['structuredContent']['display_name']) == (False, 'Marta')
@@ -95,7 +95,7 @@ def test_the_whole_way_without_naming_what_the_company_does_not_have(client, com
 
 def test_what_the_company_does_not_have_cannot_be_asked_for(client, company):
     csrf = company.receive().json()['csrf']
-    for form in ({'plane': 'read'}, {'crm': 'write'}, {'allow_delete': 'yes'}, {'mcp': 'all'}, {'context': 'write'}):
+    for form in ({'plane': 'read'}, {'crm': 'write'}, {'allow_delete': 'yes'}, {'mcp': 'all'}, {'context': 'all'}):
         assert company.consent(csrf, **form).status_code == 400
     with Session(_engine) as db:
         assert db.exec(select(AgentConnection)).all() == []

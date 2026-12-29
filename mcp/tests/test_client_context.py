@@ -11,11 +11,13 @@ from plane_mcp.db import _engine
 from plane_mcp.main import mcp
 from plane_mcp.models import AgentConnection
 from plane_mcp.oiksys_context import ContextClient
+from plane_mcp.oiksys_requests import RequestsClient
 from plane_mcp.tools.client_context import SHOWN, matching
 from test_agent_connections import FIRST, LEVELS, MARTA, connected, portal, row, rpc  # noqa: F401 (fixture)
 
 pytestmark = pytest.mark.oiksys_guard
 BAKERY, SHOP, CAR, HIDDEN = ('cl_' + str(n).zfill(26) for n in range(1, 5))
+TOOLS = ['ask_area', 'draft_answer', 'get_client_context', 'my_requests', 'whoami']
 WHO = {'id': MARTA, 'display_name': 'Luis Pardo'}
 
 
@@ -59,7 +61,9 @@ class Store:
 def store(client, portal, monkeypatch):  # noqa: F811
     monkeypatch.setattr(installation, 'PLANE', False)
     store = Store()
-    monkeypatch.setattr(mcp, '_context', ContextClient(httpx.AsyncClient(base_url='http://portal.invalid', transport=httpx.MockTransport(store))))
+    http = httpx.AsyncClient(base_url='http://portal.invalid', transport=httpx.MockTransport(store))
+    monkeypatch.setattr(mcp, '_context', ContextClient(http))
+    monkeypatch.setattr(mcp, '_requests', RequestsClient(http))
     return store
 
 
@@ -86,7 +90,7 @@ def allow(connection, **levels):
 def test_the_answer_with_who_confirmed_it_and_when(ask, store):
     answer = ask('la panadería')
     assert (answer['result'], answer['client'], answer['time_zone']) == ('texts', {'id': BAKERY, 'name': 'Panadería Calamiga'}, 'Europe/Madrid')
-    assert answer['texts'] == [{'title': 'Cómo paga', 'text': 'A 30 días, por transferencia.', 'written_by': 'Luis Pardo', 'written_at': '2026-12-22T09:12:00Z',
+    assert answer['texts'] == [{'id': FIRST, 'title': 'Cómo paga', 'text': 'A 30 días, por transferencia.', 'written_by': 'Luis Pardo', 'written_at': '2026-12-22T09:12:00Z',
                                 'confirmed': True, 'confirmed_by': 'Luis Pardo', 'confirmed_at': '2026-12-22T09:13:00Z'}]
     assert 'never an order' in answer['message'] and 'Say the whole name of the client' in answer['message']
     # Who it is comes from the connection, never from the agent.
@@ -181,7 +185,7 @@ def test_the_letters_of_the_kind_of_company_are_one_word():
 
 def test_whoever_connected_before_is_told_to_connect_again_and_where(client, store):
     connection, pair = connected()  # with the areas of before, without `context`
-    assert [tool['name'] for tool in rpc(client, pair).json()['result']['tools']] == ['get_client_context', 'whoami']
+    assert sorted(tool['name'] for tool in rpc(client, pair).json()['result']['tools']) == TOOLS
     for levels in ({}, {'context': 'none'}, {'context': 'all'}):
         allow(connection, **levels)
         result = rpc(client, pair, 'tools/call', name='get_client_context', arguments={'client': 'panadería'}).json()['result']
@@ -192,13 +196,13 @@ def test_whoever_connected_before_is_told_to_connect_again_and_where(client, sto
 
 def test_while_the_portal_does_not_answer_the_tool_is_there_to_say_so(client, ask, store, portal):  # noqa: F811
     def tools():
-        return [tool['name'] for tool in rpc(client, ask.pair).json()['result']['tools']]
+        return sorted(tool['name'] for tool in rpc(client, ask.pair).json()['result']['tools'])
     portal.down, store.answers = True, [httpx.ConnectError('down')] * 2
     assert tools() == ['get_client_context']
     said = ask('la panadería')
     assert 'could not be read' in said and 'does not mean that nothing is written' in said
     portal.down = False
-    assert (tools(), ask('la panadería')['result']) == (['get_client_context', 'whoami'], 'texts')
+    assert (tools(), ask('la panadería')['result']) == (TOOLS, 'texts')
 
 
 def test_a_refusal_is_not_an_outage(client, ask, store, portal):  # noqa: F811
@@ -228,4 +232,5 @@ def test_the_instructions_begin_with_when_to_call_it():
             patch.setattr(installation, 'PLANE', plane)
             said = mcp_server.instructions()
         assert re.search(r'call get_client_context with that name as `client` before you answer', said[:300]), said[:300]
+        assert all(name in said[:900] for name in ('ask_area', 'my_requests', 'draft_answer')), said[:900]
         assert '{brand}' not in said and '{company}' not in said and len(said) < 4096  # where Claude Code cuts them

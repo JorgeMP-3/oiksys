@@ -27,7 +27,7 @@ from plane_mcp.oiksys_permissions import _uuid
 router = APIRouter()
 SCHEMA = 'oiksys.agent-connections.v1'
 AREAS = ('plane', 'anuncios', 'crm', 'tableros', 'context', 'mcp')
-# What every company has, without any application, and nothing of it can be changed through an agent.
+# What every company has, without any application. Through an agent, `write` in `context` asks and drafts, and changes no text.
 ALONE = ('context', 'mcp')
 KEPT = timedelta(days=30)  # how long an ended connection stays in the list
 MAX_BODY = 1024
