@@ -70,7 +70,12 @@ async function withdraw(db, dir, id) {
   return archive(changed === 0);
 }
 
-export async function publish({ db, root, b2 = false }, { command, id, source, digest: reviewed }) {
+/**
+ * `hooks` is for whoever publishes from the portal, in the same transaction that registers the version, so that all of it
+ * counts or none: `before(tx)` takes the locks that go first, and `within(tx, { id, first, name, version })` checks who
+ * asks, ties the tool to its repository and gives the permission.
+ */
+export async function publish({ db, root, b2 = false }, { command, id, source, digest: reviewed }, hooks = {}) {
   const first = command === "publish";
   if ((!first && command !== "withdraw" && command !== "update") || (first ? id !== undefined : !UUID.test(id ?? ""))
     || (command === "withdraw" ? source !== undefined || reviewed !== undefined : typeof source !== "string" || !source))
@@ -101,6 +106,7 @@ export async function publish({ db, root, b2 = false }, { command, id, source, d
     // Commit the immutable registration before touching the live link. Every previous
     // version still resolves, even if the connection dies while waiting for COMMIT.
     const toolId = await db.tx(async tx => {
+      await hooks.before?.(tx);
       await registry.lock(tx);
       await cleanStaging(tx, dir);
       await stage();
@@ -113,6 +119,7 @@ export async function publish({ db, root, b2 = false }, { command, id, source, d
           // A missing installation folder alone must never recover somebody else's grants.
           if (!(await exists(pending(active.id)))?.isDirectory() || await registry.resolve(name, version, digest, tx) !== active.id)
             throw new Error("name_in_use");
+          await hooks.within?.(tx, { id: active.id, first: false, name, version });
           return active.id;
         }
       }
@@ -121,6 +128,7 @@ export async function publish({ db, root, b2 = false }, { command, id, source, d
         await mkdir(pending(uuid), { mode: 0o700 });
         created = uuid;
       }
+      await hooks.within?.(tx, { id: uuid, first, name, version });
       return uuid;
     }).catch(async error => {
       if (created) await db.tx(async tx => {

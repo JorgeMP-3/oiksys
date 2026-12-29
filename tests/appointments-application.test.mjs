@@ -132,11 +132,21 @@ test("whoever opens the page with a pass that ran out on its way goes for anothe
   assert.deepEqual([await ask("/api/citas/v1/lista", late), await ask("/api/citas/v1/lista", late, written), await ask(item, late, { method: "POST" }), app.find(id(1))], [[401, null], [401, null], [401, null], null]);
 });
 
+test("nothing is written of a client that is archived while the request arrives", async (t) => {
+  // `comprobar` goes on saying yes to it, and the list no longer has it.
+  let clients = ["cl_a"];
+  const portal = await listen(t, (req, res) => { const path = req.url.split("?")[0]; res.end(JSON.stringify(path === "/permisos/v1/clientes" ? { clientes: clients } : answers[path])); if (path === "/permisos/v1/clientes") clients = []; }), app = visits();
+  const own = await listen(t, appointments({ app: "appointments", issuer: "test", jwk, authorization: "Bearer test", visits: app, base: portal + "/" }));
+  const { status } = await fetch(own + "/api/citas/v1/lista", { method: "POST", headers: { "x-oiksys-identity": passOf(0) }, body: JSON.stringify({ id: id(1), client: "cl_a", date: TODAY, time: "09:15", reason: "Clase" }) });
+  assert.deepEqual([status, app.find(id(1))], [404, null]);
+});
+
 test("a portal that takes more than two seconds is waited for, and one that does not answer leaves nothing saved, before the gateway gives up", { timeout: 20_000 }, async (t) => {
   const pass = passOf(0);
   /** One appointment, with a portal whose first answers take `late`; null, they never come. */
   async function noting(late) {
-    const app = visits(), portal = await listen(t, (req, res) => { const path = req.url.split("?")[0]; if (late !== null) setTimeout(() => res.end(JSON.stringify(answers[path])), path.endsWith("comprobar") ? 0 : late); });
+    let asked = 0;
+    const app = visits(), portal = await listen(t, (req, res) => { const path = req.url.split("?")[0]; if (late !== null) setTimeout(() => res.end(JSON.stringify(answers[path])), ++asked > 2 ? 0 : late); });
     const own = await listen(t, appointments({ app: "appointments", issuer: "test", jwk, authorization: "Bearer test", visits: app, base: portal + "/" })), began = Date.now();
     const { status } = await fetch(own + "/api/citas/v1/lista", { method: "POST", headers: { "x-oiksys-identity": pass }, body: JSON.stringify({ id: id(1), client: "cl_a", date: TODAY, time: "09:15", reason: "Clase" }) });
     return [status, Boolean(app.find(id(1))), Date.now() - began < 5000];
@@ -188,4 +198,25 @@ test("Inicio writes the names that an application does not know, only of the cli
     [["Coral del Puerto", "", null, "Suyo", "Coral del Puerto"], 2, ["Coral del Puerto", "", "", "", "Coral del Puerto · Aula 2"]], "and where the row is read");
   assert.deepEqual(await rowsOf([item("1", { id: "cl_a", name: "Suyo" })], names), [["Suyo"], 1, [""]]);
   assert.deepEqual(await rowsOf([item("1", { id: "cl_a" })], null), [[""], 2, [""]], "without the names, the row is there");
+});
+
+test("a Citas agent can only read the next time for the one client in both live lists", async t => {
+  const app = visits();
+  let selected = ["cl_a"];
+  const portal = await listen(t, (req, res) => {
+    const path = req.url.split("?")[0];
+    res.end(JSON.stringify(path === "/identity/v1/me" ? { ...answers[path], clientes: selected.map(id => ({ id, nivel: "read" })) } : answers[path]));
+  });
+  const own = await listen(t, appointments({ app: "appointments", issuer: "test", jwk, authorization: "Bearer test", visits: app, base: portal + "/" }));
+  const next = "/api/citas/v1/proxima";
+  const ask = (path, method = "GET", more = {}) => fetch(own + path, { method, redirect: "manual", headers: {
+    "x-oiksys-identity": passOf(0, { canal: "agent", operation: "appointments.next@1", connection_id: id(1), ...more }) } });
+  assert.equal((await ask(next)).status, 200);
+  for (const path of ["/api/citas/v1/lista", "/api/citas/v1/cliente?client=cl_a", "/api/citas/v1/inicio", next + "?client=cl_a", "/citas/page.js"])
+    assert.equal((await ask(path)).status, 403);
+  for (const path of [next, "/api/citas/v1/lista", "/api/citas/v1/mover", "/api/citas/v1/anular", "/api/citas/v1/inicio"])
+    assert.equal((await ask(path, "POST")).status, 403);
+  for (const wrong of [{ operation: "other" }, { connection_id: null }, { canal: "token_personal" }, { herramienta: id(2) }])
+    assert.equal((await ask(next, "GET", wrong)).status, 403);
+  for (selected of [[], ["cl_b"], ["cl_a", "cl_b"]]) assert.equal((await ask(next)).status, 403);
 });

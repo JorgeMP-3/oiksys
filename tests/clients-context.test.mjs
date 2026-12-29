@@ -60,6 +60,18 @@ test("a text is written, found again, confirmed, changed and deleted", async () 
   assert.deepEqual([one.texts(), one.told.at(-1)], [[], ["deleted", "Cómo paga"]]);
 });
 
+test("a text of before with characters that nobody sees is corrected without them, and so is what is pasted", async () => {
+  const store = company(), one = page(store);
+  store.put(OTHER, "old", { title: "Cómo\u202e paga", text: "A 30 días.\u{e0061}" }); one.fresh();
+  one.context.write(BAKERY, one.texts()[0]);
+  assert.deepEqual([one.context.form().title, one.context.form().text, one.context.halves(BAKERY).size], ["Cómo paga", "A 30 días.", 0]);
+  one.context.close();
+  assert.equal(one.tab.size, 0, "looking at it changes nothing");
+  one.write({ text: "Llamar al \u202a+34 600 000 000\u202c" }, one.texts()[0]);
+  await one.context.save();
+  assert.deepEqual([one.texts()[0].title, one.texts()[0].text, one.texts()[0].version], ["Cómo paga", "Llamar al +34 600 000 000", 2]);
+});
+
 test("what is half written is there after closing the form and after loading the page again, and goes when it is dropped", async () => {
   const store = company(), one = page(store);
   one.write();

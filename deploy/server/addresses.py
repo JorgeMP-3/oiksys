@@ -24,7 +24,7 @@ def tailnet_ports(lab, portal, login, agents=None):
 
 
 def tailnet_files(release, lab, agents):
-    """Only earlier labs can use the old overrides, which also turn off HSTS."""
+    """Only earlier labs can use the old overrides in the test folder."""
     server = release / "deploy/server"
     legacy = lab and not (server / "tailnet.yaml").is_file()
     prefix = "test/" if legacy else ""

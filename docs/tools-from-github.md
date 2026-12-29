@@ -1,6 +1,6 @@
 # Tools from GitHub
 
-A plan of 29 December 2026. Nothing here is built. The owner asked for it that day: what people make with their agent goes to the company's organisation in GitHub, and OikSys takes it from there. It is only for **tools that read**.
+A plan of 29 December 2026. **The first slice is built, against a stand-in for GitHub:** [what it promises](contracts/oiksys-handed-in-v1.md) and [how to try it](../deploy/example/README.md#hand-in-a-tool). The rest is not. The owner asked for it that day: what people make with their agent goes to the company's organisation in GitHub, and OikSys takes it from there. It is only for **tools that read**.
 
 **Each tool is a private repository. The person never sees Git: their agent saves and hands in. In the portal, whoever administers tries, publishes and withdraws.**
 

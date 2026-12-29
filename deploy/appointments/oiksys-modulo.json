@@ -2,13 +2,23 @@
   "schema": "oiksys-modulo.v1",
   "nombre": "appointments",
   "tipo": "aplicacion",
-  "version": "1.1.1",
+  "version": "1.2.1",
   "titulo": "Citas",
   "descripcion": "Quién viene cada día, a qué hora y para qué.",
   "ruta": "/citas/",
   "dueno": { "nombre": "OikSys", "correo": "citas@oiksys.example" },
   "capacidades": [],
   "permisos": [],
+  "agent_operations": [{
+    "id": "appointments.next", "version": "1", "dueno": "appointments", "tipo": "lectura",
+    "purpose": "Ver la fecha y hora de la próxima cita de un cliente",
+    "permisos": ["appointments:leer"], "por_cliente": true, "datos_personales": true,
+    "method": "GET", "path": "/api/citas/v1/proxima",
+    "input": { "client": { "type": "string", "maxLength": 200 } },
+    "output": { "maxItems": 1, "statuses": ["complete"], "fields": {
+      "date": { "type": "date" }, "time": { "type": "time" }
+    } }
+  }],
   "datos_propios": { "base": "SQLite", "que": "El día, la hora y el motivo de cada cita, y quién la apuntó", "datos_personales": true, "retencion_dias": 730 },
   "publicacion": { "nivel": "general" },
   "servidor": { "salud": "/api/citas/salud", "protegida": "/api/citas/v1/lista", "timeout_s": 5 },

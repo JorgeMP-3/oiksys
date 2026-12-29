@@ -6,6 +6,8 @@ import t from "./es.mjs";
 const DAY = /^20\d\d-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])$/, CLIENT = /^cl_[A-Za-z0-9]{1,60}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 export const addDays = (day, n) => new Date(Date.parse(day + "T12:00:00Z") + n * 86400_000).toISOString().slice(0, 10);
+// Text and nothing else: a list with one inside would pass the pattern too, and reach the database.
+const uuid = (id) => typeof id === "string" && UUID.test(id), clientId = (id) => typeof id === "string" && CLIENT.test(id);
 const real = (day) => DAY.test(day) && addDays(day, 0) === day;
 /** Today where the company is: the installer sets TZ to its zone. */
 export const localDay = (now = new Date()) => [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
@@ -24,6 +26,8 @@ export class Refused extends Error {
 export const HALF_WAY = 86400_000, WAITING = 5;
 
 export function pieces(db, { retention, day = localDay, now = Date.now }) {
+  // Another process may have it for a moment, as when root takes a piece away (remove.mjs): it is waited for.
+  db.exec("PRAGMA busy_timeout = 3000");
   // Before the first table, or never: what is deleted gives its room back to the disk, which the database of the portal shares.
   db.exec("PRAGMA auto_vacuum = INCREMENTAL; PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON");
   // `pictures` is also where an upload waits: until a version names it, it is nobody's but of whoever sent it.
@@ -67,16 +71,27 @@ export function pieces(db, { retention, day = localDay, now = Date.now }) {
   /** The version that this upload already made, for whoever asks again because the answer was lost. */
   function madeBefore({ id, picture }, person) {
     const made = whose.get(picture);
-    if (made && (made.piece !== id || made.made_by !== person)) throw new Refused(409, "version_conflict");
-    return made ? { id, n: made.n } : null;
+    return made?.piece === id && made.made_by === person ? { id, n: made.n } : null;
   }
-  function write({ id, picture, file }, n, client, person) {
+  /** Looked at first: whoever names a picture that is not theirs reads the same, whether there is one or not. */
+  function mustWait(picture, client, person) {
     const waiting = waits.get(picture);
     if (!waiting || waiting.person !== person || waiting.client !== client) throw new Refused(410, "upload_again");
+  }
+  function write({ id, picture, file }, n, person) {
     db.prepare("INSERT INTO versions (piece, n, picture, file, made_by, made_at) VALUES (?, ?, ?, ?, ?, ?)").run(id, n, picture, clean(file, 160), person, now());
     return { id, n };
   }
-  const named = ({ id, picture, file }) => UUID.test(id ?? "") && UUID.test(picture ?? "") && clean(file, 160);
+  const named = ({ id, picture, file }) => uuid(id) && uuid(picture) && clean(file, 160);
+  /** A piece with everything that is of it. */
+  function away(id) {
+    const pictures = history.all(id).map(({ picture }) => picture);
+    for (const table of ["decisions", "versions"]) db.prepare(`DELETE FROM ${table} WHERE piece = ?`).run(id);
+    db.prepare("DELETE FROM pieces WHERE id = ?").run(id);
+    for (const picture of pictures) db.prepare("DELETE FROM pictures WHERE id = ?").run(picture);
+  }
+  /** The room of what was deleted goes back to the disk. */
+  const giveBack = () => db.exec("PRAGMA incremental_vacuum; PRAGMA wal_checkpoint(TRUNCATE)");
 
   return {
     today: day,
@@ -88,7 +103,7 @@ export function pieces(db, { retention, day = localDay, now = Date.now }) {
 
     /** First step of an upload: it waits here, and nobody sees it. Sent again, it takes the place of the one before. */
     keep({ id, client, small, picture }, person) {
-      if (!UUID.test(id ?? "") || !CLIENT.test(client ?? "") || !small || !picture) throw new Refused(422, "invalid_picture");
+      if (!uuid(id) || !clientId(client) || !small || !picture) throw new Refused(422, "invalid_picture");
       const before = db.prepare("SELECT person FROM pictures WHERE id = ?").get(id);
       if (before && before.person !== person) throw new Refused(409, "version_conflict");
       if (whose.get(id)) return { id };
@@ -104,13 +119,14 @@ export function pieces(db, { retention, day = localDay, now = Date.now }) {
     /** Second step: a new piece, with its first version. The browser names both, so asking twice makes one. */
     make(asked, person) {
       const name = clean(asked.name, 120);
-      if (!named(asked) || !CLIENT.test(asked.client ?? "") || !name || !real(asked.due ?? "")) throw new Refused(422, "invalid_request");
+      if (!named(asked) || !clientId(asked.client) || !name || !real(asked.due ?? "")) throw new Refused(422, "invalid_request");
       return together(() => {
         const before = madeBefore(asked, person);
         if (before) return before;
+        mustWait(asked.picture, asked.client, person);
         if (one.get(asked.id)) throw new Refused(409, "version_conflict");
         db.prepare("INSERT INTO pieces (id, client, name, due, made_by, made_at) VALUES (?, ?, ?, ?, ?, ?)").run(asked.id, asked.client, name, asked.due, person, now());
-        return write(asked, 1, asked.client, person);
+        return write(asked, 1, person);
       });
     },
     /** Or another version of one. `after`: the last one that this person was seeing. */
@@ -121,7 +137,8 @@ export function pieces(db, { retention, day = localDay, now = Date.now }) {
         if (before) return before;
         if (!piece) throw new Refused(404, "not_found");
         if (piece.n !== asked.after) throw new Refused(409, "version_conflict");
-        return write(asked, piece.n + 1, piece.client, person);
+        mustWait(asked.picture, piece.client, person);
+        return write(asked, piece.n + 1, person);
       });
     },
     /**
@@ -130,7 +147,7 @@ export function pieces(db, { retention, day = localDay, now = Date.now }) {
      */
     decide({ id, n, key, decision, text }, person) {
       const words = clean(text ?? "", 2000, true);
-      if (!UUID.test(id ?? "") || !UUID.test(key ?? "") || !Number.isSafeInteger(n) || !["approve", "changes"].includes(decision) || (decision === "changes" ? !words : Boolean(text))) throw new Refused(422, "invalid_request");
+      if (!uuid(id) || !uuid(key) || !Number.isSafeInteger(n) || !["approve", "changes"].includes(decision) || (decision === "changes" ? !words : Boolean(text))) throw new Refused(422, "invalid_request");
       const before = db.prepare("SELECT * FROM decisions WHERE id = ?").get(key);
       if (before) {
         if (before.piece === id && before.n === n && before.what === decision && before.text === words && before.person === person) return { id, n };
@@ -179,17 +196,16 @@ export function pieces(db, { retention, day = localDay, now = Date.now }) {
       const gone = together(() => {
         const old = db.prepare(`SELECT id FROM pieces p WHERE (due IS NULL OR due < ?) AND NOT EXISTS (SELECT 1 FROM versions WHERE piece = p.id AND made_at >= ?)
           AND NOT EXISTS (SELECT 1 FROM decisions WHERE piece = p.id AND made_at >= ?)`).all(last, before, before);
-        for (const { id } of old) {
-          const pictures = history.all(id).map(({ picture }) => picture);
-          for (const table of ["decisions", "versions"]) db.prepare(`DELETE FROM ${table} WHERE piece = ?`).run(id);
-          db.prepare("DELETE FROM pieces WHERE id = ?").run(id);
-          for (const picture of pictures) db.prepare("DELETE FROM pictures WHERE id = ?").run(picture);
-        }
+        for (const { id } of old) away(id);
         db.prepare("DELETE FROM pictures WHERE sent_at < ? AND NOT EXISTS (SELECT 1 FROM versions WHERE picture = pictures.id)").run(now() - HALF_WAY);
         return old.length;
       });
-      db.exec("PRAGMA incremental_vacuum");
+      giveBack();
       return gone;
     },
+    /** Only for root (remove.mjs): what each piece takes, the heaviest first, and one taken away for good. */
+    weights: () => db.prepare(`SELECT p.id, p.client, p.name, count(*) AS versions, sum(length(i.picture) + length(i.small)) AS bytes, max(v.made_at) AS at
+      FROM pieces p JOIN versions v ON v.piece = p.id JOIN pictures i ON i.id = v.picture GROUP BY p.id ORDER BY bytes DESC`).all(),
+    remove(id) { together(() => away(id)); giveBack(); },
   };
 }

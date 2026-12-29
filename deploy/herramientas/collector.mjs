@@ -1,0 +1,104 @@
+#!/usr/bin/env node
+// The collector: brings the versions of the tools that the team has handed in, and keeps one copy of each beside the
+// published ones. It is a program apart from the portal because it has the key of the Git host: the portal can only tell
+// it «look now», and reads what it left. It publishes nothing, knows nothing of the database and runs nothing it brings.
+//
+//   <tools>/.handed-in/index.json     what there is, and why something cannot be published
+//   <tools>/.handed-in/<digest>/      the built page and the manifest of a version: what is opened and what is published
+import { lstat, mkdir, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { loadCatalogue } from "../../devkit/catalogue/catalogue.mjs";
+import { checkSecrets } from "../../devkit/check/check.mjs";
+import { stageBundle } from "./bundle.mjs";
+import { refuse, repositories } from "./repositories.mjs";
+
+// A fault of this computer, and not of what was handed in: it is told as such, and that version is asked for again.
+const OURS = new Set(["ENOSPC", "EACCES", "EPERM", "EMFILE", "ENFILE", "EIO", "EROFS", "ENOMEM", "EDQUOT"]);
+const REASONS = { secret_in_bundle: "secret", personal_tool: "personal" };
+
+export async function readIndex(dir) {
+  try { return JSON.parse(await readFile(join(dir, "index.json"), "utf8")); }
+  catch (error) { if (error.code === "ENOENT") return { looked: null, state: "never", repositories: [] }; throw error; }
+}
+async function writeIndex(dir, index) {
+  const next = join(dir, ".index-next");
+  await writeFile(next, JSON.stringify(index), { mode: 0o644 });
+  await rename(next, join(dir, "index.json"));
+}
+
+// One version, once: its files are looked at in a folder that is thrown away, and only the page and the manifest stay.
+async function bring(dir, source, repository, { version, commit }) {
+  const files = await source.files(repository, commit), work = await mkdtemp(join(tmpdir(), "oiksys-collected-"));
+  let staged;
+  try {
+    for (const [path, bytes] of files) { await mkdir(dirname(join(work, path)), { recursive: true }); await writeFile(join(work, path), bytes, { flag: "wx" }); }
+    if (checkSecrets(work).errors.length) throw refuse("secret");
+    try { staged = await stageBundle(dir, work, false); }
+    catch (error) { throw OURS.has(error.code) ? error : refuse(REASONS[error.message] ?? "invalid"); }
+    const { manifest, digest } = staged;
+    if (manifest.version !== version) throw refuse("other_version");
+    const catalogue = loadCatalogue().capabilities;
+    if (manifest.capacidades.some((asked) => catalogue.find((one) => one.id === asked.id)?.tipo === "accion")) throw refuse("writes");
+    if (!await lstat(join(dir, digest)).catch(() => null)) await rename(staged.dist, join(dir, digest));
+    return { digest };
+  } finally { await staged?.cleanup(); await rm(work, { recursive: true, force: true }); }
+}
+
+/** Asks once, and leaves the index as it is now. What was already brought is never brought again nor changed. */
+export async function look({ dir, source, now = Date.now }) {
+  await mkdir(dir, { recursive: true });
+  const before = await readIndex(dir), known = new Map(before.repositories.map((one) => [one.id, one])), found = [];
+  try {
+    for (const repository of await source.list()) {
+      const { id, name } = repository, old = known.get(id)?.versions ?? {};
+      if (!repository.private) { found.push({ id, name, public: true, versions: old }); continue; }
+      const versions = { ...old };
+      for (const { version, commit } of await source.versions(name)) {
+        if (versions[version]) { versions[version] = { ...versions[version], moved: versions[version].commit !== commit }; continue; }
+        try { versions[version] = { commit, at: now(), ...await bring(dir, source, repository, { version, commit }) }; }
+        catch (error) { if (!error.refused) throw error; versions[version] = { commit, at: now(), refused: error.refused }; }
+      }
+      if (Object.keys(versions).length) found.push({ id, name, public: false, versions });
+    }
+    // One that is no longer there is remembered, so that its numbers never carry other files if it comes back.
+    for (const [id, old] of known) if (!found.some((one) => one.id === id)) found.push({ ...old, gone: true });
+    const index = { looked: now(), state: "ok", repositories: found };
+    await writeIndex(dir, index);
+    return index;
+  } catch (error) {
+    // What was brought before the fault stays, and the rest is as it was: a silence is not «there is nothing».
+    const partial = [...new Map([...before.repositories, ...found].map((one) => [one.id, one])).values()];
+    const index = { looked: before.looked, state: error.reason ?? "failed", repositories: partial };
+    await writeIndex(dir, index);
+    return index;
+  }
+}
+
+// Started by itself, it waits for «look now» in a private socket. It answers how it went, and never with what.
+export async function serve({ dir, address, key, socket }) {
+  const source = repositories({ address, key });
+  let looking = null;
+  const server = createServer(async (req, res) => {
+    if (req.method !== "POST" || req.url !== "/look") return res.writeHead(404).end();
+    const { state } = await (looking ??= look({ dir, source }).finally(() => { looking = null; })).catch(() => ({ state: "failed" }));
+    res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ state }));
+  });
+  await new Promise((done, fail) => { server.once("error", fail); server.listen(socket, done); });
+  return server;
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+  const { OIKSYS_COLLECTOR_DIR: dir, OIKSYS_COLLECTOR_ADDRESS: address, OIKSYS_COLLECTOR_KEY_FILE: file, OIKSYS_COLLECTOR_SOCKET: socket } = process.env;
+  try {
+    if (!dir || !address || !file || !socket) throw new Error("missing_settings");
+    const info = await lstat(file);
+    if (!info.isFile() || (info.mode & 0o077)) throw new Error("private_key_file_required");
+    const key = (await readFile(file, "utf8")).trim();
+    if (!key) throw new Error("empty_key_file");
+    await serve({ dir, address, key, socket });
+    console.log("collector ready");
+  } catch (error) { console.error(/^[a-z_]+$/.test(error.message) ? error.message : "collector_failed"); process.exit(1); }
+}

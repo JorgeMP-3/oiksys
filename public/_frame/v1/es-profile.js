@@ -41,8 +41,8 @@ export default catalogue({
     title: "Tu agente", about: "Claude o ChatGPT, con tu cuenta", now: (n) => (n ? many(n, "conectado", "conectados") : "Ninguno conectado"), asks: "WhatsApp espera tu permiso", text: "Ve y hace lo mismo que tú, nada más.", connect: "Conectarlo",
     guides: [["/conectar/", "Por dónde empezar", "Una vez, con tu cuenta"], ["/conectar/plane/", "{marca} y Plane", "Tus proyectos y tus tareas"], ["/conectar/correo/", "Tu correo", "Eliges qué lee y a quién escribe"], ["/conectar/clickup/", "ClickUp", "Solo para consultar lo de antes"]],
     door: {
-      allowTasks: "Dejarle ver mis tareas 10 minutos", stopTasks: "Quitar permiso de tareas", tasksUntil: (time) => `Puede leer mis tareas hasta las ${time}. Lo que ya haya leído puede quedar en el chat.`,
-      tasksFailed: "No se pudo confirmar el permiso de Tareas. Vuelve a mirar la lista.",
+      allowRead: "Permitir", stopRead: "Quitar permiso", readNote: "El permiso dura hasta que lo quites o desconectes el agente. Lo que lea puede quedar en el chat.",
+      readFailed: "No se pudo confirmar el permiso. Vuelve a mirar la lista.",
       text: "Un agente es tu programa de inteligencia artificial. Entra con tu cuenta y nunca puede más que tú.", down: "Los agentes no responden ahora: no podemos saber cuáles tienes conectados.", list: "Conectados", connect: "Conectar tu agente", another: "Conectar otro agente", which: "Qué programa usas",
       paste: (program) => `Abre esta página en el ordenador donde usas ${program}. Copia esta línea, pégala en el terminal (en Windows, PowerShell) y pulsa Intro:`,
       steps: ["Se abre el navegador. Entra con tu cuenta si te lo pide y pulsa «Conectar». Te avisa de que nadie ha comprobado el programa: es normal si acabas de pegar la línea.", "El programa te dice en inglés que ya está. Cierra esa pestaña y vuelve aquí: tu agente sale en la lista. Para probarlo, pregúntale «¿Quién soy en {company}?»."],
@@ -53,7 +53,7 @@ export default catalogue({
       // Of what is known, an agent changes nothing: it asks and drafts, and a person approves.
       asks: "ver y preparar preguntas y respuestas", neverApproves: "No puede enviar, aprobar, cambiar ni borrar nada.", asYou: "Nunca más que tú.", onlyReads: "No puede cambiar ni borrar nada.", nothing: "Ahora no puede nada: tu cuenta no tiene permiso para usar agentes.", notAllowed: "No puede nada: al conectarlo no le diste ningún permiso.",
       end: "Desconectar", endOf: (program, since) => `Desconectar ${program}, conectado ${since}`, ask: (program) => `¿Desconectar ${program}?`, askText: "Dejará de entrar y no se puede deshacer. Para volver a usarlo tendrás que conectarlo otra vez.",
-      still: (program) => `${program} sigue conectado: no se ha podido desconectar.`, unknown: (program) => `No sabemos si ${program} se ha desconectado, porque los agentes no responden. Vuelve a mirarlo antes de darlo por hecho.`, did: { allowTasks: "Lectura permitida durante 10 minutos", stopTasks: "Permiso de tareas quitado", end: "Agente desconectado", arrived: "Agente conectado" },
+      still: (program) => `${program} sigue conectado: no se ha podido desconectar.`, unknown: (program) => `No sabemos si ${program} se ha desconectado, porque los agentes no responden. Vuelve a mirarlo antes de darlo por hecho.`, did: { allowRead: "Lectura permitida", stopRead: "Permiso quitado", end: "Agente desconectado", arrived: "Agente conectado" },
       ended: "Desconectados en los últimos 30 días", endedBy: { person: "Lo desconectaste tú", administrator: "Lo desconectó quien administra", program: "Se desconectó desde el programa", expired: "Llevaba 90 días sin entrar", access: "Se cortó porque cambió tu acceso o se recuperó una copia de seguridad" }, endedOther: "Desconectado",
     },
     plugins: "Para tu puesto", how: "Cómo se instalan", soon: "Más adelante", studio: "Antes necesitas invitación a GitHub, cuenta de Claude y estar en el proyecto de Plane.",

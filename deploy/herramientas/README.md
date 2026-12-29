@@ -1,5 +1,7 @@
 # Publish a reviewed tool
 
+In the example company, a tool that only reads [arrives through its repository](../example/README.md#hand-in-a-tool) and is published from the page: `collector.mjs` brings it and `repositories.mjs` asks the Git host ([contract](../../docs/contracts/oiksys-handed-in-v1.md)). What follows is by hand, for the rest.
+
 The installation administrator runs the command from the root of a reviewed OikSys checkout.
 The input is a reviewed tool directory with its original `oiksys-modulo.json` and a built `dist/`.
 Build in an isolated environment without installation credentials. After a clean build and a full

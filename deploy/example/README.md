@@ -57,6 +57,15 @@ The people, the clients and the figures come from [`server.mjs`](server.mjs), wh
 
 On a phone: [the same page at 390 px](../../docs/images/example-tool-mobile.png). The rest of the table is reached by scrolling it sideways.
 
+## Hand in a tool
+
+`pnpm start` also opens a stand-in for GitHub on this computer, at <http://localhost:4390>, where the kit of this repository hands in its tools. Nothing goes to GitHub, and nobody needs an account. Set `OIKSYS_EXAMPLE_REPOSITORIES_PORT` for another port. What is handed in and published is lost when the example stops.
+
+1. Make a tool with the kit and hand it in, or ask your agent: «entrégala». `./devkit/devkit proponer <folder>` shows what goes up, and the command it prints uploads it.
+2. [As Olga](http://localhost:4393/__entrar?quien=dueno), who administers, open [Herramientas](http://localhost:4393/next/herramientas/) and press «Mirar ahora». Open the tool, go back and press «Publicar para…».
+3. [As Ana](http://localhost:4393/__entrar?quien=ana), open it from the menu.
+4. Change it, raise `version` in its manifest and hand it in again. Ana keeps the first until Olga publishes the second.
+
 ## Try the publication command
 
 [Publish, update and withdraw a new kit tool](../herramientas/README.md#try-it-with-the-example-company) in this example with an optional, private Unix socket.
