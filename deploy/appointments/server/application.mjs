@@ -62,7 +62,10 @@ export function appointments({ app, issuer, jwk, authorization, visits, base = "
     return { edit, arrive };
   }
   async function must(person, action, client, signal) {
-    if ((await portal("permisos/v1/comprobar?" + new URLSearchParams([["persona", person], ["app", app], ["accion", action], ["cliente", client]]), { authorization }, signal)).permitido !== true) throw new Refused(403, "forbidden");
+    // `comprobar` also says yes to a client that was archived meanwhile (docs/contracts/oiksys-permisos-v1.md). The list has the active ones.
+    const [{ clientes }, { permitido }] = await Promise.all([clientsFor(person, "leer", signal), portal("permisos/v1/comprobar?" + new URLSearchParams([["persona", person], ["app", app], ["accion", action], ["cliente", client]]), { authorization }, signal)]);
+    if (!clientes.includes(client)) throw new Refused(404, "not_found");
+    if (permitido !== true) throw new Refused(403, "forbidden");
   }
   async function bodyOf(req) {
     const chunks = [];

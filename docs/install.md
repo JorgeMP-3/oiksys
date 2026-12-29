@@ -303,16 +303,27 @@ everybody who may approve it, and a change that was asked for, in the one of who
 Inicio: «Aprobar» waits until the picture of that version has loaded.
 
 **What is kept is a picture to look at, and not the file to print.** The browser draws it again as a JPEG of up to 2 MB, which leaves out where and when a photograph was
-taken. The server takes it apart and writes it again with only what draws it. Beside each version is the name of the original file, which whoever made it keeps where they always do.
+taken. The server takes it apart and writes it again with only what draws it. The browser also draws the small one of the list. Somebody who may upload and does it by hand
+can send two that are not the same: what is approved is the one that the piece shows when it is opened. Beside each version is the name of the original file, which whoever made it keeps where they always do.
 
 Everything is in one database, pictures too, and goes in the [backups](#back-up-and-restore). **Each version takes up to 2 MB of the disk that the
-installation shares**, and with less than 1 GB free Campañas takes no more. A piece is deleted, with all its versions, 730 days after the last thing that happened to it, or after the day it was for if that is later.
+installation shares.** Campañas takes no more when what is free is less than twice what it keeps and 3 GB more, so that there is always room for the nightly copy. Of a disk
+with 40 GB for the installation, it keeps up to 12. A piece is deleted, with all its versions, 730 days after the last thing that happened to it, or after the day it was for if that is later.
 An upload that was left half way is deleted after a day.
+
+**To take a piece away before that,** when the disk has no more room or something was uploaded that should not be there, root does it on the server. The first line says what each piece takes, the
+heaviest first, with its identifier, which is also in its address after `item=`. The second says which one it would be, and with `--yes` at the end takes it away **for good**, with every
+version, picture and decision. Everybody goes on working meanwhile. The backups that were already made still have it:
+
+```sh
+sudo docker exec oiksys-app-campaigns-1 node /server/remove.mjs
+sudo docker exec oiksys-app-campaigns-1 node /server/remove.mjs IDENTIFIER
+```
 
 **What Campañas does not do**, to know it before a company counts on it:
 
 - **It does not say who.** An application does not receive the names of people yet: it says «tú» or «otra persona», and keeps the identifier.
-- **An approval is not taken back**, and a piece is not deleted nor given another name. If something is wrong, another version is uploaded.
+- **An approval is not taken back**, and nobody deletes a piece from the page nor gives it another name. If something is wrong, another version is uploaded.
 - **It takes pictures only.** Of a PDF or a video, a picture of it is uploaded.
 - **It is for the team.** A client who signs in as a guest does not open it.
 
