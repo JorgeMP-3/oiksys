@@ -4,7 +4,10 @@ The keys of the people are outside the folder of the installation, which is all 
 """
 from contextlib import closing
 import datetime
+import ipaddress
 import json
+import ssl
+from urllib.parse import urlsplit
 import os
 from pathlib import Path
 import shutil
@@ -78,7 +81,7 @@ def folders(state, name):
 def configure(state, name, address, network, keys):
     """The service of one way out. It is on the network of its application and on one of its own, the only one with exit."""
     own, keep = folders(state, name)
-    return {
+    config = {
         "extends": {"file": "application.yaml", "service": "way-out"},
         "environment": {"OIKSYS_APPLICATION": name, "OIKSYS_ORIGIN": "https://${PORTAL}", "OIKSYS_OUTSIDE": address},
         "networks": {network: {"aliases": ["way-out"]}, "out-" + name: {}},
@@ -86,6 +89,24 @@ def configure(state, name, address, network, keys):
                     f"{state}/applications/{name}/credential:/run/secrets/service:ro",
                     f"{keys}/public.jwk:/run/identity.jwk:ro", f"{own}:/keys", f"{keep}:/keep"],
     }
+
+    # Only the operator can supply a private DNS answer and trust root.
+    # Never inherit these from a package, its writable data or another application.
+    folder = state / "private-outside" / name
+    if folder.exists():
+        url = urlsplit(address)
+        host, ip = (folder / "host").read_text().split()
+        target = ipaddress.IPv4Address(ip)
+        networks = ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")
+        if (url.scheme != "https" or host != url.hostname or
+                not any(target in ipaddress.ip_network(net) for net in networks)):
+            raise ValueError(TEXT["privateHost"])
+        ca = folder / "root.crt"
+        ssl.create_default_context(cafile=str(ca))
+        config["extra_hosts"] = {host: str(target)}
+        config["volumes"].append(f"{ca}:/run/outside.crt:ro")
+        config["environment"]["NODE_EXTRA_CA_CERTS"] = "/run/outside.crt"
+    return config
 
 
 def read(state, name, query):

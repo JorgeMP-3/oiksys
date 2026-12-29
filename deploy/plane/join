@@ -1,0 +1,23 @@
+#!/bin/bash
+# Inside the portal instance. The input directory comes from the operator over a trusted channel.
+set -euo pipefail
+cd /var/lib/oiksys
+src=${1:?absolute path to the connection directory}
+test -f "$src/root.crt"
+test -f "$src/kinds.json"
+read -r host ip slug < "$src/target"
+[[ $host =~ ^[a-z0-9.-]+$ && $ip =~ ^[0-9.]+$ && $slug =~ ^[a-z][a-z0-9-]*$ ]]
+curl -fsS --noproxy '*' --cacert "$src/root.crt" --resolve "$host:443:$ip" "https://$host/api/instances/" |
+  python3 -c 'import json,sys; data=json.load(sys.stdin); sys.exit(0 if data["instance"]["is_setup_done"] and not data["config"]["enable_signup"] and data["config"]["is_workspace_creation_disabled"] else 1)'
+test ! -e applications/plane-tasks
+test ! -e private-outside/plane-tasks
+release/deploy/server/oiksys backup "/root/before-plane-$(date +%Y%m%d-%H%M%S).tar.gz"
+install -d -m 700 private-outside/plane-tasks
+printf '%s %s\n' "$host" "$ip" > private-outside/plane-tasks/host
+install -m 644 "$src/root.crt" private-outside/plane-tasks/root.crt
+release/deploy/server/oiksys add-app release/deploy/plane-tasks --roles admin member --outside "https://$host/$slug"
+install -m 644 "$src/kinds.json" applications/plane-tasks/data/kinds.json
+docker exec oiksys-app-plane-tasks-1 node /server/kinds.mjs
+docker exec oiksys-way-out-plane-tasks-1 node -e '
+  fetch(new URL("/api/instances/",process.env.OIKSYS_OUTSIDE),{redirect:"error",signal:AbortSignal.timeout(5000)})
+    .then(r=>r.json()).then(data=>{if(!data.instance.is_setup_done || data.config.enable_signup)process.exit(1)})'

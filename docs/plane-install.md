@@ -1,0 +1,91 @@
+# Plane Community on a private host
+
+**Rehearsal candidate.** No production deployment. Test 1.5.1 first. Do not start 1.5.3 before
+4 January 2027 or select it for production before a successful upgrade, application check, rollback and review.
+
+## Installation contract
+
+Use one empty, unprivileged Linux system container with systemd, Docker Engine 29, Compose v2, curl,
+Python 3.12 or later and the system CA store. Give it two CPUs, 3 GiB RAM and 24 GiB root storage.
+Reserve 172.29.81.0/24 for the internal bridge. Run from a permanent checkout owned by root.
+The contents of `deploy/plane` must not be writable by other users. Verify the approved commit first.
+
+1. Copy [example.json](../deploy/plane/example.json) to a private file outside Git. Set the hostname
+   (without protocol or port), owner, mail relay hostname, user and sender. Use a dedicated SMTP login,
+   STARTTLS on 587 and no tracking. Choose the workspace slug and the IANA time zone.
+   Each project is a unique uppercase code and a display name. The first column is the default,
+   the middle columns are started and the only completed column is «Publicado». Reserve the stock state
+   names for initialization. Months are ordered, distinct calendar months. Each creates one project cycle.
+   Labels used in kinds and prefixes must exist. [Tareas](contracts/oiksys-plane-tasks-v1.md#the-kinds-of-piece)
+   defines kinds, choices and carried prefixes. These are first-install settings. Later edits to the file do
+   not synchronize the projects.
+2. Run `deploy/plane/plane validate /root/board.json` before setting up the system. On the dedicated host
+   run `deploy/plane/plane install /root/board.json` as root. The password prompt is private. Automation
+   can pass a single line on stdin with `--password-stdin`. Never use a command argument or shell trace.
+   The administrator can sign in by email code. No shared password is issued. An uninvited address may
+   receive a code but cannot join. The proxy opens only after setup. An interruption leaves the instance
+   for diagnosis. Start over in an empty one rather than running setup over data.
+3. Listeners default to loopback. Before using `--bind <private IPv4>`, restrict TCP 8080 to the trusted
+   HTTPS terminator and TCP 443 to the portal machine. Forward the original Host. Use a separate HTTPS
+   hostname from the portal, including on private networks. The private leg uses the same hostname
+   and Caddy's local CA. Nothing else should be able to reach either listener.
+4. On the portal instance prepare a root-only directory with `root.crt` from
+   `/var/lib/plane/tls/caddy/pki/authorities/local/root.crt`, `kinds.json` from `/var/lib/plane` and
+   `target` containing one line like `plane.example.test 10.10.30.12 equipo`. Transfer only these
+   three files through an authenticated channel. Run `/var/lib/oiksys/release/deploy/plane/join /root/plane-join`
+   on a matching portal release without Tareas. This checks TLS, backs up the portal, installs its bundled
+   application and checks its [private way out](contracts/oiksys-way-out-v1.md#private-https-destinations).
+   [Link projects, permissions and personal accounts](install.md#tareas-the-tasks-of-plane) separately.
+   Know the approved project UUIDs before granting access.
+
+## What runs
+
+The two image lists pin the upstream Community releases and their dependencies by registry digest.
+[Compose settings](../deploy/plane/stack.py) follow upstream `deployments/cli/community`, omitting the
+public Space and instance administration sites. No images are rebuilt. Bootstrap uses the stock Django
+models and web views. A single worker with two processes limits concurrency. The signed upload limit is
+128 MiB. Caddy allows another 64 KiB for the multipart envelope. This does not change avatar limits.
+
+All services use an internal Docker network, local DNS only, no published Docker ports and no Docker logs.
+Systemd forwards two incoming connections to Caddy and one outgoing connection from the bridge to the
+configured relay. SMTP authenticates after STARTTLS and validates the original name. Image pulls and
+the host's relay lookup need network access. The API's upstream release check may run but has no route
+to GitHub. Telemetry and support are off, no AI or image search credentials are set and the page has
+a same-origin content policy. Keep the host dedicated and restrict access to Docker and its metadata.
+
+## Backup, restore and rollback
+
+The root-only `/etc/oiksys/backup-pre` command streams a custom-format PostgreSQL dump, reads it back
+with pg_restore and replaces `/var/lib/plane/plane.dump` only after success. An error must cancel the
+snapshot. The **whole instance** must then be snapshotted, including uploads, TLS data and the systemd
+credential store. The dump alone cannot restore these. Protect the snapshot as a secret and encrypt it
+off host. A snapshot of a stopped instance can have a stale dump. Check its time. Changes to files
+between dump and snapshot are not atomic. For an exact cut, block writes and drain workers first.
+
+To recover, isolate an empty dedicated system container, block relay delivery and keep its entry points
+private. From the same snapshot recover the root-owned `/var/lib/plane` tree (including hidden objects)
+and the systemd host credential store at `/var/lib/systemd/credential.secret` into that empty system,
+preserving modes and remapping instance IDs. Never replace an existing host key. Use the same reviewed
+installer version. Leave Docker volumes empty. Run `deploy/plane/plane restore` as root. It refuses
+an existing stack, restores PostgreSQL in a transaction, starts the matching images and checks HTTPS.
+Check the piece, steps, comment and downloaded bytes before routing anyone to it. Restoring application
+data does not restore pending broker messages. Reconcile notifications before reconnecting mail.
+
+Before `deploy/plane/plane upgrade`, block ingress, take a verified dump and an external full snapshot
+and record its identifier. The command stops the application, refreshes the dump, pulls 1.5.3 and
+runs the upstream migrations. Run the Tareas compatibility check and the user journey before reopening.
+After a failure, keep the failed instance isolated. Restore the complete pre-upgrade snapshot in an
+empty place and verify 1.5.1 there. Never run old binaries over the migrated database. Reverting loses
+any writes made since the copy.
+
+## Evidence required before use
+
+Run `python3 -B deploy/plane/test/config.py` and `python3 -B deploy/plane/test/smtp.py` in isolation.
+In a disposable container with the repository's locked Playwright and Chromium run
+`python3 -B deploy/plane/test/trial.py install`, then recover in another empty container with
+`python3 -B deploy/plane/test/trial.py restore`. The latter changes only the invented mailbox credentials
+for its new local relay. Capture traffic at the system container's interface during login and upload.
+The phone-size browser uses the web upload endpoints with synthetic bytes. Check the real form separately.
+Record peak memory, disk, wall time and any blocked requests. At 3.55 GB/month (about 3.31 GiB/month),
+allow at least 42.6 GB for one year of files alone, plus images, the OS, database, dumps and update space.
+A 24 GiB allocation is temporary. Check free space monthly and expand before free space falls below 8 GiB.

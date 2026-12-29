@@ -1,0 +1,17 @@
+{
+  "invalid": "Revisa «{}» en el archivo de instalación.",
+  "duplicate": "Hay un nombre repetido en «{}».",
+  "syntax": "El archivo no es JSON válido. Revisa la línea {}.",
+  "columns": "Escribe al menos tres columnas distintas. La última debe ser el único «Publicado».",
+  "projects": "Cada proyecto necesita un código de 1 a 5 letras mayúsculas o cifras y un nombre, sin repetirlos.",
+  "months": "Escribe los meses como 2027-01, en orden y sin repetir.",
+  "labels": "Cada etiqueta y prefijo de los tipos de pieza debe existir en la lista de etiquetas.",
+  "password": "Contraseña del servidor de correo: ",
+  "early": "La versión 1.5.3 aún no ha cumplido los 14 días.",
+  "busy": "Ya hay una operación en marcha.",
+  "stop": "Operación interrumpida en {}. No abras el acceso. Comprueba el estado y la copia.",
+  "ready": "Plane responde por HTTPS, con registro y creación de espacios cerrados.",
+  "exists": "Ya hay datos. Para recuperar usa un contenedor vacío.",
+  "new": "Usa un contenedor vacío y exclusivo para Plane.",
+  "check": "El archivo del tablero es válido."
+}
