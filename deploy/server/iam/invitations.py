@@ -116,7 +116,9 @@ def issue(user, request_id, who=None, recovery=False):
     # browser already had.
     token = FlowToken.objects.create(identifier="invite-" + str(user.uuid), user=user, flow=flow, expires=expires,
                                      _plan=FlowToken.pickle(FlowPlan(flow.pk.hex)))
-    send(user.email, "https://" + os.environ["LOGIN"] + "/if/flow/company-activate/?invitation_token=" + token.key, who, recovery)
+    # Whoever never entered has nothing to recover: theirs is still the invitation.
+    send(user.email, "https://" + os.environ["LOGIN"] + "/if/flow/company-activate/?invitation_token=" + token.key, who,
+         recovery and user.last_login is not None)
 
 
 @transaction.atomic
