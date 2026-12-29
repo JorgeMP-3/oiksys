@@ -258,7 +258,7 @@ class Installation(unittest.TestCase):
                 self.assertEqual([call.kwargs["server_hostname"] for call in sockets], [self.args.portal, self.args.login])
 
     def test_bad_name_or_missing_logo_leaves_no_state(self):
-        self.args.name = "Muebles Ñandú & Faro"
+        self.args.name = "Muebles <Ñandú>"
         with self.assertRaisesRegex(SystemExit, "company name"):
             self.setup(self.args)
         self.args.name = "Muebles Ñandú y Faro"
