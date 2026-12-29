@@ -127,13 +127,15 @@ test("a client that was taken away goes from an open page, whatever else fails a
     await page.clock.install();
     await page.reload();
     await there(true);
-    let held = 0;
-    await page.route(LIST, () => { held++; });
-    while (!held) { await back(); await page.waitForTimeout(100); }
+    let asked = 0;
+    // The route stays: without any, WebKit lets go the one that was held.
+    await page.route(LIST, (route) => asked++ ? route.continue() : null);
+    while (!asked) { await back(); await page.waitForTimeout(100); }
     await give([brizal, timon]);
-    await page.unroute(LIST);
+    await there(true);
     await page.clock.fastForward(31_000);
     await page.getByText("No se ha podido poner al día lo que ves.").waitFor();
+    assert.equal(asked, 1);
     await page.clock.fastForward(270_000);
     await there(false);
   });
