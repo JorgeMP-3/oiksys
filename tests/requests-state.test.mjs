@@ -14,7 +14,7 @@ const no = (status, code) => ({ status, body: { error: { code } } });
 
 /** One question and the texts of the hotel. `way.next`: what happens to the next write: "lost before", "lost after" or an answer. */
 function company({ may = { edit: true, confirm: true } } = {}) {
-  const way = { next: [], writes: [], reads: [], refuse: null }, all = new Map(), texts = [];
+  const way = { next: [], writes: [], reads: [], refuse: null }, all = new Map(), withdrawn = new Set(), texts = [];
   let n = 0;
   const known = () => texts.map(({ id, text }) => id + text).join(" ");
   const view = (one, who) => {
@@ -29,13 +29,14 @@ function company({ may = { edit: true, confirm: true } } = {}) {
   const listed = (one) => { const { draft, can_be_answered, may, answer, review, ...rest } = view(one, OLGA); return { ...rest, your_turn: false, answered: one.answered ? { by: one.answered.by, at: AT, text_id: one.answered.text_id } : null, can_answer: one.answered ? [] : [OLGA] }; };
   function write(who, url, body, method) {
     const [, id, step] = /requests\/([^/]+)(?:\/(\w+))?$/.exec(url), one = all.get(id), kept = () => ({ status: 200, body: { schema_version: SCHEMA, request: view(all.get(id), who) } });
+    if (withdrawn.has(id)) return no(404, "not_found");
     if (method === "PUT" && !step) {
       if (one && one.question !== body.question) return no(409, "different_request");
       if (!one) all.set(id, { id, question: body.question, asked_by: who, draft: null, answered: null });
       return kept();
     }
     if (!one) return no(404, "not_found");
-    if (method === "DELETE" && !step) { all.delete(id); return { status: 200, body: { schema_version: SCHEMA, deleted: true } }; }
+    if (method === "DELETE" && !step) { all.delete(id); withdrawn.add(id); return { status: 200, body: { schema_version: SCHEMA, deleted: true } }; }
     if (one.answered) return step === "approve" && one.answered.by.id === who.id && one.answered.draft_id === body.draft_id ? kept() : no(409, "already_answered");
     if (step === "draft" && method === "PUT") {
       if (one.draft?.by.id === who.id && one.draft.title === body.title && one.draft.text === body.text) return kept();
@@ -360,7 +361,7 @@ test("somebody changes it while the approval is on its way: what comes with the 
     one.answers.subscribe(() => one.now()?.problem === "draft" && one.now().request.draft.text === SAID.text && early.push(act));
     store.write(LUIS, "/requests/one/draft", { draft_id: "draft-1", title: ASKED, text: "A 90 días." }, "PUT");
     for (let n = 0; n < 3; n++) await one.answers[act]();
-    assert.deepEqual([one.now().busy, early], [null, []], act);
+    assert.deepEqual([one.now().busy, early, one.answers.eyes(), one.answers.eyes()], [null, [], "ok-changed", null], act);
     assert.deepEqual([one.now().problem, one.now().changed, one.now().request.draft.text, store.way.writes.length, store.texts, one.done], ["draft", "draft", "A 90 días.", 1, [], []], act);
     one.answers.accept();
     await one.answers[act]();
@@ -435,8 +436,8 @@ test("what cannot be read says so and is asked for again, and what comes late is
 let made = 0;
 /** The page of the hotel, as Bea has it. */
 function page(store, tab = new Map()) {
-  const done = [], told = [], asking = createAsking({ ...store.as(BEA, tab), done: (...what) => done.push(what), told: (id) => told.push(id), uuid: () => `id-${++made}`, now: () => NOW });
-  return { asking, tab, done, told, fill: async (question = ASKED, area = "admin") => { asking.ask(HOTEL.id); await tick(); asking.type({ question }); if (area) asking.type({ area }); } };
+  const done = [], told = [], known = [], asking = createAsking({ ...store.as(BEA, tab), done: (...what) => done.push(what), told: (id) => told.push(id), known: (client) => known.push([client, store.texts.length]), uuid: () => `id-${++made}`, now: () => NOW });
+  return { asking, tab, done, told, known, fill: async (question = ASKED, area = "admin") => { asking.ask(HOTEL.id); await tick(); asking.type({ question }); if (area) asking.type({ area }); } };
 }
 
 test("a question is asked once, to one of the areas that can answer, and is there with the others", async () => {
@@ -487,6 +488,70 @@ test("a question whose answer is lost is asked again with its own name, also aft
   assert.deepEqual([two.asking.form().problem.kind, store.all.size], ["different", 2]);
   await two.asking.submit();
   assert.deepEqual([two.asking.form(), store.all.size], [null, 3]);
+});
+
+test("a question that arrived and was withdrawn from another device is another one, and it is not said that the client is gone", async () => {
+  for (const again of [false, true]) {
+    const store = company(), first = page(store);
+    await first.fill();
+    store.way.next.push("lost after");
+    await first.asking.submit();
+    const [id] = store.all.keys();
+    assert.equal(store.write(BEA, "/requests/" + id, {}, "DELETE").status, 200);
+    // At once, or after closing it and loading the page again.
+    const one = again ? page(store, first.tab) : first;
+    if (again) { one.asking.ask(HOTEL.id); await tick(); }
+    await one.asking.submit();
+    const { problem, question, area, busy } = one.asking.form();
+    // Nothing goes again by itself.
+    assert.deepEqual([problem, question, area, busy, store.all.size, one.done], [{ kind: "withdrawn" }, ASKED, "admin", false, 0, []]);
+    await one.asking.submit();
+    assert.deepEqual([one.asking.form(), store.all.size, store.all.has(id), one.tab.size], [null, 1, false, 0]);
+  }
+  // Without the client, that is what is said; and with nobody to ask it of, only that it was not sent.
+  for (const [status, kind, areas] of [[404, "gone", "down"], [403, "denied", "down"], [503, "down", "down"]]) {
+    const store = company(), one = page(store);
+    await one.fill();
+    store.way.next.push(no(404, "not_found"));
+    store.way.refuse = () => status;
+    await one.asking.submit();
+    const { problem, areas: { kind: read }, question, busy } = one.asking.form();
+    assert.deepEqual([problem.kind, read, question, busy, one.asking.half(HOTEL.id)], [kind, areas, ASKED, false, true]);
+  }
+});
+
+test("a question that has just been answered is not withdrawn: whoever asked gets to know that the answer is there", async () => {
+  const store = company(), one = page(store), answer = () => { store.write(OLGA, "/requests/one/draft", { draft_id: null, ...SAID }, "PUT"); store.write(OLGA, "/requests/one/approve", { draft_id: "draft-1", known: "", choice: "new", text_id: null }, "POST"); };
+  store.ask();
+  await one.asking.load(HOTEL.id);
+  const [mine] = one.asking.of(HOTEL.id).waiting;
+  // While it cannot be read again, nothing is sent.
+  store.way.refuse = () => 503;
+  await one.asking.withdraw(HOTEL.id, mine);
+  assert.deepEqual([one.asking.problem("one"), store.way.writes, store.all.size], ["down", [], 1]);
+  store.way.refuse = null;
+  answer();
+  one.known.length = 0;
+  await one.asking.withdraw(HOTEL.id, mine);
+  const { waiting, answered } = one.asking.of(HOTEL.id);
+  assert.deepEqual([one.done, store.way.writes, store.all.size, one.known, waiting, answered.map(({ id }) => id), one.asking.busy("one"), one.asking.problem("one")], [[["answered", ASKED, HOTEL.id]], [], 1, [[HOTEL.id, 1]], [], ["one"], false, null]);
+  // It is answered between that reading and the deletion: the question goes, and the answer is read with what is known.
+  const other = company(), two = page(other), { read } = other.as(BEA, new Map());
+  other.ask();
+  await two.asking.load(HOTEL.id);
+  const late = createAsking({ ...other.as(BEA, new Map()), read: async (url) => { const body = await read(url); if (url.endsWith("/one")) { other.write(OLGA, "/requests/one/draft", { draft_id: null, ...SAID }, "PUT"); other.write(OLGA, "/requests/one/approve", { draft_id: "draft-1", known: "", choice: "new", text_id: null }, "POST"); } return body; }, done: () => {}, known: () => two.known.push(other.texts.length) });
+  await late.withdraw(HOTEL.id, { id: "one", question: ASKED });
+  assert.deepEqual([other.all.size, two.known], [0, [1]]);
+  // The same when what was lost is the answer to the question, and it is sent again.
+  const again = company(), three = page(again);
+  await three.fill();
+  again.way.next.push("lost after");
+  await three.asking.submit();
+  const [id] = again.all.keys();
+  again.write(OLGA, `/requests/${id}/draft`, { draft_id: null, ...SAID }, "PUT");
+  again.write(OLGA, `/requests/${id}/approve`, { draft_id: "draft-1", known: "", choice: "new", text_id: null }, "POST");
+  await three.asking.submit();
+  assert.deepEqual([three.asking.form(), three.done, three.known, three.asking.of(HOTEL.id).waiting, three.asking.of(HOTEL.id).answered.map(({ id: one }) => one)], [null, [["answered", ASKED, HOTEL.id]], [[HOTEL.id, 1]], [], [id]]);
 });
 
 test("an area that can no longer answer is chosen again, and with one alone there is nothing to choose", async () => {

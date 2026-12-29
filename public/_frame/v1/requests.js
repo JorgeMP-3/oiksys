@@ -81,6 +81,8 @@ export function createAnswers({ read, send, drafts, finished, left, told = () =>
   function news(request) {
     const { front, changed } = now, next = frontOf(request), { approve, discard } = request.may;
     if (!front || same(front, next)) return changed ? { problem: null } : {};
+    // The notice is above what is new, which is read from its beginning. Behind a form nobody would see it move.
+    if (!now.form && !same(frontOf(now.request), next)) eyes = "ok-changed";
     // With nothing to approve nor to throw away, there is nothing to take for what it is not.
     const thrown = front.draft !== null && request.state === "waiting";
     if (!discard && !Object.values(approve).includes(true)) return { problem: thrown ? "dropped" : null };
@@ -215,10 +217,11 @@ export function createAnswers({ read, send, drafts, finished, left, told = () =>
 
 /**
  * What this person asks from the page of a client, and what became of it.
- * @param {(action: "asked" | "withdrawn", title: string, client: string) => void} o.done
+ * @param {(action: "asked" | "withdrawn" | "answered", title: string, client: string) => void} o.done
  * @param {(id: string) => unknown} [o.told]  they have the answer to that question in front
+ * @param {(client: string) => unknown} [o.known]  reads again what is known of that client
  */
-export function createAsking({ read, send, drafts, done, told = () => {}, uuid = () => crypto.randomUUID(), now = Date.now }) {
+export function createAsking({ read, send, drafts, done, told = () => {}, known = () => {}, uuid = () => crypto.randomUUID(), now = Date.now }) {
   const { tell, subscribe } = heard(), key = (client) => "ask:" + client, lists = new Map(), looked = new Map(), reading = new Map(), acts = new Map();
   let form = null, eyes = null;
   const amend = (change) => { form = { ...form, ...change }; tell(); };
@@ -272,7 +275,7 @@ export function createAsking({ read, send, drafts, done, told = () => {}, uuid =
   const keep = () => drafts.set(key(form.client), form.question.trim() ? JSON.stringify({ id: form.id, question: form.question, area: form.area }) : null);
   function type(change) {
     if (!form || form.busy) return;
-    const said = form.problem && !["different", "unknown", "denied", "gone"].includes(form.problem.kind);
+    const said = form.problem && !["different", "withdrawn", "unknown", "denied", "gone"].includes(form.problem.kind);
     form = { ...form, ...change, ...(said ? { problem: null } : {}) };
     keep();
     if (said || "area" in change) tell();
@@ -288,7 +291,9 @@ export function createAsking({ read, send, drafts, done, told = () => {}, uuid =
     if (yes(answer)) {
       drafts.set(key(client), null);
       form = null;
-      const list = lists.get(client);
+      const list = lists.get(client), there = answer.body?.request?.state === "answered";
+      // It had arrived before, and somebody has answered it: that is what they get to know.
+      if (there) { await Promise.all([known(client), load(client)]); eyes = "ok-b-context"; done("answered", lineOf(question), client); return tell(); }
       if (answer.body?.request) lists.set(client, { kind: "ready", more: list?.more ?? 0, rows: [{ ...answer.body.request, answered: null }, ...rowsOf(client).filter((one) => one.id !== id)] });
       eyes = "ok-q-" + id;
       done("asked", lineOf(question), client);
@@ -296,6 +301,8 @@ export function createAsking({ read, send, drafts, done, told = () => {}, uuid =
       return load(client);
     }
     const kind = problemOf(answer);
+    // Not found is the client, or this same question: it did arrive, and it was withdrawn since. Who can answer about that client says which.
+    if (kind === "gone") { amend({ id: uuid() }); keep(); await readAreas(); return amend({ busy: false, problem: form.problem ?? { kind: form.areas.kind === "ready" ? "withdrawn" : "down" } }); }
     amend({ busy: false, problem: { kind } });
     // The one of before was kept, whose answer was lost: this one, with other words, is another question.
     if (kind === "different") { amend({ id: uuid() }); keep(); return load(client); }
@@ -306,11 +313,21 @@ export function createAsking({ read, send, drafts, done, told = () => {}, uuid =
     if (acts.get(id) === "busy") return;
     acts.set(id, "busy");
     tell();
-    const answer = await send(addressOf(id), {}, "DELETE").catch(() => null), kind = yes(answer) ? null : problemOf(answer);
+    // Somebody may have answered since the page was read. Then nothing is withdrawn: what they asked for is there, and they get to know.
+    const state = await read(addressOf(id)).then((body) => body?.request?.state, (error) => (error?.status === 404 ? "gone" : null));
+    if (state === "answered") {
+      await Promise.all([known(client), load(client)]);
+      acts.delete(id);
+      eyes = "ok-b-context";
+      done("answered", lineOf(question), client);
+      return tell();
+    }
+    const answer = state ? await send(addressOf(id), {}, "DELETE").catch(() => null) : { status: 0 }, kind = yes(answer) ? null : problemOf(answer);
     if (!kind || kind === "gone") { lists.set(client, { ...lists.get(client), rows: rowsOf(client).filter((one) => one.id !== id) }); acts.delete(id); eyes = "ok-b-context"; done("withdrawn", lineOf(question), client); }
     else acts.set(id, kind === "unknown" ? "unknown" : "down");
     tell();
-    return load(client);
+    // An answer that came between both is not lost with the question: it is among what is known.
+    return Promise.all([known(client), load(client)]);
   }
 
   return { seen, load, ask, areas: readAreas, type, close, submit, withdraw, subscribe,

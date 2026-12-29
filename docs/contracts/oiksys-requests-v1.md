@@ -248,11 +248,13 @@ something sent twice leaves nothing. No page shows it yet.
 - **Whoever asked is told in «Avisos»,** for seven days since it was answered. That it has been read is noted in that browser only, so
   another one says it again. In the page of the client, the text says which question of theirs it answers, those same days.
 - **Nothing is sent again by itself.** What is half written stays in that tab, and when no answer came the page says that it is not known
-  whether it was kept: pressing again repeats nothing.
+  whether it was kept: pressing again repeats nothing. If a question that did arrive was withdrawn since, the page says so, and pressing again asks another one.
+- **Withdrawing reads the question before it deletes it.** If it has just been answered, nothing is withdrawn: the page says that it has an answer, and shows it.
 - **What is approved or thrown away is what was on the screen.** The page reads the question again by itself. When the answer, or what
   is written of the client, is another one, it says so, and nothing can be approved or thrown away before they press «He leído el cambio»:
   also when the other one comes with the refusal of a press (`409`). Each press sends the `draft_id` and the `known` that were drawn. The
-  same in the form: an answer that somebody else wrote meanwhile is shown in it, and is replaced only after pressing that.
+  same in the form: an answer that somebody else wrote meanwhile is shown in it, and is replaced only after pressing that. In the panel, the
+  notice and that button are above what is new, and the page goes to them: whoever goes on pressing where «Aprobar» was presses nothing.
 - **A form that is open stays** until whoever writes closes it, with their words and with what became of the question, also when it no longer waits for them.
 - **Opening a question answers nothing.** On a phone it takes the place of the list, so the second of two quick presses in the same
   place does nothing when a question has just opened or closed.
