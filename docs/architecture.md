@@ -1,8 +1,8 @@
 # How OikSys is built
 
-OikSys is not one program but several that talk to each other. This page says what each one does, what happens when someone asks for something, and what the names in the code mean. See [what the examples simulate](not-included.md) and [the integration plan](open-points.md#applications-and-integrations).
+OikSys is not one program but several that talk to each other. This page says what each one does, what happens when someone asks for something, and what the names in the code mean. What OikSys is for: [the idea](idea.md). See also [what the examples simulate](not-included.md) and [the integration plan](open-points.md#applications-and-integrations).
 
-## The pieces
+## The programs
 
 ```mermaid
 flowchart LR
@@ -27,6 +27,22 @@ flowchart LR
 - **From outside.** Accounts (Authentik, which handles sign-in) and PostgreSQL. Plane is an optional task manager. The connector’s Plane operations and the project screens need extra Plane routes outside this repository.
 
 In the example company, [`deploy/example/server.mjs`](../deploy/example/server.mjs) runs the real portal with a PostgreSQL that lives in memory (PGlite), signs you in by itself and answers for everything that is missing, with invented data.
+
+### Where each piece of the Core lives
+
+[The Core](core.md#the-nine-pieces) says what the nine pieces do and how each one stands. They are not nine programs: nearly all of them are parts of the portal.
+
+| Piece | Where |
+|---|---|
+| Portal | `src/server.mjs`, and the pages in `public/_frame/v1` |
+| People and permissions | `src/permissions.mjs`, `src/roles.mjs`, `src/administrators.mjs`. The sign-in, in Authentik |
+| Clients | `src/clients.mjs` |
+| Context | `src/context.mjs`. The connector reads the same (`mcp/plane_mcp/oiksys_context.py`) |
+| Tools | `src/capabilities.mjs`, with the catalogue of the installation, and `mcp/plane_mcp/tools/` |
+| Skills | Not started |
+| Agents | `mcp/`, the door. In the portal, `src/agents.mjs` and `src/agent-cuts.mjs` |
+| Requests | `src/requests.mjs` and, for the agent of a person, `src/requests-agent.mjs` |
+| Record | `src/audit-log.mjs` |
 
 ## What happens when someone asks for something
 

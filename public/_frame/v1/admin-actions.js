@@ -92,7 +92,7 @@ export const ACTIONS = {
 
 // An order that is accepted and changes nothing says so: the person had already changed.
 const useless = (id, body) => ["off", "on", "unlink"].includes(id) && body?.resultado === false;
-const CODES = { own_permissions: "own", own_role: "own", mfa_required: "secondFactor", email_taken: "taken", iam_unavailable: "login", identity_taken: "linked", user_has_identity: "linked", plane_user_taken: "linked", user_conflict: "linked", preexisting: "linked", invalid_identity: "identity", not_adopted: "notAdopted", departure: "departure" };
+const CODES = { own_permissions: "own", own_role: "own", agent_grant_out_of_scope: "agentScope", mfa_required: "secondFactor", email_taken: "taken", iam_unavailable: "login", identity_taken: "linked", user_has_identity: "linked", plane_user_taken: "linked", user_conflict: "linked", preexisting: "linked", invalid_identity: "identity", not_adopted: "notAdopted", departure: "departure" };
 /** Why it was not done. `body.error` is a code or an object with one: the routes write it in both ways. */
 export function whyNot(status, body) {
   const code = typeof body?.error === "string" ? body.error : body?.error?.code;

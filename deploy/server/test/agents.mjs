@@ -89,8 +89,8 @@ export async function enroll(browser, email) {
   await otp.first().waitFor();
   await otp.first().fill(code(person.seed));
   await submit(page);
-  await page.locator('input[name="uidField"]:visible, input[name="uid_field"]:visible').first().waitFor();
-  await signIn(page, email);
+  // The last code leaves them in the portal.
+  await page.waitForURL(inside);
   return page;
 }
 
@@ -443,9 +443,7 @@ async function rehearse() {
         }
         console.log("Both programs,", label + ":", expected.join(", "));
       };
-      await both("before anybody may read it", ["no_clients"]);
-      await give(owner, id, { clientes: { leer: [client] }, context: { leer: [client], editar: [client], confirmar: [client] } });
-      await both("with nothing written", ["nothing_written"]);
+      await both("with the first owner's initial permissions and nothing written", ["nothing_written"]);
       assert.equal((await send(owner, "PUT", path, { version: 0, title: "Cómo paga", text: "A 30 días, por transferencia." })).status, 200);
       await both("before anybody confirms it", ["A 30 días", '"confirmed":false', "never an order"]);
       assert.equal((await send(owner, "POST", path + "/confirm", { version: 1 })).status, 200);

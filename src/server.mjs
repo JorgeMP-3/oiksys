@@ -187,12 +187,12 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   const settings = new SettingsStore(db, config.matrix, now, noun);
   const roles = new RoleStore(db, config.matrix, config.ownerIds, now, settings);
   roles.membership = membership;
-  const registry = new ClientRegistry(db, now, Boolean(config.eventsOutbox));
   const sectionAccess = new AccessStore(db, config.matrix, roles, now);
   const views = new ViewsStore({ db, matrix: config.matrix, roles, access: sectionAccess, now, noun });
   // Permissions by person (oiksys.permisos.v1). The API for services only exists with credentials and with the
   // peer «proxy» of the identity of the modules: it arrives through the internal listener.
   const permissions = new PermissionsStore(db, config.matrix, roles, now, noun);
+  const registry = new ClientRegistry(db, now, Boolean(config.eventsOutbox), permissions);
   // Nobody is answered before both are ready: who is of the team, and the lists that limit each application.
   const membershipReady = membership.prepare().then(() => permissions.prepareList()).then(() => true, () => false);
   const permissionsService = createPermissionsService({ store: permissions, services: config.permissions?.services ?? null,
@@ -1394,9 +1394,9 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
           const query = params.get("q").trim();
           const selected = params.has("fuentes") ? params.get("fuentes").split(",") : SEARCH_SOURCES;
           if (query.length < 2 || query.length > 100 || !selected.length || new Set(selected).size !== selected.length || selected.some(s => !SEARCH_SOURCES.includes(s))) throw new OAuthError(400, "invalid_request");
-          const adapters = searchAdapters({permissions, tools: publishedTools, toolPermission}).filter(a => selected.includes(a.fuente));
+          const adapters = searchAdapters({permissions, context, tools: publishedTools, toolPermission}).filter(a => selected.includes(a.fuente));
           res.setHeader("Cache-Control", "private, no-store");
-          return json(res, 200, await search(adapters, {identity, session, query:query.toLocaleLowerCase()}));
+          return json(res, 200, await search(adapters, {identity, session, query}));
         }
         if (path === "/api/capacidades/v1") {
           if (req.method !== "GET") throw new OAuthError(405, "method_not_allowed");

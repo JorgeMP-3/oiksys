@@ -69,7 +69,7 @@ and `data.partial` names what is missing. A page with something missing is not a
   "plane": "https://plane.example.test",
   "workspace": "demo",
   "time_zone": "Europe/Madrid",
-  "sources": ["tasks", "pieces", "reception", "requests", "signals", "notifications", "agents"],
+  "sources": ["tasks", "pieces", "reception", "requests", "context", "signals", "notifications", "agents"],
   "can": ["approve", "clients"],
   "blocks": [{ "id": "ads", "label": "Anuncios", "href": "/anuncios/" }],
   "notes": ["connect_plane"],
@@ -228,6 +228,7 @@ about it. Any other failure is named above the list.
 | `pieces` | `GET /api/sections/studio` (`nexo-estudio.v1`), `to_review` | Who has Piezas and may approve | «Aprobar», with the rule of Piezas (`format-candidates.js`): only a `format` whose `approval` is whole, and once per `execution_id`; and open in Plane |
 | `reception` | `GET /api/reception/v1/summary`, with an optional `client` (`{ id, name }`): without it, `client_name` is a proposal, the row says «Propuesta» and somebody still has to say yes in Recepción; the name counts only when one client alone is called so. `forwarded`: who sent it on. `pending_total`: how many wait, with those that did not come. When its first page answers 403 or 404, `GET /api/sections/inbox` (`nexo-recepcion.v1`), which Plane authorizes | Who has Inicio, in a company with Plane, also without the link | Open where it is: in Recepción, only at `/reception/#<rcp_…>` |
 | `requests` | `GET /api/bff/v1/requests` ([`oiksys.requests.v1`](oiksys-requests-v1.md)): the questions of `to_answer` with `your_turn`, in «Te toca», and the answers to one's own of the last seven days, in «Avisos» | Who has Inicio | Its panel is its own: read what is written, answer, approve. It has no other button in the list |
+| `context` | `GET /api/bff/v1/context-changes` ([`oiksys.context.v1`](oiksys-context-v1.md#telling-whoever-wrote-it)): what somebody else changed of what this person wrote in «Lo que sabemos», in «Avisos» | Who has Inicio | Its panel is its own, and only reads: what the text says now, who changed it and the last thing confirmed. Opening it is having seen it |
 | `signals` | `GET /api/sections/paid` (`nexo-paid.v1`): offers that ended with adverts running, adverts that go badly, and pieces ready to publish, each with an optional `client` | Who has Paid | Open its client, and its own list in Resumen (`/next/paid-media/`), which opens with that same permission |
 | `notifications` | `GET /api/sections/notifications` (`nexo-notificaciones.v1`). `unread`, `{ total, mentions }`, apart from each other: how many wait besides those that came. One of a kind the page does not know says that there is a change | Who has Inicio and a link with Plane | Open in Plane |
 | `agents` | `GET /api/agentes/v2/notices` | Who has Inicio, in a company with Plane, also without the link | «Visto», and open |
@@ -408,7 +409,7 @@ more than a minute away it is not: it starts empty.
 
 **The page of a client begins with what waits for this person about it**, «Te toca», with everything Inicio has, in its order: five
 things and «Ver N más», and under them what has arrived. Each one opens in Inicio. Whoever has no source of rows has no such part; with
-`requests` alone, it is there when there is something in it.
+only `requests` and `context`, it is there when there is something in it.
 After it come what the company knows of the client (the block `context`, when the server gives it), what is of some days
 (`ads`, `crm`), under the choice of its period, and the rest in the order of `blocks`. With three parts or more, an index leads to each one, and on a phone it stays in sight.
 
@@ -483,6 +484,6 @@ way to «Ya no tienes permiso para esto»; if it does not answer, that name goes
 - The page of one person never has the name, the menu or a row of another, also on going back (`tests/work-frame.test.mjs`).
 - What each source answers, turned into rows (`tests/home-model.test.mjs`), and each way of failing (`tests/home-state.test.mjs`).
 - In the workshop, no answer and no page has the word Plane (`tests/work-home.test.mjs`).
-- In a company that has just been installed, with the roles of the installer, whoever adds the first client reads why they do not
-  see it, gives the permission where they are told and sees it (`tests/just-installed.test.mjs`, and the rehearsal of an
-  installation). So does whoever administers without being an owner, who is told whom to ask, and an owner with an exception of their own.
+- In a new company the first owner adds the first client, sees it in Inicio and Clientes, opens it and confirms a first text
+  without visiting Administración. Another team member sees none of it (`tests/just-installed.test.mjs` and the installation
+  rehearsal). An administrator without access is told whom to ask. An owner who has withdrawn access can find where to restore it.

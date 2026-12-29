@@ -210,6 +210,13 @@ export class Invitations {
     });
     await this.process(id, { due: true });
   }
+  // Who the mail says that invites: whoever sent it last. Only for a gateway that takes it.
+  async inviter(tx, actor) {
+    if (!this.gateway.namesInviter) return {};
+    const [person] = await tx.query("SELECT name FROM identities WHERE user_id=$1", [actor]);
+    const name = [...(person?.name ?? "").replace(/[\p{C}\s]+/gu, " ").trim()].slice(0, 150).join("").trim();
+    return name ? { invita: name } : {};
+  }
   async process(id, { due = false } = {}) {
     return this.db.tx(async tx => {
       // Serialize with role/settings changes, including the call: no older retry can re-add MFA exemption after promotion.
@@ -229,10 +236,10 @@ export class Invitations {
       let result;
       try {
         if (row.state === "cancel_pending") result = await this.gateway.send("anular", { solicitud: row.id });
-        else if (row.state === "resend_pending") result = await this.gateway.send("reenviar", { subject: row.subject, solicitud: row.operation_id });
+        else if (row.state === "resend_pending") result = await this.gateway.send("reenviar", { subject: row.subject, solicitud: row.operation_id, ...await this.inviter(tx, row.actor) });
         else {
           const required = await this.recordEnrollmentPolicy(tx, row);
-          result = await this.gateway.send("invitar", { solicitud: row.id, correo: row.email, nombre: row.name, admin: required });
+          result = await this.gateway.send("invitar", { solicitud: row.id, correo: row.email, nombre: row.name, admin: required, ...await this.inviter(tx, row.actor) });
         }
         if (row.state === "pending" ? !(result && typeof result.subject === "string" && UUID.test(result.subject)) : result?.ok !== true)
           throw new GatewayError(503, "iam_invalid_response");

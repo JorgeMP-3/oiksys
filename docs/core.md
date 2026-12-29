@@ -1,6 +1,6 @@
 # The Core
 
-**Accepted by the owner on 28 December 2026.** It says what the base of OikSys is, before anything else is built on it. How each piece is built belongs to whoever builds it.
+**Accepted by the owner on 28 December 2026.** It says what the base of OikSys is, before anything else is built on it. What OikSys is for: [the idea](idea.md). Which programs carry each piece: [how it is built](architecture.md#where-each-piece-of-the-core-lives). What is done and when: [the plan](plan.md).
 
 **In the owner's own terms:**
 
@@ -26,26 +26,18 @@ Below is how that is carried out. Another agent [tried to prove the first versio
 | **Portal** | Shows and manages the other eight, on a phone and on a computer | Work that belongs to an application | Inicio, Clientes, Menú and Ayuda have the new design |
 | **People and permissions** | One account each. Who may do what, on which clients | Trust a check made by somebody else | Built. Taking a client away from «Clientes» takes it from every application. Only owners appoint administrators and change their permissions |
 | **Clients** | One list, with the company's own word, that every application uses | Be a sales program | Built. Without applications, the page of a client is blank |
-| **Context** | What the company knows, who confirmed it and when | Copy the data of an application | Not started |
+| **Context** | What the company knows, who confirmed it and when | Copy the data of an application | Built for one client at a time: the page and the agents give the same answer |
 | **Tools** | The list of what can be read or done, which application does it and who may | Do the work itself | A technical catalogue, with no screen. The connector ignores the applications a company installs, such as Citas |
 | **Skills** | How the company does a job well, step by step | Give permission for anything | Not started |
 | **Agents** | Which agents are connected, whose they are, what they may do, and a way to cut them off | Run a person's agent | Each person connects their own in a company with neither Plane nor applications, sees it in the portal and cuts it off. [One command](install.md#the-door-for-agents) opens the door, which starts closed. Agents of the company can already hold permissions |
-| **Requests** | Agents and people of the company ask one another, and a person approves the answer when it matters. What is settled goes to the context | Be a chat between people. Let the agent of somebody give orders to the agent of somebody else | A [demonstration](https://github.com/JorgeMP-3/oiksys/issues/88) with two real agents, apart from OikSys. A restart deletes it |
+| **Requests** | Agents and people of the company ask one another, and a person approves the answer when it matters. What is settled goes to the context | Be a chat between people. Let the agent of somebody give orders to the agent of somebody else | [Built](contracts/oiksys-requests-v1.md) for questions about a client: somebody of the area approves the answer, and it is kept |
 | **Record** | Who did what, person or agent, and what can be undone | Keep the text of conversations | One log for administration. Undo for some changes in Plane and for the links of ads. A read does not say which of a person's agents made it |
 
 **Agents reach all of it through one door, the connector (MCP),** with the permissions of their person. The portal and the connector give the same answer to the same question.
 
 ## One job through all nine
 
-Marta looks after a bakery. She asks her agent to claim a late payment.
-
-1. The **agent** enters as Marta. **Permissions** say that the bakery is one of her **clients**.
-2. **Context** answers: «Pays at 30 days. Luis confirmed it on Tuesday».
-3. A **skill** gives the steps this company follows to claim a payment.
-4. A **tool** creates the task in the application that the company uses, after Marta says yes to the **request** of her agent.
-5. The **record** keeps that Marta's agent did it. In the **portal**, Marta sees all of it.
-
-If Marta stops looking after the bakery, the next question gets nothing, from her or from her agent. What an agent already read cannot be taken back.
+Marta asks her agent to claim a late payment from a bakery: [the example](idea.md#one-example-from-beginning-to-end), step by step, with what works today.
 
 ## Proposed rules
 
@@ -77,11 +69,9 @@ If Marta stops looking after the bakery, the next question gets nothing, from he
 - **People try it after step 1,** three of them, for two weeks, without client data. It needs the backups outside the server and the owner's yes to turn it on. What they do decides the order of the rest.
 - **Limits, not estimates:** three assignments of about four hours for step 0. Step 1 is counted when step 0 ends, and is cut if it needs more than five.
 
-**It works if** three people find an answer in OikSys, or through their agent, without asking a colleague, and go back to it in the second week without being told.
-
 ## What waits
 
-Most of what applications made by others need, notices, and opening the code. [The plan](plan.md) says which applications go on beside the Core. None of them is cancelled. The goal of 7 November, that anybody can create applications, comes after the Core that those applications need.
+[The plan](plan.md#not-now) has the list. The goal of 7 November, that anybody can create applications, comes after the Core that those applications need.
 
 ## What is least certain
 

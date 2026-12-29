@@ -1,6 +1,6 @@
-// The first client of a company that has just been installed, with the installer's own roles: whoever registers it does not
-// see it until somebody gives their role that permission. The pages say so, and say where it is given.
+// The first client of a company that has just been installed, with the installer's own roles and personal grants.
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { after, before, describe, test } from "node:test";
 import { firstClient, givePermission } from "../test-support/first-client.mjs";
 import { justInstalled } from "../test-support/just-installed.mjs";
@@ -19,9 +19,24 @@ for (const { name, launch, context } of browsers()) {
       await openOn(t, { browser, context, origin: company.address, path: `/__entrar?quien=${who}`, ready: ".ok-none" }, use);
     });
 
-    open("whoever adds the first client reads why they do not see it, gives the permission and sees it", "dueno", ({ page, origin }) => firstClient(page, { origin, name: "Panadería Trigal" }));
+    open("the first owner adds a client, writes and confirms without changing permissions, and another person sees none of it", "dueno", async ({ page, origin, api, writes }) => {
+      await firstClient(page, { origin, name: "Panadería Trigal", capture });
+      assert.equal(writes.includes("/api/admin/permisos"), false);
+      const list = "/api/bff/v1/my-clients", [{ id }] = (await api(list)).body.clients;
+      await page.goto(origin + "/__entrar?quien=empleado");
+      await page.locator("[data-ok-home] .ok-none").waitFor();
+      assert.deepEqual((await api(list)).body.clients, []);
+      for (const what of ["context", "request-areas"]) assert.equal((await api(`/api/bff/v1/clients/${id}/${what}`)).status, 404);
+      assert.doesNotMatch(await page.locator("main").innerText(), /Panadería Trigal|A 30 días/);
+      await page.goto(origin + "/next/clientes/");
+      await page.locator(".ok-none").getByText("Todavía no ves ningún cliente").waitFor();
+      assert.doesNotMatch(await page.locator("main").innerText(), /Panadería Trigal|A 30 días/);
+      await capture(page, "member-clients");
+    });
 
-    open("a client that was added and a list that could not be read after it are both said, and only the list is read again", "dueno", async ({ page, origin, writes }) => {
+    open("a client that was added and a list that could not be read after it are both said, and only the list is read again", "dueno", async ({ page, origin, api, writes }) => {
+      await withdraw(api, "clientes", "leer");
+      writes.length = 0;
       const none = page.locator(".ok-none"), added = page.locator(".ok-done", { hasText: "Panadería Trigal" });
       await page.goto(origin + "/next/clientes/");
       await none.getByText("Todavía no hay clientes").waitFor();
@@ -56,6 +71,10 @@ for (const { name, launch, context } of browsers()) {
     // Nobody but an owner gives themselves a permission: the reason and the way are not the same for each person.
     const put = async (api, what, change) => { const at = "/api/admin/" + what, { version } = (await api(at)).body; assert.equal((await api(at, "PUT", { version, ...change })).status, 200, what); };
     const may = (api, ...changes) => put(api, "permisos", { changes: changes.map((one) => ({ app: "clientes", action: "leer", ...one })) });
+    const withdraw = async (api, app, ...actions) => {
+      const { id } = (await api("/auth/session")).body.user;
+      await may(api, ...actions.map(action => ({ kind: "persona", user_id: id, app, action, clients: null })));
+    };
     const read = async (place) => (await place.innerText()).replace(/\s+/g, " ");
 
     // Where a window has just closed, a second press in the same place does nothing for half a second (twice.js): on a phone
@@ -87,6 +106,27 @@ for (const { name, launch, context } of browsers()) {
         await page.screenshot({ path: `${process.env.ADMIN_SCREENSHOTS}/${name.replace(", ", "-")}-${kind}-${colorScheme}.png` });
       }
     };
+
+    open("the owner can see the four initial grants in the record and withdraw the client list", "dueno", async ({ page, origin, api }) => {
+      await page.goto(origin + "/equipo/?ver=registro");
+      const grants = page.locator(".adm-entry", { hasText: "La instalación del portal" });
+      await grants.first().waitFor();
+      assert.equal(await grants.count(), 4);
+      const { of, panel, yes, done } = desk(page, origin);
+      await of("Lucía Roble");
+      const lines = panel.locator("[data-why=given] li");
+      for (const label of ["Clientes", "Lo que sabemos"]) await lines.filter({ hasText: label }).first().waitFor();
+      await lines.filter({ hasText: /^Clientes/ }).getByRole("button", { name: "Quitar" }).click();
+      await yes("Quitar");
+      await done.getByText("Permiso quitado").waitFor();
+      assert.equal((await api("/api/admin/client-registry", "POST", { name: "Panadería Trigal" })).status, 201);
+      await page.goto(origin + "/next/");
+      const start = page.locator("#ok-g-start + ul");
+      await start.getByText("Hay un cliente y no lo ves").waitFor();
+      assert.match(await read(start), /Dátelo en Administración/);
+      const [whole, rows] = await start.locator(".ok-row-context > span").evaluate(one => [one.scrollWidth <= one.clientWidth, Math.round(one.getBoundingClientRect().height / parseFloat(getComputedStyle(one).lineHeight))]);
+      assert.ok(whole && rows <= 3, `the whole explanation fits in ${rows} lines`);
+    });
 
     open("the owner appoints administrators and they manage only the rest of the team", "dueno", async ({ page, origin, api }) => {
       const { panel, asked, done, row, of, press, yes, more, enter, invite } = desk(page, origin), options = () => asked.getByLabel("Puesto").locator("option:not([disabled])").allInnerTexts();
@@ -226,10 +266,21 @@ for (const { name, launch, context } of browsers()) {
       await page.locator(".ok-client").getByText("Panadería Trigal", { exact: true }).waitFor();
     });
 
-    open("where nobody else can answer about a client it is read before writing, with the way to solve it or whom to ask", "dueno", async ({ page, origin, api }) => {
+    open("a reader can ask the first owner, and is told when nobody can answer any more", "dueno", async ({ page, origin, api }) => {
       const role = (name, app, ...actions) => actions.map((action) => ({ kind: "rol", role: name, app, action, clients: "*" })), block = page.locator('[data-block="context"]'), press = block.getByRole("button", { name: "Preguntar", exact: true });
       const { body: { id } } = await api("/api/admin/client-registry", "POST", { name: "Panadería Trigal" }), enter = async (who) => { await page.goto(`${origin}/__entrar?quien=${who}`); await page.goto(`${origin}/next/clientes/?cliente=${id}`); };
-      await may(api, ...role("admin", "clientes", "leer"), ...role("admin", "context", "leer"), ...role("member", "clientes", "leer"), ...role("member", "context", "leer"));
+      await may(api, ...role("member", "clientes", "leer"), ...role("member", "context", "leer"));
+      const areas = `/api/bff/v1/clients/${id}/request-areas`, requests = "/api/bff/v1/requests", question = randomUUID();
+      assert.deepEqual((await api(areas)).body.areas, [], "the owner cannot ask herself or somebody who can only read");
+      await enter("empleado");
+      await press.click();
+      await page.locator(".ok-ask").getByText("Lucía Roble").waitFor();
+      assert.equal((await api(requests + "/" + question, "PUT", { client_id: id, area: "admin", question: "¿Cómo paga?", about: null })).status, 200);
+      await enter("dueno");
+      assert.deepEqual((await api(requests)).body.to_answer.map(one => one.id), [question]);
+      assert.equal((await api(requests + "/" + question)).body.request.may.draft, true);
+      await withdraw(api, "context", "editar", "confirmar");
+      assert.deepEqual((await api(requests)).body.to_answer, []);
       await enter("empleado");
       const asks = async () => { await block.getByText("Ahora no puedes preguntar: nadie más puede contestar sobre este cliente. Pide a Lucía Roble que otra persona del equipo pueda contestar.").waitFor(); assert.deepEqual([await press.count(), await block.getByRole("link").count()], [0, 0]); };
       await asks();
@@ -276,6 +327,7 @@ for (const { name, launch, context } of browsers()) {
     });
 
     open("what is taken from somebody leaves with its name, and what is given to them is not said to be missing", "dueno", async ({ page, origin, api }) => {
+      await withdraw(api, "clientes", "leer");
       const field = page.getByLabel("Nombre del cliente"), back = () => page.evaluate(() => document.dispatchEvent(new Event("visibilitychange"))), done = page.locator(".ok-done");
       await page.goto(origin + "/next/clientes/");
       await page.getByRole("button", { name: "Nuevo cliente" }).click();
@@ -285,7 +337,7 @@ for (const { name, launch, context } of browsers()) {
       await may(api, { kind: "rol", role: "admin", clients: "*" });
       await back();
       await page.locator(".ok-client").getByText("Panadería Trigal", { exact: true }).click();
-      // Only that they may not see the client has gone. What is known of it has a permission of its own, and says so.
+      // The warning about the missing permission has gone.
       assert.equal(await page.getByText(/No tienes permiso para verlo/).count(), 0);
       await page.getByRole("button", { name: "Más acciones" }).click();
       await page.getByText("Cambiar nombre", { exact: true }).click();
@@ -301,6 +353,7 @@ for (const { name, launch, context } of browsers()) {
     });
 
     open("Inicio keeps the last count, whichever answer comes last", "dueno", async ({ page, api }) => {
+      await withdraw(api, "clientes", "leer");
       const back = () => page.evaluate(() => document.dispatchEvent(new Event("visibilitychange"))), add = async (name) => assert.equal((await api("/api/admin/client-registry", "POST", { name })).status, 201);
       let release;
       await add("Panadería Trigal");
@@ -316,6 +369,7 @@ for (const { name, launch, context } of browsers()) {
     });
 
     open("Inicio does not go on asking for the first client when it cannot read again whether there is one", "dueno", async ({ page, api }) => {
+      await withdraw(api, "clientes", "leer");
       const first = page.getByText("Añade tu primer cliente"), problem = page.getByText("No se han podido leer tus clientes."), back = () => page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
       await first.waitFor();
       assert.equal((await api("/api/admin/client-registry", "POST", { name: "Panadería Trigal" })).status, 201);

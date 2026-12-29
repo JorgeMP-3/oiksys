@@ -78,6 +78,34 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
     assert.equal(await fixed.getByRole("button").count(), 0);
   });
 
+  open("a company agent can get a visible client after a hidden one was refused", "/equipo/?rol=management&equipo=ok", ROWS, async ({ page, api }) => {
+    const dialog = page.locator(".ok-ask"), give = "Dar un permiso";
+    await row(page, "Informe semanal").getByRole("link").click();
+    await page.locator(".ok-panel").getByRole("button", { name: give }).click();
+    await dialog.locator("select").selectOption("anuncios");
+    const hidden = dialog.getByLabel("Academia Trazal");
+    await hidden.check();
+    const save = dialog.getByRole("button", { name: give });
+    const answer = page.waitForResponse(r => r.url().endsWith("/api/admin/permisos") && r.request().method() === "PUT");
+    await save.click();
+    const refused = await answer;
+    assert.equal(refused.status(), 403);
+    assert.deepEqual(await refused.json(), { error: "agent_grant_out_of_scope" });
+    await dialog.getByRole("alert").filter({ hasText: /clientes que no puedes ver en esta aplicación.*un propietario/ }).waitFor();
+    if (process.env.ADMIN_SCREENSHOTS) for (const colorScheme of ["light", "dark"]) {
+      await page.emulateMedia({ colorScheme });
+      await page.evaluate(() => document.fonts.ready);
+      await page.screenshot({ path: `${process.env.ADMIN_SCREENSHOTS}/${name.replace(", ", "-")}-agent-${colorScheme}.png` });
+    }
+    await hidden.uncheck();
+    await dialog.getByLabel("Panadería Calamiga").check();
+    await save.click();
+    await page.getByText("Permiso dado", { exact: true }).waitFor();
+    const { body } = await api("/api/admin/permisos");
+    const agent = body.agents.find(one => one.name === "Informe semanal");
+    assert.equal(body.agent_grants[agent.agent_id].anuncios.leer.length, 3);
+  });
+
   open("the record says how it was before and how it is now", TEAM.replace("&", "&ver=registro&"), ".adm-entry", async ({ page, api }) => {
     const { body: { version, settings } } = await api("/api/admin/config"), one = settings.find(({ key }) => key === "jev.imagenes");
     const put = async (value, at) => { const { status, body } = await api("/api/admin/config", "PUT", { version: at, values: { "jev.imagenes": value } }); assert.equal(status, 200, JSON.stringify(body)); return body.version; };
