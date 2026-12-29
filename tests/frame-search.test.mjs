@@ -98,10 +98,10 @@ test("a page that is now in Ayuda or in Menú completo is found by the name it h
   assert.deepEqual(without.map((page) => page.url), [PAGES.guias, PAGES.perfil, PAGES.all], "nor the news, where there are none");
 });
 
-test("what is asked: never with fewer than two letters, trimmed, and to the two sources of the contract", () => {
+test("what is asked: never with fewer than two letters, trimmed, and to all the sources the server knows", () => {
   assert.deepEqual([MIN, WAIT], [2, 200]);
   assert.deepEqual(["", " ", "a", " a ", "ab", "  Sur  ", "x".repeat(140)].map(queryOf), ["", "", "", "", "ab", "Sur", "x".repeat(100)]);
-  assert.equal(searchUrl("grupo sur & cía"), "/api/bff/v1/buscar?q=grupo%20sur%20%26%20c%C3%ADa&fuentes=clientes,herramientas");
+  assert.equal(searchUrl("grupo sur & cía"), "/api/bff/v1/buscar?q=grupo%20sur%20%26%20c%C3%ADa");
 });
 
 test("the answer: groups in their order, the address of the contract, and what fails is named instead of staying empty", () => {
@@ -252,7 +252,7 @@ test("the search box in a page: hidden without the signal, nothing asked until i
     t.mock.timers.tick(199);
     assert.equal(page.asked.length, 0);
     t.mock.timers.tick(1);
-    assert.deepEqual(page.asked.map((request) => request.url), ["/api/bff/v1/buscar?q=gru&fuentes=clientes,herramientas"]);
+    assert.deepEqual(page.asked.map((request) => request.url), ["/api/bff/v1/buscar?q=gru"]);
     assert.deepEqual([page.asked[0].options.credentials, page.asked[0].options.cache], ["same-origin", "no-store"]);
     // Another key while the answer is in the air: that request is taken back and its answer, if it comes, is not shown.
     page.asked[0].deaf = true;
@@ -292,6 +292,30 @@ test("the search box in a page: hidden without the signal, nothing asked until i
     page.type("g");
     t.mock.timers.tick(1000);
     assert.deepEqual([page.options().length, page.note.textContent, page.note.classList.contains("ok-sr"), page.asked.length], [0, T.short, false, 4]);
+  });
+
+  await t.test("an answer leaves the box when closed, and reopening checks again even for the same query", async () => {
+    const page = await started({ search: true }, { use: true });
+    const reply = async (state, results = []) => {
+      t.mock.timers.tick(200);
+      const body = answer([], []);
+      body.fuentes.push({ fuente: "respuestas", estado: state, resultados: results });
+      page.asked.at(-1).answer(200, body);
+      await settled();
+    };
+    page.type("wifi");
+    const url = "/next/clientes/?cliente=cl_sur&texto=one&version=1";
+    await reply("parcial", [{ tipo: "respuesta", id: "one", titulo: "Sur · Red", contexto: "La clave del wifi", url, anterior: true }]);
+    assert.deepEqual(page.options().map(item => [item.textContent, item.getAttribute("href")]), [["Sur · RedLo último confirmado · La clave del wifi", url]]);
+    assert.match(page.note.textContent, /hay más en Lo que sabemos/);
+    page.input.fire("keydown", { key: "Escape" });
+    assert.deepEqual([page.options().length, page.note.textContent], [0, ""]);
+    page.input.focus();
+    await reply("ok");
+    assert.deepEqual([page.asked.length, page.options().length, page.note.textContent], [2, 0, T.empty]);
+    page.type("wifi2");
+    await reply("error");
+    assert.match(page.note.textContent, /No se pudo buscar en Lo que sabemos/);
   });
 
   await t.test("the same results again are the same links: a finger that was already on one of them opens it", async () => {
@@ -388,7 +412,7 @@ test("the search box in a page: hidden without the signal, nothing asked until i
     // What was left half-way is asked again on the way back.
     page.input.focus();
     t.mock.timers.tick(200);
-    assert.deepEqual([page.panel.hidden, page.asked.length, page.asked[3].url], [false, 4, "/api/bff/v1/buscar?q=moto&fuentes=clientes,herramientas"]);
+    assert.deepEqual([page.panel.hidden, page.asked.length, page.asked[3].url], [false, 4, "/api/bff/v1/buscar?q=moto"]);
     // The button of narrow screens closes it too, and the focus goes back to where it came from.
     page.close.fire("click");
     assert.deepEqual([page.panel.hidden, page.active === page.outside], [true, true]);
@@ -452,7 +476,7 @@ test("the search box in a page: hidden without the signal, nothing asked until i
     const page = await started({ search: true }, { use: true });
     const limited = (request, after) => request.answer(429, { error: { code: "rate_limited" } }, after === undefined ? {} : { "retry-after": after });
     const seen = () => [page.options().map((option) => option.textContent), page.note.textContent, page.list.getAttribute("aria-busy"), page.asked.length];
-    const sur = answer([client("a", "Sur")], []), URL = (q) => `/api/bff/v1/buscar?q=${q}&fuentes=clientes,herramientas`;
+    const sur = answer([client("a", "Sur")], []), URL = (q) => `/api/bff/v1/buscar?q=${q}`;
     page.type("su");
     t.mock.timers.tick(200);
     page.asked[0].answer(200, sur);

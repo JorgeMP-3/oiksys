@@ -94,7 +94,7 @@ test("the addresses the contract lets a module link are pages of the portal, and
   const contract = await readFile(new URL("../docs/contracts/oiksys-frame-v1.md", import.meta.url), "utf8");
   const linked = [...contract.matchAll(/^\| `(\/next\/[^?#`]+)([?#][^`]+)` \|/gm)].map(([, page, rest]) => [page, rest]);
   assert.deepEqual(linked, [
-    [PAGES.clients, "?cliente=<cl_…>"], [PAGES.clients, "?buscar=<text>"], [PAGES.studio, "?persona=<uuid>"], [PAGES.plan, "?vista=areas"],
+    [PAGES.clients, "?cliente=<cl_…>"], [PAGES.clients, "?cliente=<cl_…>&texto=<uuid>&version=<n>"], [PAGES.clients, "?buscar=<text>"], [PAGES.studio, "?persona=<uuid>"], [PAGES.plan, "?vista=areas"],
     [PAGES.tray, TRAY_ALL_QUERY], [PAGES.webs, "?web=<slug>"], [PAGES.incidencias, "#ver=<owner>/<repository>/<number>"],
     [PAGES.noticias, "?tipo=<application>"], [PAGES.guias, "?tipo=<application>"], [PAGES.conexiones, "#app-<application>"], [PAGES.perfil, "?ver=<part>"],
   ]);
@@ -102,6 +102,7 @@ test("the addresses the contract lets a module link are pages of the portal, and
   const row = (page, rest) => contract.split("\n").find((line) => line.startsWith(`| \`${page}${rest}`));
   const says = (line, words) => { for (const word of words) assert.ok(line.includes(`\`${word}`), `${word} · ${line}`); };
   assert.equal(clientPageOf("cl_sur", PAGES.clients), linked[0].join("").replace("<cl_…>", "cl_sur"));
+  assert.equal(clientPageOf("cl_sur", PAGES.clients, { id: P1, version: 2 }), linked[1].join("").replace("<cl_…>", "cl_sur").replace("<uuid>", P1).replace("<n>", "2"));
   says(row(PAGES.clients, "?cliente"), ["periodo", ...CLIENT_PERIODS]);
   assert.equal(listFilterOf("?buscar=sur"), "sur");
   assert.ok(row(PAGES.clients, "?buscar").includes(`${FILTER_MAX} characters`));
