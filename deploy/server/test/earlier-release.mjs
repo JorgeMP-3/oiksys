@@ -355,7 +355,7 @@ async function night() {
   await same("upgrade", next);
   if (process.argv.includes("--cancel")) {
     // The browser is parked and the candidate is running. Nothing else uses the lab during the timing check.
-    const check = () => spawnSync("python3", [REPO + "deploy/server/test/cancel.py"], { stdio: "inherit" }).status === 0;
+    const check = () => spawnSync("python3", [REPO + "deploy/server/test/cancel.py", "--night"], { stdio: "inherit" }).status === 0;
     console.log("Checking cancelled sign-ins");
     if (check()) console.log("Cancelled sign-ins passed");
     else if (check()) console.log("Cancelled sign-ins passed on retry");
