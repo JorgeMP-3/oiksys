@@ -260,15 +260,15 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
       const { step, ...rest } = named(task);
       return { ...linked(rest), hand: may && task.open, copies: !step && [...others.keys()].some((client) => client !== one.client), today: localDay(new Date(now())) };
     }
-    if (who.agent) {
-      const tasks = await tasksOf(who, account);
-      const home = rows(tasks, who.projects, new Set());
+    // Without knowing where they may finish, none is offered.
+    const [tasks, finishes, open] = await Promise.all([tasksOf(who, account), path === "inicio" && !who.agent ? clientsFor(who.person, "terminar", AbortSignal.timeout(WHO)).then(({ clientes }) => new Set(clientes), () => new Set()) : null, path === "lista" && account.state === "connected" ? canCreate(who).catch(() => new Map()) : new Map()]);
+    if (path === "inicio") {
+      const home = rows(tasks, who.projects, finishes ?? new Set());
+      if (!who.agent) return home;
       const status = tasks.state !== "connected" ? "no_key" : home.incomplete || tasks.waiting ? "incomplete" : "complete";
       return { operation: "plane-tasks.mine@1", status, items: home.items.filter(one => one.client) };
     }
-    // Without knowing where they may finish, none is offered.
-    const [tasks, finishes, open] = await Promise.all([tasksOf(who, account), path === "inicio" ? clientsFor(who.person, "terminar", AbortSignal.timeout(WHO)).then(({ clientes }) => new Set(clientes), () => new Set()) : null, path === "lista" && account.state === "connected" ? canCreate(who).catch(() => new Map()) : new Map()]);
-    return path === "inicio" ? rows(tasks, who.projects, finishes) : { ...tasks, today: localDay(new Date(now())), creates: open.size > 0, unfinished: making.unfinished(who.person, open), items: tasks.items.map(linked) };
+    return { ...tasks, today: localDay(new Date(now())), creates: open.size > 0, unfinished: making.unfinished(who.person, open), items: tasks.items.map(linked) };
   }
 
   return async (req, res) => {
