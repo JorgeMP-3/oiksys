@@ -1,6 +1,6 @@
 // Columns by day, Meta and Google one over the other. One measure in each chart, and one scale: two measures are two charts.
 import { el, svg } from "./dom.js";
-import { shortDay } from "./words.js";
+import { shortDay } from "./es.mjs";
 
 const HIGH = 120, UP = 8, DOWN = 22, RIGHT = 4;
 const NETS = ["Meta", "Google"];

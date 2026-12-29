@@ -1,5 +1,5 @@
 // The one chart of the page: the results that the money spent should have brought, and the ones that came. One scale, results.
-import { T, about, longDay, shortDay } from "./words.js";
+import T, { about, longDay, shortDay } from "./es.mjs";
 import { el, svg } from "./dom.js";
 import { RULES } from "./verdict.mjs";
 
@@ -78,7 +78,7 @@ export function chart(one, target) {
     points.forEach((p, i) => {
       if (p.unread) {
         const wide = Math.max(10, (W - left - right) / last);
-        plot.append(svg("rect", { class: "ads-unread", x: x(i) - wide / 2, y: up, width: wide, height: H - up - down }), svg("text", { class: "ads-tick", x: x(i) + (i > last / 2 ? -1 : 1) * (wide / 2 + 5), y: floor, "text-anchor": i > last / 2 ? "end" : "start" }, T.unread));
+        plot.append(svg("rect", { class: "ads-unread", x: x(i) - wide / 2, y: up, width: wide, height: H - up - down }), svg("text", { class: "ads-tick", x: x(i) + (i > last / 2 ? -1 : 1) * (wide / 2 + 5), y: floor, "text-anchor": i > last / 2 ? "end" : "start" }, T.unreadDays));
       }
     });
     // The Mondays, and only the ones that fit.
