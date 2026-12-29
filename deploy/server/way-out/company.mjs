@@ -93,21 +93,28 @@ export function companyReader({ keep, application, origin, salida, authorization
       if (!(await active()).includes(client)) no(409, "inactive");
     }
     const transfer = !remove && before && reason === "transfer";
+    const id = randomUUID(), copied = before?.publication && !remove && !transfer ? randomUUID() : null;
+    // Stage a corrected copy under two new IDs. As with a read, only a committed publication is visible.
+    if (copied) await deliver("/correct", { before, id, client, publication: copied }, AbortSignal.timeout(3000))
+      .catch(() => no(503, "correction_failed"));
     db.exec("BEGIN IMMEDIATE");
     try {
       if (transfer) run("UPDATE ties SET last=? WHERE id=?", offset(today(), -1), before.id);
+      // Retire the assignment and its figures, but keep evidence that this account has had an owner.
+      else if (remove) run("UPDATE ties SET last=?,publication=NULL,succeeded=NULL WHERE id=?", offset(today(), -1), before.id);
       else if (before) run("DELETE FROM ties WHERE id=?", before.id);
       if (!remove) {
-        const last = db.prepare("SELECT max(last) AS last FROM ties WHERE network=? AND account=?").get(network, account).last;
+        const known = db.prepare("SELECT 1 FROM ties WHERE network=? AND account=? LIMIT 1").get(network, account);
+        const first = before && !transfer ? before.first : known ? today() : null;
         const scheduled = new Date(calendar()).getHours() < 2 ? today() : offset(today(), 1);
-        run("INSERT INTO ties(id,network,account,client,first,scheduled) VALUES(?,?,?,?,?,?)",
-          randomUUID(), network, account, client, last ? offset(last, 1) : null, scheduled);
+        run("INSERT INTO ties(id,network,account,client,first,scheduled,publication,succeeded) VALUES(?,?,?,?,?,?,?,?)",
+          id, network, account, client, first, scheduled, copied, copied ? before.succeeded : null);
       }
       keep.note(by, COMPANY, remove ? "untied" : transfer ? "transferred" : before ? "corrected" : "tied",
         JSON.stringify([network, before?.account ?? account, before?.client ?? null, remove ? null : client]));
       db.exec("COMMIT");
     } catch (error) { db.exec("ROLLBACK"); throw error; }
-    if (before && !transfer) await prune();
+    if (before && !transfer) await prune().catch(() => {});
   }
 
   async function collect(kind, by) {
@@ -160,24 +167,31 @@ export function companyReader({ keep, application, origin, salida, authorization
     });
   }
 
-  function status() {
+  function status(scope) {
     const tie = current(), row = saved();
-    return { schema_version: "oiksys.way-out.v1", company: true, program: salida.programa, network,
+    if (tie && !scope.clientes.includes(tie.client)) return {
+      schema_version: "oiksys.way-out.v1", company: true, restricted: true, ...(scope.todos ? { retire: tie.id } : {}),
+    };
+    return { schema_version: "oiksys.way-out.v1", company: true, program: salida.programa, network, clients: scope.clientes,
       tie: tie ? { id: tie.id, account: tie.account, client: tie.client, first: tie.first, succeeded: tie.succeeded } : null,
       until: row?.state === "connected" ? row.until : null, pending: keep.left(COMPANY).map(({ at, reason }) => ({ at, reason })),
       night: reading("night"), manual: reading("manual"), busy };
   }
 
-  async function administer(by, method, what, body) {
-    if (what === "me" && method === "GET") return status();
+  async function administer(by, method, what, body, scope) {
+    if (what === "me" && method === "GET") return status(scope);
     await exclusive(async () => {
+      const tie = current();
+      // Check both sides, even if the caller knows a previous assignment ID.
+      if (tie && !scope.clientes.includes(tie.client) && !(scope.todos && what === "tie" && method === "DELETE")) no(403, "forbidden");
+      if (what === "tie" && method === "PUT" && !scope.clientes.includes(body.client)) no(403, "forbidden");
       if (what === "me" && method === "PUT") return connect(by, body.key);
       if (what === "me" && method === "DELETE") return disconnect(by, "disconnected");
       if (what === "tie" && ["PUT", "DELETE"].includes(method)) return assign(by, body, method === "DELETE");
       if (what === "read" && method === "POST") return collect("manual", by);
       no(404, "not_found");
     });
-    return status();
+    return status(scope);
   }
   return { administer, publications, round };
 }
