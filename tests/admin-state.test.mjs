@@ -161,6 +161,15 @@ test("Plane that does not answer is said; a company without the service that ask
   assert.deepEqual(kinds, [["absent", []], ["down", []], ["ready", ["Pol"]]]);
 });
 
+test("a company with Plane and without the service that closes accesses is told so, because nobody can take the access away there", async () => {
+  const refused = () => { throw Object.assign(new Error(), { status: 404 }); }, mine = { "/api/equipo/v1/bajas": refused };
+  for (const [local, down] of [[false, ["departures"]], [true, []]]) {
+    const { admin } = page({ more: mine, local });
+    await admin.start();
+    assert.deepEqual(admin.lacks().down, down);
+  }
+});
+
 test("a change of the record without a date does not take the others with it", async () => {
   const { admin } = page({ search: "?ver=registro", more: { "/api/admin/audit": () => ({ entries: [{ at: null, kind: "rol" }, { at: 5, kind: "rol", action: "role_confirmed" }], next: null }) } });
   await admin.start();

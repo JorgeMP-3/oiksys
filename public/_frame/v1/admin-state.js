@@ -4,7 +4,8 @@
 import { LIST, addressOf, agentsOf, archivedOf, asks, clientsOf, found, givable, groupOf, jevOf, locked, mayDo, onlyInPlane, outsideList, ownersOf, peopleOf, permitsOf, placeOf, placeOfTab, rolesOf, settingOf, thingOf, topicsOf, valueOf } from "./admin-model.js";
 import { ACTIONS, URLS, perform } from "./admin-actions.js";
 
-// Without these there is no list. The others fill it in, and when one does not answer the page says what is missing.
+// Without these there is no list. The others fill it in, and when one does not answer the page says what is missing: also of a
+// company with Plane that has no `departures`, because there nobody can take the access away, and no button would say why.
 const NEEDED = ["roles", "permits", "matrix"], REST = ["access", "config", "clients", "accounts", "factor", "invites", "membership", "guests"], WITH_PLANE = ["whatsapp", "adopted", "departures", "tokens"];
 
 /** What each view needs of what is read: only what it lacks is said there. */
@@ -47,7 +48,7 @@ export function createAdmin({ read, send, address, me, where, kept = { get: () =
     // leaves the page without its list. Whoever does not administer any more is left without it too.
     if (lost) { set(lost === "denied" ? { kind: "denied", open: null, form: null } : state.kind === "ready" ? { stale: true } : { kind: "down" }); return false; }
     bodies = Object.fromEntries(ids.map((id, i) => [id, answers[i].body ?? null]));
-    try { set({ has: { ...state.has, ...Object.fromEntries(ids.map((id) => [id, failed[id] ?? "ready"])) } }); set({ ...derive(bodies), stale: false, missing: ids.filter((id) => failed[id] === "down") }); } catch { set(state.kind === "ready" ? { stale: true } : { kind: "down" }); return false; }
+    try { set({ has: { ...state.has, ...Object.fromEntries(ids.map((id) => [id, failed[id] ?? "ready"])) } }); set({ ...derive(bodies), stale: false, missing: ids.filter((id) => failed[id] === "down" || (id === "departures" && failed[id] === "absent")) }); } catch { set(state.kind === "ready" ? { stale: true } : { kind: "down" }); return false; }
     return true;
   }
   const again = () => { if (state.kind === "ready") set(derive(bodies)); };
