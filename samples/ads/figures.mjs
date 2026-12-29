@@ -4,7 +4,7 @@ export const FIRST = "2026-11-23", DAYS = 35;   // five whole weeks, Monday to S
 export const TARGET = 2500;                      // cents: where the page starts
 
 // `perDay`: cents a day. `costs`: what a contact really costs, in cents; `null`, that nobody ever answers.
-// `turn`: from that day on, it costs something else. `starts` and `unread` are days counted from the first.
+// `turn`: from that day on, it costs something else. `starts`, `ends` and `unread` are days counted from the first.
 export const CAMPAIGNS = [
   { id: "islas", name: "Cocinas con isla", where: "Meta", starts: 7, adverts: [
     { id: "isla", kind: "island", text: "La isla con la que soñabas", perDay: 1650, costs: null },
@@ -52,9 +52,9 @@ function arrivals(mean, roll) {
 
 export const dayAt = index => new Date(Date.parse(FIRST) + index * 864e5).toISOString().slice(0, 10);
 
-function advertDays({ id, perDay, costs, later }, { starts = 0, turn = DAYS, unread = [] }, seed) {
+function advertDays({ id, perDay, costs, later }, { starts = 0, ends = DAYS, turn = DAYS, unread = [] }, seed) {
   const roll = dice(`${seed}/${id}`), days = [];
-  for (let index = starts; index < DAYS; index++) {
+  for (let index = starts; index < ends; index++) {
     // Less at the weekend, and never twice the same.
     const spend = Math.round(perDay * (index % 7 > 4 ? 0.8 : 1.08) * (0.88 + 0.24 * roll()));
     const price = index >= turn ? later : costs;
@@ -74,8 +74,8 @@ export function sum(lists) {
   });
 }
 
-export function campaigns(seed = "brizal-4") {
-  return CAMPAIGNS.map(campaign => {
+export function campaigns(seed = "brizal-4", list = CAMPAIGNS) {
+  return list.map(campaign => {
     const adverts = campaign.adverts.map(({ id, kind, text, ...rest }) => ({ id, kind, text, days: advertDays({ id, ...rest }, campaign, seed) }));
     return { id: campaign.id, name: campaign.name, where: campaign.where, adverts, days: sum(adverts.map(advert => advert.days)) };
   });
