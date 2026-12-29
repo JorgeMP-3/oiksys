@@ -13,7 +13,7 @@ const loaf = db => db.prepare("SELECT date,spend,results,views,clicks,sales FROM
 test("a night without a person, transfers, corrections, gaps, currency and cuts", async t => {
   const { address, key, fixture } = await inventedMeta(t);
   let date = "2026-12-29", hour = 1;
-  const company = await start({ address, day: () => date, now: () => new Date(date + "T00:00:00").setHours(hour) });
+  const company = await start({ address, sampleAgency: true, day: () => date, now: () => new Date(date + "T00:00:00").setHours(hour) });
   t.after(company.close);
   const { night } = company;
   const { lumbre: bakery, timon: school, brizal } = await prepareAgency(company);
@@ -58,6 +58,9 @@ test("a night without a person, transfers, corrections, gaps, currency and cuts"
   const panel = await owner.get("adverts"), extra = panel.adverts.find(one => one.id.endsWith("-401"));
   noKey(panel);
   const meta = await owner.get("adverts?where=Meta&client=" + bakery);
+  assert.equal(panel.adverts.length, 42, "the agency that opted in keeps its cards");
+  assert.deepEqual(panel.adverts.filter(one => !one.id.startsWith("meta-")), all.adverts);
+  assert.deepEqual(panel.adverts.filter(one => one.id.startsWith("meta-")), meta.adverts);
   assert.equal(panel.adverts.length, all.adverts.length + meta.adverts.length);
   assert.deepEqual([extra.client, extra.spent, extra.results, extra.missing], [bakery, 3555, 30, 0]);
   assert.equal(panel.now.spent, all.now.spent + meta.now.spent);

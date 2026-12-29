@@ -19,9 +19,11 @@ test("on a phone the administrator connects the invented account and orders a re
   const { lumbre, timon } = await prepareAgency(company);
   const browser = await phone.launch();
   t.after(() => browser.close());
-  const options = { browser, context: phone.context, origin: company.address, ready: ".pan-card" };
+  const options = { browser, context: phone.context, origin: company.address, ready: '[data-waiting="account"]' };
   let id;
   await openOn(t, { ...options, path: home + "?rol=admin" }, async ({ page, api }) => {
+    await page.getByText(/Aún no se ha leído ninguna cuenta de Meta/).waitFor();
+    await capture(page, "before-reading");
     await page.getByRole("link", { name: "Lectura de Meta" }).click();
     await page.getByLabel("Número de cuenta de Meta").fill("100");
     await page.locator(".way select").first().selectOption(lumbre);
@@ -55,6 +57,8 @@ test("on a phone the administrator connects the invented account and orders a re
     await capture(page, "absent");
   });
   await openOn(t, { ...options, path: home + "?rol=member" }, async ({ page, api }) => {
+    await page.getByText("Todavía no hay anuncios para ti.").waitFor();
+    assert.doesNotMatch(await page.locator(".pan-page").innerText(), /cuenta de Meta|Lumbre|Brizal|Timón|Ningún anuncio gastó/);
     assert.equal(await page.getByRole("link", { name: "Lectura de Meta" }).count(), 0);
     assert.equal(await page.locator('.pan-card[data-id^="meta-"]').count(), 0);
     assert.equal((await api("/api" + home + "v1/advert?id=" + id)).status, 404);
@@ -65,7 +69,7 @@ test("on a phone the administrator connects the invented account and orders a re
   await company.db.run("UPDATE role_assignments SET role='admin' WHERE user_id=$1", [ANA]);
   await company.db.run("UPDATE permisos_rol SET clients=$1 WHERE role='admin' AND app='adverts'", [JSON.stringify([timon])]);
   await openOn(t, { ...options, path: home + "_key/?rol=member", ready: ".way .ok-card" }, async ({ page }) => {
-    await page.getByText(/cliente al que no tienes acceso/).waitFor();
+    await page.getByText(/No tienes acceso al cliente/).waitFor();
     assert.equal(await page.locator(".way button, .way input, .way select").count(), 0);
     assert.ok(!/Lumbre|100|Completada/.test(await page.locator(".way").innerText()));
     await capture(page, "limited");

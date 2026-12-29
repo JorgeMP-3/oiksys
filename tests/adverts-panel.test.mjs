@@ -5,9 +5,15 @@ import { judge, VERDICTS } from "../deploy/adverts/server/verdict.mjs";
 import { add, chosenCampaigns, look, NETWORKS, PERIODS, read, START, warning } from "../deploy/adverts/server/panel.mjs";
 
 const clients = ["cl_a", "cl_b", "cl_c"];
-const data = read(source(() => "2026-12-29")(clients));
+const data = read(source(() => "2026-12-29", { sampleAgency: true })(clients));
 const choices = ["", ...clients].flatMap(client => ["", ...NETWORKS].flatMap(where => PERIODS.flatMap(days =>
   ["", "running", "stopped"].map(state => ({ ...START, client, where, days, state })))));
+
+test("an installation without the agency has no sample adverts or pictures even with the same client IDs", () => {
+  const ordinary = source()(clients);
+  assert.deepEqual(read(ordinary).adverts, []);
+  for (const card of data.adverts.filter(one => one.picture)) assert.equal(ordinary.picture(card.id), undefined);
+});
 
 test("whatever is chosen, the total is the sum of the cards, and the one of the days", () => {
   for (const choice of choices) {
@@ -86,7 +92,7 @@ test("a campaign that was put right last week does not send anybody to look at i
 
 test("the built-in examples still cover each verdict on every weekday", () => {
   let today;
-  const figures = source(() => today);
+  const figures = source(() => today, { sampleAgency: true });
   for (let n = 0; n < 7; n++) {
     today = new Date(Date.UTC(2027, 0, 1 + n)).toISOString().slice(0, 10);
     const panel = read(figures(clients)), { running, stopped } = chosenCampaigns(panel, START);
