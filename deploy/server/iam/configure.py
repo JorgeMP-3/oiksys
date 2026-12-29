@@ -151,6 +151,8 @@ return notice or request.context["flow_plan"].context.get("auth_method") != "aut
 """
 # Once somebody goes on, how long an enrolment left halfway stays open in that browser. The first page says it too.
 MINUTES = 15
+# After the last answer, how many seconds the browser has to ask for the end of the enrolment, which it does by itself.
+LOST = 60
 # All the tabs of a browser share one Authentik session, and a session holds a single plan. Each request carries the
 # address of its own tab, and with it the invitation that the person has in front of them. Every step compares it with
 # the plan before showing or saving anything, so what they type can only reach that account.
@@ -187,7 +189,10 @@ entered = bool(plan.get("finished")) and plan["invitation_token"] == link and pl
 INSIDE = TAB + """
 mine = mine and bool(plan.get("portal_closed")) and not http.user.is_authenticated
 """
-MINE = "return mine"
+# The first page has done its work once the portal is closed. The password asked again does not come back to it.
+FIRST = TAB + """
+return mine and not plan.get("portal_closed")
+"""
 EXPIRED = TAB + f"""
 if grant or entered:
     return False
@@ -201,15 +206,22 @@ return True
 """
 # Start this tab again from its first page if the plan belongs to another invitation, if somebody has signed in since
 # or if it was lost. The page says so. Only a request with nothing typed in it may begin a new plan.
+# Authentik starts again with what the plan has: nothing, except when the page of the code was loaded again (CODE). That
+# account goes back only to its password, and the one of before is gone: the page would show it.
 OTHER = """
-if mine or entered:
+if mine and plan.pop("asked", 0) > 1:
+    plan.pop("prompt_data", None)
+    plan["again"] = True
+    return True
+if (mine and not plan.get("late")) or entered:
     return False
 typed = http.method == "POST" and {"password", "code", "response"} & set(http.data)
 if "invitation_token" not in plan and not typed:
     plan.update(invitation_token=link, pending_user=grant.user)
     return False
-if http.method == "POST":
+if http.method == "POST" or plan.get("late"):
     http.session["company_again"] = str(grant.user.uuid)
+plan.clear()
 return True
 """
 # Signing out replaces the session, and only its answer brings the browser the new one. If that answer is lost, so is all
@@ -264,6 +276,7 @@ return True
 # the key even if it says that it has not. That key would be somebody's without anybody's face, so it is not saved, and the
 # person goes on with a password and codes. So does whoever asks for them, here or on the first page.
 FACE = INSIDE + f"""
+import time
 from urllib.parse import urlencode
 from webauthn.helpers import base64url_to_bytes, parse_attestation_object
 {OTHER_WAY}
@@ -280,18 +293,29 @@ plan["codes"] = True
 answer = parse_attestation_object(base64url_to_bytes(http.data["response"]["response"]["attestationObject"]))
 plan["codes"] = not answer.auth_data.flags.uv
 plan["face"] = http.data["response"]["id"]
+plan["answered"] = time.time()
 return not plan["codes"]
 """
 CODES = INSIDE + """
 from authentik.stages.authenticator_webauthn.models import WebAuthnDevice
-return mine and not WebAuthnDevice.objects.filter(user=grant.user, credential_id=plan.get("face")).exists()
+mine = mine and not WebAuthnDevice.objects.filter(user=grant.user, credential_id=plan.get("face")).exists()
+"""
+# The page of the code is shown once for each password. Whoever sits down at one that somebody left loads it again, or opens
+# the mail: they would type a code and be in, and the person would sign in later as always, without noticing. So it goes back
+# to the password (OTHER). The key stays the same, for whoever went to their code app and finds that the phone has loaded the
+# page again. A page that is still open cannot be told from the person in front of it.
+CODE = CODES + """
+import time
+if http.method == "POST":
+    plan["answered"] = time.time()
+else:
+    plan["asked"] = plan.get("asked", 0) + 1
+return mine and plan.get("asked", 0) < 2
 """
 # The account is complete: from here on the link is worth nothing, and the person is in. They have just shown their face, or
-# chosen the password and typed a good code, in this browser and for this account. What it costs: whoever sits down at the
-# page of the code that somebody left halfway types a code and is in without knowing the password, and the person of the link
-# signs in later as always and is not told. It takes that same browser, in the 15 minutes after «Continuar». Without this
-# step they had to start again with a password of their own, and the first one stopped working. Asking for the password when
-# that page is loaded again would send back whoever goes to their code app and finds that the phone has loaded it again.
+# chosen the password and typed a good code, in this browser and for this account. The browser asks for this step by itself
+# as soon as that answer is taken. If it comes later, somebody has loaded the page again after an answer that was lost, and it
+# may be another person: they start again from the first page.
 # Continuing deleted every earlier key and factor. A key of an earlier attempt can still arrive late, so only the one that this
 # enrolment saved counts, and the account keeps a note of it. Without a key or a factor, nobody is signed in. The account is
 # locked meanwhile, as `recover` does: if that one comes first, the grant is gone and nobody finishes. A session from before
@@ -300,12 +324,15 @@ return mine and not WebAuthnDevice.objects.filter(user=grant.user, credential_id
 # where its own sign-in writes it: a key counts as one, because it is a device and what opens it. The same request signs them
 # in: if its answer is lost, they sign in from the portal.
 ENTER = INSIDE + f"""
-import hashlib
+import hashlib, time
 from django.db import transaction
 from authentik.core.models import AuthenticatedSession, User
 from authentik.stages.authenticator_totp.models import TOTPDevice
 from authentik.stages.authenticator_webauthn.models import WebAuthnDevice
 if not mine:
+    return False
+if time.time() - plan.get("answered", 0) > {LOST}:
+    plan["late"] = True
     return False
 plan["redirect"] = {PORTAL + "/auth/oidc/login"!r}
 with transaction.atomic():
@@ -339,6 +366,11 @@ return True
 ACCOUNT = f"""
 from django.utils.html import escape
 return {TEXT["account"]!r}.format(email="<strong>" + escape(user.email) + "</strong>")
+"""
+# The page of the password also says why it comes back.
+CHOOSE = ACCOUNT.replace("return ", "account = ", 1) + f"""
+again = http_request.session["authentik/flows/plan"].context.get("again")
+return account + ("<br><br>" + {TEXT["passwordAgain"]!r} if again else "")
 """
 START = f"""
 again = http_request.session.get("company_again") == str(user.uuid)
@@ -423,7 +455,8 @@ def activation(title, steps):
         other = policy("other-inside" if inside else "other", (INSIDE if inside else TAB) + OTHER)
         # If a check fails to run, refuse. Never skip to the next step.
         for offset, target, rule, invalid, failure in [
-                (-2, *expired, "retry", True), (-1, restart, other, "restart", False), (0, item, rule, "retry", False)]:
+                (-2, *expired, "retry", True), (-1, restart, other, "restart_with_context", False),
+                (0, item, rule, "retry", False)]:
             if not target:
                 continue
             # A plan already open in a browser refers to these by ID, and a binding without policies lets everybody
@@ -495,7 +528,8 @@ def apply():
     start = stage(PromptStage, "start")
     start.fields.set([account, prompt("explain", "info", 1, text=START, expression=True)])
     choose = stage(PromptStage, "choose")
-    choose.fields.set([account, prompt("password", "password", 1, "password", TEXT["password"]),
+    choose.fields.set([prompt("account-again", "company_account", 0, text=CHOOSE, expression=True),
+                       prompt("password", "password", 1, "password", TEXT["password"]),
                        prompt("password_repeat", "password_repeat", 2, "password", TEXT["repeat"])])
     length, _ = PasswordPolicy.objects.update_or_create(name="company-length", defaults=dict(
         length_min=12, error_message=TEXT["tooShort"]))
@@ -504,12 +538,12 @@ def apply():
     save = stage(UserWriteStage, "save", user_creation_mode="never_create")
     portal = stage(RedirectStage, "portal", mode="static", target_static=PORTAL, keep_context=False)
     register = stage(AuthenticatorWebAuthnStage, "key", user_verification="required", resident_key_requirement="required")
-    codes = policy("mine", CODES)
+    codes = policy("mine", CODES + "return mine")
     activate = activation(title["activate"], [
-        (10, start, policy("start", TAB + MINE), False),
+        (10, start, policy("start", FIRST), False),
         (20, stage(UserLogoutStage, "leave"), policy("leave", LEAVE), False),
         (30, portal, policy("portal", PORTAL_SESSION), False), (35, register, policy("key", FACE), True),
-        (40, choose, codes, True), (50, totp, codes, True), (60, save, codes, True),
+        (40, choose, codes, True), (50, totp, policy("code", CODE), True), (60, save, codes, True),
         (70, session, policy("enter", ENTER), True)])
     cancel = stage(RedirectStage, "cancel", mode="static", target_static=PORTAL, keep_context=False)
     stage_policy(flow("cancel", title["cancel"], "stage_configuration", [cancel]), cancel, CANCEL, False)
