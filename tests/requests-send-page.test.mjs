@@ -59,7 +59,7 @@ for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ?
     await button(form(page), "Enviar").click();
     await form(page).getByText("Escribe la pregunta.").waitFor();
     await form(page).locator("textarea").fill(FIXED);
-    await button(form(page), "Cerrar").click();
+    await button(page.locator(".ok-ask-end"), "Cerrar").click();
     await form(page).waitFor({ state: "detached" });
     await panel(page).getByRole("heading", { name: FIXED.replace("decide", "deside") }).waitFor(); await calm(page);
     await button(panel(page), "Seguir escribiendo").click();
