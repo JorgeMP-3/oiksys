@@ -155,7 +155,8 @@ function drawAdverts({ adverts, now, before, silent }) {
 }
 
 // ── The campaigns ────────────────────────────────────────────────────────────
-const drawable = one => one.days.length > 1 && one.target !== null;
+/** Without a day that could be read there is no line to draw: it would be a zero that nobody knows. */
+const drawable = one => one.days.length > 1 && one.target !== null && one.days.some(day => day.spend !== null);
 function campaignRow(one) {
   const group = one.stopped ? "unknown" : one.group;
   return el("li", { class: "pan-row", "data-group": group, "data-id": one.id }, icon(group),
