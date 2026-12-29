@@ -41,7 +41,9 @@ All persistent state lives under `/var/lib/oiksys`, accessible only to root. Kee
 
 ## Private access through Tailscale Serve
 
-Reserve one machine name **exclusively for OikSys**. Browsers send cookies across HTTPS ports on that name. Strict Transport Security (HSTS) enforces HTTPS across the name for a year. Tailscale supplies the certificate, whose public record includes the machine name. Leave Funnel off. Limit access in the private network to the intended people and ports. Start with the owner alone.
+**Check the server before installing, updating or restoring.** Run `sudo docker version --format '{{.Server.Version}}'` on the destination. Private access requires **Docker Engine 28.0.0 or later**. [Earlier engines](https://docs.docker.com/engine/network/port-publishing/#publishing-ports) can let other machines on the same network segment reach a port even when `docker port` shows `127.0.0.1`. The installer stops if the server version is older or cannot be verified.
+
+Browsers send cookies across HTTPS ports on the same name. Share the machine name only with services you trust. Serve accepts only HTTPS on the OikSys ports. OikSys omits `Strict-Transport-Security` (HSTS) here so other ports on that name can still use HTTP. Tailscale supplies the certificate, whose public record includes the machine name. Leave Funnel off. Limit access in the private network to the intended people and ports. Start with the owner alone.
 
 Use `tailscale serve status` and check for free local ports. Replace the example with the machine's full lower-case name and two different ports from 1024 to 65535. Keep TCP 80 and 443 closed. Use the same reviewed checkout, trusted SVG, owner confirmation and authenticated STARTTLS mail relay as above. Omit `--lab`, which would keep all mail in a test inbox.
 
@@ -61,11 +63,15 @@ sudo tailscale serve --bg --https=8472 http://127.0.0.1:8472
 tailscale serve status
 ```
 
-From an allowed device check `https://school.music.ts.net:8471/auth/metodos` and `https://school.music.ts.net:8472/if/flow/company-login/` with `curl -sS -D - -o /dev/null`. Both must return 200 and `Strict-Transport-Security: max-age=31536000`. Confirm that a device outside the group cannot connect. The ten password submissions per minute, including successes, are shared across Serve users. Existing sessions continue when the limit is reached.
+From an allowed device check `https://school.music.ts.net:8471/auth/metodos` and `https://school.music.ts.net:8472/if/flow/company-login/` with `curl -sS -D - -o /dev/null`. Both must return 200 without a `Strict-Transport-Security` header. Confirm that a device outside the group cannot connect.
+
+**Everyone shares the sign-in limit** of ten password submissions per minute, including successes. One person with access to the sign-in port can keep everyone else from signing in by submitting eleven passwords every minute. Existing sessions stay open.
 
 Keep [agents](#the-door-for-agents) closed at first. To open them later, use `sudo deploy/server/oiksys open-agents school.music.ts.net:8473` (or `--agents school.music.ts.net:8473` at install). Check for the extra `8085/tcp -> 127.0.0.1:8473`, restrict access and run `sudo tailscale serve --bg --https=8473 http://127.0.0.1:8473`. Remove that route with `sudo tailscale serve --https=8473 off` before `close-agents`.
 
-**For every maintenance command** use a checkout containing `deploy/server/tailnet.yaml`. Earlier installers can expose public ports. The installer refuses a release without private support before switching or restoring it. Keep the same name and ports when restoring. Serve routes and network permissions live outside the backup. Repeat the binding and HTTPS checks after maintenance.
+**For every maintenance command** use a checkout containing `deploy/server/tailnet.yaml`. Running `start` from the last checkout before private support removes the private listeners and takes the company offline. To bring it back, run `sudo deploy/server/oiksys start` from the compatible checkout. This took about a minute in testing.
+
+The installer refuses a release without private support before switching or restoring it. Keep the same name and ports when restoring. Serve routes and network permissions live outside the backup. Repeat the binding and HTTPS checks after maintenance.
 
 ## First account and invitations
 
@@ -290,7 +296,7 @@ Then, in this order:
 2. In **Administración**, whoever is going to see their tasks needs **Tareas → Ver mis tareas** and **Clientes → Ver**, for the same clients.
    A client that is not in their list «Clientes» gives no tasks, and the same page says who is missing one. With **Terminar mis tareas** as well, they finish theirs from Inicio.
    With **Pasar mis tareas a otra persona**, they hand over one that is only theirs, from its page. Whoever receives it needs to have connected their account, to be in that project of Plane and to see that client in Tareas.
-   With **Crear y copiar piezas**, they create in the clients where they also have **Ver mis tareas**, once there is [a file with the kinds](#the-kinds-of-piece-in-tareas).
+   With **Crear y copiar tareas**, they create in the clients where they also have **Ver mis tareas**, once there is [a file with the kinds](#the-kinds-of-piece-in-tareas).
 3. In **Tareas → Tu conexión con Plane**, whoever administers writes the e-mail that each person has in Plane. They need the first permission too.
 4. Each person opens the same page on their phone, makes a key in Plane with the steps it shows, and pastes it.
 
@@ -358,16 +364,27 @@ everybody who may approve it, and a change that was asked for, in the one of who
 Inicio: «Aprobar» waits until the picture of that version has loaded.
 
 **What is kept is a picture to look at, and not the file to print.** The browser draws it again as a JPEG of up to 2 MB, which leaves out where and when a photograph was
-taken. The server takes it apart and writes it again with only what draws it. Beside each version is the name of the original file, which whoever made it keeps where they always do.
+taken. The server takes it apart and writes it again with only what draws it. The browser also draws the small one of the list. Somebody who may upload and does it by hand
+can send two that are not the same: what is approved is the one that the piece shows when it is opened. Beside each version is the name of the original file, which whoever made it keeps where they always do.
 
 Everything is in one database, pictures too, and goes in the [backups](#back-up-and-restore). **Each version takes up to 2 MB of the disk that the
-installation shares**, and with less than 1 GB free Campañas takes no more. A piece is deleted, with all its versions, 730 days after the last thing that happened to it, or after the day it was for if that is later.
+installation shares.** Campañas takes no more when what is free is less than twice what it keeps and 3 GB more, so that there is always room for the nightly copy. Of a disk
+with 40 GB for the installation, it keeps up to 12. A piece is deleted, with all its versions, 730 days after the last thing that happened to it, or after the day it was for if that is later.
 An upload that was left half way is deleted after a day.
+
+**To take a piece away before that,** when the disk has no more room or something was uploaded that should not be there, root does it on the server. The first line says what each piece takes, the
+heaviest first, with its identifier, which is also in its address after `item=`. The second says which one it would be, and with `--yes` at the end takes it away **for good**, with every
+version, picture and decision. Everybody goes on working meanwhile. The backups that were already made still have it:
+
+```sh
+sudo docker exec oiksys-app-campaigns-1 node /server/remove.mjs
+sudo docker exec oiksys-app-campaigns-1 node /server/remove.mjs IDENTIFIER
+```
 
 **What Campañas does not do**, to know it before a company counts on it:
 
 - **It does not say who.** An application does not receive the names of people yet: it says «tú» or «otra persona», and keeps the identifier.
-- **An approval is not taken back**, and a piece is not deleted nor given another name. If something is wrong, another version is uploaded.
+- **An approval is not taken back**, and nobody deletes a piece from the page nor gives it another name. If something is wrong, another version is uploaded.
 - **It takes pictures only.** Of a PDF or a video, a picture of it is uploaded.
 - **It is for the team.** A client who signs in as a guest does not open it.
 

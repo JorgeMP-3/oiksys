@@ -20,20 +20,23 @@ export const MOST = { picture: { side: 8192, pixels: 8_000_000, bytes: 2 * 1024 
 const TIMES = { portal: 7000, upload: 55_000, body: 10_000 };
 // Each upload is held in memory until it has arrived whole, and there are 256 MiB.
 const AT_ONCE = 12;
-// What has to stay free for the database of the portal, which shares the disk. The nightly copy leaves as much.
-const FREE = 1024 ** 3;
+// Of them, how many one person may have: whoever begins them and stops does not keep the others out.
+const EACH = 3;
+// What has to stay free, besides twice what is kept here. The nightly copy needs twice what the whole installation takes and 1 GB more
+// (check_space, deploy/server/nightly.py): this leaves room for the rest of it, and so Campañas stops before the copy does.
+const FREE = 3 * 1024 ** 3;
 
 const part = (text) => JSON.parse(Buffer.from(text, "base64url"));
 
 /**
  * What answers each request.
- * @param {{ app: string, issuer: string, jwk: object, authorization: string, pieces: object, base?: string, free?: () => number, times?: object }} o
+ * @param {{ app: string, issuer: string, jwk: object, authorization: string, pieces: object, base?: string, free?: () => number, size?: () => number, times?: object }} o
  *   `jwk`, the portal's public key; `authorization`, the credential of this application; `pieces`, what it keeps; `base`, where the
- *   portal answers it; `free`, the bytes that are left on the disk
+ *   portal answers it; `free`, the bytes that are left on the disk; `size`, the ones that what it keeps takes
  */
-export function campaigns({ app, issuer, jwk, authorization, pieces, base = "http://proxy:8081/internal/", free = () => Infinity, times = TIMES }) {
+export function campaigns({ app, issuer, jwk, authorization, pieces, base = "http://proxy:8081/internal/", free = () => Infinity, size = () => 0, times = TIMES }) {
   const key = createPublicKey({ format: "jwk", key: jwk });
-  let arriving = 0;
+  const arriving = [];
 
   async function portal(path, headers = { authorization }) {
     const response = await fetch(base + path, { headers, signal: AbortSignal.timeout(times.portal) });
@@ -78,9 +81,10 @@ export function campaigns({ app, issuer, jwk, authorization, pieces, base = "htt
   }
   /** Asked just before writing, and seeing it too: what arrived may have taken a minute, and the permission may have gone meanwhile. */
   async function must(person, action, client) {
-    const [sees, may] = await Promise.all(["leer", action].map((one) => portal("permisos/v1/comprobar?" + new URLSearchParams([["persona", person], ["app", app], ["accion", one], ["cliente", client]]))));
-    if (sees.permitido !== true) throw new Refused(404, "not_found");
-    if (may.permitido !== true) throw new Refused(403, "forbidden");
+    // `comprobar` also says yes to a client that was archived meanwhile (docs/contracts/oiksys-permisos-v1.md). The list has the active ones.
+    const [{ clientes }, { permitido }] = await Promise.all([clientsFor(person, "leer"), portal("permisos/v1/comprobar?" + new URLSearchParams([["persona", person], ["app", app], ["accion", action], ["cliente", client]]))]);
+    if (!clientes.includes(client)) throw new Refused(404, "not_found");
+    if (permitido !== true) throw new Refused(403, "forbidden");
   }
   /** It is in memory and nowhere else until it is whole: one that is cut leaves nothing. */
   function arrived(req, most, time) {
@@ -104,14 +108,14 @@ export function campaigns({ app, issuer, jwk, authorization, pieces, base = "htt
     const client = ask.get("client"), small = Number(ask.get("mini"));
     if (!reads.has(client)) throw new Refused(404, "not_found");
     await must(person, "editar", client);
-    if (free() < FREE) throw new Refused(507, "no_room");
+    if (free() < 2 * size() + FREE) throw new Refused(507, "no_room");
     if (!Number.isSafeInteger(small) || small < 1 || small > MOST.small.bytes) throw new Refused(422, "invalid_picture");
-    if (arriving >= AT_ONCE) throw new Refused(503, "busy");
-    arriving++;
+    if (arriving.length >= AT_ONCE || arriving.filter((one) => one === person).length >= EACH) throw new Refused(503, "busy");
+    arriving.push(person);
     try {
       const both = await arrived(req, MOST.small.bytes + MOST.picture.bytes, times.upload - (Date.now() - began));
       return [201, pieces.keep({ id: ask.get("id"), client, small: cleanJpeg(both.subarray(0, small), MOST.small), picture: cleanJpeg(both.subarray(small), MOST.picture) }, person)];
-    } finally { arriving--; }
+    } finally { arriving.splice(arriving.indexOf(person), 1); }
   }
   async function read(path, ask, { person, reads, waiting }) {
     /** What is not of their clients does not exist, whether it does or not. */
