@@ -317,7 +317,7 @@ sudo deploy/server/oiksys update-app appointments deploy/appointments
 
 ### Panel de anuncios, with invented figures
 
-**Panel de anuncios** combines the original invented cards with one nightly advert of an
+**Panel de anuncios** reads the bakery's Meta adverts each night from an
 [invented Meta](../samples/ads/invented-meta/README.md#nightly-reader). All figures are invented.
 There is no connection to real advertising networks. Use only a private test server with a name
 ending in `.test`, trusted HTTPS and the fixture's reader enabled. An isolated lab can use HTTP
@@ -331,6 +331,15 @@ adding this version**. The first sample has no stored data. Its permissions must
 `update-app adverts deploy/adverts`. A version that only adds the panel to Inicio or a client's page
 can now use [this update](#update-an-application) and keep its permissions.
 
+From 2.0.2 keep the original assignment, data and key.
+Update the portal, replace the private fixture with the current reader script at the same origin,
+then run `sudo deploy/server/oiksys update-app adverts deploy/adverts`. Accept the two additional
+queries in the terminal. Use **Leer ahora** for the first 90 days. Later nights refresh 35 days.
+The old panel keeps its three queries during the portal update. The installer pauses automatic
+reads while it tests the replacement panel on a copy, including when it restores the original.
+
+For a new installation use these commands.
+
 ```sh
 sudo deploy/server/oiksys backup /root/before-adverts.tar.gz
 sudo deploy/server/oiksys add-app deploy/adverts --roles admin member --outside https://graph.example.test:8090
@@ -339,7 +348,7 @@ sudo deploy/server/oiksys status
 
 1. In **Administración**, grant **Panel de anuncios → Ver anuncios** and **Clientes → Ver** for
    the same clients. Check individual overrides too. The administrator needs access to the panel for
-   both clients when changing an assignment. A full grant allows removal after a client is archived.
+   both clients when changing an assignment. A full grant allows transfer or removal after a client is archived.
 2. In **Panel de anuncios → Lectura de Meta** (`/panel-de-anuncios/_key/`), assign account 100 to
    the bakery. Paste only the fixture's invented word, 16–255 letters, digits, underscores or hyphens.
    Press **Leer ahora** or wait for the first hourly round from 02:00 in the company time zone.
@@ -350,7 +359,7 @@ sudo deploy/server/oiksys status
 
 A transfer leaves yesterday and earlier days with the previous client. A correction moves the
 entire current assignment to the right client. Removing the account discards that assignment's
-figures. Reassigning it to the last client allows up to 35 days of its own period to be read again.
+figures. Reassigning it to the last client allows up to 90 days of its own period to be read again.
 A different client starts today. Read before a transfer to fill any missing days. Only euros are accepted. There are
 no writes to the network, agent operations, videos to play or entries in Inicio.
 
@@ -358,7 +367,9 @@ Copies include the SQLite figures, pictures and account assignments. The encrypt
 stays outside in `/var/lib/oiksys-keys/adverts`. Root can open it. After restoring, check the assignments,
 revoke old keys outside and connect again. Opening the agents' door leaves this key valid. Removal
 writes `ties.json` in the retired keys folder and lists keys that might still work outside.
-Keep the assignment file with the retired data.
+Keep the assignment file with the retired data. **Never put retired panel data beside an empty
+`accounts.db`.** The first round discards history without a matching assignment. Restore a complete
+backup with both databases together.
 
 ### Tareas, the tasks of Plane
 

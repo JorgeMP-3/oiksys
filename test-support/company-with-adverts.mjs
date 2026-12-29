@@ -125,6 +125,20 @@ export async function prepareAgency({ db }) {
   return clients;
 }
 
+/** Start a company with the bakery already read through its real private listener. */
+export async function withBakery(t, start) {
+  const { inventedMeta } = await import("./invented-meta.mjs");
+  const { address, key } = await inventedMeta(t);
+  const company = await start({ address, day: () => "2026-12-29", now: () => new Date("2026-12-29T10:00:00").getTime() });
+  t.after(company.close);
+  const clients = await prepareAgency(company);
+  const owner = await enter(company, "admin"), page = "/api/panel-de-anuncios/_key/";
+  assert.equal((await owner.api(page + "tie", "PUT", { network: "Meta", account: "100", client: clients.lumbre, previous: null })).status, 200);
+  assert.equal((await owner.api(page + "me", "PUT", { key })).status, 200);
+  assert.equal((await owner.api(page + "read", "POST")).body.manual.state, "read");
+  return { company, clients, owner };
+}
+
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const closers = [], start = await companyWithAdverts({ after: (fn) => closers.push(fn) });
   const { inventedMeta } = await import("./invented-meta.mjs");

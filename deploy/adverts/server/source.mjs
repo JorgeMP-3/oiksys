@@ -23,7 +23,7 @@ export function advertiser(client) {
 export function source(day = localDay) {
   const histories = new Map();
   let today;
-  return ids => {
+  return (ids, readFromMeta = new Set()) => {
     const date = day();
     if (date !== today) { today = date; histories.clear(); }
     const dates = Array.from({ length: DAYS }, (_, i) => new Date(Date.parse(date) - (DAYS - i) * 864e5).toISOString().slice(0, 10));
@@ -31,7 +31,8 @@ export function source(day = localDay) {
     const clients = ids.map(client => {
       const { id, list, target, seed, site } = example(client);
       if (!histories.has(id)) histories.set(id, campaigns(date, seed, list));
-      return { id: client, target, currency: "EUR", campaigns: histories.get(id).map(one => {
+      const visible = histories.get(id).filter(one => one.where !== "Meta" || !readFromMeta.has(client));
+      return { id: client, target, currency: "EUR", campaigns: visible.map(one => {
         const key = `${client}-${one.id}`;
         return { ...one, id: key, adverts: one.adverts.map(advert => {
           const id = `${key}-${advert.id}`, available = advert.kind !== null && advert.format !== "search";

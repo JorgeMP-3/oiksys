@@ -92,6 +92,10 @@ test("an application only goes out by what it declares, to an address that someb
 test("the company reader declares the entire query, the network and the one picture origin", async () => {
   const panel = JSON.parse(await readFile("deploy/adverts/oiksys-modulo.json"));
   const declared = application(panel).wayOut;
+  const previous = structuredClone(panel);
+  previous.version = "2.0.2";
+  previous.servidor.salida.rutas.length = 3;
+  assert.equal(application(previous).wayOut.rutas.length, 3);
   assert.equal(declared.clave.de, "empresa");
   assert.ok(outsideAddress("https://graph.example.test", declared));
   assert.ok(!outsideAddress("https://graph.example.org", declared));
@@ -101,6 +105,9 @@ test("the company reader declares the entire query, the network and the one pict
     out => { out.rutas[1].ruta = "/act_101/ads"; },
     out => { out.rutas[2].query += "&after=relative"; },
     out => { out.rutas[2].query += "&fields=business"; },
+    out => { out.rutas[3].query += "&after=relative"; },
+    out => { out.rutas[4].query += "&fields=business"; },
+    out => out.rutas.pop(),
     out => { out.clave.cabecera = "Cookie"; },
     out => { out.clave.imagenes = "https://other.example.test/"; },
     out => { out.clave.red = "Another"; },

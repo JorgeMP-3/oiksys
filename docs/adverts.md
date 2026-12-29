@@ -1,8 +1,8 @@
 # Adverts: one panel with all of them
 
-Plan of 29 December 2026, corrected the same day after another agent tried to prove it wrong. **Deliveries 1 and 2 are in [`deploy/adverts`](../deploy/adverts), with invented figures** ([installation](install.md#panel-de-anuncios-with-invented-figures), [nightly read](contracts/oiksys-adverts-v1.md)). The owner asked for «a control panel where all the adverts of Meta, etc. can be seen graphically», inside OikSys, as an application that is installed and not as part of the Core. [The research of the 28th](https://github.com/JorgeMP-3/oiksys/blob/538151fe/docs/ads-research.md) began with campaigns, the worst first. This begins with the adverts, all of them, with their pictures.
+Plan of 29 December 2026, corrected the same day after another agent tried to prove it wrong. **Deliveries 1 to 3 are in [`deploy/adverts`](../deploy/adverts), with invented figures** ([installation](install.md#panel-de-anuncios-with-invented-figures), [nightly read](contracts/oiksys-adverts-v1.md)). The owner asked for «a control panel where all the adverts of Meta, etc. can be seen graphically», inside OikSys, as an application that is installed and not as part of the Core. [The research of the 28th](https://github.com/JorgeMP-3/oiksys/blob/538151fe/docs/ads-research.md) began with campaigns, the worst first. This begins with the adverts, all of them, with their pictures.
 
-The panel combines the original invented cards with one nightly advert from the invented Meta. **No real advert is seen until delivery 4.**
+The bakery's Meta cards now all come from the nightly read. Its Google cards and the other clients still use the original examples. **No real advert is seen until delivery 4.**
 
 ## What a person can do
 
@@ -36,14 +36,14 @@ The panel combines the original invented cards with one nightly advert from the 
 | **0** | **The screen,** as a page with invented figures | The owner finds in it, without help, a stopped advert and the one that spent most of a client | Done today |
 | **1** | **The panel, installed.** It only reads and stores nothing: the figures and the targets come with it | In an invented agency, with two accounts, the example above works. **Done on 29 December:** installed in an invented company, and tried there with two accounts at the size of a phone | 4 |
 | **2** | **One advert of an invented Meta,** with its picture, read at night with nobody there. The contract is written with it: which account is of which client, who may ask, where the key is, and from where the pictures come | The clock, manual read, two people, transfer and correction are tested in the invented agency | Built. [Contract](contracts/oiksys-adverts-v1.md) |
-| **3** | **All of that invented Meta,** with its history | The panel shows the same as it has, also after a night that failed and a figure corrected later | 6 to 8 |
+| **3** | **All of that invented Meta,** with its history | The panel shows the same as it has, also after a night that failed and a figure corrected later | Built. [Checks](../tests/adverts-history.test.mjs) |
 | **4** | **One real account of Meta,** put by the owner | Its figures match the ones of Meta | 2, and what Meta takes |
 | **5** | **Google** | The same | 6 |
 | **6** | **Writing a target and agents that read the same.** The client page already has spend, contacts and cost for 30 days | – | With [the second of Next](plan.md#next) |
 
 **2, 3 and 4 are made by us.** [Ad Studio](adverts-ad-studio.md), the best free program that was found, was tried on 29 December and saves nothing once it has to follow the clients of OikSys. The reader builds its own fixed GETs, and [the invented Meta](../samples/ads/invented-meta/) of that trial is the one that 2 and 3 read. **A day that Meta does not send is written down as not known:** there it disappeared.
 
-**2 is in use since 29 December, 18:08,** in the invented company. Its first night with nobody there is the one of the 30th. **3 began the same day, for the 30th at 20:00.** What is stored and how a figure is corrected do not change with how the panel looks, so it does not wait for the word of the owner, and what the owner says of the panel goes first. It begins with [what 2 left](https://github.com/JorgeMP-3/oiksys/issues/135#issuecomment-8193151487): the history of an advert is erased when Meta returns another one in its place. **4 is only of the owner,** and nobody prepares it. Nothing waits for a review. Each of 1 and 2 has one after it is joined, only of who sees what and of the key, and before real figures arrive.
+**2 is in use since 29 December, 18:08,** in the invented company. Its first night with nobody there is the one of the 30th. **3 began the same day, for the 30th at 20:00.** What is stored and how a figure is corrected do not change with how the panel looks, so it does not wait for the word of the owner, and what the owner says of the panel goes first. It preserves each advert's history when the list changes. **4 is only of the owner,** and nobody prepares it. Nothing waits for a review. Each of 1 to 3 has one after it is joined, only of who sees what and of the key, and before real figures arrive.
 
 **A company read.** [The way out](contracts/oiksys-adverts-v1.md) now initiates a read without a person, using an account assigned to a client. The received picture and figures stay with that assignment. Only the administrator can change the assignment and start «Leer ahora». Google still needs its own read contract for POST and paths with a colon.
 
@@ -66,7 +66,7 @@ Each one was read in the code or the contracts at `6f2d9728`, or tried.
 
 **It is done when,** on an installed server: the example works with two accounts, one on a phone; Luis gets a 404 for the advert, its picture and its client; and taking the bakery away from Marta takes it away here on the next request.
 
-**Checks for the nightly reader** cover both people, an interrupted read, omitted days, hostile replies, changing the client, the key and retiring the application. The whole history and more than one advert wait for delivery 3.
+**Checks for the nightly reader** cover both people, an interrupted read, omitted days, hostile replies, changing the client, the key and retiring the application. The history check compares individual cards and dates with the fixture, including lost pages, rate limits and later corrections. The upgrade check imports 2.0.2 days, interrupts a publication and restores the original figures.
 
 ## Afterwards: agents that do everything
 

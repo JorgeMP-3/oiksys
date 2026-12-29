@@ -9,12 +9,68 @@ import ssl
 import struct
 import time
 import zlib
+from urllib.request import Request, urlopen
 from datetime import date, timedelta
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.parse import parse_qsl, urlencode, urlsplit
 
 ACCOUNT = "act_100"
 ADS = ("401", "402", "403")
+
+
+# The private reader's calendar never moves a past figure when a new page or a new day is requested.
+# 401 continues the 35 days of the 30 December rehearsal, including the first day kept from the 29th.
+# Campaign, name, first day, last day, daily cents, contacts, format, scene, title, body.
+BAKERY = {
+    "401": ("200", "La primera hornada", "2025-01-01", None, 100, 1, "image", "loaf",
+            "El pan de la madrugada", "Reservamos tu hogaza de trigo hasta mediodía."),
+    "402": ("201", "Roscón de Reyes", "2026-12-08", None, 1400, 5, "image", "ring",
+            "El roscón que se acaba el día 5", "Hacemos los que caben en el horno. Encarga el tuyo antes del día 3."),
+    "403": ("201", "Roscón de Reyes", "2026-12-08", None, 900, 3, "carousel", "cake",
+            "Con nata, con trufa o como toda la vida", "Tres tamaños y cuatro rellenos."),
+    "404": ("201", "Roscón de Reyes", "2026-12-08", None, 1100, 3, "video", "loaf",
+            "Dieciocho horas de masa en un minuto", "Así se hace, desde la víspera."),
+    "405": ("201", "Roscón de Reyes", "2026-12-08", None, 500, 1, "image", "basket",
+            "Encárgalo hoy y recógelo el día 5", "Sin colas: te decimos la hora."),
+    "406": ("202", "Desayunos a domicilio", "2025-01-01", None, 2400, 5, "image", "croissant",
+            "Cruasanes en tu puerta antes de las nueve", "De martes a domingo, recién hechos."),
+    "407": ("202", "Desayunos a domicilio", "2025-01-01", None, 1600, 0, "image", "loaf",
+            "Despierta con olor a pan", "Pan, café y algo dulce para dos."),
+    "408": ("203", "Cestas de Navidad", "2026-11-01", "2026-12-22", 1200, 3, "image", "basket",
+            "La cesta que se come entera", "Turrón, panettone y un vino de aquí."),
+    "409": ("203", "Cestas de Navidad", "2026-11-01", "2026-12-22", 700, 1, "carousel", "basket",
+            "Para tu equipo, desde diez cestas", "Con la tarjeta escrita a mano."),
+    "410": ("204", "Panellets y castañas", "2026-11-01", "2026-11-27", 500, 2, "image", "loaf",
+            "Vuelve el pan de castaña", "Solo en noviembre."),
+    "411": ("205", "El pan del domingo", "2026-12-28", None, None, None, "image", "loaf",
+            "Tu hogaza del domingo", "Guárdala hoy y recógela el domingo al salir de paseo."),
+}
+
+
+def bakery_rows(fixture, window):
+    start, end = (date.fromisoformat(window[field]) for field in ("since", "until"))
+    if not 0 <= (end - start).days < 35:
+        raise ValueError
+    fixture.latest = max(end, fixture.latest or end)
+    rows = []
+    for index in range((end - start).days + 1):
+        day = start + timedelta(days=index)
+        text = day.isoformat()
+        for ad in fixture.visible():
+            _, _, first, last, cents, leads, *_ = BAKERY[ad]
+            if text < first or (last and text > last) or cents is None:
+                continue
+            if fixture.mode == "gap" and ad == "401" and day == end - timedelta(days=22):
+                continue
+            if ad == "401":
+                cents += max(0, (day - date(2026, 11, 25)).days) % 35
+                cents += fixture.corrections.get(text, 0)
+            else:
+                cents += (day.toordinal() * int(ad)) % 43
+            rows.append(dict(account_id="100", ad_id=ad, date_start=text, date_stop=text,
+                             impressions="500", clicks="25", action_values=[dict(action_type="purchase", value="12.50")],
+                             spend=f"{cents // 100}.{cents % 100:02}", actions=[dict(action_type="lead", value=str(leads))]))
+    return rows
 
 
 def insights(since, until, mode):
@@ -35,8 +91,8 @@ def insights(since, until, mode):
     return rows
 
 
-def loaf():
-    """A round loaf on a board in the morning. RGB PNG, drawn once."""
+def pastry(scene):
+    """The bakery's posters. RGB PNGs, drawn once."""
     def chunk(name, body):
         return struct.pack(">I", len(body)) + name + body + struct.pack(">I", zlib.crc32(name + body))
 
@@ -57,6 +113,30 @@ def loaf():
                     colour = "ef9240"
                 if any((x - n + .52 * (y - 186))**2 + .09 * (y - 186)**2 < 105 for n in (152, 200, 248)):
                     colour = "ffe7a4"
+            if scene != "loaf":
+                colour = "fce5cc" if y < 267 else "e5b380"
+                radius = (x - 200)**2 + (y - 195)**2
+                if (x - 200)**2 + 5 * (y - 302)**2 < 156**2:
+                    colour = "fff8ec" if y < 335 else "82b9b2"
+                if scene == "ring" and 52**2 < radius < 133**2:
+                    colour = "bd5626" if y > 260 else "eb8e31"
+                    if 63**2 < radius < 115**2 and (x + 2 * y) % 68 < 21:
+                        colour = "f8c56d"
+                    if 82**2 < radius < 105**2 and (x * y // 2500) % 3 == 0:
+                        colour = "b93529"
+                if scene == "cake" and abs(x - 200) < 121 and 141 <= y < 303:
+                    colour = ("fff7db", "f7af8d", "bf5923", "7c321c")[(y - 141) // 41]
+                if scene == "cake" and any((x - n)**2 + (y - 132)**2 < 23**2 for n in range(110, 291, 60)):
+                    colour = "c52a47"
+                if scene == "croissant" and radius < 136**2 and (x - 200)**2 + (y - 268)**2 > 102**2:
+                    colour = "f8b745" if (x + (200 - x) * y // 410) % 37 > 7 else "d86c29"
+                if scene == "basket":
+                    if 96**2 < (x - 200)**2 + (y - 175)**2 < 110**2 and y < 184:
+                        colour = "873b20"
+                    if any((x - n)**2 + (y - 181)**2 < 44**2 for n in (112, 200, 288)):
+                        colour = "f2a13a"
+                    if 188 < y < 310 and abs(x - 200) < 143 - (y - 188) // 3:
+                        colour = "b35927" if (x // 27 + y // 20) % 2 else "8f381d"
             pixels.extend(bytes.fromhex(colour))
     header = struct.pack(">2I5B", 400, 400, 8, 2, 0, 0, 0)
     return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(pixels)) + chunk(b"IEND", b"")
@@ -83,7 +163,12 @@ class Graph(BaseHTTPRequestHandler):
             body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
             fields.update(parse_qsl(body.decode()))
         try:
-            if self.server.digest and (resource != "fixture" or not self.server.controls):
+            if resource in ("correct", "fail") and self.server.digest:
+                if method != "POST" or self.client_address[0] != "127.0.0.1":
+                    status, result = 403, {}
+                else:
+                    status, result = self.server.fixture.order(resource)
+            elif self.server.digest and (resource != "fixture" or not self.server.controls):
                 status, result = self.reader(method, resource, fields)
             else:
                 status, result = self.server.fixture.request(method, resource, fields)
@@ -108,10 +193,11 @@ class Graph(BaseHTTPRequestHandler):
         if method != "GET" or "access_token" in fields:
             return 403, {}
         if path.startswith("pictures/"):
-            if auth or path != fixture.picture or time.time() >= fixture.expires:
+            entry = fixture.links.get(path)
+            if auth or not entry or time.time() >= entry[0]:
                 return 403, {}
             fixture.pictures += 1
-            return 200, self.server.image
+            return 200, self.server.images[entry[1]]
         key = auth.removeprefix("Bearer ")
         if key == auth or not hmac.compare_digest(hashlib.sha256(key.encode()).hexdigest(), self.server.digest):
             return 401, {}
@@ -121,25 +207,53 @@ class Graph(BaseHTTPRequestHandler):
         if path == ACCOUNT:
             return 200, dict(id=ACCOUNT, account_id="100", currency="USD" if fixture.mode == "dollars" else "EUR")
         if path == ACCOUNT + "/ads":
-            fixture.picture = f"pictures/{secrets.token_hex(16)}.png"
-            fixture.expires = time.time() + 60
-            creative = dict(id="500", title="El pan de la madrugada", body="Reservamos tu hogaza de trigo hasta mediodía.",
-                            image_url=f"{self.server.origin}/{fixture.picture}")
-            return 200, {"data": [{**fixture.ads["401"], "campaign": dict(id="200", name="La primera hornada"), "creative": creative}]}
+            legacy = fields["limit"] == "1"
+            visible = ["401"] if legacy else fixture.visible()
+            if "after" not in fields:
+                fixture.links.clear()
+            rows = []
+            for ad in visible:
+                group, name, first, last, _, _, kind, scene, title, body = BAKERY[ad]
+                link = f"pictures/{secrets.token_hex(16)}.png"
+                fixture.links[link] = (time.time() + 60, scene)
+                creative = dict(id=str(int(ad) + 99), title=title, body=body, image_url=f"{self.server.origin}/{link}")
+                if kind == "video":
+                    creative["video_id"] = "900"
+                if kind == "carousel":
+                    other = f"pictures/{secrets.token_hex(16)}.png"
+                    fixture.links[other] = (time.time() + 60, "ring")
+                    slides = [{"picture": creative["image_url"]}, {"picture": f"{self.server.origin}/{other}"}]
+                    creative["object_story_spec"] = {"link_data": {"child_attachments": slides}}
+                timing = {"start_time": first + "T00:00:00+0100"}
+                if last:
+                    timing["end_time"] = last + "T23:59:59+0100"
+                rows.append(dict(id=ad, account_id="100", adset_id=str(int(group) + 100), adset=timing,
+                                 effective_status="PAUSED" if last else "ACTIVE",
+                                 campaign=dict(id=group, name=name), creative=creative))
+            return self.page(path, fields, key, rows)
         if path == ACCOUNT + "/insights":
             window = json.loads(fields["time_range"])
-            rows = insights(window["since"], date.fromisoformat(window["until"]), fixture.mode)
-            start = int(fields.get("after", 0))
-            stop = start + int(fields["limit"])
-            result = {"data": rows[start:stop]}
-            if start and fixture.interrupt == "read":
-                fixture.cut, fixture.interrupt = True, ""
-            if stop < len(rows):
-                # A hostile continuation: the reader must discard it, including the credential.
-                query = urlencode({**fields, "after": stop, "access_token": key})
-                result["paging"] = {"cursors": {"after": str(stop)}, "next": f"{self.server.origin}/{path}?{query}"}
-            return 200, result
+            rows = (insights(window["since"], date.fromisoformat(window["until"]), fixture.mode)
+                    if fields["limit"] == "20" else bakery_rows(fixture, window))
+            return self.page(path, fields, key, rows)
         return 404, {}
+
+    def page(self, path, fields, key, rows):
+        fixture = self.server.fixture
+        start = int(fields.get("after", 0))
+        stop = start + int(fields["limit"])
+        result = {"data": rows[start:stop]}
+        if start:
+            if path.endswith("/insights") and fixture.interrupt == "limit":
+                fixture.interrupt = ""
+                return 400, {"error": {"code": 80000, "error_subcode": 2446079}}
+            if fixture.interrupt == ("ads" if path.endswith("/ads") else "read"):
+                fixture.cut, fixture.interrupt = True, ""
+        if stop < len(rows):
+            # A hostile continuation: the reader must discard it, including the credential.
+            query = urlencode({**fields, "after": stop, "access_token": key})
+            result["paging"] = {"cursors": {"after": str(stop)}, "next": f"{self.server.origin}/{path}?{query}"}
+        return 200, result
 
 
 class Fixture:
@@ -151,9 +265,26 @@ class Fixture:
         self.interrupt = ""
         self.cut = False
         self.reads = self.pictures = self.expires = 0
-        self.picture = None
+        self.links = {}
+        self.latest = None
+        self.corrections = {}
         for ad in ADS:
             self.add(ad, "ACTIVE", "300", "500")
+
+    def visible(self):
+        if self.mode == "empty":
+            return []
+        return [ad for ad in BAKERY if self.mode != "missing" or ad != "401"]
+
+    def order(self, name, days=7):
+        if name == "fail":
+            self.interrupt = "ads"
+            return 200, {"next": "fail"}
+        if not self.latest or not 1 <= days <= 28:
+            return 409, {"error": "Read the account first"}
+        day = (self.latest - timedelta(days=days - 1)).isoformat()
+        self.corrections[day] = self.corrections.get(day, 0) + 1000
+        return 200, {"ad": "401", "day": day, "added_cents": 1000}
 
     def add(self, ad, status, adset, creative):
         self.ads[ad] = dict(
@@ -175,9 +306,11 @@ class Fixture:
     def request(self, method, path, fields):
         if path == "fixture":
             if method == "POST":
+                if "correct" in fields:
+                    return self.order("correct", int(fields["correct"]))
                 mode = fields.get("mode", self.mode)
                 interrupt = fields.get("interrupt", "")
-                if mode not in ("complete", "gap", "corrected", "dollars", "expired") or interrupt not in ("", "create", "status", "read"):
+                if mode not in ("complete", "gap", "corrected", "dollars", "expired", "missing", "empty") or interrupt not in ("", "create", "status", "read", "ads", "limit"):
                     raise ValueError
                 self.mode, self.interrupt = mode, interrupt
             return 200, dict(mode=self.mode, writes=self.writes, reports=len(self.reports), reads=self.reads, pictures=self.pictures)
@@ -220,7 +353,9 @@ def server(port=8090, *, digest=None, origin=None, host="127.0.0.1"):
     httpd.digest = digest
     httpd.controls = host == "127.0.0.1"
     httpd.origin = origin or f"http://127.0.0.1:{httpd.server_port}"
-    httpd.image = loaf() if digest else None
+    httpd.images = {row[7]: None for row in BAKERY.values()} if digest else {}
+    for scene in httpd.images:
+        httpd.images[scene] = pastry(scene)
     httpd.fixture = Fixture()
     return httpd
 
@@ -233,7 +368,13 @@ if __name__ == "__main__":
     args.add_argument("--certificate", help="PEM certificate chain for the private fixture")
     args.add_argument("--private-key", help="TLS key of the private fixture")
     args.add_argument("--port", type=int, default=8090)
+    args.add_argument("--order", choices=("correct", "fail"), help="one local rehearsal action")
     config = args.parse_args()
+    if config.order:
+        request = Request(f"http://127.0.0.1:{config.port}/{config.order}", method="POST")
+        with urlopen(request, timeout=5) as response:
+            print(response.read().decode())
+        raise SystemExit
     digest = input().strip() if config.reader else None
     if (config.reader and len(digest) != 64) or (config.host != "127.0.0.1" and not (digest and config.origin)):
         args.error("A private listener needs --reader and --origin")

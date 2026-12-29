@@ -21,7 +21,7 @@ test("on a phone the administrator connects the invented account and orders a re
   t.after(() => browser.close());
   const options = { browser, context: phone.context, origin: company.address, ready: ".pan-card" };
   let id;
-  await openOn(t, { ...options, path: home + "?rol=admin" }, async ({ page }) => {
+  await openOn(t, { ...options, path: home + "?rol=admin" }, async ({ page, api }) => {
     await page.getByRole("link", { name: "Lectura de Meta" }).click();
     await page.getByLabel("Número de cuenta de Meta").fill("100");
     await page.locator(".way select").first().selectOption(lumbre);
@@ -40,13 +40,19 @@ test("on a phone the administrator connects the invented account and orders a re
     await page.evaluate(() => scrollTo(0, 0));
     await capture(page, "administracion");
     await page.getByRole("link", { name: "Ir a la aplicación" }).click();
-    const card = page.locator('.pan-card[data-id^="meta-"]');
+    const card = page.locator('.pan-card[data-id^="meta-"][data-id$="-401"]');
     await card.waitFor();
     id = await card.getAttribute("data-id");
     await card.getByRole("link").click();
     await page.waitForFunction(() => document.querySelector(".pan-big img")?.naturalWidth === 400);
     await page.locator(".pan-open .pan-figure").waitFor();
     await capture(page, "marta");
+    await fixture({ mode: "missing" });
+    const result = await api("/api" + home + "_key/read", "POST");
+    assert.equal(result.body.manual.state, "read");
+    await page.reload();
+    await page.locator(".pan-open").getByText(/Meta no lo devuelve desde el/).waitFor();
+    await capture(page, "absent");
   });
   await openOn(t, { ...options, path: home + "?rol=member" }, async ({ page, api }) => {
     assert.equal(await page.getByRole("link", { name: "Lectura de Meta" }).count(), 0);

@@ -118,7 +118,8 @@ function card(one) {
   return el("li", { class: "pan-card", "data-id": one.id, "data-stopped": one.stopped, "data-wants": wants, "data-client": one.client }, pictureOf(one),
     el("div", { class: "pan-said" }, link({ open: { kind: "advert", id: one.id } }, {}, one.text), el("span", { class: "pan-from" }, net(one.where), ` · ${nameOf(one.client)}`),
       el("b", { class: "pan-spent" }, spentOf(one)), el("span", { class: "pan-price" }, priceOf(one)),
-      said ? flag(said.group, text) : one.stopped ? el("span", { class: "pan-flag" }, t.stopped) : ""));
+      one.absent ? el("span", { class: "pan-flag" }, t.absent(one.absent))
+        : said ? flag(said.group, text) : one.stopped ? el("span", { class: "pan-flag" }, t.stopped) : ""));
 }
 const cards = some => el("ul", { class: "pan-cards" }, some.map(card));
 
@@ -184,7 +185,8 @@ function drawCampaigns({ running, stopped, until }) {
 }
 
 // ── What is open ─────────────────────────────────────────────────────────────
-const since = one => el("p", { class: "pan-small" }, t.began(one.starts), one.stopped && one.ends ? ` ${t.ended(one.ends)}` : "");
+const since = one => el("p", { class: "pan-small" }, t.began(one.starts), one.stopped && one.ends ? ` ${t.ended(one.ends)}` : "",
+  one.absent ? ` ${t.absent(one.absent)}` : "");
 /** The verdict with the days it speaks of: a campaign put right last week still carries the weeks before. */
 const verdict = one => one.stopped ? "" : el("div", { class: "pan-verdict" },
   el("p", { class: "ads-verdict", "data-group": one.group }, icon(one.group), t.verdicts[one.verdict]), el("p", { class: "ads-reason" }, why(one, one.target)), one.mended ? el("p", {}, t.mended) : "",

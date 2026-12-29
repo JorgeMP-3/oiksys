@@ -5,6 +5,13 @@ import { pixelPng } from "../../../src/pixel-png.mjs";
 const MAX = 1024 * 1024, SIZE = { width: 1200, height: 1200, bytes: MAX };
 
 export class KeyRefused extends Error {}
+export class RateLimited extends Error {}
+
+function reject(error) {
+  if (error?.code === 190) throw new KeyRefused();
+  if ([4, 17, 80000, 80004].includes(error?.code)) throw new RateLimited();
+  throw Error();
+}
 
 async function bytes(url, type, signal, authorization) {
   const headers = { accept: type };
@@ -13,6 +20,10 @@ async function bytes(url, type, signal, authorization) {
   if (authorization && response.status === 401) {
     await response.body?.cancel();
     throw new KeyRefused();
+  }
+  if (authorization && response.status === 429) {
+    await response.body?.cancel();
+    throw new RateLimited();
   }
   const graphError = authorization && [400, 403].includes(response.status);
   if ((!graphError && response.status !== 200) || response.headers.get("content-type")?.split(";")[0] !== type) {
@@ -26,15 +37,12 @@ async function bytes(url, type, signal, authorization) {
     chunks.push(chunk);
   }
   const raw = Buffer.concat(chunks);
-  if (graphError) {
-    if (JSON.parse(raw)?.error?.code === 190) throw new KeyRefused();
-    throw Error();
-  }
+  if (graphError) reject(JSON.parse(raw)?.error);
   return raw;
 }
 
 export function graph({ origin, salida, account, key, repeated, signal }) {
-  const [identity, ads, insights] = salida.rutas;
+  const [identity, first, legacy, ads, insights] = salida.rutas;
   const check = value => { if (repeated(key)(value)) throw Error(); };
 
   async function get(route, window, cursor) {
@@ -46,8 +54,8 @@ export function graph({ origin, salida, account, key, repeated, signal }) {
     const page = JSON.parse(await bytes(url, "application/json", signal, "Bearer " + key));
     // Some Graph continuations contain the key. Never follow, log or forward one. Take only the cursor.
     const { paging, ...body } = page;
-    if (body.error?.code === 190) throw new KeyRefused();
-    if (body.error || (paging !== undefined && (!paging || typeof paging !== "object" || Array.isArray(paging)))) throw Error();
+    if (body.error) reject(body.error);
+    if (paging !== undefined && (!paging || typeof paging !== "object" || Array.isArray(paging))) throw Error();
     const more = paging?.next !== undefined, next = more ? paging.cursors?.after : null;
     if (more && (typeof paging.next !== "string" || !paging.next || typeof next !== "string" || !/^[a-zA-Z0-9_=-]{1,512}$/.test(next))) throw Error();
     check(JSON.stringify([body, next]));
@@ -73,24 +81,51 @@ export function graph({ origin, salida, account, key, repeated, signal }) {
     return body.currency;
   }
 
-  async function read(window) {
-    const { body } = await get(ads);
-    const advert = body.data?.[0];
-    if (!Array.isArray(body.data) || body.data.length !== 1 || advert.account_id !== account) throw Error();
-    const { id, account_id, adset_id, effective_status, campaign, creative } = advert;
-    const days = [], seen = new Set();
+  async function* pages(route, window) {
+    const seen = new Set(), limit = Number(new URLSearchParams(route.query).get("limit"));
     let cursor = null;
     do {
       if (seen.has(cursor) || seen.size >= 12) throw Error();
       seen.add(cursor);
-      const page = await get(insights, window, cursor);
-      const rows = page.body.data;
-      if (!Array.isArray(rows) || rows.length > 20 || rows.some(row => row.account_id !== account)) throw Error();
-      days.push(...rows.filter(row => row.ad_id === advert.id));
-      cursor = page.next;
+      const { body, next } = await get(route, window, cursor);
+      if (!Array.isArray(body.data) || body.data.length > limit || body.data.some(row => row.account_id !== account)) throw Error();
+      yield* body.data;
+      cursor = next;
     } while (cursor);
-    const result = { advert: { id, account_id, adset_id, effective_status, campaign: { id: campaign.id, name: campaign.name },
-      creative: { id: creative.id, title: creative.title, body: creative.body } }, days, image: await picture(creative.image_url) };
+  }
+
+  async function read({ since, until }) {
+    // The old application can only keep 401. Never let a different first advert replace it while upgrading.
+    const all = new Map();
+    let size = 0;
+    for await (const row of pages(ads ?? first)) {
+      const { id, account_id, adset_id, adset, effective_status, campaign, creative } = row;
+      if (all.has(id) || (!ads && id !== "401")) throw Error();
+      const format = creative.video_id ? "video" : creative.object_story_spec?.link_data?.child_attachments?.length > 1 ? "carousel" : "image";
+      const advert = { id, account_id, adset_id, effective_status, campaign: { id: campaign.id, name: campaign.name },
+        creative: { id: creative.id, title: creative.title, body: creative.body, format } };
+      if (ads) {
+        advert.starts = adset.start_time.slice(0, 10);
+        advert.ends = adset.end_time?.slice(0, 10) ?? null;
+      }
+      const image = await picture(creative.image_url);
+      if ((size += image.length) > 8 * MAX) throw Error();
+      all.set(id, { advert, days: [], image });
+    }
+    if (!ads && !all.size) throw Error();
+    // Request small, disjoint ranges. Keep the whole attempt private until every page has arrived.
+    while (since <= until) {
+      const end = new Date(Date.parse(since) + 34 * 864e5).toISOString().slice(0, 10);
+      const window = { since, until: end < until ? end : until };
+      for await (const row of pages(insights ?? legacy, window)) {
+        const item = all.get(row.ad_id);
+        if (!ads && !item) continue;
+        if (!item || row.date_start < since || row.date_start > window.until) throw Error();
+        item.days.push(row);
+      }
+      since = new Date(Date.parse(end) + 864e5).toISOString().slice(0, 10);
+    }
+    const result = ads ? [...all.values()] : all.get("401");
     check(JSON.stringify(result));
     return result;
   }

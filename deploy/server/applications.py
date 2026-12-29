@@ -626,8 +626,9 @@ def stop_update(state, compose, route, door):
         services.extend(["proxy", "portal"])
         if door:
             services.append("connector")
-        if way_out.service(name) in read(state / OVERLAY)["services"]:
-            services.append(way_out.service(name))
+    # Even a code-only update tries a private copy. No new publication may point at it.
+    if "outside" in route and way_out.service(name) in read(state / OVERLAY)["services"]:
+        services.append(way_out.service(name))
     compose("rm", "-sf", *services)
 
 
@@ -696,6 +697,10 @@ def try_update(state, revision, compose, door):
         # Load the new catalogue while the public listener is still down.
         compose("up", "-d", "--wait", "--wait-timeout", "120", "portal")
         if "outside" in route:
+            # The probe starts the real service, including its startup timer, with the gateway closed.
+            folder = state / way_out.KEEP / name
+            store(folder / ".trial", b"")
+            flush_directory(folder)
             compose("up", "-d", "--no-deps", way_out.service(name))
             # The way out must answer on the private network and refuse an unsigned request.
             probe_service(state, revision, app, "http://way-out:8082/_account", 5, 401)
@@ -737,6 +742,14 @@ def finish_update(state, compose, confirmed, revision, door):
                 way_out.erase(state, name)
             configure(state, revision, door)
         flush_filesystem(state)
+    if "outside" in route and "additions" in route:
+        # A fresh start runs the first due round against the chosen data, also after repair.
+        if confirmed:
+            compose("rm", "-sf", way_out.service(name))
+        folder = state / way_out.KEEP / name
+        if folder.exists():
+            (folder / ".trial").unlink(missing_ok=True)
+            flush_directory(folder)
     compose("up", "-d", "--no-deps", *services(state, name))
     if "additions" in route:
         if door:

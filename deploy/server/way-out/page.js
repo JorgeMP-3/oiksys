@@ -88,14 +88,21 @@ async function company(me, note) {
     await load(() => code ? alert(c.errors[code] ?? t.errors.other(me.program), "is-bad") : message ? alert(message, "is-good") : null);
   }
   const now = button(c.now, () => send("read", "POST"), true);
+  const { clients } = me.clients?.length ? await read("/api/bff/v1/my-clients").catch(() => ({ clients: [] })) : { clients: [] };
+  const names = new Map(clients.filter(one => me.clients.includes(one.id)).map(({ id, name }) => [id, name]));
+  const choose = (label, options) => el("select", { class: "ok-input", required: true },
+    el("option", { value: "" }, label), ...options.map(([id, name]) => el("option", { value: id }, name)));
   if (me.restricted) {
     const remove = button(c.untie, () => { if (confirm(c.confirm)) send("tie", "DELETE", { previous: me.retire }, c.removed); });
-    host.replaceChildren(section(c.title, alert(me.retire ? c.archived : c.restricted),
-      ...(me.retire ? [remove] : []), el("a", { class: "ok-btn", href: "/" + path + "/" }, t.go)));
+    const client = choose(c.choose, [...names]);
+    const transfer = el("form", { onsubmit(event) {
+      event.preventDefault();
+      send("tie", "PUT", { previous: me.retire, client: client.value, reason: "transfer" }, c.done);
+    } }, field(c.client, client), el("button", { class: "ok-btn is-primary" }, c.transfer));
+    host.replaceChildren(section(c.title, note(me), alert(me.retire ? c.archived : c.restricted),
+      ...(me.retire ? [names.size ? transfer : null, remove] : []), el("a", { class: "ok-btn", href: "/" + path + "/" }, t.go)));
     return;
   }
-  const { clients } = await read("/api/bff/v1/my-clients").catch(() => ({ clients: [] }));
-  const names = new Map(clients.filter(one => me.clients.includes(one.id)).map(({ id, name }) => [id, name]));
   now.disabled = !tie || !me.until || me.busy;
   const result = (kind, run) => run && alert(c.result(kind, run.at, c.states[run.state]),
     run.state === "read" ? "is-good" : ["failed", "cut", "portal", "delivery", "key_refused"].includes(run.state) ? "is-bad" : "is-warn");
@@ -106,8 +113,6 @@ async function company(me, note) {
       el("a", { class: "ok-btn", href: "/" + path + "/" }, t.go)));
 
   const account = el("input", { class: "ok-input", inputmode: "numeric", pattern: "[1-9][0-9]{0,24}", required: true });
-  const choose = (label, options) => el("select", { class: "ok-input", required: true },
-    el("option", { value: "" }, label), ...options.map(([id, name]) => el("option", { value: id }, name)));
   const client = choose(c.choose, [...names].filter(([id]) => id !== tie?.client));
   const reason = choose(c.chooseReason, [["transfer", c.transfer], ["correction", c.correction]]);
   const assign = el("form", { onsubmit(event) {
