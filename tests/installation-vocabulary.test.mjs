@@ -90,17 +90,20 @@ test("all directory phrases in both genders, preserving the original default and
   assert.equal(f["work.clients.form.name"], "Nombre de la comunidad");
   assert.equal(f["work.clients.did.create"], "Comunidad creada");
   assert.equal(f["work.clients.did.archive"], "Archivada");
+  assert.equal(f["admin.jev.result.failed.1"], "El último análisis falló en 1 de 1 comunidad.");
+  assert.equal(m["admin.jev.result.failed.2"], "El último análisis falló en 1 de 2 pacientes.");
+  assert.equal(f["profile.can.parts.clients"], "tus comunidades");
   assert.equal(f["frame.search.groups.clientes"], "Comunidades");
   assert.equal(f["frame.local.noClientsNamed"], "Aparecen aquí cuando te dan acceso a una comunidad. Si falta alguna, pídeselo a {who}.");
   assert.equal(f["webs.unknown.1"], "Puede ser de una comunidad en la que no estás.");
   assert.equal(f["webs.create.none"], "Ninguna");
   assert.equal(f["menu.clients"], "Tus comunidades y el trabajo de cada una.");
   // What came after the first version of this list, and what is written outside the frame.
-  assert.equal(f["administration.local.addClient"], "Añadir comunidad");
-  for (const status of [403, 404]) assert.equal(f[`appointments.refused.${status}`], "Ya no puedes apuntar citas de esa comunidad. Lo da quien administra, en Permisos.");
+  assert.equal(f["admin.permits.scopes.all"], "Todas las comunidades, y cada comunidad nueva");
+  assert.equal(f["admin.limit.all.2"], "solo de las 5 comunidades de «2»");
+  for (const status of [403, 404]) assert.equal(f[`appointments.refused.${status}`], "Ya no puedes apuntar citas de esa comunidad. Lo da quien administra, en Administración.");
   // A person from outside who signs in is not one of the list: a work, or a community, does not come in.
-  for (const [key, own, person] of [["tabs.2", "Clientes", "Personas invitadas"], ["settings.clientes_pueden_entrar.label", "Los clientes pueden entrar", "Las personas invitadas pueden entrar"]])
-    assert.deepEqual([original[key], m[key], f[key]], [own, person, person]);
+  assert.deepEqual([original, m, f].map(one => one["settings.clientes_pueden_entrar.label"]), ["Los clientes pueden entrar", ...Array(2).fill("Las personas invitadas pueden entrar")]);
   for (const one of [m, f]) assert.match(one["frame.guestPage.alone.text"], /^Has entrado con tu cuenta de invitado\./);
   assert.equal(f.userInput, "Cliente Nuevo · Comunidades · {marca}");
   const lines = ["| Key | Masculine | Feminine |", "|---|---|---|"];
@@ -121,13 +124,11 @@ test("all directory phrases in both genders, preserving the original default and
 test("every text of ours written with the word agrees with it, also the ones that are hardly ever seen", async () => {
   // The files whose texts get the word, read as they are written: what a page shows only once in a while is here too.
   const files = [...(await readdir("public/_frame/v1")).filter(file => /^es.*\.js$/.test(file)).map(file => "public/_frame/v1/" + file), ...(await readdir("content", { recursive: true })).filter(file => /\.(?:json|md)$/.test(file)).map(file => "content/" + file),
-    ...["admin", "admin-model", "es", "jev-model", "panel-model"].map(file => `modulos/equipo/web/${file}.js`), ...["admin-settings", "connect.es", "es", "modules", "person-menu.es", "render-frame-sheets"].map(file => `src/${file}.mjs`), "deploy/example/app-pages.es.mjs", "deploy/appointments/server/es.mjs"];
+    ...["admin-settings", "connect.es", "es", "modules", "person-menu.es", "render-frame-sheets"].map(file => `src/${file}.mjs`), "deploy/example/app-pages.es.mjs", "deploy/appointments/server/es.mjs"];
   const texts = new Set();
   for (const file of files) for (const [, , inside] of (await readFile(file, "utf8")).replace(/^\s*\/\/.*$/gm, "").matchAll(file.endsWith(".md") ? /()(.+)/g : /(["'`])((?:\\.|(?!\1)[^\\])*)\1/g))
     for (const text of inside.split(/\$\{[^}]*\}/)) if (/(?<![\w./-])clientes?(?![\w./:-])/i.test(text) && /\s/.test(text.trim())) {
         texts.add(text);
-        // A module is given the word in the browser, when the name of the company is already in its texts.
-        if (file.startsWith("modulos/")) assert.doesNotMatch(text, /\{(?:company|COMPANY)\}/, file);
       }
   assert.ok(texts.size > 90, `${texts.size} texts`);
   for (const noun of [{ singular: "aula", plural: "aulas", gender: "f" }, { singular: "obra", plural: "obras", gender: "f" }, { singular: "inquilino", plural: "inquilinos", gender: "m" }]) {
@@ -143,7 +144,7 @@ test("a masculine word that stands alone names something else, and not the clien
     import { CLIENT_NOUN } from "./src/installation.mjs";
     import { known, standsAlone, textsOf } from "./test-support/agreement.mjs";
     globalThis.oiksysWords = { clientText, phrase, agree, invited };
-    const files = ["public/_frame/v1/es.js", "public/_frame/v1/es-work.js", "public/_frame/v1/es-help.js", "public/_frame/v1/es-webs.js", "src/person-menu.es.mjs", "modulos/equipo/web/es.js", "deploy/appointments/server/es.mjs"], found = { read: 0, left: [] };
+    const files = ["public/_frame/v1/es.js", "public/_frame/v1/es-work.js", "public/_frame/v1/es-help.js", "public/_frame/v1/es-webs.js", "public/_frame/v1/es-context.js", "public/_frame/v1/es-requests.js", "public/_frame/v1/es-admin.js", "public/_frame/v1/es-profile.js", "src/person-menu.es.mjs", "deploy/appointments/server/es.mjs"], found = { read: 0, left: [] };
     for (const file of files) {
       const { default: all } = await import("./" + file);
       // Each page has its part of the catalogue. The ones that never speak of the clients are not looked at.

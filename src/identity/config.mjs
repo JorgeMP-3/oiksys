@@ -2,7 +2,7 @@ import { open, constants } from 'node:fs/promises';
 import { isIP } from 'node:net';
 import { lookup } from 'node:dns/promises';
 import { CONFIGURED } from "../installation-roles.mjs";
-import { BUILT_IN_IDS, INSTALLED } from "../modules.mjs";
+import { BUILT_IN_IDS, INSTALLED, KEY_AUDIENCES } from "../modules.mjs";
 import { createIdentitySigner } from './jwt.mjs';
 
 export async function loadIdentitySigner({ privateKeyFile, kid, modules }) {
@@ -123,6 +123,8 @@ export async function loadIdentityConfig(env = process.env, report = console.err
     }
     allowed.set(purpose, values);
   }
+  // The page of the key comes through the gateway of its application, which is a peer only once.
+  for (const audience of KEY_AUDIENCES) modules[audience] = ["team"];
   const signer = await loadIdentitySigner({ privateKeyFile: env.OIKSYS_IDENTITY_KEY_FILE,
     kid: env.OIKSYS_IDENTITY_KID, modules });
   return { signer, isInternalRequest: createPeerCheck(allowed), inactiveApplications };

@@ -737,7 +737,7 @@ test("a key of Webs from before the update waits for whoever made it to connect 
     const [, query] = /```sql\n([\s\S]*?)```/.exec(await readFile(new URL("../docs/install.md", import.meta.url), "utf8"));
     assert.deepEqual(await db.query(query), [{ web: "owner", made_by: "Propietaria", in_a_project: false },
       { web: "project", made_by: "Publica", in_a_project: true }, { web: "workspace", made_by: "Publica", in_a_project: false }]);
-    assert.deepEqual(await migrate(db), [36, 37, 38, 39, 40]);
+    assert.deepEqual(await migrate(db), [36, 37, 38, 39, 40, 41, 42, 43]);
     return db;
   } });
   let n = 0;
@@ -813,6 +813,39 @@ test("with Plane, only an owner decides which account is an owner's", async t =>
   const owner = await enter("propietaria");
   assert.equal((await owner.post({ orden: "enlazar", issuer: ISSUER, subject: "segunda-propietaria", plane_user_id: SECOND })).status, 200);
   assert.equal((await enter("segunda-propietaria")).user.is_owner, true);
+});
+
+test("only owners manage the login or adoption of someone who administers or assign an administrator while linking", async t => {
+  const calls = [];
+  const f = await fixture(t, { configExtra: { adoptedResend: true, accountsGateway: {
+    async send(order) { calls.push(order); return { ok: true }; }
+  } } });
+  const [peer, target, request_id] = [3, 4, 5].map(n => `00000000-0000-4000-8000-00000000000${n}`);
+  await f.map.linkPlaneUser(ISSUER, SUB, PLANE, OWNER);
+  await f.map.adopt(ISSUER, peer, peer, "example", OWNER);
+  await f.db.run("INSERT INTO identities VALUES ($1,'Ana',false),($2,'Sol',false)", [PLANE, peer]);
+  await f.db.run("INSERT INTO role_assignments VALUES ($1,'management',$3,0),($2,'admin',$3,0)", [PLANE, peer, OWNER]);
+  const cookie = f.sessionCookie(await (await f.login()).callback());
+  const { csrf_token } = await (await f.request("/auth/session", { headers: { cookie } })).json();
+  const post = (body, path = "/api/admin/identities") => f.request(path, { method: "POST",
+    headers: { cookie, origin: "https://oiksys.example", "x-csrf-token": csrf_token, "content-type": "application/json" }, body: JSON.stringify(body) });
+  const link = { orden: "enlazar", issuer: ISSUER, subject: target, plane_user_id: target };
+  for (const body of [
+    { ...link, role: "administration" }, { ...link, plane_user_id: peer, role: "paid" },
+    { ...link, plane_user_id: PLANE, role: "paid" }, { orden: "enlazar-plane", user_id: peer, plane_user_id: target },
+    { orden: "retirar", issuer: ISSUER, subject: peer }, { orden: "desactivar", user_id: peer },
+    { orden: "deshacer-adopcion", issuer: ISSUER, subject: peer, plane_user_id: peer, ejecucion: "example" },
+    { orden: "adoptar", issuer: ISSUER, subject: peer, plane_user_id: peer, ejecucion: "example" }
+  ]) assert.equal((await post(body)).status, 403, body.orden);
+  assert.equal((await post({ request_id }, `/api/admin/adopted-enrollments/${peer}/resend`)).status, 403);
+  assert.equal(await f.count("adopted_resend_requests"), 0);
+  assert.deepEqual(calls, []);
+  assert.equal((await post({ ...link, role: "paid" })).status, 200);
+  assert.equal((await post({ orden: "retirar", issuer: ISSUER, subject: target })).status, 200);
+  const legacy = await f.map.createUser(ISSUER, "legacy", OWNER);
+  await f.map.linkPlane(legacy.id, request_id, OWNER);
+  await f.db.run("INSERT INTO role_assignments VALUES ($1,'management',$2,0)", [request_id, OWNER]);
+  assert.equal((await post({ orden: "desactivar", user_id: legacy.id })).status, 403);
 });
 
 test("link with Plane: linking and reactivating create it, deactivating and withdrawing remove it; if Plane fails, the order goes on", async t => {
@@ -963,7 +996,7 @@ for (const down of ["network", "nexo"]) test("the first document keeps the conne
   assert.ok((await page()).notes.includes("connect_plane"));
   assert.equal((await f.connect(cookie)).status, 303);
   const up = await page();
-  assert.deepEqual(up.sources, ["tasks", "reception", "signals", "notifications", "agents"]);
+  assert.deepEqual(up.sources, ["tasks", "reception", "requests", "signals", "notifications", "agents"]);
   f.planeAs.down = down;
   const unavailable = await page();
   assert.equal((await (await get("/auth/session")).json()).plane_connected, true);

@@ -39,7 +39,7 @@ expect "nobody names themselves from outside" "$answer" "identity=[]"
 expect "the connector knows that it is HTTPS" "$answer" "proto=[https]"
 expect "the connector decides its referrer policy" "$answer" "Referrer-Policy: same-origin"
 refuse "and it is the only one" "$answer" "no-referrer"
-for path in / /healthz /internal/connections/v1/all /internal/ /api/bff/v1/agents /auth/metodos /oauth/connect/../../internal/connections/v1/all //internal/connections/v1/all /mcp/../healthz; do
+for path in / /healthz /internal/connections/v1/all /internal/context/v1/read /internal/requests/v1/list /internal/ /api/bff/v1/agents /auth/metodos /oauth/connect/../../internal/connections/v1/all //internal/connections/v1/all /mcp/../healthz; do
 	expect "closed: $path" "$(ask "$path")" "404 Not Found"
 done
 

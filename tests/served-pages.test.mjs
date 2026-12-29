@@ -17,7 +17,7 @@ import PAGES from "../public/_frame/v1/pages.js";
 const RETIRED = {
   scripts: ["apps-model.js", "apps.js", "client-notices.js", "frame.js", "guides.js", "inicio-view.js", "inicio.js", "issues.js", "local-home.js", "role-notice.js"],
   pages: ["render-frame-issues.mjs issuesPage", "render-frame.mjs clientsPage", "render-frame.mjs framePage", "render-frame.mjs guidesPage", "render-frame.mjs newsPage", "render-local.mjs localHomePage"],
-  tests: ["frame-carried-over", "frame-clients", "frame-entry", "frame-first-day", "frame-home-batch", "frame-home-inbox", "frame-home-reception", "frame-issues-page", "frame-new-interface", "frame-plane-link", "frame-role", "frame-views", "home-panel"],
+  tests: ["frame-carried-over", "frame-clients", "frame-entry", "frame-first-day", "frame-home-batch", "frame-home-inbox", "frame-home-reception", "frame-issues-page", "frame-new-interface", "frame-plane-link", "home-panel"],
 };
 // Written by the build and asked for by nobody, from before the new interface.
 const UNUSED = ["pre-run.js"];
@@ -62,6 +62,17 @@ test("the pages of the build: what each one promises is in the file that is serv
       for (const mark of [place, "<!--ok:menu-->", "<!--ok:foot-->", "<!--ok:tabs-->", "<!--ok:data-->", "data-ok-search", 'href="#ok-main"']) assert.ok(html.includes(mark), `${address}: ${mark}`);
       assert.equal(html.split("<h1").length, 2, `${address}: one heading`);
     }
+  });
+
+  await t.test("Administración and Mi perfil are the ones of the new interface too", async () => {
+    for (const [from] of served) for (const [address, script, place] of [["/equipo/", "admin.js", "data-ok-admin"], [PAGES.perfil, "profile.js", "data-ok-profile"]]) {
+      const html = await page(address, from);
+      assert.deepEqual(scripts(html), [FRAME + "pre.js", FRAME + script], address);
+      for (const mark of [place, "<!--ok:menu-->", "<!--ok:data-->", 'href="#ok-main"']) assert.ok(html.includes(mark), `${address}: ${mark}`);
+      assert.equal(html.split("<h1").length, 2, `${address}: one heading`);
+    }
+    // Nothing of a company with Plane is written in the one that has none.
+    assert.doesNotMatch(await page(PAGES.perfil, workshop), /https:|Plane/);
   });
 
   await t.test("what the Inicio of before had, and is now in another page, is there", async () => {

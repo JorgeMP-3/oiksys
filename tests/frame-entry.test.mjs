@@ -6,7 +6,8 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { frameRoute } from "../src/frame-entry.mjs";
-import { appsPage, departmentPage, framePage, guidesPage, installation, frameChrome, newsPage, plannerPage, profilePage, resultsPage } from "../src/render-frame.mjs";
+import { appsPage, departmentPage, framePage, guidesPage, installation, frameChrome, newsPage, plannerPage, resultsPage } from "../src/render-frame.mjs";
+import { profilePage } from "../src/render-profile.mjs";
 import { websPage } from "../src/render-webs-page.mjs";
 import { BLOCKS, blockOf, rowOf, sectionFailure } from "../public/_frame/v1/dept-model.js";
 import { COLUMNS } from "../public/_frame/v1/pieces-model.js";
@@ -513,29 +514,19 @@ test("Mi perfil: the theme and the mode are chosen in Aspecto, not in the bar of
   // «Saltar al contenido» is the first thing the keyboard reaches, before the brand, and <main> can take the focus.
   assert.match(rail, /^<aside class="ok-rail" id="ok-rail" aria-label="[^"]+">\n<a class="ok-skip ok-btn is-primary is-sm" href="#ok-main" data-ok-skip>Saltar al contenido<\/a>\n<a class="ok-brand"/);
   const html = profilePage({ site, lockup: "<svg></svg>" });
-  assert.match(html, /<main class="ok-sheet" id="ok-main" tabindex="-1">/);
+  assert.match(html, /<main [^>]*id="ok-main" tabindex="-1">/);
   const shellSource = await readFile(join(root, "public/_frame/v1/shell.js"), "utf8");
   assert.match(shellSource, /rail\.querySelector\("a\[href\]:not\(\[data-ok-skip\]\), button"\)/);
   assert.match(shellSource, /\[data-ok-skip\]"\)\?\.addEventListener\("click"[\s\S]{0,200}document\.querySelector\("main"\)[\s\S]{0,200}target\.focus\(\)/);
   assert.match(html, /data-ok-current="perfil">/);
-  assert.match(html, /<h2 class="ok-h2" id="ok-s-look">Aspecto<\/h2>/);
-  assert.deepEqual([...html.matchAll(/data-ok-theme-set="([a-z]+)"/g)].map((m) => m[1]), ["oiksys", "company"]);
+  // What it has to say goes in the page as data, and profile.js writes it: the looks this company has, the preferences of
+  // each application and the guides of the assistant, at the addresses of the frame.
+  const about = (own) => JSON.parse(/data-ok-profile="([^"]*)"/.exec(own)[1].replaceAll("&quot;", '"').replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&#39;", "'").replaceAll("&amp;", "&"));
+  assert.deepEqual(about(html).guides.map((one) => one.href), [PAGES.conectar, PAGES["conectar-plane"], PAGES["conectar-correo"], PAGES["conectar-clickup"]]);
+  assert.equal(about(profilePage({ site, lockup: "", guides: false })).guides, null);
   // Light and dark are also in the menu of the person, on the computer and on the phone.
-  const look = html.slice(html.indexOf('id="ok-s-look"'), html.indexOf('id="mi-vista"'));
-  assert.deepEqual([...look.matchAll(/data-ok-mode-set="([a-z]+)"/g)].map((m) => m[1]), ["light", "dark"]);
-  assert.equal(html.split("data-ok-mode-set").length - 1, 6);
-  // What a person chooses is on this page: nothing leads to another one of preferences.
-  assert.doesNotMatch(html, /#perfil|ok-s-prefs/);
-  assert.match(html, /<section class="ok-section" id="mi-vista" aria-labelledby="ok-s-views" data-ok-views-section hidden>/);
-  // Mi agente is the first one: the written guides, and the place of the WhatsApp agent, hidden until it is known.
-  const order = ['id="ok-s-agent">Mi agente<', "Conecta tu asistente", "data-ok-whatsapp hidden", 'id="ok-s-role"', 'id="ok-s-look"', 'id="ok-s-second"', 'id="ok-s-session"'].map((mark) => html.indexOf(mark));
-  assert.ok(order.every((at, i) => at !== -1 && (i === 0 || at > order[i - 1])), String(order));
-  const agent = html.slice(order[0], order[3]);
-  assert.deepEqual([...agent.matchAll(/<a class="ok-item-title" href="([^"]+)">/g)].map((m) => m[1]), [PAGES.conectar, PAGES["conectar-plane"], PAGES["conectar-correo"], PAGES["conectar-clickup"]]);
-  assert.match(agent, /nada más\./);
-  assert.doesNotMatch(html, /agente de WhatsApp siguen/);
+  assert.equal(html.split("data-ok-mode-set").length - 1, 4);
   assert.match(html, /<script type="module" src="\/_frame\/v1\/profile\.js/);
-  assert.match(html, /<button class="ok-btn" type="button" data-ok-logout disabled>Salir<\/button>/);
   assert.doesNotMatch(html, /\sstyle=|<style/);
   // The BFF serves it only with a session, like the other pages.
   const f = await bff(t, { buildPages: true });
@@ -543,14 +534,15 @@ test("Mi perfil: the theme and the mode are chosen in Aspecto, not in the bar of
   const page = await f.request("/next/perfil/", await f.signIn(ANA));
   assert.equal(page.status, 200);
   const served = await page.text();
-  assert.match(served, /data-ok-theme-set="company"/);
+  assert.match(served, /data-ok-profile="[^"]*&quot;themes&quot;:\[&quot;oiksys&quot;,&quot;company&quot;\]/);
   assert.doesNotMatch(served.slice(served.indexOf('<aside class="ok-rail"'), served.indexOf("</aside>")), /data-ok-(theme|mode)-set/);
-  // Its script is versioned, with each import fixed to what it loads, and brings the model of the WhatsApp agent.
+  // Its script is versioned, with each import fixed to what it loads; every change it sends goes through send() of
+  // work-frame.js, which adds the CSRF header.
   const src = served.match(/<script type="module" src="(\/_frame\/v1\/profile\.js\?v=[0-9a-f]{16})"/)?.[1];
   assert.ok(src, "«Mi perfil» does not load a versioned profile.js");
   const script = await (await f.request(src, await f.signIn(ANA))).text();
-  for (const path of ["./page.js", "./es.js", "./dom.js", "./profile-model.js"]) assert.ok(new RegExp(`from "${path.replaceAll(".", "\\.")}\\?v=[0-9a-f]{16}"`).test(script), path);
-  assert.match(script, /"X-CSRF-Token": session\.csrf_token/);
+  for (const path of ["./work-frame.js", "./profile-state.js", "./profile-view.js"]) assert.ok(new RegExp(`from "${path.replaceAll(".", "\\.")}\\?v=[0-9a-f]{16}"`).test(script), path);
+  assert.match(await readFile(join(root, "public/_frame/v1/work-frame.js"), "utf8"), /"x-csrf-token"/i);
   assert.equal((await f.request("/_frame/v1/profile-model.js", await f.signIn(ANA))).status, 200);
 });
 

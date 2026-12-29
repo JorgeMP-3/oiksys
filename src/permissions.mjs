@@ -22,6 +22,8 @@ export const MAX_CLIENTS = 500, MAX_LISTED = 1000;
 const most = appId => appId === "clientes" ? MAX_LISTED : MAX_CLIENTS;
 const AGENT_ID = /^ag_[a-z2-7]{20}$/;
 const app = id => APPS.find(a => a.id === id);
+// Whoever administers sees which roles an installed application admits: for any other, person() counts no grant of it.
+const admitted = own => INSTALLED.has(own.id) ? { ...own, roles: INSTALLED.get(own.id).roles } : own;
 async function publishedTools(registry) {
   if (!registry || typeof registry.published !== "function") throw new Error("herramientas_no_disponibles");
   const list = await registry.published();
@@ -49,6 +51,8 @@ export function scope(appId, clients, max = most(appId)) {
 function stored(appId, text) { try { return scope(appId, JSON.parse(text), appId === "clientes" ? Infinity : MAX_CLIENTS); } catch { return undefined; } }
 const LIMITED = APPS.filter(a => a.por_cliente && a.id !== "clientes");
 // An application of the installation only counts for the roles it admits.
+/** Whether it is an installed application with an address outside that somebody accepted. */
+const goesOut = appId => Boolean(INSTALLED.get(appId)?.outside);
 const admits = (appId, role) => !INSTALLED.has(appId) || INSTALLED.get(appId).roles.includes(role);
 const projectOwners = async handle => new Map((await handle.query("SELECT project_id::text AS project, client_id FROM oiksys_plane_owners")).map(row => [row.project, row.client_id]));
 // Who signs in the log the lists that the update wrote.
@@ -57,6 +61,8 @@ const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 function put(tree, key, appId, action, value) { ((tree[key] ??= {})[appId] ??= {})[action] = value; }
 
 // The registry of clients, as the bridge needs it: each ID, its state and every Plane project it has had.
+// Which project each client has now. The bridge of permissions uses all the ones it ever had.
+const PROJECTS = "SELECT client_id, project_id::text AS project FROM oiksys_client_plane_links WHERE valid_to IS NULL AND project_id IS NOT NULL";
 const REGISTRY = `SELECT c.id, c.state, ARRAY(SELECT o.project_id::text FROM oiksys_plane_owners o WHERE o.client_id = c.id) AS plane_history
   FROM oiksys_clients c`;
 
@@ -114,7 +120,7 @@ export class PermissionsStore {
     const publishedNow = registry ? await publishedTools(registry) : null;
     return this.db.tx(async tx => {
       await tx.query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY");
-      const body = { schema_version: PERMISSIONS_SCHEMA, version: await this.version(tx), apps: this.apps, actions: ACTIONS, app_actions: APP_ACTIONS,
+      const body = { schema_version: PERMISSIONS_SCHEMA, version: await this.version(tx), apps: this.apps.map(admitted), actions: ACTIONS, app_actions: APP_ACTIONS,
         agent_apps: AGENT_APPS, action_labels: ACTION_LABELS,
         roles: this.editable, team_default: TEAM_DEFAULT, templates: await this.templates(tx), ...await this.exceptionRows(tx).then(({ tree, invalid }) => ({ exceptions: tree, invalid })) };
       body.agents = await tx.query("SELECT agent_id, name, state FROM agent_subjects WHERE state <> 'deleted' ORDER BY name, agent_id");
@@ -195,13 +201,11 @@ export class PermissionsStore {
       const targets = clean.filter(c => c.kind === "persona").map(c => c.subject);
       if (targets.length && (await tx.query("SELECT 1 FROM sonda_principales WHERE id = ANY($1)", [targets])).length) return invalid;
       if (!me) return { status: 403, body: { error: "forbidden" } };
-      // Nobody gives permissions to themselves: neither their exceptions nor, if their role is not admin, their
-      // template. An owner may.
-      if (!me.is_owner && clean.some(c => c.kind === "persona" ? c.subject === actor.id.toLowerCase() : c.subject === me.role && me.role !== "admin"))
+      // Check the whole batch, including tools and removing an exception to restore the role's grant.
+      const templatesChanged = clean.filter(c => c.kind === "rol").map(c => c.subject);
+      if (!await this.roles.mayManage(tx, actor.id, { people: targets, roles: templatesChanged }))
         return { status: 403, body: { error: "own_permissions" } };
-      // Withdrawing an exception (clients: null) is always valid, whoever it is: deleting grants nothing. So what was
-      // seeded for somebody who later signed in as a guest can be undone, or the seeding itself. What is checked
-      // is who receives a grant.
+      // Other exceptions can be withdrawn even after the person becomes a guest.
       const people = clean.filter(c => c.kind === "persona" && (c.herramienta ? c.permitido !== null : c.clients !== null)).map(c => c.subject);
       if (people.length) {
         if (await this.roles.membership?.current(tx) === '1') {
@@ -220,15 +224,19 @@ export class PermissionsStore {
         if (pending.some(id => !unseen.has(id))) return invalid;
         }
       }
-      for (const id of new Set(clean.filter(c => c.kind === "agente").map(c => c.subject))) {
+      const agents = clean.filter(c => c.kind === "agente");
+      for (const id of new Set(agents.map(c => c.subject))) {
         if (!(await tx.query("SELECT 1 FROM agent_subjects WHERE agent_id=$1 AND state <> 'deleted'", [id])).length) return invalid;
       }
       const current = await this.version(tx);
       if (current !== body.version) return { status: 409, body: { error: "version_conflict", version: current } };
+      const grants = await this.agentChanges(tx, agents);
+      if (!await this.mayGrantAgents(tx, actor.id, grants))
+        return { status: 403, body: { error: "agent_grant_out_of_scope" } };
       const templates = await this.templates(tx), { tree: exceptions, invalid: unreadable } = await this.exceptionRows(tx);
       const mfa = this.roles?.mfa ? await this.mfaBefore(tx, clean) : null;
       await this.write(tx, actor.id, clean.filter(c => !c.herramienta && c.kind !== "agente"), templates, exceptions, unreadable);
-      await this.writeAgents(tx, actor.id, clean.filter(c => c.kind === "agente"));
+      await this.writeAgents(tx, actor.id, grants);
       await this.writeTools(tx, actor.id, clean.filter(c => c.herramienta));
       if (mfa) await this.mfaAfter(tx, mfa);
       return { status: 200, body: { version: await this.version(tx) } };
@@ -270,12 +278,40 @@ export class PermissionsStore {
     }
     return tree;
   }
-  async writeAgents(tx, actorId, changes) {
+  // Read once under bff.ajustes. The authorization and the audit compare against the same grant.
+  async agentChanges(tx, changes) {
+    const grants = [];
     for (const c of changes) {
       const [row] = await tx.query("SELECT clients FROM agent_grants WHERE agent_id=$1 AND app=$2 AND action=$3", [c.subject, c.app, c.action]);
       const before = row ? stored(c.app, row.clients) : null;
       if (row && before === undefined) throw new Error("invalid_agent_grant");
-      if (same(before, c.clients)) continue;
+      if (!same(before, c.clients)) grants.push({ ...c, before });
+    }
+    return grants;
+  }
+  // Only additions require access. A previous grant can also name the same client by an old Plane project.
+  async mayGrantAgents(tx, actorId, grants) {
+    if (!grants.length || this.roles.owners.has(actorId)) return true;
+    let permissions, index;
+    for (const { app, before, clients } of grants) {
+      if (before === "*" || !clients?.length) continue;
+      const kept = new Set(before);
+      const added = clients === "*" ? "*" : clients.filter(id => !kept.has(id));
+      if (!added.length) continue;
+      permissions ??= (await this.person(actorId, tx))?.permisos ?? {};
+      const mine = permissions[app]?.leer;
+      if (added === "*") {
+        if (mine !== "*") return false;
+      } else {
+        index ??= registryIndex(await tx.query(REGISTRY));
+        if (added.some(id => !clientAllowed(before, id, index) && !clientAllowed(mine, id, index))) return false;
+      }
+    }
+    return true;
+  }
+  async writeAgents(tx, actorId, changes) {
+    for (const c of changes) {
+      const { before } = c;
       if (c.clients === null) await tx.run("DELETE FROM agent_grants WHERE agent_id=$1 AND app=$2 AND action=$3", [c.subject, c.app, c.action]);
       else await tx.run(`INSERT INTO agent_grants VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (agent_id,app,action)
         DO UPDATE SET clients=excluded.clients, updated_by=excluded.updated_by, updated_at=excluded.updated_at`,
@@ -293,7 +329,8 @@ export class PermissionsStore {
       await tx.run(`INSERT INTO agent_subjects VALUES ($1,$2,$3) ON CONFLICT (agent_id) DO UPDATE SET name=excluded.name,state=excluded.state`, [id, name, state]);
       if (state === "deleted") {
         const rows = await tx.query("SELECT app,action FROM agent_grants WHERE agent_id=$1", [id]);
-        await this.writeAgents(tx, "service:agente", rows.map(r => ({kind:"agente",subject:id,app:r.app,action:r.action,clients:null})));
+        const changes = rows.map(r => ({ subject: id, app: r.app, action: r.action, clients: null }));
+        await this.writeAgents(tx, "service:agente", await this.agentChanges(tx, changes));
       }
       return true;
     });
@@ -544,20 +581,39 @@ export class PermissionsStore {
     };
     return tx ? read(tx) : this.snapshot(read);
   }
+  /** Of these people, the active ones of the team: `[{ id, role, may(app, action) }]` about one client, by the rule of `check`
+   * and in the transaction of whoever calls. The registry is read once for all of them. */
+  async among(people, client, tx) {
+    const registry = await tx.query(REGISTRY), index = registryIndex(registry), listed = registry.some(row => row.id === client && row.state === "active");
+    // All of them at once: they go one after the other in the same connection, without waiting for each answer to send the next.
+    const found = await Promise.all([...new Set(people)].map(async id => [id, await this.person(id, tx)]));
+    return found.filter(([, person]) => person?.member_type === "team").map(([id, person]) => ({ id, role: person.role, may: (appId, action) => {
+      const granted = person.permisos[appId]?.[action];
+      return granted !== undefined && (appId !== "clientes" || listed) && clientAllowed(granted, client, index);
+    } }));
+  }
   // «Which clients may X see (or edit…) in the app P?»: the `cl_` of the active clients that their
   // scope opens, reduced with the bridge and the registry read in the same snapshot as the permissions, before anything
   // else (if it cannot be, 503). It carries the versions it was reduced with: the `revision` of the registry and that
   // of the effective scope, the rows of `permisos_cambios` (migration 15), which go up with templates, exceptions, the
   // assignment of a role and the state of the person (with the panel's `version`, a change of role or a removal
   // did not move it).
-  async clients(userId, appId, action, tx = null) {
+  // `projects`: also the current project of each of them that has one.
+  async clients(userId, appId, action, tx = null, projects = false) {
     const read = async tx => {
       const [{ revision }] = await tx.query("SELECT revision FROM oiksys_client_registry"), registry = await tx.query(REGISTRY);
       const found = await this.person(userId, tx), granted = found?.member_type === "team" ? found.permisos[appId]?.[action] : undefined;
-      return { ...allowedClients(granted, registry), registro_version: Number(revision),
-        permisos_version: (await tx.query("SELECT count(*)::int AS n FROM permisos_cambios"))[0].n };
+      const allowed = allowedClients(granted, registry), open = new Set(allowed.clientes);
+      return { ...allowed, registro_version: Number(revision),
+        permisos_version: (await tx.query("SELECT count(*)::int AS n FROM permisos_cambios"))[0].n,
+        ...(projects ? { proyectos: Object.fromEntries((await tx.query(PROJECTS)).filter(row => open.has(row.client_id)).map(row => [row.client_id, row.project])) } : {}) };
     };
     return tx ? read(tx) : this.snapshot(read);
+  }
+  /** The clients that a person reaches with each of these pairs, `[app, action]`, reading them once, in the transaction of whoever calls. */
+  async reaches(userId, pairs, tx) {
+    const registry = await tx.query(REGISTRY), found = await this.person(userId, tx);
+    return pairs.map(([appId, action]) => new Set(allowedClients(found?.member_type === "team" ? found.permisos[appId]?.[action] : undefined, registry).clientes));
   }
   // One snapshot for the menu, using the same scope reduction as clients(). An unreadable exception denies access.
   // An installed application whose permissions are not by client is read with a plain `leer`.
@@ -608,8 +664,8 @@ export function parseServices(text, report = console.error) {
   for (const [name, value] of Object.entries(raw)) {
     const apps = value?.apps, scopes = value?.scopes ?? [], directory = value?.directorio, jev = value?.jev, agentSubjects = value?.agent_subjects;
     if (!/^[a-z][a-z0-9-]{0,31}$/.test(name) || !/^[0-9a-f]{64}$/.test(value?.token_sha256 ?? "") || hashes.has(value.token_sha256)
-      || !Array.isArray(scopes) || new Set(scopes).size !== scopes.length || scopes.some(s => !["identidad:resolve", "identidad:person", "mcp-connect-consent", "context:read"].includes(s))
-      || ["mcp-connect-consent", "context:read"].some(s => scopes.includes(s)) && name !== "mcp"
+      || !Array.isArray(scopes) || new Set(scopes).size !== scopes.length || scopes.some(s => !["identidad:resolve", "identidad:person", "mcp-connect-consent", "context:read", "requests:agent"].includes(s))
+      || ["mcp-connect-consent", "context:read", "requests:agent"].some(s => scopes.includes(s)) && name !== "mcp"
       || ![undefined, "write"].includes(agentSubjects) || agentSubjects === "write" && name !== "agente"
       || ![undefined, "read"].includes(directory) || ![undefined, "productor"].includes(jev)
       || !Array.isArray(apps) || (!apps.length && !scopes.length && jev === undefined && agentSubjects === undefined) || new Set(apps).size !== apps.length
@@ -682,26 +738,32 @@ export function createPermissionsService({ store, services, isProxy }) {
         if ((await store.db.query("SELECT 1 FROM sonda_principales WHERE id=$1", [person.toLowerCase()])).length) fail(404, "not_found");
         if (url !== path) fail(400, "invalid_request");
         if (!service.apps.length) fail(403, "app_forbidden");
-        const found = await store.snapshot(tx => store.person(person, tx));
+        // The keys of an application with a way out end with the access of their person, and it tells apart two people by their name here (oiksys.way-out.v1, sections 3 and 6).
+        const keeps = goesOut(service.name);
+        const [found, one] = await store.snapshot(async tx => [await store.person(person, tx), keeps ? (await tx.query(`SELECT u.agents_generation, COALESCE(NULLIF(i.name, ''), p.name) AS name
+          FROM oiksys_users u LEFT JOIN identities i ON i.user_id=u.id LEFT JOIN identities p ON p.user_id=u.plane_user_id WHERE u.id=$1`, [person]))[0] : null]);
         const permissions = Object.fromEntries(Object.entries(found?.member_type === "team" ? found.permisos : {}).filter(([a]) => service.apps.includes(a)));
         return send(req, res, { schema_version: PERMISSIONS_SCHEMA, user_id: person.toLowerCase(), member_type: found?.member_type ?? null,
-          role: found?.member_type === "team" ? found.role : null, permisos: permissions }), true;
+          role: found?.member_type === "team" ? found.role : null, permisos: permissions, ...(keeps ? { agents_generation: one?.agents_generation ?? null, name: found?.member_type === "team" ? one?.name ?? null : null } : {}) }), true;
       }
       const list = path === PREFIX + "clientes";
       if (!list && path !== PREFIX + "comprobar") fail(404, "not_found");
       const params = new URLSearchParams(url.slice(path.length + 1)), keys = [...params.keys()];
-      if (keys.some(k => !["persona", "app", "accion", ...list ? [] : ["cliente", "agente"]].includes(k)) || new Set(keys).size !== keys.length) fail(400, "invalid_request");
+      if (keys.some(k => !["persona", "app", "accion", ...list ? ["con"] : ["cliente", "agente"]].includes(k)) || new Set(keys).size !== keys.length) fail(400, "invalid_request");
       const personId = params.get("persona"), agent = params.get("agente"), appId = params.get("app"), action = params.get("accion"), client = params.get("cliente");
       if ((agent === null ? !UUID.test(personId ?? "") : personId !== null || !AGENT_ID.test(agent)) || !app(appId) || !actionsFor(appId).includes(action) || (client !== null && (!validClient(appId, client) || !app(appId).por_cliente)))
         fail(400, "invalid_request");
       // «clientes» only makes sense in an app by client: in the MCP, the question is «comprobar» with no client.
       if (list && !app(appId).por_cliente) fail(400, "invalid_request");
+      if (params.has("con") && params.get("con") !== "proyectos") fail(400, "invalid_request");
       if (!service.apps.includes(appId)) fail(403, "app_forbidden");
+      // The projects are of the outside program: only for the application that goes out to it, asking for itself (oiksys.way-out.v1, section 9).
+      if (params.has("con") && !(service.name === appId && goesOut(appId))) fail(403, "app_forbidden");
       if (agent !== null) return send(req, res, { schema_version: PERMISSIONS_SCHEMA, ...await store.checkAgent(agent, appId, action, client) }), true;
       if ((await store.db.query("SELECT 1 FROM sonda_principales WHERE id=$1", [personId.toLowerCase()])).length
         && (service.name !== appId || !["anuncios", "tableros"].includes(appId))) fail(404, "not_found");
       if (list) return send(req, res, { schema_version: PERMISSIONS_SCHEMA, user_id: personId.toLowerCase(), app: appId, accion: action,
-        ...await store.clients(personId, appId, action) }), true;
+        ...await store.clients(personId, appId, action, null, params.has("con")) }), true;
       return send(req, res, { schema_version: PERMISSIONS_SCHEMA, ...await store.check(personId, appId, action, client) }), true;
     } catch (error) {
       const status = [400, 401, 403, 404, 405, 503].includes(error.status) ? error.status : 503;

@@ -1,0 +1,42 @@
+{
+  "subject": "Cuánto se ha usado OikSys esta semana",
+  "week": "Del {since} al {until}, a las {hour}.",
+  "before": "Entre paréntesis, la semana anterior, desde el {since}.",
+  "first": "Es la primera cuenta desde que se activó. El viernes que viene verás también esta, para comparar.",
+  "figures": {
+    "written": "Respuestas escritas",
+    "read": "Veces que las leyó un agente",
+    "asked": "Preguntas hechas",
+    "answered": "Preguntas contestadas",
+    "came": "Personas que entraron",
+    "again": "Y en dos días distintos o más"
+  },
+  "people": "En las personas no contamos a quien es propietario.",
+  "end": "Son solo totales. Lo que cada persona lee en la página no se apunta, así que aquí no sale.",
+  "missing": "El servidor de correo no aceptó la dirección de otro propietario, que no ha recibido este correo. Avisa a quien instaló OikSys.",
+  "day": "{weekday} {day} de {month}",
+  "weekdays": ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"],
+  "months": ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"],
+  "tell": "Cada viernes a las {hour} ({zone}) cada propietario recibirá un correo con los totales de la semana: respuestas escritas, veces que las leyó un agente, preguntas hechas y contestadas, y cuántas personas entraron y cuántas lo hicieron en dos días o más. Sin nombres, textos ni preguntas.\n\nAntes de contar hay que decírselo a las personas de la empresa. Puedes usar estas palabras:\n\n  Cada semana contamos cuántas respuestas se escriben, cuántas veces las lee un agente, cuántas preguntas se hacen y se contestan, cuántas personas entran y cuántas lo hacen en dos días o más. Solo totales, sin nombres.\n",
+  "told": "Si ya lo saben, escribe sí: ",
+  "notYet": "No se ha activado. Repite la orden cuando lo sepan.",
+  "on": "Uso de la semana: cada viernes a las {hour} ({zone}) sale un correo con los totales para cada propietario. Se cuenta desde el {since}.",
+  "off": "Uso de la semana: no se cuenta ni se manda a nadie. Se activa con oiksys weekly on.",
+  "sent": "El último salió el {day}.",
+  "none": "Todavía no ha salido ninguno.",
+  "failed": "Atención: el del {day} no ha salido. {reason} Se intenta otra vez cada hora.",
+  "unsure": "Atención: no se sabe si llegó el del {day}. El servidor de correo no contestó al final, y no se repite para no mandarlo dos veces.",
+  "missed": "Atención: algún propietario no recibió el del {day}. El servidor de correo no aceptó su dirección ({code}).",
+  "late": "Atención: el del {day} no ha salido. Mira systemctl status oiksys-weekly.timer oiksys-weekly.service.",
+  "waits": "Atención: esta versión no sabe contar el uso de la semana, y el correo de los viernes deja de salir hasta que se instale una que sepa.",
+  "timer": "El portal está abierto, pero no se ha podido preparar el correo de los viernes ({reason}). Repite oiksys weekly on.",
+  "updateFirst": "La versión instalada no sabe contar el uso de la semana. Ejecuta antes oiksys update.",
+  "noInstall": "No hay ninguna instalación guardada en este servidor.",
+  "failures": {
+    "count": "No se ha podido contar: la base de datos no contesta.",
+    "nobody": "Ningún propietario tiene la cuenta activa.",
+    "closed": "El servicio que manda los correos no contesta.",
+    "relay": "El servidor de correo no contesta o no deja entrar ({detail}).",
+    "refused": "El servidor de correo no lo acepta ({detail})."
+  }
+}

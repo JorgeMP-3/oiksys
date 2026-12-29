@@ -83,7 +83,7 @@ def test_whoami_uses_oiksys_without_plane(monkeypatch):
             return PermissionSnapshot('"synthetic"', {'mcp': {'leer': '*'}, 'anuncios': {'leer': frozenset({'cl_00000000000000000000000001'})}}, 'synthetic-role')
     class Bridge:
         _identity = Identity()
-        _permissions = Permissions()
+        _permissions, _requests = Permissions(), None
         def current_call(self):
             return SimpleNamespace(person_id=PERSON)
         async def principal(self, call):
@@ -173,7 +173,7 @@ def test_whoami_includes_optional_linked_plane_context(monkeypatch):
     class Permissions:
         async def snapshot(self, person): return PermissionSnapshot('"synthetic"', {'mcp': {'leer': '*'}}, None)
     class Bridge:
-        _identity, _permissions = Identity(), Permissions()
+        _identity, _permissions, _requests = Identity(), Permissions(), None
         def current_call(self): return SimpleNamespace(person_id=PERSON)
         async def principal(self, call): return profile
         async def api(self, path, **kwargs):

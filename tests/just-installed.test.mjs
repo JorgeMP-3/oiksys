@@ -2,7 +2,7 @@
 // see it until somebody gives their role that permission. The pages say so, and say where it is given.
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
-import { firstClient } from "../test-support/first-client.mjs";
+import { firstClient, givePermission } from "../test-support/first-client.mjs";
 import { justInstalled } from "../test-support/just-installed.mjs";
 import { browsers, openOn } from "../test-support/work-browser.mjs";
 
@@ -58,8 +58,152 @@ for (const { name, launch, context } of browsers()) {
     const may = (api, ...changes) => put(api, "permisos", { changes: changes.map((one) => ({ app: "clientes", action: "leer", ...one })) });
     const read = async (place) => (await place.innerText()).replace(/\s+/g, " ");
 
+    // Where a window has just closed, a second press in the same place does nothing for half a second (twice.js): on a phone
+    // the buttons of a question are over the ones of the page.
+    const calm = (page) => page.waitForTimeout(600);
+    /** What a test does in Administración, with the words of the page. */
+    const desk = (page, origin) => {
+      const panel = page.locator(".ok-panel"), asked = page.locator("dialog[open]"), done = page.locator(".ok-done"), row = (name) => page.locator(".adm-row", { hasText: name });
+      const of = async (name) => { await page.goto(origin + "/equipo/"); await row(name).locator(".ok-row-main").click(); await page.locator("#ok-admin-title", { hasText: name }).waitFor(); };
+      const press = async (name) => { await calm(page); await panel.getByRole("button", { name, exact: true }).click(); }, yes = (name) => asked.getByRole("button", { name, exact: true }).click();
+      const more = async (name) => { await press("Más acciones"); await page.locator('.ok-menu-list:visible [role="menuitem"], .ok-choices-list button').filter({ hasText: name }).click(); };
+      const enter = async (who) => { await page.goto(origin + "/__entrar?quien=" + who); await page.goto(origin + "/equipo/"); await row("Mateo Lino").waitFor(); };
+      const invite = async (name, role) => {
+        await page.goto(origin + "/equipo/");
+        await page.getByRole("button", { name: "Invitar" }).click();
+        await asked.getByLabel("Nombre").fill(name);
+        await asked.getByLabel("Correo").fill(name.toLowerCase() + "@example.test");
+        await asked.getByLabel("Puesto").selectOption({ label: role });
+        await yes("Enviar invitación");
+        await page.locator("#ok-admin-title", { hasText: name }).waitFor();
+      };
+      return { panel, asked, done, row, of, press, yes, more, enter, invite };
+    };
+    const capture = async (page, kind) => {
+      if (!process.env.ADMIN_SCREENSHOTS) return;
+      for (const colorScheme of ["light", "dark"]) {
+        await page.emulateMedia({ colorScheme });
+        await page.evaluate(() => document.fonts.ready);
+        await page.screenshot({ path: `${process.env.ADMIN_SCREENSHOTS}/${name.replace(", ", "-")}-${kind}-${colorScheme}.png` });
+      }
+    };
+
+    open("the owner appoints administrators and they manage only the rest of the team", "dueno", async ({ page, origin, api }) => {
+      const { panel, asked, done, row, of, press, yes, more, enter, invite } = desk(page, origin), options = () => asked.getByLabel("Puesto").locator("option:not([disabled])").allInnerTexts();
+      for (const client of ["Panadería Trigal", "Taller Roble"]) assert.equal((await api("/api/admin/client-registry", "POST", { name: client })).status, 201);
+      await enter("dueno");
+      await of("Mateo Lino");
+      await press("Cambiar puesto");
+      await asked.getByRole("radio", { name: "Administrador" }).check();
+      await yes("Cambiar puesto");
+      await done.getByText("Puesto cambiado").waitFor();
+      await invite("Vera", "Administrador");
+      assert.equal(await panel.getByRole("button", { name: "Más acciones" }).count(), 1, "the owner manages her");
+
+      await enter("empleado");
+      await capture(page, "people");
+      // What they cannot do is not offered, and who can is said there.
+      for (const [who, says] of [["Lucía Roble", /^Administra el portal: su puesto, sus permisos y su acceso solo los cambia un propietario: Lucía Roble\.$/], ["Vera", /solo los cambia un propietario: Lucía Roble\.$/], ["Mateo Lino", /^Administras el portal: tu puesto y tus permisos solo los cambia un propietario: Lucía Roble\.$/]]) {
+        await of(who);
+        assert.match(await panel.locator(".ok-note").first().innerText(), says);
+        assert.equal(await panel.getByRole("button", { name: /^(Dar un permiso|Cambiar|Quitar|Devolver|Reenviar|Más acciones)/ }).count(), 0, who);
+      }
+      await capture(page, "administrator");
+      await page.goto(origin + "/equipo/");
+      await page.getByRole("button", { name: "Invitar" }).click();
+      assert.deepEqual(await options(), ["Equipo", "De fuera del equipo. Solo ve lo suyo."]);
+      await asked.getByText("Administrador: es un puesto que administra, y solo lo da un propietario: Lucía Roble.").waitFor();
+      // Of what the role gives nothing of, nothing is said: «Escribir, sin acceso» means nothing the first time.
+      await asked.getByLabel("Puesto").selectOption({ label: "Equipo" });
+      assert.match(await asked.locator(".ok-fill-note[role=status]").innerText(), /^(Con este puesto ve [^\n]+|Este puesto todavía no da nada)\.$/);
+      await yes("Cancelar");
+      await invite("Alba", "Equipo");
+      // Bruno is of nobody yet: they say that he is of the team, and give him a role that is theirs to give.
+      await of("Bruno Olmo");
+      await press("Decir de dónde es");
+      await asked.getByRole("radio", { name: /^Del equipo/ }).check();
+      await yes("Guardar");
+      await press("Dale un puesto");
+      assert.deepEqual(await asked.getByRole("radio").count(), 1);
+      await asked.getByRole("radio", { name: "Equipo" }).check();
+      await yes("Cambiar puesto");
+      await done.getByText("Puesto cambiado").waitFor();
+      // A role that administers, and which ones do, are only the owner's.
+      await page.goto(origin + "/equipo/?ver=puestos&abre=admin");
+      await panel.getByText("Este puesto administra el portal: lo que da solo lo cambia un propietario: Lucía Roble.").waitFor();
+      assert.equal(await panel.getByRole("button", { name: /^(Dar un permiso|Cambiar|Quitar)/ }).count(), 0);
+      await page.goto(origin + "/equipo/?ver=ajustes&abre=admins");
+      await panel.getByText("Esto solo lo cambia un propietario: Lucía Roble.").waitFor();
+      assert.deepEqual([await panel.getByRole("checkbox", { name: "Equipo" }).isDisabled(), await panel.getByRole("button", { name: "Guardar" }).count()], [true, 0]);
+
+      await of("Alba");
+      await givePermission(page, "Clientes", ["Taller Roble"]);
+      const alba = (await api("/api/admin/roles")).body.users.find((one) => one.display_name === "Alba"), workshop = (await api("/api/admin/client-registry")).body.clients.find((one) => one.name === "Taller Roble");
+      assert.deepEqual((await api("/api/admin/permisos")).body.exceptions[alba.id].clientes.leer, [workshop.id]);
+      // Alba has not come in yet: her invitation is cancelled. Bruno has: his access is taken away, and given back.
+      await more("Anular invitación");
+      await yes("Anular invitación");
+      await done.getByText("Invitación anulada").waitFor();
+      await of("Bruno Olmo");
+      await more("Quitar el acceso");
+      await yes("Quitar el acceso");
+      await done.getByText("Acceso quitado").waitFor();
+      await panel.getByText("Se le quitó: no puede entrar").waitFor();
+      await press("Devolver el acceso");
+      await yes("Devolver el acceso");
+      await done.getByText("Acceso devuelto").waitFor();
+      await enter("dueno");
+      await of("Mateo Lino");
+      await more("Quitar el acceso");
+      await yes("Quitar el acceso");
+      await done.getByText("Acceso quitado").waitFor();
+    });
+
+    open("«Deshacer» after somebody else changed the same thing says so, and changes nothing", "dueno", async ({ page, origin, api }) => {
+      const { panel, done, of } = desk(page, origin);
+      assert.equal((await api("/api/admin/client-registry", "POST", { name: "Panadería Trigal" })).status, 201);
+      const { id } = (await api("/api/admin/roles")).body.users.find((one) => one.display_name === "Mateo Lino"), has = async () => (await api("/api/admin/permisos")).body.exceptions[id]?.clientes?.leer;
+      await of("Mateo Lino");
+      await givePermission(page, "Clientes");
+      await done.getByRole("button", { name: "Deshacer" }).click();
+      await panel.getByRole("button", { name: "Dar un permiso" }).waitFor();
+      await page.waitForFunction(() => !document.querySelector(".ok-done"));
+      assert.equal(await has(), undefined, "alone, it is taken back");
+      await givePermission(page, "Clientes");
+      await may(api, { kind: "persona", user_id: id, clients: [] });
+      await done.getByRole("button", { name: "Deshacer" }).click();
+      await done.getByText("Ya no está como lo dejaste, así que no se ha tocado. Esto es lo que hay ahora.").waitFor();
+      assert.deepEqual(await has(), []);
+    });
+
+    open("a question that is closed while it saves says how it ended, both when it was saved and when it was not", "dueno", async ({ page, origin, api }) => {
+      const { asked, done, of, press } = desk(page, origin);
+      const change = async (role, answer) => {
+        let release, arrived;
+        const held = new Promise((go) => { release = go; }), sent = new Promise((go) => { arrived = go; });
+        await page.route("**/api/admin/roles", async (route) => { if (route.request().method() !== "PUT") return route.fallback(); arrived(); await held; await answer(route); }, { times: 3 });
+        await press("Cambiar puesto");
+        await asked.getByRole("radio", { name: role }).check();
+        await asked.getByRole("button", { name: "Cambiar puesto", exact: true }).click();
+        await sent;
+        await page.keyboard.press("Escape");
+        await asked.waitFor({ state: "detached" });
+        release();
+      }, now = async () => (await api("/api/admin/roles")).body.users.find((one) => one.display_name === "Mateo Lino").role;
+      await of("Mateo Lino");
+      const before = await now();
+      await change("Administrador", (route) => route.fulfill({ status: 409, json: { error: "version_conflict" } }));
+      await done.locator(".ok-done-problem").waitFor();
+      assert.deepEqual([await done.getByText("Puesto cambiado").count(), await now()], [0, before]);
+      await page.unrouteAll();
+      // It was saved and its answer is lost: it is looked at, and said.
+      await change("Administrador", async (route) => { await route.fetch(); await route.abort(); });
+      await done.getByText("Puesto cambiado").waitFor();
+      assert.equal(await now(), "admin");
+    });
+
     open("whoever administers without being an owner is told who may let them see the client", "dueno", async ({ page, origin, api }) => {
-      const enter = async (who) => { await page.goto(`${origin}/__entrar?quien=${who}`); await page.locator("[data-ok-home] .ok-none").waitFor(); }, told = /No tienes permiso para verlo\. En Administración, en «Permisos», te lo puede dar Lucía Roble\./;
+      const enter = async (who) => { await page.goto(`${origin}/__entrar?quien=${who}`); await page.locator("[data-ok-home] .ok-none").waitFor(); }, told = /No tienes permiso para verlo\. En Administración te lo puede dar Lucía Roble\./;
       await put(api, "config", { values: { "administran.roles": ["admin", "member"] } });
       await enter("empleado");
       await page.getByRole("link", { name: /Añade tu primer cliente/ }).click();
@@ -71,16 +215,47 @@ for (const { name, launch, context } of browsers()) {
       const start = page.locator("#ok-g-start + ul");
       await start.getByText("Lucía Roble").waitFor();
       assert.match(await read(start), told);
-      // It is so where they are sent.
-      await start.getByRole("link").click();
-      const panel = page.locator("[data-permisos]");
-      await panel.getByLabel("Rol", { exact: true }).selectOption("member");
-      await panel.getByText(/Es tu propio rol/).waitFor();
-      assert.equal(await panel.locator("#perm-rol-clientes-leer").isDisabled(), true);
+      // They are not sent to where they could not give it to themselves; and there, it is said who can.
+      assert.deepEqual([await start.getByRole("link").getAttribute("href"), await page.getByRole("link", { name: "Abrir Administración" }).count()], ["/next/clientes/", 0]);
+      await page.goto(origin + "/equipo/?ver=puestos&abre=member");
+      await page.locator(".ok-panel").getByText("lo que da solo lo cambia un propietario: Lucía Roble.").waitFor();
+      assert.equal(await page.locator(".ok-panel").getByRole("button", { name: "Dar un permiso" }).count(), 0);
       await enter("dueno");
       await may(api, { kind: "rol", role: "member", clients: "*" });
       await enter("empleado");
       await page.locator(".ok-client").getByText("Panadería Trigal", { exact: true }).waitFor();
+    });
+
+    open("where nobody else can answer about a client it is read before writing, with the way to solve it or whom to ask", "dueno", async ({ page, origin, api }) => {
+      const role = (name, app, ...actions) => actions.map((action) => ({ kind: "rol", role: name, app, action, clients: "*" })), block = page.locator('[data-block="context"]'), press = block.getByRole("button", { name: "Preguntar", exact: true });
+      const { body: { id } } = await api("/api/admin/client-registry", "POST", { name: "Panadería Trigal" }), enter = async (who) => { await page.goto(`${origin}/__entrar?quien=${who}`); await page.goto(`${origin}/next/clientes/?cliente=${id}`); };
+      await may(api, ...role("admin", "clientes", "leer"), ...role("admin", "context", "leer"), ...role("member", "clientes", "leer"), ...role("member", "context", "leer"));
+      await enter("empleado");
+      const asks = async () => { await block.getByText("Ahora no puedes preguntar: nadie más puede contestar sobre este cliente. Pide a Lucía Roble que otra persona del equipo pueda contestar.").waitFor(); assert.deepEqual([await press.count(), await block.getByRole("link").count()], [0, 0]); };
+      await asks();
+      await enter("dueno");
+      // Whoever administers without being an owner may not be able to give it.
+      await put(api, "config", { values: { "administran.roles": ["admin", "member"] } });
+      await enter("empleado");
+      await asks();
+      await enter("dueno");
+      await block.getByText("Da permiso a otra persona del equipo para ver este cliente y para leer, escribir y confirmar «Lo que sabemos». Si aún no está, invítala antes.").waitFor();
+      assert.equal(await press.count(), 0);
+      // The way leads to the people. There they give it to somebody for this client, with the words they have just read.
+      await block.getByRole("link", { name: "Abrir Administración" }).click();
+      await page.waitForURL("**/equipo/");
+      await page.locator(".adm-row", { hasText: "Mateo Lino" }).getByRole("link").click();
+      // Of what their role gives in part, each thing is said with its name.
+      const box = page.locator("dialog[open]");
+      await page.locator(".ok-panel").getByRole("button", { name: "Cambiar puesto" }).click();
+      for (const line of ["Lo que sabemos · Leer, de todos los clientes", "Lo que sabemos · Confirmar, sin acceso"]) await box.getByText(line, { exact: true }).waitFor();
+      await box.getByRole("button", { name: "Cancelar" }).click();
+      await calm(page);
+      await givePermission(page, "Lo que sabemos", ["Panadería Trigal"], ["Escribir", "Confirmar"]);
+      // Back in the page of the client, they can ask, and it says whom.
+      await page.goto(`${origin}/next/clientes/?cliente=${id}`);
+      await press.click();
+      await page.locator(".ok-ask").getByText("Mateo Lino").waitFor();
     });
 
     open("an owner whose own exception hides the clients is not told that it is their role, and finds where to change it", "dueno", async ({ page, origin, api }) => {
@@ -88,15 +263,14 @@ for (const { name, launch, context } of browsers()) {
       assert.equal((await api("/api/admin/client-registry", "POST", { name: "Panadería Trigal" })).status, 201);
       await may(api, { kind: "rol", role: "admin", clients: "*" }, { kind: "persona", user_id: id, clients: [] });
       await page.goto(origin + "/next/clientes/");
-      const none = page.locator(".ok-none"), panel = page.locator("[data-permisos]");
+      const none = page.locator(".ok-none"), panel = page.locator(".ok-panel");
       await none.waitFor();
-      assert.match(await read(none), /^Hay un cliente y no lo ves No tienes permiso para verlo\. Dátelo en Administración, en «Permisos», por rol o por persona\./);
-      await none.getByRole("link", { name: "Abrir Permisos" }).click();
-      await panel.getByRole("button", { name: "Por persona" }).click();
-      await panel.getByLabel("Persona", { exact: true }).selectOption(id);
-      await panel.locator("#perm-persona-clientes-leer").selectOption("inherit");
-      await panel.getByRole("button", { name: "Guardar 1 cambio" }).click();
-      await panel.getByText(/Guardado y registrado/).waitFor();
+      assert.match(await read(none), /^Hay un cliente y no lo ves No tienes permiso para verlo\. Dátelo en Administración, en tu nombre o en tu puesto\./);
+      await none.getByRole("link", { name: "Abrir Administración" }).click();
+      const taken = panel.locator("[data-why=taken]");
+      await taken.getByText("Su puesto lo da, pero se le ha quitado").waitFor();
+      await taken.getByRole("button", { name: "Devolver" }).click();
+      await page.locator(".ok-done", { hasText: "Permiso devuelto" }).waitFor();
       await page.goto(origin + "/next/clientes/");
       await page.locator(".ok-client").getByText("Panadería Trigal", { exact: true }).waitFor();
     });
@@ -111,7 +285,8 @@ for (const { name, launch, context } of browsers()) {
       await may(api, { kind: "rol", role: "admin", clients: "*" });
       await back();
       await page.locator(".ok-client").getByText("Panadería Trigal", { exact: true }).click();
-      assert.equal(await page.getByText(/No tienes permiso/).count(), 0);
+      // Only that they may not see the client has gone. What is known of it has a permission of its own, and says so.
+      assert.equal(await page.getByText(/No tienes permiso para verlo/).count(), 0);
       await page.getByRole("button", { name: "Más acciones" }).click();
       await page.getByText("Cambiar nombre", { exact: true }).click();
       await field.fill("Panadería Espiga");

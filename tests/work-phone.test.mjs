@@ -29,6 +29,7 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
   const form = (page) => { const own = page.locator(".ok-writes"); return { own, save: own.locator("[type=submit]") }; };
 
   const DIALOGS = {
+    "an invitation": ["/equipo/?rol=admin", ".adm-row", (page) => page.getByRole("button", { name: "Invitar" }).first().click()],
     "a new client": ["/next/clientes/?rol=admin", ".ok-client", (page) => page.getByRole("button", { name: "Nuevo cliente" }).click()],
     "a problem": ["/next/incidencias/?rol=admin", ".ok-band", (page) => page.getByRole("button", { name: "Contar un problema" }).first().click()],
   };
@@ -164,7 +165,7 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
   });
 
   open("no field makes Safari bring the page closer, and what the browser paints is of the mode that was chosen", "/next/?rol=admin", ".ok-row", async ({ page, origin }) => {
-    for (const path of ["/next/", "/next/clientes/", "/next/guias/"]) {
+    for (const path of ["/next/", "/next/clientes/", "/next/guias/", "/next/perfil/", "/equipo/"]) {
       await page.goto(origin + path);
       await page.waitForLoadState("networkidle");
       assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll(".ok-work :is(input:not([type=checkbox], [type=radio]), select, textarea)")].filter((one) => parseFloat(getComputedStyle(one).fontSize) < 15).map((one) => one.outerHTML.slice(0, 90))), [], path);
@@ -174,6 +175,35 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
       assert.deepEqual(await page.evaluate(() => { const root = getComputedStyle(document.documentElement); return [root.colorScheme.replace(/ ?only ?/, ""), root.backgroundColor === getComputedStyle(document.body).backgroundColor]; }), [mode, true]);
     }
   });
+
+  // Under 720 px what is open takes the whole page. The bar goes, or stays where there is nothing to press at the foot:
+  // then it has its own place at the left, and is not over the way back nor over what is read.
+  const NARROW = { width: 664, height: 390 };
+  /** @returns where the bar ends (0 when there is none) and where what is open begins, from the camera. */
+  const placed = async (page) => {
+    const edge = name.startsWith("chromium") ? 47 : 0; // Only Chromium can be told how much the camera takes.
+    if (edge) await (await page.context().newCDPSession(page)).send("Emulation.setSafeAreaInsetsOverride", { insets: { left: edge, right: edge, bottom: 21 } });
+    return async (what) => {
+      await page.waitForSelector(".ok-panel-title");
+      const { bar, from, back, wide } = await page.evaluate(() => {
+        const box = (one) => document.querySelector(one).getBoundingClientRect(), way = box("[data-ok-back]"), over = document.elementFromPoint((way.left + way.right) / 2, (way.top + way.bottom) / 2);
+        return { bar: box(".ok-bar").right, from: Math.min(way.left, box(".ok-panel-title").left), back: Boolean(over?.closest("[data-ok-back]")), wide: document.documentElement.scrollWidth - innerWidth };
+      });
+      assert.ok(back, `${what}: nothing is over the way back`);
+      assert.ok(from >= (bar || edge) && from <= (bar || edge) + 24, `${what}: it begins at ${from}, and the bar ends at ${bar}`);
+      assert.ok(wide <= 0, `${what}: nothing goes out at the side`);
+      return bar > 0;
+    };
+  };
+  open("on its side, the bar is not over a person nor over a setting", "/equipo/?rol=admin", ".adm-row", async ({ page, origin }) => {
+    const look = await placed(page), stays = new Set(), hrefs = () => page.locator(".ok-list-area a[href*='abre=']").evaluateAll((all) => [...new Set(all.map((one) => one.getAttribute("href")))]);
+    const some = (await hrefs()).slice(0, 2);
+    await page.goto(`${origin}/equipo/?rol=admin&ver=ajustes`);
+    await page.locator(".ok-row-main[href*='abre=']").first().waitFor();
+    some.push(...await hrefs());
+    for (const href of some) { await page.goto(new URL(href, `${origin}/equipo/`).href); stays.add(await look(href)); }
+    assert.equal(stays.size, 2, "with something to press at the foot, and without it");
+  }, NARROW);
 
   // The two heights that the keyboard leaves with the phone on its side, in Safari and in the installed application: what
   // the browser says and what there is.
@@ -204,10 +234,13 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     }
     // It is only seen that it goes: nothing is kept in the example, which is the same for every test.
     await page.route("**/api/**", (route) => (route.request().method() === "GET" ? route.fallback() : route.abort()));
+    const address = own.locator("input[type=email]");
+    if (await address.count()) { await address.fill("inventado@ejemplo.example"); await own.locator("select").selectOption({ index: 1 }); }
     await fields.first().fill("Inventado");
     await fields.first().focus();
     await keyboard(page, STRIPS[0]);
-    await Promise.all([page.waitForRequest((one) => one.method() === "POST"), pressLate(page, save)]);
+    // Until it has been cut: a page that is closed before lets it go, and the next browser finds that client already there.
+    await Promise.all([page.waitForEvent("requestfailed", (one) => one.method() === "POST"), pressLate(page, save)]);
     assert.equal(writes.length, 1, writes.join());
   }, SIDE);
 });

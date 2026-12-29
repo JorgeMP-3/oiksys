@@ -1,10 +1,11 @@
-// Mi vista: what the frame does with the person's view, decided without a page. The menu of every role
+// «Tu menú»: what the frame does with the person's view, decided without a page. The menu of every role
 // of the installation with no view, with the built-in one and with views that list everything, nothing or nonsense.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { menuFor } from "../public/_frame/v1/menu-model.js";
-import { BLOCKS, arranged, bodyOf, draftOf, editorRows, homeRows, menuWithView, move, toggle, toolPathsOf, toolsNeeded, writeOutcome } from "../public/_frame/v1/views-model.js";
+import { BLOCKS, arranged, bodyOf, draftOf, homeRows, menuWithView, move, toggle, toolPathsOf, toolsNeeded, writeOutcome } from "../public/_frame/v1/views-model.js";
+import P from "../public/_frame/v1/es-profile.js";
 import T from "../public/_frame/v1/es.js";
 import PAGES from "../public/_frame/v1/pages.js";
 
@@ -106,14 +107,6 @@ test("the editor: Inicio fixed and first, tick, move up and down, and what is se
   const stored = draftOf({ id: "v1", revision: 4, name: "Mía", description: "d", shared: true, menu: ["crm", "home", "gone"], inicio: ["ads.clients", "gone"] }, catalogue);
   assert.deepEqual(stored, { id: "v1", revision: 4, name: "Mía", description: "d", shared: true, menu: ["home", "crm"], inicio: ["ads.clients"] });
 
-  assert.deepEqual(editorRows(["home", "crm", "plan"], catalogue.entries), [
-    { id: "home", title: "Inicio", on: true, fixed: true, quick: false, up: false, down: false },
-    { id: "crm", title: "CRM", on: true, fixed: false, quick: true, up: false, down: true },
-    { id: "plan", title: "Plan", on: true, fixed: false, quick: true, up: true, down: false },
-    { id: "ads", title: "Anuncios", on: false, fixed: false, quick: false, up: false, down: false }]);
-  // The first six chosen after Inicio are the shortcuts of Inicio: the seventh is not, nor one left unchecked.
-  const many = ["home", ..."abcdefgh"].map((id) => ({ id, title: id }));
-  assert.deepEqual(editorRows(["home", "h", "a", "b", "c", "d", "e", "f"], many).filter((row) => row.quick).map((row) => row.id), ["h", "a", "b", "c", "d", "e"]);
   assert.deepEqual(toggle(["home"], "home", false), ["home"], "Inicio cannot be left out");
   assert.deepEqual(toggle(["home", "crm"], "ads", true), ["home", "crm", "ads"]);
   assert.deepEqual(toggle(["home", "crm"], "crm", true), ["home", "crm"]);
@@ -133,5 +126,5 @@ test("what each answer to a write means; the 401 never gets here (session.js)", 
     [409, "view_limit", "limit"], [409, "view_is_default", "default"], [409, "other", "down"], [400, "invalid_view", "invalid"], [403, "forbidden", "forbidden"],
     [404, "not_found", "gone"], [500, null, "down"], [503, null, "down"], [0, undefined, "down"]];
   for (const [status, code, outcome] of table) assert.equal(writeOutcome(status, code), outcome, `${status} ${code}`);
-  for (const key of ["invalid", "forbidden", "gone", "name", "limit", "default", "down"]) assert.equal(typeof T.views.errors[key], "string", key);
+  for (const key of ["invalid", "forbidden", "gone", "name", "limit", "default", "down"]) assert.equal(typeof P.menu.problems[key], "string", key);
 });

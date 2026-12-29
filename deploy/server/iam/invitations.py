@@ -8,8 +8,6 @@ import json
 import os
 from pathlib import Path
 import re
-import smtplib
-import ssl
 import sys
 import uuid
 
@@ -25,6 +23,7 @@ from authentik.stages.authenticator_totp.models import TOTPDevice
 
 sys.path.insert(0, "/app")
 from configure import COMPANY, configure, TEXT
+from relay import relay
 
 CREDENTIAL = "Bearer " + Path("/run/secrets/door").read_text()
 if not re.fullmatch("Bearer [0-9a-f]{80}", CREDENTIAL):
@@ -48,25 +47,27 @@ def identifier(value):
         raise Rejected() from None
 
 
-def send(address, url):
+def send(address, url, who=None, recovery=False):
+    if recovery:
+        subject, reason, button = TEXT["recoverSubject"], TEXT["recover"], TEXT["recoverButton"]
+    else:
+        subject, reason, button = TEXT["subject"], TEXT["invited" if who else "ready"], TEXT["button"]
+    lines = [reason.format(who=who, company=COMPANY), TEXT["app"], TEXT["time"]]
     message = EmailMessage()
     message["From"] = os.environ["SMTP_FROM"]
     message["To"] = address
-    message["Subject"] = TEXT["subject"].format(company=COMPANY)
-    message.set_content(f'{message["Subject"]}\n\n{TEXT["body"]}\n\n{url}\n')
+    message["Subject"] = subject.format(company=COMPANY)
+    message.set_content("\n\n".join([message["Subject"], *lines, url]) + "\n")
     # Keep a plain text alternative. No images, fonts or tracking requests leave the mail reader.
     message.add_alternative(f"""
 <html lang="es"><body style="margin:0;padding:24px;background:#eceef2;color:#0b0b0f">
 <main style="max-width:480px;margin:auto;padding:28px;background:white;border-top:4px solid #0047ff;font:16px/1.5 Archivo,Arial,sans-serif">
 <strong style="font-family:'JetBrains Mono',monospace;color:#0047ff">OikSys</strong>
 <h1 style="font-size:24px">{escape(message['Subject'])}</h1>
-<p>{escape(TEXT['body'])}</p>
-<a href="{escape(url)}" style="display:inline-block;padding:10px 18px;background:#0047ff;color:white;font-weight:600;text-decoration:none">{escape(TEXT['button'])}</a>
+{"".join(f"<p>{escape(line)}</p>" for line in lines)}
+<a href="{escape(url)}" style="display:inline-block;padding:10px 18px;background:#0047ff;color:white;font-weight:600;text-decoration:none">{escape(button)}</a>
 </main></body></html>""", subtype="html")
-    with smtplib.SMTP(os.environ["SMTP_HOST"], int(os.environ["SMTP_PORT"]), timeout=8) as smtp:
-        if os.environ["LAB"] != "1":
-            smtp.starttls(context=ssl.create_default_context())
-            smtp.login(os.environ["SMTP_USER"], Path("/run/secrets/smtp").read_text())
+    with relay() as smtp:
         smtp.send_message(message)
 
 
@@ -84,7 +85,16 @@ def sign_out(user, sid=None):
             session.delete()
 
 
-def issue(user, request_id, recovery=False):
+def inviter(data):
+    """The name of who invites, if the portal gives it. An owner who gave no name has only that word."""
+    if "invita" not in data:
+        return None
+    who = data["invita"]
+    check(isinstance(who, str) and 1 <= len(who.strip()) <= 150)
+    return None if who == TEXT["owner"] else who
+
+
+def issue(user, request_id, who=None, recovery=False):
     check(user.is_active and (recovery or user.last_login is None))
     if user.attributes.get("delivery") == request_id:
         return
@@ -103,7 +113,7 @@ def issue(user, request_id, recovery=False):
     # browser already had.
     token = FlowToken.objects.create(identifier="invite-" + str(user.uuid), user=user, flow=flow, expires=expires,
                                      _plan=FlowToken.pickle(FlowPlan(flow.pk.hex)))
-    send(user.email, "https://" + os.environ["LOGIN"] + "/if/flow/company-activate/?invitation_token=" + token.key)
+    send(user.email, "https://" + os.environ["LOGIN"] + "/if/flow/company-activate/?invitation_token=" + token.key, who, recovery)
 
 
 @transaction.atomic
@@ -111,7 +121,8 @@ def handle(path, data):
     check(isinstance(data, dict))
     users = User.objects.select_for_update()
     if path == "/invitar":
-        check(set(data) == {"solicitud", "nombre", "correo", "admin"})
+        check(set(data) - {"invita"} == {"solicitud", "nombre", "correo", "admin"})
+        who = inviter(data)
         request_id = identifier(data["solicitud"])
         email, name = data["correo"], data["nombre"]
         check(isinstance(email, str) and len(email) <= 254
@@ -122,7 +133,7 @@ def handle(path, data):
             check(not users.filter(Q(email__iexact=email) | Q(username__iexact=email)).exists())
             user = User.objects.create(username=email, email=email, name=name, is_active=True,
                                        attributes={"invitation": request_id})
-            issue(user, request_id)
+            issue(user, request_id, who)
         check(user.email == email and user.name == name and user.is_active)
         return {"subject": str(user.uuid), "completada": user.last_login is not None,
                 "expires_at": int(user.attributes["grant"]["expires"] * 1000)}
@@ -164,8 +175,8 @@ def handle(path, data):
         check(set(data) == {"subject", "email", "solicitud"} and data["email"] == user.email)
         issue(user, identifier(data["solicitud"]), recovery=True)
     elif path == "/reenviar":
-        check(set(data) == {"subject", "solicitud"})
-        issue(user, identifier(data["solicitud"]))
+        check(set(data) - {"invita"} == {"subject", "solicitud"})
+        issue(user, identifier(data["solicitud"]), inviter(data))
         return {"ok": True, "expires_at": int(user.attributes["grant"]["expires"] * 1000)}
     else:
         # The installation requires TOTP for everyone. Lifting a role requirement

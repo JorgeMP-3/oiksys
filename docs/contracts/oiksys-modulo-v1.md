@@ -151,7 +151,7 @@ and `dueno` as above, and:
 | `permisos` | yes | Up to 50 `app:acción`, sorted and without repeats. It is not compared with `capacidades` |
 | `publicacion` | yes | `{"nivel": "personal"\|"grupo"\|"general"}`; with `grupo`, also `"roles"`, from 1 to 50 without repeats, each `^[a-z][a-z0-9_-]{0,40}$` and not `client` |
 | `datos_propios` | yes | `null`, or what its server keeps: `{"base", "que", "datos_personales", "retencion_dias"}`, with 1 to 60 characters, 1 to 280, a boolean and a whole number from 1 |
-| `servidor` | yes | `{"salud", "protegida", "timeout_s"}`: two different addresses (below), the first the only one without a pass, and a whole number of seconds from 1 to 60 |
+| `servidor` | yes | `{"salud", "protegida", "timeout_s"}`: two different addresses (below), the first the only one without a pass, and a whole number of seconds from 1 to 60. Also `salida`, if it needs [a program from outside](oiksys-way-out-v1.md#1-what-an-application-declares), and then `por_cliente` has to be `true` |
 | `acceso` | yes | `{"por_cliente", "acciones"}`: whether its permissions are by client, and from 1 to 32 actions, `^[a-z][a-z0-9-]{0,31}$`, each with its name in Spanish of 1 to 60 characters: `{"leer": "Leer"}` |
 | `interfaz` | yes | `{"menu"}`: whether it has a page. With `false` it is only an API |
 
@@ -159,8 +159,12 @@ and `dueno` as above, and:
 - `acceso` limits what the server of the application answers. It does not limit its page, which runs under the portal's
   own address and [can do what the person who opens it can](../one-file-per-module.md#what-you-are-trusting).
 - An address of the application is `/api/<path>/` and one or more segments of
-  `a-z`, `0-9`, `_` and `-`, without a final `/`, 200 characters at most.
-- `interfaz` also takes `inicio` and `cliente`, two such addresses, and `busqueda`, a list of its actions without repeats.
+  `a-z`, `0-9`, `_` and `-`, without a final `/`, 200 characters at most. The first segment is not `_key`, which is of [the page of the
+  key](oiksys-way-out-v1.md#5-how-a-key-arrives).
+- In `roles.json`, beside its `roles`, one with `salida` has `outside`, the address that whoever installs accepted. Without it, or
+  with one that does not fit what it declares, the application is left out.
+- `interfaz` also takes `inicio` and `cliente`, two such addresses, and `busqueda`, a list of its actions without repeats. `inicio` also gets a `POST` when its rows
+  [can be finished in Inicio](oiksys-work-v1.md#finishing-a-row-of-an-application).
   [Installed applications](oiksys-work-v1.md#installed-applications) says what the first two answer. The portal asks for them only with
   `"menu": true`, because a row opens the page, and for whoever has an action called `leer`. `cliente` also needs `por_cliente`.
   `busqueda` is reserved: nothing reads it yet.
@@ -177,14 +181,18 @@ The [installer](../install.md#install-a-reviewed-application) takes a directory 
 `server/index.mjs`. No new fields are required by the manifest. Other installations may supply a different runtime.
 The standalone server reserves the page path `/source/` for the release archive.
 
-- `review-app` fingerprints exactly the files installed. `add-app` requires the reviewer's `--digest` and checks
-  the staged copy before publication. As in the kit's [bundleDigest](../../src/tool-registry.mjs), hash the
+- `review-app` fingerprints exactly the files installed. `add-app` and `update-app` take the reviewer's `--digest` and
+  check the staged copy before publication. Without it they accept only an application that the running release brings in
+  `deploy/<name of the directory>`, with the same digest as there: that one was reviewed with the commit of the release.
+  Any other package without a digest is refused. As in the kit's [bundleDigest](../../src/tool-registry.mjs), hash the
   manifest then the files under `server/` in depth-first order, sorting names by UTF-16 code unit. For each file
   feed SHA-256 the UTF-8 bytes of `JSON.stringify([relativePath, byteLength])`, a newline and the raw bytes.
   Paths use `/` relative to the package root. Other top-level entries and empty directories are not installed.
 - The installer runs `node /server/index.mjs` with Node 24 from the installed release. The working directory is
   `/server`, user and group 1000. Listen on port 8080 on all IPv4 interfaces. Serve the original public paths.
   Bundle dependencies and assets locally. There are no install scripts, external downloads or outgoing Internet access.
+  One that declares `salida` asks [`http://way-out:8082`](oiksys-way-out-v1.md#3-what-happens-with-each-request), and has the accepted address in `OIKSYS_OUTSIDE` to write links.
+- No application leaves a script installed in the browser: the proxy answers 403 to a request with the header `Service-Worker`.
 - The filesystem is read-only except for temporary space and, when `datos_propios` is set, a private, persistent
   `/data` directory. Put the application's own database there. Each application implements its declared retention.
   The container has 256 MiB of memory, half a CPU and at most 64 processes or threads. The default installation

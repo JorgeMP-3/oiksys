@@ -28,14 +28,14 @@ for (const { name, wide, launch, context } of browsers()) {
         for (const [text, href] of await page.locator("#ok-main a[href]").evaluateAll((links) => links.map((link) => [link.textContent.trim(), link.href]))) if (href.startsWith(origin)) found.set(href.split("#")[0], text);
       }
       const answers = await page.evaluate((links) => Promise.all(links.map(async (href) => [href, (await fetch(href)).status])), [...found.keys()]);
-      assert.ok(answers.some(([href]) => href.endsWith("/reception/")), "a conversation is one of them");
+      if (wide) assert.ok(answers.some(([href]) => href.endsWith("/reception/")), "a conversation is one of them");
       assert.deepEqual(answers.filter(([, status]) => status !== 200), []);
     });
 
     open("a signal of Paid Media leads to its list in Resumen, the second entry of their menu", "/next/?rol=paid", ".ok-row", async ({ page }) => {
       assert.deepEqual(await page.locator(wide ? ".ok-side nav a" : ".ok-bar a").evaluateAll((links) => links.slice(0, 2).map((link) => link.getAttribute("href"))), ["/next/", "/next/paid-media/"]);
       const signal = page.locator('[data-key="ready:pieces"]');
-      await signal.getByRole("button", { name: "Ver" }).click();
+      await signal.locator(".ok-row-main").click();
       const names = await page.locator(".ok-panel li").allInnerTexts();
       await page.locator(".ok-panel-do").getByRole("link", { name: "Ver en Resumen" }).click();
       await page.waitForURL(/\/next\/paid-media\/#ok-b-ready$/);

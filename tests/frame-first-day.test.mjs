@@ -111,10 +111,6 @@ test("First day in a page: what is seen and what is removed", async (t) => {
     assert.deepEqual(page.after, [document.querySelector("[data-ok-role-notice]")]);
   });
 
-  await t.test("Mi perfil with no tools: says who gives them and from where", () => {
-    assert.match(ES.permissions.tools.none, /^Todavía no tienes herramientas: te las da quien administra \{marca\}, desde Administración → Permisos\.$/);
-  });
-
   // Paid Media as the build renders it, as far as dept.js reaches.
   const paid = (page) => {
     page.host = document.querySelector("[data-ok-dept]");

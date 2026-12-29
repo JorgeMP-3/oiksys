@@ -7,6 +7,7 @@
 // The names the texts mention are never written by hand: they are the menu's and the pages' own (es.js).
 import T from "../public/_frame/v1/es.js";
 import W from "../public/_frame/v1/es-work.js";
+import P from "../public/_frame/v1/es-profile.js";
 import PAGES from "../public/_frame/v1/pages.js";
 import { guideMenu, inHelp, PROBLEMS } from "./render-frame-menu.mjs";
 import { sectionName, FOOT, HELP } from "../public/_frame/v1/menu-model.js";
@@ -59,10 +60,10 @@ export function aliasRows({ matrix }) {
 export function interfaceGuidePage({ site, lockup, matrix }) {
   const t = T.interfaceGuide, f = T.frame, g = T.guides, i = T.inicio;
   // The names the texts mention are the menu's own, and those of the blocks, the ones they had.
-  const names = { ...guideMenu(matrix), look: T.profile.look,
+  const names = { ...guideMenu(matrix), look: P.look.title,
     notices: i.notices.title, quick: i.quick.title, work: i.work.title, notifications: i.notifications.title, org: i.org.title, ownClients: i.clients, inbox: i.inbox.title,
-    role: T.role.title, permissions: T.permissions.title, agent: T.agent.title, session: T.profile.session, skip: f.skip, issues: PROBLEMS,
-    views: T.views.title, apps: T.profile.apps, viewAs: T.profile.viewAs.title, whoSees: T.whoSees.title, stored: T.stored.title, secondFactor: T.profile.secondFactor.title,
+    role: P.post.title, permissions: P.can.title, agent: P.agent.title, session: P.out, skip: f.skip, issues: PROBLEMS,
+    views: P.menu.title, posts: P.posts.title, plane: P.plane.title, keys: P.keys.title, stored: P.stored.title, secondFactor: P.second.title,
     // What the search finds is what its own box says («Buscar clientes y herramientas»): if that grows, so does this.
     found: T.search.hint.replace(/^Buscar /, "") };
   if (names.found === T.search.hint) throw new Error("interface guide: the hint of the search box no longer starts with «Buscar »");
@@ -75,6 +76,8 @@ export function interfaceGuidePage({ site, lockup, matrix }) {
   const extra = t.extra.map(([before, after]) => `<tr><td>${say(before)}</td><td><a class="ok-link" href="${PAGES.perfil}">${esc(names.profile)}</a>${say(after)}</td></tr>`);
   const alias = aliasRows({ matrix }).map(({ before: was, label: name, href }) => `<tr><td>${esc(was)}</td><td><a class="ok-link" href="${esc(href)}">${esc(name)}</a></td></tr>`);
   const [before, link, after] = t.missing;
+  // The parts of Mi perfil that only some installations have.
+  const here = { "{secondFactor}": INSTALLATION.secondFactor, "{plane}": installation(site).plane };
   // The guide of the mobile app is the written guide of Guías, with the title Guías gives it.
   const [mobileBefore, mobileLink, mobileAfter] = t.mobile, mobileGuide = WRITTEN_GUIDES.find(([id]) => id === "movil");
   if (mobileGuide?.[1] !== mobileLink) throw new Error("interface guide: the title of the mobile guide is not the one Guías shows");
@@ -93,7 +96,7 @@ ${items(t.changes.filter(([, text]) => text !== "{applications}" || names.applic
 </section>
 <section class="ok-section" aria-labelledby="ok-s-profile">
 <h2 class="ok-h2" id="ok-s-profile">${say(t.profileTitle)}</h2>
-${items(t.profile.filter(([title]) => title !== "{secondFactor}" || INSTALLATION.secondFactor))}
+${items(t.profile.filter(([title]) => !Object.hasOwn(here, title) || here[title]))}
 </section>
 <section class="ok-section" aria-labelledby="ok-s-where">
 <h2 class="ok-h2" id="ok-s-where">${esc(t.whereTitle)}</h2>

@@ -9,7 +9,7 @@ const start = await companyWithAppointments({ after }), TODAY = "2026-12-28", LI
 const said = async (place) => (await place.innerText()).replace(/\s+/g, " ").trim();
 const all = (action, app = "appointments") => ({ kind: "rol", role: "member", app, action, clients: "*" });
 
-for (const { name, launch, context } of browsers()) {
+for (const { name, wide, launch, context } of browsers()) {
   describe(name, { skip: launch ? false : "the engine is not installed" }, () => {
     let browser;
     before(async () => { browser = await launch(); });
@@ -311,7 +311,7 @@ for (const { name, launch, context } of browsers()) {
       { act: arrive, answer: cut, says: "No se ha podido guardar. Prueba otra vez.", then: (others) => others.arrive() },
       { act: arrive, first: (others) => others.arrive(), says: `Otra persona ha cambiado esta cita: es ${on("23:43")}, con la llegada apuntada.`, then: (others) => others.arrive(false) },
       { act: arrive, answer: refused(404), says: `La llegada se apunta el mismo día, y la cita es ${on("23:43")}.`, then: ({ move }) => move("08:05"), next: since("08:05") },
-      { act: arrive, answer: refused(403), says: "Ya no tienes permiso para eso. Lo da quien administra, en Permisos.", then: ({ cancel }) => cancel(), next: AWAY },
+      { act: arrive, answer: refused(403), says: "Ya no tienes permiso para eso. Lo da quien administra, en Administración.", then: ({ cancel }) => cancel(), next: AWAY },
     ]);
 
     const REFUSED = "No se ha guardado. Revisa el día, la hora y para qué es.", held = (act) => async (page) => {
@@ -489,12 +489,12 @@ for (const { name, launch, context } of browsers()) {
     open("an owner without the permission reads where they give it to themselves, and anybody else, whom to ask", async ({ page, enter, origin }) => {
       await page.goto(origin + "/citas/");
       await page.waitForURL("**/_shell/sin-acceso/appointments/");
-      const main = page.locator("main"), go = main.getByRole("link", { name: "Abrir Permisos" });
+      const main = page.locator("main"), go = main.getByRole("link", { name: "Abrir Administración" });
       await go.waitFor();
-      assert.match(await said(main), /No tienes permiso para entrar en Citas Dátelo en Administración, en «Permisos», por rol o por persona, y vuelve a entrar desde el menú\. Abrir Permisos Volver a Inicio$/);
-      assert.deepEqual([await go.getAttribute("href"), await main.locator(".is-primary:visible").count()], ["/equipo/#permisos", 1]);
+      assert.match(await said(main), /No tienes permiso para entrar en Citas Dátelo en Administración, en tu nombre o en tu puesto, y vuelve a entrar desde el menú\. Abrir Administración Volver a Inicio$/);
+      assert.deepEqual([await go.getAttribute("href"), await main.locator(".is-primary:visible").count()], ["/equipo/", 1]);
       await go.click();
-      await page.locator("[data-permisos]").getByLabel("Rol", { exact: true }).waitFor();
+      await page.locator(".adm-row", { hasText: "Lucía Roble" }).waitFor();
       await enter("empleado", "/citas/");
       await main.getByText("Pídeselo a Lucía Roble y vuelve a entrar desde el menú.").waitFor();
       assert.deepEqual([await go.isVisible(), await main.locator("[data-ok-own]").first().isVisible()], [false, false]);
@@ -518,8 +518,10 @@ for (const { name, launch, context } of browsers()) {
       await enter("empleado", "/next/");
       const row = page.locator(".ok-row", { hasText: "Primera clase" });
       await row.waitFor();
-      assert.equal(await row.locator(".ok-row-when").innerText(), "hoy");
       assert.equal(await page.locator("#ok-g-today + ul", { has: row }).count(), 1);
+      // On a phone the name of the group already says it, and the row, the day only when it is another one.
+      assert.deepEqual(await row.locator(".ok-row-when").allInnerTexts(), wide ? ["hoy"] : []);
+      assert.equal(await row.locator("[data-late]").count(), 0);
       await enter("empleado", "/next/clientes/");
       const beside = page.locator(".ok-client-next", { hasText: "Primera clase" });
       await beside.waitFor();

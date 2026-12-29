@@ -122,7 +122,7 @@ The order matters: the first four are also the bar of the phone, and from the se
 | 16 | Aplicaciones | Todo | Its descriptions are the second line of each row. The sheets («Ficha completa») open from there |
 | 17 | Guías | **Ayuda** | |
 | 18 | Noticias | Ayuda | One that asks for something is also a notice in Inicio |
-| 19 | Incidencias | Ayuda, «Contar un problema» | Only when it is installed. Its page stays, with the list, the administration for whoever has it, and the links that open one problem, the form or that part (`#ver=…`, `#crear`, `#admin`) |
+| 19 | Incidencias | Ayuda, «Contar un problema» | Without it, the portal keeps what people tell ([contract](contracts/oiksys-problems-v1.md)). When it is installed, its page stays, with the list, the administration for whoever has it, and the links that open one problem, the form or that part (`#ver=…`, `#crear`, `#admin`) |
 | 20 | Cómo se conecta | Ayuda | Last, for whoever is curious or administers |
 | 21 | Administración | **Administración** | Stays |
 | 22 | Mi perfil | Under the person's name | |
@@ -241,7 +241,7 @@ Two things about writing are **assumed and not checked**, because the additions 
 | **Resultados** | Period and project, applied when chosen. «Imprimir» | No main one | **Today** | `frame.css` already prepares the paper |
 | **Webs** | «Añadir web», «Publicar versión», «Comparar», «Decidir» | Yes | **Today** | `/api/webs`, by permission |
 | **Todo** | Open. «Crear una herramienta» | Yes, outline | **Today** | It opens the kit's guide. See the [tool publisher](../deploy/herramientas/README.md) |
-| **Ayuda** | «Contar un problema» | Yes | With its application | `POST /api/issues/create`. It shows only if Incidencias is installed and there is a project where this person may create one (`createRepos`). Its administration, only for whoever has it there |
+| **Ayuda** | «Contar un problema» | Yes | Yes | `POST /api/problems/v1`, for all the team ([contract](contracts/oiksys-problems-v1.md)). With Incidencias installed, `POST /api/issues/create`: only if there is a project where this person may create one (`createRepos`). Its administration, only for whoever has it there |
 | **Administración** | «Invitar» | Yes | **Today** | If the company connects its accounts to send invitations, and the person signed in with a second factor. Roles, permissions, clients and the record of changes, too |
 | **Mi perfil** | Save each block | One per block | **Today** | |
 
@@ -387,7 +387,7 @@ Piezas was the first candidate: it has the only daily write that already works. 
 
 **Inicio.** Two lists, because they last differently:
 
-- «Te toca» (*yours to do*): decisions, work and signals, in the groups of today: «Con retraso», «Hoy», «Esta semana», «Más adelante» and «Sin fecha». They stay until they are resolved.
+- «Te toca» (*yours to do*): decisions, work and signals, in five groups: «Lo primero» (what is late or urgent), «Hoy», «Esta semana», «Más adelante» and «Sin fecha». They stay until they are resolved.
 - «Ha llegado» (*arrived*): notices, newest first. They stay until they are seen, and then they are in its filter «Vistos».
 
 What was put off waits in a third, «Más tarde», and comes back alone on its day.

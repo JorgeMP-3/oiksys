@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createClients } from "../public/_frame/v1/clients-state.js";
+import { applicationRows } from "../public/_frame/v1/home-model.js";
 
 const ID = (n) => "cl_" + String(n).padStart(26, "0"), tick = () => new Promise((done) => setTimeout(done));
 function setup({ search = "", blocks = ["ads", "studio"], block = {}, registry = [{ id: ID(1), name: "Uno", state: "active", version: 3 }], answers = [], send, work = {}, figures, manages, done } = {}) {
@@ -796,12 +797,35 @@ test("the page of a client knows which parts of what waits could not be read, an
   assert.deepEqual([asked, clients.workLacks(), clients.workOf(ID(1)).map(({ title, label, late }) => [title, label, late])], [["tasks", "signals"], [], [["Entregar la barra", "Tarea", true]]]);
 });
 
+test("the page of a client does not say that nothing waits when an application says that something is missing", async () => {
+  let incomplete = true;
+  const { clients } = setup({ search: "?cliente=" + ID(1), blocks: [], work: { "app:tasks": async () => applicationRows({ schema_version: "oiksys-work.v1", items: [], incomplete }, { id: "tasks", label: "Tareas", href: "/tareas/" }) } });
+  await clients.start();
+  assert.deepEqual([clients.workReading(), clients.workLacks(), clients.workDown(), clients.workOf(ID(1))], [false, ["app:tasks"], true, []]);
+  incomplete = false;
+  await clients.readWork();
+  assert.deepEqual([clients.workReading(), clients.workLacks(), clients.workDown()], [false, [], false]);
+  // Of some clients, and asking again would bring the same: only their page says it.
+  incomplete = [ID(1)];
+  await clients.fresh();
+  assert.deepEqual([clients.workLacks(), clients.workDown(), clients.workUnseen(ID(1)), clients.workUnseen(ID(2))], [[], false, ["app:tasks"], []]);
+});
+
 test("somebody without any source has nothing that waits, and it is not said that they are up to date", async () => {
   for (const work of [{}, { tasks: async () => { throw Object.assign(new Error(), { status: 403 }); } }]) {
     const { clients } = setup({ search: "?cliente=" + ID(1), work });
     await clients.start();
     assert.deepEqual([clients.hasWork(), clients.workReading(), clients.workLacks()], [false, false, []]);
   }
+});
+
+test("with nothing but the questions of the others, there is a part for what waits only when one is of that client", async () => {
+  const one = { key: "requests:a", source: "requests", kind: "decision", waits: true, client: { id: ID(1), name: "Uno" }, title: "¿Cómo paga?" };
+  const { clients } = setup({ search: "?cliente=" + ID(1), work: { requests: async () => [one] } });
+  await clients.start();
+  assert.deepEqual([clients.hasWork(), clients.workOf(ID(1)).map(({ title, label }) => [title, label])], [true, [["¿Cómo paga?", "Pregunta"]]]);
+  clients.open(ID(2));
+  assert.equal(clients.hasWork(), false);
 });
 
 test("without access to the adverts the list says so, which is not that they do not answer", async () => {

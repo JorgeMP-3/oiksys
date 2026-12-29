@@ -1,0 +1,26 @@
+/* Tareas: the open tasks of one person, and one of them. Colours, type and controls are those of the frame. */
+.tar .ok-alert { margin: 0 0 var(--ok-sp-3); }
+.tar-list { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--ok-line); }
+.tar-list a { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--ok-sp-1) var(--ok-sp-3); padding: var(--ok-sp-3) 0; border-bottom: 1px solid var(--ok-line); color: inherit; text-decoration: none; }
+.tar-list a:hover b { text-decoration: underline; }
+.tar-list b { font-weight: 600; overflow-wrap: anywhere; }
+.tar-list small { grid-column: 1; color: var(--ok-fg-2); font-size: var(--ok-t-small); overflow-wrap: anywhere; }
+.tar-list time, .tar-list span { font-size: var(--ok-t-small); color: var(--ok-fg-2); white-space: nowrap; }
+.tar-list .is-late { color: var(--ok-bad, var(--ok-fg)); font-weight: 600; }
+.tar-foot { margin: var(--ok-sp-5) 0 0; font-size: var(--ok-t-small); }
+.tar-one { max-width: 40rem; }
+.tar-one h2 { margin: var(--ok-sp-4) 0; font: 600 var(--ok-t-lead) / 1.35 var(--ok-font); overflow-wrap: anywhere; }
+.tar-one dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--ok-sp-2) var(--ok-sp-4); margin: 0 0 var(--ok-sp-5); }
+.tar-one dt { color: var(--ok-fg-2); }
+.tar-one dd { margin: 0; overflow-wrap: anywhere; }
+.tar-one p { margin: var(--ok-sp-2) 0 0; color: var(--ok-fg-2); font-size: var(--ok-t-small); }
+.tar-one > button.ok-btn { margin-top: var(--ok-sp-4); }
+.tar-dialog .ok-dialog-h > .ok-h2 { margin-left: 0; overflow-wrap: anywhere; }
+.tar-dialog .ok-h2:focus { outline: none; }
+.tar-dialog select { width: 100%; }
+.tar-dialog p { margin: var(--ok-sp-3) 0 0; }
+/* On a phone the day goes under the task, and the button takes the whole line. */
+@media (max-width: 37.5rem) {
+  .tar-list a { grid-template-columns: minmax(0, 1fr); }
+  .tar-one .ok-btn { width: 100%; }
+}

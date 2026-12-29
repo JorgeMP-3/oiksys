@@ -18,8 +18,10 @@ Invalid settings stop the build and server.
 `client-noun.json`, beside them. The server puts that one in the menu and in everything else it writes, whatever
 `site.json` says by then, so a portal never says two words. After a change and a restart, everything goes on with the
 noun before, and the server says in its log that the portal has to be built again. On an installation made with
-`deploy/server/oiksys` nothing does it yet: `install` does not ask for the noun, `start` keeps the portal that is built
-and `update` does not take the version that is already there.
+`deploy/server/oiksys`, `install --client-noun` chooses it and
+[`company --client-noun`](../install.md#change-the-name-the-logo-or-the-word-for-clients) changes it and builds the
+portal again. Both refuse what the portal would refuse. `start` keeps the portal that is built, so a noun written by hand
+in `site.json` waits for the next `update` or `company`.
 
 The Spanish string catalogues of the frame and the server menu use
 `public/_frame/v1/client-words.js`. Write ordinary text such as `"Nuevo cliente"` and
@@ -38,7 +40,7 @@ The rest of the texts of OikSys get the same word, each where it is written:
   “What lives where”) pass through `clientText` on the server or in the build.
 - **The pages of a module** take `clientText`, `phrase`, `agree` and `invited` from `globalThis.oiksysWords`, which
   `/_shell/v1/marca.js` gives only when the installation has a noun ([`oiksys-shell.v1`](oiksys-shell-v1.md)).
-  `modulos/equipo/web/words.js` is how Administración asks for them, and `deploy/appointments/server/es.mjs`, how Citas does.
+  `deploy/appointments/server/es.mjs` is how Citas asks for them.
 - **A script outside the frame** marks the whole text, `"Clientes y ventas"/*installation.clientNoun*/`, and the
   build writes it with the noun. It is for a constant with nothing put in; anything else uses the functions. A second
   text after the mark, `/*installation.clientNoun "Persona de fuera"*/`, is the one for a person who signs in.

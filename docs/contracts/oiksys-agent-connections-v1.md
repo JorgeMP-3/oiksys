@@ -9,7 +9,7 @@ portal decides who may see and end them.** It needs no application installed.
 - A connection belongs to one person of the team and does nothing that person cannot do at that moment.
 - **Ended is final.** The next call of that agent is refused, without waiting for a cache, and so is renewing its token.
   Nothing brings the connection back. To come in again, the person connects again and it is another connection.
-- **What ends the access of a person ends their agents for good:** «Dar de baja», withdrawing their sign-in and recovering a
+- **What ends the access of a person ends their agents for good:** «Quitar el acceso», withdrawing their sign-in and recovering a
   lost phone or password. Activating the person again, or giving them a sign-in again, does not bring them back.
 - **Restoring a backup ends every connection it carries,** before the connector answers anybody, also if the restore was
   interrupted and started again. Whoever was cut after the backup was made stays out, and the rest connect again.
@@ -52,7 +52,7 @@ since the program gets its first token. Each one:
 |---|---|
 | `id`, `person_id`, `agents_generation` | Of the connection |
 | `program`, `verified`, `goes_to` | The name the program gave itself, whether somebody backs it, and the host the access went to, or `null` if it is a device |
-| `areas`, `allow_delete` | What the person allowed, as in the consent |
+| `areas`, `allow_delete` | What the person allowed, as in the [consent](oiksys-mcp-connect-v1.md#areas). A connection from before `context` existed says `none` in it |
 | `created_at`, `last_used_at`, `ended_at` | Whole seconds, or `null`. `last_used_at` can be five minutes behind |
 | `ended_by` | `person`, `administrator`, `access` (the access of the person ended), `program` (it signed itself out, or used a token already spent) or `expired` (90 days without coming in). `null` while it is connected |
 
@@ -86,6 +86,12 @@ repeated.
 - `may_connect` is whether the person has [`mcp · leer`](oiksys-permisos-v1.md), which everybody of the team has until
   somebody takes it away. Taking it away also leaves the agents already connected with nothing they may do.
 - An answer of the connector that is missing or not understood is 503, never an empty list.
+- **What the agent had half way does nothing either.** The connector looks at the connection when a call begins, and a call may be waiting its turn in the portal when it is ended. So the portal
+  refuses what it had of that connection for [what is known of a client](oiksys-context-v1.md#for-the-agent-of-a-person) and [the requests](oiksys-requests-v1.md#for-the-agent-of-a-person), with
+  `connection_over`, from the moment that the `DELETE` arrives, also while it waits for a busy portal. What was being written in that very instant may be kept.
+  - If the cut is refused, the agent goes on. That does not undo the one of somebody else who is cutting it too.
+  - If the connector does not answer, nobody knows whether it ended, and those two things stay refused until a list that is read afterwards says that it goes on. The page reads it by itself.
+  - What ends without anybody pressing, because the program signed itself out or the 90 days passed, is known here when a list is read. Until then, a call that was half way may be kept.
 - Whoever ends somebody else's is written down before the connector is asked, as `agent_end_requested`, and it becomes
   `agent_ended` when the connector confirms it ([the log](oiksys-team-v1.md#the-log-get-apiadminaudit-oiksysauditv1),
   `kind: "agente"`). If the answer is lost, who asked for it stays.

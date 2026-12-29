@@ -18,11 +18,11 @@ test("workshop home, client scope, the registry and a guest with no menu", { tim
     const { html, data } = await person.page();
     const nav = /<nav class="ok-menu"[^>]*>(.*?)<\/nav>/s.exec(html)[1];
     assert.deepEqual([...nav.matchAll(/<span>([^<]+)<\/span>/g)].map(m => m[1]), ["Inicio", "Clientes", "Lista de cortes"]);
-    assert.deepEqual(data.can, person === manager ? ["clients", "tools", "own_permissions"] : ["tools"]);
-    assert.deepEqual([data.sources, data.blocks, data.notes, data.plane], [[], [], [], null], "nothing is asked for, nor said about it");
+    assert.deepEqual(data.can, person === manager ? ["problems", "clients", "tools", "own_permissions"] : ["problems", "tools"]);
+    assert.deepEqual([data.sources, data.blocks.map((block) => block.id), data.notes, data.plane], [["requests", "problems"], ["context"], [], null], "only what is OikSys's own is asked for, and nothing is said of the rest");
     assert.equal(data.guides, undefined, "its search offers no sheet nor guide: they are not there");
     assert.equal(data.person.id, person.session.user.id);
-    assert.equal(person.session.views, undefined);
+    assert.equal(person.session.views, true);
     assert.doesNotMatch(html, /\bPlane\b|connect_plane|\/next\/bandeja\//);
     await person.checkLinks({ html, data });
   }
@@ -45,12 +45,14 @@ test("workshop home, client scope, the registry and a guest with no menu", { tim
   assert.deepEqual((await worker.json(list)).clients, []);
 });
 
-test("a company without Incidencias has the answers of Ayuda, and nothing about telling a problem", async (t) => {
+test("a company without Incidencias has the answers of Ayuda, and the portal keeps the problems it tells", async (t) => {
   const demo = await startWorkshop({ port: 0 });
   t.after(demo.close);
   const worker = await account(demo.address, "carpentry"), page = await (await worker.request("/next/guias/")).text();
   assert.match(page, /data-ok-help=/);
-  assert.doesNotMatch(page, /Contar un problema|\?ver=problemas|data-ok-action/);
+  assert.match(page, /data-ok-action="tell"[^]*Contar un problema/);
+  assert.match(page, /\?ver=problemas/);
+  assert.deepEqual((await worker.json("/api/problems/v1")).items, []);
 });
 
 test("Inicio and the list of clients say the same to each person of the workshop", { skip: noBrowser, timeout: 120_000 }, async (t) => {

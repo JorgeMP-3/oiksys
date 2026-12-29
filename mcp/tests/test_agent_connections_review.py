@@ -73,7 +73,7 @@ def test_reduced_consent_revokes_previous_connection_after_plane_link_added(clie
     portal_says(monkeypatch,profile)
     client.cookies.set('__Host-mcp-connect',request,path='/');headers={'Origin':tokens.issuer()}
     received=client.post('/oauth/connect/receive',json={'assertion':sign(sub=PERSON)},headers=headers);assert received.status_code==200
-    form={'plane':'none','anuncios':'read','crm':'read','tableros':'none','mcp':'read','csrf':received.json()['csrf'],'decision':'allow'}
+    form={'plane':'none','anuncios':'read','crm':'read','tableros':'none','context':'none','mcp':'read','csrf':received.json()['csrf'],'decision':'allow'}
     accepted=client.post('/oauth/connect/consent',data=form,headers=headers);assert accepted.status_code==200
     code=parse_qs(urlsplit(accepted.headers['refresh'].removeprefix('0;url=')).query)['code'][0]
     exchanged=client.post('/oauth/token',data={'grant_type':'authorization_code','client_id':'synthetic-client','redirect_uri':data['redirect_uri'],'code':code,'code_verifier':verifier,'resource':tokens.resource_url()})
@@ -101,7 +101,7 @@ def test_link_change_between_consent_and_code_exchange_is_denied(client, connect
     client.cookies.set('__Host-mcp-connect', request, path='/')
     headers = {'Origin': tokens.issuer()}
     received = client.post('/oauth/connect/receive', json={'assertion': sign(sub=PERSON)}, headers=headers)
-    form = {'plane': 'none', 'anuncios': 'read', 'crm': 'read', 'tableros': 'none', 'mcp': 'read',
+    form = {'plane': 'none', 'anuncios': 'read', 'crm': 'read', 'tableros': 'none', 'context': 'none', 'mcp': 'read',
             'csrf': received.json()['csrf'], 'decision': 'allow'}
     accepted = client.post('/oauth/connect/consent', data=form, headers=headers)
     code = parse_qs(urlsplit(accepted.headers['refresh'].removeprefix('0;url=')).query)['code'][0]

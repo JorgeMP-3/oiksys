@@ -26,21 +26,23 @@ from plane_mcp.oiksys_permissions import _uuid
 
 router = APIRouter()
 SCHEMA = 'oiksys.agent-connections.v1'
-AREAS = ('plane', 'anuncios', 'crm', 'tableros', 'mcp')
-ALONE = ('mcp',)
+AREAS = ('plane', 'anuncios', 'crm', 'tableros', 'context', 'mcp')
+# What every company has, without any application. Through an agent, `write` in `context` asks and drafts, and changes no text.
+ALONE = ('context', 'mcp')
 KEPT = timedelta(days=30)  # how long an ended connection stays in the list
 MAX_BODY = 1024
 
 
 def offered():
-    """The areas this company has something in, to consent to and to tell the agent about. `mcp` is the agent itself, so
-    it is always there, and alone in a company without applications. With Plane they are all offered."""
+    """The areas this company has something in, to consent to and to tell the agent about. `mcp` is the agent itself and
+    `context`, what is known of a client: always there, and alone in a company without applications. With Plane they are
+    all offered."""
     if installation.PLANE:
         return AREAS
     settings = get_settings()
     catalogue = settings.capability_tools == '1'  # the reads of the applications, whichever they are
     present = {'anuncios': bool(settings.anuncios_tool_set) or catalogue, 'crm': bool(settings.crm_providers) or catalogue,
-               'tableros': catalogue, 'mcp': True}
+               'tableros': catalogue, **dict.fromkeys(ALONE, True)}
     return tuple(area for area in AREAS if present.get(area))
 
 

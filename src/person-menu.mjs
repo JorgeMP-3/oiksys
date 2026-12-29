@@ -5,6 +5,7 @@ import { sectionName } from "../public/_frame/v1/menu-model.js";
 import PAGES from "../public/_frame/v1/pages.js";
 import T from "../public/_frame/v1/es.js";
 import W from "../public/_frame/v1/es-work.js";
+import K from "../public/_frame/v1/es-context.js";
 import H from "../public/_frame/v1/es-help.js";
 import words from "./person-menu.es.mjs";
 
@@ -53,9 +54,11 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
   daily.push(clients);
   const home = see("home");
   if (SERVICES.plane && home) pages.push(entry("tray", T.frame.entries.tray, PAGES.tray));
-  // Guías, Noticias and Incidencias are one page, Ayuda, that every company has. Telling a problem has its own line.
+  // Guías, Noticias and Incidencias are one page, Ayuda, that every company has. Telling a problem has its own line: the portal
+  // keeps it (docs/contracts/oiksys-problems-v1.md), or Incidencias where it is installed.
+  const problems = !SITE.issuesEnabled;
   pages.push({ ...entry("guias", W.frame.help, PAGES.guias, "help"), ...(NEWS ? {} : { about: about.onlyGuides }) });
-  if (SITE.issuesEnabled) pages.push(entry("incidencias", H.tell, `${PAGES.guias}?ver=problemas#crear`, "issues"));
+  pages.push(entry("incidencias", H.tell, `${PAGES.guias}?ver=problemas#crear`, "issues"));
   pages.push(entry("perfil", W.frame.profile, PAGES.perfil, "profile"));
   // Other applications, each with its own account: also for whoever has not connected theirs of Plane here.
   if (plane && workspace) applications.push(entry("plane", T.frame.entries.plane, plane + "/" + encodeURIComponent(workspace) + "/", "plane", "", true));
@@ -79,16 +82,19 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
 
   // Their agents and Recepción do not need the account of Plane: where one is not installed it answers 404, and nothing is
   // said about it. Without Recepción, the intake of Plane, which checks its own permission (home-model.js).
-  const sources = [["tasks", linked && home], ["pieces", linked && index.has("studio") && approve], ["reception", plane && home], ["signals", linked && index.has("paid")],
-    ["notifications", linked && home], ["agents", plane && home], ["clients", events && home]].filter(([, on]) => on).map(([id]) => id);
+  const sources = [["tasks", linked && home], ["pieces", linked && index.has("studio") && approve], ["reception", plane && home], ["requests", home], ["signals", linked && index.has("paid")],
+    ["notifications", linked && home], ["agents", plane && home], ["clients", events && home], ["problems", problems && home]].filter(([, on]) => on).map(([id]) => id);
   const can = [], notes = [], blocks = [];
   if (linked && index.has("studio") && approve) can.push("approve");
+  if (problems) can.push("problems");
   if (plane && !linked) notes.push("connect_plane");
   if (!user.role) notes.push("choose_role");
   if (user.can_manage_roles === true) can.push("clients");
   if (gallery) can.push("tools");
   // Only an owner gives themselves a permission (src/permissions.mjs): anybody else is told who can.
   if (user.is_owner === true) can.push("own_permissions");
+  // What the company knows of a client. The store checks it on every read, client by client, so nothing here remembers a yes.
+  blocks.push({ id: "context", label: K.name });
   for (const id of ["ads", "crm", "studio", "plan", "webs"]) {
     if (!index.has(id) || (!linked && ["studio", "plan"].includes(id))) continue;
     const { label, href } = index.get(id);

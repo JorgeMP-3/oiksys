@@ -4,7 +4,7 @@
 Run it as root on a machine for tests, with the packages `age` and `openssh-server`. It needs no Docker: the portal
 is a stand-in that writes down when it closes and opens.
 """
-from contextlib import contextmanager, redirect_stdout
+from contextlib import contextmanager, redirect_stderr, redirect_stdout
 from io import StringIO
 import json
 import os
@@ -27,6 +27,7 @@ sys.dont_write_bytecode = True
 import nightly
 
 SECRETS = b"every key of the company " * 40000
+FIRST, SECOND = (f"00000000-0000-4000-8000-00000000000{n}" for n in (1, 2))
 
 
 class Night(unittest.TestCase):
@@ -40,6 +41,8 @@ class Night(unittest.TestCase):
         (self.state / "site").mkdir(parents=True)
         (self.state / "settings.json").write_text("{}")
         (self.state / "data").write_bytes(SECRETS)
+        (self.state / "secrets").mkdir()
+        self.owner(FIRST)
         self.zone("Europe/Madrid")
         (self.work / "units").mkdir()
         self.events = []
@@ -68,6 +71,17 @@ class Night(unittest.TestCase):
 
     def zone(self, name):
         (self.state / "site/site.json").write_text(json.dumps({"installation": {"timeZone": name}}))
+
+    def owner(self, *ids):
+        """Who owns the company that is in this server now."""
+        (self.state / "secrets/owners").write_text(json.dumps(ids))
+
+    def starts(self):
+        """What a start of the company says."""
+        self.systemctl.clear()
+        with redirect_stderr(StringIO()) as said:
+            nightly.after_start(self.state, self.host.release)
+        return said.getvalue()
 
     def closed(self, write):
         self.assertTrue(self.locked())
@@ -219,6 +233,107 @@ class Night(unittest.TestCase):
         self.order("run")
         self.assertEqual(len(set(self.names()) - set(others)), 14)
         self.assertNotIn(earlier[1], self.names())
+
+    def test_another_company_on_the_same_server_sends_nothing_and_never_deletes_those_of_the_first(self):
+        self.ready()
+        self.fill(13)
+        self.night(2026, 12, 14)
+        first = self.names()
+        self.owner(SECOND)
+        self.events.clear()
+        self.assertEqual(self.starts(), nightly.TEXT["off"] + "\n")
+        self.assertEqual(self.systemctl, [["--quiet", "disable", "--now", "oiksys-nightly.timer"]])
+        for said in (self.status(), self.order("run"), self.order("now")):
+            self.assertIn("Ninguna copia sale de este servidor", said)
+        self.assertEqual((self.names(), self.events), (first, []), "nor did its portal close")
+        # Turned on for the same place, it has a name of its own there, and knows nothing of the last copy of the first.
+        self.assertIn("Cada noche a las 03:30", self.choose())
+        self.assertIn("todavía no ha salido ninguna copia", self.status())
+        for day in range(15, 31):
+            self.night(2026, 12, day)
+        self.assertEqual([name for name in self.names() if self.id in name], first)
+        self.assertEqual(len(self.names()), 28)
+
+    def test_the_first_company_goes_on_with_its_copies_when_it_comes_back(self):
+        self.ready()
+        names = self.fill(14)
+        self.owner(SECOND)
+        self.starts()
+        self.owner(FIRST)
+        self.assertEqual(self.starts(), "")
+        self.assertIn(["--quiet", "enable", "--now", "oiksys-nightly.timer"], self.systemctl)
+        new = self.night(2026, 12, 15)
+        self.assertEqual(self.names(), [*names[1:], new])
+        for owners in ([FIRST, SECOND], [SECOND]):
+            self.owner(*owners)
+            self.assertEqual(self.starts(), "", "a second owner, and then without the first one")
+
+    def test_what_an_earlier_release_turned_on_is_of_the_company_that_is_there(self):
+        self.ready()
+        place = nightly.read("settings.json")
+        self.assertEqual(place.pop("owners"), [FIRST])
+        nightly.write("settings.json", place)
+        self.night(2026, 12, 1)
+        self.assertEqual(self.starts(), "")
+        self.assertEqual(nightly.read("settings.json"), {**place, "owners": [FIRST]})
+        self.owner(SECOND)
+        self.assertIn("Ninguna copia sale", self.starts())
+
+    def test_a_company_that_is_installed_does_not_take_what_an_earlier_release_turned_on(self):
+        self.ready()
+        names = self.fill(14)
+        place = nightly.read("settings.json")
+        del place["owners"]
+        nightly.write("settings.json", place)
+        self.owner(SECOND)
+        self.events.clear()
+        nightly.disown()
+        for start in ("the first one", "any other"):
+            self.assertEqual(self.starts(), nightly.TEXT["off"] + "\n", start)
+            self.assertEqual(self.systemctl, [["--quiet", "disable", "--now", "oiksys-nightly.timer"]], start)
+            self.assertIn("Ninguna copia sale", self.order("run"))
+        self.assertEqual((self.names(), self.events), (names, []))
+        # What says whose it is stays as it was, and what cannot be read does not stop the installation.
+        for text in (json.dumps({**place, "owners": [FIRST]}), "{"):
+            nightly.path("settings.json").write_text(text)
+            nightly.disown()
+            self.assertEqual(nightly.path("settings.json").read_text(), text)
+
+    def test_a_night_that_waits_while_another_company_takes_the_place_of_the_first_sends_nothing(self):
+        self.ready()
+        own = nightly.read("settings.json")
+        names, there, hold = self.fill(14), nightly.there, nightly.hold
+
+        def replaced():
+            self.owner(SECOND)
+            self.starts()
+
+        def turned_on():
+            replaced()
+            nightly.write("settings.json", {**own, "id": "bbbbbb", "owners": [SECOND]})
+            nightly.write("last.json", {"good": None})
+
+        def waits_for_the_storage(place):
+            found = there(place)
+            change()
+            return found
+
+        def waits_for_the_lock(lock, patience=0):
+            change()
+            return hold(lock, patience)
+
+        for step in (dict(there=waits_for_the_storage), dict(hold=waits_for_the_lock)):
+            for change in (replaced, turned_on):
+                with self.subTest(waits=list(step), change=change.__name__):
+                    self.owner(FIRST)
+                    nightly.write("settings.json", own)
+                    self.events.clear()
+                    with patch.multiple(nightly, **step):
+                        said = self.order("run")
+                    self.assertEqual((self.names(), self.events), (names, []))
+                    self.assertEqual(said, nightly.TEXT["off"])
+                    if change is turned_on:
+                        self.assertEqual(nightly.read("last.json"), {"good": None})
 
     def test_the_installer_is_free_while_it_sends_and_the_name_has_the_version_that_was_copied(self):
         self.ready()
@@ -491,6 +606,21 @@ class Night(unittest.TestCase):
             self.assertEqual(len(self.events), repairs, left)
 
     # What the operator chooses
+
+    def test_without_a_list_of_owners_nothing_is_turned_on_and_what_was_on_goes_on(self):
+        lists = ("", "null", "[]", "[1]", "{}", json.dumps([FIRST, None]), json.dumps(FIRST))
+        for text in lists:
+            (self.state / "secrets/owners").write_text(text)
+            self.assertIn("no se puede leer quién es propietario", self.choose(), text)
+        self.assertEqual((nightly.read("settings.json"), self.systemctl), (None, []))
+        self.owner(FIRST)
+        self.ready()
+        before = nightly.read("settings.json")
+        for text in lists:
+            (self.state / "secrets/owners").write_text(text)
+            self.assertEqual(self.starts(), "", text)
+            self.assertIn("no se puede leer quién es propietario", self.choose(), text)
+            self.assertEqual(nightly.read("settings.json"), before)
 
     def test_choosing_tells_what_is_wrong_before_any_night(self):
         secret = re.search("AGE-SECRET-KEY-1[0-9A-Z]+", self.key.read_text())[0]

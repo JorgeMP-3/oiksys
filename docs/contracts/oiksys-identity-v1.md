@@ -26,7 +26,8 @@ unchanged. The browser still sends cookies to other HTTPS ports on that host.
 
 | `X-Oiksys-Module` | Addresses, also under `/api/` |
 |---|---|
-| `anuncios`, `crm`, `tableros`, `equipo`, `issues` | `/<module>/` |
+| `anuncios`, `crm`, `tableros`, `issues` | `/<module>/` |
+| `equipo` | Only `/api/equipo/` |
 | `agente` | `/agentes/` |
 | The ID of an application of the installation | [Its `ruta`](oiksys-modulo-v1.md#installation-applications) |
 | `herramienta` | `/api/m/<nombre>/`, the [full modules](oiksys-modulo-v1.md#full-modules-b2) |
@@ -41,8 +42,11 @@ unchanged. The browser still sends cookies to other HTTPS ports on that host.
 On the [standalone server](../install.md#install-a-reviewed-application), each installed application has a private
 gateway named `proxy` on its own network. Its only internal requests are GETs for `/internal/identity/v1/me` and
 `/internal/permisos/v1/*`. The installation proxy writes the gateway's actual address as `X-Oiksys-Peer`.
-The portal identifies each application by its own gateway on the front network. The public proxy still sends
-`/equipo/` to the portal, which checks who may manage roles before serving the page.
+The portal identifies each application by its own gateway on the front network.
+
+The page `/equipo/`, Administración, is of the portal in every installation: the public proxy sends it there, and the
+portal checks who may manage roles before serving it. Where there is Plane, the module `equipo` keeps only
+`/api/equipo/`. A proxy that still sends `/equipo/` to that module shows the page of before.
 
 ## `verify`
 
@@ -60,6 +64,9 @@ The portal identifies each application by its own gateway on the front network. 
 
 - The person has to be of the team in a full module and in an application of the installation. There they also need a
   permission of the application, looked at each time, and a role it admits.
+- **`/<path>/_key/` and `/api/<path>/_key/` are of nobody but the way out.** They have a pass of their own, `clave:<application>`,
+  for the same people as the application, through the same gateway, and with the same checks of the permission and in `/me`. The
+  pass of the application is refused there, that one is refused everywhere else, and so is any other spelling of `_key`.
 - `/agentes/` also needs a sign-in with the second factor from whoever has `agente · administrar`.
 - The portal gives the same pass to the requests of one session and module while it has at least 3 seconds left, and
   never makes it longer. Signing out, a removal, and a change of classification or of who administers count on the next
@@ -74,7 +81,7 @@ already has. It never looks for a key where the JWT says.
 |---|---|
 | Header | `alg: "RS256"`, `typ: "oiksys.identity.v1+jwt"`, `kid` |
 | `iss` | The public origin of the portal |
-| `aud` | The module, or `herramienta:<uuid>` for a full module. A module refuses the pass of another |
+| `aud` | The module, or `herramienta:<uuid>` for a full module. `clave:<application>` for [the page of the key](oiksys-way-out-v1.md#5-how-a-key-arrives) of an application that goes out, and only at its addresses. A module refuses the pass of another |
 | `sub` | The OikSys ID of the person, a UUID that never changes |
 | `member_type` | `team` or `client`, a guest. The module checks it too |
 | `email`, `email_verified`, `language` | Always `null`, `false` and `"es"` |
@@ -157,8 +164,9 @@ Without Plane it is always `1`. Another value stops the start.
 
 `GET` and `PUT /api/admin/membership`, only for whoever administers, with `Origin` and `X-CSRF-Token` to change:
 
-- `GET` gives `{"people": [{"user_id", "name", "is_owner", "member_type"}]}`. `member_type` is `null` for somebody not
-  classified.
+- `GET` gives `{"people": [{"user_id", "name", "is_owner", "owner_only", "member_type"}]}`. `member_type` is `null` for somebody not
+  classified. `owner_only` marks configured owners and people with a stored administrator role, even while guests.
+  Changing their classification needs an owner (403 `forbidden` otherwise).
 - `PUT {"user_id", "member_type"}` classifies: 200 with both. 400 `invalid_membership`, also to make an owner a guest,
   whoever asks; 404 `not_found`; 503 `membership_unavailable` if the accounts service could not require their second
   factor. The errors are `{"error": "<code>"}`. It counts on the next request, and is logged.

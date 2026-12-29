@@ -18,6 +18,10 @@ from plane_mcp.models import (AgentConnection, ConsentCredential, ConsentDeliver
                               OAuthCode, PendingAuthorization, User)
 
 
+# Of the words that the person accepts (mcp/web/src/es.js). It goes up with them: 2 says that an agent asks other areas and drafts answers.
+VERSION = '2'
+
+
 class Unavailable(Exception):
     pass
 
@@ -25,7 +29,8 @@ class Unavailable(Exception):
 def selection(levels, allow_delete):
     if set(levels) != set(consent_outbox.AREAS) or type(allow_delete) is not bool:
         raise ValueError('invalid consent')
-    return {area: {'level': level, 'allow_delete': allow_delete and level == 'write'}
+    # Nothing of `context` is deleted through an agent.
+    return {area: {'level': level, 'allow_delete': allow_delete and level == 'write' and area != 'context'}
             for area, level in levels.items()}
 
 
@@ -46,7 +51,7 @@ def _result(session, pending, record, consent, csrf, canonical, now):
 def recover(session, request, csrf, levels, allow_delete, now):
     """Recover the same unspent OAuth result only while the browser request lives."""
     request_hash = tokens.digest(request)
-    canonical = consent_outbox.canonical_areas(selection(levels, allow_delete), '1')
+    canonical = consent_outbox.canonical_areas(selection(levels, allow_delete), VERSION)
     return _result(session, session.get(PendingAuthorization, request_hash),
         session.get(ConsentDelivery, request_hash), session.get(ConnectConsent, request_hash), csrf, canonical, now)
 
@@ -59,7 +64,7 @@ async def authorize(request, csrf, levels, allow_delete):
     selected = selection(levels, allow_delete)
     try:
         with Session(_engine) as session:
-            record = consent_outbox.accept(session, request, csrf, selected, '1', now)
+            record = consent_outbox.accept(session, request, csrf, selected, VERSION, now)
             session.flush()
             request_hash, connection_id, person_id = record.request_hash, record.connection_id, record.user_id
             event = session.exec(select(ConsentOutbox).where(ConsentOutbox.request_hash == request_hash,

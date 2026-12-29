@@ -47,7 +47,7 @@ def company(client, portal, connect_fixture, monkeypatch):  # noqa: F811
             return client.post('/oauth/connect/receive', json={'assertion': sign(request=request, sub=person)}, headers=HEADERS)
 
         def consent(self, csrf, **form):
-            return client.post('/oauth/connect/consent', data={'csrf': csrf, 'decision': 'allow', 'mcp': 'read', **form}, headers=HEADERS)
+            return client.post('/oauth/connect/consent', data={'csrf': csrf, 'decision': 'allow', 'mcp': 'read', 'context': 'read', **form}, headers=HEADERS)
 
         def exchange(self, accepted):
             code = parse_qs(urlsplit(accepted.headers['refresh'].split('url=', 1)[1]).query)['code'][0]
@@ -66,7 +66,7 @@ def test_the_whole_way_without_naming_what_the_company_does_not_have(client, com
     import re
     page = company.receive()
     assert page.status_code == 200, page.text
-    assert (page.json()['client_name'], page.json()['verified'], page.json()['areas']) == ('Claude Code', False, ['mcp'])
+    assert (page.json()['client_name'], page.json()['verified'], page.json()['areas']) == ('Claude Code', False, ['context', 'mcp'])
     accepted = company.consent(page.json()['csrf'])
     assert accepted.status_code == 200, accepted.text
     token = company.exchange(accepted)['access_token']
@@ -74,7 +74,7 @@ def test_the_whole_way_without_naming_what_the_company_does_not_have(client, com
     hello = company.rpc(token, 'initialize', protocolVersion='2025-06-18', capabilities={}, clientInfo={'name': 'x', 'version': '1'})
     assert 'whoami' in hello['instructions'] and installation.COMPANY in hello['instructions']
     listed = company.rpc(token, 'tools/list')
-    assert [tool['name'] for tool in listed['tools']] == ['whoami']
+    assert sorted(tool['name'] for tool in listed['tools']) == ['ask_area', 'draft_answer', 'get_client_context', 'my_requests', 'whoami']
     answers = [hello, listed, company.rpc(token, 'resources/list'), company.rpc(token, 'resources/templates/list'), company.rpc(token, 'prompts/list')]
     who = company.rpc(token, 'tools/call', name='whoami', arguments={})
     assert (who['isError'], who['structuredContent']['display_name']) == (False, 'Marta')
@@ -95,7 +95,7 @@ def test_the_whole_way_without_naming_what_the_company_does_not_have(client, com
 
 def test_what_the_company_does_not_have_cannot_be_asked_for(client, company):
     csrf = company.receive().json()['csrf']
-    for form in ({'plane': 'read'}, {'crm': 'write'}, {'allow_delete': 'yes'}, {'mcp': 'all'}):
+    for form in ({'plane': 'read'}, {'crm': 'write'}, {'allow_delete': 'yes'}, {'mcp': 'all'}, {'context': 'all'}):
         assert company.consent(csrf, **form).status_code == 400
     with Session(_engine) as db:
         assert db.exec(select(AgentConnection)).all() == []
@@ -126,7 +126,7 @@ def test_only_the_applications_it_has_are_offered(monkeypatch):
     from plane_mcp.config import get_settings
     assert agent_connections.offered() == agent_connections.AREAS
     monkeypatch.setattr(installation, 'PLANE', False)
-    assert agent_connections.offered() == ('mcp',)
+    assert agent_connections.offered() == ('context', 'mcp')
     monkeypatch.setattr(get_settings(), 'capability_tools', '1')
-    assert agent_connections.offered() == ('anuncios', 'crm', 'tableros', 'mcp')
+    assert agent_connections.offered() == ('anuncios', 'crm', 'tableros', 'context', 'mcp')
     assert mcp_server.offered('list_my_changes') and not mcp_server.offered('list_projects') and not mcp_server.offered('mi_dia')

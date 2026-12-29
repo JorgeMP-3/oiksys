@@ -44,4 +44,32 @@ for (const { name, launch, context } of browsers()) describe(name, { skip: launc
     assert.equal(await line.count(), 1);
     assert.deepEqual(await line.getByRole("link").allInnerTexts(), ["Abrir Plane", "Abrir Piezas"]);
   });
+
+  open("Administración: Plane with whatever else does not answer", "/equipo/?rol=admin&equipo=plane", async ({ page }) => {
+    const answers = await silence(page, ["/api/admin/invitations"]);
+    await page.locator(".ok-problem:visible", { hasText: "las invitaciones y quién está en Plane" }).waitFor();
+    assert.equal(await seen(page).count(), 1, "one notice for both");
+    // Alone, it goes back under the list, where nothing moves when it answers.
+    await answers();
+    await page.getByRole("button", { name: "Reintentar" }).click();
+    await page.locator(".ok-problem:visible", { hasText: "Plane no responde: no se sabe quién está allí y no aquí." }).waitFor();
+    assert.equal(await seen(page).count(), 1);
+  });
+
+  open("Administración: without the names of the clients, a permission says how many they are, and not their references", "/equipo/?rol=admin&equipo=ok", async ({ page }) => {
+    await silence(page, ["/api/admin/client-registry"]);
+    await page.locator(".adm-row .ok-row-main", { hasText: "Bea Ejemplo" }).click();
+    await page.locator(".ok-panel .ok-todos", { hasText: "Ver, de 3 clientes" }).first().waitFor();
+    assert.doesNotMatch(await page.locator(".ok-panel").innerText(), /cl_/);
+  });
+
+  open("Mi perfil: what somebody can see", "/next/perfil/?ver=permisos&rol=admin", async ({ page }) => {
+    const answers = await silence(page, ["/api/bff/v1/my-clients", "/api/bff/v1/my-permissions"]);
+    await page.locator(".ok-panel .ok-problem", { hasText: "No se ha podido leer ahora: tus clientes y lo que puedes hacer en cada aplicación." }).waitFor();
+    assert.equal(await seen(page, ".ok-panel .ok-problem").count(), 1);
+    await answers();
+    await page.locator(".ok-panel").getByRole("button", { name: "Reintentar" }).click();
+    await page.locator(".ok-panel", { hasText: "Hotel Cala Surna" }).waitFor();
+    assert.equal(await seen(page, ".ok-panel .ok-problem").count(), 0);
+  });
 });

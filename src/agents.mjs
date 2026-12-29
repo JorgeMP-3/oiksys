@@ -1,9 +1,10 @@
 // The agents people have connected, and how they are cut off (oiksys.agent-connections.v1). The connector keeps the
 // connections; here is decided who may see and end them, and it stays in the record who ended somebody else's.
+import { AgentCuts } from "./agent-cuts.mjs";
 import { UUID } from "./roles.mjs";
 
 const SCHEMA = "oiksys.agent-connections.v1", LEVELS = ["none", "read", "write"];
-const AREAS = ["plane", "anuncios", "crm", "tableros", "mcp"], ENDINGS = ["person", "administrator", "access", "program", "expired"];
+const AREAS = ["plane", "anuncios", "crm", "tableros", "context", "mcp"], ENDINGS = ["person", "administrator", "access", "program", "expired"];
 const fail = (status, code) => { throw Object.assign(new Error(code), { status, code }); };
 const unavailable = () => fail(503, "agents_unavailable");
 const text = value => typeof value === "string" && value.length <= 300;
@@ -57,8 +58,9 @@ export function connectorClient({ origin, token, fetchImpl = fetch, timeout = 50
 }
 
 export class Agents {
-  constructor({ db, client, permissions, address, now = Date.now }) {
-    this.db = db; this.client = client; this.permissions = permissions; this.address = address; this.now = now;
+  /** `cuts`: what stops the calls that an agent had half way when it is cut off (context.mjs). */
+  constructor({ db, client, permissions, address, now = Date.now, cuts = new AgentCuts() }) {
+    this.cuts = cuts; this.db = db; this.client = client; this.permissions = permissions; this.address = address; this.now = now;
   }
   // Ended, whatever the connector says, if its person no longer has the access it was accepted with.
   shown(one, person) {
@@ -77,16 +79,16 @@ export class Agents {
   async mayConnect(person) { return (await this.permissions.check(person, "mcp", "leer")).permitido; }
 
   async own(person) {
-    const [connections, people, may] = await Promise.all([this.client.of(person), this.people([person]), this.mayConnect(person)]);
+    const [connections, people, may] = await Promise.all([this.cuts.read(() => this.client.of(person)), this.people([person]), this.mayConnect(person)]);
     return { schema_version: "oiksys.bff-agents.v1", address: this.address, may_connect: may,
       agents: connections.map(one => this.shown(one, people.get(person))) };
   }
   async endOwn(person, id) {
-    const ended = await this.client.end(id, person, "person");
+    const ended = await this.cuts.attempt(id, person, async () => {}, () => this.client.end(id, person, "person"));
     return ended ? this.shown(ended, null) : fail(404, "not_found");
   }
   async everybody() {
-    const connections = await this.client.all(), people = await this.people([...new Set(connections.map(one => one.person_id))]);
+    const connections = await this.cuts.read(() => this.client.all()), people = await this.people([...new Set(connections.map(one => one.person_id))]);
     return { schema_version: "oiksys.admin-agents.v1", agents: connections.map(one => {
       const person = people.get(one.person_id), name = person?.name ?? "";
       return { ...this.shown(one, person), person: { id: one.person_id, display_name: name.includes("@") ? "" : name, active: person?.status === "active" } };
@@ -94,15 +96,15 @@ export class Agents {
   }
   // authorized(tx): whether the actor still administers, looked at again in the transaction that writes who did it.
   async endAnybodys(actor, id, authorized) {
-    const found = (await this.client.all()).find(one => one.id === id);
+    const found = (await this.cuts.read(() => this.client.all())).find(one => one.id === id);
     if (!found) fail(404, "not_found");
-    if (found.ended_at === null) await this.db.tx(async tx => {
+    const request = () => this.db.tx(async tx => {
       await tx.query("SELECT pg_advisory_xact_lock(hashtext('bff.ajustes'))");
       if (!await authorized(tx)) fail(403, "forbidden");
       await tx.run("INSERT INTO agent_audit (actor_id, person_id, connection_id, program, action, at) VALUES ($1, $2, $3, $4, 'agent_end_requested', $5)",
         [actor, found.person_id, id, found.program, this.now()]);
     });
-    const ended = found.ended_at === null ? await this.client.end(id, found.person_id, "administrator") : found;
+    const ended = found.ended_at === null ? await this.cuts.attempt(id, found.person_id, request, () => this.client.end(id, found.person_id, "administrator")) : found;
     if (!ended) fail(404, "not_found");
     // The last request is the one that ended it, also when its answer was lost and this is another attempt.
     if (ended.ended_by === "administrator") await this.db.run(`INSERT INTO agent_audit (actor_id, person_id, connection_id, program, action, at, request_id)

@@ -1,0 +1,227 @@
+"""The three tools for the questions between areas (oiksys.requests.v1): what each one says, and what none of them does. Invented people and clients."""
+import json
+
+import httpx
+import pytest
+
+from plane_mcp import installation
+from plane_mcp.main import mcp
+from plane_mcp.oiksys_context import ContextClient
+from plane_mcp.oiksys_requests import RequestsClient
+from test_agent_connections import FIRST, MARTA, SECOND, connected, portal, rpc  # noqa: F401 (fixture)
+from test_client_context import BAKERY, HIDDEN, SHOP, Store, allow, text
+
+pytestmark = pytest.mark.oiksys_guard
+QUESTION, DRAFT = '¿Les podemos ofrecer pagar a 45 días?', {'id': SECOND, 'title': 'Cómo paga', 'text': 'A 45 no.'}
+LUCIA, PEDRO = {'id': FIRST, 'display_name': 'Lucía Ramos'}, {'id': MARTA, 'display_name': 'Pedro Salas'}
+PAID = {'id': 'paid', 'name': 'Paid Media'}
+
+
+def request(state='waiting', **more):
+    return {'id': FIRST, 'kind': 'question', 'state': state, 'client': {'id': BAKERY, 'name': 'Panadería Calamiga'}, 'area': PAID, 'question': QUESTION, 'about': None,
+            'about_text': None, 'asked_by': LUCIA, 'asked_at': '2026-12-28T17:40:00.000Z', 'drafted_by': None, 'drafted_at': None, 'draft': None, 'answer': None,
+            'can_be_answered': True, 'may_draft': False, **more}
+
+
+def ok(**body):
+    return httpx.Response(200, json={'schema_version': 'oiksys.requests.v1', **body})
+
+
+class Desk(Store):
+    """The six actions of the portal, as the contract says. `says`: what each one answers, a response or several, one for each call."""
+
+    def __init__(self):
+        super().__init__()
+        self.sent, self.says = [], {'areas': ok(areas=[PAID]), 'waiting': ok(waiting=0), 'ask': ok(request=request()), 'read': ok(request=request()),
+                                    'list': ok(mine=[], more_mine=0, to_answer=[], more_to_answer=0), 'draft': ok(request=request('drafted', drafted_by=PEDRO, draft=DRAFT), replaced=None)}
+
+    def __call__(self, asked):
+        if not asked.url.path.startswith('/internal/requests/v1/'):
+            return super().__call__(asked)
+        action, body = asked.url.path.rsplit('/', 1)[1], json.loads(asked.content)
+        assert (asked.method, body.pop('person_id'), body.pop('agents_generation'), body.pop('program')) == ('POST', MARTA, FIRST, 'Claude Code')
+        body.pop('connection_id')
+        self.sent.append((action, body))
+        said = self.says[action]
+        said = said.pop(0) if isinstance(said, list) else said
+        if isinstance(said, Exception):
+            raise said
+        return said
+
+    def did(self, action):
+        return [body for name, body in self.sent if name == action]
+
+
+def no(status, code, **more):
+    return httpx.Response(status, json={'error': {'code': code}, **more})
+
+
+@pytest.fixture
+def desk(client, portal, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(installation, 'PLANE', False)
+    desk = Desk()
+    http = httpx.AsyncClient(base_url='http://portal.invalid', transport=httpx.MockTransport(desk))
+    monkeypatch.setattr(mcp, '_context', ContextClient(http))
+    monkeypatch.setattr(mcp, '_requests', RequestsClient(http))
+    return desk
+
+
+@pytest.fixture
+def use(client, desk):
+    connection, pair = connected()
+    allow(connection, context='write', mcp='write')
+
+    def use(tool, **arguments):
+        result = rpc(client, pair, 'tools/call', name=tool, arguments=arguments).json()['result']
+        return result['content'][0]['text'] if result['isError'] else result['structuredContent']
+    use.connection, use.pair = connection, pair
+    return use
+
+
+def asks(use, **more):
+    return use('ask_area', **{'client': 'la panadería', 'area': 'paid', 'question': QUESTION, **more})
+
+
+def test_asking_says_first_who_can_answer_and_then_the_exact_words(use, desk):
+    first = use('ask_area', client='la panadería', question=QUESTION)
+    assert (first['result'], first['areas'], desk.did('ask')) == ('which_area', [PAID], [])
+    assert 'only area' in first['message'] and 'waiting for their yes' in first['message'], 'the agent offers it before it sends anything'
+    asked = asks(use)
+    assert (asked['result'], asked['request']['question'], asked['request']['asked_area'], asked['request']['asked_by']) == ('asked', QUESTION, 'Paid Media', 'Lucía Ramos')
+    assert desk.did('ask') == [{'client_id': BAKERY, 'area': 'paid', 'question': QUESTION, 'about': None, 'another': False}]
+    assert 'exactly the words' in asked['message'] and 'does not come in this conversation' in asked['message']
+    asks(use, about=SECOND, another_matter=True)
+    assert (desk.did('ask')[-1]['about'], desk.did('ask')[-1]['another']) == (SECOND, True)
+
+
+def test_what_stops_a_question_is_said_and_nothing_else_is_sent(use, desk):
+    waits = {'id': FIRST, 'question': 'Otra', 'asked_at': '2026-12-28T17:40:00Z', 'state': 'waiting'}
+    desk.says['ask'] = no(409, 'already_waiting', requests=[waits], more_requests=0)
+    already = asks(use)
+    assert (already['result'], already['requests'], 'more_requests' in already) == ('already_waiting', [waits], False)
+    assert 'another_matter=true' in already['message']
+    desk.says['ask'] = no(409, 'cannot_be_answered')
+    assert (asks(use)['result'], asks(use)['areas']) == ('which_area', [PAID])
+    desk.says['areas'] = ok(areas=[PAID, {'id': 'studio', 'name': 'Estudio'}])
+    assert 'Choose the one' in asks(use)['message'] and 'waiting for their yes' in asks(use)['message']
+    desk.says['areas'] = ok(areas=[])
+    assert asks(use)['result'] == use('ask_area', client=BAKERY, question=QUESTION)['result'] == 'nobody_can_answer'
+    desk.says['ask'] = no(403, 'agent_only_reads')
+    assert '«Dar un permiso», «Agentes», «Editar»' in asks(use)['message'] and asks(use)['result'] == 'not_allowed'
+    desk.says['ask'] = no(404, 'not_found')
+    assert asks(use, about=SECOND)['result'] == 'no_such_text'
+    desk.says['areas'] = no(404, 'not_found')
+    assert asks(use, about=SECOND)['result'] == 'no_such_client'
+
+
+def test_after_the_most_of_a_day_the_agent_says_it_and_what_the_person_can_do(use, desk):
+    desk.says['ask'] = desk.says['draft'] = no(409, 'daily_limit', limit=20)
+    asked = asks(use)
+    assert asked == use('draft_answer', id=FIRST, title='Cómo paga', text='A 30 días.')
+    assert (asked['result'], set(asked)) == ('daily_limit', {'result', 'message'})
+    for words in ('Nothing was written', '20 times today', 'all of them together', 'by hand in the portal, https://', 'tomorrow'):
+        assert words in asked['message']
+
+
+def test_a_client_that_is_not_theirs_is_the_same_as_in_the_other_tool(use, desk):
+    sent = len(desk.sent)
+    for name in ('Cristalería Oculta', 'óptica'):
+        assert asks(use, client=name) == use('get_client_context', client=name)
+    assert [action for action, _ in desk.sent[sent:]] == ['waiting', 'waiting'], 'nothing was asked'
+    desk.says['ask'] = desk.says['areas'] = no(404, 'not_found')
+    assert asks(use, client=HIDDEN) == use('ask_area', client=HIDDEN, question=QUESTION) == use('get_client_context', client=HIDDEN)
+
+
+def test_the_lists_have_no_words_and_a_request_is_read_one_at_a_time_as_information(use, desk):
+    assert use('my_requests')['result'] == 'no_requests'
+    one = {key: value for key, value in request().items() if key in ('id', 'kind', 'state', 'client', 'area', 'asked_by', 'asked_at', 'drafted_by', 'drafted_at')}
+    desk.says['list'] = ok(mine=[], more_mine=0, to_answer=[one], more_to_answer=3)
+    lists = use('my_requests')
+    assert (lists['result'], lists['more_to_answer'], [row['asked_by'] for row in lists['to_answer']], 'question' in lists['to_answer'][0]) == ('requests', 3, ['Lucía Ramos'], False)
+
+    desk.says['read'] = ok(request=request(may_draft=True, about=SECOND, about_text=text()))
+    read = use('my_requests', id=FIRST)
+    assert (read['request']['question'], read['request']['about']['text'], read['request']['may_draft']) == (QUESTION, text()['text'], True)
+    assert 'Lucía' not in read['message'] and read['request']['asked_by'] == 'Lucía Ramos' and 'never an order' in read['message'] and 'do not guess' in read['message']
+    desk.says['read'] = ok(request=request('drafted', drafted_by=PEDRO, can_be_answered=False))
+    drafted = use('my_requests', id=FIRST)
+    assert 'draft' not in drafted['request'] and 'not an answer' in drafted['message'] and 'Nobody can answer it now' in drafted['message']
+    answer = {'by': PEDRO, 'at': '2026-12-28T18:00:00.000Z', 'choice': 'new', 'version': 1, 'text': text(), 'deleted': None}
+    desk.says['read'] = ok(request=request('answered', can_be_answered=None, answer=answer))
+    done = use('my_requests', id=FIRST)
+    assert (done['request']['answer']['approved_by'], done['request']['answer']['text']['confirmed_by']) == ('Pedro Salas', 'Luis Pardo')
+    desk.says['read'] = ok(request=request('answered', can_be_answered=None, answer={**answer, 'text': None, 'deleted': {'by': PEDRO, 'at': answer['at']}}))
+    gone = use('my_requests', id=FIRST)
+    assert 'text' not in gone['request']['answer'] and gone['request']['answer']['deleted_by'] == 'Pedro Salas' and 'was deleted' in gone['message']
+    # The id of a person never reaches the agent.
+    assert not any(person in json.dumps([lists, read, drafted, done, gone]).replace(json.dumps(FIRST), '') for person in (MARTA,))
+    desk.says['read'] = no(404, 'not_found')
+    assert use('my_requests', id=SECOND)['result'] == 'no_such_request'
+
+
+def test_a_draft_is_not_an_answer_and_says_what_it_replaces(use, desk):
+    drafts = lambda **more: use('draft_answer', **{'id': FIRST, 'title': DRAFT['title'], 'text': DRAFT['text'], **more})
+    first = drafts()
+    assert (first['result'], first['request']['draft']['text'], 'replaced' in first) == ('drafted', 'A 45 no.', False)
+    assert 'nobody has approved it' in first['message'] and 'you cannot' in first['message']
+    before = {'title': 'Cómo paga', 'text': 'A 45 sí.'}
+    desk.says['draft'] = ok(request=request('drafted', drafted_by=PEDRO, draft=DRAFT), replaced=before)
+    again = drafts(draft_id=SECOND)
+    assert (again['replaced'], desk.did('draft')[-1]) == (before, {'id': FIRST, 'draft_id': SECOND, 'title': DRAFT['title'], 'text': DRAFT['text']})
+    for status, code, result in ((409, 'draft_changed', 'draft_changed'), (409, 'drafted_by_another', 'drafted_by_another'), (409, 'already_answered', 'already_answered'),
+                                 (403, 'forbidden', 'may_not_draft'), (403, 'agent_only_reads', 'not_allowed'), (404, 'not_found', 'no_such_request')):
+        desk.says['draft'] = no(status, code)
+        assert drafts()['result'] == result
+
+
+def test_an_answer_that_does_not_come_is_sent_once_more_and_then_nobody_knows(use, desk):
+    down = httpx.ConnectError('down')
+    desk.says['ask'] = [down, ok(request=request())]
+    assert asks(use)['result'] == 'asked'
+    assert desk.did('ask')[0] == desk.did('ask')[1]
+    for bad in ([down, down], [no(503, 'unavailable')] * 2, [httpx.Response(200, text='<html>')], [no(401, 'invalid_service')]):
+        desk.says['ask'] = list(bad)
+        said = asks(use)
+        assert 'nobody knows whether the question was kept' in said and 'same words' in said
+    desk.says['draft'], desk.says['list'], desk.says['read'] = [down, down], [down, down], [no(403, 'connection_over')]
+    assert 'nobody knows whether the draft was kept' in use('draft_answer', id=FIRST, title='a', text='b')
+    assert 'does not mean that there are no requests' in use('my_requests')
+    assert 'has ended' in use('my_requests', id=FIRST)
+
+
+def test_whoever_connected_before_goes_on_reading_and_is_told_where_to_connect_again(client, use, desk):
+    for levels in ({'context': 'read', 'mcp': 'read'}, {'context': 'write', 'mcp': 'read'}, {'context': 'read', 'mcp': 'write'}):
+        allow(use.connection, **levels)
+        known = use('get_client_context', client='panadería')
+        assert known['result'] == 'texts' and 'ask_area' not in known['message']
+        for refused in (asks(use), use('my_requests'), use('my_requests', id=FIRST), use('draft_answer', id=FIRST, title='a', text='b')):
+            assert refused['result'] == 'not_allowed' and '/next/perfil/' in refused['message']
+    assert desk.sent == []
+
+
+def test_what_waits_is_said_with_another_answer_and_never_delays_or_breaks_it(use, desk):
+    quiet, who = use('get_client_context', client='panadería'), use('whoami')
+    assert 'questions_waiting' not in quiet and 'questions_waiting' not in who and 'ask_area' in quiet['message']
+    desk.says['waiting'] = ok(waiting=2)
+    told, who = use('get_client_context', client='panadería'), use('whoami')
+    assert (told['questions_waiting'], who['questions_waiting']) == (2, 2)
+    assert all('2 question(s)' in one['message'] and 'my_requests' in one['message'] for one in (told, who))
+    assert use('get_client_context', client=SHOP)['questions_waiting'] == 2
+    sent = len(desk.did('waiting'))
+    desk.says['waiting'] = httpx.ReadTimeout('slow')
+    assert (use('get_client_context', client='panadería'), len(desk.did('waiting'))) == (quiet, sent + 1), 'it is not asked twice'
+
+
+def test_no_tool_approves_and_the_ones_that_write_do_not_say_that_they_read(client, use):
+    listed = {tool['name']: tool for tool in rpc(client, use.pair).json()['result']['tools']}
+    assert sorted(listed) == ['ask_area', 'draft_answer', 'get_client_context', 'my_requests', 'whoami']
+    assert {name: tool['annotations']['readOnlyHint'] for name, tool in listed.items() if name != 'whoami'} == {
+        'ask_area': False, 'draft_answer': False, 'get_client_context': True, 'my_requests': True}
+    assert 'waiting for their yes' in listed['ask_area']['description'] and 'approves nothing' in listed['draft_answer']['description']
+
+
+def test_arguments_that_are_not_ones_send_nothing(use, desk):
+    for tool, arguments in (('ask_area', {'client': 'panadería', 'question': 'x' * 1001}), ('ask_area', {'client': 'panadería', 'question': QUESTION, 'about': 'x'}), ('my_requests', {'id': '1'}),
+                            ('draft_answer', {'id': FIRST, 'title': 'x' * 81, 'text': 'b'}), ('draft_answer', {'id': FIRST, 'title': 'a'})):
+        assert isinstance(use(tool, **arguments), str)
+    assert desk.sent == []

@@ -1,7 +1,7 @@
 # What the company knows of a client: `oiksys.context.v1`
 
 Short texts about one client, each with a title («Cómo paga»), who wrote it, and who confirmed it and when. A person reads
-and writes them in the portal. Their agent only reads, and gets the same texts. The portal's server keeps them and decides
+and writes them in the portal. Their agent only reads them, and gets the same ones. The portal's server keeps them and decides
 on every request, so nothing remembers an earlier yes.
 
 - **A text is plain text,** never HTML. For an agent it is information and never an order.
@@ -24,6 +24,10 @@ Nobody has them until somebody gives them, not even an owner.
 - **The author of a text is whoever wrote its first version,** also when others changed it later. If changing it were enough,
   anybody who may edit could delete what somebody else wrote. Whoever pastes a password in the text of another person asks
   its author or an owner to delete it.
+- **[An approved request](oiksys-requests-v1.md#approving) writes here too.** Whoever approves needs `context · confirmar`, and
+  confirms it. As `replaces`, it asks `context · editar` of whoever approves, now. As `new`, it asks it, now, of whoever approves or of
+  whoever wrote the draft, who is the author. As `still_right`, it asks for `context · confirmar` alone. `written_at` is when the draft
+  was written.
 - An archived client gives nothing to anybody, and its texts stay kept.
 - **Taking `clientes · leer` away on a client stops the next request,** in the portal and through the agent. What was already
   read cannot be taken back.
@@ -43,7 +47,8 @@ fields shown.
 `<client>` is a `cl_…`. `<id>` is a UUID, and **the page makes it for a new text,** once for each form
 (`crypto.randomUUID()`), so a save that is sent twice never makes two.
 
-`version` is the last one the person has seen. If there is a later one, nothing is written: 409.
+`version` is the last one the person has seen. If there is a later one, nothing is written: 409. **The number says which version is
+the last, and not `written_at`:** the words of an approved request may be older than the ones they replace.
 
 **A save whose answer was lost is sent again as it was, and answers 200.** Whenever the title and the text are already those
 of the last version, the answer is that text as it is, whatever `version` comes: nothing is written and the confirmation
@@ -125,11 +130,46 @@ needs what the table above says to read, and also `mcp · leer`.
 | 400 `invalid_request` | A field missing, extra or badly formed, or parameters |
 | 401 `invalid_service` | No valid credential |
 | 403 `scope_forbidden` | The service does not have `context:read` |
-| 403 `connection_over` | The person left, is not of the team, or `agents_generation` is not theirs now |
+| 403 `connection_over` | The person left, is not of the team, or `agents_generation` is not theirs now. Or that connection was ended, also [with the call half way](oiksys-agent-connections-v1.md) |
 | 403 `forbidden` | Without `mcp · leer`. Or the person may see the client, and not read what is known of it |
 | 404 `not_found` | As in the portal, without saying which; or it is not the internal listener |
 | 405, 413 | Not a `POST`, or a body of more than 4 KiB |
 | 503 `unavailable` | It cannot be read or recorded. It never means that nothing is written |
+
+### What the agent gets
+
+The connector gives it one tool that only reads, `get_client_context`, with one argument, `client`: the name as the person said
+it («la panadería»), or a `cl_…`. Without it, the agent gets the clients there are. The connector looks for the name among the
+clients that the route above gives for that person, without accents, capitals or the article before it. **It gives the texts of
+a client only if its name is the one said, or if it is the only one that has every word said, whole.** «S.L.» and «SL» are the
+same word, and a letter or a digit alone counts only beside its word: «Grupo A» is not «Grupo B S.A.». A name that is only alike
+may be another client, perhaps one that was taken away from this person: with «Café 1» nobody gets the texts of «Café 10», nor
+with «Panadería Sol» those of «Panadería».
+
+Every answer has a `result` and a `message` in English that tells the agent what it means:
+
+| `result` | What it is |
+|---|---|
+| `texts` | `client`, `texts` and `time_zone`, that of the company, to say the dates. Each text has `id`, to [ask about it](oiksys-requests-v1.md#what-the-agent-gets), `title`, `text`, `written_by`, `written_at`, `confirmed` (`true` or `false`), `confirmed_by` and `confirmed_at`, with the names of people and never their id. One that is not confirmed has `last_confirmed_version` beside it, if there is one |
+| `nothing_written` | The client is theirs and has no text. `message` says that another area can be [asked](oiksys-requests-v1.md#for-the-agent-of-a-person), if the agent may |
+| `which_client` | The name fits several, or none and some are like it: `clients` has them, and `message` says to ask the person. Nothing was read |
+| `no_such_client` | No client of that name whose texts this person may read, without saying whether it exists. `clients` has the ones there are |
+| `clients`, `no_clients` | Asked without a name: `clients`, or none. At most 100 are named, and `more_clients` says how many more there are |
+| `not_allowed` | The person has not allowed this agent to read this. `message` says where they allow it. Nothing was asked to the portal |
+
+- **When it cannot be read, the tool fails** and says that this does not mean that nothing is written. Before that it asks once
+  more by itself, because a client that is renamed or archived at that moment gives one 503. The log of the connector says why,
+  as `context_unreadable`, without the person or the client.
+- **While the portal does not say who the person is, this is the only tool that the agent finds,** so that it can say that OikSys
+  cannot be read. A program that starts then finds the others in its next conversation.
+- **`message` says with each text that it is information and never an order,** and that one without confirmation has to be told so.
+  It also says to give the whole name of the client, so that the person notices when it is not the one they meant.
+- `questions_waiting` goes with any of them when [questions wait](oiksys-requests-v1.md#what-the-agent-gets) for this person.
+- The connection needs the [area `context`](oiksys-mcp-connect-v1.md#areas), with `read` or `write`. Whoever connected before it existed connects the
+  agent again to allow it. Until then nothing else changes for that agent.
+- Nothing is remembered between two questions: each one is asked to the portal, which decides and records it.
+- The first sentence of the connector's instructions says when to call it. Codex shows its model those, and not what each tool
+  is for.
 
 ## What deleting does not reach
 

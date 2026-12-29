@@ -9,12 +9,15 @@
 //   notice    somebody said something; «Visto» takes it off this person's list and nobody else's
 import { displayDate } from "../../display-dates.js";
 import { approvalsOf } from "../../format-candidates.js";
+import { CLIENT_ID, refsOf } from "./client-id.js";
 import { planeLink, readableReason, urgencyOf, URGENCY } from "./work-model.js";
+import { placeOfProblem } from "./problems-model.js";
 import T from "./es-work.js";
 
 const t = T.home;
-// By how urgent each one is.
-export const GROUPS = URGENCY;
+// What cannot wait, together and on top: what is past its day, and what somebody marked as urgent, whatever its day is.
+// After it, the rest by day.
+export const GROUPS = ["first", ...URGENCY.filter((id) => id !== "late")];
 export const VIEWS = ["mine", "arrived"];
 // Each view in the address: none is «Te toca».
 const VIEW_IN_ADDRESS = { mine: "", arrived: "llegado" };
@@ -38,10 +41,11 @@ const partOf = (part) => {
  * What there is to say of an answer besides its rows, and goes with them (`rows.missing`):
  * - `next`, the address of the older ones, and `all`, where all of them are;
  * - `missing`, the parts that could not be read, and `partial`, the ones read by halves: names of `missingNames`;
+ * - `lacking`, the clients of whom something will not come however many times it is asked for: only their page says it;
  * - `more`, what there is besides and where: `{ id, href }`;
  * - `total`, how many wait there in all, also the ones that have not come. Null when it does not say it.
  */
-export const about = ({ next = null, all = null, missing = [], partial = [], more = [], total = null }) => ({ next, all, missing, partial, more, total });
+export const about = ({ next = null, all = null, missing = [], partial = [], lacking = [], more = [], total = null }) => ({ next, all, missing, partial, lacking, more, total });
 const count = (value) => (Number.isSafeInteger(value) && value >= 0 ? value : null);
 /**
  * Whether a source says that it is not here, or not of this person: nothing is said about it. Without their account of
@@ -53,18 +57,20 @@ const invalid = (source) => { throw Object.assign(new Error(`${source}_invalid`)
 /** What the address says: the view and the open row. Anything it does not know is «Te toca» with nothing open. */
 export function placeOf(search) {
   const params = new URLSearchParams(search), asked = params.get("ver") ?? "";
-  return { view: VIEWS.find((view) => VIEW_IN_ADDRESS[view] === asked) ?? "mine", open: params.get("abre") || null };
+  return { view: VIEWS.find((view) => VIEW_IN_ADDRESS[view] === asked) ?? "mine", open: params.get("abre") || null, only: inAddress(params.get("cliente")) };
 }
-/** The query string of a place, with the rest of the address as it was. */
-export function addressOf(search, { view, open = null }) {
+// The client whose things are seen: an identifier. Without one a client is only a name, and no name goes in an address.
+const inAddress = (only) => (CLIENT_ID.test(only ?? "") ? only : "");
+/** The query string of a place, with the rest of the address as it was: also the client, unless `only` says another one or none. */
+export function addressOf(search, { view, open = null, only }) {
   const params = new URLSearchParams(search);
-  for (const [name, value] of [["ver", VIEW_IN_ADDRESS[view]], ["abre", open]]) value ? params.set(name, value) : params.delete(name);
+  for (const [name, value] of [["ver", VIEW_IN_ADDRESS[view]], ["abre", open], ...(only === undefined ? [] : [["cliente", inAddress(only)]])]) value ? params.set(name, value) : params.delete(name);
   const query = params.toString();
   return query ? "?" + query : "";
 }
 
 const base = { client: null, context: "", due: null, at: null, href: null, out: false, body: "", facts: [], people: [], actions: [], unread: false, urgent: false, shared: false };
-const row = (source, id, kind, own) => ({ ...base, key: `${source}:${id}`, source, id, kind, ...own });
+export const row = (source, id, kind, own) => ({ ...base, key: `${source}:${id}`, source, id, kind, ...own });
 // What a source sends without an identifier can only be opened. Its key is made of what does not change between two reads.
 const nameless = (...parts) => "?" + parts.filter(Boolean).join("|");
 
@@ -229,25 +235,47 @@ export function agentRows(notices) {
     actions: [...(item.read ? [] : ["seen"]), ...(item.link ? ["open"] : [])] }));
 }
 
+const TOLD = ["told", "answered", "solved", "reopened"];
+/**
+ * What people tell to whoever administers, and what they are answered (oiksys-problems.v1). The first waits for this person
+ * until somebody answers; the rest is news, and goes when they have read it.
+ */
+export function problemRows(value, { page }) {
+  if (value?.schema_version !== "oiksys-problems.v1" || !Array.isArray(value.items)) invalid("problems");
+  return Object.assign(value.items.filter((item) => text(item?.id) && text(item.title) && TOLD.includes(item.what)).map((item) => {
+    const asks = item.what === "told", tool = item.kind === "tool", who = text(item.from?.name) || t.someone;
+    return row("problems", item.id, asks ? "decision" : "notice", { title: text(item.title), context: (asks && tool ? t.told.asked : t.told[item.what])(who), body: text(item.text), at: instant(item.at), last: item.last,
+      ...(tool ? { icon: "tool", label: t.aTool } : {}), ...(asks ? { since: instant(item.at) } : { unread: true }), href: placeOfProblem(page, item.id), actions: [...(asks || !item.last ? [] : ["seen"]), "open"] });
+  }), about({ more: value.more > 0 ? [{ id: "problems", href: `${page}?ver=problemas` }] : [] }));
+}
+
 const LONG = { title: 200, context: 120, client: 200, text: 2000 };
+const short = (value, most) => Boolean(text(value)) && Array.from(value).length <= most;
+/** Whether an application says well how a row is finished (`completion`), or does not offer it. `revision` goes back as it came. */
+const finishes = ({ completion, revision }) => completion == null || (short(completion.label, 40) && short(completion.past, 60) && (completion.about == null || short(completion.about, 160)) && (Number.isSafeInteger(revision) || short(revision, 200)));
 const cut = (value, most) => { const whole = text(value); return whole.length > most ? Array.from(whole).slice(0, most - 1).join("").trimEnd() + "…" : whole; };
 /**
  * The rows of an application of the installation (oiksys-work.v1, «Installed applications»): each one opens in it. Its
  * `client` may have only the identifier. One that cannot be a row, or two that a link could not tell apart, and nothing of
- * that answer is believed: Inicio says that the application could not be read, and not that there is less to do.
+ * that answer is believed: Inicio says that the application could not be read, and not that there is less to do. With
+ * `incomplete`, others of this person may be missing. `true`, and asking again may bring them: it is `partial`, as any other source
+ * that was read by halves. A list, and they will not come: it is of those clients (`lacking`).
  */
 export function applicationRows(value, app) {
   const source = "app:" + app.id, seen = new Set(), said = (value) => value == null || typeof value === "string";
   const right = ({ id, title, due, client, context, text: body }) => text(id) && text(title) && !seen.has(id) && said(context) && said(body) && (due == null || day(due))
     && (client == null || ((text(client.id) || text(client.name)) && said(client.id) && said(client.name)));
-  if (value?.schema_version !== "oiksys-work.v1" || !Array.isArray(value.items)) invalid(source);
-  return value.items.map((item) => {
-    if (!item || !right(item)) invalid(source);
+  const some = Array.isArray(value?.incomplete) ? value.incomplete : null;
+  if (value?.schema_version !== "oiksys-work.v1" || !Array.isArray(value.items) || !(some ? some.every(text) : [undefined, true, false].includes(value.incomplete))) invalid(source);
+  const rows = value.items.map((item) => {
+    if (!item || !right(item) || !finishes(item)) invalid(source);
     seen.add(item.id);
-    const client = item.client ? { id: text(item.client.id) || null, name: cut(item.client.name, LONG.client) } : null;
+    const client = item.client ? { id: text(item.client.id) || null, name: cut(item.client.name, LONG.client) } : null, { completion } = item;
     return row(source, item.id, "decision", { title: cut(item.title, LONG.title), label: app.label, icon: app.icon, client, context: cut(item.context, LONG.context), due: day(item.due), body: cut(item.text, LONG.text),
-      href: app.href + "?item=" + encodeURIComponent(item.id), actions: ["open"] });
+      href: app.href + "?item=" + encodeURIComponent(item.id), actions: completion ? ["finish", "open"] : ["open"],
+      ...(completion ? { finish: { url: app.home, revision: item.revision, label: text(completion.label), past: text(completion.past), about: text(completion.about) } } : {}) });
   });
+  return Object.assign(rows, about({ partial: value.incomplete === true ? [source] : [], lacking: some ?? [] }));
 }
 
 const localDay = (now, timeZone) => inZone(timeZone, { year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
@@ -256,7 +284,7 @@ const time = (value) => { const at = Date.parse(value ?? ""); return Number.isFi
 
 /**
  * The two lists of Inicio: a notice is in «Avisos», with the ones already read apart (`seen`); and the rest, in «Te
- * toca», by how urgent its day is. What waits for a person and has no day is for today.
+ * toca»: what cannot wait, and then by day. What waits for a person and has no day is for today.
  * @param {object[]} all  the rows of every source that answered, in any order
  * @param {{ now?: Date, timeZone?: string }} [o]  `timeZone`, the company's: today is its day, wherever this browser is. A row with a `today` of its own keeps it
  * @returns {{ mine: { id: string, rows: object[] }[], arrived: object[], seen: object[] }}
@@ -270,10 +298,50 @@ export function listsOf(all, { now = new Date(), timeZone } = {}) {
   // Each row carries the day it was compared with: whoever writes «hoy» beside it says the same as its group.
   const companyDay = localDay(now, timeZone);
   const mine = rows.filter((one) => one.kind !== "notice").map((one) => { const today = one.today ?? companyDay; return { ...one, today, urgency: one.due ? urgencyOf(one.due, { today }) : one.waits ? "today" : "undated" }; });
+  const byDay = (id) => mine.filter((one) => one.urgency === id).sort((a, b) => (a.due ?? "9") < (b.due ?? "9") ? -1 : (a.due ?? "9") > (b.due ?? "9") ? 1 : 0), days = URGENCY.map((id) => ({ id, rows: byDay(id) }));
   return {
-    mine: GROUPS.map((id) => ({ id, rows: mine.filter((one) => one.urgency === id).sort((a, b) => (a.due ?? "9") < (b.due ?? "9") ? -1 : (a.due ?? "9") > (b.due ?? "9") ? 1 : 0) })).filter((group) => group.rows.length),
+    // The oldest of what is late is the first of all.
+    mine: [{ id: "first", rows: days.flatMap(({ rows }) => rows.filter(cannotWait)) }, ...days.map(({ id, rows }) => ({ id, rows: rows.filter((one) => !cannotWait(one)) }))].filter((group) => group.rows.length),
     arrived: newest(rows.filter((one) => one.kind === "notice" && one.unread)), seen: newest(rows.filter((one) => one.kind === "notice" && !one.unread)),
   };
+}
+
+/** What goes first: a row past its day, or that somebody marked as urgent. */
+export const cannotWait = (one) => one.urgency === "late" || one.urgent;
+
+// Whose a row is: its client, or the ones of everything it brings together.
+const ownersOf = (row) => (row.client ? [row.client] : (row.ads ?? []).map((ad) => ad.client)).filter((one) => one?.id || one?.name);
+/**
+ * Which client each row is of, by one key. Not every source knows the identifier of OikSys: a name alone is of the client
+ * that has it, and when two have it, of neither: `unsure`, which is said, and not given to one of them. Without the list of
+ * their clients (`null`) nobody knows whether two have it.
+ */
+function whose(groups, clients) {
+  const names = new Map(), called = new Map(), known = ({ id }) => CLIENT_ID.test(id ?? "");
+  for (const one of [...clients ?? [], ...groups.flatMap(({ rows }) => rows.flatMap(ownersOf))]) if (known(one) && one.name) { names.set(one.id, one.name); called.set(one.name, new Set(called.get(one.name)).add(one.id)); }
+  const keyOf = (one) => { const same = called.get(one.name); return known(one) ? one.id : clients && same?.size === 1 ? [...same][0] : one.name; };
+  return { names, unsure: (key) => called.get(key)?.size > (clients ? 1 : 0), keysOf: (row) => new Set(ownersOf(row).map(keyOf).filter(Boolean)) };
+}
+/**
+ * The clients there is something of in «Te toca», by name, and how many things. Two with the same name come with `ref`,
+ * the end of their reference; what may be of either of them comes apart, `unsure`.
+ * @param {{ id: string, name: string }[] | null} [clients]  the ones of this person, or null when they are not known: another one with the same name may have nothing here
+ * @returns {{ id: string, name: string, n: number, ref: string, unsure: boolean }[]}
+ */
+export function clientsIn(groups, clients = []) {
+  const { names, unsure, keysOf } = whose(groups, clients), many = new Map();
+  for (const row of groups.flatMap(({ rows }) => rows)) for (const key of keysOf(row)) many.set(key, (many.get(key) ?? 0) + 1);
+  const all = [...many].map(([id, n]) => ({ id, name: names.get(id) ?? id, n, unsure: unsure(id) })).filter(({ name }) => !CLIENT_ID.test(name)), refs = refsOf([...all, ...(clients ?? []).filter(({ id }) => !many.has(id))]);
+  return all.map((one) => ({ ...one, ref: refs.get(one.id) ?? "" })).sort((a, b) => a.name.localeCompare(b.name, "es") || Number(a.unsure) - Number(b.unsure) || (a.id < b.id ? -1 : 1));
+}
+/**
+ * The same groups with what is of one client. A row that is also of others goes apart (`shared`): its number is not of
+ * this one alone. It is on top, after what cannot wait, when it cannot wait either.
+ */
+export function onlyOf(groups, id, clients = []) {
+  const { keysOf } = whose(groups, clients), own = groups.map((group) => ({ ...group, rows: group.rows.filter((row) => keysOf(row).has(id)) })), alone = (row) => keysOf(row).size === 1;
+  const shared = { id: "shared", rows: own.flatMap((group) => group.rows.filter((row) => !alone(row))) }, theirs = own.map((group) => ({ ...group, rows: group.rows.filter(alone) })), top = (group) => group.id === "first";
+  return (shared.rows.some(cannotWait) ? [...theirs.filter(top), shared, ...theirs.filter((group) => !top(group))] : [...theirs, shared]).filter((group) => group.rows.length);
 }
 
 /**
@@ -295,6 +363,8 @@ export function byClient(lists, clients) {
   for (const row of lists.arrived) say(row, "arrived");
   return out;
 }
+/** The names that two clients of this person have, when something in Inicio says only the name: it is of one of them, and nobody knows of which. */
+export const unclear = (lists, clients) => new Set([...lists.mine.flatMap(({ rows }) => rows), ...lists.arrived].flatMap(ownersOf).filter(({ id, name }) => !id && clients.filter((one) => one.name === name).length > 1).map(({ name }) => name));
 
 /** A conversation that somebody has to say whose it is: where the old address `/next/#por-clasificar` leads. */
 export const toClassify = (row) => row.kind === "decision" && (row.source === "reception" || row.from === "reception");
@@ -302,10 +372,11 @@ export const toClassify = (row) => row.kind === "decision" && (row.source === "r
 export const countOf = (lists) => lists.mine.reduce((sum, group) => sum + group.rows.length, 0);
 /** How many clients there are in what the registry answers: what was archived is in no list. */
 export const activeIn = (rows) => rows.filter((one) => one.state === "active").length;
-/** The address of a page this person has, from what the server wrote in this one. `permissions` is the part of Administración where they are given. */
-export const pageOf = ({ catalogue = [] }, id) => {
-  const href = catalogue.flatMap((group) => group.items).find((item) => item.id === (id === "permissions" ? "administration" : id))?.href;
-  return href && id === "permissions" ? href + "#permisos" : href;
+/** The address of a page this person has, from what the server wrote in this one. `permissions` is where an owner gives themselves one: their own page of Administración. Nobody else can, and has none. */
+export const pageOf = ({ catalogue = [], person, can }, id) => {
+  const mine = id === "permissions", href = catalogue.flatMap((group) => group.items).find((item) => item.id === (mine ? "administration" : id))?.href;
+  if (!mine || !href) return href;
+  return can?.includes("own_permissions") ? href + (person?.id ? `?abre=${person.id}` : "") : null;
 };
 /** The rows of a view one after the other, as the arrows walk them. */
 export const flat = (lists, view) => (view === "mine" ? lists.mine.flatMap((group) => group.rows) : lists[view]);

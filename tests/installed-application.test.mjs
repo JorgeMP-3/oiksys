@@ -6,7 +6,7 @@ import { cp, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises"
 import { join } from "node:path";
 import test from "node:test";
 import { chromium } from "playwright-core";
-import { application, availableName, discover } from "../devkit/modules/application.mjs";
+import { application, availableName, discover, outsideAddress } from "../devkit/modules/application.mjs";
 import { manifest, put } from "../test-support/appointment-application.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
 
@@ -55,6 +55,38 @@ test("only the installation admits applications, with isolated diagnostics for b
     assert.deepEqual(discover(dir, { ...matrix, applications: { cita: { roles } } }, m => messages.push(m)), []);
 });
 
+test("an application only goes out by what it declares, to an address that somebody accepted", async t => {
+  const tasks = JSON.parse(await readFile("deploy/plane-tasks/oiksys-modulo.json")), out = tasks.servidor.salida, whole = [], [list] = out.rutas;
+  const read = change => application({ ...tasks, servidor: { ...tasks.servidor, salida: { ...out, ...change } } });
+  assert.deepEqual([application(tasks).wayOut, application(manifest).wayOut], [out, null]);
+  const route = more => ({ rutas: [{ ...list, ...more }] }), key = more => ({ clave: { ...out.clave, ...more } }), who = more => key({ quien: { ...out.clave.quien, ...more } });
+  assert.equal(read(route({ ruta: "/api/v1.2/{proyecto}/*" })).wayOut.rutas.length, 1);
+  const silent = Object.fromEntries(Object.entries(out.clave.quien).filter(([name]) => name !== "rechazo"));
+  assert.ok(read(key({ quien: silent })), "it does not have to say how the program refuses a key");
+  for (const [change, why] of [[{ extra: 1 }, "a field nobody knows"], [{ programa: "" }], [{ programa: "OikSys" }], [{ rutas: [] }], [{ rutas: Array(21).fill(list) }], [{ rutas: [list, list] }, "the same twice"],
+    [route({ metodo: "HEAD" })], [route({ metodo: "get" })], [route({ accion: "borrar" }), "an action it does not have"], [route({ accion: undefined })], [route({ campos: { state: "leer" } }), "a GET with fields"],
+    ...["", "x", "//x/{proyecto}/", "/x/", "/{proyecto}/{proyecto}/", "/{espacio}/{espacio}/{proyecto}/", "/{otro}/{proyecto}/", "/../{proyecto}/", "/./{proyecto}/", "/%2e/{proyecto}/", "/{proyecto}/?a=b", "/{proyecto}/#a", "/a{proyecto}/", "/**/{proyecto}/", "https://x.test/{proyecto}/"].map(path => [route({ ruta: path }), path]),
+    [{ rutas: [{ metodo: "PATCH", ruta: list.ruta }] }, "a change without fields"], [{ rutas: [{ metodo: "PATCH", ruta: list.ruta, campos: {} }] }], [{ rutas: [{ metodo: "PATCH", ruta: list.ruta, campos: { state: "borrar" } }] }], [{ rutas: [{ metodo: "PATCH", ruta: list.ruta, campos: { "a.b": "leer" } }] }], [{ rutas: [{ metodo: "PATCH", ruta: list.ruta, accion: "leer" }] }],
+    [key({ de: "empresa" })], [key({ cabecera: "Cookie" })], [key({ cabecera: "Host" })], [key({ cabecera: "X Key" })], [key({ cabecera: "Content-Length" })], [who({ ruta: "/{proyecto}/" })], [who({ ruta: "https://x.test/" })], [who({ id: "a.b" })], [who({ otro: "x" })], ...[null, "x", {}, { detail: "" }, { "a.b": "x" }, { detail: "x", other: "y" }, { detail: 7 }].map(words => [who({ rechazo: words })]), [key({ crear: "//x.test/" })], [key({ crear: "x" })], [key({ pasos: [] })], [key({ pasos: Array(7).fill("x") })], [key({ pasos: ["x\ny"] })]])
+    assert.throws(() => read(change), undefined, why ?? JSON.stringify(change));
+  assert.throws(() => application({ ...tasks, acceso: { ...tasks.acceso, por_cliente: false } }));
+  for (const bad of [{ servidor: { ...manifest.servidor, protegida: "/api/citas/_key/me" } }, { servidor: { ...manifest.servidor, salud: "/api/citas/_key" } }, { interfaz: { menu: true, inicio: "/api/citas/_key/inicio" } }])
+    assert.throws(() => application({ ...manifest, ...bad }), undefined, "the addresses of the key are of nobody else");
+
+  for (const good of ["https://plane.example.test/demo", "https://plane.example.test:8443/demo", "http://plane/demo", "https://a-b.example.test/My_space-1"]) assert.equal(outsideAddress(good, out), true, good);
+  for (const bad of [undefined, null, 7, "", "plane.example.test/demo", "ftp://plane.example.test/demo", "https://plane.example.test", "https://plane.example.test/", "https://plane.example.test/demo/", "https://plane.example.test/demo/more", "https://plane.example.test/demo?a=b", "https://plane.example.test/demo#a",
+    "https://user@plane.example.test/demo", "https://user:pass@plane.example.test/demo", "https://plane.example.test:443/demo", "https://plane.example.test:0/demo", "https://plane.example.test:99999/demo", "https://PLANE.example.test/demo", "https://10.0.0.1/demo", "https://2130706433/demo", "https://[::1]/demo", "https://plane.example.test/../demo",
+    "https://plane.example.test/%2e", "https://plane.example.test\\@other.test/demo", "https://plane..test/demo", "https://plane.example.test/demo\n", " https://plane.example.test/demo", "https://plane.example.test/" + "x".repeat(65), "https://pláne.example.test/demo"]) assert.equal(outsideAddress(bad, out), false, String(bad));
+  const fixed = { rutas: [{ ruta: "/{proyecto}/" }] };
+  assert.deepEqual([outsideAddress("https://plane.example.test", fixed), outsideAddress("https://plane.example.test/demo", fixed)], [true, false]);
+
+  const dir = await tempDir(t, "way-out-application-"), found = applications => discover(dir, { ...example, applications }, m => whole.push(m)).map(({ id, outside }) => [id, outside]);
+  await put(dir, "plane-tasks", tasks); await put(dir, "cita", manifest);
+  assert.deepEqual(found({ "plane-tasks": { roles: ["admin"], outside: "https://plane.example.test/demo" }, cita: policy }), [["plane-tasks", "https://plane.example.test/demo"], ["cita", null]]);
+  assert.deepEqual(found({ "plane-tasks": { roles: ["admin"] }, cita: { ...policy, outside: "https://plane.example.test/demo" } }), [], "one without the address, and one with an address and nothing declared");
+  assert.deepEqual(whole.map(text => text.split(" field ")[1]), ["roles.json applications.plane-tasks.outside", "roles.json applications.cita.outside"]);
+});
+
 test("the simulator keeps directory scopes separate from the actions and roles of a manifest", async t => {
   const dir = await tempDir(t, "simulated-application-");
   await writeFile(join(dir, "roles.json"), JSON.stringify(matrix));
@@ -93,7 +125,7 @@ test("one folder adds and removes a real menu entry, scoped grants, health and a
   const { PUBLIC_ORIGIN } = await import("../src/oauth-client.mjs");
   const { loadInstallation } = await import("../src/installation-roles.mjs");
   const { reportPage } = await import("../src/csp-reports.mjs");
-  const { parsePermissions } = await import("../modulos/equipo/web/admin-model.js");
+  const { permitsOf } = await import("../public/_frame/v1/admin-model.js");
   const { permissionRows } = await import("../public/_frame/v1/profile-model.js");
   assert.equal(reportPage("/citas/una-persona"), "/citas/");
   assert.deepEqual(ROUTES, [{ id: "cita", page: true, path: "citas", health: "/api/citas/salud", protected: "/api/citas/v1/lista", timeout: 5 }]);
@@ -125,7 +157,7 @@ test("one folder adds and removes a real menu entry, scoped grants, health and a
   const write = async changes => f.request("/api/admin/permisos", owner, { method: "PUT", headers: {
     origin: PUBLIC_ORIGIN, "x-csrf-token": csrf, "content-type": "application/json",
   }, body: JSON.stringify({ version: (await panel()).version, changes }) });
-  assert.deepEqual(parsePermissions(await panel()).apps.find(a => a.id === "cita").actions, ["leer", "confirmar"]);
+  assert.deepEqual(permitsOf(await panel()).apps.find(a => a.id === "cita").actions, ["leer", "confirmar"]);
   const agent = "ag_aaaaaaaaaaaaaaaaaaaa";
   await store.setAgent(agent, "Prueba", "active");
   const grant = { kind: "persona", user_id: ANA, app: "cita", action: "leer", clients: [clients[0]] };

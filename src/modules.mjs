@@ -36,5 +36,11 @@ const audiences = [...BUILT_INS.filter(m => m.page).toSorted((a, b) => a.audienc
 export const IDENTITY_MODULES = Object.freeze(Object.fromEntries(audiences.map(m => [m.id, Object.freeze(["team"])])));
 
 // The installer supplies upstream addresses. A descriptor can only name paths inside its own namespace.
-export const ROUTES = APPLICATIONS.map(({ id, path, page, health, protected: probe, timeout }) =>
-  ({ id, path, page, health, protected: probe, timeout }));
+export const ROUTES = APPLICATIONS.map(({ id, path, page, health, protected: probe, timeout, outside }) =>
+  ({ id, path, page, health, protected: probe, timeout, ...(outside ? { outside } : {}) }));
+
+// The page of the key of an application with a way out has a pass of its own (oiksys.way-out.v1, section 5): `clave:<application>`.
+// Whatever is asked about who may go in is asked about the application.
+const KEY = "clave:";
+export const KEY_AUDIENCES = Object.freeze(APPLICATIONS.filter(m => m.outside).map(m => KEY + m.id));
+export const applicationOf = audience => (audience?.startsWith(KEY) ? audience.slice(KEY.length) : audience);

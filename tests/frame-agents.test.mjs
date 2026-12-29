@@ -1,12 +1,12 @@
-// «Mi perfil» → «Mi agente», without a browser: what is understood of GET /api/bff/v1/agents (oiksys.agent-connections.v1),
+// «Mi perfil» → «Tu agente», without a browser: what is understood of GET /api/bff/v1/agents (oiksys.agent-connections.v1),
 // what each agent may do in words, the line that connects one, and the companies that have nothing of it.
 import assert from "node:assert/strict";
 import test from "node:test";
 import { LINES, agentOf, agentsView, endedNow, mayDo, serverName } from "../public/_frame/v1/agents-model.js";
-import T from "../public/_frame/v1/es.js";
-import { profilePage } from "../src/render-frame.mjs";
+import T from "../public/_frame/v1/es-profile.js";
+import { profilePage } from "../src/render-profile.mjs";
 
-const ID = "00000000-0000-4000-8000-000000000001", READS = { plane: "none", anuncios: "none", crm: "none", tableros: "none", mcp: "read" };
+const ID = "00000000-0000-4000-8000-000000000001", READS = { plane: "none", anuncios: "none", crm: "none", tableros: "none", context: "none", mcp: "read" };
 const agent = (own = {}) => ({ id: ID, program: "Codex", verified: false, goes_to: null, areas: READS, allow_delete: false, created_at: 1_800_000_000, last_used_at: null,
   connected: true, ended_at: null, ended_by: null, ...own });
 const answer = (own = {}) => ({ schema_version: "oiksys.bff-agents.v1", address: "https://agentes.example/mcp", may_connect: true, agents: [agent()], ...own });
@@ -49,6 +49,10 @@ test("what an agent may do names only what its person allowed, and never more th
   assert.match(may({}), /No puede cambiar ni borrar nada/);
   assert.equal(may({ plane: "write", anuncios: "read", mcp: "write" }), "Plane: ver y cambiar · Anuncios: ver. Nunca más que tú.");
   assert.equal(may({ plane: "write", anuncios: "read", mcp: "write" }, true), "Plane: ver, cambiar y borrar · Anuncios: ver. Nunca más que tú.");
+  assert.equal(may({ context: "read" }), "Lo que sabemos: ver. No puede cambiar ni borrar nada.");
+  assert.equal(may({ context: "write", mcp: "write" }), "Lo que sabemos: ver, preguntar a otras áreas y preparar respuestas. No puede aprobar, cambiar ni borrar nada.");
+  assert.equal(may({ context: "write", plane: "write", mcp: "write" }, true), "Plane: ver, cambiar y borrar · Lo que sabemos: ver, preguntar a otras áreas y preparar respuestas. Nunca más que tú.");
+  assert.equal(may({ context: "write" }), "Lo que sabemos: ver. No puede cambiar ni borrar nada.");
   // Every call also asks for `mcp`: with that one only to read, nothing can be changed.
   assert.equal(may({ plane: "write" }, true), "Plane: ver. No puede cambiar ni borrar nada.");
   assert.equal(may({ plane: "write", mcp: "none" }), T.agent.door.notAllowed);
@@ -64,18 +68,13 @@ test("the line to paste has nothing that a terminal reads as something else", ()
     assert.equal(kind(200, answer({ address })), "down", address);
 });
 
-test("a company without the door has nothing of it, and one with it and without applications names none", () => {
-  const page = (site, more) => profilePage({ site: { installation: { name: "Taller Veta" }, ...site }, lockup: "", local: true, guides: false, ...more });
-  assert.doesNotMatch(page({}), /mi-agente|data-ok-agents|Mi agente/);
-  // The sentence of the page names the agent only where there is something of it. With the door it is for the session to say.
-  const lede = (html) => html.match(/data-ok-profile-lede>([^<]*)</)[1];
-  assert.deepEqual([page({}), page({ mcpUrl: "https://agentes.example/mcp" }), page({}, { guides: true })].map(lede), [T.profile.lede, T.profile.lede, T.profile.ledeAgents]);
-  assert.doesNotMatch(T.profile.lede, /agente/i);
-  const html = page({ mcpUrl: "https://agentes.example/mcp" }), section = html.slice(html.indexOf('id="mi-agente"'), html.indexOf('id="ok-s-role"'));
-  assert.match(section, /^id="mi-agente" aria-labelledby="ok-s-agent" data-ok-agents-only hidden>/);
-  assert.match(section, /data-ok-agents="Taller Veta" hidden>/);
-  // The script looks for its own place: a hidden part of the section with the guides where the company has them.
-  assert.match(page({ mcpUrl: "https://agentes.example/mcp" }, { guides: true }), /id="mi-agente" aria-labelledby="ok-s-agent" data-ok-agents-guides>/);
-  const words = JSON.stringify(T.agent.door, (_, value) => (typeof value === "function" ? value("Codex", "ayer") : value)) + section;
+test("the page writes nothing of the agents, which the session says, and names no tool of any role", () => {
+  const matrix = { roles: [{ id: "studio", label: "Estudio", access: { studio: "full" }, menu: ["home", "clients", "tool:nominas", "studio"] }], sections: [{ id: "home", label: "Inicio" }, { id: "studio", label: "Estudio" }], administrators: [] };
+  const html = profilePage({ site: { installation: { name: "Taller Veta" }, mcpUrl: "https://agentes.example/mcp" }, lockup: "", local: true, guides: false, matrix });
+  assert.doesNotMatch(html, /agentes\.example|tool:|nominas/);
+  const about = JSON.parse(html.match(/data-ok-profile="([^"]*)"/)[1].replaceAll("&quot;", '"').replaceAll("&#39;", "'").replaceAll("&amp;", "&"));
+  assert.deepEqual([about.company, about.guides, about.roles[0].menu], ["Taller Veta", null, ["Inicio", "clients", "Estudio"]]);
+  // What the page says of the agents names nothing that a company without applications does not have.
+  const words = JSON.stringify(T.agent.door, (_, value) => (typeof value === "function" ? value("Codex", "ayer") : value));
   assert.doesNotMatch(words, /Plane|WhatsApp|Anuncios|CRM|Tableros|MCP|undefined/);
 });

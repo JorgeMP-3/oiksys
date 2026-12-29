@@ -39,6 +39,8 @@ A contract says what one piece promises to another: the address, the fields, the
 | [`oiksys-bff-clientes-v1`](oiksys-bff-clientes-v1.md) | The clients whose ads a person can see | In force |
 | [`oiksys-bff-my-clients-v1`](oiksys-bff-my-clients-v1.md) | Every client a person can see | In force |
 | [`oiksys-context-v1`](oiksys-context-v1.md) | What the company knows of a client: reading, writing, confirming and deleting it, and what the agent of a person gets | In force |
+| [`oiksys-requests-v1`](oiksys-requests-v1.md) | Asking another area something about a client, and approving the answer, which becomes one more text of the context | In force: its routes, and the three tools of the agent of a person. The page is being built |
+| [`oiksys-problems-v1`](oiksys-problems-v1.md) | Telling a problem to whoever administers, with a picture, and reading the answer | In force without Incidencias |
 | [`oiksys-bff-my-permissions-v1`](oiksys-bff-my-permissions-v1.md) | What I may do | In force |
 | [`oiksys-bff-my-pieces-v1`](oiksys-bff-my-pieces-v1.md) | My pieces of design work | Needs Plane |
 | [`oiksys-bff-my-tools-v1`](oiksys-bff-my-tools-v1.md) | The tools I may open | In force |
@@ -58,8 +60,8 @@ A contract says what one piece promises to another: the address, the fields, the
 | [`oiksys-shell-v1`](oiksys-shell-v1.md) | The menu and the look that the pages of tools and modules load | In force |
 | [`oiksys-modulo-v1`](oiksys-modulo-v1.md) | The file that describes a tool or application | In force |
 | [`oiksys-caja-v1`](oiksys-caja-v1.md) | The box where a tool runs | Off: `OIKSYS_BFF_HERRAMIENTAS` |
-| [`oiksys-way-out-v1`](oiksys-way-out-v1.md) | How an installed application reaches a program outside, and the keys of people that it needs there | Under review. Not built |
-| [`oiksys-plane-tasks-v1`](oiksys-plane-tasks-v1.md) | The tasks of a person in Plane: seeing, finishing and handing over | Under review. Not built |
+| [`oiksys-way-out-v1`](oiksys-way-out-v1.md) | How an installed application reaches a program outside, and the keys of people that it needs there | First delivery built, not reviewed |
+| [`oiksys-plane-tasks-v1`](oiksys-plane-tasks-v1.md) | The tasks of a person in Plane: seeing, finishing and handing over | Seeing: built and reviewed. Finishing and handing over: built, not reviewed |
 
 ## Agents and events
 

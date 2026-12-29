@@ -48,7 +48,7 @@ one transaction or nothing is.
 |---|---|
 | 200 `{"version": 4}` | Saved |
 | 400 `{"error": "invalid_settings", "key"?}` | An unknown key, a value of another type or no values |
-| 403 | Whoever asks does not administer, checked again when saving, or the CSRF token is missing |
+| 403 | The caller no longer administers, the CSRF token is missing, or a non-owner includes `administran.roles` in the batch |
 | 409 `{"error": "version_conflict", "version": 4}` | Somebody changed something after it was read. Read it again |
 | 503 `{"error": "iam_unavailable"}` | Somebody would now need a second factor and the sign-in service could not require it |
 
@@ -58,7 +58,7 @@ Each change is written in the log of the panel with who, when, the previous valu
 
 | Key | At first | What it does |
 |---|---|---|
-| `administran.roles` | `administrators` of the installation's `roles.json`, or nobody | The roles that manage people, roles and settings (`can_manage_roles`). The owners always can; a client never. It counts from the next request |
+| `administran.roles` | `administrators` of the installation's `roles.json`, or nobody | Only a configured owner can change which roles manage people, roles and settings (`can_manage_roles`). Owners always administer and guests never do. Changes count from the next request |
 | `mfa.roles` | `[]` | The roles that must use a second factor, besides those who administer |
 | `personas.incluir_clientes` | `false` | Whether guests appear in the list of people. Group `clientes` |
 | `clientes.pueden_entrar` | `true` | Whether guests see their data. With `false`, their `/auth/session` gives `client_access: false` and no projects, and the rest of `/api/` gives 403, from their next request. Their account does not change. Group `clientes` |
