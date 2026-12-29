@@ -338,6 +338,8 @@ async function checkPasswordPolicy() {
   assert.ok(!status.includes(settings.FIRST_ADMIN));
   // Keep the high count on another network. The owner can still sign in from here.
   counters(`UPDATE ${table} SET ip='192.0.2.1' WHERE identifier=' company-login'`);
+  // Only a private installation has a ceiling for all the devices.
+  assert.ok(!/límite común/i.test(status));
   await page.context().close();
   console.log("The password errors matched, the open form was limited and status reported the attempts");
 }

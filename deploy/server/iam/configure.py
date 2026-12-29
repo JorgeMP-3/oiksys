@@ -40,9 +40,11 @@ SCOPES = ["goauthentik.io/providers/oauth2/scope-" + s for s in ("openid", "emai
 # submission once, before authentication, including retries in an open plan.
 COUNTER = " company-login"
 ATTEMPTS = 10
-# Behind Tailscale Serve each device has a counter of its own, by the address that Serve writes. A program that runs on the
-# server could write any, so all of them together have a ceiling. What a counter refuses does not reach it: one device
-# cannot spend it, nor a few. With an address for each company there is no ceiling: there the proxy sees who asks.
+# Behind Tailscale Serve each address of a device has a counter of its own: the one that Serve writes. A program that runs
+# on the server could write any, so all of them together have a ceiling. What a counter refuses does not reach it, so one
+# device cannot spend it: with an IPv4 and an IPv6 address it gets to twenty. Three devices with both do, and nobody else
+# signs in with a password for the rest of that minute. With an address for each company there is no ceiling: there the
+# proxy sees who asks.
 EVERYONE = " company-login-all"
 CEILING = 60 if ":" in PORTAL.removeprefix("https://") else 0
 WINDOW = 60
@@ -69,11 +71,17 @@ def count(ip, identifier, limit):
     counter.score += 1
     counter.save(update_fields=["score", "expires", "updated"])
     if counter.score == limit + 1:
-        Event.new("{LIMIT_EVENT}", app="oiksys").save()
+        # Which counter it was, never the address: the operator has to know whether to look for one device.
+        Event.new("{LIMIT_EVENT}", app="oiksys", counter=identifier.strip()).save()
     return counter.score <= limit
 with transaction.atomic():
-    return count(str(ak_client_ip), {COUNTER!r}, {ATTEMPTS}) and (
-        not {CEILING} or count("0.0.0.0", {EVERYONE!r}, {CEILING}))
+    if not count(str(ak_client_ip), {COUNTER!r}, {ATTEMPTS}):
+        return False
+    if not {CEILING} or count("0.0.0.0", {EVERYONE!r}, {CEILING}):
+        return True
+    # Whoever reads this may have done nothing.
+    request.context["flow_plan"].context["deny_message"] = {TEXT["pauseAll"]!r}
+    return False
 """
 # A failed stage policy skips that stage. Only a password authenticated by the
 # configured backend may therefore advance to the factor and session stages.
