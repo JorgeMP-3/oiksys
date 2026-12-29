@@ -16,6 +16,15 @@ const addressOf = (id, step = "") => `${ALL}/${encodeURIComponent(id)}${step}`;
 const yes = (answer) => answer?.status >= 200 && answer.status < 300;
 const unread = () => { throw Object.assign(new Error("requests_invalid"), { status: 502, code: "requests_invalid" }); };
 const clean = (value) => value.replaceAll("\r\n", "\n").trim();
+// «Cómo pagan» names an answer. «Les podemos ofrecer 45 días» would say yes over one that says no: that one keeps its marks.
+const NAMES = /^(?:(?:a|con|de|desde|en|hacia|hasta|para|por|según|sobre) )?(?:el |la |los |las )?(?:qu[eé]|cu[aá]l(?:es)?|qui[eé]n(?:es)?|c[oó]mo|cu[aá]ndo|cu[aá]nt[oa]s?|a?d[oó]nde)(?!\p{L})/iu;
+/** The title that a question suggests for its answer: what is asked first, without what is said around it. Without that, the whole question when it is as short as a title. */
+export function titleOf(question) {
+  const all = question.trim(), [, first = ""] = /¿([^¿?\n]+)\?/.exec(all) ?? /^([^.!?¿\n]+)\?/.exec(all) ?? [], asked = first.trim();
+  const upper = asked && asked[0].toLocaleUpperCase("es") + asked.slice(1), title = NAMES.test(asked) ? upper : asked && `¿${upper}?`;
+  if (title && title.length <= MAX_TITLE) return title;
+  return all.length <= MAX_TITLE && !all.includes("\n") ? all : "";
+}
 /** The question in one line, for where there is only one. */
 export const lineOf = (question, most = 140) => { const [first] = question.trim().split("\n"); return first.length > most || first !== question.trim() ? `${first.slice(0, most).replace(/[.…\s]+$/u, "")}…` : first; };
 const isRecent = (one, now) => one.answered && now - Date.parse(one.answered.at) < TOLD;
@@ -128,8 +137,7 @@ export function createAnswers({ read, send, drafts, finished, left, told = () =>
   function write(drawn = now?.front) {
     if (!current(drawn)) return;
     const { id, request } = now, { draft, question } = request;
-    // The question is the title, when it is as short as one.
-    const from = half(id) ?? { title: draft?.title ?? (question.length <= MAX_TITLE && !question.includes("\n") ? question : ""), text: draft?.text ?? "", base: draft?.id };
+    const from = half(id) ?? { title: draft?.title ?? titleOf(question), text: draft?.text ?? "", base: draft?.id };
     amend({ form: { title: from.title, text: from.text, base: from.base ?? null, changed: false, problem: null }, problem: null });
   }
   /** Somebody wrote another one since they began. It is said with what it says, and theirs does not take its place before they say that they have read it (`accept`). One that is not there any more is replaced by nothing. */

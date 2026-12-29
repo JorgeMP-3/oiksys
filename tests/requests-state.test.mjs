@@ -4,12 +4,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createHome } from "../public/_frame/v1/home-state.js";
-import { answersRead, createAnswers, createAsking, frontOf, lineOf, requestRows, TOLD } from "../public/_frame/v1/requests.js";
+import { answersRead, createAnswers, createAsking, frontOf, lineOf, requestRows, titleOf, TOLD } from "../public/_frame/v1/requests.js";
 import Q from "../public/_frame/v1/es-requests.js";
 
 const BEA = { id: "bea", display_name: "Bea Ejemplo" }, OLGA = { id: "olga", display_name: "Olga Ejemplo" }, LUIS = { id: "luis", display_name: "Luis Pardo" };
 const HOTEL = { id: "cl_hotel", name: "Hotel Cala Surna" }, AT = "2026-12-28T20:40:00.000Z", NOW = Date.parse("2026-12-29T09:00:00.000Z"), SCHEMA = "oiksys.requests.v1";
-const ASKED = "¿Cómo paga?", SAID = { title: ASKED, text: "A 30 días." }, tick = () => new Promise((done) => setTimeout(done));
+const ASKED = "¿Cómo paga?", SAID = { title: "Cómo paga", text: "A 30 días." }, tick = () => new Promise((done) => setTimeout(done));
 const no = (status, code) => ({ status, body: { error: { code } } });
 
 /** One question and the texts of the hotel. `way.next`: what happens to the next write: "lost before", "lost after" or an answer. */
@@ -100,13 +100,23 @@ test("Inicio lists what this person can take further, and for a week the answers
   assert.equal(Q.ask.names([""], "Administración"), "Administración");
 });
 
+test("the title of an answer is what was asked, and what cannot be cut stays as it is", () => {
+  for (const [question, title] of [
+    ["¿Cómo pagan? Quiero preparar el presupuesto de febrero.", "Cómo pagan"], ["Hola, ¿cómo pagan?\nEs para febrero.", "Cómo pagan"], ["¿Cómo pagan? ¿Y cuándo?", "Cómo pagan"], ["¿¿Cómo pagan??", "Cómo pagan"], ["Como pagan? Es para febrero", "Como pagan"],
+    ["¿Con quién hablo de los pedidos?", "Con quién hablo de los pedidos"], ["¿De qué color es el logo?", "De qué color es el logo"], ["¿Dónde se recoge?", "Dónde se recoge"],
+    // Without its marks, a question of yes or no is a statement, and the answer may be the opposite.
+    ["¿Les podemos ofrecer 45 días? Es para hoy.", "¿Les podemos ofrecer 45 días?"], ["Pagan el IVA aparte? Gracias", "¿Pagan el IVA aparte?"], ["¿Pagan el I.V.A. aparte?", "¿Pagan el I.V.A. aparte?"], ["¿Quieren verlo?", "¿Quieren verlo?"],
+    ["Buenas. Como pagan?", "Buenas. Como pagan?"], ["Necesito el teléfono de la encargada", "Necesito el teléfono de la encargada"], ["¿?", "¿?"],
+    [`¿Qué ${"x".repeat(76)}? Gracias`, "Qué " + "x".repeat(76)], [`¿Qué ${"x".repeat(77)}?`, ""], ["Uno.\nDos.", ""]]) assert.equal(titleOf(question), title, question);
+});
+
 test("a question is answered in two steps, and nothing is approved before it has been in front", async () => {
   const store = company();
   store.ask();
   const one = await panel(store);
   assert.deepEqual([one.now().request.state, one.now().place], ["waiting", null]);
   one.answers.write();
-  assert.deepEqual([one.now().form.title, one.now().form.text], [ASKED, ""], "the question is the title");
+  assert.deepEqual([one.now().form.title, one.now().form.text], [SAID.title, ""], "what is asked is the title");
   await one.answers.draft();
   assert.deepEqual([one.now().form.problem.kind, store.way.writes], ["noText", []]);
   one.answers.type({ text: "x".repeat(2003) });
