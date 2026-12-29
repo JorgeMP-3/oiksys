@@ -4,6 +4,13 @@
 
 ## Run it
 
+For the unattended check, install the earlier release in a fresh disposable lab as below. From the new checkout run
+`sudo node deploy/server/test/earlier-release.mjs night` instead of `company` and `trial`. It keeps the four accounts
+in memory, gives one person every client and then limits them to two. It checks the visible lists, appointments,
+roles, grants, profiles and branding after updating, restoring a private backup into an empty installation directory
+and going back to the earlier release. A restore must also invalidate the previous agent connections. This path
+skips the screenshots, broken upgrade and removal and reinstallation of Citas in the longer manual trial.
+
 It takes about 25 minutes. Two checkouts on the lab host, with the test dependencies and Chromium of the [README](../../../README.md#test-it) in the new one:
 
 ```sh
@@ -17,7 +24,7 @@ sudo node deploy/server/test/earlier-release.mjs look      # the pictures again,
 
 `company` leaves an owner, two members, a guest, five clients (one archived), Citas with permissions for one member and four appointments, another logo and an invitation that nobody has opened. The earlier release has to be able to host applications (from [PR 76](https://github.com/JorgeMP-3/oiksys/pull/76)).
 
-Each line that starts with `RESULT` is what the report needs, and they are repeated at the end. The output of each command and the pictures stay in `test-results/earlier-release/`. The passwords of the invented people and the copy stay in `/var/lib/oiksys-trial`, for root only, and go away with the host.
+Each line that starts with `RESULT` is what the report needs, and they are repeated at the end. The output of each command and the pictures stay in `test-results/earlier-release/`. The copy and, for the two-step manual trial, the passwords of the invented people stay in `/var/lib/oiksys-trial`, for root only, and go away with the host.
 
 In the new release a member tells [a problem](../../../docs/contracts/oiksys-problems-v1.md) with a picture, and the owner answers and solves it. Both have to be there, for the same people, after going back and updating again, and in the restored copy.
 
