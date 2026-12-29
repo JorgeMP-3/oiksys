@@ -26,6 +26,7 @@ sys.dont_write_bytecode = True
 import watch
 
 KEY = "hcw_" + "k" * 32
+FIRST, SECOND = (f"00000000-0000-4000-8000-00000000000{n}" for n in (1, 2))
 SERVICES = ("postgres", "login", "portal", "proxy")
 GIGABYTE = 1024 ** 3
 # Made once: each one reads all the certificates of the system.
@@ -85,6 +86,7 @@ class Watch(unittest.TestCase):
         self.state = self.work / "oiksys"
         self.state.mkdir()
         self.settings(LAB="1")
+        self.owner(FIRST)
         for name in ("units", "copies", "seen"):
             (self.work / name).mkdir()
         self.place = SimpleNamespace(calls=[], checks={}, keys=[], agents=set(), redirect=None, down=False, ignores=False,
@@ -121,6 +123,17 @@ class Watch(unittest.TestCase):
 
     def settings(self, **values):
         (self.state / "settings.json").write_text(json.dumps(values))
+
+    def owner(self, *ids):
+        """Who owns the company that is in this server now."""
+        (self.state / "secrets").mkdir(exist_ok=True)
+        (self.state / "secrets/owners").write_text(json.dumps(ids))
+
+    def starts(self):
+        """What a start of the company says."""
+        with redirect_stderr(StringIO()) as said:
+            watch.after_start(self.state, self.host.release)
+        return said.getvalue()
 
     def command(self, command, **_):
         if command[0] == "systemctl":
@@ -343,9 +356,9 @@ class Watch(unittest.TestCase):
         self.copy(20, size, began=ago(7), ended=None)
         self.assertEqual(self.after(10, "disk")[1], 2)
 
-    def copy(self, hours, size=1, **night):
+    def copy(self, hours, size=1, owners=(), **night):
         taken = (datetime.fromtimestamp(watch.time.time(), timezone.utc) - timedelta(hours=hours)).isoformat()
-        (watch.nightly.FOLDER / "settings.json").write_text('{"on": true}')
+        (watch.nightly.FOLDER / "settings.json").write_text(json.dumps({"on": True, "owners": owners}))
         (watch.nightly.FOLDER / "last.json").write_text(json.dumps({"good": {"taken": taken, "bytes": size}, **night}))
 
     def test_a_copy_is_late_when_status_says_so_and_hides_nothing_else(self):
@@ -469,12 +482,12 @@ class Watch(unittest.TestCase):
     def status(self):
         output = StringIO()
         with redirect_stdout(output):
-            watch.status()
+            watch.status(self.state)
         return output.getvalue()
 
     def test_after_an_update_the_calls_go_on_or_the_command_says_that_they_do_not(self):
         with redirect_stderr(StringIO()) as said:
-            watch.after_start(self.host.release)
+            watch.after_start(self.state, self.host.release)
         self.assertEqual((said.getvalue(), self.systemctl), ("", []), "nobody asked for it")
         self.ready()
         self.systemctl.clear()
@@ -482,7 +495,7 @@ class Watch(unittest.TestCase):
                                     (False, self.work, "no sabe llamar")):
             self.place.down = down
             with redirect_stderr(StringIO()) as said:
-                watch.after_start(release)
+                watch.after_start(self.state, release)
             self.assertIn(text, said.getvalue())
             self.assertEqual(bool(text), bool(said.getvalue()))
             self.assertNotIn("secret", said.getvalue())
@@ -494,14 +507,64 @@ class Watch(unittest.TestCase):
     def test_a_restored_company_calls_nobody(self):
         self.ready()
         # A copy carries the installation and nothing else.
-        self.assertFalse([name for name in os.listdir(self.state) if name != "settings.json"])
+        self.assertEqual(sorted(os.listdir(self.state)), ["secrets", "settings.json"])
         with patch.object(watch, "FOLDER", self.work / "another-server"):
             self.assertIn("no se avisa a nadie", self.order("run"))
-            watch.after_start(self.host.release)
+            watch.after_start(self.state, self.host.release)
             self.assertIn("no se avisa a nadie", self.status())
             self.assertEqual(self.place.calls, [])
             self.order("set", self.place.address)
         self.assertEqual(len(self.place.checks), 6, "each server has its own three")
+
+    def test_another_company_on_the_same_server_calls_nobody_until_it_is_turned_on(self):
+        self.ready()
+        self.copy(hours=40, size=50 * GIGABYTE, owners=[FIRST])
+        self.owner(SECOND)
+        self.systemctl.clear()
+        self.assertEqual(self.starts(), watch.TEXT["off"] + "\n")
+        self.assertEqual(self.systemctl, [["--quiet", "disable", "--now", "oiksys-watch.timer"]])
+        for said in (self.status(), self.order("run"), self.order("test")):
+            self.assertIn("no se avisa a nadie", said)
+        # Neither when it is this one that is restored.
+        watch.before_restore()
+        self.assertEqual(self.place.calls, [])
+        self.assertIn("127.0.0.1 escribe al dueño", self.order("set", self.place.address))
+        self.assertEqual(len(self.place.checks), 6, "the three of the first company stay as they were")
+        self.assertEqual({slug.split("-")[-1] for slug, _, _ in self.place.calls}, {"works", "disk"}, "it has no copies")
+        self.assertTrue(all(well for _, well, _ in self.place.calls), "nor needs the room of those of the first company")
+
+    def test_the_first_company_calls_again_when_it_comes_back(self):
+        self.ready()
+        self.owner(SECOND)
+        self.starts()
+        self.owner(FIRST)
+        self.assertEqual(self.starts(), "")
+        self.assertEqual({slug for slug, _, _ in self.place.calls}, {f"secret-oiksys-{self.id}-{name}" for name in ("works", "disk")})
+        self.assertIn(["--quiet", "enable", "oiksys-watch.timer"], self.systemctl)
+        self.assertIn("La última llamada llegó hace 0 min", self.status())
+        for owners in ([FIRST, SECOND], [SECOND]):
+            self.owner(*owners)
+            self.assertEqual(self.starts(), "", "a second owner, and then without the first one")
+
+    def test_what_an_earlier_release_turned_on_is_of_the_company_that_is_there(self):
+        self.ready()
+        file = watch.FOLDER / "settings.json"
+        place = json.loads(file.read_text())
+        self.assertEqual(place.pop("owners"), [FIRST])
+        watch.keep(place)
+        self.order("run")
+        self.assertEqual(len(self.place.calls), 2, "also before the first start")
+        self.assertEqual(self.starts(), "")
+        self.assertEqual(json.loads(file.read_text()), {**place, "owners": [FIRST]})
+        self.assertEqual(file.stat().st_mode & 0o777, 0o400)
+        self.owner(SECOND)
+        self.assertIn("no se avisa a nadie", self.starts())
+
+    def test_a_company_that_lost_its_files_is_told_and_not_taken_for_another(self):
+        self.ready()
+        (self.state / "secrets/owners").unlink()
+        (self.state / "settings.json").unlink()
+        self.assertEqual(self.after(10)[1], 8)
 
     def test_only_fixed_texts_and_two_figures_leave(self):
         self.settings(LAB="1", PORTAL="portal.workshop.test", FIRST_ADMIN="owner@workshop.test")

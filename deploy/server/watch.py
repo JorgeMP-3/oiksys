@@ -3,7 +3,7 @@
 A server that is off cannot tell anybody, so whoever tells is another machine, with Healthchecks. It hears three things
 apart, because it writes only when one of them changes: a copy that is late would hide that the server fell the day
 after. What this needs is outside the installation: a company restored on another server does not call in the place of
-the real one.
+the real one. Neither does another one installed later on the same server: see `whose.py`.
 """
 from contextlib import suppress
 from datetime import datetime
@@ -22,6 +22,7 @@ import time
 from typing import Callable, NamedTuple
 from urllib import error as errors, parse, request
 import nightly
+import whose
 from durable import flush_directory, store
 
 FOLDER = Path("/var/lib/oiksys-watch")
@@ -86,6 +87,21 @@ def write(folder, name, value):
     part = folder / (name + ".part")
     part.write_text(json.dumps(value) + "\n")
     part.replace(folder / name)
+
+
+def chosen(state):
+    # In doubt it calls: a company that has lost part of its files is just what the owner has to hear.
+    return whose.chosen(read(FOLDER, "settings.json"), state, untold=True)
+
+
+def keep(place):
+    store(FOLDER / "settings.json", (json.dumps(place) + "\n").encode(), True, os.getuid())
+
+
+def forget():
+    """What was said until now, to another place or of another company."""
+    for folder in (SEEN, FOLDER):
+        (folder / "last.json").unlink(missing_ok=True)
 
 
 def remembered():
@@ -173,7 +189,7 @@ def disk(host, told):
     free = min(shutil.disk_usage(folder).free for folder in folders if folder.exists())
     # The nightly copy asks for up to four times the last one, see check_space there. While it is being made it has that
     # room already, and gives it back. That does not mend a disk that was short before.
-    night = nightly.read("last.json") or {}
+    night = nightly.chosen(host.state) and nightly.read("last.json") or {}
     needed = ROOM + (0 if copying(night) and not told else 4 * (night.get("good") or {}).get("bytes", 0))
     # Once told, it takes some more to say that it is over, or a disk at the edge would write all day.
     return free, needed, free < needed + (ROOM // 3 if told else 0)
@@ -186,13 +202,12 @@ def copying(night):
     return 0 <= time.time() - datetime.fromisoformat(night["began"]).timestamp() < NIGHT
 
 
-def copy_age():
+def copy_age(state):
     """How old the last good copy is, in seconds. Without any, since they were asked for. None if nobody did.
 
     Only by its date: `failed` says nothing of a night on which the program could not even begin.
     """
-    place = nightly.read("settings.json")
-    if not place or not place["on"]:
+    if not nightly.chosen(state):
         return None
     good = (nightly.read("last.json") or {}).get("good")
     since = datetime.fromisoformat(good["taken"]).timestamp() if good else nightly.path("settings.json").stat().st_mtime
@@ -269,7 +284,7 @@ def look(host, last):
         says["disk"] = True, TEXT["well"]["disk"]
     elif over or told and not told["well"]:
         says["disk"] = False, TEXT["troubles"]["disk"].format(free=gigabytes(free), needed=gigabytes(needed))
-    age = copy_age()
+    age = copy_age(host.state)
     if age is not None:
         if age > nightly.LATE.total_seconds():
             says["copy"] = False, TEXT["troubles"]["copy"].format(hours=int(age // 3600))
@@ -282,8 +297,8 @@ def look(host, last):
 
 
 def run(host):
-    place = read(FOLDER, "settings.json")
-    if not place or not place["on"]:
+    place = chosen(host.state)
+    if not place:
         sys.exit(TEXT["off"])
     SEEN.mkdir(mode=0o700, exist_ok=True)
     last, failed = remembered(), None
@@ -348,8 +363,9 @@ def choose(host, args):
     key = getpass.getpass(TEXT["key"]).strip()
     if not re.fullmatch(r"[\w-]{20,200}", key, re.ASCII):
         sys.exit(TEXT["badKey"])
-    # A name of its own for each server: two of them never call the same address, whoever turns them on.
-    identifier = (read(FOLDER, "settings.json") or {}).get("id") or secrets.token_hex(3)
+    # A name of its own for each company: two of them never call the same address, whoever turns them on.
+    before = read(FOLDER, "settings.json") or {}
+    identifier = before["id"] if whose.ours(before, host.state) else secrets.token_hex(3)
     try:
         calls = create(place, key, identifier)
     except (ValueError, KeyError, TypeError):
@@ -357,18 +373,15 @@ def choose(host, args):
     if not all(is_address(address, lab) for address in calls.values()):
         raise Failure("stranger")
     FOLDER.mkdir(mode=0o700, exist_ok=True)
-    store(FOLDER / "settings.json", (json.dumps({"id": identifier, "on": True, "calls": calls,
-                                                 "host": parse.urlsplit(place).hostname}) + "\n").encode(), True, os.getuid())
-    # What was said to an earlier place is not known in this one.
-    for folder in (SEEN, FOLDER):
-        (folder / "last.json").unlink(missing_ok=True)
+    keep(whose.signed({"id": identifier, "on": True, "calls": calls, "host": parse.urlsplit(place).hostname}, host.state))
+    forget()
     flush_directory(FOLDER)
     arrange(host.release)
     # Until the first call that says that all is well, the place does not miss any.
     if start() or not (read(FOLDER, "last.json") or {}).get("works", {}).get("well"):
         sys.exit(TEXT["silent"].format(reason=why_not()))
     print(TEXT["chosen"].format(host=parse.urlsplit(place).hostname))
-    if copy_age() is None:
+    if copy_age(host.state) is None:
         print(TEXT["noCopy"])
 
 
@@ -414,15 +427,24 @@ WantedBy=timers.target
     subprocess.run(["systemctl", "restart", SERVICE + ".timer"], check=True)
 
 
-def after_start(release):
+def after_start(state, release):
     """The portal is open by now. Say so if the calls do not go on, which is no reason to undo an update."""
-    place = read(FOLDER, "settings.json")
-    if not place or not place["on"]:
+    if not (read(FOLDER, "settings.json") or {}).get("on"):
+        return
+    place = chosen(state)
+    if not place:
+        # The settings stay for the company that turned it on, in case it comes back. What it said last does not, or a
+        # restore of this one would call in its name.
+        subprocess.run(["systemctl", "--quiet", "disable", "--now", SERVICE + ".timer"], stderr=subprocess.DEVNULL)
+        forget()
+        print(TEXT["off"], file=sys.stderr)
         return
     if not supported(release):
         print(TEXT["waits"].format(host=place["host"]), file=sys.stderr)
         return
     try:
+        if whose.signed(place, state) != place:
+            keep(whose.signed(place, state))
         arrange(release)
         reason = why_not() if start() else None
     except (OSError, subprocess.CalledProcessError) as error:
@@ -448,9 +470,9 @@ def before_restore():
         write(FOLDER, "last.json", last)
 
 
-def test():
-    place, last = read(FOLDER, "settings.json"), read(FOLDER, "last.json") or {}
-    if not place or not place["on"]:
+def test(host):
+    place, last = chosen(host.state), read(FOLDER, "last.json") or {}
+    if not place:
         sys.exit(TEXT["off"])
     if not last.get("works", {}).get("well"):
         sys.exit(TEXT["notNow"])
@@ -465,14 +487,14 @@ def turn_off():
     place = read(FOLDER, "settings.json")
     if place and place["on"]:
         subprocess.run(["systemctl", "--quiet", "disable", "--now", SERVICE + ".timer"], check=True)
-        store(FOLDER / "settings.json", (json.dumps({**place, "on": False}) + "\n").encode(), True, os.getuid())
+        keep({**place, "on": False})
         print(TEXT["pause"].format(host=place["host"]))
     print(TEXT["off"])
 
 
-def status():
-    place, last = read(FOLDER, "settings.json"), read(FOLDER, "last.json") or {}
-    if not place or not place["on"]:
+def status(state):
+    place, last = chosen(state), read(FOLDER, "last.json") or {}
+    if not place:
         print(TEXT["off"])
     else:
         at = last.get("works", {}).get("at")
@@ -490,6 +512,6 @@ def main(host, args):
     if args.order in ("set", "test") and not (host.state / "settings.json").exists():
         sys.exit(TEXT["noInstall"])
     try:
-        {"set": lambda: choose(host, args), "test": test, "off": turn_off, "run": lambda: run(host)}[args.order]()
+        {"set": lambda: choose(host, args), "test": lambda: test(host), "off": turn_off, "run": lambda: run(host)}[args.order]()
     except Failure as error:
         sys.exit(str(error))

@@ -16,6 +16,7 @@ import subprocess
 import sys
 from typing import NamedTuple
 from zoneinfo import ZoneInfo
+import whose
 from durable import flush_directory, store
 from nightly import zone_of
 
@@ -77,18 +78,9 @@ def write(name, value):
     flush_directory(FOLDER)
 
 
-def identifiers(state):
-    """Of the owners. Each installation makes its own, and they travel in its copies."""
-    with suppress(OSError, ValueError):
-        return [one.lower() for one in json.loads((state / "secrets/owners").read_text())]
-    return []
-
-
 def chosen(state):
-    """The settings, if it was turned on for this installation: one owner of then is enough."""
-    place = read("settings.json") or {}
-    if place.get("on") and set(place.get("owners", [])) & set(identifiers(state)):
-        return place
+    # In doubt nobody is counted: the people may not know.
+    return whose.chosen(read("settings.json"), state, untold=False)
 
 
 def now():
@@ -139,7 +131,7 @@ def listed(values):
 
 def owners(state):
     """Those who own the company, as the accounts know them, and which of them are still active."""
-    found = ask("bff", OWNERS.format(owners=listed(identifiers(state)))) or []
+    found = ask("bff", OWNERS.format(owners=listed(whose.identifiers(state)))) or []
     return [one["subject"] for one in found], [one["subject"] for one in found if one["active"]]
 
 
@@ -242,7 +234,7 @@ def turn_on(host):
         FOLDER.mkdir(mode=0o700, exist_ok=True)
         # The last mail may be of another company.
         (FOLDER / "last.json").unlink(missing_ok=True)
-        write("settings.json", {"on": True, "since": now().replace(microsecond=0).isoformat(), "owners": identifiers(host.state)})
+        write("settings.json", whose.signed({"on": True, "since": now().replace(microsecond=0).isoformat()}, host.state))
     arrange(host.state, host.release)
     status(host.state, host.release)
 
@@ -266,9 +258,8 @@ def arrange(state, release):
         subprocess.run(["systemctl", "--quiet", "disable", "--now", SERVICE + ".timer"], stderr=subprocess.DEVNULL)
         print(TEXT["waits" if place else "off"], file=sys.stderr)
         return
-    if place["owners"] != identifiers(state):
-        # So that a change of owners, one after another, is still the same company.
-        write("settings.json", {**place, "owners": identifiers(state)})
+    if whose.signed(place, state) != place:
+        write("settings.json", whose.signed(place, state))
     program = release / "deploy/server/oiksys"
     # Every hour and not only on Fridays: a server that was off, a portal closed for a copy or a relay that did not answer
     # only make it late.

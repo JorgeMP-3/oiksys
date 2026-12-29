@@ -3,7 +3,8 @@
 The portal closes only while the archive is written and read back. Encrypting, sending and deleting happen with it
 open. Both the archive and its encrypted form live in files without a name, which Linux drops with the process that
 holds them, so a cut leaves nothing behind. What this needs is outside the installation: no copy carries the way into
-the place where the copies are, and a restored company does not start sending its own among those of the first.
+the place where the copies are, and a restored company does not start sending its own among those of the first. Neither
+does another one installed later on the same server, which would also push out those of the first: see `whose.py`.
 """
 import base64
 from contextlib import suppress
@@ -24,6 +25,7 @@ from typing import Callable, NamedTuple
 from zoneinfo import ZoneInfo
 import applications
 import cold
+import whose
 from addresses import HOST
 from durable import flush_directory, store
 
@@ -91,6 +93,11 @@ def read(name):
 def write(name, value):
     store(path(name), (json.dumps(value, ensure_ascii=False, indent=1) + "\n").encode())
     flush_directory(FOLDER)
+
+
+def chosen(state):
+    # The releases before this one did not write whose they are: they are of the company that is here.
+    return whose.chosen(read("settings.json"), state, untold=True)
 
 
 def now():
@@ -276,8 +283,8 @@ def one_night(host, place, night):
 
 
 def run(host):
-    place = read("settings.json")
-    if not place or not place["on"]:
+    place = chosen(host.state)
+    if not place:
         sys.exit(TEXT["off"])
     with open(path("run.lock"), "a") as running:
         try:
@@ -398,8 +405,11 @@ def choose(host, args):
     if skipped(args.at, zone):
         sys.exit(TEXT["skipped"].format(at=args.at, zone=zone))
     FOLDER.mkdir(mode=0o700, exist_ok=True)
-    place = {"id": (read("settings.json") or {}).get("id") or secrets.token_hex(3), "on": True, "user": user,
-             "host": machine, "port": args.port, "folder": args.folder, "key": args.key, "at": args.at}
+    # With the identifier of another company, the fifteenth night of this one would begin to delete the copies of that one.
+    before = read("settings.json") or {}
+    same = whose.ours(before, host.state)
+    place = whose.signed({"id": before["id"] if same else secrets.token_hex(3), "on": True, "user": user,
+                          "host": machine, "port": args.port, "folder": args.folder, "key": args.key, "at": args.at}, host.state)
     public = ssh_key()
     try:
         recognise(place, args.fingerprint)
@@ -407,6 +417,9 @@ def choose(host, args):
     except Failure as error:
         # The only one that adding the key there puts right.
         sys.exit(f"{error}\n\n{TEXT['authorise']}\n\n{public}" if error.reason == "refused" else str(error))
+    if not same:
+        # What it says of the last good copy is of another company.
+        path("last.json").unlink(missing_ok=True)
     write("settings.json", place)
     arrange(host.state, host.release)
     print(TEXT["chosen"].format(at=place["at"], zone=zone, **{key: place[key] for key in ("user", "host", "folder")}))
@@ -414,12 +427,19 @@ def choose(host, args):
 
 def arrange(state, release):
     """The timer, in the time that the company has now. Each start repeats it, so that a new time zone counts."""
-    place = read("settings.json")
-    if not place or not place["on"]:
+    if not (read("settings.json") or {}).get("on"):
+        return
+    place = chosen(state)
+    if not place:
+        # The settings stay for the company that turned it on, in case it comes back.
+        subprocess.run(["systemctl", "--quiet", "disable", "--now", SERVICE + ".timer"], stderr=subprocess.DEVNULL)
+        print(TEXT["off"], file=sys.stderr)
         return
     if not supported(release):
         print(TEXT["waits"], file=sys.stderr)
         return
+    if whose.signed(place, state) != place:
+        write("settings.json", whose.signed(place, state))
     program = release / "deploy/server/oiksys"
     # The one that opens has no limit of starts. Every run that fails starts it, also with the portal open, and those
     # count: with a limit, a few nights without network tried by hand left the portal closed after the next cut.
@@ -495,8 +515,8 @@ def status(state):
 
 
 def tell(state):
-    place, night = read("settings.json"), read("last.json") or {}
-    if not place or not place["on"]:
+    place, night = chosen(state), read("last.json") or {}
+    if not place:
         print(TEXT["off"])
         return
     zone = ZoneInfo(zone_of(state))
@@ -545,8 +565,7 @@ def obey(host, args):
     elif args.order == "reopen":
         reopen(host)
     else:
-        place = read("settings.json")
-        if not place or not place["on"]:
+        if not chosen(host.state):
             sys.exit(TEXT["off"])
         print(TEXT["now"], flush=True)
         # The same unit as at night: it goes on without the terminal, and a cut opens the portal again.
