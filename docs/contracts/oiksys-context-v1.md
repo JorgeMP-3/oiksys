@@ -44,6 +44,7 @@ fields shown.
 | `POST /api/bff/v1/clients/<client>/context/<id>/confirm` | `{"version"}` | Confirms that version. Doing it again on a confirmed one leaves the new name and date |
 | `DELETE /api/bff/v1/clients/<client>/context/<id>` | `{"version"}` | Deletes the text and all its versions. It cannot be undone |
 | `GET /api/bff/v1/context-changes` | | What others changed of what this person wrote, of any client ([below](#telling-whoever-wrote-it)) |
+| `GET /api/bff/v1/context-unconfirmed` | | What nobody has confirmed as it is now, of the clients where this person may ([below](#what-nobody-has-confirmed)) |
 
 `<client>` is a `cl_…`. `<id>` is a UUID, and **the page makes it for a new text,** once for each form
 (`crypto.randomUUID()`), so a save that is sent twice never makes two.
@@ -132,6 +133,29 @@ thing confirmed. `GET /api/bff/v1/context-changes` gives what the line needs:
 - The agent of a person is not told: the route is only of the portal.
 
 It answers 400 to parameters, 401, 403 to a guest, 405 and 503, as the others.
+
+### What nobody has confirmed
+
+Whoever may confirm finds in «Te toca», under «Sin confirmar», the texts that nobody has confirmed as they are now
+([`oiksys-work.v1`](oiksys-work-v1.md#2-the-rows-of-inicio)). `GET /api/bff/v1/context-unconfirmed` gives what the lines need:
+
+```json
+{"schema_version": "oiksys.context.v1", "total": 23,
+ "unconfirmed": [{"id": "<uuid>", "version": 3, "title": "Cómo paga",
+  "client": {"id": "cl_…", "name": "Panadería Calamiga"},
+  "by": {"id": "<uuid>", "display_name": "Marta Gil"}, "at": "2026-12-28T17:40:00.000Z"}]}
+```
+
+- **A text is here while its last version is not confirmed,** also when an earlier one was. `by` and `at` are of that last version.
+- **To whoever could confirm it now,** by the same rule as the button ([who may](#who-may)), and so also what they wrote themselves. The
+  permissions are read in the same transaction as the texts. Of a client that they do not see, that is archived, or where they may read and not
+  confirm, there is no line, and it does not count in `total`.
+- **The oldest first, 50 at most.** `total` is how many there are in all.
+- **Nothing is kept for this, and nobody is told:** it is asked when Inicio or Clientes opens. Once somebody confirms a text it is in no list,
+  and a later change of it is.
+- The agent of a person does not have it: the route is only of the portal.
+
+It answers as the one above to what it does not admit.
 
 ## For the agent of a person
 

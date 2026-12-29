@@ -16,8 +16,10 @@ import T from "./es-work.js";
 
 const t = T.home;
 // What cannot wait, together and on top: what is past its day, and what somebody marked as urgent, whatever its day is.
-// After it, the rest by day.
-export const GROUPS = ["first", ...URGENCY.filter((id) => id !== "late")];
+// After it, the rest by day. What nobody has confirmed has no day and is never many (home-view.js): it goes after everything
+// that has one, and before the tasks without a day, which can be a long list.
+const DAYS = [...URGENCY.slice(0, -1), "unconfirmed", ...URGENCY.slice(-1)];
+export const GROUPS = ["first", ...DAYS.filter((id) => id !== "late")];
 export const VIEWS = ["mine", "arrived"];
 // Each view in the address: none is «Te toca».
 const VIEW_IN_ADDRESS = { mine: "", arrived: "llegado" };
@@ -297,8 +299,8 @@ export function listsOf(all, { now = new Date(), timeZone } = {}) {
   const rows = all.filter((one) => !(one.from && one.href && told.has(`${one.from} ${one.href}`))).map((one) => (inPlan(one) ? { ...one, urgent: inPlan(one).urgent, shared: inPlan(one).shared } : one));
   // Each row carries the day it was compared with: whoever writes «hoy» beside it says the same as its group.
   const companyDay = localDay(now, timeZone);
-  const mine = rows.filter((one) => one.kind !== "notice").map((one) => { const today = one.today ?? companyDay; return { ...one, today, urgency: one.due ? urgencyOf(one.due, { today }) : one.waits ? "today" : "undated" }; });
-  const byDay = (id) => mine.filter((one) => one.urgency === id).sort((a, b) => (a.due ?? "9") < (b.due ?? "9") ? -1 : (a.due ?? "9") > (b.due ?? "9") ? 1 : 0), days = URGENCY.map((id) => ({ id, rows: byDay(id) }));
+  const mine = rows.filter((one) => one.kind !== "notice").map((one) => { const today = one.today ?? companyDay; return { ...one, today, urgency: one.due ? urgencyOf(one.due, { today }) : one.waits ? "today" : one.source === "unconfirmed" ? "unconfirmed" : "undated" }; });
+  const byDay = (id) => mine.filter((one) => one.urgency === id).sort((a, b) => (a.due ?? "9") < (b.due ?? "9") ? -1 : (a.due ?? "9") > (b.due ?? "9") ? 1 : 0), days = DAYS.map((id) => ({ id, rows: byDay(id) }));
   return {
     // The oldest of what is late is the first of all.
     mine: [{ id: "first", rows: days.flatMap(({ rows }) => rows.filter(cannotWait)) }, ...days.map(({ id, rows }) => ({ id, rows: rows.filter((one) => !cannotWait(one)) }))].filter((group) => group.rows.length),
@@ -350,14 +352,14 @@ export function onlyOf(groups, id, clients = []) {
  * knows the name counts when it is of one client alone.
  * @param {ReturnType<typeof listsOf>} lists
  * @param {{ id: string, name: string, plane?: string | null }[]} clients  the ones of this person
- * @returns {Map<string, { key: string, title: string, label: string, due: string | null, today?: string, late: boolean, urgent: boolean, place: "mine" | "arrived" }[]>}
+ * @returns {Map<string, { key: string, title: string, label: string, due: string | null, today?: string, late: boolean, urgent: boolean, place: "mine" | "arrived", href: string | null }[]>}  `href`: where it is in the page of the client itself
  */
 export function byClient(lists, clients) {
   const out = new Map(), called = (name) => { const same = clients.filter((one) => one.name === name); return same.length === 1 ? same[0].id : null; };
   const idOf = (client) => (!client ? null : client.id ? clients.find((one) => one.id === client.id || one.plane === client.id)?.id : called(client.name));
   const say = (row, place) => {
     const each = row.client ? [idOf(row.client)] : (row.ads ?? []).map((ad) => idOf(ad.client));
-    for (const id of new Set(each)) if (id) out.set(id, [...(out.get(id) ?? []), { key: row.key, title: row.client ? row.title : t[row.source](each.filter((one) => one === id).length, row.short), label: row.label ?? t.sources[row.source], due: row.due, today: row.today, late: row.urgency === "late", urgent: row.urgent, place }]);
+    for (const id of new Set(each)) if (id) out.set(id, [...(out.get(id) ?? []), { key: row.key, title: row.client ? row.title : t[row.source](each.filter((one) => one === id).length, row.short), label: row.label ?? t.sources[row.source], due: row.due, today: row.today, late: row.urgency === "late", urgent: row.urgent, place, href: row.inClient ?? null }]);
   };
   for (const { rows } of lists.mine) for (const row of rows) say(row, "mine");
   for (const row of lists.arrived) say(row, "arrived");
