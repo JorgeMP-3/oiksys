@@ -9,7 +9,7 @@ import re
 import tarfile
 import agents
 import applications
-from addresses import tailnet_ports
+from addresses import tailnet_files, tailnet_ports
 
 INVENTORY = ".backup-v1.json"
 CLUSTER = "postgres/18/docker"
@@ -73,8 +73,8 @@ def validate(root):
     door = agents.address(settings, root / "release")
     ports = tailnet_ports(lab, settings["PORTAL"], settings["LOGIN"], door)
     if ports:
-        require((root / "release/deploy/server/test/tailnet.yaml").is_file())
-        require((root / "release/deploy/server/test/portal.caddy").is_file())
+        tailnet_files(root / "release", lab, door)
+        require(lab or settings["SMTP_USER"])
     elif lab:
         for name in ("root.crt", "root.key"):
             require((root / "caddy/caddy/pki/authorities/local" / name).stat().st_size)

@@ -30,7 +30,10 @@ let list = null, names = new Map(), one, turn = 0, reading = false, reload = nul
 
 // ── What is asked of the server ──────────────────────────────────────────────
 async function read(path, asked = {}) {
-  const query = new URLSearchParams(Object.entries(asked).filter(([, value]) => value)), response = await ask(path + (query.size ? "?" + query : ""));
+  const query = new URLSearchParams(Object.entries(asked).filter(([, value]) => value)), to = path + (query.size ? "?" + query : "");
+  let response = await ask(to);
+  // The pass of the portal may have run out on its way, and the next one is new. If it is the session, `ask` stops the page by itself.
+  if (response.status === 401) response = await ask(to);
   if (!response.ok) throw Object.assign(Error(), { status: response.status });
   return response.json();
 }

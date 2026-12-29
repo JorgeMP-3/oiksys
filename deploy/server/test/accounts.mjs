@@ -470,13 +470,14 @@ async function recover(admin, guest, id) {
 }
 
 async function check() {
-  if (!sharedBrowser) {
+  const updating = process.argv.includes("--update-app");
+  if (!sharedBrowser && !updating) {
     await checkPasswordPolicy();
     await restartDelivery(settings.FIRST_ADMIN);
   }
   const admin = await enroll(settings.FIRST_ADMIN);
   assert.deepEqual(await session(admin), { status: 200, owner: true, role: "admin", guest: false });
-  if (!sharedBrowser) {
+  if (!sharedBrowser && !updating) {
     await firstClient(admin, { origin, name: "Nogal", step: label => { step = label; } });
     console.log("The owner added the first client, saw it on both pages and confirmed a text without changing permissions");
     await admin.locator('a[href="/equipo/"]:visible').first().click();
@@ -511,6 +512,10 @@ async function check() {
   if (sharedBrowser) return walk({ admin, origin, login, copy, owner: settings.FIRST_ADMIN, invite, invitation, follow,
     newPage, newTab, signIn, ownerSignsIn, signOut, session, nextCode, seedOf, database, cli, step: label => { step = label; } });
   const sol = await invite("Sol Taller", "sol@workshop.test", "member");
+  if (updating) {
+    const { updateApplication } = await import("./applications.mjs");
+    return updateApplication({ admin, employee: await enroll(sol.email), origin, cli, step: label => { step = label; } });
+  }
   await invite("Luz Visita", "luz@workshop.test", "client");
   await row(admin, "Luz Visita").getByText("De fuera del equipo", { exact: true }).waitFor();
   await admin.evaluate(() => document.fonts.ready);

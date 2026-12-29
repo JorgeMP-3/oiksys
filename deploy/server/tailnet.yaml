@@ -1,13 +1,14 @@
-# Tailscale Serve supplies HTTPS outside Docker. Replace both public bindings.
+# Tailscale Serve supplies HTTPS outside Docker. The base manifest publishes nothing.
 services:
   proxy:
-    ports: !override
+    ports:
       - "127.0.0.1:${PORTAL_PORT}:8083"
       - "127.0.0.1:${LOGIN_PORT}:8084"
     environment:
       PORTAL_SITE: http://${TAILNET_HOST}:8083
       LOGIN_SITE: http://${TAILNET_HOST}:8084
       PORTAL_PORT: ${PORTAL_PORT}
-      HSTS: -Strict-Transport-Security
+      COOKIE_PREFIX: ${COOKIE_PREFIX}
+      HSTS: ${TAILNET_HSTS}
     volumes:
-      - ./test/portal.caddy:/etc/caddy/portal/lab.caddy:ro
+      - ./tailnet-portal.caddy:/etc/caddy/portal/cookies.caddy:ro

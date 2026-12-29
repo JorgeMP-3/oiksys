@@ -58,12 +58,32 @@ function refused(response, status, code) {
   assert.deepEqual([response.status, response.body], [status, { error: { code } }]);
 }
 
+test("whoever opens the page or a picture with a pass that ran out on its way goes for another, and never reads a code", async t => {
+  const { ask, portal } = await start(t), late = pass({}, "team", Date.now() - 16_000), good = pass(), page = PAGE + "?client=cl_a&advert=one";
+  assert.equal((await ask(page, good)).status, 200);
+  const opened = [page, PAGE + "page.js", API + "picture?id=one"], goes = async token => { for (const path of opened) assert.deepEqual(await ask(path, token).then(({ status, location }) => [status, location]), [302, path]); };
+  portal.calls.length = 0;
+  await goes(late);
+  // What a script asks for, it asks again by itself. Nothing was asked of the portal with it.
+  for (const path of ["adverts", "campaigns", "pictures?ids=one"]) refused(await ask(path, late), 401, "expired");
+  refused(await ask(PAGE, late, "POST"), 401, "expired");
+  assert.deepEqual(portal.calls, []);
+  // It ran out between this application and the portal.
+  const me = portal.me;
+  portal.me = 401;
+  await goes(good);
+  refused(await ask("adverts", good), 401, "expired");
+  // The credential of the application is no reason to ask again.
+  Object.assign(portal, { me, list: 401 });
+  for (const path of opened) refused(await ask(path, good), 401, "authentication_required");
+});
+
 test("only a current pass for a team member in this application, never a tool or a personal key", async t => {
   const { ask, portal } = await start(t);
   const health = "/api/panel-de-anuncios/salud";
   assert.deepEqual((await ask(health, null)).body, { ok: true });
-  for (const token of [null, "wrong", "a.b.c", pass() + "!", pass({ audience: "another" }), pass({}, "team", Date.now() - 60_000),
-    pass({}, "team", Date.now() + 60_000)]) refused(await ask("adverts", token), 401, "authentication_required");
+  for (const token of [null, "wrong", "a.b.c", pass() + "!", pass({ audience: "another" }), pass({ audience: "another" }, "team", Date.now() - 60_000),
+    pass({}, "team", Date.now() - 60_000).slice(0, -4), pass({}, "team", Date.now() + 60_000)]) refused(await ask("adverts", token), 401, "authentication_required");
   for (const token of [pass({}, "client"), pass({ canal: "herramienta", herramienta: randomUUID() }),
     pass({ canal: "herramienta", herramienta: randomUUID(), intento: randomUUID() }), pass({ personalTokenExpires: Date.now() + 60_000 })])
     refused(await ask("pictures?ids=absent", token), 403, "forbidden");
@@ -72,7 +92,7 @@ test("only a current pass for a team member in this application, never a tool or
   portal.me.authorization_version = "b".repeat(64);
   refused(await ask("adverts"), 403, "forbidden");
   portal.me = 401;
-  refused(await ask("campaigns"), 401, "authentication_required");
+  refused(await ask("campaigns"), 401, "expired");
 });
 
 test("incomplete, unreadable or late answers never give a partial list or even one picture", async t => {
