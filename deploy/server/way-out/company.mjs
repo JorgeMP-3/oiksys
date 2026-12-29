@@ -18,6 +18,8 @@ export function companyReader({ keep, application, origin, salida, authorization
     CREATE TABLE IF NOT EXISTS readings (
       kind TEXT PRIMARY KEY, tie TEXT NOT NULL, day TEXT NOT NULL, at INTEGER NOT NULL, state TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS coverage (tie TEXT PRIMARY KEY, through TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS advert_coverage (tie TEXT NOT NULL, ad TEXT NOT NULL,
+      through TEXT NOT NULL, PRIMARY KEY(tie,ad));
     UPDATE readings SET state='cut' WHERE state='reading';`);
   const current = () => db.prepare("SELECT * FROM ties WHERE network=? AND last IS NULL").get(network);
   const reading = kind => db.prepare("SELECT day, at, state FROM readings WHERE kind=? AND tie=?").get(kind, current()?.id ?? "") ?? null;
@@ -108,8 +110,13 @@ export function companyReader({ keep, application, origin, salida, authorization
       // Retire the assignment and its figures, but keep evidence that this account has had an owner.
       else if (remove) run("UPDATE ties SET last=?,publication=NULL,succeeded=NULL WHERE id=?", offset(today(), -1), before.id);
       else if (before) run("DELETE FROM ties WHERE id=?", before.id);
-      if (copied) run("UPDATE coverage SET tie=? WHERE tie=?", id, before.id);
-      else if (before) run("DELETE FROM coverage WHERE tie=?", before.id);
+      if (copied) {
+        run("UPDATE coverage SET tie=? WHERE tie=?", id, before.id);
+        run("UPDATE advert_coverage SET tie=? WHERE tie=?", id, before.id);
+      } else if (before) {
+        run("DELETE FROM coverage WHERE tie=?", before.id);
+        run("DELETE FROM advert_coverage WHERE tie=?", before.id);
+      }
       if (!remove) {
         // A correction keeps this assignment's boundary. A reconnection can go back only to the
         // latest assignment of the same client, never past an intervening owner.
@@ -127,6 +134,23 @@ export function companyReader({ keep, application, origin, salida, authorization
     if (before && !transfer) await prune().catch(() => {});
   }
 
+  // A published list can have no adverts, or omit one. Only the adverts it included
+  // have been read through that day. Earlier readers kept only the account date.
+  function windows(tie, date) {
+    const clamp = start => tie.first && tie.first > start ? tie.first : start;
+    const recent = clamp(offset(date, -35));
+    if (!whole) return { since: recent };
+    const oldest = clamp(offset(date, -90));
+    const from = through => {
+      if (!through || through < oldest) return oldest;
+      const missed = offset(through, 1);
+      return missed < recent ? missed : recent;
+    };
+    const since = from(db.prepare("SELECT through FROM coverage WHERE tie=?").get(tie.id)?.through);
+    const previous = db.prepare("SELECT through FROM advert_coverage WHERE tie=? AND ad=?");
+    return { since, sinceFor: ad => from(previous.get(tie.id, ad)?.through) };
+  }
+
   async function collect(kind, by) {
     const tie = current(), date = today();
     if (!tie) no(409, "no_tie");
@@ -138,23 +162,24 @@ export function companyReader({ keep, application, origin, salida, authorization
       if (!(await active()).includes(tie.client)) return mark("inactive");
       const key = keyFor(tie);
       if (!key) return mark("no_key");
-      // The first complete read after upgrading also fills the preceding comparison period.
-      const covered = db.prepare("SELECT through FROM coverage WHERE tie=?").get(tie.id);
-      const until = offset(date, -1), from = offset(date, whole && !covered ? -90 : -35);
-      const since = tie.first && tie.first > from ? tie.first : from;
-      if (since > until) return mark("tomorrow");
+      const window = windows(tie, date), until = offset(date, -1);
+      if (window.since > until) return mark("tomorrow");
       state = "failed";
       const signal = AbortSignal.timeout(14000);
       const reader = graph({ origin, salida, account: tie.account, key, repeated, signal });
       if (await reader.verify() !== "EUR") return mark("currency");
-      const data = await reader.read({ since, until });
+      const data = await reader.read({ ...window, until });
+      const since = whole ? data.reduce((start, item) => item.since < start ? item.since : start, window.since) : window.since;
       const publication = randomUUID();
       state = "delivery";
       await deliver("/read", { tie, publication, since, until, data }, signal);
       db.exec("BEGIN IMMEDIATE");
       try {
         run("UPDATE ties SET publication=?, succeeded=? WHERE id=?", publication, now(), tie.id);
-        if (whole) run("INSERT OR REPLACE INTO coverage VALUES(?,?)", tie.id, until);
+        if (whole) {
+          run("INSERT OR REPLACE INTO coverage VALUES(?,?)", tie.id, until);
+          for (const { advert } of data) run("INSERT OR REPLACE INTO advert_coverage VALUES(?,?,?)", tie.id, advert.id, until);
+        }
         mark("read");
         db.exec("COMMIT");
       } catch (error) { db.exec("ROLLBACK"); throw error; }

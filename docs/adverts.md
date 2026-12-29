@@ -41,7 +41,7 @@ The bakery's Meta cards now all come from the nightly read. Its Google cards and
 | **5** | **Google** | The same | 6 |
 | **6** | **Writing a target and agents that read the same.** The client page already has spend, contacts and cost for 30 days | – | With [the second of Next](plan.md#next) |
 
-**2, 3 and 4 are made by us.** [Ad Studio](adverts-ad-studio.md), the best free program that was found, was tried on 29 December and saves nothing once it has to follow the clients of OikSys. The reader builds its own fixed GETs, and [the invented Meta](../samples/ads/invented-meta/) of that trial is the one that 2 and 3 read. **A day that Meta does not send is written down as not known:** there it disappeared.
+**2, 3 and 4 are made by us.** [Ad Studio](adverts-ad-studio.md), the best free program that was found, was tried on 29 December and saves nothing once it has to follow the clients of OikSys. The reader builds its own fixed GETs, and [the invented Meta](../samples/ads/invented-meta/) of that trial is the one that 2 and 3 read. **A day that Meta omits keeps its last known figures.** If the reader has never received that day, its figures remain unknown.
 
 **2 is in use since 29 December, 18:08,** in the invented company. Its first night with nobody there is the one of the 30th. **3 began the same day, for the 30th at 20:00.** What is stored and how a figure is corrected do not change with how the panel looks, so it does not wait for the word of the owner, and what the owner says of the panel goes first. It preserves each advert's history when the list changes. **4 is only of the owner,** and nobody prepares it. Nothing waits for a review. Each of 1 to 3 has one after it is joined, only of who sees what and of the key, and before real figures arrive.
 

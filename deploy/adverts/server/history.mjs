@@ -27,18 +27,14 @@ function normalize({ tie, since, until }, { advert, days, image }) {
   for (const row of days) {
     const day = row.date_start;
     check(row.ad_id === advert.id && row.account_id === tie.account && day === row.date_stop && date(day)
-      && day >= since && day <= until && day >= starts && (!ends || day <= ends) && !rows.has(day));
+      && day >= since && day <= until && !rows.has(day));
     rows.set(day, { date: day, spend: amount(row.spend, true), results: action(row.actions, "lead"),
       views: amount(row.impressions), clicks: amount(row.clicks), sales: action(row.action_values, "purchase", true) });
   }
-  // An omitted day inside the refreshed period is unknown. A missing advert gets no replacement rows at all.
-  const history = [];
-  for (let day = since; day <= until; day = dateAfter(day, 1)) {
-    if (day >= starts && (!ends || day <= ends)) history.push(rows.get(day) ?? { date: day });
-  }
+  // Only an actual row can replace a stored day. The panel fills never-read dates at display time.
   return { ad: advert.id, group: advert.adset_id, campaign: campaign.id, creative: creative.id, name: campaign.name,
     title: creative.title, body: creative.body, format: creative.format, stopped: advert.effective_status === "PAUSED",
-    starts, ends, days: history, image };
+    starts, ends, days: [...rows.values()], image };
 }
 
 export function history(db, today) {
@@ -78,6 +74,14 @@ export function history(db, today) {
   const saveAdvert = db.prepare(`INSERT INTO adverts VALUES(?,?,?,?,NULL,?) ON CONFLICT(tie,ad) DO UPDATE SET
     report=excluded.report, picture=excluded.picture, absent=NULL, since=min(since,excluded.since)`);
   const saveDay = db.prepare("INSERT OR REPLACE INTO days VALUES(?,?,?,?,?,?,?,?)");
+  const known = db.prepare(`SELECT 1 FROM days WHERE tie=? AND ad=? AND date>=?
+    AND coalesce(spend,results,views,clicks,sales) IS NOT NULL LIMIT 1`);
+  // A stopped advert may still be listed long after the previous owner paused it.
+  // Only a day of the new assignment proves that it belongs to that client too.
+  function belongs(tie, { ad, stopped, ends, days = [] }) {
+    if (!tie.first || !stopped && (!ends || ends >= tie.first)) return true;
+    return days.some(day => day.date >= tie.first && Object.hasOwn(day, "spend")) || !!known.get(tie.id, ad, tie.first);
+  }
   const matches = (row, tie) => row.tie === tie.id && row.client === tie.client && row.network === tie.network && row.account === tie.account;
 
   // Called with a publication supplied by the way out, never one supplied by a browser.
@@ -95,9 +99,13 @@ export function history(db, today) {
       tie.id, tie.network, tie.account, tie.client, tie.publication, batch.since);
     run("UPDATE adverts SET absent=? WHERE tie=? AND absent IS NULL", dateAfter(batch.until, 1), tie.id);
     for (const { ad, days, image, ...report } of JSON.parse(batch.items)) {
+      if (!belongs(tie, { ad, days, ...report })) continue;
       saveAdvert.run(tie.id, ad, JSON.stringify(report), Buffer.from(image, "base64"), batch.since);
-      for (const row of days) saveDay.run(tie.id, ad, row.date, row.spend ?? null, row.results ?? null,
-        row.views ?? null, row.clicks ?? null, row.sales ?? null);
+      for (const row of days) {
+        // A pending 3.0.0 batch can still contain a date-only placeholder.
+        if (Object.hasOwn(row, "spend")) saveDay.run(tie.id, ad, row.date, row.spend, row.results ?? null,
+          row.views ?? null, row.clicks ?? null, row.sales ?? null);
+      }
     }
     run("DELETE FROM batches WHERE publication=?", tie.publication);
   }
@@ -106,11 +114,10 @@ export function history(db, today) {
     const { publication, tie, data, since, until } = input;
     check(tie.network === "Meta" && number(tie.account) && date(since) && date(until)
       && since <= until && since >= dateAfter(until, -89) && (!tie.first || since >= tie.first));
-    // A transfer must not expose even a title or picture that ended under the previous owner.
-    const items = data.map(one => normalize(input, one))
-      .filter(one => !tie.first || !one.ends || one.ends >= tie.first);
-    check(new Set(items.map(item => item.ad)).size === items.length);
     if (tie.publication) publish(tie, false);
+    const normalized = data.map(one => normalize(input, one));
+    check(new Set(normalized.map(item => item.ad)).size === normalized.length);
+    const items = normalized.filter(item => belongs(tie, item));
     run("INSERT INTO batches VALUES(?,?,?,?,?,?,?,?)", publication, tie.id, tie.network, tie.account,
       tie.client, since, until, JSON.stringify(items));
   }
@@ -137,8 +144,11 @@ export function history(db, today) {
     else check(matches(current, tie));
     const records = db.prepare("SELECT ad,report,absent,picture,since FROM adverts WHERE tie=?").all(tie.id);
     const amounts = db.prepare("SELECT date,spend,results FROM days WHERE tie=? AND ad=? AND date>=? ORDER BY date");
-    return { since: saved.get(tie.id).since, reports: records.map(({ ad, report, absent, picture, since }) =>
-      ({ ...JSON.parse(report), ad, absent, picture, since, days: amounts.all(tie.id, ad, from) })) };
+    // Apply the same rule to rows published before this version, including picture lookups.
+    const reports = records.map(({ report, ...row }) => ({ ...JSON.parse(report), ...row }))
+      .filter(item => belongs(tie, item))
+      .map(item => ({ ...item, days: amounts.all(tie.id, item.ad, from) }));
+    return { since: saved.get(tie.id).since, reports };
   }
 
   return { load, receive: (path, body) => atomic(() => ({ "/read": stage, "/correct": correct, "/prune": prune })[path](body)) };

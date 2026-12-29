@@ -339,7 +339,8 @@ that file at startup. Leave it absent in other companies.
 From 2.0.2 keep the original assignment, data and key.
 Update the portal, replace the private fixture with the current reader script at the same origin,
 then run `sudo deploy/server/oiksys update-app adverts deploy/adverts`. Accept the two additional
-queries in the terminal. Use **Leer ahora** for the first 90 days. Later nights refresh 35 days.
+queries in the terminal. Use **Leer ahora** for the first 90 days. Later nights refresh 35 days
+and catch up missed days within the last 90, separately for each advert.
 The old panel keeps its three queries during the portal update. The installer pauses automatic
 reads while it tests the replacement panel on a copy, including when it restores the original.
 

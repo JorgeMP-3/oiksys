@@ -16,6 +16,8 @@ Backups include that database and the panel's SQLite data. Removal saves the ass
   use «Leer ahora» first. Missed days cannot be filled after transfer. The new client starts today
   and can first see figures tomorrow. The two adverts have different local IDs. Adverts that
   ended before this assignment, including their pictures, stay with the previous client.
+  A paused advert without an end date also stays private until it runs again or Graph
+  reports a day under the new assignment. The same rule applies after removal and reassignment.
 - A correction moves the entire current assignment, including the picture and days older than the
   refresh window, to the right client. It keeps the original first day. The panel stages a copy
   with new IDs. Only after acknowledgement does the way out switch the assignment atomically.
@@ -92,7 +94,12 @@ The fixture uses 28 days as the correction limit for this rehearsal.
 
 The first complete read after installation, update from 2.0.2 or reconnection covers the last
 90 days through yesterday, in ranges of at most 35 days. Each subsequent read refreshes the last
-35. Neither crosses the assignment's first day. The panel omits the change against the previous
+35 and catches up missed days within the last 90. Neither crosses the assignment's first day.
+The way out records the last day covered for each listed advert in the publication transaction.
+An empty list does not advance any advert. The first appearance of each advert, including after
+an incomplete first list or an upgrade from account-only coverage, requests all 90 days available.
+When the reader asks for a longer range for one advert, it discards extra rows of the others
+outside their own windows. The panel omits the change against the previous
 period if it has only part of that period. It groups adverts by assignment and campaign, sums
 their daily figures and judges the campaign once.
 
@@ -104,9 +111,11 @@ rehearsal a published account replaces the example Meta cards and pictures for t
 The bakery ships without any example Meta cards.
 
 Data include network, account, client, campaign, group, creative and advert IDs, the picture and
-daily spend, leads, views, clicks and sales value. Within an advert's dates an omitted day and a
-day without views that Graph omits cannot be told apart. Both have null figures. Only an explicit
-zero counts as zero. A foreign currency never enters the euro totals. An advert absent from a
+daily spend, leads, views, clicks and sales value. Only a returned row can replace a stored one.
+If Graph omits a day, its last figures remain. A day never read has null figures. Only an explicit
+zero counts as zero. The current schedule of an ad set does not clip the stored days or reject
+rows outside that schedule. The assignment and the requested dates still bound every read.
+A foreign currency never enters the euro totals. An advert absent from a
 complete list keeps its stored days and picture. The card and detail give the first date it was
 missing. A new appearance clears that date. Days older than the refresh window stay untouched
 until the 730-day retention limit.
@@ -119,7 +128,8 @@ The application credential authenticates these internal writes, `POST /correct`,
 `GET /_publications` at the way out.
 
 - With the five-query manifest, `/read` takes `{tie,publication,since,until,data}`. Each element of
-  `data` has `advert`, `days` and `image`. Dates are company calendar dates. The image is a rewritten
+  `data` has `advert`, `days`, `image` and, with individual coverage, `since`. Dates are company
+  calendar dates. The image is a rewritten
   PNG in base64. All images together are bounded at 8 MiB encoded and the message at 12 MiB.
 - The panel validates and stages the complete batch in SQLite. Only after durable acknowledgement
   does the way out atomically publish the new ID and success. A cut before that leaves the previous

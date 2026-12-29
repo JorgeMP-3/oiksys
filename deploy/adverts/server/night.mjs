@@ -20,8 +20,12 @@ function total(adverts) {
 function addAccount(client, dates, pictures, tie, { since, reports }) {
   const groups = new Map(), prefix = "meta-" + tie.id + "-";
   for (const report of reports) {
-    const starts = report.starts < since ? since : report.starts;
-    const ended = report.ends && report.ends <= dates.at(-1) ? report.ends : null;
+    // A change to the ad set's schedule cannot hide a day already reported for this assignment.
+    const first = report.days[0]?.date, last = report.days.at(-1)?.date;
+    const start = first < report.starts ? first : report.starts;
+    const starts = start < since ? since : start;
+    const end = report.ends && last > report.ends ? last : report.ends;
+    const ended = end && end <= dates.at(-1) ? end : null;
     const ends = ended && (!tie.last || ended < tie.last) ? ended : tie.last;
     const amounts = new Map(report.days.map(one => [one.date, one]));
     const days = dates.filter(date => date >= starts && (!ends || date <= ends)).map(date => {

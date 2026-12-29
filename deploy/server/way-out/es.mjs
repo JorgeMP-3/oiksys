@@ -8,7 +8,7 @@ export default {
   company: {
     title: "Lectura de Meta", intro: "Las cuentas y las cifras son inventadas. Cada noche, a partir de las dos, se leen los datos hasta ayer.",
     restricted: clientText("No tienes acceso al cliente de esta cuenta. Debe cambiarla alguien que pueda ver ese cliente."),
-    archived: clientText("El cliente de esta cuenta ya no está en activo. Si la traspasas, conserva sus días ya leídos. El cliente que recibe la cuenta empieza hoy."),
+    archived: clientText("El cliente de esta cuenta ya no está en activo. Si la traspasas, se conservan los días ya leídos y se pierden los que faltan desde la última lectura hasta ayer. El cliente que recibe la cuenta empieza hoy."),
     latest: at => at ? "Última lectura completa · " + when(at) : "Todavía no hay una lectura completa.",
     night: "Lectura nocturna", manual: "Lectura manual", now: "Leer ahora", busy: "Leyendo…", refresh: "Actualizar",
     states: {
@@ -28,7 +28,7 @@ export default {
     done: "Cuenta asignada.", removed: "Asignación y clave retiradas.", reason: "Motivo del cambio",
     chooseReason: "Elige qué ha ocurrido", transfer: "La cuenta cambia de dueño hoy", correction: "Se asignó por error",
     terms: clientText("En un traspaso, el cliente anterior solo conserva los días ya leídos. Si hoy no se ha leído la cuenta, pulsa antes «Leer ahora». Los días que falten no se recuperarán después. Si fue un error, todas las lecturas de esta asignación pasan al cliente que corresponda."),
-    untie: "Retirar la cuenta", confirm: clientText("Se borrarán las lecturas y la clave. Si vuelves a asignarla al cliente anterior, podrás leer de nuevo parte de su etapa. Con otro cliente se empieza el día de la nueva asignación. ¿Continuar?"),
+    untie: "Retirar la cuenta", confirm: clientText("Se borrarán las lecturas y la clave. Si vuelves a asignarla al cliente anterior, podrás recuperar como máximo los últimos 90 días. Con otro cliente se empieza el día de la nueva asignación. ¿Continuar?"),
     key: "Clave de empresa", keyNote: "Usa solo una clave de prueba. Se guarda fuera del panel y de las copias.",
     expires: at => "Conectada hasta el " + day(at) + ".", missing: "Sin conectar. Asigna la cuenta antes de poner la clave.",
     needed: "Falta conectar la clave.", replace: "Sustituir clave", pasted: "Clave comprobada y guardada.",
