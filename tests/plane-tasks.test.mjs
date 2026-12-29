@@ -658,15 +658,15 @@ test("a step appears in Inicio when the one it waits for is finished inside Plan
   assert.deepEqual(await shown(world), [], "neither what waits nor the piece with its steps open");
   assert.deepEqual(await shown(world, hugo), [["Diseño · Nimbo", "2027-01-07", "Pendiente"], ["Vídeo · Nimbo", "2027-01-07", "Pendiente"]], "what waits for nobody is as it was");
   const said = async () => (await world.list(olga)).items.map(({ title, waits, left, ready }) => [title, waits ?? left ?? ready?.where]);
-  assert.deepEqual(await said(), [["Nimbo", ["Diseño", "Publicar", "Vídeo", "Publicar vídeo"]], ["Publicar · Nimbo", ["Diseño"]], ["Publicar vídeo · Nimbo", ["Vídeo"]]].map(([title, names]) => [title, title === "Nimbo" ? names.toReversed() : names]));
+  assert.deepEqual(await said(), [["Nimbo", ["Diseño", "Publicar", "Vídeo", "Publicar vídeo"]], ["Publicar · Nimbo", ["Diseño"]], ["Publicar vídeo · Nimbo", ["Vídeo"]]].map(([title, names]) => [title, names]));
   const first = world.clock;
   inside(world, "Diseño · Nimbo");
-  assert.deepEqual(await shown(world), [["Publicar · Nimbo", today, `Te espera desde las ${hour(first)} · web y escaparate · Vence el 7 de enero`]]);
+  assert.deepEqual(await shown(world), [["Publicar · Nimbo", today, `web y escaparate · espera desde las ${hour(first)} · vence el 7 ene`]]);
   assert.deepEqual((await said())[0], ["Publicar · Nimbo", ["web", "escaparate"]], "in the page it goes first");
   world.clock += 3600_000;
   const then = world.clock;
   inside(world, "Vídeo · Nimbo");
-  assert.deepEqual((await shown(world)).map(([title, , context]) => [title, context.split(" · ")[0]]), [["Publicar · Nimbo", `Te espera desde las ${hour(first)}`], ["Publicar vídeo · Nimbo", `Te espera desde las ${hour(then)}`]], "the one that waits longest goes first");
+  assert.deepEqual((await shown(world)).map(([title, , context]) => [title, context.split(" · ")[1]]), [["Publicar · Nimbo", `espera desde las ${hour(first)}`], ["Publicar vídeo · Nimbo", `espera desde las ${hour(then)}`]], "the one that waits longest goes first");
   // It is opened again: it waits again.
   inside(world, "Diseño · Nimbo", "En curso");
   assert.deepEqual((await shown(world)).map(([title]) => title), ["Publicar vídeo · Nimbo"]);
@@ -701,7 +701,7 @@ test("of a large project, how the other step is and where it goes out are asked 
   assert.equal(single(), 20);
   world.clock += 60_000;
   const said = await shown(world);
-  assert.deepEqual([single(), said.length, said.every(([, , context]) => /^Te espera .* · web y escaparate · /.test(context))], [26, 13, true], "the rest comes the next time, and nothing twice");
+  assert.deepEqual([single(), said.length, said.every(([, , context]) => /^web y escaparate · espera desde /.test(context))], [26, 13, true], "the rest comes the next time, and nothing twice");
   world.clock += 60_000;
   await world.home(olga);
   assert.equal(single(), 26);
@@ -712,7 +712,7 @@ test("a piece made inside Plane is understood by the names of its steps, and wha
     task(4, { name: "Publicar", assignees: [olgaThere] }), task(5, { name: "Otra", assignees: [olgaThere] }), task(6, { name: "Una parte", parent: uuid(7, 5) })]), labels: LABELS(41) } } });
   assert.deepEqual((await shown(world)).map(([title]) => title), ["Otra", "Publicar"], "one without a piece is a task like any other, and so is one whose parts are no steps");
   inside(world, "Diseño");
-  assert.match((await shown(world))[0].join(), /^Publicar,2026-12-28,Te espera desde .* · web · Vence el 7 de enero$/);
+  assert.match((await shown(world))[0].join(), /^Publicar,2026-12-28,web · espera desde .* · vence el 7 ene$/);
   const manifest = JSON.parse(readFileSync(new URL("../deploy/plane-tasks/oiksys-modulo.json", import.meta.url))), asked = [];
   const [{ tasks }] = await planeReader().list({ person: olga, account: olgaThere, projects: new Map([["cl_a", mill]]), fresh: true, ask: async (path) => { asked.push(path.split("?")[1]); return { status: 200, body: { results: [{ id: uuid(7, 9), name: "Publicar", target_date: "2027-01-07", state: { name: "Pendiente", group: "backlog" }, assignees: [olgaThere], updated_at: "x" }], total_count: 1, next_page_results: false } }; } });
   assert.deepEqual([asked, tasks.map(({ due, state, around }) => [due, state, around])], [[manifest.agent_operations[0].salida.query], [["2027-01-07", "Pendiente", undefined]]], "what the agent asks for is what its manifest says");
@@ -726,11 +726,11 @@ test("the file says which step waits for which, and a circle or a step that is n
 
 test("what a row says of a step that is ready fits in it, and says that there are more places", () => {
   const today = "2026-12-28", at = (text) => new Date(text).toISOString(), where = Array.from({ length: 12 }, (_, n) => "Escaparate número " + n);
-  assert.equal(t_.ready({ since: at("2026-12-28T13:05:00"), where: ["web"] }, null, today), "Te espera desde las 13:05 · web · Sin fecha");
-  assert.equal(t_.ready({ since: at("2026-12-27T01:05:00"), where: [] }, today, today), "Te espera desde ayer a la 1:05 · Vence hoy");
-  assert.equal(t_.ready({ since: at("2026-12-20T09:00:00"), where: [] }, "2026-12-27", today), "Te espera desde el 20 de diciembre · Venció el 27 de diciembre");
+  assert.equal(t_.ready({ since: at("2026-12-28T13:05:00"), where: ["web"] }, null, today), "web · espera desde las 13:05 · sin fecha");
+  assert.equal(t_.ready({ since: at("2026-12-27T01:05:00"), where: [] }, today, today), "espera desde ayer a la 1:05 · vence hoy");
+  assert.equal(t_.ready({ since: at("2026-12-20T09:00:00"), where: [] }, "2026-12-27", today), "espera desde el 20 dic · venció el 27 dic");
   const long = t_.ready({ since: at("2026-12-28T13:05:00"), where }, "2027-01-07", today, 120);
-  assert.ok(long.length <= 120 && long.includes(", y más · Vence el 7 de enero"), long);
+  assert.ok(long.length <= 120 && long.includes(", y más · espera desde las 13:05 · vence el 7 ene"), long);
 });
 
 test("Plane refuses a part: what is there is said, and nothing is asked for again by itself", async (t) => {

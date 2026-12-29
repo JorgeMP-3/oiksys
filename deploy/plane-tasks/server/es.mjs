@@ -3,20 +3,21 @@
 const { clientText = (text) => text, agree = (masculine) => masculine } = globalThis.oiksysWords ?? {};
 const day = (value) => new Date(value + "T12:00:00Z").toLocaleDateString("es-ES", { timeZone: "UTC", day: "numeric", month: "long" });
 
-/** Since when, as it is said: the hour if it was today or yesterday, and the day if it was before. */
-function sinceWhen(moment, today) {
+const brief = (value) => new Date(value + "T12:00:00Z").toLocaleDateString("es-ES", { timeZone: "UTC", day: "numeric", month: "short" });
+/** Since when, as it is said: the hour if it was today or yesterday, and the day if it was before. `said`, how a day is written. */
+function sinceWhen(moment, today, said = day) {
   const at = new Date(moment), on = (one) => [one.getFullYear(), one.getMonth() + 1, one.getDate()].map((n) => String(n).padStart(2, "0")).join("-"), hour = at.toLocaleTimeString("es-ES", { hour: "numeric", minute: "2-digit" }), hours = `${at.getHours() === 1 ? "la" : "las"} ${hour}`;
   const before = new Date(today + "T12:00:00");
   before.setDate(before.getDate() - 1);
-  return on(at) >= today ? "desde " + hours : on(at) === on(before) ? "desde ayer a " + hours : "desde el " + day(on(at));
+  return on(at) >= today ? "desde " + hours : on(at) === on(before) ? "desde ayer a " + hours : "desde el " + said(on(at));
 }
-const dated = (due, today) => (!due ? "Sin fecha" : due === today ? "Vence hoy" : `${due < today ? "Venció" : "Vence"} el ${day(due)}`);
+const dated = (due, today) => (!due ? "sin fecha" : due === today ? "vence hoy" : `${due < today ? "venció" : "vence"} el ${brief(due)}`);
 const and = (names) => new Intl.ListFormat("es").format(names);
 
 export default {
-  // A step whose turn has come: since when, where its piece goes out, and its day. With `most`, only the places that fit, and it is said that there are more.
+  // A step whose turn has come, in Inicio: where its piece goes out, since when it waits, and its day. A phone shows one line, so what matters most goes first. With `most`, only the places that fit, and it is said that there are more.
   ready({ since, where }, due, today, most = Infinity) {
-    for (let n = where.length; ; n--) { const text = ["Te espera " + sinceWhen(since, today), n < where.length ? [...where.slice(0, n), "y más"].join(", ") : and(where), dated(due, today)].filter(Boolean).join(" · "); if (text.length <= most || !n) return text; }
+    for (let n = where.length; ; n--) { const text = [n < where.length ? [...where.slice(0, n), "y más"].join(", ") : and(where), "espera " + sinceWhen(since, today, brief), dated(due, today)].filter(Boolean).join(" · "); if (text.length <= most || !n) return text; }
   },
   readyShort: ({ since, where }, today) => ["Te espera " + sinceWhen(since, today), and(where)].filter(Boolean).join(" · "),
   waits: (steps) => `Espera a ${and(steps)}`, left: (steps) => `Pasos sin terminar: ${and(steps)}`,

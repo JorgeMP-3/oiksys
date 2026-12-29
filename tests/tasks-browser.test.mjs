@@ -290,7 +290,7 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       assert.equal((await api("/api/tareas/v1/crear", "POST", { id: "00000000-0000-4000-8000-000000000004", client: first, kind: "image", title: "Otro", due: "2030-01-08", labels: [], steps })).body.done, true);
       await go("/next/");
       await row.first().waitFor();
-      assert.match(await said(row.first()), /Te espera desde el \d+ de \p{L}+ · web · Vence el 7 de enero/u);
+      assert.match(await said(row.first()), /web · espera desde el \d+ \p{L}+ · vence el 7 ene/u);
       assert.equal(await wide(page), 0);
       await picture("home");
       await go("/tareas/");

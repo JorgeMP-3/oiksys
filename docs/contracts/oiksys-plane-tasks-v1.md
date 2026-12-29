@@ -151,7 +151,7 @@ The [kinds of piece](#the-kinds-of-piece) of a company can say which step waits 
 | How the steps it waits for are | In Inicio | In «Tareas» |
 |---|---|---|
 | One is open | It is not there | It is there, with «Espera a Diseño» |
-| All are finished | First, in «Hoy», the one that has waited longest before the others. `due` is **the day of today**, so that the order is the one of waiting, and `context` says since when, where the piece goes out (its labels of `choices`) and the real day: «Te espera desde las 13:05 · web y Meta · Vence el 7 de enero» | First, with the same words |
+| All are finished | First, in «Hoy», the one that has waited longest before the others. `due` is **the day of today**, so that the order is the one of waiting, and `context` says where the piece goes out (its labels of `choices`), since when it waits and the real day: «web y Meta · espera desde las 13:05 · vence el 7 ene» | First, with the same |
 | One is cancelled, or was taken away, or Plane does not say since when it is finished, or it could not be looked at | As if its kind said nothing | The same |
 
 - **Nothing passes through OikSys for it to appear.** It is what Plane says at that reading, so it is the same if the step was finished inside Plane, up to 30 seconds later. If it is opened again, what waited for it waits again.
