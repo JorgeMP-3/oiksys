@@ -41,14 +41,16 @@ async function read(path) {
 async function send(path, body, { late = LATE, signal } = {}) {
   const kept = csrf !== null, whole = body instanceof Blob;
   try { csrf ??= (await read("/auth/session")).csrf_token; } catch { return { status: 0 }; }
+  const stop = new AbortController(), time = setTimeout(() => stop.abort(), late);
+  signal?.addEventListener("abort", () => stop.abort(), { once: true });
   try {
-    const time = AbortSignal.timeout(late), response = await ask(API + path, { method: "POST", headers: { "content-type": whole ? "application/octet-stream" : "application/json", "x-csrf-token": csrf }, body: whole ? body : JSON.stringify(body), signal: signal ? AbortSignal.any([signal, time]) : time });
+    const response = await ask(API + path, { method: "POST", headers: { "content-type": whole ? "application/octet-stream" : "application/json", "x-csrf-token": csrf }, body: whole ? body : JSON.stringify(body), signal: stop.signal });
     if ([401, 403].includes(response.status)) csrf = null;
     const answer = await response.json().catch(() => null), code = answer?.error?.code;
     // Whoever has signed in again in another tab has another token.
     if (response.status === 403 && kept && !code) return send(path, body, { late, signal });
     return { status: response.status < 500 || response.status === 507 ? response.status : null, code, ...(response.ok ? { answer } : {}) };
-  } catch { return { status: null }; }
+  } catch { return { status: null }; } finally { clearTimeout(time); }
 }
 /** Asked again once by itself when nobody knows: each change has a name, and is not made twice. */
 async function sendTwice(path, body) {
@@ -119,7 +121,7 @@ function moment(time) {
 // ── The page ─────────────────────────────────────────────────────────────────
 const top = el("div", { class: "ok-ph" }), listArea = el("section", { class: "cam-list", "aria-label": t.title }), pieceArea = el("article", { class: "cam-piece", "aria-labelledby": "cam-title" });
 const split = el("div", { class: "cam-split" }, listArea, pieceArea);
-const address = (more) => { const next = new URLSearchParams(Object.entries({ item, client, ...more }).filter(([, value]) => value)); return "/campanas/" + (next.size ? "?" + next : ""); };
+const address = (more) => { const next = String(new URLSearchParams(Object.entries({ item, client, ...more }).filter(([, value]) => value))); return "/campanas/" + (next && "?" + next); };
 /** Follows a link of this page without loading it again, unless whoever presses wants another tab. */
 const follow = (more) => (event) => { if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); go(more); };
 function go(more) {
@@ -136,8 +138,7 @@ function enter() {
   load();
 }
 function clear() { piece = undefined; shown = last = null; writing = false; note = null; asked = null; }
-const opened = () => { if (narrow()) scrollTo(0, 0); pieceArea.querySelector("#cam-title")?.focus({ preventScroll: true }); };
-const narrow = () => getComputedStyle(listArea).display === "none";
+const opened = () => { scrollTo(0, 0); pieceArea.querySelector("#cam-title")?.focus({ preventScroll: true }); };
 const back = (id) => { scrollTo(0, listAt); listArea.querySelector(`[data-id="${CSS.escape(id ?? "")}"] a`)?.focus({ preventScroll: true }); };
 
 const uploadable = () => list.uploads.filter((id) => names.has(id)).sort((a, b) => names.get(a).localeCompare(names.get(b), "es"));
@@ -183,9 +184,8 @@ function figureOf(version) {
   return figure;
 }
 function larger(src, { n }) {
-  const box = el("dialog", { class: "ok-dialog cam-larger", "aria-label": t.picture(piece.name, n), onclose: () => box.remove() }, el("div", { class: "ok-dialog-h" }, el("h2", { class: "ok-h2" }, t.version(n)), button(t.close, () => box.close(), "is-sm")), el("div", { class: "cam-larger-b", tabindex: 0 }, el("img", { src, alt: t.picture(piece.name, n) })));
-  document.body.append(box);
-  box.showModal();
+  const box = dialog(t.version(n), el("div", { class: "cam-larger-b", tabindex: 0 }, el("img", { src, alt: t.picture(piece.name, n) })), null, { look: "cam-larger" });
+  box.firstChild.append(button(t.close, () => box.close(), "is-sm"));
 }
 function versionsOf() {
   const said = ({ decision: one, n }) => (!one ? (n < piece.n ? t.noDecision : t.state.review) : one.what === "approve" ? t.approvedBy(one.own, moment(one.at)) : `${t.askedBy(n, one.own, moment(one.at))}:`);
@@ -222,9 +222,11 @@ function drawPiece() {
 /** Out of the page, which is drawn again when an answer comes. `leave`: whether it may be closed now. */
 function dialog(title, body, foot, { look = "", leave = () => true } = {}) {
   const box = el("dialog", { class: ("ok-dialog cam-dialog " + look).trim(), "aria-label": title, onclose: () => box.remove(), oncancel: (event) => { if (event.target === box && !leave()) event.preventDefault(); } },
-    el("div", { class: "ok-dialog-h" }, el("h2", { class: "ok-h2" }, title)), body, foot);
+    el("div", { class: "ok-dialog-h" }, el("h2", { class: "ok-h2" }, title)), body, foot ?? "");
   document.body.append(box);
   box.showModal();
+  // Whoever goes back with the button of the browser leaves what was over the page too, if it can be left.
+  addEventListener("popstate", () => { if (leave()) box.close(); }, { once: true });
   return box;
 }
 
@@ -273,8 +275,8 @@ function uploading(of = null) {
   const input = el("input", { type: "file", accept: "image/*", name: "image", "aria-label": f.image, onchange: () => choose(input.files[0]) }), shot = el("img", { alt: f.chosen, hidden: true }), pick = el("span", { class: "ok-btn" }, f.pick), says = el("small", {}, f.drop);
   const name = el("input", { class: "ok-input", name: "name", required: true, maxlength: 120, autocomplete: "off", placeholder: f.example });
   const allowed = uploadable(), who = el("select", { name: "client", required: true }, ...(allowed.length > 1 ? [el("option", { value: "" }, f.choose)] : []), ...allowed.map((one) => el("option", { value: one, selected: one === client }, names.get(one))));
-  const due = el("input", { class: "ok-input", type: "date", name: "due", required: true, min: list.today }), file = el("input", { class: "ok-input", name: "file", required: true, maxlength: 160, autocomplete: "off", autocapitalize: "off", spellcheck: "false" });
-  const fields = el("fieldset", { class: "cam-fields" }, el("div", { class: "cam-pick" }, input, shot, pick, says), ...(of ? [] : [label(f.name, name), label(f.who, el("span", { class: "ok-select" }, who)), label(f.due, due)]), label(f.file, file, f.about));
+  const due = el("input", { class: "ok-input", type: "date", name: "due", required: true, min: list.today, oninput: () => day.toggleAttribute("data-empty", !due.value) }), day = el("span", { class: "cam-day", "data-empty": true }, due, el("span", { "aria-hidden": "true" }, f.day)), file = el("input", { class: "ok-input", name: "file", required: true, maxlength: 160, autocomplete: "off", autocapitalize: "off", spellcheck: "false" });
+  const fields = el("fieldset", { class: "cam-fields" }, el("div", { class: "cam-pick" }, input, shot, pick, says), ...(of ? [] : [label(f.name, name), label(f.who, el("span", { class: "ok-select" }, who)), label(f.due, day)]), label(f.file, file, f.about));
   const save = el("button", { class: "ok-btn is-primary", type: "submit", form: "cam-new" }), leave = button(f.leave, () => (stop ? stop.abort() : box.close()));
   const draw = (problem = "") => {
     fields.disabled = Boolean(busy) || unsure;

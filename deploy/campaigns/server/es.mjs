@@ -32,7 +32,7 @@ export default {
   // Uploading: the first version of a piece, or another one.
   form: {
     first: "Subir una pieza", next: (n, name) => `Versión ${n} de «${name}»`, image: "Imagen", pick: "Elegir imagen", change: "Cambiar la imagen", drop: "o arrástrala aquí", reading: "Preparando la imagen…", chosen: "Así se verá",
-    name: "Nombre de la pieza", example: "Cartel de Reyes", who: clientText("Cliente"), choose: clientText("Elige un cliente"), due: "Para cuándo",
+    name: "Nombre de la pieza", example: "Cartel de Reyes", who: clientText("Cliente"), choose: clientText("Elige un cliente"), due: "Para cuándo", day: "Elige el día",
     file: "Nombre del archivo original", about: "El que hay que abrir para imprimirla o cambiarla, como cartel-reyes-v1.psd. Aquí solo se guarda su nombre.",
     save: "Subir", sending: "Subiendo la imagen…", saving: "Guardando…", leave: "Cancelar", missing: "Elige una imagen.",
     unreadable: (name) => `Aquí no se puede abrir «${name}». Guárdala como JPG o PNG y elígela otra vez.`, heavy: "Esa imagen pesa demasiado. Guárdala más pequeña y elígela otra vez.",
