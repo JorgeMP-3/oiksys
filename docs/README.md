@@ -25,6 +25,7 @@ The rest, when you need it:
 | Which free programs create, publish and stop adverts, and which one is being tried | [Projects of adverts](adverts-projects.md) |
 | How a program would say whether an advert works, with a model or without one, and who stops it | [A reviewer of adverts](adverts-reviewer.md), a plan |
 | How step 3 of the Core would be built: the company writes a job once, for every agent | [One way of working](one-way-of-working.md), a plan |
+| How a tool that somebody makes with their agent goes to the company's GitHub, and from there to the portal | [Tools from GitHub](tools-from-github.md), a plan |
 | What a two-week trial with three people needs, and what it costs | [Will three people come back?](going-live.md), a proposal |
 | What is known to be missing in each subject | [Open points](open-points.md) |
 | How good work applications are made, and what serves OikSys | [Interface research](interface-research.md), before the design |
