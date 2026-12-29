@@ -157,6 +157,11 @@ as another role does not change the person or their permissions.
 `"clients": null` leaves a role with nothing there, and a person with what their role says. An authorised caller
 can also remove an exception for somebody who left.
 
+For `kind: "agente"`, an owner can grant any scope. Other administrators may add only clients they can read in that
+application when saving, after the limit of «Clientes». Only an effective `"*"` lets them add `"*"`. They can keep or
+remove any existing grant, including one made by an owner. A client's current and past Plane projects count as that
+client. The same rule covers a [first link](oiksys-client-registry-v1.md#administration-panel) that gives an agent a new client.
+
 | Answer | When |
 |---|---|
 | 200 `{"version"}` | Saved. It counts from the next question |
@@ -164,6 +169,7 @@ can also remove an exception for somebody who left.
 | 400 `too_many_clients`, with `max` | A list is longer than what that application takes |
 | 400 `agent_action_not_enabled` | `editar` or `borrar` for an agent |
 | 403 `own_permissions` | A non-owner tries to change an administrator's exceptions or the template of a role that administers |
+| 403 `agent_grant_out_of_scope` | A change would give an agent more access than the administrator can grant. The whole batch is refused |
 | 403 `forbidden` | Whoever writes does not administer, looked at again when saving |
 | 409 `version_conflict`, with `version` | Somebody changed something after it was read. Read it again |
 
