@@ -666,8 +666,8 @@ export function parseServices(text, report = console.error) {
   for (const [name, value] of Object.entries(raw)) {
     const apps = value?.apps, scopes = value?.scopes ?? [], directory = value?.directorio, jev = value?.jev, agentSubjects = value?.agent_subjects;
     if (!/^[a-z][a-z0-9-]{0,31}$/.test(name) || !/^[0-9a-f]{64}$/.test(value?.token_sha256 ?? "") || hashes.has(value.token_sha256)
-      || !Array.isArray(scopes) || new Set(scopes).size !== scopes.length || scopes.some(s => !["identidad:resolve", "identidad:person", "mcp-connect-consent", "context:read", "requests:agent"].includes(s))
-      || ["mcp-connect-consent", "context:read", "requests:agent"].some(s => scopes.includes(s)) && name !== "mcp"
+      || !Array.isArray(scopes) || new Set(scopes).size !== scopes.length || scopes.some(s => !["identidad:resolve", "identidad:person", "mcp-connect-consent", "context:read", "requests:agent", "apps:read"].includes(s))
+      || ["mcp-connect-consent", "context:read", "requests:agent", "apps:read"].some(s => scopes.includes(s)) && name !== "mcp"
       || ![undefined, "write"].includes(agentSubjects) || agentSubjects === "write" && name !== "agente"
       || ![undefined, "read"].includes(directory) || ![undefined, "productor"].includes(jev)
       || !Array.isArray(apps) || (!apps.length && !scopes.length && jev === undefined && agentSubjects === undefined) || new Set(apps).size !== apps.length

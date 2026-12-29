@@ -52,6 +52,7 @@ import { myPermissions } from "./my-permissions.mjs";
 import { myPieces } from "./my-pieces.mjs";
 import { myClients } from "./my-clients.mjs";
 import { createPersonalTokens } from "./personal-tokens.mjs";
+import { AppReads, createAppReadService } from "./app-reads.mjs";
 import { Agents, agentsRoute, connectorClient, handleAgents } from "./agents.mjs";
 import { ContextError, ContextStore, contextRoute, createContextService, handleContext } from "./context.mjs";
 import { RequestStore, handleRequests, requestsRoute } from "./requests.mjs";
@@ -216,6 +217,10 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     isProxy: config.identity?.isInternalRequest ?? null });
   const agents = config.agents ? new Agents({ db, permissions, address: config.agents.address, now, cuts: context.cuts,
     client: connectorClient({ ...config.agents, fetchImpl }) }) : null;
+  const appReads = agents && new AppReads({ context, agents, signer: config.identity?.signer, fetchImpl });
+  if (agents) agents.reads = appReads;
+  const appReadService = createAppReadService({ store: appReads, services: config.permissions?.services ?? null,
+    isProxy: config.identity?.isInternalRequest ?? null });
   const planeIdentityService = createPlaneIdentityService({ db, services: config.permissions?.services ?? null,
     isProxy: config.identity?.isInternalRequest ?? null });
   const consentResolver = config.mcpConsentBinding ? createBindingResolver({ db, oidcIssuer: config.oidc.client.issuer,
@@ -697,7 +702,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       return person?.member_type === "team" && Object.hasOwn(person.permisos, app);
     }),
     clientsPanel: config.clientsPanel ?? '0', panelClients: (...args) => permissions.identityClients(...args),
-    personalTokenActive: activeToken,
+    personalTokenActive: activeToken, appReads,
     capabilities: async userId => {
       const manage = await roles.canManage(userId);
       return { manage_people: manage, see_clients: manage && await roles.setting("personas.incluir_clientes", false) === true };
@@ -967,6 +972,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     if (identityHandler && await identityHandler(req, res)) return;
     if (req.url?.split("?")[0] === "/internal/client-registry/v1/clients") return internalRegistry(req, res);
     if (await permissionsService(req, res)) return;
+    if (await appReadService(req, res)) return;
     if (await contextService(req, res)) return;
     if (await requestsService(req, res)) return;
     if (await directoryService(req, res)) return;
