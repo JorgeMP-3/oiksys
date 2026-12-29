@@ -72,7 +72,7 @@ describe("webkit, phone", { skip: launch ? false : "the engine is not installed"
       await page.goto(company.address + HOME + "clientes/");
       const beside = page.locator(".ok-client", { hasText: OFFICE });
       await beside.getByText("Nota 1").waitFor();
-      assert.match(await read(beside), /Nota 1.*Sin confirmar.*y 2 más/);
+      assert.equal(await read(beside), "La oficina Te toca: Nota 1 y 2 más");
       await beside.locator("a").first().click();
       await page.locator("[data-block=mine]").getByRole("link", { name: "Nota 3" }).click();
       await page.locator("#ok-found", { hasText: "Nota 3" }).waitFor();
