@@ -2,6 +2,22 @@
 // docs/contracts/oiksys-plane-tasks-v1.md): who, what, on which task and what became of it. Never the title of a task, except
 // the one of a piece that was left half way, until it is whole or a week has passed. Apart, and without any person, what each thing created
 // here is: of which kind, which step, and of which one it is a copy. That lasts as long as the application.
+import { DatabaseSync } from "node:sqlite";
+
+// A missing record makes the application read-only. Never substitute a temporary history for a durable one.
+export function recordAt(path, options) {
+  let db;
+  try {
+    db = new DatabaseSync(path);
+    const record = openRecord(db, options);
+    record.forget();
+    return record;
+  } catch {
+    db?.close();
+    return null;
+  }
+}
+
 const DAY = 86400_000, HALF_WAY = 7 * DAY;
 
 /** @param {{ retention: number, now?: () => number }} o  `retention`, in days */

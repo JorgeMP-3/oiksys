@@ -1,20 +1,24 @@
 // The Spanish text of Tareas: what its page shows and what it puts in Inicio. In the page, a company with a word of its own for
 // its clients reads that one (docs/contracts/oiksys-shell-v1.md). What the server says has no such word.
 const { clientText = (text) => text, agree = (masculine) => masculine } = globalThis.oiksysWords ?? {};
-const day = (value) => new Date(value + "T12:00:00Z").toLocaleDateString("es-ES", { timeZone: "UTC", day: "numeric", month: "long" });
-
-const brief = (value) => new Date(value + "T12:00:00Z").toLocaleDateString("es-ES", { timeZone: "UTC", day: "numeric", month: "short" });
+const sameYear = (value, today) => value.slice(0, 4) === today.slice(0, 4);
+const day = (value, today, month = "long") => new Date(value + "T12:00:00Z").toLocaleDateString("es-ES", {
+  timeZone: "UTC", day: "numeric", month, year: sameYear(value, today) ? undefined : "numeric",
+});
+const brief = (value, today) => day(value, today, "short");
 /** Since when, as it is said: the hour if it was today or yesterday, and the day if it was before. `said`, how a day is written. */
 function sinceWhen(moment, today, said = day) {
   const at = new Date(moment), on = (one) => [one.getFullYear(), one.getMonth() + 1, one.getDate()].map((n) => String(n).padStart(2, "0")).join("-"), hour = at.toLocaleTimeString("es-ES", { hour: "numeric", minute: "2-digit" }), hours = `${at.getHours() === 1 ? "la" : "las"} ${hour}`;
   const before = new Date(today + "T12:00:00");
   before.setDate(before.getDate() - 1);
-  return on(at) >= today ? "desde " + hours : on(at) === on(before) ? "desde ayer a " + hours : "desde el " + said(on(at));
+  return on(at) === today ? "desde " + hours : sameYear(on(at), today) && on(at) === on(before) ? "desde ayer a " + hours : "desde el " + said(on(at), today);
 }
-const dated = (due, today) => (!due ? "sin fecha" : due === today ? "vence hoy" : `${due < today ? "venció" : "vence"} el ${brief(due)}`);
+const dated = (due, today) => (!due ? "sin fecha" : due === today ? "vence hoy" : `${due < today ? "venció" : "vence"} el ${brief(due, today)}`);
 const and = (names) => new Intl.ListFormat("es").format(names);
 
 export default {
+  day,
+  readOnly: "Puedes consultar tus tareas. Ahora no se pueden guardar cambios ni ver las piezas a medias. Avisa a quien administra OikSys.",
   // A step whose turn has come, in Inicio: where its piece goes out, since when it waits, and its day. A phone shows one line, so what matters most goes first. With `most`, only the places that fit, and it is said that there are more.
   ready({ since, where }, due, today, most = Infinity) {
     for (let n = where.length; ; n--) { const text = [n < where.length ? [...where.slice(0, n), "y más"].join(", ") : and(where), "espera " + sinceWhen(since, today, brief), dated(due, today)].filter(Boolean).join(" · "); if (text.length <= most || !n) return text; }
@@ -31,7 +35,7 @@ export default {
     again: "Vuelve a conectar con Plane", againAbout: "Hasta entonces no se ven tus tareas",
     missing: "Faltan tareas: no se ha podido leer todo de Plane", missingAbout: "Ábrelo para ver de quién", more: (n) => `Tienes ${n} tareas abiertas. Ábrelo para verlas todas`,
     outside: "Plane no te deja ver ninguno de tus proyectos", outsideAbout: "Ábrelo para ver qué hacer",
-    renew: (until) => `Renueva tu conexión con Plane antes del ${day(until)}`, renewAbout: "Después dejarás de ver tus tareas",
+    renew: (until, today) => `Renueva tu conexión con Plane antes del ${day(until, today)}`, renewAbout: "Después dejarás de ver tus tareas",
   },
   title: "Tareas", loading: "Cargando tus tareas…", all: "Todas mis tareas", retry: "Reintentar",
   none: "No tienes tareas abiertas.", unread: "No se han podido leer tus tareas de Plane.", old: "No se han podido poner al día tus tareas. Puede haber cambiado algo.",
@@ -69,7 +73,7 @@ export default {
   // What there is to say of what was read. `who`, the names, already joined.
   missing: (who) => `Faltan tareas: no se han podido leer las de ${who}.`, outside: (who) => `En Plane no estás en el proyecto de ${who}. Pide a quien administra Plane que te añada.`,
   unlinked: (n) => clientText(n === 1 ? agree("Uno de tus clientes no tiene proyecto en Plane. Lo enlaza quien administra, en Clientes.", "Una de tus clientes no tiene proyecto en Plane. La enlaza quien administra, en Clientes.") : `${n} de tus clientes no tienen proyecto en Plane. Los enlaza quien administra, en Clientes.`),
-  renew: (until) => `Tu conexión con Plane se acaba el ${day(until)}.`, renewDo: "Renovarla",
+  renew: (until, today) => `Tu conexión con Plane se acaba el ${day(until, today)}.`, renewDo: "Renovarla",
   // Why there is nothing to read yet, and what to do about it.
   states: {
     not_named: { title: "Falta saber cuál es tu cuenta de Plane", text: "Pide a quien administra que diga cuál es la tuya. Después podrás conectarla.", go: "Ver la conexión" },

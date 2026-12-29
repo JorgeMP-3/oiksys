@@ -45,8 +45,7 @@ async function send(body) {
     return response.status >= 500 && code !== "unavailable" ? "unknown" : code ?? "failed";
   } catch { return "unknown"; }
 }
-const written = (day) => new Date(day + "T12:00:00Z").toLocaleDateString("es-ES", { timeZone: "UTC", day: "numeric", month: "long" });
-const dueOf = ({ due }, today) => (!due ? t.noDue : due === today ? t.dueToday : (due < today ? t.late : t.due)(written(due)));
+const dueOf = ({ due }, today) => (!due ? t.noDue : due === today ? t.dueToday : (due < today ? t.late : t.due)(t.day(due, today)));
 const joined = (clients, names) => new Intl.ListFormat("es", { type: "conjunction" }).format(new Set(clients.map((id) => names.get(id) ?? t.hidden)));
 const head = (...body) => host.replaceChildren(el("div", { class: "ok-ph" }, el("div", { class: "ok-ph-main" }, el("h1", { class: "ok-h1" }, t.title))), ...body.filter((one) => one != null));
 const alert = (text, look = "is-warn", ...more) => el("p", { class: `ok-alert ${look}`.trim(), role: "status" }, text, ...more);
@@ -61,7 +60,7 @@ function drawList({ list, names }, ...notes) {
   // «There are none» is only said when everything was read.
   const whole = !list.unread.length && !list.outside.length;
   const half = (one) => el("div", { class: "ok-alert is-warn tar-half", role: "status" }, el("p", {}, t.piece.half(one.title, one.made, one.of), " ", t.piece.halfAbout), button(t.piece.go, () => goOn(one)), button(t.piece.leave, () => goOn(one, true)));
-  head(...notes, ...list.unfinished.map(half), list.creates ? el("p", { class: "tar-new" }, button(t.piece.start, () => write(), "is-primary")) : null, list.renew ? alert(t.renew(list.renew) + " ", "", el("a", { class: "ok-link", href: KEY }, t.renewDo)) : null,
+  head(...notes, list.readOnly ? alert(t.readOnly) : null, ...list.unfinished.map(half), list.creates ? el("p", { class: "tar-new" }, button(t.piece.start, () => write(), "is-primary")) : null, list.renew ? alert(t.renew(list.renew, list.today) + " ", "", el("a", { class: "ok-link", href: KEY }, t.renewDo)) : null,
     list.unread.length ? alert(t.missing(joined(list.unread, names))) : null, list.outside.length ? alert(t.outside(joined(list.outside, names))) : null, list.unlinked.length ? alert(t.unlinked(list.unlinked.length), "") : null,
     list.items.length ? el("p", {}, t.count(list.items.length)) : whole ? el("p", {}, t.none) : null, list.items.length ? el("ul", { class: "tar-list" }, ...list.items.map(row)) : null,
     el("p", { class: "tar-foot" }, el("a", { class: "ok-link", href: KEY }, t.connection)));
