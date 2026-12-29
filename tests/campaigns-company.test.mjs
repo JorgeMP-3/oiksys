@@ -265,6 +265,86 @@ for (const { name, wide, launch, context } of browsers()) {
       assert.deepEqual([await statusOf("pieza?item=" + item), await statusOf("imagen?v=" + picture), await statusOf("lista")], [404, 404, 200]);
     });
 
+    /** Marta may see a piece of the bakery and one of the choir. `take`: from another computer the owner leaves her with these clients. */
+    async function losing(tools) {
+      const { page, client, origin } = tools, { client: bakery, id } = await made(tools), { id: choir } = await client("Coral del Puerto");
+      await page.goto(origin + "/campanas/?client=" + choir);
+      await press(page, "Subir una pieza").click();
+      await box(page).getByLabel("Cliente").selectOption({ label: "Coral del Puerto" });
+      await fill(page, { name: "Programa de enero" });
+      await press(page, "Subir").click();
+      await page.getByText("Versión 1 subida.").waitFor();
+      const cookie = (await fetch(origin + "/__entrar?quien=dueno", { redirect: "manual" })).headers.getSetCookie().map((one) => one.split(";")[0]).join("; "), { csrf_token: csrf } = await (await fetch(origin + "/auth/session", { headers: { cookie } })).json();
+      const owner = await firstDay(async (url, method = "GET", body) => { const answer = await fetch(origin + url, { method, headers: { cookie, "content-type": "application/json", "x-csrf-token": csrf }, ...(body && { body: JSON.stringify(body) }) }); return { status: answer.status, body: await answer.json() }; });
+      const take = (clients) => owner.put([all("leer"), all("aprobar"), all("leer", "clientes")].map((one) => ({ ...one, clients })));
+      await take([bakery, choir]);
+      const fails = (what) => page.route(what, (route) => route.fulfill({ status: 503, json: { error: { code: "unavailable" } } }));
+      return { id, bakery, choir, take, fails, back: () => page.evaluate(() => dispatchEvent(new Event("focus"))), notice: page.locator(".cam-says"), row: page.getByRole("link", { name: /Cartel de Reyes/ }), hers: async () => /Calamiga|Reyes/.test(await page.locator(".cam").evaluate((node) => node.textContent)) };
+    }
+    const LIST = "**/api/campanas/v1/lista?*", PIECE = "**/api/campanas/v1/pieza?*", NAMES = "**/api/bff/v1/my-clients", OLD = "No se ha podido poner al día lo que ves. Puede haber cambiado algo.", NAMELESS = "No se han podido leer los nombres de los clientes.";
+
+    open("a client that is taken away leaves the page that was open, whatever else cannot be read, and what could not be read is said", async (tools) => {
+      const { page, enter } = tools, { bakery, choir, take, fails, back, notice, row, hers } = await losing(tools);
+      await enter("marta", "/campanas/");
+      await row.waitFor();
+      // Only the list is on screen, and it cannot be read again.
+      await fails(LIST);
+      await back();
+      await notice.getByText(OLD).waitFor();
+      assert.equal(await row.count(), 1);
+      await page.unroute(LIST);
+      // The list arrives and the names do not.
+      await fails(NAMES);
+      await take([choir]);
+      await back();
+      await row.waitFor({ state: "detached" });
+      assert.deepEqual([await hers(), await notice.innerText()], [false, NAMELESS]);
+      assert.match(await said(page.locator(".cam-list")), /Programa de enero Coral del Puerto/);
+      await page.unroute(NAMES);
+      await take([bakery, choir]);
+      await back();
+      await row.waitFor();
+      assert.equal(await notice.isVisible(), false);
+      // With the piece open: while the list has it, it stays and it is said. When the list does not, it goes.
+      await row.click();
+      await shot(page).waitFor();
+      await fails(PIECE);
+      await back();
+      await notice.getByText(OLD).waitFor();
+      assert.equal(await shot(page).count(), 1);
+      await fails(NAMES);
+      await take([choir]);
+      await back();
+      await page.getByText("No se ha podido leer esta pieza.").waitFor();
+      assert.equal(await hers(), false);
+      await page.unroute(PIECE);
+      await press(page, "Reintentar").click();
+      await page.getByText("Esa pieza no está, o es de un cliente que no ves.").waitFor();
+      assert.equal(await notice.innerText(), NAMELESS);
+      // Without any, it is not a failure: the portal says it.
+      await take(null);
+      await back();
+      await page.waitForURL("**/_shell/sin-acceso/campaigns/");
+    });
+
+    open("an answer that never comes does not leave the page as it was for ever", async (tools) => {
+      const { page, enter } = tools, { choir, take, back, row, hers } = await losing(tools);
+      await page.clock.install();
+      await enter("marta", "/campanas/");
+      await row.waitFor();
+      let held = 0;
+      await page.route(LIST, (route) => { if (++held > 1) return route.fallback(); });
+      await row.click();
+      await take([choir]);
+      await shot(page).waitFor({ state: "detached" });
+      await page.clock.fastForward(31_000);
+      await page.getByText("No se han podido leer las piezas.").waitFor();
+      assert.equal(await hers(), false);
+      await back();
+      await page.getByText("Esa pieza no está, o es de un cliente que no ves.").waitFor();
+      assert.equal(await hers(), false);
+    });
+
     if (!wide) open("on a phone what decides is at hand, over the field when the keyboard is open, and nothing is wider than the screen", async (tools) => {
       const { page, enter } = tools, { id } = await made(tools), at = (place) => place.evaluate((node) => { const { top, bottom, height } = node.getBoundingClientRect(); return { top, bottom, height }; });
       const fits = async (where) => assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, where);

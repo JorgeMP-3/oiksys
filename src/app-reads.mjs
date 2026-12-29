@@ -28,6 +28,7 @@ function catalogue(signer) {
 
 export class AppReads {
   #calls = new Map();
+  #granting = new Set();
 
   constructor({ context, agents, signer, fetchImpl }) {
     Object.assign(this, { context, agents, signer, fetchImpl });
@@ -86,22 +87,38 @@ export class AppReads {
     return rows.map(row => ({ ...row, project: proyectos?.[row.id] ?? null }));
   }
 
-  async consent(person, id, stamp, allow) {
+  async consent(personId, id, stamp, allow) {
     const op = [...this.reads.values()].find(one => one.stamp === stamp) ?? hidden();
-    const one = allow ? await this.connection(person, id) : null;
+    // Like AgentCuts, this only tracks calls still waiting in this portal. Register before the first await.
+    const attempt = { id, stamp, withdrawn: new Set() };
+    if (allow) this.#granting.add(attempt);
+    try {
+      const person = await personId() ?? fail(403, "forbidden");
+      if (!allow) {
+        for (const pending of this.#granting) {
+          if (pending.id === id && pending.stamp === stamp) pending.withdrawn.add(person);
+        }
+      }
+      const one = allow ? await this.connection(person, id) : null;
+      return await this.saveConsent(person, op, one, attempt);
+    } finally { this.#granting.delete(attempt); }
+  }
+
+  async saveConsent(person, op, one, { id, stamp, withdrawn }) {
     return this.context.db.tx(async tx => {
       await this.context.permissions.lock(tx);
-      if (!allow) {
+      if (!one) {
         await tx.run("DELETE FROM oiksys_app_read_grants WHERE person_id=$1 AND connection_id=$2 AND stamp=$3", [person, id, stamp]);
       } else {
         const who = await this.holder(tx, { ...one, connection_id: id });
-        if (!permitted(who, op)) hidden();
+        // Once we own the lock a later DELETE must follow this write. A completed one already marked it.
+        if (withdrawn.has(person) || !permitted(who, op)) hidden();
         await tx.run(`INSERT INTO oiksys_app_read_grants (person_id, connection_id, generation, operation, stamp, at)
           VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (person_id, connection_id, operation) DO UPDATE
           SET generation=EXCLUDED.generation, stamp=EXCLUDED.stamp, at=EXCLUDED.at`,
           [person, id, one.agents_generation, op.id, stamp, this.context.now()]);
       }
-      return { allowed: allow };
+      return { allowed: Boolean(one) };
     });
   }
 

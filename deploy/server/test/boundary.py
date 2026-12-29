@@ -33,7 +33,7 @@ def check(host, path, expected, headers=None, redirect=False, method="GET"):
         assert not response.getheader("X-Oiksys-Identity")
         if redirect:
             assert response.getheader("Location") == "https://" + host + path
-        elif tailnet and lab:
+        elif tailnet:
             assert response.getheader("Strict-Transport-Security") is None
         else:
             assert response.getheader("Strict-Transport-Security") == "max-age=31536000"

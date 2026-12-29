@@ -810,11 +810,18 @@ test("an agent pass only opens this person's account and the exact list, with on
   me.proyectos.cl_mill = bakery;
   assert.equal((await read(list, { pass: again })).status, 403);
   me.proyectos.cl_mill = mill;
+  assert.deepEqual(said(await read(list, { pass: again })), [429, "try_later"]);
+  assert.equal(world.plane.asked.length - before, 40, "another pass cannot spend the reserved requests");
+  world.portal = url => url.pathname === "/identity/v1/me" ? me : null;
+  assert.equal((await world.ask(path)).status, 200, "the page can still read");
+  world.clock += 60_000;
+  const renewed = passFor(olga, world.clock, { ...claims, connection_id: randomUUID() });
+  assert.equal((await read("/_account", { pass: renewed })).status, 200);
   world.plane.dead.add(MARKED);
-  assert.deepEqual(said(await read(list, { pass: again })), [409, "no_key"]);
-  assert.equal(world.plane.asked.length - before, 41, "no users/me request even on a refusal");
+  assert.deepEqual(said(await read(list, { pass: renewed })), [409, "no_key"]);
+  assert.equal(world.plane.asked.length - before, 42, "no users/me request even on a refusal");
   world.clock += 15_000;
-  assert.equal((await read("/_account", { pass: again })).status, 401);
+  assert.equal((await read("/_account", { pass: renewed })).status, 401);
 });
 
 test("after queuing an agent must still have a live pass, the same account and the same project", async t => {
@@ -871,4 +878,35 @@ test("an agent pass needs the installed subset of the way out", async t => {
     assert.equal((await world.ask("/_account", { pass })).status, 403);
     assert.deepEqual(world.plane.asked, []);
   }
+});
+
+test("two agents of one person share the remaining Plane requests and cannot exhaust the page", async t => {
+  const world = await installed(t, { perMinute: 60 });
+  await world.ready();
+  await world.ready(hugo, "hugo@example.test", "key-hugo");
+  const path = "/out" + LIST(mill);
+  const target = path + "?" + READS[0].salida.query;
+  const agent = async person => {
+    const pass = passFor(person, world.clock, { canal: "agent", connection_id: randomUUID(), operation: "plane-tasks.mine@1" });
+    world.portal = url => url.pathname === "/identity/v1/me" ? {
+      user: { id: person, member_type: "team" }, authorization_version: "v1", agents_generation: world.team.get(person).agents_generation,
+      clientes: [{ id: "cl_mill" }], proyectos: { cl_mill: mill }
+    } : null;
+    assert.equal((await world.ask("/_account", { pass })).status, 200);
+    return () => world.ask(target, { pass });
+  };
+  const page = passFor(olga, world.clock);
+  for (let n = 0; n < 20; n++) assert.equal((await world.ask(path, { pass: page })).status, 200);
+  const a = await agent(olga), b = await agent(olga);
+  const before = world.plane.asked.length;
+  const answers = await Promise.all(Array.from({ length: 34 }, (_, n) => n % 2 ? a() : b()));
+  assert.equal(answers.filter(x => x.status === 200).length, 27, "the account check and the page spent 21 already");
+  assert.equal(answers.filter(x => x.status === 429 && x.code === "try_later").length, 7);
+  assert.equal(world.plane.asked.length - before, 27);
+  for (let n = 0; n < 12; n++) assert.equal((await world.ask(path, { pass: page })).status, 200);
+  assert.equal((await (await agent(hugo))()).status, 200);
+  world.clock += 59999;
+  assert.equal((await (await agent(olga))()).status, 429);
+  world.clock++;
+  assert.equal((await (await agent(olga))()).status, 200);
 });

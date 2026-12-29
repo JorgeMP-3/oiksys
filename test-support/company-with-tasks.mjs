@@ -45,7 +45,7 @@ async function withTasks(t, start, beside) {
     const app = await listen((req, res) => { received.push(req.method + " " + req.url); return tasks(req, res); }), out = await listen((req, res) => way(req, res));
     const visits = beside === "appointments" && wire ? book(new DatabaseSync(":memory:"), { retention: 30, day: () => "2030-01-08" }) : null;
     let calendar, portal;
-    const citas = visits && await listen((req, res) => calendar(req, res));
+    const calendarServer = visits && await listen((req, res) => calendar(req, res));
     async function serve(req, res, { url, base, cookie }) {
       portal = base;
       if (visits) calendar ??= appointments({ app: beside, issuer: IDENTITY_ISSUER, jwk: signer.jwk, authorization: "Bearer " + other, visits, base: base + "/internal/" });
@@ -59,14 +59,14 @@ async function withTasks(t, start, beside) {
       // The portal answers both at its own address, which is not known before.
       tasks ??= planeTasks({ app: APP, issuer: IDENTITY_ISSUER, jwk: signer.jwk, authorization: "Bearer " + token, outside: address, base: base + "/internal/", wayOut: out.own + "/", record, kinds: () => KINDS });
       way ??= wayOut({ application: APP, path: "tareas", issuer: IDENTITY_ISSUER, jwk: signer.jwk, credential: token, address, salida, operations, keep, base: base + "/internal/" });
-      const appointment = citas && url.pathname.startsWith("/api/citas/");
+      const appointment = calendarServer && url.pathname.startsWith("/api/citas/");
       if (!appointment && !MINE.test(url.pathname)) return false;
       const kept = (names) => Object.fromEntries(names.flatMap((name) => (req.headers[name] ? [[name, req.headers[name]]] : []))), key = KEY.test(url.pathname);
       const writes = !["GET", "HEAD"].includes(req.method), pass = await fetch(base + "/internal/auth/v1/verify", { redirect: "manual", headers: { cookie, "x-oiksys-module": appointment ? beside : (key ? "clave:" : "") + APP, "x-forwarded-method": req.method, "x-forwarded-uri": req.url,
         ...kept(["accept", "x-csrf-token", "sec-fetch-mode", "sec-fetch-site"]), ...(writes ? { origin: PUBLIC_ORIGIN } : {}) } });
       const chunks = [];
       if (writes) for await (const chunk of req) chunks.push(chunk);
-      const answer = pass.status !== 204 ? pass : await fetch((appointment ? citas : key ? out : app).own + req.url, { method: req.method, redirect: "manual", ...(writes ? { body: Buffer.concat(chunks) } : {}), headers: { "x-oiksys-identity": pass.headers.get("x-oiksys-identity"), ...kept(["accept", "content-type"]) } });
+      const answer = pass.status !== 204 ? pass : await fetch((appointment ? calendarServer : key ? out : app).own + req.url, { method: req.method, redirect: "manual", ...(writes ? { body: Buffer.concat(chunks) } : {}), headers: { "x-oiksys-identity": pass.headers.get("x-oiksys-identity"), ...kept(["accept", "content-type"]) } });
       const headers = Object.fromEntries([...answer.headers].filter(([name]) => ["content-type", "content-security-policy", "location", "x-content-type-options"].includes(name)));
       res.writeHead(answer.status, { ...headers, "cache-control": "private, no-store" }).end(Buffer.from(await answer.arrayBuffer()));
       return true;
@@ -76,7 +76,7 @@ async function withTasks(t, start, beside) {
     const services = parseServices(JSON.stringify({ ...(wire ? { mcp: { token_sha256: tokenHash(secret), apps: ["*"], scopes: ["apps:read"] } } : {}), ...service(APP, token), ...(beside ? service(beside, other) : {}) }));
     // Both come through the gateway of the application, and the portal looks for the peer by the application.
     const fetchImpl = async (url, options) => {
-      if (citas && url.startsWith("http://gateway-appointments:8080/")) return fetch(citas.own + new URL(url).pathname, options);
+      if (calendarServer && url.startsWith("http://gateway-appointments:8080/")) return fetch(calendarServer.own + new URL(url).pathname, options);
       if (!url.startsWith("http://gateway-plane-tasks:8080/")) return wire.fetch(url, options);
       wire.pass = options.headers["X-Oiksys-Identity"];
       return fetch(app.own + new URL(url).pathname, options);
@@ -90,7 +90,7 @@ async function withTasks(t, start, beside) {
     };
     const company = await start({ ...more, serve, ...(wire ? { fetchImpl } : {}), config: { ...(wire ? { agents: AGENTS } : {}), identity: { signer, isInternalRequest: async (req, purpose) => purpose === applicationOf(purpose) }, permissions: { services } } });
     return { ...company, visits, readApp, listReads: connection => readApp(connection, null), plane, keep, written, received, signer, authorization: "Bearer " + token, besides: "Bearer " + other, keys: () => readdirSync(folder), round: () => way?.round(),
-      close: async () => { await company.close(); for (const { server } of [app, out, citas].filter(Boolean)) { server.closeAllConnections(); await new Promise((resolve) => server.close(resolve)); } rmSync(folder, { recursive: true, force: true }); } };
+      close: async () => { await company.close(); for (const { server } of [app, out, calendarServer].filter(Boolean)) { server.closeAllConnections(); await new Promise((resolve) => server.close(resolve)); } rmSync(folder, { recursive: true, force: true }); } };
   };
 }
 

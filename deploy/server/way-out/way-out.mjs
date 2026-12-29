@@ -148,6 +148,19 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
 
   // ---- The outside
 
+  // Plane counts requests, not questions. All connections and passes of one person share this rolling
+  // minute. Leave 20 of the usual 60 for the person, and stop agents earlier after a busy page.
+  const spent = new Map();
+  function charge(person, agent = false) {
+    if (!permitsList) return;
+    const at = now();
+    for (const [id, times] of spent) if (at - times.at(-1).at >= MINUTE) spent.delete(id);
+    const recent = (spent.get(person) ?? []).filter(one => at - one.at < MINUTE);
+    if (agent && (recent.length >= 48 || recent.filter(one => one.agent).length >= 40)) no(429, "try_later");
+    // Only the most recent 48 can affect the decision. A page is never refused here.
+    spent.set(person, [...recent.slice(-47), { at, agent }]);
+  }
+
   async function outside(target, key, time, { accept = "application/json", method = "GET", body, signal } = {}) {
     const response = await fetch(origin + target, { method, body, redirect: "manual", headers: { accept, ...(body === undefined ? {} : { "content-type": "application/json" }), [cabecera]: key }, signal: AbortSignal.any([AbortSignal.timeout(time), ...(signal ? [signal] : [])]) }), chunks = [];
     const type = response.headers.get("content-type") ?? "application/octet-stream", later = response.headers.get("retry-after"), has = repeated(key);
@@ -159,8 +172,9 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
    * Whose a key is: `{ id, email }`, or `{ refused: true }`; `undefined`, nobody knows. `ended`: the outside said it with the words that the
    * manifest gives, so it is not something in front of it, like a proxy, that refuses everybody.
    */
-  async function whose(key, time) {
+  async function whose(key, time, person) {
     try {
+      charge(person);
       const { status, body } = await outside(quien.ruta, key, time);
       if ([401, 403].includes(status)) return { refused: true, ended: refusedAs(body) };
       const said = status === 200 ? JSON.parse(body) : {}, id = said[quien.id], email = said[quien.correo];
@@ -172,7 +186,7 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
   function looked(row, key) {
     const last = checked.get(row.person);
     if (last && now() - last.at < MINUTE) return last.answer;
-    const answer = whose(key, SHORT).then((said) => {
+    const answer = whose(key, SHORT, row.person).then((said) => {
       if (said === undefined || keep.row(row.person)?.since !== row.since) return keep.row(row.person)?.state;
       if (said.refused && row.state === "connected") keep.note(null, row.person, "refused");
       keep.state(row.person, said.refused ? "refused" : "connected");
@@ -193,11 +207,11 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
     keep.remove(row.person, state);
     checked.delete(row.person);
     keep.note(by, row.person, had ? "erased" : "unnamed", reason);
-    return leftBehind(n, key);
+    return leftBehind(n, key, row.person);
   }
-  async function leftBehind(n, key) {
+  async function leftBehind(n, key, person) {
     if (n === null) return false;
-    if (key === null || !(await whose(key, SHORT))?.ended) return true;
+    if (key === null || !(await whose(key, SHORT, person))?.ended) return true;
     // If this cannot be written, the line stays: it says too much, and never too little.
     try { keep.forgive(n); return false; } catch { return true; }
   }
@@ -318,6 +332,7 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
         key = keep.keyOf(row);
         if (key === null) no(409, "no_key");
       } else [row, key] = usable("connected");
+      charge(id, agent);
       return outside(target, key, left, { accept: agent ? "application/json" : req.headers.accept, method: req.method, body: change?.text, signal: gone }).catch((error) => no(...(error.name === "TimeoutError" ? [504, "outside_timeout"] : [502, "outside_failed"])));
     });
     // The outside says the same of a dead key and of a project where this person is not. Only it knows which one it is.
@@ -348,7 +363,7 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
     const before = keep.row(id);
     if (typeof key !== "string" || !KEY.test(key)) no(422, "key_refused");
     if (!before || before.state === "ended") no(409, "account_not_named");
-    const said = await whose(key, wait), refuse = (status, code) => { keep.note(id, id, "refused_on_arrival", code); no(status, code); };
+    const said = await whose(key, wait, id), refuse = (status, code) => { keep.note(id, id, "refused_on_arrival", code); no(status, code); };
     if (said === undefined) refuse(503, "outside_unavailable");
     if (said.refused) refuse(422, "key_refused");
     if (before.account ? said.id !== before.account : said.email !== before.email) refuse(409, "another_account");
@@ -366,7 +381,7 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
     keep.connect({ person: id, account: said.id, key });
     checked.delete(id);
     keep.note(id, id, "connected");
-    return leftBehind(n, old);
+    return leftBehind(n, old, id);
   }
   async function people(req, id, by) {
     if (!id) { if (req.method !== "GET") no(405, "method_not_allowed"); return { people: keep.rows().map((row) => ({ user_id: row.person, account: row.email, state: row.state, since: day(row.since), until: day(row.until) })), pending: lines() }; }

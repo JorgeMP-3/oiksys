@@ -1,14 +1,17 @@
 // What a company changes by itself, and what is right (public/_frame/v1/company-model.js). The page and the server use it.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { changedParts, joined, nameProblem, nounOf, nounProblem, placesOf, problemOf } from "../public/_frame/v1/company-model.js";
+import { changedParts, joined, nameProblem, nounOf, nounProblem, placesOf, problemOf, tidy } from "../public/_frame/v1/company-model.js";
 
 const company = (over = {}) => ({ name: "Empresa Ejemplo", logo: null, noun: null, menus: { admin: null, studio: ["home", "clients"] }, ...over });
 
 test("a name can be written as companies write it, and carries nothing that means something in a page or a script", () => {
-  for (const name of ["Pérez & Hijos, S.L.", "3D Print", "Clínica del Sol", "Uno-Dos · Tres"]) assert.equal(nameProblem(name), null, name);
-  for (const name of ["<b>x</b>", "a\"b", "a'b", "a`b", "a${b}", "a\\b", " x", "\u0007x", "-x", "a&lt;", "a&amp", "a_b"]) assert.equal(nameProblem(name), "invalid", name);
+  for (const name of ["Pérez & Hijos, S.L.", "3D Print", "Clínica del Sol", "Uno-Dos · Tres", "L’Olivera", "Uno (Dos)"]) assert.equal(nameProblem(name), null, name);
+  for (const name of ["<b>x</b>", "a\"b", "a'b", "a`b", "a${b}", "a\\b", " x", "\u0007x", "-x", "a&lt;", "a&amp", "a_b", "\u3164", "Sol\u1160", "a\u200bb", "(a"]) assert.equal(nameProblem(name), "invalid", name);
   assert.equal(nameProblem(""), "missing");
+  // Typed with the apostrophe of a keyboard, or pasted with its accents apart as some programs give it.
+  assert.deepEqual([" L'Olivera ", "Panadería".normalize("NFD")].map((name) => [tidy(name), nameProblem(tidy(name))]), [["L’Olivera", null], ["Panadería", null]]);
+  assert.equal(problemOf(company({ name: "L'Olivera" })), null);
   assert.equal(nameProblem("a".repeat(61)), "long");
 });
 

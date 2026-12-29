@@ -515,6 +515,7 @@ export function toolsPage({ site, lockup }) {
 </header>
 <p class="ok-sr" role="status" data-ok-gallery-status></p>
 <div class="ok-section" data-ok-gallery-body aria-busy="true"><div class="ok-card is-sunk"><span class="ok-skel is-figure"></span><br><span class="ok-skel"></span></div></div>
+<section class="ok-section" data-ok-handed hidden></section>
 <section class="ok-section" aria-labelledby="ok-g-make" data-ok-gallery-make hidden>
 <h2 class="ok-h2" id="ok-g-make">${esc(t.make.title)} <span class="ok-meta">${esc(t.make.note)}</span></h2>
 <div class="ok-card ok-app-card">

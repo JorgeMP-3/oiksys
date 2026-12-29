@@ -25,6 +25,8 @@ def register(server, bridge):
         try:
             response = await bridge._apps.post('/internal/app-reads/v1/' + action, json={**who(connection), **fields},
                                                follow_redirects=False, timeout=20.0)
+            if response.status_code == 429:
+                raise ToolError('Read limit reached. Tell the person they can ask again in a minute. Do not retry automatically.')
             if response.status_code in (400, 403, 404):
                 raise ToolError(REFUSED)
             if response.status_code != 200 or len(response.content) > 2_000_000:

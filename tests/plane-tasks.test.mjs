@@ -7,9 +7,9 @@ import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { planeTasks } from "../deploy/plane-tasks/server/application.mjs";
 import { readKinds } from "../deploy/plane-tasks/server/kinds.mjs";
-import { textFor } from "../deploy/plane-tasks/server/pieces.mjs";
 import { planeReader } from "../deploy/plane-tasks/server/plane.mjs";
 import { openRecord } from "../deploy/plane-tasks/server/record.mjs";
+import { textFor } from "../deploy/plane-tasks/server/text.mjs";
 import { applicationRows, listsOf } from "../public/_frame/v1/home-model.js";
 import { inventedPlane, largeProject, listening, standInWayOut, stateId, task, uuid } from "../test-support/invented-plane.mjs";
 

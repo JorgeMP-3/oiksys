@@ -73,7 +73,10 @@ export function planeReader({ now = Date.now, time = TIME } = {}) {
       asked++;
       const answer = await ask(`${project}/work-items/?per_page=${PAGE}&order_by=state__group&${QUERY}${cursor ? "&cursor=" + cursor : ""}`, end).catch(() => missing("unread"));
       // Plane counts what is asked with a key: asking more only makes it last longer.
-      if (answer.status === 429) stopped = true;
+      if (answer.status === 429) {
+        stopped = true;
+        if (fresh) throw new Refused(429, "try_later");
+      }
       const body = bodyOf(answer);
       return Array.isArray(body?.results) && Number.isSafeInteger(body.total_count) ? body : missing("unread");
     });

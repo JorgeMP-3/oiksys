@@ -37,6 +37,9 @@ class Installation(unittest.TestCase):
                                       RELEASE=self.state / "release", LOCK=Path(work.name) / "lock")
         self.way_out = self.ops["way_out"]
         self.way_out.KEYS = Path(work.name) / "keys"
+        monitor = patch.object(self.ops["watch"], "FOLDER", Path(work.name) / "watch")
+        monitor.start()
+        self.addCleanup(monitor.stop)
         self.args = SimpleNamespace(lab=True, name="Taller Azul", owner="owner@workshop.test", owner_name="Olmo Ejemplo",
                                     portal="portal.workshop.test", login="id.workshop.test", agents=None,
                                     logo=SERVER / "test/workshop.svg", time_zone="Atlantic/Canary", client_noun=None)
@@ -129,7 +132,7 @@ class Installation(unittest.TestCase):
     def test_install_command_and_advice_before_first_boot(self, *_):
         self.addCleanup(os.umask, os.umask(0o077))
         calls = []
-        self.setup.__globals__.update(open=mock_open(), head=lambda: "original", preflight=lambda: None,
+        self.setup.__globals__.update(open=mock_open(), head=lambda: "original", preflight=lambda **_: None,
                                       detach=lambda: None, start=lambda: calls.append("started"))
         args = ["oiksys", "install", self.args.portal, self.args.login, self.args.name,
                 self.args.owner, str(self.args.logo), "--lab"]
@@ -334,15 +337,35 @@ class Installation(unittest.TestCase):
                 self.ops["change_company"](SimpleNamespace(**{"name": None, "logo": None, "client_noun": None, **wrong}))
         self.assertEqual(calls, [])
 
-        def closed(*command, **options):
-            raise subprocess.CalledProcessError(1, command)
+        def ends(code):
+            def closed(*command, **options):
+                raise subprocess.CalledProcessError(code, command)
+            self.setup.__globals__["compose"] = closed
 
-        self.setup.__globals__["compose"] = closed
+        ends(1)
         with self.assertRaisesRegex(self.ops["OperatorError"], "Todo sigue como estaba"):
             self.ops["change_company"](args)
+        # Saved, and the portal does not show it yet: it is not said that nothing has changed.
+        ends(3)
+        with redirect_stderr(StringIO()) as said, self.assertRaises(SystemExit) as end:
+            self.ops["change_company"](args)
+        self.assertEqual(end.exception.code, 3)
+        self.assertRegex(said.getvalue(), "está guardado, pero el portal todavía no lo muestra")
+        for code in (2, 137):
+            ends(code)
+            with self.subTest(code=code), self.assertRaisesRegex(self.ops["OperatorError"], "No se sabe si"):
+                self.ops["change_company"](args)
         (self.state / "release/deploy/server/company.mjs").unlink()
         with self.assertRaisesRegex(self.ops["OperatorError"], "antes oiksys update"):
             self.ops["change_company"](args)
+
+    def test_a_name_is_kept_as_the_portal_keeps_it(self):
+        for name, kept in {"L'Olivera": "L’Olivera", "Panaderi\u0301a": "Panadería", "Uno (Dos)": "Uno (Dos)"}.items():
+            with self.subTest(name=name):
+                self.assertEqual(self.ops["company_name"](name), kept)
+        for name in ("\u3164", "Sol\u1160", "(Uno)", "a" * 61):
+            with self.subTest(name=ascii(name)), self.assertRaisesRegex(SystemExit, "company name"):
+                self.ops["company_name"](name)
 
     def test_a_logo_cut_in_half_is_refused(self):
         logo = self.state.parent / "half.svg"
@@ -539,12 +562,64 @@ class Installation(unittest.TestCase):
         with patch("sys.stdin.isatty", return_value=True), patch("getpass.getpass", return_value=secrets.token_urlsafe()):
             return self.installation()
 
+    @patch("os.getuid", return_value=0)
+    @patch("fcntl.flock")
+    @patch("subprocess.check_output", return_value="27.5.1\n")
+    def test_old_engine_stops_private_install_and_update_before_any_work(self, engine, *_):
+        self.addCleanup(os.umask, os.umask(0o077))
+        self.setup.__globals__.update(open=mock_open(), run=self.fail, detach=self.fail, clean_images=self.fail)
+        args = ["oiksys", "install", "school.music.ts.net:8451", "school.music.ts.net:8452",
+                self.args.name, self.args.owner, str(self.args.logo)]
+        with patch("sys.argv", args), self.assertRaisesRegex(SystemExit, r"27\.5\.1.*28\.0\.0"):
+            self.ops["main"]()
+        self.confirm.assert_not_called()
+        self.assertFalse(self.state.exists())
+        self.private_installation()
+        with patch("sys.argv", ["oiksys", "update"]), self.assertRaisesRegex(SystemExit, r"27\.5\.1.*28\.0\.0"):
+            self.ops["main"]()
+        self.assertEqual(engine.call_count, 2)
+        for call in engine.call_args_list:
+            self.assertEqual(call.args[0], ["docker", "version", "--format", "{{.Server.Version}}"])
+        self.assertFalse((self.state / "maintenance").exists())
+
+    def test_only_private_production_requires_a_verified_engine_version(self):
+        private = ("school.music.ts.net:8451", "school.music.ts.net:8452")
+        for version in ("28.0.0", "29.1.3", "28.2.2-0ubuntu1~24.04.1"):
+            with self.subTest(version=version), patch("subprocess.check_output", return_value=version):
+                self.ops["preflight"](restore=True)
+        with patch("subprocess.check_output", return_value="28.0.0-rc.1"), self.assertRaisesRegex(SystemExit, "rc.1"):
+            self.ops["preflight"](restore=True)
+        for result in ("", "unknown", "28.invalid", subprocess.CalledProcessError(1, ["docker", "version"])):
+            with self.subTest(result=result), patch("subprocess.check_output", side_effect=[result]), \
+                    self.assertRaisesRegex(SystemExit, r"28\.0\.0"):
+                self.ops["preflight"](restore=True)
+        for lab, names in ((True, private), (True, ("school.test", "login.school.test")),
+                           (False, ("school.example", "login.school.example"))):
+            with self.subTest(lab=lab, names=names), patch("shutil.which", return_value=True), \
+                    patch.dict(self.setup.__globals__, run=MagicMock()), \
+                    patch("subprocess.check_output", return_value="--wait-timeout") as output:
+                gated = self.ops["private_installation"](lab, *names)
+                self.ops["preflight"](private=gated)
+                self.ops["preflight"](private=gated, restore=True)
+                output.assert_called_once_with(["docker", "compose", "up", "--help"], text=True)
+
     def test_private_mail_and_ports_survive_restore_without_local_certificates(self):
         target = self.private_installation()
         with redirect_stdout(StringIO()):
             self.ops["backup"](target)
         self.state.rename(self.state.parent / "original")
-        self.ops["restore"](target)
+        with patch("subprocess.check_output", return_value="27.5.1"), \
+                patch.object(self.ops["watch"], "before_restore", self.fail), \
+                patch.object(self.way_out, "empty", self.fail), \
+                patch.dict(self.setup.__globals__, compose=self.fail, start=self.fail), \
+                self.assertRaisesRegex(SystemExit, r"27\.5\.1.*28\.0\.0"):
+            self.ops["restore"](target)
+        self.assertFalse(self.state.exists())
+        self.assertFalse(list(self.state.parent.glob(".data-restore-*")))
+        with patch("subprocess.check_output", return_value="28.0.0"), \
+                patch.object(self.ops["watch"], "before_restore") as notice:
+            self.ops["restore"](target)
+            notice.assert_called_once_with()
         with patch("subprocess.run") as run:
             self.ops["compose"]("up")
         command, env = run.call_args.args[0], run.call_args.kwargs["env"]
@@ -552,7 +627,7 @@ class Installation(unittest.TestCase):
         self.assertNotIn("public.yaml", command)
         self.assertNotIn("test/lab.yaml", command)
         self.assertEqual((env["LAB"], env["SMTP_USER"], env["SMTP_HOST"]), ("0", self.args.smtp_user, self.args.smtp_host))
-        self.assertEqual(env["TAILNET_HSTS"], "Strict-Transport-Security max-age=31536000")
+        self.assertEqual(env["TAILNET_HSTS"], "-Strict-Transport-Security")
         self.assertEqual(env["AGENTS"], "")
         self.assertTrue((self.state / "secrets/smtp").stat().st_size)
 
@@ -748,14 +823,22 @@ class Installation(unittest.TestCase):
 
     @patch("os.getuid", return_value=0)
     @patch("fcntl.flock")
-    def test_restore_detaches_before_creating_a_private_candidate(self, *_):
+    def test_restore_announces_before_reading_the_pipe_only_when_the_engine_can_host_any_copy(self, *_):
         self.addCleanup(os.umask, os.umask(0o077))
+        watch = self.ops["watch"]
+        watch.FOLDER.mkdir()
+        watch.write(watch.FOLDER, "settings.json", {"on": True, "host": "monitor.school.test"})
         calls = []
         self.setup.__globals__.update(open=mock_open(), detach=lambda: calls.append("detach"),
-                                      restore=lambda archive: calls.append(archive), report_door=lambda required: None)
-        with patch("sys.argv", ["oiksys", "restore", "copy.tar.gz"]):
-            self.ops["main"]()
-        self.assertEqual(calls, ["detach", Path("copy.tar.gz")])
+                                      restore=lambda archive, announced: calls.append(("restore", announced)),
+                                      report_door=lambda required: None)
+        for version, announced in (("27.5.1", False), ("28.0.0", True)):
+            calls.clear()
+            with patch("sys.argv", ["oiksys", "restore", "-"]), patch("subprocess.check_output", return_value=version), \
+                    redirect_stdout(StringIO()), patch.object(watch, "before_restore", lambda: calls.append("notice")), \
+                    patch.object(self.ops["nightly"], "received", lambda folder: calls.append("pipe")):
+                self.ops["main"]()
+            self.assertEqual(calls, (["notice"] if announced else []) + ["pipe", "detach", ("restore", announced)])
 
     def test_the_operator_reads_each_step_while_the_operation_goes_on(self):
         self.setup.__globals__["QUIET"] = 0.3

@@ -142,7 +142,7 @@ export async function openPiece({ el, read, button, alert, from, draw, names: co
       if (said.item && clients.length > 1 && !many && !done.length) return made({ ...said, client }, body.title.trim(), names);
       if (said.item) {
         done.push(client);
-        results.append(el("li", {}, el("p", { class: "ok-alert is-good" }, p.done(body.title.trim(), names.get(client), said.of - 1), ...["given", "kept"].flatMap((what) => (said[what]?.length ? [" ", p[what](listed(said[what]))] : [])), " ", link("?item=" + encodeURIComponent(said.item), p.see), " · ", link(said.url, t.open))));
+        results.append(el("li", {}, el("p", { class: "ok-alert is-good" }, p.done(body.title.trim(), names.get(client), said.made - 1), ...["given", "kept"].flatMap((what) => (said[what]?.length ? [" ", p[what](listed(said[what]))] : [])), " ", link("?item=" + encodeURIComponent(said.item), p.see), " · ", link(said.url, t.open))));
         continue;
       }
       failed.push([client, said.code]);

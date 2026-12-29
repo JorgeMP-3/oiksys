@@ -77,7 +77,7 @@ function arrived(said, title, names) {
   writing = false;
   item = said.item;
   history.replaceState(null, "", "?item=" + encodeURIComponent(item));
-  load(false, el("p", { class: "ok-alert is-good", role: "status" }, t.piece.done(title, names.get(said.client), said.of - 1), ...["given", "kept"].flatMap((what) => (said[what]?.length ? [" ", t.piece[what](new Intl.ListFormat("es").format(said[what]))] : []))));
+  load(false, el("p", { class: "ok-alert is-good", role: "status" }, t.piece.done(title, names.get(said.client), said.made - 1), ...["given", "kept"].flatMap((what) => (said[what]?.length ? [" ", t.piece[what](new Intl.ListFormat("es").format(said[what]))] : []))));
 }
 async function goOn(one, leave = false) {
   writing = true;
