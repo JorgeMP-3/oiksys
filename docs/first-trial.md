@@ -52,9 +52,9 @@ Three people with the role **Equipo**, and the owner, who answers within the wor
 > 4. **Conecta tu agente**, si usas uno, y hazle la misma pregunta. ¿Dice lo mismo?
 > 5. **Corrige una** que esté mal o se haya quedado vieja.
 >
-> **No pongas** datos de clientes, contraseñas ni nada personal. Lo que lee tu agente llega también a la empresa que lo hace.
+> **No pongas** datos de clientes, contraseñas ni nada personal. «La oficina» está en «Clientes», pero no es un cliente: es el sitio de lo nuestro. Lo que lee tu agente llega también a la empresa que lo hace.
 >
-> **Si algo falla,** abre Ayuda y toca «Contar un problema»: qué hacías y qué ha salido. Si no puedes entrar o cambias de móvil, escribe a quien te invitó. No tienes que arreglar nada.
+> **Si algo falla,** abre «Menú» y toca «Contar un problema»: qué hacías y qué ha salido. Si no puedes entrar o cambias de móvil, escribe a quien te invitó. No tienes que arreglar nada.
 >
 > **Qué contamos:** cuántas respuestas se escriben, cuántas veces las lee un agente, cuántas preguntas se hacen y se contestan, y cuántos volvéis la segunda semana. Solo totales, sin nombres. Por seguridad queda registrado lo que lee tu agente, y lo que escribes y preguntas tú, pero no lo miramos para esto. Lo que lees tú en la página no se registra, y lo que hablas con tu agente no lo vemos. Los dos viernes te haremos tres preguntas.
 
