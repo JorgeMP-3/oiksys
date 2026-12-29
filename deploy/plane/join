@@ -3,6 +3,8 @@
 set -euo pipefail
 cd /var/lib/oiksys
 src=${1:?absolute path to the connection directory}
+# An older installer would treat this as a public HTTPS destination.
+(cd release/deploy/server && python3 -B -c 'from way_out import private_target')
 test -f "$src/root.crt"
 test -f "$src/kinds.json"
 read -r host ip slug < "$src/target"
