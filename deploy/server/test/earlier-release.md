@@ -13,8 +13,9 @@ invalidate the previous agent connections. This path
 skips the screenshots, broken upgrade and removal and reinstallation of Citas in the longer manual trial.
 With `night --cancel`, it also runs [cancel.py](cancel.py) with `--night` once the new release is up and the browser is idle.
 It reports slow responses. Missing pages, a worker timeout or an abort fail the check.
-If that minute fails, it repeats just that minute once. A second failure fails the check even if the backup,
-restore and rollback succeed.
+If that minute fails or an answer takes more than five seconds at a load above 32, the last idle minute on the
+restored candidate repeats the check once before rollback. The report keeps both measurements. A missing page or
+stopped worker in the repeat fails the check even if the backup, restore and rollback succeed.
 
 It takes about 25 minutes. Two checkouts on the lab host, with the test dependencies and Chromium of the [README](../../../README.md#test-it) in the new one:
 

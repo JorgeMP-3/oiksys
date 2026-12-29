@@ -9,6 +9,7 @@ Usage, as root: cancel.py [SECONDS] [BROWSERS]
 from contextlib import suppress
 from http.client import HTTPException, HTTPSConnection
 import json
+import os
 from pathlib import Path
 import random
 import socket
@@ -124,7 +125,10 @@ if night:
     # Inspect only this minute. Both streams belong to the service and must stay out of the report.
     logs = subprocess.check_output(["docker", "logs", "--since", since, "oiksys-login-1"], stderr=subprocess.STDOUT)
     timeouts, aborts = logs.count(b"WORKER TIMEOUT"), logs.count(b"SIGABRT")
-    print(f"Login worker: {timeouts} WORKER TIMEOUT, {aborts} SIGABRT")
+    load = os.getloadavg()[0]
+    print(f"Login worker: {timeouts} WORKER TIMEOUT, {aborts} SIGABRT, load {load:.2f}")
+    if load > 32 and late:
+        print("Repeat sign-ins when idle")
     assert not timeouts and not aborts, "A login worker stopped"
     assert answers and not wrong, "Somebody was left without the sign-in page"
 else:

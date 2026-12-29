@@ -353,14 +353,15 @@ async function night() {
   };
   await must("update", NEW, "update");
   await same("upgrade", next);
-  if (process.argv.includes("--cancel")) {
-    // The browser is parked and the candidate is running. Nothing else uses the lab during the timing check.
-    const check = () => spawnSync("python3", [REPO + "deploy/server/test/cancel.py", "--night"], { stdio: "inherit" }).status === 0;
+  // The browser is parked and the candidate is running. Nothing else uses the lab during the timing check.
+  const checkSignIn = () => {
     console.log("Checking cancelled sign-ins");
-    if (check()) console.log("Cancelled sign-ins passed");
-    else if (check()) console.log("Cancelled sign-ins passed on retry");
-    else { console.log("Cancelled sign-ins failed twice"); fails("Cancelled sign-ins"); }
-  }
+    const { status, stdout } = spawnSync("python3", [REPO + "deploy/server/test/cancel.py", "--night"], { encoding: "utf8" });
+    process.stdout.write(stdout ?? "");
+    return { passed: status === 0, busy: stdout?.includes("Repeat sign-ins when idle") };
+  };
+  const first = process.argv.includes("--cancel") && checkSignIn();
+  if (first?.passed && !first.busy) console.log("Cancelled sign-ins passed");
   const archive = KEPT + "/backup.tar.gz", before = generations();
   await must("backup", NEW, "backup", archive);
   assert.equal(statSync(archive).mode & 0o077, 0);
@@ -383,6 +384,11 @@ async function night() {
     }
   }
   await same("restore", next);
+  if (first && (!first.passed || first.busy)) {
+    // The last idle minute on the candidate, before the earlier release replaces it.
+    if (checkSignIn().passed) console.log("Cancelled sign-ins passed on retry");
+    else { console.log("Cancelled sign-ins failed twice"); fails("Cancelled sign-ins"); }
+  }
   await must("rollback", NEW, "rollback");
   await same("rollback", earlier);
 }
