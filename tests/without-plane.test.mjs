@@ -50,7 +50,7 @@ test("only omission switches off an integration and a configured Plane still nee
 test("an accounts service with no page for the second factor: nothing offers one", async () => {
   assert.equal(SITE.installation.secondFactor, false);
   assert.equal(INSTALLATION.secondFactor, null);
-  const { profilePage } = await import("../src/render-frame.mjs"), { interfaceGuidePage } = await import("../src/render-frame-guide.mjs");
+  const { profilePage } = await import("../src/render-profile.mjs"), { interfaceGuidePage } = await import("../src/render-frame-guide.mjs");
   const matrix = JSON.parse(await readFile(new URL("../content/roles.json", import.meta.url), "utf8"));
   assert.doesNotMatch(profilePage({ site: SITE, lockup: "" }), /data-ok-second-factor|segundo-factor/);
   assert.doesNotMatch(interfaceGuidePage({ site: SITE, lockup: "", matrix }), /segundo factor/i);
@@ -129,7 +129,7 @@ test("own login checks the directory, owner MFA, current classification and per-
   assert.equal((await (await get("/manifest.webmanifest", admin)).json()).start_url, "./next/");
   const adminPage = await get("/equipo/", admin);
   assert.equal(adminPage.status, 200);
-  assert.match(await adminPage.text(), /data-local/);
+  assert.match(await adminPage.text(), /data-ok-admin/);
   // The menu somebody makes for themselves is the one of their pages, also without Plane.
   const views = (path, method, body) => fetch(base + "/api/views/v1" + path, { method, body: JSON.stringify(body),
     headers: { origin: INSTALLATION.origin, cookie: admin, "content-type": "application/json", "x-csrf-token": who.csrf_token } });
@@ -139,10 +139,6 @@ test("own login checks the directory, owner MFA, current classification and per-
   assert.equal(saved.status, 201);
   assert.equal((await views("/active", "PUT", { view_id: (await saved.json()).view.id })).status, 200);
   assert.deepEqual(await menu(), ["/next/"]);
-  // The workshop serves a generated brand module. Check it through the same import the panel uses.
-  const { confirmText } = await import(pathToFileURL(join(config.dist, "equipo/admin-model.js")));
-  const { PRODUCT_NAME } = await import("../src/product-name.mjs");
-  assert.ok(confirmText({ name: "Ana" }, "desactivar").includes(PRODUCT_NAME));
   for (const [path, status] of [["/equipo/", 403], ["/webs/", 404], ["/next/webs/", 404]]) {
     const page = await fetch(base + path, { headers: { cookie: employee, accept: "text/html" } });
     assert.equal(page.status, status);
@@ -150,7 +146,7 @@ test("own login checks the directory, owner MFA, current classification and per-
     const html = await page.text();
     assert.match(html, status === 403 ? /No tienes permiso para entrar aquí/ : /Esta página no existe/);
     assert.match(html, status === 403 ? /<main class="ok-outside">[\s\S]*<a class="ok-btn is-primary" href="\/">Volver a Inicio<\/a>/ : /<main class="ok-outside">[\s\S]*<a class="ok-btn is-primary" href="\/">Ir a Inicio<\/a>/);
-    assert.doesNotMatch(html, /data-ok-menu|data-local|\bPlane\b/);
+    assert.doesNotMatch(html, /data-ok-menu|data-ok-admin|\bPlane\b/);
   }
   assert.equal((await get("/api/admin/invitations", admin)).status, 404);
   assert.equal(who.capabilities.invitations, false);
@@ -162,7 +158,7 @@ test("own login checks the directory, owner MFA, current classification and per-
     const page = await get(path, employee), html = await page.text();
     if (path === "/equipo/" && page.status !== 200) { assert.equal(page.status, 403); continue; }
     assert.match(html, /<div class="ok-guest" data-ok-guest data-ok-plane="">/, path);
-    assert.doesNotMatch(html, /data-ok-menu|data-local|Plane/, path);
+    assert.doesNotMatch(html, /data-ok-menu|data-ok-admin|Plane/, path);
   }
   assert.equal(guestView(guest).kind, "pending", "nobody has confirmed them yet");
   // A standalone owner has no legacy team flag. The command and the redemption route must agree.

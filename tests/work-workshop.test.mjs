@@ -22,7 +22,7 @@ test("workshop home, client scope, the registry and a guest with no menu", { tim
     assert.deepEqual([data.sources, data.blocks.map((block) => block.id), data.notes, data.plane], [["requests"], ["context"], [], null], "only what is OikSys's own is asked for, and nothing is said of the rest");
     assert.equal(data.guides, undefined, "its search offers no sheet nor guide: they are not there");
     assert.equal(data.person.id, person.session.user.id);
-    assert.equal(person.session.views, undefined);
+    assert.equal(person.session.views, true);
     assert.doesNotMatch(html, /\bPlane\b|connect_plane|\/next\/bandeja\//);
     await person.checkLinks({ html, data });
   }

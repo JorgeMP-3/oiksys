@@ -218,13 +218,6 @@ test("on the phone the action of a notice goes under the text when they do not f
   assert.doesNotMatch(css.replace(/@media \(max-width: 30rem\) \{[\s\S]*?\n\}/, ""), /\.ok-alert \{[^}]*flex-wrap/);
 });
 
-test("on the phone «Subir» and «Bajar» of the editor of Mi vista stay in one column", () => {
-  const [, phone] = css.match(/@media \(max-width: 30rem\) \{([\s\S]*?\n)\}/);
-  // The name grows and may wrap; the buttons after it keep their size (at 390 px they stood at six positions).
-  assert.match(phone, /\.ok \[data-ok-views\] \.ok-form-row > \.ok-check \{ flex: 1 1 0; min-width: 0; \}/);
-  assert.doesNotMatch(css.replace(/@media \(max-width: 30rem\) \{[\s\S]*?\n\}/, ""), /\[data-ok-views\] \.ok-form-row/);
-});
-
 test("the native box is drawn for the mode in use: its color-scheme comes from a token that changes in dark", () => {
   assert.match(css, /\.ok \.ok-check input \{[^}]*accent-color: var\(--ok-action\); color-scheme: var\(--ok-scheme\); \}/);
   const plain = tokens.replace(/\/\*[\s\S]*?\*\//g, "");

@@ -1,4 +1,4 @@
-// The frame on a phone (360 px wide, touch): Inicio, Mi perfil (Mi vista), Clientes and the module pages, with a
+// The frame on a phone (360 px wide, touch): Inicio, Mi perfil, Clientes and the module pages, with a
 // lot of data. Nothing makes the page scroll sideways, what a finger presses has the room it needs (44 px; a link
 // inside a sentence is exempt, WCAG 2.5.8), and the top bar is walked with Tab in the order it is drawn, also while
 // the preview line shows. A browser test, on the example company.
@@ -14,7 +14,7 @@ import { tempDir } from "../test-support/tmp.mjs";
 const browserModule = process.env.PROFILE_BROWSER_MODULE;
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 // ?datos=vacio: the person with nothing, where Inicio hides what leads nowhere (no client: no «Abrir Anuncios»).
-const PAGES = ["/next/?datos=muchos", "/next/?datos=vacio", "/next/perfil/?datos=muchos&vistas=si", "/next/clientes/?datos=muchos", "/next/guias/primer-dia/", "/equipo/?equipo=ok"];
+const PAGES = ["/next/?datos=muchos", "/next/?datos=vacio", "/next/perfil/?datos=muchos&vistas=si", "/next/perfil/?ver=menu", "/next/perfil/?ver=puesto", "/next/perfil/?ver=permisos", "/next/perfil/?ver=claves", "/next/clientes/?datos=muchos", "/next/guias/primer-dia/", "/equipo/?equipo=ok"];
 const FINGER = 44;
 // Where a small target fails the test: the frame, and the modules already fixed for touch.
 const REQUIRED = ["/next/", "/equipo/"];
@@ -28,7 +28,7 @@ const measure = (finger) => {
     && [...node.parentElement.childNodes].some((sibling) => sibling !== node && sibling.nodeType === 3 && sibling.textContent.trim());
   for (const node of document.querySelectorAll("a[href], button, summary, [role=button], select, input:not([type=hidden])")) {
     // A row of a list is pressed anywhere in it: its link covers it whole (::after).
-    const box = (node.matches(".ok-row-main") ? node.closest("li") : node).getBoundingClientRect(), style = getComputedStyle(node);
+    const box = (node.matches(".ok-row-main, .is-profile .ok-todos li a") ? node.closest("li") : node).getBoundingClientRect(), style = getComputedStyle(node);
     // Not drawn (display: none gives an empty box), not reachable, or only for a screen reader (1 px, clipped).
     if (box.width <= 1 || box.height <= 1 || style.visibility === "hidden" || node.closest("[inert]") || node.disabled) continue;
     // The attribute is not trusted: a hidden control that has a box is drawn, and that is a fault of its own.
@@ -68,25 +68,16 @@ test("the frame on a 360 px phone: no sideways scroll, room for the finger and t
     // A module draws its own page with its own styles and release: what it has too small is listed, not required,
     // until that module is fixed and joins REQUIRED.
     for (const one of found.small) (REQUIRED.some((prefix) => path.startsWith(prefix)) ? problems : pending).push(`${path}: ${one}`);
-    // Administración is nine panels behind tabs: each is opened with its tab and measured as a page of its own, once
-    // its tab is the selected one and its panel is the only one drawn.
-    if (path.startsWith("/equipo/")) {
-      const all = page.locator("[data-adm-tabs] button[role=tab]");
-      assert.equal(await all.count(), 9, `${path}: the nine tabs`);
-      const seen = new Set();
-      for (let index = 0; index < 9; index += 1) {
-        const tab = all.nth(index), label = (await tab.textContent()).trim();
-        if (index) { await tab.click(); await page.waitForLoadState("networkidle"); await page.waitForTimeout(400); }
-        const drawn = await page.evaluate(() => [...document.querySelectorAll("[role=tabpanel]")].filter((panel) => !panel.hidden && panel.getBoundingClientRect().height > 0).map((panel) => panel.id));
-        assert.equal(await tab.getAttribute("aria-selected"), "true", `${path}: the tab «${label}» is the chosen one`);
-        assert.deepEqual(drawn, [await tab.getAttribute("aria-controls")], `${path}: «${label}» shows its panel and only that one`);
-        seen.add(drawn[0]);
-        const panel = await page.evaluate(measure, FINGER);
-        t.diagnostic(`${path} «${label}»: ${panel.scroll}/${panel.client}; small: ${panel.small.length}`);
-        if (panel.scroll > panel.client) problems.push(`${path} «${label}»: it scrolls sideways (${panel.scroll} > ${panel.client}): ${panel.wide.join(" | ")}`);
-        for (const one of panel.small) problems.push(`${path} «${label}»: ${one}`);
-      }
-      assert.equal(seen.size, 9, `${path}: nine different panels measured`);
+    // Administración has four views, a panel and a form: each is measured as a page of its own.
+    if (path.startsWith("/equipo/")) for (const [label, address] of [["roles", "?ver=puestos&abre=studio"], ["record", "?ver=registro"], ["settings", "?ver=ajustes"], ["a setting", "?ver=ajustes&abre=admins"], ["a person", null]]) {
+      await page.goto(new URL("/equipo/" + (address ?? ""), page.url()).href); await page.locator(".ok-list-area:not([aria-busy])").waitFor({ state: "attached" });
+      if (!address) await page.locator(".adm-row a").nth(2).click();
+      if (!address || address.includes("abre=")) await page.locator(".ok-panel").waitFor();
+      await page.waitForTimeout(400);
+      const seen = await page.evaluate(measure, FINGER);
+      t.diagnostic(`${path} «${label}»: ${seen.scroll}/${seen.client}; small: ${seen.small.length}`);
+      if (seen.scroll > seen.client) problems.push(`${path} «${label}»: it scrolls sideways (${seen.scroll} > ${seen.client}): ${seen.wide.join(" | ")}`);
+      for (const one of seen.small) problems.push(`${path} «${label}»: ${one}`);
     }
   }
 

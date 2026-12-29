@@ -55,7 +55,7 @@ const PENDING = [];
 const SERVED = new Set([
   "public/_frame/v1/inicio.js", "public/_frame/v1/inicio-model.js", "public/_frame/v1/inicio-view.js",
   "mcp/web/widgets/piezas.html", "mcp/web/widgets/resultados.html",
-  "modulos/equipo/web/marca.js", "public/_shell/v1/marca.js", "devkit/simulator/shell/marca.js", "public/dinero.js", "public/inicio-anuncios.js",
+  "public/_shell/v1/marca.js", "devkit/simulator/shell/marca.js", "public/dinero.js", "public/inicio-anuncios.js",
   ...["caja.css", "caja.js", "dialogo.js", "guarda.js", "rele.js"].map((name) => `public/herramientas/${name}`),
 ]);
 // Not ours, or made by a program. `devkit/herramientas/` holds the tools of whoever uses the kit, and Git ignores it.

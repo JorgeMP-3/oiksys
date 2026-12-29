@@ -19,7 +19,7 @@ A permission that cannot be read is not a yes or a no of the role: the request f
 
 ## Administration: `/api/admin/permisos`
 
-Only whoever administers (`can_manage_roles`), in «Permisos». With `OIKSYS_BFF_HERRAMIENTAS=1`, `GET` also carries:
+Only whoever administers (`can_manage_roles`), in Administración. With `OIKSYS_BFF_HERRAMIENTAS=1`, `GET` also carries:
 
 ```json
 {

@@ -45,7 +45,7 @@ test("the initials of the person, what depends on a setting and the menu that ca
     await settled();
     assert.deepEqual(person(page), ["AM", "AM", "page", "page"]);
   }
-  // What a page says only where something is on (the written guide's rows about the search box and Mi vista) is
+  // What a page says only where something is on (the written guide's rows about the search box and «Tu menú») is
   // shown by the same signal the frame itself uses, and only by `true`.
   const rows = async (session) => { const { when } = await started(session); return [when.search[0].hidden, when.views[0].hidden]; };
   assert.deepEqual(await rows({}), [true, true]);
@@ -90,8 +90,4 @@ test("in a page of a module: its entry is the open one, and a module that does n
   const said = () => Object.fromEntries(entries().filter((a) => sections.some(({ id }) => a.getAttribute("href") === `/${id}/`)).map((a) => [a.getAttribute("href"), a.children.filter((child) => child.tagName === "SMALL").map((child) => child.textContent)]));
   const expected = { "/ads/": [ES.frame.entryDown], "/boards/": [ES.frame.entryDown], "/crm/": [], "/help/": [], "/results/": [], "/administration/": [] };
   assert.deepEqual(said(), expected);
-  // The menu drawn again (a view that changes) says the same without asking again.
-  await shell.applyView(null); await settled();
-  assert.deepEqual(said(), expected);
-  assert.equal(page.asked.filter(({ url }) => url.endsWith("/salud")).length, 5);
 });

@@ -33,7 +33,7 @@ test("whom: one, «A o B», «A, B o C» and, with more than three, the first th
   assert.equal(namedSentence(T.standIn.denied.named, [], T.admins), null);
   // A name is never a pattern of the replacement.
   assert.equal(namedSentence("a {who}.", ["$& $1"], T.admins), "a $& $1.");
-  for (const template of [T.standIn.denied.named, T.role.waitsNamed, T.role.changeNamed]) assert.equal(template.split("{who}").length, 2, template);
+  assert.equal(T.standIn.denied.named.split("{who}").length, 2);
 });
 
 test("whom to ask is read once, only when a sentence needs it, and the general words stay without names", async () => {

@@ -1,5 +1,5 @@
-// What a person did in the previous interface and does now in the frame (oiksys-frame.v1): the parts of Mi perfil that
-// depend on the role, «Ver como», the notices of the person's clients, the series of Resultados and the emergency link.
+// What a person did in the previous interface and does now in the frame (oiksys-frame.v1): the notices of the person's
+// clients, the series of Resultados and the emergency link.
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { readFile } from "node:fs/promises";
@@ -9,8 +9,6 @@ import { tempDir } from "../test-support/tmp.mjs";
 import { createPortalServer } from "../src/serve.mjs";
 import { closeWhole } from "../test-support/close-whole.mjs";
 import { writePages } from "../test-support/written-pages.mjs";
-import { INSTALLATION } from "../src/installation.mjs";
-import { profilePage } from "../src/render-frame.mjs";
 import { clientNotices } from "../public/_frame/v1/client-notices.js";
 import T from "../public/_frame/v1/es.js";
 
@@ -30,22 +28,6 @@ test("the notices of the person's clients: only known applications and links of 
     ["/anuncios/?cliente=cl_1", "Grupo <b>Sur</b>", "Anuncio nuevo en Meta (3), sin pieza vinculada", "2026-11-02T10:00:00.000Z"],
     ["/crm/", "Vivero Norte", "Resultados del CRM actualizados", null]]);
   for (const body of [null, {}, { schema_version: "oiksys.bff.avisos.v2", avisos: NOTICES.avisos }, { ...NOTICES, avisos: "x" }]) assert.deepEqual(clientNotices(body), []);
-});
-
-test("Mi perfil: what depends on the person comes hidden, and each role has the plugins of the installation", () => {
-  const plugins = { source: { repository: "empresa-ejemplo/plugins", commit: "0".repeat(40) }, manifest: { roles: {
-    studio: { install: ["plantillas"], pending: ["revision"] }, paid: { install: ["guia"], pending: [] }, agile: { install: [], pending: [] }, client: { install: [], pending: [] } } } };
-  const html = profilePage({ site, lockup: "", matrix, plugins });
-  assert.deepEqual([...html.matchAll(/data-ok-plugins="([a-z]+)" hidden/g)].map((m) => m[1]), ["studio", "paid"], "a role with nothing to install has no card");
-  assert.equal(html.split(`href="https://github.com/empresa-ejemplo/plugins/blob/${"0".repeat(40)}/INSTALACION.md"`).length - 1, 2);
-  assert.ok(html.includes("plantillas") && html.includes("revision") && html.split(T.agent.plugins.studio).length === 2);
-  for (const mark of ["data-ok-second-factor hidden", "data-ok-view-as-section hidden", "data-ok-app-prefs-section hidden", 'data-ok-app-prefs="ads" hidden']) assert.ok(html.includes(mark), mark);
-  assert.ok(html.includes(`href="${INSTALLATION.secondFactor}"`));
-  // The menu of a client is not one of the frame's: guests have their own page.
-  const options = [...html.slice(html.indexOf('id="ok-view-as"')).split("</select>")[0].matchAll(/<option value="([a-z]*)"/g)].map((m) => m[1]);
-  assert.deepEqual(options, ["", ...matrix.roles.map((role) => role.id).filter((id) => id !== "client")]);
-  // Without the matrix (a page built alone in a test) those parts are not there.
-  assert.doesNotMatch(profilePage({ site, lockup: "" }), /data-ok-view-as|data-ok-app-prefs|data-ok-plugins/);
 });
 
 test("in a browser: what each person sees of all that", { skip: !browserModule && "needs the pinned browser", timeout: 180_000 }, async (t) => {
@@ -70,57 +52,6 @@ test("in a browser: what each person sees of all that", { skip: !browserModule &
     return { page, asked, errors, close: () => closeWhole(context) };
   }
   const link = (page, name) => page.locator("#ok-rail").getByRole("link", { name, exact: true });
-
-  await t.test("somebody of the team: the preferences of what their menu has, the plugins of their role, no «Ver como»", async () => {
-    for (const [role, ads] of [["paid", true], ["agile", false]]) {
-      const { page, errors, close } = await open("/next/perfil/", { role }, { login_propio: role === "paid" });
-      await page.locator("[data-ok-plugins]:visible").waitFor();
-      assert.equal(await link(page, "Clientes").count(), 1);
-      assert.equal(await link(page, "Anuncios").count(), ads ? 1 : 0, role);
-      const mail = page.getByRole("link", { name: "Correo de Anuncios" });
-      assert.equal(await mail.isVisible().catch(() => false), ads, role);
-      if (ads) assert.equal(await mail.getAttribute("href"), "/anuncios/correo/");
-      assert.equal(await page.getByRole("heading", { name: T.profile.apps }).count(), ads ? 1 : 0, role);
-      assert.deepEqual(await page.locator("[data-ok-plugins]:visible").evaluateAll((cards) => cards.map((card) => card.dataset.okPlugins)), [role]);
-      assert.deepEqual(await page.locator(`[data-ok-plugins="${role}"] li`).allTextContents(), [...PLUGINS[role].install, ...PLUGINS[role].pending]);
-      assert.equal(await page.locator("[data-ok-view-as-section]").isVisible(), false);
-      // The second factor belongs to who signs in with an account of the installation.
-      assert.equal(await page.locator("[data-ok-second-factor]").isVisible(), role === "paid");
-      assert.deepEqual(errors, []);
-      await close();
-    }
-  });
-
-  await t.test("who administers sees the menu of another role, and their own again", async () => {
-    const { page, asked, errors, close } = await open("/next/perfil/", { role: "admin", can_manage_roles: true });
-    const choice = page.getByLabel(T.profile.viewAs.label, { exact: true }), notice = page.locator("[data-ok-view-as-notice]"), before = asked.length;
-    await choice.waitFor();
-    assert.equal(await link(page, "Administración").isVisible(), true);
-    const own = await page.locator("#ok-rail nav a").allInnerTexts();
-    await choice.selectOption("agile");
-    await notice.waitFor();
-    assert.equal(await notice.textContent(), "Vista de Agile Coach. Sigues usando tu identidad y tus permisos.");
-    for (const [name, there] of [["Anuncios", 0], ["Administración", 0], ["CRM", 1], ["Inicio", 1]]) assert.equal(await link(page, name).count(), there, name);
-    assert.equal(await page.getByRole("link", { name: "Correo de Anuncios" }).count(), 0);
-    assert.deepEqual(await page.locator("[data-ok-plugins]:visible").evaluateAll((cards) => cards.map((card) => card.dataset.okPlugins)), ["agile"]);
-    await choice.selectOption("management");
-    assert.equal(await link(page, "Administración").count(), 1);
-    await choice.selectOption("");
-    await notice.waitFor({ state: "hidden" });
-    await link(page, "Plan").waitFor();
-    assert.deepEqual(await page.locator("#ok-rail nav a").allInnerTexts(), own);
-    // It only changes what is drawn: the name, the role of the person and the session stay, and nothing is asked.
-    assert.equal(await page.locator(".is-side .ok-who-name small").textContent(), "Administrador");
-    assert.deepEqual(asked.slice(before).filter((url) => !/personal-tokens|whatsapp|profile|my-|clientes|administrators|herramientas|\/salud$/.test(url)), []);
-    // Whether each module is up is asked once, however many menus are drawn.
-    const health = asked.filter((url) => url.endsWith("/salud"));
-    assert.equal(new Set(health).size, health.length, String(health));
-    // And it is not kept: the page opens with the person's own menu.
-    await choice.selectOption("agile"); await notice.waitFor(); await page.reload(); await choice.waitFor(); await link(page, "Plan").waitFor();
-    assert.deepEqual([await choice.inputValue(), await page.locator("#ok-rail nav a").allInnerTexts()], ["", own]);
-    assert.deepEqual(errors, []);
-    await close();
-  });
 
   await t.test("Resultados: the series by days or by weeks, and one read when weeks are already asked for", async () => {
     const series = [], { page, close } = await open("/next/resultados/", {}, {}, { "/api/sections/results": (url) => { series.push(url.searchParams.get("granularity")); return { status: 409, json: { error: { code: "read_limit" } } }; } });

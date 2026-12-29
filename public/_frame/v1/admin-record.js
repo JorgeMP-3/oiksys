@@ -1,0 +1,30 @@
+// OikSys frame v1 · the record of Administración, told: one sentence for each change. No DOM and no requests
+// (tests/admin-record.test.mjs). An act this page does not know is said with its own name, never hidden.
+import A from "./es-admin.js";
+
+const r = A.record;
+const plainValue = (value, roleName) => (value === true ? A.yes.toLowerCase() : value === false ? A.no.toLowerCase() : Array.isArray(value) ? A.list(value.map(roleName)) || r.noRoles : value == null ? r.nothing : String(value));
+/**
+ * @param {object} entry  a change, as GET /api/admin/audit gives it
+ * @param {object} o  what was read of the settings, the pages and the permissions, and the names of people, roles and scopes
+ */
+export function sentenceOf(entry, { config, access, permits, who, roleName, scope, verb }) {
+  const actor = who(entry.actor, entry.kind === "identidad" ? r.host : r.system), target = who(entry.target);
+  // What the server does by itself when somebody comes in, or when an application is tried.
+  if (Object.hasOwn(r.probe, entry.action)) return r.probe[entry.action];
+  if (entry.action === "email_set") return r.emailSet(target);
+  if (entry.action?.startsWith("email_cleared_")) return r.emailCleared(target);
+  if (entry.kind === "rol") return entry.before ? r.role(actor, target, roleName(entry.before), roleName(entry.after)) : r.firstRole(actor, target, roleName(entry.after));
+  const level = (id) => (A.levels[id] ?? id ?? A.levels.none).toLowerCase();
+  if (entry.kind === "ajuste") return r.setting(actor, A.settingNames[entry.key]?.[0] ?? config?.settings?.find((one) => one.key === entry.key)?.label ?? entry.key, plainValue(entry.before, roleName), plainValue(entry.after, roleName));
+  if (entry.kind === "acceso") return r.level(actor, roleName(entry.role), access?.sections?.find((one) => one.id === entry.section)?.label ?? entry.section, level(entry.before), level(entry.after));
+  if (entry.kind === "membresia") return r.type(actor, target, r.types[entry.before], r.types[entry.after] ?? entry.after);
+  if (entry.action === "client_renamed" && entry.before && entry.after) return r.renamed(actor, r.clientVerbs.client_renamed, entry.before, entry.after);
+  if (entry.kind === "cliente") return r.client(actor, r.clientVerbs[entry.action] ?? entry.action, entry.client?.name || r.someone);
+  if (entry.kind === "permiso") {
+    const thing = [...permits.apps, ...permits.tools].find((one) => one.id === entry.app) ?? { label: entry.app, byClient: true, names: {} };
+    const value = (one) => (one == null ? (entry.scope === "persona" ? r.asRole : r.nothing) : one === true ? A.yes.toLowerCase() : one === false ? A.no.toLowerCase() : scope(thing, one) || A.yes.toLowerCase()).replace(/^de /, "");
+    return r.permit(actor, entry.scope === "rol" ? r.roleOf(roleName(entry.role)) : entry.scope === "agente" ? r.agentOf(permits.agentList.find((one) => one.id === entry.target?.id)?.name ?? target) : r.personOf(target), thing.label, verb(thing, entry.operation).toLowerCase(), value(entry.before), value(entry.after));
+  }
+  return r.verbs[entry.action] ? `${actor} ${r.verbs[entry.action]} ${target}` : r.other(actor, entry.action, entry.target ? target : "");
+}
