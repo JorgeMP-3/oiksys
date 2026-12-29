@@ -93,8 +93,8 @@ browser profile for another Authentik installation on this name. For [private pr
   start empties the temporary inbox. Before the owner's first sign-in, the operator can send a new invitation with
   `sudo deploy/server/oiksys resend`. For an unfinished team or guest account, resend from **Administración**, in
   **Más acciones** of that person. Use only the newest email.
-- Serve shares one source address across the lab. The first ten password submissions in a 60-second window
-  count across users, including successful attempts. Further attempts must wait until the window ends.
+- Each device can submit ten passwords in a 60-second window, across users and including successful attempts. All of them
+  together can submit sixty. Further attempts must wait until the window ends.
   If a code is refused repeatedly, wait before trying a fresh one.
 - **Run all maintenance from a checkout that supports this lab** (one containing
   `deploy/server/tailnet.yaml`). An older `oiksys update` can take the lab offline and publish ports 80

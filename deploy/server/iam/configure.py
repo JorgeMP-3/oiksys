@@ -40,6 +40,11 @@ SCOPES = ["goauthentik.io/providers/oauth2/scope-" + s for s in ("openid", "emai
 # submission once, before authentication, including retries in an open plan.
 COUNTER = " company-login"
 ATTEMPTS = 10
+# Behind Tailscale Serve each device has a counter of its own, by the address that Serve writes. A program that runs on the
+# server could write any, so all of them together have a ceiling. What a counter refuses does not reach it: one device
+# cannot spend it, nor a few. With an address for each company there is no ceiling: there the proxy sees who asks.
+EVERYONE = " company-login-all"
+CEILING = 60 if ":" in PORTAL.removeprefix("https://") else 0
 WINDOW = 60
 LIMIT_EVENT = "company_login_limit"
 ALLOW_LOGIN = f"""
@@ -54,18 +59,21 @@ if "uid_field" not in request.http_request.data:
     # A code typed for a sign-in that another tab has replaced. The next stage says so and what to do.
     request.context["flow_plan"].context["deny_message"] = {TEXT["signInAgain"]!r}
     return False
-with transaction.atomic():
+def count(ip, identifier, limit):
     counters = Reputation.objects.including_expired().select_for_update()
-    counter, created = counters.get_or_create(ip=str(ak_client_ip), identifier={COUNTER!r})
+    counter, created = counters.get_or_create(ip=ip, identifier=identifier)
     instant = now()
     if created or counter.expires <= instant:
         counter.score = 0
         counter.expires = instant + timedelta(seconds={WINDOW})
     counter.score += 1
     counter.save(update_fields=["score", "expires", "updated"])
-    if counter.score == {ATTEMPTS} + 1:
+    if counter.score == limit + 1:
         Event.new("{LIMIT_EVENT}", app="oiksys").save()
-    return counter.score <= {ATTEMPTS}
+    return counter.score <= limit
+with transaction.atomic():
+    return count(str(ak_client_ip), {COUNTER!r}, {ATTEMPTS}) and (
+        not {CEILING} or count("0.0.0.0", {EVERYONE!r}, {CEILING}))
 """
 # A failed stage policy skips that stage. Only a password authenticated by the
 # configured backend may therefore advance to the factor and session stages.
