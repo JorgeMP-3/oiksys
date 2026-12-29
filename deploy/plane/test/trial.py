@@ -12,6 +12,10 @@ if __name__ == "__main__":
     action = sys.argv[1]
     if action not in ("install", "restore"):
         raise SystemExit("trial.py install|restore")
+    if action == "restore":
+        data = json.loads(Path("/var/lib/plane/board.json").read_text())
+        if data != json.loads((here / "example.json").read_text()):
+            raise SystemExit("example only")
     hosts = Path("/etc/hosts")
     if "plane.example.test" not in hosts.read_text():
         with hosts.open("a") as out:
@@ -26,9 +30,6 @@ if __name__ == "__main__":
         print(f"{action} {time.monotonic() - start:.1f} s", flush=True)
         # Another machine receives a fresh test mailbox. Configure it only in this invented drill.
         if action == "restore":
-            data = json.loads(Path("/var/lib/plane/board.json").read_text())
-            if data != json.loads((here / "example.json").read_text()):
-                raise SystemExit("example only")
             Path("/var/lib/plane/relay-ca.pem").write_bytes(mail.cert.read_bytes())
             api = subprocess.check_output(["docker", "ps", "-q", "--filter", "name=^/plane-api-1$"]).strip()
             subprocess.run(["docker", "exec", "-i", api, "python", "manage.py", "shell", "-c",
