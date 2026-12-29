@@ -6,14 +6,15 @@ import { generateKeyPairSync, randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { bookshop, cafe, companyWithTasks, firstTasks, ownerThere, memberThere, someTasks } from "../test-support/company-with-tasks.mjs";
+import { connector } from "../test-support/connected-agents.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
 
 const BESIDE = "appointments", start = await companyWithTasks({ after }, { beside: BESIDE }), APP = "plane-tasks", KEY = "clave:plane-tasks";
 const people = [{ id: ownerThere, name: "Lucía", email: "lucia@example.test", key: "plane_api_lucia" }, { id: memberThere, name: "Mateo", email: "mateo@example.test", key: "plane_api_marked" }];
 const grant = (user_id, clients, action = "leer") => ({ kind: "persona", user_id, app: APP, action, clients });
 
-async function opened(t) {
-  const company = await start({ projects: someTasks(), people });
+async function opened(t, wire) {
+  const company = await start({ wire, projects: someTasks(), people });
   t.after(company.close);
   const as = async (who) => {
     const enter = await fetch(`${company.address}/__entrar?quien=${who}`, { redirect: "manual" }), cookie = enter.headers.getSetCookie().map((one) => one.split(";")[0]).join("; ");
@@ -138,4 +139,64 @@ test("the portal signs the pass of the key only for an application that goes out
   assert.deepEqual([await isInternalRequest(from("10.0.0.2"), APP), await isInternalRequest(from("10.0.0.3"), APP), await isInternalRequest(from("10.0.0.2"), KEY)], [true, false, false]);
   const { ROUTES } = await import("../src/modules.mjs");
   assert.equal(ROUTES.find(({ id }) => id === APP).outside, "https://plane.example.test/demo");
+});
+
+test("ten minutes of task reads for one connection: the same open rows as Inicio, with no buttons, and no trace of a client withdrawn", async t => {
+  const wire = connector();
+  const { owner, member, company: { db, plane, readApp }, set } = await opened(t, wire);
+  const [a, b] = await firstTasks(owner.api, () => [grant(owner.id, "*"), grant(member.id, "*")]);
+  const mine = await wire.connect(db, member.id), other = await wire.connect(db, member.id), theirs = await wire.connect(db, owner.id);
+  const path = "/api/bff/v1/agents/" + mine.id + "/tasks";
+  const hidden = { status: 404, body: { error: { code: "not_found" } } };
+  assert.deepEqual(await readApp(mine), hidden);
+  assert.equal((await owner.api(path, "PUT")).status, 404);
+  assert.equal((await member.api(path, "PUT", undefined, { "x-csrf-token": "bad" })).status, 403);
+  const start = Date.now(), allowed = await member.api(path, "PUT");
+  assert.equal(allowed.status, 200);
+  assert.ok(allowed.body.until >= start + 600000 && allowed.body.until <= Date.now() + 600000);
+  assert.deepEqual(await readApp(other), hidden);
+  assert.deepEqual(await readApp(theirs), hidden);
+  assert.deepEqual(await readApp(mine, { operation: "absent" }), hidden);
+  assert.equal((await readApp(mine, { client_id: a })).status, 400);
+  assert.equal((await readApp(mine)).body.status, "no_key");
+  await named(owner, member, people[1].email);
+  assert.equal((await member.api("/api/tareas/_key/me", "PUT", { key: people[1].key })).status, 200);
+  const home = (await member.api("/api/tareas/v1/inicio")).body.items;
+  assert.equal(home.length, 2);
+  const rows = home.map(({ id, title, due, context, revision, client }) => ({ id, title, due, state: context, revision,
+    client: { id: client.id, name: client.id === a ? "Librería Papel de Río" : "Café de la Plazuela" } }));
+  const answer = await readApp(mine);
+  assert.deepEqual(answer, { status: 200, body: { operation: "plane-tasks.mine@1", status: "complete", items: rows } });
+  assert.equal((await member.internal("/internal/identity/v1/me", { "x-oiksys-identity": wire.pass })).status, 404, "over even before expiry");
+  const [record] = await db.query("SELECT * FROM oiksys_app_reads ORDER BY id DESC LIMIT 1");
+  assert.deepEqual([record.person_id, record.connection_id, record.operation, JSON.parse(record.clients).sort()],
+    [member.id, mine.id, "plane-tasks.mine@1", [a, b].sort()]);
+  assert.ok(!JSON.stringify(record).includes(rows[0].title));
+  await set([{ ...grant(member.id, [a]), app: "clientes" }]);
+  assert.deepEqual(await readApp(mine), { status: 200, body: { ...answer.body, items: rows.filter(one => one.client.id === a) } });
+  plane.projects[bookshop].tasks.length = 0;
+  assert.deepEqual((await readApp(mine)).body, { ...answer.body, items: [] }, "fresh despite the page cache");
+  plane.fault = () => 502;
+  assert.equal((await readApp(mine)).status, 503);
+  plane.fault = () => null;
+  await db.run("ALTER TABLE oiksys_app_reads ADD CONSTRAINT full_disk CHECK (false) NOT VALID");
+  assert.equal((await readApp(mine)).status, 503);
+  await db.run("ALTER TABLE oiksys_app_reads DROP CONSTRAINT full_disk");
+  assert.equal((await member.api(path, "DELETE")).status, 200);
+  assert.deepEqual(await readApp(mine), hidden);
+});
+
+test("a withdrawal while waiting for Plane stops the whole answer, even its size", async t => {
+  const wire = connector(), { owner, member, company: { db, plane, readApp }, set } = await opened(t, wire);
+  const [a] = await firstTasks(owner.api, () => [grant(owner.id, "*"), grant(member.id, "*")]);
+  const mine = await wire.connect(db, member.id);
+  await named(owner, member, people[1].email);
+  await member.api("/api/tareas/_key/me", "PUT", { key: people[1].key });
+  assert.equal((await member.api("/api/bff/v1/agents/" + mine.id + "/tasks", "PUT")).status, 200);
+  plane.fault = ({ project }) => project === cafe ? 503 : null;
+  assert.equal((await readApp(mine)).body.status, "incomplete");
+  plane.fault = () => null;
+  plane.after = async ({ project }) => { if (project === cafe) await set([{ ...grant(member.id, [a]), app: "clientes" }]); };
+  assert.deepEqual(await readApp(mine), { status: 404, body: { error: { code: "not_found" } } });
+  assert.equal((await db.query("SELECT * FROM oiksys_app_reads")).length, 1);
 });
