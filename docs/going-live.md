@@ -1,55 +1,54 @@
-# Three people for two weeks
+# Will three people come back?
 
-**Approve one month up to €10 including tax, two recovery drills and shutdown.** That authorises opening on 11 January 2027 if all checks pass. Close on 25 January unless renewed. Nothing ordered or live.
+**One yes covers opening on 11 January 2027, two weeks, one possible extra week and shutdown. Limit €10 including tax.** Nothing ordered or live.
 
-Luis confirms “Order paper by Thursday” under **La oficina**. Marta finds it on her phone without calling him. Sol checks with her desktop agent. Only ordinary office instructions. No client data, personal details in answers or secrets. Assume skills, actions, company agents and moving applications out can wait.
+## What the three do
 
-## What to buy
+- **Before renting**, each privately sends the owner [three draft answers](https://github.com/JorgeMP-3/oiksys/blob/8b0ff02e3a9dc5e69e10e1ed455f4aaf39890671/docs/first-trial.md) to recurring office questions. Wait for nine. Exclude client data, personal details and secrets.
+- **Week one.** Each writes and confirms their three in **Clientes → La oficina → Lo que sabemos**, finds another person’s answer unaided and corrects stale advice. Luis explains weekly ordering. Marta finds the cutoff. Sol checks with her agent too if its provider may see the answers.
+- **Week two.** No reminders. After work each Friday ask each person privately “What did you find yourself, and when? What did you still need to ask? What stopped you?” Separate failed sign-ins from lack of interest.
 
-Prices checked **29 December 2026**, monthly before tax. Use [OVHcloud Spain’s catalogue](https://eu.api.ovh.com/1.0/order/catalog/public/vps?ovhSubsidiary=ES), `vps-2027-model1` and `vps-2027-model2`, default rate. Advertised minima require twelve months upfront.
+Check three confirmed answers per author on the first Friday. Count a return when the person describes a visit or agent lookup that week before Friday’s questions. Count a find when they name someone else’s answer used unaided. Missing replies are unknown. Keep only totals. [Friday mail](weekly-count.md) misses page reads and agent-only visitors.
 
-| Choice | Cost |
+**Go on** with the [Core](core.md#the-order) if all nine are there and all three return unprompted and find an answer each in week two. With at least two returns but a missed target, fix the obstacle and repeat once. Otherwise stop. Close on 25 January, or 1 February after a retry.
+
+## Shopping list
+
+Monthly prices before tax, **29 December 2026**. [OVHcloud Spain catalogue](https://eu.api.ovh.com/1.0/order/catalog/public/vps?ovhSubsidiary=ES), `default` rates without commitment.
+
+| Choice | Month |
 |---|---:|
-| [OVHcloud VPS-1](https://www.ovhcloud.com/es-es/vps/), France, Linux x86-64, IPv4, 2 virtual cores, 4 GB memory, 40 GB disk. [Lab measurements](installation-rehearsal.md#resources) reached 1.92 GiB memory, 5.49 GB images and cache, 134 MiB data. Recheck with agents. | €4.49 |
-| Reuse the domain for `portal`, `id`, `agents`. Caddy renews [free certificates](https://letsencrypt.org/). If unavailable, pause. A [new .es](https://www.ovhcloud.com/es-es/domains/tld/es/) costs €5.99 then €6.99/year. | €0 |
-| [Brevo Free](https://help.brevo.com/hc/en-us/articles/208580669-FAQs-What-are-the-limits-of-the-Free-plan), 300 emails/day. Invitations, recovery and Friday totals via [encrypted relay on port 587](https://help.brevo.com/hc/en-us/articles/10905415650322-Which-SMTP-port-should-I-use-Port-587-465-or-2525). | €0 |
-| [Hetzner BX11](https://www.hetzner.com/storage/storage-box/bx11/), Germany, 1 TB. Fourteen encrypted 33 MB copies plus ten daily snapshots protected from the server login. | €3.20 |
-| [Healthchecks.io Hobbyist](https://healthchecks.io/pricing/), three of 20 checks. Emails owner on outage (5–10 minutes), low disk or late backup. Cannot see external access failures. | €0 |
+| [OVHcloud VPS-1](https://www.ovhcloud.com/es-es/vps/), France, Linux x86-64, IPv4, 2 virtual cores, 4 GB memory, 40 GB disk. [Lab](installation-rehearsal.md#resources) peaked at 1.92 GiB, with about 5.5 GB images and cache plus 134 MiB data. | €4.49 |
+| Existing domain, Caddy renews [free certificates](https://letsencrypt.org/). [Mailjet Free](https://www.mailjet.com/pricing/) relays 200 emails/day. | €0 |
+| [Hetzner BX11](https://www.hetzner.com/storage/storage-box/bx11/), Germany, 1 TB, fourteen encrypted copies and ten daily snapshots. | €3.20 |
+| [Healthchecks.io](https://healthchecks.io/pricing/), three of 20 checks. Emails owner on outage (5–10 minutes), low disk or late copy. | €0 |
 
-**€7.69 monthly, €9.30 assuming 21% VAT.** Allow **€9.50 including drills** on temporary [OVHcloud d2-8](https://www.ovhcloud.com/es-es/public-cloud/prices/) servers (4 hours total at €0.0372/hour plus €0.0027/hour for IPv4). If setup fails, cancel immediately. Budget the full VPS month plus storage at €0.0051/hour before tax.
+**€7.69 monthly, €9.30 assuming 21% VAT. About €9.40 with one restore** on [OVHcloud d2-8](https://www.ovhcloud.com/es-es/public-cloud/prices/) for two hours (€0.0372 plus €0.0027 for IPv4 per hour). Failed setup costs one VPS month plus storage at €0.0051/hour.
 
-**Defer [Plane](plane-plan.md#operating-proposal-and-owner-decisions)** (estimated 2 cores, 8 GB, 40 GB). Skip its separate backup and VPS-2 (4 cores, 8 GB, 75 GB, €8.49). Save **€10.27/month including tax**. Upgrading the portal alone would need approval for €4.84 extra including tax.
+[Plane](plane-plan.md#operating-proposal-and-owner-decisions) needs an estimated 2 cores, 8 GB and 40 GB. Skip its separate VPS-2 (4 cores, 8 GB, 75 GB, €8.49), saving **€10.27/month with tax**. Skills, company agents, actions and moving applications out can wait.
 
-### Development · separate decision
+## From yes to the first person
 
-**Keep today’s 32 cores and 25 GiB.** Hosting separately preserves all three test slots. Installed `box turn` budgets 7 GiB for demos and 3.5 per test inside a 17.5 GiB limit. Six need at least 36 GiB including 8 for the host and a higher ceiling (currently four).
+**The owner operates from their computer.** An offline assistant prepares commands from the guides with placeholders. The owner runs them in a separate private terminal, entering all secrets personally. No company data, output or access on the development machine.
 
-If queues persist, prefer a second [Hetzner CCX33, Helsinki](https://www.hetzner.com/cloud/general-purpose/) for tests (8 dedicated virtual cores, 32 GB). Run three per machine without moving sessions. €0.1891/hour, **€142.77/month extra maximum including tax**, versus €284.34 including tax for one CCX43 (16 cores, 64 GB) before subtracting today’s unknown bill. First request €0.92 for four hours. Compare six builds against two waves here. Delete server and IP afterwards. Keep three if unstable or no faster.
+Allow four hours per part including review. **Owner time to opening ≈ 115 minutes**, excluding waits. Stop on any failed check.
 
-## From yes to the first colleague
-
-[Earlier checklist](https://github.com/JorgeMP-3/oiksys/blob/8b0ff02e3a9dc5e69e10e1ed455f4aaf39890671/docs/first-trial.md) checked against [integration](plan.md#now). Invitations, updates, copies, alerts and counts passed in labs. Public certificates, real mail and hosted services remain untried.
-
-One agent per part, four hours including review. A and B in parallel in separate labs, then C and D in order with human operators.
-
-| Part | Owner can try |
+| One agent per part | Owner can try |
 |---|---|
-| A · Access | Join unaided on a phone, recover and revoke a guest. |
-| B · Two owners | After restart and restore either owner can remove an administrator. Other administrators cannot. |
-| C · Installation | Enter over mobile data and receive both alerts. |
-| D · Recovery | Read yesterday’s answer on another server and admit the three. |
+| A · People and B · Mail in parallel, separate checklists | Check nine drafts and a direct link |
+| C · Install after both pass | Enter over mobile data and receive both alerts |
+| D · Restore then open | Read yesterday’s answer and invite three |
 
-1. **Owner, 15 min.** Approve opening, dates and costs. Choose operator, second owner, three Equipo members, domain and alert inbox.
-2. **A and B, 4 h.** Check [release evidence](open-points.md#before-activation). Rehearse appending the second owner’s verified account ID to the [owners file](open-points.md#access-decisions). No appointment command exists. Stop on failure.
-3. **Owner, 45 min.** Verify free accounts and sender. Make the [backup key](nightly-copy.md#1-the-owner-makes-the-key) locally. Keep it in a password manager and on paper elsewhere. Share only the public half. **Last free exit.**
-4. **Owner buys, operator prepares, 45 min plus verification delays.** Check cap, disable renewal. Point three A records at IPv4, no AAAA. Open 80/443. Keep administration private.
-5. **Operator and owners, 7 January, 45 min.** [Install](install.md#install) with agents. Owner types credentials privately. Check certificates externally and enrol both owners as rehearsed. Create La oficina, grant [client access and context read, edit and confirm](contracts/oiksys-context-v1.md#who-may) there and save a sample.
-6. **Operator and owner, 45 min.** Set [nightly](nightly-copy.md) for 04:15. Run now. Test both copies of the key. Verify the server cannot delete a snapshot. Confirm [test alerts](fall-notice.md#turn-it-on) DOWN and UP on the phone.
-7. **Independent operator and owner, 8 January, 2 h.** Owner decrypts locally. Restore overnight copy privately with mail blocked and local name overrides. Verify sign-in, sample, removals and update/rollback. Delete instance and IP. Repeat recovery in week two.
-8. **Owner, 11 January, 20 min.** Explain [Friday totals](weekly-count.md), agent providers seeing answers and help via Ayuda. Operator enables counting. Invite three with La oficina grants only. Watch the first find the answer. Check that removing access works on phone and agent.
+1. **This week · 10 min.** Approve dates, spending and closure. Choose three names and inboxes, a domain and owner inbox for alerts and recovery. Collect drafts. Check access to mail and hosting without the phone.
+2. **Before payment · 25 min.** [Authenticate](https://documentation.mailjet.com/hc/en-us/articles/360049641733-Authenticating-Domains-with-SPF-and-DKIM-A-Complete-Guide) a dedicated sending subdomain. Set Mailjet [opens and clicks](https://documentation.mailjet.com/hc/en-us/articles/51109335532571-Email-Tracking-Pixels-and-Consent-CNIL-and-Garante-Guidance) to Disabled on the sending key. Wait ten minutes. Email yourself a harmless link via encrypted SMTP on 587. Check received text and button point directly to the exact address, without tracking pixels. **Last free exit.**
+3. **7 January · 25 min.** Buy both rentals without renewal. Point `portal`, `id`, `agents` at IPv4, A records only. Open 80/443. [Install](install.md#install) the reviewed release with sample branding, leaving **Agentes → Editar** off. Check certificates and invitation externally.
+4. **Same day · 25 min.** Create La oficina. Grant yourself and Equipo [client access and context read, edit and confirm](contracts/oiksys-context-v1.md#who-may) there only. Save a sample. Make the [backup key](nightly-copy.md) locally. Keep it in a password manager and on paper elsewhere. Schedule 04:15 copies. Confirm [DOWN and UP](fall-notice.md#turn-it-on).
+5. **8 January · 15 min.** Open last night’s copy locally with both stored copies of the key. [Restore](nightly-copy.md#when-the-server-burns) privately with mail blocked. Verify sign-in and sample. Delete temporary server and IP. Remove sample.
+6. **11 January · 15 min.** Explain totals and Ayuda. Enable Friday mail. Invite three as Equipo, no administrators. Use the latest link in one browser and a fresh code.
+7. **Fridays · 15 min each.** Ask the three questions. Answer problems within a working day.
 
-**[All three simulated users needed help signing up](https://github.com/JorgeMP-3/oiksys/issues/95).** Prepare a code app, use the latest link in one browser and sign in with a fresh code. Missing mail? Check spam, correct `smtp` and resend. No certificate? Check DNS and run `start`.
+**Sign-in** takes password and phone code every eight hours even during use. [Face or fingerprint](https://github.com/JorgeMP-3/oiksys/issues/106) is being built. Expiry and fallback codes still matter. Defer the [second owner](plan.md#next) during the trial. With server access and the original inbox, [recover](install.md#lost-phone-or-password) [replaced both factors](installation-rehearsal.md#account-recovery-and-sign-out). No cover during absence.
 
-**Wrong access or lost work?** Operator blocks traffic immediately. Use [rollback](install.md#update-and-return) once for a bad update. For corruption [restore](nightly-copy.md#when-the-server-burns) on an empty host. Up to a day lost if copies are current. Reapply removals before reopening, reconnect agents and restart copies, alerts and counts.
+**Wrong access or missing work?** Run `sudo deploy/server/oiksys stop` immediately. [Roll back](install.md#update-and-return) once for a bad update. Restoring loses changes since the last good copy. Reapply removals before reopening.
 
-Owner answers problems that day. Renew only if all three find answers unaided and return unprompted in week two. Otherwise keep a final encrypted copy and cancel both rentals.
+**Close · 20 min.** Copy texts to a private team document and verify them. Disable weekly mail, backups and alerts. Stop the portal. Remove the three A records and sender records. Wait for cached records to expire before releasing the address. Revoke relay access, remove checks, delete backups and snapshots, cancel both rentals and verify billing stopped.
