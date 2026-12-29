@@ -186,12 +186,21 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
     if (said !== "done") throw said;
     return { done: true };
   }
+  /** In which state a task ends, or undefined: only a person can say it. The company names one for the steps and one for the rest (`finishes`, kinds.mjs); of what it does not name, the only one that there is. */
+  function endOf({ step }, states) {
+    let named;
+    // Without knowing what the company says, it could end where it should not.
+    try { named = kinds()?.finishes?.[step ? "step" : "piece"]; } catch { return undefined; }
+    const some = named === undefined ? states : states.filter(({ name }) => name === named);
+    return some.length === 1 ? some[0].id : undefined;
+  }
   /** Finishes a task. */
   function finish({ id: item, revision, done }, who, account, left) {
     if (done !== true) throw new Refused(422, "invalid_request");
     return changeTask({ item, revision }, "terminar", who, account, left, async ({ project, ask, end }) => {
       const states = await reader.endings({ project, ask, end });
-      return { against: () => (states.length === 1 ? null : "only_inside"), body: { state: states[0] }, is: ({ state }) => state === states[0] };
+      let end_;
+      return { against: (task) => ((end_ = endOf(task, states)) ? null : "only_inside"), get body() { return { state: end_ }; }, is: ({ state }) => state === end_ };
     });
   }
   const accountsNow = async (token, end) => (await read(wayOut + "_accounts", { "X-Oiksys-Identity": token }, end)).accounts;

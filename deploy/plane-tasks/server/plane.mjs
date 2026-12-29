@@ -147,12 +147,12 @@ export function planeReader({ now = Date.now, time = TIME } = {}) {
       throw refusal(error);
     }
   }
-  /** The states of a project in which a task is finished. */
+  /** The states of a project in which a task is finished: which one each is, and its name. */
   async function endings({ project, ask, end }) {
     try {
       const { results, next_page_results: more } = bodyOf(await ask(`${project}/states/`, end).catch(() => missing("unread"))) ?? {};
       if (!Array.isArray(results) || more || !results.every((one) => typeof one?.id === "string" && typeof one.group === "string")) missing("unread");
-      return results.filter(({ group }) => group === "completed").map(({ id }) => id);
+      return results.filter(({ group }) => group === "completed").map(({ id, name }) => ({ id, name: String(name ?? "").trim() }));
     } catch (error) { throw refusal(error); }
   }
   /** Who may have a task of a project in Plane, by account, with the name that is seen there and the whole one. Plane also lists who is no longer in it, with `is_active`. */
