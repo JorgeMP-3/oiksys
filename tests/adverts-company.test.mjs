@@ -47,7 +47,7 @@ test("the other person's list, totals, days, details and pictures are exactly th
     assert.ok(!JSON.stringify(mine).includes(bakery), path);
   }
 
-  const one = async id => (await owner.get("adverts?client=" + id)).adverts.find(ad => ad.picture && !ad.stopped);
+  const one = async id => (await owner.get("adverts?client=" + id)).adverts.find(ad => ad.picture && !ad.stopped && ad.where === "Meta");
   const seen = await one(school), hidden = await one(bakery);
   const campaign = (await owner.get("advert?id=" + hidden.id)).campaign;
   const open = await member.get("advert?days=7&id=" + seen.id);
