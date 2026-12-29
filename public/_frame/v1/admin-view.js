@@ -12,14 +12,15 @@ import { wayOut } from "./work-actions.js";
 import { longMoment } from "./work-dates.js";
 import { ask, askEnd, button, detailPanel, doneLine, empty, facts, focusRow, icon, linkButton, loading, menu, onNarrow, plain, problemLine, walk } from "./work-controls.js";
 import { moreOf, problemWords } from "./admin-more.js";
+import { companyOf } from "./company-view.js";
 
 const p = A.permits, f = A.forms, GRAVE = new Set(["off", "cancelInvite", "unlink", "whatsappOff", "token", "disconnect"]);
 const quiet = (text) => html`<p class="ok-quiet">${text}</p>`;
 /** Lines of the same thing that cover the same are one: «Ver y editar». */
 const bundles = (lines) => { const of = new Map(); for (const line of lines) { const key = `${line.thing.id} ${JSON.stringify(line.value)} ${line.invalid}`; of.set(key, { ...line, key, actions: [...(of.get(key)?.actions ?? []), line.action] }); } return [...of.values()]; };
 
-/** @param {Element} place @param {{ admin: ReturnType<typeof import("./admin-state.js").createAdmin>, data: object }} o */
-export function mountAdmin(place, { admin, data }) {
+/** @param {Element} place @param {{ admin: ReturnType<typeof import("./admin-state.js").createAdmin>, company: ReturnType<typeof import("./company-state.js").createCompany>, data: object }} o */
+export function mountAdmin(place, { admin, company, data }) {
   const seenBefore = { open: null, focus: null, form: null, problem: null };
   let question = null;
   const state = () => admin.state(), roleName = (id) => state().roles.find((role) => role.id === id)?.label ?? (id ? id : A.noRole), name = (one) => one.name || A.unnamed;
@@ -267,7 +268,17 @@ export function mountAdmin(place, { admin, data }) {
   }
 
   // ── The page ──────────────────────────────────────────────────────────────
+  // The page of the company has a source of its own. On a phone, how it is left is a place of its address, with its way back.
+  const own = companyOf({ company, redraw: () => draw(), look: (on) => admin.go({ view: "company", open: on ? "vista" : null }) });
   function draw() {
+    if (state().view === "company") {
+      const looking = state().open === "vista";
+      company.open();
+      render(own.draw(looking), place);
+      own.after(place);
+      if (looking !== seenBefore.looking) scrollTo(0, 0);
+      return void Object.assign(seenBefore, { open: null, looking });
+    }
     const { kind, view, open, focus, done } = state(), one = kind === "ready" && open ? admin.one() : null, side = Boolean(open) && kind !== "loading" && view !== "record", now = side ? `${view} ${open}` : null, opened = now !== seenBefore.open;
     const words = done && doneWords(done), content = () => (!one ? (kind === "ready" ? html`<article class="ok-panel">${empty(A.choose[view], button({ label: T.close, click: close }))}</article>` : nothing) : view === "settings" ? more.topic(one, { panel }) : view === "roles" ? role(one) : one.kind === "agent" ? agent(one) : person(one));
     render(html`<div class="ok-split is-admin" data-view=${view} ?data-side=${side}>${list()}${keyed(now, side ? content() : nothing)}
@@ -279,6 +290,7 @@ export function mountAdmin(place, { admin, data }) {
     askWhatIsAsked();
   }
   admin.subscribe(draw);
+  company.subscribe(() => state().view === "company" && draw());
   onNarrow(draw);
   draw();
 }

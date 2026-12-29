@@ -1,0 +1,87 @@
+/* OikSys frame v1 · the page of the company (Administración, «Empresa»). The controls are those of work.css: here is only the
+   form, how it is left beside it, and the bar of what is not saved. */
+.is-company .ok-list-area { padding: 1rem var(--ok-gutter) 2rem; }
+.is-company .ok-fill { gap: 1.75rem; max-width: 34rem; }
+.is-company .ok-fill fieldset { gap: 0.625rem; min-width: 0; }
+.is-company .ok-fill fieldset:has(> .ok-pick) { gap: 0; }
+.is-company .ok-fill > :is(label, .ok-fill-pair) + :is(.ok-problem, .ok-fill-pair, fieldset:has(.ok-pick)) { margin-top: -1rem; }
+.is-company .ok-list-area > :is(.ok-problem, .ok-note, .co-history) { max-width: 34rem; margin: 0 0 1.25rem; }
+.co-history { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; padding-bottom: 0.875rem; border-bottom: 1px solid var(--ok-line); color: var(--ok-fg-2); font-size: var(--ok-t-small); }
+.co-history > p { flex: 1 1 14rem; }
+
+/* The logo, over the grounds it will have. */
+.co-grounds { display: flex; border: 1px solid var(--ok-line); }
+.co-grounds > span { flex: 1; display: grid; place-items: center; min-width: 0; height: 6rem; }
+.is-company [data-ground] img { display: block; max-width: 100%; }
+.is-company [data-ground="light"] { background: #ffffff; color: #0b0b0f; }
+.is-company [data-ground="dark"] { background: #141519; }
+.is-company [data-ground="dark"][data-seen="light"] img { box-sizing: content-box; padding: 0.375rem 0.5rem; background: #ffffff; }
+.is-company img[data-on="dark"] { box-sizing: content-box; padding: 0.5rem; border-radius: 0.5rem; background: #141519; }
+.ok-work .is-company .co-file { position: relative; display: inline-flex; justify-self: start; cursor: pointer; }
+.ok-work .is-company .co-file > span { color: inherit; font-size: inherit; font-weight: inherit; }
+.ok-work .is-company .co-file > input { position: absolute; inset: 0; width: 100%; min-height: 0; height: 100%; padding: 0; opacity: 0; cursor: pointer; }
+.co-file:focus-within { outline: 2px solid var(--ok-focus); outline-offset: 1px; }
+
+/* The menu of a role: a row each, in the places it has on each device. */
+.ok-work .co-menus { gap: 1rem; }
+.co-places > h3, .co-look h3 { color: var(--ok-fg-3); font: 500 var(--ok-t-caption) / 1.3 var(--ok-font); }
+.co-places li { display: flex; align-items: center; gap: 0.25rem; min-height: 2.75rem; border-bottom: 1px solid var(--ok-line); }
+.co-places li > .ok-ic { flex: none; width: 1.125rem; height: 1.125rem; margin-right: 0.5rem; color: var(--ok-fg-3); }
+.co-places li > b { min-width: 0; margin-right: auto; overflow-wrap: anywhere; font-weight: 500; }
+.co-places small { color: var(--ok-fg-3); font-size: var(--ok-t-small); }
+
+/* How it is left. */
+.ok-work .co-look { align-content: start; gap: 1.5rem; }
+.co-look > section { display: grid; gap: 0.5rem; min-width: 0; }
+.co-look-title { font: var(--ok-strong) var(--ok-t-body) / 1.3 var(--ok-font); }
+.co-door { display: grid; justify-items: start; gap: 0.625rem; max-width: 22rem; padding: 1.25rem; border: 1px solid var(--ok-line); background: var(--ok-surface); }
+.co-door > b, .co-door > p, .co-door > small { max-width: 100%; overflow-wrap: anywhere; }
+.co-door > p { font: var(--ok-strong) var(--ok-t-title) / 1.25 var(--ok-font); }
+.co-door > small { color: var(--ok-fg-3); font-size: var(--ok-t-caption); }
+.co-enter { padding: 0.5rem 1rem; border-radius: var(--ok-r-ctl); background: var(--ok-accent); color: var(--ok-on-accent); font-weight: var(--ok-strong); }
+.co-devices { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 1.25rem; }
+.co-devices figure { display: grid; gap: 0.375rem; min-width: 0; max-width: 100%; }
+.co-devices figcaption { color: var(--ok-fg-3); font-size: var(--ok-t-caption); }
+.co-rail, .co-phone { border: 1px solid var(--ok-line); background: var(--ok-surface); }
+.co-rail { width: 13rem; padding: 0.75rem 0; background: var(--ok-ground, var(--ok-surface)); }
+.co-rail > .ok-brandset { margin: 0 1rem 0.75rem; }
+.co-rail li { position: relative; display: flex; align-items: center; gap: 0.6875rem; min-height: 2.125rem; padding: 0 0.75rem 0 1.25rem; color: var(--ok-fg-2); font-weight: 500; }
+.co-rail li > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.is-company :is(.co-rail, .co-phone) .ok-ic { flex: none; width: 1.125rem; height: 1.125rem; }
+.co-rail li[data-here] { background: var(--ok-surface-2); color: var(--ok-fg); box-shadow: inset 3px 0 0 var(--ok-accent); }
+.co-phone { display: flex; flex-direction: column; justify-content: space-between; width: 19rem; max-width: 100%; height: 13rem; border-radius: 0.75rem; overflow: hidden; }
+.co-phone > div { padding: 0.75rem; border-bottom: 1px solid var(--ok-line); }
+.co-phone > ul { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); border-top: 1px solid var(--ok-line); }
+.co-phone li { display: grid; justify-items: center; gap: 0.25rem; padding: 0.5rem 0.125rem; color: var(--ok-fg-3); font-size: 0.6875rem; font-weight: 500; }
+.co-phone li > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.co-phone li[data-here] { color: var(--ok-accent); }
+.co-reads, .co-mail { max-width: 24rem; border-top: 1px solid var(--ok-line); }
+.co-reads li, .co-mail { padding: 0.5rem 0; border-bottom: 1px solid var(--ok-line); overflow-wrap: anywhere; }
+
+/* What is not saved stays in sight, in the form and in how it is left. */
+.co-pending { position: sticky; z-index: 14; bottom: var(--ok-bar-h); grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding: 0.625rem var(--ok-gutter); border-top: 1px solid var(--ok-line); background: var(--ok-surface); font-size: var(--ok-t-small); }
+.co-pending > p { flex: 1 1 12rem; color: var(--ok-fg-2); }
+
+@media (max-width: 44.99rem) {
+  .is-company:not([data-looking]) > .co-look, .is-company[data-looking] > .ok-list-area { display: none; }
+  .co-pending > p { flex-basis: 100%; }
+  .co-pending > p:empty { display: none; }
+  .ok-work .is-company .co-pending .ok-btn { flex: 1 1 auto; min-height: 2.75rem; }
+  .ok-work .is-company :is(.co-history, .co-places, .co-menus) .ok-btn, .ok-work .is-company .co-file { min-height: 2.75rem; }
+  .ok-work .is-company .co-places .ok-btn.is-icon { width: 2.75rem; }
+  .co-places li { min-height: 3rem; }
+  /* The five views fit in most phones. */
+  .ok-work[data-ok-current="administration"] .ok-views { gap: 1.125rem; }
+  .ok-work .co-look { padding-top: 1rem; padding-bottom: 2rem; }
+  /* The keyboard leaves little to see: the field keeps it. */
+  [data-ok-keyboard] .co-pending { position: static; }
+}
+@media (min-width: 45rem) {
+  .is-company { grid-template-columns: minmax(20rem, 1fr) minmax(20rem, 1.1fr); grid-template-rows: minmax(0, 1fr) auto; }
+  .is-company > .ok-panel { background: var(--ok-surface-2); box-shadow: inset 1px 0 0 var(--ok-line); }
+  .is-company .co-pending > .ok-btn:first-of-type, .co-pending[data-idle] { display: none; }
+}
+@media (min-width: 60rem) {
+  .ok-split.is-company { height: 100%; }
+  .is-company > .ok-list-area, .is-company > .ok-panel { overflow-y: auto; }
+}

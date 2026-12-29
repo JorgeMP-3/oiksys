@@ -45,10 +45,12 @@ function valid(setting, value) {
 
 export class SettingsStore {
   constructor(db, matrix, now = Date.now, noun = CLIENT_NOUN) {
-    this.db = db; this.settings = descriptor(matrix, noun); this.now = now;
+    this.db = db; this.matrix = matrix; this.now = now; this.call(noun);
   }
+  /** Its texts with the company's word for a client, that can change while the portal runs. */
+  call(noun) { this.settings = descriptor(this.matrix, noun); }
   async values(handle = this.db) {
-    const rows = await handle.query("SELECT key, value FROM settings");
+    const rows = await handle.query("SELECT key, value FROM settings WHERE key NOT LIKE 'company.%'");
     const stored = new Map(rows.map(row => [row.key, JSON.parse(row.value)]));
     // Removing one role cannot restore administrator defaults that the company already withdrew.
     return Object.fromEntries(this.settings.map(s => {

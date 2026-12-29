@@ -16,6 +16,7 @@ A contract says what one piece promises to another: the address, the fields, the
 |---|---|---|
 | [`oiksys-identity-v1`](oiksys-identity-v1.md) | The signed pass of 15 seconds, what a module can ask about a person, and who is of the team | In force |
 | [`oiksys-mcp-person-v1`](oiksys-mcp-person-v1.md) | What the connector can ask about a person | Off: `OIKSYS_BFF_MCP_PERSON` |
+| [`oiksys-company-v1`](oiksys-company-v1.md) | The name, the logo, the word for a client and the menu of each role, as a company changes them by itself | In force |
 | [`oiksys-invitaciones-v1`](oiksys-invitaciones-v1.md) | Invitations, the second factor, and the gateway to the accounts service | Needs that gateway: `OIKSYS_BFF_IAM_ORIGIN` |
 | [`oiksys-token-personal-v1`](oiksys-token-personal-v1.md) | A personal key, read-only, to try a tool with real data | Off: `OIKSYS_BFF_TOKEN_PERSONAL` |
 | [`oiksys-directorio-v1`](oiksys-directorio-v1.md) | Who receives the mail of a module | In force |

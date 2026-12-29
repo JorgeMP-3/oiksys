@@ -51,6 +51,7 @@ accounts, invitations, roles or grants. This includes an administrator changing 
 | `GET /api/admin/audit`, `GET /api/admin/csp-informes`, `GET /api/admin/jev` | Read only | scope, `bff-oauth`, `jev` |
 | `GET /api/admin/identities`, `POST /api/admin/identities` | Nobody can disable or unlink themselves or an owner. Only an owner links the account of an owner. Only host recovery can reclaim a missing first owner link | scope, `bff-oidc`, `without-plane`, `account-recovery` |
 | `GET /api/admin/mfa`, `PUT /api/admin/mfa` | | scope, `mfa-sync` |
+| `GET /api/company/v1`, `PUT /api/company/v1`, `POST /api/company/v1/back` | Whoever administers, checked again under the settings lock | `bff-oidc`, `company-store` |
 | `GET /api/admin/invitations`, `POST /api/admin/invitations`, `POST /api/admin/invitations/{id}/resend`, `POST /api/admin/invitations/{id}/cancel`, `POST /api/admin/invitations/{id}/retry` | An OikSys sign-in that proved the second factor. A session that comes only from Plane is not enough | scope, `bff-oidc` |
 | `GET /api/admin/adopted-enrollments`, `POST /api/admin/adopted-enrollments/{id}/resend` | The same as the invitations | scope, `bff-oidc` |
 | `GET /api/admin/whatsapp-binding`, `POST /api/admin/whatsapp-binding` | The person still has to accept it | scope, `bff-oidc`, `whatsapp-bindings` |
