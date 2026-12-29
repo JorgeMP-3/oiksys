@@ -19,7 +19,9 @@ sudo node deploy/server/test/earlier-release.mjs look      # the pictures again,
 
 Each line that starts with `RESULT` is what the report needs, and they are repeated at the end. The output of each command and the pictures stay in `test-results/earlier-release/`. The passwords of the invented people and the copy stay in `/var/lib/oiksys-trial`, for root only, and go away with the host.
 
-**It does not cover** the problems of Ayuda, which an installation on a server does not have (`issuesEnabled` is off), a real certificate, real mail, or a server that loses its power half way.
+In the new release a member tells [a problem](../../../docs/contracts/oiksys-problems-v1.md) with a picture, and the owner answers and solves it. Both have to be there, for the same people, after going back and updating again, and in the restored copy.
+
+**It does not cover** a real certificate, real mail, or a server that loses its power half way.
 
 ## What only a person sees
 
@@ -30,7 +32,7 @@ Look at the pictures of `0-earlier`, `1-updated` and `2-restored`, each one at t
 | Owner | **Inicio**, `/next/` | Today's appointments with the name of the client. Nothing cut or covered. After updating, does the change explain itself? |
 | Owner | **Clientes**, `/next/clientes/` | Four clients, not the archived one. Open Nogal: its last and its next appointment |
 | Owner | **Citas**, `/citas/` | The week, «Nueva cita» within reach of the thumb, and the menu around it |
-| Owner | Ayuda, `/next/guias/` | It names only what this company has. No «Contar un problema» |
+| Owner | Ayuda, `/next/guias/` | It names only what this company has. «Contar un problema» and «Problemas», with the one of the trial, only in `1-updated` and `2-restored` |
 | Owner | Administración, `/equipo/#altas` and `#permisos` | Who has come in and who has not. The permissions of Citas, by their names |
 | Member (Sol) | **Inicio**, Clientes, Citas | Two clients and only their appointments. «Mover» and «Anular» only in those of Nogal. Change to dark in the menu under the name: is everything readable? |
 | Member (Sol) | Mi perfil, `/next/perfil/` | Her name, her role and the way out |

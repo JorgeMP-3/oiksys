@@ -12,7 +12,7 @@ sha256_macos_pkg = "da6b2823d4f2684b95e1073151cb21f7efa3ecacf03f0f0a7b179fc7f69c
 version = "11.4.0"            # the same as "packageManager" in package.json
 
 [packages]                    # the same as package.json
-pngjs = "7.0.0"              # decode and rewrite uploaded logos
+pngjs = "7.0.0"              # decode and rewrite the pictures of the problems people tell
 postgres = "3.4.9"            # the client of PostgreSQL
 pglite = "0.5.10"             # PostgreSQL in WebAssembly: the example company and the tests
 playwright_core = "1.62.1"    # drives the browser of the tests

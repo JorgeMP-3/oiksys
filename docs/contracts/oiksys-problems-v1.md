@@ -1,7 +1,8 @@
 # Problems people tell: `oiksys-problems.v1`
 
-> **State: proposed.** The portal implements this contract with PostgreSQL. The three examples use the same routes
-> with disposable databases. Screenshot retention and manual transfer to Incidencias await product confirmation.
+> **State: in force** in an installation without Incidencias, which is what the installer leaves
+> ([with Incidencias](#with-incidencias-installed)). Two things are not decided: how long a picture is kept, 90 days for now,
+> and whether a problem can be passed to Incidencias.
 
 Somebody of the team tells what does not work, or asks for a tool, from their phone. It reaches whoever administers OikSys,
 who answers and says when it is solved, and the person who told it sees the answer. It works in a company that has just been
@@ -79,7 +80,8 @@ was sent when it was not.
 - **`unread`**: for whoever told it, how many messages of others they have not seen. For the rest, 0.
 - **`did`**: what a message did besides saying something: `solved`, `open` or `null`.
 - **`name`** is the one they have today, and the one they had when they wrote if they have none today. `null` if neither is
-  known or it is an email address. **`active`** is `false` when their account is closed.
+  known or it is an email address. **`active`** is `false` when they can no longer read what they told: their account is closed, or
+  they are a guest now.
 - **`can`**: what the server would accept from this person now: `reply`, `solve` (it is open), `reopen` (it is solved) and
   `delete`. It is checked again on each write.
 - **`revision`** goes up by one with each message, not with `seen`.
@@ -111,10 +113,12 @@ nothing of its own: neither the address of the network nor the `User-Agent` are 
   1,000,000 bytes, smaller if it does not fit. A photograph leaves its place and its date behind. One that the browser cannot
   open is said at once, before sending. What is sent is what the person has seen.
 - **The server does not trust that.** It admits only that PNG, 8 bits and not interlaced, with the same limits, bounds what it
-  inflates, decodes it and writes a new one from its pixels: the check of the logo ([`src/company-logo.mjs`](../../src/company-logo.mjs)),
-  with these sizes. Anything else is 422 `picture_invalid`, and what was written with it is not kept without it.
+  inflates, decodes it and writes a new one from its pixels: [`src/pixel-png.mjs`](../../src/pixel-png.mjs).
+  Anything else is 422 `picture_invalid`, and what was written with it is not kept without it. The rest of what was sent is checked first.
+- **A picture never goes through `/brand/`,** which anybody can open without signing in. Its only address is the one above, which asks each time who is reading.
 - A person sends at most **20 problems and messages in an hour**. The next one is 429 `too_many`, with `Retry-After`. The receipts
-  count them, so deleting makes no room, and a retry of what was kept is always answered.
+  count them, so deleting makes no room, and a retry of what was kept is always answered. A picture that is refused counts too, because looking
+  at it costs the same. The portal remembers those in memory, and starting it again forgets them.
 
 ### Two at the same time
 
@@ -137,29 +141,28 @@ without knowing.
 | `told` | Whoever administers, except who told it | `waits_for` is `admin` | Somebody else answers it, or it is solved |
 | `answered`, `solved`, `reopened` | Whoever told it | There are messages of others that they have not seen. One row for each problem, with the last one | They open it or press «Visto» |
 
-- `told` goes to «Te toca» and the others to «Ha llegado». The page puts `problems` in its sources only if the server wrote it in
+- `told` goes to «Te toca» and the others to «Avisos». The page puts `problems` in its sources only if the server wrote it in
   `data.sources` ([`oiksys-work.v1`](oiksys-work-v1.md#data)).
 - **`seen` says up to which message was read** (`last`). One that arrives meanwhile is still new. It never goes back, only whoever told it can
   send it, and it changes no `revision`. From an administrator who did not tell it, it is 403.
-- «Más tarde» is the one of every source, with `problems` and the `id`, where [the portal keeps it](https://github.com/JorgeMP-3/oiksys/pull/44).
 
 ## When somebody leaves, and what is deleted
 
 - **Whoever told it leaves.** What they told stays for who administers, with their name and `active: false`. They cannot read it any
   more, and nobody waits for them: with the last word of another, `waits_for` is `null`. If their account opens again, they read it again.
+- **Whoever told it becomes a guest.** The same as leaving: `active: false`, 403 for them, and nobody waits for them. If they are of the team again, they read it again.
 - **An administrator leaves.** What they answered stays with their name.
 - **Whoever told it deletes it** while nobody else has written: the wrong picture, or somebody's data. Afterwards it is a conversation of two.
 - **Whoever administers deletes any,** because it may have what should not be there. The row, its messages and its pictures leave
   for good, and it leaves the lists and the Inicio of everybody. [`oiksys.audit.v1`](oiksys-team-v1.md#the-log-get-apiadminaudit-oiksysauditv1) keeps who deleted it, when and of whom it was
-  (`kind: "problema"`, `action: "problem_deleted"`), and nothing of what it said. The page of Administración already has its sentence.
+  (`kind: "problema"`, `action: "problem_deleted"`), and nothing of what it said. Administración reads it as «borró un problema que contó».
 - **The pictures of a solved problem are deleted 90 days after it was solved,** if nobody has opened it again. They are what weighs in each
   copy and what may show data of a client. The text stays. The message then says `"picture": { "removed": true }`, and the address of the
-  picture is 404. It is enough to do it when the portal starts and with the first write of each day.
+  picture is 404. It is done when the portal starts and with the first write of each day. The number is in one place, `LIMITS.pictureDays`.
 
 ## Keeping it
 
 - **Its own tables, not `settings`.** A previous release reads that table whole. A picture is a row of its own, so that a list never reads one.
-  A migration takes the next free number: the runner accepts no gaps, and [#44](https://github.com/JorgeMP-3/oiksys/pull/44) has two waiting.
 - It goes in the copy of the database, pictures included, and comes back with it. A release that does not know these tables leaves them as they are.
 - **A write that keeps the message keeps everything that goes with it:** the problem, the message, the picture and the receipt, or nothing.
 
@@ -182,41 +185,35 @@ The permission comes before anything else: whoever may not read a problem gets 4
 
 ## What the portal gives the page
 
-The portal enables problems in [`personMenu`](../../src/person-menu.mjs) without an installation flag.
-It includes `problems` in `can` for the team, in `sources` for those with Inicio, and «Contar un problema» in Todo.
-The examples alone add `trial: true` to the list and `/home` responses. Their reset restores the sample
-conversations of the agency and the workshop and leaves the clinic empty.
+[`personMenu`](../../src/person-menu.mjs) puts `problems` in `can` for the team, in `sources` for those with Inicio, and «Contar
+un problema» in Menú completo, unless the installation has Incidencias (`issuesEnabled`). There is nothing to turn on.
 
 ## With Incidencias installed
 
-**The same screen and this same contract.** What people tell is kept here in every installation. Incidencias, the module that
-takes them to GitHub, is where those who work on OikSys follow them, and what goes there leaves the installation. So it is a decision
-of whoever administers, and not something that happens on telling it:
+**Everything goes on as it was:** «Contar un problema» goes to Incidencias, the module that takes problems to GitHub, and the page
+never asks for the addresses of this contract, because `problems` is not in `can`. The routes still answer whoever may use them.
 
-- **«Pasar a Incidencias»**, for whoever administers and may create there (`createRepos` of `GET /api/issues/me`). They read the text before it
-  goes and may change it. The picture, the name of who told it and what is in `page` and `device` do not go. The page asks the module for
-  it (`POST /api/issues/create`) with the `id` of the problem as `requestId`, so it is not there twice, and prepares the answer that says so
-  to who told it. This server takes no part in it and keeps nothing apart.
-- **What was told there before** stays there, with who may read it, in «Incidencias» at the foot of the list. It is not copied.
-- Without `problems` in `can`, telling goes to Incidencias as before. That is only for a server that does not answer this contract yet.
+So a company that installs Incidencias later stops seeing in Ayuda what was told before. It is not deleted, it goes in the copies, and
+it is there again if Incidencias is taken out. Nothing is copied from one to the other.
 
 ## How to know that a server is right
 
 [The contract cases](../../test-support/problems-cases.mjs) exercise HTTP, including simultaneous retries,
 two administrators answering at once, permission changes, closed accounts, image expiry, deletion and restart.
 Run `tests/problems-server.test.mjs` with `OIKSYS_TEST_PG_URL` pointing at a disposable PostgreSQL instance
-so the concurrent requests use separate connections. Its browser test builds an installation with the stock
-roles and no applications and checks both sides of a report across a portal restart. The independent model
-in `deploy/problems-demo.mjs` remains a fixture for the contract and page tests.
+so the concurrent requests use separate connections. `tests/work-problems.test.mjs` goes through both sides of a report in the browser, in
+a company with the stock roles and no applications. On a disposable server, [`accounts.mjs --problems`](../../deploy/server/test/problems.mjs)
+does it with the real installer and sign-in, and [the rehearsal between releases](../../deploy/server/test/earlier-release.md) checks
+that an update, the way back and a restored copy keep what was told.
 
 ### What a server touches
 
-- [The migration](../../src/migrations/37_problems.sql) adds problems, messages, pictures, receipts and the deletion log.
+- [The migration](../../src/migrations/43_problems.sql) adds problems, messages, pictures, receipts and the deletion log.
   Pictures use private database rows. The [installer's cold backup](../install.md#back-up-and-restore) includes them.
 - [The handler](../../src/server.mjs) checks the session, origin, CSRF token and body limit.
   [The store](../../src/problems.mjs) rechecks access inside writes, serializes sends per person, locks
   the conversation for changes and uses the [shared validation rules](../../public/_frame/v1/problems-model.js).
-  The [PNG reader](../../src/company-logo.mjs) applies screenshot limits and keeps only re-encoded pixels.
+  The [PNG reader](../../src/pixel-png.mjs) applies the limits and keeps only re-encoded pixels.
 - [The audit log](../../src/audit-log.mjs) reads the deletion records under `problema`.
   [OpenAPI](../../openapi/bff.v1.json) describes all eight operations.
   The [authorization table](../capability-authorization.md) describes the checks on each one.

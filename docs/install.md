@@ -587,6 +587,17 @@ recovery from a failed data migration, a change of the company's name and of its
 restore, portal upgrade, rollback and retirement.
 It moves the original installation and retains the private copy on the lab host.
 
+For [the problems people tell](contracts/oiksys-problems-v1.md), also on a fresh disposable lab with the first invitation
+unused, run
+
+```sh
+sudo node deploy/server/test/accounts.mjs --problems
+```
+
+It needs WebKit too, and both names in the `/etc/hosts` of the lab, because WebKit takes no other way to them. A member tells one
+from a phone, with a picture, and sends it again after losing the answer. The owner finds it in Inicio, answers and solves it, and
+the member reads it. Another member, a guest and nobody read nothing. The pictures stay in `test-results/install/`.
+
 After a change to Authentik, Caddy or the `login` service, run
 
 ```sh
