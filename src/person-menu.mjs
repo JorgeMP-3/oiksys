@@ -23,7 +23,7 @@ export async function preferences(tools, order, ms = 1000) {
 }
 
 // OikSys owns the pages. A module comes from its installed path and the shared catalogue, never from a saved view.
-export function personMenu({ matrix, user, see, readable, applications: granted = new Set(), connected, workspace, search, approve, events, gallery, tools, order, partial = [], noun = CLIENT_NOUN }) {
+export function personMenu({ matrix, user, see, readable, applications: granted = new Set(), connected, workspace, search, approve, events, gallery, proposals, tools, order, partial = [], noun = CLIENT_NOUN }) {
   if (user?.is_guest !== false || user.role === "client") return null;
   const role = matrix.roles.find(r => r.id === user.role);
   const pages = [], applications = [], published = [], daily = [], stable = new Map(), about = words(noun);
@@ -108,6 +108,7 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
     if (home && inicio) {
       item.home = inicio;
       sources.push(id);
+      if (proposals && item.id === "plane-tasks") sources.push("proposals");
     }
     if (cliente) blocks.push({ id, label: item.label, href: item.href, endpoint: cliente });
   }

@@ -910,3 +910,39 @@ test("two agents of one person share the remaining Plane requests and cannot exh
   world.clock++;
   assert.equal((await (await agent(olga))()).status, 200);
 });
+
+test("a session approval can spend exactly one finish on the checked task in the checked state", async t => {
+  const world = await installed(t);
+  world.may.terminar = world.may.pasar = { cl_mill: mill };
+  await world.ready();
+  const task = world.plane.projects[mill].tasks[0];
+  task.assignees = [olgaThere];
+  const approval = randomUUID(), item = mill + "." + task.id;
+  const claims = { approval, approved_item: item };
+  const pass = passFor(olga, world.clock, claims), path = "/out" + LIST(mill) + task.id + "/";
+  const me = { user: { id: olga, member_type: "team" }, authorization_version: "v1",
+    approval: { id: approval, item, action: "plane-tasks.finish@1", revision: task.updated_at, generation: generation(1) } };
+  world.portal = url => url.pathname === "/identity/v1/me" ? me : null;
+  const read = url => world.ask(url, { pass });
+  const patch = (body, url = path) => world.ask(url, { pass, method: "PATCH", body });
+  const done = { state: stateId("Hecha") };
+  assert.equal((await read("/_account")).body.account, olgaThere);
+  assert.equal((await patch(done)).status, 403);
+  for (const url of ["/_accounts", "/out" + LIST(mill), path, path + "?fields=name", path.replace(mill, bakery) + "?fields=state,assignees"])
+    assert.equal((await read(url)).status, 403);
+  for (const extra of [{ canal: "agent" }, { approved_item: null }, { approval: null }])
+    assert.equal((await world.ask("/_account", { pass: passFor(olga, world.clock, { ...claims, ...extra }) })).status, 403);
+  assert.equal((await read(path + "?expand=state&fields=id,name,target_date,priority,state,assignees,updated_at,parent")).status, 200);
+  assert.equal((await read("/out" + LIST(mill).replace("work-items", "states"))).status, 200);
+  for (const body of [{ state: stateId("Cancelada") }, { ...done, assignees: [hugoThere] }, { assignees: [hugoThere] }])
+    assert.equal((await patch(body)).status, 403);
+  for (const url of [path.replace(task.id, uuid(7, 2)), path + "?expand=state", path.replace(mill, bakery)])
+    assert.equal((await patch(done, url)).status, 403);
+  me.approval.revision = "changed";
+  assert.equal((await patch(done)).status, 403);
+  me.approval.revision = task.updated_at;
+  assert.equal(changes(world).length, 0);
+  assert.deepEqual((await Promise.all([patch(done), patch(done)])).map(r => r.status).sort(), [200, 403]);
+  assert.equal(changes(world).length, 1);
+  assert.equal(world.keep.consume(approval, world.clock + 1000), false);
+});
