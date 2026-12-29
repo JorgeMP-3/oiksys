@@ -33,7 +33,8 @@ export async function firstClient(page, { origin, name, step = () => {}, capture
   await page.getByRole("button", { name: "Nuevo cliente" }).click();
   await page.getByLabel("Nombre del cliente").fill(name);
   await page.getByRole("button", { name: "Crear cliente" }).click();
-  await seen.waitFor();
+  // On a phone the newly opened client covers the list.
+  await page.locator("#ok-client-title", { hasText: name }).waitFor();
   assert.equal(await page.locator(".ok-done-problem").count(), 0);
   step("find the client on both pages and open it");
   await go(CLIENTS, seen);
@@ -54,6 +55,9 @@ export async function firstClient(page, { origin, name, step = () => {}, capture
   await page.reload();
   await confirmed.waitFor();
   assert.match(await said(block), /Cómo paga.*A 30 días\./);
+  // The owner cannot answer their own question. Nobody else has been given this client yet.
+  await block.locator(".ok-known-alone").waitFor();
+  assert.equal(await block.getByRole("button", { name: "Preguntar", exact: true }).count(), 0);
   await capture?.(page, "first-client");
   await go("/next/", seen);
 }
