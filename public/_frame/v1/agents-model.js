@@ -24,8 +24,9 @@ export function agentOf(value) {
   const good = UUID.test(id) && typeof program === "string" && typeof verified === "boolean" && (goesTo === null || typeof goesTo === "string")
     && areas && typeof areas === "object" && Object.values(areas).every((level) => LEVELS.includes(level)) && typeof deletes === "boolean"
     && Number.isSafeInteger(since) && moment(used) && typeof connected === "boolean" && moment(ended) && (connected ? ended === null : by === null || typeof by === "string");
-  const reads = Array.isArray(value?.reads) ? value.reads.filter(r => typeof r?.purpose === "string"
+  const choices = (rows, proposal) => Array.isArray(rows) ? rows.filter(r => Boolean(r?.proposal) === proposal && typeof r?.purpose === "string"
     && typeof r.allowed === "boolean" && typeof r.stamp === "string" && /^[a-f0-9]{64}$/.test(r.stamp)) : [];
+  const reads = [...choices(value?.reads, false), ...choices(value?.proposals, true)];
   return good ? { ...(reads.length ? { reads } : {}), id, program: named(program), verified, goesTo, areas, deletes, since, used, connected, ended, by } : null;
 }
 

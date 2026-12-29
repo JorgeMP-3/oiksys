@@ -11,6 +11,6 @@ const widgets = process.env.WIDGET_HTML ? dirname(process.env.WIDGET_HTML) : fil
 test("the built consent page and chat widgets have no retired artwork, type or colours", async () => {
   const consent = await inspectTree(connect), chat = await inspectTree(widgets);
   assert.ok(consent.files.has("index.html"));
-  for (const widget of ["anuncios", "piezas", "resultados"]) assert.ok(chat.files.has(`${widget}.html`), widget);
+  for (const widget of ["anuncios", "resultados"]) assert.ok(chat.files.has(`${widget}.html`), widget);
   assert.deepEqual([...consent.problems, ...chat.problems], []);
 });

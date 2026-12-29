@@ -21,8 +21,9 @@ it. The three refuse the same.
 
 **The pages have the noun written since they were written**, and the build leaves it in `client-noun.json`, beside them. The
 server puts that one in the menu and in everything else it writes, so a portal never says two words. A change in the portal
-writes the pages again and turns to them at once. A noun written by hand in `site.json` waits for the next `update`: until
-then the server says in its log that the portal has to be built again.
+writes the pages again and turns to them at once. With a noun written by hand in `site.json`, the portal writes them when it
+starts, before it answers anybody. If they cannot be written it opens with the ones it has, says so in its log and goes on
+trying.
 
 The Spanish string catalogues of the frame and the server menu use
 `public/_frame/v1/client-words.js`. Write ordinary text such as `"Nuevo cliente"` and
@@ -60,7 +61,8 @@ for a Markdown table of all affected phrases with “paciente” and “comunida
 The same file reads every text written with the noun, also the ones that are hardly ever seen, and fails where something
 beside it does not agree. `tests/work-words.test.mjs` opens every page, menu and dialog of three companies called “El
 Cliente Azul” as each of their people, in one of them with Citas. It fails where “cliente” is still said, where something does not agree, where the
-noun got into what the company wrote, and where a portal built with one noun and started with another says the second.
+noun got into what the company wrote, and where a portal built with one noun and started with another still says the first. Only
+the question of Administración › Empresa, where the word is chosen, and its answers are known to say the others.
 
 ## Directory and application icons
 

@@ -165,6 +165,8 @@ The [kinds of piece](#the-kinds-of-piece) of a company can say which step waits 
 
 ### Finishing (step 2)
 
+A [proposal approved in Inicio](oiksys-task-proposals-v1.md) uses this same operation with a fresh session pass. In that case the way out also requires the project to have only one completed state.
+
 `POST /api/tareas/v1/inicio`, `{"id", "revision", "done": true}`: [the address and the body of any application that lets a row be finished in Inicio](oiksys-work-v1.md#finishing-a-row-of-an-application), which also says what the page answers to each case.
 Each task of a client where this person has `terminar` carries `completion`: «Terminar», «Terminada» and «Queda terminada en Plane para todo el equipo, con tu nombre.» The rows that are not a task never do. After the three things above:
 
@@ -181,6 +183,8 @@ Each task of a client where this person has `terminar` carries `completion`: «T
 ### Handing over (step 3)
 
 It is done from the page of the task, in Tareas. `GET /api/tareas/v1/tarea` says with `hand` whether this person may hand it over, and with `shared`, whether it has more people: then there is no button, and the page says that it is changed in Plane.
+A [handover approved in Inicio](oiksys-task-proposals-v1.md#handover) uses the same POST with the bound recipient and a one-use session approval.
+
 `GET /api/tareas/v1/personas?item=` gives who can receive it, `{"people": [{"id", "name"}]}`, and `POST /api/tareas/v1/pasar`, `{"item", "revision", "to"}`, hands it over, `to` being one of those `id`. It is the same, with these differences:
 
 - In 1, the task has to be **only** of this person. Plane replaces the whole list of people, so one of several would take it from the others: 409 `shared`.
@@ -407,6 +411,23 @@ Read on 28 December 2026 in the published source of Plane, tag `v1.5.1`, commit 
 | Supposed | If it is not so |
 |---|---|
 | On an iPhone, Plane lets a key be made and copied, and the file it downloads can be found and deleted | The key is made on a computer, once |
+
+### Another version of Plane
+
+`deploy/plane-tasks/check-plane.mjs` says whether another version still does what this application needs. It is run against a Plane for tests that already has it, never against the one of the company:
+
+```sh
+printf %s "$KEY" | node deploy/plane-tasks/check-plane.mjs https://plane.example.test/demo
+```
+
+- The key is of somebody who may create projects in that workspace. It goes by the standard input, and is neither shown nor kept.
+- It creates a project of its own, with three invented tasks, and does in it what Tareas does, **with the same code** (`server/plane.mjs`): who may have a task, creating, not creating twice, giving a step, reading a piece, the two lists, finishing, since when it is finished, and what is refused. Then it deletes the project. If it cannot, it says so.
+- **What the manifest declares and nobody called is also a failure,** and so is each field of a change, and anything that was called without being declared. So a new route cannot be left out of this.
+- It says the version, each thing that works or fails, and ends with 1 if something failed. Too many requests in a minute are said as that. It makes some 32, so it fits in the 60 of a key that nobody else is using.
+
+*Not looked at:* the pages of Plane, such as the one where a key is made; how long a large project takes; what Plane takes out of a text; and what updating does to the data that was there.
+
+*Proved:* (T) an invented Plane that lacks a route, that refuses a change, that does not delete, and a manifest with one route more and one less. (P) 1.5.1, whole, on 29 December.
 
 ## 7. Not in this
 
