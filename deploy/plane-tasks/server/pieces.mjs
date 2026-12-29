@@ -134,7 +134,7 @@ export function pieces({ reader, record, outside, kinds, now, times }) {
     if (await may(client) !== project) no(403, "forbidden");
     if (!begun) { record.begin({ person, id, client, project, source: what.from ?? null, asked: what, digest: digestOf(what), steps: what.steps.map(({ name }) => name), kind, origin: source && (record.origin(source.project, source.id) ?? what.from) }); begun = record.creation(person, id); }
     // Plane tells nobody of what they are given when it is created, only of what they are given afterwards. So whoever may hand over there creates each
-    // step as theirs, and sets its people when the piece is whole.
+    // step without anybody, and sets its people when the piece is whole. Nor does it start as theirs: Plane would also tell the others that they leave it.
     const others = (one) => one.assignees.some((id) => id !== account), after = all.some((one, n) => n && !begun.tasks[n] && others(one)) && await hands(client, project, end), here = new Set();
     const given = [], later = (wait) => ({ done: false, made: begun.tasks.filter(Boolean).length, of: all.length, wait, given });
     for (const [n, one] of all.entries()) {
@@ -151,7 +151,7 @@ export function pieces({ reader, record, outside, kinds, now, times }) {
       if (!made) {
         const alone = Boolean(n) && after && others(one), ended = record.sending({ person, id, part: n, people: alone ? "due" : null });
         begun.people[n] = alone ? "due" : null;
-        made = await reader.create({ project, body: n ? { ...one, parent: begun.tasks[0], ...(alone ? { assignees: [account] } : {}) } : one, ask, times });
+        made = await reader.create({ project, body: n ? { ...one, parent: begun.tasks[0], ...(alone ? { assignees: [] } : {}) } : one, ask, times });
         if (made.task) here.add(n);
         if (made instanceof Refused) {
           ended("refused");
@@ -170,7 +170,7 @@ export function pieces({ reader, record, outside, kinds, now, times }) {
     const due = all.flatMap((_, n) => (["due", "sent"].includes(begun.people[n]) ? [n] : []));
     for (let i = 0; i < due.length; i += TOGETHER) {
       if (since() > times.last) return later(0);
-      const said = await Promise.all(due.slice(i, i + TOGETHER).map((n) => handOut({ person, id, part: n, project, task: begun.tasks[n], people: all[n].assignees, account, ask, fresh: here.has(n) })));
+      const said = await Promise.all(due.slice(i, i + TOGETHER).map((n) => handOut({ person, id, part: n, project, task: begun.tasks[n], people: all[n].assignees, ask, fresh: here.has(n) })));
       for (const [k, one] of said.entries()) begun.people[due[i + k]] = one;
       if (said.includes("later")) return later(20);
       if (said.includes("sent")) return later(3);
@@ -179,13 +179,14 @@ export function pieces({ reader, record, outside, kinds, now, times }) {
     return { ...whole(record.creation(person, id), project), given };
   }
   /** Sets the people of one step. `fresh`: it was created in this same request, and nobody else can have touched it. */
-  async function handOut({ person, id, part, project, task, people, account, ask, fresh }) {
+  async function handOut({ person, id, part, project, task, people, ask, fresh }) {
     const write = (is) => { record.people({ person, id, part, is }); return is; };
     if (!fresh) {
       const now_ = await reader.assigned({ project, id: task, ask, wait: times.after });
       if (now_ === undefined) return "sent";
-      // Somebody took it away or gave it to another person meanwhile: what they did is not undone.
-      if (now_ === null || now_.length !== 1 || now_[0] !== account) return write("done");
+      if (now_ === null || (now_.length === people.length && people.every((one) => now_.includes(one)))) return write("done");
+      // Somebody gave it to another person meanwhile, or Plane to the one that its project has by default: it is not undone, and it is said.
+      if (now_.length) return write("kept");
     }
     write("sent");
     const said = await reader.assign({ project, id: task, people, ask, times });

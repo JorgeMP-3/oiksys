@@ -716,7 +716,7 @@ test("whoever may also hand over sets the people of the steps afterwards, so tha
   const said = await post(world, piece(1));
   assert.deepEqual([said.done, said.kept, inPlane(world).map(({ assignees }) => assignees)], [true, [], [[olgaThere], [hugoThere], [olgaThere]]]);
   assert.deepEqual(during, [[3, [hugoThere]]], "when everything is there, and nothing is set of what is hers");
-  assert.deepEqual(world.plane.asked.filter(({ method }) => method === "POST").map(({ text }) => JSON.parse(text).assignees), [[olgaThere], [olgaThere], [olgaThere]]);
+  assert.deepEqual(world.plane.asked.filter(({ method }) => method === "POST").map(({ text }) => JSON.parse(text).assignees), [[olgaThere], [], [olgaThere]], "Plane would tell Hugo that she leaves it");
   // She may in one client and not in the other: there they go in the first request.
   world.hands = { [olga]: ["cl_a"] };
   assert.equal((await post(world, piece(2, { client: "cl_b", labels: [] }))).done, true);
@@ -729,13 +729,13 @@ test("one that is cut before its people are set goes on from there, and undoes n
   const world = await giving(t), steps = [{ name: "Diseño", people: [hugoThere] }, { name: "Montaje", people: [hugoThere, olgaThere] }];
   world.plane.fault = ({ method }) => (method === "PATCH" ? 500 : null);
   const half = await post(world, piece(1, { steps }));
-  assert.deepEqual([half.done, half.made, half.of, half.wait, inPlane(world).map(({ assignees }) => assignees)], [false, 3, 3, 3, [[olgaThere], [olgaThere], [olgaThere]]]);
+  assert.deepEqual([half.done, half.made, half.of, half.wait, inPlane(world).map(({ assignees }) => assignees)], [false, 3, 3, 3, [[olgaThere], [], []]]);
   assert.deepEqual((await world.list(olga)).unfinished.map(({ made, of }) => [made, of]), [[3, 3]]);
   world.plane.fault = () => null;
-  // Somebody gave the first one to nobody in Plane.
-  world.plane.projects[mill].tasks[1].assignees = [];
-  assert.equal((await post(world, { id: uuid(60, 1) })).done, true);
-  assert.deepEqual([inPlane(world).map(({ assignees }) => assignees), posts(world), (await world.list(olga)).unfinished], [[[olgaThere], [], [hugoThere, olgaThere]], 3, []]);
+  // Somebody gave the first one to another person in Plane.
+  world.plane.projects[mill].tasks[1].assignees = [olgaThere];
+  assert.deepEqual((({ done, kept }) => [done, kept])(await post(world, { id: uuid(60, 1) })), [true, ["Diseño"]]);
+  assert.deepEqual([inPlane(world).map(({ assignees }) => assignees), posts(world), (await world.list(olga)).unfinished], [[[olgaThere], [olgaThere], [hugoThere, olgaThere]], 3, []]);
   // Plane saves it and nobody hears it: it is looked at, and not sent again.
   world.plane.fault = ({ method }) => (method === "PATCH" ? "lost" : null);
   const quick = await giving(t, { parts: { last: 6000, change: 200, after: 1500 } });
@@ -746,11 +746,11 @@ test("one that is cut before its people are set goes on from there, and undoes n
   assert.deepEqual([(await post(quick, piece(3))).wait, left(quick).slice(3)], [20, [null, "sent", null]]);
 });
 
-test("a permission to hand over that is taken away in between leaves the step with whoever creates it, and says so", async (t) => {
+test("a permission to hand over that is taken away in between leaves the step without anybody, and says so", async (t) => {
   const world = await giving(t);
   world.accounts[olga].may = ({ method }) => method !== "PATCH";
   const said = await post(world, piece(1));
-  assert.deepEqual([said.done, said.kept, inPlane(world)[1].assignees, world.sent().length], [true, ["Diseño"], [olgaThere], 0]);
+  assert.deepEqual([said.done, said.kept, inPlane(world)[1].assignees, world.sent().length], [true, ["Diseño"], [], 0]);
   assert.deepEqual((await post(world, piece(1))).kept, ["Diseño"], "also if the first answer was lost");
   world.accounts[olga].may = undefined;
   world.plane.fault = ({ method }) => (method === "PATCH" ? 400 : null);

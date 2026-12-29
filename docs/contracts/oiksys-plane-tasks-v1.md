@@ -18,7 +18,7 @@ opened again for the last two. [Creating a piece and copying it](#creating) came
 | Field of the manifest | Value |
 |---|---|
 | `nombre`, `ruta`, `titulo` | `plane-tasks`, `/tareas/`, «Tareas» |
-| `acceso` | By client. `leer`, «Ver mis tareas»; `terminar`, «Terminar mis tareas»; `pasar`, «Pasar mis tareas a otra persona»; `crear`, «Crear y copiar piezas» |
+| `acceso` | By client. `leer`, «Ver mis tareas»; `terminar`, «Terminar mis tareas»; `pasar`, «Pasar mis tareas a otra persona»; `crear`, «Crear y copiar tareas» |
 | `interfaz` | A page, and `inicio`. No block on the page of a client |
 | `servidor.timeout_s` | 12. A reading ends in 8, and Inicio waits 15 |
 | `datos_propios` | SQLite: who created, copied, finished or handed over each task from OikSys, and when. 730 days. And [the kinds of piece](#the-kinds-of-piece) of the company, a file that whoever installs writes |

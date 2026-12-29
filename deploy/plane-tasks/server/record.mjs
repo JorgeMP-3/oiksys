@@ -27,7 +27,7 @@ export function openRecord(db, { retention, now = Date.now }) {
   const together = (work) => { db.exec("BEGIN"); try { work(); db.exec("COMMIT"); } catch (error) { db.exec("ROLLBACK"); throw error; } };
   /**
    * A piece that was asked for, or null. `sent`, when each part left, and `tasks`, which ones are in Plane; `asked`, only while something is missing.
-   * `people`, of each step that was created without its people: `due`, they have to be set; `sent`, nobody knows whether they are; `done`; `kept`, they could not be, and it stays with whoever created it. `kept`, the names of these.
+   * `people`, of each step that was created without its people: `due`, they have to be set; `sent`, nobody knows whether they are; `done`; `kept`, they could not be. `kept`, the names of these.
    */
   function creation(person, id) {
     const row = one.get(person, id), rows = row ? its.all(person, id) : [];
