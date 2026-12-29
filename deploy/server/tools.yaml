@@ -10,7 +10,7 @@ x-writer: &writer
   tmpfs: ["/tmp:size=96m,mode=1777"]
   mem_limit: 512m
   pids_limit: 64
-  logging: {driver: local, options: {max-size: 32k, max-file: "1"}}
+  logging: {driver: local, options: {max-size: 32k, max-file: "1", compress: "false"}}
 
 services:
   portal:
