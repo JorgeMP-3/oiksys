@@ -123,17 +123,20 @@ export class Agents {
 
 const OWN = "/api/bff/v1/agents", ADMIN = "/api/admin/agents";
 export const agentsRoute = path => [OWN, ADMIN].some(base => path === base || path.startsWith(base + "/"));
+export function readConsent(path) {
+  const match = /^\/api\/bff\/v1\/agents\/([^/]+)\/reads\/([^/]+)$/.exec(path);
+  if (match && UUID.test(match[1])) return { id: match[1].toLowerCase(), stamp: match[2], withdrawn: new Set() };
+}
 
 /** `personId()`: who the session is in OikSys, or null. The caller has checked the session, and `Origin` and CSRF in a write. */
-export async function handleAgents(agents, { path, search, method, identity, personId, authorized }) {
+export async function handleAgents(agents, { path, search, method, identity, personId, authorized, consent }) {
   const admin = path.startsWith(ADMIN), base = admin ? ADMIN : OWN;
   if (identity.is_guest !== false || (admin && !identity.can_manage_roles)) fail(403, "forbidden");
   if (search) fail(400, "invalid_request");
-  const match = !admin && /^\/api\/bff\/v1\/agents\/([^/]+)\/reads\/([^/]+)$/.exec(path);
-  if (match && UUID.test(match[1])) {
+  if (consent) {
     if (!agents.reads) fail(404, "not_found");
     if (!["PUT", "DELETE"].includes(method)) fail(405, "method_not_allowed");
-    return agents.reads.consent(personId, match[1].toLowerCase(), match[2], method === "PUT");
+    return agents.reads.consent(personId, consent, method === "PUT");
   }
   const id = path === base ? null : path.slice(base.length + 1).toLowerCase();
   if (id !== null && !UUID.test(id)) fail(404, "not_found");
