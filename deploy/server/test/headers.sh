@@ -9,7 +9,7 @@ docker run --rm --network none \
     -e LOGIN=school.music.ts.net:8472 -e PORTAL=school.music.ts.net:8471 \
     -e LOGIN_SITE=http://school.music.ts.net:8084 -e PORTAL_SITE=http://school.music.ts.net:8083 \
     -e PORTAL_PORT=8471 -e HSTS=-Strict-Transport-Security -e REVISION=test \
-    -v "$PWD/Caddyfile:/fixture:ro" -v "$PWD/test/portal.caddy:/etc/caddy/portal/lab.caddy:ro" "$image" sh -ec '
+    -v "$PWD/Caddyfile:/fixture:ro" -v "$PWD/tailnet-portal.caddy:/etc/caddy/portal/lab.caddy:ro" "$image" sh -ec '
     cp /fixture /tmp/Caddyfile
     mkdir -p /etc/caddy/applications
     echo "import application concert music /api/music/status 1 /concert/" > /etc/caddy/applications/concert.caddy

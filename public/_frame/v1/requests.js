@@ -8,14 +8,15 @@ import { about, row } from "./home-model.js";
 import { MAX_TEXT, MAX_TITLE } from "./clients-context.js";
 import Q from "./es-requests.js";
 
-const SCHEMA = "oiksys.requests.v1", ALL = "/api/bff/v1/requests", DAY = 86_400_000;
+export const SCHEMA = "oiksys.requests.v1";
+const ALL = "/api/bff/v1/requests", DAY = 86_400_000;
 export const MAX_QUESTION = 1000;
 // For how long whoever asked is told that they were answered.
 export const TOLD = 7 * DAY;
-const addressOf = (id, step = "") => `${ALL}/${encodeURIComponent(id)}${step}`;
-const yes = (answer) => answer?.status >= 200 && answer.status < 300;
-const unread = () => { throw Object.assign(new Error("requests_invalid"), { status: 502, code: "requests_invalid" }); };
-const clean = (value) => value.replaceAll("\r\n", "\n").trim();
+export const addressOf = (id, step = "") => `${ALL}/${encodeURIComponent(id)}${step}`;
+export const yes = (answer) => answer?.status >= 200 && answer.status < 300;
+export const unread = () => { throw Object.assign(new Error("requests_invalid"), { status: 502, code: "requests_invalid" }); };
+export const clean = (value) => value.replaceAll("\r\n", "\n").trim();
 // «Cómo pagan» names an answer. «Les podemos ofrecer 45 días» would say yes over one that says no: that one keeps its marks.
 // Without its accent nobody knows which one it is («Cuando llamen les ofrecemos el 10 %», «Que les decimos que sí»), and with
 // more than a thing asked in it («Qué hacemos, les decimos que sí», «Por qué no les llamamos»), neither: the marks stay.
@@ -33,27 +34,37 @@ export const lineOf = (question, most = 140) => { const [first] = question.trim(
 const isRecent = (one, now) => one.answered && now - Date.parse(one.answered.at) < TOLD;
 
 const KINDS = { draft_changed: "draft", context_changed: "context", already_answered: "gone", cannot_be_answered: "area", different_request: "different" };
-const problemOf = (answer) => (answer?.status === 400 ? "invalid" : KINDS[answer?.body?.error?.code] ?? changeProblem(answer).kind);
+export const problemOf = (answer) => (answer?.status === 400 ? "invalid" : KINDS[answer?.body?.error?.code] ?? changeProblem(answer).kind);
 
 /** What somebody has in front when they approve or throw away: that answer, and what is written of that client. Only that goes. */
 export const frontOf = (request) => ({ draft: request?.draft?.id ?? null, known: request?.review?.known ?? null });
 const same = (a, b) => a.draft === b.draft && a.known === b.known;
 /** What is kept in this tab under a key, if it has the shape it should. */
-const halfOf = (drafts, key, ...fields) => { try { const one = JSON.parse(drafts.get(key) ?? "null"); return one && fields.every((name) => typeof one[name] === "string") ? one : null; } catch { return null; } };
+export const halfOf = (drafts, key, ...fields) => { try { const one = JSON.parse(drafts.get(key) ?? "null"); return one && fields.every((name) => typeof one[name] === "string") ? one : null; } catch { return null; } };
 
 /**
- * What Inicio lists: the questions that this person can take further now, and for a week, the answers to theirs.
+ * What Inicio lists: the questions that their agents have prepared and only they can send, the ones that they can take further
+ * now and, for a week, the answers to theirs.
  * @param {{ me: string, read: (id: string) => boolean, now?: number }} o  `read`: whether they have already read that answer
  */
 export function requestRows(body, { me, read, now = Date.now() }) {
-  if (body?.schema_version !== SCHEMA || !Array.isArray(body.mine) || !Array.isArray(body.to_answer)) unread();
+  if (body?.schema_version !== SCHEMA || !Array.isArray(body.mine) || !Array.isArray(body.to_answer) || !Array.isArray(body.to_send)) unread();
   const line = (one, said) => ({ title: lineOf(one.question), client: { id: one.client.id, name: one.client.name }, context: `${one.client.name} · ${said}` });
+  const own = body.to_send.map((one) => row("requests", one.id, "decision", { label: Q.row.prepared, icon: "help", waits: true, at: one.asked_at, actions: ["see"], prepared: true, ...line(one, Q.row.toSend) }));
   const waits = body.to_answer.filter((one) => one.your_turn).map((one) => row("requests", one.id, "decision", { label: Q.row.question, icon: "help", waits: true, at: one.drafted_at ?? one.asked_at, actions: ["see"],
     ...line(one, one.state === "drafted" ? Q.row.waits : Q.row.asks(one.asked_by?.display_name || Q.someone)) }));
   const told = body.mine.filter((one) => isRecent(one, now) && one.answered.by?.id !== me).map((one) => row("requests", one.id, "notice", { label: Q.row.answered, icon: "help", at: one.answered.at, unread: !read(one.id), actions: ["see"], ...line(one, Q.row.answers(one.answered.by?.display_name || Q.someone)) }));
-  return Object.assign([...waits, ...told], about({ more: body.more_to_answer ? [{ id: "requests" }] : [] }));
+  return Object.assign([...own, ...waits, ...told], about({ more: body.more_to_answer || body.more_to_send ? [{ id: "requests" }] : [] }));
 }
 export const readRequests = async (read, o) => requestRows(await read(ALL), o);
+
+/** The areas that can answer this person about a client, with their people. */
+export async function readAreasOf(read, client) {
+  const body = await read(`/api/bff/v1/clients/${encodeURIComponent(client)}/request-areas`);
+  return body?.schema_version === SCHEMA && Array.isArray(body.areas) ? body.areas : unread();
+}
+// What is wrong with a question before it is sent, or null.
+export const lacksOf = (question, area) => { const kind = !question ? "noQuestion" : question.length > MAX_QUESTION ? "longQuestion" : !area ? "noArea" : null; return kind && { kind, over: question.length - MAX_QUESTION }; };
 
 // What this person has read of a list, in this browser: only the identifiers, and the last ones.
 const KEPT = 100;
@@ -65,7 +76,7 @@ export const readHere = (key, store = globalThis.localStorage) => {
 export const answersRead = (me, store) => readHere(`ok:answers-read:${me}`, store);
 
 /** What both halves share: who hears of a change, and a state that is replaced and never edited. */
-function heard() {
+export function heard() {
   const listeners = new Set();
   return { tell: () => { for (const one of listeners) one(); }, subscribe: (one) => { listeners.add(one); return () => listeners.delete(one); } };
 }
@@ -288,10 +299,7 @@ export function createAsking({ read, send, drafts, done, told = () => {}, known 
     tell();
     return readAreas();
   }
-  async function areasOf(client) {
-    const body = await read(`/api/bff/v1/clients/${encodeURIComponent(client)}/request-areas`);
-    return body?.schema_version === SCHEMA && Array.isArray(body.areas) ? body.areas : unread();
-  }
+  const areasOf = (client) => readAreasOf(read, client);
   async function readAreas() {
     const { id, client } = form, mine = () => form?.id === id;
     amend({ areas: { kind: "loading", list: [] } });
@@ -312,9 +320,8 @@ export function createAsking({ read, send, drafts, done, told = () => {}, known 
   const close = () => { if (form && !form.busy) { form = null; tell(); } };
   async function submit() {
     if (!form || form.busy) return;
-    const { client, id, area } = form, question = clean(form.question);
-    const lacks = !question ? "noQuestion" : question.length > MAX_QUESTION ? "longQuestion" : !area ? "noArea" : null;
-    if (lacks) return amend({ problem: { kind: lacks, over: question.length - MAX_QUESTION } });
+    const { client, id, area } = form, question = clean(form.question), lacks = lacksOf(question, area);
+    if (lacks) return amend({ problem: lacks });
     amend({ busy: true, problem: null });
     const answer = await send(addressOf(id), { client_id: client, area, question, about: null }, "PUT").catch(() => null);
     if (yes(answer)) {

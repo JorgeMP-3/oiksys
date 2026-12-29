@@ -201,8 +201,10 @@ The [standalone server](../install.md) brings its own gateway, for its Authentik
   second factor left halfway remains valid. During those 15 minutes, and if nobody does any of that, whoever uses that
   browser can go on with it. An invitation that ends this way is still `sent`, so it can be sent again. The same holds for
   a link of `recover`.
-- In the [Tailscale lab](../tailnet-lab.md) the invitation and issuer use the HTTPS sign-in port.
-  The return address uses the HTTPS portal port on the same host. Mail stays in the lab inbox.
+- Behind [Tailscale Serve](../install.md#private-access-through-tailscale-serve), invitation and recovery links and
+  the issuer use the HTTPS sign-in port. The return address uses the HTTPS portal port on the same host.
+  Delivery requires STARTTLS with certificate verification and SMTP authentication. Only the
+  [lab](../tailnet-lab.md) keeps mail in its own inbox.
 - The first owner is linked once, in an empty database. No account is linked by its address.
 - `anular` deletes the name, the address, the password and the second factor, and keeps a disabled account with the
   `solicitud`, so that a late retry invites nobody.

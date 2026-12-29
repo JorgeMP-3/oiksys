@@ -1,7 +1,7 @@
 // Read on stdin by a one-shot Node process in the private application network.
 import { get } from "node:http";
 import { setTimeout as wait } from "node:timers/promises";
-const [url, timeout] = process.argv.slice(2);
+const [url, timeout, expected = "200"] = process.argv.slice(2);
 const windowMs = Math.max(15000, Number(timeout) + 5000);
 const deadline = Date.now() + windowMs;
 let last;
@@ -13,7 +13,7 @@ while (Date.now() < deadline) {
       resolve(response.statusCode);
     }).on("error", error => resolve(error.code === "ABORT_ERR" ? "request timed out" : "could not connect"));
   });
-  if (last === 200) process.exit(0);
+  if (last === Number(expected)) process.exit(0);
   await wait(Math.min(500, Math.max(0, deadline - Date.now())));
 }
 // Never report a response body or an application-supplied reason phrase.
