@@ -4,6 +4,7 @@ import { about, agentRows, applicationRows, clientRows, incomingReader, notifica
 import { parseAgentNotices } from "../../agent-notices.js";
 import { answersRead, readRequests } from "./requests.js";
 import { changesSeen, readChanges } from "./context-changes.js";
+import { readUnconfirmed } from "./context-unconfirmed.js";
 
 /**
  * @param {{ data: object, read: (url: string, options?: { timeout?: number }) => Promise<any>, pages: Record<string, string> }} o
@@ -30,6 +31,7 @@ export function homeReads({ data, read, pages }) {
     problems: async () => problemRows(await read("/api/problems/v1/home"), { page: pages.guias }),
     requests: () => readRequests(read, { me: data.person?.id ?? "", read: answersRead(data.person?.id ?? "").has }),
     context: () => readChanges(read, { seen: changesSeen(data.person?.id ?? "").has }),
+    unconfirmed: () => readUnconfirmed(read, { me: data.person?.id ?? "", page: pages.clients }),
   };
   // The applications of the installation that send rows: the server says which ones, and where each is asked (oiksys-work-v1.md).
   for (const app of data.catalogue?.find((group) => group.id === "applications")?.items ?? []) if (app.home) READS["app:" + app.id] = async () => {

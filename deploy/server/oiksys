@@ -32,7 +32,7 @@ import nightly
 import watch
 import way_out
 import weekly
-from addresses import HOST, tailnet_ports
+from addresses import HOST, tailnet_files, tailnet_ports
 from durable import flush_directory, flush_filesystem
 
 STATE = Path("/var/lib/oiksys")
@@ -367,18 +367,25 @@ def compose(*args, initializing=False, connector=False, **options):
     config = {agents.SETTING: "", **json.loads(SETTINGS.read_text())}
     config.update(STATE=str(STATE), REVISION=revision(), PG_FOLDER=".postgres" if initializing else "postgres")
     files = ["-f", "compose.yaml"]
-    ports = None
-    if config["LAB"] == "1":
+    lab = config["LAB"] == "1"
+    if lab:
         files.extend(["-f", "test/lab.yaml"])
-        ports = tailnet_ports(True, config["PORTAL"], config["LOGIN"], door())
-        if ports:
-            config.update(TAILNET_HOST=config["PORTAL"].split(":")[0],
-                          **{name + "_PORT": port for name, port in ports.items()})
-            files.extend(["-f", "test/tailnet.yaml"])
-    if door() or connector:
+    agent = agents.address(config, RELEASE)
+    ports = tailnet_ports(lab, config["PORTAL"], config["LOGIN"], agent)
+    if ports:
+        manifests = tailnet_files(RELEASE, lab, agent)
+        config.update(TAILNET_HOST=config["PORTAL"].split(":")[0],
+                      COOKIE_PREFIX="lab" if lab else "oiksys",
+                      TAILNET_HSTS="-Strict-Transport-Security" if lab else "Strict-Transport-Security max-age=31536000",
+                      **{name + "_PORT": port for name, port in ports.items()})
+        files.extend(["-f", manifests[0]])
+    elif (RELEASE / "deploy/server/public.yaml").is_file():
+        # Earlier releases already publish 80 and 443 in compose.yaml.
+        files.extend(["-f", "public.yaml"])
+    if agent or connector:
         files.extend(["-f", agents.MANIFEST])
-        if ports and door():
-            files.extend(["-f", "test/connector-tailnet.yaml"])
+        if ports and agent:
+            files.extend(["-f", manifests[1]])
     overlay = STATE / applications.OVERLAY
     if overlay.is_file():
         files.extend(["-f", str(overlay)])
@@ -424,7 +431,7 @@ def check_site(config, timeout=90, route=None, agent=None):
                                         "Check oiksys status or run remove-app with --keep-data.")
                 if agent:
                     raise OperatorError(agents.TEXT["unavailable"].format(name=name))
-                raise OperatorError(TEXT["labUnavailable" if ports else "httpsUnavailable"].format(name=name))
+                raise OperatorError(TEXT["portUnavailable" if ports else "httpsUnavailable"].format(name=name))
             time.sleep(2)
 
 
@@ -536,7 +543,9 @@ def change_door(name):
         sys.exit(agents.TEXT["updateFirst"])
     current = config.get(agents.SETTING)
     if name:
-        tailnet_ports(config["LAB"] == "1", config["PORTAL"], config["LOGIN"], name)
+        lab = config["LAB"] == "1"
+        if tailnet_ports(lab, config["PORTAL"], config["LOGIN"], name):
+            tailnet_files(RELEASE, lab, name)
         if current and current != name:
             sys.exit(agents.TEXT["closeFirst"].format(name=current))
     elif not current:
@@ -562,7 +571,7 @@ def change_door(name):
 
 
 def finish_application_update(confirmed):
-    name = applications.finish_update(STATE, compose, confirmed)
+    name = applications.finish_update(STATE, compose, confirmed, revision(), door())
     (STATE / "maintenance").unlink()
     flush_directory(STATE)
     shutil.rmtree(STATE / ".application-change")
@@ -581,10 +590,16 @@ def change_application(args=None):
             shutil.rmtree(pending, ignore_errors=True)
             raise
         if args.action == "update-app":
+            # Only the operator still at the terminal can accept new requests.
+            detach()
+            if "additions" in applications.read(pending / "plan"):
+                pages = pending / "pages"
+                pages.mkdir()
+                write_pages(pending / "site", pages)
             applications.store(marker, b"application-update")
             flush_directory(STATE)
             try:
-                applications.try_update(STATE, revision(), compose)
+                applications.try_update(STATE, revision(), compose, door())
                 applications.store(marker, b"application-ready")
             except BaseException:
                 finish_application_update(False)
@@ -756,9 +771,10 @@ def switch(rollback):
         if series(candidate) != series(RELEASE):
             sys.exit("Infrastructure versions differ. Use a migration plan.")
         config = json.loads(SETTINGS.read_text())
-        if (tailnet_ports(config["LAB"] == "1", config["PORTAL"], config["LOGIN"])
-                and not (candidate / "deploy/server/test/tailnet.yaml").is_file()):
-            sys.exit("This release cannot serve a Tailscale lab.")
+        lab = config["LAB"] == "1"
+        agent = agents.address(config, candidate)
+        if tailnet_ports(lab, config["PORTAL"], config["LOGIN"], agent):
+            tailnet_files(candidate, lab, agent)
         # Download while the company is still open: if it fails, nothing has changed yet. Going back needs no network.
         for image in pinned(candidate):
             if subprocess.run(["docker", "image", "inspect", image], stdout=subprocess.DEVNULL,
@@ -945,8 +961,8 @@ def main():
     for action in (add, update):
         action.add_argument("directory", type=Path)
         action.add_argument("--digest", help="SHA-256 recorded by the reviewer. Not for an application of the release")
+        action.add_argument("--outside", help="the address of the program it goes out to, if it declares one")
     add.add_argument("--roles", required=True, nargs="+", help="eligible team roles, no grants")
-    add.add_argument("--outside", help="the address of the program it goes out to, if it declares one")
     remove = commands.add_parser("remove-app", help="retire an application and revoke its grants")
     remove.add_argument("id")
     remove.add_argument("--keep-data", required=True, action="store_true",
@@ -1026,7 +1042,8 @@ def main():
     elif args.action in ("add-app", "update-app", "remove-app"):
         if args.action != "remove-app":
             print("Application pages share the portal origin and can act with the visitor's session.")
-        detach()
+        if args.action != "update-app":
+            detach()
         change_application(args)
     elif args.action in ("open-agents", "close-agents"):
         change_door(getattr(args, "name", None))

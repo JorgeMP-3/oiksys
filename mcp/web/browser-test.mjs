@@ -75,7 +75,7 @@ test('connection form preserves permission levels and sends CSRF protection', { 
   for (const label of ['Plane', 'Anuncios', 'CRM', 'Tableros', 'Lo que sabemos de cada cliente', 'Agentes']) assert.equal(await page.getByLabel(label, { exact: true }).count(), 1);
   assert.equal(await page.getByRole('combobox').count(), 6);
   assert.deepEqual(await page.getByLabel('Lo que sabemos de cada cliente').getByRole('option').allInnerTexts(), ['Sin acceso', 'Leer', 'Leer y preguntar'], 'it never edits a text');
-  assert.match(text, /«Leer y preguntar»: podrá preguntar a otras áreas.*preparar respuestas.*Lo que pregunte sale tal como lo escriba, en tu nombre.*Nunca podrá aprobar una respuesta\./);
+  assert.match(text, /«Leer y preguntar»: podrá preparar preguntas a otras áreas.*preparar respuestas.*Ninguna pregunta sale sola: te espera en «Te toca», y la envías tú, en tu nombre.*Nunca podrá enviar una pregunta ni aprobar una respuesta\./);
   assert.match(text, /Los permisos de tu panel siguen aplicándose a cada acción\./);
   await page.getByLabel('Plane', { exact: true }).selectOption('read');
   await page.getByRole('button', { name: 'Conectar' }).click();
@@ -88,9 +88,9 @@ test('connection form preserves permission levels and sends CSRF protection', { 
   asking = { person: 'Persona Sintética', client_name: 'Claude Code', client_host: 'localhost', verified: false, redirect_host: 'localhost', areas: ['context', 'mcp'] };
   text = await open();
   assert.match(text, /El agente entrará con la cuenta de Persona Sintética\. Si no es la tuya, cancela y sal del portal antes de conectar\./);
-  assert.match(text, /Podrá leer lo mismo que puedes ver tú\. Podrá preguntar a otras áreas sobre un cliente, pedir que completen una respuesta y preparar respuestas/);
-  assert.match(text, /Lo que pregunte sale tal como lo escriba, en tu nombre, a las personas de esa área que pueden responder sobre ese cliente\./);
-  assert.match(text, /No podrá aprobar ninguna respuesta, ni cambiar ni borrar nada de lo que hay escrito\./);
+  assert.match(text, /Podrá leer lo mismo que puedes ver tú\. Podrá preparar preguntas a otras áreas sobre un cliente, pedir que completen una respuesta y preparar respuestas/);
+  assert.match(text, /Ninguna pregunta sale sola: te espera en «Te toca», y la envías tú, en tu nombre, a las personas de esa área que pueden responder sobre ese cliente\./);
+  assert.match(text, /No podrá enviar preguntas ni aprobar respuestas, ni cambiar ni borrar nada de lo que hay escrito\./);
   assert.doesNotMatch(text, /Plane|Anuncios|CRM|Tableros|MCP|Agentes|panel|borrar, cuando/);
   assert.equal(await page.getByRole('combobox').count() + await page.getByRole('checkbox').count(), 0);
   await page.getByRole('button', { name: 'Conectar' }).click();

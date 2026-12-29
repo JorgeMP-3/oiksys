@@ -9,7 +9,7 @@ import { icon, play } from "./icons.js";
 import t, { apiece, change, contacts, count, longDay, money, shortDay, why } from "./es.mjs";
 
 const API = "/api/panel-de-anuncios/v1/", HOME = "/panel-de-anuncios/", host = document.querySelector(".pan-page");
-const NETWORKS = ["Meta", "Google"], WEEKS = 35, TOGETHER = 60, EVERY = 300_000;
+const NETWORKS = ["Meta", "Google"], WEEKS = 35, TOGETHER = 60, EVERY = 300_000, LIMIT = 30_000;
 const USUAL = { client: "", where: "", days: "30", state: "", order: "spent" };
 const OPTIONS = { where: t.networks, days: t.periods, state: t.states, order: t.orders };
 
@@ -26,23 +26,32 @@ function address({ view: list = view, open: one = open, ...chosen } = {}) {
 
 let { view, open, choice } = placeOf();
 // What was read: the list, the names of the clients and what is open; `one` is `null` if it is not theirs or does not exist.
-let list = null, names = new Map(), one, turn = 0, reading = false, reload = null, note = "", listAt = 0, drawn = "";
+let list = null, names = new Map(), nameless = false, one, turn = 0, reading = false, reload = null, note = "", listAt = 0, drawn = "";
 
 // ── What is asked of the server ──────────────────────────────────────────────
 async function read(path, asked = {}) {
-  const query = new URLSearchParams(Object.entries(asked).filter(([, value]) => value)), response = await ask(path + (query.size ? "?" + query : ""));
-  if (!response.ok) throw Object.assign(Error(), { status: response.status });
-  return response.json();
+  const query = new URLSearchParams(Object.entries(asked).filter(([, value]) => value)), to = path + (query.size ? "?" + query : "");
+  // One that is never answered would stop every later one, and what was taken away would stay on the screen.
+  const stop = new AbortController(), late = setTimeout(() => stop.abort(), LIMIT), get = () => ask(to, { signal: stop.signal });
+  try {
+    let response = await get();
+    // The pass of the portal may have run out on its way, and the next one is new. If it is the session, `ask` stops the page by itself.
+    if (response.status === 401) response = await get();
+    if (!response.ok) throw Object.assign(Error(), { status: response.status });
+    return await response.json();
+  } finally { clearTimeout(late); }
 }
-/** The list goes with everything that is asked: it says which clients are theirs now. */
+/** The list goes with everything that is asked: it says which clients are theirs now. The names are only a help: without them (`null`), it counts the same. */
 async function readAll() {
-  const here = open, [everything, mine, opened] = await Promise.all([read(API + (view || "adverts"), view ? { client: choice.client, where: choice.where } : choice), read("/api/bff/v1/my-clients"),
+  const here = open, [everything, mine, opened] = await Promise.all([read(API + (view || "adverts"), view ? { client: choice.client, where: choice.where } : choice), read("/api/bff/v1/my-clients").then(({ clients }) => new Map(clients.map(({ id, name }) => [id, name])), () => null),
     here ? read(API + here.kind, { id: here.id, days: choice.days }).catch(error => { if (error.status === 404) return null; throw error; }) : undefined]);
-  return { list: everything, names: new Map(mine.clients.map(({ id, name }) => [id, name])), one: opened };
+  return { list: everything, names: mine, one: opened };
 }
 function adopt(answer) {
-  ({ list, names, one } = answer);
+  ({ list, one } = answer);
   const theirs = new Set(list.clients);
+  nameless = answer.names === null;
+  names = answer.names ?? new Map([...names].filter(([id]) => theirs.has(id)));
   if (one && !theirs.has(one[open.kind].client)) one = null;
   for (const [id, { client }] of pictures) if (!theirs.has(client)) pictures.delete(id);
 }
@@ -69,7 +78,8 @@ async function fill() {
     for (const [id] of some) wanted.delete(id);
     try {
       const got = await read(API + "pictures", { ids: some.map(([id]) => id).join(",") });
-      for (const [id, client] of some) { pictures.set(id, { client, data: got[id] ?? null }); lost ||= !got[id]; }
+      // The client may have gone from the list while they were on their way.
+      for (const [id, client] of some) if (list?.clients.includes(client)) { pictures.set(id, { client, data: got[id] ?? null }); lost ||= !got[id]; }
       for (const card of host.querySelectorAll("[data-wants]")) if (pictures.has(card.dataset.wants)) {
         const { data } = pictures.get(card.dataset.wants), img = card.querySelector("img.pan-scene");
         delete card.dataset.wants;
@@ -203,7 +213,7 @@ const loading = () => el("p", { class: "ok-loading", role: "status" }, t.loading
 
 function drawTop() {
   invented.hidden = !list?.invented;
-  says.hidden = !note; says.textContent = note;
+  says.textContent = [note, nameless ? t.nameless : ""].filter(Boolean).join(" "); says.hidden = !says.textContent;
   views.replaceChildren(...[["", t.all], ["campaigns", t.campaigns]].map(([to, name]) => link({ view: to, open: null }, { class: "ok-tab", "aria-current": to === view ? "page" : null }, name)));
 }
 /** Only if it is another one than the one on the screen: it can have a thousand cards, and it is read again with everything. */
@@ -275,19 +285,23 @@ function enter() {
 }
 
 // ── Reading, and reading again ───────────────────────────────────────────────
-/** Nobody can have adverts here yet: what is missing, and what this person can do about it. */
-async function drawWaiting(waiting) {
-  // Whoever administers registers the clients, but only an owner gives themselves a permission.
-  const says = t.waiting[waiting], { user } = await read("/auth/session"), can = (waiting === "company" ? user.can_manage_roles : user.is_owner) === true;
+/** Nobody can have adverts here yet: what is missing, and what this person can do about it. `mine`: the turn of the answer that says so. */
+async function drawWaiting(waiting, mine) {
+  // What was there goes first, and not when the next answer comes.
+  const says = t.waiting[waiting], state = (...inside) => el("div", { class: "ok-state", "data-waiting": waiting }, el("b", {}, says.title), ...inside);
+  if (!host.querySelector(`[data-waiting="${waiting}"]`)) host.replaceChildren(top, state());
+  // Whoever administers registers the clients, but only an owner gives themselves a permission. If it cannot be read, neither.
+  const { user } = await read("/auth/session").catch(() => ({ user: {} })), can = (waiting === "company" ? user.can_manage_roles : user.is_owner) === true;
+  if (mine !== turn) return;
   const to = people => says.others(people.length ? new Intl.ListFormat("es", { type: "disjunction" }).format(people.length > 3 ? [...people.slice(0, 3), t.another] : people) : t.anyone);
   const about = el("p", {}, can ? says.own : to([]));
-  host.replaceChildren(top, el("div", { class: "ok-state" }, el("b", {}, says.title), about, can ? el("a", { class: "ok-btn is-primary", href: says.href }, says.go) : ""));
+  host.replaceChildren(top, state(about, can ? el("a", { class: "ok-btn is-primary", href: says.href }, says.go) : ""));
   // The names are only a help: without them, the sentence is already there. Nobody asks themselves.
-  if (!can) read("/api/bff/v1/administrators").then(({ administrators }) => { about.textContent = to(administrators.map(({ name }) => name).filter(name => name !== user.display_name)); }).catch(() => {});
+  if (!can && user.display_name) read("/api/bff/v1/administrators").then(({ administrators }) => { about.textContent = to(administrators.map(({ name }) => name).filter(name => name !== user.display_name)); }).catch(() => {});
 }
 /** Leaves nothing of what was read, on the screen or behind it. */
-function clear() { list = null; drawn = ""; one = undefined; names = new Map(); pictures.clear(); wanted.clear(); body.replaceChildren(); panel.replaceChildren(); }
-const said = () => JSON.stringify([list, [...names], one ?? null]);
+function clear() { list = null; drawn = ""; one = undefined; names = new Map(); nameless = false; pictures.clear(); wanted.clear(); for (const place of [body, panel, boxes.client.firstChild]) place.replaceChildren(); delete boxes.client.firstChild.dataset.options; }
+const said = () => JSON.stringify([list, [...names], nameless, one ?? null]);
 
 /** `quiet`: nobody asked for it. Then nothing moves if nothing has changed, and if it cannot be read, what there was stays and says so. */
 async function load({ quiet = false, say = "" } = {}) {
@@ -298,7 +312,7 @@ async function load({ quiet = false, say = "" } = {}) {
     const answer = await readAll();
     if (mine !== turn) return;
     adopt(answer); reload = null;
-    if (list.waiting) { pictures.clear(); await drawWaiting(list.waiting); }
+    if (list.waiting) { clear(); list = answer.list; await drawWaiting(list.waiting, mine); }
     else if (quiet && said() === before) { note = note === t.old ? "" : note; drawTop(); look(); }
     else { note = say || (quiet && note !== t.old ? note : ""); const titled = panel.querySelector("#pan-title") !== null; drawAll(); if (first && !titled) toTop(); }
   } catch (error) {

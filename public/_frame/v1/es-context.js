@@ -38,5 +38,8 @@ export default catalogue({
   // In Inicio, to whoever wrote a text that somebody else has changed.
   changed: { label: "Cambio en «Lo que sabemos»", by: (who) => `Lo cambió ${who}`, before: "Antes", said: (who, when) => `Lo cambió ${who}, ${when}.`, open: (client) => `Abrir ${client}`,
     down: "No se ha podido leer qué dice ahora.", gone: "Este texto ya no está, o ya no lo puedes leer." },
+  // In «Te toca», to whoever may confirm: what nobody has confirmed as it is now.
+  unconfirmed: { label: "Sin confirmar", by: (who) => `Lo escribió ${who}`, you: "Lo escribiste tú", yours: (when) => `Lo escribiste tú, ${when}.`, edit: "Corregir", open: (client) => `Abrir ${client}`,
+    ask: { edit: "Si está bien, confírmalo. Si no, corrígelo.", read: "Si está bien, confírmalo." }, down: "No se ha podido leer qué dice.", gone: "Este texto ya no está, o ya no lo puedes confirmar." },
   did: { written: "Guardado", confirmed: "Confirmado", deleted: "Borrado", asked: "Preguntado", withdrawn: "Pregunta retirada", answered: "Ya tiene respuesta" },
 });

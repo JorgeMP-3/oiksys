@@ -35,11 +35,11 @@ def supported(release):
     return (release / PROGRAM).is_file()
 
 
-def describe(manifest, address=None):
+def describe(manifest, address=None, routes=None):
     """What whoever installs reads before accepting it."""
     out = manifest["servidor"]["salida"]
     print(TEXT["goes"].format(program=out["programa"], address=address or TEXT["noAddress"]))
-    for route in out["rutas"]:
+    for route in routes or out["rutas"]:
         needs = route["accion"] if "accion" in route else ", ".join(f"{field}: {action}" for field, action in route["campos"].items())
         print(f"  {route['metodo']} {route['ruta']} ({needs})")
     print(TEXT["key"].format(program=out["programa"]))
