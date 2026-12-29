@@ -16,6 +16,7 @@ export default catalogue({
   proposal: {
     handover: "Traspaso preparado", to: (person) => `De tu cuenta a la de ${person}`,
     handoverNote: "Si apruebas, la tarea pasará a esa persona en Plane y saldrá de tu lista. Seguirá abierta. El agente solo ha preparado el cambio.",
+    agent: (name, verified) => `Agente · ${verified ? "" : "Nombre sin comprobar · "}«${name}»`,
     assign: "Pasar la tarea", label: "Cierre preparado", by: "Lo preparó", revision: "Última modificación", change: "Cambio en Plane",
     from: (state) => `De «${state}» a terminada`, program: (who, when) => `${who} · ${when}`,
     note: "Si apruebas, la tarea quedará terminada en Plane para todo el equipo, con tu nombre. El agente solo ha preparado el cambio.",

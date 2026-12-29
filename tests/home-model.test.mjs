@@ -1,7 +1,7 @@
 // The rows of Inicio, from what each source answers: which button each one may have, and in which list it is.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { addressOf, agentRows, applicationRows, byClient, clientsIn, countOf, flat, inboxRows, incomingReader, listsOf, nextTo, notificationRows, pieceRows, placeOf, receptionRows, signalRows, taskRows, onlyOf, unclear } from "../public/_frame/v1/home-model.js";
+import { addressOf, agentRows, applicationRows, byClient, clientsIn, countOf, flat, inboxRows, incomingReader, listsOf, nextTo, notificationRows, pieceRows, placeOf, proposalRows, receptionRows, signalRows, taskRows, onlyOf, unclear } from "../public/_frame/v1/home-model.js";
 import { refsOf } from "../public/_frame/v1/client-id.js";
 import { homeReads } from "../public/_frame/v1/home-reads.js";
 import PAGES from "../public/_frame/v1/pages.js";
@@ -14,6 +14,15 @@ const link = (href) => (typeof href === "string" ? "https://plane.example" + hre
 const tasks = (...items) => taskRows({ schema_version: "nexo-plan.v1", items: items.map((own) => ({ source: { section: "hoy" }, title: "Entregar", href: "/demo/1", ...own })) }, { link });
 const studio = (...to_review) => ({ schema_version: "nexo-estudio.v1", to_review });
 const approvalOf = (execution_id) => ({ project_id: "p", work_item_id: "w", execution_id, expected_review_version: 0, expected_issue_revision: "r", artifact_sha256: "a" });
+
+test("a task proposal identifies its agent, marks an unverified name and bounds what is drawn", () => {
+  const agent = (program, verified) => proposalRows({ proposals: [{ id: "p", at: now.toISOString(), program, verified,
+    client: { id: "c", name: "Escuela" }, title: "Llamar", revision: "r", state: "Pendiente", result: "prepared", action: "plane-tasks.finish@1" }] })[0].proposal.program;
+  assert.equal(agent("Mateo Lino"), "Agente · Nombre sin comprobar · «Mateo Lino»");
+  assert.equal(agent("Mateo Lino", true), "Agente · «Mateo Lino»");
+  assert.equal(agent("A" + "\u0303".repeat(270) + "\u202e", false), "Agente · Nombre sin comprobar · «A\u0303\u0303»");
+  assert.equal(agent("W".repeat(300), false), "Agente · Nombre sin comprobar · «" + "W".repeat(59) + "…»");
+});
 
 test("a task opens where it lives, whatever its answer says: OikSys changes nothing in Plane", () => {
   assert.deepEqual(tasks({}, { id: "t1", revision: 1, can: ["done", "assign"] }).map((row) => [row.actions, row.href]), [[["openPlane"], "https://plane.example/demo/1"], [["openPlane"], "https://plane.example/demo/1"]]);

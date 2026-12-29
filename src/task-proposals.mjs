@@ -55,7 +55,10 @@ export function mayPropose(who, op, one) {
 }
 
 const identity = row => ({ person_id: row.person_id, connection_id: row.connection_id, agents_generation: row.generation });
-const visible = (row, client) => ({ id: row.id, action: row.action, program: row.program, at: iso(row.made), client,
+const writer = (active, given) => active.find(one => one.id === given.connection_id && one.ended_at === null
+  && one.agents_generation === given.agents_generation && one.areas.mcp === "write");
+const visible = (row, client, one) => ({ id: row.id, action: row.action, program: row.program,
+  verified: one.verified && one.program === row.program, at: iso(row.made), client,
   item: row.item, revision: row.revision, title: row.title, state: row.state, result: row.result,
   ...(row.receiver_name ? { receiver: row.receiver_name } : {}) });
 
@@ -71,9 +74,9 @@ export class TaskProposals {
 
   async connection(given) {
     this.reads.check({ given });
-    const one = await this.reads.connection(given.person_id, given.connection_id);
-    if (one.areas.mcp !== "write" || one.agents_generation !== given.agents_generation) hidden();
-    return one;
+    const { cuts, client } = this.reads.agents;
+    const active = await cuts.read(() => client.of(given.person_id));
+    return { one: writer(active, given) ?? hidden(), active };
   }
 
   // Match a whole OikSys name. Never give the agent a directory or accept a target identifier
@@ -112,7 +115,7 @@ export class TaskProposals {
         || !(await this.permissions.check(given.person_id, "clientes", "leer", id, tx)).permitido
         || !(await this.permissions.check(given.person_id, APP, op.permission, id, tx)).permitido) hidden();
     const [client] = await tx.query("SELECT id, name FROM oiksys_clients WHERE id=$1 AND state='active'", [id]);
-    const receiver = action === HANDOVER ? await this.receiver(tx, given.person_id, id, project, row?.receiver_name ?? given.to, row) : {};
+    const receiver = row && action === HANDOVER ? await this.receiver(tx, given.person_id, id, project, row.receiver_name, row) : {};
     this.reads.check({ given });
     return { ...grants, action, ...receiver, client_id: id, client: client ?? hidden() };
   }
@@ -141,13 +144,42 @@ export class TaskProposals {
     return this.db.tx(tx => this.clean(tx, null));
   }
 
-  async withinLimit(tx, person, item, revision) {
-    const rows = await tx.query(`SELECT made, item, revision, result FROM oiksys_task_proposals WHERE person_id=$1
-      AND (made>$2 OR (item=$3 AND revision=$4 AND result IN ('done','unknown')))`, [person, this.now() - 26 * 3_600_000, item, revision]);
+  // The list and the waiting limit use the same live connection and access checks.
+  async shown(tx, active, row) {
+    const given = identity(row), one = writer(active, given);
+    if (!one || row.result !== "prepared" || this.now() - row.made >= DAY) return null;
+    try {
+      const { client } = await this.access(tx, given, row.item, row);
+      return visible(row, client, one);
+    } catch (error) {
+      if (error instanceof ContextError && error.status === 404) return null;
+      throw error;
+    }
+  }
+
+  async withinLimit(tx, person, item, revision, active, inserting = false) {
+    const rows = await tx.query(`SELECT * FROM oiksys_task_proposals WHERE person_id=$1
+      AND (made>$2 OR (item=$3 AND revision=$4 AND result IN ('done','unknown'))) ORDER BY made`, [person, this.now() - 26 * 3_600_000, item, revision]);
     if (rows.some(r => r.item === item && r.revision === revision && ["done", "unknown"].includes(r.result))) fail(409, "revision_used");
-    if (rows.some(r => r.item === item && ["prepared", "approved"].includes(r.result))) fail(409, "already_proposed");
-    if (rows.filter(r => ["prepared", "approved"].includes(r.result)).length >= MAX_WAITING
-        || rows.filter(r => this.context.day(r.made) === this.context.day(this.now())).length >= MAX_DAY) fail(429, "proposal_limit");
+    if (rows.some(r => r.item === item && r.result === "approved")) fail(409, "already_proposed");
+    const waiting = rows.filter(r => r.result === "prepared");
+    let replace = waiting.find(r => r.item === item);
+    if (replace && await this.shown(tx, active, replace)) fail(409, "already_proposed");
+    if (rows.filter(r => this.context.day(r.made) === this.context.day(this.now())).length >= MAX_DAY) fail(429, "proposal_limit");
+    if (!replace && waiting.length >= MAX_WAITING) {
+      for (const row of waiting) {
+        if (!await this.shown(tx, active, row)) { replace = row; break; }
+      }
+      if (!replace) fail(429, "proposal_limit");
+    }
+    // Retire only the hidden row needed for this new proposal, in the same transaction.
+    // If access returns, no sixth row can appear and no old approval can be revived.
+    if (inserting && replace) {
+      const [expired] = await tx.query(`UPDATE oiksys_task_proposals SET result='expired', title=NULL, state=NULL, receiver_name=NULL
+        WHERE id=$1 AND result='prepared' RETURNING *`, [replace.id]);
+      if (!expired) fail(409, "already_proposed");
+      await this.record(tx, expired, "expired");
+    }
   }
 
   async prepare(given) {
@@ -159,12 +191,14 @@ export class TaskProposals {
     if (this.#preparing.has(person)) fail(429, "proposal_limit");
     this.#preparing.add(person);
     try {
-      await this.connection(given);
+      const { active } = await this.connection(given);
       const initial = await this.db.tx(async tx => {
         await this.permissions.lock(tx);
         const access = await this.access(tx, given, item);
         await this.clean(tx, person);
-        await this.withinLimit(tx, person, item, revision);
+        await this.withinLimit(tx, person, item, revision, active);
+        // A task already waiting must give the same answer for every proposed name.
+        if (access.action === HANDOVER) Object.assign(access, await this.receiver(tx, person, access.client_id, item.split(".")[0], given.to));
         return access;
       });
       // Only a complete, fresh answer can identify one unambiguous title. Never store text supplied by an agent.
@@ -174,11 +208,11 @@ export class TaskProposals {
       const matches = result.items.filter(one => words(one.title).includes(phrase));
       const [task] = matches;
       if (matches.length !== 1 || task.id !== item || task.revision !== revision || task.client.id !== initial.client_id) hidden();
-      const one = await this.connection(given);
+      const { one, active: current } = await this.connection(given);
       return await this.db.tx(async tx => {
         await this.permissions.lock(tx);
         const { client } = await this.access(tx, given, item, initial);
-        await this.withinLimit(tx, person, item, revision);
+        await this.withinLimit(tx, person, item, revision, current, true);
         const [row] = await tx.query(`INSERT INTO oiksys_task_proposals
           (id, person_id, connection_id, generation, program, read_grant, action_grant, action, client_id, item, revision, title, state, made, result, receiver_id, receiver_name)
           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,'prepared',$15,$16) RETURNING *`,
@@ -186,7 +220,7 @@ export class TaskProposals {
             initial.action, client.id, item, revision, task.title, task.state, this.now(), initial.receiver_id ?? null, initial.receiver_name ?? null]);
         await this.record(tx, row, "prepared");
         this.reads.check({ given });
-        return visible(row, client);
+        return visible(row, client, one);
       });
     } finally { this.#preparing.delete(person); }
   }
@@ -199,15 +233,8 @@ export class TaskProposals {
     const proposals = [];
     await this.permissions.snapshot(async tx => {
       for (const row of rows) {
-        if (row.result !== "prepared" || this.now() - row.made >= DAY
-            || !active.some(one => one.id === row.connection_id && one.agents_generation === row.generation
-              && one.ended_at === null && one.areas.mcp === "write")) continue;
-        try {
-          const { client } = await this.access(tx, identity(row), row.item, row);
-          proposals.push(visible(row, client));
-        } catch (error) {
-          if (!(error instanceof ContextError && error.status === 404)) throw error;
-        }
+        const proposal = await this.shown(tx, active, row);
+        if (proposal) proposals.push(proposal);
       }
     });
     return { proposals };
