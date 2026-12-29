@@ -1,0 +1,195 @@
+// What is kept of each piece, and what the portal shows of them. Who may see or change one is asked before (application.mjs).
+// Everything is in one file of SQLite, pictures too: a version and its picture are written together or not at all, and a copy of
+// the installation never has one without the other.
+import t from "./es.mjs";
+
+const DAY = /^20\d\d-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])$/, CLIENT = /^cl_[A-Za-z0-9]{1,60}$/;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+export const addDays = (day, n) => new Date(Date.parse(day + "T12:00:00Z") + n * 86400_000).toISOString().slice(0, 10);
+const real = (day) => DAY.test(day) && addDays(day, 0) === day;
+/** Today where the company is: the installer sets TZ to its zone. */
+export const localDay = (now = new Date()) => [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
+// Without what does not show and changes how the rest is read: a name that says «cartel.psd» is the one that was written. What
+// joins two drawings into one, as in many of a phone, stays.
+const clean = (text, most, lines = false) => {
+  if (typeof text !== "string") return "";
+  const said = text.normalize("NFC").replace(/\r\n?/g, "\n").replace(/[^\P{Cf}\u200d]/gu, "").replace(lines ? /[^\P{Cc}\n]/gu : /\p{Cc}/gu, " ").replace(/[\p{Zl}\p{Zp}]/gu, " ").trim();
+  return said.length <= most ? said : "";
+};
+
+/** What somebody asked for is not right (422), is not theirs (404), has changed meanwhile (409) or has to be uploaded again (410). */
+export class Refused extends Error {
+  constructor(status, code) { super(code); this.status = status; this.code = code; }
+}
+export const HALF_WAY = 86400_000, WAITING = 5;
+
+export function pieces(db, { retention, day = localDay, now = Date.now }) {
+  // Before the first table, or never: what is deleted gives its room back to the disk, which the database of the portal shares.
+  db.exec("PRAGMA auto_vacuum = INCREMENTAL; PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON");
+  // `pictures` is also where an upload waits: until a version names it, it is nobody's but of whoever sent it.
+  // `person`, `made_by`: the identifier. An application does not know the names of people yet, and will find them with it.
+  db.exec(`CREATE TABLE IF NOT EXISTS pieces (id TEXT PRIMARY KEY, client TEXT NOT NULL, name TEXT NOT NULL, due TEXT,
+      made_by TEXT NOT NULL, made_at INTEGER NOT NULL) STRICT;
+    CREATE TABLE IF NOT EXISTS pictures (id TEXT PRIMARY KEY, person TEXT NOT NULL, client TEXT NOT NULL, sent_at INTEGER NOT NULL,
+      width INTEGER NOT NULL, height INTEGER NOT NULL, small BLOB NOT NULL, picture BLOB NOT NULL) STRICT;
+    CREATE TABLE IF NOT EXISTS versions (piece TEXT NOT NULL REFERENCES pieces (id), n INTEGER NOT NULL,
+      picture TEXT NOT NULL UNIQUE REFERENCES pictures (id), file TEXT NOT NULL,
+      made_by TEXT NOT NULL, made_at INTEGER NOT NULL, PRIMARY KEY (piece, n)) STRICT;
+    CREATE TABLE IF NOT EXISTS decisions (piece TEXT NOT NULL, n INTEGER NOT NULL, id TEXT NOT NULL UNIQUE, what TEXT NOT NULL,
+      text TEXT NOT NULL, person TEXT NOT NULL, made_at INTEGER NOT NULL, PRIMARY KEY (piece, n),
+      FOREIGN KEY (piece, n) REFERENCES versions (piece, n)) STRICT;
+    PRAGMA user_version = 1`);
+  // Each piece with its last version, what was decided of it, and which one is good: the last one that was approved.
+  const LAST = `SELECT p.id, p.client, p.name, p.due, v.n, v.picture, v.file, v.made_by, v.made_at, d.what, d.text, d.person, d.made_at AS decided_at,
+      g.n AS good, g.file AS good_file
+    FROM pieces p JOIN versions v ON v.piece = p.id AND v.n = (SELECT max(n) FROM versions WHERE piece = p.id)
+    LEFT JOIN decisions d ON d.piece = v.piece AND d.n = v.n
+    LEFT JOIN versions g ON g.piece = p.id AND g.n = (SELECT max(n) FROM decisions WHERE piece = p.id AND what = 'approve')`;
+  const every = db.prepare(LAST + " ORDER BY p.due IS NULL, p.due, p.name, p.id"), one = db.prepare(LAST + " WHERE p.id = ?");
+  const history = db.prepare(`SELECT v.n, v.picture, v.file, v.made_by, v.made_at, i.width, i.height, d.what, d.text, d.person, d.made_at AS decided_at
+    FROM versions v JOIN pictures i ON i.id = v.picture LEFT JOIN decisions d ON d.piece = v.piece AND d.n = v.n WHERE v.piece = ? ORDER BY v.n DESC`);
+  const whose = db.prepare("SELECT p.client, v.piece, v.n, v.made_by FROM versions v JOIN pieces p ON p.id = v.piece WHERE v.picture = ?");
+  const waits = db.prepare("SELECT person, client FROM pictures WHERE id = ? AND NOT EXISTS (SELECT 1 FROM versions WHERE picture = pictures.id)");
+
+  const stateOf = ({ what }) => (what === "approve" ? "approved" : what === "changes" ? "changes" : "review");
+  const work = (items) => ({ schema_version: "oiksys-work.v1", items });
+  const readable = (reads) => every.all().filter(({ client }) => reads.has(client));
+  /** What this person can do with it now. Whoever uploaded a version does not decide on it: another one has to have seen it. */
+  const doable = (piece, person, can) => ({ upload: can.edit.has(piece.client), decide: can.approve.has(piece.client) && !piece.what && piece.made_by !== person });
+  const said = (row, person) => (row.what ? { what: row.what, text: row.text, at: row.decided_at, own: row.person === person } : null);
+  const shown = (piece, person, can) => ({ id: piece.id, client: piece.client, name: piece.name, due: piece.due, state: stateOf(piece), n: piece.n, picture: piece.picture, file: piece.file,
+    at: piece.made_at, own: piece.made_by === person, decision: said(piece, person), good: piece.good ? { n: piece.good, file: piece.good_file } : null, can: doable(piece, person, can) });
+
+  function together(write) {
+    db.exec("BEGIN IMMEDIATE");
+    try { const done = write(); db.exec("COMMIT"); return done; } catch (error) { db.exec("ROLLBACK"); throw error; }
+  }
+  /** The version that this upload already made, for whoever asks again because the answer was lost. */
+  function madeBefore({ id, picture }, person) {
+    const made = whose.get(picture);
+    if (made && (made.piece !== id || made.made_by !== person)) throw new Refused(409, "version_conflict");
+    return made ? { id, n: made.n } : null;
+  }
+  function write({ id, picture, file }, n, client, person) {
+    const waiting = waits.get(picture);
+    if (!waiting || waiting.person !== person || waiting.client !== client) throw new Refused(410, "upload_again");
+    db.prepare("INSERT INTO versions (piece, n, picture, file, made_by, made_at) VALUES (?, ?, ?, ?, ?, ?)").run(id, n, picture, clean(file, 160), person, now());
+    return { id, n };
+  }
+  const named = ({ id, picture, file }) => UUID.test(id ?? "") && UUID.test(picture ?? "") && clean(file, 160);
+
+  return {
+    today: day,
+    find: (id) => one.get(String(id)) ?? null,
+    /** Whose client a picture is, when a version has it. */
+    clientOf: (picture) => whose.get(String(picture))?.client ?? null,
+    picture: (id) => db.prepare("SELECT picture FROM pictures WHERE id = ?").get(id).picture,
+    small: (id) => db.prepare("SELECT small FROM pictures WHERE id = ?").get(id).small,
+
+    /** First step of an upload: it waits here, and nobody sees it. Sent again, it takes the place of the one before. */
+    keep({ id, client, small, picture }, person) {
+      if (!UUID.test(id ?? "") || !CLIENT.test(client ?? "") || !small || !picture) throw new Refused(422, "invalid_picture");
+      const before = db.prepare("SELECT person FROM pictures WHERE id = ?").get(id);
+      if (before && before.person !== person) throw new Refused(409, "version_conflict");
+      if (whose.get(id)) return { id };
+      return together(() => {
+        db.prepare("INSERT OR REPLACE INTO pictures (id, person, client, sent_at, width, height, small, picture) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+          .run(id, person, client, now(), picture.width, picture.height, small.bytes, picture.bytes);
+        // Whoever uploads again and again without finishing does not fill the disk: only their last ones wait.
+        db.prepare(`DELETE FROM pictures WHERE id IN (SELECT id FROM pictures WHERE person = ? AND NOT EXISTS (SELECT 1 FROM versions WHERE picture = pictures.id)
+          ORDER BY sent_at DESC, rowid DESC LIMIT -1 OFFSET ?)`).run(person, WAITING);
+        return { id };
+      });
+    },
+    /** Second step: a new piece, with its first version. The browser names both, so asking twice makes one. */
+    make(asked, person) {
+      const name = clean(asked.name, 120);
+      if (!named(asked) || !CLIENT.test(asked.client ?? "") || !name || !real(asked.due ?? "")) throw new Refused(422, "invalid_request");
+      return together(() => {
+        const before = madeBefore(asked, person);
+        if (before) return before;
+        if (one.get(asked.id)) throw new Refused(409, "version_conflict");
+        db.prepare("INSERT INTO pieces (id, client, name, due, made_by, made_at) VALUES (?, ?, ?, ?, ?, ?)").run(asked.id, asked.client, name, asked.due, person, now());
+        return write(asked, 1, asked.client, person);
+      });
+    },
+    /** Or another version of one. `after`: the last one that this person was seeing. */
+    add(asked, person) {
+      if (!named(asked) || !Number.isSafeInteger(asked.after)) throw new Refused(422, "invalid_request");
+      return together(() => {
+        const before = madeBefore(asked, person), piece = one.get(asked.id);
+        if (before) return before;
+        if (!piece) throw new Refused(404, "not_found");
+        if (piece.n !== asked.after) throw new Refused(409, "version_conflict");
+        return write(asked, piece.n + 1, piece.client, person);
+      });
+    },
+    /**
+     * One write says whether it was in time: the version is still the last one, nobody has decided on it, and it is of somebody
+     * else. `key` names the press: the same one again, because the answer was lost, is not another decision.
+     */
+    decide({ id, n, key, decision, text }, person) {
+      const words = clean(text ?? "", 2000, true);
+      if (!UUID.test(id ?? "") || !UUID.test(key ?? "") || !Number.isSafeInteger(n) || !["approve", "changes"].includes(decision) || (decision === "changes" ? !words : Boolean(text))) throw new Refused(422, "invalid_request");
+      const before = db.prepare("SELECT * FROM decisions WHERE id = ?").get(key);
+      if (before) {
+        if (before.piece === id && before.n === n && before.what === decision && before.text === words && before.person === person) return { id, n };
+        throw new Refused(409, "version_conflict");
+      }
+      const { changes } = db.prepare(`INSERT INTO decisions (piece, n, id, what, text, person, made_at)
+        SELECT v.piece, v.n, ?, ?, ?, ?, ? FROM versions v WHERE v.piece = ? AND v.n = ? AND v.made_by <> ?
+          AND v.n = (SELECT max(n) FROM versions WHERE piece = v.piece) AND NOT EXISTS (SELECT 1 FROM decisions WHERE piece = v.piece AND n = v.n)`)
+        .run(key, decision, words, person, now(), id, n, person);
+      if (changes) return { id, n };
+      const piece = one.get(id);
+      if (!piece) throw new Refused(404, "not_found");
+      throw piece.n === n && !piece.what && piece.made_by === person ? new Refused(403, "own_version") : new Refused(409, "version_conflict");
+    },
+
+    /** `reads`: the clients whose pieces this person sees; `can`: the ones where they upload or decide. `approved`: how many of the ones that are done. */
+    list({ reads, can, person, client = null, approved = 30 }) {
+      if (!Number.isInteger(approved) || approved < 1 || approved > 3000) throw new Refused(422, "invalid_request");
+      const all = readable(reads).filter((piece) => client === null || piece.client === client), open = all.filter((piece) => piece.what !== "approve");
+      const done = all.filter((piece) => piece.what === "approve").sort((a, b) => b.decided_at - a.decided_at);
+      return { today: day(), me: person, items: [...open, ...done.slice(0, approved)].map((piece) => shown(piece, person, can)), more: Math.max(0, done.length - approved) };
+    },
+    detail(id, person, can) {
+      const piece = one.get(String(id));
+      return { ...shown(piece, person, can), today: day(), versions: history.all(piece.id).map((row) => ({ n: row.n, picture: row.picture, file: row.file, width: row.width, height: row.height, at: row.made_at, own: row.made_by === person, decision: said(row, person) })) };
+    },
+    /**
+     * The rows of Inicio: what waits for this person. For whoever may decide, a version that nobody has decided on; for whoever
+     * uploaded one, the change that was asked for. They never carry `completion`: it is approved only here, with the picture seen.
+     */
+    home: ({ reads, can, person }) => work(readable(reads).flatMap((piece) => {
+      const { upload, decide } = doable(piece, person, can), row = { id: piece.id, title: piece.name, due: piece.due, client: { id: piece.client } };
+      if (decide) return [{ ...row, context: t.home.review(piece.n) }];
+      return piece.what === "changes" && piece.made_by === person && upload ? [{ ...row, context: t.home.changes(piece.n), text: piece.text }] : [];
+    })),
+    /** The block of a client's page: what waits, and which file is the good one of the last piece that was approved. */
+    record(client) {
+      const all = every.all().filter((piece) => piece.client === client), names = (state) => all.filter((piece) => stateOf(piece) === state).map(({ name }) => name);
+      const line = (label, list) => (list.length ? [{ label, text: t.several(list) }] : []), last = all.filter(({ what }) => what === "approve").sort((a, b) => b.decided_at - a.decided_at)[0];
+      return { ...work([...line(t.groups.review, names("review")), ...line(t.groups.changes, names("changes")), ...(last ? [{ label: t.lastGood, text: t.goodOf(last.name, last.good_file) }] : [])]), client_id: client };
+    },
+
+    /** What was left half way goes after a day; a piece, whole and with its pictures, when nothing has happened to it for the declared time. */
+    forget() {
+      const last = addDays(day(), -retention), before = now() - retention * 86400_000;
+      const gone = together(() => {
+        const old = db.prepare(`SELECT id FROM pieces p WHERE (due IS NULL OR due < ?) AND NOT EXISTS (SELECT 1 FROM versions WHERE piece = p.id AND made_at >= ?)
+          AND NOT EXISTS (SELECT 1 FROM decisions WHERE piece = p.id AND made_at >= ?)`).all(last, before, before);
+        for (const { id } of old) {
+          const pictures = history.all(id).map(({ picture }) => picture);
+          for (const table of ["decisions", "versions"]) db.prepare(`DELETE FROM ${table} WHERE piece = ?`).run(id);
+          db.prepare("DELETE FROM pieces WHERE id = ?").run(id);
+          for (const picture of pictures) db.prepare("DELETE FROM pictures WHERE id = ?").run(picture);
+        }
+        db.prepare("DELETE FROM pictures WHERE sent_at < ? AND NOT EXISTS (SELECT 1 FROM versions WHERE picture = pictures.id)").run(now() - HALF_WAY);
+        return old.length;
+      });
+      db.exec("PRAGMA incremental_vacuum");
+      return gone;
+    },
+  };
+}
