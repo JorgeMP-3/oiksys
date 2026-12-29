@@ -43,7 +43,7 @@ Plan of 29 December 2026, corrected the same day after another agent tried to pr
 
 **2, 3 and 4 are made by us.** [Ad Studio](adverts-ad-studio.md), the best free program that was found, was tried on 29 December and saves nothing once it has to follow the clients of OikSys. Its calls to Meta are copied, and [the invented Meta](../samples/ads/invented-meta/) of that trial is the one that 2 and 3 read. **A day that Meta does not send is written down as not known:** there it disappeared.
 
-**2 does not begin until the owner has used the page,** and 3 not until he has used the panel installed. Nothing waits for a review. Each of 1 and 2 has one after it is joined, only of who sees what and of the key, and before real figures arrive.
+**2 began on 29 December, for the 30th at 18:00.** It does not wait for the word of the owner on the panel: whose each account is, who may ask, where the key is and where the pictures come from do not change with how the panel looks. **3 does wait for it.** Nothing waits for a review. Each of 1 and 2 has one after it is joined, only of who sees what and of the key, and before real figures arrive.
 
 **Why reading Meta is not only «a key of the company».** [The way out](contracts/oiksys-way-out-v1.md) that exists was made for the tasks of Plane. In it every request is of a person who is there, on a project of a client, to one address, with their own key. Here nobody is there at night, the account is of the company, and the pictures come from other addresses. For Google there is more: it is read with a POST to an address with a colon, and `devkit/modules/application.mjs` refuses the colon and takes a POST as a change.
 
@@ -86,7 +86,7 @@ The owner, 29 December: in future «los propios agentes puedan parar anuncios, c
 - **More is stored than is shown,** from the first real night: views, clicks, and what the sales were worth. The past cannot always be asked for again.
 - **What counts as a contact has a name for each client.** For a shop it is a sale.
 - **Seeing, pausing, preparing and publishing are four permissions,** by client.
-- **Whoever installs accepts the new requests.** The first way out needs an address. Further routes use that same address. Whoever administers grants each new action afterwards.
+- **Whoever installs accepts the new requests.** The first way out needs an address. Further routes use that same address. Whoever administers grants each new action afterwards. **A change in how data are stored is still refused,** so delivery 2 declares its storage as 3 will need it, and is installed again once, while there is nothing to lose.
 
 **What still stays out:** reports to send, playing videos, and rows in Inicio.
 
