@@ -8,6 +8,7 @@
 //   signal    something is going wrong; the row goes when its cause ends, so it only opens
 //   notice    somebody said something; «Visto» takes it off this person's list and nobody else's
 import { displayDate } from "../../display-dates.js";
+import { programName } from "./agents-model.js";
 import { approvalsOf } from "../../format-candidates.js";
 import { CLIENT_ID, refsOf } from "./client-id.js";
 import { planeLink, readableReason, urgencyOf, URGENCY } from "./work-model.js";
@@ -69,6 +70,22 @@ export function addressOf(search, { view, open = null, only }) {
   for (const [name, value] of [["ver", VIEW_IN_ADDRESS[view]], ["abre", open], ...(only === undefined ? [] : [["cliente", inAddress(only)]])]) value ? params.set(name, value) : params.delete(name);
   const query = params.toString();
   return query ? "?" + query : "";
+}
+
+// The prepared change has its own row. Neither the title nor the connector chooses a link or an action.
+export function proposalRows({ proposals }) {
+  const clean = s => s.replace(/[\p{Cc}\p{Cf}]/gu, " ");
+  return proposals.map(one => {
+    const { id, client, program, at, title, state, revision } = one;
+    const hand = one.action === "plane-tasks.handover@1";
+    if (one.result !== "prepared" || !instant(at) || (hand ? !text(one.receiver) : one.action !== "plane-tasks.finish@1")
+        || ![id, client?.id, client?.name, program, title, state, revision].every(text)) throw new Error("invalid proposal");
+    const label = hand ? T.proposal.handover : T.proposal.label;
+    const agent = T.proposal.agent(programName(program, 60), one.verified === true);
+    return row("proposals", id, "decision", { title: clean(title), at, waits: true, client, actions: ["review"], label, icon: "task",
+      context: [label, client.name].join(" · "), proposal: { program: agent, state: clean(state), revision,
+        receiver: hand ? clean(one.receiver) : null } });
+  });
 }
 
 const base = { client: null, context: "", due: null, at: null, href: null, out: false, body: "", facts: [], people: [], actions: [], unread: false, urgent: false, shared: false };

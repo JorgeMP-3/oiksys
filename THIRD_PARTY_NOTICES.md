@@ -14,6 +14,7 @@ Work by other people that is copied into this repository. Keep these notices whe
 `package.json`, the lockfiles and `mcp/requirements.lock` name them with their exact version. Each one brings its licence. Checked on 2026-12-24, those that end up inside something OikSys builds are:
 
 - **The portal:** `pngjs` (MIT, 7.0.0, published 2023-02-20), `postgres` (Unlicense). In the pages, `lit-html` (BSD-3-Clause, by Google) and the menu script of Basecoat (MIT), which the build copies to `/_frame/v1/lib/` with their licences.
+- **The optional tool services image** includes the pinned TypeScript parser (Apache-2.0, with its licence in `node_modules/typescript`).
 - **Tools made with the kit and the connector's pages:** React, Radix UI, Tailwind CSS, `clsx` and `tailwind-merge` (MIT), and Lucide (ISC, with parts of Feather under MIT).
 - **The connector's image:** packages under MIT, BSD, Apache-2.0 and PSF-2.0, and `certifi` (MPL-2.0). Its pages carry the two fonts of the table.
 

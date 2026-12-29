@@ -134,6 +134,56 @@ sudo docker exec oiksys-portal-1 node src/auth-oidc/emergency.mjs <administrator
 
 Replace the placeholder with the administrator's ID. Keep the link private. The reference lets the operator revoke the link or close its session. The proxy accepts the emergency exchange at `POST /auth/callback` and keeps Plane login and its browser callback closed.
 
+## Tools handed in by the team
+
+**Use invented data only.** A handed-in tool is a page built by its author. The collector checks it but cannot yet
+prove that the build came from the code alongside it. Use a company with invented people and clients. Only light
+tools that read can be published. Actions and tools with a server stay off.
+
+The setting is off on every installation. It adds no service, key or network until the operator enables it.
+Choose a dedicated organisation with only private repositories for tools. Give the collector a fine-grained
+token scoped to that organisation, with **Contents read-only**, the required read-only metadata and a 30-day
+expiry. Its repository selection determines what appears, including whether new repositories appear automatically.
+Never paste the token into a command, environment variable or support message.
+
+From a private terminal, substitute the name of the organisation in this example. The command displays the warning
+and reads the key without echo. Run the same command with the same name to replace an expiring or refused key.
+
+```sh
+sudo deploy/server/oiksys tools empresa-ejemplo
+```
+
+The collector checks on startup and every five minutes. Open **Herramientas → Entregadas → Mirar ahora** as an
+administrator. Open a version, check the page and the roles shown, then publish. A colleague in an allowed role
+can open the tool from their menu. A refused key or an unreachable Git host leaves the published tools available.
+If the command is interrupted, run `sudo deploy/server/oiksys start`. Check the connection again and repeat the
+command if the change did not take effect. A different organisation cannot be substituted in place.
+
+Only the collector mounts the private reader file. The portal mounts the tools read-only. A separate publisher
+switches the version. The collector has no network interface to other services. An independent relay lets its
+TLS connection reach only `api.github.com:443`. A lab never starts that relay and uses only the local test host.
+
+The [private backup](#back-up-and-restore) includes the reader file, the tools, their history and permissions.
+Protect the archive as carefully as the live keys. Restoring an old copy can restore an expired or revoked key.
+Replace it with the command above. Updates and rollback retain the installation folder. With tools enabled, a
+release without support is refused before shutdown. See the [contract](contracts/oiksys-handed-in-v1.md).
+
+### Rehearse tools on a disposable host
+
+Use an **empty** host with the installer prerequisites, a committed checkout, the frozen dependencies and
+Playwright Chromium. From the repository root, run as root under the machine's heavy-test queue.
+
+```sh
+node deploy/server/test/tools.mjs
+```
+
+This installs a fresh lab, uses the local Git stand-in, enables tools through the operator command and walks the
+administrator and colleague through the browser. It updates to a second local commit of the same source, backs up,
+moves the original away, restores into the empty state directory and rolls back. Each time it reads from the Git
+host again and checks the published files and grants. Only in a lab may the test feed its random key on standard
+input. The private copy and original are left under `/var/lib/oiksys-test-*` on the disposable host.
+On a fresh lab with its first invitation unused, the same walk starts at `node deploy/server/test/accounts.mjs --tools`.
+
 ## Install a reviewed application
 
 This section is for a package that comes from outside. **Citas comes with OikSys and has [its own steps](#citas-the-first-application).**
@@ -326,6 +376,8 @@ its copy of a key and not the key: when somebody leaves, the page of the connect
 are deleted there.
 
 Tareas keeps who created, copied, finished or handed over each task from OikSys, which one, to whom and when, and never its title, except the one of a piece that was left half way, for a week at most. What is more than 730 days old is deleted.
+
+**Before updating Plane,** look at the new version in a Plane for tests, with [the command that does there all that Tareas needs](contracts/oiksys-plane-tasks-v1.md#another-version-of-plane). It says what fails.
 
 #### The kinds of piece in Tareas
 
@@ -659,7 +711,7 @@ sudo deploy/server/oiksys update
 
 The image builds before the outage. A startup failure after the switch triggers a return to the previous release. Check sign-in, the revision in the source link and the account list. To return manually, run `sudo deploy/server/oiksys rollback`. It swaps the two releases. **Running rollback twice puts the newer version back.** Updates keep the current and previous portal image tags. Docker's shared build cache is left alone.
 
-**A release before the sign-in with the face does not know it.** After going back to one, whoever enrolled with the face cannot sign in until you update again or run `recover` for them. Rollback retains data and additive database migrations. `update` and `rollback` also change the pinned images of PostgreSQL, Authentik and Caddy when only the last number of their version differs, such as PostgreSQL 18.4 and 18.7. The new images are downloaded before the outage. Any other difference stops with «Infrastructure versions differ» before anything changes, and needs a separate migration plan. For an incompatible data change, restore the pre-update archive on an empty server and account for work since the backup.
+**A release before the sign-in with the face does not know it.** After going back to one, whoever enrolled with the face cannot sign in until you update again or run `recover` for them. After a `recover` there, the key from before no longer works once you update again. Rollback retains data and additive database migrations. `update` and `rollback` also change the pinned images of PostgreSQL, Authentik and Caddy when only the last number of their version differs, such as PostgreSQL 18.4 and 18.7. The new images are downloaded before the outage. Any other difference stops with «Infrastructure versions differ» before anything changes, and needs a separate migration plan. For an incompatible data change, restore the pre-update archive on an empty server and account for work since the backup.
 
 **Update that brings Authentik 2026.8.7 and PostgreSQL 18.7.** The installer of an earlier release refuses these images, so run `update` and `rollback` from the checkout of the new one. Going back loses nothing written since the update: both versions of Authentik have the same migrations and PostgreSQL reads the same files. Authentik then logs «Unsupported downgrade detected» once, and starts. Going back also brings back the published faults, so use it only until the cause is corrected. No index needs rebuilding.
 
@@ -835,6 +887,10 @@ sudo python3 deploy/server/test/cancel.py
 on a lab. For a minute, four clients leave before their answer while somebody else asks for the sign-in page every
 second. It fails if anybody waits more than 5 seconds or does not get the page. Run it with nothing else heavy on the
 machine: its limit is a time.
+
+For unattended checks on a shared machine, `cancel.py --night` reports the number of people who waited more than
+five seconds and the slowest answer. The check fails if anyone does not get the sign-in page or the login service
+logs a `WORKER TIMEOUT` or `SIGABRT` during the check.
 
 For a quick check without starting services, run `python3 deploy/server/test/site.py` after installing the repository's Node.js dependencies. It generates an isolated installation, checks file permissions and builds the standalone pages.
 

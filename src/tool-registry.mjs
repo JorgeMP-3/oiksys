@@ -23,6 +23,27 @@ export async function bundleDigest(dir) {
   return hash.digest("hex");
 }
 
+// Immutable copies are often asked for a file at a time. Never trust a directory timestamp alone:
+// changing a file in place does not touch it. Recheck all entries, including nanosecond change times,
+// and read all the bytes again after any change. Publication itself always uses the uncached digest.
+const verified = new Map();
+export async function verifiedDigest(dir) {
+  const stamp = createHash("sha256");
+  async function visit(path) {
+    const stat = await lstat(path, { bigint: true });
+    if (!stat.isFile() && !stat.isDirectory()) throw new Error("invalid_bundle_entry");
+    stamp.update(JSON.stringify(path)).update(`:${stat.dev}:${stat.ino}:${stat.size}:${stat.ctimeNs}:${stat.mtimeNs}\n`);
+    if (stat.isDirectory()) for (const name of (await readdir(path)).sort()) await visit(join(path, name));
+  }
+  await visit(dir);
+  const mark = stamp.digest("hex"), prior = verified.get(dir);
+  if (prior?.mark === mark) return prior.digest;
+  const digest = await bundleDigest(dir);
+  if (verified.size >= 256) verified.delete(verified.keys().next().value);
+  verified.set(dir, { mark, digest });
+  return digest;
+}
+
 export class ToolRegistry {
   constructor(db) { this.db = db; }
   async lock(tx) { await tx.query("SELECT pg_advisory_xact_lock(hashtext('bff.tool_registry'))"); }

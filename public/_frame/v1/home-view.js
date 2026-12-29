@@ -38,7 +38,7 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
 
   // Where nothing sends rows yet: this company has none of the applications that would.
   // Their agents only bring notices, and what people ask or tell each other comes from no application.
-  const bare = () => Object.entries(home.state().sources).every(([id, { kind }]) => ["agents", "requests", "context", "unconfirmed", "problems"].includes(id) || kind === "absent");
+  const bare = () => Object.entries(home.state().sources).every(([id, { kind }]) => ["agents", "proposals", "requests", "context", "unconfirmed", "problems"].includes(id) || kind === "absent");
   // Whether the list can be of one client: with little, one look is enough.
   const several = () => clientsIn(home.lists(true).mine, home.state().clients).length > 1 && countOf(home.lists()) > MANY;
   // With something to list, the clients are asked for by whoever may register the first one, and to choose one of them.
@@ -95,7 +95,7 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
       <span class="ok-row-source" title=${labelOf(row)}>${iconOf(row)}</span>
       <a class="ok-row-main" href=${addressOf(location.search, { view, open: row.key }) || location.pathname} aria-current=${open ? "true" : nothing} @click=${(event) => { if (plain(event)) { event.preventDefault(); home.go({ view, open: open ? null : row.key }); } }}>
         <b>${together(row.title)}</b>
-        <span class="ok-row-context">${/* Why it cannot wait. What is late says it in words too, and not only in red. */ late ? html`<span data-warn data-late>${t.lateMark}</span> ` : row.urgent ? html`<span data-warn>${t.urgent}</span> ` : nothing}${row.context ? html`<span>${row.context}</span>` : nothing}${row.shared ? html`<span class="ok-row-whose">${t.team}</span>` : nothing}${when ? html`<span class="ok-row-when-in" ?data-late=${late}>${when}</span>` : nothing}</span>
+        <span class="ok-row-context">${/* Why it cannot wait. What is late says it in words too, and not only in red. */ late ? html`<span data-warn data-late>${t.lateMark}</span> ` : row.urgent ? html`<span data-warn>${t.urgent}</span> ` : nothing}${row.context ? html`<span>${row.context}${row.proposal ? html`<span class="ok-row-agent">${row.proposal.program}</span>` : nothing}</span>` : nothing}${row.shared ? html`<span class="ok-row-whose">${t.team}</span>` : nothing}${when ? html`<span class="ok-row-when-in" ?data-late=${late}>${when}</span>` : nothing}</span>
       </a>
       ${when ? html`<span class="ok-row-when" ?data-late=${late} aria-hidden="true">${when}</span>` : nothing}
       ${low && what === nothing ? nothing : html`<span class="ok-row-do">${what}</span>`}

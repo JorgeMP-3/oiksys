@@ -859,7 +859,7 @@ test("if the database is down, the private routes give 503 without deleting the 
   assert.equal(session.status, 503); assert.equal(session.headers.get("set-cookie"), null);
   assert.equal((await on(f, other, "", "/healthz")).status, 503);
   const health = await (await f.request("/healthz")).json();
-  assert.deepEqual(health, { status: "ok", slot: null, version: null });
+  assert.deepEqual(health, { status: "ok", slot: null, version: null, company: 1 });
 });
 
 test("the queue of revocations is shared out; two instances do not revoke twice", async t => {

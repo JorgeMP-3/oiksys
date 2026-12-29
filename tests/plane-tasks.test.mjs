@@ -13,7 +13,7 @@ import { planeReader } from "../deploy/plane-tasks/server/plane.mjs";
 import { openRecord } from "../deploy/plane-tasks/server/record.mjs";
 import { textFor } from "../deploy/plane-tasks/server/text.mjs";
 import { applicationRows, listsOf } from "../public/_frame/v1/home-model.js";
-import { inventedPlane, largeProject, listening, standInWayOut, stateId, task, uuid } from "../test-support/invented-plane.mjs";
+import { inventedPlane, largeProject, listening, shortName, standInWayOut, stateId, task, uuid } from "../test-support/invented-plane.mjs";
 
 const [olga, hugo] = [uuid(1, 1), uuid(1, 2)], [olgaThere, hugoThere] = [uuid(2, 1), uuid(2, 2)], [mill, bakery, choir] = [uuid(3, 1), uuid(3, 2), uuid(3, 3)];
 const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 }), jwk = { ...publicKey.export({ format: "jwk" }), kid: "test" };
@@ -75,7 +75,7 @@ test("each person sees the open tasks they have, of the clients they may read an
   assert.deepEqual(titles(await world.list(olga)), ["Ayer", "Fotos del pan", "Presupuesto", "De los dos"], "by day, and what has none, last");
   assert.deepEqual(titles(await world.list(hugo)), ["De Hugo", "De los dos"], "he may not read the bakery");
   const [, , first] = (await world.list(olga)).items;
-  assert.deepEqual(first, { id: `${mill}.${uuid(7, 1)}`, title: "Presupuesto", due: "2026-12-30", state: "En curso", priority: "high", open: true, shared: false, revision: "2026-12-28T10:00:00.000000Z", client: "cl_a", url: `https://plane.example.test/demo/projects/${mill}/issues/${uuid(7, 1)}` });
+  assert.deepEqual(first, { id: `${mill}.${uuid(7, 1)}`, title: "Presupuesto", due: "2026-12-30", state: "En curso", priority: "high", open: true, shared: false, revision: "2026-12-28T10:00:00.000000Z", client: "cl_a" });
   assert.ok(!world.plane.asked.some((one) => one.project === choir), "nobody asks for the project of no client");
   // The four combinations of the two that have to say yes.
   world.clock += 31_000; world.plane.projects[bakery].members = { [hugoThere]: 15 };
@@ -231,7 +231,7 @@ test("one task is opened as it is in Plane at that moment, and only if it is of 
   await world.list(olga);
   world.plane.projects[mill].tasks[0].state = "Hecha";
   const { status, body } = await open(mine);
-  assert.deepEqual([status, body.title, body.state, body.open, body.client, body.today, body.url], [200, "Mía", "Hecha", false, "cl_a", "2026-12-28", `https://plane.example.test/demo/projects/${mill}/issues/${uuid(7, 1)}`]);
+  assert.deepEqual([status, body.title, body.state, body.open, body.client, body.today, body.url], [200, "Mía", "Hecha", false, "cl_a", "2026-12-28", `https://plane.example.test/demo/browse/${shortName(mill)}-1/`], "the address that also works for whoever still has to sign in to Plane");
   for (const item of [`${mill}.${uuid(7, 2)}`, `${mill}.${uuid(7, 99)}`, `${choir}.${uuid(7, 3)}`, mill, `${mill}.x`, `${mine}.1`, ""]) assert.equal((await open(item)).status, 404, item);
   world.plane.projects[mill].tasks[0].assignees = [hugoThere];
   assert.equal((await open(mine)).status, 404, "it was handed over in Plane");
@@ -540,6 +540,13 @@ const post = async (world, body, person = olga) => { const { status, body: said 
 const inPlane = (world, where = mill) => world.plane.projects[where].tasks.map(({ name, assignees, target_date, labels = [], parent = null, created_by, description_html = null }) => ({ name, assignees, day: target_date, labels, parent, by: created_by, text: description_html }));
 const posts = (world) => world.plane.asked.filter(({ method }) => method === "POST").length;
 
+test("a piece that is already in Plane is answered with the other address if its short name does not come", async (t) => {
+  const world = await studio(t);
+  world.plane.fault = ({ method, path }) => (method === "GET" && /work-items\/[^/]+\/$/.test(path) ? 500 : null);
+  const said = await post(world, piece(1));
+  assert.deepEqual([said.done, said.url], [true, `https://plane.example.test/demo/projects/${mill}/issues/${said.item.split(".")[1]}`]);
+});
+
 test("a piece is created with its steps, under the name of whoever creates it, and is in their list at once", async (t) => {
   const world = await studio(t);
   assert.equal((await world.list(olga)).creates, true);
@@ -547,7 +554,7 @@ test("a piece is created with its steps, under the name of whoever creates it, a
   assert.deepEqual([some, choices, kinds.map(({ id, steps, missing }) => [id, steps, missing])], [[{ id: hugoThere, name: "Hugo" }, { id: olgaThere, name: "Olga" }], [{ name: "Sale en", options: [{ id: uuid(41, 3), name: "escaparate", on: false }, { id: uuid(41, 2), name: "web", on: false }] }], [["image", ["Diseño"], []], ["video", ["Diseño", "Montaje"], []]]]);
   assert.doesNotMatch(JSON.stringify(some), /@/, "never an e-mail");
   const said = await post(world, piece(1)), [first, ...steps] = inPlane(world), id = said.item.split(".")[1];
-  assert.deepEqual([said.done, said.made, said.of, said.given, said.url], [true, 3, 3, [], `https://plane.example.test/demo/projects/${mill}/issues/${id}`]);
+  assert.deepEqual([said.done, said.made, said.of, said.given, said.url], [true, 3, 3, [], `https://plane.example.test/demo/browse/${shortName(mill)}-${world.plane.projects[mill].tasks[0].created}/`]);
   assert.deepEqual(first, { name: "Anuncio de enero", assignees: [olgaThere], day: "2027-01-07", labels: ["Sale en: web", "Vídeo"], parent: null, by: olgaThere, text: null }, "it is of whoever creates it, and has the label of its kind");
   assert.deepEqual(steps, [["Diseño", hugoThere], ["Montaje", olgaThere]].map(([step, who]) => ({ name: `${step} · Anuncio de enero`, assignees: [who], day: "2027-01-07", labels: [], parent: id, by: olgaThere, text: null })), "each step has the name and the day of its piece");
   assert.deepEqual(titles(await world.list(olga)), ["Anuncio de enero", "Montaje · Anuncio de enero"]);
@@ -641,6 +648,27 @@ test("without a file nobody is offered to create, and with one that is not under
   const file = (more) => JSON.stringify({ schema_version: "oiksys.plane-tasks.kinds.v1", kinds: [{ id: "a", name: "A", steps: ["Uno"] }], ...more });
   assert.deepEqual(readKinds(file({})), { finishes: {}, kinds: [{ id: "a", name: "A", steps: ["Uno"], labels: [], waits: {} }], choices: [], carried: [] });
   for (const bad of ["{", "[]", file({ schema_version: "2" }), file({ kinds: [] }), file({ kinds: [{ id: "a", name: "A", steps: ["Uno", "Uno"] }] }), file({ kinds: [{ id: "A", name: "A", steps: [] }] }), file({ other: 1 }), file({ choices: [{ name: "Sale en" }] }), file({ carried: [""] }), file({ finishes: { task: "Hecho" } }), file({ finishes: { step: "" } }), file({ finishes: { piece: 1 } }), file({ finishes: null })]) assert.throws(() => readKinds(bad), /^Error: kinds: /, bad);
+});
+
+test("three copies read each project once, and when Plane admits no more the page is told that it is that", async (t) => {
+  const world = await studio(t), original = (await post(world, piece(1))).item, from = world.plane.asked.length, count = (what) => world.plane.asked.slice(from).filter(({ method, path }) => method === "GET" && path.endsWith(what)).length;
+  world.can[olga].push("cl_c");
+  world.makes[olga].push("cl_c");
+  world.linked.cl_c = choir;
+  world.plane.projects[choir] = { ...project([]), labels: LABELS(43) };
+  for (const client of ["cl_b", "cl_c"]) assert.equal((await world.ask(`/api/tareas/v1/copiar?item=${original}&client=${client}`)).status, 200);
+  const { kind, due, ...copy } = piece(2, { from: original, client: "cl_b", labels: [] });
+  for (const [n, client] of ["cl_b", "cl_c"].entries()) assert.equal((await post(world, { ...copy, id: uuid(60, 2 + n), client })).done, true);
+  assert.deepEqual([count("/labels/"), count("/project-members-lite/"), count("/work-items/")], [2, 2, 1], "the form had read them");
+  // Somebody leaves the project after the form was read: Plane refuses them in their step, that stays without anybody, and it is said.
+  world.plane.projects[bakery].left = [hugoThere];
+  const late = await post(world, { ...copy, id: uuid(60, 5) });
+  assert.deepEqual([late.done, late.kept], [true, ["Diseño"]]);
+  world.clock += 60_000;
+  assert.deepEqual(await post(world, { ...copy, id: uuid(60, 6) }), [409, "cannot_do_it"]);
+  world.plane.fault = () => 429;
+  world.clock += 60_000;
+  assert.deepEqual(await post(world, { ...copy, id: uuid(60, 7), client: "cl_c" }), [503, "too_many"]);
 });
 
 // ---- A step that waits for another one
@@ -760,7 +788,7 @@ test("Plane refuses a part: what is there is said, and nothing is asked for agai
   assert.deepEqual([await post(world, piece(1, { title: "Cambiado" })), (await world.list(olga)).unfinished.map(({ made, of }) => [made, of])], [[409, "half_refused"], [[2, 3]]]);
   assert.deepEqual([await post(world, { id: uuid(60, 1), leave: true }), (await world.list(olga)).unfinished, inPlane(world).length], [{ done: true, left: true }, [], 2], "and it can be left as it is");
   world.plane.fault = ({ method }) => (method === "POST" ? 429 : null);
-  assert.deepEqual(await post(world, piece(2)), [503, "unavailable"]);
+  assert.deepEqual(await post(world, piece(2)), [503, "too_many"]);
   world.plane.fault = ({ method, text }) => (method === "POST" && text.includes("Montaje ·") ? 429 : null);
   const slow = await post(world, piece(3));
   assert.deepEqual([slow.done, slow.made, slow.wait], [false, 2, 20], "Plane asks to wait");
@@ -817,6 +845,7 @@ test("what a copy cannot take is said before anything leaves, and what is missin
   assert.deepEqual([await post(world, copied(said)), posts(world)], [[409, "text_too_long"], 0]);
   assert.deepEqual(await look(world, "cl_b", { item: `${mill}.${uuid(7, 4)}` }), [409, "is_a_step"]);
   world.plane.fault = ({ path, project: one }) => (one === mill && path.endsWith("/work-items/") ? 500 : null);
+  world.clock += 20_000;
   assert.deepEqual(await look(world), [503, "unavailable"]);
 });
 
@@ -860,7 +889,7 @@ test("one that is cut before its people are set goes on from there, and undoes n
   assert.deepEqual([inPlane(world).map(({ assignees }) => assignees), posts(world), (await world.list(olga)).unfinished], [[[olgaThere], [olgaThere], [hugoThere, olgaThere]], 3, []]);
   // Plane saves it and nobody hears it: it is looked at, and not sent again.
   world.plane.fault = ({ method }) => (method === "PATCH" ? "lost" : null);
-  const quick = await giving(t, { parts: { last: 6000, change: 200, after: 1500 } });
+  const quick = await giving(t, { parts: { last: 6000, change: 600, after: 1500 } });
   quick.plane.fault = ({ method }) => (method === "PATCH" ? "lost" : null);
   assert.equal((await post(quick, piece(2))).done, false);
   assert.deepEqual([(await post(quick, { id: uuid(60, 2) })).done, quick.sent().length, inPlane(quick)[1].assignees], [true, 1, [hugoThere]]);
@@ -887,7 +916,7 @@ const origin = async (world, item, person = olga) => { const { status, body } = 
 const partOf = (world, where, n) => `${where}.${world.plane.projects[where].tasks[n].id}`;
 
 test("the page of a copy and of its steps leads to the first one, and only for whoever may read it now", async (t) => {
-  const world = await studio(t, both()), made = await post(world, copied(await look(world))), there = { title: "Paseo", client: "cl_a", url: `https://plane.example.test/demo/projects/${mill}/issues/${uuid(7, 1)}` };
+  const world = await studio(t, both()), made = await post(world, copied(await look(world))), there = { title: "Paseo", client: "cl_a", url: `https://plane.example.test/demo/browse/${shortName(mill)}-1/` };
   assert.deepEqual([await origin(world, made.item), await origin(world, partOf(world, bakery, 2)), await origin(world, FROM)], [there, there, null], "the copy, a step of hers, and the original");
   // A copy of the copy leads to the first one.
   const second = await post(world, copied(await look(world, "cl_c", { item: made.item }), 2, { from: made.item }));

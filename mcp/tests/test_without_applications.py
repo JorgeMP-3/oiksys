@@ -82,6 +82,11 @@ def test_the_whole_way_without_naming_what_the_company_does_not_have(client, com
     for name in ('mi_dia', 'list_my_changes', 'list_client_changes', 'list_projects', 'undo_change', 'get_analysis_wall'):
         refused = company.rpc(token, 'tools/call', name=name, arguments={})
         assert refused['isError'] is True
+        if name in ('mi_dia', 'list_projects'):
+            assert 'OikSys no longer has this tool' in refused['content'][0]['text']
+            assert 'list_app_reads' in refused['content'][0]['text']
+        else:
+            assert 'list_app_reads' not in refused['content'][0]['text']
         answers.append(refused)
     for answer in [*answers, who, page.json()]:
         assert not re.search(ELSEWHERE, json.dumps(answer, ensure_ascii=False).replace('list_projects', '')), answer
@@ -159,3 +164,24 @@ def test_example_grants_no_native_access_even_with_all_the_old_switches(company,
     assert not hasattr(plane_credentials, 'issue') and not hasattr(plane_credentials, 'status')
     assert not hasattr(plane, 'call_api') and not hasattr(mcp, 'api')
     assert simulated_plane['requests'] == []
+
+
+def test_write_connection_can_prepare_but_never_approve(company, monkeypatch):
+    company.permissions['mcp']['editar'] = '*'
+    snapshot = PermissionClient.snapshot
+
+    async def current(self, person):
+        photo = await snapshot(self, person)
+        return type(photo)(photo.etag, company.permissions, photo.role)
+
+    monkeypatch.setattr(PermissionClient, 'snapshot', current)
+    csrf = company.receive().json()['csrf']
+    accepted = company.consent(csrf, mcp='write')
+    assert accepted.status_code == 200
+    token = company.exchange(accepted)['access_token']
+    tools = {t['name']: t for t in company.rpc(token, 'tools/list')['tools']}
+    for name in ('prepare_task_finish', 'prepare_task_handover'):
+        assert tools[name]['annotations']['readOnlyHint'] is False
+    assert not any('approve' in name for name in tools)
+    del company.permissions['mcp']['editar']
+    assert not {'prepare_task_finish', 'prepare_task_handover'} & {t['name'] for t in company.rpc(token, 'tools/list')['tools']}

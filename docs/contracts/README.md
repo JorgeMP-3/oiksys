@@ -61,7 +61,7 @@ A contract says what one piece promises to another: the address, the fields, the
 | [`oiksys-shell-v1`](oiksys-shell-v1.md) | The menu and the look that the pages of tools and modules load | In force |
 | [`oiksys-modulo-v1`](oiksys-modulo-v1.md) | The file that describes a tool or application | In force |
 | [`oiksys-caja-v1`](oiksys-caja-v1.md) | The box where a tool runs | Off: `OIKSYS_BFF_HERRAMIENTAS` |
-| [`oiksys-handed-in-v1`](oiksys-handed-in-v1.md) | How a tool goes from its repository to the portal: looking, opening it and publishing it | Only in the example company. Review pending |
+| [`oiksys-handed-in-v1`](oiksys-handed-in-v1.md) | How a tool goes from its repository to the portal: looking, opening it and publishing it | Off by default. `oiksys tools <organization>` for invented data only |
 | [`oiksys-way-out-v1`](oiksys-way-out-v1.md) | How an installed application reaches a program outside, and the keys of people that it needs there | First delivery built, not reviewed |
 | [`oiksys-plane-tasks-v1`](oiksys-plane-tasks-v1.md) | The tasks of a person in Plane: seeing, finishing and handing over | Seeing: built and reviewed. Finishing and handing over: built, not reviewed |
 
@@ -71,6 +71,7 @@ A contract says what one piece promises to another: the address, the fields, the
 |---|---|---|
 | [`oiksys-mcp-connect-v1`](oiksys-mcp-connect-v1.md) | How a person connects their agent | Off: `OIKSYS_MCP_CONNECT` |
 | [`oiksys-app-reads-v1`](oiksys-app-reads-v1.md) | An agent reads installed applications for its person | Off until allowed per connection and declaration |
+| [`oiksys-task-proposals-v1`](oiksys-task-proposals-v1.md) | A personal agent prepares a task change | Separate grants and a single decision in Inicio |
 | [`oiksys-agent-connections-v1`](oiksys-agent-connections-v1.md) | Which agents are connected, and how they are cut off | Off: `OIKSYS_AGENTS_ORIGIN` |
 | [`oiksys-agents-v2`](oiksys-agents-v2.md) | An agent with an identity of its own | Off: `PLANE_MCP_AGENTS_V2_ENABLED` |
 | [`nexo-oauth-v1`](../../mcp/docs/contracts/nexo-oauth-v1.md) | The portal's sign-in through the connector | In force |

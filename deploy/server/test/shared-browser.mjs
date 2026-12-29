@@ -121,17 +121,20 @@ export async function sharedBrowser(tools) {
   // Lose one of the answers between «Continuar» and the password, with the cookies it brought. The ones before it arrive.
   async function loseAnswer(page, number) {
     const context = page.context();
-    let answers = 0, lost;
-    const done = new Promise(resolve => { lost = resolve; });
+    // This script asks in the place of the browser. Give it as long as the page has: a slow machine is not a lost answer.
+    const patience = { maxRedirects: 0, timeout: 60000 };
+    let answers = 0, lost, broken;
+    const done = new Promise((resolve, reject) => { lost = resolve; broken = reject; });
+    done.catch(() => {});
     const watched = url => url.pathname.startsWith("/api/v3/flows/executor/") || url.pathname === "/auth/oidc/leave";
-    await page.route(watched, async route => {
+    const lose = async route => {
       const portal = route.request().url().startsWith(origin);
       if (portal && ++answers < number) return route.continue();
-      let cookies = await context.cookies(), reply = await route.fetch({ maxRedirects: 0 });
+      let cookies = await context.cookies(), reply = await route.fetch(patience);
       // The browser follows these by itself, and each one can bring cookies.
       while (!portal && ++answers < number && reply.status() === 302) {
         cookies = await context.cookies();
-        reply = await context.request.get(new URL(reply.headers().location, login).href, { maxRedirects: 0 });
+        reply = await context.request.get(new URL(reply.headers().location, login).href, patience);
       }
       if (answers < number) return route.fulfill({ response: reply });
       await context.clearCookies();
@@ -139,7 +142,8 @@ export async function sharedBrowser(tools) {
       await route.fulfill({ status: 503 });
       await page.unroute(watched);
       lost();
-    });
+    };
+    await page.route(watched, route => lose(route).catch(broken));
     await press(page);
     await done;
   }
@@ -482,7 +486,7 @@ export async function sharedBrowser(tools) {
   await recovery.reload();
   await scan(recovery, earlier);
   assert.ok(phone === await seedOf(recovery), "The page gave another key");
-  await lose(async route => { await route.fetch({ maxRedirects: 0 }); await route.fulfill({ status: 503 }); });
+  await lose(async route => { await route.fetch({ maxRedirects: 0, timeout: 60000 }); await route.fulfill({ status: 503 }); });
   await press(late);
   await dead(late);
   await late.context().close();

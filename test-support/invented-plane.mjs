@@ -11,6 +11,8 @@ export const stateId = (name) => uuid(9, Object.keys(GROUPS).indexOf(name) + 1);
 
 /** A task of Plane with what it has when nobody says otherwise. `state`, by its name. */
 export const task = (n, more = {}) => ({ id: uuid(7, n), name: `Tarea ${n}`, target_date: null, priority: "none", state: "Por hacer", assignees: [], updated_at: "2026-12-28T10:00:00.000000Z", created: n, archived: false, ...more });
+/** The short name of a project, in capitals. */
+export const shortName = (project) => "P" + project.slice(0, 8).replace(/^0+/, "") + project.slice(-2);
 /** A project of any size, with as many open tasks as it is said, spread over all of it. Each of `mine` ([account, how many]) has some of the open ones. */
 export function largeProject(size, mine = [], open = size) {
   const part = (n) => Math.floor(n * open / size), tasks = Array.from({ length: size }, (_, n) => task(n + 1, part(n + 1) > part(n) ? {} : { state: "Hecha" })), going = tasks.filter(({ state }) => state !== "Hecha");
@@ -22,9 +24,9 @@ export function largeProject(size, mine = [], open = size) {
  * @param {{ workspace?: string, people?: { id: string, name?: string, email?: string, key: string }[], projects: Record<string, { members: Record<string, number>, left?: string[], tasks: object[], states?: string[], labels?: Record<string, string>, normally?: string }>, perMinute?: number, now?: () => number }} o
  *   `members`, the role of each account: 20, 15 or 5, the guest, who only sees what they created and changes nothing; `left`, those of them who
  *   are no longer active, whom Plane goes on giving; `states`, by their names; `labels`, the identifier of each one by its name; `normally`, the account that
- *   gets what is created without anybody. Of the people, `bot`, and `whole`, the name that is not the one that is seen
+ *   gets what is created without anybody; `builds`, its version, if projects and labels can also be made and taken away in it. Of the people, `bot`, and `whole`, the name that is not the one that is seen
  */
-export async function inventedPlane(t, { workspace = "demo", people = [], projects, perMinute = 60, now = Date.now }) {
+export async function inventedPlane(t, { workspace = "demo", people = [], projects, perMinute = 60, now = Date.now, builds = null }) {
   const asked = [], dead = new Set(), counted = new Map();
   /** `fault(request)`: for one request, a status, `hang` or `garbage` instead of its answer; `lost`, it does what it is asked and does not answer. `before(request)`: something that happens in Plane just before it, and `after(request)`, between what it does or reads and its answer. */
   const plane = { asked, projects, dead, fault: () => null, before: () => {}, after: () => {}, most: 0, workspace };
@@ -38,12 +40,16 @@ export async function inventedPlane(t, { workspace = "demo", people = [], projec
     counted.set(key, [...recent, now()]);
     if (recent.length >= perMinute) return [429, { detail: "Request was throttled.", error_code: 5900 }];
     if (path === "/api/v1/users/me/") return [200, { id: person.id, email: person.email, display_name: person.name }];
+    const [, , built, part] = builds ? /^\/api\/v1\/workspaces\/([^/]+)\/projects\/(?:([^/]+)\/(labels\/)?)?$/.exec(path) ?? [] : [];
+    if (builds && method === "POST" && path.endsWith("/projects/")) { const id = uuid(5, ++changes); projects[id] = { members: { [person.id]: 20 }, tasks: [], labels: {}, short: change.identifier }; return [201, { id, ...change }]; }
+    if (built && part && method === "POST") { const id = uuid(6, ++changes); projects[built].labels[change.name] = id; return [201, { id }]; }
+    if (built && !part && method === "DELETE") { delete projects[built]; return [204, undefined]; }
     const [, space, id, what, one] = /^\/api\/v1\/workspaces\/([^/]+)\/projects\/([^/]+)\/(work-items|states|labels|project-members-lite)\/(?:([^/]+)\/)?$/.exec(path) ?? [], project = projects[id], active = (account) => (project?.left?.includes(account) ? 0 : project?.members[account] ?? 0), role = active(person.id);
     if (!space) return [404, { error: "Page not found." }];
     if (space !== workspace || !role) return [403, { detail: "You do not have permission to perform this action." }];
     const fields = query.get("fields")?.split(",").filter(Boolean), expands = query.get("expand")?.split(",") ?? [];
     const named = Object.entries(project.labels ?? {});
-    const drawn = ({ created, archived, state, external, ...rest }) => { const all = { parent: null, completed_at: null, description_html: "<p></p>", ...rest, sequence_id: created, labels: (rest.labels ?? []).map((name) => (expands.includes("labels") ? { id: project.labels[name], name, color: "#60646C" } : project.labels[name])), state: state && (expands.includes("state") ? { id: stateId(state), name: state, color: "#60646C", group: GROUPS[state] } : stateId(state)) }; return fields ? Object.fromEntries(Object.entries(all).filter(([name]) => fields.includes(name))) : all; };
+    const drawn = ({ created, archived, state, external, ...rest }) => { const all = { parent: null, completed_at: null, description_html: "<p></p>", ...rest, sequence_id: created, project: expands.includes("project") ? { id, identifier: project.short ?? shortName(id) } : id, labels: (rest.labels ?? []).map((name) => (expands.includes("labels") ? { id: project.labels[name], name, color: "#60646C" } : project.labels[name])), state: state && (expands.includes("state") ? { id: stateId(state), name: state, color: "#60646C", group: GROUPS[state] } : stateId(state)) }; return fields ? Object.fromEntries(Object.entries(all).filter(([name]) => fields.includes(name))) : all; };
     if (what === "states") { const all = project.states ?? STATES; return [200, { grouped_by: null, total_count: all.length, next_page_results: false, results: all.map((name) => ({ id: stateId(name), name, group: GROUPS[name], default: name === "Pendiente" })) }]; }
     if (what === "labels") return [200, { grouped_by: null, total_count: named.length, next_page_results: false, results: named.map(([name, id]) => ({ id, name, color: "#60646C" })) }];
     if (what === "project-members-lite") { const all = Object.entries(project.members); return [200, { grouped_by: null, total_count: all.length, next_page_results: false, results: all.map(([account, one]) => { const { name = "", whole = name, email = "", bot = false } = people.find(({ id }) => id === account) ?? {}; return { id: account, first_name: whole, last_name: "", email, avatar: "", avatar_url: null, display_name: name, role: one, is_active: active(account) > 0, is_bot: bot }; }) }]; }
@@ -86,6 +92,7 @@ export async function inventedPlane(t, { workspace = "demo", people = [], projec
       count: results.length, total_pages: Math.ceil(sorted.length / per), total_results: sorted.length, extra_stats: null, results: results.map(drawn) }];
   }
   const server = createServer(async (req, res) => {
+    if (builds && req.url === "/api/instances/") return res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ instance: { current_version: builds } }));
     const url = new URL(req.url, "http://plane"), request = { method: req.method, path: url.pathname, page: Number(url.searchParams.get("cursor")?.split(":")[1] ?? 0), project: url.pathname.split("/projects/")[1]?.split("/")[0], key: req.headers["x-api-key"], n: asked.length };
     asked.push(request);
     if (["PATCH", "POST"].includes(req.method)) { let text = ""; for await (const chunk of req) text += chunk; Object.assign(request, { text, type: req.headers["content-type"] }); }
@@ -95,11 +102,11 @@ export async function inventedPlane(t, { workspace = "demo", people = [], projec
     const fault = plane.fault(request);
     if (fault === "hang") return;
     if (fault === "garbage") return res.writeHead(200, { "content-type": "application/json" }).end("<html>");
-    const done = () => (["GET", "PATCH", "POST"].includes(req.method) ? answer(url.pathname, url.searchParams, req.headers["x-api-key"], req.method === "GET" ? undefined : JSON.parse(request.text), req.method) : [405, {}]);
+    const done = () => (["GET", "PATCH", "POST", ...(builds ? ["DELETE"] : [])].includes(req.method) ? answer(url.pathname, url.searchParams, req.headers["x-api-key"], request.text === undefined ? undefined : JSON.parse(request.text), req.method) : [405, {}]);
     if (fault === "lost") return void done();
     const [status, body] = fault ? [fault, { detail: "fault" }] : done();
     await plane.after(request);
-    res.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(body));
+    res.writeHead(status, { "content-type": "application/json" }).end(status === 204 ? undefined : JSON.stringify(body));
   });
   plane.address = await listening(t, server);
   /** It closes every connection in the middle of what it was doing. */

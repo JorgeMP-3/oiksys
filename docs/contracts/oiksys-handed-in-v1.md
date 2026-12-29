@@ -2,18 +2,19 @@
 
 How a tool goes from its private repository to the portal: what the collector leaves, what whoever administers sees, and
 what publishing does. The kit's side is in [`publishing.md`](../../devkit/publishing.md), and the plan it belongs to in
-[Tools from GitHub](../tools-from-github.md). **Only for tools that read.** Today it works in the example company. An
-installed portal has no collector, and these addresses answer 404.
+[Tools from GitHub](../tools-from-github.md). **Only for tools that read.** The example company uses a local stand-in. An installed portal
+answers 404 at these addresses until the operator enables [handed-in tools](../install.md#tools-handed-in-by-the-team).
 
 ## Who has what
 
 | | Has the key | Reaches the Git host | Writes the folder of tools | Decides who may |
 |---|---|---|---|---|
 | The collector, `deploy/herramientas/collector.mjs` | Yes | Yes, only its API, and only to read | `.handed-in/` | No |
-| The publisher, `deploy/herramientas/publish.mjs` | No | No | The published tools | No |
+| The publisher, `deploy/herramientas/publisher.mjs` | No | No | The published tools | No |
 | The portal | **No** | No | No | Yes |
 
-The key is in a file that only the collector can read. The portal can tell it «look now», and it answers how it went. It
+Only the collector mounts the organisation key. The server stores it in a mode-0400 file inside the private
+installation, including in its private backup. The portal can tell it «look now», and it answers how it went. It
 is in no answer, page, log or file of the folder.
 
 ## What the collector leaves
@@ -25,7 +26,8 @@ is in no answer, page, log or file of the folder.
 
 - **A version is a tag, `v0.1.0`.** The collector writes down its commit and brings its files once. It runs none.
 - **`digest`** is the SHA-256 of the paths and the bytes of that copy, the same one with which a tool is
-  [registered](oiksys-caja-v1.md#what-is-published). It is checked each time the copy is opened or published.
+  [registered](oiksys-caja-v1.md#what-is-published). Publication checks every byte. When serving files, a bounded cache reuses a digest only while every path, inode,
+  size, change time and modification time still match. The portal checks the registry and permissions on every use.
 - **The same number never changes.** A tag that moves to another commit is not brought again: the first copy stays, and
   the page says `moved`.
 - **A repository is known by the number the Git host gives it,** never by its name.
@@ -34,6 +36,15 @@ is in no answer, page, log or file of the folder.
 - When the host does not answer or refuses the key, it stops there: what there was stays, and `state` says why.
 - Nothing is brought from an archived repository. The first 1,000 repositories and the first 300 tags of each one are
   read, in the order of the host.
+- The collector checks the files and commit messages of the tag and all its ancestors, including merge parents.
+  Recognised credentials, private filenames in any case and secrets in binary and large files stop that version.
+  This is a pattern check. It cannot recognise every secret or client name. It cannot remove a secret already in Git.
+- Each look has a 70 second request deadline, 5,000 requests and 120 MB of response bytes. A JSON reply has at most
+  4 MB. A version may visit 500 commits. Each tree allows 2,000 entries, 5 MB per file and 40 MB in all. File bytes
+  must match both the declared length and Git blob ID. The collector drains outstanding requests on failure.
+- The three newest accepted trials per repository stay on disk. A successful index replacement precedes reclamation.
+  Older numbers and commits are remembered. A discarded trial is no longer available and answers 404. Published
+  versions and interrupted publications have independent copies.
 
 ## The addresses
 
@@ -96,7 +107,10 @@ The box, its policies and its guard are the ones of a published tool. What chang
 
 `digest` names what was opened, so a version that arrives meanwhile is not published by mistake. In one transaction, the
 role of whoever asks is read again, the version is registered, the tool is tied to its repository and the permission is
-given. The link of the folder changes afterwards. If that is cut, asking again finishes it.
+given. The publisher prepares a checked copy before commit and switches the link afterwards. A first
+publication left between these steps can be finished by the same or a later delivery, using the original grants.
+Two concurrent requests for the same first version share its identity. The second answers `again: true`.
+A live version with the same number and different files is refused as `other_version`.
 
 - **The first version gives the permission** to the roles of its manifest, or to all with `general`. It is the permission
   of [each tool](oiksys-permisos-herramientas-v1.md), and it is in the log. As there, only an owner gives it to a role
@@ -118,18 +132,18 @@ Of each version published this way, `tool_bundles` keeps the commit, who publish
 That the page comes from the code beside it: whoever made the tool built it. Building it again is a later part of the
 plan, and comes before any real data. Until then, only invented tools.
 
-## What is missing before an installed company has a collector
+## Installed services
 
-Found by [the review of 29 December](https://github.com/JorgeMP-3/oiksys/pull/236#issuecomment-8186073843). Until then,
-only the example company has one.
+`oiksys tools <organization>` turns on the two writers. Both run without a network. They listen on separate private
+Unix sockets (0600 in 0700 folders) mounted read-only by the portal. A listener replaces a stale socket only after
+checking its type, owner, inode and refusal of a connection. The collector accepts only `POST /look`. The publisher
+accepts only `POST /publish` with a prepare or activate command, a tool identifier, name, version, previous version
+and digest. It receives no session or database credentials. Only the portal decides who can publish.
 
-- **Building the page again from its code,** as above.
-- **A limit to what the host answers.** Its size is what the host says of it, and nothing limits a whole look.
-- **The socket of the collector.** Only the private folder around it protects it, and one left by a collector that was
-  killed does not let the next one start.
-- **A key in a big or a binary file.** In `dist/`, the check does not look in a file of more than 2 MB or with a NUL,
-  tells `.ENV` from `.env`, and never looks at earlier commits.
-- **What a copy costs.** The whole copy is read again to answer each of its files, and no copy is ever deleted.
-- **Three rare cases.** A first publication cut half way is finished only by the same version. One published by hand with
-  the same number and other files is shown as published from here. Of two who publish the same first version at once, one
-  is told that the name is in use.
+The collector makes GET requests without redirects through a third socket. On a regular installation it negotiates
+TLS itself through a fixed byte relay to `api.github.com:443`. In a lab the socket goes to the stand-in and there is
+no relay. The portal can still serve what was published if the host becomes unavailable. On startup and every five
+minutes the installed collector also looks by itself. Concurrent looks share a single pass.
+
+Backup, restore, update and rollback keep the same files, database grants and key. A release without the necessary
+services cannot replace one using them. [Rehearse the full path](../install.md#rehearse-tools-on-a-disposable-host).

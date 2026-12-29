@@ -468,7 +468,9 @@ async function answer(req, res) {
   if (await transport.enter(req, res, url, options, PEOPLE)) return;
   if (await admin(req, res, url)) return;
   if (await work(req, res, url)) return;
-  // A page as a module would serve it: its own content, and the frame put around it by mount.js.
+  // A page as a module would serve it: its own content, and the frame put around it by mount.js. Without a session, the gateway
+  // takes whoever asks for it to the sign-in.
+  if (url.pathname === "/__modulo/" && !(await self(req, "/auth/session")).ok) return res.writeHead(302, { location: "/?" + new URLSearchParams({ next: url.pathname }), "cache-control": "no-store" }).end();
   if (url.pathname === "/__modulo/") return res.writeHead(200, { "content-type": "text/html; charset=utf-8", "content-security-policy": "default-src 'self'; style-src 'self'; script-src 'self'" }).end(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Módulo de ejemplo</title>
 <script src="/_frame/v1/pre.js"></script><link rel="stylesheet" href="/_frame/v1/tokens.css"><link rel="stylesheet" href="/_frame/v1/frame.css">

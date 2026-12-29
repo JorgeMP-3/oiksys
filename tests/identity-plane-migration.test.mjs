@@ -17,9 +17,9 @@ test('migration 11 keeps the existing link to Plane and gives it a generation', 
   const person = '11111111-1111-4111-8111-111111111111', plane = '22222222-2222-4222-8222-222222222222';
   await db.run("INSERT INTO oiksys_users (id, plane_user_id, status, created) VALUES ($1, $2, 'active', 0)", [person, plane]);
   assert.equal(await schemaVersion(db), 10);
-  assert.deepEqual(await migrate(db), [11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47]);
+  assert.deepEqual(await migrate(db), [11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49]);
   assert.deepEqual(await migrate(db), []);
-  assert.equal(await schemaVersion(db), 47);
+  assert.equal(await schemaVersion(db), 49);
   const [row] = await db.query('SELECT id, plane_user_id, plane_link_generation FROM oiksys_users WHERE id=$1', [person]);
   assert.equal(row.id, person);
   assert.equal(row.plane_user_id, plane);

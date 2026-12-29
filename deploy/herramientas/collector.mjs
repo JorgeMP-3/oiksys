@@ -5,13 +5,15 @@
 //
 //   <tools>/.handed-in/index.json     what there is, and why something cannot be published
 //   <tools>/.handed-in/<digest>/      the built page and the manifest of a version: what is opened and what is published
-import { lstat, mkdir, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { lstat, mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { loadCatalogue } from "../../devkit/catalogue/catalogue.mjs";
 import { checkSecrets } from "../../devkit/check/check.mjs";
+import { gitApi } from "./git-api.mjs";
+import { listen } from "./socket.mjs";
 import { stageBundle } from "./bundle.mjs";
 import { refuse, repositories } from "./repositories.mjs";
 
@@ -25,8 +27,26 @@ export async function readIndex(dir) {
 }
 async function writeIndex(dir, index) {
   const next = join(dir, ".index-next");
-  await writeFile(next, JSON.stringify(index), { mode: 0o644 });
+  // Keep the three newest trials of each repository. The registration of an older version and the
+  // published files are independent of this cache. Preserve its commit even after reclaiming the files.
+  const keep = new Set();
+  for (const repo of index.repositories) {
+    const versions = Object.keys(repo.versions).filter(v => repo.versions[v].digest)
+      .sort((a, b) => b.localeCompare(a, "en", { numeric: true }));
+    for (const [i, version] of versions.entries()) {
+      if (i >= 3) delete repo.versions[version].digest;
+      else keep.add(repo.versions[version].digest);
+    }
+  }
+  const bytes = JSON.stringify(index);
+  if (Buffer.byteLength(bytes) > 32_000_000) throw new Error("index_full");
+  await writeFile(next, bytes, { mode: 0o644, flush: true });
   await rename(next, join(dir, "index.json"));
+  // Clean after committing the index. A cut leaves an extra copy, never a dangling reference.
+  for (const name of await readdir(dir)) {
+    if ((/^[0-9a-f]{64}$/.test(name) && !keep.has(name)) || /^\.incoming-[A-Za-z0-9]{6}$/.test(name))
+      await rm(join(dir, name), { recursive: true, force: true });
+  }
 }
 
 // One version, once: its files are looked at in a folder that is thrown away, and only the page and the manifest stay.
@@ -93,15 +113,21 @@ export async function look({ dir, source, now = Date.now }) {
 }
 
 // Started by itself, it waits for «look now» in a private socket. It answers how it went, and never with what.
-export async function serve({ dir, address, key, socket }) {
-  const source = repositories({ address, key });
+export async function serve({ dir, address, key, socket, api, lab = false }) {
+  const source = repositories({ address, key, ...(api ? { fetchImpl: gitApi(api, lab) } : {}) });
   let looking = null;
+  const refresh = () => looking ??= look({ dir, source }).catch(() => ({ state: "failed" })).finally(() => { looking = null; });
   const server = createServer(async (req, res) => {
     if (req.method !== "POST" || req.url !== "/look") return res.writeHead(404).end();
-    const { state } = await (looking ??= look({ dir, source }).finally(() => { looking = null; })).catch(() => ({ state: "failed" }));
+    const { state } = await refresh();
     res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ state }));
   });
-  await new Promise((done, fail) => { server.once("error", fail); server.listen(socket, done); });
+  await listen(server, socket);
+  if (api) {
+    const timer = setInterval(refresh, 300_000).unref();
+    server.once("close", () => clearInterval(timer));
+    void refresh();
+  }
   return server;
 }
 
@@ -113,7 +139,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     if (!info.isFile() || (info.mode & 0o077)) throw new Error("private_key_file_required");
     const key = (await readFile(file, "utf8")).trim();
     if (!key) throw new Error("empty_key_file");
-    await serve({ dir, address, key, socket });
+    await serve({ dir, address, key, socket, api: process.env.OIKSYS_GIT_SOCKET, lab: process.env.LAB === "1" });
     console.log("collector ready");
   } catch (error) { console.error(/^[a-z_]+$/.test(error.message) ? error.message : "collector_failed"); process.exit(1); }
 }

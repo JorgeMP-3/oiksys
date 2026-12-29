@@ -30,6 +30,7 @@
   "faceRetry": "Volver a intentarlo",
   "faceOther": "Usar contraseña y códigos",
   "faceAgain": "Has abierto esta página en otra pestaña y esta ya no vale. Vuelve al portal y entra otra vez.",
+  "waiting": "Esta cuenta tiene un enlace pendiente. Abre el último correo que te hemos enviado y entra desde ahí.",
   "faceRefused": "Esa llave no abre ninguna cuenta de aquí, o tu aparato no ha comprobado que eres tú. Vuelve al portal y entra de otra forma. Si has recuperado tu cuenta, usa lo último que elegiste.",
   "backToPortal": "Volver al portal",
   "reload": "No se ha podido completar este paso. Recarga la página para seguir.",

@@ -200,6 +200,7 @@ export function mountProfile(place, { profile, about, data, who, inMenu, role, s
           <button type="button" class="ok-btn is-sm" aria-label=${label + " · " + read.purpose}
             ?disabled=${!!busy} @click=${() => profile.readAccess(one, read)}>${label}</button></small>`;
       })}
+      ${one.reads.some(read => read.proposal) ? html`<small>${d.proposalNote}</small>` : nothing}
       <small>${d.readNote}</small>`;
     const line = (one) => html`<li data-key=${one.id}><span><b>${one.program}</b><small><span>${mayDo(one, may)}</span></small><small><span>${one.goesTo ? d.from(one.goesTo) : d.device}</span>${one.verified ? nothing : html`<span>${d.unverified}</span>`}</small><small><span>${d.since(when(one.since))}</span><span>${one.used === null ? d.never : d.used(when(one.used))}</span></small>${reads(one)}</span>
       <button type="button" class="ok-btn" aria-label=${d.endOf(one.program, when(one.since))} ?disabled=${busy === "end"} @click=${() => end(one)}>${d.end}</button></li>`;

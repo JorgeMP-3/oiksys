@@ -27,6 +27,17 @@ const groupOf = (make, note = "") => ({ id, items }) => `<section class="ok-all-
 ${id === "tools" ? note : ""}<ul>${items.map(({ label, href, icon, about = "", out = false, health = "" }) => `<li><a href="${esc(href)}"${health ? ` data-ok-health="${esc(health)}"` : ""}${out ? ' target="_blank" rel="noopener"' : ""}>${glyph(icon)}<span><b>${esc(label)}</b>${about ? `<small>${esc(line(about))}</small>` : ""}</span>${out ? glyph("out") : ""}</a></li>`).join("")}${id === "tools" && make ? `<li><a href="${esc(make)}">${glyph("plus")}<span><b>${esc(T.all.tool)}</b></span></a></li>` : ""}</ul></section>`;
 
 /**
+ * The frame of a module (moduleFrame, render-layout.mjs) with the entry it marks and its name, which is the title. `current` is the
+ * entry that page names; one that names none is the one its address starts with. An entry this person does not have gives no
+ * name: the page then says its own.
+ */
+export function aroundModule(html, { data }, { current = "", at = "" }) {
+  const items = (data.catalogue ?? []).flatMap((group) => group.items);
+  const own = current ? items.find((item) => item.id === current) : items.find((item) => !item.out && item.href.length > 1 && at.startsWith(item.href));
+  return html.replaceAll("[[title]]", () => esc(own?.label)).replaceAll("[[current]]", () => esc(own?.id ?? current));
+}
+
+/**
  * @typedef {{ id: string, label: string, href: string, icon: string, out?: boolean, health?: string }} Entry
  * @param {string} html  a document of the build, with its marks
  * @param {{ person: { name: string, role: string }, menu: Entry[], foot: Entry[], search: boolean, data: object }} o
