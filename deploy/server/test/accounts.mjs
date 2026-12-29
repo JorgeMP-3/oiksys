@@ -338,6 +338,16 @@ async function checkPasswordPolicy() {
   assert.ok(!status.includes(settings.FIRST_ADMIN));
   // Keep the high count on another network. The owner can still sign in from here.
   counters(`UPDATE ${table} SET ip='192.0.2.1' WHERE identifier=' company-login'`);
+  if (new URL(origin).port) {
+    // Private: the counter of all the devices is full, and this one has done nothing.
+    const all = "WHERE identifier=' company-login-all'";
+    assert.ok(status.includes("Límite común de todos los aparatos: 2 de 60. Veces que se ha superado en 24 h: 0."));
+    await page.goto(origin + "/auth/oidc/login");
+    counters(`UPDATE ${table} SET score=60, expires=now()+interval '60 seconds' ${all}`);
+    assert.ok(JSON.stringify(await submitForm(settings.FIRST_ADMIN)).includes(copy.pauseAll));
+    assert.match(cli("status"), /LÍMITE COMÚN ALCANZADO \(60 .*Veces que se ha superado en 24 h: 1\./);
+    counters(`UPDATE ${table} SET score=0 ${all}`);
+  } else assert.ok(!/límite común/i.test(status));
   await page.context().close();
   console.log("The password errors matched, the open form was limited and status reported the attempts");
 }
