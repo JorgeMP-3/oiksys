@@ -60,6 +60,13 @@ test("the example: the bakery, its dearest advert and why, and nothing of it for
     for (const path of ["advert?id=" + advert, "campaign?id=" + campaign, "picture?id=" + advert, "adverts?client=" + lumbre]) assert.equal((await asked(page, path)).status, 404, path);
     const { body } = await asked(page, "pictures?ids=" + advert);
     assert.ok(!(advert in body));
+    // The pass of the portal ran out on its way, once: the page asks again, and nobody reads that it could not be read.
+    let late = 0;
+    await page.route(`**${API}adverts*`, (route) => late++ ? route.continue() : route.fulfill({ status: 401, json: { error: { code: "expired" } } }));
+    await page.reload();
+    await card(page).first().waitFor();
+    assert.equal(late, 2);
+    await page.unroute(`**${API}adverts*`);
     // An address that somebody sent: it says so, and shows the rest.
     await page.goto(`${company.address}${HOME}?client=${lumbre}&advert=${advert}`);
     await page.getByText("Ese anuncio no está, o es de un cliente que no ves.").waitFor();
