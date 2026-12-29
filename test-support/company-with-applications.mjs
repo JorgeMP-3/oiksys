@@ -1,0 +1,125 @@
+// A company just installed that has the four applications at once: «Tareas», «Citas», «Campañas» and the panel of adverts. The real
+// portal and the real server of each one, with an invented Plane, and between them what the gateway of the standalone server
+// does with an application (deploy/server/Caddyfile and Gatewayfile). It is for what is the same in all of them, as the frame
+// around their pages; what each one does has its own company. To look at it, with somebody's first days in it:
+// `PORT=4400 node test-support/company-with-applications.mjs`.
+import { generateKeyPairSync, randomBytes } from "node:crypto";
+import { once } from "node:events";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { pathToFileURL } from "node:url";
+import { adverts } from "../deploy/adverts/server/application.mjs";
+import { localDay, source } from "../deploy/adverts/server/source.mjs";
+import { appointments } from "../deploy/appointments/server/application.mjs";
+import { book } from "../deploy/appointments/server/book.mjs";
+import { campaigns } from "../deploy/campaigns/server/application.mjs";
+import { pieces } from "../deploy/campaigns/server/pieces.mjs";
+import { planeTasks } from "../deploy/plane-tasks/server/application.mjs";
+import { readKinds } from "../deploy/plane-tasks/server/kinds.mjs";
+import { openRecord } from "../deploy/plane-tasks/server/record.mjs";
+import { openKeep } from "../deploy/server/way-out/keep.mjs";
+import { wayOut } from "../deploy/server/way-out/way-out.mjs";
+import { memberThere, ownerThere, someTasks } from "./company-with-tasks.mjs";
+import { inventedPlane } from "./invented-plane.mjs";
+import { justInstalled } from "./just-installed.mjs";
+
+/** Each application, by its identifier, with the address of its page and its name in the menu. */
+export const PAGES = { "plane-tasks": ["/tareas/", "Tareas"], appointments: ["/citas/", "Citas"], campaigns: ["/campanas/", "Campañas"], adverts: ["/panel-de-anuncios/", "Panel de anuncios"] };
+const APPS = Object.keys(PAGES), TASKS = "plane-tasks", KEY = "clave:" + TASKS, ADDRESS = "https://plane.example.test/demo";
+const { servidor: { salida }, agent_operations: operations } = JSON.parse(readFileSync(new URL("../deploy/plane-tasks/oiksys-modulo.json", import.meta.url), "utf8"));
+
+/** Prepares the installation and gives what starts a company in it, as justInstalled(). */
+export async function companyWithApplications(t, options = {}) {
+  const start = await justInstalled(t, { ...options, own: { name: "Agencia Tejado", ...options.own }, applications: APPS, outside: { [TASKS]: ADDRESS } });
+  const { createIdentitySigner, IDENTITY_ISSUER } = await import("../src/identity/jwt.mjs"), { parseServices, tokenHash } = await import("../src/permissions.mjs"), { PUBLIC_ORIGIN } = await import("../src/oauth-client.mjs");
+  return async ({ day = localDay, ...more } = {}) => {
+    const people = [{ id: ownerThere, name: "Marta", email: "marta@example.test", key: "plane_api_marta" }, { id: memberThere, name: "Luis", email: "luis@example.test", key: "plane_api_luis" }];
+    const plane = await inventedPlane(t, { projects: someTasks(), people }), outside = plane.address + "/demo", folder = mkdtempSync(join(tmpdir(), "company-keys-"));
+    const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 }), signer = createIdentitySigner({ privateKey: privateKey.export({ type: "pkcs8", format: "pem" }), kid: "test-key", modules: Object.fromEntries([...APPS, KEY].map((app) => [app, ["team"]])) });
+    const token = Object.fromEntries(APPS.map((app) => [app, randomBytes(40).toString("hex")])), kept = {}, servers = {};
+    const visits = book(new DatabaseSync(":memory:"), { retention: 30, day }), own = pieces(new DatabaseSync(":memory:"), { retention: 730, day });
+    for (const name of [...APPS, KEY]) {
+      const server = createServer((req, res) => kept[name](req, res)).listen(0, "127.0.0.1");
+      await once(server, "listening");
+      servers[name] = server;
+    }
+    const at = (name) => "http://127.0.0.1:" + servers[name].address().port;
+    // The portal answers them at its own address, which is not known before.
+    function begin(base) {
+      const shared = (app) => ({ app, issuer: IDENTITY_ISSUER, jwk: signer.jwk, authorization: "Bearer " + token[app], base });
+      const kinds = readKinds(JSON.stringify({ schema_version: "oiksys.plane-tasks.kinds.v1", kinds: [{ id: "image", name: "Imagen", steps: ["Diseño gráfico"] }], choices: [] }));
+      kept.appointments = appointments({ ...shared("appointments"), visits });
+      kept.campaigns = campaigns({ ...shared("campaigns"), pieces: own });
+      kept.adverts = adverts({ ...shared("adverts"), figures: source(day) });
+      kept[TASKS] = planeTasks({ ...shared(TASKS), outside, wayOut: at(KEY) + "/", record: openRecord(new DatabaseSync(":memory:"), { retention: 730 }), kinds: () => kinds });
+      kept[KEY] = wayOut({ application: TASKS, path: "tareas", issuer: IDENTITY_ISSUER, jwk: signer.jwk, credential: token[TASKS], address: outside, salida, operations, base,
+        keep: openKeep({ folder, db: new DatabaseSync(":memory:"), credential: token[TASKS], application: TASKS, address: outside }) });
+    }
+    async function serve(req, res, { url, base, cookie }) {
+      const app = APPS.find((id) => url.pathname.startsWith(PAGES[id][0]) || url.pathname.startsWith("/api" + PAGES[id][0]));
+      if (!app) return false;
+      if (!kept[app]) begin(base + "/internal/");
+      const name = app === TASKS && /^\/(?:api\/)?tareas\/_key\//.test(url.pathname) ? KEY : app, writes = !["GET", "HEAD"].includes(req.method), chunks = [];
+      const same = (names) => Object.fromEntries(names.flatMap((one) => (req.headers[one] ? [[one, req.headers[one]]] : [])));
+      const pass = await fetch(base + "/internal/auth/v1/verify", { redirect: "manual", headers: { cookie, "x-oiksys-module": name, "x-forwarded-method": req.method, "x-forwarded-uri": req.url,
+        ...same(["accept", "x-csrf-token", "sec-fetch-mode", "sec-fetch-site"]), ...(writes ? { origin: PUBLIC_ORIGIN } : {}) } });
+      if (writes) for await (const chunk of req) chunks.push(chunk);
+      const answer = pass.status !== 204 ? pass : await fetch(at(name) + req.url, { method: req.method, redirect: "manual", ...(writes ? { body: Buffer.concat(chunks) } : {}),
+        headers: { "x-oiksys-identity": pass.headers.get("x-oiksys-identity"), ...same(["accept", "content-type"]) } });
+      const headers = Object.fromEntries([...answer.headers].filter(([one]) => ["content-type", "content-security-policy", "location", "x-content-type-options"].includes(one)));
+      res.writeHead(answer.status, { ...headers, "cache-control": "private, no-store" }).end(Buffer.from(await answer.arrayBuffer()));
+      return true;
+    }
+    const services = parseServices(JSON.stringify(Object.fromEntries(APPS.map((app) => [app, { token_sha256: tokenHash(token[app]), apps: [app] }]))));
+    const company = await start({ ...more, serve, config: { identity: { signer, isInternalRequest: async () => true }, permissions: { services } } });
+    return { ...company, pieces: own, visits, close: async () => {
+      await company.close();
+      for (const server of Object.values(servers)) { server.closeAllConnections(); await new Promise((resolve) => server.close(resolve)); }
+      rmSync(folder, { recursive: true, force: true });
+    } };
+  };
+}
+
+// A poster of one colour, as a phone would send it: 30 by 42 dots.
+const POSTER = Buffer.from("/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCAAqAB4DASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAf/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFgEBAQEAAAAAAAAAAAAAAAAAAAYH/8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACEQMRAD8Ak4DVWGgAAAAAAAAAP//Z", "base64");
+
+/**
+ * What a company has after its first week, so that no application is empty: clients, who may do what, tasks with the key of each
+ * person, appointments of today and tomorrow, and pieces to approve. Marta is the owner and Luis the other person.
+ */
+export async function firstWeek(company, { day = localDay() } = {}) {
+  const { prepareAgency } = await import("./company-with-adverts.mjs"), { firstTasks } = await import("./company-with-tasks.mjs"), { OWNER, ANA } = await import("./tools.mjs");
+  const known = await prepareAgency(company), tomorrow = new Date(Date.parse(day + "T12:00:00Z") + 864e5).toISOString().slice(0, 10);
+  const enter = async (who) => {
+    const cookie = (await fetch(`${company.address}/__entrar?quien=${who}`, { redirect: "manual" })).headers.getSetCookie().map((line) => line.split(";")[0]).join("; "), { csrf_token: token } = await (await fetch(company.address + "/auth/session", { headers: { cookie } })).json();
+    return async (url, method = "GET", body) => { const answer = await fetch(company.address + url, { method, headers: { cookie, "content-type": "application/json", "x-csrf-token": token }, ...(body ? { body: JSON.stringify(body) } : {}) }); return { status: answer.status, body: await answer.json().catch(() => null) }; };
+  };
+  const [owner, other] = [await enter("dueno"), await enter("empleado")], every = ["admin", "member"], may = (role, app, action) => ({ kind: "rol", role, app, action, clients: "*" });
+  await firstTasks(owner, () => every.map((role) => may(role, TASKS, "leer")));
+  const { version } = (await owner("/api/admin/permisos")).body, given = await owner("/api/admin/permisos", "PUT", { version, changes: [...every.flatMap((role) => [...["leer", "editar", "llegada"].map((action) => may(role, "appointments", action)), ...["leer", "editar"].map((action) => may(role, "campaigns", action))]), may("admin", "campaigns", "aprobar")] });
+  if (given.status !== 200) throw new Error("permisos " + given.status);
+  for (const [person, call, name] of [[OWNER, owner, "marta"], [ANA, other, "luis"]]) for (const [who, url, body] of [[owner, "people/" + person, { account: name + "@example.test" }], [call, "me", { key: "plane_api_" + name }]]) {
+    const { status } = await who("/api/tareas/_key/" + url, "PUT", body);
+    if (status !== 200) throw new Error(`${url}: ${status}`);
+  }
+  const clients = Object.values(known);
+  for (const [i, [date, time, reason]] of [[day, "09:30", "Enseñar los carteles de enero"], [day, "12:00", "Fotos del local"], [day, "17:15", "Repasar el presupuesto"], [tomorrow, "10:00", "Primera reunión"]].entries())
+    company.visits.make({ id: crypto.randomUUID(), client: clients[i % clients.length], date, time, reason }, ANA);
+  for (const [i, name] of ["Cartel de Reyes", "Anuncio del horario de enero", "Historia de la inauguración"].entries()) {
+    const picture = crypto.randomUUID(), image = { bytes: POSTER, width: 30, height: 42 }, client = clients[i % clients.length];
+    company.pieces.keep({ id: picture, client, small: image, picture: image }, ANA);
+    company.pieces.make({ id: crypto.randomUUID(), client, name, due: tomorrow, picture, file: "cartel-v1.psd" }, ANA);
+  }
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+  const closers = [], start = await companyWithApplications({ after: (fn) => closers.push(fn) });
+  const company = await start({ port: Number(process.env.PORT ?? 4400), host: process.env.HOST });
+  await firstWeek(company);
+  console.log(`A company with the four applications: ${company.address}/  (its owner; the other person, /__entrar?quien=empleado. Stop with Ctrl+C)`);
+  const stop = async () => { await company.close(); for (const close of closers) await close(); process.exit(0); };
+  process.once("SIGINT", stop); process.once("SIGTERM", stop);
+}

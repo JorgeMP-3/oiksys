@@ -121,6 +121,11 @@ export const clientsPage = (o) => workDocument({ ...o, current: "clients", title
  * it (toolInFrame, src/tools.mjs). `data-ok-frame` tells the box to pass on the look (public/herramientas/caja.js).
  */
 export const toolPage = (o) => workDocument({ ...o, current: "tool:[[tool]]", title: "[[title]]", script: "/_frame/v1/tool.js", main: "<!--ok:box-->" }).replace("<html ", '<html data-ok-frame="next" ');
+/**
+ * The frame around a page that the portal does not write, the one of a module: half a page. The server fills it for whoever
+ * asks (aroundModule, src/frame-person.mjs), and public/_frame/v1/mount.js puts the page of the module in its place.
+ */
+export const moduleFrame = (o) => workDocument({ ...o, current: "[[current]]", title: "[[title]]", script: "/_frame/v1/mount.js", fresh: false, main: "<!--ok:module-->" }).replace('<div class="ok-frame">', '<div class="ok-frame is-module">');
 /** Todo: everything this person may open. The server writes the list (src/frame-person.mjs), so it needs no reads. */
 export const allPage = (o) => workDocument({ ...o, current: "all", title: T.titles.all, script: "/_frame/v1/all.js",
   main: `<div class="ok-all"><p class="ok-all-filter"><label><span class="ok-sr">${esc(T.all.filter)}</span><input type="search" placeholder="${esc(T.all.filter)}" autocomplete="off" spellcheck="false" enterkeyhint="done" data-ok-all-filter></label></p>

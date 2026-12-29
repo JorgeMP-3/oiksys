@@ -65,7 +65,9 @@ const ROUTER_LINES = {
   "proposals": {
     'const OWN = "/api/bff/v1/task-proposals";': "Prepared decisions of the person, extracted by bffRoutes.",
     'const PREPARE = "/internal/task-proposals/v1/finish";': "Propose finishing one task, extracted by bffRoutes.",
-    'const HOME = "/api/tareas/v1/inicio";': "The installed application is the upstream."
+    'const PREPARE_HANDOVER = "/internal/task-proposals/v1/handover";': "Propose handing over one task, extracted by bffRoutes.",
+    'const HOME = "/api/tareas/v1/inicio";': "The installed application is the upstream.",
+    'const PASS = "/api/tareas/v1/pasar";': "The installed application is the upstream."
   },
   "appReads": {
     'const LIST = "/internal/app-reads/v1/list";': "Permitted application reads: extracted by bffRoutes.",
@@ -146,8 +148,9 @@ function bffRoutes(routers) {
   assert.ok(prepareRoute.test('/api/bff/v1/agents/{id}/proposals/{stamp}'));
   for (const method of ['PUT', 'DELETE']) add(method, '/api/bff/v1/agents/{id}/proposals/{stamp}');
   assert.ok(server.includes('if (proposalRoute(path))'));
-  assert.ok(routers.proposals.includes('path === OWN') && routers.proposals.includes('path === PREPARE'));
+  assert.ok(routers.proposals.includes('path === OWN') && routers.proposals.includes('path === PREPARE ?') && routers.proposals.includes('path === PREPARE_HANDOVER &&'));
   add('POST', capture(routers.proposals, /const PREPARE = "([^"]+)"/, 'prepare a task'));
+  add('POST', capture(routers.proposals, /const PREPARE_HANDOVER = "([^"]+)"/, 'prepare a handover'));
   const proposalPath = capture(routers.proposals, /const OWN = "([^"]+)"/, 'task proposal');
   for (const [,method] of routers.proposals.matchAll(/if \(method === "([A-Z]+)"\)/g)) add(method, proposalPath);
   add('POST', capture(routers.appReads, /const LIST = "([^"]+)"/, 'application reads available to an agent'));
@@ -300,6 +303,7 @@ test('an installed application cannot claim an API prefix from the BFF routers o
   const routers = await readRouters();
   // The target sent to the installed application belongs to that application.
   routers.proposals = routers.proposals.replace('const HOME = "/api/tareas/v1/inicio";', '');
+  routers.proposals = routers.proposals.replace('const PASS = "/api/tareas/v1/pasar";', '');
   const sources = [...Object.keys(spec.paths), ...Object.values(routers)];
   const prefixes = new Set(sources.flatMap(source => [...source.replaceAll('\\/', '/').matchAll(/\/api\/([a-z][a-z0-9-]*)/g)].map(m => m[1])));
   for (const prefix of prefixes) assert.equal(availableName(prefix), false, '/api/' + prefix + ' must be reserved');
@@ -317,6 +321,7 @@ test('mutations of routes, methods and unknown routing are detected', async () =
   const mutations = [
     ['consent route', r => r.agents = r.agents.replace('\\/reads\\/', '\\/other\\/')],
     ['action consent', r => r.agents = r.agents.replace('\\/proposals\\/', '\\/other\\/')],
+    ['handover path', r => r.proposals = r.proposals.replace('v1/handover', 'v1/other')],
     ['task decision method', r => r.proposals = r.proposals.replace('method === "POST"', 'method === "PUT"')],
     ['task proposal path', r => r.proposals = r.proposals.replace('/task-proposals/v1/', '/task-proposals/v2/')],
     ['consent dispatch', r => r.server = r.server.replace('readConsent(path)', 'readConsent(url.href)')],
@@ -462,7 +467,7 @@ test('OpenAPI shows the example catalogue without restricting installations to i
 
 test('the contracts include the errors and the bodies of the existing writes', async () => {
   const spec = JSON.parse(await read('openapi/bff.v1.json'));
-  const excluded = new Set(['company.read', 'company.save', 'company.restore', 'context.read', 'context.changes', 'context.unconfirmed', 'context.write', 'context.confirm', 'context.delete', 'context.readForAgent', 'request.areas', 'request.list', 'request.read', 'request.ask', 'request.draft', 'request.discard', 'request.approve', 'request.delete', 'requestAgent.areas', 'requestAgent.ask', 'requestAgent.list', 'requestAgent.read', 'requestAgent.draft', 'requestAgent.waiting', 'agent.allowRead', 'agent.stopRead', 'agent.allowProposal', 'agent.stopProposal', 'agent.myProposals', 'agent.decideProposal', 'agent.prepareFinish', 'agent.listReads', 'agent.readApp', 'agent.listOwn', 'agent.endOwn', 'agent.listAll', 'agent.endAny', 'personalToken.read', 'personalToken.listOwn', 'personalToken.create', 'personalToken.revokeOwn', 'personalToken.listAll', 'personalToken.revokeAny', 'agent-subject.read', 'agent-subject.write', 'bff.administrators', 'membership.list', 'membership.update', 'identidades.administrar', 'mfa.persona_editar', 'roles.persona_editar', 'invitaciones.crear', 'invitaciones.resend', 'invitaciones.cancel', 'invitaciones.retry', 'capacidades.disponibles', 'herramientas.menu', 'herramientas.acceso', 'csp.recibir', 'csp.consultar', 'readBffEventOutbox', 'search.find', 'adoptedEnrollments.list', 'adoptedEnrollments.resend', 'whatsapp.admin_list', 'whatsapp.admin_update', 'whatsapp.self_read', 'whatsapp.self_update', 'profile.patch_proposal']);
+  const excluded = new Set(['company.read', 'company.save', 'company.restore', 'context.read', 'context.changes', 'context.unconfirmed', 'context.write', 'context.confirm', 'context.delete', 'context.readForAgent', 'request.areas', 'request.list', 'request.read', 'request.ask', 'request.draft', 'request.discard', 'request.approve', 'request.delete', 'requestAgent.areas', 'requestAgent.ask', 'requestAgent.list', 'requestAgent.read', 'requestAgent.draft', 'requestAgent.waiting', 'agent.allowRead', 'agent.stopRead', 'agent.allowProposal', 'agent.stopProposal', 'agent.myProposals', 'agent.decideProposal', 'agent.prepareFinish', 'agent.prepareHandover', 'agent.listReads', 'agent.readApp', 'agent.listOwn', 'agent.endOwn', 'agent.listAll', 'agent.endAny', 'personalToken.read', 'personalToken.listOwn', 'personalToken.create', 'personalToken.revokeOwn', 'personalToken.listAll', 'personalToken.revokeAny', 'agent-subject.read', 'agent-subject.write', 'bff.administrators', 'membership.list', 'membership.update', 'identidades.administrar', 'mfa.persona_editar', 'roles.persona_editar', 'invitaciones.crear', 'invitaciones.resend', 'invitaciones.cancel', 'invitaciones.retry', 'capacidades.disponibles', 'herramientas.menu', 'herramientas.acceso', 'csp.recibir', 'csp.consultar', 'readBffEventOutbox', 'search.find', 'adoptedEnrollments.list', 'adoptedEnrollments.resend', 'whatsapp.admin_list', 'whatsapp.admin_update', 'whatsapp.self_read', 'whatsapp.self_update', 'profile.patch_proposal']);
   const requiredBodies = {
     'problems.create': ['request_id', 'kind', 'title'], 'problems.reply': ['request_id', 'revision'],
     'problems.seen': ['last'], 'problems.delete': ['revision'],

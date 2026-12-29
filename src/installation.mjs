@@ -94,8 +94,8 @@ export function clientNoun(value) {
   return Object.freeze({ singular: value.singular, plural: value.plural, gender: value.gender });
 }
 export const CLIENT_NOUN = clientNoun(SITE.installation?.clientNoun);
-// The pages have the noun written since they were built, and what the server puts in them says the same one: a noun changed
-// in site.json waits for the next build, and until then the portal goes on whole with the one before.
+// The pages have the noun written since they were built, and what the server puts in them says the same one. With another in
+// site.json, the portal writes them again when it starts (company.mjs).
 export const BUILT_NOUN = "client-noun.json";
 export function builtNoun(dist) {
   const path = join(dist, BUILT_NOUN);
