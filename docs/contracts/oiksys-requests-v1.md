@@ -292,7 +292,7 @@ something sent twice leaves nothing. No page shows it yet.
 
 ## For the agent of a person
 
-The agent asks for its person, finds the questions that wait for them, and drafts. **It never has more than its person has at that
+The agent prepares questions for its person, finds the ones that wait for them, and drafts. **It never has more than its person has at that
 moment,** and has less:
 
 | | The person, in the portal | Their agent |
