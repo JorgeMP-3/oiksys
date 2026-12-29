@@ -56,9 +56,9 @@ test("a page that is in no list of the menu is under «Menú», on a computer an
 
 test("Recepción and the agents are asked for without the account of Plane, and with it, everything of Inicio", () => {
   const sources = (more, sees = () => true) => personMenu({ matrix: MATRIX, user: { id: ANA, is_guest: false, role: "admin" }, see: sees, readable: new Set(), workspace: "demo", events: true, approve: true, tools: [], ...more }).data;
-  assert.deepEqual(sources({ connected: true }).sources, ["tasks", "pieces", "reception", "requests", "context", "signals", "notifications", "agents", "clients"]);
+  assert.deepEqual(sources({ connected: true }).sources, ["tasks", "pieces", "reception", "requests", "context", "unconfirmed", "signals", "notifications", "agents", "clients"]);
   const without = sources({ connected: false });
-  assert.deepEqual([without.sources, without.notes], [["reception", "requests", "context", "agents", "clients"], ["connect_plane"]]);
+  assert.deepEqual([without.sources, without.notes], [["reception", "requests", "context", "unconfirmed", "agents", "clients"], ["connect_plane"]]);
   assert.deepEqual(sources({ connected: true }, id => id !== "home").sources, ["pieces", "signals"], "whoever does not have Inicio has none of its lists");
 });
 

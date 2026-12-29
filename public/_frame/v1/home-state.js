@@ -286,8 +286,8 @@ export function createHome({ sources, send, address, timeZone, writing = () => f
     /** How many things are left in this view. Null when there may be more that is not here. */
     left: () => (state.only || lacks().again.length || lacking().length || (state.view === "mine" && told().some(isShort)) ? null : flat(lists, state.view).length),
     lacks, lacking,
-    /** How many more wait in each view and have not come: conversations in «Te toca», what is unread in Plane in «Avisos». */
-    beyond: () => Object.entries(state.sources).reduce((all, [id, { beyond = 0 }]) => { all[id === "reception" ? "mine" : "arrived"] += beyond; return all; }, { mine: 0, arrived: 0 }),
+    /** How many more wait in each view and have not come: conversations and texts without confirming in «Te toca», what is unread in Plane in «Avisos». */
+    beyond: () => Object.entries(state.sources).reduce((all, [id, { beyond = 0 }]) => { all[id === "notifications" ? "arrived" : "mine"] += beyond; return all; }, { mine: 0, arrived: 0 }),
     /** How many rows of this view came late and wait to be seen, and showing them, with the focus in the first one. */
     late: waiting,
     /** How many of those are past their day, and how many more somebody marked as urgent. */

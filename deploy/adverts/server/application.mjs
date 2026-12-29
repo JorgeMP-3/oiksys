@@ -58,7 +58,9 @@ function identity(token, key, kid, issuer, app) {
   if (head?.alg !== "RS256" || head.kid !== kid || head.typ !== "oiksys.identity.v1+jwt" || Object.keys(head).length !== 3
     || !verify("RSA-SHA256", Buffer.from(header + "." + claims), key, Buffer.from(signature, "base64url"))
     || pass?.aud !== app || pass.iss !== issuer || !UUID.test(pass.sub) || !UUID.test(pass.jti) || !/^[0-9a-f]{64}$/.test(pass.authorization_version)
-    || ![pass.iat, pass.nbf, pass.exp].every(Number.isSafeInteger) || pass.iat !== pass.nbf || pass.nbf > now || now >= pass.exp || pass.exp - pass.iat > 15) throw bad;
+    || ![pass.iat, pass.nbf, pass.exp].every(Number.isSafeInteger) || pass.iat !== pass.nbf || pass.nbf > now || pass.exp - pass.iat > 15) throw bad;
+  // The portal gives the same one for some seconds, and it may arrive with three left (REUSE_MARGIN, src/identity/routes.mjs).
+  if (now >= pass.exp) throw new Refused(401, "expired");
   if (pass.member_type !== "team" || ["canal", "herramienta", "intento"].some(name => Object.hasOwn(pass, name))) throw new Refused(403, "forbidden");
   return pass;
 }
@@ -69,7 +71,8 @@ export function adverts({ app, issuer, jwk, authorization, base = "http://proxy:
 
   async function portal(path, signal, headers = { authorization }) {
     const response = await fetch(base + path, { headers, signal, redirect: "error" });
-    if (response.status === 401) throw new Refused(401, "authentication_required");
+    // Of the credential of this application, it is a fault. Of the pass, it ran out on the way.
+    if (response.status === 401) throw new Refused(401, headers.authorization ? "authentication_required" : "expired");
     if (response.status === 403) throw new Refused(403, "forbidden");
     if (response.status !== 200) throw Error();
     return response.json();
@@ -134,8 +137,11 @@ export function adverts({ app, issuer, jwk, authorization, base = "http://proxy:
     const json = (status, body) => res.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(body));
     if (req.url === "/api/panel-de-anuncios/salud" && req.method === "GET") return json(200, { ok: true });
     const pageMethod = ["GET", "HEAD"].includes(req.method);
+    let again = null;
     try {
-      const { pathname, searchParams } = new URL(req.url, "http://application");
+      const { pathname, search, searchParams } = new URL(req.url, "http://application");
+      // What the browser asks for by itself, with no script that could ask twice: the page, its files and the picture of an open advert.
+      if (pageMethod && (files.has(pathname) || pathname === API + "picture")) again = pathname + search;
       const who = await whoAsks(req.headers["x-oiksys-identity"]);
       const file = files.get(pathname);
       if (file && pageMethod) {
@@ -148,6 +154,8 @@ export function adverts({ app, issuer, jwk, authorization, base = "http://proxy:
       return await answer(path, choiceOf(path, searchParams), who, res, json);
     } catch (error) {
       if (!req.complete) res.setHeader("connection", "close");
+      // Whoever opens the page does not read a code: it is asked for again, and the portal gives another pass, or the sign-in.
+      if (error.code === "expired" && again) return res.writeHead(302, { location: again }).end();
       if (!(error instanceof Refused)) return json(503, { error: { code: "unavailable" } });
       if (error.status === 403 && pageMethod && req.url.split("?")[0] === PAGE) return res.writeHead(302, { location: `/_shell/sin-acceso/${app}/` }).end();
       return json(error.status, { error: { code: error.code } });

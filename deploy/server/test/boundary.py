@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check the local Caddy listeners. A Tailscale lab also needs a check from the tailnet."""
+"""Check the local Caddy listeners. A Tailscale installation also needs a check from the tailnet."""
 from http.client import HTTPConnection
 import json
 from pathlib import Path
@@ -9,7 +9,8 @@ import subprocess
 
 root = Path("/var/lib/oiksys")
 config = json.loads((root / "settings.json").read_text())
-assert config["LAB"] == "1"
+lab = config["LAB"] == "1"
+assert lab or (config["FIRST_ADMIN"].endswith(".test") and ":" in config["PORTAL"])
 portal, login = config["PORTAL"], config["LOGIN"]
 # Empty or absent while the door for agents is closed.
 door = config.get("AGENTS")
@@ -32,13 +33,14 @@ def check(host, path, expected, headers=None, redirect=False, method="GET"):
         assert not response.getheader("X-Oiksys-Identity")
         if redirect:
             assert response.getheader("Location") == "https://" + host + path
-        elif tailnet:
+        elif tailnet and lab:
             assert response.getheader("Strict-Transport-Security") is None
         else:
             assert response.getheader("Strict-Transport-Security") == "max-age=31536000"
         if path == "/auth/oidc/login":
             assert response.getheader("Location").startswith("https://" + login + "/application/o/authorize/?")
-            name = "__Host-lab-" + str(port) + "-nexo-flow" if tailnet else "__Host-nexo-flow"
+            prefix = "lab" if lab else "oiksys"
+            name = f"__Host-{prefix}-{port}-nexo-flow" if tailnet else "__Host-nexo-flow"
             assert response.getheader("Set-Cookie", "").startswith(name + "=")
     finally:
         conn.close()

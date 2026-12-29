@@ -161,4 +161,4 @@
 /* No room for both: what is open takes the place of the list, and the way back is the first thing. */
 @container ok-sheet (max-width: 53.99rem) { [data-open] > :is(.ok-ph, .ok-tabs), [data-open] .pan-list { display: none; } }
 /* Where the bar of the portal stays at the top, what says that it is invented goes under it. */
-@media (max-width: 60rem) { .pan-invented { top: 3.75rem; } }
+@media (max-width: 60rem) { .pan-page > .pan-invented { top: 3.75rem; } }
