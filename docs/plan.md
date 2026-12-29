@@ -1,6 +1,6 @@
 # The plan
 
-**What for:** people and their agents work from one place, with the same permissions, on the programs a company already uses. **The base comes first:** [the Core](core.md), nine pieces that every company needs. Applications rest on it.
+What is done, what comes next and what waits. What OikSys is for: [the idea](idea.md). **The base comes first:** [the Core](core.md), with its nine pieces and its steps.
 
 The owner accepted this on 28 December 2026. Since the 29th, whoever leads the plan decides what is built inside it, with invented data, and the owner tries it and corrects. Production is off, and only the owner turns it on.
 
@@ -42,7 +42,7 @@ It is where the work stops and what there is gets shown. What is written at the 
 4. **One action, and one agent of the company.** [The first plan](https://github.com/JorgeMP-3/oiksys/pull/171) was twelve parts for a list that needs no agent, which is «Sin confirmar». The action is chosen after the trial, in a program that the company uses.
 5. **The rest of [what leaves the portal](out-of-the-portal.md),** when two people have used Campañas more than once.
 
-**It works if** those three people find an answer without asking a colleague, and go back to it in the second week without being told.
+**It works if** those three people find an answer in OikSys, or through their agent, without asking a colleague, and go back to it in the second week without being told.
 
 ## Waiting for the owner
 

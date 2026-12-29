@@ -1,6 +1,6 @@
 # OikSys
 
-OikSys is the portal a company works from: its people, their permissions, its clients and its applications behind one sign-in, with an entry point for AI agents that work under those same permissions. Each company runs its own copy, with its own name, brand and data, without changing the program.
+OikSys is the centre that joins the applications of a company, those it already uses and those its people make with AI: one place for its people, their permissions, its clients and its agents. [What it is, in one page](docs/idea.md). Each company runs its own copy, with its own name, brand and data, without changing the program.
 
 This repository holds three pieces:
 
@@ -138,7 +138,7 @@ To run only some parts, name them. Without Docker, `pnpm test start portal kit e
 | `tests/`, `test-support/` | The tests of the portal and what they share. The connector and the kit keep theirs in their folders |
 | `tools/` | The command that runs every test, and the exact versions |
 
-New here? Read [how it is built](docs/architecture.md) first. It also explains the names you will meet in the code.
+New here? Read [the idea](docs/idea.md), then [how it is built](docs/architecture.md), which also explains the names you will meet in the code.
 
 ## Contribute
 

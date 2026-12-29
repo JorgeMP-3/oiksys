@@ -1,6 +1,6 @@
 # The Core
 
-**Accepted by the owner on 28 December 2026.** It says what the base of OikSys is, before anything else is built on it. How each piece is built belongs to whoever builds it.
+**Accepted by the owner on 28 December 2026.** It says what the base of OikSys is, before anything else is built on it. What OikSys is for: [the idea](idea.md). Which programs carry each piece: [how it is built](architecture.md#where-each-piece-of-the-core-lives). What is done and when: [the plan](plan.md).
 
 **In the owner's own terms:**
 
@@ -77,11 +77,9 @@ If Marta stops looking after the bakery, the next question gets nothing, from he
 - **People try it after step 1,** three of them, for two weeks, without client data. It needs the backups outside the server and the owner's yes to turn it on. What they do decides the order of the rest.
 - **Limits, not estimates:** three assignments of about four hours for step 0. Step 1 is counted when step 0 ends, and is cut if it needs more than five.
 
-**It works if** three people find an answer in OikSys, or through their agent, without asking a colleague, and go back to it in the second week without being told.
-
 ## What waits
 
-Most of what applications made by others need, notices, and opening the code. [The plan](plan.md) says which applications go on beside the Core. None of them is cancelled. The goal of 7 November, that anybody can create applications, comes after the Core that those applications need.
+[The plan](plan.md#not-now) has the list. The goal of 7 November, that anybody can create applications, comes after the Core that those applications need.
 
 ## What is least certain
 
