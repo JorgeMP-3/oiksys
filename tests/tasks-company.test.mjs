@@ -326,7 +326,11 @@ test("Citas and Tareas share one connection but no consent and no hidden client"
   };
   const hidden = { status: 404, body: { error: { code: "not_found" } } };
   assert.equal((await owner.api(await taskConsent(owner, mine), "PUT")).status, 200);
-  assert.deepEqual(await next(mine, b), hidden);
+  for (const id of [operation, "other.uninstalled@1"]) {
+    wire.asked.length = 0;
+    assert.deepEqual(await readApp(mine, { operation: id, client: b }), hidden);
+    assert.deepEqual(wire.asked, ["GET people/" + owner.id]);
+  }
   await allow(owner, mine);
   await allow(member, other);
   assert.deepEqual((await listReads(other)).body.operations.map(r => [r.id, r.inputs]), [[operation, ["client"]]]);
@@ -342,7 +346,7 @@ test("Citas and Tareas share one connection but no consent and no hidden client"
   assert.match(page.text, /15:20/);
   assert.match(page.text, /Reunión privada/);
   const expected = (date, time) => ({ status: 200, body: { operation, status: "complete", items: [{ date, time, client: { id: b, name } }] } });
-  assert.deepEqual(await next(mine, name.toLowerCase()), expected("2030-01-09", "15:20"));
+  assert.deepEqual(await next(mine, "  cafe   de la PLAZUELA "), expected("2030-01-09", "15:20"));
   visits.move({ id, revision: 0, date: "2030-01-10", time: "09:15" });
   assert.deepEqual(await next(mine, b), expected("2030-01-10", "09:15"));
   for (const client of [b, name, "Ausente", "cl_absent"]) assert.deepEqual(await next(other, client), hidden);
@@ -352,6 +356,11 @@ test("Citas and Tareas share one connection but no consent and no hidden client"
   assert.deepEqual(records.map(r => [r.person_id, r.connection_id, r.operation, JSON.parse(r.clients)]), [
     [member.id, other.id, operation, [a]], [owner.id, mine.id, operation, [b]], [owner.id, mine.id, operation, [b]]]);
   assert.doesNotMatch(JSON.stringify(records), /privada|15:20|09:15/);
+  await set([{ ...grant(owner.id, "*"), app: "clientes" }]);
+  assert.deepEqual(await next(mine, b), expected("2030-01-10", "09:15"), "the same grant is usable again");
+  await db.run("UPDATE oiksys_clients SET name=$1 WHERE id=$2", ["Cafe  de la Plazuela", a]);
+  assert.deepEqual(await next(mine, name), hidden, "two visible matches");
+  assert.deepEqual((await next(other, name)).body.items, [], "only one visible match");
 });
 
 for (const waiting of ["session", "connector"]) test(`withdrawing a read wins over an earlier grant still waiting for the ${waiting}`, async t => {

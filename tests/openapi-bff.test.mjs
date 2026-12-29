@@ -68,7 +68,7 @@ const ROUTER_LINES = {
     'const APP = "plane-tasks", MINE = "plane-tasks.mine@1", HOME = "/api/tareas/v1/inicio";': "The installed application is the upstream."
   },
   "agents": {
-    'const match = !admin && /^\\/api\\/bff\\/v1\\/agents\\/([^/]+)\\/reads\\/([^/]+)$/.exec(path);': "Consent on an own connection: checked by bffRoutes.",
+    'const match = /^\\/api\\/bff\\/v1\\/agents\\/([^/]+)\\/reads\\/([^/]+)$/.exec(path);': "Consent on an own connection: checked by bffRoutes.",
     'response = await fetchImpl(origin + "/internal/connections/v1/" + path, { redirect: "manual", signal: AbortSignal.timeout(timeout),': "The portal asks the connector: not a route of the BFF.",
     'const OWN = "/api/bff/v1/agents", ADMIN = "/api/admin/agents";': "The agents of each person: checked by bffRoutes."
   },
@@ -131,7 +131,8 @@ function bffRoutes(routers) {
     ['DELETE', '/api/bff/v1/personal-tokens/{id}'], ['GET', '/api/admin/personal-tokens'],
     ['DELETE', '/api/admin/personal-tokens/{id}'],
   ]) add(method, path);
-  const readRoute = new RegExp(capture(routers.agents, /const match = !admin && \/(.*)\/\.exec\(path\)/, 'consent route'));
+  assert.ok(server.includes('consent = agents && readConsent(path);'));
+  const readRoute = new RegExp(capture(routers.agents, /const match = \/(.*)\/\.exec\(path\)/, 'consent route'));
   assert.ok(readRoute.test('/api/bff/v1/agents/{id}/reads/{stamp}'));
   assert.ok(routers.agents.includes('if (!["PUT", "DELETE"].includes(method))'));
   for (const method of ['PUT', 'DELETE']) add(method, '/api/bff/v1/agents/{id}/reads/{stamp}');
@@ -298,6 +299,8 @@ test('mutations of routes, methods and unknown routing are detected', async () =
   const original = await readRouters();
   const expected = [...bffRoutes(original)].sort().join('\n');
   const mutations = [
+    ['consent route', r => r.agents = r.agents.replace('\\/reads\\/', '\\/other\\/')],
+    ['consent dispatch', r => r.server = r.server.replace('readConsent(path)', 'readConsent(url.href)')],
     ['new problem action', r => r.problems = r.problems.replaceAll('(messages|seen|delete)', '(messages|seen|delete|archive)')],
     ['undocumented identity route', r => r.identityRoutes += "\nconst EXTRA = '/internal/identity/v1/extra';"],
     ['new API path on the sign-in line', r => r.identityRoutes = r.identityRoutes.replace(
