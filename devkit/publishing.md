@@ -51,6 +51,10 @@ An account of GitHub that whoever administers has invited to the organisation of
 
 `repositories` in `installation.json` is the address of that organisation, `https://github.com/<name>`. **Without it the kit uploads nothing, says so and leaves the file,** whatever login the computer has. The kit of this repository belongs to an invented company and points at a stand-in for GitHub that `pnpm start` opens on the same computer. `http` is only for that, and never gets a login.
 
+### What whoever administers does
+
+In **Herramientas**, under «Entregadas», they press «Mirar ahora», open the tool, and press «Publicar para…». That publishes it and gives the permission to the roles of its manifest. A later version arrives the same way and keeps the permission as it is. What cannot be published says why. Today this works in the example company, not in an installed portal: [contract](../docs/contracts/oiksys-handed-in-v1.md).
+
 ## 2. Review and publication, by hand
 
 This is the way of a tool that arrives as a file, of a full module and of an installed portal.
