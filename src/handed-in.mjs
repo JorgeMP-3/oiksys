@@ -138,6 +138,9 @@ export class HandedIn {
           // Also when it goes on with one that was left half way: it is the tool of this repository, or it is not touched.
           const [row] = await tx.query("SELECT repository::text AS repository FROM tool_registry WHERE id=$1", [tool.id]);
           if (row?.repository !== String(id)) throw new Stop(409, "name_in_use");
+          // Somebody else may have published a later one since this was asked.
+          const live = tool.first ? null : await this.published.active(tool.name, tx);
+          if (live && later(live.manifest.version, version)) throw new Stop(409, "older_version");
           await tx.run("UPDATE tool_bundles SET source_commit=$4, published_by=$5, published_at=$6 WHERE tool_id=$1 AND name=$2 AND version=$3",
             [tool.id, tool.name, tool.version, commit, actor.id, this.now()]);
         },
