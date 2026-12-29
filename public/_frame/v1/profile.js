@@ -35,6 +35,8 @@ const top = band({ onBack: () => profile.go(null) }), show = () => top.open(Bool
 profile.subscribe(show);
 show();
 addEventListener("popstate", profile.moved);
+// Whoever comes back from saying yes in another tab finds their agent here, without asking for it.
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && profile.state().agents.kind === "ready") profile.readAgents(); });
 addEventListener("hashchange", () => { const again = meantBy(location.hash); if (again) profile.go(again, { replace: true }); });
 const view = mountProfile(place, { profile, about, data, who: () => who, inMenu, role: document.querySelector(".ok-who-name small")?.textContent ?? "", source });
 // Who else administers, by name: until it is known, the sentence without names.

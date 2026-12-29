@@ -237,7 +237,7 @@ test("each one is told how they get a permission, and nobody is sent to ask them
   const has = hasOf({ can: ["own_permissions", "clients", "connect_plane"], blocks: ["plane"], catalogue: [{ items: [{ id: "administration" }] }] }, about);
   const last = (names, id) => guidesFor(about, has, { clients: "Clientes", all: "Menú completo", ...names }).flatMap((group) => group.items).find((one) => one.id === id).steps.at(-1), all = (names) => guidesFor(about, has, names).flatMap((group) => group.items.flatMap((one) => one.steps)).join(" ");
   // An owner gives it to themselves, alone or not. Alone, no step sends them to anybody.
-  for (const who of [null, "Mateo Lino"]) assert.match(last({ own: true, who }, "falta"), /Dátelo en Administración, en «Permisos»\.$/);
+  for (const who of [null, "Mateo Lino"]) assert.match(last({ own: true, who }, "falta"), /Dátelo en Administración\.$/);
   assert.doesNotMatch(all({ own: true, who: null }), /\{who\}|\{give\}|null|[Pp]ídeselo|díselo/);
   assert.match(all({ own: true, who: "Mateo Lino" }), /díselo también a Mateo Lino\./);
   // Whoever administers without being an owner, and everybody else, ask somebody.
@@ -302,11 +302,11 @@ test("a step is said only to whoever has what it names", () => {
   for (const [id, data, words] of [["sitios", { blocks: ["crm"] }, /venga de la aplicación/], ["interfaz", { news: true }, /noticias/], ["inicio", { sources: ["agents"] }, /«Visto»/]]) assert.deepEqual([words.test(steps(id, {}, data)), words.test(steps(id))], [true, false], id);
   // To try a tool with real data the session has to say so, and not only that Mi perfil has a place for it.
   assert.deepEqual([steps("clave", { tokens: true }), steps("clave")], [undefined, undefined]);
-  assert.match(steps("clave", { tokens: true, keys: true }), /«Volver a identificarme»/);
+  assert.match(steps("clave", { tokens: true, keys: true }), /«Volver a entrar»/);
   // Nobody is told to invite where Administración does not; and until it is known, neither thing is said.
-  assert.match(steps("persona", { invitations: true }), /invítala/);
+  assert.match(steps("persona", { invitations: true }), /«Invitar»/);
   assert.deepEqual([steps("rol", { invitations: true }), steps("persona", { noInvitations: true }), steps("persona"), steps("rol")], Array(4).fill(undefined));
-  assert.doesNotMatch(steps("rol", { noInvitations: true }), /inv[ií]ta/);
+  assert.doesNotMatch(steps("rol", { noInvitations: true }), /inv[ií]ta/i);
   assert.deepEqual([/Ctrl K/.test(steps("buscar", { wide: true })), /Ctrl K/.test(steps("buscar"))], [true, false]);
 });
 

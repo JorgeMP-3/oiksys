@@ -14,7 +14,7 @@ export function descriptor(matrix, noun = CLIENT_NOUN) {
   return [
     { key: "administran.roles", type: "roles", label: "Quién administra", default: (matrix.administrators ?? []).filter(id => roles.some(r => r.value === id)),
       help: T.local.adminRolesSetting, options: roles },
-    { key: "mfa.roles", type: "roles", label: "Segundo factor obligatorio por rol", default: [],
+    { key: "mfa.roles", type: "roles", label: "Segundo factor obligatorio por puesto", default: [],
       help: "También se exige siempre a quien administra.", options: roles },
     { key: "personas.incluir_clientes", type: "boolean", label: person("Clientes en el directorio", "Personas invitadas en el directorio"), default: false, group: "clientes",
       help: SERVICES.plane ? person("Si los clientes invitados de Plane aparecen en la lista de personas.", "Si las personas invitadas de Plane aparecen en la lista de personas.") : T.local.directorySetting },

@@ -24,7 +24,7 @@ const root = new URL("..", import.meta.url).pathname;
 const matrix = JSON.parse(await readFile(join(root, "content/roles.json"), "utf8"));
 const site = { ...JSON.parse(await readFile(join(root, "deploy/example/site.json"), "utf8")), issuesEnabled: true };
 // The name of each part of Mi perfil that opens.
-const PART_OF = { menu: P.menu.title, puesto: P.post.title, permisos: P.can.title, plane: P.plane.title, claves: P.keys.title, asistente: P.agent.title, puestos: P.posts.title, guardado: P.stored.title };
+const PART_OF = { menu: P.menu.title, puesto: P.post.title, permisos: P.can.title, plane: P.plane.title, claves: P.keys.title, agente: P.agent.title, puestos: P.posts.title, guardado: P.stored.title };
 const mainOf = (html) => html.slice(html.indexOf("<main"), html.indexOf("</main>"));
 // Everything the server can write in «Menú completo» and at the foot of the menu, for somebody who sees it all. What leads to
 // Ayuda is apart: the guide says in which part of it each of the pages of before is.
@@ -133,7 +133,7 @@ test("the guide says what there is: sections, names of the menu and of Mi perfil
   assert.ok(at.every((where, i) => where > 0 && (i === 0 || where > at[i - 1])), "the order of the parts of Mi perfil");
   const section = html.slice(html.indexOf('id="ok-s-profile"'), html.indexOf('id="ok-s-where"')), titles = [...section.matchAll(/<b class="ok-item-title">([^<]+)<\/b>/g)].map((m) => m[1]);
   assert.deepEqual(titles, [P.post.title, P.out, P.look.title, P.menu.title, P.can.title, P.posts.title, P.plane.title, P.agent.title, P.keys.title, P.second.title, P.stored.title]);
-  assert.deepEqual(titles, ["Tu puesto", "Cerrar sesión", "Aspecto", "Tu menú", "Qué puedes ver", "Qué ve cada puesto", "Plane", "Tu asistente", "Claves de acceso", "Segundo factor", "Lo que se guarda de ti"]);
+  assert.deepEqual(titles, ["Tu puesto", "Cerrar sesión", "Aspecto", "Tu menú", "Qué puedes ver", "Qué ve cada puesto", "Plane", "Tu agente", "Claves de acceso", "Segundo factor", "Lo que se guarda de ti"]);
   // Every part of the page is in the guide: a new one there fails here.
   assert.deepEqual(PARTS.filter((part) => !titles.includes(PART_OF[part])), []);
   // Tu menú is said only where Views are on (OIKSYS_BFF_VIEWS), by the signal of the session.

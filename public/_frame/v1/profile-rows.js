@@ -6,11 +6,11 @@ import { shortDay } from "./work-dates.js";
 import T from "./es-profile.js";
 
 /** The parts that open, in the address as `?ver=`. */
-export const PARTS = ["menu", "puesto", "permisos", "plane", "claves", "asistente", "puestos", "guardado"];
+export const PARTS = ["menu", "puesto", "permisos", "plane", "claves", "agente", "puestos", "guardado"];
 export const openOf = (search) => { const own = new URLSearchParams(search).get("ver"); return PARTS.includes(own) ? own : null; };
 export const addressOf = (search, open) => { const params = new URLSearchParams(search); open ? params.set("ver", open) : params.delete("ver"); const text = params.toString(); return text ? "?" + text : ""; };
 /** The addresses of before pointed inside the page: each one opens what follows it. */
-const BEFORE = { "mi-vista": "menu", "ok-s-views": "menu", "ok-s-role": "puesto", "ok-s-permissions": "permisos", "ok-s-agent": "asistente", "ok-s-who": "puestos", "ok-s-view-as": "puestos", "ok-s-stored": "guardado" };
+const BEFORE = { "mi-vista": "menu", "ok-s-views": "menu", "ok-s-role": "puesto", "ok-s-permissions": "permisos", "ok-s-agent": "agente", "mi-agente": "agente", "ok-s-who": "puestos", "ok-s-view-as": "puestos", "ok-s-stored": "guardado" };
 export const meantBy = (hash) => { const id = hash.slice(1); return Object.hasOwn(BEFORE, id) ? BEFORE[id] : null; };
 
 /** Where the person's role stands. What could not be read is not «none»: they may have asked for one already. */
@@ -34,15 +34,8 @@ export function grantText(row, of = 0) {
 export const namesOf = (row) => { const some = row.cells.filter((cell) => cell.scope === "some" && cell.names).sort((a, b) => b.count - a.count)[0]; return some ? { names: some.names, unnamed: some.unnamed } : null; };
 
 // Pages that everybody has and that open nothing of the work, and the clients, who are said apart, by name.
-// The menu of a role comes from the build. The current company and its published
-// tools supply the labels whose names can change without a new build.
-export function roleMenu(menu, catalogue = [], clientsTitle) {
-  const entries = new Map(catalogue.flatMap(group => group.items).map(item => [item.id, item.label]));
-  return menu.map(name => {
-    if (name === "clients") return entries.get(name) ?? clientsTitle;
-    return name.startsWith("tool:") ? entries.get(name) : name;
-  }).filter(Boolean);
-}
+// The menu of a role comes from the build, and the list of clients has the name that the company gives it now.
+export const roleMenu = (menu, catalogue = [], clientsTitle) => menu.map((name) => (name === "clients" ? catalogue.flatMap((group) => group.items).find((item) => item.id === "clients")?.label ?? clientsTitle : name)).filter(Boolean);
 
 const OWN = ["home", "clients", "all", "guias", "incidencias", "perfil", "conexiones", "aplicaciones", "tools", "tray"];
 /**

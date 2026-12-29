@@ -55,13 +55,13 @@ test("the addresses of before open what they opened", () => {
 test("«Qué ve cada puesto» says who administers by the list, never by the row, and leaves out what is to come", () => {
   const matrix = { administrators: ["admin"], sections: [{ id: "home", label: "Inicio" }, { id: "webs", label: "Webs", status: "ready" }, { id: "team", label: "Equipo", status: "soon" }, { id: "administration", label: "Administración", status: "module" }],
     roles: [{ id: "admin", label: "Encargada", menu: ["home", "tool:a"], access: { webs: "full", administration: "none" } }, { id: "shop", label: "Tienda", access: { administration: "full" } }, { id: "client", label: "Cliente", access: {} }] };
-  assert.deepEqual(rolesOf(matrix).map(({ id, full, none, menu }) => [id, full, none, menu]), [["admin", ["Webs", "Administración"], [], ["Inicio", "tool:a"]], ["shop", [], ["Webs", "Administración"], []]]);
+  assert.deepEqual(rolesOf(matrix).map(({ id, full, none, menu }) => [id, full, none, menu]), [["admin", ["Webs", "Administración"], [], ["Inicio"]], ["shop", [], ["Webs", "Administración"], []]]);
 });
 
 test("a company rename reaches role menus and grants without rewriting the installation or other names", () => {
   const matrix = { roles: [{ id: "vet", menu: ["clients", "tool:cuts"] }], sections: [] };
   const catalogue = [{ id: "pages", items: [{ id: "clients", label: "Animales" }] }, { id: "tools", items: [{ id: "tool:cuts", label: "Pacientes citados" }] }];
-  assert.deepEqual(roleMenu(rolesOf(matrix)[0].menu, catalogue), ["Animales", "Pacientes citados"]);
+  assert.deepEqual(roleMenu(rolesOf(matrix)[0].menu, catalogue), ["Animales"], "which tools a role has is not for whoever looks");
   const view = { kind: "ready", rows: [{ id: "clientes", label: "Pacientes", cells: [{ action: "leer", scope: "all" }] }] };
   assert.equal(placesOf({ catalogue, view }).open[0].label, "Animales");
 });

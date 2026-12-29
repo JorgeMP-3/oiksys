@@ -5,19 +5,20 @@ import { repeat } from "./lib/directives/repeat.js";
 import { keyed } from "./lib/directives/keyed.js";
 import W from "./es-work.js";
 import T from "./es-profile.js";
+import { LINES, mayDo, serverName, when } from "./agents-model.js";
 import { DEPARTMENT_OPTIONS, ROLE_OPTIONS, roleState, storedOf } from "./profile-model.js";
 import { connectHref, planeProjectCount } from "./plane-link.js";
 import { addressOf, IN_BAR, IN_MENU, keysOf, orderOf, placesOf, postOf, roleMenu, untilOf } from "./profile-rows.js";
 import { shortMoment } from "./work-dates.js";
 import { ask, askEnd, button, detailPanel, detailRow, doneLine, empty, focusRow, icon, linkButton, loading, menu as list, onNarrow, problemLine, walk } from "./work-controls.js";
 
-const m = T.menu, c = T.can, k = T.keys, g = T.agent, r = T.post;
+const m = T.menu, c = T.can, k = T.keys, g = T.agent, d = g.door, r = T.post;
 const quiet = (text) => html`<p class="ok-quiet">${text}</p>`;
 const labelOf = (options, id) => options.find(([key]) => key === id)?.[1] ?? id;
 
 /** @param {Element} place  @param {{ profile: object, about: object, data: object, who: () => string, inMenu: () => string[], role: string, source: Element | null }} o */
 export function mountProfile(place, { profile, about, data, who, inMenu, role, source }) {
-  const seen = { open: null, focus: null }, ui = { post: null, role: null, copied: false }, { go } = profile;
+  const seen = { open: null, focus: null }, ui = { post: null, role: null, copied: false, program: Object.keys(LINES)[0] }, { go } = profile;
   const at = (open) => addressOf(location.search, open) || location.pathname, asked = (text) => text.replace("{who}", who());
   const retry = (click) => html`<button type="button" @click=${click}>${W.retry}</button>`;
   const user = () => profile.state().session?.user ?? null, roleName = (id) => about.roles.find((one) => one.id === id)?.label ?? labelOf(ROLE_OPTIONS, id);
@@ -40,7 +41,8 @@ export function mountProfile(place, { profile, about, data, who, inMenu, role, s
   }
   // Each company calls them its own way («clientes», «pacientes», «socios»): the word is the one of its menu.
   const clientsName = data.catalogue?.flatMap((own) => own.items).find((item) => item.id === "clients")?.label ?? "";
-  // Who administers does not ask for it: they are told where it is changed.
+  // An owner does not ask for it: they are told where it is changed. Whoever else administers cannot give it to themselves.
+  const owner = data.can?.includes("own_permissions") === true;
   const desk = data.catalogue?.flatMap((own) => own.items).find((item) => item.id === "administration") ?? null;
   const places = ({ can, clients }) => placesOf({ catalogue: data.catalogue, partial: data.partial, sections: about.sections, view: can, of: clients.items?.length ?? 0 });
   function canNow(state) {
@@ -69,20 +71,23 @@ export function mountProfile(place, { profile, about, data, who, inMenu, role, s
         ${row({ key: "permisos", sign: "task", title: c.title, now: canNow(state) })}
         ${about.roles.length ? row({ key: "puestos", sign: "team", title: T.posts.title, now: T.posts.about }) : nothing}
         ${about.local ? nothing : !session || session.down ? row({ key: "plane", sign: "plane", title: T.plane.title, now: session ? T.unread : "" }) : row({ key: "plane", sign: "plane", title: T.plane.title, now: linked(state) ? T.plane.on(planeProjectCount(session)) : T.plane.off, late: !linked(state), does: !linked(state) && session.plane_connectable ? linkButton({ label: T.plane.connect, href: connectHref("/auth/plane/connect"), variant: "primary" }) : nothing })}`)}
-      ${state.keys.kind === "off" && !about.guides ? nothing : group("connected", html`
-        ${about.guides ? row({ key: "asistente", sign: "agent", title: g.title, now: state.whatsapp?.action === "opt_in" ? g.asks : g.about }) : nothing}
+      ${state.keys.kind === "off" && !hasAgent(state) ? nothing : group("connected", html`
+        ${hasAgent(state) ? row({ key: "agente", sign: "agent", title: g.title, now: state.whatsapp?.action === "opt_in" ? g.asks : agentsNow(state.agents) }) : nothing}
         ${state.keys.kind === "off" ? nothing : row({ key: "claves", sign: "vault", title: k.title, now: keysNow(state) })}`)}
       ${group("more", html`
         ${session?.login_propio === true && about.second ? row({ key: "segundo", sign: "vault", title: T.second.title, now: T.second.about, href: about.second }) : nothing}
         ${row({ key: "guardado", sign: "source", title: T.stored.title, now: storedNow(state) })}`)}
       ${free ? html`<p class="ok-profile-out"><button class="ok-btn" type="button" data-ok-logout>${T.out}</button></p>` : nothing}${source ? html`<p class="ok-profile-out">${source}</p>` : nothing}`}`;
   }
+  // Where the door is open, or the company has the guides to connect one.
+  const hasAgent = ({ agents }) => Boolean(about.guides) || agents.kind !== "off";
+  const agentsNow = (agents) => ({ ready: () => g.now(agents.connected.length), loading: () => "", down: () => T.unread }[agents.kind]?.() ?? g.about);
   const chosen = ({ profile: own }) => (storedOf(own.value) ?? []).filter((one) => one.values.length);
   const storedNow = (state) => (state.profile.kind === "ready" ? (chosen(state).length ? T.stored.some(chosen(state).length) : T.stored.nothing) : state.profile.kind === "down" ? T.unread : "");
 
   // ── What is open ──────────────────────────────────────────────────────────
   // Over its title, the group it is in: the page is already named in the way back and beside it.
-  const GROUP = { menu: "look", puesto: "can", permisos: "can", puestos: "can", plane: "can", asistente: "connected", claves: "connected", guardado: "more" };
+  const GROUP = { menu: "look", puesto: "can", permisos: "can", puestos: "can", plane: "can", agente: "connected", claves: "connected", guardado: "more" };
   const panel = ({ sign, title, does }, body) =>
     detailPanel({ section: "profile", kind: T.groups[GROUP[profile.state().open]], sign, title, actions: does, body, close: () => go(null) });
   const block = (title, body, id = title) => html`<section class="ok-block-of" aria-label=${id}><header><h3>${title}</h3></header>${body}</section>`;
@@ -151,7 +156,7 @@ export function mountProfile(place, { profile, about, data, who, inMenu, role, s
     const line = (one) => html`<li><span><b>${one.href ? html`<a href=${one.href} target=${one.out ? "_blank" : nothing} rel=${one.out ? "noopener" : nothing}>${one.label}</a>` : one.label}</b>${one.text ?? one.about ? html`<small>${one.text ?? one.about}</small>` : nothing}
       ${one.clients ? html`<details class="ok-more-of"><summary>${c.which}</summary><p>${T.list([...one.clients.names, ...(one.clients.unnamed ? [c.unnamed(one.clients.unnamed)] : [])])}.</p></details>` : nothing}</span></li>`;
     return panel({ sign: "task", title: c.title }, html`
-      <p class="ok-panel-text"><b>${c.ask}</b> ${desk ? html`${c.askYou} <a href=${desk.href}>${desk.label}</a>.` : asked(c.askWho)}</p>
+      <p class="ok-panel-text"><b>${c.ask}</b> ${owner && desk ? html`${c.askYou} <a href=${desk.href}>${desk.label}</a>.` : asked(c.askWho)}</p>
       ${several ? problemLine(c.silent(down), retry(profile.readCan)) : nothing}
       ${several && clients.kind === "down" ? nothing : block(clients.kind === "ready" && clients.items.length ? html`${clientsName} <span class="ok-quiet">${clients.items.length}</span>` : clientsName, clients.kind === "loading" ? waits : clients.kind === "down" ? problemLine(T.unreadLong, retry(profile.readCan)) : clients.items.length ? names(clients.items.map((one) => one.name)) : quiet(c.noClients), clientsName)}
       ${!open.length && (several || can.kind !== "down") ? nothing : block(c.open, html`${can.kind === "down" && !several ? problemLine(c.down, retry(profile.readCan)) : nothing}<ul class="ok-todos is-places">${open.map(line)}</ul>`)}
@@ -182,13 +187,35 @@ export function mountProfile(place, { profile, about, data, who, inMenu, role, s
       ${keys.log.length ? html`<details class="ok-more-of"><summary>${k.log}</summary><ul class="ok-panel-list">${keys.log.map((one) => html`<li>${k.actions[one.action] ?? one.action}${one.capability ? ` · ${one.capability}` : ""}${one.status >= 400 ? ` · ${k.refused}` : ""} <span class="ok-quiet">${one.prefix}… · ${shortMoment(one.at)}</span></li>`)}</ul>${keys.logNext ? html`<button class="ok-older is-flush" type="button" @click=${() => profile.more("audit")}>${k.more}</button>` : nothing}</details>` : nothing}`);
   }
 
-  // Tu asistente: how it is connected, what is installed for the role, and the one of WhatsApp.
+  /** Connecting an agent, the ones there are and how each one is disconnected. It is said that one has ended only when the server has. */
+  function doorPart({ agents, busy, problem }) {
+    if (agents.kind === "loading") return waits;
+    const look = () => profile.readAgents(), wrong = problem?.action === "end" ? problemLine(d[problem.kind](problem.title), problem.kind === "unknown" ? retry(look) : nothing) : nothing;
+    if (agents.kind === "down") return wrong === nothing ? problemLine(d.down, retry(look)) : wrong;
+    const { connected, ended, may, address } = agents, end = (one) => ask({ title: d.ask(one.program), text: d.askText, body: (close) => askEnd(close, button({ label: d.end, variant: "primary", click: () => { close(); profile.endAgent(one); } })) });
+    const line = (one) => html`<li data-key=${one.id}><span><b>${one.program}</b><small><span>${mayDo(one, may)}</span></small><small><span>${one.goesTo ? d.from(one.goesTo) : d.device}</span>${one.verified ? nothing : html`<span>${d.unverified}</span>`}</small><small><span>${d.since(when(one.since))}</span><span>${one.used === null ? d.never : d.used(when(one.used))}</span></small></span>
+      <button type="button" class="ok-btn" aria-label=${d.endOf(one.program, when(one.since))} ?disabled=${busy === "end"} @click=${() => end(one)}>${d.end}</button></li>`;
+    const first = connected.slice(0, 5), rest = connected.slice(5);
+    return html`${wrong}
+      ${connected.length ? block(d.list, html`<ul class="ok-todos is-agents">${repeat(first, (one) => one.id, line)}</ul>${rest.length ? html`<details class="ok-more-of"><summary>${d.more(rest.length)}</summary><ul class="ok-todos is-agents">${repeat(rest, (one) => one.id, line)}</ul></details>` : nothing}${connected.some((one) => !one.verified) ? quiet(d.unverifiedNote) : nothing}`) : nothing}
+      ${!may ? html`<p class="ok-note">${owner && desk ? html`${d.deniedYou} <a href=${desk.href}>${desk.label}</a>.` : asked(d.denied)}</p>` : connected.length ? html`<details class="ok-more-of"><summary>${d.another}</summary>${connectPart(address, problem)}</details>` : block(d.connect, connectPart(address, problem))}
+      ${ended.length ? html`<details class="ok-more-of"><summary>${d.ended} <span>${ended.length}</span></summary><ul class="ok-panel-list">${ended.map((one) => html`<li>${one.program} <span class="ok-quiet">${[d.endedBy[one.by] ?? d.endedOther, one.ended !== null && when(one.ended)].filter(Boolean).join(", ")}</span></li>`)}</ul></details>` : nothing}`;
+  }
+  function connectPart(address, problem) {
+    const [label, lineOf] = LINES[ui.program];
+    const copy = async (event) => { const code = event.target.closest(".ok-secret").querySelector("code"); ui.copied = await navigator.clipboard.writeText(code.textContent).then(() => true, () => false); if (!ui.copied) getSelection()?.selectAllChildren(code); draw(); };
+    return html`<div class="ok-connect"><div class="ok-modes" role="group" aria-label=${d.which}>${Object.entries(LINES).map(([id, [text]]) => html`<button type="button" aria-pressed=${String(id === ui.program)} @click=${() => { Object.assign(ui, { program: id, copied: false }); draw(); }}>${text}</button>`)}</div>
+      <ol><li>${d.paste(label)}<div class="ok-secret"><code tabindex="0">${lineOf(serverName(about.company), address)}</code>${button({ label: ui.copied ? d.copied : d.copy, click: copy })}</div></li>${d.steps.map((text) => html`<li>${text}</li>`)}</ol>
+      ${button({ label: d.check, click: () => profile.readAgents({ asked: true }) })}<p role="status" class="ok-quiet">${problem?.action === "look" ? d.notYet : nothing}</p></div>`;
+  }
+  // Tu agente: the ones connected, how one is connected, what is installed for the role, and the one of WhatsApp.
   function agentPart(state) {
     const { whatsapp, busy } = state, own = about.plugins?.roles[user()?.role] ?? { install: [], pending: [] };
-    return panel({ sign: "agent", title: g.title }, html`<p class="ok-panel-text">${g.about}. ${g.text}</p>
+    return panel({ sign: "agent", title: g.title }, html`<p class="ok-panel-text">${state.agents.kind === "off" ? `${g.about}. ${g.text}` : d.text}</p>
+      ${state.agents.kind === "off" ? nothing : doorPart(state)}
       ${wrong(state, ["opt_in", "revoke"], g)}
       ${!whatsapp ? nothing : block(g.whatsapp, html`<ul class="ok-todos"><li><span><b>${g.number(whatsapp.lastFour)}</b><small>${g.reads}</small></span>${button({ label: whatsapp.action === "opt_in" ? g.accept : g.revoke, variant: whatsapp.action === "opt_in" ? "primary" : undefined, disabled: busy === whatsapp.action, click: () => profile.whatsapp(whatsapp) })}</li></ul>`)}
-      ${block(g.connect, html`<ul class="ok-todos is-places">${about.guides.map((one) => html`<li><span><b><a href=${one.href}>${one.title}</a></b><small>${one.text}</small></span></li>`)}</ul>`)}
+      ${!about.guides ? nothing : block(g.connect, html`<ul class="ok-todos is-places">${about.guides.map((one) => html`<li><span><b><a href=${one.href}>${one.title}</a></b><small>${one.text}</small></span></li>`)}</ul>`)}
       ${own.install.length || own.pending.length ? block(g.plugins, html`${own.install.length ? html`<p>${T.list(own.install)}. <a href=${about.plugins.href} target="_blank" rel="noopener">${g.how}</a></p>${user()?.role === "studio" ? quiet(g.studio) : nothing}` : nothing}${own.pending.length ? quiet(`${g.soon}: ${T.list(own.pending)}.`) : nothing}`) : nothing}`);
   }
 
@@ -216,10 +243,10 @@ export function mountProfile(place, { profile, about, data, who, inMenu, role, s
     return panel({ sign, title: s.title, does: button({ label: s.remove, disabled: state.busy === "forget", click: forget }) }, html`${wrong(state, ["forget"], s)}<p class="ok-panel-text">${s.about}</p>${rows.length ? html`<dl class="ok-about">${rows.map((one) => html`<div><dt>${s.rows[one.id]}</dt><dd>${T.list(one.values)}</dd></div>`)}</dl>` : nothing}`);
   }
 
-  const parts = { menu: menuPart, puesto: postPart, permisos: canPart, plane: planePart, claves: keysPart, asistente: agentPart, puestos: postsPart, guardado: storedPart };
+  const parts = { menu: menuPart, puesto: postPart, permisos: canPart, plane: planePart, claves: keysPart, agente: agentPart, puestos: postsPart, guardado: storedPart };
   // An address of something this company does not have: it says so, with the way back.
-  const has = (open, state) => (open === "plane" ? !about.local : open === "claves" ? state.keys.kind !== "off" : open === "asistente" ? Boolean(about.guides) : open === "puestos" ? about.roles.length > 0 : true);
-  const did = { menu: m.saved, ...m.did, post: r.did, forget: T.stored.did, create: k.did.create, withdraw: k.did.withdraw, ...{ opt_in: g.did.opt_in, revoke: g.did.revoke } };
+  const has = (open, state) => (open === "plane" ? !about.local : open === "claves" ? state.keys.kind !== "off" : open === "agente" ? hasAgent(state) : open === "puestos" ? about.roles.length > 0 : true);
+  const did = { menu: m.saved, ...m.did, post: r.did, forget: T.stored.did, create: k.did.create, withdraw: k.did.withdraw, ...g.did, ...d.did };
 
   // ── The page ──────────────────────────────────────────────────────────────
   function draw() {

@@ -238,14 +238,14 @@ const listed = (more = {}) => permitsOf({ schema_version: "oiksys.permisos.v1", 
   templates: { studio: { clientes: { leer: [NORTH, SOUTH] }, crm: { leer: "*" } } }, team_default: { mcp: { leer: "*" } }, ...more }, { owners: new Map([[PROJECT, NORTH]]) });
 
 test("the list «Clientes» is the limit of the others, and the page says it as the server does", () => {
-  const read = listed({ exceptions: { [ANA]: { tableros: { leer: [SOUTH, EAST, PROJECT, OTHER] } } } }), [list, crm, tableros] = read.apps, own = (value) => withinList(read, value, listOf(read, ana));
+  const read = listed({ exceptions: { [ANA]: { tableros: { leer: [SOUTH, EAST, PROJECT, OTHER] } } } }), [list, crm, boards] = read.apps, own = (value) => withinList(read, value, listOf(read, ana));
   assert.equal(list.id, "clientes", "the limit goes before what it limits");
   assert.deepEqual([listOf(read, ana), listOf(read, { ...ana, role: null }), listOf(read, { kind: "role", id: "paid" }), listOf(read, { kind: "agent", id: "x" })], [[NORTH, SOUTH], [], [], "*"]);
   // A project of a client of the list goes in with it. One of nobody known is in no list, and goes on where it was given.
   assert.deepEqual(own([SOUTH, EAST, PROJECT, OTHER]), { value: [SOUTH, PROJECT, OTHER], outside: [EAST] });
   assert.deepEqual([own("*"), withinList(read, [EAST], "*"), withinList(read, [PROJECT], [SOUTH])], [{ value: [NORTH, SOUTH], outside: [] }, { value: [EAST], outside: [] }, { value: [], outside: [PROJECT] }]);
   assert.deepEqual(limitOf(read, ana, crm, "*"), { value: [NORTH, SOUTH], kind: "all", clients: [NORTH, SOUTH] });
-  assert.deepEqual(limitOf(read, ana, tableros, [SOUTH, EAST]), { value: [SOUTH], kind: "outside", clients: [EAST] });
+  assert.deepEqual(limitOf(read, ana, boards, [SOUTH, EAST]), { value: [SOUTH], kind: "outside", clients: [EAST] });
   assert.equal(limitOf(read, { ...ana, role: null }, crm, "*").kind, "empty");
   assert.equal(limitOf(read, ana, list, [EAST]).kind, null, "the list does not limit itself");
   // An application that gives none of its clients is not one that somebody sees.

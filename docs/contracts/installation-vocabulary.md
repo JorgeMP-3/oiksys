@@ -40,7 +40,7 @@ The rest of the texts of OikSys get the same word, each where it is written:
   “What lives where”) pass through `clientText` on the server or in the build.
 - **The pages of a module** take `clientText`, `phrase`, `agree` and `invited` from `globalThis.oiksysWords`, which
   `/_shell/v1/marca.js` gives only when the installation has a noun ([`oiksys-shell.v1`](oiksys-shell-v1.md)).
-  `modulos/equipo/web/words.js` is how Administración asks for them, and `deploy/appointments/server/es.mjs`, how Citas does.
+  `deploy/appointments/server/es.mjs` is how Citas asks for them.
 - **A script outside the frame** marks the whole text, `"Clientes y ventas"/*installation.clientNoun*/`, and the
   build writes it with the noun. It is for a constant with nothing put in; anything else uses the functions. A second
   text after the mark, `/*installation.clientNoun "Persona de fuera"*/`, is the one for a person who signs in.

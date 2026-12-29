@@ -13,7 +13,7 @@ export default catalogue({
     allClients: agree("Ver todos", "Ver todas"),
     activeClient: "Cliente activo", reference: "Referencia del cliente",
     directorySetting: "Si las personas invitadas aparecen en la lista de personas.",
-    adminRolesSetting: "Estos roles pueden gestionar al resto del equipo. Los propietarios administran siempre.",
+    adminRolesSetting: "Estos puestos pueden gestionar al resto del equipo. Los propietarios administran siempre.",
     guestSetting: "Si las personas invitadas pueden entrar. Con «no», ven «Tu acceso no está activo».",
   },
   // The page of a guest, the client of a project (src/render-frame-guest.mjs, guest.js).
@@ -75,12 +75,13 @@ export default catalogue({
     // Such a row comes hidden and shell.js shows it (data-ok-if).
     changes: [
       ["Un menú corto, el de tu trabajo", "Tu menú tiene las páginas que más usa tu puesto: seis en el ordenador y cuatro en la barra del móvil. Lo demás que puedes abrir está en «{all}», por grupos y con un filtro: páginas, aplicaciones y herramientas del equipo."],
+      ["El menú ya no se agrupa por áreas", "Las áreas que tenía el menú se guardan, pero no se ven. Tu menú va en el orden de tu puesto, o en el tuyo si lo has cambiado."],
       ["{home} es una lista", "En «{mine}», lo que espera por ti, lo más urgente primero: tus tareas, las piezas por aprobar, las conversaciones sin cliente y lo que hay que mirar en los anuncios. En «{arrived}», lo que te dicen otras personas y tus agentes. Cada fila se abre al lado, sin salir de la lista."],
       ["En {home} ya no se eligen los bloques", "{home} es la misma lista para todo el equipo, y cada persona ve en ella lo suyo. Los bloques que había elegido cada una se guardan, pero no se ven."],
       ["{tray}, en «{all}»", "Lo que ha entrado, los cambios en tus tareas y los avisos salen ya en {home}. {tray} sigue ahí, con todo separado por apartados."],
       ["{clients}, con lo que te toca", agree("La lista dice las cifras de cada cliente y lo primero que te toca de él. Abre uno y verás al lado lo que sabe de él cada aplicación.", "La lista dice las cifras de cada cliente y lo primero que te toca de ella. Abre una y verás al lado lo que sabe de ella cada aplicación.")],
       ["Hay un buscador arriba", "Encuentra {found}. Escribe al menos dos letras, muévete con las flechas y pulsa Intro para abrir. En el móvil se abre con la lupa.", "search"],
-      ["Lo tuyo está en tu nombre", "Púlsalo, al pie del menú o arriba en el móvil: ahí están el modo claro u oscuro, {profile} y «{logout}». En {profile} tienes tu rol, tus permisos y tu agente."],
+      ["Lo tuyo está en tu nombre", "Púlsalo, al pie del menú o arriba en el móvil: ahí están el modo claro u oscuro, {profile} y «{logout}». En {profile} tienes tu puesto, tus permisos y tu agente."],
       ["Las aplicaciones, como estaban", "{applications}"],
     ],
     // The parts of Mi perfil in the order of its page, each with a name and a description.
@@ -93,7 +94,7 @@ export default catalogue({
       ["{permissions}", "Lo que puedes ver, editar y borrar en cada aplicación, tus clientes y tus herramientas."],
       ["{posts}", "El menú de cada puesto y lo que puede abrir, para consultarlo."],
       ["{plane}", "Si tu cuenta está conectada y, si no, el botón para conectarla."],
-      ["{agent}", "Las guías para conectar tu Claude o tu ChatGPT con tu cuenta, lo que se instala para tu puesto y, si lo tienes, el permiso de WhatsApp."],
+      ["{agent}", "Cómo conectar tu Claude o tu ChatGPT con tu cuenta, los que tienes conectados, lo que se instala para tu puesto y, si lo tienes, el permiso de WhatsApp."],
       ["{keys}", "Si tu empresa las usa, para probar una herramienta tuya con tus datos."],
       ["{secondFactor}", "Si entras con tu cuenta de {marca}, el enlace para añadir o quitar tu app de códigos o tu llave de acceso."],
       ["{stored}", "Lo que tienes guardado, y cómo borrarlo."],
@@ -209,9 +210,9 @@ export default catalogue({
       // In the place of `text` once the names of who administers are known ({who}: `admins`).
       named: "Pídeselo a {who} y vuelve a entrar desde el menú.",
       // For whoever administers: only an owner gives themselves a permission.
-      there: "En Administración, en «Permisos», te lo puede dar {who}.",
-      own: "Dátelo en Administración, en «Permisos», por rol o por persona, y vuelve a entrar desde el menú.",
-      toPermissions: "Abrir Permisos",
+      there: "En Administración te lo puede dar {who}.",
+      own: "Dátelo en Administración, en tu nombre o en tu puesto, y vuelve a entrar desde el menú.",
+      toPermissions: "Abrir Administración",
     },
     // For a guest, who has no menu and is not told who administers.
     guest: {
@@ -663,12 +664,12 @@ export default catalogue({
     },
   },
   // Inicio with a view that has no blocks.
-  views: { empty: { title: "Tu vista no tiene bloques", text: "Elige qué quieres ver en Inicio desde Mi perfil.", open: "Ir a Mi vista" } },
+  views: { empty: { title: "Tu vista no tiene bloques", text: "Elige qué quieres ver en Inicio desde Mi perfil.", open: "Ir a Tu menú" } },
   // The notice of Inicio for who has no confirmed role.
   role: {
     notice: {
-      propose: ["Todavía no tienes un rol confirmado: propón el tuyo para ver {marca} a tu medida.", "Proponer mi rol"],
-      pending: ["Tu rol está pendiente de confirmar: lo hace quien administra {marca}.", "Ver mi propuesta"],
+      propose: ["Todavía no tienes un puesto confirmado: pide el tuyo para ver {marca} a tu medida.", "Pedir mi puesto"],
+      pending: ["Tu puesto está pendiente de confirmar: lo hace quien administra {marca}.", "Ver lo que he pedido"],
     },
   },
   dept: {
@@ -823,7 +824,7 @@ export default catalogue({
     count: (n) => (n === 1 ? "1 herramienta." : `${n} herramientas.`),
     open: "Abrir",
     states: {
-      none: ["Todavía no tienes ninguna herramienta", "Quien administra {marca} da el permiso de usar cada una, desde Administración → Permisos."],
+      none: ["Todavía no tienes ninguna herramienta", "Quien administra {marca} da el permiso de usar cada una, desde Administración."],
       guest: ["No tienes ninguna herramienta", "Las herramientas del equipo las da quien administra {marca}."],
       down: ["Las herramientas no responden ahora", "El resto sigue funcionando. Suele volver en unos minutos."],
       off: ["Esta instalación no tiene herramientas del equipo", "Cuando las tenga, aparecerán aquí."],

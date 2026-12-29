@@ -176,3 +176,58 @@ test("the next page of the keys that does not come is said, and what was there s
   await profile.more("tokens");
   assert.deepEqual([profile.state().problem.kind, profile.state().keys.items.length, profile.state().keys.next], ["notMore", 1, "c"]);
 });
+
+const AGENT = { id: "00000000-0000-4000-8000-000000000001", program: "Codex", verified: false, goes_to: null, areas: { mcp: "read" }, allow_delete: false, created_at: 1_800_000_000, last_used_at: null, connected: true, ended_at: null, ended_by: null }, DOOR = "/api/bff/v1/agents";
+const door = (agents) => ({ schema_version: "oiksys.bff-agents.v1", address: "https://agentes.example/mcp", may_connect: true, agents }), ENDED = { ...AGENT, connected: false, ended_at: 1_800_000_500, ended_by: "person" };
+
+test("the agents are asked for only where the session says that their door is open", async () => {
+  const kinds = async (capabilities, answers = {}) => { const { profile, reads } = page({ capabilities, answers }); await profile.start(); return [profile.state().agents.kind, reads.includes(DOOR)]; };
+  assert.deepEqual([await kinds({}), await kinds({ agents: true }, { [DOOR]: door([]) }), await kinds({ agents: true }, { [DOOR]: 503 }), await kinds({ agents: true })], [["off", false], ["ready", true], ["down", true], ["off", true]]);
+  // The permission of the agents is not named either in a company where nobody can connect one.
+  const permissions = { schema_version: "oiksys.bff-my-permissions.v1", apps: [{ id: "mcp", per_client: false, actions: { leer: { all: true, clients: [] }, editar: { all: false, clients: [] }, borrar: { all: false, clients: [] } } }] };
+  const rows = async (capabilities) => { const { profile } = page({ capabilities, about: { local: true, guides: null }, answers: { "/api/bff/v1/my-permissions": permissions, [DOOR]: door([]) } }); await profile.start(); return profile.state().can.rows.map((row) => row.id); };
+  assert.deepEqual([await rows({}), await rows({ agents: true })], [[], ["mcp"]]);
+});
+
+test("the agent that somebody has just connected is said when they come back, and one that is not there, when they ask", async () => {
+  const { profile, all } = page({ capabilities: { agents: true }, answers: { [DOOR]: door([]) } });
+  await profile.start();
+  await profile.readAgents({ asked: true });
+  assert.deepEqual(profile.state().problem, { action: "look", kind: "notYet" });
+  all[DOOR] = door([AGENT]);
+  await profile.readAgents();
+  assert.deepEqual([profile.state().problem, profile.state().done], [null, { action: "arrived", title: "Codex" }]);
+});
+
+test("an agent has ended when the server says so, and when nobody knows only the list says it", async () => {
+  const ending = async (answer, list) => {
+    const { profile, all } = page({ capabilities: { agents: true }, answers: { [DOOR]: door([AGENT]) }, write: () => { all[DOOR] = list; if (!answer) throw new Error("lost"); return answer; } });
+    await profile.start();
+    await profile.endAgent(profile.state().agents.connected[0]);
+    return { profile, all, said: [profile.state().problem?.kind ?? null, profile.state().done?.action ?? null] };
+  };
+  const good = { status: 200, body: { agent: ENDED } };
+  assert.deepEqual((await ending(good, door([ENDED]))).said, [null, "end"]);
+  assert.deepEqual((await ending(good, 503)).said, [null, "end"], "whatever the next read says");
+  assert.deepEqual((await ending(null, door([ENDED]))).said, [null, "end"], "the answer was lost and the list says it");
+  assert.deepEqual((await ending({ status: 503, body: {} }, door([AGENT]))).said, ["still", null]);
+  const blind = await ending({ status: 503, body: {} }, 503);
+  assert.deepEqual(blind.said, ["unknown", null]);
+  blind.all[DOOR] = door([ENDED]);
+  await blind.profile.readAgents();
+  assert.deepEqual([blind.profile.state().problem, blind.profile.state().done.action], [null, "end"]);
+});
+
+test("an answer that never comes is not said to have failed: what there is now is read, and what was being ordered stays", async () => {
+  const lost = () => { throw new Error("no answer"); }, { profile, all } = page({ write: lost });
+  await profile.start();
+  profile.put("studio", true);
+  await profile.saveMenu();
+  assert.deepEqual([profile.state().problem.kind, profile.state().menu.order, profile.state().menu.saved], ["unknown", ["home", "clients", "tool:a", "studio"], VIEW.menu]);
+  // It had been saved: then it is saved.
+  const saved = page({ write: () => { saved.all["/api/views/v1/active"] = { source: "chosen", view: { ...VIEW, id: "v1", menu: ["home", "clients", "tool:a", "studio"] } }; throw new Error("no answer"); } });
+  await saved.profile.start(); saved.profile.put("studio", true); await saved.profile.saveMenu();
+  assert.deepEqual([saved.profile.state().problem, saved.profile.state().done.action, saved.menus()], [null, "menu", 1]);
+  await profile.askPost({ role: "studio", department: "" }, "Estudio");
+  assert.deepEqual([profile.state().problem.kind, all["/api/profile"].profile], ["unknown", null]);
+});

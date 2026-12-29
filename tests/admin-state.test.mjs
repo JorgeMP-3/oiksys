@@ -285,9 +285,7 @@ test("an agent whose end is not known is looked for again, and only the list say
   assert.deepEqual([admin.one().id, query()], ["connected", "?ver=ajustes&abre=connected"]);
   admin.ask("disconnect", { agent: admin.state().connected.agents[0], name: "Ana" });
   await admin.save();
-  assert.equal(admin.state().form.problem.kind, "unknown");
-  await admin.check();
-  assert.equal(admin.state().form.problem.kind, "notDone");
+  assert.equal(admin.state().form.problem.kind, "notDone", "nobody has to ask");
   connected = false;
   await admin.check();
   assert.deepEqual([admin.state().form, admin.state().done.action, server.writes.map(([method]) => method)], [null, "disconnect", ["DELETE"]]);

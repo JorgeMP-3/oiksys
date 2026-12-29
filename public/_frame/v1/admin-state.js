@@ -136,7 +136,10 @@ export function createAdmin({ read, send, address, me, where, kept = { get: () =
     if (!result.ok) {
       // Somebody was first: what there is now, with its version for the next try, and what was chosen stays.
       if (["changed", "already"].includes(result.problem.kind)) await load();
-      return isOpen(form) ? set({ form: { ...state.form, back, saving: false, problem: result.problem } }) : unseen(form, back, result.problem);
+      if (!isOpen(form)) return unseen(form, back, result.problem);
+      set({ form: { ...state.form, back, saving: false, problem: result.problem } });
+      // Whether an agent has ended is in the list, and nobody has to ask for it.
+      return form.action === "disconnect" && result.problem.kind === "unknown" ? check() : undefined;
     }
     if (form.action === "adopt") { set({ ...shut(form), adoption: result.results, adoptionBack: form.back }); return void await load(); }
     await done(form, back, result);

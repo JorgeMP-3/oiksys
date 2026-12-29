@@ -20,8 +20,9 @@ const nameIn = (matrix) => (section) => sectionName(matrix, section);
  */
 export function rolesOf(matrix) {
   const sections = matrix.sections.filter((section) => section.id !== "home" && section.status !== "soon"), name = nameIn(matrix);
-  // The company can rename its client list after the build. Resolve it and tool names from the current catalogue.
-  const nameOf = (id) => (id === "clients" || id.startsWith("tool:") ? id : id === "home" ? name(matrix.sections.find((one) => one.id === "home")) : sections.some((one) => one.id === id) ? name(sections.find((one) => one.id === id)) : null);
+  // The company can rename its client list after the build, so the page resolves it. Which tools a role has is not for
+  // whoever looks: the page does not write them (src/installation-roles.mjs does the same with /roles.json).
+  const nameOf = (id) => (id === "clients" ? id : id.startsWith("tool:") ? null : id === "home" ? name(matrix.sections.find((one) => one.id === "home")) : sections.some((one) => one.id === id) ? name(sections.find((one) => one.id === id)) : null);
   return matrix.roles.filter((role) => role.id !== "client").map((role) => {
     const level = (id) => (id === "administration" ? (matrix.administrators?.includes(role.id) ? "full" : "none") : ["full", "partial"].includes(role.access?.[id]) ? role.access[id] : "none");
     const by = (wanted) => sections.filter((section) => level(section.id) === wanted);
@@ -35,7 +36,7 @@ export function rolesOf(matrix) {
  */
 export function profilePage({ site, lockup, matrix = { roles: [], sections: [] }, plugins = null, local = false, guides = true }) {
   const about = {
-    local, themes: COMPANY_THEME ? ["oiksys", "company"] : null, roles: rolesOf(matrix), second: INSTALLATION.secondFactor ?? null,
+    local, company: site.installation?.name, themes: COMPANY_THEME ? ["oiksys", "company"] : null, roles: rolesOf(matrix), second: INSTALLATION.secondFactor ?? null,
     sections: matrix.sections.filter((section) => !["home", "administration"].includes(section.id) && section.status !== "soon").map((section) => [section.id, nameIn(matrix)(section)]),
     preferences: matrix.sections.filter((section) => section.preferences).map((section) => ({ id: section.id, icon: section.icon ?? section.id, name: sectionName(matrix, section), label: section.preferences.label, href: section.preferences.href })),
     guides: guides ? P.agent.guides.map(([href, title, text]) => ({ href: framed(href), title, text })) : null,

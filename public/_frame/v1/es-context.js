@@ -9,7 +9,7 @@ export default catalogue({
   first: "Cómo paga",
   empty: { title: "Aún no hay nada escrito", write: "Empieza por lo que más se pregunta: cómo paga. Con una frase basta. Después lo leerá quien tenga permiso para ver lo que sabemos de este cliente.", read: "Aquí saldrá lo que el equipo escriba de este cliente." },
   down: "No se ha podido leer lo que sabemos de este cliente.",
-  denied: { own: "No tienes permiso para leerlo. Dátelo en Administración, en «Permisos».", other: "No tienes permiso para leerlo. En Administración, en «Permisos», te lo puede dar {who}.", open: "Abrir Permisos" },
+  denied: { own: "No tienes permiso para leerlo. Dátelo en Administración.", other: "No tienes permiso para leerlo. En Administración te lo puede dar {who}.", open: "Abrir Administración" },
   acts: { first: "Escribir cómo paga", more: "Escribir otra cosa", edit: "Cambiar", confirm: "Confirmar", remove: "Borrar", go: "Seguir escribiendo", drop: "Descartar" },
   state: { confirmed: "Confirmado", not: "Sin confirmar" },
   someone: "alguien del equipo",
