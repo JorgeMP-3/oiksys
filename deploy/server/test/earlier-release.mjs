@@ -165,7 +165,10 @@ async function enroll(person, link, photo = async () => {}) {
   person.seed = seed;
   await code.fill(await nextCode(seed));
   await submit(page);
-  await signIn(page, person);
+  // The last code leaves them in the portal. Releases before that one asked them to sign in.
+  const form = page.locator('input[name="uidField"]:visible, input[name="uid_field"]:visible').first();
+  await Promise.any([form.waitFor(), page.waitForURL((url) => url.origin === origin && !url.pathname.startsWith("/auth/"))]);
+  if (await form.count()) await signIn(page, person);
   return page;
 }
 
