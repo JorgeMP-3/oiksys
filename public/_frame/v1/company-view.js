@@ -56,6 +56,7 @@ export function companyOf({ company, redraw, look }) {
   }
 
   // ── The word ──
+  // Its gender is asked of several, because of one a feminine word can also go with «el»: «el aula», «las aulas».
   function words() {
     const W = C.words, now = draft().noun ?? PLAIN, common = W.common.includes(now.singular) && !ui.other, problem = wrong("noun");
     const set = (next) => company.change({ noun: ["singular", "plural", "gender"].every((key) => next[key] === PLAIN[key]) ? null : next });
@@ -67,7 +68,7 @@ export function companyOf({ company, redraw, look }) {
           ${field({ id: "co-many", label: W.many, value: now.plural, max: WORD_MAX, problem, input: (text) => { ui.byHand = true; set({ ...now, plural: small(text) }); } })}
         </div>
         ${problem ? problemLine(W[problem]) : nothing}
-        <fieldset><legend>${W.gender}</legend>${["m", "f"].map((gender) => html`<label class="ok-pick"><input type="radio" name="co-gender" .checked=${now.gender === gender} @change=${() => { ui.byHand = true; set({ ...now, gender }); }}><span>${W[gender](now.singular || "…")}</span></label>`)}</fieldset>`}`;
+        <fieldset><legend>${W.gender}</legend>${["m", "f"].map((gender) => html`<label class="ok-pick"><input type="radio" name="co-gender" .checked=${now.gender === gender} @change=${() => { ui.byHand = true; set({ ...now, gender }); }}><span>${W[gender](now.plural || "…")}</span></label>`)}</fieldset>`}`;
   }
 
   // ── The menu of a role ──

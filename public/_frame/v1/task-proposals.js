@@ -33,7 +33,7 @@ export function proposalView({ home, send, draw, timeZone, close }) {
       <header class="ok-panel-top"><p class="ok-panel-kind">${icon(row.icon)}${row.label}</p>${closeButton(close)}</header>
       <h2 class="ok-panel-title" id="ok-panel-title" tabindex="-1"><bdi>${row.title}</bdi></h2>
       ${facts([[T.home.facts.client, row.client.name], [t.by, t.program(program, momentOf(row.at, Date.now(), timeZone))],
-        [t.revision, revision], [t.change, receiver ? t.to(receiver) : t.from(state)]])}
+        [t.revision, momentOf(revision, Date.now(), timeZone)], [t.change, receiver ? t.to(receiver) : t.from(state)]])}
       <p class="ok-panel-text">${receiver ? t.handoverNote : t.note}</p>
       <div class="ok-known-do">
         ${button({ label: disabled ? t.busy : receiver ? t.assign : t.approve, variant: "primary", disabled, click: () => decide(row, "approve") })}

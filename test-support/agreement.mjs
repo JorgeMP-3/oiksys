@@ -54,7 +54,7 @@ const KNOWN = {
   "other groups of figures": ["en otra moneda o forma de contar"],
   "the permission or the access": ["Dátelo en Administración", "Accesos del equipo, cada uno", "accesos con el equipo, sin pasarlos", "si lo tienes disponible", "te lo puede dar", "solo suyo", "lo que hay guardado, y mientras tanto no da nada. Cámbialo", "ya lo tiene", "Ya lo tiene", "no lo da. Lo que elijas", "cámbialo en"],
   "a role": ["Confirmado", "rol confirmado", "pídelo en {profile} › «{role}»", "Puesto: Ninguno", "Departamento: Ninguno"],
-  "the menu and its button": ["menú y un", "o en el tuyo si lo has cambiado", "Púlsalo, al pie del menú", "lo que no pongas en él", "Siempre el primero"],
+  "the menu and its button": ["menú y un", "o en el tuyo si lo has cambiado", "Púlsalo, al pie del menú", "lo que no pongas en él", "Siempre el primero", "ha ordenado su menú en Mi perfil sigue con el suyo"],
   "the notice of the space": ["el propietario puede ajustarlo en «Permisos y espacio»"],
   "a problem": ["Contar un problema y seguirlo", "Nadie más administra: queda apuntado aquí", "Cuando alguien cuente uno", "Todavía no has contado ninguno"],
   "a text of what is known": ["Escríbelo sin copiar", "Alguien lo ha cambiado antes y no se ha podido leer", "cópialo antes de cerrar"],
