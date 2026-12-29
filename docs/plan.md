@@ -31,7 +31,7 @@ The owner accepted this on 28 December 2026. Since the 29th, whoever leads the p
 - **A tool made with the kit** opens for a colleague with its figures, and says so when it cannot.
 - **[Installing in a private network](going-live.md#how-people-get-in)** with real mail, under the Tailscale name of the machine.
 - **An installed application can ask for more** in an update, with the yes of whoever installs. Nobody receives the new permission by it.
-- **[The panel of adverts](adverts.md),** installed: a person sees every advert of their clients, with its picture and its figures, all invented. It only reads. [Reading one advert of an invented Meta](adverts.md#order), at night and with nobody there, is being built for 30 December, 18:00.
+- **[The panel of adverts](adverts.md),** installed: a person sees every advert of their clients, with its picture and its figures, all invented. It only reads. One of those adverts comes [from an invented Meta](contracts/oiksys-adverts-v1.md), by itself at night or with «Leer ahora».
 - **Creating a piece with its steps** in Plane from Tareas, and copying it to one or several clients. A step appears in Inicio when the one it waits for is finished.
 - **[An agent reads the tasks of Plane](agents-read-applications.md)** of its person, the same list as in Inicio, and the next appointment of a client in Citas. It reads from when they allow it in Mi perfil until they withdraw it.
 - **[Handing in a tool](tools-from-github.md#the-first-slice-8-hours),** its first part, in the example company: the agent hands it in, whoever administers opens it and publishes it, and a colleague has it.
@@ -45,7 +45,6 @@ Under way. A limit is when the work stops and what there is gets shown:
 | What | Ends when | Limit |
 |---|---|---|
 | **What has to be closed before real people** | What the reviews left for «before real use» is in one list, and what could hurt somebody is corrected first | 30 December, 18:00 |
-| **[One advert of an invented Meta](adverts.md)** | Read at night with nobody there, with its picture, it is in the panel of whoever has that client and of nobody else | 30 December, 18:00 |
 | **Plane ready for the company's own server** | It installs from zero with one order, connected to OikSys, and a copy is restored in an empty place | 31 December, 18:00 |
 
 What is written at the same time is cheap; whole suites are not, and there are three places for them. The base goes first when the machine is short.
