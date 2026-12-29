@@ -36,6 +36,7 @@ def compose(data, version):
                AWS_ACCESS_KEY_ID="storage", AWS_SECRET_ACCESS_KEY="${STORE:?}", AWS_REGION="us-east-1",
                AWS_S3_BUCKET_NAME="uploads", AWS_S3_ENDPOINT_URL="http://plane-minio:9000", USE_MINIO="1",
                WEB_URL="https://" + host, CORS_ALLOWED_ORIGINS="https://" + host, APP_DOMAIN=host,
+               API_KEY_RATE_LIMIT="300/minute", AUTHENTICATION_RATE_LIMIT="10/minute", NUM_PROXIES="1",
                FILE_SIZE_LIMIT=str(limit), GUNICORN_WORKERS="1", ENABLE_SIGNUP="0", DISABLE_WORKSPACE_CREATION="1",
                ENABLE_MAGIC_LINK_LOGIN="1", ENABLE_EMAIL_PASSWORD="0")
     add("plane-db", "postgres", db, mounts=["pgdata:/var/lib/postgresql/data"])
@@ -57,7 +58,9 @@ def compose(data, version):
         item["extra_hosts"] = {data["mail"]["host"]: GATEWAY}
         if service == "migrator":
             item["restart"] = "no"
-    add("web", "plane-frontend")
+    # 1.5.1 fixes the limit at 300 in its Caddyfile. 1.5.3 reads this setting itself.
+    web_config = [f"{HERE}/web-1.5.1.caddy:/etc/caddy/Caddyfile:ro"] if version == "1.5.1" else []
+    add("web", "plane-frontend", dict(WEB_ASSET_RATE_LIMIT="3000"), mounts=web_config)
     add("live", "plane-live", dict(**live, **redis, API_BASE_URL="http://api:8000"))
     # Multipart form data has overhead in addition to the signed object size.
     proxy = add("proxy", "plane-proxy", dict(APP_DOMAIN=host, FILE_SIZE_LIMIT=str(limit + 65536)),

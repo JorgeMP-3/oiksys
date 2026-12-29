@@ -1,6 +1,12 @@
 {
     auto_https disable_redirects
     admin off
+    # Only the HTTPS terminator reaches this socket, through the bridge gateway.
+    # The portal's separate :443 listener takes no client address from headers.
+    servers :80 {
+        trusted_proxies static 172.29.81.1/32
+        trusted_proxies_strict
+    }
 }
 
 (front) {
@@ -23,10 +29,14 @@
     @api path /api/* /auth/* /static/*
     reverse_proxy @api api:8000 {
         header_up X-Forwarded-Proto https
+        header_up X-Forwarded-For {client_ip}
+        header_up X-Real-IP {client_ip}
     }
     @objects path /uploads /uploads/*
     reverse_proxy @objects plane-minio:9000
-    reverse_proxy web:3000
+    reverse_proxy web:3000 {
+        header_up X-Forwarded-For {client_ip}
+    }
 }
 
 https://{$APP_DOMAIN} {

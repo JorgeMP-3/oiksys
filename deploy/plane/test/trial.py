@@ -1,12 +1,58 @@
 """Only in a disposable system container, with the example installation."""
+from contextlib import contextmanager
 import json
+import os
 from pathlib import Path
+import queue
+import signal
 import subprocess
 import sys
 import time
 import mail
 
 here = Path(__file__).resolve().parents[1]
+
+
+def read_codes(browser):
+    received = {}
+    deadline = time.monotonic() + 60
+    while browser.poll() is None and time.monotonic() < deadline:
+        try:
+            address, code = mail.codes.get(timeout=1)
+        except queue.Empty:
+            continue
+        received[address] = code
+        if set(received) == set(mail.addresses):
+            return json.dumps(received).encode()
+    raise RuntimeError("Missing sign-in mail")
+
+
+@contextmanager
+def terminator():
+    # Reuse the installed proxy image for a loopback-only simulation of the HTTPS edge.
+    config = json.loads(Path("/var/lib/plane/compose.json").read_text())
+    image = config["services"]["proxy"]["image"]
+    edge = subprocess.check_output([
+        "docker", "run", "--rm", "-d", "--network", "host", "--log-driver", "none",
+        "--tmpfs", "/data", "--tmpfs", "/config", "-v", f"{here}/test/edge.caddy:/etc/caddy/Caddyfile:ro",
+        image, "caddy", "run", "--config", "/etc/caddy/Caddyfile",
+    ], text=True).strip()
+    try:
+        for _ in range(20):
+            probe = subprocess.run([
+                "docker", "exec", edge, "curl", "--max-time", "2", "--silent", "--fail", "--noproxy", "*",
+                "--resolve", "plane.example.test:443:127.0.0.2", "--cacert", "/data/caddy/pki/authorities/local/root.crt",
+                "https://plane.example.test/api/instances/",
+            ], stdout=subprocess.DEVNULL)
+            if not probe.returncode:
+                yield edge
+                return
+            time.sleep(0.5)
+        raise RuntimeError("HTTPS terminator unavailable")
+    finally:
+        subprocess.run(["docker", "stop", "-t", "2", edge], stdout=subprocess.DEVNULL)
+
+
 if __name__ == "__main__":
     start = time.monotonic()
     example = json.loads((here / "example.json").read_text())
@@ -45,16 +91,23 @@ if __name__ == "__main__":
                                              (here / "test/fixture.py").read_text()], input=json.dumps([mode, steps, size]).encode())
             return next(line[8:] for line in result.decode().splitlines() if line.startswith("FIXTURE "))
 
-        ids = fixture("create" if action == "install" else "verify")
-        with subprocess.Popen(["node", here / "test/phone.mjs", ids, str(size)], stdin=subprocess.PIPE) as browser:
+        ids = fixture("create" if action == "install" else "restored")
+        with terminator() as edge, subprocess.Popen(
+            ["node", here / "test/phone.mjs", ids, str(size), edge], stdin=subprocess.PIPE, start_new_session=True
+        ) as browser:
             try:
-                code = mail.codes.get(timeout=60)
-                browser.communicate((code + "\n").encode(), timeout=140)
+                codes = read_codes(browser)
+                fixture("addresses")
+                browser.communicate(codes, timeout=140)
                 if browser.returncode:
                     raise RuntimeError("Browser check failed")
             finally:
                 if browser.poll() is None:
-                    browser.kill()
+                    browser.terminate()
+                    try:
+                        browser.wait(timeout=5)
+                    except subprocess.TimeoutExpired:
+                        os.killpg(browser.pid, signal.SIGKILL)
         fixture("verify")
         subprocess.run(["/etc/oiksys/backup-pre"], check=True)
         print("Dump verified", flush=True)

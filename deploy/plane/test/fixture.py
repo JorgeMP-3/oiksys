@@ -1,7 +1,11 @@
 """Inside the example only. Check the original identifiers again after recovery."""
 import json
 import sys
-from plane.db.models import Workspace, Project, Issue, IssueComment, User, FileAsset
+import uuid
+from plane.db.models import Workspace, WorkspaceMember, Project, Issue, IssueComment, User, Profile, FileAsset
+from plane.api.rate_limit import ApiKeyRateThrottle
+from plane.authentication.rate_limit import AuthenticationThrottle
+from rest_framework.settings import api_settings
 from rest_framework.test import APIClient
 
 mode, steps, size = json.load(sys.stdin)
@@ -21,6 +25,14 @@ def post(path, body):
 
 
 if mode == "create":
+    member = User(email="member@example.test", username=uuid.uuid4().hex, first_name="Member",
+                  is_email_verified=True, is_password_autoset=True)
+    member.set_unusable_password()
+    member.save()
+    WorkspaceMember.objects.create(workspace=space, member=member, role=15)
+    profile, _ = Profile.objects.get_or_create(user=member)
+    profile.last_workspace_id, profile.is_onboarded = space.id, True
+    profile.save()
     parent = post("", {"name": "Winter offer"})
     for task in steps:
         post("", {"name": task, "parent_id": str(parent)})
@@ -29,6 +41,18 @@ piece = Issue.objects.get(project=project, name="Winter offer")
 assert set(Issue.objects.filter(parent=piece).values_list("name", flat=True)) == set(steps)
 assert IssueComment.objects.filter(issue=piece, comment_html__contains="second cut").exists()
 info = {"project": str(project.pk), "issue": str(piece.pk)}
-if mode != "create":
+if mode == "addresses":
+    # Both code requests must be counted separately while their one-minute limits are live.
+    api = ApiKeyRateThrottle()
+    assert (api.num_requests, api.duration, api_settings.NUM_PROXIES) == (300, 60, 1)
+    throttle = AuthenticationThrottle()
+    assert (throttle.num_requests, throttle.duration) == (10, 60)
+    for ip in ("127.0.0.3", "127.0.0.4"):
+        key = throttle.cache_format % {"scope": throttle.scope, "ident": ip}
+        assert throttle.cache.get(key), "Shared or missing authentication limit"
+if mode == "verify":
+    assert user.last_login_ip == "127.0.0.3"
+    assert User.objects.get(email="member@example.test").last_login_ip == "127.0.0.4"
+if mode in ("restored", "verify"):
     info["asset"] = str(FileAsset.objects.get(issue=piece, is_uploaded=True, size=size).pk)
 print("FIXTURE " + json.dumps(info))

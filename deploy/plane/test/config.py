@@ -70,6 +70,21 @@ class Config(unittest.TestCase):
                     module.backup()
                 self.assertEqual(module.DUMP.read_bytes(), b"good")
 
+    def test_request_limits(self):
+        for version in ("1.5.1", "1.5.3"):
+            services = stack.compose(self.example, version)["services"]
+            env = services["api"]["environment"]
+            self.assertEqual(env["API_KEY_RATE_LIMIT"], "300/minute")
+            self.assertEqual(env["AUTHENTICATION_RATE_LIMIT"], "10/minute")
+            self.assertEqual(env["NUM_PROXIES"], "1")
+            web = services["web"]
+            self.assertEqual(web["environment"]["WEB_ASSET_RATE_LIMIT"], "3000")
+            if version == "1.5.1":
+                self.assertEqual(web["volumes"], [f"{here}/web-1.5.1.caddy:/etc/caddy/Caddyfile:ro"])
+                self.assertIn("events {$WEB_ASSET_RATE_LIMIT}", (here / "web-1.5.1.caddy").read_text())
+            else:
+                self.assertEqual(web["volumes"], [])
+
 
 if __name__ == "__main__":
     unittest.main()

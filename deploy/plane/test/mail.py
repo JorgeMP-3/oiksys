@@ -1,4 +1,4 @@
-"""One disposable STARTTLS mailbox. No messages, codes or credentials on disk."""
+"""Disposable STARTTLS mailboxes. No messages, codes or credentials on disk."""
 import base64
 import os
 from pathlib import Path
@@ -11,6 +11,7 @@ import subprocess
 import threading
 
 codes = queue.Queue()
+addresses = ("owner@example.test", "member@example.test")
 password = secrets.token_urlsafe(32)
 cert = Path("/run/plane-relay.crt")
 
@@ -22,7 +23,8 @@ class Session(socketserver.StreamRequestHandler):
     def handle(self):
         self.request.settimeout(20)
         self.send(b"220 relay.example.test")
-        tls = auth = accepted = False
+        tls = auth = False
+        recipient = None
         while line := self.rfile.readline(4096):
             verb = line.split()[0].upper()
             if verb == b"EHLO":
@@ -42,9 +44,9 @@ class Session(socketserver.StreamRequestHandler):
             elif not auth:
                 self.send(b"530 Authenticate first")
             elif verb == b"RCPT":
-                accepted = b"<owner@example.test>" in line
-                self.send(b"250 OK" if accepted else b"550 Unknown mailbox")
-            elif verb == b"DATA" and accepted:
+                recipient = next((address for address in addresses if f"<{address}>".encode() in line), None)
+                self.send(b"250 OK" if recipient else b"550 Unknown mailbox")
+            elif verb == b"DATA" and recipient:
                 self.send(b"354 Ready")
                 body = []
                 while chunk := self.rfile.readline(65536):
@@ -53,9 +55,9 @@ class Session(socketserver.StreamRequestHandler):
                     body.append(chunk)
                 match = re.search(rb"Subject: Your unique Plane login code is (\d{8})", b"".join(body))
                 if match:
-                    codes.put(match[1].decode())
+                    codes.put((recipient, match[1].decode()))
                 self.send(b"250 Delivered")
-                accepted = False
+                recipient = None
             else:
                 self.send(b"250 OK")
 

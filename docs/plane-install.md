@@ -26,7 +26,8 @@ The contents of `deploy/plane` must not be writable by other users. Verify the a
    receive a code but cannot join. The proxy opens only after setup. An interruption leaves the instance
    for diagnosis. Start over in an empty one rather than running setup over data.
 3. Listeners default to loopback. Before using `--bind <private IPv4>`, restrict TCP 8080 to the trusted
-   HTTPS terminator and TCP 443 to the portal machine. Forward the original Host. Use a separate HTTPS
+   HTTPS terminator and TCP 443 to the portal machine. Forward the original Host. The terminator **must
+   replace** any incoming `X-Forwarded-For` with the client's IP. Use a separate HTTPS
    hostname from the portal, including on private networks. The private leg uses the same hostname
    and Caddy's local CA. Nothing else should be able to reach either listener.
 4. On the portal instance prepare a root-only directory with `root.crt` from
@@ -52,6 +53,14 @@ The two image lists pin the upstream Community releases and their dependencies b
 public Space and instance administration sites. No images are rebuilt. Bootstrap uses the stock Django
 models and web views. A single worker with two processes limits concurrency. The signed upload limit is
 set by `file_limit_mib` (an integer from 1 through 4096, initially 256 MiB). Caddy allows another 64 KiB for the multipart envelope. This does not change avatar limits.
+
+A first visit can request several hundred files. Allow 3,000 web requests per minute per IP.
+On 1.5.1 a [read-only web configuration](../deploy/plane/web-1.5.1.caddy) replaces the fixed limit
+of 300. On 1.5.3 the stock configuration reads `WEB_ASSET_RATE_LIMIT` directly. The API allows
+300 calls per key per minute, shared by every caller using that key. Sign-in remains limited to
+10 requests per IP per minute. Only the HTTP socket from the terminator trusts a forwarded address
+via the bridge gateway. Caddy passes just that address to the API (`NUM_PROXIES=1`) and the web
+server. Direct portal HTTPS requests cannot set the address.
 
 All services use an internal Docker network, local DNS only, no published Docker ports and no Docker logs.
 Systemd forwards two incoming connections to Caddy and one outgoing connection from the bridge to the
@@ -91,8 +100,12 @@ Run `python3 -B deploy/plane/test/config.py` and `python3 -B deploy/plane/test/s
 In a disposable container with the repository's locked Playwright and Chromium run
 `python3 -B deploy/plane/test/trial.py install`, then recover in another empty container with
 `python3 -B deploy/plane/test/trial.py restore`. The latter changes only the invented mailbox credentials
-for its new local relay. Capture traffic at the system container's interface during login and upload.
-The phone-size browser uses the web upload endpoints with synthetic bytes. Check the real form separately.
+for its new local relay. A disposable HTTPS terminator forwards two fresh browser profiles over
+the HTTP socket. The test requires two visible sign-in forms in under a minute, separate per-address
+authentication counters, two email codes, the expected signed-in users and distinct recorded IPs.
+It rejects HTTP 429 responses and failed assets. Repeat with the installation's actual terminator
+before admitting users. Capture traffic at the system container's interface during login and upload.
+The phone-size browser uses the web upload endpoints with synthetic bytes. Check the upload form separately.
 Record peak memory, disk, wall time and any blocked requests. At 3.55 GB/month (about 3.31 GiB/month),
 allow at least 42.6 GB for one year of files alone, plus images, the OS, database, dumps and update space.
 A 24 GiB allocation is temporary. Check free space monthly and expand before free space falls below 8 GiB.
