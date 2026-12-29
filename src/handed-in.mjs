@@ -84,7 +84,7 @@ export class HandedIn {
       if (repository.gone) continue;
       const versions = Object.keys(repository.versions).sort((a, b) => (later(a, b) ? -1 : 1)), version = versions[0] ?? null, last = repository.versions[version] ?? {};
       const row = { repository: repository.id, name: repository.name, version, moved: last.moved === true };
-      const mine = tools.find((tool) => tool.repository === String(repository.id)), live = mine?.live ? { version: mine.live.version, path: mine.live.ruta } : null;
+      const mine = tools.find((tool) => tool.repository === String(repository.id)), live = mine?.live ? { version: mine.live.version } : null;
       const reason = repository.public ? "public" : last.refused ?? null, bundle = reason ? null : await this.bundle(last.digest);
       if (!bundle) { list.push({ ...row, state: "refused", reason: reason ?? "damaged", published: live }); continue; }
       const { manifest } = bundle, other = tools.some((tool) => tool.name === manifest.nombre && tool !== mine);

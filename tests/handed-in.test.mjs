@@ -70,7 +70,7 @@ test("from the repository to Ana: opened, published with its permission, changed
 
   // It opens in the same box, from an address of its own, and asks for its files there.
   const page = await olga.get(first.open), html = await page.text();
-  assert.equal(page.status, 200); assert.match(html, /Versión 0\.1\.0, sin publicar/); assert.match(html, /sandbox="allow-scripts"/); assert.ok(html.includes(`data-src="${first.open}index.html"`));
+  assert.equal(page.status, 200); assert.match(html, /Estás probando la versión 0\.1\.0/); assert.match(html, /sandbox="allow-scripts"/); assert.ok(html.includes(`data-src="${first.open}index.html"`));
   const document = await olga.document(first.open);
   assert.ok(document.text.includes(`src="${first.open}assets/app-AbCd1234.js"`)); assert.match(document.csp, /connect-src 'none'/); assert.match(document.csp, /sandbox allow-scripts/);
   assert.ok(!document.csp.includes("/m/gasto/ "), "it cannot load the files of the published one");
@@ -99,7 +99,8 @@ test("from the repository to Ana: opened, published with its permission, changed
   assert.match(await (await env.request("/m/gasto/assets/app-AbCd1234.js")).text(), /Segunda/);
   assert.deepEqual(await olga.publish(first), { status: 409, body: { error: "older_version" } }, "a page left open does not go back");
   assert.deepEqual(await db.query("SELECT version, source_commit, published_by FROM tool_bundles WHERE tool_id=$1 AND version='0.1.0'", [done.body.id]), [{ version: "0.1.0", source_commit: commit, published_by: OWNER }]);
-  assert.equal((await (await olga.get(API)).json()).tools[0].state, "published");
+  const [last] = (await (await olga.get(API)).json()).tools;
+  assert.equal(last.state, "published"); assert.equal((await olga.get(rowOf(last).open)).status, 200, "Olga, who has no permission to use it, can still open it from there");
 
   // The copy is looked at each time: one byte changed, and it does not open and is not published.
   await hand("gasto", "0.3.0", files("gasto", "0.3.0", "Tercera"));

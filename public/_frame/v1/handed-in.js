@@ -5,7 +5,7 @@ import { el, read } from "./dom.js";
 import { sender } from "./work-actions.js";
 import T from "./es-handed-in.js";
 
-const API = "/api/admin/handed-in", TRIAL = /^\/m\/[a-z][a-z0-9-]{1,30}[a-z0-9]\/~[0-9a-f]{64}\/$/, IN_USE = /^\/m\/[a-z][a-z0-9-]{1,30}[a-z0-9]\/$/;
+const API = "/api/admin/handed-in", TRIAL = /^\/m\/[a-z][a-z0-9-]{1,30}[a-z0-9]\/~[0-9a-f]{64}\/$/;
 
 /** What a row says. No DOM: the words, and what can be done with it. */
 export function rowOf(tool) {
@@ -15,7 +15,8 @@ export function rowOf(tool) {
   if (tool.published && state !== "published") lines.push(T.inUse(tool.published.version));
   if (tool.moved) lines.push(T.moved);
   return { title: tool.title || tool.name, badge: T.states[state], lines: lines.filter(Boolean),
-    open: state === "published" ? (IN_USE.test(tool.published?.path ?? "") ? tool.published.path : null) : !refused && TRIAL.test(tool.open ?? "") ? tool.open : null,
+    // Also once it is published: whoever administers may not have the permission to use it.
+    open: !refused && TRIAL.test(tool.open ?? "") ? tool.open : null,
     publish: state === "new" ? T.publish(tool.everybody, roles) : state === "update" ? T.update(tool.version) : null };
 }
 export const when = (at, now = new Date()) => {

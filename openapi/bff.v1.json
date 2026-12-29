@@ -2909,14 +2909,10 @@
                             "properties": {
                               "version": {
                                 "type": "string"
-                              },
-                              "path": {
-                                "type": "string"
                               }
                             },
                             "required": [
-                              "version",
-                              "path"
+                              "version"
                             ]
                           }
                         },
@@ -3147,14 +3143,10 @@
                             "properties": {
                               "version": {
                                 "type": "string"
-                              },
-                              "path": {
-                                "type": "string"
                               }
                             },
                             "required": [
-                              "version",
-                              "path"
+                              "version"
                             ]
                           }
                         },

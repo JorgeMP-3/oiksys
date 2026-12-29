@@ -53,7 +53,7 @@ With the session of whoever administers (`can_manage_roles`): 403 for anybody el
     "repository": 773900570, "name": "gasto-por-cliente", "version": "0.2.0", "moved": false, "state": "update",
     "title": "Gasto por cliente", "text": "…", "owner": "Nora Ejemplo", "digest": "<64 hex>", "open": "/m/gasto-por-cliente/~<64 hex>/",
     "reads": ["anuncios.totales"], "everybody": false, "roles": [{"id": "paid", "label": "Paid Media"}],
-    "published": {"version": "0.1.0", "path": "/m/gasto-por-cliente/"}
+    "published": {"version": "0.1.0"}
   }]
 }
 ```
@@ -69,7 +69,8 @@ With the session of whoever administers (`can_manage_roles`): 403 for anybody el
 
 The box, its policies and its guard are the ones of a published tool. What changes:
 
-- **Only whoever administers opens it,** and it reads with their permissions. It has no actions.
+- **Only whoever administers opens it,** and it reads with their permissions, also once it is published: publishing a tool
+  does not give them the permission to use it. It has no actions.
 - **Its files are the kept copy.** The build writes in them the address the tool will have, `/m/<name>/`. The portal
   answers them with the address of the trial in its place, and the policy lets it load nothing else. So a trial never
   mixes with the files of the version in use. The copy is not changed.
