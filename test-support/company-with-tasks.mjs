@@ -12,6 +12,7 @@ import { pathToFileURL } from "node:url";
 import { openKeep } from "../deploy/server/way-out/keep.mjs";
 import { wayOut } from "../deploy/server/way-out/way-out.mjs";
 import { planeTasks } from "../deploy/plane-tasks/server/application.mjs";
+import { readKinds } from "../deploy/plane-tasks/server/kinds.mjs";
 import { openRecord } from "../deploy/plane-tasks/server/record.mjs";
 import { inventedPlane, task, uuid } from "./invented-plane.mjs";
 import { AGENTS } from "./connected-agents.mjs";
@@ -20,6 +21,10 @@ import { justInstalled } from "./just-installed.mjs";
 const APP = "plane-tasks", MINE = /^\/(?:api\/)?tareas(?:\/|$)/, KEY = /^\/(?:api\/)?tareas\/_key\//;
 const { salida } = JSON.parse(readFileSync(new URL("../deploy/plane-tasks/oiksys-modulo.json", import.meta.url), "utf8")).servidor;
 export const [ownerThere, memberThere] = [uuid(2, 1), uuid(2, 2)], [bookshop, cafe] = [uuid(3, 1), uuid(3, 2)];
+
+/** The file with the kinds of piece of this company, as whoever installs writes it. */
+const KINDS = readKinds(JSON.stringify({ schema_version: "oiksys.plane-tasks.kinds.v1", kinds: [{ id: "image", name: "Imagen", steps: ["Diseño gráfico"] }, { id: "video", name: "Vídeo", labels: ["Vídeo"], steps: ["Diseño gráfico", "Vídeo"] }], choices: [{ name: "Dónde sale", prefix: "Sale en: " }] }));
+const labels = (kind) => ({ Vídeo: uuid(kind, 1), "Sale en: web": uuid(kind, 2), "Sale en: escaparate": uuid(kind, 3) });
 
 /** Prepares the installation and gives what starts a company in it, as justInstalled(). `beside`: another application of `deploy/`, that is installed and has its credential but does not run. */
 export const companyWithTasks = async (t, { beside, ...options } = {}) => withTasks(t, await justInstalled(t, { ...options, applications: [APP, ...(beside ? [beside] : [])], outside: { [APP]: "https://plane.example.test/demo" } }), beside);
@@ -47,7 +52,7 @@ async function withTasks(t, start, beside) {
         return true;
       }
       // The portal answers both at its own address, which is not known before.
-      tasks ??= planeTasks({ app: APP, issuer: IDENTITY_ISSUER, jwk: signer.jwk, authorization: "Bearer " + token, outside: address, base: base + "/internal/", wayOut: out.own + "/", record });
+      tasks ??= planeTasks({ app: APP, issuer: IDENTITY_ISSUER, jwk: signer.jwk, authorization: "Bearer " + token, outside: address, base: base + "/internal/", wayOut: out.own + "/", record, kinds: () => KINDS });
       way ??= wayOut({ application: APP, path: "tareas", issuer: IDENTITY_ISSUER, jwk: signer.jwk, credential: token, address, salida, keep, base: base + "/internal/" });
       if (!MINE.test(url.pathname)) return false;
       const kept = (names) => Object.fromEntries(names.flatMap((name) => (req.headers[name] ? [[name, req.headers[name]]] : []))), key = KEY.test(url.pathname);
@@ -93,9 +98,9 @@ export async function firstTasks(api, grants) {
 /** Tasks for each day of this week, of one person or both. */
 export function someTasks(day = (n) => new Date(Date.now() + n * 86400_000).toISOString().slice(0, 10)) {
   const mine = [ownerThere], his = [memberThere], members = { [ownerThere]: 20, [memberThere]: 15 };
-  return { [bookshop]: { members, tasks: [task(1, { name: "Revisar el presupuesto de la estantería", assignees: mine, target_date: day(0), state: "En curso", priority: "high" }), task(2, { name: "Pedir las fotos nuevas", assignees: mine, target_date: day(2) }),
+  return { [bookshop]: { members, labels: labels(41), tasks: [task(1, { name: "Revisar el presupuesto de la estantería", assignees: mine, target_date: day(0), state: "En curso", priority: "high" }), task(2, { name: "Pedir las fotos nuevas", assignees: mine, target_date: day(2) }),
     task(3, { name: "Llamar al transportista", assignees: his, target_date: day(0) }), task(4, { name: "Factura de noviembre", assignees: mine, target_date: day(-1), priority: "urgent" }), task(5, { name: "Ya está hecha", assignees: mine, state: "Hecha" })] },
-  [cafe]: { members, tasks: [task(20, { name: "Cartel de Reyes", assignees: [...mine, ...his], target_date: day(4), priority: "medium" }), task(21, { name: "Ideas para la primavera", assignees: mine })] } };
+  [cafe]: { members, labels: labels(42), tasks: [task(20, { name: "Cartel de Reyes", assignees: [...mine, ...his], target_date: day(4), priority: "medium" }), task(21, { name: "Ideas para la primavera", assignees: mine })] } };
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {

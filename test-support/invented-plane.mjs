@@ -19,9 +19,10 @@ export function largeProject(size, mine = [], open = size) {
 }
 
 /**
- * @param {{ workspace?: string, people?: { id: string, name?: string, email?: string, key: string }[], projects: Record<string, { members: Record<string, number>, left?: string[], tasks: object[], states?: string[] }>, perMinute?: number, now?: () => number }} o
+ * @param {{ workspace?: string, people?: { id: string, name?: string, email?: string, key: string }[], projects: Record<string, { members: Record<string, number>, left?: string[], tasks: object[], states?: string[], labels?: Record<string, string>, normally?: string }>, perMinute?: number, now?: () => number }} o
  *   `members`, the role of each account: 20, 15 or 5, the guest, who only sees what they created and changes nothing; `left`, those of them who
- *   are no longer active, whom Plane goes on giving; `states`, by their names. Of the people, `bot`
+ *   are no longer active, whom Plane goes on giving; `states`, by their names; `labels`, the identifier of each one by its name; `normally`, the account that
+ *   gets what is created without anybody. Of the people, `bot`, and `whole`, the name that is not the one that is seen
  */
 export async function inventedPlane(t, { workspace = "demo", people = [], projects, perMinute = 60, now = Date.now }) {
   const asked = [], dead = new Set(), counted = new Map();
@@ -29,7 +30,7 @@ export async function inventedPlane(t, { workspace = "demo", people = [], projec
   const plane = { asked, projects, dead, fault: () => null, before: () => {}, after: () => {}, most: 0, workspace };
   let open = 0;
   let changes = 0;
-  function answer(path, query, key, change) {
+  function answer(path, query, key, change, method) {
     const person = people.find((one) => one.key === key);
     // A key that no longer works is the same 403 as a project where one is not (Django REST framework, `handle_exception`).
     if (!person || dead.has(key)) return [403, { detail: "Given API token is not valid" }];
@@ -37,13 +38,31 @@ export async function inventedPlane(t, { workspace = "demo", people = [], projec
     counted.set(key, [...recent, now()]);
     if (recent.length >= perMinute) return [429, { detail: "Request was throttled.", error_code: 5900 }];
     if (path === "/api/v1/users/me/") return [200, { id: person.id, email: person.email, display_name: person.name }];
-    const [, space, id, what, one] = /^\/api\/v1\/workspaces\/([^/]+)\/projects\/([^/]+)\/(work-items|states|project-members-lite)\/(?:([^/]+)\/)?$/.exec(path) ?? [], project = projects[id], active = (account) => (project?.left?.includes(account) ? 0 : project?.members[account] ?? 0), role = active(person.id);
+    const [, space, id, what, one] = /^\/api\/v1\/workspaces\/([^/]+)\/projects\/([^/]+)\/(work-items|states|labels|project-members-lite)\/(?:([^/]+)\/)?$/.exec(path) ?? [], project = projects[id], active = (account) => (project?.left?.includes(account) ? 0 : project?.members[account] ?? 0), role = active(person.id);
     if (!space) return [404, { error: "Page not found." }];
     if (space !== workspace || !role) return [403, { detail: "You do not have permission to perform this action." }];
     const fields = query.get("fields")?.split(",").filter(Boolean), expands = query.get("expand")?.split(",") ?? [];
-    const drawn = ({ created, archived, state, ...rest }) => { const all = { ...rest, state: state && (expands.includes("state") ? { id: stateId(state), name: state, color: "#60646C", group: GROUPS[state] } : stateId(state)) }; return fields ? Object.fromEntries(Object.entries(all).filter(([name]) => fields.includes(name))) : all; };
+    const named = Object.entries(project.labels ?? {});
+    const drawn = ({ created, archived, state, external, ...rest }) => { const all = { parent: null, description_html: "<p></p>", ...rest, sequence_id: created, labels: (rest.labels ?? []).map((name) => (expands.includes("labels") ? { id: project.labels[name], name, color: "#60646C" } : project.labels[name])), state: state && (expands.includes("state") ? { id: stateId(state), name: state, color: "#60646C", group: GROUPS[state] } : stateId(state)) }; return fields ? Object.fromEntries(Object.entries(all).filter(([name]) => fields.includes(name))) : all; };
     if (what === "states") { const all = project.states ?? STATES; return [200, { grouped_by: null, total_count: all.length, next_page_results: false, results: all.map((name) => ({ id: stateId(name), name, group: GROUPS[name], default: name === "Pendiente" })) }]; }
-    if (what === "project-members-lite") { const all = Object.entries(project.members); return [200, { grouped_by: null, total_count: all.length, next_page_results: false, results: all.map(([account, one]) => { const { name = "", email = "", bot = false } = people.find(({ id }) => id === account) ?? {}; return { id: account, first_name: name, last_name: "", email, avatar: "", avatar_url: null, display_name: name, role: one, is_active: active(account) > 0, is_bot: bot }; }) }]; }
+    if (what === "labels") return [200, { grouped_by: null, total_count: named.length, next_page_results: false, results: named.map(([name, id]) => ({ id, name, color: "#60646C" })) }];
+    if (what === "project-members-lite") { const all = Object.entries(project.members); return [200, { grouped_by: null, total_count: all.length, next_page_results: false, results: all.map(([account, one]) => { const { name = "", whole = name, email = "", bot = false } = people.find(({ id }) => id === account) ?? {}; return { id: account, first_name: whole, last_name: "", email, avatar: "", avatar_url: null, display_name: name, role: one, is_active: active(account) > 0, is_bot: bot }; }) }]; }
+    if (!one && method === "POST") {
+      if (role === 5) return [403, { detail: "You do not have permission to perform this action." }];
+      const strangers = (change.assignees ?? []).filter((account) => active(account) < 15), foreign = (change.labels ?? []).filter((id) => !named.some(([, own]) => own === id));
+      if (strangers.length || foreign.length) return [400, { non_field_errors: [strangers.length ? `Assignees ${JSON.stringify(strangers)} are not active members of this project` : `Labels ${JSON.stringify(foreign)} do not belong to this project`] }];
+      if (!change.name || [...change.name].length > 255) return [400, { name: ["Ensure this field has no more than 255 characters."] }];
+      if (change.parent && !project.tasks.some(({ id }) => id === change.parent)) return [400, { non_field_errors: ["Parent is not valid issue_id please pass a valid issue_id"] }];
+      const first = change.external_id && project.tasks.find(({ external }) => external === change.external_source + " " + change.external_id);
+      if (first) return [409, { error: "Issue with the same external id and external source already exists", id: first.id }];
+      const { external_source, external_id, labels = [], assignees = [], ...rest } = change, n = 9000 + ++changes;
+      const made = { ...task(n, { name: "", parent: null, ...rest }), created: Math.max(0, ...project.tasks.map((each) => each.created)) + 1, state: (project.states ?? STATES)[0], external: external_source + " " + external_id, created_by: person.id,
+        labels: labels.map((id) => named.find(([, own]) => own === id)[0]), assignees: assignees.length ? assignees : project.normally ? [project.normally] : [] };
+      project.tasks.push(made);
+      return [201, drawn(made)];
+    }
+    const outer = !one && query.get("external_id");
+    if (outer) { const found = project.tasks.find(({ external }) => external === query.get("external_source") + " " + outer); return found ? [200, drawn(found)] : [404, { error: "The requested resource does not exist." }]; }
     const seen = project.tasks.filter((each) => !each.archived && (role !== 5 || each.created_by === person.id));
     if (one) {
       const found = seen.find((each) => each.id === one);
@@ -69,14 +88,14 @@ export async function inventedPlane(t, { workspace = "demo", people = [], projec
   const server = createServer(async (req, res) => {
     const url = new URL(req.url, "http://plane"), request = { method: req.method, path: url.pathname, page: Number(url.searchParams.get("cursor")?.split(":")[1] ?? 0), project: url.pathname.split("/projects/")[1]?.split("/")[0], key: req.headers["x-api-key"], n: asked.length };
     asked.push(request);
-    if (req.method === "PATCH") { let text = ""; for await (const chunk of req) text += chunk; Object.assign(request, { text, type: req.headers["content-type"] }); }
+    if (["PATCH", "POST"].includes(req.method)) { let text = ""; for await (const chunk of req) text += chunk; Object.assign(request, { text, type: req.headers["content-type"] }); }
     plane.most = Math.max(plane.most, ++open);
     res.on("close", () => { open--; });
     await plane.before(request);
     const fault = plane.fault(request);
     if (fault === "hang") return;
     if (fault === "garbage") return res.writeHead(200, { "content-type": "application/json" }).end("<html>");
-    const done = () => (["GET", "PATCH"].includes(req.method) ? answer(url.pathname, url.searchParams, req.headers["x-api-key"], req.method === "PATCH" ? JSON.parse(request.text) : undefined) : [405, {}]);
+    const done = () => (["GET", "PATCH", "POST"].includes(req.method) ? answer(url.pathname, url.searchParams, req.headers["x-api-key"], req.method === "GET" ? undefined : JSON.parse(request.text), req.method) : [405, {}]);
     if (fault === "lost") return void done();
     const [status, body] = fault ? [fault, { detail: "fault" }] : done();
     await plane.after(request);

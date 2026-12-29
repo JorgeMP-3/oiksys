@@ -109,14 +109,14 @@ test("a person connects, sees what is theirs, and the application never sees the
   assert.deepEqual([company.keys(), company.keep.left().map(({ reason }) => reason)], [[owner.id], ["access_ended"]]);
 });
 
-test("whoever may not hand over learns nothing of who could receive: the way out refuses it before anybody is looked for", { timeout: 60_000 }, async (t) => {
+test("whoever may not hand over learns nothing of who could receive: it is refused before anybody is looked for", { timeout: 60_000 }, async (t) => {
   const { owner, member, company, as, set } = await opened(t);
   await firstTasks(owner.api, () => [grant(owner.id, "*"), grant(member.id, "*")]);
   await named(owner, owner, "lucia@example.test"); await owner.api("/api/tareas/_key/me", "PUT", { key: "plane_api_lucia" });
   await named(owner, member, "mateo@example.test"); await member.api("/api/tareas/_key/me", "PUT", { key: "plane_api_marked" });
   const mine = (await member.api("/api/tareas/v1/lista")).body.items.find(({ title }) => title === "Llamar al transportista"), who = (by = member) => by.api("/api/tareas/v1/personas?item=" + mine.id), hand = (to, by = member) => by.api("/api/tareas/v1/pasar", "POST", { item: mine.id, revision: mine.revision, to });
   const answers = async () => (await Promise.all([who(), hand(owner.id), hand(randomUUID())])).map(({ status, body }) => [status, body.error?.code]);
-  // It rests on the line of the manifest that asks for `pasar` to read the members of a project.
+  // The way out gives the members of a project to whoever may read it, so this is of the application.
   assert.deepEqual(await answers(), [[403, "forbidden"], [403, "forbidden"], [403, "forbidden"]]);
   await set([grant(member.id, "*", "terminar")]);
   assert.deepEqual(await answers(), [[403, "forbidden"], [403, "forbidden"], [403, "forbidden"]]);
@@ -124,6 +124,7 @@ test("whoever may not hand over learns nothing of who could receive: the way out
   // Another session: for the pass of this one, that lasts some seconds, the way out keeps what the portal answered to a reading.
   const again = await as("empleado");
   assert.deepEqual([(await who(again)).body, (await hand(randomUUID(), again)).body.error?.code, (await hand(owner.id, again)).body], [{ people: [{ id: owner.id, name: "Lucía" }] }, "cannot_receive", { done: true }]);
+  assert.ok(company.plane.asked.filter(({ path }) => path.endsWith("/project-members-lite/")).length <= 3, "only the ones who may hand over were looked for");
   assert.equal(company.plane.asked.filter(({ method }) => method === "PATCH").length, 1);
 });
 
