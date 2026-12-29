@@ -194,22 +194,20 @@ export class HandedIn {
         const [mine] = rows;
         if (rows.length > 1 || (mine && (mine.repository !== String(id) || mine.name !== name))) throw new Stop(409, "name_in_use");
         let live = (await this.published.active(name, tx))?.manifest;
-        let previous = live?.version ?? null;
+        const previous = live?.version ?? null;
         if (mine && !live) {
           const pending = await this.#pending(mine, tx);
           if (!pending) throw new Stop(409, "damaged");
-          // On an upgrade the pending page might predate checks. Keep its committed grants,
-          // but prepare the verified replacement in the same private folder without exposing it.
-          if (!this.collector.requireRebuild || from.versions[pending.version]?.digest === pending.digest) {
-            await writer({ command: "activate", id: mine.id, name, version: pending.version, digest: pending.digest, previous: null });
-            previous = pending.version;
-          }
+          // Use the committed grants when comparing roles. Keep the pending page private:
+          // the new request may be refused, or it may publish a later version directly.
           live = pending.manifest;
         }
         let grant = roles, all = roles, people = [];
         if (live) {
           if (live.version === version) {
             if (await registry.resolve(name, version, digest, tx) !== mine.id) throw new Stop(409, "other_version");
+            // Only a retry of the exact approved copy finishes its interrupted activation.
+            if (previous === null) await writer({ command: "activate", id: mine.id, name, version, digest, previous });
             return { id: mine.id, again: true };
           }
           if (!later(version, live.version)) throw new Stop(409, "older_version");

@@ -132,7 +132,9 @@ The box, its policies and its guard are the ones of a published tool. What chang
 `digest` names what was opened, so a version that arrives meanwhile is not published by mistake. In one transaction, the
 role of whoever asks is read again, the version is registered, the tool is tied to its repository and the permission is
 given. The publisher prepares a checked copy before commit and switches the link afterwards. A first
-publication left between these steps can be finished by the same or a later delivery, using the original grants.
+publication interrupted between these steps stays private. A retry of that exact delivery can finish the switch.
+A later delivery compares its audience with the committed grants and, if approved, activates only the later page.
+A `who_changed` refusal leaves the pending copy, grants and active version unchanged.
 Two concurrent requests for the same first version share its identity. The second answers `again: true`.
 A live version with the same number and different files is refused as `other_version`.
 
