@@ -9,7 +9,8 @@ docker run --rm --network none \
     -e LOGIN=school.music.ts.net:8472 -e PORTAL=school.music.ts.net:8471 \
     -e LOGIN_SITE=http://school.music.ts.net:8084 -e PORTAL_SITE=http://school.music.ts.net:8083 \
     -e PORTAL_PORT=8471 -e HSTS=-Strict-Transport-Security -e REVISION=test \
-    -v "$PWD/Caddyfile:/fixture:ro" -v "$PWD/tailnet-portal.caddy:/etc/caddy/portal/lab.caddy:ro" "$image" sh -ec '
+    -v "$PWD/Caddyfile:/fixture:ro" -v "$PWD/tailnet-portal.caddy:/etc/caddy/portal/lab.caddy:ro" \
+    -v "$PWD/tailnet-login.caddy:/etc/caddy/login/visitor.caddy:ro" -e HOST_SIDE=127.0.0.1 "$image" sh -ec '
     cp /fixture /tmp/Caddyfile
     mkdir -p /etc/caddy/applications
     echo "import application concert music /api/music/status 1 /concert/" > /etc/caddy/applications/concert.caddy
@@ -17,6 +18,7 @@ docker run --rm --network none \
     :8080, :9000 {
         respond /internal/auth/v1/verify 200
         respond /concert/ 503
+        respond /if/flow/company-cancel/ \"visitor:{header.X-Forwarded-For}\"
         header Set-Cookie __Host-nexo=sample
         header Strict-Transport-Security max-age=3600
         respond /_shell/no-disponible/concert/ \"unavailable:{header.Cookie}\"
@@ -58,6 +60,23 @@ docker run --rm --network none \
         if wget -qO/dev/null "$login$path" 2>/dev/null; then echo "$path is open"; exit 1; fi
     done
     echo "Earlier links open the enrolment and leaving it goes to the portal."
+
+    # Whose passwords are counted together. Serve is on the host side and writes the address of the device.
+    visitor() {
+        actual=$(wget -qO- ${2:+--header="X-Forwarded-For: $2"} "$login/if/flow/company-cancel/")
+        test "$actual" = "visitor:$1" || { echo "«${2:-}» was counted as $actual instead of $1"; exit 1; }
+    }
+    for device in 100.64.0.1 100.127.255.9 fd7a:115c:a1e0::44d:ae20; do visitor "$device" "$device"; done
+    # Anything else, or more than one, is counted together, as before.
+    visitor 127.0.0.1
+    for other in 203.0.113.7 100.63.0.1 100.128.0.1 "100.64.0.1, 203.0.113.7" "203.0.113.7, 100.64.0.1" fd00::1 nobody; do
+        visitor 127.0.0.1 "$other"
+    done
+    killall caddy; while pidof caddy >/dev/null; do sleep 0.1; done
+    # From another container the address written is worth nothing. Nor without the import, with a name for each address.
+    HOST_SIDE=192.0.2.1 caddy start --config /tmp/Caddyfile >/dev/null 2>&1
+    visitor 127.0.0.1 100.64.0.1
+    echo "Only the host side can say the address of a device, and only one of Tailscale."
 
     # The unavailable page receives the already translated request. Its
     # response still needs the lab prefix, exactly once.

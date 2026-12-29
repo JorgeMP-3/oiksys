@@ -54,7 +54,7 @@
   "backupFailed": "No se ha podido comprobar o guardar la copia. Revisa la instalación, el espacio y el disco de destino.",
   "backupReady": "Copia privada comprobada y guardada en",
   "incomplete": "La copia está incompleta o no se ha podido comprobar. Usa una copia completa con inventario.",
-  "pause": "Demasiados intentos desde esta red. Espera un minuto y vuelve a entrar.",
+  "pause": "Demasiados intentos desde este aparato o esta red. Espera un minuto y vuelve a entrar.",
   "loginStatus": "Intentos de contraseña en los intervalos activos de {seconds} s: {attempts}. Direcciones que han superado el límite: {blocked}. Accesos fallidos registrados en 24 h: {failed}. Veces que se ha superado el límite en 24 h: {incidents}.",
   "noInstall": "No hay ninguna instalación guardada. Repite la orden de instalación o restaura una copia.",
   "privateEngine": "El servidor tiene Docker Engine {version} y la instalación privada requiere la versión 28.0.0 o posterior.",
