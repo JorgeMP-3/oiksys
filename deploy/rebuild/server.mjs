@@ -53,6 +53,8 @@ let busy = false;
 await listen(createServer(async (req, res) => {
   if (req.method !== "POST" || req.url !== "/build" || busy) return res.writeHead(503).end();
   busy = true;
+  // A cut in the input would otherwise keep the compiler waiting for more lines until the deadline.
+  req.on("close", () => { if (!req.complete) process.exit(1); });
   const timer = setTimeout(() => process.exit(1), 35_000);
   try {
     const digest = await run(req);
