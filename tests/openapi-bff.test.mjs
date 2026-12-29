@@ -1,3 +1,4 @@
+import { API as PROBLEMS } from '../public/_frame/v1/problems-model.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -229,10 +230,24 @@ function bffRoutes(routers) {
   add(methods[1], prefix(jev) + names.SETTINGS_PATH); add(methods[2], prefix(jev) + names.STATE_PATH);
   add(capture(eventsOutbox, /req\.method !== "([A-Z]+)"/, 'outbox method'),
       capture(eventsOutbox, /url\.pathname !== "([^"]+)"/, 'outbox path'));
+  assert.ok(server.includes('problemRoute = path === PROBLEMS || path.startsWith(PROBLEMS + "/")'));
+  const {problems} = routers;
+  assert.ok(problems.includes('if (!route) return list(') && problems.includes('if (!route) return save('));
+  assert.ok(problems.includes('method === "GET"') && problems.includes('method === "POST"'));
+  add('GET', PROBLEMS);
+  add('POST', PROBLEMS);
+  add('GET', PROBLEMS + capture(problems, /if \(route === "([^"]+)"\) return home/, 'problems inbox'));
+  const detail = new RegExp(capture(problems, /const \[, id, message\] = \/(.*)\/\.exec\(route\)/, 'problem detail'));
+  for (const suffix of ['/{id}', '/{id}/pictures/{message}.png']) {
+    assert.ok(detail.test(suffix));
+    add('GET', PROBLEMS + suffix);
+  }
+  const actions = capture(problems, /const \[, id, action\] = .*\\\/\(([a-z|]+)\)\$\/\.exec\(route\)/, 'problem writes');
+  for (const action of actions.split('|')) add('POST', PROBLEMS + '/{id}/' + action);
   return found;
 }
 const readRouters = async () => Object.fromEntries(await Promise.all([
-  ['server', 'src/server.mjs'], ['profile', 'src/profile.mjs'], ['permisos', 'src/permissions.mjs'], ['agents', 'src/agents.mjs'], ['context', 'src/context.mjs'], ['requests', 'src/requests.mjs'], ['requestsAgent', 'src/requests-agent.mjs'], ['directorio', 'src/directory.mjs'],
+  ['server', 'src/server.mjs'], ['problems', 'src/problems.mjs'], ['profile', 'src/profile.mjs'], ['permisos', 'src/permissions.mjs'], ['agents', 'src/agents.mjs'], ['context', 'src/context.mjs'], ['requests', 'src/requests.mjs'], ['requestsAgent', 'src/requests-agent.mjs'], ['directorio', 'src/directory.mjs'],
   ['identity', 'src/identity/resolve-plane.mjs'], ['jev', 'src/jev.mjs'],
   ['identityRoutes', 'src/identity/routes.mjs'], ['eventos', 'src/events.mjs'], ['eventsOutbox', 'src/events-outbox.mjs'], ['webs', 'src/webs.mjs'],
 ].map(async ([name, file]) => [name, await read(file)])));
@@ -256,6 +271,7 @@ test('mutations of routes, methods and unknown routing are detected', async () =
   const original = await readRouters();
   const expected = [...bffRoutes(original)].sort().join('\n');
   const mutations = [
+    ['new problem action', r => r.problems = r.problems.replaceAll('(messages|seen|delete)', '(messages|seen|delete|archive)')],
     ['undocumented identity route', r => r.identityRoutes += "\nconst EXTRA = '/internal/identity/v1/extra';"],
     ['new API path on the sign-in line', r => r.identityRoutes = r.identityRoutes.replace(
       'signInNext = safeNext(target.pathname);', "signInNext = safeNext(target.pathname); if (path === '/api/extra') return true;")],
@@ -399,12 +415,15 @@ test('the contracts include the errors and the bodies of the existing writes', a
   const spec = JSON.parse(await read('openapi/bff.v1.json'));
   const excluded = new Set(['context.read', 'context.write', 'context.confirm', 'context.delete', 'context.readForAgent', 'request.areas', 'request.list', 'request.read', 'request.ask', 'request.draft', 'request.discard', 'request.approve', 'request.delete', 'requestAgent.areas', 'requestAgent.ask', 'requestAgent.list', 'requestAgent.read', 'requestAgent.draft', 'requestAgent.waiting', 'agent.listOwn', 'agent.endOwn', 'agent.listAll', 'agent.endAny', 'personalToken.read', 'personalToken.listOwn', 'personalToken.create', 'personalToken.revokeOwn', 'personalToken.listAll', 'personalToken.revokeAny', 'agent-subject.read', 'agent-subject.write', 'bff.administrators', 'membership.list', 'membership.update', 'identidades.administrar', 'mfa.persona_editar', 'roles.persona_editar', 'invitaciones.crear', 'invitaciones.resend', 'invitaciones.cancel', 'invitaciones.retry', 'capacidades.disponibles', 'herramientas.menu', 'herramientas.acceso', 'csp.recibir', 'csp.consultar', 'readBffEventOutbox', 'search.find', 'adoptedEnrollments.list', 'adoptedEnrollments.resend', 'whatsapp.admin_list', 'whatsapp.admin_update', 'whatsapp.self_read', 'whatsapp.self_update', 'profile.patch_proposal']);
   const requiredBodies = {
+    'problems.create': ['request_id', 'kind', 'title'], 'problems.reply': ['request_id', 'revision'],
+    'problems.seen': ['last'], 'problems.delete': ['revision'],
     'permisos.administracion_editar': ['version', 'changes'],
     'acceso.administracion_editar': ['version', 'changes'],
     'configuracion.administracion_editar': ['version', 'values'],
     'clientes.crear': ['name'], 'clientes.editar': ['version'],
     'jev.estado': ['schema_version', 'generado_en', 'pasada', 'ajustes', 'presupuestos', 'experimentos', 'resultado'],
   };
+  for (const operation of ['list', 'home', 'read', 'picture', 'create', 'reply', 'seen', 'delete']) excluded.add('problems.' + operation);
   function resolve(schema) {
     return schema.$ref ? schema.$ref.slice(2).split('/').reduce((value, key) => value[key], spec) : schema;
   }
@@ -412,11 +431,22 @@ test('the contracts include the errors and the bodies of the existing writes', a
     assert.equal(Boolean(op['x-oiksys-sin-capacidad']), excluded.has(op.operationId));
     const requiredErrors = op.operationId === 'readBffEventOutbox' ? ['400', '401', '404', '405', '410', '503'] : op.operationId === 'csp.recibir' ? ['400', '405', '413', '415', '429', '503'] : ['401', '403', '405', '503'];
     if (path.startsWith('/internal/')) requiredErrors.push('400', '404');
-    if (op.requestBody && !path.startsWith('/internal/')) requiredErrors.push('400', '413', '415');
+    if (path.startsWith(PROBLEMS)) {
+      requiredErrors.push('422');
+      if (op.requestBody) requiredErrors.push('413');
+      if (path.includes('{id}')) requiredErrors.push('404');
+      if (['problems.create', 'problems.reply'].includes(op.operationId)) {
+        assert.ok(op.responses['201']);
+        requiredErrors.push('409', '429');
+      }
+    } else if (op.requestBody && !path.startsWith('/internal/')) requiredErrors.push('400', '413', '415');
     if (['clientes.crear', 'clientes.editar', 'permisos.administracion_editar', 'acceso.administracion_editar', 'configuracion.administracion_editar', 'invitaciones.crear', 'invitaciones.resend', 'invitaciones.cancel', 'invitaciones.retry'].includes(op.operationId)) requiredErrors.push('409');
     for (const status of requiredErrors) assert.ok(op.responses[status], `${op.operationId}: missing ${status}`);
     if (op.operationId === 'agent-subject.write') { assert.ok(op.responses['204']); continue; }
     const ok = op.responses[['clientes.crear', 'personalToken.create'].includes(op.operationId) ? '201' : (op.operationId.startsWith('invitaciones.') || op.operationId === 'adoptedEnrollments.resend') && method === 'post' ? '202' : '200'];
+    for (const parameter of path.matchAll(/\{([^}]+)\}/g))
+      assert.ok(op.parameters?.some(p => p.name === parameter[1] && p.in === 'path' && p.required), `${op.operationId}: path parameter`);
+    if (op.operationId === 'problems.picture') { assert.ok(ok.content['image/png'].schema); continue; }
     if (op.operationId === 'personalToken.read') { assert.ok(ok.content['application/json'].schema); continue; }
     const response = resolve(ok.content['application/json'].schema);
     assert.ok(response.type === 'object' && Object.keys(response.properties).length, `${op.operationId}: a response with no fields`);
@@ -425,8 +455,6 @@ test('the contracts include the errors and the bodies of the existing writes', a
       assert.deepEqual(body.required, requiredBodies[op.operationId], `${op.operationId}: body`);
       for (const field of requiredBodies[op.operationId]) assert.ok(body.properties[field], `${op.operationId}: missing ${field}`);
     }
-    for (const parameter of path.matchAll(/\{([^}]+)\}/g))
-      assert.ok(op.parameters?.some(p => p.name === parameter[1] && p.in === 'path' && p.required), `${op.operationId}: path parameter`);
   }
 });
 

@@ -66,6 +66,11 @@ All need **administrator**, and every write **administrator, again**.
 | `GET /api/bff/v1/buscar` | **Team**. It finds the clients of the two rows above (with Plane, those of `clientes`; without it, those of `my-clients`) and the tools the person may use | `search`, `without-plane` |
 | `GET /api/capacidades/v1` | **Team**, and only what their permissions let them read | `capabilities` |
 | `GET /api/herramientas/v1`, `GET /api/herramientas/v1/{nombre}` | **Tool**. One the person may not use is 404 | `tools`, `permissions-tools` |
+| `GET /api/problems/v1`, `GET /api/problems/v1/home` | Team sessions see their own problems. Current administrators also see the team's problems | `problems-server` |
+| `GET /api/problems/v1/{id}`, `GET /api/problems/v1/{id}/pictures/{message}.png` | The author or a current administrator. The picture must belong to this conversation | `problems-server` |
+| `POST /api/problems/v1`, `POST /api/problems/v1/{id}/messages` | Any team member may report. Only the author or a current administrator can reply, solve or reopen | `problems-server` |
+| `POST /api/problems/v1/{id}/seen` | Only the author can advance the read position | `problems-server` |
+| `POST /api/problems/v1/{id}/delete` | Administrators or the author while nobody else has replied | `problems-server` |
 | `PATCH /api/profile` | The person of the session, and only their proposal of role and department. It gives neither. Not for guests | `profile-http` |
 | `GET /api/whatsapp-binding`, `POST /api/whatsapp-binding` | **Own data**, with an OikSys sign-in, checked again when writing | `bff-oidc` |
 | `GET /api/bff/v1/personal-tokens`, `DELETE /api/bff/v1/personal-tokens/{id}` | **Own data** | `personal-tokens` |

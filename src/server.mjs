@@ -55,6 +55,8 @@ import { Agents, agentsRoute, connectorClient, handleAgents } from "./agents.mjs
 import { ContextError, ContextStore, contextRoute, createContextService, handleContext } from "./context.mjs";
 import { RequestStore, handleRequests, requestsRoute } from "./requests.mjs";
 import { AgentRequests, createRequestsService } from "./requests-agent.mjs";
+import { problemError, problemStore } from "./problems.mjs";
+import { API as PROBLEMS, LIMITS as PROBLEM_LIMITS } from "../public/_frame/v1/problems-model.js";
 import { administrators } from "./administrators.mjs";
 import { createPlaneIdentityService } from "./identity/resolve-plane.mjs";
 import { ConsentBindings, createBindingResolver } from "./mcp-consent-binding.mjs";
@@ -198,6 +200,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   // What the company knows of a client (oiksys.context.v1): the page and the agent of a person ask the same store.
   const context = new ContextStore(db, permissions, now);
   const requests = new RequestStore(db, permissions, context, permissions.editable, now);
+  const problems = problemStore(db, now);
   const contextService = createContextService({ store: context, services: config.permissions?.services ?? null,
     isProxy: config.identity?.isInternalRequest ?? null });
   const requestsService = createRequestsService({ store: new AgentRequests(requests), services: config.permissions?.services ?? null,
@@ -927,6 +930,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     if (VISTA_HOST && host === VISTA_HOST) return webs.serve(req,res);
     if (!portalHost(host)) return res.writeHead(404).end();
     portalHeaders(res);
+    let problemRoute = false;
     try {
       if (!req.url.startsWith("/") || req.url.startsWith("//") || req.url.length > 8192) throw new OAuthError(400, "invalid_url");
       const url = new URL(req.url, PUBLIC_ORIGIN), path = decodeURIComponent(url.pathname);
@@ -1209,6 +1213,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       }
       if (/^\/api\/herramientas\/v1\/[^/]+\/acciones\//.test(path) && !actionsEnabled) return json(res, 404, { error: { code: 'not_found' } });
       if (path.startsWith("/api/") || path === "/auth/session" || path === "/auth/logout") {
+        problemRoute = path === PROBLEMS || path.startsWith(PROBLEMS + "/");
         const session = await authenticated(req, res);
         let identity = session.user;
         if (!["GET", "HEAD"].includes(req.method)) {
@@ -1301,6 +1306,19 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
               return json(res, error.status, { error: { code: error instanceof ContextError ? error.code : error.status === 400 ? "invalid_request" : error.code }, ...error.extra });
             throw error;
           }
+        }
+        // What people tell to whoever administers (oiksys-problems.v1).
+        if (problemRoute) {
+          if (identity.is_guest !== false || session.tokens.provider === "sonda") throw new OAuthError(403, "forbidden");
+          const body = req.method === "POST" ? await requestBody(req, PROBLEM_LIMITS.body) : null;
+          const result = await problems.perform(req.method, path.slice(PROBLEMS.length), url.searchParams, body, identity,
+            tx => currentPerson(tx, roles, identity, session.id, now(), () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now }))));
+          if (result.image) {
+            res.writeHead(200, { "content-type": "image/png", "content-security-policy": "default-src 'none'; sandbox" });
+            return res.end(req.method === "HEAD" ? undefined : result.image);
+          }
+          if (result.retry) res.setHeader("Retry-After", String(result.retry));
+          return json(res, result.status, result.body);
         }
         if (path === "/api/bff/v1/clientes") {
           if (req.method !== "GET") throw new OAuthError(405, "method_not_allowed");
@@ -1915,6 +1933,11 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       return await staticFile(req, res, clean, TEAM_DATA.test(clean));
     } catch (error) {
       const status = error instanceof OAuthError && [400, 401, 403, 404, 405, 409, 413, 415, 429, 503].includes(error.status) ? error.status : 503;
+      if (problemRoute && !res.headersSent) {
+        const [code, reason] = ({ 401: [401, "authentication_required"], 403: [403, "forbidden"],
+          400: [422, "invalid_request"], 415: [422, "invalid_request"], 413: [413, "too_large"] })[status] ?? [503, "unavailable"];
+        return json(res, code, problemError(code, reason).body);
+      }
       // Never log the URL/query, cookies, Basic, bearer, bodies or messages of the issuer.
       // A sign-in that another tab replaced, that waited longer than FLOW_TTL or that the accounts service did not answer
       // ends on the sign-in page, which says to press «Entrar» again. Not over an open session: that address would show
@@ -1939,6 +1962,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   // earlier expires after 30 days too.
   const timer = setTimer(() => { flushRevocations().catch(() => {}); invitations?.drain().catch(() => {}); adoptedResends?.drain().catch(() => {}); if (mfa?.gateway) mfa.drain().catch(() => {});
     events.prune().catch(() => {}); teamActions?.recoverPending().catch(() => {}); homeTimes.tick(); if (consentStore) { consentStore.expireUnassigned().catch(() => {}); consentStore.scrubTerminals().catch(() => {}); } }, 30_000).unref();
+  server.once("listening", () => { problems.prune().catch(() => {}); });
   server.on("close", () => { clearTimer(timer); homeTimes.close(); if (!injected) db.close().catch(() => {}); });
   return Object.assign(server, { db, noun, pageFor, membershipReady, sessionStore: store, roleStore: roles, websStore: webs.store, permisosStore: permissions, flushRevocations });
 }
