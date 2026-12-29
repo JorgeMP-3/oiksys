@@ -16,7 +16,8 @@ export default catalogue({
   proposal: {
     handover: "Traspaso preparado", to: (person) => `De tu cuenta a la de ${person}`,
     handoverNote: "Si apruebas, la tarea pasará a esa persona en Plane y saldrá de tu lista. Seguirá abierta. El agente solo ha preparado el cambio.",
-    assign: "Pasar la tarea", label: "Cierre preparado", by: "Lo preparó", revision: "Versión", change: "Cambio en Plane",
+    agent: (name, verified) => `Agente · ${verified ? "" : "Nombre sin comprobar · "}«${name}»`,
+    assign: "Pasar la tarea", label: "Cierre preparado", by: "Lo preparó", revision: "Última modificación", change: "Cambio en Plane",
     from: (state) => `De «${state}» a terminada`, program: (who, when) => `${who} · ${when}`,
     note: "Si apruebas, la tarea quedará terminada en Plane para todo el equipo, con tu nombre. El agente solo ha preparado el cambio.",
     approve: "Terminar la tarea", discard: "Descartar", busy: "Un momento…",
@@ -124,7 +125,7 @@ export default catalogue({
       proposalHanded: "Tarea traspasada en Plane", proposalShared: "La tarea está compartida y no se puede traspasar desde aquí",
       proposalCannotReceive: "Esa persona ya no puede recibir la tarea. Revisa la asignación en Plane",
       proposalDone: "Tarea terminada en Plane", proposalDiscarded: "Propuesta descartada",
-      proposalChanged: "La tarea cambió. Comprueba cómo está en Plane", proposalRefused: "No se pudo aplicar la propuesta. Revisa la tarea y tus permisos",
+      proposalChanged: "La tarea cambió. Comprueba cómo está en Plane", proposalRefused: "No hemos cambiado la tarea. Puedes pedir al agente que vuelva a prepararla",
       proposalUnknown: "Sin confirmar. Comprueba en Plane cómo está la tarea antes de hacer nada más",
       proposalGone: "Esta propuesta ya no está disponible", discardUnknown: "No se pudo confirmar el descarte",
       seen: "Visto", approve: "Aprobada", checked: "Sí se guardó", left: "Ya no está en tu lista", answered: "Contestado", drafted: "Enviado. Falta que alguien lo apruebe", sent: "Pregunta enviada", thrown: "Pregunta descartada", already: "Ya se había enviado, así que no se ha descartado", confirmed: "Confirmado" },

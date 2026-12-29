@@ -31,11 +31,28 @@ The JSON body has those three fields and the connection's `person_id`, `connecti
 `program`. The portal obtains the program's name from the live connection. It checks access and requests a fresh
 complete list with the existing read pass. A unique title must contain the supplied phrase after normalizing case,
 accents and spaces. Its ID, revision and client must all agree. Checking a phrase cannot prove who chose it.
-The person sees the actual saved Plane title, client, agent, revision and proposed change before deciding.
+The person sees the actual saved Plane title, client, agent, when the task was last changed (its `revision`, in words) and the
+proposed change before deciding. The row and panel identify the program as an agent. The API reports
+`verified` only as true when the live connection verifies the same program name. Otherwise both places show
+«Nombre sin comprobar». They display at most 60 characters of the program name, with at most two consecutive
+combining marks. The row gives this one line. The decision stays bound to the connection ID.
 
-The maximum per person across connections is five pending changes, one per task and twenty preparations per
-company day. A pending proposal expires after 24 hours. A duplicate or unreadable list gives 409, a full
-queue gives 429 and hidden or absent tasks give the same 404. No request chooses a route, body, state or actor.
+During this read only, the portal supplies `preparing` on the live internal `/me` response. The portal chooses
+a fresh proposal ID, the checked project and task pair and, for handover, the OikSys recipient ID. The way out
+binds that ID in SQLite to the item, its expanded Plane state ID and the sender's and recipient's connected
+Plane accounts. It uses the existing list response. Neither account nor the state ID goes to the agent.
+Repeating a page cannot change the binding. It expires after a day and is removed on the next cleanup.
+An approval with no binding, including one prepared before the upgrade, cannot leave. Prepare it again.
+
+Each person has five visible waiting places across connections, one per task, and twenty preparations per
+company day. The waiting limit uses the same connection and permission checks as the list. When a new proposal
+needs a place held by a hidden proposal, the portal expires that hidden row in the same transaction, preferring
+the same task and then the oldest. A failed preparation takes no place. A decision in progress still blocks
+the same task. The daily count includes discarded and expired rows. A pending proposal expires after 24 hours. A duplicate or unreadable list gives 409, a full
+queue gives 429 and hidden or absent tasks give the same 404. A 409 `already_proposed` refers to a pending
+decision. For a task already waiting, this check precedes recipient lookup and is the same for every name.
+A 409 `revision_used` means a change succeeded or could have succeeded. Consult Plane before acting.
+No request chooses a route, body, state or actor.
 The result is `prepared`. The agent says which client, task and change are waiting and that nothing has changed.
 
 ### Handover
@@ -43,7 +60,11 @@ The result is `prepared`. The agent says which client, task and change are waiti
 Use `prepare_task_handover(item, revision, task, to)` only if the person also supplied the recipient's full OikSys
 name. Ask for the name if missing. The internal POST goes to `/internal/task-proposals/v1/handover` with the
 additional `to` field. The connector has no directory, no choice of assignee by ID and no way to confirm.
-An active team member must match the whole name uniquely, ignoring case and repeated spaces. They must be someone
+An active team member must match the full name, ignoring case, repeated spaces and the shape of the apostrophe.
+Only letters, marks, spaces, hyphens, apostrophes and periods are allowed. Invisible characters and mixing
+Latin, Greek or Cyrillic letters with another alphabet are refused. A second active name that could look the same
+blocks both spellings, including after a rename. This comparison ignores marks, blanks and invisible characters
+and folds common Greek and Cyrillic lookalikes. It can only refuse a choice. The recipient must be someone
 else with access to that client and Tareas project. The portal binds the recipient's ID and name, checks them again
 before showing the row or applying it, and shows the name as `receiver` in the proposal. Changing the recipient
 requires a new proposal. The queue and daily limits are shared with finishing.
@@ -70,10 +91,14 @@ which gives the agent neither assignments nor project membership. A proposal can
   and the read back. For a finish it also reads project states. For a handover it allows the one project member
   lookup, restricts `/_accounts` to the bound recipient, and checks their membership, current account and grant
   before replacing the sole assignment. Each action rejects the other's routes and fields. It checks the account, observed assignment, revision and
-  approved target. Immediately before spending the approval in SQLite it asks the portal's `/me` again, including
+  approved target. The last task read must still have the prepared state ID even when `updated_at` has not changed.
+  Both connected accounts must match those observed at preparation. Immediately before spending the approval in SQLite it asks the portal's `/me` again, including
   the live proposal and connection checks. An agent read pass still cannot write.
 - Tareas reads the task back after a write, including a lost reply. The result is `done`, `discarded`, `refused`
-  or `unknown`. On an uncertain browser reply Inicio reloads both lists. No layer retries the write. A committed
+  or `unknown`. A 503 `unavailable` from Tareas means nothing was applied. This is a refusal, so a new proposal
+  for the same revision can be made immediately with a new approval. A 502 `result_unknown`, an unrecognized
+  gateway error or a lost response leaves the outcome uncertain. On an uncertain browser reply Inicio reloads
+  both lists. No layer retries the write. A committed
   approval interrupted before the outcome is recorded becomes `unknown` after a minute on the next cleanup.
   A completed or uncertain revision cannot be proposed again for that person. Check Plane before taking any other action.
 - The append-only log records the person, connection, program, client, item, revision, action, proposal ID, time
@@ -82,4 +107,5 @@ which gives the agent neither assignments nor project membership. A proposal can
   The portal runs cleanup every 30 seconds with proposals enabled and on the next preparation.
 
 **Residual risk for real use.** Plane may change between the last check and the PATCH. This needs the owner's
-acceptance before use with real people. All verification so far uses invented accounts and tasks.
+acceptance before use with real people. In a handover, anyone added to the task in this interval loses
+the assignment because Plane replaces the whole list of assignees. All verification so far uses invented accounts and tasks.

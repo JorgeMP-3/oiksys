@@ -9913,7 +9913,7 @@
           "401": { "description": "Authentication required" },
           "403": { "description": "Forbidden" },
           "404": { "description": "Not found" },
-          "409": { "description": "Already proposed or fresh read unavailable" },
+          "409": { "description": "already_proposed for a pending decision, revision_used for a completed or uncertain change, or fresh read unavailable" },
           "413": { "description": "Body too large" },
           "429": { "description": "Limit reached" },
           "405": { "description": "Method not allowed" },
@@ -9944,7 +9944,7 @@
           "401": { "description": "Authentication required" },
           "403": { "description": "Forbidden" },
           "404": { "description": "Not found" },
-          "409": { "description": "Already proposed or fresh read unavailable" },
+          "409": { "description": "already_proposed for a pending decision, revision_used for a completed or uncertain change, or fresh read unavailable" },
           "413": { "description": "Body too large" },
           "429": { "description": "Limit reached" },
           "405": { "description": "Method not allowed" },
@@ -13810,13 +13810,13 @@
     "schemas": {
       "TaskProposal": {
         "type": "object", "additionalProperties": false,
-        "required": ["id", "action", "program", "at", "client", "item", "revision", "title", "state", "result"],
+        "required": ["id", "action", "program", "verified", "at", "client", "item", "revision", "title", "state", "result"],
         "if": { "properties": { "action": { "const": "plane-tasks.handover@1" } } },
         "then": { "required": ["receiver"] }, "else": { "not": { "required": ["receiver"] } },
         "properties": {
           "id": { "type": "string", "format": "uuid" }, "action": { "enum": ["plane-tasks.finish@1", "plane-tasks.handover@1"] },
           "receiver": { "type": "string", "minLength": 1, "maxLength": 200 },
-          "program": { "type": "string" }, "at": { "type": "string", "format": "date-time" },
+          "program": { "type": "string" }, "verified": { "type": "boolean" }, "at": { "type": "string", "format": "date-time" },
           "client": { "type": "object", "required": ["id", "name"], "properties": { "id": { "type": "string" }, "name": { "type": "string" } } },
           "item": { "type": "string" }, "revision": { "type": "string" }, "title": { "type": "string" },
           "state": { "type": "string" }, "result": { "const": "prepared" }

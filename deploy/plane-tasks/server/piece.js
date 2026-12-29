@@ -6,6 +6,8 @@ import t from "/tareas/es.mjs";
 const API = "/api/tareas/v1/", p = t.piece;
 // The gateway waits twelve seconds for the application. A piece that needs longer than the second one is left for later, and the list says so.
 const LATE = 15_000, MOST = 90_000;
+// From how many seconds of waiting it is said why.
+const BUSY = 10;
 const pause = (seconds) => new Promise((go) => setTimeout(go, seconds * 1000));
 
 /**
@@ -14,19 +16,22 @@ const pause = (seconds) => new Promise((go) => setTimeout(go, seconds * 1000));
  */
 export async function finishPiece({ read, body, say }) {
   const end = Date.now() + MOST, given = [];
+  let at = [0, 0];
   for (;;) {
-    let said = null, expired = false;
+    let said = null, expired = false, busy = false;
     try {
       const { csrf_token: csrf } = await read("/auth/session");
       const response = await ask(API + "crear", { method: "POST", headers: { "content-type": "application/json", "x-csrf-token": csrf }, body: JSON.stringify(body), signal: AbortSignal.timeout(LATE) }), answer = await response.json().catch(() => null);
       if (response.ok && answer) said = answer;
       // The pass ran out on its way: nothing was done, and the next one is new. If it is the session, `ask` stops the page by itself.
       else if (response.status === 401) expired = true;
+      else if (answer?.error?.code === "too_many") busy = true;
       else if (response.status < 500 && response.status !== 429 && answer?.error?.code || answer?.error?.code === "kinds_unreadable") return { code: answer.error.code };
     } catch { /* nobody knows whether it arrived: it is asked again */ }
-    if (said) { given.push(...said.given ?? []); if (said.done) return { ...said, given: [...new Set(given)] }; say(said.made, said.of); }
+    if (said) { at = [said.made, said.of]; given.push(...said.given ?? []); if (said.done) return { ...said, given: [...new Set(given)] }; say(said.made, said.of, said.wait >= BUSY); }
+    if (busy) say(...at, true);
     if (Date.now() > end) return { code: "unknown" };
-    await pause(said ? said.wait : expired ? 0.3 : 3);
+    await pause(said ? said.wait : expired ? 0.3 : busy ? 10 : 3);
   }
 }
 
@@ -137,7 +142,7 @@ export async function openPiece({ el, read, button, alert, from, draw, names: co
     for (const client of chosen) {
       const body = left.get(client), name = many ? names.get(client) + ": " : "";
       say.textContent = name + p.working(0, 0);
-      const said = await finishPiece({ read, body, say: (some, of) => { say.textContent = name + p.working(some, of); } });
+      const said = await finishPiece({ read, body, say: (some, of, busy) => { say.textContent = name + p.working(some, of) + (busy ? " " + p.busy : ""); } });
       if (said.item && !several) return made({ ...said, client }, body.title.trim(), names);
       if (said.item && clients.length > 1 && !many && !done.length) return made({ ...said, client }, body.title.trim(), names);
       if (said.item) {

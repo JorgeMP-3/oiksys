@@ -1,5 +1,5 @@
 // OikSys frame v1 · what every page inside the frame shares: drawer, theme, who you are, sign-out and menu.
-// A page of the shell imports this and calls startFrame(); a page of a module gets it through mount.js.
+// A page of the shell imports this and calls startFrame(); a page that links the shell of the modules gets it through bridge.js.
 // The menu comes from the session and the role matrix (menu-model.js). No inline code: CSP.
 import { onePress } from "./twice.js";
 import T from "./es.js";
@@ -63,7 +63,7 @@ function showSearch(session) {
   input.addEventListener("focus", start, { once: true });
 }
 
-// Runs once the frame's markup is in the document: the build put it there, or mount.js just did.
+// Runs once the frame's markup is in the document: the build put it there, or bridge.js just did.
 // `signal` takes back the listeners that outlive the rail (window, document, media query): the bridge aborts it
 // when the frame cannot start.
 function wire(signal) {
@@ -151,7 +151,7 @@ function sessionEnded() {
   if (working) again.focus();
 }
 // What a module has drawn is of the person too. It is taken out of the page, not hidden: a module that draws again does
-// it where nobody sees it. With the bridge that content is beside the place of the notice; with mount.js, inside it.
+// it where nobody sees it. That content is beside the place of the notice (bridge.js).
 function clearModule() {
   const own = sheetOf();
   if (!own.hasAttribute("data-ok-frame")) return;   // a page of the shell: the notice takes the place of its content

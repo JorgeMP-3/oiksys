@@ -142,7 +142,8 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
     return { schema_version: "oiksys-work.v1", ...(incomplete === true || incomplete.length ? { incomplete } : {}), items: [...said, ...items.slice(0, ROWS).map(({ id, title, due, client, state, ready, revision }) => ({ id, title, due: ready ? today : due, client: { id: client }, context: ready ? t.ready(ready, due, today, CONTEXT) : state, revision,
       ...(finishes.has(client) && revision ? { completion: t.home.completion } : {}) }))] };
   }
-  const linked = (task) => { const [project, id] = task.id.split("."); return { ...task, url: `${outside}/projects/${project}/issues/${id}` }; };
+  /** The address of a task in Plane. By its short name, because with the other one Plane 1.5.1 never ends for whoever still has to sign in there. */
+  const addressOf = (item, short) => { const [project, id] = item.split("."); return short ? `${outside}/browse/${encodeURIComponent(short)}/` : `${outside}/projects/${project}/issues/${id}`; };
 
   /** Which task it is, of a client that they may read, or 404. */
   function taskNamed(item, { projects }) {
@@ -260,14 +261,18 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
   /** Of which one a task is a copy, or null: it is none, or whoever asks may not read that client now, or Plane does not open it to them. Which of them is not said. */
   async function originOf({ project, id }, { projects, token }) {
     const [from, first] = record?.origin(project, id)?.split(".") ?? [], client = [...projects].find(([, one]) => one === from)?.[0];
-    const title = client && await reader.nameOf({ project: from, id: first, ask: asker(token), end: AbortSignal.timeout(WHO) }).catch(() => null);
-    return title ? { title, client, url: linked({ id: `${from}.${first}` }).url } : null;
+    const one = client && await reader.called({ project: from, id: first, ask: asker(token), end: AbortSignal.timeout(WHO) }).catch(() => null);
+    return one ? { title: one.title, client, url: addressOf(`${from}.${first}`, one.short) } : null;
   }
   function make(body, who, account, since) {
     if (account.state !== "connected") throw new Refused(409, "no_key");
     return inTurn(`${who.person} ${body.id}`, async () => {
-      const said = await making.make(body, { person: who.person, account: account.account, ask: asker(who.token), since, may: (client) => allowed(who, client), hands: (client, project, end) => onProject(who.person, "pasar", { client, project }, end), taskNamed: (item) => taskNamed(item, who) });
-      return said.item ? { ...said, url: linked({ id: said.item }).url } : said;
+      // The page waits longer, and says why.
+      const busy = (error) => { throw error.busy ? new Refused(503, "too_many") : error; }, said = await making.make(body, { person: who.person, account: account.account, ask: asker(who.token), since, may: (client) => allowed(who, client), hands: (client, project, end) => onProject(who.person, "pasar", { client, project }, end), taskNamed: (item) => taskNamed(item, who) }).catch(busy);
+      if (!said.item) return said;
+      // It is there already: without its short name it is answered all the same.
+      const { project, id } = taskNamed(said.item, who), one = await reader.called({ project, id, ask: asker(who.token), end: AbortSignal.timeout(parts.after) }).catch(() => null);
+      return { ...said, url: addressOf(said.item, one?.short) };
     });
   }
 
@@ -284,10 +289,10 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
       const one = taskNamed(url.searchParams.get("item") ?? "", who);
       if (account.state !== "connected") throw new Refused(409, "no_key");
       // Without knowing whether they may hand it over, or copy it, it is not offered.
-      const [task, may, others, origin] = await Promise.all([reader.one({ account: account.account, ...one, ask: asker(who.token) }), onProject(who.person, "pasar", one, AbortSignal.timeout(WHO)).catch(() => false), canCreate(who).catch(() => new Map()), originOf(one, who)]);
+      const [task, may, others, origin] = await Promise.all([reader.one({ account: account.account, ...one, ask: asker(who.token), short: true }), onProject(who.person, "pasar", one, AbortSignal.timeout(WHO)).catch(() => false), canCreate(who).catch(() => new Map()), originOf(one, who)]);
       if (!task) throw gone(who.person, one);
-      const { step, ...rest } = named(task);
-      return { ...linked(rest), hand: may && task.open, copies: !step && [...others.keys()].some((client) => client !== one.client), origin, today: localDay(new Date(now())) };
+      const { step, short, ...rest } = named(task);
+      return { ...rest, url: addressOf(rest.id, short), hand: may && task.open, copies: !step && [...others.keys()].some((client) => client !== one.client), origin, today: localDay(new Date(now())) };
     }
     // Without knowing where they may finish, none is offered.
     const [tasks, finishes, open] = await Promise.all([tasksOf(who, account), path === "inicio" && !who.agent ? clientsFor(who.person, "terminar", AbortSignal.timeout(WHO)).then(({ clientes }) => new Set(clientes), () => new Set()) : null, path === "lista" && account.state === "connected" ? canCreate(who).catch(() => new Map()) : new Map()]);
@@ -298,7 +303,7 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
       return { operation: "plane-tasks.mine@1", status, items: home.items.filter(one => one.client)
         .map(({ id, title, due, context, revision, client }) => ({ id, title, due, state: context, revision: revision ?? null, client: { id: client.id } })) };
     }
-    return { ...tasks, today: localDay(new Date(now())), creates: open.size > 0, unfinished: making.unfinished(who.person, open), items: tasks.items.map(linked) };
+    return { ...tasks, today: localDay(new Date(now())), creates: open.size > 0, unfinished: making.unfinished(who.person, open), items: tasks.items };
   }
 
   return async (req, res) => {

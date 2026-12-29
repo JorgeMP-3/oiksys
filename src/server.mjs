@@ -16,7 +16,7 @@ import { readFile, realpath, stat } from "node:fs/promises";
 import { join, extname, posix, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { SessionStore, equalSecret, randomToken, safeNext } from "./session-store.mjs";
-import { writeFrame } from "./frame-person.mjs";
+import { aroundModule, writeFrame } from "./frame-person.mjs";
 import { personMenu, preferences } from "./person-menu.mjs";
 import { FRAME_ROOT, frameRoute, usualLocation } from "./frame-entry.mjs";
 import { RoleStore, UUID } from "./roles.mjs";
@@ -71,7 +71,7 @@ import { JevStore, createJevService } from "./jev.mjs";
 import { EventsStore, createEventsService } from "./events.mjs";
 import { HandedIn, TRIAL, accessOf, handedInRoute, handleHandedIn } from "./handed-in.mjs";
 import { FILE_CSP, NO_LOOKUPS, OPEN_FONT, PublishedTools, readBoxCatalogue, boxConfig, withGuard, admissibleDocument, toolCsp, toolPageCsp, toolPage, toolInFrame, trialNotice, mayUse } from "./tools.mjs";
-import { CLIENT_NOUN, INSTALLATION, SERVICES, builtNoun } from "./installation.mjs";
+import { INSTALLATION, SERVICES, builtNoun } from "./installation.mjs";
 import { TeamActions } from "./team-actions.mjs";
 
 const COOKIE = "__Host-nexo", FLOW = "__Host-nexo-flow", MCP_FLOW = "__Host-mcp-connect", OIDC = "oidc";
@@ -140,6 +140,7 @@ export function noticesFor(value, canSee) {
 // that of guias/ (videos and their index), answers 401. With a session, that of guias/ goes with a private cache so
 // that no shared cache gives it to somebody who has not signed in.
 const ENTRY_ASSET = /\.(?:css|js|svg|png|webp|woff2|ttf|webmanifest)$/, TEAM_DATA = /^\/guias\//;
+const MODULE_FRAME = "/_frame/v1/module.html";
 const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
   ".json": "application/json; charset=utf-8", ".woff2": "font/woff2", ".ttf": "font/ttf", ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp",
   ".mp4": "video/mp4", ".vtt": "text/vtt; charset=utf-8", ".webmanifest": "application/manifest+json" };
@@ -827,7 +828,8 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
         const page = await pageOf(session);
         if (!page || !await store.active(session.id)) return res.writeHead(403).end();
         // Always a fresh, complete document, including on a conditional, Range or HEAD request.
-        const html = Buffer.from(renderFrame(data.toString("utf8"), page));
+        const text = data.toString("utf8"), named = new URL(req.url, "http://localhost").searchParams;
+        const html = Buffer.from(renderFrame(path === MODULE_FRAME ? aroundModule(text, page, { current: named.get("current") ?? "", at: named.get("at") ?? "" }) : text, page));
         res.writeHead(200, { "content-type": MIME[".html"], "content-length": html.length, "cache-control": "private, no-store" });
         return res.end(req.method === "HEAD" ? undefined : html);
       }
@@ -2006,6 +2008,8 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       const usual = home ? FRAME_ROOT + url.search : frame || written !== clean ? null : usualLocation(written, url.search);
       if (usual) return res.writeHead(302, { location: usual, "cache-control": "no-store" }).end();
       const session = live && portalPage && await pageSession(req, res);
+      // The frame around a page of a module is asked by its script, which is told how it is and not sent anywhere.
+      if (clean === MODULE_FRAME && (!session || session.user.is_guest)) return res.writeHead(session ? 403 : 401).end();
       if (!live || (portalPage && !session)) {
         if (frame) {
           // Without a session, or when checking it has just ended it: the entry page, which brings the person back.
@@ -2094,7 +2098,6 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   loadConfig().then(async config => {
     const collector = config.tools && process.env.OIKSYS_TOOL_SERVICES === "1" ? (await import("./tool-services.mjs")).toolServices : null;
     const server = createBffServer(config, { collector });
-    if (JSON.stringify(builtNoun(config.dist)) !== JSON.stringify(CLIENT_NOUN)) console.warn("installation.clientNoun has changed since the portal was built: it goes on with the one before until it is built again");
     // It does not listen with a schema older than its own: the migrations go first, with `node src/db.mjs migrar`.
     if (!await ready(server.db) || !await server.membershipReady) { await server.db.close(); throw new Error("schema"); }
     installLastResort();

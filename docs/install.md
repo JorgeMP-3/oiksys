@@ -888,6 +888,10 @@ on a lab. For a minute, four clients leave before their answer while somebody el
 second. It fails if anybody waits more than 5 seconds or does not get the page. Run it with nothing else heavy on the
 machine: its limit is a time.
 
+For unattended checks on a shared machine, `cancel.py --night` reports the number of people who waited more than
+five seconds and the slowest answer. The check fails if anyone does not get the sign-in page or the login service
+logs a `WORKER TIMEOUT` or `SIGABRT` during the check.
+
 For a quick check without starting services, run `python3 deploy/server/test/site.py` after installing the repository's Node.js dependencies. It generates an isolated installation, checks file permissions and builds the standalone pages.
 
 For the rehearsal of [the door for agents](#the-door-for-agents), use a fresh disposable lab installed with `--agents`
