@@ -459,8 +459,8 @@ async function rehearse() {
 
     if (options.includes("--requests")) {
       // The owner's programs ask the area of Marta, hers drafts, and she approves by hand.
-      const marta = await invite(browser, owner, "Marta Gil", "marta@workshop.test"), hers = await new Client("La de Marta").connect(marta);
-      const [me, she] = await Promise.all([owner, marta].map(page => page.evaluate(async () => (await (await fetch("/auth/session")).json()).user.id)));
+      const answerer = await invite(browser, owner, "Marta Gil", "marta@workshop.test"), hers = await new Client("La de Marta").connect(answerer);
+      const [me, she] = await Promise.all([owner, answerer].map(page => page.evaluate(async () => (await (await fetch("/auth/session")).json()).user.id)));
       const client = (await send(owner, "POST", "/api/admin/client-registry", { name: "Hotel Cala Surna" })).body.id, all = [client], question = "¿Les podemos ofrecer pagar a 45 días?";
       await give(owner, me, { clientes: { leer: all }, context: { leer: all, editar: [], confirmar: [] }, mcp: { editar: [] } });
       await give(owner, she, { clientes: { leer: all }, context: { leer: all, editar: all, confirmar: all }, mcp: { editar: "*" } });
@@ -476,8 +476,8 @@ async function rehearse() {
       assert.deepEqual([rest.asked, (await tool("whoami")).questions_waiting, (await tool("my_requests", { id })).request.question], [[], 1, question]);
       assert.equal((await tool("draft_answer", { id, title: "Cómo paga", text: "A 30 días. A 45 no." })).result, "drafted");
       assert.match(await says(second, "get_client_context", { client: asks.client }), /nothing_written/, "A draft is not an answer");
-      const { body: { request } } = await send(marta, "GET", "/api/bff/v1/requests/" + id);
-      assert.equal((await send(marta, "POST", "/api/bff/v1/requests/" + id + "/approve", { draft_id: request.draft.id, known: request.review.known, choice: "new", text_id: null })).status, 200);
+      const { body: { request } } = await send(answerer, "GET", "/api/bff/v1/requests/" + id);
+      assert.equal((await send(answerer, "POST", "/api/bff/v1/requests/" + id + "/approve", { draft_id: request.draft.id, known: request.review.known, choice: "new", text_id: null })).status, 200);
       for (const program of [first, second]) assert.match(await says(program, "get_client_context", { client: asks.client }), /A 30 días\. A 45 no\..*"confirmed_by":\s*"Marta Gil"/);
       console.log("Both programs asked an area, the agent of Marta drafted, she approved it, and both read the answer");
       console.log(sql("SELECT program || ', ' || action || ' ' || count(*) FROM oiksys_request_log GROUP BY program, action ORDER BY 1"));
