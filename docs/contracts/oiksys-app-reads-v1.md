@@ -23,9 +23,11 @@ An installation application's optional `agent_operations` contains at most 16 cl
   An unexpected field or invalid item stops the entire response.
 - Only Tareas declares `salida`, the exact subset below. The way out enforces both its own limits and the installed declaration.
 
-`review-app` and `add-app` list each read's purpose, versioned ID and output fields alongside the client.
-`update-app` lists new or changed reads the same way before asking for confirmation. Each person still chooses
-which reads to allow in Mi perfil.
+`review-app` and `add-app` show each read's purpose, versioned ID, source path and personal data declaration.
+They say whether the agent must name one client or can ask for all permitted clients, how many rows it can
+receive per request, which fields come with the client and the character limit of each text field.
+`update-app` shows new reads the same way. For a changed read it shows both the previous and proposed terms
+before asking for confirmation. Each person still chooses which reads to allow in Mi perfil.
 
 The installer stores a random identifier for each installed read in `roles.json` under `applications.<name>.read_instances`.
 A new package version keeps it when the declaration is unchanged. An added or changed read requires terminal confirmation
@@ -42,6 +44,10 @@ They return `{allowed}`. Old and new connections start off. No ten-minute grant 
 Signing out of the portal does not disconnect the agent. Withdraw the read or disconnect the agent to stop it.
 The portal keeps the choice across restarts in `oiksys_app_read_grants` for that person, connection, generation,
 operation and stamp. The stamp covers installation identity, exact declaration and outside address.
+The portal sorts object keys recursively for the stamp. Array order still matters. While opening the portal,
+before serving requests, it translates an older stamp only if the operation and the stamp computed from the
+installed declaration in its original order, installation identity and address all match. This preserves the
+grant ID, connection, person, generation and time. No missing grant is created.
 Withdrawal cancels all earlier grants for this person, connection and declaration still waiting in the portal,
 including those still waiting for the first session lookup, even if there was no saved choice. It deletes the grant under the same lock used for granting. Live calls check the same grant ID at each use of the pass and before delivery,
 so allowing again cannot revive an earlier call. A disconnected agent never regains access through an old grant.
