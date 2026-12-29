@@ -316,8 +316,13 @@ Every body has the four fields of [the connection](oiksys-context-v1.md#for-the-
 - **One question at a time for each area and client.** With another question of that person waiting there, also one asked by hand, nothing is
   written: 409 `already_waiting`, with `requests` beside `error`: the `id`, `question`, `asked_at` and `state` of the newest 20, and `more_requests`, how many more. An agent forgets what
   it asked in another conversation, and says it in other words. `another: true` says that it is another matter, and asks it.
-- **The order.** In every action, `connection_over`, `mcp · leer` and, to write, `agent_only_reads`. Then `ask` looks at the client, the same words, `already_waiting`, `about` and
-  `cannot_be_answered`; and `draft`, at the request, the permission, the same words, `drafted_by_another`, `already_answered` and `draft_changed`. The words are compared after [cleaning them](#in-the-portal).
+- **20 writes a day for the agents of each person,** all of them together: the questions that they send and the drafts that they write. With the 21st nothing is written: 409 `daily_limit`,
+  with `limit` beside `error`. The day is that of the company, and it starts again at its midnight. What is repeated, refused or done by hand does not count, one person does not use up the
+  share of another, and deleting a question gives nothing back. In the portal the person goes on without a limit.
+- **The order.** In every action, `connection_over`, `mcp · leer` and, to write, `agent_only_reads`. Then `ask` looks at the client, the same words, `already_waiting`, `about`,
+  `cannot_be_answered` and `daily_limit`; and `draft`, at the request, the permission, the same words, `drafted_by_another`, `already_answered`, `draft_changed` and `daily_limit`. The words are compared after [cleaning them](#in-the-portal).
+- **An agent that is cut off leaves what it had sent.** A question goes on waiting in the name of its person, who can withdraw it, and a draft goes on waiting for somebody to approve it.
+  Both keep the name of the program.
 - **Asking never says that somebody else asked the same,** because that request is not for this person. Each of the two is answered, and the
   second one is usually `still_right`.
 
@@ -325,12 +330,12 @@ Every body has the four fields of [the connection](oiksys-context-v1.md#for-the-
 |---|---|
 | 400, 401, 404 for the listener, 405, 413 (16 KiB), 503 | As in [the context](oiksys-context-v1.md#for-the-agent-of-a-person) |
 | 403 `scope_forbidden` | The service does not have `requests:agent` |
-| 403 `connection_over` | The person left, is not of the team, or `agents_generation` is not theirs now |
+| 403 `connection_over` | The person left, is not of the team, or `agents_generation` is not theirs now. Or that connection was ended, also [with the call half way](oiksys-agent-connections-v1.md) |
 | 403 `agent_only_reads` | `ask` or `draft` without `mcp · editar`, before looking at the request |
 | 403 `forbidden` | Without `mcp · leer`. Whoever sees the request and may not do that. The client can be seen, and not what is known of it |
 | 404 `not_found` | As in the portal, byte by byte the same for a request that is not for this person as for one that does not exist |
 | 409 `drafted_by_another` | The draft that waits is not of this person |
-| 409 | `already_waiting`, `cannot_be_answered`, `draft_changed` and `already_answered` |
+| 409 | `already_waiting`, `cannot_be_answered`, `draft_changed`, `already_answered` and `daily_limit` |
 
 ### What is recorded
 
@@ -367,6 +372,7 @@ Three tools of the connector. Each answer has a `result` and a `message` in Engl
 | `draft_changed` | Nothing was written now: there is another draft since it was read. Read it again, and ask the person before replacing it |
 | `drafted_by_another` | Nothing was written now: somebody else has drafted. The two see to it in the portal |
 | `already_answered` | Nothing was written now: it has been approved since, perhaps with these same words. Read it |
+| `daily_limit` | Nothing was written: the agents of this person have written 20 times today. The person can go on by hand in the portal, with the words that the agent gives them, and the agent tomorrow |
 | `may_not_draft` | They see the request and may not answer it, because they asked it or may not write about that client |
 | `no_such_request` | No request with that `id` for this person, without saying whether it exists |
 | `no_such_text` | `about` is not a text of that client now |
@@ -426,7 +432,9 @@ What an agent may do, in `tests/requests-agent.test.mjs`, the same way, and the 
 | The same question twice is one. Another one waiting there stops it, until it says that it is another matter | `one question at a time` |
 | A draft of somebody else is never replaced, and a lost answer writes nothing twice | `the draft of an agent` |
 | Each answer leaves its record, without words, and what cannot be recorded is not given | `what is recorded` |
+| 20 writes a day for all the agents of a person, also with two at once for the last one; the person goes on by hand, what is repeated does not count, and nobody uses up the share of another | `the limit of a day` |
 | The agent of a person does not make that person wait, and whoever may not write is refused before the area is read | `the agent of a person does not make` |
+| An agent cut off leaves its question and its draft, and a call that was still waiting does nothing | `an agent that is cut off half way` |
 | The proxy of an installed company lets the six actions through, and only inside | `the proxy of an installed company`, `deploy/server/test/door.sh` |
 | Two real programs do it in an installed company, one after the other | `deploy/server/test/agents.mjs --requests` |
 
@@ -439,7 +447,7 @@ What an agent may do, in `tests/requests-agent.test.mjs`, the same way, and the 
 - **Returning an answer** because something is missing, and what two agents do when they do not agree. Meanwhile whoever asked, or their agent, asks
   again `about` that text.
 - **Telling whoever asked that their answer came.** Their agent finds it when it is asked about that client, or with `my_requests`.
-- **A limit of requests a day.** Nothing stops a person from asking a thousand, nor an agent that says each time that it is another matter.
+- **A limit for who does it by hand.** Nothing stops a person from asking a thousand in the portal.
 - **Closing a question that nobody waits for any more,** because who asked left the company: it stays until it is answered, or an
   owner deletes it.
 - **What no rule can stop:** a draft with something of another client. That is why `review` shows the exact text, the client and

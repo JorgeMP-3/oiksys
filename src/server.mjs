@@ -202,7 +202,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     isProxy: config.identity?.isInternalRequest ?? null });
   const requestsService = createRequestsService({ store: new AgentRequests(requests), services: config.permissions?.services ?? null,
     isProxy: config.identity?.isInternalRequest ?? null });
-  const agents = config.agents ? new Agents({ db, permissions, address: config.agents.address, now,
+  const agents = config.agents ? new Agents({ db, permissions, address: config.agents.address, now, ended: context.ended,
     client: connectorClient({ ...config.agents, fetchImpl }) }) : null;
   const planeIdentityService = createPlaneIdentityService({ db, services: config.permissions?.services ?? null,
     isProxy: config.identity?.isInternalRequest ?? null });

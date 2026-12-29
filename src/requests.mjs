@@ -6,7 +6,8 @@ import { ContextError, LINES, MAX_TEXT, MAX_TITLE, exactly, fail, invalid, iso, 
 import { CLIENT_ID } from "./clients.mjs";
 import { UUID } from "./roles.mjs";
 
-export const REQUESTS_SCHEMA = "oiksys.requests.v1", MAX_QUESTION = 1000, LISTED = 100;
+// What the agents of one person may write in a day, all of them together: questions and drafts. By hand there is no limit.
+export const REQUESTS_SCHEMA = "oiksys.requests.v1", MAX_QUESTION = 1000, LISTED = 100, AGENT_WRITES = 20;
 const CHOICES = ["new", "replaces", "still_right"];
 // What this release knows how to answer. Another one is as if it did not exist, so that going back from a later release is safe.
 export const KIND = "question";
@@ -185,6 +186,15 @@ export class RequestStore {
   // `me.agent`: the connection and the program of the agent that does it for this person. By hand, there is none.
   log(tx, me, id, action) { return tx.run("INSERT INTO oiksys_request_log (request_id, action, person, at, connection, program) VALUES ($1, $2, $3, $4, $5, $6)", [id, action, me.id, this.now(), me.agent?.connection_id ?? null, me.agent?.program ?? null]); }
 
+  /** Refuses an agent whose person has had that many questions and drafts written by agents today, the day of the company. It is counted in the log, which
+   * only grows: deleting a question gives nothing back. Under the lock, so two at once do not both pass. */
+  async withinDay(tx, me) {
+    if (!me.agent) return;
+    const now = this.now(), today = this.context.day(now);
+    const wrote = await tx.query("SELECT at FROM oiksys_request_log WHERE person=$1 AND connection IS NOT NULL AND action IN ('asked', 'drafted') AND at > $2", [me.id, now - 26 * 3_600_000]);
+    if (wrote.filter(one => this.context.day(one.at) === today).length >= AGENT_WRITES) fail(409, "daily_limit", { limit: AGENT_WRITES });
+  }
+
   async ask(tx, me, id, { client_id: clientId, area, question, about }) {
     await this.context.access(tx, me.id, clientId);
     const [row] = await tx.query("SELECT * FROM oiksys_requests WHERE id=$1", [id]);
@@ -196,6 +206,7 @@ export class RequestStore {
       if (about !== null && !(await tx.query("SELECT 1 FROM oiksys_context WHERE id=$1 AND client_id=$2", [about, clientId])).length) fail(404, "not_found");
       crowd = await this.crowd(tx, clientId, area, null, me.ahead);
       if (!this.answers(crowd, area, me.id)) fail(409, "cannot_be_answered");
+      await this.withinDay(tx, me);
       await tx.run("INSERT INTO oiksys_requests (id, kind, client_id, area, question, about, asked_by, asked_at, asked_connection, asked_program) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
         [id, KIND, clientId, area, question, about, me.id, this.now(), me.agent?.connection_id ?? null, me.agent?.program ?? null]);
       await this.log(tx, me, id, "asked");
@@ -209,6 +220,7 @@ export class RequestStore {
     if (row.drafted_by !== me.id || !sameWords(row, { title, text })) {
       if (row.draft_id !== seen) fail(409, "draft_changed");
       if (!may.draft) fail(403, "forbidden");
+      await this.withinDay(tx, me);
       await tx.run(`UPDATE oiksys_requests SET draft_id=$2, draft_title=$3, draft_text=$4, drafted_by=$5, drafted_at=$6, drafted_connection=$7, drafted_program=$8 WHERE id=$1`,
         [id, randomUUID(), title, text, me.id, this.now(), me.agent?.connection_id ?? null, me.agent?.program ?? null]);
       await this.log(tx, me, id, "drafted");

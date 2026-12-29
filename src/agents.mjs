@@ -57,8 +57,9 @@ export function connectorClient({ origin, token, fetchImpl = fetch, timeout = 50
 }
 
 export class Agents {
-  constructor({ db, client, permissions, address, now = Date.now }) {
-    this.db = db; this.client = client; this.permissions = permissions; this.address = address; this.now = now;
+  /** `ended`: the connections that were ended here are added to it before anybody is told, for what was half way (context.mjs). */
+  constructor({ db, client, permissions, address, now = Date.now, ended = new Set() }) {
+    this.ended = ended; this.db = db; this.client = client; this.permissions = permissions; this.address = address; this.now = now;
   }
   // Ended, whatever the connector says, if its person no longer has the access it was accepted with.
   shown(one, person) {
@@ -81,8 +82,13 @@ export class Agents {
     return { schema_version: "oiksys.bff-agents.v1", address: this.address, may_connect: may,
       agents: connections.map(one => this.shown(one, people.get(person))) };
   }
+  async end(id, person, by) {
+    const ended = await this.client.end(id, person, by);
+    if (ended) this.ended.add(id);
+    return ended;
+  }
   async endOwn(person, id) {
-    const ended = await this.client.end(id, person, "person");
+    const ended = await this.end(id, person, "person");
     return ended ? this.shown(ended, null) : fail(404, "not_found");
   }
   async everybody() {
@@ -102,8 +108,9 @@ export class Agents {
       await tx.run("INSERT INTO agent_audit (actor_id, person_id, connection_id, program, action, at) VALUES ($1, $2, $3, $4, 'agent_end_requested', $5)",
         [actor, found.person_id, id, found.program, this.now()]);
     });
-    const ended = found.ended_at === null ? await this.client.end(id, found.person_id, "administrator") : found;
+    const ended = found.ended_at === null ? await this.end(id, found.person_id, "administrator") : found;
     if (!ended) fail(404, "not_found");
+    this.ended.add(id); // also one that had ended already: the answer that said so may have been lost
     // The last request is the one that ended it, also when its answer was lost and this is another attempt.
     if (ended.ended_by === "administrator") await this.db.run(`INSERT INTO agent_audit (actor_id, person_id, connection_id, program, action, at, request_id)
       SELECT actor_id, person_id, connection_id, program, 'agent_ended', $2, id FROM agent_audit WHERE connection_id = $1 AND action = 'agent_end_requested'

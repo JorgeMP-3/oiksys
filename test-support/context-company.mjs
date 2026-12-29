@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
 import { once } from "node:events";
+import { AGENTS } from "./connected-agents.mjs";
 import { tempDir } from "./tmp.mjs";
 
 const { INSTALLATION } = await import("../src/installation.mjs"), { MATRIX } = await import("../src/installation-roles.mjs");
@@ -12,8 +13,9 @@ export const DAY = 86_400_000, READ = "/internal/context/v1/read";
 const PAYS = { title: "Cómo paga", text: "A 30 días, por transferencia." };
 
 /** `names`: `{ <uuid>: name }`, the first one the owner. `guests` are not of the team, and `roles` says the role of each. `matrix` is the one of
- * the installation unless another comes. Nobody has a permission, and there is no client. */
-export async function company(t, { names, guests = [], roles = {}, matrix = MATRIX, accountsGateway }) {
+ * the installation unless another comes. `wire`: the connector, with the agents that people connected (connected-agents.mjs). Nobody has a permission, and
+ * there is no client. */
+export async function company(t, { names, guests = [], roles = {}, matrix = MATRIX, accountsGateway, wire = null }) {
   const db = await testDb(t), issuer = INSTALLATION.loginIssuer, connector = randomBytes(32).toString("hex"), other = randomBytes(32).toString("hex");
   const clock = { now: Date.parse("2026-11-12T10:00:00Z") }, map = new IdentityMap({ db }), sessions = new Map();
   const [OWNER] = Object.keys(names);
@@ -27,10 +29,10 @@ export async function company(t, { names, guests = [], roles = {}, matrix = MATR
     await db.run("INSERT INTO identities VALUES ($1,$2,true)", [id, name]);
     if (roles[id]) await db.run("INSERT INTO role_assignments VALUES ($1,$2,$3,0)", [id, roles[id], OWNER]);
   }
-  const server = createBffServer({ key: randomBytes(32), dist: await tempDir(t, "context-"), ownerIds: [OWNER], matrix, membershipMode: "1", clientsPanel: "1",
+  const server = createBffServer({ key: randomBytes(32), dist: await tempDir(t, "context-"), ownerIds: [OWNER], matrix, membershipMode: "1", clientsPanel: "1", agents: wire && AGENTS,
     accountsGateway, oidc: { signIn: true, client: { issuer } }, identity: { signer: {}, isInternalRequest: async (req, peer) => peer === "proxy" && req.headers["x-peer"] === "proxy" },
     permissions: { services: parseServices(JSON.stringify({ mcp: { token_sha256: tokenHash(connector), apps: ["*"], scopes: ["context:read", "requests:agent"] }, crm: { token_sha256: tokenHash(other), apps: ["*"] } })) } },
-  { db, now: () => clock.now, fetchImpl: async () => { throw new Error("external request"); } });
+  { db, now: () => clock.now, fetchImpl: wire?.fetch ?? (async () => { throw new Error("external request"); }) });
   assert.ok(await server.membershipReady);
   server.listen(0, "127.0.0.1"); await once(server, "listening");
   t.after(() => { server.closeAllConnections(); return new Promise(resolve => server.close(resolve)); });

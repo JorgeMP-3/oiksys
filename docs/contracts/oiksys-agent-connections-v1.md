@@ -86,6 +86,9 @@ repeated.
 - `may_connect` is whether the person has [`mcp · leer`](oiksys-permisos-v1.md), which everybody of the team has until
   somebody takes it away. Taking it away also leaves the agents already connected with nothing they may do.
 - An answer of the connector that is missing or not understood is 503, never an empty list.
+- **What the agent had half way does nothing either.** The connector looks at the connection when a call begins, and a call may be waiting its turn in the portal when it is ended. So the portal
+  refuses what it had of that connection for [what is known of a client](oiksys-context-v1.md#for-the-agent-of-a-person) and [the requests](oiksys-requests-v1.md#for-the-agent-of-a-person), with
+  `connection_over`, from before the `DELETE` is answered. What was being written in that very instant may be kept.
 - Whoever ends somebody else's is written down before the connector is asked, as `agent_end_requested`, and it becomes
   `agent_ended` when the connector confirms it ([the log](oiksys-team-v1.md#the-log-get-apiadminaudit-oiksysauditv1),
   `kind: "agente"`). If the answer is lost, who asked for it stays.

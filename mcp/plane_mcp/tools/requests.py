@@ -52,6 +52,8 @@ CHANGED = ('Nothing was written now: there is another draft since you read it. R
 ANSWERED = 'Nothing was written now: this request has been answered since, perhaps with these same words. Read it with my_requests.'
 DRAFTED = (f'It is a draft, and nobody has approved it. A person of that area approves it in the portal, {PORTAL_ORIGIN}/, and you cannot. Say to the person the exact title '
            'and text, and that it still has to be approved there.')
+ENOUGH = ('Nothing was written. The agents of this person have asked and drafted {limit} times today, all of them together, and that is the most in a day. Tell the person so, and give '
+          'them the words that you were going to send: they can go on by hand in the portal, ' + PORTAL_ORIGIN + '/, and you can again tomorrow. Do not try again today, neither in other words.')
 REPLACED = ' "replaced" has the words that were there before and are gone: say them too.'
 MAY_DRAFT = ('This person may answer it. First read the client with get_client_context, because it may be written already. Draft with draft_answer only what the person '
              'tells you or what is known of this client. If you do not know the answer, ask the person, and do not guess.')
@@ -65,6 +67,10 @@ GONE = 'The text that answered it was deleted since: say who did it and when. '
 UNCONFIRMED = 'The text was changed since and nobody has confirmed it: say so. '
 
 Id = Annotated[str, Field(max_length=36, pattern=r'^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$')]
+
+
+def enough(refused):
+    return {'result': 'daily_limit', 'message': ENOUGH.format(limit=int(refused.body['limit']))}
 
 
 def name(person):
@@ -156,6 +162,8 @@ def register(server, bridge):
                 more = refused.body.get('more_requests')
                 return {'result': 'already_waiting', 'message': ALREADY, 'requests': [{key: one[key] for key in ('id', 'question', 'asked_at', 'state')} for one in refused.body['requests']],
                         **({'more_requests': more} if more else {})}
+            if refused.code == 'daily_limit':
+                return enough(refused)
             if refused.code == 'invalid_request':
                 raise ToolError('Nothing was sent. The question has from 1 to 1,000 characters of plain text.') from None
             return {'result': 'no_such_client', 'message': NOBODY}
@@ -192,6 +200,8 @@ def register(server, bridge):
         try:
             done = await call(connection, 'draft', UNKNOWN.format(what='the draft'), id=id, draft_id=draft_id, title=title, text=text)
         except Refused as refused:
+            if refused.code == 'daily_limit':
+                return enough(refused)
             if refused.code == 'invalid_request':
                 raise ToolError('Nothing was written. The title has from 1 to 80 characters in one line, and the text from 1 to 2,000, all of it plain text.') from None
             result, message = {'agent_only_reads': ('not_allowed', ONLY_READS), 'draft_changed': ('draft_changed', CHANGED), 'drafted_by_another': ('drafted_by_another', ANOTHERS),
