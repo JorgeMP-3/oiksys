@@ -963,7 +963,7 @@ for (const down of ["network", "nexo"]) test("the first document keeps the conne
   assert.ok((await page()).notes.includes("connect_plane"));
   assert.equal((await f.connect(cookie)).status, 303);
   const up = await page();
-  assert.deepEqual(up.sources, ["tasks", "reception", "signals", "notifications", "agents"]);
+  assert.deepEqual(up.sources, ["tasks", "reception", "requests", "signals", "notifications", "agents"]);
   f.planeAs.down = down;
   const unavailable = await page();
   assert.equal((await (await get("/auth/session")).json()).plane_connected, true);

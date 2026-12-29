@@ -15,12 +15,13 @@ const LONG = 160;
 const HEAD = 150;
 
 /**
- * @param {{ context: ReturnType<typeof import("./clients-context.js").createContext>, timeZone?: string, textsOf: (client: string) => object[], nameOf: (client: string) => string, denied: () => string, permissions: string | null }} o
+ * @param {{ context: ReturnType<typeof import("./clients-context.js").createContext>, asked: ReturnType<typeof import("./requests-view.js").askingView>, timeZone?: string, textsOf: (client: string) => object[], nameOf: (client: string) => string, denied: () => string, permissions: string | null }} o
  *   denied: whom to ask for the permission, in words. permissions: where it is given
  * @returns {{ block: (answer: object, client: string) => unknown, follow: () => void }}  `follow`, after drawing the page: the form opens and closes as its state says
  */
-export function contextView({ context, timeZone, textsOf, nameOf, denied, permissions }) {
+export function contextView({ context, asked, timeZone, textsOf, nameOf, denied, permissions }) {
   const when = (iso) => momentOf(iso, Date.now(), timeZone);
+  const saidOf = ({ written_by: author, written_at: at, confirmed }) => [K.wrote(whoOf(author), when(at)), confirmed && K.confirmed(whoOf(confirmed.by), when(confirmed.at))].filter(Boolean).join(" ");
 
   // ── The texts ──
   const box = (name, one, said) => html`<div class="ok-known-before"><span class="ok-quiet">${name}</span>${one.title ? html`<b>${one.title}</b>` : nothing}<span class="ok-known-text">${one.text}</span>${said ? html`<span class="ok-quiet">${said}</span>` : nothing}</div>`;
@@ -37,7 +38,8 @@ export function contextView({ context, timeZone, textsOf, nameOf, denied, permis
     return html`<article class="ok-known" aria-labelledby="ok-k-${text.id}" aria-busy=${doing ? "true" : nothing}>
       <header><h4 id="ok-k-${text.id}" tabindex="-1">${text.title}</h4><span class="ok-known-state" ?data-confirmed=${confirmed}>${icon(confirmed ? "check" : "waits")}${confirmed ? K.state.confirmed : K.state.not}</span></header>
       <p class="ok-known-text" ?data-long=${text.text.length > LONG}>${text.text}</p>
-      ${quiet(`${K.wrote(whoOf(text.written_by), when(text.written_at))} ${confirmed ? K.confirmed(whoOf(confirmed.by), when(confirmed.at)) : may.confirm ? K.waits.you : K.waits.other}`)}
+      ${quiet(`${saidOf(text)}${confirmed ? "" : ` ${may.confirm ? K.waits.you : K.waits.other}`}`)}
+      ${asked.under(text, client)}
       ${last ? box(K.before, { title: last.title === text.title ? "" : last.title, text: last.text }, K.confirmed(whoOf(last.confirmed?.by), when(last.confirmed?.at))) : nothing}
       ${why ? problemLine(why) : nothing}
       ${own ? half(client, text.id, K.half.change, own) : nothing}
@@ -46,11 +48,12 @@ export function contextView({ context, timeZone, textsOf, nameOf, denied, permis
   }
   function block(answer, client) {
     if (answer.kind === "denied") return html`${quiet(denied())}${permissions ? html`<div class="ok-known-do">${linkButton({ label: K.denied.open, href: permissions })}</div>` : nothing}`;
-    const { texts, writes, deleted: [gone] } = answer, halves = context.halves(client), loose = [...halves].filter(([id]) => !texts.some((one) => one.id === id)), first = !texts.length && !loose.length;
+    const { texts, writes, deleted: [gone] } = answer, halves = context.halves(client), loose = [...halves].filter(([id]) => !texts.some((one) => one.id === id)), first = !texts.length && !loose.length && !asked.waits(client), begins = first && !writes;
     return html`${repeat(texts, ({ id }) => id, (text) => textOf(text, client, halves.get(text.id)))}
       ${first ? html`<div class="ok-known-first"><h4>${K.empty.title}</h4><p>${writes ? K.empty.write : K.empty.read}</p></div>` : nothing}
       ${loose.map(([id, own]) => half(client, id, K.half.new(own.title.trim()), own))}
-      ${writes && !loose.some(([, own]) => !own.version) ? html`<div class="ok-known-do">${button(first ? { label: K.acts.first, variant: "primary", click: () => context.write(client, null, K.first) } : { label: K.acts.more, click: () => context.write(client) })}</div>` : nothing}
+      ${asked.own(client)}
+      <div class="ok-known-do">${writes && !loose.some(([, own]) => !own.version) ? html`${button(first ? { label: K.acts.first, variant: "primary", click: () => context.write(client, null, K.first) } : { label: K.acts.more, click: () => context.write(client) })}` : nothing}${asked.button(client, begins)}</div>
       ${gone ? quiet(K.deleted(whoOf(gone.by), when(gone.at))) : nothing}`;
   }
 
@@ -64,7 +67,8 @@ export function contextView({ context, timeZone, textsOf, nameOf, denied, permis
   function why({ problem, theirs }) {
     if (!problem) return nothing;
     const words = K.problems[problem.kind] ?? K.problems.down;
-    if (problem.kind === "changed") return html`${problemLine(words(whoOf(theirs?.written_by), when(theirs?.written_at)), nothing, "ok-known-problem")}${theirs ? box(K.problems.now, theirs, K.problems.over) : nothing}`;
+    // An answer that somebody approved was written before, maybe by another person: each one is said with their own hour.
+    if (problem.kind === "changed") return html`${problemLine(words(theirs ? saidOf(theirs) : ""), nothing, "ok-known-problem")}${theirs ? box(K.problems.now, theirs, K.problems.over) : nothing}`;
     return problemLine(typeof words === "function" ? words(problem.over) : words, problem.kind === "gone" ? html`<button type="button" @click=${() => context.anew()}>${K.form.another}</button>` : nothing, "ok-known-problem");
   }
   // The keyboard says «siguiente» in the title: it goes on to the text, and does not save.

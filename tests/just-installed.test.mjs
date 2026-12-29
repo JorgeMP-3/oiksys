@@ -111,7 +111,8 @@ for (const { name, launch, context } of browsers()) {
       await may(api, { kind: "rol", role: "admin", clients: "*" });
       await back();
       await page.locator(".ok-client").getByText("Panadería Trigal", { exact: true }).click();
-      assert.equal(await page.getByText(/No tienes permiso/).count(), 0);
+      // Only that they may not see the client has gone. What is known of it has a permission of its own, and says so.
+      assert.equal(await page.getByText(/No tienes permiso para verlo/).count(), 0);
       await page.getByRole("button", { name: "Más acciones" }).click();
       await page.getByText("Cambiar nombre", { exact: true }).click();
       await field.fill("Panadería Espiga");

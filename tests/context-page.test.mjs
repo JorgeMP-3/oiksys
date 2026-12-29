@@ -62,10 +62,10 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     assert.equal(await page.locator(".ok-jump a").nth(1).innerText(), "Lo que sabemos");
   });
 
-  open("whoever may only read sees the text, who wrote it and who confirmed it, and no button", "accounts", async ({ page }) => {
+  open("whoever may only read sees the text, who wrote it and who confirmed it, and can only ask", "accounts", async ({ page }) => {
     await client(page, BAKERY);
     assert.match(await block(page).innerText(), /Confirmado\s+A 30 días\.\nLa factura, a compras\.\s+Lo escribió Olga Ejemplo, .+ Lo confirmó Olga Ejemplo, /);
-    assert.equal(await block(page).getByRole("button").count(), 0);
+    assert.deepEqual(await block(page).getByRole("button").allInnerTexts(), ["Preguntar"]);
   });
 
   open("whoever has no permission has no block, and nothing says that it failed", "paid", async ({ page }) => {
@@ -121,7 +121,7 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     await save(theirs);
     await other.close();
     await button(form(page), "Guardar").click();
-    await form(page).getByText(/^Mientras escribías, Luis Pardo lo ha cambiado, hoy a las /).waitFor();
+    await form(page).getByText(/^Mientras escribías, este texto ha cambiado\. Lo escribió Luis Pardo, hoy a las \d\d:\d\d\. Lo que has escrito/).waitFor();
     assert.deepEqual([await form(page).locator(".ok-known-before .ok-known-text").innerText(), await words(page).inputValue()], ["A 90 días", "A 60 días"]);
     assert.equal((await api(at)).body.texts[0].text, "A 90 días", "nothing is written over it yet");
     await save(page, "Guardar lo mío");

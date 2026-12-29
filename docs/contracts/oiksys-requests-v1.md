@@ -130,7 +130,7 @@ A write answers 200 with the request as it is now, and deleting with `{"schema_v
 
 | Field | Meaning | Who could know it already |
 |---|---|---|
-| `your_turn` | Whether this person can take it further now: write the answer, approve the draft there is, or say that a text already answers. `false` in `mine` | They, from their own `may` in each request |
+| `your_turn` | Whether this person can take it further now: write the answer, approve the draft there is, throw away a draft that cannot be approved, or say that a text already answers. `false` in `mine`. It does not say which of them: that is in the `may` of the request | They, from their own `may` in each request |
 | `answered` | `null`, or `{"by", "at", "text_id"}`: who approved, when, and the text, `null` when it was deleted since | Whoever sees the request, from its `answer` |
 | `can_answer` | Only in `mine` and with `client`: the `people` of that area, as when asking, or none when it [cannot be answered now](#what-an-area-is) | Whoever may ask about that client, from `request-areas`. Only one thing is new: when whoever wrote the draft is of another area since, the area may not be offered to ask, and who may approve it is still said |
 
@@ -139,7 +139,8 @@ A write answers 200 with the request as it is now, and deleting with `{"schema_v
 
 - **`more_…` says how many come after the ones given,** and counts only what this person may see, as the list does.
 - **`next_…` is how to go on,** or `null` if there are no more. It is sent back as it came, in `?mine_after=…` or
-  `?to_answer_after=…`, or in both. Each list goes on by itself, and without its parameter it starts again. What was answered or
+  `?to_answer_after=…`, or in both. Each list goes on by itself, and without its parameter it starts again. `client` is sent again together
+  with either of them: without it the list goes on with those of every client. What was answered or
   deleted meanwhile neither repeats a request nor skips one. Any other parameter, or one that is not as it came, answers 400.
 
 ## Approving
@@ -235,6 +236,26 @@ something sent twice leaves nothing. No page shows it yet.
 - **A rollback** to a release without requests keeps both tables, and that release does not look at them. What was approved goes
   on being a text like any other. After the next update they are there as they were, and if the texts changed meanwhile,
   approving asks to look again.
+
+## In the pages
+
+- **It is asked from «Lo que sabemos»,** in the page of the client, by whoever reads it. They choose among people, with the name of
+  their role under them. Their questions that wait stay there, with who can answer them, and can be withdrawn.
+- **It is answered in «Te toca»** of [Inicio](oiksys-work-v1.md), by whoever has `your_turn`. The question opens in a panel of its own, which
+  first shows what is already written. Writing the answer and approving it are two steps, also for the same person: the button
+  «Aprobar» comes after the exact text, the client, how many people may read it and what is already written. When there is more than one way to
+  approve, none is chosen beforehand.
+- **Whoever asked is told in «Avisos»,** for seven days since it was answered. That it has been read is noted in that browser only, so
+  another one says it again. In the page of the client, the text says which question of theirs it answers, those same days.
+- **Nothing is sent again by itself.** What is half written stays in that tab, and when no answer came the page says that it is not known
+  whether it was kept: pressing again repeats nothing.
+- **What is approved or thrown away is what was on the screen.** The page reads the question again by itself. When the answer, or what
+  is written of the client, is another one, it says so, and nothing can be approved or thrown away before they press «He leído el cambio»:
+  also when the other one comes with the refusal of a press (`409`). Each press sends the `draft_id` and the `known` that were drawn. The
+  same in the form: an answer that somebody else wrote meanwhile is shown in it, and is replaced only after pressing that.
+- **A form that is open stays** until whoever writes closes it, with their words and with what became of the question, also when it no longer waits for them.
+- **Opening a question answers nothing.** On a phone it takes the place of the list, so the second of two quick presses in the same
+  place does nothing when a question has just opened or closed.
 
 ## For the agent of a person
 
@@ -366,7 +387,8 @@ Three tools of the connector. Each answer has a `result` and a `message` in Engl
 
 ## What proves it
 
-In `tests/requests.test.mjs`, over HTTP, on the real portal and a real PostgreSQL. The invented people are Lucía, who asks;
+What the pages do is in `tests/requests-page.test.mjs`, in a browser and with the real store, and in `tests/requests-state.test.mjs`, one
+answer lost at a time. The rest, in `tests/requests.test.mjs`, over HTTP, on the real portal and a real PostgreSQL. The invented people are Lucía, who asks;
 Marta, who answers; Pedro, of her area, who writes and does not confirm; Inés, who reads that client; and Hugo, without it.
 
 | Rule | Test |
