@@ -101,7 +101,7 @@ test("all directory phrases in both genders, preserving the original default and
   // What came after the first version of this list, and what is written outside the frame.
   assert.equal(f["admin.permits.scopes.all"], "Todas las comunidades, y cada comunidad nueva");
   assert.equal(f["admin.limit.all.2"], "solo de las 5 comunidades de «2»");
-  for (const status of [403, 404]) assert.equal(f[`appointments.refused.${status}`], "Ya no puedes apuntar citas de esa comunidad. Lo da quien administra, en Permisos.");
+  for (const status of [403, 404]) assert.equal(f[`appointments.refused.${status}`], "Ya no puedes apuntar citas de esa comunidad. Lo da quien administra, en Administración.");
   // A person from outside who signs in is not one of the list: a work, or a community, does not come in.
   assert.deepEqual([original, m, f].map(one => one["settings.clientes_pueden_entrar.label"]), ["Los clientes pueden entrar", ...Array(2).fill("Las personas invitadas pueden entrar")]);
   for (const one of [m, f]) assert.match(one["frame.guestPage.alone.text"], /^Has entrado con tu cuenta de invitado\./);

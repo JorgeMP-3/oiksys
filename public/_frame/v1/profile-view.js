@@ -159,7 +159,7 @@ export function mountProfile(place, { profile, about, data, who, inMenu, role, s
       <p class="ok-panel-text"><b>${c.ask}</b> ${owner && desk ? html`${c.askYou} <a href=${desk.href}>${desk.label}</a>.` : asked(c.askWho)}</p>
       ${several ? problemLine(c.silent(down), retry(profile.readCan)) : nothing}
       ${several && clients.kind === "down" ? nothing : block(clients.kind === "ready" && clients.items.length ? html`${clientsName} <span class="ok-quiet">${clients.items.length}</span>` : clientsName, clients.kind === "loading" ? waits : clients.kind === "down" ? problemLine(T.unreadLong, retry(profile.readCan)) : clients.items.length ? names(clients.items.map((one) => one.name)) : quiet(c.noClients), clientsName)}
-      ${!open.length && (several || can.kind !== "down") ? nothing : block(c.open, html`${can.kind === "down" && !several ? problemLine(c.down, retry(profile.readCan)) : nothing}<ul class="ok-todos is-places">${open.map(line)}</ul>`)}
+      ${!open.length && (several || can.kind !== "down") ? nothing : block(c.open, html`${can.kind === "down" && !several ? problemLine(c.down, retry(profile.readCan)) : nothing}<ul class="ok-todos is-places">${open.map(line)}</ul>${can.kind === "loading" ? waits : nothing}`)}
       ${tools.length ? block(c.tools, html`<ul class="ok-todos is-places">${tools.map(line)}</ul>`) : can.tools?.kind === "down" && !several ? block(c.tools, problemLine(c.toolsDown, retry(profile.readCan))) : nothing}
       ${missing.length ? block(c.not, html`<p>${T.list(missing)}.</p>`) : nothing}`);
   }

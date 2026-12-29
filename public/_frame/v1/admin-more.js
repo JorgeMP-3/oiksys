@@ -82,7 +82,7 @@ export function moreOf({ admin, name, roleName, scope, verb, leads }) {
     const own = state().connected, k = A.connected;
     if (!own) return html`<div class="ok-block-wait" aria-hidden="true"><i></i><i></i></div>`;
     if (own.kind !== "ready") return problemLine(k.down, html`<button type="button" @click=${admin.readConnected}>${T.retry}</button>`);
-    const live = own.agents.filter((one) => one.connected), past = own.agents.filter((one) => !one.connected), whose = ({ person }) => (person.id === admin.me.id ? k.you : person.name || A.unnamed);
+    const live = own.agents.filter((one) => one.connected), past = own.agents.filter((one) => !one.connected), whose = ({ person }) => (person.id === admin.me.id ? k.you(person.name) : person.name || A.unnamed);
     const from = (one) => (one.verified ? k.backed(one.goesTo) : one.goesTo ? k.elsewhere(one.goesTo) : k.device);
     return html`${quiet(live.length ? k.count(live.length, new Set(live.map((one) => one.person.id)).size) : k.none)}
       ${live.length ? html`<ul class="ok-todos">${repeat(live, (one) => one.id, (one) => html`<li data-key=${one.id}><span><b>${one.program}</b><small><span>${leads({ ...one.person, id: one.person.id }, "people", whose(one))}</span><span>${k.may(one.may)}</span></small>

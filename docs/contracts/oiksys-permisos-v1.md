@@ -139,8 +139,6 @@ as another role does not change the person or their permissions.
 - `team_default` is what every role starts with. `templates` already has it, until somebody takes it away.
 - `app_actions` replaces `actions` for the applications it names. `action_labels` has the names of the actions of `context`
   and of the applications of the installation.
-- `app_actions` replaces `actions` for the applications it names. `action_labels` has the names of the actions of the
-  applications of the installation.
 - `roles`, only in an application of the installation, are the roles that `roles.json` admits in it. A permission of that
   application for another role, or for a person who has another one or none, is accepted, saved and listed, and gives
   nothing until the role is admitted. Whoever shows permissions says so and does not offer it.
