@@ -236,3 +236,34 @@ def test_the_instructions_begin_with_when_to_call_it():
         assert re.search(r'call get_client_context with that name as `client` before you answer', said[:600]), said[:600]
         assert all(name in said[:1200] for name in ('ask_area', 'my_requests', 'draft_answer')), said[:1200]
         assert '{brand}' not in said and '{company}' not in said and len(said) < 4096  # where Claude Code cuts them
+
+
+def test_agent_task_read_only_uses_the_current_connection(client, ask, monkeypatch):
+    seen = []
+    operation = 'plane-tasks.mine@1'
+    answers = [httpx.Response(200, json={'operation': operation, 'status': status, 'items': []})
+               for status in ('complete', 'incomplete', 'no_key')]
+    answers.extend([httpx.Response(404), httpx.Response(503)])
+
+    def route(request):
+        assert (request.method, request.url.path) == ('POST', '/internal/app-reads/v1/read')
+        seen.append(json.loads(request.content))
+        return answers.pop(0)
+
+    http = httpx.AsyncClient(base_url='http://portal.invalid', transport=httpx.MockTransport(route))
+    monkeypatch.setattr(mcp, '_apps', http)
+
+    def read(**fields):
+        return rpc(client, ask.pair, 'tools/call', name='read_app', arguments={'operation': operation, **fields}).json()['result']
+
+    for fields in ({'person_id': MARTA}, {'operation': 'other'}, {'client': HIDDEN}, {'path': '/anything'}):
+        assert read(**fields)['isError']
+    assert seen == []
+    for status in ('complete', 'incomplete', 'no_key'):
+        assert read()['structuredContent']['status'] == status
+    refused, unavailable = read(), read()
+    assert refused['isError'] and unavailable['isError'] and refused['content'] != unavailable['content']
+    assert seen == [{'person_id': MARTA, 'agents_generation': FIRST, 'connection_id': ask.connection,
+                     'program': 'Claude Code', 'operation': operation}] * 5
+    allow(ask.connection, mcp='none')
+    assert read()['isError'] and len(seen) == 5

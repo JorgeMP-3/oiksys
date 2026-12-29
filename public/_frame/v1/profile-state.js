@@ -19,7 +19,7 @@ const good = (answer) => answer?.status >= 200 && answer.status < 300;
  */
 export function createProfile({ read, send, session, address, about, ownName = "Mi menú", menuChanged = () => {} }) {
   const listeners = new Set(), waiting = { kind: "loading" };
-  let agentsRun = 0;
+  let agentsRun = 0, expires;
   let state = { open: openOf(address.search()), ready: false, session: null, profile: waiting, can: waiting, clients: waiting, keys: about.local ? { kind: "off" } : waiting, whatsapp: null, agents: waiting, doubt: null, menu: waiting, secret: null, busy: null, problem: null, done: null, focus: null };
   const set = (change) => { state = { ...state, ...change }; for (const tell of listeners) tell(); };
   const quiet = (url) => read(url).then((body) => ({ status: 200, body }), (error) => ({ status: error?.status ?? 0, body: null }));
@@ -63,7 +63,10 @@ export function createProfile({ read, send, session, address, about, ownName = "
     if (run !== agentsRun) return;
     const { doubt } = state, there = (id) => now.connected.some((one) => one.id === id), fresh = now.kind === "ready" && before.kind === "ready" ? now.connected.filter((one) => !before.connected.some((old) => old.id === one.id)) : [];
     set({ agents: now.kind === "hidden" ? { kind: "off" } : now });
+    clearTimeout(expires);
     if (now.kind !== "ready") return;
+    const until = Math.min(...now.connected.map(one => one.tasksUntil).filter(at => at > Date.now()));
+    if (Number.isFinite(until)) expires = setTimeout(readAgents, until - Date.now() + 100);
     if (doubt) return set({ doubt: null, ...(there(doubt.id) ? { problem: { action: "end", kind: "still", title: doubt.program } } : { problem: null, done: { action: "end", title: doubt.program } }) });
     if (fresh.length) set({ problem: null, done: { action: "arrived", title: fresh.map((one) => one.program).join(", ") } });
     else if (asked) set({ problem: { action: "look", kind: "notYet" } });

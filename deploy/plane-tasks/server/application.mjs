@@ -239,7 +239,7 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
     const began = performance.now(), left = () => times.before - (performance.now() - began);
     const url = new URL(req.url, "http://application"), file = files.get(url.pathname), token = req.headers["x-oiksys-identity"], signal = AbortSignal.timeout(WHO);
     try {
-      if (req.url === "/api/tareas/salud" && req.method === "GET") return json(200, { ok: true });
+      if (!token && req.url === "/api/tareas/salud" && req.method === "GET") return json(200, { ok: true });
       if (passOf(token).canal === "agent" && (req.url !== "/api/tareas/v1/inicio" || req.method !== "GET")) throw new Refused(403, "forbidden");
       if (url.pathname.startsWith("/api/")) {
         // The pass may have three seconds left: the way out sees it now, and not after the portal has answered.

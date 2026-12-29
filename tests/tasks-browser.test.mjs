@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import { bookshop, cafe, companyWithTasks, firstTasks, memberThere, ownerThere, someTasks } from "../test-support/company-with-tasks.mjs";
+import { connector } from "../test-support/connected-agents.mjs";
 import { apiOf, browsers, openOn } from "../test-support/work-browser.mjs";
 
 const start = await companyWithTasks({ after }), KEY = "/tareas/_key/";
@@ -15,8 +16,8 @@ for (const { name, wide: computer, launch, context } of browsers()) {
     let browser;
     before(async () => { browser = await launch(); });
     after(() => browser?.close());
-    const open = (title, use) => test(title, { timeout: 120_000 }, async (t) => {
-      const company = await start({ projects: someTasks(), people });
+    const open = (title, use, agents = false) => test(title, { timeout: 120_000 }, async (t) => {
+      const wire = agents ? connector() : null, company = await start({ projects: someTasks(), people, wire });
       t.after(company.close);
       await openOn(t, { browser, context, origin: company.address, path: "/__entrar?quien=dueno", ready: "[data-ok-home]" }, async (tools) => {
         const { page, origin, api } = tools, { users } = (await api("/api/admin/people")).body, id = (who) => users.find((one) => one.display_name === who).id;
@@ -25,11 +26,36 @@ for (const { name, wide: computer, launch, context } of browsers()) {
         // What is prepared says whether it was done: without it, whoever fails is the next one, far from here.
         const put = async (path, body) => { const { status, body: answer } = await api(`/api${KEY}${path}`, "PUT", body); assert.equal(status, 200, `${path}: ${status} ${JSON.stringify(answer)}`); };
         const name = (person, account) => put("people/" + person, { account }), connect = (key) => put("me", { key });
-        await use({ ...tools, company, owner, member, first, second, grant, name, connect, go: async (path) => { await page.goto(origin + path); await page.locator("main:not([aria-busy])").waitFor(); }, enter: (who) => page.goto(`${origin}/__entrar?quien=${who}`) });
+        await use({ ...tools, wire, company, owner, member, first, second, grant, name, connect, go: async (path) => { await page.goto(origin + path); await page.locator("main:not([aria-busy])").waitFor(); }, enter: (who) => page.goto(`${origin}/__entrar?quien=${who}`) });
       });
     });
     const field = (page) => page.getByLabel("Pega aquí la clave"), press = (page, name) => page.getByRole("button", { name, exact: true }).click(), alerts = (page) => page.locator(".way .ok-alert");
     const paste = async (page, key) => { await field(page).fill(key); await press(page, "Conectar"); };
+
+    open("allow this agent to see my open tasks from Inicio, then stop it", async ({ page, wire, company, owner, name, connect, go }) => {
+      const mine = await wire.connect(company.db, owner);
+      await name(owner, people[0].email);
+      await connect(people[0].key);
+      await go("/next/perfil/?ver=agente");
+      const allow = page.getByRole("button", { name: "Dejarle ver mis tareas 10 minutos" });
+      await allow.click();
+      const stop = page.getByRole("button", { name: "Quitar permiso de tareas" });
+      await stop.waitFor();
+      assert.equal(await wide(page), 0);
+      if (process.env.AGENTS_SCREENSHOTS) for (const colorScheme of ["light", "dark"]) {
+        await page.emulateMedia({ colorScheme });
+        await page.screenshot({ path: `${process.env.AGENTS_SCREENSHOTS}/tasks-${computer ? "computer" : "phone"}-${colorScheme}.png` });
+      }
+      const result = await company.readApp(mine);
+      assert.equal(result.body.status, "complete");
+      assert.equal(result.body.items.length, 5);
+      await go("/next/");
+      for (const { title } of result.body.items) await page.locator(".ok-row", { hasText: title }).first().waitFor();
+      await go("/next/perfil/?ver=agente");
+      await stop.click();
+      await allow.waitFor();
+      assert.equal((await company.readApp(mine)).status, 404);
+    }, true);
 
     open("the owner says who is who, connects, and opens a task from Inicio", async ({ page, company, go }) => {
       await go("/tareas/");

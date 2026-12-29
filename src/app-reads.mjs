@@ -1,6 +1,6 @@
 // The first read by an agent of a person. Neither end of the call takes an address from the agent.
 import { createHash } from "node:crypto";
-import { agentDoor, connected, fail } from "./context.mjs";
+import { agentDoor, connected, ContextError, fail } from "./context.mjs";
 import { INSTALLED } from "./modules.mjs";
 import { UUID } from "./roles.mjs";
 
@@ -47,6 +47,12 @@ export class AppReads {
     this.installed = Boolean(app?.outside && app.manifest.interfaz.inicio === HOME && signer?.allowsMember(APP, "team"));
   }
 
+  async offered(person) {
+    if (!this.installed) return false;
+    const who = await this.context.permissions.snapshot(tx => this.context.permissions.person(person, tx));
+    return Boolean(who?.role && who.permisos[APP]?.leer && who.permisos.clientes?.leer);
+  }
+
   grant(id) {
     for (const [key, grant] of this.#grants) if (grant.until <= this.context.now()) this.#grants.delete(key);
     return this.#grants.get(id);
@@ -60,7 +66,11 @@ export class AppReads {
   }
 
   async access(tx, given) {
-    const person = await this.context.holder(tx, given), permissions = this.context.permissions;
+    const person = await this.context.holder(tx, given).catch(error => {
+      if (error instanceof ContextError && error.status === 403) hidden();
+      throw error;
+    });
+    const permissions = this.context.permissions;
     const who = await permissions.person(person, tx);
     if (!this.installed || !who?.role || !who.permisos[APP]?.leer || !who.permisos.clientes?.leer) hidden();
     const listed = await permissions.clients(person, "clientes", "leer", tx);

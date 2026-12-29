@@ -69,7 +69,7 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
   const { now } = keep, publicKey = createPublicKey({ format: "jwk", key: jwk }), accepted = new URL(address), own = salida.rutas.some(({ ruta }) => ruta.includes("{espacio}"));
   const origin = accepted.origin, routes = routesOf(salida.rutas, own ? accepted.pathname.slice(1) : ""), { cabecera, quien, crear, pasos } = salida.clave;
   const files = new Map(FILES.map(([name, type, body]) => [name === "page.html" ? "" : name, { type, body: body.replace("{{application}}", application) }]));
-  const known = new Map(), checked = new Map(), room = gate(AT_ONCE), inTurn = turns();
+  const known = new Map(), calls = new Map(), checked = new Map(), room = gate(AT_ONCE), inTurn = turns();
 
   // ---- Who asks
 
@@ -86,6 +86,7 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
   function passOf(req, audience) {
     const token = req.headers["x-oiksys-identity"];
     for (const [one, { until }] of known) if (until <= now()) known.delete(one);
+    for (const [id, call] of calls) if (call.until <= now()) calls.delete(id);
     const pass = known.get(token) ?? { claims: verified(token), until: now() + PASS, said: new Map(), token };
     if (pass.claims.aud !== audience) no(401, "authentication_required");
     const claims = pass.claims;
@@ -96,11 +97,11 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
           || req.method !== "GET" || !(req.url === "/_account" || req.url.startsWith("/out/"))) no(403, "forbidden");
       // A single budget per live call, even if the same signature is written another way.
       if (claims.exp * 1000 <= now()) no(401, "authentication_required");
-      const prior = known.get(claims.jti);
+      const prior = calls.get(claims.jti);
       if (prior) return prior;
       pass.until = claims.exp * 1000;
       pass.remaining = 40;
-      known.set(claims.jti, pass);
+      calls.set(claims.jti, pass);
       return pass;
     }
     if (claims.canal !== undefined) no(403, "forbidden");
@@ -311,7 +312,7 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
       return outside(target, key, left, { accept: agent ? "application/json" : req.headers.accept, method: req.method, body: change?.text, signal: gone }).catch((error) => no(...(error.name === "TimeoutError" ? [504, "outside_timeout"] : [502, "outside_failed"])));
     });
     // The outside says the same of a dead key and of a project where this person is not. Only it knows which one it is.
-    if (agent && answer.status === 401) no(409, "no_key");
+    if (agent && (answer.status === 401 || answer.status === 403 && refusedAs(answer.body))) no(409, "no_key");
     if (!agent && [401, 403].includes(answer.status) && await looked(row, key) === "refused") no(409, "no_key");
     // An outside that repeats what it receives would give the key to the application.
     if (answer.repeats) no(502, "outside_failed");

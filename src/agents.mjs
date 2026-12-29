@@ -79,12 +79,14 @@ export class Agents {
   async mayConnect(person) { return (await this.permissions.check(person, "mcp", "leer")).permitido; }
 
   async own(person) {
-    const [connections, people, may] = await Promise.all([this.cuts.read(() => this.client.of(person)), this.people([person]), this.mayConnect(person)]);
+    const [connections, people, may, tasks] = await Promise.all([this.cuts.read(() => this.client.of(person)), this.people([person]),
+      this.mayConnect(person), this.reads?.offered(person)]);
     return { schema_version: "oiksys.bff-agents.v1", address: this.address, may_connect: may,
       agents: connections.map(one => {
         const agent = this.shown(one, people.get(person));
-        if (agent.connected && this.reads?.installed && may && ["read", "write"].includes(one.areas.mcp))
-          agent.tasks_until = this.reads.grant(one.id)?.until ?? null;
+        const grant = this.reads?.grant(one.id);
+        if (agent.connected && grant?.person === person && grant.generation === one.agents_generation) agent.tasks_until = grant.until;
+        else if (agent.connected && tasks && may && ["read", "write"].includes(one.areas.mcp)) agent.tasks_until = null;
         return agent;
       }) };
   }
