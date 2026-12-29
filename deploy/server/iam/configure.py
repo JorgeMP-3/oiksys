@@ -210,6 +210,9 @@ return True
 # session, spends the link. Whoever starts again with a link they had spent has nobody to sign out, and keeps the session.
 LEAVE = TAB + """
 import secrets
+# The first page has done its work. Its text has the link inside, and Authentik copies into its record of events what the
+# pages held when it saves a password.
+plan.pop("prompt_data", None)
 if not mine or grant.key != link:
     return False
 plan["key"] = secrets.token_urlsafe(48)
