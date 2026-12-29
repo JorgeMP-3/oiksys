@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { SettingsStore } from "../src/admin-settings.mjs";
 import { RoleStore } from "../src/roles.mjs";
+import { PermissionsStore } from "../src/permissions.mjs";
 import { testDb } from "../test-support/pg.mjs";
 
 const matrix = JSON.parse(await readFile(new URL("../content/roles.json", import.meta.url), "utf8"));
@@ -41,11 +42,13 @@ test("two writes with the same version confirm only one change and its audit", a
   assert.equal((await db.query("SELECT count(*)::int AS n FROM settings"))[0].n, 1);
 });
 
-for (const endpoint of ["config", "roles"]) test(`a change of ${endpoint} that waits for the lock does not survive a revocation`, {
+for (const endpoint of ["config", "roles", "permisos"]) test(`a change of ${endpoint} waiting for the lock respects a concurrent ${endpoint === "permisos" ? "promotion" : "revocation"}`, {
   skip: !process.env.OIKSYS_TEST_PG_URL && "needs independent Postgres connections",
 }, async t => {
   const db = await testDb(t), settings = new SettingsStore(db, matrix), roles = new RoleStore(db, matrix, [owner.id], Date.now, settings);
   const member = { id: "00000000-0000-4000-8000-000000000002", is_guest: false };
+  const target = { id: "00000000-0000-4000-8000-000000000003", is_guest: false };
+  await roles.seen(target);
   await roles.seen(member); await roles.confirm(owner, member.id, "administration");
   const actor = { ...member, ...await roles.effective(member) }, reached = Promise.withResolvers();
   const waitingDb = { ...db, tx: callback => db.tx(tx => callback({ ...tx, query: (sql, params) => {
@@ -55,13 +58,19 @@ for (const endpoint of ["config", "roles"]) test(`a change of ${endpoint} that w
   let pending;
   await db.tx(async tx => {
     await tx.query("SELECT pg_advisory_xact_lock(hashtext('bff.ajustes'))");
-    pending = endpoint === "config"
-      ? new SettingsStore(waitingDb, matrix).update(actor, { version: 1, values: { "administran.roles": ["administration"] } })
-      : new RoleStore(waitingDb, matrix, [owner.id], Date.now, settings).confirm(actor, member.id, "management");
+    const waiting = new RoleStore(waitingDb, matrix, [owner.id], Date.now, settings);
+    if (endpoint === "config") pending = new SettingsStore(waitingDb, matrix).update(actor, { version: 1, values: { "personas.incluir_clientes": true } });
+    if (endpoint === "roles") pending = waiting.confirm(actor, target.id, "studio");
+    if (endpoint === "permisos") pending = new PermissionsStore(waitingDb, matrix, waiting).update(actor, { version: 0,
+      changes: [{ kind: "persona", user_id: target.id, app: "anuncios", action: "leer", clients: "*" }] }, handle => roles.effective(member, handle));
     await reached.promise;
-    assert.equal((await new SettingsStore(tx, matrix).update(owner, { version: 0, values: { "administran.roles": ["management"] } })).status, 200);
+    if (endpoint === "permisos") {
+      assert.equal((await new RoleStore(tx, matrix, [owner.id], Date.now, settings).confirm(owner, target.id, "management")).status, 200);
+    } else assert.equal((await new SettingsStore(tx, matrix).update(owner, { version: 0, values: { "administran.roles": ["management"] } })).status, 200);
   });
   assert.equal((await pending).status, 403);
-  assert.equal((await roles.effective(member)).can_manage_roles, false);
-  assert.equal(await settings.version(), 1);
+  assert.equal((await roles.effective(member)).can_manage_roles, endpoint === "permisos");
+  assert.equal((await roles.effective(target)).can_manage_roles, endpoint === "permisos");
+  assert.equal(await settings.version(), endpoint === "permisos" ? 0 : 1);
+  assert.equal((await db.query("SELECT * FROM permisos_persona")).length, 0);
 });

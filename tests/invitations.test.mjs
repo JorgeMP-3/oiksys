@@ -27,7 +27,7 @@ test("disabling while delivery is uncertain cancels by the original invitation a
   await store.drain();
   assert.deepEqual(calls, [["invitar", id], ["anular", id]]);
   assert.equal((await store.list())[0].state, "cancelled");
-  await assert.rejects(db.tx(tx => store.beforeActivation(tx, user_id)), { code: "invalid_state" });
+  await assert.rejects(db.tx(tx => store.beforeActivation(tx, user_id, owner.id)), { code: "invalid_state" });
 });
 
 test("a failed suspension replaces a queued resend and survives a restart", async t => {

@@ -81,10 +81,15 @@ test('administration: a single catalogue, atomic writes and audit/versions', asy
 });
 
 test('it does not let an administrator who is not an owner give themselves a permission', async t=>{
-  const f=await setup(t), actor={id:ANA,can_manage_roles:true,is_owner:false,role:'paid'};
+  const f=await setup(t);
+  await f.roles.confirm(f.owner,ANA,'admin');
+  await f.roles.confirm(f.owner,BEA,'management');
+  const actor={id:ANA,...await f.roles.effective({id:ANA,is_guest:false})};
   const version=(await f.store.read(f.owner)).body.version;
-  for (const changes of [[person(ANA,true)],[role(true)]])
-    assert.equal((await f.store.update(actor,{version,changes},async()=>actor,registry)).status,403);
+  for (const change of [person(ANA,true),person(BEA,null),person(OWNER,false),{...role(true),role:'admin'},{...role(null),role:'management'}])
+    assert.equal((await f.store.update(actor,{version,changes:[role(true),change]},async()=>actor,registry)).status,403);
+  assert.equal(await f.store.version(),version);
+  assert.equal((await f.store.update(actor,{version,changes:[role(true)]},async()=>actor,registry)).status,200);
   assert.equal((await f.put([person(GUEST,true)])).status,400);
 });
 

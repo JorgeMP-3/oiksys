@@ -1,7 +1,6 @@
-import { DEFAULT_ADMIN_ROLES } from './admin-settings.mjs';
 import { effectiveRole } from './roles.mjs';
 
-export async function administrators(db, membership, roles) {
+export async function administrators(db, membership, roles, caller) {
   return db.tx(async tx => {
     await tx.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY');
     const mode = await membership.current(tx);
@@ -18,9 +17,11 @@ export async function administrators(db, membership, roles) {
       const row = memberships.get(id);
       return row ? [row] : [];
     } };
-    const adminRoles = await roles.setting('administran.roles', DEFAULT_ADMIN_ROLES, tx);
+    const adminRoles = await roles.adminRoles(tx);
     const names = [];
     for (const person of people) {
+      // Administrators need an owner to grant them access, even if somebody else administers too.
+      if (caller?.can_manage_roles && !caller.is_owner && !roles.owners.has(person.id)) continue;
       if (typeof person.name !== 'string' || !person.name.trim() || person.name.includes('@')) continue;
       const guest = await membership.resolve(person.id, person.is_guest, preloaded, false, mode);
       if (guest === false && effectiveRole({ id: person.id, is_guest: false }, person.role, roles.owners, adminRoles).can_manage_roles)

@@ -47,6 +47,9 @@ Dates are milliseconds. `retryable` says whether `retry` would be accepted.
 - `nombre` has 1 to 150 characters. `correo` is in lower case. `role` is one of the installation. `plane` is only `{}`,
   and only in an installation with Plane.
 - **A guest** is invited with `role: "client"`, only without Plane. They get no role of the team.
+- Only an owner can invite someone into a role that administers. For resend, retry and cancellation the server checks
+  both the invitation role and today's assignment, including the person currently linked to the account. The same
+  owner check applies to resending an adopted administrator's enrolment. Existing invitations remain valid.
 - **202 says that it was saved, not that it was sent:** look at `state`. If the service does not answer, the portal tries
   again by itself with the same operation, up to five times. If the answer to a `POST` is lost, read the list before
   repeating it.
@@ -57,7 +60,7 @@ Dates are milliseconds. `retryable` says whether `retry` would be accepted.
 | 400 `{"error": {"code": "invalid_invitation", "field"?}}` | `field` is `nombre`, `correo` or `role` |
 | 403 `{"error": "forbidden"}` | They do not administer |
 | 403 `{"error": {"code": "mfa_required"}}` | They administer, and signed in without the second factor |
-| 403 `{"error": {"code": "forbidden"}}` | They no longer administer when it is saved |
+| 403 `{"error": {"code": "forbidden"}}` | They no longer administer when it is saved, or the operation requires an owner |
 | 409 `{"error": {"code": "email_taken"}}` | That address has an invitation that was neither cancelled nor refused, or belongs to somebody who signed in |
 | 409 `{"error": {"code": "invalid_state"}}` | The invitation is not in a state that allows it |
 | 409 `{"error": {"code": "plane_unavailable"}}` | `plane` with something inside, or without Plane |
@@ -98,15 +101,17 @@ the ones verified with the accounts service.
   `{"error": {"code"}}`; `identity_taken` and `plane_user_taken` say that it already belongs to somebody else. Nothing is
   taken from one person to give it to another: it is removed first.
 - `enlazar`, `enlazar-plane` and the last two need Plane, and otherwise are 404.
-- **Which account is an owner's, only an owner decides, or whoever has the server.** For any other administrator
-  `enlazar`, `enlazar-plane` and `adoptar` are 403 `forbidden` when `user_id` or `plane_user_id` is that of a configured
-  owner, with or without an account yet.
+- **Only an owner manages an administrator's account.** A non-owner gets 403 `forbidden` for linking, unlinking,
+  adopting, undoing an adoption, disabling or reactivating an owner or somebody assigned an administering role.
+  The rule covers both identifiers of a link and the optional role in `enlazar`. The check comes before calling the
+  accounts service.
 - Disabling, unlinking or undoing adoption of a configured owner or of the caller is 403 `forbidden`.
   The server resolves the target from the stored link for `retirar`, even when `user_id` is absent.
   `crear` cannot claim the standalone owner's original account if its link is missing.
 - Disabling ends existing portal sessions and invalidates unused emergency links. Reactivation never restores them.
   Without Plane, a configured gateway must also confirm suspension before the person can be reactivated.
   The gateway is asked to suspend the original invitation even when the subject has been linked to a new portal ID.
+  The server protects both the original person and whoever uses that login now.
   A pending initial invitation without a confirmed subject is cancelled by its original request ID.
 - If the person needs the second factor and the accounts service does not confirm it, nothing is saved: 503.
 - `GET` of the same address gives `{"schema_version": "oiksys.identidades.v1", "identities"}`: each person with their

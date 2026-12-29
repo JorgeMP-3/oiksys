@@ -49,9 +49,10 @@ export class Membership {
   }
 
   async list() {
-    return this.db.query(`SELECT p.user_id, coalesce(i.name, '') AS name, m.member_type
+    return this.db.query(`SELECT p.user_id, coalesce(i.name, '') AS name, m.member_type, a.role
       FROM (SELECT user_id FROM identities UNION SELECT id AS user_id FROM oiksys_users) p
       LEFT JOIN identities i ON i.user_id=p.user_id LEFT JOIN local_membership m ON m.user_id=p.user_id
+      LEFT JOIN role_assignments a ON a.user_id=p.user_id
       WHERE NOT EXISTS (SELECT 1 FROM sonda_principales s WHERE s.id=p.user_id)
       ORDER BY i.name, p.user_id`);
   }

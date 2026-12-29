@@ -57,7 +57,7 @@ test("admin: one row per person with their state; deactivating and reactivating 
   assert.deepEqual(people.get(B), { status: "active", login: false, links: [] });
 
   const users = parseRoles({ users: [...roles.users, { id: E, display_name: "Eva", role: "paid", is_owner: false, is_guest: false }] });
-  const me = { id: D, owner: false, csrf: "t" };
+  const me = { id: D, owner: false, csrf: "t", adminRoles: ["admin"] };
   const rows = accountRows(users, people, me);
   assert.deepEqual(rows.map(r => r.id), [A, B, D, E, C], "guests do not show and deactivated people go last");
   const by = Object.fromEntries(rows.map(r => [r.id, r]));
@@ -70,7 +70,7 @@ test("admin: one row per person with their state; deactivating and reactivating 
   assert.equal(by[D].action, null);
 
   const linked = new Map([[B, { status: "active", login: true }], [A, { status: "active", login: true }]]);
-  assert.equal(accountRows(users, linked, { id: D, owner: false }).find(r => r.id === B).action, "desactivar");
+  assert.equal(accountRows(users, linked, me).find(r => r.id === B).action, "desactivar");
   assert.equal(accountRows(users, linked, { id: B, owner: true }).find(r => r.id === B).action, null, "nobody deactivates themselves");
   assert.equal(accountRows(users, linked, { id: B, owner: true }).find(r => r.id === A).canRole, true);
   const unknown = accountRows(users, null, me);
@@ -240,15 +240,16 @@ test("roles and sections (oiksys.access.v1): only what changes is sent, and the 
   const draft = structuredClone(read.access); draft.agile.home = "partial"; draft.agile.administration = "full";
   assert.deepEqual(accessChanges(read, draft), [{ role: "agile", section: "home", level: "partial" }], "what is fixed is not sent");
   assert.equal(ownRowLocked({ owner: false, role: "administration" }, "administration"), true);
-  assert.equal(ownRowLocked({ owner: false, role: "admin" }, "admin"), false);
+  assert.equal(ownRowLocked({ owner: false, role: "admin" }, "admin"), true);
   assert.equal(ownRowLocked({ owner: true, role: "agile" }, "agile"), false);
   assert.equal(ownRowLocked(null, "agile"), true);
   // The real path: the session of /auth/session, through parseMe, blocks one's own row.
   const session = role => ({ user: { id: D, is_owner: false, role }, csrf_token: "t" });
   assert.equal(ownRowLocked(parseMe(session("administration")), "administration"), true);
-  assert.equal(ownRowLocked(parseMe(session("administration")), "agile"), false);
+  assert.equal(ownRowLocked(parseMe(session("administration")), "agile"), true, "unreadable settings");
+  assert.equal(ownRowLocked({ ...parseMe(session("administration")), adminRoles: ["administration"] }, "agile"), false);
   assert.equal(ownRowLocked(parseMe({ user: { id: D, is_owner: false }, csrf_token: "t" }), "agile"), true, "without a role, nothing is touched");
-  assert.match(accessOutcome(403, { error: "own_role" }).message, /tu propio rol/);
+  assert.match(accessOutcome(403, { error: "own_role" }).message, /propietario/);
   assert.match(accessOutcome(409, { error: "version_conflict" }).message, /cambió el acceso/);
   assert.equal(accessOutcome(200, { version: 5 }).settled, true);
   assert.equal(accessOutcome(502, null).settled, false);
@@ -310,12 +311,16 @@ test("permissions: the changes come out in the format of the PUT, null removes, 
 });
 
 test("permissions: the own guard is that of the BFF, and the texts say what happened", () => {
-  const me = { id: B, owner: false, role: "paid", csrf: "x" };
+  const me = { id: B, owner: false, role: "paid", csrf: "x", adminRoles: ["paid", "management"] };
   assert.equal(permissionsLocked(null, "rol", "agile"), true);
   assert.equal(permissionsLocked(me, "persona", B), true, "their own exceptions");
   assert.equal(permissionsLocked(me, "rol", "paid"), true, "the template of their role");
   assert.equal(permissionsLocked(me, "rol", "agile"), false);
-  assert.equal(permissionsLocked({ ...me, role: "admin" }, "rol", "admin"), false, "an admin does touch theirs");
+  assert.equal(permissionsLocked(me, "rol", "management"), true, "another administrator role");
+  assert.equal(permissionsLocked(me, "rol", "admin"), false, "admin can also be an ordinary role");
+  assert.equal(permissionsLocked(me, "persona", C, { role: "management" }), true);
+  assert.equal(permissionsLocked(me, "persona", C, { role: "agile" }), false);
+  assert.equal(permissionsLocked(me, "persona", C, { role: "agile", owner: true }), true);
   assert.equal(permissionsLocked({ ...me, owner: true }, "persona", B), false, "an owner, everything");
   assert.match(permissionsOutcome(403, { error: "own_permissions" }).message, /propietario/);
   assert.match(permissionsOutcome(409, {}).message, /vuelto a cargar/);
@@ -425,14 +430,15 @@ test("link a login: the issuer is that of the OIDC client of the BFF and the sub
 });
 
 test("link a login: who is offered linking and withdrawing", () => {
-  const users = parseRoles(roles), me = { id: D, owner: false, csrf: "t" };
+  const users = parseRoles(roles), me = { id: D, owner: false, csrf: "t", adminRoles: ["admin"] };
   const GEN = "99999999-9999-4999-8999-999999999999";
   const people = new Map([[A, { status: "active", login: true, links: [{ issuer: LOGIN_ISSUER, subject: "a", generation: GEN }] }],
     [B, { status: "active", login: false, links: [] }],
     [C, { status: "disabled", login: true, links: [{ issuer: LOGIN_ISSUER, subject: "c", generation: GEN }] }]]);
   const by = Object.fromEntries(accountRows(users, people, me).map(r => [r.id, r]));
   assert.equal(by[B].loginAction, "enlazar", "active with no link");
-  assert.equal(by[D].loginAction, "enlazar", "without an OikSys account: linking creates it from Plane");
+  assert.equal(by[D].loginAction, null, "only an owner may link the administrator's own login");
+  assert.equal(accountRows(users, new Map(), me).find(r => r.id === B).loginAction, "enlazar", "linking creates an ordinary account from Plane");
   assert.equal(by[C].loginAction, "retirar");
   assert.deepEqual(by[C].link, { issuer: LOGIN_ISSUER, subject: "c", generation: GEN });
   assert.equal(accountRows(users, new Map([[C, { status: "active", login: true, links: [{ issuer: LOGIN_ISSUER, subject: "c", generation: null }] }]]), me)

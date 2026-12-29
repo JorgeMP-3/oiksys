@@ -439,13 +439,13 @@ test("an administrator cannot remove an owner or themselves, and reactivation ca
   const login = (id, subject) => server.sessionStore.create({ provider: "oidc", issuer, subject, user: { id }, mfa: true });
   const original = await login(owner, primary), actor = await login(admin, secondary);
   const inspect = session => fetch(base + "/auth/session", { headers: { cookie: "__Host-nexo=" + session.cookie } });
-  const post = (body, path = "identities", session = actor) => fetch(base + "/api/admin/" + path, { method: "POST",
+  const post = (body, path = "identities", session = original) => fetch(base + "/api/admin/" + path, { method: "POST",
     headers: { cookie: "__Host-nexo=" + session.cookie, origin: INSTALLATION.origin,
       "content-type": "application/json", "x-csrf-token": session.csrf }, body: JSON.stringify(body) });
   for (const [id, sub] of [[owner, primary], [admin, secondary]]) {
     for (const order of [{ orden: "desactivar", user_id: id }, { orden: "retirar", issuer, subject: sub },
       { orden: "retirar", issuer, subject: sub, user_id: randomUUID() }]) {
-      const result = await post(order);
+      const result = await post(order, "identities", actor);
       assert.equal(result.status, 403);
       assert.deepEqual(await result.json(), { error: { code: "forbidden" } });
     }
@@ -462,6 +462,7 @@ test("an administrator cannot remove an owner or themselves, and reactivation ca
   const state = new URL(started.headers.get("location"), base).searchParams.get("state");
   await db.run("INSERT INTO pending_recoveries VALUES ($1,$2,$3,$4,$5)", [user_id, issuer, subject, randomUUID(), Date.now()]);
   const off = () => post({ orden: "desactivar", user_id }), on = () => post({ orden: "activar", user_id });
+  assert.equal((await post({ orden: "desactivar", user_id }, "identities", actor)).status, 403);
   assert.equal((await off()).status, 200);
   assert.deepEqual(await db.query("SELECT * FROM pending_recoveries"), []);
   assert.equal((await post({}, "invitations/" + id + "/resend")).status, 409);

@@ -199,13 +199,11 @@ export class PermissionsStore {
       const targets = clean.filter(c => c.kind === "persona").map(c => c.subject);
       if (targets.length && (await tx.query("SELECT 1 FROM sonda_principales WHERE id = ANY($1)", [targets])).length) return invalid;
       if (!me) return { status: 403, body: { error: "forbidden" } };
-      // Nobody gives permissions to themselves: neither their exceptions nor, if their role is not admin, their
-      // template. An owner may.
-      if (!me.is_owner && clean.some(c => c.kind === "persona" ? c.subject === actor.id.toLowerCase() : c.subject === me.role && me.role !== "admin"))
+      // Check the whole batch, including tools and removing an exception to restore the role's grant.
+      const templatesChanged = clean.filter(c => c.kind === "rol").map(c => c.subject);
+      if (!await this.roles.mayManage(tx, actor.id, { people: targets, roles: templatesChanged }))
         return { status: 403, body: { error: "own_permissions" } };
-      // Withdrawing an exception (clients: null) is always valid, whoever it is: deleting grants nothing. So what was
-      // seeded for somebody who later signed in as a guest can be undone, or the seeding itself. What is checked
-      // is who receives a grant.
+      // Other exceptions can be withdrawn even after the person becomes a guest.
       const people = clean.filter(c => c.kind === "persona" && (c.herramienta ? c.permitido !== null : c.clients !== null)).map(c => c.subject);
       if (people.length) {
         if (await this.roles.membership?.current(tx) === '1') {

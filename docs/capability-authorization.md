@@ -35,15 +35,17 @@ If a permission on a client, an application or a tool cannot be read, the answer
 
 ### Administración
 
-All need **administrator**, and every write **administrator, again**.
+All need **administrator**, and every write **administrator, again**. Only an **owner** manages other administrators'
+accounts, invitations, roles or grants. This includes an administrator changing their own access. See
+[`administrator-boundary`](../tests/administrator-boundary.test.mjs).
 
 | Operation | What it adds | Proved in |
 |---|---|---|
-| `GET /api/admin/access`, `PUT /api/admin/access` | | scope, `access` |
-| `GET /api/admin/config`, `PUT /api/admin/config` | | scope, `bff-oauth` |
-| `GET /api/admin/permisos`, `PUT /api/admin/permisos` | Owners can change their own grants. Others cannot edit their own exceptions or role template, except that `admin` can widen its own template to every client. See [access decisions](open-points.md#access-decisions) | scope, `permissions`, `permissions-tools` |
+| `GET /api/admin/access`, `PUT /api/admin/access` | Only owners change section access for roles that administer | scope, `access` |
+| `GET /api/admin/config`, `PUT /api/admin/config` | Only owners change `administran.roles` | scope, `bff-oauth` |
+| `GET /api/admin/permisos`, `PUT /api/admin/permisos` | Only owners change administrator templates or exceptions, including tools and removing an exception | scope, `permissions`, `permissions-tools` |
 | `GET /api/admin/client-registry`, `POST /api/admin/client-registry`, `PATCH /api/admin/client-registry/{id}`, `GET /api/admin/client-registry/{id}/plane-links` | | scope, `clients`, `bff-oauth` |
-| `GET /api/admin/roles`, `PUT /api/admin/roles` | Only an owner changes the role of an owner | scope, `bff-oauth` |
+| `GET /api/admin/roles`, `PUT /api/admin/roles` | Only owners assign or remove administrator roles or change the role of an owner | scope, `bff-oauth` |
 | `GET /api/admin/membership`, `PUT /api/admin/membership` | An owner cannot become a guest | scope, `membership` |
 | `GET /api/admin/people`, `GET /api/admin/clients` | Names, never addresses | scope, `bff-oauth` |
 | `GET /api/admin/audit`, `GET /api/admin/csp-informes`, `GET /api/admin/jev` | Read only | scope, `bff-oauth`, `jev` |
