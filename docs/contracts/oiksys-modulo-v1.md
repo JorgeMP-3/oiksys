@@ -185,6 +185,9 @@ The [installer](../install.md#install-a-reviewed-application) takes a directory 
 `server/index.mjs`. No new fields are required by the manifest. Other installations may supply a different runtime.
 The standalone server reserves the page path `/source/` for the release archive.
 
+- Before `update` or `rollback` closes the portal, the destination release loads the live installation's catalogue
+  read-only in its own image. It must recognize all installed applications and their policies. A mismatch stops the
+  change before maintenance and names the affected applications.
 - `review-app` fingerprints exactly the files installed. `add-app` and `update-app` take the reviewer's `--digest` and
   check the staged copy before publication. Without it they accept only an application that the running release brings in
   `deploy/<name of the directory>`, with the same digest as there: that one was reviewed with the commit of the release.

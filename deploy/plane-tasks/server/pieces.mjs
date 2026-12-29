@@ -2,11 +2,14 @@
 // One request may not be enough, and it may be cut half way: what was asked is kept until it is whole, and each part is created once.
 import { createHash } from "node:crypto";
 import { MARK, Refused } from "./plane.mjs";
+import { nameFor, textFor } from "./text.mjs";
 
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/, DAY = /^\d{4}-\d\d-\d\d$/;
 const NAME = 255, STEPS = 20, LABELS = 50, PEOPLE = 20;
 // The way out sends no body larger than this (docs/contracts/oiksys-way-out-v1.md).
 const BODY = 16 * 1024;
+// A text that is longer than this is not even read: what is taken out of it would have to be nearly all.
+const TEXT = 256 * 1024;
 // How many people are set at once.
 const TOGETHER = 4;
 const BETWEEN = " · ";
@@ -29,18 +32,6 @@ export function stepName(name, title, known) {
   if (name.endsWith(BETWEEN + title)) return name.slice(0, -(BETWEEN + title).length);
   return known.find((one) => name.startsWith(one + BETWEEN)) ?? name;
 }
-/**
- * The text of a piece as it goes to another project: without images, which belong to the first one, with its boxes to tick again, and
- * without any address of this Plane, which would say to whoever only sees the second client that the first exists.
- */
-export function textFor(html, { outside, people }) {
-  const address = outside.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return (html ?? "").replace(/<image-component\b[^>]*>(?:\s*<\/image-component>)?|<img\b[^>]*>/gi, "")
-    .replace(/<mention-component\b[^>]*>(?:\s*<\/mention-component>)?/gi, (one) => (people.has(/entity_identifier="([^"]*)"/i.exec(one)?.[1]) ? one : ""))
-    .replace(new RegExp(`<a\\b[^>]*href="(?:${address}|/${address.split("/").at(-1)})(?=[/"?#])[^"]*"[^>]*>(.*?)</a>`, "gis"), "$1").replace(new RegExp(address + "(?:/[^\\s<\"]*)?", "gi"), "…")
-    .replace(/data-checked="true"/gi, 'data-checked="false"').replace(/(<input\b[^>]*?)\s+checked(?:="[^"]*")?/gi, "$1") || "<p></p>";
-}
-
 /**
  * @param {{ reader: object, record: object, outside: string, kinds: () => object | null, now: () => number, times: { last: number, change: number, after: number } }} o
  *   `times`: when the last part of a request may leave, how long it is waited for, and how long to look for one that nobody knows about
@@ -77,8 +68,8 @@ export function pieces({ reader, record, outside, kinds, now, times }) {
     const known_ = said.kinds.flatMap((one) => one.steps), away = steps.some((one) => one.people.some((id) => !people.has(id)));
     // Only when somebody is not in the other project is it asked how they are called here.
     const here = away ? await reader.members(from) : people;
-    return { client: place.client, title: source.name, people: called(people), choices: offered(labels, said, chosen), left,
-      steps: steps.map((one) => ({ name: stepName(one.name, source.name, known_), people: one.people.filter((id) => people.has(id)), away: one.people.filter((id) => !people.has(id)).map((id) => here.get(id)?.name || null) })) };
+    return { client: place.client, title: nameFor(source.name, { outside }), people: called(people), choices: offered(labels, said, chosen), left,
+      steps: steps.map((one) => ({ name: nameFor(stepName(one.name, source.name, known_), { outside }), people: one.people.filter((id) => people.has(id)), away: one.people.filter((id) => !people.has(id)).map((id) => here.get(id)?.name || null) })) };
   }
   async function sourceOf(from, account) {
     const source = await reader.piece(from);
@@ -98,18 +89,21 @@ export function pieces({ reader, record, outside, kinds, now, times }) {
     const may = new Set(offered(labels, said).flatMap(({ options }) => options.map(({ id }) => id)));
     if (!what.labels.every((id) => may.has(id))) no(409, "label_gone");
     if (what.steps.some((one) => one.people.some((id) => !people.has(id)))) no(409, "cannot_do_it");
+    if (source && Buffer.byteLength(source.text ?? "") > TEXT) no(409, "text_too_long");
     // A copy is of the kind of the first one: what is written of it here or, if it was not made here, the only kind whose labels it has.
     const like = source && said.kinds.filter((one) => one.labels.length && one.labels.every((label) => source.labels.includes(label)));
     const is = kind?.id ?? record.kindOf(from.project, from.id) ?? (like.length === 1 ? like[0].id : null);
     const own = [...needs, ...(source ? labelsOf(source, labels, said).goes : [])].map((one) => labels.get(one));
     const day = what.due ? { target_date: what.due } : {};
-    const all = [{ name: what.title, assignees: [account], labels: [...new Set([...what.labels, ...own])], ...day, ...(source ? { description_html: textFor(source.text, { outside, people }) } : {}) },
+    const all = [{ name: titleOf(what), assignees: [account], labels: [...new Set([...what.labels, ...own])], ...day, ...(source ? { description_html: textFor(source.text, { outside, people }) } : {}) },
       ...what.steps.map((one) => stepBody(one, what))].map((one, n) => ({ ...one, external_source: MARK, external_id: `${external}:${n}` }));
     // The longest identifier that a step will have is known now.
     if (all.some((one) => Buffer.byteLength(JSON.stringify({ ...one, parent: account })) > BODY)) no(409, "text_too_long");
     return { all, kind: is };
   }
-  const stepBody = (one, { title, due }) => ({ name: one.name + BETWEEN + title, assignees: one.people, ...(due ? { target_date: due } : {}) });
+  // The names of a copy were written in the project of the first one.
+  const titleOf = ({ title, from }) => (from === undefined ? title : nameFor(title, { outside }));
+  const stepBody = (one, { due, ...what }) => ({ name: titleOf({ ...what, title: one.name }) + BETWEEN + titleOf(what), assignees: one.people, ...(due ? { target_date: due } : {}) });
 
   /**
    * Creates what is missing of a piece. `body` has everything, or only the `id` of one that was left half way. `left()`: how long ago the request came.
@@ -135,11 +129,13 @@ export function pieces({ reader, record, outside, kinds, now, times }) {
     if (!begun) { record.begin({ person, id, client, project, source: what.from ?? null, asked: what, digest: digestOf(what), steps: what.steps.map(({ name }) => name), kind, origin: source && (record.origin(source.project, source.id) ?? what.from) }); begun = record.creation(person, id); }
     // Plane tells nobody of what they are given when it is created, only of what they are given afterwards. So whoever may hand over there creates each
     // step without anybody, and sets its people when the piece is whole. Nor does it start as theirs: Plane would also tell the others that they leave it.
-    const others = (one) => one.assignees.some((id) => id !== account), after = all.some((one, n) => n && !begun.tasks[n] && others(one)) && await hands(client, project, end), here = new Set();
-    const given = [], later = (wait) => ({ done: false, made: begun.tasks.filter(Boolean).length, of: all.length, wait, given });
+    const others = (one) => one.assignees.some((id) => id !== account), after = all.some((one, n) => n && !begun.tasks[n] && others(one)) && await hands(client, project, end), first = new Map();
+    const given = [], still = async () => { if (await may(client) !== project) no(403, "forbidden"); }, later = (wait) => ({ done: false, made: begun.tasks.filter(Boolean).length, of: all.length, wait, given });
     for (const [n, one] of all.entries()) {
       if (begun.tasks[n]) continue;
       if (since() > times.last) return later(0);
+      // The way out asks for `crear` before each one, and nobody else for `leer`.
+      await still();
       const external_id = `${external}:${n}`;
       let made = null;
       // Nobody knows what became of it the last time. Plane looks for another one before it saves, so two that arrive together would be two.
@@ -152,7 +148,15 @@ export function pieces({ reader, record, outside, kinds, now, times }) {
         const alone = Boolean(n) && after && others(one), ended = record.sending({ person, id, part: n, people: alone ? "due" : null });
         begun.people[n] = alone ? "due" : null;
         made = await reader.create({ project, body: n ? { ...one, parent: begun.tasks[0], ...(alone ? { assignees: [] } : {}) } : one, ask, times });
-        if (made.task) here.add(n);
+        // Whoever was chosen may have left the project since then, and with the same people it would never end.
+        if (n && made instanceof Refused && made.code === "refused" && !alone && one.assignees.length) {
+          const people = await reader.members({ project, ask, end: AbortSignal.timeout(times.after) }).catch(() => null), stay = one.assignees.filter((id) => people?.has(id));
+          if (people && stay.length < one.assignees.length) {
+            record.sending({ person, id, part: n, people: "kept" });
+            made = await reader.create({ project, body: { ...one, parent: begun.tasks[0], assignees: stay }, ask, times });
+          }
+        }
+        if (made.task) first.set(n, made.people ?? []);
         if (made instanceof Refused) {
           ended("refused");
           // Nothing is there and nothing will be: what was written can be changed and asked for again.
@@ -170,7 +174,8 @@ export function pieces({ reader, record, outside, kinds, now, times }) {
     const due = all.flatMap((_, n) => (["due", "sent"].includes(begun.people[n]) ? [n] : []));
     for (let i = 0; i < due.length; i += TOGETHER) {
       if (since() > times.last) return later(0);
-      const said = await Promise.all(due.slice(i, i + TOGETHER).map((n) => handOut({ person, id, part: n, project, task: begun.tasks[n], people: all[n].assignees, ask, fresh: here.has(n) })));
+      await still();
+      const said = await Promise.all(due.slice(i, i + TOGETHER).map((n) => handOut({ person, id, part: n, project, task: begun.tasks[n], people: all[n].assignees, ask, first: first.get(n) ?? [] })));
       for (const [k, one] of said.entries()) begun.people[due[i + k]] = one;
       if (said.includes("later")) return later(20);
       if (said.includes("sent")) return later(3);
@@ -178,22 +183,20 @@ export function pieces({ reader, record, outside, kinds, now, times }) {
     record.over(person, id);
     return { ...whole(record.creation(person, id), project), given };
   }
-  /** Sets the people of one step. `fresh`: it was created in this same request, and nobody else can have touched it. */
-  async function handOut({ person, id, part, project, task, people, ask, fresh }) {
+  /** Sets the people of one step. `first`: the ones that Plane gave it when it was created, if that was in this request. */
+  async function handOut({ person, id, part, project, task, people, ask, first }) {
     const write = (is) => { record.people({ person, id, part, is }); return is; };
-    if (!fresh) {
-      const now_ = await reader.assigned({ project, id: task, ask, wait: times.after });
-      if (now_ === undefined) return "sent";
-      if (now_ === null || (now_.length === people.length && people.every((one) => now_.includes(one)))) return write("done");
-      // Somebody gave it to another person meanwhile, or Plane to the one that its project has by default: it is not undone, and it is said.
-      if (now_.length) return write("kept");
-    }
+    const now_ = await reader.assigned({ project, id: task, ask, wait: times.after }), are = (these) => now_.length === these.length && these.every((one) => now_.includes(one));
+    if (now_ === undefined) return "sent";
+    if (now_ === null || are(people)) return write("done");
+    // Somebody gave it to another person meanwhile: it is not undone, and it is said.
+    if (now_.length && !are(first)) return write("kept");
     write("sent");
     const said = await reader.assign({ project, id: task, people, ask, times });
     return said === "done" ? write("done") : said === "refused" ? write("kept") : said === "later" ? "later" : "sent";
   }
   const digestOf = (what) => createHash("sha256").update(JSON.stringify(what)).digest("hex");
-  const whole = ({ tasks, kept }, project) => ({ done: true, item: `${project}.${tasks[0]}`, made: tasks.length, of: tasks.length, given: [], kept });
+  const whole = ({ tasks, kept }, project) => ({ done: true, item: `${project}.${tasks[0]}`, made: tasks.filter(Boolean).length, of: tasks.length, given: [], kept });
   /** What this person left half way, of the clients where they may still create. */
   const unfinished = (person, clients) => record.unfinished(person).filter(({ client, project }) => clients.get(client) === project).map(({ id, client, asked: { title }, tasks }) => ({ id, client, title, made: tasks.filter(Boolean).length, of: tasks.length }));
   return { form, proposal, make, unfinished, ready: () => Boolean(known()) };

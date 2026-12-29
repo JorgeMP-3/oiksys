@@ -11,7 +11,7 @@ A plan of 29 December 2026. **The first slice is built, against a stand-in for G
 3. Olga opens it three times: as two invented people with different clients, and as herself, with what the portal really answers. In the trial of 29 December only that last one would have shown the blank page.
 4. She presses «Publicar para Paid Media», which publishes and gives the permission. Or «Devolver», and Nora reads why in Inicio.
 5. Ana, of Paid Media, opens it from her menu, and sees her clients only.
-6. Nora asks for a change. Version 0.2.0 goes the same way. Ana keeps 0.1.0 until Olga publishes, and then the new one with the same permission.
+6. Nora asks for a change. Version 0.2.0 goes the same way. Ana keeps 0.1.0 until Olga publishes, and then the new one with the same permission. If it is for other roles, the page says first who stops having it and who begins.
 
 ## What the person's agent needs
 

@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import { bookshop, cafe, companyWithTasks, firstTasks, memberThere, ownerThere, someTasks } from "../test-support/company-with-tasks.mjs";
 import { connector } from "../test-support/connected-agents.mjs";
+import { uuid } from "../test-support/invented-plane.mjs";
 import { apiOf, browsers, openOn } from "../test-support/work-browser.mjs";
 
 const start = await companyWithTasks({ after }), KEY = "/tareas/_key/";
@@ -123,13 +124,21 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       assert.match(await said(page.locator(".tar")), /Conecta tu cuenta de Plane/);
     });
 
-    open("a pass that runs out on its way to the tasks is not noticed", async ({ page, owner, name, connect, go }) => {
+    open("a pass that runs out on its way to the tasks, or an answer that does not come once, is not noticed", async ({ page, owner, name, connect, go }) => {
       let times = 0;
       await name(owner, "lucia@example.test");
       await connect("plane_api_owner");
       await page.route("**/api/tareas/v1/lista", (route) => (++times === 1 ? route.fulfill({ status: 401, json: { error: { code: "expired" } } }) : route.fallback()));
       await go("/tareas/");
       await page.getByText(/tareas abiertas/).first().waitFor();
+      assert.equal(times, 2);
+      // A machine that is busy: it is asked for once more before saying that it could not be read, and no more than that.
+      const asks = async (status) => { times = 0; await page.unroute("**/api/tareas/v1/lista"); await page.route("**/api/tareas/v1/lista", (route) => (status(++times) ? route.fulfill({ status: 503, json: { error: { code: "unavailable" } } }) : route.fallback())); await go("/tareas/"); };
+      await asks((n) => n === 1);
+      await page.getByText(/tareas abiertas/).first().waitFor();
+      assert.equal(times, 2);
+      await asks(() => true);
+      await page.getByText("No se han podido leer tus tareas de Plane.").waitFor();
       assert.equal(times, 2);
     });
 
@@ -205,6 +214,43 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       assert.match(await first.getAttribute("href"), new RegExp(`/projects/${bookshop}/issues/${company.plane.projects[bookshop].tasks.find(({ created_by }) => created_by === ownerThere).id}$`));
       assert.equal(await wide(page), 0);
       assert.equal(company.plane.asked.filter(({ method }) => method === "PATCH").length, 2, "the people of one step of each go afterwards");
+    });
+
+    open("a piece is copied to several clients at once, each with its own result", async ({ page, company, api, owner, name, connect, go, first }) => {
+      const florist = uuid(3, 3), { version } = (await api("/api/admin/permisos")).body, field = (name) => page.locator(`form.tar-piece [name="${name}"]`), named = (project) => company.plane.projects[project].tasks.filter(({ created_by }) => created_by === ownerThere).map((one) => [one.name, one.assignees, one.labels]);
+      // Mateo is not in the third project, and it has no label for the web.
+      company.plane.projects[florist] = { members: { [ownerThere]: 20 }, tasks: [], labels: { Vídeo: uuid(53, 1) } };
+      assert.equal((await api("/api/admin/client-registry", "POST", { name: "Floristería del Puente", plane_project_id: florist })).status, 201);
+      assert.equal((await api("/api/admin/permisos", "PUT", { version, changes: ["crear", "pasar"].map((action) => ({ kind: "persona", user_id: owner, app: "plane-tasks", action, clients: "*" })) })).status, 200);
+      await name(owner, "lucia@example.test");
+      await connect("plane_api_owner");
+      const made = (await api("/api/tareas/v1/crear", "POST", { id: "00000000-0000-4000-8000-000000000002", client: first, kind: "video", title: "Paseo", labels: [Object.values(company.plane.projects[bookshop].labels)[1]], steps: [{ name: "Diseño gráfico", people: [memberThere] }, { name: "Vídeo", people: [ownerThere] }] })).body;
+      assert.equal(made.done, true);
+      await go("/tareas/?item=" + made.item);
+      await press(page, "Copiar a otro cliente");
+      await page.getByLabel("Café de la Plazuela").check();
+      await page.getByLabel("Floristería del Puente").check();
+      const third = page.getByLabel("Diseño gráfico, en Floristería del Puente");
+      await third.waitFor();
+      assert.deepEqual([await field("step-0").locator("option:checked").innerText(), await third.locator("option").allInnerTexts(), await page.locator('[name^="step-"]').count()], ["Mateo", ["Elige a la persona", "Lucía", "Nadie todavía"], 3], "only what does not fit in a client is asked apart");
+      await page.getByText("Mateo no está en ese proyecto.").waitFor();
+      await page.getByText("Floristería del Puente no tiene «web» en Plane: allí va sin eso.").waitFor();
+      assert.equal(await wide(page), 0);
+      await third.selectOption({ label: "Lucía" });
+      // Plane admits nothing in the second one: the first one stays done, and only the other is asked for again.
+      company.plane.fault = ({ method, project }) => (method === "POST" && project === florist ? 400 : null);
+      await press(page, "Copiar");
+      await page.getByText("«Paseo» ya está en Plane, en Café de la Plazuela, con sus 2 pasos.").waitFor();
+      await page.getByText("Floristería del Puente: Plane no lo ha admitido, y no se ha creado nada.").waitFor();
+      assert.deepEqual([await page.getByLabel("Café de la Plazuela").count(), await page.getByLabel("Floristería del Puente", { exact: true }).isChecked()], [0, true]);
+      assert.equal(await wide(page), 0);
+      company.plane.fault = () => null;
+      await press(page, "Copiar");
+      await page.getByText("«Paseo» ya está en Plane, en Floristería del Puente, con sus 2 pasos.").waitFor();
+      assert.deepEqual([named(cafe), named(florist)], [[["Paseo", [ownerThere], ["Sale en: web", "Vídeo"]], ["Diseño gráfico · Paseo", [memberThere], []], ["Vídeo · Paseo", [ownerThere], []]], [["Paseo", [ownerThere], ["Vídeo"]], ["Diseño gráfico · Paseo", [ownerThere], []], ["Vídeo · Paseo", [ownerThere], []]]]);
+      assert.deepEqual([await page.getByRole("button", { name: "Copiar", exact: true }).count(), await page.getByRole("link", { name: "Ver aquí" }).count()], [0, 2]);
+      await press(page, "Volver");
+      await page.getByRole("heading", { name: "Paseo", exact: true }).waitFor();
     });
 
     open("one that was left half way is said in the list, and going on creates only what is missing", async ({ page, company, api, owner, name, connect, go, first }) => {

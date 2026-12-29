@@ -2,6 +2,7 @@
 // does not reach the Git host and never has its key: the collector, a program apart, leaves here one copy of each version
 // (deploy/herramientas/collector.mjs), and this only reads it. A version is named by the SHA-256 of its copy, from the
 // page to the publication: what is published is what was opened, whatever arrives meanwhile.
+import { createHash } from "node:crypto";
 import { lstat, readFile, realpath } from "node:fs/promises";
 import { extname, join } from "node:path";
 import { bundleDigest } from "./tool-registry.mjs";
@@ -14,6 +15,7 @@ const ROUTE = /^\/api\/admin\/handed-in(?:\/(look|publish|[0-9a-f]{64}))?$/, MET
 export const accessOf = (digest) => `/api/admin/handed-in/${digest}`;
 export const handedInRoute = (path) => ROUTE.test(path);
 const DIGEST = /^[0-9a-f]{64}$/;
+const sha256 = (value) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const later = (a, b) => { const [x, y] = [a, b].map((v) => v.split(".").map(Number)); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i]; return false; };
 const fail = (status, error) => ({ status, body: { error } });
 // What the publisher refuses, and is of the tool. Anything else is a fault of the portal.
@@ -50,9 +52,9 @@ export class HandedIn {
       throw error;
     }
   }
-  // Only a version that can still be opened: in a private repository that is there.
+  // Only a version that can still be opened: in a private repository that is there and not archived.
   async trial(digest) {
-    const known = (await this.#index()).repositories.some((one) => !one.public && !one.gone && Object.values(one.versions).some((v) => v.digest === digest));
+    const known = (await this.#index()).repositories.some((one) => !one.public && !one.gone && !one.archived && Object.values(one.versions).some((v) => v.digest === digest));
     return known ? this.bundle(digest) : null;
   }
   /**
@@ -72,6 +74,31 @@ export class HandedIn {
     const all = this.permissions.editable, { nivel, roles } = manifest.publicacion;
     return nivel === "general" ? all : all.filter((role) => roles.includes(role.id));
   }
+  /**
+   * Who stops having a tool in use with that manifest, and who begins. Its roles say who it is for, and the permission of
+   * the panel who of them has it: whoever begins gets the permission, except a role or a person to whom somebody said no.
+   * `who` names exactly this change. It is null if nobody stops nor begins.
+   */
+  async #change(tool, manifest, tx = this.db) {
+    const [before, after] = [tool.live, manifest].map((one) => ({ all: one.publicacion.nivel === "general", roles: this.#roles(one).map((role) => role.id) }));
+    const said = new Map((await tx.query("SELECT role, permitido FROM permisos_herramientas_rol WHERE herramienta=$1", [tool.id])).map((row) => [row.role, row.permitido]));
+    const grant = after.roles.filter((role) => !before.roles.includes(role) && !said.has(role));
+    const had = (role) => before.roles.includes(role) && said.get(role) === true, will = (role) => after.roles.includes(role) && (said.get(role) === true || grant.includes(role));
+    // Those with a permission of their own go by it, inside the roles of the tool.
+    const people = [];
+    for (const { id, name } of await tx.query("SELECT p.user_id AS id, i.name FROM permisos_herramientas_persona p LEFT JOIN identities i ON i.user_id=p.user_id WHERE p.herramienta=$1 AND p.permitido ORDER BY i.name, p.user_id", [tool.id])) {
+      const person = await this.permissions.person(id, tx);
+      // A name with @ is an address, and does not come out.
+      if (person?.member_type === "team") people.push({ id, role: person.role, label: name && !name.includes("@") ? name : null });
+    }
+    const enters = (one, { role }) => one.all || one.roles.includes(role);
+    const pick = (roles, persons) => ({ roles: this.permissions.editable.filter(({ id }) => roles(id)).map(({ id, label }) => ({ id, label })),
+      people: people.filter((one) => persons(one) && !roles(one.role)).map(({ id, label }) => ({ id, label })) });
+    const stops = pick((role) => had(role) && !will(role), (one) => enters(before, one) && !enters(after, one));
+    const begins = pick((role) => will(role) && !had(role), (one) => !enters(before, one) && enters(after, one));
+    const lists = [stops, begins].map(({ roles, people: some }) => [roles, some].map((all) => all.map((one) => one.id)));
+    return { stops, begins, grant, who: lists.flat(2).length ? sha256([tool.id, manifest.version, lists]) : null };
+  }
   async #inUse() {
     const active = new Map((await this.published.published()).map((tool) => [tool.id, tool]));
     const rows = await this.db.query("SELECT id, name, repository::text AS repository FROM tool_registry WHERE state='active'");
@@ -83,17 +110,22 @@ export class HandedIn {
     for (const repository of index.repositories) {
       if (repository.gone) continue;
       const versions = Object.keys(repository.versions).sort((a, b) => (later(a, b) ? -1 : 1)), version = versions[0] ?? null, last = repository.versions[version] ?? {};
-      const row = { repository: repository.id, name: repository.name, version, moved: last.moved === true };
+      const row = { repository: repository.id, name: repository.name, version, moved: last.moved === true, notices: repository.notices ?? [] };
       const mine = tools.find((tool) => tool.repository === String(repository.id)), live = mine?.live ? { version: mine.live.version } : null;
-      const reason = repository.public ? "public" : last.refused ?? null, bundle = reason ? null : await this.bundle(last.digest);
+      const reason = repository.public ? "public" : repository.archived ? "archived" : version ? last.refused ?? null : "no_version", bundle = reason ? null : await this.bundle(last.digest);
       if (!bundle) { list.push({ ...row, state: "refused", reason: reason ?? "damaged", published: live }); continue; }
       const { manifest } = bundle, other = tools.some((tool) => tool.name === manifest.nombre && tool !== mine);
       const about = { title: manifest.titulo, text: manifest.descripcion, owner: bundle.owner, digest: last.digest, open: `${manifest.ruta}~${last.digest}/`,
         reads: manifest.capacidades.map((one) => one.id), everybody: manifest.publicacion.nivel === "general", roles: this.#roles(manifest).map(({ id, label }) => ({ id, label })), published: live };
-      const clash = other ? "name_in_use" : live && mine.name !== manifest.nombre ? "renamed" : null;
-      list.push({ ...row, ...about, ...(clash ? { state: "refused", reason: clash } : { state: !live ? "new" : later(version, live.version) ? "update" : "published" }) });
+      const clash = other ? "name_in_use" : live && mine.name !== manifest.nombre ? "renamed" : !about.roles.length ? "nobody" : null;
+      const state = clash ? "refused" : !live ? "new" : later(version, live.version) ? "update" : "published";
+      if (state === "update") { const { stops, begins, who } = await this.#change(mine, manifest); Object.assign(about, { stops, begins, who }); }
+      list.push({ ...row, ...about, state, ...(clash ? { reason: clash } : {}) });
     }
-    return { schema_version: HANDED_IN, looked: index.looked, state: index.state, tools: list.sort((a, b) => a.name.localeCompare(b.name)) };
+    // Two that cannot be told apart by what they say of themselves: each one names the repository of the other.
+    const said = (one) => [one.open.split("/")[2], one.title.trim().toLowerCase()], open = list.filter((one) => one.state !== "refused");
+    for (const one of open) one.twins = open.filter((other) => other !== one && said(other).some((text, i) => text === said(one)[i])).map((other) => other.name).sort((a, b) => a.localeCompare(b));
+    return { schema_version: HANDED_IN, looked: index.looked, state: index.state, more: index.more === true, tools: list.sort((a, b) => a.name.localeCompare(b.name)) };
   }
 
   async look() {
@@ -103,15 +135,17 @@ export class HandedIn {
 
   /**
    * Publishes the copy with that SHA-256, for the people its manifest says. The first time it gives them the permission;
-   * afterwards the permission is not touched. `authorized(tx)`: whoever asks, read again inside the transaction, or null.
+   * afterwards only to whoever begins to have it, and `who` says that whoever asks has read that: without it, or if it is
+   * another by now, nothing is published. `authorized(tx)`: whoever asks, read again inside the transaction, or null.
    */
   async publish(actor, body, authorized) {
     if (!actor.can_manage_roles) return fail(403, "forbidden");
-    const { repository: id, digest } = body ?? {};
-    if (!Number.isSafeInteger(id) || typeof digest !== "string" || !DIGEST.test(digest) || Object.keys(body).length !== 2) return fail(400, "invalid_publication");
+    const { repository: id, digest, who = null, ...rest } = body ?? {};
+    if (!Number.isSafeInteger(id) || ![digest, who ?? digest].every((one) => typeof one === "string" && DIGEST.test(one)) || Object.keys(rest).length) return fail(400, "invalid_publication");
     const from = (await this.#index()).repositories.find((one) => one.id === id && !one.gone), found = Object.entries(from?.versions ?? {}).find(([, one]) => one.digest === digest);
     if (!found) return fail(404, "not_found");
     if (from.public) return fail(409, "public");
+    if (from.archived) return fail(409, "archived");
     const [version, { commit }] = found, bundle = await this.bundle(digest);
     if (!bundle) return fail(409, "damaged");
     const mine = (await this.#inUse()).find((tool) => tool.repository === String(id));
@@ -138,9 +172,16 @@ export class HandedIn {
           // Also when it goes on with one that was left half way: it is the tool of this repository, or it is not touched.
           const [row] = await tx.query("SELECT repository::text AS repository FROM tool_registry WHERE id=$1", [tool.id]);
           if (row?.repository !== String(id)) throw new Stop(409, "name_in_use");
-          // Somebody else may have published a later one since this was asked.
-          const live = tool.first ? null : await this.published.active(tool.name, tx);
-          if (live && later(live.manifest.version, version)) throw new Stop(409, "older_version");
+          // Somebody else may have published a later one since this was asked, or changed who has it.
+          const live = tool.first ? null : (await this.published.active(tool.name, tx))?.manifest;
+          if (live && later(live.version, version)) throw new Stop(409, "older_version");
+          if (live) {
+            const change = await this.#change({ id: tool.id, live }, bundle.manifest, tx);
+            if (change.who !== who) throw new Stop(409, "who_changed");
+            const [all, people] = ["roles", "people"].map((kind) => [change.stops, change.begins].flatMap((one) => one[kind].map(({ id: each }) => each)));
+            if (!await this.permissions.roles.mayManage(tx, actor.id, { roles: [...all, ...change.grant], people })) throw new Stop(403, "own_permissions");
+            await this.permissions.writeTools(tx, actor.id, change.grant.map((role) => ({ kind: "rol", subject: role, herramienta: tool.id, permitido: true })));
+          }
           await tx.run("UPDATE tool_bundles SET source_commit=$4, published_by=$5, published_at=$6 WHERE tool_id=$1 AND name=$2 AND version=$3",
             [tool.id, tool.name, tool.version, commit, actor.id, this.now()]);
         },
