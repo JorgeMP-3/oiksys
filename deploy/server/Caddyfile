@@ -219,8 +219,14 @@
 	}
 	redir @earlier /if/flow/company-activate/?invitation_token={re.earlier.1}
 	# «Volver al portal» and «¿No eres tú?» lead here. The flow ends what was halfway and goes to the portal.
+	# The pages that ask for a face lead to the other way in instead, and their link says to which one of these two flows.
+	@otherway {
+		path /flows/-/cancel/
+		vars_regexp otherway {http.request.uri.query.next} ^(/if/flow/(?:company-login/\?next=|company-activate/\?invitation_token=)[\w.%&=~+-]*)$
+	}
+	redir @otherway {re.otherway.1}
 	redir /flows/-/cancel/ /if/flow/company-cancel/
-	@flows path_regexp ^/(if/flow|api/v3/flows/executor)/(company-login|company-activate|company-authorize|company-cancel)/$
+	@flows path_regexp ^/(if/flow|api/v3/flows/executor)/(company-login|company-face|company-activate|company-authorize|company-cancel)/$
 	@public path /static/* /application/o/authorize/ /api/v3/root/config/ /api/v3/root/brands/current/ /api/v3/core/users/me/
 	handle @flows {
 		request_header @submission X-Authentik-CSRF {http.vars.flow_csrf}
@@ -252,7 +258,7 @@ import /etc/caddy/agents/*.caddy
 	# They write down who read, asked or drafted, so none is a GET.
 	@agent {
 		method POST
-		path /internal/app-reads/v1/list /internal/app-reads/v1/read /internal/context/v1/read /internal/requests/v1/areas /internal/requests/v1/ask /internal/requests/v1/draft /internal/requests/v1/list /internal/requests/v1/read /internal/requests/v1/waiting
+		path /internal/task-proposals/v1/finish /internal/task-proposals/v1/handover /internal/app-reads/v1/list /internal/app-reads/v1/read /internal/context/v1/read /internal/requests/v1/areas /internal/requests/v1/ask /internal/requests/v1/draft /internal/requests/v1/list /internal/requests/v1/read /internal/requests/v1/waiting
 	}
 	handle @lookup {
 		import inside

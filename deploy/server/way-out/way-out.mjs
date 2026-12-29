@@ -100,6 +100,16 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
       no(401, "authentication_required");
     }
     if (claims.member_type !== "team") no(403, "forbidden");
+    if (claims.approval !== undefined || claims.approved_item !== undefined || claims.approved_receiver !== undefined) {
+      const pair = typeof claims.approved_item === "string" ? claims.approved_item.split(".") : [];
+      if (claims.canal !== undefined || claims.herramienta !== undefined || claims.intento !== undefined
+          || application !== "plane-tasks" || audience !== application || !UUID.test(claims.approval)
+          || claims.approved_receiver !== undefined && (!UUID.test(claims.approved_receiver) || claims.approved_receiver === claims.sub)
+          || pair.length !== 2 || !pair.every(id => UUID.test(id)) || claims.exp * 1000 <= now()) no(403, "forbidden");
+      pass.until = claims.exp * 1000;
+      pass.project = pair[0];
+      pass.task = pair[1];
+    }
     if (claims.canal === "agent") {
       if (!permitsList || application !== "plane-tasks" || audience !== application || claims.operation !== TASKS
           || !UUID.test(claims.connection_id) || !UUID.test(claims.jti) || claims.herramienta !== undefined || claims.intento !== undefined
@@ -256,12 +266,23 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
     const id = pass.claims.sub, { may, generation } = await once(pass, "person", () => person(id));
     if (!may) no(403, "forbidden");
     const row = alive(id, generation), state = row?.state ?? "not_named";
+    if (pass.claims.approval && state === "connected") pass.account ??= row.account;
     // One that was refused is tried again, for the next request: a fault outside mends itself.
     if (state === "refused") { const key = keep.keyOf(row); if (key !== null) looked(row, key); }
     return { user_id: id, account: row?.account ?? null, state, until: row?.until ? new Date(row.until).toISOString() : null };
   }
   /** Everybody who has connected their account and whose access goes on, each with it and with their name here: who may be given something of this program. */
   async function accounts(pass) {
+    if (pass.claims.approval) {
+      // Only the recipient bound to this decision. A second lookup cannot replace their account.
+      const id = pass.claims.approved_receiver;
+      if (!id) no(403, "forbidden");
+      const { may, generation, name } = await person(id), row = may ? alive(id, generation) : null;
+      if (row?.state !== "connected" || !row.account || row.until <= now()) return { accounts: [] };
+      pass.receiver ??= { account: row.account, generation };
+      if (pass.receiver.account !== row.account || pass.receiver.generation !== generation) no(403, "forbidden");
+      return { accounts: [{ user_id: id, account: row.account, name }] };
+    }
     await account(pass);
     const some = gate(AT_ONCE), all = await Promise.all(keep.rows().filter(({ state }) => state === "connected").map(({ person: id }) => some(async () => {
       const { may, generation, name } = await person(id), row = may ? alive(id, generation) : null;
@@ -282,11 +303,43 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
     if (!names.length || !names.every((name) => Object.hasOwn(fields, name))) no(403, "not_declared");
     return { text: JSON.stringify(body), actions: [...new Set(names.map((name) => fields[name]))] };
   }
+  // A fresh pass of the approving session is narrower than a normal page pass. Only the exact
+  // task and the one approved change checked against Plane may leave with it.
+  function approvalRoute(pass, method, target) {
+    const prefix = "/api/v1/workspaces/" + accepted.pathname.slice(1) + "/projects/" + pass.project + "/";
+    const task = prefix + "work-items/" + pass.task + "/";
+    const hand = Boolean(pass.claims.approved_receiver);
+    if (method === "PATCH" && target === task) return "change";
+    if (method === "GET" && hand && target === prefix + "project-members-lite/?per_page=1000") return "members";
+    if (method === "GET" && !hand && target === prefix + "states/") return "states";
+    if (method === "GET" && target === task + "?expand=state&fields=id,name,target_date,priority,state,assignees,updated_at,parent") return "task";
+    if (method === "GET" && target === task + "?fields=state,assignees") return "after";
+    no(403, "not_declared");
+  }
+  async function approved(pass, change) {
+    const me = await portal("identity/v1/me", { "X-Oiksys-Identity": pass.token });
+    const row = keep.row(pass.claims.sub), approval = me.approval, body = JSON.parse(change.text);
+    const id = pass.claims.approved_receiver;
+    if (!approval || approval.id !== pass.claims.approval || approval.item !== pass.claims.approved_item
+        || approval.receiver !== id || !pass.revision || approval.revision !== pass.revision
+        || me.user?.id !== pass.claims.sub || me.user.member_type !== "team" || me.authorization_version !== pass.claims.authorization_version
+        || !row?.account || pass.account !== row.account || row.generation !== approval.generation || row.until <= now()
+        || Object.keys(body).length !== 1) no(403, "forbidden");
+    if (id) {
+      const receiver = keep.row(id);
+      if (approval.action !== "plane-tasks.handover@1" || receiver?.state !== "connected" || receiver.until <= now()
+          || receiver.account !== pass.receiver?.account || receiver.generation !== pass.receiver?.generation
+          || !pass.members?.has(receiver.account) || !Array.isArray(body.assignees)
+          || body.assignees.length !== 1 || body.assignees[0] !== receiver.account) no(403, "forbidden");
+    } else if (approval.action !== "plane-tasks.finish@1" || !UUID.test(pass.completed) || body.state !== pass.completed) no(403, "forbidden");
+    if (!keep.consume(approval.id, pass.until)) no(403, "forbidden");
+  }
   /** `gone`: whoever asks has closed the request, and nobody waits for the answer. */
   async function goOut(req, pass, gone) {
     const began = now(), id = pass.claims.sub, target = req.url.slice("/out".length), [route] = target.split("?");
     const found = routes.filter(({ method }) => method === req.method).map((one) => ({ ...one, match: one.path.exec(route) })).find(({ match }) => match) ?? no(403, "not_declared");
     const agent = pass.claims.canal === "agent";
+    const step = pass.claims.approval && approvalRoute(pass, req.method, target);
     if (agent) {
       const project = found.match.groups.project;
       const list = "/api/v1/workspaces/" + accepted.pathname.slice(1) + "/projects/" + project + "/work-items/" + LIST;
@@ -316,6 +369,7 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
     const answer = await room(async () => {
       // The last thing before a change leaves is the question about it, and its yes is for nothing else.
       if (change) await allowed(change.actions, (name, work) => work());
+      if (step === "change") await approved(pass, change);
       if (agent) {
         const me = await live(pass);
         if (!me.clientes?.some(({ id }) => me.proyectos?.[id] === found.match.groups.project)) no(403, "forbidden");
@@ -340,6 +394,23 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
     if (!agent && [401, 403].includes(answer.status) && await looked(row, key) === "refused") no(409, "no_key");
     // An outside that repeats what it receives would give the key to the application.
     if (answer.repeats) no(502, "outside_failed");
+    if (step === "members") {
+      const data = answer.status === 200 && JSON.parse(answer.body);
+      const full = data && !data.next_page_results && Array.isArray(data.results);
+      pass.members = full ? new Set(data.results.filter(one => one.is_active === true && one.is_bot === false && one.role >= 15)
+        .map(one => one.id)) : null;
+    }
+    if (step === "states") {
+      const data = answer.status === 200 && JSON.parse(answer.body);
+      const states = data && !data.next_page_results && data.results?.filter(one => one.group === "completed");
+      pass.completed = states?.length === 1 ? states[0].id : null;
+    }
+    if (step === "task") {
+      const task = answer.status === 200 && JSON.parse(answer.body);
+      pass.revision = task.id === pass.task && Array.isArray(task.assignees) && task.assignees.includes(pass.account)
+        && (!pass.claims.approved_receiver || task.assignees.length === 1)
+        && !["completed", "cancelled"].includes(task.state?.group) ? task.updated_at : null;
+    }
     return answer;
   }
 

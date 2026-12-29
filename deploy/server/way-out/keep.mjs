@@ -21,6 +21,7 @@ export function openKeep({ folder, db, credential, application, address, now = D
     CREATE UNIQUE INDEX IF NOT EXISTS one_person_for_each_account ON people (account) WHERE state <> 'ended';
     CREATE TABLE IF NOT EXISTS outside (n INTEGER PRIMARY KEY AUTOINCREMENT, person TEXT NOT NULL, email TEXT NOT NULL, reason TEXT NOT NULL, at INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS record (at INTEGER NOT NULL, actor TEXT, person TEXT NOT NULL, what TEXT NOT NULL, detail TEXT);
+    CREATE TABLE IF NOT EXISTS approvals (id TEXT PRIMARY KEY, expires INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS rounds (one INTEGER PRIMARY KEY CHECK (one = 1), at INTEGER NOT NULL);`);
   const run = (sql, ...values) => db.prepare(sql).run(...values), all = (sql, ...values) => db.prepare(sql).all(...values);
   const row = (person) => db.prepare("SELECT * FROM people WHERE person = ?").get(person) ?? null;
@@ -31,6 +32,11 @@ export function openKeep({ folder, db, credential, application, address, now = D
 
   return {
     row, now,
+    // Claim immediately before the PATCH. A retry or restart must not spend the same approval again.
+    consume(id, expires) {
+      run("DELETE FROM approvals WHERE expires <= ?", now());
+      return expires > now() && run("INSERT OR IGNORE INTO approvals VALUES (?, ?)", id, expires).changes === 1;
+    },
     rows: () => all("SELECT * FROM people ORDER BY email"),
     /** Whether somebody else has it: by the e-mail that was named or, once it is known, by the account. */
     taken: ({ person, email = null, account = null }) => all("SELECT 1 FROM people WHERE state <> 'ended' AND person <> ? AND (email = ? OR account = ?)", person, email, account).length > 0,

@@ -85,7 +85,11 @@ export class Agents {
       agents: connections.map(one => {
         const agent = this.shown(one, people.get(person));
         const reads = agent.connected && offered?.(one, may);
-        if (reads?.length) agent.reads = reads;
+        if (reads?.length) {
+          const actions = reads.filter(r => r.proposal);
+          if (actions.length) agent.proposals = actions;
+          if (actions.length !== reads.length) agent.reads = reads.filter(r => !r.proposal);
+        }
         return agent;
       }) };
   }
@@ -125,7 +129,9 @@ const OWN = "/api/bff/v1/agents", ADMIN = "/api/admin/agents";
 export const agentsRoute = path => [OWN, ADMIN].some(base => path === base || path.startsWith(base + "/"));
 export function readConsent(path) {
   const match = /^\/api\/bff\/v1\/agents\/([^/]+)\/reads\/([^/]+)$/.exec(path);
-  if (match && UUID.test(match[1])) return { id: match[1].toLowerCase(), stamp: match[2], withdrawn: new Set() };
+  const proposal = /^\/api\/bff\/v1\/agents\/([^/]+)\/proposals\/([^/]+)$/.exec(path);
+  const found = match ?? proposal;
+  if (found && UUID.test(found[1])) return { id: found[1].toLowerCase(), stamp: found[2], proposal: Boolean(proposal), withdrawn: new Set() };
 }
 
 /** `personId()`: who the session is in OikSys, or null. The caller has checked the session, and `Origin` and CSRF in a write. */

@@ -43,7 +43,7 @@ export function waits({ reader, record, kinds, now = Date.now }) {
     return Promise.all(tasks.map(async ({ around, ...task }) => {
       const [project, id] = task.id.split(".");
       if (!task.step) {
-        const left = [...new Set(around.filter(({ over }) => !over).map(({ name }) => stepOf(name)).filter((name) => orders.has(name)))];
+        const open = new Set(around.filter(({ over }) => !over).map(({ name }) => stepOf(name))), left = [...orders].filter((name) => open.has(name));
         return left.length ? { ...task, left } : task;
       }
       const mine = record?.stepOf(project, id), names = awaited(every, mine?.kind, mine?.step ?? stepOf(task.title));

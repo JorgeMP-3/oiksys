@@ -151,7 +151,7 @@ The [kinds of piece](#the-kinds-of-piece) of a company can say which step waits 
 | How the steps it waits for are | In Inicio | In «Tareas» |
 |---|---|---|
 | One is open | It is not there | It is there, with «Espera a Diseño» |
-| All are finished | First, in «Hoy», the one that has waited longest before the others. `due` is **the day of today**, so that the order is the one of waiting, and `context` says since when, where the piece goes out (its labels of `choices`) and the real day: «Te espera desde las 13:05 · web y Meta · Vence el 7 de enero» | First, with the same words |
+| All are finished | First, in «Hoy», the one that has waited longest before the others. `due` is **the day of today**, so that the order is the one of waiting, and `context` says where the piece goes out (its labels of `choices`), since when it waits and the real day: «web y Meta · espera desde las 13:05 · vence el 7 ene» | First, with the same |
 | One is cancelled, or was taken away, or Plane does not say since when it is finished, or it could not be looked at | As if its kind said nothing | The same |
 
 - **Nothing passes through OikSys for it to appear.** It is what Plane says at that reading, so it is the same if the step was finished inside Plane, up to 30 seconds later. If it is opened again, what waited for it waits again.
@@ -165,6 +165,8 @@ The [kinds of piece](#the-kinds-of-piece) of a company can say which step waits 
 
 ### Finishing (step 2)
 
+A [proposal approved in Inicio](oiksys-task-proposals-v1.md) uses this same operation with a fresh session pass. In that case the way out also requires the project to have only one completed state.
+
 `POST /api/tareas/v1/inicio`, `{"id", "revision", "done": true}`: [the address and the body of any application that lets a row be finished in Inicio](oiksys-work-v1.md#finishing-a-row-of-an-application), which also says what the page answers to each case.
 Each task of a client where this person has `terminar` carries `completion`: «Terminar», «Terminada» and «Queda terminada en Plane para todo el equipo, con tu nombre.» The rows that are not a task never do. After the three things above:
 
@@ -172,7 +174,7 @@ Each task of a client where this person has `terminar` carries `completion`: «T
 |---|---|---|
 | 1 | Plane, now: the task is of this project, open, and has this account among its `assignees` | 404, or 409 `changed` if it is already finished |
 | 2 | Its `updated_at` is the `revision` that the person saw | 409 `changed`, with the row as it is now |
-| 3 | The project, whose states are read before the task, has **one** in the group `completed` | 409 `only_inside`: it is finished in Plane |
+| 3 | The project, whose states are read before the task, has the state in which it ends: the one that the company [names](#the-kinds-of-piece), for a step or for a piece, if it is of the group `completed`; without a name, the **only one** of that group | 409 `only_inside`: it is finished in Plane. Also if the file of the company cannot be read |
 | 4 | The portal, last of all: `clientes` with `terminar` and `con=proyectos` has this project | 403 `forbidden`. The way out asks the same again |
 | 5 | Less than 5 seconds have passed since the request arrived. Then `PATCH {"state"}`, once, waiting 4 seconds | 503 `unavailable`: it was not sent |
 | 6 | Plane has not refused it. With a 4xx nothing was saved | 403 `forbidden`, if Plane says that one; 503 `unavailable`, with any other |
@@ -181,6 +183,8 @@ Each task of a client where this person has `terminar` carries `completion`: «T
 ### Handing over (step 3)
 
 It is done from the page of the task, in Tareas. `GET /api/tareas/v1/tarea` says with `hand` whether this person may hand it over, and with `shared`, whether it has more people: then there is no button, and the page says that it is changed in Plane.
+A [handover approved in Inicio](oiksys-task-proposals-v1.md#handover) uses the same POST with the bound recipient and a one-use session approval.
+
 `GET /api/tareas/v1/personas?item=` gives who can receive it, `{"people": [{"id", "name"}]}`, and `POST /api/tareas/v1/pasar`, `{"item", "revision", "to"}`, hands it over, `to` being one of those `id`. It is the same, with these differences:
 
 - In 1, the task has to be **only** of this person. Plane replaces the whole list of people, so one of several would take it from the others: 409 `shared`.
@@ -218,7 +222,8 @@ They are of each company: `/data/kinds.json` in the container, `kinds.json` besi
   "kinds": [{ "id": "video", "name": "Vídeo", "labels": ["Vídeo"], "steps": ["Diseño", "Montaje"],
               "waits": { "Montaje": ["Diseño"] } }],
   "choices": [{ "name": "Dónde sale", "prefix": "Sale en: " }],
-  "carried": ["Formato: "] }
+  "carried": ["Formato: "],
+  "finishes": { "step": "Hecho", "piece": "Publicado" } }
 ```
 
 | Field | What it is |
@@ -227,6 +232,7 @@ They are of each company: `/data/kinds.json` in the container, `kinds.json` besi
 | `waits` | Optional, in each kind: for some of its steps, the ones of the same kind that have to be [finished before](#waiting-for-another-step). A step that is not there, and a circle, are refused. An application before 1.6.0 refuses a file that has it: first the application, then the file |
 | `choices` | Families of labels that whoever creates can mark or leave: the ones of the project that begin with `prefix`, shown without it |
 | `carried` | Beginnings of the labels that also go with a copy, without asking |
+| `finishes` | Optional: the name of the state in which «Terminar» leaves a step (`step`), and any other task (`piece`). Both have to be of the group `completed` in each project. It is for a board where a design that is finished is not something published. A project without that state is not guessed: it is finished in Plane. An application before 1.7.0 refuses a file that has it |
 
 #### How to ask for it
 
@@ -405,6 +411,23 @@ Read on 28 December 2026 in the published source of Plane, tag `v1.5.1`, commit 
 | Supposed | If it is not so |
 |---|---|
 | On an iPhone, Plane lets a key be made and copied, and the file it downloads can be found and deleted | The key is made on a computer, once |
+
+### Another version of Plane
+
+`deploy/plane-tasks/check-plane.mjs` says whether another version still does what this application needs. It is run against a Plane for tests that already has it, never against the one of the company:
+
+```sh
+printf %s "$KEY" | node deploy/plane-tasks/check-plane.mjs https://plane.example.test/demo
+```
+
+- The key is of somebody who may create projects in that workspace. It goes by the standard input, and is neither shown nor kept.
+- It creates a project of its own, with three invented tasks, and does in it what Tareas does, **with the same code** (`server/plane.mjs`): who may have a task, creating, not creating twice, giving a step, reading a piece, the two lists, finishing, since when it is finished, and what is refused. Then it deletes the project. If it cannot, it says so.
+- **What the manifest declares and nobody called is also a failure,** and so is each field of a change, and anything that was called without being declared. So a new route cannot be left out of this.
+- It says the version, each thing that works or fails, and ends with 1 if something failed. Too many requests in a minute are said as that. It makes some 32, so it fits in the 60 of a key that nobody else is using.
+
+*Not looked at:* the pages of Plane, such as the one where a key is made; how long a large project takes; what Plane takes out of a text; and what updating does to the data that was there.
+
+*Proved:* (T) an invented Plane that lacks a route, that refuses a change, that does not delete, and a manifest with one route more and one less. (P) 1.5.1, whole, on 29 December.
 
 ## 7. Not in this
 
