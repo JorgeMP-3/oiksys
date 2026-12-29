@@ -47,7 +47,6 @@ Under way. A limit is when the work stops and what there is gets shown:
 |---|---|---|
 | **An update can add the places of an application** | An installed application gains its place in Inicio, and keeps its history and its permissions | 30 December, 14:00 |
 | **[All of an invented Meta](adverts.md), with its history** | The panel shows the same as it has, also after a night that failed and a figure corrected later | 30 December, 20:00 |
-| **[All of an invented Meta](adverts.md)** in the panel of adverts, with its history | The panel shows the same as that Meta has, also after a night that failed and a figure corrected later | 30 December, 20:00 |
 | **Plane ready for the company's own server** | It installs from zero with one order, connected to OikSys, and a copy is restored in an empty place | 31 December, 18:00 |
 
 What is written at the same time is cheap; whole suites are not, and there are three places for them. The base goes first when the machine is short.
