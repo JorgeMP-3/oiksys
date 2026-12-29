@@ -60,11 +60,11 @@ export function planeReader({ now = Date.now, time = TIME } = {}) {
   async function settled(project, work) { for (;;) { const turn = turnOf(project), read = await work(); if (turnOf(project) === turn) return read; } }
 
   /**
-   * @param {{ person: string, account: string, projects: Map<string, string>, ask: (path: string, signal: AbortSignal) => Promise<{ status: number, code?: string, body?: any }> }} o
+   * @param {{ person: string, account: string, fresh?: boolean, projects: Map<string, string>, ask: (path: string, signal: AbortSignal) => Promise<{ status: number, code?: string, body?: any }> }} o
    *   `projects`, the project of each client; `ask`, a GET inside the projects of the workspace, with the key of this person
    * @returns {Promise<{ client: string, tasks: object[], why: null | "unread" | "outside", some: boolean }[]>}  `some`: something of it was read
    */
-  async function list({ person, account, projects, ask }) {
+  async function list({ person, account, projects, ask, fresh = false }) {
     const limit = gate(AT_ONCE), end = AbortSignal.timeout(time), began = now();
     let asked = 0, stopped = false;
     for (const [key, { at }] of kept) if (began - at >= KEEP) kept.delete(key);
@@ -101,7 +101,7 @@ export function planeReader({ now = Date.now, time = TIME } = {}) {
       }
     }
     async function read([client, project]) {
-      const key = keyOf({ person, account }, project), before = kept.get(key), last = forgotten.get(key);
+      const key = keyOf({ person, account }, project), before = !fresh && kept.get(key), last = forgotten.get(key);
       if (before) return { client, tasks: before.tasks, why: null, some: true };
       try {
         const one = await settled(project, async () => {
@@ -110,7 +110,7 @@ export function planeReader({ now = Date.now, time = TIME } = {}) {
           return first.whole || first.failed ? first : pass(project).catch((error) => { if (error.why === "no_key" || !(error instanceof Missing)) throw error; return first; });
         });
         if (one.failed === "no_key") missing("no_key");
-        if (one.whole && quiet(project) && forgotten.get(key) === last) kept.set(key, { at: began, tasks: one.tasks });
+        if (!fresh && one.whole && quiet(project) && forgotten.get(key) === last) kept.set(key, { at: began, tasks: one.tasks });
         return { client, tasks: one.tasks, why: one.whole ? null : "unread", some: true };
       } catch (error) {
         if (!(error instanceof Missing) || error.why === "no_key") throw error;

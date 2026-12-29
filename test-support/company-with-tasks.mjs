@@ -15,6 +15,7 @@ import { planeTasks } from "../deploy/plane-tasks/server/application.mjs";
 import { readKinds } from "../deploy/plane-tasks/server/kinds.mjs";
 import { openRecord } from "../deploy/plane-tasks/server/record.mjs";
 import { inventedPlane, task, uuid } from "./invented-plane.mjs";
+import { AGENTS } from "./connected-agents.mjs";
 import { justInstalled } from "./just-installed.mjs";
 
 const APP = "plane-tasks", MINE = /^\/(?:api\/)?tareas(?:\/|$)/, KEY = /^\/(?:api\/)?tareas\/_key\//;
@@ -31,7 +32,7 @@ export const companyWithTasks = async (t, { beside, ...options } = {}) => withTa
 async function withTasks(t, start, beside) {
   const { createIdentitySigner, IDENTITY_ISSUER } = await import("../src/identity/jwt.mjs"), { parseServices, tokenHash } = await import("../src/permissions.mjs"), { PUBLIC_ORIGIN } = await import("../src/oauth-client.mjs"), { applicationOf } = await import("../src/modules.mjs");
   /** `projects`, `people`: the ones of the invented Plane. `now`: the clock of the application and of the way out. */
-  return async ({ projects = {}, people = [], ...more } = {}) => {
+  return async ({ projects = {}, people = [], wire, ...more } = {}) => {
     const plane = await inventedPlane(t, { projects, people });
     const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 }), signer = createIdentitySigner({ privateKey: privateKey.export({ type: "pkcs8", format: "pem" }), kid: "test-key", modules: { [APP]: ["team"], ["clave:" + APP]: ["team"] } });
     const token = randomBytes(40).toString("hex"), folder = mkdtempSync(join(tmpdir(), "company-keys-")), address = plane.address + "/demo", received = [];
@@ -40,7 +41,9 @@ async function withTasks(t, start, beside) {
     let tasks = null, way = null;
     const listen = async (answer) => { const server = createServer(answer); server.listen(0, "127.0.0.1"); await once(server, "listening"); return { server, own: "http://127.0.0.1:" + server.address().port }; };
     const app = await listen((req, res) => { received.push(req.method + " " + req.url); return tasks(req, res); }), out = await listen((req, res) => way(req, res));
+    let portal;
     async function serve(req, res, { url, base, cookie }) {
+      portal = base;
       // What only the proxy may ask of the portal, asked by a test: `path`, and `headers` for it.
       if (url.pathname === "/__internal") {
         const answer = await fetch(base + url.searchParams.get("path"), { redirect: "manual", headers: { cookie, ...JSON.parse(url.searchParams.get("headers") ?? "{}") } });
@@ -48,10 +51,10 @@ async function withTasks(t, start, beside) {
         res.writeHead(200).end(JSON.stringify({ status: answer.status, location: answer.headers.get("location"), pass: answer.headers.get("x-oiksys-identity"), body: text ? JSON.parse(text) : null }));
         return true;
       }
-      if (!MINE.test(url.pathname)) return false;
       // The portal answers both at its own address, which is not known before.
       tasks ??= planeTasks({ app: APP, issuer: IDENTITY_ISSUER, jwk: signer.jwk, authorization: "Bearer " + token, outside: address, base: base + "/internal/", wayOut: out.own + "/", record, kinds: () => KINDS });
       way ??= wayOut({ application: APP, path: "tareas", issuer: IDENTITY_ISSUER, jwk: signer.jwk, credential: token, address, salida, keep, base: base + "/internal/" });
+      if (!MINE.test(url.pathname)) return false;
       const kept = (names) => Object.fromEntries(names.flatMap((name) => (req.headers[name] ? [[name, req.headers[name]]] : []))), key = KEY.test(url.pathname);
       const writes = !["GET", "HEAD"].includes(req.method), pass = await fetch(base + "/internal/auth/v1/verify", { redirect: "manual", headers: { cookie, "x-oiksys-module": (key ? "clave:" : "") + APP, "x-forwarded-method": req.method, "x-forwarded-uri": req.url,
         ...kept(["accept", "x-csrf-token", "sec-fetch-mode", "sec-fetch-site"]), ...(writes ? { origin: PUBLIC_ORIGIN } : {}) } });
@@ -63,10 +66,23 @@ async function withTasks(t, start, beside) {
       return true;
     }
     const other = randomBytes(40).toString("hex"), service = (name, secret) => ({ [name]: { token_sha256: tokenHash(secret), apps: [name] } });
-    const services = parseServices(JSON.stringify({ ...service(APP, token), ...(beside ? service(beside, other) : {}) }));
+    const secret = randomBytes(40).toString("hex");
+    const services = parseServices(JSON.stringify({ ...(wire ? { mcp: { token_sha256: tokenHash(secret), apps: ["*"], scopes: ["apps:read"] } } : {}), ...service(APP, token), ...(beside ? service(beside, other) : {}) }));
     // Both come through the gateway of the application, and the portal looks for the peer by the application.
-    const company = await start({ ...more, serve, config: { identity: { signer, isInternalRequest: async (req, purpose) => purpose === applicationOf(purpose) }, permissions: { services } } });
-    return { ...company, plane, keep, written, received, signer, authorization: "Bearer " + token, besides: "Bearer " + other, keys: () => readdirSync(folder), round: () => way?.round(),
+    const fetchImpl = async (url, options) => {
+      if (!url.startsWith("http://gateway-plane-tasks:8080/")) return wire.fetch(url, options);
+      wire.pass = options.headers["X-Oiksys-Identity"];
+      return fetch(app.own + new URL(url).pathname, options);
+    };
+    const readApp = async (connection, extra = {}) => {
+      const body = { person_id: connection.person_id, agents_generation: connection.agents_generation, connection_id: connection.id,
+        program: connection.program, operation: "plane-tasks.mine@1", ...extra };
+      const response = await fetch(portal + "/internal/app-reads/v1/read", { method: "POST",
+        headers: { authorization: "Bearer " + secret, "content-type": "application/json" }, body: JSON.stringify(body) });
+      return { status: response.status, body: await response.json() };
+    };
+    const company = await start({ ...more, serve, ...(wire ? { fetchImpl } : {}), config: { ...(wire ? { agents: AGENTS } : {}), identity: { signer, isInternalRequest: async (req, purpose) => purpose === applicationOf(purpose) }, permissions: { services } } });
+    return { ...company, readApp, plane, keep, written, received, signer, authorization: "Bearer " + token, besides: "Bearer " + other, keys: () => readdirSync(folder), round: () => way?.round(),
       close: async () => { await company.close(); for (const { server } of [app, out]) { server.closeAllConnections(); await new Promise((resolve) => server.close(resolve)); } rmSync(folder, { recursive: true, force: true }); } };
   };
 }

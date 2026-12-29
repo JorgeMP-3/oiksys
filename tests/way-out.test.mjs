@@ -777,3 +777,88 @@ test("the addresses of the key: who may use each one, and what is written down o
   assert.deepEqual(world.keep.record().map(({ actor, person, what, detail }) => [actor, person, what, detail]), [
     [ada, olga, "named", "olga@example.test"], [olga, olga, "connected", null], [olga, olga, "refused_on_arrival", "another_account"], [olga, olga, "erased", "disconnected"], [ada, ada, "named", "ada@example.test"], [ada, ada, "connected", null]]);
 });
+
+test("an agent pass only opens this person's account and the exact list, with one budget and no follow-up key check", async t => {
+  const world = await installed(t);
+  await world.ready();
+  const claims = { canal: "agent", connection_id: randomUUID(), operation: "plane-tasks.mine@1" };
+  const pass = passFor(olga, world.clock, claims), path = "/out" + LIST(mill);
+  const query = "?per_page=250&order_by=state__group&expand=state&fields=id,name,target_date,priority,state,assignees,updated_at";
+  const list = path + query, read = (url, more = {}) => world.ask(url, { pass, ...more });
+  const me = { user: { id: olga, member_type: "team" }, authorization_version: "v1", agents_generation: generation(1),
+    clientes: [{ id: "cl_mill" }], proyectos: { cl_mill: mill } };
+  world.portal = url => url.pathname === "/identity/v1/me" ? me : 503;
+  const before = world.plane.asked.length;
+  assert.equal((await read(list)).status, 403, "no account yet");
+  assert.equal((await read("/_account")).body.account, olgaThere);
+  for (const url of ["/_accounts", "/_account?other", "/out/api/v1/users/me/", path, list + "&fields=*",
+    list + "&cursor=250:0:0", list + "&cursor=250:40:0", list + "&cursor=250:1:0&cursor=250:2:0", list.replace("250", "251"),
+    list.replace("name,", ""), list.replace("demo", "other"), list.replace("work-items", "states"), path + uuid(7, 1) + "/" + query,
+    list.replace("work-items", "project-members-lite"), path + "%2e%2e/" + query])
+    assert.ok([403, 404].includes((await read(url)).status), url);
+  for (const method of ["HEAD", "POST", "PUT", "PATCH", "DELETE"]) assert.equal((await read(list, { method })).status, 403);
+  for (const more of [{ operation: "other" }, { connection_id: null }, { herramienta: randomUUID() }, { canal: "tool" }])
+    assert.equal((await read("/_account", { pass: passFor(olga, world.clock, { ...claims, ...more }) })).status, 403);
+  assert.equal((await read("/api/tareas/_key/me")).status, 401);
+  assert.equal((await read("/api/tareas/_key/me", { pass: passFor(olga, world.clock, { ...claims, aud: "clave:plane-tasks" }) })).status, 403);
+  assert.equal(world.plane.asked.length, before);
+  for (let n = 0; n < 40; n++) assert.equal((await read(list + (n ? "&cursor=250:" + n + ":0" : ""))).status, 200);
+  assert.equal((await read(list)).status, 403);
+  const again = passFor(olga, world.clock, claims);
+  assert.equal((await read("/_account", { pass: again })).status, 200);
+  me.proyectos.cl_mill = bakery;
+  assert.equal((await read(list, { pass: again })).status, 403);
+  me.proyectos.cl_mill = mill;
+  world.plane.dead.add(MARKED);
+  assert.deepEqual(said(await read(list, { pass: again })), [409, "no_key"]);
+  assert.equal(world.plane.asked.length - before, 41, "no users/me request even on a refusal");
+  world.clock += 15_000;
+  assert.equal((await read("/_account", { pass: again })).status, 401);
+});
+
+test("after queuing an agent must still have a live pass, the same account and the same project", async t => {
+  const world = await installed(t);
+  await world.ready();
+  await world.ready(hugo, "hugo@example.test", "key-hugo");
+  const pass = passFor(olga, world.clock, { canal: "agent", connection_id: randomUUID(), operation: "plane-tasks.mine@1" });
+  const list = "/out" + LIST(mill) + "?per_page=250&order_by=state__group&expand=state&fields=id,name,target_date,priority,state,assignees,updated_at";
+  const me = { user: { id: olga, member_type: "team" }, authorization_version: "v1", agents_generation: generation(1),
+    clientes: [{ id: "cl_mill" }], proyectos: { cl_mill: mill } };
+  world.portal = url => url.pathname === "/identity/v1/me" ? me : null;
+  assert.equal((await world.ask("/_account", { pass })).body.account, olgaThere);
+  let count = 0;
+  const full = Promise.withResolvers(), release = Promise.withResolvers();
+  world.plane.before = () => { if (++count === 16) full.resolve(); return release.promise; };
+  const busy = Array.from({ length: 16 }, () => world.out(hugo));
+  await full.promise;
+  const pending = world.ask(list, { pass });
+  await new Promise(resolve => setTimeout(resolve, 50));
+  me.proyectos.cl_mill = bakery;
+  release.resolve();
+  await Promise.all(busy);
+  assert.deepEqual(said(await pending), [403, "forbidden"]);
+  me.proyectos.cl_mill = mill;
+  world.keep.connect({ person: olga, account: adaThere, key: "key-ada" });
+  assert.deepEqual(said(await world.ask(list, { pass })), [409, "no_key"]);
+  world.portal = () => 403;
+  assert.deepEqual(said(await world.ask(list, { pass })), [403, "forbidden"]);
+  assert.equal(went(world).length, 16);
+});
+
+test("an expired pass of the key asks again only for the page and its files", async t => {
+  const world = await installed(t), page = "/tareas/_key/", aud = "clave:plane-tasks";
+  const issue = (more = {}, options) => passFor(olga, world.clock, { aud, ...more }, options);
+  const pass = issue(), unused = issue(), wrong = [issue({ aud: "plane-tasks" }), issue({ iss: "https://other.example.test" }), issue({}, { key: other.privateKey })];
+  assert.equal((await world.ask(page, { pass })).status, 200);
+  world.clock += 15_000;
+  for (const [url, method] of [[page + "?a=2", "GET"], [page + "page.js", "GET"], [page + "page.css", "HEAD"]]) {
+    for (const token of [pass, unused]) {
+      const result = await world.ask(url, { method, pass: token });
+      assert.deepEqual([result.status, result.headers.get("location"), result.text], [302, url, ""]);
+    }
+  }
+  for (const token of wrong) assert.equal((await world.ask(page, { pass: token })).status, 401);
+  assert.equal((await world.ask(page + "unknown", { pass })).status, 401);
+  for (const method of ["GET", "PUT", "DELETE"]) assert.deepEqual(said(await world.me(olga, { method, pass })), [401, "expired"]);
+  assert.deepEqual([world.asked, world.plane.asked], [[], []]);
+});
