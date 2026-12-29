@@ -83,7 +83,7 @@ check(portal, "/auth/callback", [403], method="POST")
 check(portal, "/auth/callback", [404], method="PUT")
 for path in ["/auth/session", "/api/admin/invitations", "/source/oiksys-" + revision + ".tar.gz"]:
     check(portal, path, [401], {"X-Oiksys-Identity": "untrusted", "X-Forwarded-Host": login, "Remote-User": "unknown"})
-for path in ["/internal/auth/v1/verify", "/internal/identity/v1/me", "/healthz", "/__entrar", "/auth/login", "/auth/callback"]:
+for path in ["/internal/auth/v1/verify", "/internal/identity/v1/me", "/internal/context/v1/read", "/internal/requests/v1/list", "/healthz", "/__entrar", "/auth/login", "/auth/callback"]:
     check(portal, path, [404])
 for path in ["/", "/if/admin/", "/if/flow/initial-setup/", "/api/v3/flows/executor/initial-setup/",
              "/api/v3/core/users/", "/application/o/token/", "/application/o/oiksys-app/jwks/"]:
@@ -102,7 +102,7 @@ if door:
     for path in ["/.well-known/oauth-protected-resource/mcp", "/.well-known/oauth-authorization-server"]:
         check(door, path, [200])
     check(door, "/oauth/authorize", [400])
-    for path in ["/", "/healthz", "/internal/connections/v1/all", "/internal/", "/api/bff/v1/agents", "/auth/metodos",
+    for path in ["/", "/healthz", "/internal/connections/v1/all", "/internal/context/v1/read", "/internal/requests/v1/list", "/internal/", "/api/bff/v1/agents", "/auth/metodos",
                  "/oauth/connect/../../internal/connections/v1/all", "//internal/connections/v1/all"]:
         check(door, path, [404], {"X-Forwarded-Host": portal, "Authorization": "Bearer untrusted"})
     # A way out would let whoever writes to an agent make the connector call them.

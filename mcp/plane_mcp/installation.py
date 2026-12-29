@@ -42,3 +42,4 @@ def load(directory=None):
 
 COMPANY, PORTAL_ORIGIN, MCP_ORIGIN = load()
 PLANE = 'plane' in read()['installation']  # as in the portal, only leaving it out says that there is none
+TIME_ZONE = read()['installation'].get('timeZone', 'Europe/Madrid')

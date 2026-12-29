@@ -1,6 +1,6 @@
 # Permissions by person, application, client and action: `oiksys.permisos.v1`
 
-Who may do what, on which clients. Whoever administers decides it in «Administración → Permisos», the portal's server
+Who may do what, on which clients. Whoever administers decides it in Administración, person by person or by role, the portal's server
 keeps it, and the modules and the connector ask it. **Each API that gives or changes data asks again on every request:**
 that the proxy, the menu or the connector already looked is not enough. If in doubt, no.
 
@@ -77,7 +77,8 @@ clients that somebody only reached in an application appear from then on in thei
 answers 503 `membership_unavailable` to everything until it can.
 
 [What is known of a client](oiksys-context-v1.md) already asked for the list, so nobody gains it with a longer one: where the
-list grows, the permissions of `context` are cut, in the same step, to the clients that were in the list before. About a client
+list grows, the permissions of `context` are cut, in the same step, to the clients that were in the list before. Whoever had
+all in `context` is left with those by name: one that is added to the list later is given to them in both. About a client
 that is new in the list, that person gets 403 instead of 404: they see that it exists, and nothing of what is known.
 
 ### A client has two identifiers
@@ -103,11 +104,24 @@ away from it is only seen by whoever is [a member of its project in Plane](oiksy
 
 Only whoever administers (`can_manage_roles`).
 
+**Only an owner changes access for administrators.** This includes the template of every role in the current
+[`administran.roles` setting](oiksys-config-v1.md), personal exceptions for anyone assigned one of those roles, and
+the exceptions of every configured owner. It applies to clients, applications and tools, including removal of an
+exception to restore an inherited grant. A person keeps their stored assignment while disabled or classified as a guest.
+The server checks the caller and the targets under the same lock as role and settings changes, before writing any part of
+the batch. Existing assignments, invitations and grants stay in place.
+
+Administrators can still invite other people into ordinary roles and grant them clients. The portal records who invited
+each person and who granted access. It cannot tell whether somebody controls a second address and signs in as that
+other person. A personal agent reads with its person's grants. A company agent has separate grants. Previewing a menu
+as another role does not change the person or their permissions.
+
 `GET /api/admin/permisos`:
 
 ```json
 {"schema_version": "oiksys.permisos.v1", "version": 4,
- "apps": [{"id": "anuncios", "label": "Anuncios", "por_cliente": true}],
+ "apps": [{"id": "anuncios", "label": "Anuncios", "por_cliente": true},
+          {"id": "citas", "label": "Citas", "por_cliente": true, "roles": ["paid"]}],
  "actions": ["leer", "editar", "borrar"],
  "app_actions": {"agente": ["usar", "contexto", "crear", "administrar"], "clientes": ["leer"],
   "context": ["leer", "editar", "confirmar"]},
@@ -125,6 +139,9 @@ Only whoever administers (`can_manage_roles`).
 - `team_default` is what every role starts with. `templates` already has it, until somebody takes it away.
 - `app_actions` replaces `actions` for the applications it names. `action_labels` has the names of the actions of `context`
   and of the applications of the installation.
+- `roles`, only in an application of the installation, are the roles that `roles.json` admits in it. A permission of that
+  application for another role, or for a person who has another one or none, is accepted, saved and listed, and gives
+  nothing until the role is admitted. Whoever shows permissions says so and does not offer it.
 - `invalid` lists the exceptions that cannot be read. They deny until somebody saves them again.
 - With tools on it also carries [their permissions](oiksys-permisos-herramientas-v1.md#administration-apiadminpermisos).
 
@@ -137,8 +154,13 @@ Only whoever administers (`can_manage_roles`).
 {"kind": "agente", "agent_id": "ag_…", "app": "anuncios", "action": "leer", "clients": ["cl_…"]}
 ```
 
-`"clients": null` leaves a role with nothing there, and a person with what their role says. It is accepted for
-any person, also one who left.
+`"clients": null` leaves a role with nothing there, and a person with what their role says. An authorised caller
+can also remove an exception for somebody who left.
+
+For `kind: "agente"`, an owner can grant any scope. Other administrators may add only clients they can read in that
+application when saving, after the limit of «Clientes». Only an effective `"*"` lets them add `"*"`. They can keep or
+remove any existing grant, including one made by an owner. A client's current and past Plane projects count as that
+client. The same rule covers a [first link](oiksys-client-registry-v1.md#administration-panel) that gives an agent a new client.
 
 | Answer | When |
 |---|---|
@@ -146,7 +168,8 @@ any person, also one who left.
 | 400 `invalid_permissions` | An application, action or role that does not exist, a badly formed scope, no changes or repeated ones, or a permission for somebody who is not of the team |
 | 400 `too_many_clients`, with `max` | A list is longer than what that application takes |
 | 400 `agent_action_not_enabled` | `editar` or `borrar` for an agent |
-| 403 `own_permissions` | Whoever is not an owner changes their own exceptions, or the template of their own role unless it is `admin` |
+| 403 `own_permissions` | A non-owner tries to change an administrator's exceptions or the template of a role that administers |
+| 403 `agent_grant_out_of_scope` | A change would give an agent more access than the administrator can grant. The whole batch is refused |
 | 403 `forbidden` | Whoever writes does not administer, looked at again when saving |
 | 409 `version_conflict`, with `version` | Somebody changed something after it was read. Read it again |
 
@@ -177,6 +200,7 @@ are 404.
 | `scopes`: `identidad:resolve` | Ask [who a user of Plane is](oiksys-identity-v1.md#who-a-user-of-plane-is) |
 | `scopes`: `mcp-connect-consent` | Only `mcp`: the consent of [the connections](oiksys-mcp-connect-v1.md) |
 | `scopes`: `context:read` | Only `mcp`: read [what is known of a client](oiksys-context-v1.md#for-the-agent-of-a-person) for the agent of a person |
+| `scopes`: `requests:agent` | Only `mcp`: [ask, read and draft a request](oiksys-requests-v1.md#for-the-agent-of-a-person) for the agent of a person. It approves nothing |
 | `jev: "productor"` | Write [the state of the reading of ads](oiksys-jev-lectura-v1.md) |
 | `agent_subjects: "write"` | Only `agente`: register agents, below |
 
@@ -210,6 +234,10 @@ GET /internal/permisos/v1/personas/<user_id>
   it does not understand what it reads of one that it does know, it throws away the whole answer and denies. The connector
   does this for people and for agents.
 
+- **An application that [goes out](oiksys-way-out-v1.md) also gets `agents_generation`,** the UUID that changes when the access of this person ends,
+  or `null` if nobody has that `<user_id>`. The keys it keeps are good for one generation.
+  And `name`, the one that person has in OikSys, or `null` for whoever is not of the team now. No other service gets either.
+
 `member_type` is `client` for a guest and `null` for somebody unknown, removed or not classified, both with empty
 `permisos`.
 
@@ -237,6 +265,9 @@ GET /internal/permisos/v1/clientes?persona=<user_id>&app=<app>&accion=<action>
   somebody's scope: a permission, a role or the state of a person. The same pair is the same list. It is not the
   `version` of the panel.
 - Somebody unknown, removed or a guest gets 200 with none.
+- **With `con=proyectos`** there is also `proyectos`, `{"cl_…": "<uuid>"}`: the project of Plane that each client of `clientes` has
+  now. One without a project is not there. Neither are the projects that it had before. **Only an installed application that
+  [goes out](oiksys-way-out-v1.md) may ask for it, and for itself:** any other gets 403 `app_forbidden`. Any other value of `con` is 400.
 
 The three answers, and that of an agent, carry a strong `ETag`, `"<hash of the body>"`, and are 304 with the same
 `If-None-Match`. Whatever is between the portal and the service leaves it as it is: with a weak one (`W/"…"`) the connector

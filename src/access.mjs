@@ -79,8 +79,8 @@ export class AccessStore {
       // authorized returns the actor's current role, read in this transaction, or null.
       const me = await authorized(tx);
       if (!me) return { status: 403, body: { error: "forbidden" } };
-      // A role other than admin does not change its own access.
-      if (!me.is_owner && me.role !== "admin" && changes.some(c => c.role === me.role)) return { status: 403, body: { error: "own_role" } };
+      if (!await this.roles.mayManage(tx, actor.id, { roles: changes.map(c => c.role) }))
+        return { status: 403, body: { error: "own_role" } };
       const current = await this.version(tx);
       if (current !== body.version) return { status: 409, body: { error: "version_conflict", version: current } };
       const before = await this.matrix(tx);

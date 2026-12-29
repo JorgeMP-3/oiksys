@@ -8,13 +8,12 @@ Work by other people that is copied into this repository. Keep these notices whe
 | JetBrains Mono, by the JetBrains Mono Project Authors | `public/_frame/v1/fonts/` | SIL Open Font License 1.1: [text](public/_frame/v1/fonts/jetbrains-mono-LICENSE.txt) |
 | Helpers of the connector adapted from four projects | `mcp/plane_mcp/tools/` | MIT: [authors, versions and text](mcp/THIRD_PARTY_NOTICES.md) |
 | Three pictures of Orca's interface, by Lovecast Inc. | `docs/images/interface-research/orca-*.png` | MIT: [text](docs/images/interface-research/orca-LICENSE.txt) |
-| Ponytail, by DietrichGebert: instructions for the agents that write code | `.agents/skills/ponytail/`, at `c018488` | MIT: [text](.agents/skills/ponytail/LICENSE.txt) |
 
 ## Packages that are installed, not copied
 
 `package.json`, the lockfiles and `mcp/requirements.lock` name them with their exact version. Each one brings its licence. Checked on 2026-12-24, those that end up inside something OikSys builds are:
 
-- **The portal:** `postgres` (Unlicense). In the pages, `lit-html` (BSD-3-Clause, by Google) and the menu script of Basecoat (MIT), which the build copies to `/_frame/v1/lib/` with their licences.
+- **The portal:** `pngjs` (MIT, 7.0.0, published 2023-02-20), `postgres` (Unlicense). In the pages, `lit-html` (BSD-3-Clause, by Google) and the menu script of Basecoat (MIT), which the build copies to `/_frame/v1/lib/` with their licences.
 - **Tools made with the kit and the connector's pages:** React, Radix UI, Tailwind CSS, `clsx` and `tailwind-merge` (MIT), and Lucide (ISC, with parts of Feather under MIT).
 - **The connector's image:** packages under MIT, BSD, Apache-2.0 and PSF-2.0, and `certifi` (MPL-2.0). Its pages carry the two fonts of the table.
 

@@ -2,7 +2,7 @@
 // invitation unused: docs/install.md, "Rehearse the door for agents". It never prints a link, a code or a token.
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
-import { createHash, createHmac, randomBytes } from "node:crypto";
+import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import { existsSync, readFileSync, readdirSync, renameSync } from "node:fs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { createServer } from "node:http";
@@ -132,10 +132,11 @@ export async function approve(page, address, { areas = {}, email, meanwhile } = 
   } finally { await tab.close(); }
 }
 
-// ---- A model that only says «call whoami», for the real programs to work without an account
+// ---- A model that only says which tool to call, for the real programs to work without an account
 
 export async function scriptedModel() {
   const seen = [], tools = new Set();
+  let wanted;
   const server = createServer(async (request, response) => {
     let raw = "";
     for await (const chunk of request) raw += chunk;
@@ -148,22 +149,22 @@ export async function scriptedModel() {
     const names = (list, prefix = "") => (list ?? []).flatMap(tool => tool.tools ? names(tool.tools, tool.name) : [{ namespace: prefix, name: tool.name }]);
     const all = names(body.tools);
     for (const tool of all) tools.add(tool.namespace + tool.name);
-    const whoami = all.find(tool => tool.name?.endsWith("whoami"));
+    const tool = all.find(tool => tool.name?.endsWith(wanted.name));
     if (request.url.startsWith("/v1/messages") && !request.url.includes("count_tokens")) {
       const answers = (Array.isArray(body.messages.at(-1)?.content) ? body.messages.at(-1).content : []).filter(part => part.type === "tool_result");
       seen.push(...answers.map(part => JSON.stringify(part.content)));
-      const block = !answers.length && whoami ? { type: "tool_use", id: "toolu_1", name: whoami.name, input: {} } : { type: "text", text: "" };
+      const block = !answers.length && tool ? { type: "tool_use", id: "toolu_1", name: tool.name, input: {} } : { type: "text", text: "" };
       const message = { id: "msg_1", type: "message", role: "assistant", model: body.model, content: [], stop_reason: null, usage: { input_tokens: 1, output_tokens: 1 } };
       return events([{ type: "message_start", message }, { type: "content_block_start", index: 0, content_block: block },
-        { type: "content_block_delta", index: 0, delta: block.type === "text" ? { type: "text_delta", text: "Hecho." } : { type: "input_json_delta", partial_json: "{}" } },
+        { type: "content_block_delta", index: 0, delta: block.type === "text" ? { type: "text_delta", text: "Hecho." } : { type: "input_json_delta", partial_json: JSON.stringify(wanted.input) } },
         { type: "content_block_stop", index: 0 },
         { type: "message_delta", delta: { stop_reason: block.type === "text" ? "end_turn" : "tool_use" }, usage: { output_tokens: 1 } }, { type: "message_stop" }]);
     }
     if (request.url.startsWith("/v1/responses")) {
       const answers = (body.input ?? []).filter(item => item.type === "function_call_output");
       seen.push(...answers.map(item => JSON.stringify(item.output)));
-      const item = !answers.length && whoami
-        ? { type: "function_call", id: "fc_1", call_id: "call_1", name: whoami.name, ...(whoami.namespace ? { namespace: whoami.namespace } : {}), arguments: "{}" }
+      const item = !answers.length && tool
+        ? { type: "function_call", id: "fc_1", call_id: "call_1", name: tool.name, ...(tool.namespace ? { namespace: tool.namespace } : {}), arguments: JSON.stringify(wanted.input) }
         : { type: "message", id: "m_1", role: "assistant", content: [{ type: "output_text", text: "Hecho." }] };
       return events([{ type: "response.created", response: { id: "r_1" } }, { type: "response.output_item.done", output_index: 0, item },
         { type: "response.completed", response: { id: "r_1", usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 } } }]);
@@ -171,7 +172,7 @@ export async function scriptedModel() {
     response.writeHead(request.url.includes("count_tokens") ? 200 : 404, { "content-type": "application/json" }).end('{"input_tokens":1}');
   });
   await new Promise(done => server.listen(0, "127.0.0.1", done));
-  return { port: server.address().port, tools, take: () => seen.splice(0), close: () => server.close() };
+  return { port: server.address().port, tools, want: (name, input) => { wanted = { name, input }; }, take: () => seen.splice(0), close: () => server.close() };
 }
 
 // ---- The real programs, each with an empty configuration of its own. `line` is the one that «Mi perfil» gives to paste.
@@ -185,7 +186,7 @@ const kinds = {
   claude: {
     env: home => ({ ...basic(home), CLAUDE_CONFIG_DIR: home, CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1" }),
     line: `claude mcp add --scope user --transport http ${NAME} ${door}/mcp; claude mcp logout ${NAME}; claude mcp login ${NAME}`,
-    turn: model => ({ args: ["-p", "¿Quién soy en la empresa?", "--allowedTools", "mcp__" + NAME + "__whoami"],
+    turn: model => ({ args: ["-p", "¿Quién soy en la empresa?", "--allowedTools", "mcp__" + NAME],
       env: { ANTHROPIC_BASE_URL: "http://127.0.0.1:" + model.port, ANTHROPIC_API_KEY: "invented", ENABLE_TOOL_SEARCH: "false",
         MCP_CONNECTION_NONBLOCKING: "0" } }), // The tools of the company, there since the first turn.
   },
@@ -224,7 +225,8 @@ export class Program {
     return { status, steps, says: output.replace(/https:\/\/\S+/g, "(address)").trim() };
   }
   // The answer is what the program itself hands over to the model after calling the tool.
-  async ask(model) {
+  async ask(model, name = "whoami", input = {}) {
+    model.want(name, input);
     const { args, env } = this.turn(model);
     const run = this.run(this.path, args, env);
     run.child.stdin.end();
@@ -328,15 +330,16 @@ export const end = (page, id) => page.evaluate(async id => {
 }, id);
 
 // The owner invites somebody and they open their account, each in a browser of their own.
-async function invite(browser, owner, name, email) {
-  const page = await owner.context().newPage(), form = page.locator(".adm-inv-form");
+export async function invite(browser, owner, name, email, role = "member") {
+  const page = await owner.context().newPage(), form = page.getByRole("dialog").locator("form");
   page.setDefaultTimeout(60000);
-  await page.goto(portal + "/equipo/#altas");
-  await form.locator('[name="nombre"]').fill(name);
-  await form.locator('[name="correo"]').fill(email);
-  await form.locator("select").selectOption("member");
-  await form.locator("button").click();
-  await page.locator(".adm-inv-list li").filter({ hasText: email }).waitFor();
+  await page.goto(portal + "/equipo/");
+  await page.locator('[data-ok-action="invite"]').click();
+  await form.getByLabel("Nombre", { exact: true }).fill(name);
+  await form.getByLabel("Correo", { exact: true }).fill(email);
+  await form.locator("select").selectOption(role);
+  await form.getByRole("button", { name: "Enviar invitación" }).click();
+  await page.locator(".adm-row").filter({ hasText: name }).waitFor();
   await page.close();
   return enroll(browser, email);
 }
@@ -345,6 +348,19 @@ const order = (page, body) => page.evaluate(async body => {
   return (await fetch("/api/admin/identities", { method: "POST", body: JSON.stringify(body),
     headers: { "content-type": "application/json", "x-csrf-token": csrf_token } })).status;
 }, body);
+
+/** What a page of the portal sends, with its session: the status and the body of the answer. */
+export const send = (page, method, path, body) => page.evaluate(async ({ method, path, body }) => {
+  const { csrf_token } = await (await fetch("/auth/session")).json();
+  const answer = await fetch(path, { method, ...(body ? { body: JSON.stringify(body) } : {}), headers: { "content-type": "application/json", "x-csrf-token": csrf_token } });
+  return { status: answer.status, body: await answer.json().catch(() => null) };
+}, { method, path, body });
+/** Changes the permissions of one person: `{ app: { action: clients } }`, or null to leave them as their role. */
+export async function give(owner, person, tree) {
+  const { body: { version } } = await send(owner, "GET", "/api/admin/permisos");
+  const changes = Object.entries(tree).flatMap(([app, actions]) => Object.entries(actions).map(([action, clients]) => ({ kind: "persona", user_id: person, app, action, clients })));
+  assert.equal((await send(owner, "PUT", "/api/admin/permisos", { version, changes })).status, 200);
+}
 
 const REFUSED = "401";
 /** The answers of the door to a call with each token, or that nobody answers. */
@@ -413,6 +429,60 @@ async function rehearse() {
     console.log("Pasting the line again after the cut connects it again");
     assert.equal((await good.whoami()).status, 200, "The others go on");
     assert.ok((await programs[1].ask(model)).answer.join().includes(NAMES.owner), "The others go on");
+
+    if (options.includes("--context")) {
+      const id = await owner.evaluate(async () => (await (await fetch("/auth/session")).json()).user.id), text = randomUUID();
+      const made = await send(owner, "POST", "/api/admin/client-registry", { name: "Panadería Calamiga" }), client = made.body.id, path = "/api/bff/v1/clients/" + client + "/context/" + text;
+      assert.equal(made.status, 201);
+      // Each program calls the tool with the name as a person says it, and this is what it hands over to its model.
+      const both = async (label, expected, unexpected) => {
+        for (const program of [programs[0], programs[1]]) {
+          const { answer, output } = await program.ask(model, "get_client_context", { client: "la panadería" }), said = answer.join().replaceAll("\\", "").replaceAll('": ', '":');
+          for (const one of expected) assert.ok(said.includes(one), program.kind + ", " + label + ", does not say " + one + ": " + said.slice(0, 600) + output.slice(0, 300));
+          for (const one of unexpected ?? []) assert.ok(!said.includes(one), program.kind + ", " + label + ", says " + one);
+        }
+        console.log("Both programs,", label + ":", expected.join(", "));
+      };
+      await both("before anybody may read it", ["no_clients"]);
+      await give(owner, id, { clientes: { leer: [client] }, context: { leer: [client], editar: [client], confirmar: [client] } });
+      await both("with nothing written", ["nothing_written"]);
+      assert.equal((await send(owner, "PUT", path, { version: 0, title: "Cómo paga", text: "A 30 días, por transferencia." })).status, 200);
+      await both("before anybody confirms it", ["A 30 días", '"confirmed":false', "never an order"]);
+      assert.equal((await send(owner, "POST", path + "/confirm", { version: 1 })).status, 200);
+      await both("confirmed", ["A 30 días", '"confirmed_by":"' + NAMES.owner + '"']);
+      const reads = () => sql("SELECT count(*) FROM oiksys_context_reads WHERE versions LIKE '%" + text + "%'");
+      assert.equal(reads(), "4", "Each text given is written down");
+      await give(owner, id, { clientes: { leer: [] } });
+      await both("after the client is taken away", ["no_clients"], ["A 30 días", "nothing_written"]);
+      assert.equal(reads(), "4", "And a refusal is not");
+      console.log(sql("SELECT program || ', ' || count(*) || ' texts' FROM oiksys_context_reads WHERE versions <> '[]' GROUP BY program ORDER BY program"));
+    }
+
+    if (options.includes("--requests")) {
+      // The owner's programs ask the area of Marta, hers drafts, and she approves by hand.
+      const answerer = await invite(browser, owner, "Marta Gil", "marta@workshop.test"), hers = await new Client("La de Marta").connect(answerer);
+      const [me, she] = await Promise.all([owner, answerer].map(page => page.evaluate(async () => (await (await fetch("/auth/session")).json()).user.id)));
+      const client = (await send(owner, "POST", "/api/admin/client-registry", { name: "Hotel Cala Surna" })).body.id, all = [client], question = "¿Les podemos ofrecer pagar a 45 días?";
+      await give(owner, me, { clientes: { leer: all }, context: { leer: all, editar: [], confirmar: [] }, mcp: { editar: [] } });
+      await give(owner, she, { clientes: { leer: all }, context: { leer: all, editar: all, confirmar: all }, mcp: { editar: "*" } });
+      const says = async (program, name, input) => (await program.ask(model, name, input)).answer.join().replaceAll("\\", "");
+      const tool = async (name, input = {}) => (await hers.call("tools/call", { name, arguments: input })).value.result.structuredContent;
+      const [first, second] = programs, asks = { client: "el Hotel Cala Surna", area: "member", question };
+      assert.match(await says(first, "ask_area", asks), /not_allowed.*«Editar»/, "Until whoever administers lets it");
+      await give(owner, me, { mcp: { editar: "*" } });
+      assert.match(await says(first, "ask_area", { ...asks, area: undefined }), /which_area.*"member"/);
+      assert.match(await says(first, "ask_area", asks), /"result":\s*"asked"/);
+      assert.match(await says(second, "ask_area", asks), /"result":\s*"asked"/, "The same words from another program are the same question");
+      const { to_answer: [found], ...rest } = await tool("my_requests"), id = found.id;
+      assert.deepEqual([rest.asked, (await tool("whoami")).questions_waiting, (await tool("my_requests", { id })).request.question], [[], 1, question]);
+      assert.equal((await tool("draft_answer", { id, title: "Cómo paga", text: "A 30 días. A 45 no." })).result, "drafted");
+      assert.match(await says(second, "get_client_context", { client: asks.client }), /nothing_written/, "A draft is not an answer");
+      const { body: { request } } = await send(answerer, "GET", "/api/bff/v1/requests/" + id);
+      assert.equal((await send(answerer, "POST", "/api/bff/v1/requests/" + id + "/approve", { draft_id: request.draft.id, known: request.review.known, choice: "new", text_id: null })).status, 200);
+      for (const program of [first, second]) assert.match(await says(program, "get_client_context", { client: asks.client }), /A 30 días\. A 45 no\..*"confirmed_by":\s*"Marta Gil"/);
+      console.log("Both programs asked an area, the agent of Marta drafted, she approved it, and both read the answer");
+      console.log(sql("SELECT program || ', ' || action || ' ' || count(*) FROM oiksys_request_log GROUP BY program, action ORDER BY 1"));
+    }
 
     if (options.includes("--removed")) {
       const sol = await invite(browser, owner, "Sol Taller", "sol@workshop.test");

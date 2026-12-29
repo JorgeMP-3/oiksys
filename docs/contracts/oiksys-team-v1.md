@@ -2,7 +2,7 @@
 
 What Administración asks to match the people of OikSys with those of Plane, to remove somebody from both and to show
 its log. Sections 1 and 2 are answered by the service of the module Equipo, which exists only in an installation with
-Plane and **is not in this repository**: here are the pages that use it (`modulos/equipo/web/`), and they rely on this.
+Plane and **is not in this repository**: here are the pages that use it (`public/_frame/v1/admin*.js`), and they rely on this.
 Without Plane, Administración works with the portal alone.
 
 ## Who answers and how
@@ -31,8 +31,8 @@ The directory of Plane, only for whoever has `manage_people`, without parameters
   into «the module is down», and then nothing would be seen. It answers within 5 seconds.
 
 The page joins it with `GET /api/admin/people` (section 3) by the ID of the person, and says who is only in Plane, only
-in OikSys or deactivated in Plane. With the 424 it shows the people of OikSys and says that Plane is not available. With
-any other error it shows nobody.
+in OikSys or deactivated in Plane. With the 424, or any other failure, it shows the people of OikSys and says that Plane
+does not answer. With a 404 the installation has no such service, and nothing is said of it.
 
 ## 2. Removing somebody from OikSys and from Plane
 
@@ -41,7 +41,7 @@ The two are separate systems, so the service keeps an **intention** that survive
 | Step | Request | What happens |
 |---|---|---|
 | 1 | `POST /api/equipo/v1/bajas` `{"user_id": "<UUID in OikSys>"}` | The intention is prepared, with the person's link to Plane as it is now. 409 if the person already has one in a state that blocks (below) |
-| 2 | `POST /api/admin/identities`, `desactivar` | The portal removes the person from OikSys and ends their sessions. It does not wait for Plane |
+| 2 | `POST /api/admin/identities`, `desactivar` | The portal removes the person from OikSys and ends their sessions. Only an owner can remove an administrator. The portal does not wait for Plane |
 | 3 | `POST /api/equipo/v1/bajas/<id>/confirmar` `{}` | Only whoever prepared it. The service checks that the person is removed and the link is the same, and removes them from Plane. If not, it cancels without touching Plane |
 
 `GET /api/equipo/v1/bajas` gives `{"schema_version": "oiksys-team.bajas.v1", "bajas": [{"id", "persona", "actor",
@@ -103,6 +103,7 @@ From the newest to the oldest, with `at` in milliseconds. `next` is opaque, and 
 | `membresia` | `membership_changed` | `before`, `after` |
 | `mfa` | `mfa_required`, `mfa_by_role` | |
 | `agente` | `agent_ended`, `agent_end_requested` if the connector has not confirmed it: [the agents of a person](oiksys-agent-connections-v1.md) | `program` |
+| `problema` | `problem_deleted`: who deleted it and whose it was, and nothing of [what it said](oiksys-problems-v1.md#when-somebody-leaves-and-what-is-deleted) | |
 | `identidad` | Below | |
 | `invitacion`, `adopted_resend` | The steps of an invitation, and sending an enrolment again | |
 

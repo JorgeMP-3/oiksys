@@ -5,6 +5,7 @@ from plane_mcp.mcp_server import READ, UNDO
 from plane_mcp import actions
 from plane_mcp.tools._common import Slug, Id, Limit, Cursor, workspace, project, item, page, params, compact
 from plane_mcp.tools._m2 import collection
+from plane_mcp.tools.client_context import connection_of, waiting
 from plane_mcp.config import get_settings
 from mcp.server.mcpserver.exceptions import ToolError
 
@@ -67,6 +68,11 @@ def register(server, bridge):
                     result['plane'] = {**compact(value, detail), 'workspaces': value['workspaces']}
                 except ToolError:
                     pass  # Plane is optional; it cannot invalidate the OikSys profile.
+            if bridge._requests:
+                connection, _, asks = connection_of(bridge)
+                many, told = await waiting(bridge, connection, asks)
+                if many:
+                    result.update(questions_waiting=many, message=told.strip())
             return result
         value = await bridge.api('/api/v1/users/me/context/', area=None)
         return {**compact(value, detail), 'workspaces': value['workspaces']}

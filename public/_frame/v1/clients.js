@@ -1,8 +1,10 @@
 // OikSys frame v1 · Clients: the list of the person's clients and, with ?cliente=<cl_…>, one of them beside it. What it
 // reads is in clients-reads.js, what it remembers in clients-state.js, and clients-view.js draws it.
-import { data, session, read, send, band, returned, said, startFrame, PAGES, T } from "./work-frame.js";
+import { data, session, read, send, drafts, band, returned, said, startFrame, PAGES, T } from "./work-frame.js";
 import { createClients } from "./clients-state.js";
 import { clientReads } from "./clients-reads.js";
+import { createContext } from "./clients-context.js";
+import { answersRead, createAsking } from "./requests.js";
 import { homeReads } from "./home-reads.js";
 import { planeLink } from "./work-model.js";
 import { connectHref } from "./plane-link.js";
@@ -13,11 +15,16 @@ startFrame();
 const manages = (data.can ?? []).includes("clients"), blocks = (data.blocks ?? []).flatMap((block) => (block.id === "ads" ? [block, { ...block, id: "attention" }] : [block])), has = (id) => blocks.some((block) => block.id === id);
 const at = (query) => location.pathname + (query === "?" ? "" : query);
 const address = { search: () => location.search, push: (query) => history.pushState(null, "", at(query)), replace: (query) => history.replaceState(null, "", at(query)) };
-// The notices of the agents are of no client.
+// The notices of the agents and the problems people tell are of no client.
 const work = homeReads({ data, read, pages: PAGES });
 delete work.sources.agents;
-const reads = clientReads({ read, blocks, work, link: (href) => planeLink(href, { plane: data.plane, workspace: data.workspace }), session: { installed: { plane: Boolean(data.plane) }, plane_connected: !(data.notes ?? []).includes("connect_plane") } });
+delete work.sources.problems;
+const reads = clientReads({ read, blocks, work, manages, link: (href) => planeLink(href, { plane: data.plane, workspace: data.workspace }), session: { installed: { plane: Boolean(data.plane) }, plane_connected: !(data.notes ?? []).includes("connect_plane") } });
 const clients = createClients({ reads, blocks, send, address, manages, figures: has("ads"), timeZone: data.time_zone, done: said(() => clients.state().done) });
+const context = createContext({ read, send, drafts, me: data.person?.id ?? "", tell: (...did) => clients.tell(...did),
+  block: { get: (id) => clients.said(id, "context"), put: (id, answer) => clients.say(id, "context", answer), again: async (id) => clients.client()?.id === id && clients.retry("context"), gone: () => clients.fresh() } });
+// What this person asks about a client, from its page.
+const asking = createAsking({ read, send, drafts, done: (...did) => clients.tell(...did), told: (id) => answersRead(data.person?.id ?? "").add(id), known: (id) => clients.client()?.id === id && clients.retry("context") });
 
 const top = band({ onAction: () => clients.ask("create"), onBack: () => clients.open(null) });
 const show = () => {
@@ -28,12 +35,22 @@ const show = () => {
   document.title = one ? `${one.name} · ${T.titles.clients} · OikSys` : `${T.titles.clients} · OikSys`;
 };
 clients.subscribe(show);
+// With the list read, a page that has been loaded again goes back to what was being written, without waiting for the rest.
+let began = false;
+clients.subscribe(() => {
+  const one = clients.client();
+  if (!began && clients.state().list.kind === "ready") { began = true; if (one) context.back(one.id); }
+  context.seen(one?.id);
+  if (one) asking.seen(one.id, clients.said(one.id, "context"));
+});
 show();
 top.offer(manages);
 addEventListener("popstate", clients.moved);
 returned(clients.fresh);
 clients.start();
-mountClients(document.querySelector("[data-ok-clients]"), { clients, data, blocks, costs: reads.costs, manages,
+// With the page left open, whether somebody has answered what this person asked: as Ayuda and Inicio, from time to time, and not in front of something that is being written.
+setInterval(() => { const one = clients.client(); if (one && !document.hidden && !document.querySelector(".ok-ask")) asking.again(one.id); }, 30_000);
+mountClients(document.querySelector("[data-ok-clients]"), { clients, context, asks: asking, data, blocks, costs: reads.costs, manages,
   // Nobody asks themselves.
   administrators: async () => namedSentence("{who}", (await readAdministrators()).filter((name) => name !== data.person?.name), T.clients.admins),
   // Whether they can connect their account by themselves, only the session knows.

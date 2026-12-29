@@ -35,15 +35,17 @@ If a permission on a client, an application or a tool cannot be read, the answer
 
 ### Administración
 
-All need **administrator**, and every write **administrator, again**.
+All need **administrator**, and every write **administrator, again**. Only an **owner** manages other administrators'
+accounts, invitations, roles or grants. This includes an administrator changing their own access. See
+[`administrator-boundary`](../tests/administrator-boundary.test.mjs).
 
 | Operation | What it adds | Proved in |
 |---|---|---|
-| `GET /api/admin/access`, `PUT /api/admin/access` | | scope, `access` |
-| `GET /api/admin/config`, `PUT /api/admin/config` | | scope, `bff-oauth` |
-| `GET /api/admin/permisos`, `PUT /api/admin/permisos` | Owners can change their own grants. Others cannot edit their own exceptions or role template, except that `admin` can widen its own template to every client. See [access decisions](open-points.md#access-decisions) | scope, `permissions`, `permissions-tools` |
-| `GET /api/admin/client-registry`, `POST /api/admin/client-registry`, `PATCH /api/admin/client-registry/{id}`, `GET /api/admin/client-registry/{id}/plane-links` | | scope, `clients`, `bff-oauth` |
-| `GET /api/admin/roles`, `PUT /api/admin/roles` | Only an owner changes the role of an owner | scope, `bff-oauth` |
+| `GET /api/admin/access`, `PUT /api/admin/access` | Only owners change section access for roles that administer | scope, `access` |
+| `GET /api/admin/config`, `PUT /api/admin/config` | Only owners change `administran.roles` | scope, `bff-oauth` |
+| `GET /api/admin/permisos`, `PUT /api/admin/permisos` | Only owners change administrator templates or exceptions, including tools and removing an exception. Other administrators can add to a company agent only what they can read in that application | scope, `permissions`, `permissions-tools`, `permissions-bridge` |
+| `GET /api/admin/client-registry`, `POST /api/admin/client-registry`, `PATCH /api/admin/client-registry/{id}`, `GET /api/admin/client-registry/{id}/plane-links` | A first Plane link that adds a client to a company agent follows the same rule | scope, `clients`, `bff-oauth`, `administrator-boundary` |
+| `GET /api/admin/roles`, `PUT /api/admin/roles` | Only owners assign or remove administrator roles or change the role of an owner | scope, `bff-oauth` |
 | `GET /api/admin/membership`, `PUT /api/admin/membership` | An owner cannot become a guest | scope, `membership` |
 | `GET /api/admin/people`, `GET /api/admin/clients` | Names, never addresses | scope, `bff-oauth` |
 | `GET /api/admin/audit`, `GET /api/admin/csp-informes`, `GET /api/admin/jev` | Read only | scope, `bff-oauth`, `jev` |
@@ -66,11 +68,17 @@ All need **administrator**, and every write **administrator, again**.
 | `GET /api/bff/v1/buscar` | **Team**. It finds the clients of the two rows above (with Plane, those of `clientes`; without it, those of `my-clients`) and the tools the person may use | `search`, `without-plane` |
 | `GET /api/capacidades/v1` | **Team**, and only what their permissions let them read | `capabilities` |
 | `GET /api/herramientas/v1`, `GET /api/herramientas/v1/{nombre}` | **Tool**. One the person may not use is 404 | `tools`, `permissions-tools` |
+| `GET /api/problems/v1`, `GET /api/problems/v1/home` | Team sessions see their own problems. Current administrators also see the team's problems | `problems-server` |
+| `GET /api/problems/v1/{id}`, `GET /api/problems/v1/{id}/pictures/{message}.png` | The author or a current administrator. The picture must belong to this conversation | `problems-server` |
+| `POST /api/problems/v1`, `POST /api/problems/v1/{id}/messages` | Any team member may report. Only the author or a current administrator can reply, solve or reopen | `problems-server` |
+| `POST /api/problems/v1/{id}/seen` | Only the author can advance the read position | `problems-server` |
+| `POST /api/problems/v1/{id}/delete` | Administrators or the author while nobody else has replied | `problems-server` |
 | `PATCH /api/profile` | The person of the session, and only their proposal of role and department. It gives neither. Not for guests | `profile-http` |
 | `GET /api/whatsapp-binding`, `POST /api/whatsapp-binding` | **Own data**, with an OikSys sign-in, checked again when writing | `bff-oidc` |
 | `GET /api/bff/v1/personal-tokens`, `DELETE /api/bff/v1/personal-tokens/{id}` | **Own data** | `personal-tokens` |
 | `GET /api/bff/v1/agents`, `DELETE /api/bff/v1/agents/{id}` | **Own data**. The connector refuses one that is not of that person | `agents` |
 | `GET /api/bff/v1/clients/{client}/context`, `PUT /api/bff/v1/clients/{client}/context/{id}`, `POST /api/bff/v1/clients/{client}/context/{id}/confirm`, `DELETE /api/bff/v1/clients/{client}/context/{id}` | **Team**, with `clientes · leer` and `context · leer` on that client. Writing, confirming and deleting ask for more, again inside the transaction ([who may](contracts/oiksys-context-v1.md#who-may)) | `context` |
+| `GET /api/bff/v1/clients/{client}/request-areas`, `GET /api/bff/v1/requests`, `GET /api/bff/v1/requests/{id}`, `PUT /api/bff/v1/requests/{id}`, `DELETE /api/bff/v1/requests/{id}`, `PUT /api/bff/v1/requests/{id}/draft`, `DELETE /api/bff/v1/requests/{id}/draft`, `POST /api/bff/v1/requests/{id}/approve` | **Team**, with the two permissions of the row above on that client. Then being who asked, or of the area that was asked with `context · editar` or `context · confirmar`, again inside the transaction. An owner who reads what is known of that client may also erase a request that they do not see ([who may](contracts/oiksys-requests-v1.md#who-may)) | `requests` |
 | `POST /api/bff/v1/personal-tokens` | **Own data**, having typed the password again in the last 15 minutes, as the account provider signs it | `personal-tokens`, `bff-oidc` |
 | `GET /api/kit/v1/capacidades/{id}/{version}` | No session: a personal key that is alive, of an active person of the team, for that capability. Then the permissions of the person, and in an application of the installation, before asking it | `personal-tokens`, `personal-token-application` |
 | `POST /api/bff/v1/csp-informes` | No session: any browser can send one. Limited in size and number, and it keeps no address of a page with an identifier | `bff-oauth` |
@@ -85,6 +93,7 @@ All need **service**. The scopes are written in the private file of `OIKSYS_PERM
 | `GET /internal/permisos/v1/agentes/{agent_id}` | `apps`, the same | `permissions` |
 | `PUT /internal/permisos/v1/agentes/{agent_id}` | `agent_subjects: "write"`, only for the service `agente` | `permissions` |
 | `POST /internal/context/v1/read` | `context:read`, only for the service `mcp`. Then the connection has to be alive, and its person has to have `mcp · leer` and the two permissions to read that client | `context` |
+| `POST /internal/requests/v1/areas`, `POST /internal/requests/v1/ask`, `POST /internal/requests/v1/list`, `POST /internal/requests/v1/read`, `POST /internal/requests/v1/draft`, `POST /internal/requests/v1/waiting` | `requests:agent`, only for the service `mcp`. Then the connection has to be alive, and its person has to have `mcp · leer`, `mcp · editar` to ask or draft, and what [the request](contracts/oiksys-requests-v1.md#who-may) asks of a person. Nothing here approves | `requests-agent` |
 | `GET /internal/client-registry/v1/clients` | `client_registry: "read"`: the whole registry | scope, `clients` |
 | `GET /internal/directorio/v1/destinatarios`, `GET /internal/directorio/v1/nombres` | `directorio: "read"`, for its own applications | scope, `directory` |
 | `GET /internal/capacidades/v1/personas/{persona}` | The service `mcp` | scope, `capabilities` |

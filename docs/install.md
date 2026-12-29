@@ -25,8 +25,11 @@ sudo deploy/server/oiksys install portal.workshop.example id.workshop.example \
   "Blue Workshop" owner@workshop.example /root/logo.svg \
   --owner-name "Olga Ejemplo" \
   --smtp-host smtp.workshop.example --smtp-user invitations@workshop.example \
-  --sender invitations@workshop.example --time-zone Atlantic/Canary
+  --sender invitations@workshop.example --time-zone Atlantic/Canary \
+  --client-noun alumno alumnos m
 ```
+
+`--client-noun` is what the company calls its clients: the singular, the plural and the gender, `m` or `f`. A school with this one reads **Alumnos** in the menu and **Nuevo alumno** on the button. Without the option the portal says **clientes**. Write both forms in lower case, up to 40 characters each, and in quotes if one has several words, as in `--client-noun "persona usuaria" "personas usuarias" f`. The [contract](contracts/installation-vocabulary.md) says which texts follow it. The word, the name and the logo [can be changed later](#change-the-name-the-logo-or-the-word-for-clients).
 
 `--time-zone` is where the company's day begins and ends. Inicio and its applications take today from there, wherever each person's phone is. Use the name of the zone in the [IANA database](https://www.iana.org/time-zones), such as `America/Mexico_City`. Without it the company gets `Europe/Madrid`. To change it later, edit `installation.timeZone` in `/var/lib/oiksys/site/site.json` and run `sudo deploy/server/oiksys stop` and then `start`. A name that does not exist stops the command, which says which one it is. If the server has no list to look for it in, the command asks for the package `tzdata`.
 
@@ -36,17 +39,35 @@ All persistent state lives under `/var/lib/oiksys`, accessible only to root. Kee
 
 ## First account and invitations
 
-- Open the invitation in a private browser window. Press **Continuar**, choose a password of at least 12 characters, scan the QR code with the TOTP app and enter a code. If the app is on that same phone, press **Copiar la clave** and paste it into the app instead. Sign in with the invited address, the password and the next code. A code works once, so wait until the app shows another. The owner administers the portal. The Authentik console is private.
+- Have a code app on the phone first: Google Authenticator, Microsoft Authenticator or the one you already use. Open the invitation, press **Continuar**, choose a password of at least 12 characters, scan the QR code with that app and enter a code. On a phone there is no QR code: press **Copiar la clave** and paste it into the app. That leaves you in the portal. From then on, sign in with the invited address, the password and a code. A code works once, so wait until the app shows another. The owner administers the portal. The Authentik console is private.
 - Opening an invitation or a recovery link leaves any session of that browser alone. **Continuar** closes it, in the portal too, before asking for a password. Whoever stops there and opens the portal reaches the sign-in. Use a private window to keep both sessions.
 - Each page says whose account it is. A browser holds one enrolment or sign-in at a time. If another invitation or the sign-in page is opened in another tab, the first one goes back to its first page when used, says that it has to start again and saves nothing typed until then. They delete the entry they had already added to their code app, because the key is new. If the other person presses **Continuar** or signs in, the enrolment that was halfway ends and its link no longer works: send them another one.
-- Invitation and recovery links expire in 24 hours and work once: **Continuar** spends them. From then on the person has 15 minutes to finish in that same browser, where the same message also opens the enrolment again. After that time, or in another browser, the page says that the link no longer works. Resend it from **Administración → Altas y bajas**, or repeat `recover`. On a shared computer, do not leave before you have signed in: during those 15 minutes, whoever sits down there could go on with your enrolment. If you must, press **¿No eres tú?** or close the private window, and ask for another link. Unopened links survive a restart of the delivery service. Before the owner's first sign-in, `sudo deploy/server/oiksys resend` sends a new link and invalidates the old one.
-- Nobody sees a client until somebody gives that permission, not even the owner who registered it. Inicio starts with **Añade tu primer cliente**. Then open **Administración → Permisos** and choose **Clientes → Leer**, by role or by person, for all the clients or some of them. **This list is the limit of every application by client:** nobody has in one a client that is not here, so taking it from here takes it from all of them at once. To take one from somebody who has all, choose **Algunos clientes** and untick it. From then on, a client that is registered later has to be ticked for them.
-- Open **Administración → Altas y bajas** at `/equipo/#altas`. Enter a name, address and the least privileged role needed. Press **Invitar**. The person receives their own invitation, which stops working when they finish. The same second factor is required for every role. Confirm delivery in the invitation list. You can resend or cancel an unfinished invitation.
-- Choose **Invitado** directly for a guest. **Clasificación de personas** changes an existing account between **Equipo** and **Invitada** on its next request.
-- Use **Dar de baja** and confirm. The portal closes the person's sessions and asks Authentik to sign them out and invalidate any unfinished enrolment. If Authentik is unavailable, the portal keeps the person disabled and retries. Reactivation waits for confirmation. It requires a fresh sign-in or, for an unfinished enrolment, a new invitation link. The account and audit history remain.
+- Invitation and recovery links expire in 24 hours and work once: **Continuar** spends them. From then on the person has 15 minutes to finish in that same browser, where the same message also opens the enrolment again. After that time, or in another browser, the page says that the link no longer works. Resend it from their page in **Administración**, or repeat `recover`. On a shared computer, do not leave before you are in the portal, and sign out when you go: during those 15 minutes, whoever sits down there could go on with your enrolment. If you must, press **¿No eres tú?** or close the private window, and ask for another link. Unopened links survive a restart of the delivery service. Before the owner's first sign-in, `sudo deploy/server/oiksys resend` sends a new link and invalidates the old one.
+- Nobody sees a client until somebody gives that permission, not even the owner who registered it. Inicio starts with **Añade tu primer cliente**. Then open **Administración**, choose a person, or a role in **Puestos**, press **Dar un permiso** and give **Clientes**, for all the clients or some of them. **This list is the limit of every application by client:** nobody has in one a client that is not here, so taking it from here takes it from all of them at once. To take one from somebody who has all, press **Cambiar** beside **Clientes**, choose **Solo estos clientes** and untick it. From then on, a client that is registered later has to be ticked for them.
+- Open **Administración** at `/equipo/` and press **Invitar**. Enter a name, address and the least privileged role needed: the page calls it **puesto**. The person receives their own invitation, which stops working when they finish. The same second factor is required for every role. Confirm delivery in the list, under **Aún no han entrado**. In the page of that person you can resend or cancel an unfinished invitation.
+- Only an owner can appoint, invite or remove an administrator, change their permissions or choose which roles administer. Existing administrators and grants stay in place after an update.
+- Choose **De fuera del equipo** directly for a guest. In the page of a person, **Cambiar si es del equipo o de fuera**, under **Más acciones**, changes an existing account on its next request.
+- Use **Quitar el acceso**, under **Más acciones**, and confirm. The portal closes the person's sessions and asks Authentik to sign them out and invalidate any unfinished enrolment. If Authentik is unavailable, the portal keeps the person disabled and retries. Reactivation waits for confirmation. It requires a fresh sign-in or, for an unfinished enrolment, a new invitation link. The account and audit history remain.
 - Nobody can disable or unlink the owner or their own account through administration. The server checks this on every order.
 - In **Mi perfil**, **Código fuente de esta versión** downloads the committed source. Guests have the same link on their page. The archive excludes the installation directory and Git history.
 - Use **Salir** on shared computers. A successful sign-out ends both the portal and Authentik sessions in that browser. If the portal reports a failure, retry before leaving.
+
+## Change the name, the logo or the word for clients
+
+One command changes any of the three in an installation that is already in use. Give only what changes.
+
+```sh
+sudo deploy/server/oiksys company --client-noun alumno alumnos m
+sudo deploy/server/oiksys company --name "Green Workshop" --logo /root/new-logo.svg
+```
+
+They follow the same rules as in [Install](#install). `--client-noun cliente clientes m` goes back to the usual word. A link inside `/var/lib/oiksys/site` that is broken or leads out of it stops the command, which says its name.
+
+- **What changes.** The portal, the sign-in pages and the next invitations. Accounts, permissions, sessions, clients and the records of the applications stay as they are. Whoever has a page open reads the old word until they load another.
+- **How long it takes.** The new pages are written while everybody goes on working. If they cannot be written, nothing changes and the command says so. Then the portal and the sign-in close until the services start again. It took between 29 and 72 seconds in test installations, the longest on a busy machine.
+- **With [the door for agents](#the-door-for-agents) open,** it closes and opens with them. Its connections stay, and the consent page says the new name.
+- **If it does not open,** the command puts back what there was. If it is interrupted after closing the portal, `sudo deploy/server/oiksys start` does it. Then repeat the command.
+- **What it does not change.** The names of the roles and what people wrote. An application from outside says its own words. Citas follows the word from the release that introduced it: if yours is older, [update it](#citas-the-first-application).
 
 ## Lost phone or password
 
@@ -74,6 +95,8 @@ Replace the placeholder with the administrator's ID. Keep the link private. The 
 
 ## Install a reviewed application
 
+This section is for a package that comes from outside. **Citas comes with OikSys and has [its own steps](#citas-the-first-application).**
+
 Use only a [reviewed package](contracts/oiksys-modulo-v1.md#package-for-the-standalone-server) trusted as much as the
 portal. **Its page runs on the portal's origin and can act with the visitor's session.** Review the whole package,
 including its browser code, dependencies, licence and data retention. Provide its corresponding source to users as
@@ -100,8 +123,8 @@ sudo deploy/server/oiksys status
 Before stopping the portal, the installer checks the copied files against the digest, validates the manifest and
 eligible team roles, flushes the package to disk and tests that Docker creates a bridge without a host gateway.
 It assigns a private network and service credential, rebuilds the menu and checks the public health and protected addresses. A duplicate name or
-route fails before publication. **Installation grants no access.** In **Administración → Permisos**, grant the required
-actions to roles or people and select their clients. Reload the menu, open **Cortes** as a member and check another
+route fails before publication. **Installation grants no access.** In **Administración**, with **Dar un permiso**, grant the
+required actions to roles or people and select their clients. Reload the menu, open **Cortes** as a member and check another
 person's access too. Guests cannot enter. An API-only application has no menu entry.
 
 If a probe fails after publication, the application stays installed. Run `status` to see stopped containers,
@@ -132,30 +155,30 @@ filesystem. Account for backups and retired data separately. Use filesystem quot
 
 The release brings one application ready to install, in `deploy/appointments`. **Citas** says who comes each day, at what
 time and what for. Its identifier is `appointments` and its page `/citas/`. It has no dependencies outside Node.js.
-Whoever reviews the release reviews this directory with it and records its digest. Then, from the checkout of that release,
+
+**There is no digest to ask for.** Whoever reviews the release reviews this directory with it, and the commit ID that you typed
+to [install](#install) or [update](#update-and-return) stands for all its files. The installer compares the ones you give it with
+those of the running release, says their SHA-256 and refuses them if any is different. From the checkout of that release,
 
 ```sh
-deploy/server/oiksys review-app deploy/appointments
 sudo deploy/server/oiksys backup /root/before-citas.tar.gz
-printf 'Reviewed digest of Citas? '
-read -r REVIEWED_SHA256
-sudo deploy/server/oiksys add-app deploy/appointments --digest "$REVIEWED_SHA256" --roles admin member
+sudo deploy/server/oiksys add-app deploy/appointments --roles admin member
 sudo deploy/server/oiksys status
 ```
 
 `--roles` says which roles may be given a permission in it. **At this point nobody can open it**, the owner included.
-Register at least one client, open **Administración → Permisos** and give, to a role or to a person, for all the clients or
-some of them, what each one needs. **«Clientes → Leer» goes in every row:** without it they cannot open Citas, and the page of
+Register at least one client, open **Administración** and give, to a role or to a person, for all the clients or
+some of them, what each one needs. **«Clientes → Ver» goes in every row:** without it they cannot open Citas, and the page of
 permissions says so. While the company has no client, whoever has both opens Citas and reads that one is missing, and who can
 register it.
 
 | What they do | What to give |
 |---|---|
-| See the appointments in Citas, today's ones in Inicio, and the last and the next one on the page of the client | **Citas → Ver citas** and **Clientes → Leer** |
+| See the appointments in Citas, today's ones in Inicio, and the last and the next one on the page of the client | **Citas → Ver citas** and **Clientes → Ver** |
 | Note them, move them to another day or time and cancel them | Also **Citas → Apuntar y anular citas** |
 | Say that somebody has arrived, on the day of the appointment | Also **Citas → Decir que ha llegado** |
 
-Citas keeps the identifier of a client and never its name, which the portal adds. Taking a client out of «Clientes → Leer» takes
+Citas keeps the identifier of a client and never its name, which the portal adds. Taking a client out of «Clientes → Ver» takes
 its appointments away too, whatever Citas still says.
 
 Reload the page as one of them. **Citas** is in the menu. Note an appointment for today with **Nueva cita** and check whose it is
@@ -172,7 +195,54 @@ Appointments of more than 730 days ago are deleted. To take the application away
   «Ha llegado» is also for all. For a part that not everybody may see, register another client.
 
 An installation that already has Citas gets the one of a new release in two steps, and its appointments stay: first
-[`update`](#update-and-return), and then `update-app appointments deploy/appointments`, as [below](#update-an-application).
+[`update`](#update-and-return), and then this, from the same checkout. It needs no digest either. The rest is as [below](#update-an-application).
+
+```sh
+sudo deploy/server/oiksys update-app appointments deploy/appointments
+```
+
+### Tareas, the tasks of Plane
+
+The release also brings **Tareas**, in `deploy/plane-tasks`: each person sees the open tasks they have in your Plane, in Inicio and in
+`/tareas/`, and opens them there. Its identifier is `plane-tasks`. It was made for Plane Community 1.5.1, which nobody has to modify. It is the first
+application that [goes out](contracts/oiksys-way-out-v1.md) of the installation, so whoever installs it says to which address and accepts it:
+
+```sh
+deploy/server/oiksys review-app deploy/plane-tasks
+sudo deploy/server/oiksys backup /root/before-tareas.tar.gz
+printf 'Reviewed digest of Tareas? '
+read -r REVIEWED_SHA256
+sudo deploy/server/oiksys add-app deploy/plane-tasks --digest "$REVIEWED_SHA256" --roles admin member \
+  --outside https://plane.example.test/demo
+```
+
+`--outside` is the address of Plane with its workspace, `https://` and without a final `/`. **It cannot be changed later:** the application is
+taken out and installed again, and everybody connects again. `review-app` writes everything that may go there.
+
+Then, in this order:
+
+1. In **Clientes**, each client needs its project of Plane.
+2. In **Administración**, whoever is going to see their tasks needs **Tareas → Ver mis tareas** and **Clientes → Ver**, for the same clients.
+   A client that is not in their list «Clientes» gives no tasks, and the same page says who is missing one. With **Terminar mis tareas** as well, they finish theirs from Inicio.
+   With **Pasar mis tareas a otra persona**, they hand over one that is only theirs, from its page. Whoever receives it needs to have connected their account, to be in that project of Plane and to see that client in Tareas.
+3. In **Tareas → Tu conexión con Plane**, whoever administers writes the e-mail that each person has in Plane. They need the first permission too.
+4. Each person opens the same page on their phone, makes a key in Plane with the steps it shows, and pastes it.
+
+**Each person sees only what Plane also lets them see.** Someone who is not in a project there reads that they have to ask for it.
+
+**The first visit to Plane 1.5.1 may stay blank.** Its web server gives 300 files a minute to each address, and a browser that comes for the first
+time asks for between 318 and 394. It opens when it is loaded again a minute later. The people of an office share the address, and so the limit.
+Whoever runs that Plane can avoid it without modifying it, with a cache for `/assets/` in the proxy in front of it: the names of those files change with what they have.
+
+The keys are in `/var/lib/oiksys-keys`, outside the installation, and **no copy has them**. Whoever has root on this server can open them. OikSys can delete
+its copy of a key and not the key: when somebody leaves, the page of the connection says which ones may still work in Plane, and they
+are deleted there.
+
+Tareas keeps who finished or handed over each task from OikSys, which one, to whom and when, and never its title. What is more than 730 days old is deleted.
+
+An installation that already has Tareas gets the one of a new release in this order: **first the portal,** with [`update`](#update-and-return), and then
+`update-app plane-tasks deploy/plane-tasks`, as [below](#update-an-application). The other way round, a portal of before does not understand all that the new one answers: Inicio says
+«No se ha podido leer Tareas» to whoever something is missing for, until the portal is updated. The page of Tareas works meanwhile, and nothing is lost.
 
 ### Recover from a full disk
 
@@ -223,6 +293,8 @@ sudo deploy/server/oiksys remove-app cuts --keep-data
 ```
 
 The command removes the page, API, server, gateway, network, active package and credential. The audit history remains.
+For an application that goes out, it also deletes the keys of the people and first writes who had one, on the screen and in a private file
+under `/var/lib/oiksys/retired/`: those keys go on working in the other program until they are deleted there.
 Verify that both the page and health URL return 404. Restoring an older backup can reinstate the application and its
 grants. Repeat any later removals before opening the restored host to the team.
 
@@ -256,7 +328,25 @@ The browser opens the portal, asks for the usual sign-in and shows the [consent 
 what the program calls itself, where the access goes and what it may do. Programs register by themselves, so the page
 warns that nobody has verified the name. Then ask the agent who it is in the company. It answers with `whoami`.
 
-**What ends a connection, for good.** Its person or an administrator ends it in the portal. «Dar de baja» and `recover`
+**What the company knows of a client** is the first thing worth asking: «¿cómo paga la panadería?». The agent answers with
+[the text of the portal](contracts/oiksys-context-v1.md), who confirmed it and when, or says that nobody has. The person needs that
+client in **Clientes → Ver** and in **Lo que sabemos → Leer**. Nothing but the portal's database keeps who read what, through which
+agent and when: no page shows it yet.
+
+```sh
+sudo docker exec oiksys-postgres-1 psql -U postgres -d bff -c \
+  "SELECT to_timestamp(at / 1000), person_id, program, client_id, versions FROM oiksys_context_reads ORDER BY id DESC LIMIT 20"
+```
+
+**When nobody has written it,** the agent can [ask the area that knows](contracts/oiksys-requests-v1.md#for-the-agent-of-a-person), and the agent of somebody of
+that area can draft the answer. A person approves it in the portal: no agent does. It takes two more permissions, in Administración: **Agentes → Editar** for whoever
+asks or drafts, and **Lo que sabemos → Escribir** for whoever drafts, with **Confirmar** for whoever approves. **Agentes → Editar opens everything that an agent
+can write,** also in other applications, wherever its person may and accepted it when they connected it.
+
+**An agent connected with an earlier release goes on as it was, and cannot read this, or ask, until it is connected again,** because its
+person never accepted it. The agent says so when it is asked, and that they paste the line of «Mi perfil» once more.
+
+**What ends a connection, for good.** Its person or an administrator ends it in the portal. «Quitar el acceso» and `recover`
 end all those of that person, and [restoring a backup](#back-up-and-restore) ends everybody's. The next call of that
 agent is refused, and so is renewing its access. To come back, the person pastes the same line again. In the one of
 Claude Code, `logout` clears what it kept from before: after a restore the company may not know that program any more.
@@ -290,7 +380,7 @@ Services restart after a host reboot unless deliberately stopped. Keep logs, inv
 - **Too many sign-in attempts**. The server allows ten password submissions per source IP in a 60-second interval, across all accounts and browsers. An eleventh attempt ends that login flow. Wait one minute and open the sign-in page again, or use another network. There is no account lock. A shared network shares this allowance. Connect clients directly to Caddy, since an extra proxy could make everyone appear to have the same address. While the services run, `status` reports submissions and addresses over the limit in active intervals, plus failed sign-in events and the number of times a source exceeded its allowance in the last 24 hours. Unknown addresses also use the allowance. Authentik does not create an event for every unknown address.
 - **Wrong mail relay or `iam_unavailable`**. Check `sudo docker logs oiksys-invitations-1`. For `SSLCertVerificationError`, correct the relay's hostname and certificate chain. To replace the relay or password, run the command below. It asks for the new password, restarts delivery and resumes an unfinished installation. If interrupted, run `sudo deploy/server/oiksys start`. The settings and password switch together. Repeating `smtp` with the intended values is safe. Confirm delivery in the recipient's inbox. If the first invitation had already been accepted by SMTP, use `resend` for a new one.
 - **Unavailable HTTPS**. Check `sudo docker logs oiksys-proxy-1`, both A records, the absence of AAAA records, TCP 80/443, the clock and outbound access to the certificate authority. Correct the cause, then run `sudo deploy/server/oiksys stop` followed by `sudo deploy/server/oiksys start` so Caddy retries without waiting for its own timer. For a failed image download, `start` alone retries.
-- **Connection lost during maintenance**. Backup, restore, update and rollback continue without the terminal. Reconnect and run `sudo deploy/server/oiksys status`. If busy, it says which step it is in: wait and check again. If interrupted, run `sudo deploy/server/oiksys start`. It restores the last confirmed release and rebuilds the portal if needed. Check the revision and the backup destination before retrying. Use a fresh path for a new copy.
+- **Connection lost during maintenance**. Backup, restore, update, rollback and `company` continue without the terminal. Reconnect and run `sudo deploy/server/oiksys status`. If busy, it says which step it is in: wait and check again. If interrupted, run `sudo deploy/server/oiksys start`. It restores the last confirmed release and rebuilds the portal if needed. Check the revision and the backup destination before retrying. Use a fresh path for a new copy.
 
 ```sh
 sudo deploy/server/oiksys smtp --smtp-host smtp.workshop.example \
@@ -319,7 +409,7 @@ A logical restore with `pg_dump` and `pg_restore` onto a new cluster can put new
 
 Leave a failed restore offline and restore the complete cold archive on an empty server. Never recreate the checkpoint by hand.
 
-**When moving**, block traffic before the final backup and run `sudo deploy/server/oiksys stop` **after** it finishes. A backup restarts the services. Keep the old server offline during cutover. On an empty server with the same prerequisites and hostnames, copy the trusted archive over a private channel, keep it mode 600 and run the same installer version that created the backup.
+**When moving**, block traffic before the final backup and run `sudo deploy/server/oiksys stop` **after** it finishes. A backup restarts the services. Keep the old server offline during cutover, and once the new one works delete `/var/lib/oiksys-keys` in the old one: the keys of the people stayed there. On an empty server with the same prerequisites and hostnames, copy the trusted archive over a private channel, keep it mode 600 and run the same installer version that created the backup.
 
 ```sh
 sudo deploy/server/oiksys restore /root/workshop-01.tar.gz
@@ -332,6 +422,10 @@ After a **power failure during restore**, keep traffic blocked. If `/var/lib/oik
 If `restore` reports a startup failure, it takes the candidate down and frees the destination. Correct the cause and repeat `restore` with the original archive. It rebuilds the portal image from the archived release and needs network access to the pinned dependencies. Point the two names at the replacement and verify the owner, a restricted user, a guest and a disabled user. A restore returns the access decisions and sessions **of people** to their state at backup time. Reapply later removals before reopening traffic.
 
 **A restore ends every connection of an agent, also the good ones.** The archive cannot say who was cut after it was made. The connections end before the door answers anybody, also if the restore was interrupted and started again. Tell people that they have to connect their agents again.
+
+**A restore also disconnects everybody from the programs that an application goes out to,** such as Plane, because the keys are in no copy. Whoever administers writes
+again which account each person has, and each person connects. The command writes until what day and hour the copy knew of the keys. For the ones connected later, each person
+looks in the other program for the ones called «OikSys» and deletes them.
 
 ## Update and return
 
@@ -348,9 +442,9 @@ sudo deploy/server/oiksys backup /root/before-update.tar.gz
 sudo deploy/server/oiksys update
 ```
 
-**First update from a release before [PR 68](https://github.com/JorgeMP-3/oiksys/pull/68).** The backup restarts the old release, which invalidates unopened links. After updating, resend unfinished invitations from **Administración → Altas y bajas**. For an owner who has never signed in, run `sudo deploy/server/oiksys resend`. Repeat any outstanding `recover` with the registered address. Tell recipients to open only the latest message. A rollback to that older version can invalidate unopened links again.
+**First update from a release before [PR 68](https://github.com/JorgeMP-3/oiksys/pull/68).** The backup restarts the old release, which invalidates unopened links. After updating, resend unfinished invitations from **Administración**, one person at a time. For an owner who has never signed in, run `sudo deploy/server/oiksys resend`. Repeat any outstanding `recover` with the registered address. Tell recipients to open only the latest message. A rollback to that older version can invalidate unopened links again.
 
-**Invitations and recoveries halfway through an update.** Links that nobody had continued still work after the update from a release before [PR 116](https://github.com/JorgeMP-3/oiksys/pull/116). The others answer «Este enlace ya no sirve»: resend them from **Administración → Altas y bajas**, or repeat `recover`. Do the same after a rollback to one of those releases, which does not open the newer links.
+**Invitations and recoveries halfway through an update.** Links that nobody had continued still work after the update from a release before [PR 116](https://github.com/JorgeMP-3/oiksys/pull/116). The others answer «Este enlace ya no sirve»: resend them from the page of each person in **Administración**, or repeat `recover`. Do the same after a rollback to one of those releases, which does not open the newer links.
 
 The image builds before the outage. A startup failure after the switch triggers a return to the previous release. Check sign-in, the revision in the source link and the account list. To return manually, run `sudo deploy/server/oiksys rollback`. It swaps the two releases. **Running rollback twice puts the newer version back.** Updates keep the current and previous portal image tags. Docker's shared build cache is left alone.
 
@@ -358,9 +452,9 @@ Rollback retains data and additive database migrations. `update` and `rollback` 
 
 **Update that brings Authentik 2026.8.7 and PostgreSQL 18.7.** The installer of an earlier release refuses these images, so run `update` and `rollback` from the checkout of the new one. Going back loses nothing written since the update: both versions of Authentik have the same migrations and PostgreSQL reads the same files. Authentik then logs «Unsupported downgrade detected» once, and starts. Going back also brings back the published faults, so use it only until the cause is corrected. No index needs rebuilding.
 
-**The list «Clientes» is the limit of every application** from the release that brings database migration 40. The first start writes in each list the clients that each role and person already reached, so nobody loses or gains one in an application, nor what is known of one. The log of **Administración** shows those changes as «La actualización del portal». **A rollback to a release before it gives back what was only taken from the list,** because that release does not look at it. Before you roll back, take those clients from each application too, and shorten any list of more than 500 clients: that release cannot read it, and closes «Clientes» to whoever has it. **The lists are not written again when you update a second time.** What is given in an application meanwhile, also after an update that fails and returns by itself, needs its client in the list: the command says so when it goes back, and afterwards **Permisos** says above which roles and people have a client in an application that is not in their list. Whoever was given **Todos los clientes** in an application has then those of their list, and **Permisos** names them only if that list is empty.
+**The list «Clientes» is the limit of every application** from the release that brings database migration 40. The first start writes in each list the clients that each role and person already reached, so nobody loses or gains one in an application, nor what is known of one. The log of **Administración** shows those changes as «La actualización del portal». **A rollback to a release before it gives back what was only taken from the list,** because that release does not look at it. Before you roll back, take those clients from each application too, and shorten any list of more than 500 clients: that release cannot read it, and closes «Clientes» to whoever has it. **The lists are not written again when you update a second time.** What is given in an application meanwhile, also after an update that fails and returns by itself, needs its client in the list: the command says so when it goes back, and afterwards **Administración** says, under the people, which roles and people have a client in an application that is not in their list. Whoever was given **Todos los clientes** in an application has then those of their list, and **Administración** names them only if that list is empty.
 
-**The door for agents** stays as it was, and an update disconnects nobody. The images of the connector are kept like those of the portal. An update does not open the door, and a company installed before it existed goes on with it closed until you run [`open-agents`](#the-door-for-agents). A rollback to a release without the door closes it and says so. When you return to one that has it, the door opens again at its name and everybody connects their agents again.
+**The door for agents** stays as it was, and an update disconnects nobody. The images of the connector are kept like those of the portal. An update does not open the door, and a company installed before it existed goes on with it closed until you run [`open-agents`](#the-door-for-agents). A rollback to a release without the door closes it and says so. When you return to one that has it, the door opens again at its name and everybody connects their agents again. A rollback to one with the door and without what is known of a client, or without the questions between areas, keeps every agent connected: they stop finding those tools, and have them back with the next update.
 
 If a migration differs from the recorded database history, setup names the changed SQL file and stops. Restore the original file in the release and put the intended change in a new migration. Leave the database fingerprints intact.
 
@@ -490,8 +584,20 @@ sudo node deploy/server/test/accounts.mjs --applications
 
 It installs [the cuts test package](../deploy/server/test/cuts), opens it from the menu, checks two team accounts
 and two clients, a guest, immediate revocation, isolation, slow and failed responses, application update, automatic
-recovery from a failed data migration, restart, backup and restore, portal upgrade, rollback and retirement.
+recovery from a failed data migration, a change of the company's name and of its word for clients, restart, backup and
+restore, portal upgrade, rollback and retirement.
 It moves the original installation and retains the private copy on the lab host.
+
+For [the problems people tell](contracts/oiksys-problems-v1.md), also on a fresh disposable lab with the first invitation
+unused, run
+
+```sh
+sudo node deploy/server/test/accounts.mjs --problems
+```
+
+It needs WebKit too, and both names in the `/etc/hosts` of the lab, because WebKit takes no other way to them. A member tells one
+from a phone, with a picture, and sends it again after losing the answer. The owner finds it in Inicio, answers and solves it, and
+the member reads it. Another member, a guest and nobody read nothing. The pictures stay in `test-results/install/`.
 
 After a change to Authentik, Caddy or the `login` service, run
 
@@ -518,6 +624,8 @@ the name of the owner. It ends one of them and checks that its next call and the
 the others go on. With `--restore` it goes back to a backup made before that, kills the restore at four points, starts it
 again each time and calls the door all along with the earlier connections. None of them may come back. With
 `--close` it closes the door, is killed half way, and opens it again. With `--application` it also installs [Citas](#citas-the-first-application) and takes it away, and the door has to stay as it was. With `--removed` it
-invites a second person, removes them with a page of consent open and presses it afterwards, which may not connect.
+invites a second person, removes them with a page of consent open and presses it afterwards, which may not connect. With
+`--context` both programs read what is known of an invented client, confirmed and not, until it is taken away from the person. With
+`--requests` both ask the area of a second person, the agent of that person drafts, they approve it by hand, and both programs read the answer.
 
 `sh deploy/server/test/door.sh` needs only Docker and checks, with the real Caddy, what the address of the agents lets through.

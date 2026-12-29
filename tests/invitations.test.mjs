@@ -27,7 +27,7 @@ test("disabling while delivery is uncertain cancels by the original invitation a
   await store.drain();
   assert.deepEqual(calls, [["invitar", id], ["anular", id]]);
   assert.equal((await store.list())[0].state, "cancelled");
-  await assert.rejects(db.tx(tx => store.beforeActivation(tx, user_id)), { code: "invalid_state" });
+  await assert.rejects(db.tx(tx => store.beforeActivation(tx, user_id, owner.id)), { code: "invalid_state" });
 });
 
 test("a failed suspension replaces a queued resend and survives a restart", async t => {
@@ -356,4 +356,28 @@ test('overlapping resends of the same observed operation send once', async t => 
   observed.state = 'resend_pending';
   await second.resend(owner, id, auth);
   assert.equal(calls.length, 2);
+});
+
+test("the mail can say who sent it, and a gateway that does not take the name never sees it", async t => {
+  const db = await testDb(t), calls = [];
+  const other = { ...owner, id: "00000000-0000-4000-8000-000000000009" };
+  await db.run("INSERT INTO identities (user_id,name,is_guest) VALUES ($1,$2,false),($3,$4,false)",
+    [owner.id, "  Amparo\n Vidal ", other.id, "\u{1F600}".repeat(200)]);
+  await db.run("INSERT INTO oiksys_users (id, status, created) VALUES ($1,'active',0),($2,'active',0)", [owner.id, other.id]);
+  const roles = new RoleStore(db, matrix, [owner.id, other.id]);
+  const gateway = { async send(order, data) { calls.push(data); return order === "invitar" ? { subject } : { ok: true }; } };
+  const store = new Invitations({ db, roles, issuer, gateway });
+  const { id } = await store.create(owner, { nombre: "Ana", correo: "ana@example.test", role: "paid" }, async () => true);
+  assert.deepEqual(Object.keys(calls[0]).sort(), ["admin", "correo", "nombre", "solicitud"]);
+  await store.resend(owner, id, async () => true);
+  assert.deepEqual(Object.keys(calls[1]).sort(), ["solicitud", "subject"]);
+  gateway.namesInviter = true;
+  await store.resend(owner, id, async () => true);
+  assert.equal(calls[2].invita, "Amparo Vidal");
+  // Whoever sends it again is who invites. A long name is cut between two characters, never inside one.
+  await store.resend(other, id, async () => true);
+  assert.equal(calls[3].invita, "\u{1F600}".repeat(150));
+  await db.run("DELETE FROM identities WHERE user_id=$1", [owner.id]);
+  await store.resend(owner, id, async () => true);
+  assert.equal("invita" in calls[4], false);
 });

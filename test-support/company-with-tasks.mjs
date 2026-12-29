@@ -1,0 +1,92 @@
+// A company just installed that also has Tareas (deploy/plane-tasks): the real portal, the real server of Tareas and the real way
+// out, with an invented Plane, and between them what the gateway of the standalone server does. To look at it:
+// `PORT=4397 node test-support/company-with-tasks.mjs`.
+import { generateKeyPairSync, randomBytes } from "node:crypto";
+import { once } from "node:events";
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { pathToFileURL } from "node:url";
+import { openKeep } from "../deploy/server/way-out/keep.mjs";
+import { wayOut } from "../deploy/server/way-out/way-out.mjs";
+import { planeTasks } from "../deploy/plane-tasks/server/application.mjs";
+import { openRecord } from "../deploy/plane-tasks/server/record.mjs";
+import { inventedPlane, task, uuid } from "./invented-plane.mjs";
+import { justInstalled } from "./just-installed.mjs";
+
+const APP = "plane-tasks", MINE = /^\/(?:api\/)?tareas(?:\/|$)/, KEY = /^\/(?:api\/)?tareas\/_key\//;
+const { salida } = JSON.parse(readFileSync(new URL("../deploy/plane-tasks/oiksys-modulo.json", import.meta.url), "utf8")).servidor;
+export const [ownerThere, memberThere] = [uuid(2, 1), uuid(2, 2)], [bookshop, cafe] = [uuid(3, 1), uuid(3, 2)];
+
+/** Prepares the installation and gives what starts a company in it, as justInstalled(). `beside`: another application of `deploy/`, that is installed and has its credential but does not run. */
+export const companyWithTasks = async (t, { beside, ...options } = {}) => withTasks(t, await justInstalled(t, { ...options, applications: [APP, ...(beside ? [beside] : [])], outside: { [APP]: "https://plane.example.test/demo" } }), beside);
+
+async function withTasks(t, start, beside) {
+  const { createIdentitySigner, IDENTITY_ISSUER } = await import("../src/identity/jwt.mjs"), { parseServices, tokenHash } = await import("../src/permissions.mjs"), { PUBLIC_ORIGIN } = await import("../src/oauth-client.mjs"), { applicationOf } = await import("../src/modules.mjs");
+  /** `projects`, `people`: the ones of the invented Plane. `now`: the clock of the application and of the way out. */
+  return async ({ projects = {}, people = [], ...more } = {}) => {
+    const plane = await inventedPlane(t, { projects, people });
+    const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 }), signer = createIdentitySigner({ privateKey: privateKey.export({ type: "pkcs8", format: "pem" }), kid: "test-key", modules: { [APP]: ["team"], ["clave:" + APP]: ["team"] } });
+    const token = randomBytes(40).toString("hex"), folder = mkdtempSync(join(tmpdir(), "company-keys-")), address = plane.address + "/demo", received = [];
+    const keep = openKeep({ folder, db: new DatabaseSync(":memory:"), credential: token, application: APP, address });
+    const written = new DatabaseSync(":memory:"), record = openRecord(written, { retention: 730 });
+    let tasks = null, way = null;
+    const listen = async (answer) => { const server = createServer(answer); server.listen(0, "127.0.0.1"); await once(server, "listening"); return { server, own: "http://127.0.0.1:" + server.address().port }; };
+    const app = await listen((req, res) => { received.push(req.method + " " + req.url); return tasks(req, res); }), out = await listen((req, res) => way(req, res));
+    async function serve(req, res, { url, base, cookie }) {
+      // What only the proxy may ask of the portal, asked by a test: `path`, and `headers` for it.
+      if (url.pathname === "/__internal") {
+        const answer = await fetch(base + url.searchParams.get("path"), { redirect: "manual", headers: { cookie, ...JSON.parse(url.searchParams.get("headers") ?? "{}") } });
+        const text = await answer.text();
+        res.writeHead(200).end(JSON.stringify({ status: answer.status, location: answer.headers.get("location"), pass: answer.headers.get("x-oiksys-identity"), body: text ? JSON.parse(text) : null }));
+        return true;
+      }
+      if (!MINE.test(url.pathname)) return false;
+      // The portal answers both at its own address, which is not known before.
+      tasks ??= planeTasks({ app: APP, issuer: IDENTITY_ISSUER, jwk: signer.jwk, authorization: "Bearer " + token, outside: address, base: base + "/internal/", wayOut: out.own + "/", record });
+      way ??= wayOut({ application: APP, path: "tareas", issuer: IDENTITY_ISSUER, jwk: signer.jwk, credential: token, address, salida, keep, base: base + "/internal/" });
+      const kept = (names) => Object.fromEntries(names.flatMap((name) => (req.headers[name] ? [[name, req.headers[name]]] : []))), key = KEY.test(url.pathname);
+      const writes = !["GET", "HEAD"].includes(req.method), pass = await fetch(base + "/internal/auth/v1/verify", { redirect: "manual", headers: { cookie, "x-oiksys-module": (key ? "clave:" : "") + APP, "x-forwarded-method": req.method, "x-forwarded-uri": req.url,
+        ...kept(["accept", "x-csrf-token", "sec-fetch-mode", "sec-fetch-site"]), ...(writes ? { origin: PUBLIC_ORIGIN } : {}) } });
+      const chunks = [];
+      if (writes) for await (const chunk of req) chunks.push(chunk);
+      const answer = pass.status !== 204 ? pass : await fetch((key ? out : app).own + req.url, { method: req.method, redirect: "manual", ...(writes ? { body: Buffer.concat(chunks) } : {}), headers: { "x-oiksys-identity": pass.headers.get("x-oiksys-identity"), ...kept(["accept", "content-type"]) } });
+      const headers = Object.fromEntries([...answer.headers].filter(([name]) => ["content-type", "content-security-policy", "location", "x-content-type-options"].includes(name)));
+      res.writeHead(answer.status, { ...headers, "cache-control": "private, no-store" }).end(Buffer.from(await answer.arrayBuffer()));
+      return true;
+    }
+    const other = randomBytes(40).toString("hex"), service = (name, secret) => ({ [name]: { token_sha256: tokenHash(secret), apps: [name] } });
+    const services = parseServices(JSON.stringify({ ...service(APP, token), ...(beside ? service(beside, other) : {}) }));
+    // Both come through the gateway of the application, and the portal looks for the peer by the application.
+    const company = await start({ ...more, serve, config: { identity: { signer, isInternalRequest: async (req, purpose) => purpose === applicationOf(purpose) }, permissions: { services } } });
+    return { ...company, plane, keep, written, received, signer, authorization: "Bearer " + token, besides: "Bearer " + other, keys: () => readdirSync(folder), round: () => way?.round(),
+      close: async () => { await company.close(); for (const { server } of [app, out]) { server.closeAllConnections(); await new Promise((resolve) => server.close(resolve)); } rmSync(folder, { recursive: true, force: true }); } };
+  };
+}
+
+/** What the owner does the first day, with their own session: two clients with their project, and who may see the tasks of which. */
+export async function firstTasks(api, grants) {
+  const yes = ({ status, body }, what) => { if (![200, 201].includes(status)) throw Error(what + " " + status + " " + JSON.stringify(body)); return body; };
+  const [a, b] = [yes(await api("/api/admin/client-registry", "POST", { name: "Librería Papel de Río", plane_project_id: bookshop }), "client"), yes(await api("/api/admin/client-registry", "POST", { name: "Café de la Plazuela", plane_project_id: cafe }), "client")];
+  const { version } = (await api("/api/admin/permisos")).body;
+  yes(await api("/api/admin/permisos", "PUT", { version, changes: grants(a.id, b.id).flatMap((one) => [one, { ...one, app: "clientes" }]) }), "permisos");
+  return [a.id, b.id];
+}
+/** Tasks for each day of this week, of one person or both. */
+export function someTasks(day = (n) => new Date(Date.now() + n * 86400_000).toISOString().slice(0, 10)) {
+  const mine = [ownerThere], his = [memberThere], members = { [ownerThere]: 20, [memberThere]: 15 };
+  return { [bookshop]: { members, tasks: [task(1, { name: "Revisar el presupuesto de la estantería", assignees: mine, target_date: day(0), state: "En curso", priority: "high" }), task(2, { name: "Pedir las fotos nuevas", assignees: mine, target_date: day(2) }),
+    task(3, { name: "Llamar al transportista", assignees: his, target_date: day(0) }), task(4, { name: "Factura de noviembre", assignees: mine, target_date: day(-1), priority: "urgent" }), task(5, { name: "Ya está hecha", assignees: mine, state: "Hecha" })] },
+  [cafe]: { members, tasks: [task(20, { name: "Cartel de Reyes", assignees: [...mine, ...his], target_date: day(4), priority: "medium" }), task(21, { name: "Ideas para la primavera", assignees: mine })] } };
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+  const closers = [], start = await companyWithTasks({ after: (fn) => closers.push(fn) });
+  const people = [{ id: ownerThere, name: "Lucía", email: "lucia@example.test", key: "plane_api_lucia" }, { id: memberThere, name: "Mateo", email: "mateo@example.test", key: "plane_api_mateo" }];
+  const company = await start({ port: Number(process.env.PORT ?? 4397), host: process.env.HOST, projects: someTasks(), people });
+  console.log(`A company with Tareas: ${company.address}/  (its owner; the other person, /__entrar?quien=empleado. The keys: plane_api_lucia and plane_api_mateo. Stop with Ctrl+C)`);
+  const stop = async () => { await company.close(); for (const close of closers) await close(); process.exit(0); };
+  process.once("SIGINT", stop); process.once("SIGTERM", stop);
+}

@@ -99,7 +99,7 @@ def test_accept_fails_closed_until_plane_provider_exists(client, connect_fixture
     client.cookies.set('__Host-mcp-connect', request, path='/')
     headers = {'Origin': tokens.issuer()}
     response = client.post('/oauth/connect/receive', json={'assertion': sign()}, headers=headers)
-    data = {area: 'write' for area in connect.AREAS}
+    data = {area: 'write' for area in connect.AREAS} | {'context': 'read'}
     data.update(csrf=response.json()['csrf'], decision='allow')
     assert client.post('/oauth/connect/consent', data=data, headers=headers).status_code == 503
     with Session(_engine) as db:

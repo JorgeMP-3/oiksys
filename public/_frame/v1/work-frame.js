@@ -1,6 +1,7 @@
 // OikSys frame v1 · what every page of the application shares once it is on screen: the person's menu, light and dark,
 // the search box, signing out, and not leaving anything of one person for the next. The menu, the name and the title
 // are already in the document (src/frame-person.mjs); nothing here draws them again.
+import { onePress } from "./twice.js";
 import PAGES from "./pages.js";
 import { read as get } from "./dom.js";
 import { ask, draftsOf, forget, keepPlace, openSession } from "./session.js";
@@ -65,6 +66,8 @@ const write = sender(csrf);
 export const send = async (...asked) => { const answer = await noted(write(...asked)); return answer.status === 401 && await ended() ? closed : answer; };
 
 const MINE = draftsOf(data.person?.id ?? "");
+/** The last page of this person that was not asking for help: Ayuda says its name with a problem (help.js). */
+export const LAST = "last";
 /** What is half written, in this tab until it is sent: of this person only, and gone when they sign out. */
 export const drafts = {
   get: (key) => { try { return sessionStorage.getItem(MINE + key); } catch { return null; } },
@@ -367,5 +370,8 @@ function health() {
 }
 
 /** @param {{ own?: () => { title: string, url: string, context: string }[] }} [o]  what this page has in its own list, for the search box */
-export function startFrame({ own } = {}) { openSession(over); person(); search(own); guard(); menuConnection(); health(); returned(renew); keyboard(); }
+export function startFrame({ own } = {}) {
+  openSession(over); person(); search(own); guard(); menuConnection(); health(); returned(renew); keyboard(); onePress();
+  if (location.pathname !== PAGES.all && !location.pathname.startsWith(PAGES.guias)) drafts.set(LAST, location.pathname);
+}
 export { PAGES, T };

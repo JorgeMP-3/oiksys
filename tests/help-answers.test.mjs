@@ -16,19 +16,21 @@ const OUTSIDE = ["Añadir a pantalla de inicio", "Añadir", "Instalar aplicació
 // Of the application itself, by its guide: its own screens, and the space of the company there.
 const THEIRS = { "app-plane": ["ejemplo", "Elementos de trabajo"], "app-vault": ["Accediendo a", "Autoalojado"] };
 
-/** What a person has to find to follow each answer. `s`: { page, go, see, tab, also, found, wide, said }: `see` notes
+/** What a person has to find to follow each answer. `s`: { page, go, see, person, also, found, wide, said }: `see` notes
  * the name it finds, and `also` follows another answer that this one goes through, once for each person. `own` opens the
  * answer at its own address, as a link to it does: for the ones that wait until the session says whose they are. */
 const FOLLOW = {
-  "primer-dia": async (s) => { await s.also("inicio"); await s.also("falta"); await s.go(PROFILE); await s.see("Lo que puedes ver y hacer"); },
+  "primer-dia": async (s) => { await s.also("inicio"); await s.also("falta"); await s.go(PROFILE); await s.page.locator(".ok-row-main", { hasText: "Qué puedes ver" }).waitFor(); },
   sitios: async (s) => {
     await s.also("inicio");
     await s.go(CLIENTS);
     const one = s.page.locator(".ok-row-main").first();
     // The day a company is installed there is none yet, and the page says so.
     if (await Promise.race([one.waitFor().then(() => true), s.page.getByText("Todavía no").first().waitFor().then(() => false)])) await one.click();
-    if (/venga de la aplicación/.test(s.said)) await s.page.locator("[data-block]").first().waitFor();
-    else { await s.page.waitForLoadState("networkidle"); assert.equal(await s.page.locator("[data-block]").count(), 0, "it has applications, and the answer does not say so"); }
+    // What is known of a client is written in OikSys, and comes from no application.
+    const given = s.page.locator('[data-block]:not([data-block="context"])');
+    if (/venga de la aplicación/.test(s.said)) await given.first().waitFor();
+    else { await s.page.waitForLoadState("networkidle"); assert.equal(await given.count(), 0, "it has applications, and the answer does not say so"); }
     await s.also("falta");
     await s.also("aspecto");
     for (const name of ["Mi perfil", "Salir"]) await s.page.locator(".ok-who-menu:visible").getByText(name, { exact: true }).waitFor();
@@ -49,7 +51,7 @@ const FOLLOW = {
     if (s.wide) assert.match(s.said, /Menú completo/); else assert.match(s.said, /«Menú»/);
     await s.see(s.wide ? "Menú completo" : "Menú", s.page.locator("nav:visible").getByRole("link", { name: s.wide ? "Menú completo" : "Menú", exact: true }), true);
     await s.page.getByRole("heading", { level: 1, name: "Menú completo" }).waitFor();
-    if (/Dátelo en Administración/.test(s.said)) { await s.page.locator("main").getByRole("link", { name: /^Administración/ }).click(); await s.tab("Permisos"); }
+    if (/Dátelo en Administración/.test(s.said)) { await s.page.locator("main").getByRole("link", { name: /^Administración/ }).click(); await s.person(); }
   },
   problema: async (s) => {
     await s.go(HELP);
@@ -62,6 +64,7 @@ const FOLLOW = {
     await s.page.getByLabel("Qué ha pasado").waitFor();
     await s.page.keyboard.press("Escape");
     await s.see("Problemas", s.page.locator(".ok-views:visible").getByRole("link", { name: /^Problemas/ }));
+    if (/en Inicio/.test(s.said)) await s.also("inicio");
   },
   pedir: async (s) => {
     await s.go(`${HELP}?abrir=pedir`);
@@ -69,6 +72,7 @@ const FOLLOW = {
     for (const label of [T.toolForm.title, T.toolForm.body]) await s.page.getByLabel(label).first().waitFor();
     await s.go(HELP);
     await s.see("Problemas", s.page.locator(".ok-views:visible").getByRole("link", { name: /^Problemas/ }));
+    if (/en Inicio/.test(s.said)) await s.also("inicio");
   },
   iphone: async (s) => {
     await s.go(HOME);
@@ -91,7 +95,8 @@ const FOLLOW = {
   },
   aprobar: async (s) => {
     await s.go(HOME);
-    await s.page.getByRole("button", { name: /^Revisar: / }).first().click();
+    // By its name, as the answer says: on a phone the row has no button.
+    await s.page.locator('.ok-row[data-key^="pieces:"] .ok-row-main').first().click();
     await s.see("Aprobar", s.page.locator(".ok-panel").getByRole("button", { name: /^Aprobar/ }), true);
     await s.page.locator("dialog[open]").getByText("Se guarda tu nombre").waitFor();
     await s.page.locator("dialog[open]").getByRole("button", { name: "Aprobar" }).waitFor();
@@ -122,14 +127,16 @@ const FOLLOW = {
     await who.click();
     for (const name of ["Claro", "Oscuro"]) await s.see(name, s.page.locator(".ok-who-menu:visible").getByRole("button", { name }));
   },
-  menu: async (s) => { await s.own(); await s.also("falta"); await s.go(PROFILE); await s.see("Mi vista"); await s.page.getByRole("button", { name: "Nueva vista" }).waitFor(); },
+  menu: async (s) => { await s.own(); await s.also("falta"); await s.go(PROFILE); await s.see("Tu menú", s.page.locator(".ok-row-main", { hasText: "Tu menú" }), true); await s.page.getByRole("button", { name: /^Bajar / }).first().waitFor(); await s.see("Guardar", s.page.locator(".ok-panel").getByRole("button", { name: "Guardar", exact: true })); },
   "cuenta-plane": async (s) => { await s.go(HOME); await s.see("Conectar", s.page.getByRole("link", { name: "Conectar" })); },
   clave: async (s) => {
     await s.own();
     await s.go(PROFILE);
-    await s.see("Datos reales para herramientas");
-    await s.see("Crear token de 8 horas", s.page.getByRole("button", { name: "Crear token de 8 horas" }));
-    await s.see("Volver a identificarme", s.page.getByRole("link", { name: "Volver a identificarme" }));
+    await s.see("Claves de acceso", s.page.locator(".ok-row-main", { hasText: "Claves de acceso" }), true);
+    // To enter again is asked only when it is needed.
+    await s.page.route("**/api/bff/v1/personal-tokens", (route) => route.request().method() === "POST" ? route.fulfill({ status: 403, json: { error: { code: "reauth_required" } } }) : route.fallback());
+    await s.see("Crear clave", s.page.locator(".ok-panel").getByRole("button", { name: "Crear clave" }), true);
+    await s.see("Volver a entrar", s.page.getByRole("link", { name: "Volver a entrar" }));
   },
   alta: async (s) => {
     await s.go(CLIENTS);
@@ -138,16 +145,16 @@ const FOLLOW = {
     await add.click();
     await s.page.getByLabel("Nombre del cliente").waitFor();
     await s.go(ADMIN);
-    await s.tab("Permisos");
+    await s.person();
   },
   rol: (s) => FOLLOW.persona(s),
   persona: async (s) => {
-    await (await s.own()).locator(`a[href$="${ADMIN}#altas"]`).click();
-    await s.see("Altas y bajas", s.page.getByRole("tab", { name: "Altas y bajas" }).first());
-    await s.page.getByLabel(/^Rol de /).first().waitFor();
+    await (await s.own()).locator(`a[href$="${ADMIN}"]`).click();
+    await s.page.locator(".adm-row .ok-row-main").first().waitFor();
     const invite = s.page.getByRole("button", { name: "Invitar", exact: true });
-    if (/invítala/.test(s.said)) await invite.waitFor(); else { await s.page.waitForLoadState("networkidle"); assert.equal(await invite.count(), 0); }
-    await s.tab("Permisos");
+    if (/«Invitar»/.test(s.said)) await s.see("Invitar", invite); else { await s.page.waitForLoadState("networkidle"); assert.equal(await invite.count(), 0); }
+    await s.person();
+    await s.page.getByRole("button", { name: "Cambiar puesto" }).waitFor();
   },
   // Of the applications, the one whose steps name a button of its own page here.
   "app-webs": async (s) => {
@@ -197,7 +204,8 @@ for (const { name, wide, launch, context } of browsers().filter(({ name }) => na
         const found = new Set(), tools = (names, which) => {
           const see = async (text, where = page.getByRole("heading", { name: text, exact: true }), press = false) => { await where.first().waitFor(); names.add(text); if (press) await where.first().click(); };
           const own = async () => { await go(`${HELP}?abrir=${which}`); const panel = page.locator(".ok-panel"); await panel.locator(".ok-panel-title", { hasText: answers.find((one) => one.id === which).title }).waitFor(); return panel; };
-          return { page, go, wide, said, see, own, found: names, tab: (label) => see(label, page.getByRole("tab", { name: label, exact: true }), true),
+          return { page, go, wide, said, see, own, found: names, 
+            person: async () => { await page.locator(".ok-group", { hasText: "Equipo" }).locator("+ ul .ok-row-main").first().click(); await see("Dar un permiso", page.locator(".ok-panel").getByRole("button", { name: "Dar un permiso" })); },
             also: async (other) => { if (!followed.has(other)) { const seen = new Set(); await FOLLOW[other](tools(seen, other)); followed.set(other, seen); } for (const name of followed.get(other)) names.add(name); } };
         };
         assert.ok(FOLLOW[id] || !Object.hasOwn(T.answers, id), `nobody follows «${id}» here`);

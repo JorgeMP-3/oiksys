@@ -1,11 +1,11 @@
-// OikSys frame v1 · My profile → «Mi agente», without the DOM: the agents a person has connected (GET
+// OikSys frame v1 · Mi perfil → «Tu agente», without the DOM: the agents a person has connected (GET
 // /api/bff/v1/agents, oiksys.bff-agents.v1 in docs/contracts/oiksys-agent-connections-v1.md) and the line that connects one.
 // Nothing here guesses: an answer that is not understood is "down", never a list without agents.
-import T from "./es.js";
+import P from "./es-profile.js";
 import { longMoment } from "./work-dates.js";
 
 export const AGENTS = "/api/bff/v1/agents";
-const t = T.agent.door, LEVELS = ["none", "read", "write"];
+const t = P.agent.door, LEVELS = ["none", "read", "write"];
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 // The address goes in a line that a person pastes in a terminal: nothing that a terminal reads as something else.
 const ADDRESS = /^https:\/\/[a-z0-9.-]+(?::\d+)?\/[\w./~-]*$/i;
@@ -58,7 +58,9 @@ export function mayDo({ areas, deletes }, may = true) {
   const level = (area) => ["none", "read", deletes ? "delete" : "write"][Math.min(rank(area), top)];
   const apps = Object.keys(areas).filter((area) => area !== "mcp" && rank(area) > 0);
   if (!apps.length) return t.alone[level("mcp")];
-  return `${apps.map((area) => `${T.permissions.apps[area] ?? area}: ${t.levels[level(area)]}`).join(" · ")}. ${apps.some((area) => level(area) !== "read") ? t.asYou : t.onlyReads}`;
+  const says = (area) => area === "context" && level(area) !== "read" ? t.asks : t.levels[level(area)], changes = apps.filter((area) => level(area) !== "read");
+  const end = !changes.length ? t.onlyReads : changes.every((area) => area === "context") ? t.neverApproves : t.asYou;
+  return `${apps.map((area) => `${(area === "context" ? t.known : P.can.apps[area]) ?? area}: ${says(area)}`).join(" · ")}. ${end}`;
 }
 
 /** When, as a person says it. The contract gives whole seconds. */

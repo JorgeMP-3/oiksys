@@ -42,13 +42,26 @@ export class Invitations {
   async audit(tx, actor, id, action) {
     await tx.run("INSERT INTO invitation_audit (at, actor, invitation_id, action) VALUES ($1,$2,$3,$4)", [this.now(), actor, id, action]);
   }
-  async suspensionTarget(tx, userId, { activating = false } = {}) {
+  async checkManager(tx, actor, row) {
+    // The role on the invitation can differ from today's assignment. Its login
+    // may also have been linked to another person since the first delivery.
+    const [link] = row.subject ? await tx.query(
+      "SELECT user_id FROM oiksys_identities WHERE issuer=$1 AND subject=$2", [this.issuer, row.subject]) : [];
+    check(!this.roles.owners.has(row.user_id) && await this.roles.mayManage(tx, actor.id, {
+      people: link ? [row.user_id, link.user_id] : [row.user_id], roles: [row.role]
+    }), 403, "forbidden");
+  }
+  async suspensionTarget(tx, userId, actor, { activating = false } = {}) {
     // After retirar + crear the account has a new portal ID. Resolve the
     // gateway's original invitation from the stored link in this issuer.
-    const [row] = await tx.query(`SELECT v.*, u.status AS person_status, i.subject AS linked_subject FROM oiksys_users u
+    const [row] = await tx.query(`SELECT v.*, u.status AS person_status, i.subject AS linked_subject, current_link.user_id AS linked_user FROM oiksys_users u
       LEFT JOIN oiksys_identities i ON i.user_id=u.id AND i.issuer=$2
       JOIN invitations v ON v.user_id=u.id OR v.subject=i.subject
+      LEFT JOIN oiksys_identities current_link ON current_link.issuer=$2 AND current_link.subject=v.subject
       WHERE u.id=$1 ORDER BY (v.user_id=u.id) DESC LIMIT 1 FOR UPDATE OF u, v`, [userId, this.issuer]);
+    // Disabling an old portal ID also suspends the account of the person using that login today.
+    if (row && (row.linked_user !== userId || row.user_id !== userId))
+      check(await this.roles.mayManage(tx, actor, { people: [row.user_id, row.linked_user].filter(Boolean) }), 403, "forbidden");
     // Reactivation must confirm suspension with IAM, even for an invitee who
     // became an owner while disabled. Never suspend a different owner's account.
     if (row && this.roles.owners.has(row.user_id)) {
@@ -61,7 +74,7 @@ export class Invitations {
   // Without a confirmed subject, cancel by request ID even if delivery timed out.
   async suspend(tx, userId, actor) {
     await tx.run("DELETE FROM pending_recoveries WHERE user_id=$1", [userId]);
-    const row = await this.suspensionTarget(tx, userId);
+    const row = await this.suspensionTarget(tx, userId, actor);
     if (!row || row.state === "cancelled") return;
     if (!row.subject) {
       await tx.run(`UPDATE invitations SET state='cancel_pending', actor=$2, attempts=0,
@@ -78,8 +91,8 @@ export class Invitations {
     if (result?.ok !== true) throw new GatewayError(503, "iam_invalid_response");
     await tx.run("UPDATE invitations SET suspension_pending=false, expires_at=NULL WHERE id=$1", [row.id]);
   }
-  async beforeActivation(tx, userId) {
-    const row = await this.suspensionTarget(tx, userId, { activating: true });
+  async beforeActivation(tx, userId, actor) {
+    const row = await this.suspensionTarget(tx, userId, actor, { activating: true });
     if (row?.person_status !== "disabled") return;
     if (!row.subject || row.state === "cancelled" || row.state === "cancel_pending")
       throw new InvitationError(409, "invalid_state");
@@ -115,6 +128,7 @@ export class Invitations {
     await this.db.tx(async tx => {
       await tx.query("SELECT pg_advisory_xact_lock(hashtext('bff.ajustes'))");
       check(await authorized(tx), 403, "forbidden");
+      check(await this.roles.mayManage(tx, actor.id, { roles: [role] }), 403, "forbidden");
       check(!(await tx.query(`SELECT 1 FROM invitations v JOIN oiksys_users u ON u.id=v.user_id
         WHERE lower(v.email)=lower($1) AND v.state<>'cancelled' AND (v.state<>'rejected' OR u.status='active')
         UNION ALL SELECT 1 FROM oiksys_identities WHERE lower(email)=lower($1) LIMIT 1`, [correo])).length, 409, "email_taken");
@@ -147,7 +161,8 @@ export class Invitations {
       check(await authorized(tx), 403, "forbidden");
       const [row] = await tx.query("SELECT * FROM invitations WHERE id=$1 FOR UPDATE", [id]);
       check(row && ["pending", "sent", "resend_pending", "cancel_pending", "rejected"].includes(row.state), 409, "invalid_state");
-      check(!this.roles.owners.has(row.user_id) && row.user_id !== actor.id, 403, "forbidden");
+      await this.checkManager(tx, actor, row);
+      check(row.user_id !== actor.id, 403, "forbidden");
       if (row.state === "cancel_pending") return;
       await tx.run("UPDATE invitations SET state='cancel_pending', attempts=0, next_attempt=$2, updated=$2, actor=$3 WHERE id=$1", [id, this.now(), actor.id]);
       await this.audit(tx, actor.id, id, "cancel_requested");
@@ -162,7 +177,7 @@ export class Invitations {
       check(await authorized(tx), 403, "forbidden");
       const [row] = await tx.query("SELECT * FROM invitations WHERE id=$1 FOR UPDATE", [id]);
       check(row && ["sent", "resend_pending"].includes(row.state) && row.subject, 409, "invalid_state");
-      check(!this.roles.owners.has(row.user_id), 403, "forbidden");
+      await this.checkManager(tx, actor, row);
       check(!row.suspension_pending && (await tx.query("SELECT 1 FROM oiksys_users WHERE id=$1 AND status='active'", [row.user_id])).length,
         409, "invalid_state");
       // A concurrent resend may already have finished while this request waited for the lock.
@@ -182,7 +197,7 @@ export class Invitations {
       check(await authorized(tx), 403, "forbidden");
       const [row] = await tx.query("SELECT * FROM invitations WHERE id=$1 FOR UPDATE", [id]);
       check(row && row.state === "rejected" && row.attempts >= MAX_ATTEMPTS && row.failure_reason !== "rejected", 409, "invalid_state");
-      check(!this.roles.owners.has(row.user_id), 403, "forbidden");
+      await this.checkManager(tx, actor, row);
       const [last] = await tx.query(`SELECT action FROM invitation_audit WHERE invitation_id=$1
         AND action IN ('created','resend_requested','cancel_requested') ORDER BY id DESC LIMIT 1`, [id]);
       const state = { created: "pending", resend_requested: "resend_pending", cancel_requested: "cancel_pending" }[last?.action];
@@ -194,6 +209,13 @@ export class Invitations {
       await this.audit(tx, actor.id, id, "retry_requested");
     });
     await this.process(id, { due: true });
+  }
+  // Who the mail says that invites: whoever sent it last. Only for a gateway that takes it.
+  async inviter(tx, actor) {
+    if (!this.gateway.namesInviter) return {};
+    const [person] = await tx.query("SELECT name FROM identities WHERE user_id=$1", [actor]);
+    const name = [...(person?.name ?? "").replace(/[\p{C}\s]+/gu, " ").trim()].slice(0, 150).join("").trim();
+    return name ? { invita: name } : {};
   }
   async process(id, { due = false } = {}) {
     return this.db.tx(async tx => {
@@ -214,10 +236,10 @@ export class Invitations {
       let result;
       try {
         if (row.state === "cancel_pending") result = await this.gateway.send("anular", { solicitud: row.id });
-        else if (row.state === "resend_pending") result = await this.gateway.send("reenviar", { subject: row.subject, solicitud: row.operation_id });
+        else if (row.state === "resend_pending") result = await this.gateway.send("reenviar", { subject: row.subject, solicitud: row.operation_id, ...await this.inviter(tx, row.actor) });
         else {
           const required = await this.recordEnrollmentPolicy(tx, row);
-          result = await this.gateway.send("invitar", { solicitud: row.id, correo: row.email, nombre: row.name, admin: required });
+          result = await this.gateway.send("invitar", { solicitud: row.id, correo: row.email, nombre: row.name, admin: required, ...await this.inviter(tx, row.actor) });
         }
         if (row.state === "pending" ? !(result && typeof result.subject === "string" && UUID.test(result.subject)) : result?.ok !== true)
           throw new GatewayError(503, "iam_invalid_response");

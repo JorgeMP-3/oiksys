@@ -1,7 +1,7 @@
 // The Spanish text of Citas: what its page shows and what it puts in Inicio and in the page of a client. In the page, a company
 // with a word of its own for its clients reads that one (docs/contracts/oiksys-shell-v1.md). What the server says has no such word.
 const { clientText = (text) => text, agree = (masculine) => masculine } = globalThis.oiksysWords ?? {};
-const refused = clientText("Ya no puedes apuntar citas de ese cliente. Lo da quien administra, en Permisos.");
+const refused = clientText("Ya no puedes apuntar citas de ese cliente. Lo da quien administra, en Administración.");
 
 export default {
   title: "Citas", make: "Nueva cita", loading: "Cargando las citas…", home: "Volver a Inicio",
@@ -24,7 +24,7 @@ export default {
   gone: "La cita se guardó y después alguien la anuló. Ya no está.",
   old: "No se han podido poner al día las citas. Puede haber cambiado algo.",
   unread: "No se han podido leer las citas.", changed: (at) => `Otra persona ha cambiado esta cita: es ${at}.`,
-  otherDay: (at) => `La llegada se apunta el mismo día, y la cita es ${at}.`, denied: "Ya no tienes permiso para eso. Lo da quien administra, en Permisos.",
+  otherDay: (at) => `La llegada se apunta el mismo día, y la cita es ${at}.`, denied: "Ya no tienes permiso para eso. Lo da quien administra, en Administración.",
   // What was said of an appointment is no longer so when the week is read again.
   since: (name, at) => `La cita de ${name} ha cambiado: ahora es ${at}.`, away: (name) => `La cita de ${name} ya no está en la semana que ves.`,
   retry: "Reintentar", unknown: "Esa cita ya no está.",
@@ -33,7 +33,7 @@ export default {
   waiting: {
     company: { title: clientText("Primero hace falta un cliente"), own: clientText(agree("Cada cita es con un cliente de la empresa, y no hay ninguno en activo. Regístralo en Clientes y vuelve a Citas.", "Cada cita es con un cliente de la empresa, y no hay ninguna en activo. Regístrala en Clientes y vuelve a Citas.")),
       others: (who) => `${clientText("Cada cita es con un cliente de la empresa")}, y no hay ${agree("ninguno", "ninguna")} en activo. Pide a ${who} que ${agree("lo registre", "la registre")}: después, las citas salen aquí.`, go: clientText("Ir a Clientes"), href: "/next/clientes/" },
-    person: { title: clientText("No tienes ningún cliente en activo"), own: clientText(agree("Los clientes que tienes en Citas ya no están en activo. Puedes darte otros en Permisos.", "Los clientes que tienes en Citas ya no están en activo. Puedes darte otras en Permisos.")),
-      others: (who) => `${clientText("Los clientes que tienes en Citas ya no están en activo")}. Si necesitas ${agree("otros, pídeselos", "otras, pídeselas")} a ${who}.`, go: "Ir a Permisos", href: "/equipo/#permisos" },
+    person: { title: clientText("No tienes ningún cliente en activo"), own: clientText(agree("Los clientes que tienes en Citas ya no están en activo. Puedes darte otros en Administración.", "Los clientes que tienes en Citas ya no están en activo. Puedes darte otras en Administración.")),
+      others: (who) => `${clientText("Los clientes que tienes en Citas ya no están en activo")}. Si necesitas ${agree("otros, pídeselos", "otras, pídeselas")} a ${who}.`, go: "Ir a Administración", href: "/equipo/" },
   },
 };

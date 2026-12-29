@@ -44,7 +44,7 @@ for (const { name, launch, context } of browsers()) describe(name, { skip: launc
     await page.route("**/api/citas/**", (route) => {
       const url = new URL(route.request().url());
       app.asked.push(url.pathname + url.search);
-      return url.pathname === CLIENT ? reply(route, { client_id: url.searchParams.get("client"), items: app.blocks }) : reply(route, { items: app.items });
+      return url.pathname === CLIENT ? reply(route, { client_id: url.searchParams.get("client"), items: app.blocks }) : reply(route, { items: app.items, incomplete: app.incomplete });
     });
     const go = async (items, where, first = ".ok-row") => { app.items = items; await page.goto(origin + where); await page.waitForSelector(first); await page.waitForLoadState("networkidle"); };
     const clients = (await tools.api("/api/bff/v1/my-clients")).body.clients;
@@ -78,6 +78,32 @@ for (const { name, launch, context } of browsers()) describe(name, { skip: launc
     await go(app.items, "/next/?abre=app:cita:luna", ".ok-panel");
     await page.locator(".ok-panel", { hasText: client.name }).waitFor();
     assert.equal(await visit("luna").count(), 1);
+  }));
+
+  test("an application whose answer is not whole says it in Inicio, with one client chosen too, on the page of a client and in the list", (t) => open(t, async ({ page, app, go, visit, clients }) => {
+    const [client, other, third] = clients, of = ({ id }, items) => items.map((one) => ({ ...one, client: { id } })), said = page.locator(".ok-problem.is-list", { hasText: "Puede faltar algo de Citas." });
+    // More than one screen, of two clients: the list can be only of one. What the application says for itself is of nobody.
+    const rows = [{ id: "why", title: "Faltan citas", due: day(0) }, ...of(client, Array.from({ length: 5 }, (_, i) => ({ ...luna, id: "l" + i }))), ...of(other, Array.from({ length: 5 }, (_, i) => ({ ...sol, id: "s" + i })))];
+    await go(rows, "/next/", '.ok-row[data-key="app:cita:s4"]');
+    assert.equal(await said.count(), 0, "without the field it is as always");
+    app.incomplete = true;
+    await go(rows, "/next/", '.ok-row[data-key="app:cita:s4"]');
+    await said.waitFor();
+    await page.getByRole("combobox", { name: "Ver lo de un cliente" }).selectOption(other.id);
+    await visit("l0").waitFor({ state: "detached" });
+    assert.deepEqual([await visit("why").count(), await visit("s0").count(), await said.isVisible()], [0, 1, true]);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
+    await go(rows, "/next/clientes/?cliente=" + third.id, ".ok-now.is-lacking");
+    assert.match(await page.locator(".ok-now.is-lacking").innerText(), /Falta por leer: [^.]*Citas/);
+    assert.equal(await page.getByText("No tienes nada pendiente de este cliente.").count(), 0);
+    await go(rows, "/next/clientes/", ".ok-problem.is-list");
+    assert.match(await page.locator(".ok-problem.is-list").innerText(), /Falta por leer: [^.]*Citas\. Puede faltar algo junto a cada nombre\./);
+    // Asked again, it has everything.
+    await go(rows, "/next/", '.ok-row[data-key="app:cita:s4"]');
+    app.incomplete = false;
+    await said.getByRole("button", { name: "Reintentar" }).click();
+    await said.waitFor({ state: "detached" });
+    assert.equal(await visit("why").count(), 1);
   }));
 
   test("whoever may not read it is not told of it, and nothing is asked for", (t) => open(t, async ({ page, app, go }) => {

@@ -43,7 +43,7 @@ The contracts of these steps are [identity](contracts/oiksys-identity-v1.md), [p
 
 A permission joins an **application**, an **action** (`leer`, read; `editar`, edit; `borrar`, delete; the module of agents has others of its own) and the **clients** it reaches. The role gives a template and each person can have exceptions. Nothing is granted until someone writes it, and no action implies another: being able to edit does not mean being able to delete.
 
-Administration grants no direct application access. The `admin` role can, however, edit its own permission template and give itself access to every client. See the [owner decision](open-points.md#access-decisions).
+Administration grants no direct application access. Only owners appoint administrators and change their [permissions](contracts/oiksys-permisos-v1.md), including role templates and personal exceptions.
 
 ## Data
 
@@ -82,7 +82,7 @@ The code is moving from Spanish to English. Identifiers that other pieces depend
 | `capacidad` | One operation of the catalogue that a tool or an agent can use |
 | `herramienta` · `modulo` | A tool · an application with its own server and data. In the kit, B1 is a tool that only reads and B2 one with data of its own |
 | `permisos`, `acceso`, `ajustes`, `registro` | Permissions, access of roles to sections, settings, record of changes |
-| `equipo` | The Administración page: people, roles and permissions |
+| `equipo` | The address of the Administración page, which is of the portal, and the service with the people of Plane |
 | `eventos` · `salida` | The notices between pieces · the list of those still to be sent |
 | `avisos`, `bandeja`, `piezas`, `muro` | Notices, inbox, pieces of design work, wall of ads |
 | `Estudio`, `Paid Media` | Sections of a marketing agency, the first kind of company OikSys was made for |

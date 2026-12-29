@@ -1,0 +1,141 @@
+// Tareas in a company just installed: the real portal, the real way out and the real application, with an invented Plane. What
+// the portal gives to the way out (docs/contracts/oiksys-way-out-v1.md, section 9), and that a key only passes where it has to.
+import assert from "node:assert/strict";
+import { writeFileSync } from "node:fs";
+import { generateKeyPairSync, randomUUID } from "node:crypto";
+import { join } from "node:path";
+import { after, test } from "node:test";
+import { bookshop, cafe, companyWithTasks, firstTasks, ownerThere, memberThere, someTasks } from "../test-support/company-with-tasks.mjs";
+import { tempDir } from "../test-support/tmp.mjs";
+
+const BESIDE = "appointments", start = await companyWithTasks({ after }, { beside: BESIDE }), APP = "plane-tasks", KEY = "clave:plane-tasks";
+const people = [{ id: ownerThere, name: "Lucía", email: "lucia@example.test", key: "plane_api_lucia" }, { id: memberThere, name: "Mateo", email: "mateo@example.test", key: "plane_api_marked" }];
+const grant = (user_id, clients, action = "leer") => ({ kind: "persona", user_id, app: APP, action, clients });
+
+async function opened(t) {
+  const company = await start({ projects: someTasks(), people });
+  t.after(company.close);
+  const as = async (who) => {
+    const enter = await fetch(`${company.address}/__entrar?quien=${who}`, { redirect: "manual" }), cookie = enter.headers.getSetCookie().map((one) => one.split(";")[0]).join("; ");
+    const session = await (await fetch(company.address + "/auth/session", { headers: { cookie } })).json();
+    const api = async (url, method = "GET", body, headers = {}) => {
+      const answer = await fetch(company.address + url, { method, redirect: "manual", headers: { cookie, "content-type": "application/json", "x-csrf-token": session.csrf_token, ...headers }, ...(body ? { body: JSON.stringify(body) } : {}) }), text = await answer.text();
+      return { status: answer.status, location: answer.headers.get("location"), text, body: answer.headers.get("content-type")?.includes("json") ? JSON.parse(text) : null };
+    };
+    const internal = async (path, headers = {}) => (await fetch(`${company.address}/__internal?${new URLSearchParams({ path, headers: JSON.stringify(headers) })}`, { headers: { cookie } })).json();
+    return { api, internal, id: session.id ?? session.user?.id, verify: (module, uri, more = {}) => internal("/internal/auth/v1/verify", { "x-oiksys-module": module, "x-forwarded-uri": uri, "x-forwarded-method": "GET", ...more }) };
+  };
+  const [owner, member] = [await as("dueno"), await as("empleado")], users = (await owner.api("/api/admin/people")).body.users;
+  [owner.id, member.id] = ["Lucía Roble", "Mateo Lino"].map((name) => users.find((one) => one.display_name === name).id);
+  return { company, as, owner, member, set: async (changes) => { const { version } = (await owner.api("/api/admin/permisos")).body; assert.equal((await owner.api("/api/admin/permisos", "PUT", { version, changes })).status, 200); } };
+}
+const named = (who, person, account) => who.api(`/api/tareas/_key/people/${person.id}`, "PUT", { account });
+
+test("each pass is good at its own addresses and at no other, and whoever has no permission has neither", { timeout: 60_000 }, async (t) => {
+  const { owner, member, as, set } = await opened(t);
+  const own = ["/tareas/", "/tareas/page.js", "/api/tareas/v1/lista", "/tareas/key/", "/tareas/_keys/"], key = ["/tareas/_key/", "/tareas/_key/page.js", "/api/tareas/_key/me", "/api/tareas/_key/people/x"];
+  for (const uri of [...own, ...key]) for (const module of [APP, KEY]) assert.equal((await member.verify(module, uri)).status, 403, "without any permission: " + module + uri);
+  assert.equal((await member.api("/api/tareas/_key/me")).status, 403);
+  assert.equal((await member.verify(KEY, "/tareas/_key/", { accept: "text/html" })).location, "/_shell/sin-acceso/plane-tasks/");
+  await firstTasks(owner.api, (a) => [grant(owner.id, "*"), grant(member.id, [a])]);
+  for (const uri of own) assert.deepEqual([(await member.verify(APP, uri)).status, (await member.verify(KEY, uri)).status], [204, 403], uri);
+  for (const uri of key) assert.deepEqual([(await member.verify(APP, uri)).status, (await member.verify(KEY, uri)).status], [403, 204], uri);
+  // No other spelling goes to either.
+  for (const uri of ["/tareas/_key", "/api/tareas/_key", "/tareas/_KEY/", "/api/tareas/_Key/me", "/tareas/%5Fkey/", "/tareas/_%6bey/", "/tareas//_key/", "//tareas/_key/", "/tareas/./_key/", "/tareas/x/../_key/", "/api/tareas/v1/../_key/me", "/tareas/_key/../"])
+    for (const module of [APP, KEY]) { const { status, pass } = await member.verify(module, uri); assert.ok([400, 403].includes(status) && !pass, module + uri); }
+  assert.equal((await member.verify(KEY, "/tareas/x/_key/")).status, 403);
+  // Each one says which it is, and the application goes on being the one that the portal looks at.
+  const [a, b] = [(await owner.verify(APP, "/tareas/")).pass, (await owner.verify(KEY, "/tareas/_key/")).pass], claims = (pass) => JSON.parse(Buffer.from(pass.split(".")[1], "base64url"));
+  assert.deepEqual([claims(a).aud, claims(b).aud], [APP, KEY]);
+  const { status, body: me } = await owner.internal("/internal/identity/v1/me", { "x-oiksys-identity": b });
+  assert.deepEqual([status, me.user.id, me.capabilities.manage_people, me.clients, me.clientes.length], [200, owner.id, true, [], 2]);
+  const pass = (await member.verify(KEY, "/tareas/_key/")).pass, asked = () => member.internal("/internal/identity/v1/me", { "x-oiksys-identity": pass });
+  assert.deepEqual([(await asked()).body.capabilities.manage_people, (await asked()).body.clientes.length], [false, 1]);
+  // Taken away while the pass still lasts.
+  await set([grant(member.id, null)]);
+  assert.equal((await asked()).status, 403);
+  assert.equal((await member.verify(KEY, "/tareas/_key/")).status, 403);
+  // A change needs the proof of the session, as any other.
+  assert.equal((await owner.api("/api/tareas/_key/me", "PUT", { key: "x" }, { "x-csrf-token": "bad" })).status, 403);
+  for (const who of ["invitado", "pendiente"]) assert.equal((await (await as(who)).verify(KEY, "/api/tareas/_key/me")).status, 403, who);
+  assert.equal((await fetch((await opened(t)).company.address + "/api/tareas/_key/me")).status, 401);
+});
+
+test("the portal says the project of each client and until when a key is good, and only to an application that goes out", { timeout: 60_000 }, async (t) => {
+  const { owner, member, company, set } = await opened(t), [a, b] = await firstTasks(owner.api, (first) => [grant(owner.id, "*"), grant(member.id, [first])]);
+  const ask = (query, authorization = company.authorization) => member.internal("/internal/permisos/v1/clientes?" + new URLSearchParams({ app: APP, accion: "leer", ...query }), { authorization });
+  assert.deepEqual((await ask({ persona: owner.id, con: "proyectos" })).body.proyectos, { [a]: bookshop, [b]: cafe });
+  assert.deepEqual((await ask({ persona: member.id, con: "proyectos" })).body.proyectos, { [a]: bookshop });
+  assert.deepEqual((await ask({ persona: member.id, con: "proyectos", accion: "terminar" })).body.proyectos, {});
+  assert.equal("proyectos" in (await ask({ persona: member.id })).body, false);
+  // Citas is installed too, and does not go out: what it may ask is what it always could, and not where the clients are outside.
+  await set([{ ...grant(member.id, [a]), app: BESIDE }]);
+  const asBeside = (more) => ask({ persona: member.id, app: BESIDE, ...more }, company.besides), plain = await asBeside();
+  assert.deepEqual([plain.status, plain.body.clientes, "proyectos" in plain.body], [200, [a], false]);
+  for (const more of [{ con: "proyectos" }, { con: "proyectos", app: APP }]) { const { status, body } = await asBeside(more); assert.deepEqual([status, body], [403, { error: { code: "app_forbidden" } }]); }
+  const one = async () => (await member.internal("/internal/permisos/v1/personas/" + member.id, { authorization: company.authorization })).body;
+  const before = await one();
+  assert.match(before.agents_generation, /^[0-9a-f-]{36}$/);
+  assert.equal(before.name, "Mateo Lino");
+  const beside = (await member.internal("/internal/permisos/v1/personas/" + member.id, { authorization: company.besides })).body;
+  assert.deepEqual([beside.user_id, "name" in beside, "agents_generation" in beside], [member.id, false, false], "neither to an application that does not go out");
+  await company.db.run("UPDATE oiksys_users SET status='disabled' WHERE id=$1", [member.id]);
+  const removed = await one();
+  assert.deepEqual([removed.member_type, removed.name, removed.permisos, removed.agents_generation !== before.agents_generation], [null, null, {}, true]);
+  assert.equal((await member.internal("/internal/permisos/v1/personas/" + randomUUID(), { authorization: company.authorization })).body.agents_generation, null);
+});
+
+test("a person connects, sees what is theirs, and the application never sees the key", { timeout: 60_000 }, async (t) => {
+  const { owner, member, company, as } = await opened(t), [a] = await firstTasks(owner.api, (first) => [grant(owner.id, "*"), grant(member.id, [first])]);
+  const list = async (who) => (await who.api("/api/tareas/v1/lista")).body, titles = ({ items }) => items.map(({ title }) => title);
+  assert.equal((await list(member)).state, "not_named");
+  assert.equal((await named(member, member, "mateo@example.test")).status, 403);
+  assert.equal((await named(owner, member, "mateo@example.test")).status, 200);
+  assert.equal((await list(member)).state, "named");
+  assert.equal((await member.api("/api/tareas/_key/me", "PUT", { key: "plane_api_lucia" })).body.error.code, "another_account");
+  assert.equal((await member.api("/api/tareas/_key/me", "PUT", { key: "plane_api_marked" })).status, 200);
+  const seen = await list(member);
+  assert.deepEqual([titles(seen), seen.items[0].client], [["Llamar al transportista"], a], "of the café he sees nothing: OikSys says no");
+  await named(owner, owner, "lucia@example.test"); await owner.api("/api/tareas/_key/me", "PUT", { key: "plane_api_lucia" });
+  assert.equal(titles(await list(owner)).length, 5);
+  assert.ok((await member.api("/api/tareas/v1/inicio")).body.items.length === 1);
+  assert.ok(company.received.length > 0 && !company.received.some((line) => line.includes("_key")), "nothing of the page of the key reaches the application");
+  // Removed and invited again before anybody looked: neither the key nor the name is good.
+  await company.db.run("UPDATE oiksys_users SET status='disabled' WHERE id=$1", [member.id]);
+  assert.notEqual((await member.api("/api/tareas/v1/lista")).status, 200);
+  await company.db.run("UPDATE oiksys_users SET status='active' WHERE id=$1", [member.id]);
+  assert.equal((await list(await as("empleado"))).state, "ended");
+  assert.deepEqual([company.keys(), company.keep.left().map(({ reason }) => reason)], [[owner.id], ["access_ended"]]);
+});
+
+test("whoever may not hand over learns nothing of who could receive: the way out refuses it before anybody is looked for", { timeout: 60_000 }, async (t) => {
+  const { owner, member, company, as, set } = await opened(t);
+  await firstTasks(owner.api, () => [grant(owner.id, "*"), grant(member.id, "*")]);
+  await named(owner, owner, "lucia@example.test"); await owner.api("/api/tareas/_key/me", "PUT", { key: "plane_api_lucia" });
+  await named(owner, member, "mateo@example.test"); await member.api("/api/tareas/_key/me", "PUT", { key: "plane_api_marked" });
+  const mine = (await member.api("/api/tareas/v1/lista")).body.items.find(({ title }) => title === "Llamar al transportista"), who = (by = member) => by.api("/api/tareas/v1/personas?item=" + mine.id), hand = (to, by = member) => by.api("/api/tareas/v1/pasar", "POST", { item: mine.id, revision: mine.revision, to });
+  const answers = async () => (await Promise.all([who(), hand(owner.id), hand(randomUUID())])).map(({ status, body }) => [status, body.error?.code]);
+  // It rests on the line of the manifest that asks for `pasar` to read the members of a project.
+  assert.deepEqual(await answers(), [[403, "forbidden"], [403, "forbidden"], [403, "forbidden"]]);
+  await set([grant(member.id, "*", "terminar")]);
+  assert.deepEqual(await answers(), [[403, "forbidden"], [403, "forbidden"], [403, "forbidden"]]);
+  await set([grant(member.id, "*", "pasar")]);
+  // Another session: for the pass of this one, that lasts some seconds, the way out keeps what the portal answered to a reading.
+  const again = await as("empleado");
+  assert.deepEqual([(await who(again)).body, (await hand(randomUUID(), again)).body.error?.code, (await hand(owner.id, again)).body], [{ people: [{ id: owner.id, name: "Lucía" }] }, "cannot_receive", { done: true }]);
+  assert.equal(company.plane.asked.filter(({ method }) => method === "PATCH").length, 1);
+});
+
+test("the portal signs the pass of the key only for an application that goes out, through the peer it already has", async (t) => {
+  const { loadIdentityConfig } = await import("../src/identity/config.mjs"), dir = await tempDir(t, "identity-");
+  const file = join(dir, "signing");
+  writeFileSync(file, generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey.export({ type: "pkcs8", format: "pem" }), { mode: 0o600 });
+  const env = { OIKSYS_IDENTITY_KEY_FILE: file, OIKSYS_IDENTITY_KID: "installation", OIKSYS_IDENTITY_PEERS: JSON.stringify({ proxy: ["10.0.0.1"], [APP]: ["10.0.0.2"] }) };
+  const { signer, isInternalRequest } = await loadIdentityConfig(env, () => {});
+  assert.deepEqual([...signer.modules].sort(), [BESIDE, KEY, APP], "Citas has no pass of the key");
+  assert.ok(signer.allowsMember(KEY, "team") && !signer.allowsMember(KEY, "client"));
+  const from = (ip) => ({ socket: { remoteAddress: ip }, headers: {} });
+  assert.deepEqual([await isInternalRequest(from("10.0.0.2"), APP), await isInternalRequest(from("10.0.0.3"), APP), await isInternalRequest(from("10.0.0.2"), KEY)], [true, false, false]);
+  const { ROUTES } = await import("../src/modules.mjs");
+  assert.equal(ROUTES.find(({ id }) => id === APP).outside, "https://plane.example.test/demo");
+});

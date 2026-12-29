@@ -32,7 +32,7 @@ from 1 to 200 changes. All are saved or none.
 | 200 `{"version"}` | Saved. It counts from each person's next request |
 | 400 `invalid_access` | A role, section or level that is unknown or not editable, an empty list, or a role and section repeated |
 | 403 `forbidden` | Whoever writes does not administer, or stopped doing so, signed out or lost their link before it was saved |
-| 403 `own_role` | Somebody who is not an owner and whose role is not `admin` changes the access of their own role |
+| 403 `own_role` | A non-owner tries to change section access for any role in the current `administran.roles` setting |
 | 409 `version_conflict`, with `version` | Another change came first. Read it again |
 
 Errors are `{"error": "<code>"}`. Each change is written in the log of the panel (`oiksys.audit.v1`, `kind: "acceso"`)
@@ -43,6 +43,13 @@ does not count.
 
 The [personal menu](oiksys-work-v1.md#1-the-page-the-server-writes) reads the current levels directly. If that read fails, the
 page gives 503: a menu is never written from the file alone.
+
+## Assigning a role
+
+`PUT /api/admin/roles` takes `{"user_id", "role"}` from an administrator with Origin and CSRF checks. Only a
+configured owner may assign a role in `administran.roles` or change the role of an owner or administrator.
+The server checks the current assignment and requested role together when saving. A refusal returns 403
+`forbidden` and leaves the assignment and its history unchanged. This includes changing one's own role.
 
 ## Installation matrix
 
@@ -58,4 +65,4 @@ Without this file, the example's is used. An unreadable or malformed one stops t
 - Distribute the public `/roles.json` with the kit beside the file selected by `OIKSYS_KIT_INSTALLATION`, or point `OIKSYS_INSTALLATION_DIR` at the installation. Empty directory settings are ignored. Only an absent file falls back to the packaged example IDs. An unreadable or malformed file stops group publication. Refresh the standalone snapshot with `node devkit/scripts/roles.mjs` after changing the example. A kit test checks it against the installation.
 
 - A team member **without an assigned role** retains access to installed, active `home`, `results`, `studio`, `paid` and `webs`. The client and tool lists still require their own permissions. The frame can show module links for that person based on explicit read grants. An assignment referring to a removed role gives no role-based access, including group tools.
-- Optional `menuLabels` maps an exact section label to its shorter display name. Changing the section label immediately ends the old alias. The example uses these aliases to preserve its existing menu. Both written onboarding guides follow the menu names and areas.
+- Optional `menuLabels` maps an exact section label to its shorter display name. Changing the section label immediately ends the old alias. The example uses these aliases to preserve its existing menu, and Administración names the pages with them. The written guides «Tu primer día» and «La interfaz nueva» follow the menu names too.

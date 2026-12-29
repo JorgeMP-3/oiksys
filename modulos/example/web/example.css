@@ -1,0 +1,2 @@
+/* The styles of a module read the tokens of the frame, and define none of their own. */
+.example-text { color: var(--ok-fg-2); }

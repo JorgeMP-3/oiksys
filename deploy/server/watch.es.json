@@ -1,0 +1,87 @@
+{
+  "checks": {
+    "works": {
+      "name": "OikSys (DOWN: no funciona, UP: ya va)",
+      "todo": [
+        "Si el asunto dice UP: OikSys ya funciona. No tienes que hacer nada.",
+        "",
+        "Si dice DOWN: OikSys no funciona, o no para todos. Antes de llamar a nadie, lee el final de este correo, debajo de «Last Ping Body»:",
+        "1. Si pone «No reinicies el servidor», reenvía este correo a quien lo instaló. No hagas nada más.",
+        "2. Si pone «todo funciona», cierra OikSys en el móvil y ábrelo otra vez. Si se abre, lo que falla es este aviso. Díselo sin prisa a quien lo instaló.",
+        "3. Si pone otra cosa, o no se abre, ve a la web donde alquilas el servidor. Si está apagado, enciéndelo. Si está encendido, reinícialo una sola vez. No toques nada que diga reinstalar o borrar.",
+        "4. Espera diez minutos. Cuando vuelva te llegará otro correo, con UP en el asunto.",
+        "5. Si no llega, reenvía este correo a quien lo instaló."
+      ]
+    },
+    "disk": {
+      "name": "Disco de OikSys (DOWN: casi lleno, UP: ya hay sitio)",
+      "todo": [
+        "Si el asunto dice UP: ya hay sitio. No tienes que hacer nada.",
+        "",
+        "Si dice DOWN: el disco del servidor está casi lleno, o lleno del todo. Con el disco lleno nadie puede iniciar sesión.",
+        "1. Llama hoy a quien lo instaló y reenvíale este correo. Al final está cuánto queda. Si alguien ya no puede entrar, llama ahora mismo.",
+        "2. No apagues ni reinicies el servidor. Así no se gana sitio, y OikSys puede no volver a abrir."
+      ]
+    },
+    "copy": {
+      "name": "Copia de OikSys (DOWN: atrasada, UP: al día)",
+      "todo": [
+        "Si el asunto dice UP: la copia vuelve a estar al día. No tienes que hacer nada.",
+        "",
+        "Si dice DOWN: no consta una copia buena de anoche. OikSys funciona, pero si el servidor se rompiera hoy se perdería lo escrito desde la última.",
+        "1. Hoy no hagas nada. Esta noche lo intenta otra vez.",
+        "2. Si mañana por la mañana no te ha llegado el correo con UP, reenvía este a quien lo instaló."
+      ]
+    }
+  },
+  "well": {
+    "works": "Lo último que dijo el servidor:\ntodo funciona.\n\nSi el asunto dice DOWN, después dejó\nde llamar: está apagado o sin internet.",
+    "waiting": "Lo último que dijo el servidor:\nOikSys no contesta desde hace poco.\nPuede ser una copia, un cambio de\nversión o un reinicio.\n\nSi el asunto dice DOWN, después dejó\nde llamar: está apagado o sin internet.",
+    "restoring": "Alguien está recuperando OikSys\ndesde una copia, y puede tardar.\nNo reinicies el servidor.\nAvisa a quien lo instaló.",
+    "disk": "Hay sitio en el disco.",
+    "copy": "La copia está al día."
+  },
+  "troubles": {
+    "missing": "El servidor está encendido,\npero OikSys no está instalado en él.\nNo reinicies el servidor.\nAvisa a quien lo instaló.",
+    "full": "El disco del servidor está lleno, y\nasí nadie puede iniciar sesión.\nNo reinicies el servidor.\nAvisa a quien lo instaló.",
+    "docker": "El servidor está encendido,\npero Docker no contesta.",
+    "database": "El servidor está encendido,\npero la base de datos no contesta.",
+    "accounts": "El servidor está encendido, pero no se\npuede iniciar sesión. Quien ya estaba\ndentro puede seguir. Los demás no\npueden entrar.",
+    "portal": "El servidor está encendido,\npero el portal no contesta.",
+    "address": "El servidor está encendido, pero la\ndirección de OikSys no contesta bien.\nPuede ser su certificado.",
+    "long": "Una copia o un cambio de versión tiene\ncerrado OikSys desde hace media hora.\nNo reinicies el servidor.\nAvisa a quien lo instaló.",
+    "unsteady": "OikSys se para una y otra vez,\naunque a ratos funcione.\nNo reinicies el servidor.\nAvisa a quien lo instaló.",
+    "disk": "Quedan {free} GB libres en el disco.\nHacen falta {needed} GB para trabajar.",
+    "copy": "La última copia buena es de hace\n{hours} horas.",
+    "ahead": "La última copia tiene una fecha que\ntodavía no ha llegado. Puede que el\nreloj del servidor estuviera mal."
+  },
+  "trial": "Esto es una prueba. No hagas nada.\nOikSys funciona, y en un minuto llega\nel correo con UP.",
+  "off": "Si este servidor se cae, no se avisa a nadie. Se elige quién avisa con oiksys watch set.",
+  "pause": "Este servidor ya no llama. A los diez minutos de silencio, {host} escribirá que OikSys no funciona. Para evitarlo, pausa allí ese aviso.",
+  "calls": "Si este servidor se cae, avisa {host}. Se le llama cada {every} minutos. La última llamada llegó hace {minutes} min.",
+  "late": "Atención: la última llamada llegó a {host} hace {minutes} min. {reason}",
+  "never": "Atención: todavía no ha llegado ninguna llamada a {host}. {reason}",
+  "stopped": "Mira systemctl status oiksys-watch.timer oiksys-watch.service.",
+  "chosen": "Desde ahora, si este servidor se cae, {host} escribe al dueño. Pruébalo con oiksys watch test y pregúntale si le han llegado los dos correos.",
+  "noCopy": "De la copia de cada noche no se avisará hasta que se active con oiksys nightly set.",
+  "waits": "Esta versión no sabe llamar a {host}, y en diez minutos escribirá que OikSys no funciona. No volverá a llamar hasta que se instale una que sepa.",
+  "silent": "Atención: si este servidor se cae, puede que no se avise a nadie. La llamada que dice que todo funciona no ha llegado. {reason}",
+  "trialSent": "Al dueño le llega ahora un correo con DOWN en el asunto. Espera medio minuto.",
+  "trialEnds": "Y ahora otro con UP. Si no le llegan los dos, que mire en el correo no deseado.",
+  "notNow": "Ahora no se puede probar: la última llamada no dijo que todo funciona. Mira oiksys status.",
+  "updateFirst": "La versión instalada no sabe avisar. Ejecuta antes oiksys update.",
+  "noInstall": "No hay ninguna instalación guardada en este servidor.",
+  "noOwners": "No se ha cambiado nada: en este servidor no se puede leer quién es propietario de la empresa (/var/lib/oiksys/secrets/owners), y los avisos no dirían de quién son. Recupera ese archivo y repite la orden.",
+  "badPlace": "Escribe la dirección de Healthchecks entera, empezando por https://.",
+  "terminal": "Ejecútalo en una terminal, porque pide una clave.",
+  "key": "API key de ese proyecto de Healthchecks, la que puede escribir. No se guarda: ",
+  "badKey": "Esa clave no tiene la forma de una API key. Cópiala entera de Settings, API Access.",
+  "failures": {
+    "unreachable": "No se ha podido llegar al sitio que avisa ({detail}).",
+    "answer": "El sitio que avisa ha contestado {code}. Si es 404, borraron allí el aviso: repite oiksys watch set.",
+    "ignored": "El sitio que avisa no ha hecho caso de la llamada.",
+    "keyRefused": "Healthchecks no acepta esa clave ({code}). Tiene que ser la que puede escribir, y quedar sitio para tres avisos.",
+    "noMail": "Ese proyecto de Healthchecks no tiene ningún correo al que escribir. Añade el del dueño en Integrations y repite la orden.",
+    "stranger": "Esa dirección no contesta como Healthchecks."
+  }
+}

@@ -16,6 +16,8 @@ import tempfile
 import time
 from types import SimpleNamespace
 import unittest
+from contextlib import closing
+import sqlite3
 from unittest.mock import MagicMock, mock_open, patch
 
 
@@ -33,9 +35,11 @@ class Installation(unittest.TestCase):
         self.setup = self.ops["setup"]
         self.setup.__globals__.update(STATE=self.state, SITE=self.site, SETTINGS=self.state / "settings.json",
                                       RELEASE=self.state / "release", LOCK=Path(work.name) / "lock")
+        self.way_out = self.ops["way_out"]
+        self.way_out.KEYS = Path(work.name) / "keys"
         self.args = SimpleNamespace(lab=True, name="Taller Azul", owner="owner@workshop.test", owner_name="Olmo Ejemplo",
                                     portal="portal.workshop.test", login="id.workshop.test", agents=None,
-                                    logo=SERVER / "test/workshop.svg", time_zone="Atlantic/Canary")
+                                    logo=SERVER / "test/workshop.svg", time_zone="Atlantic/Canary", client_noun=None)
         confirmation = patch("builtins.input", return_value=self.args.owner)
         self.confirm = confirmation.start()
         self.addCleanup(confirmation.stop)
@@ -150,9 +154,10 @@ class Installation(unittest.TestCase):
         self.assertEqual(len(calls), 2)
         self.assertTrue(calls[0] == calls[1])
         self.assertEqual(self.confirm.call_count, 1)
-        self.args.owner = "other@workshop.test"
-        with self.assertRaisesRegex(SystemExit, "oiksys start"):
-            self.ops["install"](self.args)
+        for other in (dict(owner="other@workshop.test"), dict(client_noun=["alumno", "alumnos", "m"])):
+            with patch.multiple(self.args, **other), self.assertRaisesRegex(SystemExit, "oiksys start"):
+                self.ops["install"](self.args)
+        self.assertEqual(len(calls), 2)
 
     def test_rehearsal_links_each_capture_under_one_name(self):
         guide = REPO / "docs/installation-rehearsal.md"
@@ -261,6 +266,250 @@ class Installation(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "Cannot read the logo"):
             self.setup(self.args)
         self.assertFalse(self.state.exists())
+
+    def test_a_word_for_the_clients_that_the_portal_would_refuse_leaves_no_state(self):
+        for wrong in (["Alumno", "alumnos", "m"], ["alumno", "", "m"], ["alumno", "alumnos", "x"], ["alumno ", "alumnos", "m"],
+                      ["alumno", "alumnos  mayores", "m"], ["alumno", "alumnos2", "m"], ["alumno", "a" * 41, "m"], ["<b>", "alumnos", "m"]):
+            self.args.client_noun = wrong
+            with self.subTest(wrong=wrong), self.assertRaisesRegex(SystemExit, "word for a client"):
+                self.setup(self.args)
+            self.assertFalse(self.state.exists())
+
+    def test_the_installer_and_the_portal_admit_the_same_words(self):
+        words = [[*forms, gender] for gender in ("m", "f", "", "M") for forms in (
+            ("alumno", "alumnos"), ("niña", "niñas"), ("persona usuaria", "personas usuarias"), ("socio-tutor", "socios-tutores"),
+            ("a" * 40, "b"), ("a" * 41, "b"), ("a", "b" * 41), ("Alumno", "alumnos"), ("alumno", "ALUMNOS"), ("", "a"), ("a", ""),
+            (" a", "b"), ("a ", "b"), ("a  b", "c"), ("a- b", "c"), ("a--b", "c"), ("-a", "b"), ("a_b", "c"), ("a.b", "c"), ("a1", "b"),
+            ("a\n", "b"), ("a\tb", "c"), ("a\u00a0b", "c"), ("<b>", "c"), ("ª", "b"), ("n\u0303", "b"), ("学", "b"))]
+        portal = subprocess.run(["node", "--input-type=module", "-e",
+                                 "import { clientNoun } from './src/installation.mjs';"
+                                 "console.log(JSON.stringify(JSON.parse(process.argv[1]).map(([singular, plural, gender]) => {"
+                                 "try { return clientNoun({ singular, plural, gender }); } catch { return null; } })))", json.dumps(words)],
+                                cwd=REPO, check=True, text=True, capture_output=True)
+
+        def admitted(value):
+            try:
+                return self.ops["client_noun"](value)
+            except SystemExit:
+                return None
+
+        self.assertEqual([admitted(value) for value in words], json.loads(portal.stdout))
+
+    @patch("os.chown")
+    def test_the_company_chooses_the_word_for_its_clients_when_it_is_installed(self, _chown):
+        self.args.client_noun = ["persona usuaria", "personas usuarias", "f"]
+        self.setup(self.args)
+        self.assertEqual(json.loads((self.site / "site.json").read_text())["installation"]["clientNoun"],
+                         {"singular": "persona usuaria", "plural": "personas usuarias", "gender": "f"})
+
+    def company(self, **changes):
+        """An open installation, and what the command does to it without Docker."""
+        self.installation()
+        calls = []
+
+        def write_pages(site, folder):
+            calls.append("pages")
+            (folder / "dist").mkdir()
+            shutil.copy(site / "site.json", folder / "dist")
+            (folder / "dist/client-noun.json").touch()
+
+        def start():
+            calls.append("start")
+            if not (self.state / "dist").exists():
+                (self.state / "dist").mkdir()
+                shutil.copy(self.site / "site.json", self.state / "dist")
+                (self.state / "dist/client-noun.json").touch()
+
+        start()
+        calls.clear()
+        self.setup.__globals__.update(write_pages=write_pages, start=start, detach=lambda: None,
+                                      compose=lambda *args: calls.append(args))
+        return SimpleNamespace(**{"name": None, "logo": None, "client_noun": None, **changes}), calls
+
+    def said(self):
+        """What the site and its pages say of the company. They always have to agree."""
+        site, pages = (json.loads((self.state / name / "site.json").read_text()) for name in ("site", "dist"))
+        self.assertEqual(site, pages)
+        logos = {(self.site / "public/brand" / name).read_text() for name in ("logo.svg", "favicon.svg")}
+        self.assertEqual(len(logos), 1)
+        return site["installation"]["name"], site["installation"].get("clientNoun", {}).get("plural"), *logos
+
+    CLOSED = ("rm", "-sf", "proxy", "portal", "invitations")
+
+    def test_a_company_changes_its_word_its_name_and_its_logo_and_keeps_the_rest(self):
+        logo = self.state.parent / "new.svg"
+        logo.write_text('<svg xmlns="http://www.w3.org/2000/svg"/>\n')
+        args, calls = self.company(client_noun=["alumno", "alumnos", "m"])
+        before = {path: path.read_bytes() for path in self.state.rglob("*") if path.is_file()}
+        modes = {path: path.stat().st_mode for path in [self.site, *self.site.rglob("*")]}
+        self.ops["change_company"](args)
+        # The pages are written while everybody is still working.
+        self.assertEqual(calls, ["pages", self.CLOSED, "start"])
+        self.assertEqual(self.said(), ("Taller Azul", "alumnos", self.args.logo.read_text().strip()))
+        self.ops["change_company"](SimpleNamespace(name="Escuela Añil", logo=logo, client_noun=None))
+        self.assertEqual(self.said(), ("Escuela Añil", "alumnos", logo.read_text().strip()))
+        after = {path: path.read_bytes() for path in self.state.rglob("*") if path.is_file()}
+        self.assertEqual({path.relative_to(self.state).as_posix() for path in after if after[path] != before.get(path)},
+                         {"site/site.json", "dist/site.json", "site/public/brand/logo.svg", "site/public/brand/favicon.svg"})
+        self.assertEqual(set(before), set(after))
+        self.assertEqual(modes, {path: path.stat().st_mode for path in [self.site, *self.site.rglob("*")]})
+
+    def test_the_connector_starts_again_with_the_new_name_only_while_its_door_is_open(self):
+        # It reads the name once, from the folder that the command replaces, and says it when somebody connects an agent.
+        args, calls = self.company(name="Escuela Añil")
+        self.ops["agents"].change(self.state / "settings.json", "agents.workshop.test")
+        connections = self.state / "connector/state/mcp.sqlite3"
+        connections.parent.mkdir(parents=True)
+        connections.write_text("connections")
+        self.ops["change_company"](args)
+        self.assertEqual(calls, ["pages", (*self.CLOSED, "connector"), "start"])
+        self.assertEqual(connections.read_text(), "connections")
+        self.assertFalse((self.state / "end-agents").exists(), "nobody has to connect again because of a name")
+        # Compose does not know that service while the door is closed.
+        calls.clear()
+        self.ops["agents"].change(self.state / "settings.json", "")
+        self.ops["change_company"](args)
+        self.assertEqual(calls, ["pages", self.CLOSED, "start"])
+
+    def test_a_change_that_cannot_be_written_closes_nothing(self):
+        args, calls = self.company(client_noun=["alumno", "alumnos", "m"])
+        before = self.said()
+
+        def broken(site, folder):
+            (folder / "dist").mkdir()
+            raise subprocess.CalledProcessError(1, ["docker", "run"])
+
+        written = self.setup.__globals__["write_pages"]
+
+        def older(site, folder):
+            written(site, folder)
+            calls.clear()
+            (folder / "dist/client-noun.json").unlink()
+
+        self.setup.__globals__["write_pages"] = older
+        with redirect_stderr(StringIO()), self.assertRaisesRegex(self.ops["OperatorError"], "antes oiksys update"):
+            self.ops["change_company"](args)
+        self.setup.__globals__["write_pages"] = broken
+        with redirect_stderr(StringIO()) as errors, self.assertRaises(subprocess.CalledProcessError):
+            self.ops["change_company"](args)
+        self.assertIn("Todo sigue como estaba.", errors.getvalue())
+        for wrong in (dict(name="A & B"), dict(client_noun=["Alumno", "alumnos", "m"]), dict(logo=self.site / "absent.svg"), {}):
+            with self.assertRaises(SystemExit):
+                self.ops["change_company"](SimpleNamespace(**{"name": None, "logo": None, "client_noun": None, **wrong}))
+        self.assertEqual((calls, self.said()), ([], before))
+        self.assertFalse((self.state / "maintenance").exists() or (self.state / ".company-change").exists())
+
+    def test_a_portal_that_does_not_open_with_the_change_goes_back(self):
+        args, calls = self.company(name="Escuela Añil")
+        before, start = self.said(), self.setup.__globals__["start"]
+
+        def fail():
+            start()
+            if self.said() != before:
+                raise self.ops["OperatorError"]("closed")
+
+        self.setup.__globals__["start"] = fail
+        with redirect_stderr(StringIO()) as errors, self.assertRaisesRegex(self.ops["OperatorError"], "closed"):
+            self.ops["change_company"](args)
+        self.assertIn("Vuelven el nombre", errors.getvalue())
+        self.assertEqual(calls, ["pages", self.CLOSED, "start", self.CLOSED, "start"])
+        self.assertEqual(self.said(), before)
+        self.assertFalse((self.state / "maintenance").exists() or (self.state / ".company-change").exists())
+
+    def test_a_folder_of_the_company_that_is_a_relative_link_comes_back(self):
+        args, _calls = self.company(name="Escuela Añil")
+        self.site.rename(self.state / "company-files")
+        self.site.symlink_to("company-files")
+        before, start = self.said(), self.setup.__globals__["start"]
+
+        def fail():
+            start()
+            if self.said() != before:
+                raise self.ops["OperatorError"]("closed")
+
+        self.setup.__globals__["start"] = fail
+        with redirect_stderr(StringIO()), self.assertRaisesRegex(self.ops["OperatorError"], "closed"):
+            self.ops["change_company"](args)
+        self.assertEqual(self.said(), before)
+        self.assertEqual(os.readlink(self.site), "company-files")
+
+    def test_a_link_out_of_the_folder_of_the_company_is_refused_with_its_name(self):
+        args, calls = self.company(name="Escuela Añil")
+        before, outside = self.said(), self.state.parent / "note.svg"
+        outside.write_text("a file of the server")
+        (self.site / "public/looks").mkdir()
+        link = self.site / "public/looks/note.svg"
+        for target in (outside, "../../../../note.svg", "/nowhere", "absent.svg"):
+            link.symlink_to(target)
+            with self.subTest(target=target), self.assertRaisesRegex(SystemExit, "public/looks/note.svg"):
+                self.ops["change_company"](args)
+            link.unlink()
+        self.assertEqual((calls, self.said()), ([], before))
+        self.assertFalse((self.state / ".company-change").exists())
+        link.symlink_to("../brand/logo.svg")
+        self.ops["change_company"](args)
+        self.assertEqual(link.read_text(), (self.site / "public/brand/logo.svg").read_text())
+
+    def test_a_logo_cut_in_half_is_refused(self):
+        logo = self.state.parent / "half.svg"
+        logo.write_text(self.args.logo.read_text().strip().removesuffix("</svg>"))
+        with self.assertRaisesRegex(SystemExit, "not a whole SVG"):
+            self.ops["company_logo"](logo)
+
+    def test_start_goes_back_from_a_change_of_the_company_cut_at_any_point(self):
+        # A power cut runs no handler: every step that changes the disk is stopped before it and the state is what it was.
+        args, calls = self.company(name="Escuela Añil", client_noun=["alumno", "alumnos", "m"])
+        before, whole = self.said(), self.state.parent / "whole"
+        shutil.copytree(self.state, whole, symlinks=True)
+        rename, rmtree, kept, step = Path.rename, shutil.rmtree, self.state.parent / "cut", 0
+        while True:
+            left = [step]
+
+            def cut(change):
+                def changed(*args, **options):
+                    if not left[0] and not kept.exists():
+                        shutil.copytree(self.state, kept, symlinks=True)
+                    left[0] -= 1
+                    return change(*args, **options)
+                return changed
+
+            with patch.object(Path, "rename", cut(rename)), patch.object(Path, "replace", cut(Path.replace)), \
+                    patch.object(shutil, "rmtree", cut(rmtree)):
+                self.ops["change_company"](args)
+            if not kept.exists():
+                break
+            self.assertNotEqual(self.said(), before)
+            rmtree(self.state)
+            kept.rename(self.state)
+            marked = (self.state / "maintenance").exists()
+            with self.subTest(step=step), redirect_stdout(StringIO()):
+                if marked:
+                    self.ops["repair"]()
+                    self.assertEqual(self.said(), before)
+                    self.assertFalse((self.state / ".company-change").exists())
+                self.said()
+                self.assertFalse((self.state / "maintenance").exists())
+            rmtree(self.state)
+            shutil.copytree(whole, self.state, symlinks=True)
+            step += 1
+        self.assertGreater(step, 5)
+
+    def test_status_answers_without_the_log_of_the_accounts_and_keeps_it_when_they_fail(self):
+        self.installation()
+        self.setup.__globals__["compose"] = self.ops["compose"]
+        answer, log = "Intentos de contraseña: 0.", '{"event": "Loaded config", "level": "debug"}\n'
+        said = subprocess.CompletedProcess([], 0, "### authentik shell\n229 objects imported.\n\n" + answer + "\n", log)
+        with patch("subprocess.run", return_value=said) as run, redirect_stdout(StringIO()) as output, \
+                redirect_stderr(StringIO()) as errors:
+            self.ops["sign_ins"]()
+        self.assertEqual((output.getvalue(), errors.getvalue()), (answer + "\n", ""))
+        self.assertIn("ak", run.call_args.args[0])
+        failure = subprocess.CalledProcessError(1, [], "### authentik shell\n", log + "no database\n")
+        with patch("subprocess.run", side_effect=failure), redirect_stdout(StringIO()) as output, \
+                redirect_stderr(StringIO()) as errors, self.assertRaises(subprocess.CalledProcessError):
+            self.ops["sign_ins"]()
+        self.assertEqual(output.getvalue(), "")
+        self.assertIn("no database", errors.getvalue())
 
     def test_unknown_time_zone_leaves_no_state(self):
         for wrong in ("Canarias", ""):
@@ -412,6 +661,21 @@ class Installation(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "Tailscale lab"):
             self.ops["switch"](True)
         self.assertFalse((self.state / "maintenance").exists())
+
+    def test_a_backup_leaves_out_a_change_of_the_company_that_was_discarded(self):
+        target = self.installation()
+        # What stays when the command is killed while it writes the pages: nothing was closed and there is nothing to recover.
+        shutil.copytree(self.site, self.state / ".company-change/site")
+        (self.state / ".company-change/pages").mkdir()
+        with redirect_stdout(StringIO()):
+            self.ops["backup"](target)
+        with tarfile.open(target) as archive:
+            names = archive.getnames()
+        self.assertIn("data/site/site.json", names)
+        self.assertEqual([name for name in names if ".company-change" in name], [])
+        self.state.rename(self.state.parent / "original")
+        self.ops["restore"](target)
+        self.assertTrue((self.site / "site.json").is_file())
 
     def test_update_and_rollback_take_a_patch_of_the_same_series_and_nothing_else(self):
         self.installation()
@@ -659,7 +923,23 @@ class Installation(unittest.TestCase):
                     (self.state / "maintenance").write_text("update")
                     self.ops["repair"]()
                 self.assertEqual(self.ops["revision"](), "old")
-                self.assertEqual(output.getvalue().count(self.ops["TEXT"]["listsAside"]), int(said))
+                self.assertEqual(output.getvalue().count("no mira la lista «Clientes»"), int(said))
+        # The sentence names the list as the release that goes on names it.
+        settings = json.loads((self.site / "site.json").read_text())
+        settings["installation"]["clientNoun"] = {"singular": "alumna", "plural": "alumnas", "gender": "f"}
+        (self.site / "site.json").write_text(json.dumps(settings))
+        for knows, names in ((True, ("Alumnas", "Todas las alumnas")), (False, ("Clientes", "Todos los clientes"))):
+            for name in ("release", "previous"):
+                shutil.rmtree(self.state / name, ignore_errors=True)
+            release(current, "new", True)
+            release(previous, "old", False)
+            if knows:
+                (previous / "public/_frame/v1").mkdir(parents=True)
+                (previous / "public/_frame/v1/client-words.js").touch()
+            with redirect_stdout(StringIO()) as output:
+                self.ops["switch"](True)
+            for name in names:
+                self.assertIn(f"«{name}»", output.getvalue())
 
     def application_host(self):
         module = self.ops["applications"]
@@ -684,7 +964,7 @@ class Installation(unittest.TestCase):
         docker = patch("subprocess.check_output", side_effect=node)
         docker.start()
         self.addCleanup(docker.stop)
-        args = SimpleNamespace(action="add-app", directory=self.state.parent / "cuts", roles=["admin", "member"])
+        args = SimpleNamespace(action="add-app", directory=self.state.parent / "cuts", roles=["admin", "member"], outside=None)
         shutil.copytree(SERVER / "test/cuts", args.directory)
         args.digest = module.digest(module.manifest_bytes(args.directory), args.directory / "server")
         return module, args
@@ -700,10 +980,6 @@ class Installation(unittest.TestCase):
                 redirect_stdout(StringIO()) as output:
             self.ops["main"]()
         self.assertIn(args.digest, output.getvalue())
-        with patch("sys.argv", ["oiksys", "add-app", str(args.directory), "--roles", "admin"]), \
-                redirect_stderr(StringIO()) as errors, self.assertRaises(SystemExit):
-            self.ops["main"]()
-        self.assertIn("--digest", errors.getvalue())
         copy = module.copy_server
 
         def changed(source, target):
@@ -719,6 +995,44 @@ class Installation(unittest.TestCase):
                 module.prepare(self.state, "test", args)
             file.write_bytes(before)
         self.assertEqual(module.installed(self.state), [])
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_only_an_application_of_the_running_release_needs_no_digest(self, *_):
+        module, args = self.application_host()
+        expected, args.digest = args.digest, ""
+        # A variable that nobody filled is not the same as leaving the option out.
+        with self.assertRaisesRegex(ValueError, "Check with the reviewer"):
+            module.prepare(self.state, "test", args)
+        args.digest = None
+        with self.assertRaisesRegex(ValueError, "does not come with the running release. Supply --digest"):
+            module.prepare(self.state, "test", args)
+        released = self.state / "release/deploy/cuts"
+        shutil.copytree(args.directory, released)
+        page = args.directory / "server/index.html"
+        original = page.read_bytes()
+        page.write_bytes(original + b" ")
+        with self.assertRaisesRegex(ValueError, "not the ones of the running release, test"):
+            module.prepare(self.state, "test", args)
+        self.assertEqual(module.installed(self.state), [])
+        page.write_bytes(original)
+        with redirect_stdout(StringIO()) as output:
+            module.prepare(self.state, "test", args)
+        self.assertIn(f"running release test. SHA-256 {expected}", output.getvalue())
+        # What is installed is still checked against it after an interruption.
+        self.assertEqual(module.read(self.state / ".application-change/plan")["digest"], expected)
+        module.apply(self.state, lambda *cmd: None)
+        for folder in (released, args.directory):
+            manifest = folder / module.MANIFEST
+            manifest.write_text(json.dumps({**module.read(manifest), "version": "1.0.1"}))
+            args.action, args.id = "update-app", "cuts"
+            if folder == released:
+                args.digest = None
+                with self.assertRaisesRegex(ValueError, "not the ones of the running release"):
+                    module.prepare(self.state, "test", args)
+        with redirect_stdout(StringIO()):
+            module.prepare(self.state, "test", args)
+        self.assertEqual(module.read(self.state / ".application-change/site/modules/cuts" / module.MANIFEST)["version"], "1.0.1")
 
     @patch("os.fchown")
     @patch("os.chown")
@@ -997,6 +1311,283 @@ class Installation(unittest.TestCase):
         self.assertIn("respond 404", withdrawn)
         self.assertEqual(set(module.policy(self.site)), {"reserve"})
 
+    def going_out(self):
+        """A company with an application that goes out, just installed, and somebody connected in it."""
+        module, args = self.application_host()
+        program = self.state / "release" / self.way_out.PROGRAM
+        program.parent.mkdir(parents=True)
+        program.touch()
+        args.directory, args.outside = REPO / "deploy/plane-tasks", "https://plane.example.test/demo"
+        args.digest = module.digest(module.manifest_bytes(args.directory), args.directory / "server")
+        return module, args
+
+    def connected(self, *people, state="connected"):
+        """What the way out leaves (deploy/server/way-out/keep.mjs)."""
+        name = "plane-tasks"
+        with closing(sqlite3.connect(self.state / "way-out" / name / "accounts.db")) as db, db:
+            db.executescript("""CREATE TABLE IF NOT EXISTS people (person TEXT, email TEXT, state TEXT, since INTEGER);
+                CREATE TABLE IF NOT EXISTS outside (n INTEGER PRIMARY KEY, email TEXT, at INTEGER); CREATE TABLE IF NOT EXISTS rounds (one INTEGER, at INTEGER);""")
+            for person in people:
+                db.execute("INSERT INTO people VALUES (?, ?, ?, 1798455600000)", (person, person + "@example.test", state))
+                (self.way_out.KEYS / name / person).write_text("marked key")
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_an_application_only_goes_out_to_an_accepted_address(self, *_):
+        module, args = self.going_out()
+        before = (self.site / "roles.json").read_bytes()
+        good, settings = args.outside, self.state / "settings.json"
+
+        def refused(address, reason, **more):
+            with patch.object(args, "outside", address), redirect_stderr(StringIO()), self.assertRaisesRegex(ValueError, reason, msg=address):
+                module.prepare(self.state, "test", args)
+            self.assertEqual((self.site / "roles.json").read_bytes(), before)
+            self.assertEqual(module.installed(self.state), [])
+            self.assertFalse(self.way_out.KEYS.exists())
+
+        refused(None, "--outside")
+        refused("", "--outside")
+        for address in ("https://plane.example.test", "https://plane.example.test/demo/more", "https://plane.example.test/demo?a=b", "https://somebody@plane.example.test/demo", "https://10.0.0.1/demo"):
+            refused(address, "allowed roles")
+        refused("ftp://plane.example.test/demo", "https://")
+        lab = json.loads(settings.read_text())
+        self.assertEqual(lab["LAB"], "1")
+        settings.write_text(json.dumps({**lab, "LAB": "0"}))
+        refused("http://plane.example.test/demo", "https://")
+        settings.write_text(json.dumps(lab))
+        with redirect_stdout(StringIO()):
+            args.outside = "http://plane.example.test/demo"
+            module.prepare(self.state, "test", args)
+        program = self.state / "release" / self.way_out.PROGRAM
+        program.unlink()
+        refused(good, "oiksys update")
+        program.touch()
+        # One that goes nowhere has no address to accept.
+        args.directory = self.state.parent / "cuts"
+        args.digest = module.digest(module.manifest_bytes(args.directory), args.directory / "server")
+        refused(good, "Quita --outside")
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_the_way_out_has_its_own_network_and_its_keys_are_outside_every_copy(self, *_):
+        module, args = self.going_out()
+        state, keys, calls = self.state, self.way_out.KEYS, []
+        with redirect_stdout(StringIO()) as output:
+            self.way_out.describe(module.read(args.directory / module.MANIFEST))
+            module.prepare(state, "test", args)
+        for text in ("https://plane.example.test/demo", "GET /api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/ (leer)", "(state: terminar, assignees: pasar)", "su propia clave de Plane"):
+            self.assertIn(text, output.getvalue())
+        module.apply(state, lambda *cmd: calls.append(cmd))
+        identity = state / "identity"
+        identity.mkdir()
+        for file in ("signing", "public.jwk"):
+            (identity / file).write_text("placeholder")
+        module.configure(state, "test")
+        self.ops["cold"].check_applications(state)
+        overlay = module.read(state / module.OVERLAY)
+        services, networks = overlay["services"], overlay["networks"]
+        app, out = services["app-plane-tasks"], services["way-out-plane-tasks"]
+        self.assertEqual((app["networks"], app["environment"]["OIKSYS_OUTSIDE"]), (["app-plane-tasks"], args.outside))
+        self.assertFalse([mount for mount in app["volumes"] if "/keys" in mount or "way-out" in mount])
+        self.assertEqual(out["networks"], {"app-plane-tasks": {"aliases": ["way-out"]}, "out-plane-tasks": {}})
+        self.assertIs(networks["app-plane-tasks"]["internal"], True)
+        self.assertEqual(networks["out-plane-tasks"], {})
+        self.assertIn(f"{keys}/plane-tasks:/keys", out["volumes"])
+        self.assertFalse(keys.is_relative_to(state))
+        for folder in (keys, keys / "plane-tasks", state / "way-out", state / "way-out/plane-tasks"):
+            self.assertEqual(folder.stat().st_mode & 0o777, 0o700, folder)
+        self.assertEqual(module.read(identity / "services")["plane-tasks"].keys(), {"token_sha256", "apps"})
+        self.assertNotIn("way-out", services["portal"]["environment"]["OIKSYS_IDENTITY_PEERS"])
+        lines = (state / "routes/routes.caddy").read_text().splitlines()
+        self.assertEqual(lines[0], "import key plane-tasks tareas")
+        self.assertTrue(lines[1].startswith("import application plane-tasks tareas "))
+        self.assertEqual(module.services(state, "plane-tasks"), ["gateway-plane-tasks", "app-plane-tasks", "way-out-plane-tasks"])
+        # The address cannot change, and going back to a release without this stops before anything does.
+        old = state / "previous" / module.OPERATOR
+        old.parent.mkdir(parents=True)
+        old.touch()
+        (state / "previous/revision").write_text("older")
+        self.setup.__globals__.update(revision=lambda path=None: "older" if path else "test", compose=lambda *cmd: self.fail("Something stopped"))
+        with self.assertRaisesRegex(ValueError, "no way out for plane-tasks"):
+            self.ops["switch"](True)
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_taking_it_out_says_who_had_a_key_before_erasing_them_also_when_it_is_cut(self, *_):
+        module, args = self.going_out()
+        state, keys = self.state, self.way_out.KEYS
+        with redirect_stdout(StringIO()):
+            module.prepare(state, "test", args)
+        module.apply(state, lambda *cmd: None)
+        identity = state / "identity"
+        identity.mkdir()
+        for file in ("signing", "public.jwk"):
+            (identity / file).write_text("placeholder")
+        module.configure(state, "test")
+        self.connected("olga", "hugo")
+        self.connected("ada", state="named")
+        calls = []
+        module.prepare(state, "test", SimpleNamespace(action="remove-app", id="plane-tasks"))
+        said = []
+        for cut in ("before erasing", "after erasing", None):
+            erase = self.way_out.erase
+
+            def interrupted(*of):
+                if cut == "before erasing":
+                    raise InterruptedError()
+                shutil.rmtree(keys / "plane-tasks", ignore_errors=True)
+                if cut:
+                    raise InterruptedError()
+                erase(*of)
+
+            with patch("subprocess.run") as run, patch.object(self.way_out, "erase", interrupted), redirect_stdout(StringIO()) as output:
+                if cut:
+                    with self.assertRaises(InterruptedError):
+                        module.apply(state, lambda *cmd: calls.append(cmd))
+                else:
+                    module.apply(state, lambda *cmd: calls.append(cmd))
+                if run.call_args:
+                    self.assertIn("oiksys_out-plane-tasks", run.call_args.args[0])
+            said.append(output.getvalue())
+        for text in said:
+            self.assertIn("olga@example.test", text)
+            self.assertIn("hugo@example.test", text)
+            self.assertNotIn("ada@example.test", text)
+        self.assertIn(("rm", "-sf", "proxy", "portal", "gateway-plane-tasks", "way-out-plane-tasks", "app-plane-tasks"), calls)
+        lists = list((state / "retired").glob("*/keys-left.txt"))
+        self.assertEqual(len(lists), 1)
+        self.assertIn("olga@example.test", lists[0].read_text())
+        self.assertFalse((keys / "plane-tasks").exists() or (state / "way-out/plane-tasks").exists())
+        self.assertFalse([file for file in state.rglob("*") if file.is_file() and b"marked key" in file.read_bytes()])
+        module.configure(state, "test")
+        self.assertFalse((state / module.OVERLAY).exists())
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_whoever_opens_the_door_for_agents_reads_first_that_every_key_ends(self, *_):
+        module, args = self.going_out()
+        (self.state / "release/deploy/server/connector.yaml").touch()
+        output, steps = StringIO(), []
+
+        def step(name):
+            return lambda *_args, **_more: steps.append((name, output.getvalue()))
+
+        self.setup.__globals__.update({name: step(name) for name in ("detach", "build_connector", "compose", "rebuild")})
+        with redirect_stdout(output):
+            self.ops["change_door"]("agents.workshop.test")
+        self.assertEqual([said for _, said in steps], [""] * 4, "without an application that goes out there is nothing to say")
+        self.ops["agents"].change(self.state / "settings.json", "")
+        with redirect_stdout(StringIO()):
+            module.prepare(self.state, "test", args)
+        module.apply(self.state, lambda *cmd: None)
+        steps.clear()
+        with redirect_stdout(output):
+            self.ops["change_door"]("agents.workshop.test")
+        self.assertEqual([name for name, _ in steps], ["detach", "build_connector", "compose", "rebuild"])
+        self.assertRegex(steps[0][1], "termina también la conexión de cada persona con Plane, que usa Tareas")
+        # Again at the same name, or closing it: nobody is disconnected.
+        for name in ("agents.workshop.test", None):
+            steps.clear()
+            output.seek(0)
+            output.truncate()
+            with redirect_stdout(output):
+                self.ops["change_door"](name)
+            self.assertNotIn("Plane", output.getvalue())
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_each_start_shows_the_keys_left_until_the_list_is_deleted(self, *_):
+        module, args = self.going_out()
+        with redirect_stdout(StringIO()):
+            module.prepare(self.state, "test", args)
+        module.apply(self.state, lambda *cmd: None)
+        with patch("os.chown"):
+            self.way_out.folders(self.state, "plane-tasks")
+        self.connected("olga")
+        module.prepare(self.state, "test", SimpleNamespace(action="remove-app", id="plane-tasks"))
+        with patch("subprocess.run"), redirect_stdout(StringIO()):
+            module.apply(self.state, lambda *cmd: None)
+        (self.state / "dist").mkdir()
+        self.setup.__globals__.update({name: lambda *_args, **_more: None for name in ("clean_relay", "build", "compose", "serve", "check_site", "flush_filesystem", "door")},
+                                      revision=lambda *_: "test")
+        file, = (self.state / "retired").glob("*/keys-left.txt")
+        # The data of an application can have a file of the same name, and be anything.
+        own = self.state / "retired/plane-tasks-0123456789abcdef"
+        own.mkdir()
+        (own / "keys-left.txt").write_bytes(b"\xff\xfe not text")
+        for there in (True, True, False):
+            if not there:
+                file.unlink()
+            with redirect_stdout(StringIO()) as output:
+                self.ops["start"]()
+            self.assertEqual("olga@example.test" in output.getvalue(), there)
+            self.assertEqual(str(file) in output.getvalue(), there)
+
+    @patch("os.chown")
+    def test_only_an_installation_takes_what_does_not_say_whose_it_is_as_of_another_company(self, *_):
+        self.setup(self.args, "test")
+        (self.state / "dist").mkdir()
+        for name in ("nightly", "watch", "weekly"):
+            module = self.ops[name]
+            folder = self.state.parent / name
+            folder.mkdir()
+            for change in (patch.object(module, "FOLDER", folder), patch.object(module, "after_start")):
+                change.start()
+                self.addCleanup(change.stop)
+        nightly, watch = self.ops["nightly"], self.ops["watch"]
+        cut = MagicMock(side_effect=InterruptedError)
+        self.setup.__globals__.update({name: lambda *_args, **_more: None for name in (
+            "clean_relay", "build", "compose", "serve", "check_site", "flush_filesystem", "door")},
+            revision=lambda *_: "test", first_start=cut)
+        self.ops["applications"].configure, configure = lambda *_: [], self.ops["applications"].configure
+        self.addCleanup(setattr, self.ops["applications"], "configure", configure)
+
+        def starts():
+            nightly.write("settings.json", {"on": True})
+            watch.keep({"on": True})
+            with redirect_stdout(StringIO()):
+                self.ops["start"]()
+
+        def mine():
+            return [bool(module.chosen(self.state)) for module in (nightly, watch)]
+
+        with self.assertRaises(InterruptedError):
+            starts()
+        self.assertEqual(mine(), [False, False], "also if the installation is cut")
+        cut.side_effect = None
+        starts()
+        self.assertEqual(mine(), [False, False])
+        self.assertFalse((self.state / "installing").exists())
+        # An update or any other start, and a restored company.
+        starts()
+        self.assertEqual(mine(), [True, True])
+
+    def test_an_installation_that_begins_has_no_key_of_another(self):
+        target = self.installation()
+        keys, tasks = self.way_out.KEYS, self.state / "way-out/plane-tasks"
+        with patch("os.chown"):
+            self.way_out.folders(self.state, "plane-tasks")
+        self.connected("olga")
+        with closing(sqlite3.connect(tasks / "accounts.db")) as db, db:
+            db.execute("INSERT INTO rounds VALUES (1, 1798455600000)")
+        with redirect_stdout(StringIO()):
+            self.ops["backup"](target)
+        with tarfile.open(target) as archive:
+            self.assertIn("data/way-out/plane-tasks/accounts.db", archive.getnames())
+            self.assertFalse([item for item in archive if item.isfile() and b"marked key" in archive.extractfile(item).read()])
+        self.state.rename(self.state.parent / "original")
+        seen = []
+
+        def start():
+            seen.append(sorted(keys.rglob("*")))
+
+        self.setup.__globals__["start"] = start
+        with redirect_stdout(StringIO()) as output:
+            self.ops["restore"](target)
+        self.assertEqual(seen, [[]])
+        self.assertIn(self.way_out.day(1798455600000), output.getvalue())
+        self.assertIn("«OikSys»", output.getvalue())
+
     def door(self):
         """A company whose door for agents is open, without starting any service."""
         self.args.agents = "agents.workshop.test"
@@ -1015,6 +1606,20 @@ class Installation(unittest.TestCase):
         services = module.read(self.state / "identity/services")
         self.assertEqual(set(services), {"mcp"})
         self.assertEqual((services["mcp"]["scopes"], services["mcp"]["apps"]), (["identidad:person"], ["clientes", "mcp"]))
+        # Only what the release that starts knows: with one word more, its portal would not start.
+        source = self.state / "release/src"
+        source.mkdir(exist_ok=True)
+        known = ["identidad:person"]
+        # A release with the requests of people and not yet those of their agents has `requests.mjs` and not the scope.
+        for file, scope in (("context.mjs", "context:read"), ("requests.mjs", None), ("requests-agent.mjs", "requests:agent")):
+            (source / file).touch()
+            known += [scope] * bool(scope)
+            module.configure(self.state, "test", self.ops["door"]())
+            self.assertEqual(module.read(self.state / "identity/services")["mcp"], {**services["mcp"], "scopes": known})
+        for file in source.iterdir():
+            file.unlink()
+        module.configure(self.state, "test", self.ops["door"]())
+        self.assertEqual(module.read(self.state / "identity/services"), services)
         own = self.state / "connector/secrets"
         self.assertEqual(services["mcp"]["token_sha256"], hashlib.sha256((own / "portal").read_bytes()).hexdigest())
         self.assertEqual(module.read(own / "portal-keys.json"), {"keys": [module.read(self.state / "identity/public.jwk")]})
@@ -1380,7 +1985,7 @@ class Installation(unittest.TestCase):
         subprocess.run(["pnpm", "install", "--offline", "--store-dir", str(store.parent),
                         "--frozen-lockfile", "--prod", "--ignore-scripts"], check=True, cwd=app)
         self.assertFalse((app / "node_modules/playwright-core").exists())
-        for folder in ("src", "public", "content", "modulos/equipo/web", "devkit/modules"):
+        for folder in ("src", "public", "content", "devkit/modules"):
             shutil.copytree(REPO / folder, app / folder)
         (app / "deploy/server").mkdir(parents=True)
         shutil.copyfile(SERVER / "build-site.mjs", app / "deploy/server/build-site.mjs")
@@ -1393,8 +1998,7 @@ class Installation(unittest.TestCase):
         self.assertFalse((portal / "_shell/v1/nav.json").exists())
         self.assertFalse((portal / "brand/oiksys/logo-oiksys-horizontal.svg").exists())
         self.assertFalse((portal / "brand/nexo").exists())
-        self.assertIn("data-local", (portal / "equipo/index.html").read_text())
-        self.assertIn("PLANE = null", (portal / "equipo/installation.js").read_text())
+        self.assertIn("data-ok-admin", (portal / "equipo/index.html").read_text())
         for page in ("next/invitado", "next/perfil"):
             html = (portal / page / "index.html").read_text()
             self.assertIn("/source/oiksys-" + revision + ".tar.gz", html)

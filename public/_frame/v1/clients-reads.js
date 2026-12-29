@@ -2,6 +2,7 @@
 // exists today, and each owner checks its own permission. What the answers mean is in clients-model.js. No DOM here.
 import { batchAnswers, batchMissing } from "./inicio-model.js";
 import { ADS_SHOWN, adsBlockOf, adsDatesOf, adsOf, attentionOf, clientWebsOf, commonPeriodOf, crmBlockOf, crmCostsOf, currentMonth, everyDenied, listFigures, merge, monthName, myClientsOf, membershipNotice, periodOf, planBlockOf, publishedWebOf, studioBlockOf, totalsOf } from "./clients-model.js";
+import { readContext } from "./clients-context.js";
 import T from "./es-work.js";
 
 const ADS = "/api/anuncios/v1", ADS_PERIOD = "last_30_days", PLAN_PAGES = 20, SLOW = 65_000;
@@ -12,8 +13,9 @@ const failed = (status, code) => Object.assign(new Error(code), { status, code }
  * @param {(href: unknown) => string | null} link  a link inside this person's Plane, or none
  * @param {object[]} [blocks]  the blocks of a client this person has, also the ones of the applications of the installation
  * @param {ReturnType<typeof import("./home-reads.js").homeReads>} [work]
+ * @param {boolean} [manages]  whether this person administers: who may not read what is known is told where that is given
  */
-export function clientReads({ read, link, blocks = [], work = { sources: {} }, session = null }) {
+export function clientReads({ read, link, blocks = [], work = { sources: {} }, session = null, manages = false }) {
   const id = (client) => encodeURIComponent(client.id), waiting = { ...work.sources };
   // Who Anuncios has, once the list has asked for it. An open client asks only for what is its own, and not for this.
   let inAds = null;
@@ -64,6 +66,8 @@ export function clientReads({ read, link, blocks = [], work = { sources: {} }, s
   }
   /** Each block: its read for one client and one period. `plane`: only for a client whose project the person is in. */
   const BLOCKS = {
+    // What the company knows of the client, without a period. Whoever may not read it has no block, unless they administer.
+    context: { read: (client) => readContext(read, client.id).catch((error) => { if (manages && error.status === 403) return { kind: "denied" }; throw error; }) },
     ads: { periodic: true, read: async (client, period) => {
       known(client);
       const totals = await read(`${ADS}/clients/${id(client)}/totals?${period.query}`), dates = adsDatesOf(totals);

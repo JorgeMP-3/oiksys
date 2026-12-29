@@ -15,12 +15,16 @@ import { personMenu } from "../src/person-menu.mjs";
 import PAGES from "../public/_frame/v1/pages.js";
 import H from "../public/_frame/v1/es-help.js";
 import { opening } from "../public/_frame/v1/pieces-model.js";
+import { PARTS } from "../public/_frame/v1/profile-rows.js";
+import P from "../public/_frame/v1/es-profile.js";
 import T from "../public/_frame/v1/es.js";
 import W from "../public/_frame/v1/es-work.js";
 
 const root = new URL("..", import.meta.url).pathname;
 const matrix = JSON.parse(await readFile(join(root, "content/roles.json"), "utf8"));
 const site = { ...JSON.parse(await readFile(join(root, "deploy/example/site.json"), "utf8")), issuesEnabled: true };
+// The name of each part of Mi perfil that opens.
+const PART_OF = { menu: P.menu.title, puesto: P.post.title, permisos: P.can.title, plane: P.plane.title, claves: P.keys.title, agente: P.agent.title, puestos: P.posts.title, guardado: P.stored.title };
 const mainOf = (html) => html.slice(html.indexOf("<main"), html.indexOf("</main>"));
 // Everything the server can write in «Menú completo» and at the foot of the menu, for somebody who sees it all. What leads to
 // Ayuda is apart: the guide says in which part of it each of the pages of before is.
@@ -95,7 +99,7 @@ test("the table «Antes → Ahora» has every entry of the menu of the frame, wi
   assert.match(html, /<div class="ok-table-wrap" tabindex="0" role="group" aria-labelledby="ok-s-where">\n<table class="ok-table" aria-labelledby="ok-s-where">\n<thead><tr><th scope="col">Antes<\/th><th scope="col">Ahora<\/th><\/tr><\/thead>/);
   // Mi perfil, the look and signing out: not entries of the menu, three more rows that lead to Mi perfil.
   assert.equal(html.split(`<a class="ok-link" href="${PAGES.perfil}">Mi perfil</a>`).length - 1, 3);
-  assert.ok(html.includes("› «Aspecto», y en tu nombre</td>") && html.includes("› «Sesión», y en tu nombre</td>"));
+  assert.ok(html.includes("› «Aspecto», y en tu nombre</td>") && html.includes("› «Cerrar sesión», y en tu nombre</td>"));
 });
 
 test("the guide says what there is: sections, names of the menu and of Mi perfil, the search box and who to tell", async () => {
@@ -105,10 +109,10 @@ test("the guide says what there is: sections, names of the menu and of Mi perfil
   const all = [...T.interfaceGuide.changes, ...T.interfaceGuide.profile, ...T.interfaceGuide.keys];
   assert.equal((html.match(/<li class="ok-item"[ >]/g) ?? []).length, all.length);
   // A row that is true only for some sessions comes hidden, with the mark shell.js shows it by: the search box and
-  // its key only where the session has the search, Mi vista only where Views are on. The rest is always there.
+  // its key only where the session has the search, Tu menú only where Views are on. The rest is always there.
   const marked = (mark) => [...html.matchAll(new RegExp(`<li class="ok-item"${mark} hidden><div><b class="ok-item-title">([^<]+)</b>`, "g"))].map((m) => m[1]);
   assert.deepEqual(marked(' data-ok-if="search"'), ["Hay un buscador arriba", "/"]);
-  assert.deepEqual(marked(' data-ok-if="views"'), ["Mi vista"]);
+  assert.deepEqual(marked(' data-ok-if="views"'), ["Tu menú"]);
   assert.equal((html.match(/<li class="ok-item">/g) ?? []).length, all.length - 3);
   assert.deepEqual(all.filter((row) => row[2]).map((row) => row[2]), ["search", "views", "search"]);
   // Nothing outside those rows names the search box as if it were there.
@@ -123,31 +127,25 @@ test("the guide says what there is: sections, names of the menu and of Mi perfil
   assert.ok(html.includes("Anuncios, CRM, Tableros y Administración conservan por ahora su menú de antes."));
   assert.doesNotMatch(html, /\{(?!marca\})[a-z]+\}/, "no name left without a value ({marca} is put by the build)");
 
-  // Mi perfil: the guide names its sections as the page does, and in the page's order.
-  const profile = await readFile(join(root, "src/render-frame.mjs"), "utf8");
-  const order = ["ok-s-agent", "ok-s-role", "ok-s-permissions", "whoSeesWhat(matrix, {", "ok-s-look", "ok-s-app-prefs", "ok-s-views", "ok-s-view-as", "ok-s-second", "ok-s-stored", "ok-s-session"].map((id) => profile.indexOf(id.startsWith("ok-") ? `id="${id}"` : `\n\${${id}`));
-  assert.ok(order.every((at, i) => at > 0 && (i === 0 || at > order[i - 1])), "the order of the sections of Mi perfil");
-  const section = html.slice(html.indexOf('id="ok-s-profile"'), html.indexOf('id="ok-s-where"'));
-  const sections = [T.agent.title, T.role.title, T.permissions.title, T.whoSees.title, T.profile.look, T.profile.apps, T.views.title, T.profile.viewAs.title, T.profile.secondFactor.title, T.stored.title, T.profile.session];
-  assert.deepEqual([...section.matchAll(/<b class="ok-item-title">([^<]+)<\/b>/g)].map((m) => m[1]), sections);
-  assert.deepEqual(sections, ["Mi agente", "Tu rol", "Lo que puedes ver y hacer", "Quién ve qué", "Aspecto", "Preferencias de las aplicaciones", "Mi vista", "Ver como", "Segundo factor", "Lo que {marca} guarda de tu perfil", "Sesión"]);
-  // Every section of the page is in the guide: a new one there fails here.
-  assert.equal((profile.slice(profile.indexOf('id="ok-s-agent"'), profile.indexOf('id="ok-s-session"')).match(/<h2 class="ok-h2" id="ok-s-/g) ?? []).length + 3, sections.length, "the first and the last are left out of the slice, and «Quién ve qué» is written by whoSeesWhat");
-  // Mi vista is in the page only where Views are on (OIKSYS_BFF_VIEWS; the page keeps it hidden until then), and
-  // the guide's row follows the same signal of the session; what it says is what the section says.
-  assert.match(profile, /id="mi-vista" aria-labelledby="ok-s-views" data-ok-views-section hidden>/);
-  assert.match(section, /<li class="ok-item" data-ok-if="views" hidden><div><b class="ok-item-title">Mi vista<\/b><p>Ordenas tu menú\. No da ni quita acceso: lo que no pongas en él sigue en «Menú completo»\.<\/p>/);
-  assert.ok(T.views.lede.startsWith("Ordena tu menú.") && T.views.lede.includes("no da ni quita acceso"));
-  // Mi agente also has the WhatsApp agent, for whoever has it (the page keeps that block hidden until it knows).
-  assert.match(profile, /data-ok-whatsapp hidden>/);
-  // So does the card of the plugins of each role, hidden until the page knows the role.
-  assert.match(profile, /data-ok-plugins="\$\{esc\(id\)\}" hidden>/);
-  assert.ok(section.includes("los plugins de tu rol"));
-  assert.ok(section.includes("si lo tienes disponible, el acceso al agente de WhatsApp") && T.agent.whatsapp.title === "Agente de WhatsApp");
-  assert.ok(section.includes(`El botón «${T.frame.logout}».`));
-  // What it says of the permissions is what that section lists.
-  for (const action of ["ver", "editar", "borrar"]) assert.ok(Object.values(T.permissions.actions).map((name) => name.toLowerCase()).includes(action) && section.includes(action), action);
-  assert.ok(section.includes("tus herramientas") && T.permissions.tools.title === "Tus herramientas");
+  // Mi perfil: the guide names its parts as the page does, and in the page's order.
+  const view = await readFile(join(root, "public/_frame/v1/profile-view.js"), "utf8"), page = view.slice(view.indexOf("function area(state)"), view.indexOf("// ── What is open"));
+  const at = ['key: "puesto"', "data-ok-logout", "T.look.title", "title: m.title", "title: c.title", "title: T.posts.title", "title: T.plane.title", "title: g.title", "title: k.title", "title: T.second.title", "title: T.stored.title"].map((mark) => page.indexOf(mark));
+  assert.ok(at.every((where, i) => where > 0 && (i === 0 || where > at[i - 1])), "the order of the parts of Mi perfil");
+  const section = html.slice(html.indexOf('id="ok-s-profile"'), html.indexOf('id="ok-s-where"')), titles = [...section.matchAll(/<b class="ok-item-title">([^<]+)<\/b>/g)].map((m) => m[1]);
+  assert.deepEqual(titles, [P.post.title, P.out, P.look.title, P.menu.title, P.can.title, P.posts.title, P.plane.title, P.agent.title, P.keys.title, P.second.title, P.stored.title]);
+  assert.deepEqual(titles, ["Tu puesto", "Cerrar sesión", "Aspecto", "Tu menú", "Qué puedes ver", "Qué ve cada puesto", "Plane", "Tu agente", "Claves de acceso", "Segundo factor", "Lo que se guarda de ti"]);
+  // Every part of the page is in the guide: a new one there fails here.
+  assert.deepEqual(PARTS.filter((part) => !titles.includes(PART_OF[part])), []);
+  // Tu menú is said only where Views are on (OIKSYS_BFF_VIEWS), by the signal of the session.
+  assert.match(section, /<li class="ok-item" data-ok-if="views" hidden><div><b class="ok-item-title">Tu menú<\/b><p>Lo pones en orden\. No da ni quita acceso: lo que no pongas en él sigue en «Menú completo»\.<\/p>/);
+  // The assistant: the guides, what is installed for the post, and WhatsApp for whoever has it.
+  assert.ok(section.includes("lo que se instala para tu puesto") && section.includes("si lo tienes, el permiso de WhatsApp"));
+  // What it says of the permissions is what that part lists.
+  for (const action of ["ver", "editar", "borrar"]) assert.ok(Object.values(P.can.actions).includes(action) && section.includes(action), action);
+  assert.ok(section.includes("tus herramientas") && P.can.tools === "Herramientas del equipo");
+  // An installation without Plane has no such part.
+  const alone = interfaceGuidePage({ site: { installation: { name: "Taller" } }, lockup: "", matrix });
+  assert.doesNotMatch(alone.slice(alone.indexOf('id="ok-s-profile"'), alone.indexOf('id="ok-s-where"')), /<b class="ok-item-title">Plane</);
 
   // Inicio: its two views by the names the page gives them, and nothing of what the interface of before had but to say it is gone.
   assert.ok(text.includes(`En «${W.home.views.mine}», lo que espera por ti`) && text.includes(`En «${W.home.views.arrived}», lo que te dicen`));
@@ -172,7 +170,7 @@ test("the guide says what there is: sections, names of the menu and of Mi perfil
 
   // Without access: who gives it, as the page of «sin acceso» says, and where to see what one has.
   assert.ok(T.standIn.denied.text.startsWith("Los permisos los da quien administra {marca}.") && text.includes("los permisos los da quien administra {marca}."));
-  assert.ok(text.includes(`está en Mi perfil, en «${T.permissions.title}».`));
+  assert.ok(text.includes(`está en Mi perfil, en «${P.can.title}».`));
 
   // The mobile app: a link to the written guide of Guías, by the title Guías gives it and at its address in the frame.
   const [, title] = WRITTEN_GUIDES.find(([id]) => id === "movil");
@@ -181,7 +179,6 @@ test("the guide says what there is: sections, names of the menu and of Mi perfil
 
   // Nothing the release does not have, and no word of the workshop.
   // Clientes is in this release: the guide names it, as an entry of the menu and among what changes.
-  // Mi vista is named only in its own row, which is hidden until the session says Views are on.
   assert.doesNotMatch(always, /Mi vista|\bVistas?\b/, "pages that this delivery does not have");
   assert.doesNotMatch(text, /marco|puente|\.m?js|\.css|frame|shell|OikSys|Nexo/i, "no jargon, no files and no name written by hand");
   assert.ok(html.includes(`<p>Dínoslo en <a class="ok-link" href="${PAGES.guias}?ver=problemas">Ayuda, en «Problemas»</a>: cuéntanos`));
