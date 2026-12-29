@@ -349,6 +349,11 @@ async function night() {
   await must("backup", NEW, "backup", archive);
   assert.equal(statSync(archive).mode & 0o077, 0);
   await must("stop", NEW, "stop");
+  // A different host has neither the stopped services nor the tagged portal image.
+  const containers = () => run("docker", "ps", "-aq", "--filter", "label=com.docker.compose.project=oiksys");
+  run("docker", "rm", "-v", ...containers().split(/\s+/));
+  assert.equal(containers(), "");
+  run("docker", "image", "rm", "oiksys-local:" + next);
   renameSync(STATE, KEPT + "/original");
   assert.ok(!existsSync(STATE));
   await must("restore", NEW, "restore", archive);
@@ -400,8 +405,10 @@ async function operator(label, file, ...args) {
   const status = await new Promise((done) => child.on("exit", done)), ended = Date.now();
   over = true;
   const [portal, accounts] = await watching;
-  mkdirSync(PICTURES, { recursive: true });
-  writeFileSync(`${PICTURES}${label.replace(/\W+/g, "-")}.log`, output);
+  if (process.argv[2] !== "night") {
+    mkdirSync(PICTURES, { recursive: true });
+    writeFileSync(`${PICTURES}${label.replace(/\W+/g, "-")}.log`, output);
+  }
   tell(`${label}: exit ${status}, ${seconds(start, ended)} s, the portal closed for ${portal} s and the accounts for ${accounts} s`);
   if (!["stop", "remove-app"].includes(args[0]) && existsSync(`${STATE}/applications/${APP}`)) {
     const first = await ask(settings.PORTAL, "/api/citas/salud");
