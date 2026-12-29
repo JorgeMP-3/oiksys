@@ -2,17 +2,18 @@
 
 A connected agent can **prepare** one change. The person's signed-in browser in «Te toca» is the only place
 that can approve it. A proposal grants no authority to make a change. Automatic approval and undo are outside
-this contract. The first action is `plane-tasks.finish@1`.
+this contract. The two actions are `plane-tasks.finish@1` and `plane-tasks.handover@1`. Each needs separate consent.
 
 ## Consent
 
-The portal owns this fixed `accion` for the installed [Tareas read](oiksys-app-reads-v1.md). An application
+The portal owns both fixed actions (`accion`) for the installed [Tareas read](oiksys-app-reads-v1.md). An application
 manifest cannot introduce an executable action. The action stamp covers the current installed read stamp,
 action ID, application, purpose, permission, method and path. A changed stamp starts without consent.
 «Mi perfil» offers a separate switch for each action on each connection. Read access on its own cannot prepare anything.
 
 The person needs a live write connection for `mcp`, active team membership, `mcp · leer` and `mcp · editar`,
-`clientes · leer`, `plane-tasks · leer` and `plane-tasks · terminar` for the task's client.
+`clientes · leer`, `plane-tasks · leer` and either `plane-tasks · terminar` for finishing or `plane-tasks · pasar`
+for handing over, for the task's client.
 The client must be active and uniquely linked to the project in that person's scope.
 The person must have enabled both the exact read and the action, on that connection and generation.
 Each proposal binds both grant IDs. Withdrawal followed by a new grant cannot revive one.
@@ -35,7 +36,20 @@ The person sees the actual saved Plane title, client, agent, revision and propos
 The maximum per person across connections is five pending changes, one per task and twenty preparations per
 company day. A pending proposal expires after 24 hours. A duplicate or unreadable list gives 409, a full
 queue gives 429 and hidden or absent tasks give the same 404. No request chooses a route, body, state or actor.
-The result is `prepared`. The agent says which client and task are waiting and that nothing has changed.
+The result is `prepared`. The agent says which client, task and change are waiting and that nothing has changed.
+
+### Handover
+
+Use `prepare_task_handover(item, revision, task, to)` only if the person also supplied the recipient's full OikSys
+name. Ask for the name if missing. The internal POST goes to `/internal/task-proposals/v1/handover` with the
+additional `to` field. The connector has no directory, no choice of assignee by ID and no way to confirm.
+An active team member must match the whole name uniquely, ignoring case and repeated spaces. They must be someone
+else with access to that client and Tareas project. The portal binds the recipient's ID and name, checks them again
+before showing the row or applying it, and shows the name as `receiver` in the proposal. Changing the recipient
+requires a new proposal. The queue and daily limits are shared with finishing.
+
+Plane membership and sole assignment are checked when the person approves. Preparation uses the existing list read,
+which gives the agent neither assignments nor project membership. A proposal can therefore be refused at approval.
 
 ## Decision and recovery
 
@@ -49,16 +63,22 @@ The result is `prepared`. The agent says which client and task are waiting and t
   15 seconds. It has no `canal`. The portal sends the stored item, revision and `done: true` to the ordinary
   [finish endpoint](oiksys-plane-tasks-v1.md#finishing-step-2). Tareas rechecks the assignment, open state,
   revision and permission. A proposal requires **one** completed state even if the page can choose among several.
-- The [way out](oiksys-way-out-v1.md) allows only the approving person's account, the exact task, the project states,
-  a single PATCH of that task's state and the read back. It checks the account, observed assignment, revision and
-  completed state. Immediately before spending the approval in SQLite it asks the portal's `/me` again, including
+- A handover pass also binds `approved_receiver`, the OikSys ID of the intended recipient. The portal calls
+  `POST /api/tareas/v1/pasar` with the stored item, revision and target ID. Tareas requires sole assignment to the
+  approving account and an active project member with a connected account. The task stays open.
+- The [way out](oiksys-way-out-v1.md) allows only the approving person's account, the exact task, a single PATCH
+  and the read back. For a finish it also reads project states. For a handover it allows the one project member
+  lookup, restricts `/_accounts` to the bound recipient, and checks their membership, current account and grant
+  before replacing the sole assignment. Each action rejects the other's routes and fields. It checks the account, observed assignment, revision and
+  approved target. Immediately before spending the approval in SQLite it asks the portal's `/me` again, including
   the live proposal and connection checks. An agent read pass still cannot write.
 - Tareas reads the task back after a write, including a lost reply. The result is `done`, `discarded`, `refused`
   or `unknown`. On an uncertain browser reply Inicio reloads both lists. No layer retries the write. A committed
   approval interrupted before the outcome is recorded becomes `unknown` after a minute on the next cleanup.
   A completed or uncertain revision cannot be proposed again for that person. Check Plane before taking any other action.
 - The append-only log records the person, connection, program, client, item, revision, action, proposal ID, time
-  and transition. Only waiting rows keep title and state. A decision clears both, as does cleanup after expiry.
+  and transition, plus the recipient ID for a handover. The recipient's name is cleared after the decision
+  settles or expires. Only waiting rows keep title and state. A decision clears both, as does cleanup after expiry.
   The portal runs cleanup every 30 seconds with proposals enabled and on the next preparation.
 
 **Residual risk for real use.** Plane may change between the last check and the PATCH. This needs the owner's

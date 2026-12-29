@@ -946,3 +946,48 @@ test("a session approval can spend exactly one finish on the checked task in the
   assert.equal(changes(world).length, 1);
   assert.equal(world.keep.consume(approval, world.clock + 1000), false);
 });
+
+test("a session approval for handover can only send a sole assignment to the chosen active member", async t => {
+  const members = { metodo: "GET", ruta: "/api/v1/workspaces/{espacio}/projects/{proyecto}/project-members-lite/", accion: "leer" };
+  const world = await installed(t, { salida: { ...DECLARED, rutas: [...DECLARED.rutas, members] } });
+  world.may.terminar = world.may.pasar = { cl_mill: mill };
+  await world.ready();
+  await world.ready(hugo, "hugo@example.test", "key-hugo");
+  await world.ready(ada, "ada@example.test", "key-ada");
+  const project = world.plane.projects[mill], task = project.tasks[0];
+  const approval = randomUUID(), item = mill + "." + task.id;
+  const claims = { approval, approved_item: item, approved_receiver: hugo };
+  const pass = passFor(olga, world.clock, claims), path = "/out" + LIST(mill) + task.id + "/";
+  const me = { user: { id: olga, member_type: "team" }, authorization_version: "v1",
+    approval: { id: approval, item, action: "plane-tasks.handover@1", receiver: hugo, revision: task.updated_at, generation: generation(1) } };
+  world.portal = url => url.pathname === "/identity/v1/me" ? me : null;
+  const read = url => world.ask(url, { pass });
+  const patch = body => world.ask(path, { pass, method: "PATCH", body });
+  const body = { assignees: [hugoThere] };
+  await read("/_account");
+  assert.deepEqual((await read("/_accounts")).body.accounts.map(one => one.user_id), [hugo]);
+  const list = "/out" + LIST(mill).replace("work-items", "project-members-lite") + "?per_page=1000";
+  const one = path + "?expand=state&fields=id,name,target_date,priority,state,assignees,updated_at,parent";
+  for (const url of [list.replace(mill, bakery), list.replace("1000", "100"), "/out" + LIST(mill).replace("work-items", "states")])
+    assert.equal((await read(url)).status, 403);
+  task.assignees = [olgaThere, adaThere];
+  await read(list);
+  await read(one);
+  assert.equal((await patch(body)).status, 403);
+  task.assignees = [olgaThere];
+  await read(one);
+  project.left = [hugoThere];
+  await read(list);
+  assert.equal((await patch(body)).status, 403);
+  project.left = [];
+  await read(list);
+  for (const wrong of [{ state: stateId("Hecha") }, { ...body, state: stateId("Hecha") }, { assignees: [] },
+    { assignees: [adaThere] }, { assignees: [hugoThere, adaThere] }]) assert.equal((await patch(wrong)).status, 403);
+  me.approval.receiver = ada;
+  assert.equal((await patch(body)).status, 403);
+  me.approval.receiver = hugo;
+  assert.equal(changes(world).length, 0);
+  assert.equal((await patch(body)).status, 200);
+  assert.equal((await patch(body)).status, 403);
+  assert.equal(changes(world).length, 1);
+});

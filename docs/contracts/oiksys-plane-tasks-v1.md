@@ -183,6 +183,8 @@ Each task of a client where this person has `terminar` carries `completion`: «T
 ### Handing over (step 3)
 
 It is done from the page of the task, in Tareas. `GET /api/tareas/v1/tarea` says with `hand` whether this person may hand it over, and with `shared`, whether it has more people: then there is no button, and the page says that it is changed in Plane.
+A [handover approved in Inicio](oiksys-task-proposals-v1.md#handover) uses the same POST with the bound recipient and a one-use session approval.
+
 `GET /api/tareas/v1/personas?item=` gives who can receive it, `{"people": [{"id", "name"}]}`, and `POST /api/tareas/v1/pasar`, `{"item", "revision", "to"}`, hands it over, `to` being one of those `id`. It is the same, with these differences:
 
 - In 1, the task has to be **only** of this person. Plane replaces the whole list of people, so one of several would take it from the others: 409 `shared`.

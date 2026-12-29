@@ -76,11 +76,13 @@ export function proposalRows({ proposals }) {
   const clean = s => s.replace(/[\p{Cc}\p{Cf}]/gu, " ");
   return proposals.map(one => {
     const { id, client, program, at, title, state, revision } = one;
-    if (one.result !== "prepared" || one.action !== "plane-tasks.finish@1" || !instant(at)
+    const hand = one.action === "plane-tasks.handover@1";
+    if (one.result !== "prepared" || !instant(at) || (hand ? !text(one.receiver) : one.action !== "plane-tasks.finish@1")
         || ![id, client?.id, client?.name, program, title, state, revision].every(text)) throw new Error("invalid proposal");
-    const label = T.proposal.label;
+    const label = hand ? T.proposal.handover : T.proposal.label;
     return row("proposals", id, "decision", { title: clean(title), at, waits: true, client, actions: ["review"], label, icon: "task",
-      context: [label, client.name, clean(program)].join(" · "), proposal: { program: clean(program), state: clean(state), revision } });
+      context: [label, client.name, clean(program)].join(" · "), proposal: { program: clean(program), state: clean(state), revision,
+        receiver: hand ? clean(one.receiver) : null } });
   });
 }
 
