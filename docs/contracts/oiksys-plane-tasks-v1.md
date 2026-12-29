@@ -35,7 +35,7 @@ Whoever installs gives the address of Plane with its workspace. [The way out](oi
 | `GET labels/` | Which labels a piece can have | `crear` | Creating |
 | `POST work-items/`, only `name`, `description_html`, `target_date`, `labels`, `assignees`, `parent`, `external_source` and `external_id` | Creating a piece and each step | `crear`, for all of them | Creating |
 
-The first three permissions and their routes are declared from step 1, because [an update cannot change the manifest](../install.md#update-an-application). `crear` changed it: **whoever had Tareas takes it out and installs it again,** and [loses the keys and the names of the accounts](../install.md#tareas-the-tasks-of-plane). Until its step comes,
+The first three permissions and their routes are declared from step 1, because [an update could not change the manifest](../install.md#update-an-application). It can now add to it, and `crear` does more: the people of a project are read with `leer`, so that whoever creates and may not hand over can choose them. So **whoever had Tareas takes it out and installs it again,** and [loses the keys and the names of the accounts](../install.md#tareas-the-tasks-of-plane). Until its step comes,
 an action answers 404 and nothing on the page offers it. **Before step 2 it was the way out that sent no change,** also if this application asked for one.
 
 ## 2. Who is who

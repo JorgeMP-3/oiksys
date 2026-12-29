@@ -318,7 +318,7 @@ The second command says which kinds it has read, or what is wrong. A change need
 
 #### From a Tareas before 1.3.0
 
-**It cannot be updated: it is taken out and installed again,** because it asks for one permission more and goes to two more addresses of Plane. `update-app` refuses it and changes nothing.
+**It cannot be updated: it is taken out and installed again,** because the people of a project are now read with «Ver mis tareas» and not with «Pasar», and `update-app` only accepts what is added. It refuses this one and changes nothing.
 
 ```sh
 sudo deploy/server/oiksys backup /root/before-tareas.tar.gz
