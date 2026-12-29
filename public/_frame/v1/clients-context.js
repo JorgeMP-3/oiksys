@@ -5,6 +5,7 @@
 // What is written stays in this tab until the server has said that it keeps it. A page that is loaded again, a network
 // that goes and an answer that does not come take none of it. The same words sent twice are kept once, so an answer that
 // was lost is asked for again without fear.
+import { clean, visible } from "./typed.js";
 import { changeProblem } from "./work-actions.js";
 
 const SCHEMA = "oiksys.context.v1";
@@ -13,7 +14,9 @@ const addressOf = (client) => `/api/bff/v1/clients/${encodeURIComponent(client)}
 const yes = (answer) => answer?.status >= 200 && answer.status < 300;
 const same = (one, two) => one.title === two.title && one.text === two.text;
 /** What the server would keep of it. */
-const clean = ({ title, text }) => ({ title: title.trim(), text: text.replaceAll("\r\n", "\n").trim() });
+const asKept = ({ title, text }) => ({ title: clean(title), text: clean(text) });
+/** What a form has in front of a text that is there: one with characters that are refused now can be corrected. */
+const shown = ({ title, text }) => ({ title: visible(title), text: visible(text) });
 
 /** What is known of a client, as its block has it. An answer of another shape could not be read: it is not «nothing». */
 export function contextOf(body, client) {
@@ -70,7 +73,7 @@ export function createContext({ read, send, drafts, me, block, tell, uuid = () =
   /** `text`: the one that is changed; without it, a new one, with nothing in it: only who writes knows what people ask. What was left half written goes before them. */
   function write(client, text = null) {
     const own = halves(client), started = text ? own.get(text.id) : [...own.values()].find((half) => !half.version && !block.get(client)?.texts?.some(({ id }) => id === half.id));
-    const half = started ?? { id: text?.id ?? uuid(), version: text?.version ?? 0, title: text?.title ?? "", text: text?.text ?? "", was: { title: text?.title ?? "", text: text?.text ?? "" }, sent: [], problem: null, theirs: null, saving: false };
+    const now = shown(text ?? { title: "", text: "" }), half = started ?? { id: text?.id ?? uuid(), version: text?.version ?? 0, ...now, was: now, sent: [], problem: null, theirs: null, saving: false };
     own.set(half.id, half);
     open = { client, id: half.id };
     keep(client);
@@ -129,8 +132,8 @@ export function createContext({ read, send, drafts, me, block, tell, uuid = () =
   function compare(client, half) {
     const text = block.get(client)?.texts?.find(({ id }) => id === half.id);
     if (!text || half.saving || text.version === half.version) return;
-    const was = { title: text.title, text: text.text };
-    if (same(clean(half), text)) { const own = mine(half, text); forget(client, half.id); if (own) tell("written", text.title, client); return; }
+    const was = shown(text);
+    if (same(asKept(half), text)) { const own = mine(half, text); forget(client, half.id); if (own) tell("written", text.title, client); return; }
     // Nothing had been changed here yet: it goes on from what there is now.
     if (same(half, half.was) && !half.sent.length) Object.assign(half, { ...was, version: text.version, was });
     else if (mine(half, text)) Object.assign(half, { version: text.version, was, sent: [], problem: null });
@@ -168,7 +171,7 @@ export function createContext({ read, send, drafts, me, block, tell, uuid = () =
   async function save() {
     const { client, id } = open ?? {}, half = open && halves(client).get(id);
     if (!half || half.saving) return;
-    const what = clean(half), lacks = !what.title ? "noTitle" : what.title.length > MAX_TITLE ? "longTitle" : !what.text ? "noText" : what.text.length > MAX_TEXT ? "longText" : null;
+    const what = asKept(half), lacks = !what.title ? "noTitle" : what.title.length > MAX_TITLE ? "longTitle" : !what.text ? "noText" : what.text.length > MAX_TEXT ? "longText" : null;
     if (lacks) return amend(client, id, { problem: { kind: lacks, over: lacks === "longTitle" ? what.title.length - MAX_TITLE : what.text.length - MAX_TEXT } });
     amend(client, id, { sent: [...half.sent.filter((one) => !same(one, what)), what], saving: true, problem: null });
     const { text, problem, theirs } = await put(client, half, what);

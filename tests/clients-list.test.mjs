@@ -160,9 +160,9 @@ async function before(db) {
 }
 /** The company goes from the version before to this one, up to the moment when the portal starts. */
 async function update(db) {
-  for (const table of ["oiksys_app_reads", "problem_deletions", "problem_receipts", "problem_pictures", "problem_messages", "problems", "oiksys_request_log", "oiksys_requests", "oiksys_clients_list"]) await db.run("DROP TABLE " + table);
+  for (const table of ["oiksys_app_read_grants", "oiksys_app_reads", "problem_deletions", "problem_receipts", "problem_pictures", "problem_messages", "problems", "oiksys_request_log", "oiksys_requests", "oiksys_clients_list"]) await db.run("DROP TABLE " + table);
   await db.run("DELETE FROM schema_migrations WHERE version >= 40");
-  assert.deepEqual(await migrate(db), [40, 41, 42, 43, 44, 45]);
+  assert.deepEqual(await migrate(db), [40, 41, 42, 43, 44, 45, 46]);
 }
 
 test("the update does not open what is known of a client to whoever only reached that client in another application", async t => {

@@ -234,10 +234,16 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
     const more = { ask: asker(who.token), end: AbortSignal.timeout(READ) }, place = { client, project: all.get(client), ...more };
     return from ? making.proposal({ ...from, ...more }, place, account.account) : making.form(place, account.account);
   }
+  /** Of which one a task is a copy, or null: it is none, or whoever asks may not read that client now, or Plane does not open it to them. Which of them is not said. */
+  async function originOf({ project, id }, { projects, token }) {
+    const [from, first] = record?.origin(project, id)?.split(".") ?? [], client = [...projects].find(([, one]) => one === from)?.[0];
+    const title = client && await reader.nameOf({ project: from, id: first, ask: asker(token), end: AbortSignal.timeout(WHO) }).catch(() => null);
+    return title ? { title, client, url: linked({ id: `${from}.${first}` }).url } : null;
+  }
   function make(body, who, account, since) {
     if (account.state !== "connected") throw new Refused(409, "no_key");
     return inTurn(`${who.person} ${body.id}`, async () => {
-      const said = await making.make(body, { person: who.person, account: account.account, ask: asker(who.token), since, may: async (client) => (await canCreate(who)).get(client) ?? null, taskNamed: (item) => taskNamed(item, who) });
+      const said = await making.make(body, { person: who.person, account: account.account, ask: asker(who.token), since, may: async (client) => (await canCreate(who)).get(client) ?? null, hands: (client, project, end) => onProject(who.person, "pasar", { client, project }, end), taskNamed: (item) => taskNamed(item, who) });
       return said.item ? { ...said, url: linked({ id: said.item }).url } : said;
     });
   }
@@ -255,10 +261,10 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
       const one = taskNamed(url.searchParams.get("item") ?? "", who);
       if (account.state !== "connected") throw new Refused(409, "no_key");
       // Without knowing whether they may hand it over, or copy it, it is not offered.
-      const [task, may, others] = await Promise.all([reader.one({ account: account.account, ...one, ask: asker(who.token) }), onProject(who.person, "pasar", one, AbortSignal.timeout(WHO)).catch(() => false), canCreate(who).catch(() => new Map())]);
+      const [task, may, others, origin] = await Promise.all([reader.one({ account: account.account, ...one, ask: asker(who.token) }), onProject(who.person, "pasar", one, AbortSignal.timeout(WHO)).catch(() => false), canCreate(who).catch(() => new Map()), originOf(one, who)]);
       if (!task) throw gone(who.person, one);
       const { step, ...rest } = named(task);
-      return { ...linked(rest), hand: may && task.open, copies: !step && [...others.keys()].some((client) => client !== one.client), today: localDay(new Date(now())) };
+      return { ...linked(rest), hand: may && task.open, copies: !step && [...others.keys()].some((client) => client !== one.client), origin, today: localDay(new Date(now())) };
     }
     // Without knowing where they may finish, none is offered.
     const [tasks, finishes, open] = await Promise.all([tasksOf(who, account), path === "inicio" && !who.agent ? clientsFor(who.person, "terminar", AbortSignal.timeout(WHO)).then(({ clientes }) => new Set(clientes), () => new Set()) : null, path === "lista" && account.state === "connected" ? canCreate(who).catch(() => new Map()) : new Map()]);

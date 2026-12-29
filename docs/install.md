@@ -290,7 +290,7 @@ Then, in this order:
 2. In **Administración**, whoever is going to see their tasks needs **Tareas → Ver mis tareas** and **Clientes → Ver**, for the same clients.
    A client that is not in their list «Clientes» gives no tasks, and the same page says who is missing one. With **Terminar mis tareas** as well, they finish theirs from Inicio.
    With **Pasar mis tareas a otra persona**, they hand over one that is only theirs, from its page. Whoever receives it needs to have connected their account, to be in that project of Plane and to see that client in Tareas.
-   With **Crear y copiar piezas**, they create in the clients where they also have **Ver mis tareas**, once there is [a file with the kinds](#the-kinds-of-piece-in-tareas).
+   With **Crear y copiar tareas**, they create in the clients where they also have **Ver mis tareas**, once there is [a file with the kinds](#the-kinds-of-piece-in-tareas).
 3. In **Tareas → Tu conexión con Plane**, whoever administers writes the e-mail that each person has in Plane. They need the first permission too.
 4. Each person opens the same page on their phone, makes a key in Plane with the steps it shows, and pastes it.
 
@@ -507,11 +507,15 @@ can write,** also in other applications, wherever its person may and accepted it
 **An agent connected with an earlier release goes on as it was, and cannot read this, or ask, until it is connected again,** because its
 person never accepted it. The agent says so when it is asked, and that they paste the line of «Mi perfil» once more.
 
-**Reading open tasks.** Update [Tareas](#tareas-the-tasks-of-plane) to 1.3.1 with the portal and connector.
-Check that Inicio shows the person's tasks. In **Mi perfil → Tu agente** choose «Dejarle ver mis tareas 10 minutos»
+**Reading open tasks.** Update [Tareas](#tareas-the-tasks-of-plane) to 1.4.0 with the portal and connector.
+Check that Inicio shows the person's tasks. In **Mi perfil → Tu agente** choose «Permitir» beside «Ver mis tareas abiertas con cliente, estado y fecha»
 for that connection and ask «¿Qué tareas tengo?». The [read](contracts/oiksys-app-reads-v1.md) needs no separate
-Plane token for the agent. Withdraw it with «Quitar permiso de tareas». A restart also ends consent.
+Plane token for the agent. Withdraw it with «Quitar permiso». Consent survives restarts. A new connection or changed declaration starts off.
 The agent may remember earlier answers.
+
+**Reading the next appointment.** Update Citas to 1.2.0 or later. Give the same connection its separate permission
+for the next appointment. Ask «¿Cuándo viene la panadería?» using the name as listed in Clientes. The answer
+contains the date and time in the company zone. The reason remains private.
 
 **What ends a connection, for good.** Its person or an administrator ends it in the portal. «Quitar el acceso» and `recover`
 end all those of that person, and [restoring a backup](#back-up-and-restore) ends everybody's. The next call of that

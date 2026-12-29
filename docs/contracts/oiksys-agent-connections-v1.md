@@ -72,7 +72,7 @@ With the session of the portal; the writes carry `Origin` and `X-CSRF-Token`.
 | Route | Who | What it does |
 |---|---|---|
 | `GET /api/bff/v1/agents` | The team | Their own, and the address to connect one |
-| `PUT /api/bff/v1/agents/<id>/tasks`, `DELETE` there | The team | [Allow ten minutes of task reads or withdraw them](oiksys-app-reads-v1.md). Only the own list may include `tasks_until` (milliseconds since epoch, or null) |
+| `PUT /api/bff/v1/agents/<id>/reads/<stamp>`, `DELETE` there | The team | [Allow one declared read or withdraw it](oiksys-app-reads-v1.md). Only the own list may include `tasks_until` (milliseconds since epoch, or null) |
 | `DELETE /api/bff/v1/agents/<id>` | The team | Ends one of their own |
 | `GET /api/admin/agents` | Whoever administers | Everybody's, with the name of each person |
 | `DELETE /api/admin/agents/<id>` | Whoever administers | Ends anybody's, and leaves it in the record of administration with who did it |

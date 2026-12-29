@@ -6,6 +6,7 @@
 import { changeProblem } from "./work-actions.js";
 import { about, row } from "./home-model.js";
 import { MAX_TEXT, MAX_TITLE } from "./clients-context.js";
+import { clean, visible } from "./typed.js";
 import Q from "./es-requests.js";
 
 export const SCHEMA = "oiksys.requests.v1";
@@ -16,7 +17,6 @@ export const TOLD = 7 * DAY;
 export const addressOf = (id, step = "") => `${ALL}/${encodeURIComponent(id)}${step}`;
 export const yes = (answer) => answer?.status >= 200 && answer.status < 300;
 export const unread = () => { throw Object.assign(new Error("requests_invalid"), { status: 502, code: "requests_invalid" }); };
-export const clean = (value) => value.replaceAll("\r\n", "\n").trim();
 // «Cómo pagan» names an answer. «Les podemos ofrecer 45 días» would say yes over one that says no: that one keeps its marks.
 // Without its accent nobody knows which one it is («Cuando llamen les ofrecemos el 10 %», «Que les decimos que sí»), and with
 // more than a thing asked in it («Qué hacemos, les decimos que sí», «Por qué no les llamamos»), neither: the marks stay.
@@ -33,7 +33,7 @@ export function titleOf(question) {
 export const lineOf = (question, most = 140) => { const [first] = question.trim().split("\n"); return first.length > most || first !== question.trim() ? `${first.slice(0, most).replace(/[.…\s]+$/u, "")}…` : first; };
 const isRecent = (one, now) => one.answered && now - Date.parse(one.answered.at) < TOLD;
 
-const KINDS = { draft_changed: "draft", context_changed: "context", already_answered: "gone", cannot_be_answered: "area", different_request: "different" };
+const KINDS = { draft_changed: "draft", context_changed: "context", already_answered: "gone", cannot_be_answered: "area", already_sent: "sent", different_request: "different" };
 export const problemOf = (answer) => (answer?.status === 400 ? "invalid" : KINDS[answer?.body?.error?.code] ?? changeProblem(answer).kind);
 
 /** What somebody has in front when they approve or throw away: that answer, and what is written of that client. Only that goes. */
@@ -153,7 +153,7 @@ export function createAnswers({ read, send, drafts, finished, left, told = () =>
   function write(drawn = now?.front) {
     if (!current(drawn)) return;
     const { id, request } = now, { draft, question } = request;
-    const from = half(id) ?? { title: draft?.title ?? titleOf(question), text: draft?.text ?? "", base: draft?.id };
+    const from = half(id) ?? { title: visible(draft?.title ?? titleOf(question)), text: visible(draft?.text ?? ""), base: draft?.id };
     amend({ form: { title: from.title, text: from.text, base: from.base ?? null, changed: false, problem: null }, problem: null });
   }
   /** Somebody wrote another one since they began. It is said with what it says, and theirs does not take its place before they say that they have read it (`accept`). One that is not there any more is replaced by nothing. */

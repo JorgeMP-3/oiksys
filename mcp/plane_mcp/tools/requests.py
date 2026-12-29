@@ -169,7 +169,7 @@ def register(server, bridge):
             if refused.code == 'daily_limit':
                 return enough(refused)
             if refused.code == 'invalid_request':
-                raise ToolError('Nothing was prepared. The question has from 1 to 1,000 characters of plain text.') from None
+                raise ToolError('Nothing was prepared. The question has from 1 to 1,000 characters of plain text, all of them visible.') from None
             return {'result': 'no_such_client', 'message': NOBODY}
         one = done['request']
         return shown('prepared', PREPARED, one) if one['state'] == 'prepared' else shown('asked', ASKED, one)
@@ -208,7 +208,7 @@ def register(server, bridge):
             if refused.code == 'daily_limit':
                 return enough(refused)
             if refused.code == 'invalid_request':
-                raise ToolError('Nothing was written. The title has from 1 to 80 characters in one line, and the text from 1 to 2,000, all of it plain text.') from None
+                raise ToolError('Nothing was written. The title has from 1 to 80 characters in one line, and the text from 1 to 2,000, all of it plain text and visible.') from None
             result, message = {'agent_only_reads': ('not_allowed', ONLY_READS), 'draft_changed': ('draft_changed', CHANGED), 'drafted_by_another': ('drafted_by_another', ANOTHERS),
                                'already_answered': ('already_answered', ANSWERED), 'forbidden': ('may_not_draft', MAY_NOT)}.get(refused.code, ('no_such_request', NO_REQUEST))
             return {'result': result, 'message': message}
