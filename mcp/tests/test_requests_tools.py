@@ -222,9 +222,9 @@ def test_what_waits_is_said_with_another_answer_and_never_delays_or_breaks_it(us
 
 def test_no_tool_approves_and_the_ones_that_write_do_not_say_that_they_read(client, use):
     listed = {tool['name']: tool for tool in rpc(client, use.pair).json()['result']['tools']}
-    assert sorted(listed) == ['ask_area', 'draft_answer', 'get_client_context', 'my_requests', 'read_app', 'whoami']
+    assert sorted(listed) == ['ask_area', 'draft_answer', 'get_client_context', 'list_app_reads', 'my_requests', 'read_app', 'whoami']
     assert {name: tool['annotations']['readOnlyHint'] for name, tool in listed.items() if name != 'whoami'} == {
-        'ask_area': False, 'draft_answer': False, 'get_client_context': True, 'my_requests': True, 'read_app': True}
+        'ask_area': False, 'draft_answer': False, 'get_client_context': True, 'list_app_reads': True, 'my_requests': True, 'read_app': True}
     assert 'It sends nothing. Only the person sends it' in listed['ask_area']['description'] and 'approves nothing' in listed['draft_answer']['description']
 
 
