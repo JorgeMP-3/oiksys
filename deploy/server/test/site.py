@@ -1466,13 +1466,14 @@ class Installation(unittest.TestCase):
         next_version = module.read(file)
         next_version["acceso"]["acciones"]["pause"] = "Pausar"
         rules = next_version["servidor"]["salida"]["rutas"]
-        rules[-1]["campos"]["paused"] = "pause"
+        edit = next(place for place, rule in enumerate(rules) if rule["metodo"] == "PATCH")
+        rules[edit]["campos"]["paused"] = "pause"
         rules.append({"metodo": "GET", "ruta": "/{proyecto}/history", "accion": "leer"})
         for change in (lambda m: m["acceso"]["acciones"].pop("leer"),
                        lambda m: m["acceso"]["acciones"].update(leer="Another meaning"),
                        lambda m: m["servidor"]["salida"]["rutas"].reverse(),
                        lambda m: m["servidor"]["salida"]["rutas"][0].update(accion="pause"),
-                       lambda m: m["servidor"]["salida"]["rutas"][-2]["campos"].update(state="pause"),
+                       lambda m: m["servidor"]["salida"]["rutas"][edit]["campos"].update(state="pause"),
                        lambda m: m["servidor"]["salida"]["clave"].update(cabecera="Another"),
                        lambda m: m["servidor"].pop("salida")):
             invalid = json.loads(json.dumps(next_version))
