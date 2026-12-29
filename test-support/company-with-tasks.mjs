@@ -74,7 +74,7 @@ async function withTasks(t, start, beside) {
     }
     const other = randomBytes(40).toString("hex"), service = (name, secret) => ({ [name]: { token_sha256: tokenHash(secret), apps: [name] } });
     const secret = randomBytes(40).toString("hex");
-    const services = parseServices(JSON.stringify({ ...(wire ? { mcp: { token_sha256: tokenHash(secret), apps: ["*"], scopes: ["apps:read"] } } : {}), ...service(APP, token), ...(beside ? service(beside, other) : {}) }));
+    const services = parseServices(JSON.stringify({ ...(wire ? { mcp: { token_sha256: tokenHash(secret), apps: ["*"], scopes: ["apps:read", "apps:propose"] } } : {}), ...service(APP, token), ...(beside ? service(beside, other) : {}) }));
     // Both come through the gateway of the application, and the portal looks for the peer by the application.
     const fetchImpl = async (url, options) => {
       if (calendarServer && url.startsWith("http://gateway-appointments:8080/")) return fetch(calendarServer.own + new URL(url).pathname, options);
@@ -82,15 +82,15 @@ async function withTasks(t, start, beside) {
       wire.pass = options.headers["X-Oiksys-Identity"];
       return fetch(app.own + new URL(url).pathname, options);
     };
-    const readApp = async (connection, extra = {}) => {
+    const readApp = async (connection, extra = {}, propose = false) => {
       const body = { person_id: connection.person_id, agents_generation: connection.agents_generation, connection_id: connection.id,
-        program: connection.program, ...extra === null ? {} : { operation: "plane-tasks.mine@1", ...extra } };
-      const response = await fetch(portal + "/internal/app-reads/v1/" + (extra === null ? "list" : "read"), { method: "POST",
+        program: connection.program, ...propose ? extra : extra === null ? {} : { operation: "plane-tasks.mine@1", ...extra } };
+      const response = await fetch(portal + (propose ? "/internal/task-proposals/v1/finish" : "/internal/app-reads/v1/" + (extra === null ? "list" : "read")), { method: "POST",
         headers: { authorization: "Bearer " + secret, "content-type": "application/json" }, body: JSON.stringify(body) });
       return { status: response.status, body: await response.json() };
     };
     const company = await start({ ...more, serve, ...(wire ? { fetchImpl } : {}), config: { ...(wire ? { agents: AGENTS } : {}), identity: { signer, isInternalRequest: async (req, purpose) => purpose === applicationOf(purpose) }, permissions: { services } } });
-    return { ...company, visits, readApp, listReads: connection => readApp(connection, null), plane, keep, written, received, signer, authorization: "Bearer " + token, besides: "Bearer " + other, keys: () => readdirSync(folder), round: () => way?.round(),
+    return { ...company, visits, readApp, propose: (agent, input) => readApp(agent, input, true), listReads: connection => readApp(connection, null), plane, keep, written, received, signer, authorization: "Bearer " + token, besides: "Bearer " + other, keys: () => readdirSync(folder), round: () => way?.round(),
       close: async () => { await company.close(); for (const { server } of [app, out, calendarServer].filter(Boolean)) { server.closeAllConnections(); await new Promise((resolve) => server.close(resolve)); } rmSync(folder, { recursive: true, force: true }); } };
   };
 }

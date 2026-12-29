@@ -88,6 +88,7 @@ the app and the client in `oiksys.permisos.v1`; the API that answers checks its 
 Agent sign-in is independent of the person's Plane link. A submitted `plane` choice other than `none` is rejected.
 The six-field connection format still carries `plane: none` for compatibility. `whoami` uses the OikSys profile.
 [Application reads](oiksys-app-reads-v1.md) require their own grant for each connection in «Mi perfil».
+[Task proposals](oiksys-task-proposals-v1.md) also need `mcp` write, edit permission and their own grant. Each change waits for the person in «Te toca».
 
 ## 2. Connector and portal: what was accepted
 

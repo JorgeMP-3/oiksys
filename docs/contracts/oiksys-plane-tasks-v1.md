@@ -165,6 +165,8 @@ The [kinds of piece](#the-kinds-of-piece) of a company can say which step waits 
 
 ### Finishing (step 2)
 
+A [proposal approved in Inicio](oiksys-task-proposals-v1.md) uses this same operation with a fresh session pass. In that case the way out also requires the project to have only one completed state.
+
 `POST /api/tareas/v1/inicio`, `{"id", "revision", "done": true}`: [the address and the body of any application that lets a row be finished in Inicio](oiksys-work-v1.md#finishing-a-row-of-an-application), which also says what the page answers to each case.
 Each task of a client where this person has `terminar` carries `completion`: «Terminar», «Terminada» and «Queda terminada en Plane para todo el equipo, con tu nombre.» The rows that are not a task never do. After the three things above:
 
