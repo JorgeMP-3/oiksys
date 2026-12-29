@@ -19,7 +19,7 @@ import { AGENTS } from "./connected-agents.mjs";
 import { justInstalled } from "./just-installed.mjs";
 
 const APP = "plane-tasks", MINE = /^\/(?:api\/)?tareas(?:\/|$)/, KEY = /^\/(?:api\/)?tareas\/_key\//;
-const { salida } = JSON.parse(readFileSync(new URL("../deploy/plane-tasks/oiksys-modulo.json", import.meta.url), "utf8")).servidor;
+const { servidor: { salida }, agent_operations: operations } = JSON.parse(readFileSync(new URL("../deploy/plane-tasks/oiksys-modulo.json", import.meta.url), "utf8"));
 export const [ownerThere, memberThere] = [uuid(2, 1), uuid(2, 2)], [bookshop, cafe] = [uuid(3, 1), uuid(3, 2)];
 
 /** The file with the kinds of piece of this company, as whoever installs writes it. */
@@ -53,7 +53,7 @@ async function withTasks(t, start, beside) {
       }
       // The portal answers both at its own address, which is not known before.
       tasks ??= planeTasks({ app: APP, issuer: IDENTITY_ISSUER, jwk: signer.jwk, authorization: "Bearer " + token, outside: address, base: base + "/internal/", wayOut: out.own + "/", record, kinds: () => KINDS });
-      way ??= wayOut({ application: APP, path: "tareas", issuer: IDENTITY_ISSUER, jwk: signer.jwk, credential: token, address, salida, keep, base: base + "/internal/" });
+      way ??= wayOut({ application: APP, path: "tareas", issuer: IDENTITY_ISSUER, jwk: signer.jwk, credential: token, address, salida, operations, keep, base: base + "/internal/" });
       if (!MINE.test(url.pathname)) return false;
       const kept = (names) => Object.fromEntries(names.flatMap((name) => (req.headers[name] ? [[name, req.headers[name]]] : []))), key = KEY.test(url.pathname);
       const writes = !["GET", "HEAD"].includes(req.method), pass = await fetch(base + "/internal/auth/v1/verify", { redirect: "manual", headers: { cookie, "x-oiksys-module": (key ? "clave:" : "") + APP, "x-forwarded-method": req.method, "x-forwarded-uri": req.url,

@@ -65,7 +65,10 @@ function turns() {
  *   `path`, the one of the application, without bars; `credential`, its own, to ask the portal; `address`, the accepted one; `salida`, what its manifest declares
  * @returns the function that answers each request, with `round()`, which looks at every key
  */
-export function wayOut({ application, path, issuer, jwk, credential, address, salida, keep, base = "http://proxy:8081/internal/", wait = WAIT }) {
+export function wayOut({ application, path, issuer, jwk, credential, address, salida, operations = [], keep, base = "http://proxy:8081/internal/", wait = WAIT }) {
+  const taskRead = operations.find(op => op.id + "@" + op.version === TASKS)?.salida;
+  const permitsList = taskRead?.metodo === "GET" && taskRead.accion === "leer" && taskRead.maxPages === 40
+    && taskRead.ruta === "/api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/" && "?" + taskRead.query === LIST;
   const { now } = keep, publicKey = createPublicKey({ format: "jwk", key: jwk }), accepted = new URL(address), own = salida.rutas.some(({ ruta }) => ruta.includes("{espacio}"));
   const origin = accepted.origin, routes = routesOf(salida.rutas, own ? accepted.pathname.slice(1) : ""), { cabecera, quien, crear, pasos } = salida.clave;
   const files = new Map(FILES.map(([name, type, body]) => [name === "page.html" ? "" : name, { type, body: body.replace("{{application}}", application) }]));
@@ -98,7 +101,7 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
     }
     if (claims.member_type !== "team") no(403, "forbidden");
     if (claims.canal === "agent") {
-      if (application !== "plane-tasks" || audience !== application || claims.operation !== TASKS
+      if (!permitsList || application !== "plane-tasks" || audience !== application || claims.operation !== TASKS
           || !UUID.test(claims.connection_id) || !UUID.test(claims.jti) || claims.herramienta !== undefined || claims.intento !== undefined
           || req.method !== "GET" || !(req.url === "/_account" || req.url.startsWith("/out/"))) no(403, "forbidden");
       // A single budget per live call, even if the same signature is written another way.
