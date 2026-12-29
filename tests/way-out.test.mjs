@@ -22,6 +22,7 @@ const jwk = { ...publicKey.export({ format: "jwk" }), kid: "test" }, NOW = Date.
 const MARKED = "plane_api_marked_1234567890", PATCHES = { state: "terminar", assignees: "pasar" };
 const people = [{ id: olgaThere, name: "Olga", email: "olga@example.test", key: MARKED }, { id: olgaThere, name: "Olga", email: "olga@example.test", key: "key-olga-2" }, { id: hugoThere, name: "Hugo", email: "hugo@example.test", key: "key-hugo" },
   { id: adaThere, name: "Ada", email: "ada@example.test", key: "key-ada" }, { id: botThere, name: "Bot", email: "bot@example.test", key: "key-bot" }];
+const READS = JSON.parse(readFileSync(new URL("../deploy/plane-tasks/oiksys-modulo.json", import.meta.url))).agent_operations;
 const DECLARED = {
   programa: "Plane",
   rutas: [
@@ -40,7 +41,7 @@ function passFor(person, at, more = {}, { key = privateKey, head = {} } = {}) {
   return text + "." + sign("RSA-SHA256", Buffer.from(text), key).toString("base64url");
 }
 /** An installed way out. `address` changes the outside, `salida` what is declared. */
-async function installed(t, { address, salida = DECLARED, perMinute = 1000, wait } = {}) {
+async function installed(t, { address, salida = DECLARED, operations = READS, perMinute = 1000, wait } = {}) {
   const world = { clock: NOW, asked: [], portal: null, team: new Map([olga, hugo, ada].map((id, n) => [id, { member_type: "team", role: id === ada ? "admin" : "member", permisos: { "plane-tasks": { leer: "*" } }, agents_generation: generation(n + 1) }])),
     may: { leer: { cl_mill: mill, cl_bakery: bakery } } };
   world.team.set(guest, { member_type: "client", role: null, permisos: {}, agents_generation: generation(9) });
@@ -66,7 +67,7 @@ async function installed(t, { address, salida = DECLARED, perMinute = 1000, wait
   world.db = new DatabaseSync(":memory:");
   world.start = async ({ credential = CREDENTIAL, at = (address ?? world.plane.address) + "/demo" } = {}) => {
     world.keep = openKeep({ folder: world.folder, db: world.db, credential, application: "plane-tasks", address: at, now: () => world.clock });
-    world.way = wayOut({ application: "plane-tasks", path: "tareas", issuer: ORIGIN, jwk, credential: CREDENTIAL, address: at, salida, keep: world.keep, base: portal + "/", ...(wait ? { wait } : {}) });
+    world.way = wayOut({ application: "plane-tasks", path: "tareas", issuer: ORIGIN, jwk, credential: CREDENTIAL, address: at, salida, operations, keep: world.keep, base: portal + "/", ...(wait ? { wait } : {}) });
     world.own = await listening(t, createServer(world.way));
   };
   await world.start();
@@ -861,4 +862,13 @@ test("an expired pass of the key asks again only for the page and its files", as
   assert.equal((await world.ask(page + "unknown", { pass })).status, 401);
   for (const method of ["GET", "PUT", "DELETE"]) assert.deepEqual(said(await world.me(olga, { method, pass })), [401, "expired"]);
   assert.deepEqual([world.asked, world.plane.asked], [[], []]);
+});
+
+test("an agent pass needs the installed subset of the way out", async t => {
+  for (const operations of [[], [{ ...READS[0], salida: { ...READS[0].salida, maxPages: 41 } }]]) {
+    const world = await installed(t, { operations });
+    const pass = passFor(olga, world.clock, { canal: "agent", connection_id: randomUUID(), operation: "plane-tasks.mine@1" });
+    assert.equal((await world.ask("/_account", { pass })).status, 403);
+    assert.deepEqual(world.plane.asked, []);
+  }
 });

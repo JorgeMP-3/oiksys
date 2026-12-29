@@ -209,10 +209,34 @@ def copy_server(source, target):
         os.chmod(directory, 0o755)
 
 
+def read_keys(manifest):
+    return {op["id"] + "@" + op["version"]: op for op in manifest.get("agent_operations", [])}
+
+
+def prepare_reads(policy, manifest, previous=None):
+    """One installation identity per read. Never revive a removed, changed or reinstalled grant."""
+    old, instances, changed = read_keys(previous or {}), policy.get("read_instances", {}), {}
+    current = read_keys(manifest)
+    if not old.keys() <= current.keys():
+        raise ValueError("The package must keep the same manifest including existing agent reads.")
+    for key, op in current.items():
+        if old.get(key) != op or key not in instances:
+            changed[key] = op
+            instances[key] = secrets.token_hex(16)
+    if current:
+        policy["read_instances"] = instances
+    return changed
+
+
 def additions(previous, manifest):
     """Subtract only new requests from a validated manifest. The rest must match exactly."""
     kept = deepcopy(manifest)
     kept["version"] = previous["version"]
+    # prepare_reads compares every versioned operation independently, after validation.
+    if "agent_operations" in previous:
+        kept["agent_operations"] = previous["agent_operations"]
+    else:
+        kept.pop("agent_operations", None)
     actions = kept["acceso"]["acciones"]
     new = {key: actions.pop(key) for key in list(actions) if key not in previous["acceso"]["acciones"]}
     before = previous["servidor"].get("salida")
@@ -232,17 +256,21 @@ def additions(previous, manifest):
             routes.extend(rules[count:])
             del rules[count:]
     if kept != previous:
-        raise ValueError("The package must keep the same manifest apart from version, new actions and new ways out.")
+        raise ValueError("The package must keep the same manifest apart from version, new actions, agent reads and new ways out.")
     return new, routes
 
 
-def confirm_update(manifest, address, actions, routes):
+def confirm_update(manifest, address, actions, routes, reads):
     text = way_out.TEXT
     print(text["update"].format(name=manifest["titulo"], version=manifest["version"]))
     for key, label in actions.items():
         print(text["action"].format(label=label, action=key))
     if actions:
         print(text["grant"])
+    if reads:
+        for key, op in reads.items():
+            print(text["read"].format(purpose=op["purpose"], key=key, fields=", ".join(op["output"]["fields"])))
+        print(text["optIn"])
     if routes:
         way_out.describe(manifest, address, routes)
         if any(action not in actions for rule in routes
@@ -310,8 +338,11 @@ def prepare(state, revision, args):
             store(module / MANIFEST, content)
             route = next(row for row in catalogue(site, revision, names) if row["id"] == name)
             actions, routes = additions(previous, manifest)
-            if actions or routes:
-                confirm_update(manifest, address, actions, routes)
+            reads = prepare_reads(policies[name], manifest, previous)
+            if reads:
+                store(site / "roles.json", json.dumps(roles, ensure_ascii=False).encode())
+            if actions or routes or reads:
+                confirm_update(manifest, address, actions, routes, reads)
                 store(pending / "original-roles.json", (state / "site/roles.json").read_bytes())
                 route["additions"] = {"actions": list(actions), "firstOutside": bool(address and "salida" not in previous["servidor"])}
             store(pending / "plan", json.dumps(route).encode())
@@ -337,6 +368,8 @@ def prepare(state, revision, args):
     store(site / "roles.json", json.dumps(roles, ensure_ascii=False).encode())
     routes = catalogue(site, revision, names)
     if adding:
+        if prepare_reads(policies[name], manifest):
+            store(site / "roles.json", json.dumps(roles, ensure_ascii=False).encode())
         route = next(row for row in routes if row["id"] == name)
         if manifest["datos_propios"] is not None:
             data = package / "data"

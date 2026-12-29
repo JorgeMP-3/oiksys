@@ -275,8 +275,6 @@ test('an installed application cannot claim an API prefix from the BFF routers o
   const spec = JSON.parse(await read('openapi/bff.v1.json'));
   // Include routes outside OpenAPI and regex-based guards in the same inventory as bffRoutes.
   const routers = await readRouters();
-  // HOME is an upstream of the BFF, served by the installed application.
-  routers.appReads = routers.appReads.replace('HOME = "/api/tareas/v1/inicio"', '');
   const sources = [...Object.keys(spec.paths), ...Object.values(routers)];
   const prefixes = new Set(sources.flatMap(source => [...source.replaceAll('\\/', '/').matchAll(/\/api\/([a-z][a-z0-9-]*)/g)].map(m => m[1])));
   for (const prefix of prefixes) assert.equal(availableName(prefix), false, '/api/' + prefix + ' must be reserved');

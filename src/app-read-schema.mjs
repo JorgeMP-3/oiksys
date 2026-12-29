@@ -1,0 +1,52 @@
+import { UUID } from "./roles.mjs";
+import { fail, invalid } from "./context.mjs";
+
+const unavailable = () => fail(503, "unavailable");
+const exact = (row, fields) => row && typeof row === "object" && !Array.isArray(row)
+  && Object.keys(row).length === fields.length && fields.every(field => Object.hasOwn(row, field));
+
+export function inputOf(op, given) {
+  const has = Object.hasOwn(given, "client");
+  if (has !== Object.hasOwn(op.input, "client")) invalid();
+  if (has && (typeof given.client !== "string" || !given.client.trim() || given.client.length > op.input.client.maxLength
+    || /[\p{Cc}\p{Cf}]/u.test(given.client))) invalid();
+}
+
+function valid(spec, value, project) {
+  if (value === null) return spec.nullable === true;
+  if (typeof value !== "string" || !value) return false;
+  switch (spec.type) {
+    case "string": return value.length <= spec.maxLength;
+    case "date": return /^\d{4}-\d\d-\d\d$/.test(value) && Number.isFinite(Date.parse(value))
+      && new Date(value).toISOString().slice(0, 10) === value;
+    case "time": return /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value);
+    case "project-item": return project && value.startsWith(project + ".") && UUID.test(value.slice(project.length + 1));
+    default: return false;
+  }
+}
+
+// An installed package can never supply the client name or extra fields.
+export async function resultOf(response, { id, output }, clients) {
+  if (response.status !== 200 || !/^application\/json\b/i.test(response.headers.get("content-type") ?? "")) {
+    await response.body?.cancel();
+    unavailable();
+  }
+  let size = 0;
+  const chunks = [];
+  for await (const chunk of response.body) {
+    if ((size += chunk.length) > 1024 * 1024) unavailable();
+    chunks.push(chunk);
+  }
+  const body = JSON.parse(new TextDecoder("utf8", { fatal: true }).decode(Buffer.concat(chunks)));
+  if (!exact(body, ["operation", "status", "items"]) || body.operation !== id || !output.statuses.includes(body.status)
+      || !Array.isArray(body.items) || body.items.length > output.maxItems || body.status === "no_key" && body.items.length) unavailable();
+  const byId = new Map(clients.map(one => [one.id, one]));
+  const keys = ["client", ...Object.keys(output.fields)];
+  const items = body.items.map(row => {
+    const known = byId.get(row?.client?.id);
+    if (!known || !exact(row, keys) || !exact(row.client, ["id"])
+      || !Object.entries(output.fields).every(([key, spec]) => valid(spec, row[key], known.project))) unavailable();
+    return { ...row, client: { id: known.id, name: known.name } };
+  });
+  return { operation: id, status: body.status, items };
+}
