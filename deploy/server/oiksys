@@ -157,9 +157,11 @@ def preflight():
 
 
 def company_name(name):
-    if not re.fullmatch(r"[^\W_](?:[\w .,·-]|&(?= ))*", name) or "_" in name or len(name) > 60:
-        sys.exit("Start the company name with a letter or digit. Use up to 60 letters, digits, "
-                 "spaces, dots, commas, middle dots, hyphens or an & followed by a space.")
+    # As the portal does (public/_frame/v1/company-model.js). The four letters are the ones that nobody sees.
+    name = unicodedata.normalize("NFC", name).replace("'", "’")
+    if not re.fullmatch(r"(?!.*[\u115f\u1160\u3164\uffa0])[^\W_](?:[\w .,·’()-]|&(?= ))*", name) or "_" in name or len(name) > 60:
+        sys.exit("Start the company name with a letter or digit. Use up to 60 letters, digits, spaces, dots, "
+                 "commas, middle dots, hyphens, apostrophes, parentheses or an & followed by a space.")
     return name
 
 
@@ -200,7 +202,7 @@ def setup(args, initial_revision=None):
         sys.exit(str(error))
     if not re.fullmatch(r"[a-z0-9._%+-]+@" + HOST, args.owner):
         sys.exit("Invalid first administrator address.")
-    company_name(args.name)
+    args.name = company_name(args.name)
     noun = {"clientNoun": client_noun(args.client_noun)} if args.client_noun else {}
     if not re.fullmatch(r"[^\x00-\x1f@]{0,150}", args.owner_name):
         sys.exit("Use up to 150 characters for the owner's name, without an address.")
@@ -653,7 +655,11 @@ def change_company(args):
     try:
         compose("exec", "-T", "portal", "node", "deploy/server/company.mjs", input=json.dumps(changes).encode())
     except subprocess.CalledProcessError as error:
-        raise OperatorError(TEXT["companyUnchanged"]) from error
+        # What deploy/server/company.mjs ends with. Any other number is of a program that was cut.
+        if error.returncode == 3:
+            print(TEXT["companyLater"], file=sys.stderr)
+            sys.exit(3)
+        raise OperatorError(TEXT["companyUnchanged" if error.returncode == 1 else "companyUnknown"]) from error
     print(TEXT["companyChanged"])
 
 

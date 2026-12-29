@@ -156,7 +156,8 @@ What an installation puts between the portal and its accounts service. `OIKSYS_B
   again carries the name of who sends it again.
 - **`company` says what the company is called now,** for the sign-in page and the mails. It goes only with
   `OIKSYS_BFF_IAM_COMPANY=1`: each time the portal starts and each time the name [changes](oiksys-company-v1.md). An answer
-  of 4xx is a no to that name and is not asked again. Anything else is tried again every few seconds.
+  of 4xx is a no to that name and is not asked again. Anything else is tried again, after 3 seconds and then
+  twice as long each time, up to a minute. No order goes while the one before has no answer.
 - **The same order with the same `solicitud` is the same operation:** the gateway repeats its answer and does not send
   again. Both count: `anular` carries the `solicitud` of `invitar`, and is another operation.
 - Two mails are still possible: if the mail server took the first and the gateway failed before noting it.

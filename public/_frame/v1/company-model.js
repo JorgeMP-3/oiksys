@@ -8,10 +8,11 @@ export const NAME_MAX = 60, WORD_MAX = 40;
 
 // ── The name ──
 // It goes as it is into pages, data and scripts, so nothing that means something there is accepted. An «&» goes by itself, as
-// in «Pérez & Hijos», so that it never begins an HTML entity.
-const NAME = /^[\p{L}\p{N}](?:[\p{L}\p{N} .,·-]|&(?= ))*$/u;
-/** What a person writes, with single spaces and none around. */
-export const tidy = (text) => String(text ?? "").replace(/\s+/gu, " ").trim();
+// in «Pérez & Hijos», so that it never begins an HTML entity. A letter that is not seen would leave a company without a name.
+// The installer and the connector have the same rule (deploy/server/oiksys, mcp/plane_mcp/installation.py).
+const NAME = /^(?!.*\p{Default_Ignorable_Code_Point})[\p{L}\p{N}](?:[\p{L}\p{N} .,·’()-]|&(?= ))*$/u;
+/** What a person writes: each letter with its accent in one, the apostrophe of a text («L’Olivera»), single spaces and none around. */
+export const tidy = (text) => String(text ?? "").normalize("NFC").replaceAll("'", "’").replace(/\s+/gu, " ").trim();
 export const nameProblem = (name) => (!name ? "missing" : [...name].length > NAME_MAX ? "long" : NAME.test(name) ? null : "invalid");
 
 // ── The word ──
@@ -69,6 +70,6 @@ export function placesOf(menu, entries) {
 }
 /** The first thing that is not right, as { part, problem }, or null. */
 export function problemOf({ name, noun }) {
-  const [wrong, word] = [nameProblem(name), nounProblem(noun)];
+  const [wrong, word] = [nameProblem(tidy(name)), nounProblem(noun)];
   return wrong ? { part: "name", problem: wrong } : word ? { part: "noun", problem: word } : null;
 }

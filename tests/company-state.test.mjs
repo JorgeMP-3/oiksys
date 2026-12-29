@@ -5,12 +5,12 @@ import { createCompany } from "../public/_frame/v1/company-state.js";
 
 const COMPANY = { name: "Empresa Ejemplo", logo: { id: "first", width: 2, height: 1 }, noun: null, menus: { admin: null, studio: ["home"] } };
 function start({ saves = [], reads = [], kept = new Map() } = {}) {
-  const sent = [], body = (over = {}) => ({ revision: 1, company: COMPANY, last: null, versions: [], roles: [{ id: "admin", entries: [] }], sign_in: "yes", ...over });
+  const sent = [], later = [], body = (over = {}) => ({ revision: 1, company: COMPANY, last: null, versions: [], roles: [{ id: "admin", entries: [] }], sign_in: "yes", ...over });
   let loaded = 0;
   const next = (list, otherwise) => { const one = list.shift(); if (one instanceof Error) throw one; return one ?? otherwise; };
-  const company = createCompany({ uuid: () => "r1", saved: () => loaded++, kept: { get: (key) => kept.get(key) ?? null, set: (key, value) => (value ? kept.set(key, value) : kept.delete(key)) },
+  const company = createCompany({ uuid: () => "r1", soon: (run) => later.push(run), saved: () => loaded++, kept: { get: (key) => kept.get(key) ?? null, set: (key, value) => (value ? kept.set(key, value) : kept.delete(key)) },
     read: async () => next(reads, body()), send: async (url, value, method) => { sent.push([method, url, value]); return next(saves); } });
-  return { company, sent, kept, body, loaded: () => loaded };
+  return { company, sent, later, kept, body, loaded: () => loaded };
 }
 const conflict = { status: 409, body: { error: { code: "version_conflict", by: "Luis Pardo" } } };
 
@@ -61,9 +61,9 @@ test("a draft of before somebody else saved comes back joined with what there is
 });
 
 test("an answer that is lost is asked for, never sent again", async () => {
-  const s = start({ saves: [new Error("lost")], reads: [undefined, undefined, { revision: 2, company: { ...COMPANY, name: "Sol" }, versions: [] }] });
+  const s = start({ saves: [new Error("lost")], reads: [undefined, undefined, { revision: 2, company: { ...COMPANY, name: "L’Olivera" }, versions: [] }] });
   await s.company.start();
-  s.company.change({ name: "Sol" });
+  s.company.change({ name: "L'Olivera " });
   await s.company.save();
   assert.equal(s.company.state().problem.kind, "unknown");
   await s.company.check();
@@ -71,6 +71,15 @@ test("an answer that is lost is asked for, never sent again", async () => {
   s.company.state().problem.action = "save";
   await s.company.check();
   assert.deepEqual([s.sent.length, s.loaded()], [1, 1]);
+});
+
+test("a name that the accounts do not have yet is asked for once more, and the draft stays", async () => {
+  const s = start({ reads: [undefined, undefined].map((_, i) => ({ revision: 1, company: COMPANY, last: null, versions: [], roles: [], sign_in: i ? "yes" : "later" })) });
+  await s.company.start();
+  assert.equal(s.company.state().server.sign_in, "later");
+  s.company.change({ name: "L'Olivera" });
+  await s.later[0]();
+  assert.deepEqual([s.company.state().server.sign_in, s.company.state().draft.name, s.later.length], ["yes", "L'Olivera", 1]);
 });
 
 test("what the server says of a part goes to its place, and the rest is said as it is", async () => {
