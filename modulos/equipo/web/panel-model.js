@@ -1,6 +1,7 @@
 // Rules of the panel with no DOM: which owners there are, how oiksys.config.v1 is read and what is sent on
 // saving. Each owner keeps its settings; the panel only gathers them (docs/contracts/oiksys-config-v1.md).
 import { BRAND } from "./marca.js?v=asset-cache-1411";
+import ES from "./es.js?v=asset-cache-1411";
 import { invited } from "./words.js?v=asset-cache-1411";
 export const SCHEMA = "oiksys.config.v1";
 export const OWNERS = [
@@ -140,7 +141,7 @@ export function adoptionMessage(status, code, result) {
   if (status === 200 && result === true) return "Deshecha: login retirado y persona desactivada";
   if (status === 200) return "Respuesta inesperada: revisa la persona antes de seguir";
   if (!status) return "Sin respuesta: no sé si se ha hecho. Revisa la persona antes de repetir";
-  if (status === 403) return "Sin permiso: solo quien administra; y la cuenta de un propietario, solo otro propietario";
+  if (status === 403) return ES.ownerOnly.account;
   if (status === 401) return "Tu sesión ha terminado";
   if (code === "identity_taken" || code === "user_has_identity" || code === "plane_user_taken" || code === "user_conflict")
     return "Ya estaba enlazada con otra cosa: no se ha tocado";

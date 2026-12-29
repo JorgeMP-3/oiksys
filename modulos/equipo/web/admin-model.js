@@ -39,7 +39,7 @@ export function parseRoles(body) {
   if (!Array.isArray(body?.users)) throw new Error("schema");
   return body.users.filter(u => uuid(u?.id) && typeof u.is_owner === "boolean" && typeof u.is_guest === "boolean").map(u => ({ id: u.id,
     name: typeof u.display_name === "string" && u.display_name && !u.display_name.includes("@") ? u.display_name : "Sin nombre",
-    role: typeof u.role === "string" ? u.role : null, owner: u.is_owner === true, guest: u.is_guest === true,
+    role: typeof u.role === "string" ? u.role : null, owner: u.is_owner === true, guest: u.is_guest === true, admin: u.can_manage_roles === true,
     proposed: typeof u.proposal?.proposed_role === "string" ? u.proposal.proposed_role : null }));
 }
 
@@ -99,16 +99,17 @@ export function parseMe(body) {
 export function accountRows(users, accounts, me) {
   return users.filter(u => !u.guest).map(u => {
     const account = accounts ? accounts.get(u.id) ?? null : undefined;
+    const locked = permissionsLocked(me, "persona", u.id, u);
     const status = account === undefined ? "unknown" : account === null ? "none" : account.status, login = account?.login === true;
-    const action = !me || !login ? null : status === "active" && !u.owner && u.id !== me.id ? "desactivar" : status === "disabled" ? "activar" : null;
+    const action = locked || !login ? null : status === "active" && !u.owner && u.id !== me.id ? "desactivar" : status === "disabled" ? "activar" : null;
     // Own login: link whoever has no link; withdraw that of the login's issuer, with the same guard as
     // deactivating. Withdraw only if the list gives the generation of the link: the order carries it and the BFF does
     // not delete if it has changed. A BFF that does not give it would not check it either, and the order could remove
     // the login of another person. Only an owner links the login of an owner: anybody else gets a 403.
     const link = account?.links?.find(l => l.issuer === LOGIN_ISSUER) ?? null;
-    const loginAction = !me || status === "unknown" ? null : !login ? (u.owner && !me.owner ? null : "enlazar")
+    const loginAction = locked || status === "unknown" ? null : !login ? "enlazar"
       : link?.generation && !u.owner && u.id !== me.id ? "retirar" : null;
-    return { ...u, status, login, action, loginAction, link, canRole: Boolean(me) && (!u.owner || me.owner) };
+    return { ...u, status, login, action, loginAction, link, canRole: !locked };
   }).sort((a, b) => (a.status === "disabled") - (b.status === "disabled") || a.name.localeCompare(b.name, "es") || a.id.localeCompare(b.id));
 }
 
@@ -377,11 +378,11 @@ export function accessChanges(read, draft) {
     if (draft[role.id][section.id] !== read.access[role.id][section.id]) out.push({ role: role.id, section: section.id, level: draft[role.id][section.id] });
   return out;
 }
-// Who cannot touch a row: with no complete session, nobody; a role other than admin, its own row.
-export const ownRowLocked = (me, roleId) => !me || (!me.owner && me.role !== "admin" && me.role === roleId);
+// The role list comes from live settings. If it is unavailable only an owner can edit.
+export const ownRowLocked = (me, roleId) => !me || (!me.owner && (me.role === roleId || !me.adminRoles || me.adminRoles.includes(roleId)));
 export function accessOutcome(status, body) {
   if (status === 403 && body?.error === "own_role")
-    return { message: "No se ha guardado: el acceso de tu propio rol solo lo cambia un administrador.", settled: true };
+    return { message: ES.ownerOnly.access, settled: true };
   const outcome = configOutcome(status, body);
   return status === 409 ? { ...outcome, message: "Alguien cambió el acceso mientras tanto. Lo he vuelto a cargar: revísalo y guarda otra vez." } : outcome;
 }
@@ -530,12 +531,10 @@ export function permissionChanges(read, draft) {
   }
   return out;
 }
-// Who cannot touch what (the same guard as the BFF): with no complete session, nothing; one's own exceptions, only an
-// owner; the template of one's own role, only an owner or the role admin.
-export function permissionsLocked(me, kind, key) {
+export function permissionsLocked(me, kind, key, person) {
   if (!me) return true;
   if (me.owner || kind === "agente") return false;
-  return kind === "persona" ? key === me.id : me.role !== "admin" && key === me.role;
+  return kind === "persona" ? key === me.id || !person || person.owner || person.admin || ownRowLocked(me, person.role) : ownRowLocked(me, key);
 }
 // The permissions picker reads active clients from the administrator registry.
 export function parseRegistryClients(body) {
@@ -545,7 +544,7 @@ export function parseRegistryClients(body) {
 }
 export function permissionsOutcome(status, body) {
   if (status === 403 && body?.error === "own_permissions")
-    return { message: "No se ha guardado: tus propios permisos (y los de tu rol, si no es admin) solo los cambia un propietario.", settled: true };
+    return { message: ES.ownerOnly.person, settled: true };
   if (status === 400 && body?.error === "too_many_clients" && Number.isInteger(body.max)) return { message: ES.limit.tooMany(body.max, clientText("Todos los clientes")), settled: true };
   if (status === 413) return { message: ES.limit.tooBig, settled: true };
   const outcome = configOutcome(status, body);
