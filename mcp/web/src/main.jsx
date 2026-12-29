@@ -26,7 +26,7 @@ function Requester({ name, goesTo, backedBy, verified }) {
 const Account = ({ person }) => <p>{person ? <>{es.account} <strong>{person}</strong>.</> : es.accountHere} {es.notYours}</p>;
 
 // What the person allows. The connector says what this company has: without applications there is nothing to choose.
-// What the agent asks leaves without anybody approving it, so it is said here, also when it is one more option.
+// What the agent wants to ask leaves in the name of the person, once they send it: it is said here, also when it is one more option.
 function Allowed({ areas }) {
   if (areas.every(area => ALONE.includes(area))) return <><p>{es.can} {es.asks} {es.sends}</p><p>{es.cannot}</p>{areas.map(id => <input type="hidden" name={id} value="write" key={id}/>)}</>;
   return <>

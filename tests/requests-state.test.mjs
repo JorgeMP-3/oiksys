@@ -59,7 +59,7 @@ function company({ may = { edit: true, confirm: true } } = {}) {
       const status = way.refuse?.(url);
       if (status) throw Object.assign(new Error("refused"), { status });
       if (url.endsWith("/request-areas")) return { schema_version: SCHEMA, areas: way.areas ?? [{ id: "admin", name: "Administrador", people: [OLGA] }, { id: "management", name: "Gerencia", people: [LUIS] }] };
-      if (url.includes("?client=")) return { schema_version: SCHEMA, mine: [...all.values()].map(listed), more_mine: 0, to_answer: [] };
+      if (url.includes("?client=")) return { schema_version: SCHEMA, mine: [...all.values()].map(listed), more_mine: 0, to_answer: [], to_send: [] };
       const one = all.get(url.split("/").at(-1));
       if (!one) throw Object.assign(new Error("not found"), { status: 404 });
       return { schema_version: SCHEMA, request: view(one, who) };
@@ -84,7 +84,7 @@ async function panel(store, tab = new Map(), who = OLGA) {
 
 test("Inicio lists what this person can take further, and for a week the answers to what they asked", () => {
   const base = { state: "waiting", client: HOTEL, question: ASKED, asked_by: BEA, asked_at: AT, drafted_by: null, drafted_at: null, answered: null, your_turn: true }, answered = { by: OLGA, at: AT, text_id: "t" };
-  const body = { schema_version: SCHEMA, more_to_answer: 0, to_answer: [{ ...base, id: "a" }, { ...base, id: "b", your_turn: false }, { ...base, id: "c", state: "drafted", drafted_by: OLGA, drafted_at: AT }],
+  const body = { schema_version: SCHEMA, more_to_answer: 0, to_send: [], to_answer: [{ ...base, id: "a" }, { ...base, id: "b", your_turn: false }, { ...base, id: "c", state: "drafted", drafted_by: OLGA, drafted_at: AT }],
     mine: [{ ...base, id: "d", your_turn: false }, { ...base, id: "e", state: "answered", answered }, { ...base, id: "f", state: "answered", answered }, { ...base, id: "g", state: "answered", answered: { ...answered, at: new Date(NOW - TOLD).toISOString() } }] };
   const rows = requestRows(body, { me: "olga", read: (id) => id === "f", now: NOW });
   assert.deepEqual(rows.map(({ key, kind, title, context, waits, unread }) => [key, kind, title, context, waits ?? false, unread]), [
@@ -673,7 +673,7 @@ test("one's own questions: withdrawn, answered, and what could not be read is no
 test("what is answered in its panel leaves the list, which goes on with the next one and is read again", async () => {
   const base = { state: "waiting", client: HOTEL, asked_by: BEA, asked_at: AT, drafted_by: null, drafted_at: null, answered: null, your_turn: true };
   let left = ["one", "two"], query = "?abre=requests:one", reads = 0;
-  const rows = () => requestRows({ schema_version: SCHEMA, mine: [], more_to_answer: 0, to_answer: left.map((id) => ({ ...base, id, question: id })) }, { me: "olga", read: () => false, now: NOW });
+  const rows = () => requestRows({ schema_version: SCHEMA, mine: [], to_send: [], more_to_answer: 0, to_answer: left.map((id) => ({ ...base, id, question: id })) }, { me: "olga", read: () => false, now: NOW });
   const home = createHome({ sources: { requests: async () => { reads++; return rows(); } }, send: async () => { throw new Error("nothing is sent from the list"); }, address: { search: () => query, push: (to) => { query = to; }, replace: (to) => { query = to; } } });
   await home.start();
   left = ["two"];

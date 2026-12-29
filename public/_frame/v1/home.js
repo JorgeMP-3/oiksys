@@ -8,6 +8,8 @@ import { connectHref } from "./plane-link.js";
 import { mountHome } from "./home-view.js";
 import { answersRead, createAnswers } from "./requests.js";
 import { answersView } from "./requests-view.js";
+import { createSending } from "./requests-send.js";
+import { sendingView } from "./requests-send-view.js";
 import { changesSeen, createChanged } from "./context-changes.js";
 import { createUnconfirmed } from "./context-unconfirmed.js";
 import { changedView, unconfirmedView } from "./context-changes-view.js";
@@ -27,10 +29,10 @@ const { sources } = homeReads({ data, read, pages: PAGES });
 const address = { search: () => location.search, push: (query) => history.pushState(null, "", location.pathname + query), replace: (query) => history.replaceState(null, "", location.pathname + query) };
 let calm = true;
 for (const type of ["pointerdown", "pointermove", "keydown", "wheel", "scroll"]) addEventListener(type, () => { calm = false; }, { once: true, capture: true, passive: true });
-// The questions about a client are read and answered in their own panel. It is made after the first read has begun.
+// The questions about a client are read and answered in their own panel, and the ones that an agent prepared are sent from it. Both are made after the first read has begun.
 const OWN = "requests:";
-let answers = null;
-const home = createHome({ sources, send, address, timeZone: data.time_zone, calm: () => calm, writing: (key) => key.startsWith(OWN) && Boolean(answers?.writing(key.slice(OWN.length))) });
+let answers = null, sending = null;
+const home = createHome({ sources, send, address, timeZone: data.time_zone, calm: () => calm, writing: (key) => key.startsWith(OWN) && [answers, sending].some((one) => one?.writing(key.slice(OWN.length))) });
 
 const top = band({ onView: (view) => home.go({ view }), onBack: () => home.go({ open: null }) });
 const show = () => {
@@ -56,20 +58,23 @@ const place = document.querySelector("[data-ok-home]"), { okNewInterface: until,
 // The first days of the new interface: one line with the way to the written guide, until the person closes it.
 if (until) await import("./new-interface.js").then(({ stillNew, closedBy, close }) => { const user = data.person; if (user?.id && stillNew(until) && !closedBy(user)) notes.unshift({ id: "new_interface", href: guide, close: () => close(user) }); }).catch(() => { /* Inicio works without it */ });
 const me = data.person?.id ?? "";
-answers = createAnswers({ read, send, drafts, finished: (id, what) => home.finished(OWN + id, what), left: () => home.load("requests"), told: (id) => answersRead(me).add(id) && home.load("requests") });
+const kept = { read, send, drafts, finished: (id, what) => home.finished(OWN + id, what), left: () => home.load("requests") };
+sending = createSending(kept);
+answers = createAnswers({ ...kept, told: (id) => answersRead(me).add(id) && home.load("requests") });
 // What somebody else changed of what they wrote opens in its own panel too, and having it in front is having seen it.
 const changed = createChanged({ read, seen: (one) => changesSeen(me).add(one) && home.load("context"), left: () => home.load("context") });
 // So does what nobody has confirmed. Confirming it ends the notice of that change too.
 const pending = createUnconfirmed({ read, send, me, left: () => home.load("unconfirmed"), finished: (id) => Promise.all([home.finished("unconfirmed:" + id, "confirmed"), home.load("context")]) });
-home.subscribe(() => { const { open } = home.state(); for (const [own, one] of [[OWN, answers], ["context:", changed], ["unconfirmed:", pending]]) if (one.state() && open !== own + one.state().id) one.leave(); });
-const shut = () => home.go({ open: null });
-const shown = mountHome(place, { home, data, read, notes: notes.filter(Boolean), administrators, panels: { requests: answersView({ answers, me, timeZone: data.time_zone, close: shut }), context: changedView({ changed, timeZone: data.time_zone, close: shut }), unconfirmed: unconfirmedView({ pending, me, timeZone: data.time_zone, close: shut }) } });
-for (const one of [answers, changed, pending]) one.subscribe(shown.draw);
+home.subscribe(() => { const { open } = home.state(); for (const [own, one] of [[OWN, answers], [OWN, sending], ["context:", changed], ["unconfirmed:", pending]]) if (one.state() && open !== own + one.state().id) one.leave(); });
+const shut = () => home.go({ open: null }), o = { timeZone: data.time_zone, close: shut }, toAnswer = answersView({ answers, me, ...o }), toSend = sendingView({ sending, ...o });
+const shown = mountHome(place, { home, data, read, notes: notes.filter(Boolean), administrators, panels: { context: changedView({ changed, ...o }), unconfirmed: unconfirmedView({ pending, me, ...o }),
+  requests: { panel: (row) => (row.prepared ? toSend : toAnswer).panel(row), follow: () => { toAnswer.follow(); toSend.follow(); } } } });
+for (const one of [answers, sending, changed, pending]) one.subscribe(shown.draw);
 // The conversations without a client had their own block in the previous home, and links that lead to it.
 const pointed = () => { if (location.hash === "#por-clasificar") started.then(() => home.point(toClassify)); };
 addEventListener("hashchange", pointed);
 pointed();
-returned((sure) => Promise.all([home.fresh(sure), shown.again(sure), ...[answers, changed, pending].map((one) => one.state() && one.look(sure))]));
+returned((sure) => Promise.all([home.fresh(sure), shown.again(sure), ...[answers, sending, changed, pending].map((one) => one.state() && one.look(sure))]));
 // A page left open goes on saying what is true: somebody else may have done, or undone, what is on it. It is read again a
 // while after the last time, or after the last thing done here, and not in front of a question that is being answered.
 const EVERY = 120_000;
