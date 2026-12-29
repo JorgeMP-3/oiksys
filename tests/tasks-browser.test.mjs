@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import { bookshop, cafe, companyWithTasks, firstTasks, memberThere, ownerThere, someTasks } from "../test-support/company-with-tasks.mjs";
 import { connector } from "../test-support/connected-agents.mjs";
-import { uuid } from "../test-support/invented-plane.mjs";
+import { shortName, uuid } from "../test-support/invented-plane.mjs";
 import { apiOf, browsers, openOn } from "../test-support/work-browser.mjs";
 
 const start = await companyWithTasks({ after }), KEY = "/tareas/_key/";
@@ -74,15 +74,33 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       }
       assert.equal(await wide(page), 0);
       const { id: item, revision, title: task } = (await company.readApp(mine)).body.items.find(one => one.title === "Factura de noviembre");
+      let height;
       for (const [label, result] of [["Descartar", "Propuesta descartada"], ["Terminar la tarea", "Tarea terminada en Plane"]]) {
+        mine.program = height ? "W".repeat(300) : "Mateo Lino";
+        const agent = height ? "W".repeat(59) + "…" : mine.program;
         const { body } = await company.propose(mine, { item, revision, task });
         assert.equal(body.result, "prepared");
         await go("/next/");
-        await page.locator('[data-key="proposals:' + body.id + '"] .ok-row-main').click();
+        const row = page.locator('[data-key="proposals:' + body.id + '"]');
+        await row.waitFor();
+        const mark = "Agente · Nombre sin comprobar · «" + agent + "»";
+        assert.ok((await said(row)).includes(mark));
+        height ??= (await row.boundingBox()).height;
+        assert.equal((await row.boundingBox()).height, height);
+        const capture = async place => {
+          if (!process.env.AGENTS_SCREENSHOTS) return;
+          for (const colorScheme of ["light", "dark"]) {
+            await page.emulateMedia({ colorScheme });
+            await page.screenshot({ path: process.env.AGENTS_SCREENSHOTS + "/proposal-" + [computer ? "computer" : "phone", place, colorScheme, agent.length].join("-") + ".png" });
+          }
+        };
+        await capture("row");
+        await row.locator(".ok-row-main").click();
         const panel = page.locator(".ok-panel");
         await panel.getByText(task, { exact: true }).waitFor();
         const text = await said(panel);
-        for (const what of [mine.program, body.client.name, "Última modificación", momentOf(revision, Date.now(), "Europe/Madrid"), body.state, "a terminada"]) assert.ok(text.includes(what), text);
+        for (const what of [mark, body.client.name, "Última modificación", momentOf(revision, Date.now(), "Europe/Madrid"), body.state, "a terminada"]) assert.ok(text.includes(what), text);
+        await capture("panel");
         assert.equal(await wide(page), 0);
         assert.equal(company.plane.asked.filter(req => req.method === "PATCH").length, 0);
         await press(panel, label);
@@ -175,7 +193,7 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       await page.locator(".ok-panel").getByRole("link", { name: "Abrir", exact: true }).click();
       await page.locator(".tar-one").waitFor();
       assert.match(await said(page.locator(".tar-one")), /Factura de noviembre Cliente Librería Papel de Río Fecha Venció el .* Estado Por hacer Prioridad Urgente/);
-      assert.equal(await page.getByRole("link", { name: "Abrir en Plane" }).getAttribute("href"), `${company.plane.address}/demo/projects/${bookshop}/issues/${company.plane.projects[bookshop].tasks[3].id}`);
+      assert.equal(await page.getByRole("link", { name: "Abrir en Plane" }).getAttribute("href"), `${company.plane.address}/demo/browse/${shortName(bookshop)}-${company.plane.projects[bookshop].tasks[3].created}/`);
       await page.getByRole("link", { name: "Todas mis tareas" }).click();
       await page.locator(".tar-list").waitFor();
     });
@@ -293,7 +311,7 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       await page.getByText("ya está en Plane, en Café de la Plazuela, con sus 2 pasos.").waitFor();
       assert.deepEqual(inPlane(cafe), [["Paseo por la librería", [ownerThere], undefined, ["Sale en: web", "Vídeo"]], ["Diseño gráfico · Paseo por la librería", [memberThere], undefined, []], ["Vídeo · Paseo por la librería", [ownerThere], undefined, []]].map(([a, b, , d]) => [a, b, null, d]));
       const first = page.locator(".tar-one dl").getByRole("link", { name: "«Paseo por la librería», de Librería Papel de Río" });
-      assert.match(await first.getAttribute("href"), new RegExp(`/projects/${bookshop}/issues/${company.plane.projects[bookshop].tasks.find(({ created_by }) => created_by === ownerThere).id}$`));
+      assert.match(await first.getAttribute("href"), new RegExp(`/browse/${shortName(bookshop)}-${company.plane.projects[bookshop].tasks.find(({ created_by }) => created_by === ownerThere).created}/$`));
       assert.equal(await wide(page), 0);
       assert.equal(company.plane.asked.filter(({ method }) => method === "PATCH").length, 2, "the people of one step of each go afterwards");
     });

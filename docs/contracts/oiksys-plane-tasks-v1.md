@@ -139,7 +139,7 @@ list of the clients that it is about, so that only their pages say it:
 It does not come when the key only has to be renewed, nor to whoever has no clients. Without it, the answer is whole.
 
 `GET /api/tareas/v1/tarea?item=<project>.<task>` opens one. It reads it from Plane at that moment, never from memory, and it has to be of this person. Its page has the title, the client,
-the day, the state, the priority and «Abrir en Plane». Any other task is 404, also if it exists. Two weeks before the key is a year old, a row says that it has to be renewed.
+the day, the state, the priority and «Abrir en Plane», which leads to its short name («NUBE-12») or, if Plane did not give it, to the address with its identifiers. Any other task is 404, also if it exists. Two weeks before the key is a year old, a row says that it has to be renewed.
 
 *Proved:* (T) each row of the table; a project of 2,500 tasks with one of the person on each page; tasks shared, finished, cancelled and of others; between two pages, a task created, and one archived while another comes back; a key that dies between its check and the reading. (P) a
 large invented project, measured once: how long it takes, and whether 1,000 for each page is right.
@@ -374,7 +374,8 @@ Read on 28 December 2026 in the published source of Plane, tag `v1.5.1`, commit 
 | Taking somebody out of the workspace closes its projects to them and does not touch their keys | `app/views/workspace/member.py:173` |
 | What is created: `external_source` and `external_id` are looked for before saving, and 409 gives the first one. Labels, people and the parent have to be of the project, or it is 400. Without people it gets the default one of the project, if there is one | `api/views/issue.py:538`, `api/serializers/issue.py:120`, `:226` |
 | With `external_id` and `external_source`, the list gives that one alone, or 404 | `api/views/issue.py:404` |
-| A task opens at `/<workspace>/projects/<project>/issues/<task>` | `apps/web/app/routes/core.ts:145` |
+| A task opens at `/<workspace>/browse/<short name>/`, «NUBE-12», also for whoever still has to sign in. The one with its identifiers, `/<workspace>/projects/<project>/issues/<task>`, only leads there, and whoever signs in on the way stays in it: it asks for `…/meta/` without end, 886 times in 45 seconds. Seen on 29 December, once, with 1.5.1 | `apps/web/app/routes/core.ts:145`, `issues/(detail)/[issueId]/page.tsx` |
+| `expand=project` in the reading of a task also gives the short name of its project. Tareas asks for it when a person opens a task, and not before a change: [the way out](oiksys-way-out-v1.md) lets a change that an agent prepared read only what it already read | `api/serializers/base.py`, `api/serializers/project.py:301` |
 | When a key is made, the page downloads a file with it. It offers a week, a month, three months, a year, another day or never | `apps/web/components/api-token/modal/create-token-modal.tsx:52`, `form.tsx:40` |
 
 **Seen running** on 28 December, with stand-ins and not with Plane: a second network gives a container the way out, and the one of the application goes on closed, also after Docker and the server restart. Docker 29.1.3. (S) repeats it on an installed server.
