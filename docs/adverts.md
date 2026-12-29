@@ -58,7 +58,7 @@ Each one was read in the code or the contracts at `6f2d9728`, or tried.
 | **The figures come through one door,** with the invented source behind it | Deliveries 3 to 5 change the source and not the page |
 | **The figures are invented and say so on every screen** | Nobody may take them for real |
 | **The pictures are served by the application** | The portal admits none from another address (`img-src 'self' data:`), and the ones that Meta gives [are temporary](https://developers.facebook.com/docs/marketing-api/reference/ad-image) |
-| **This installation can keep its data** | For delivery 3, [`update-app`](install.md#update-an-application) can add a way out and actions while keeping all earlier permissions. Keep the existing manifest fields unchanged |
+| **This sample has no storage** | [`update-app`](install.md#update-an-application) can add a way out and actions while keeping earlier permissions. Adding storage or changing the description «Todo es inventado» still needs a separate plan before real figures arrive |
 | **Unknown is `null`, never zero. Each currency has its own total** | [The rules of the research](https://github.com/JorgeMP-3/oiksys/blob/538151fe/docs/ads-research.md#1-what-we-already-had) |
 | **It can be used with 1,000 adverts** | An agency with thirty clients has them |
 
