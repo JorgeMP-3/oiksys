@@ -124,6 +124,7 @@ services:
       OIKSYS_BFF_MIEMBRO_LOCAL: "1"
       OIKSYS_BFF_IAM_TOKEN_FILE: /run/secrets/door
       OIKSYS_BFF_IAM_ORIGIN: http://invitations:8082
+      OIKSYS_BFF_IAM_INVITER: "1"
     secrets: [bff, sessions, owners, oidc, door]
     volumes:
       - ${STATE}/site:/site:ro

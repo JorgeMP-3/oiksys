@@ -25,7 +25,7 @@ function mailboxOrigin() {
 }
 
 // Only the mail has them.
-const keys = new Set();
+const keys = new Set(), letters = new Map();
 async function invitation(email) {
   const inbox = mailboxOrigin();
   // Synchronous operator commands can stop and restart Mailpit at the same
@@ -41,6 +41,9 @@ async function invitation(email) {
       assert.ok(url.origin === login && url.pathname === "/if/flow/company-activate/" && url.searchParams.get("invitation_token"));
       assert.ok(HTML.includes("#0047ff") && HTML.includes(url.href));
       assert.ok(!/<img\b|\bsrc=|url\(/i.test(HTML));
+      // What the person needs comes before the button.
+      assert.ok(Text.includes(copy.app) && Text.includes(copy.time) && HTML.indexOf(copy.time) < HTML.indexOf(url.href));
+      letters.set(email, Text);
       keys.add(url.searchParams.get("invitation_token"));
       return url.href;
     }
@@ -122,7 +125,7 @@ async function follow(page, email) {
   const message = mailboxOrigin() + "/view/latest.html?query=to:" + email;
   await page.route(message, route => route.continue(), { times: 1 });
   await page.goto(message);
-  const button = page.getByRole("link", { name: copy.button });
+  const button = page.getByRole("link", { name: new RegExp(`^(${copy.button}|${copy.recoverButton})$`) });
   assert.ok(await button.getAttribute("href") === link);
   await button.click();
 }
@@ -487,6 +490,8 @@ async function check() {
       const { invitations } = await (await fetch("/api/admin/invitations")).json();
       return invitations.find(row => row.email === email);
     }, email);
+    await invitation(email);
+    assert.ok(letters.get(email).includes(copy.invited.split("{company}")[0].replace("{who}", settings.OWNER_NAME)));
     assert.equal(saved.role, role);
     assert.equal(saved.state, "sent");
     assert.ok(saved.expires_at > Date.now() && saved.expires_at <= Date.now() + 86400000);

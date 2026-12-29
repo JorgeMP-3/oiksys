@@ -64,15 +64,23 @@ export async function sharedBrowser(tools) {
   async function scan(page, email) {
     await otp(page).waitFor();
     await page.getByText(email, { exact: true }).first().waitFor();
-    assert.equal(await ours(page.locator(".qr-container")), JSON.stringify(copy.samePhone));
+    assert.equal(await ours(page.locator(".qr-container")), JSON.stringify(copy.pasteKey));
+    assert.equal(await page.locator("qr-code:visible, ak-stage-authenticator-totp form > p:visible").count(), 0);
   }
   // On the phone that has the authenticator app there is nothing to scan. The button gives the key.
   async function copied(page) {
     await page.evaluate(() => { navigator.clipboard.write = async ([item]) => { window.copied = await (await item.getType("text/plain")).text(); }; });
-    const button = page.locator(".qr-buttons button:visible").last();
+    const button = page.locator(".qr-buttons button:visible");
+    assert.equal(await button.count(), 1);
     assert.equal(await ours(button), JSON.stringify(copy.copyKey));
     await button.click();
     await page.waitForFunction(() => window.copied);
+    const notice = page.locator("ak-message .pf-c-alert");
+    await notice.waitFor();
+    assert.equal(await ours(notice.locator("#message-title")), JSON.stringify(copy.copied));
+    assert.equal((await notice.innerText()).trim(), "");
+    const { x, width } = await notice.boundingBox();
+    assert.ok(x >= 0 && x + width <= page.viewportSize().width, "The phone cuts the notice");
     return page.evaluate(() => window.copied);
   }
   async function confirm(page) {
