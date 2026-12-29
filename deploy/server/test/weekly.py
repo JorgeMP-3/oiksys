@@ -397,6 +397,15 @@ class Weekly(unittest.TestCase):
         self.assertEqual(self.until(2027, 1, 15, 17)[0], 0, "that Friday had left")
         self.assertEqual(self.until(2027, 1, 16, 0)[0], 1)
 
+    def test_a_list_of_owners_that_is_not_one_turns_it_off_and_breaks_nothing(self):
+        self.order("on")
+        for text in ("", "null", "[1]", "{}", json.dumps([OWNER, None])):
+            (self.state / "secrets/owners").write_text(text)
+            for said in (self.status(), self.order("run")):
+                self.assertIn("no se cuenta ni se manda a nadie", said, text)
+        self.owners(OWNER)
+        self.assertIn("Se cuenta desde el martes 5 de enero", self.status())
+
     def test_a_change_of_owners_does_not_turn_it_off(self):
         self.order("on")
         for owners in ([OWNER, SECOND], [SECOND]):

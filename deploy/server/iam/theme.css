@@ -47,8 +47,23 @@ a.pf-c-button[href^="/flows/-/cancel/"]::before { content: "{backToPortal}"; fon
 /* When a request gets no answer the page can be loaded again, and the person goes on where they were. */
 :host(ak-stage-flow-error) ak-empty-state > span { font-size: 0; }
 :host(ak-stage-flow-error) ak-empty-state > span::before { content: "{reload}"; font-size: 1.25rem; }
-/* Whoever enrols on the phone that has the authenticator app cannot scan the QR code. Say so before it. */
-:host(ak-stage-authenticator-totp) .qr-container::before { content: "{samePhone}"; display: block; margin-bottom: 1rem; }
+/* One explanation, before what it is about. A computer shows the QR code to the phone. A phone cannot scan itself: there
+   the key is copied, and nothing speaks of scanning. */
+:host(ak-stage-authenticator-totp) .qr-container::before { content: "{scan}"; display: block; margin-bottom: 1rem; }
+:host(ak-stage-authenticator-totp) form > p { display: none; }
+@media (max-width: 35rem), (max-height: 35rem) and (pointer: coarse) {
+  :host(ak-stage-authenticator-totp) .qr-container::before { content: "{pasteKey}"; }
+  qr-code, .qr-buttons button:has(.fa-code) { display: none; }
+}
+/* The only notices with a second line are those of these two buttons, and Authentik has them only in English. If the
+   browser does not let the page copy, the first line is the key itself. */
+.pf-c-alert.pf-m-success:has(#message-description) #message-title slot,
+.pf-c-alert:is(.pf-m-success, .pf-m-warning) #message-description p { display: none; }
+.pf-c-alert.pf-m-success:has(#message-description) #message-title::before { content: "{copied}"; }
+.pf-c-alert.pf-m-warning #message-description::before { content: "{copyByHand}"; }
+/* Authentik does not let a notice break its line, and a phone cuts it. */
+.pf-c-alert-group.pf-m-toast { min-width: 0; max-width: min(26rem, calc(100dvw - 2rem)); }
+#message-title { overflow-wrap: anywhere; }
 .qr-buttons button { font-size: 0; }
 .qr-buttons button i { font-size: 1rem; }
 .qr-buttons button::before { font-size: 1rem; }
