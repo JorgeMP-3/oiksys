@@ -46,12 +46,12 @@ def test_bad_change_cursor_is_a_tool_error(fake, cursor):
 
 @pytest.mark.parametrize('status,age,needed', [('pending',11,True), ('undoing',11,True),
     ('pending',9,False), ('failed',11,False), ('applied',11,False)])
-def test_old_uncertain_changes_are_flagged_without_retry_or_claiming_failure(fake, status, age, needed):
+def test_old_uncertain_changes_are_flagged_without_retry_or_claiming_failure(fake, simulated_plane, status, age, needed):
     context.register(fake.registry, fake.bridge)
     seed(fake, 1, status=status, age=age)
     row, = invoke(fake, 'list_my_changes')['changes']
     assert row['status'] == status and row['reconciliation_required'] is needed
     assert ('Check' in row['reconciliation_note']) if needed else row['reconciliation_note'] is None
-    assert fake.requests == []
+    assert simulated_plane['requests'] == []
     with Session(_engine) as session:
         assert session.exec(select(AgentAction).where(AgentAction.id == row['id'])).one().status == status
