@@ -1,8 +1,8 @@
 # Adverts: one panel with all of them
 
-Plan of 29 December 2026, corrected the same day after another agent tried to prove it wrong. **Nothing of it is in the product yet.** The owner asked for «a control panel where all the adverts of Meta, etc. can be seen graphically», inside OikSys, as an application that is installed and not as part of the Core. [The research of the 28th](https://github.com/JorgeMP-3/oiksys/blob/538151fe/docs/ads-research.md) began with campaigns, the worst first. This begins with the adverts, all of them, with their pictures.
+Plan of 29 December 2026, corrected the same day after another agent tried to prove it wrong. **Delivery 1 is in [`deploy/adverts`](../deploy/adverts), with invented figures** ([how it is installed](install.md#panel-de-anuncios-with-invented-figures)); the rest is not. The owner asked for «a control panel where all the adverts of Meta, etc. can be seen graphically», inside OikSys, as an application that is installed and not as part of the Core. [The research of the 28th](https://github.com/JorgeMP-3/oiksys/blob/538151fe/docs/ads-research.md) began with campaigns, the worst first. This begins with the adverts, all of them, with their pictures.
 
-**First delivery: that panel installed in an invented agency, with invented figures. 30 December, 12:00.** About five hours with its review, supposed. **No real advert is seen until delivery 4.** The screen [can be opened today](https://development.tail225518.ts.net:8459), without installing anything.
+**First delivery: that panel installed in an invented agency, with invented figures. 30 December, 12:00.** About five hours with its review, supposed. **No real advert is seen until delivery 4.**
 
 ## What a person can do
 
@@ -34,7 +34,7 @@ Plan of 29 December 2026, corrected the same day after another agent tried to pr
 | | Delivery | Ends when | Hours, supposed |
 |---|---|---|---|
 | **0** | **The screen,** as a page with invented figures | The owner finds in it, without help, a stopped advert and the one that spent most of a client | Done today |
-| **1** | **The panel, installed.** It only reads and stores nothing: the figures and the targets come with it | In an invented agency, with two accounts, the example above works | 5 |
+| **1** | **The panel, installed.** It only reads and stores nothing: the figures and the targets come with it | In an invented agency, with two accounts, the example above works. **Written and tested on 29 December;** not installed in a company yet | 5 |
 | **2** | **The contract for reading one account of Meta,** written before any code: which account is of which client, who may ask, what is read at night with nobody there, and from where the pictures come | Another agent has tried to break it, and an invented Meta answers as it says | 3 |
 | **3** | **Reading that invented Meta** and keeping its history and its pictures | The panel shows the same as it has, also after a night that failed and a figure corrected later | 8 to 10. It touches the Core and keys |
 | **4** | **One real account of Meta,** put by the owner | Its figures match the ones of Meta | 2, and what Meta takes |
@@ -60,7 +60,7 @@ Each one was read in the code or the contracts at `6f2d9728`, or tried.
 | **Unknown is `null`, never zero. Each currency has its own total** | [The rules of the research](https://github.com/JorgeMP-3/oiksys/blob/538151fe/docs/ads-research.md#1-what-we-already-had) |
 | **It can be used with 1,000 adverts** | An agency with thirty clients has them |
 
-**Where:** `deploy/adverts/`. **The page, its rules and their tests are written:** [`samples/ads`](https://github.com/JorgeMP-3/oiksys/tree/JorgeMP-3/ads-panel-sample/samples/ads). What is left is the server, the permissions, the package and the frame of the portal. Nothing changes in the portal, the kit or the installer.
+**Where:** [`deploy/adverts`](../deploy/adverts). What the server answers is at the top of `server/application.mjs`; the one door to the figures is `server/source.mjs`. The sample it comes from stays in [its branch](https://github.com/JorgeMP-3/oiksys/tree/JorgeMP-3/ads-panel-sample/samples/ads). `node test-support/company-with-adverts.mjs` opens an invented agency that already has it, as Marta and as Luis. Nothing changed in the portal, the kit or the installer.
 
 **It is done when,** on an installed server: the example works with two accounts, one on a phone; Luis gets a 404 for the advert, its picture and its client; and taking the bakery away from Marta takes it away here on the next request.
 
