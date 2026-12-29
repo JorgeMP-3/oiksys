@@ -144,9 +144,7 @@ test("proponer checks, refuses the sample texts, and prepares and opens the issu
     assert.equal(refused.status, 1, file); assert.match(refused.stderr, said); assert.equal(existsSync(sent), false, file);
     if (before) writeFileSync(path.join(tool, file), before); else rmSync(path.join(tool, file));
   }
-  // A tool that already is a repository is not proposed again, also when its path goes through a link.
+  // A tool that already is a repository, as whoever goes on with it on another computer has it, is proposed the same.
   assert.equal(spawnSync("git", ["init", "-q", tool]).status, 0);
-  const link = path.join(dir, "link");
-  symlinkSync(tool, link);
-  for (const folder of [tool, link]) assert.match(execute("proponer", folder).stdout, /ya tiene repositorio/);
+  assert.match(execute("proponer", tool).stdout, /en un solo archivo/);
 });
