@@ -219,7 +219,7 @@ typed = http.method == "POST" and {"password", "code", "response"} & set(http.da
 if "invitation_token" not in plan and not typed:
     plan.update(invitation_token=link, pending_user=grant.user)
     return False
-if http.method == "POST":
+if http.method == "POST" or plan.get("late"):
     http.session["company_again"] = str(grant.user.uuid)
 plan.clear()
 return True
