@@ -17,7 +17,7 @@ The owner accepted this on 28 December 2026. Since the 29th, whoever leads the p
 - **For an agency:** [Webs](https://github.com/JorgeMP-3/oiksys/pull/120), with the new interface. It [leaves the portal](out-of-the-portal.md) later, to be an application.
 - **Missing from One answer:** no page shows which agent read it. The database keeps it.
 
-**Joined on 29 December.** They reach `main` when the whole suite passes with them:
+**Joined on 29 December.** They reach `main` when the whole suite passes with them, and the ones about access when their one review is done:
 
 - **The way in:** somebody who does not know OikSys goes from the mail to Inicio without help.
 - **An agent of the company** never gets a client that whoever gives it cannot see.
@@ -25,19 +25,20 @@ The owner accepted this on 28 December 2026. Since the 29th, whoever leads the p
 - **Whoever wrote an answer is told** in «Avisos» when somebody else changes it.
 - **The owner sees every client** from the first day, in a company just installed.
 - **[Campañas](out-of-the-portal.md#the-first-piece),** its first piece: somebody uploads a picture and somebody else approves it or asks for a change.
+- **The page of the company:** whoever administers changes its name, logo, word for the clients and menus.
+- **«Sin confirmar»** in «Te toca»: whoever may confirm sees the texts that nobody has confirmed.
+- **Each question of an agent** waits for its person, and nothing goes out until they say yes.
+- **A tool made with the kit** opens for a colleague with its figures, and says so when it cannot.
+- **[Installing in a private network](going-live.md#how-people-get-in)** with real mail, under the Tailscale name of the machine.
+- **An installed application can ask for more** in an update, with the yes of whoever installs. Nobody receives the new permission by it.
 
 Under way. A limit is when the work stops and what there is gets shown:
 
 | What | Ends when | Limit |
 |---|---|---|
-| **The page of the company:** name, logo, word and order of the menu | An owner changes them on the phone, without closing the portal | 17:00 |
-| **«Sin confirmar» in «Te toca»** | Whoever may confirm sees the texts that nobody has confirmed | 21:00 |
-| **Each question of an agent waits for its person** | Nothing goes out until they say yes in the portal | 22:00 |
 | **Entering with the face or the fingerprint** | The owner tries it on a real iPhone. Codes stay for whoever cannot | 23:00 |
 | **[Adverts](adverts.md),** one panel with all of them, installed. It only reads | In an invented agency, a person sees every advert of their clients, with its picture and its figures, all invented. Reading Meta comes after | 30 December, 12:00 |
-| **Four faults of the kit** | A tool made with it, published in the example portal, opens for a colleague with its figures. Today the page is blank | 30 December, 14:00 |
-| **[Installing for real in a private network](going-live.md#how-people-get-in)** | The owner of a new company signs in from the mail, under the Tailscale name of its machine, and an update leaves it private | 30 December, 18:00 |
-| **An installed application can ask for more** in an update | Citas gets one more action and one more address with the yes of whoever installs. It keeps its data and permissions, and nobody has the new action until it is given | 30 December, 20:00 |
+| **Creating a piece with its steps** in Plane from Tareas, and copying it to another client | A person does both from OikSys, with invented dealers | 21:00 |
 | **[An agent and the tasks of Plane](agents-read-applications.md#day-one--first-8-of-32-agent-hours),** the first part | In an invented company, the owner asks their Claude Code «¿qué tareas tengo?» and gets the same list as in Inicio. Without the client, nothing | 30 December, 16:00 |
 | **[Handing in a tool](tools-from-github.md#the-first-slice-8-hours),** its first part | In the example company, the owner says «entrégala» to their agent, opens the tool, publishes it for Paid Media and enters as Ana, who has it | 31 December, 12:00 |
 
