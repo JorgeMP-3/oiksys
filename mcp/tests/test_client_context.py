@@ -346,3 +346,30 @@ def test_agent_can_only_leave_a_proposal_for_its_person(client, ask, monkeypatch
     assert call()['isError']
     assert sent == [{**fields, 'person_id': MARTA, 'connection_id': ask.connection,
                      'agents_generation': FIRST, 'program': 'Claude Code'}] * 2
+
+
+def test_agent_can_only_prepare_a_named_handover(client, ask, monkeypatch):
+    fields = {'item': FIRST + '.' + FIRST, 'revision': 'one', 'task': 'cambiar las cuerdas', 'to': 'Mateo Lino'}
+    sent = []
+
+    def route(request):
+        assert request.url.path == '/internal/task-proposals/v1/handover'
+        sent.append(json.loads(request.content))
+        return httpx.Response(200, json={**fields, 'title': 'Cambiar las cuerdas', 'action': 'plane-tasks.handover@1',
+                                         'client': {'name': 'Escuela'}, 'receiver': fields['to'], 'result': 'prepared'})
+
+    monkeypatch.setattr(mcp, '_apps', httpx.AsyncClient(base_url='http://portal.invalid', transport=httpx.MockTransport(route)))
+
+    def call(**extra):
+        return rpc(client, ask.pair, 'tools/call', name='prepare_task_handover', arguments={**fields, **extra}).json()['result']
+
+    assert call()['isError']
+    allow(ask.connection, mcp='write')
+    for extra in ({'approve': True}, {'person_id': MARTA}, {'assignees': [MARTA]}, {'to': ' '}):
+        assert call(**extra)['isError']
+    assert sent == []
+    result = call()['structuredContent']
+    assert result['receiver'] == fields['to'] and result['result'] == 'prepared'
+    assert 'NOT been handed over' in result['message'] and 'Te toca' in result['message']
+    assert sent == [{**fields, 'person_id': MARTA, 'connection_id': ask.connection,
+                     'agents_generation': FIRST, 'program': 'Claude Code'}]
