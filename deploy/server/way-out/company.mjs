@@ -1,7 +1,7 @@
 // Company keys have no person, agent or general forwarding route. A read pushes a complete snapshot
 // to the application's private listener. The final transaction here decides which snapshot is visible.
 import { randomUUID } from "node:crypto";
-import { graph } from "./graph.mjs";
+import { graph, KeyRefused } from "./graph.mjs";
 
 const COMPANY = "company", CLIENT = /^cl_[0-9a-hjkmnp-tv-z]{26}$/, ACCOUNT = /^[1-9][0-9]{0,24}$/;
 const day = date => [date.getFullYear(), date.getMonth() + 1, date.getDate()].map(n => String(n).padStart(2, "0")).join("-");
@@ -138,7 +138,7 @@ export function companyReader({ keep, application, origin, salida, authorization
         mark("read");
         db.exec("COMMIT");
       } catch (error) { db.exec("ROLLBACK"); throw error; }
-    } catch { mark(state); }
+    } catch (error) { mark(error instanceof KeyRefused ? "key_refused" : state); }
   }
 
   async function round() {
@@ -152,7 +152,7 @@ export function companyReader({ keep, application, origin, salida, authorization
       keyFor(tie);
       // A backup may stop the portal or interrupt this very round. Retry when it comes back.
       if (tie && today() >= tie.scheduled && new Date(calendar()).getHours() >= 2
-        && (night?.day !== today() || ["portal", "delivery", "cut"].includes(night.state)))
+        && (night?.day !== today() || ["failed", "portal", "delivery", "cut"].includes(night.state)))
         await collect("night", null);
       run("UPDATE ties SET publication=NULL WHERE succeeded < ?", now() - 730 * 864e5);
       keep.rounded();

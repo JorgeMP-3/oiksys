@@ -43,8 +43,10 @@ gives agents no authority over it.
 At the first hourly round from 02:00 in the company zone after assignment, then daily, and at
 «Leer ahora», the way out asks for [active IDs](oiksys-permisos-v1.md) afresh. With no tie or an absent
 or archived client it reads nothing. If the list fails it reads no accounts and reports a failed night.
-It retries on the next round that day, including after a backup or restart. A manual read does not
-replace the last night's status.
+A failed Graph read, portal outage, interrupted transfer or restart is retried on the next round
+that day. A 401 or Graph error 190 on an authenticated GET is a rejected key. The administrator
+sees a request to replace it and run «Leer ahora». No hourly retry in that case. A manual read
+does not replace the last night's status.
 
 Only the declared GETs go out. The key travels in `Authorization: Bearer`. The reader constructs the
 query itself from the account, dates and a bounded cursor (12 pages at most). Graph [can include the

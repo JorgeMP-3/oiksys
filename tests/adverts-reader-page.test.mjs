@@ -13,7 +13,7 @@ const capture = async (page, name) => {
 };
 
 test("on a phone the administrator connects the invented account and orders a read", { skip: phone ? false : "no browser is installed" }, async t => {
-  const { address, key } = await inventedMeta(t);
+  const { address, key, fixture } = await inventedMeta(t);
   const company = await start({ address });
   t.after(company.close);
   const { lumbre } = await prepareAgency(company);
@@ -31,6 +31,10 @@ test("on a phone the administrator connects the invented account and orders a re
     await page.getByRole("button", { name: "Conectar", exact: true }).click();
     await page.getByText("Clave comprobada y guardada.").waitFor();
     assert.equal(await page.locator(".way-key").inputValue(), "");
+    await fixture({ mode: "expired" });
+    await page.getByRole("button", { name: "Leer ahora" }).click();
+    await page.getByText(/Meta ya no acepta la clave/).waitFor();
+    await fixture({ mode: "complete" });
     await page.getByRole("button", { name: "Leer ahora" }).click();
     await page.getByText(/Lectura manual.*Completada/).waitFor();
     await page.evaluate(() => scrollTo(0, 0));

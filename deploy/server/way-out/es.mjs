@@ -10,6 +10,7 @@ export default {
     night: "Lectura nocturna", manual: "Lectura manual", now: "Leer ahora", busy: "Leyendo…", refresh: "Actualizar",
     states: {
       reading: "Leyendo…", read: "Completada", failed: "Falló la lectura. Se conserva la última completa.",
+      key_refused: "Meta ya no acepta la clave. Pon otra y pulsa «Leer ahora».",
       cut: "Se interrumpió la lectura. Se conserva la última completa.",
       delivery: "No se pudo guardar la lectura. Se conserva la última completa.",
       portal: "Falló la consulta de clientes. Se volverá a intentar.",
