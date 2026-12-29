@@ -16,6 +16,7 @@ export default {
   silence: {
     unreachable: "GitHub no responde ahora. Sigue lo que ya había.",
     key_refused: "GitHub no acepta la clave con la que se miran las herramientas. Hay que poner otra. Sigue lo que ya había.",
+    disk_low: "Queda poco espacio en el servidor. Pide a quien lo administra que libere espacio y pulsa «Mirar ahora». Las herramientas publicadas siguen disponibles.",
     failed: "No se ha podido mirar. Sigue lo que ya había.",
   },
   states: { new: ["Nueva", "is-accent"], update: ["Cambio", "is-info"], published: ["Publicada", "is-good"], refused: ["No se puede publicar", "is-bad"] },
@@ -32,6 +33,9 @@ export default {
   more: "Hay más de 1000 repositorios y no caben todos: puede faltar alguna herramienta.",
   // What did not arrive, on the card of its repository.
   notices: {
+    disk_low: ({ version }) => `No ha llegado la ${version} porque queda poco espacio en el servidor. Pide a quien lo administra que libere espacio y pulsa «Mirar ahora».`,
+    look_limit: ({ version }) => `No ha llegado la ${version}. Se agotó el tiempo o la cantidad de datos de esta revisión. La próxima empezará por el repositorio siguiente.`,
+    copy_turn: ({ version }) => `La ${version} espera su turno. Ya se han traído muchas entregas. Se intentará de nuevo en la próxima revisión.`,
     unread: ({ versions }) => `${versions.length ? `No se ha podido traer la ${list(versions)}` : "No se han podido leer sus versiones"}. El fallo es de este repositorio, y se prueba otra vez cada vez que miras. Si sigue, hay que entregar otra versión.`,
     tag: ({ tag }) => `Tiene la etiqueta «${tag}», que no es un número de versión: son tres, como v0.1.0. Hay que entregarla con ./devkit proponer.`,
     more_versions: () => "Tiene más de 300 versiones y no caben todas: puede faltar la última.",
@@ -60,6 +64,7 @@ export default {
     too_big: "Tiene demasiados ficheros, o alguno es demasiado grande.",
     strange_files: "Tiene enlaces o ficheros que no son de una herramienta.",
     invalid: "No pasa las comprobaciones. Hay que entregarla otra vez con ./devkit proponer.",
+    copy_evicted: "Se ha retirado la copia de prueba para dejar espacio a otras entregas. Se intentará traerla de nuevo en la próxima revisión.",
     damaged: "Su copia no es la que llegó. Hay que entregar otra versión.",
     name_in_use: "Ya hay otra herramienta con ese nombre, y esta no puede ocupar su sitio. Quien la hizo tiene que ponerle otro.",
     renamed: "Ha cambiado de nombre, y con él perdería sus permisos. Tiene que volver al de antes.",

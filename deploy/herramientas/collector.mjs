@@ -5,7 +5,7 @@
 //
 //   <tools>/.handed-in/index.json     what there is, and why something cannot be published
 //   <tools>/.handed-in/<digest>/      the built page and the manifest of a version: what is opened and what is published
-import { lstat, mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
+import { lstat, mkdir, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -14,6 +14,7 @@ import { loadCatalogue } from "../../devkit/catalogue/catalogue.mjs";
 import { checkSecrets } from "../../devkit/check/check.mjs";
 import { gitApi } from "./git-api.mjs";
 import { listen } from "./socket.mjs";
+import { trials } from "./trials.mjs";
 import { stageBundle } from "./bundle.mjs";
 import { refuse, repositories } from "./repositories.mjs";
 
@@ -25,60 +26,57 @@ export async function readIndex(dir) {
   try { return JSON.parse(await readFile(join(dir, "index.json"), "utf8")); }
   catch (error) { if (error.code === "ENOENT") return { looked: null, state: "never", repositories: [] }; throw error; }
 }
-async function writeIndex(dir, index) {
-  const next = join(dir, ".index-next");
-  // Keep the three newest trials of each repository. The registration of an older version and the
-  // published files are independent of this cache. Preserve its commit even after reclaiming the files.
-  const keep = new Set();
-  for (const repo of index.repositories) {
-    const versions = Object.keys(repo.versions).filter(v => repo.versions[v].digest)
-      .sort((a, b) => b.localeCompare(a, "en", { numeric: true }));
-    for (const [i, version] of versions.entries()) {
-      if (i >= 3) delete repo.versions[version].digest;
-      else keep.add(repo.versions[version].digest);
-    }
-  }
-  const bytes = JSON.stringify(index);
-  if (Buffer.byteLength(bytes) > 32_000_000) throw new Error("index_full");
-  await writeFile(next, bytes, { mode: 0o644, flush: true });
-  await rename(next, join(dir, "index.json"));
-  // Clean after committing the index. A cut leaves an extra copy, never a dangling reference.
-  for (const name of await readdir(dir)) {
-    if ((/^[0-9a-f]{64}$/.test(name) && !keep.has(name)) || /^\.incoming-[A-Za-z0-9]{6}$/.test(name))
-      await rm(join(dir, name), { recursive: true, force: true });
-  }
-}
 
 // One version, once: its files are looked at in a folder that is thrown away, and only the page and the manifest stay.
-async function bring(dir, source, repository, { version, commit }) {
+async function bring(dir, source, repository, { version, commit }, store, previous) {
   const files = await source.files(repository, commit), work = await mkdtemp(join(tmpdir(), "oiksys-collected-"));
   let staged;
   try {
     try { for (const [path, bytes] of files) { await mkdir(dirname(join(work, path)), { recursive: true }); await writeFile(join(work, path), bytes, { flag: "wx" }); } }
     catch (error) { throw OURS.has(error.code) ? error : refuse("strange_files"); } // A file and a folder with one name.
     if (checkSecrets(work).errors.length) throw refuse("secret");
+    const pause = await store.pause(); // Free space can change during the download.
+    if (pause) throw Object.assign(new Error(pause), { pause });
     try { staged = await stageBundle(dir, work, false); }
     catch (error) { throw OURS.has(error.code) ? error : refuse(REASONS[error.message] ?? "invalid"); }
     const { manifest, digest } = staged;
     if (manifest.version !== version) throw refuse("other_version");
     const catalogue = loadCatalogue().capabilities;
     if (manifest.capacidades.some((asked) => catalogue.find((one) => one.id === asked.id)?.tipo === "accion")) throw refuse("writes");
+    if (previous?.expected && digest !== previous.expected) throw refuse("other_version");
+    const bytes = await store.charge(staged.dist);
     if (!await lstat(join(dir, digest)).catch(() => null)) await rename(staged.dist, join(dir, digest));
-    return { digest };
+    return { digest, bytes };
   } finally { await staged?.cleanup(); await rm(work, { recursive: true, force: true }); }
 }
 
 /**
- * Asks once, and leaves the index as it is now. What was already brought is never brought again nor changed. A fault of one
+ * Asks once, and leaves the index as it is now. A reclaimed trial can only come back at its original commit. A fault of one
  * repository stays in it, said in its `notices`: what it had is kept and the ones after it arrive. Only a host that does not
  * answer, a key that it does not accept or a fault of this computer stops the look.
  */
-export async function look({ dir, source, now = Date.now }) {
+export async function look({ dir, source, now = Date.now, storage }) {
+  try { return await collect(dir, source, now, storage); }
+  catch (error) {
+    // At critically low space even the small index replacement can fail. Keep the last complete one.
+    if (!["ENOSPC", "EDQUOT"].includes(error.code)) throw error;
+    return { ...await readIndex(dir), state: "disk_low" };
+  }
+}
+
+async function collect(dir, source, now, storage) {
   await mkdir(dir, { recursive: true });
   const before = await readIndex(dir), known = new Map(before.repositories.map((one) => [one.id, one])), found = [];
+  const store = await trials(dir, before, storage);
+  let first, current, index, limited = false;
   try {
     const list = await source.list();
-    for (const repository of list.repositories) {
+    // Rotate after a full pass or a host budget cut. A busy repository cannot be first every time.
+    const start = list.repositories.findIndex(repo => repo.id === before.after) + 1;
+    const queue = [...list.repositories.slice(start), ...list.repositories.slice(0, start)];
+    first = queue[0]?.id;
+    for (const repository of queue) {
+      current = repository.id;
       const { id, name, archived } = repository, versions = { ...known.get(id)?.versions }, notices = [], unread = [];
       if (!repository.private) { found.push({ id, name, public: true, versions }); continue; }
       // Throws what is not of this repository. What it has brought until then is kept.
@@ -88,11 +86,29 @@ export async function look({ dir, source, now = Date.now }) {
         if (archived && tags.versions.length) notices.push({ code: "archived" });
         if (tags.nearly) notices.push({ code: "tag", tag: tags.nearly });
         if (tags.more) notices.push({ code: "more_versions" });
+        const latest = Object.keys(versions).sort((a, b) => b.localeCompare(a, "en", { numeric: true }))[0];
+        let paused;
         for (const { version, commit } of tags.versions) {
-          if (versions[version]) { versions[version] = { ...versions[version], moved: versions[version].commit !== commit }; continue; }
-          if (archived) continue; // Nothing new comes from it, and its row says so.
-          try { versions[version] = { commit, at: now(), ...await bring(dir, source, repository, { version, commit }) }; }
-          catch (error) { if (error.refused) versions[version] = { commit, at: now(), refused: error.refused }; else { await ofThis(error); unread.push(version); } }
+          const previous = versions[version];
+          if (previous) {
+            versions[version] = { ...previous, moved: previous.commit !== commit };
+            if (previous.refused !== "copy_evicted" || version !== latest) continue;
+          }
+          if (archived || paused) continue;
+          const pin = previous ? { commit: previous.commit, moved: previous.commit !== commit } : { commit };
+          try {
+            paused = await store.pause();
+            if (!paused) versions[version] = { ...pin, at: now(), ...await bring(dir, source, repository, { version, commit: pin.commit }, store, previous) };
+          } catch (error) {
+            if (error.host && error.reason === "failed") notices.push({ code: "look_limit", version });
+            if (error.pause) paused = error.pause;
+            else if (error.refused) versions[version] = { ...pin, at: now(), refused: error.refused };
+            else { await ofThis(error); unread.push(version); }
+          }
+          if (paused) {
+            limited = true;
+            notices.push({ code: paused, version });
+          }
         }
         if (unread.length) notices.push({ code: "unread", versions: unread.slice(0, 5) });
       } finally { if (Object.keys(versions).length || notices.length) found.push({ id, name, public: false, archived, versions, notices }); }
@@ -100,16 +116,14 @@ export async function look({ dir, source, now = Date.now }) {
     // One that is no longer there is remembered, so that its numbers never carry other files if it comes back. If there are
     // more than fit, it may be there.
     for (const [id, old] of known) if (!found.some((one) => one.id === id)) found.push(list.more ? old : { ...old, gone: true });
-    const index = { looked: now(), state: "ok", more: list.more, repositories: found };
-    await writeIndex(dir, index);
-    return index;
+    index = { looked: now(), state: "ok", more: list.more, after: limited ? first : undefined, repositories: found };
   } catch (error) {
     // What was brought before the fault stays, and the rest is as it was: a silence is not «there is nothing».
     const partial = [...new Map([...before.repositories, ...found].map((one) => [one.id, one])).values()];
-    const index = { looked: before.looked, state: error.reason ?? "failed", more: before.more === true, repositories: partial };
-    await writeIndex(dir, index);
-    return index;
+    index = { looked: before.looked, state: ["ENOSPC", "EDQUOT"].includes(error.code) ? "disk_low" : error.reason ?? "failed", more: before.more === true, after: current ?? before.after, repositories: partial };
   }
+  await store.save(index);
+  return index;
 }
 
 // Started by itself, it waits for «look now» in a private socket. It answers how it went, and never with what.

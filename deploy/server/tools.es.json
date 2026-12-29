@@ -1,4 +1,6 @@
 {
+  "usage": "Copias de herramientas para probar: {kib} KiB, incluido el índice.",
+  "unavailable": "No se pudo medir el espacio de las copias de herramientas. Vuelve a consultar el estado.",
   "first": "Esta versión del portal no admite herramientas entregadas. Actualiza el portal antes de activarlas.",
   "different": "La organización ya está elegida. Para renovar la clave usa la misma organización.",
   "invalid": "Indica solo el nombre de la organización de GitHub.",

@@ -156,12 +156,19 @@ sudo deploy/server/oiksys tools empresa-ejemplo
 The collector checks on startup and every five minutes. Open **Herramientas → Entregadas → Mirar ahora** as an
 administrator. Open a version, check the page and the roles shown, then publish. A colleague in an allowed role
 can open the tool from their menu. A refused key or an unreachable Git host leaves the published tools available.
-If the command is interrupted, run `sudo deploy/server/oiksys start`. Check the connection again and repeat the
+If the command is interrupted, run `sudo deploy/server/oiksys start`. This removes any uncommitted key inside
+the private installation before backups can resume. Check the connection again and repeat the
 command if the change did not take effect. A different organisation cannot be substituted in place.
 
 Only the collector mounts the private reader file. The portal mounts the tools read-only. A separate publisher
 switches the version. The collector has no network interface to other services. An independent relay lets its
 TLS connection reach only `api.github.com:443`. A lab never starts that relay and uses only the local test host.
+
+`sudo deploy/server/oiksys status` shows how much disk space the trial copies and index take. The
+[shared quota](contracts/oiksys-handed-in-v1.md#space-for-trials) keeps up to 256 MiB of trials and allows
+up to 512 MiB in total during collection. If a row says the server is low on space, free space on the installation
+filesystem and press **Mirar ahora**. Leave at least 608 MiB free and 8,192 inodes before a download. Under
+load, repositories take turns automatically. Reclaiming a trial leaves published tools and grants in place.
 
 The [private backup](#back-up-and-restore) includes the reader file, the tools, their history and permissions.
 Protect the archive as carefully as the live keys. Restoring an old copy can restore an expired or revoked key.
@@ -183,6 +190,10 @@ moves the original away, restores into the empty state directory and rolls back.
 host again and checks the published files and grants. Only in a lab may the test feed its random key on standard
 input. The private copy and original are left under `/var/lib/oiksys-test-*` on the disposable host.
 On a fresh lab with its first invitation unused, the same walk starts at `node deploy/server/test/accounts.mjs --tools`.
+
+For the disk reserve alone, run `node deploy/server/test/tool-space.mjs` as root on a disposable Linux host with
+Docker and permission to mount tmpfs. It shares a 330 MiB disk with the installer's PostgreSQL, offers large
+deliveries for six looks and checks that database writes and a checkpoint succeed.
 
 ## Install a reviewed application
 
@@ -469,6 +480,10 @@ An installation that already has Campañas gets the one of a new release in the 
 
 1. Check both space and inodes with `df -h /var/lib/oiksys` and `df -i /var/lib/oiksys`. If an application is
    still filling the disk, stop just its container, for example `sudo docker stop oiksys-app-cuts-1`.
+   For [handed-in tools](#tools-handed-in-by-the-team), `sudo deploy/server/oiksys status` reports the trial
+   copies and index in KiB. With the portal stopped, `sudo du -sk /var/lib/oiksys/tools/published/.handed-in`
+   measures the same directory. The collector stops downloading at the reserve and reclaims older trials on
+   the next look. Preserve the index, the published folders and the key.
 2. Make room **before** running `start` or `remove-app`. Extend the filesystem or move an old backup to another
    private disk and verify the copy before freeing the original. Check the retention policy before disposing of
    archived data. Leave the live databases, credentials, maintenance markers and `.application-change` intact.

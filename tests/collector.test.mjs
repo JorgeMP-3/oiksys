@@ -34,6 +34,9 @@ test("the reply size, number of requests and total bytes are bounded without tru
   });
   await assert.rejects(files.files({ id: 1, name: "test" }, sha), /too_big/);
   await assert.rejects(source(() => Response.json([{ id: 1, name: key }])).list(), /failed/);
+  const deep = source(url => url.includes("/git/commits/") ? Response.json({ sha, message: "", parents: [] })
+    : Response.json({ truncated: false, tree: [{ type: "blob", mode: "100644", sha, path: "dist/one/two/file.png", size: 2 }] }), { files: 3 });
+  await assert.rejects(deep.files({ id: 1, name: "test" }, sha), /too_big/);
 });
 
 test("only the chosen API receives GET, with no second destination on a redirect", async t => {
