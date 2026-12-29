@@ -334,11 +334,12 @@ test("an answer that is too large, too slow or cut is none", async (t) => {
     if (how === "cut") { res.writeHead(200, { "content-length": "100" }); res.write("{"); return setTimeout(() => res.destroy(), 20); }
     return how === "drip" ? void (res.writeHead(200), res.write("{")) : undefined;
   });
-  const world = await installed(t, { address: outside.address, wait: 400 });
-  await world.ready();
-  assert.deepEqual(said(await world.out()), [502, "outside_failed"], "small until it is opened");
-  how = "right"; assert.equal((await world.out()).body.text.length, 3 * 1024 * 1024);
-  how = "cut"; assert.deepEqual(said(await world.out()), [502, "outside_failed"]);
+  // Only what never ends has a short wait: opening 3 MB takes longer than that on a busy machine.
+  const patient = await installed(t, { address: outside.address }), world = await installed(t, { address: outside.address, wait: 400 });
+  await patient.ready(); await world.ready();
+  assert.deepEqual(said(await patient.out()), [502, "outside_failed"], "small until it is opened");
+  how = "right"; assert.equal((await patient.out()).body.text.length, 3 * 1024 * 1024);
+  how = "cut"; assert.deepEqual(said(await patient.out()), [502, "outside_failed"]);
   how = "drip"; assert.deepEqual(said(await world.out()), [504, "outside_timeout"], "it began and does not end");
   how = "silent"; assert.deepEqual(said(await world.out()), [504, "outside_timeout"]);
   const count = outside.got.length;

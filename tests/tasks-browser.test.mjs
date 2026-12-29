@@ -274,14 +274,14 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       await page.unroute("**/v1/pasar");
       if (await question.count()) await question.getByRole("button", { name: "Cancelar" }).click();
       await may("leer", "*");
-      // Her key stops working.
+      // Her key stops working. The way out looks at it again a minute later at most, so she connects again.
       await start.click();
       await question.getByLabel("Persona").selectOption({ label: "Mateo" });
       company.plane.dead.add("plane_api_owner");
       await question.getByRole("button", { name: "Pasar", exact: true }).click();
       await page.getByText("No se ha pasado: tu cuenta de Plane ya no está conectada.").waitFor();
-      company.plane.dead.delete("plane_api_owner");
       assert.deepEqual([sent(), tasks[0].assignees], [1, [ownerThere]]);
+      company.plane.dead.delete("plane_api_owner"); await connect("plane_api_owner");
       await go(here);
       await start.click();
       await question.getByLabel("Persona").selectOption({ label: "Mateo" });
