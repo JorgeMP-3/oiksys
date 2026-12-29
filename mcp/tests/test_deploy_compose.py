@@ -25,7 +25,7 @@ BY_COMPOSE = {
     'PLANE_MCP_SERVICE_SECRET_FILE': SECRETS + 'service-secret',
     'FORWARDED_ALLOW_IPS': '172.30.0.1',
 }
-OPTIONAL = {'PLANE_MCP_CLICKUP_AUDIOVISUAL_MAPPING_FILE', 'PLANE_MCP_NEXO_CLIENT_SECRET_FILE', 'ANUNCIOS_TOOLS',
+OPTIONAL = {'PLANE_MCP_NEXO_CLIENT_SECRET_FILE', 'ANUNCIOS_TOOLS',
             'PLANE_MCP_OIKSYS_CRM_TOKEN_FILE', 'PLANE_MCP_OIKSYS_CRM_PROVIDERS', 'PLANE_MCP_EVENTOS_ENABLED',
             'OIKSYS_MCP_CAPACIDADES', 'PLANE_MCP_AGENTS_V2_ENABLED'}
 
@@ -49,7 +49,6 @@ def test_every_setting_the_guide_names_reaches_the_container():
 
 def test_the_lines_the_guide_gives_for_the_env_file_arrive_as_they_are():
     received = service('examples')['environment']
-    assert received['PLANE_MCP_CLICKUP_AUDIOVISUAL_MAPPING_FILE'] == SECRETS + 'clickup.json'
     assert received['PLANE_MCP_OIKSYS_CRM_TOKEN_FILE'] == SECRETS + 'crm-token'
     assert set(crm_providers.parse(received['PLANE_MCP_OIKSYS_CRM_PROVIDERS'])) == {'crm-north', 'crm-south'}
 

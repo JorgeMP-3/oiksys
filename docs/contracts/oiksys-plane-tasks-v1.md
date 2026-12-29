@@ -139,7 +139,7 @@ list of the clients that it is about, so that only their pages say it:
 It does not come when the key only has to be renewed, nor to whoever has no clients. Without it, the answer is whole.
 
 `GET /api/tareas/v1/tarea?item=<project>.<task>` opens one. It reads it from Plane at that moment, never from memory, and it has to be of this person. Its page has the title, the client,
-the day, the state, the priority and «Abrir en Plane». Any other task is 404, also if it exists. Two weeks before the key is a year old, a row says that it has to be renewed.
+the day, the state, the priority and «Abrir en Plane», which leads to its short name («NUBE-12») or, if Plane did not give it, to the address with its identifiers. Any other task is 404, also if it exists. Two weeks before the key is a year old, a row says that it has to be renewed.
 
 *Proved:* (T) each row of the table; a project of 2,500 tasks with one of the person on each page; tasks shared, finished, cancelled and of others; between two pages, a task created, and one archived while another comes back; a key that dies between its check and the reading. (P) a
 large invented project, measured once: how long it takes, and whether 1,000 for each page is right.
@@ -165,6 +165,8 @@ The [kinds of piece](#the-kinds-of-piece) of a company can say which step waits 
 
 ### Finishing (step 2)
 
+A [proposal approved in Inicio](oiksys-task-proposals-v1.md) uses this same operation with a fresh session pass. In that case the way out also requires the project to have only one completed state.
+
 `POST /api/tareas/v1/inicio`, `{"id", "revision", "done": true}`: [the address and the body of any application that lets a row be finished in Inicio](oiksys-work-v1.md#finishing-a-row-of-an-application), which also says what the page answers to each case.
 Each task of a client where this person has `terminar` carries `completion`: «Terminar», «Terminada» and «Queda terminada en Plane para todo el equipo, con tu nombre.» The rows that are not a task never do. After the three things above:
 
@@ -181,6 +183,8 @@ Each task of a client where this person has `terminar` carries `completion`: «T
 ### Handing over (step 3)
 
 It is done from the page of the task, in Tareas. `GET /api/tareas/v1/tarea` says with `hand` whether this person may hand it over, and with `shared`, whether it has more people: then there is no button, and the page says that it is changed in Plane.
+A [handover approved in Inicio](oiksys-task-proposals-v1.md#handover) uses the same POST with the bound recipient and a one-use session approval.
+
 `GET /api/tareas/v1/personas?item=` gives who can receive it, `{"people": [{"id", "name"}]}`, and `POST /api/tareas/v1/pasar`, `{"item", "revision", "to"}`, hands it over, `to` being one of those `id`. It is the same, with these differences:
 
 - In 1, the task has to be **only** of this person. Plane replaces the whole list of people, so one of several would take it from the others: 409 `shared`.
@@ -254,6 +258,9 @@ It answers `{"done": true, "item", "url", "made", "of", "given", "kept"}`, or **
 | 4 | Each part fits in the 16 KiB of the way out | 409 `text_too_long` |
 | 5 | The portal again. The way out asks it once more before each part | 403 `forbidden` |
 | 6 | Plane does not refuse it | 409 `refused`, if nothing was created, and `half_refused` |
+| Any | Plane admits more requests with this key | 503 `too_many`: nothing is lost. The page says it and asks again after ten seconds. Once the piece is there it is `wait`, with 20 |
+
+**The people and the labels of a project are read once for the form and for what is created from it,** if less than a minute has passed, and the steps of a piece once for its copies to several clients, for twenty seconds. That is for the person who read them alone, and the permissions are asked for every time. If with what was read something cannot be, it is read again before saying so. Whoever leaves the project in that minute is refused by Plane, their step stays without anybody, and `kept` says it.
 
 **One piece, also if it is cut half way:**
 
@@ -367,7 +374,8 @@ Read on 28 December 2026 in the published source of Plane, tag `v1.5.1`, commit 
 | Taking somebody out of the workspace closes its projects to them and does not touch their keys | `app/views/workspace/member.py:173` |
 | What is created: `external_source` and `external_id` are looked for before saving, and 409 gives the first one. Labels, people and the parent have to be of the project, or it is 400. Without people it gets the default one of the project, if there is one | `api/views/issue.py:538`, `api/serializers/issue.py:120`, `:226` |
 | With `external_id` and `external_source`, the list gives that one alone, or 404 | `api/views/issue.py:404` |
-| A task opens at `/<workspace>/projects/<project>/issues/<task>` | `apps/web/app/routes/core.ts:145` |
+| A task opens at `/<workspace>/browse/<short name>/`, «NUBE-12», also for whoever still has to sign in. The one with its identifiers, `/<workspace>/projects/<project>/issues/<task>`, only leads there, and whoever signs in on the way stays in it: it asks for `…/meta/` without end, 886 times in 45 seconds. Seen on 29 December, once, with 1.5.1 | `apps/web/app/routes/core.ts:145`, `issues/(detail)/[issueId]/page.tsx` |
+| `expand=project` in the reading of a task also gives the short name of its project. Tareas asks for it when a person opens a task, and not before a change: [the way out](oiksys-way-out-v1.md) lets a change that an agent prepared read only what it already read | `api/serializers/base.py`, `api/serializers/project.py:301` |
 | When a key is made, the page downloads a file with it. It offers a week, a month, three months, a year, another day or never | `apps/web/components/api-token/modal/create-token-modal.tsx:52`, `form.tsx:40` |
 
 **Seen running** on 28 December, with stand-ins and not with Plane: a second network gives a container the way out, and the one of the application goes on closed, also after Docker and the server restart. Docker 29.1.3. (S) repeats it on an installed server.
@@ -407,6 +415,23 @@ Read on 28 December 2026 in the published source of Plane, tag `v1.5.1`, commit 
 | Supposed | If it is not so |
 |---|---|
 | On an iPhone, Plane lets a key be made and copied, and the file it downloads can be found and deleted | The key is made on a computer, once |
+
+### Another version of Plane
+
+`deploy/plane-tasks/check-plane.mjs` says whether another version still does what this application needs. It is run against a Plane for tests that already has it, never against the one of the company:
+
+```sh
+printf %s "$KEY" | node deploy/plane-tasks/check-plane.mjs https://plane.example.test/demo
+```
+
+- The key is of somebody who may create projects in that workspace. It goes by the standard input, and is neither shown nor kept.
+- It creates a project of its own, with three invented tasks, and does in it what Tareas does, **with the same code** (`server/plane.mjs`): who may have a task, creating, not creating twice, giving a step, reading a piece, the two lists, finishing, since when it is finished, and what is refused. Then it deletes the project. If it cannot, it says so.
+- **What the manifest declares and nobody called is also a failure,** and so is each field of a change, and anything that was called without being declared. So a new route cannot be left out of this.
+- It says the version, each thing that works or fails, and ends with 1 if something failed. Too many requests in a minute are said as that. It makes some 32, so it fits in the 60 of a key that nobody else is using.
+
+*Not looked at:* the pages of Plane, such as the one where a key is made; how long a large project takes; what Plane takes out of a text; and what updating does to the data that was there.
+
+*Proved:* (T) an invented Plane that lacks a route, that refuses a change, that does not delete, and a manifest with one route more and one less. (P) 1.5.1, whole, on 29 December.
 
 ## 7. Not in this
 

@@ -153,7 +153,7 @@ and `dueno` as above, and:
 | `datos_propios` | yes | `null`, or what its server keeps: `{"base", "que", "datos_personales", "retencion_dias"}`, with 1 to 60 characters, 1 to 280, a boolean and a whole number from 1 |
 | `servidor` | yes | `{"salud", "protegida", "timeout_s"}`: two different addresses (below), the first the only one without a pass, and a whole number of seconds from 1 to 60. Also `salida`, if it needs [a program from outside](oiksys-way-out-v1.md#1-what-an-application-declares), and then `por_cliente` has to be `true` |
 | `acceso` | yes | `{"por_cliente", "acciones"}`: whether its permissions are by client, and from 1 to 32 actions, `^[a-z][a-z0-9-]{0,31}$`, each with its name in Spanish of 1 to 60 characters: `{"leer": "Leer"}` |
-| `interfaz` | yes | `{"menu"}`: whether it has a page. With `false` it is only an API |
+| `interfaz` | yes | `{"menu"}`: whether it has a page. With `false` it is only an API. The drawing of its entry [is not of this file](installation-vocabulary.md#directory-and-application-icons) |
 
 - **No text of a package has characters that are not seen or that change what is read,** because whoever installs reads them in a terminal
   before saying yes: control and format characters, separators of lines and paragraphs, and U+E0000 to U+E0FFF. `review-app`, `add-app`

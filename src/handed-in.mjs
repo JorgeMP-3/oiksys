@@ -5,7 +5,7 @@
 import { createHash } from "node:crypto";
 import { lstat, readFile, realpath } from "node:fs/promises";
 import { extname, join } from "node:path";
-import { bundleDigest } from "./tool-registry.mjs";
+import { verifiedDigest, ToolRegistry } from "./tool-registry.mjs";
 import { MIME_TYPES, SEGMENT, validateManifest } from "./tools.mjs";
 
 export const HANDED_IN = "oiksys-handed-in.v1", FOLDER = ".handed-in";
@@ -25,7 +25,7 @@ class Stop extends Error { constructor(status, code) { super(code); Object.assig
 export class HandedIn {
   /**
    * @param {object} o
-   *   collector: { look(): Promise<{ state }>, publish(operation, hooks) }: what is beside the portal, and writes
+   *   collector: { look(): Promise<{ state }>, publish(operation) }: what is beside the portal, and writes
    *   permissions: PermissionsStore · published: PublishedTools · catalogue: () => the reads of the box
    */
   constructor({ dir, db, collector, permissions, published, now = Date.now }) { Object.assign(this, { dir: join(dir, FOLDER), db, collector, permissions, published, now }); }
@@ -43,7 +43,7 @@ export class HandedIn {
     if (typeof digest !== "string" || !DIGEST.test(digest)) return null;
     try {
       const dir = join(await realpath(this.dir), digest);
-      if (!(await lstat(dir)).isDirectory() || await bundleDigest(dir) !== digest) return null;
+      if (!(await lstat(dir)).isDirectory() || await verifiedDigest(dir) !== digest) return null;
       const manifest = validateManifest(JSON.parse(await readFile(join(dir, "oiksys-modulo.json"), "utf8")), { b2: false });
       if (!manifest || manifest.publicacion.nivel === "personal") return null;
       return { dir, manifest, owner: JSON.parse(await readFile(join(dir, "oiksys-modulo.json"), "utf8")).dueno.nombre };
@@ -99,10 +99,29 @@ export class HandedIn {
     const lists = [stops, begins].map(({ roles, people: some }) => [roles, some].map((all) => all.map((one) => one.id)));
     return { stops, begins, grant, who: lists.flat(2).length ? sha256([tool.id, manifest.version, lists]) : null };
   }
+  // A cut between registration and switching the first link leaves a complete, private folder. Only a
+  // committed publication of this repository, with the exact bytes that were registered, can resume.
+  async #pending(tool, tx) {
+    if (!tool.repository || tool.live) return null;
+    const [row] = await tx.query("SELECT version, digest FROM tool_bundles WHERE tool_id=$1 AND name=$2 AND source_commit IS NOT NULL", [tool.id, tool.name]);
+    if (!row) return null;
+    const dir = join(this.published.dir, ".pending-" + tool.id, row.version);
+    try {
+      if (await verifiedDigest(dir) !== row.digest) return null;
+      const manifest = validateManifest(JSON.parse(await readFile(join(dir, "oiksys-modulo.json"), "utf8")));
+      if (manifest?.nombre === tool.name && manifest.version === row.version) return { ...row, manifest };
+    } catch (error) { if (error.code !== "ENOENT") throw error; }
+    return null;
+  }
+
   async #inUse() {
     const active = new Map((await this.published.published()).map((tool) => [tool.id, tool]));
     const rows = await this.db.query("SELECT id, name, repository::text AS repository FROM tool_registry WHERE state='active'");
-    return rows.map((row) => ({ ...row, live: active.get(row.id) ?? null }));
+    return Promise.all(rows.map(async row => {
+      const tool = { ...row, live: active.get(row.id) ?? null };
+      if (!tool.live) tool.pending = await this.#pending(tool, this.db);
+      return tool;
+    }));
   }
 
   async read() {
@@ -117,9 +136,11 @@ export class HandedIn {
       const { manifest } = bundle, other = tools.some((tool) => tool.name === manifest.nombre && tool !== mine);
       const about = { title: manifest.titulo, text: manifest.descripcion, owner: bundle.owner, digest: last.digest, open: `${manifest.ruta}~${last.digest}/`,
         reads: manifest.capacidades.map((one) => one.id), everybody: manifest.publicacion.nivel === "general", roles: this.#roles(manifest).map(({ id, label }) => ({ id, label })), published: live };
-      const clash = other ? "name_in_use" : live && mine.name !== manifest.nombre ? "renamed" : !about.roles.length ? "nobody" : null;
-      const state = clash ? "refused" : !live ? "new" : later(version, live.version) ? "update" : "published";
-      if (state === "update") { const { stops, begins, who } = await this.#change(mine, manifest); Object.assign(about, { stops, begins, who }); }
+      const before = mine?.live ?? mine?.pending?.manifest;
+      const different = before?.version === version && (mine.live ? await this.published.registry.resolve(mine.name, version, last.digest) !== mine.id : mine.pending.digest !== last.digest);
+      const clash = other ? "name_in_use" : mine && mine.name !== manifest.nombre ? "renamed" : different ? "other_version" : !about.roles.length ? "nobody" : null;
+      const state = clash ? "refused" : before && later(version, before.version) ? "update" : live ? "published" : "new";
+      if (state === "update") { const { stops, begins, who } = await this.#change({ id: mine.id, live: before }, manifest); Object.assign(about, { stops, begins, who }); }
       list.push({ ...row, ...about, state, ...(clash ? { reason: clash } : {}) });
     }
     // Two that cannot be told apart by what they say of themselves: each one names the repository of the other.
@@ -148,45 +169,63 @@ export class HandedIn {
     if (from.archived) return fail(409, "archived");
     const [version, { commit }] = found, bundle = await this.bundle(digest);
     if (!bundle) return fail(409, "damaged");
-    const mine = (await this.#inUse()).find((tool) => tool.repository === String(id));
-    if (mine?.live) {
-      if (mine.live.version === version) return { status: 200, body: { id: mine.id, name: mine.name, version, again: true } };
-      if (!later(version, mine.live.version)) return fail(409, "older_version");
-    }
-    const roles = this.#roles(bundle.manifest).map((role) => role.id);
+    const { manifest } = bundle, name = manifest.nombre, roles = this.#roles(manifest).map(role => role.id);
     if (!roles.length) return fail(409, "nobody");
-    const operation = { command: mine?.live ? "update" : "publish", ...(mine?.live ? { id: mine.id } : {}), digest };
+    const writer = async operation => {
+      const reply = await this.collector.publish(operation);
+      if (reply?.ok !== true) throw new Error("publisher_failed");
+    };
     try {
-      const done = await this.collector.publish(operation, {
-        // The order of every write of permissions: who administers does not change in the middle of this one.
-        before: async (tx) => {
-          await this.permissions.lock(tx);
-          if (!await authorized(tx)) throw new Stop(403, "forbidden");
-        },
-        within: async (tx, tool) => {
-          if (tool.first) {
-            if (!await this.permissions.roles.mayManage(tx, actor.id, { roles })) throw new Stop(403, "own_permissions");
-            await tx.run("UPDATE tool_registry SET repository=$2 WHERE id=$1", [tool.id, id]);
-            await this.permissions.writeTools(tx, actor.id, roles.map((role) => ({ kind: "rol", subject: role, herramienta: tool.id, permitido: true })));
+      const done = await this.db.tx(async tx => {
+        await this.permissions.lock(tx);
+        if (!await authorized(tx)) throw new Stop(403, "forbidden");
+        const registry = new ToolRegistry(tx);
+        await registry.lock(tx);
+        const rows = await tx.query("SELECT id, name, repository::text AS repository FROM tool_registry WHERE state='active' AND (name=$1 OR repository=$2)", [name, id]);
+        const [mine] = rows;
+        if (rows.length > 1 || (mine && (mine.repository !== String(id) || mine.name !== name))) throw new Stop(409, "name_in_use");
+        let live = (await this.published.active(name, tx))?.manifest;
+        if (mine && !live) {
+          const pending = await this.#pending(mine, tx);
+          if (!pending) throw new Stop(409, "damaged");
+          await writer({ command: "activate", id: mine.id, name, version: pending.version, digest: pending.digest, previous: null });
+          live = pending.manifest;
+        }
+        let grant = roles, all = roles, people = [];
+        if (live) {
+          if (live.version === version) {
+            if (await registry.resolve(name, version, digest, tx) !== mine.id) throw new Stop(409, "other_version");
+            return { id: mine.id, again: true };
           }
-          // Also when it goes on with one that was left half way: it is the tool of this repository, or it is not touched.
-          const [row] = await tx.query("SELECT repository::text AS repository FROM tool_registry WHERE id=$1", [tool.id]);
-          if (row?.repository !== String(id)) throw new Stop(409, "name_in_use");
-          // Somebody else may have published a later one since this was asked, or changed who has it.
-          const live = tool.first ? null : (await this.published.active(tool.name, tx))?.manifest;
-          if (live && later(live.version, version)) throw new Stop(409, "older_version");
-          if (live) {
-            const change = await this.#change({ id: tool.id, live }, bundle.manifest, tx);
-            if (change.who !== who) throw new Stop(409, "who_changed");
-            const [all, people] = ["roles", "people"].map((kind) => [change.stops, change.begins].flatMap((one) => one[kind].map(({ id: each }) => each)));
-            if (!await this.permissions.roles.mayManage(tx, actor.id, { roles: [...all, ...change.grant], people })) throw new Stop(403, "own_permissions");
-            await this.permissions.writeTools(tx, actor.id, change.grant.map((role) => ({ kind: "rol", subject: role, herramienta: tool.id, permitido: true })));
-          }
-          await tx.run("UPDATE tool_bundles SET source_commit=$4, published_by=$5, published_at=$6 WHERE tool_id=$1 AND name=$2 AND version=$3",
-            [tool.id, tool.name, tool.version, commit, actor.id, this.now()]);
-        },
+          if (!later(version, live.version)) throw new Stop(409, "older_version");
+          const change = await this.#change({ id: mine.id, live }, manifest, tx);
+          if (change.who !== who) throw new Stop(409, "who_changed");
+          grant = change.grant;
+          [all, people] = ["roles", "people"].map(kind => [change.stops, change.begins].flatMap(one => one[kind].map(each => each.id)));
+          all.push(...grant);
+        }
+        if (!await this.permissions.roles.mayManage(tx, actor.id, { roles: all, people })) throw new Stop(403, "own_permissions");
+        const uuid = await registry.register({ id: mine?.id, name, title: manifest.titulo, version, digest });
+        if (!mine) await tx.run("UPDATE tool_registry SET repository=$2 WHERE id=$1", [uuid, id]);
+        await this.permissions.writeTools(tx, actor.id, grant.map(role => ({ kind: "rol", subject: role, herramienta: uuid, permitido: true })));
+        await tx.run("UPDATE tool_bundles SET source_commit=$4, published_by=$5, published_at=$6 WHERE tool_id=$1 AND name=$2 AND version=$3",
+          [uuid, name, version, commit, actor.id, this.now()]);
+        const operation = { id: uuid, name, version, digest, previous: live?.version ?? null };
+        await writer({ command: "prepare", ...operation });
+        return operation;
       });
-      return { status: 200, body: { id: done.id, name: done.name, version: done.version, again: false } };
+      // Only a committed registration can become visible. Another publisher can have finished it meanwhile.
+      const again = done.again || await this.db.tx(async tx => {
+        const registry = new ToolRegistry(tx);
+        await registry.lock(tx);
+        if (await registry.resolve(name, version, digest, tx) !== done.id) throw new Stop(409, "tool_identity_mismatch");
+        const live = (await this.published.active(name, tx))?.manifest;
+        if (live?.version === version) return false;
+        if ((live?.version ?? null) !== done.previous) throw new Stop(409, "older_version");
+        await writer({ command: "activate", ...done });
+        return false;
+      });
+      return { status: 200, body: { id: done.id, name, version, again } };
     } catch (error) {
       if (error instanceof Stop) return fail(error.status, error.code);
       if (REFUSALS.has(error.message)) return fail(409, error.message);

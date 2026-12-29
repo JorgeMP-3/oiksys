@@ -69,7 +69,7 @@ export function createProfile({ read, send, session, address, about, ownName = "
     else if (asked) set({ problem: { action: "look", kind: "notYet" } });
   }
   const readAccess = (agent, read) => act(read.allowed ? "stopRead" : "allowRead", async () => {
-    const answer = await send(`${AGENTS}/${agent.id}/reads/${read.stamp}`, undefined, read.allowed ? "DELETE" : "PUT").catch(() => null);
+    const answer = await send(`${AGENTS}/${agent.id}/${read.proposal ? "proposals" : "reads"}/${read.stamp}`, undefined, read.allowed ? "DELETE" : "PUT").catch(() => null);
     await readAgents();
     return good(answer) ? null : "unknown";
   }, { title: agent.program });

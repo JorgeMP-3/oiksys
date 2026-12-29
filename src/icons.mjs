@@ -28,14 +28,21 @@ export const ICONS = {
   plane: '<path d="m4 6.5 1.5 1.5L8 5.5M4 12.5 5.5 14 8 11.5M4 18.5 5.5 20 8 17.5"/><path d="M11 7h9M11 13h9M11 19h9"/>',
   mail: '<rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="m4 7.5 8 6 8-6"/>',
   vault: '<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5M12 14.5v2.5"/>',
+  task: '<path d="M9 6.2H5.5V20h13V6.2H15"/><path d="M9 4h6v4H9z"/><path d="M9 12.4h6M9 15.9h4"/>',
+  piece: '<rect x="3.5" y="4.5" width="17" height="15" rx="1.5"/><path d="m3.5 16 4.6-4.4 3.6 3.4 3.2-3 5.6 5"/><circle cx="15.6" cy="8.8" r="1.3"/>',
   source: '<ellipse cx="12" cy="6" rx="7.5" ry="2.5"/><path d="M4.5 6v12c0 1.4 3.4 2.5 7.5 2.5s7.5-1.1 7.5-2.5V6M4.5 12c0 1.4 3.4 2.5 7.5 2.5s7.5-1.1 7.5-2.5"/>',
 };
 
-/** The drawing of each application of the catalogue, by its id. */
+/** The drawing of each application, by its id: those of the catalogue, and then those that come with OikSys (`deploy/`). */
 export const APP_ICONS = {
   plane: "plane", anuncios: "ads", crm: "results", tableros: "boards", administracion: "administration",
   mcp: "connections", correo: "mail", vault: "vault", clickup: "source", webs: "webs", issues: "issues",
+  "plane-tasks": "task", appointments: "calendar", campaigns: "piece", adverts: "ads",
 };
+
+/** The name of the drawing of an installed application: the one its company chose, the one it has here, or the generic one. Always one of these. */
+export const applicationIcon = (id, chosen) =>
+  (typeof chosen === "string" && Object.hasOwn(ICONS, chosen) ? chosen : Object.hasOwn(APP_ICONS, id) ? APP_ICONS[id] : "apps");
 
 /** The icon of an application for a page the build paints. An application without one gets the generic drawing. */
 export const appIcon = (id) => `<svg class="ok-ic ok-app-ic" viewBox="0 0 24 24" aria-hidden="true">${ICONS[APP_ICONS[id] ?? "apps"]}</svg>`;

@@ -9,6 +9,7 @@ import re
 import tarfile
 import agents
 import applications
+import tools
 from addresses import tailnet_files, tailnet_ports
 
 INVENTORY = ".backup-v1.json"
@@ -62,6 +63,7 @@ def validate(root):
     for name in ("site", "news", "roles"):
         json.loads((root / "site" / (name + ".json")).read_text())
     check_applications(root)
+    tools.check(root, root / "release")
     require((root / "site/theme.css").is_file())
     for name in ("logo", "favicon"):
         require((root / "site/public/brand" / (name + ".svg")).stat().st_size)

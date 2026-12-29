@@ -110,8 +110,11 @@ if notice:
 # in each answer if it has looked at the person. One that has not is refused, here and by Authentik. The key brings the
 # account, so there is no name to type. A key of another company of this machine, or one deleted by a recovery, opens nothing.
 # An answer to a question that another tab has replaced ends too: the page would go on answering the old one.
+# An account has a note of the key that finished its enrolment, and no other opens it: one may still be being saved while a
+# recovery runs, and end in the account after it. The note is good while the password is the one of that moment. Nobody can
+# type that password, and each recovery writes another, also in the releases that know nothing of keys and leave them there.
 FACE_LOGIN = f"""
-import json
+import hashlib, json
 from urllib.parse import urlencode
 from django.http import QueryDict
 from webauthn.helpers import base64url_to_bytes
@@ -128,7 +131,9 @@ if answer is None:
     good = not http.user.is_authenticated or keys.exists()
 else:
     flags = base64url_to_bytes(answer["response"]["authenticatorData"])[32]
-    good = bool(flags & 4) and keys.filter(credential_id=answer["id"]).exists()
+    key = keys.filter(credential_id=answer["id"]).first()
+    good = bool(flags & 4) and bool(key) and key.user.attributes.get("face") == dict(
+        key=key.credential_id, password=hashlib.sha256(key.user.password.encode()).hexdigest())
     asked = json.loads(base64url_to_bytes(answer["response"]["clientDataJSON"]))["challenge"]
     if good and base64url_to_bytes(asked) != plan.get(QUESTION):
         plan["deny_message"] = {TEXT["faceAgain"]!r}
@@ -170,10 +175,8 @@ elif http.user.is_authenticated:
     started = {}
 keys = [link, started["key"]] if link and started.get("link") == link else [link]
 grant = FlowToken.objects.filter(key__in=keys, flow__slug="company-activate", user__is_active=True).first()
-# Finishing deletes the link. The first sign-in ends it even if that last step was lost.
-if grant and grant.user.last_login and (
-        grant.user.last_login.timestamp() > grant.user.attributes.get("grant", {}).get("recovery", 0)):
-    grant = None
+# Only finishing ends a link, and it deletes it. A sign-in does not: one that was under way when the recovery was asked for
+# may end after it.
 mine = bool(grant) and plan.get("invitation_token") == link
 if mine:
     plan["pending_user"] = grant.user
@@ -276,11 +279,12 @@ if http.method != "POST":
 plan["codes"] = True
 answer = parse_attestation_object(base64url_to_bytes(http.data["response"]["response"]["attestationObject"]))
 plan["codes"] = not answer.auth_data.flags.uv
+plan["face"] = http.data["response"]["id"]
 return not plan["codes"]
 """
 CODES = INSIDE + """
 from authentik.stages.authenticator_webauthn.models import WebAuthnDevice
-return mine and not WebAuthnDevice.objects.filter(user=grant.user).exists()
+return mine and not WebAuthnDevice.objects.filter(user=grant.user, credential_id=plan.get("face")).exists()
 """
 # The account is complete: from here on the link is worth nothing, and the person is in. They have just shown their face, or
 # chosen the password and typed a good code, in this browser and for this account. What it costs: whoever sits down at the
@@ -288,23 +292,37 @@ return mine and not WebAuthnDevice.objects.filter(user=grant.user).exists()
 # signs in later as always and is not told. It takes that same browser, in the 15 minutes after «Continuar». Without this
 # step they had to start again with a password of their own, and the first one stopped working. Asking for the password when
 # that page is loaded again would send back whoever goes to their code app and finds that the phone has loaded it again.
-# Continuing deleted every earlier key and factor, so the one there is belongs to this enrolment. Without one, nobody is
-# signed in. The portal lets somebody administer only if the sign-in says that it had a second factor. Authentik reads that
-# from here, where its own sign-in writes it: a key counts as one, because it is a device and what opens it. The same request
-# signs them in: if its answer is lost, they sign in from the portal.
+# Continuing deleted every earlier key and factor. A key of an earlier attempt can still arrive late, so only the one that this
+# enrolment saved counts, and the account keeps a note of it. Without a key or a factor, nobody is signed in. The account is
+# locked meanwhile, as `recover` does: if that one comes first, the grant is gone and nobody finishes. A session from before
+# that ended up here, because its sign-in was under way during the recovery, ends too.
+# The portal lets somebody administer only if the sign-in says that it had a second factor. Authentik reads that from here,
+# where its own sign-in writes it: a key counts as one, because it is a device and what opens it. The same request signs them
+# in: if its answer is lost, they sign in from the portal.
 ENTER = INSIDE + f"""
+import hashlib
+from django.db import transaction
+from authentik.core.models import AuthenticatedSession, User
 from authentik.stages.authenticator_totp.models import TOTPDevice
 from authentik.stages.authenticator_webauthn.models import WebAuthnDevice
 if not mine:
     return False
 plan["redirect"] = {PORTAL + "/auth/oidc/login"!r}
-key = WebAuthnDevice.objects.filter(user=grant.user).first()
-device = key or TOTPDevice.objects.filter(user=grant.user, confirmed=True).first()
-if not device:
-    return False
+with transaction.atomic():
+    person = User.objects.select_for_update().get(pk=grant.user.pk)
+    keys = WebAuthnDevice.objects.filter(user=person)
+    key = keys.filter(credential_id=plan.get("face")).first()
+    device = key or TOTPDevice.objects.filter(user=person, confirmed=True).first()
+    if not device or not FlowToken.objects.filter(pk=grant.pk).delete()[0]:
+        return False
+    keys.exclude(pk=key and key.pk).delete()
+    for session in AuthenticatedSession.objects.filter(user=person):
+        session.delete()
+    person.attributes["face"] = key and dict(
+        key=key.credential_id, password=hashlib.sha256(person.password.encode()).hexdigest())
+    User.objects.filter(pk=person.pk).update(attributes=person.attributes)
 plan["auth_method"] = "auth_webauthn_pwl" if key else "password"
 plan["auth_method_args"] = dict(mfa_devices=[device])
-grant.delete()
 plan["finished"] = True
 return True
 """
@@ -332,6 +350,22 @@ codes = address.get("way") == "codes"
 other = dict(invitation_token=address.get("invitation_token", ""), **({{}} if codes else dict(way="codes")))
 return ({TEXT["again"]!r} + "<br><br>" if again else "") + ({TEXT["startCodes"]!r} if codes else {TEXT["start"]!r}) + (
     '<br><br><a href="?' + escape(urlencode(other)) + '">' + ({TEXT["useFace"]!r} if codes else {TEXT["useCodes"]!r}) + "</a>")
+"""
+
+
+# An account with a link waiting enters only by that link. `recover` sends its mail before it lets go of the account, and that
+# may take seconds, in which a sign-in still sees the keys and the password of before. So the door to the portal waits for it
+# and looks again.
+WAITING = f"""
+from django.db import transaction
+from authentik.core.models import User
+from authentik.flows.models import FlowToken
+with transaction.atomic():
+    person = User.objects.select_for_update().get(pk=request.user.pk)
+    waiting = FlowToken.objects.filter(user=person, flow__slug="company-activate").exists()
+if waiting:
+    ak_message({TEXT["waiting"]!r})
+return not waiting
 """
 
 
@@ -500,7 +534,9 @@ def apply():
         access_code_validity="minutes=1", access_token_validity="minutes=5",
         redirect_uris=[RedirectURI(RedirectURIMatchingMode.STRICT, PORTAL + "/auth/oidc/callback")]))
     provider.property_mappings.set(ScopeMapping.objects.filter(managed__in=SCOPES))
-    Application.objects.update_or_create(slug=CLIENT, defaults=dict(name=name, provider=provider))
+    application, _ = Application.objects.update_or_create(slug=CLIENT, defaults=dict(name=name, provider=provider))
+    PolicyBinding.objects.update_or_create(target=application, policy=policy("waiting", WAITING), order=0,
+                                           defaults=dict(failure_result=False))
 
 
 def configure():

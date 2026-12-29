@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, readlink, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import test, { after, before } from "node:test";
 import { publishCopy } from "../deploy/example/repositories.mjs";
@@ -43,9 +43,12 @@ async function start(t) {
     git("update-ref", `refs/tags/v${version}`, commit);
     return commit;
   }
-  let env = null, source = repositories({ address: host.address, key: KEY });
+  let env = null, cut = false, source = repositories({ address: host.address, key: KEY });
   const kept = () => join(env.toolsRoot, ".handed-in");
-  env = await bff(t, { dist: join(built, "dist"), members: { [STUDIO]: 15, [ADMIN]: 15 }, collector: { look: () => look({ dir: kept(), source }), publish: publishCopy(() => env) } });
+  env = await bff(t, { dist: join(built, "dist"), members: { [STUDIO]: 15, [ADMIN]: 15 }, collector: { look: () => look({ dir: kept(), source }), publish: operation => {
+    if (cut && operation.command === "activate") { cut = false; throw new Error("interrupted"); }
+    return publishCopy(() => env)(operation);
+  } } });
   for (const id of [STUDIO, ADMIN]) await env.server.roleStore.seen({ id, display_name: "Persona", is_guest: false });
   await env.server.db.run("INSERT INTO role_assignments VALUES ($1,'studio',$3,0), ($2,'admin',$3,0)", [STUDIO, ADMIN, OWNER]);
   const as = async (id) => {
@@ -56,7 +59,7 @@ async function start(t) {
       document: async (base) => { const r = await get(`${base}index.html`, { "sec-fetch-dest": "iframe", "sec-fetch-site": "same-origin" }); return { status: r.status, text: await r.text(), csp: r.headers.get("content-security-policy") }; },
       menu: async () => (await (await get("/api/herramientas/v1")).json()).herramientas.map((one) => one.nombre) };
   };
-  return { host, hand, env, as, kept, use: (next) => { source = next; } };
+  return { host, hand, env, as, kept, interrupt: () => { cut = true; }, use: (next) => { source = next; } };
 }
 
 test("from the repository to Ana: opened, published with its permission, changed, and the permission stays", { timeout: 120_000 }, async (t) => {
@@ -244,6 +247,7 @@ function invented(repos, state = {}) {
     const all = Object.entries(one.files ?? files(name, "0.1.0", "x")).map(([path, text]) => ({ path, type: "blob", mode: "100644", bytes: Buffer.from(text) })).map((file) => ({ ...file, sha: named(file.bytes), size: file.bytes.length }));
     if (!rest) return Response.json({ id: one.id, private: one.after ?? true });
     if (rest === "/tags") return cut((one.tags ?? ["v0.1.0"]).map((tag) => ({ name: tag, commit: { sha: COMMIT } })));
+    if (rest.startsWith("/git/commits/")) return Response.json({ sha: COMMIT, message: "test", parents: [] });
     if (rest.startsWith("/git/trees/")) return Response.json({ truncated: false, tree: [...all.map(({ bytes, ...file }) => file), ...(one.more ?? [])] });
     return new Response(all.find((file) => rest === "/git/blobs/" + file.sha).bytes);
   } });
@@ -327,4 +331,82 @@ test("the key of the collector goes only to its address, and a silence does not 
   assert.equal(silent.state, "unreachable"); assert.deepEqual(silent.tools, answer.tools);
   assert.equal((await olga.publish(tool)).status, 200, "what is here can still be published");
   for (const address of ["http://github.com/empresa", "ftp://localhost/empresa", "https://github.com/a/b"]) assert.throws(() => repositories({ address, key: KEY }), /invalid_address/);
+});
+
+test("a later delivery can finish an interrupted first publication and concurrent publications grant once", async t => {
+  const { hand, env, as, interrupt } = await start(t), olga = await as(OWNER);
+  await hand("gasto", "0.1.0", files("gasto", "0.1.0", "one"));
+  const [one] = (await olga.look()).tools;
+  interrupt();
+  assert.equal((await olga.publish(one)).status, 503);
+  assert.deepEqual(await (await as(ANA)).menu(), []);
+  await hand("gasto", "0.2.0", files("gasto", "0.2.0", "two", to("studio")));
+  const [two] = (await olga.look()).tools;
+  assert.equal(two.state, "update");
+  assert.ok(two.who);
+  assert.equal((await olga.publish(two)).status, 200);
+  assert.equal(await readlink(join(env.toolsRoot, "gasto/actual")), "0.2.0");
+  assert.deepEqual(await (await as(STUDIO)).menu(), ["gasto"]);
+  assert.deepEqual(await (await as(ANA)).menu(), []);
+  await hand("coste", "0.1.0", files("coste", "0.1.0", "one"));
+  const tool = (await olga.look()).tools.find(one => one.name === "coste");
+  const results = await Promise.all([olga.publish(tool), olga.publish(tool)]);
+  assert.deepEqual(results.map(r => r.status), [200, 200]);
+  assert.equal(results[0].body.id, results[1].body.id);
+  assert.deepEqual(results.map(r => r.body.again).sort(), [false, true]);
+  assert.equal((await env.server.db.query("SELECT role FROM permisos_audit WHERE app=$1", ["herramientas:" + results[0].body.id])).length, 1);
+});
+
+test("handed-in numbers cannot take credit for different files installed by hand", async t => {
+  const { hand, env, as } = await start(t), olga = await as(OWNER);
+  await hand("gasto", "0.1.0", files("gasto", "0.1.0", "one"));
+  const [one] = (await olga.look()).tools;
+  assert.equal((await olga.publish(one)).status, 200);
+  await hand("gasto", "0.2.0", files("gasto", "0.2.0", "two"));
+  const [two] = (await olga.look()).tools;
+  const { publish } = await import("../deploy/herramientas/publish.mjs");
+  const folder = await tempDir(t, "handmade-");
+  for (const [file, text] of Object.entries(files("gasto", "0.2.0", "different"))) {
+    await mkdir(dirname(join(folder, file)), { recursive: true });
+    await writeFile(join(folder, file), text);
+  }
+  const { stageBundle } = await import("../deploy/herramientas/bundle.mjs");
+  const staged = await stageBundle(env.toolsRoot, folder, false);
+  await staged.cleanup();
+  const [{ id }] = await env.server.db.query("SELECT id FROM tool_registry WHERE name='gasto'");
+  await publish({ db: env.server.db, root: env.toolsRoot }, { command: "update", id, source: folder, digest: staged.digest });
+  assert.equal((await olga.look()).tools[0].reason, "other_version");
+  assert.equal((await olga.publish(two)).body.error, "other_version");
+});
+
+test("old trials are reclaimed without deleting a published version or forgetting its tag", async t => {
+  const { hand, as, kept } = await start(t), olga = await as(OWNER);
+  await hand("gasto", "0.1.0", files("gasto", "0.1.0", "one"));
+  const [first] = (await olga.look()).tools;
+  assert.equal((await olga.publish(first)).status, 200);
+  for (const version of ["0.2.0", "0.3.0", "0.10.0"]) await hand("gasto", version, files("gasto", version, version));
+  await olga.look();
+  assert.equal((await readdir(kept())).filter(name => /^[a-f0-9]{64}$/.test(name)).length, 3);
+  assert.equal((await olga.get(first.open)).status, 404);
+  assert.deepEqual(await (await as(ANA)).menu(), ["gasto"]);
+  const index = JSON.parse(await readFile(join(kept(), "index.json")));
+  assert.ok(index.repositories[0].versions["0.1.0"].commit);
+});
+
+test("an earlier commit, a large binary build or a mixed-case private filename stops a delivery", async t => {
+  const { hand, host, as } = await start(t), olga = await as(OWNER);
+  const bytes = Buffer.concat([Buffer.alloc(2_000_001), Buffer.from("ghp_" + "abcd".repeat(10))]);
+  const earlier = await hand("past", "0.1.0", { "dist/picture.png": bytes });
+  const clean = await hand("past", "0.2.0", files("past", "0.2.0", "ok"));
+  const git = (...args) => {
+    const r = spawnSync("git", ["--git-dir", host.folder("past"), ...args], { encoding: "utf8",
+      env: { ...process.env, GIT_AUTHOR_NAME: "x", GIT_AUTHOR_EMAIL: "x@x.example", GIT_COMMITTER_NAME: "x", GIT_COMMITTER_EMAIL: "x@x.example" } });
+    assert.equal(r.status, 0);
+    return r.stdout.trim();
+  };
+  git("update-ref", "-d", "refs/tags/v0.1.0");
+  git("update-ref", "refs/tags/v0.2.0", git("commit-tree", clean + "^{tree}", "-p", earlier, "-m", "clean"));
+  await hand("large", "0.1.0", { ...files("large", "0.1.0", "x"), "dist/a.png": bytes });
+  await hand("hidden", "0.1.0", { ...files("hidden", "0.1.0", "x"), ".ENV": "x" });
+  assert.deepEqual((await olga.look()).tools.map(t => [t.name, t.reason]), [["hidden", "secret"], ["large", "secret"], ["past", "secret"]]);
 });

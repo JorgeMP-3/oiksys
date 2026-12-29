@@ -194,6 +194,10 @@ The [standalone server](../install.md) brings its own gateway, for its Authentik
   face. Each account has one of the two. The passkey is the whole enrolment: it signs the person in.
 - **A device that has not checked the person does not count.** Authentik saves a passkey without looking at that, so the flow
   looks first: it does not save it and goes on with a password and codes. At the sign-in both refuse it.
+- **Only the passkey of the last enrolment signs in.** The account keeps a note of it, which each recovery makes void, also one
+  run on a release that does not know passkeys. One saved late, or left there by that release, opens nothing.
+- **While a link waits, the account enters only by it.** A sign-in that was under way during `recover`, which sends its mail
+  before it lets go of the account, does not reach the portal, does not spend the link and ends when the person finishes.
 - A passkey belongs to the name of the sign-in, without its port. Several companies on one name share what the phone offers,
   and each one only takes its own.
 - It takes `company` and keeps the name, so a restart of the service does not bring back the one of the site folder.

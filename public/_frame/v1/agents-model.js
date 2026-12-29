@@ -13,9 +13,10 @@ const moment = (value) => value === null || (Number.isSafeInteger(value) && valu
 
 // Any program can say any name. What cannot be seen in it, or turns the text around it, goes, and so does what is too long to
 // read; and a name of nothing else is still an agent that can be disconnected.
-const named = (program) => {
-  const letters = [...program.replace(/\s+/g, " ").replace(/\p{C}/gu, "").trim()];
-  return letters.length > 80 ? letters.slice(0, 79).join("") + "…" : letters.join("") || t.unnamed;
+export const programName = (program, limit = 80) => {
+  const letters = [...program.replace(/\s+/gu, " ").replace(/[\p{C}\p{Default_Ignorable_Code_Point}\u2800]/gu, "")
+    .replace(/(\p{M}{2})\p{M}+/gu, "$1").trim()];
+  return letters.length > limit ? letters.slice(0, limit - 1).join("") + "…" : letters.join("") || t.unnamed;
 };
 
 /** An agent of the answer, or null when it is not as the contract says. */
@@ -24,9 +25,10 @@ export function agentOf(value) {
   const good = UUID.test(id) && typeof program === "string" && typeof verified === "boolean" && (goesTo === null || typeof goesTo === "string")
     && areas && typeof areas === "object" && Object.values(areas).every((level) => LEVELS.includes(level)) && typeof deletes === "boolean"
     && Number.isSafeInteger(since) && moment(used) && typeof connected === "boolean" && moment(ended) && (connected ? ended === null : by === null || typeof by === "string");
-  const reads = Array.isArray(value?.reads) ? value.reads.filter(r => typeof r?.purpose === "string"
+  const choices = (rows, proposal) => Array.isArray(rows) ? rows.filter(r => Boolean(r?.proposal) === proposal && typeof r?.purpose === "string"
     && typeof r.allowed === "boolean" && typeof r.stamp === "string" && /^[a-f0-9]{64}$/.test(r.stamp)) : [];
-  return good ? { ...(reads.length ? { reads } : {}), id, program: named(program), verified, goesTo, areas, deletes, since, used, connected, ended, by } : null;
+  const reads = [...choices(value?.reads, false), ...choices(value?.proposals, true)];
+  return good ? { ...(reads.length ? { reads } : {}), id, program: programName(program), verified, goesTo, areas, deletes, since, used, connected, ended, by } : null;
 }
 
 /**

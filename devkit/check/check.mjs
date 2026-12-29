@@ -394,26 +394,28 @@ const SECRETS = [
   [/\bBearer\s+[A-Za-z0-9._~+/-]{20,}/, es.secretBearer],
   [/(password|passwd|contraseña|secret|api[_-]?key|token)\s*[:=]\s*["'][^"'\s]{8,}["']/i, es.secretWritten],
 ];
-const SECRET_FILES = /(^|[\\/])(\.env(\..+)?|.+\.pem|.+\.key|id_(rsa|ed25519|ecdsa)[^\\/]*|.+\.p12|.+\.pfx)$/;
+const SECRET_FILES = /(^|[\\/])(\.env(\..+)?|.+\.pem|.+\.key|id_(rsa|ed25519|ecdsa)[^\\/]*|.+\.p12|.+\.pfx)$/i;
+
+// The collector checks earlier commits directly from their bytes, including files with NULs and large builds.
+export function secretErrors(rel, buf) {
+  const errors = [];
+  if (buf.includes(Buffer.from("oks_pat_"))) errors.push(es.personalToken(rel));
+  if (SECRET_FILES.test(rel) && !/\.env\.example$/i.test(rel)) errors.push(es.secretFile(rel));
+  const t = buf.toString("utf8");
+  if (/(^|[\\/])\.npmrc$/i.test(rel) && /_authToken/i.test(t)) errors.push(es.npmToken(rel));
+  for (const [re, what] of SECRETS) {
+    const m = t.match(re);
+    if (m) errors.push(es.looksLike(rel, line(t, m.index), what));
+  }
+  return errors;
+}
 
 export function checkSecrets(dir) {
   const errors = [];
-  for (const rel of listFiles(dir, () => true, dir, new Set(['.git', 'node_modules']))) {
-    if (!lstatSync(path.join(dir, rel)).isFile()) { errors.push(es.specialFile(rel)); continue; }
-    const buf = readFileSync(path.join(dir, rel));
-    if (buf.includes(Buffer.from('oks_pat_'))) errors.push(es.personalToken(rel));
-    if (rel === "pnpm-lock.yaml") continue;
-    if (SECRET_FILES.test(rel) && !/\.env\.example$/.test(rel)) {
-      errors.push(es.secretFile(rel));
-      continue;
-    }
-    if (buf.length > 2_000_000 || buf.includes(0)) continue; // binaries and large files
-    const t = buf.toString("utf8");
-    if (/(^|[\\/])\.npmrc$/.test(rel) && /_authToken/.test(t)) errors.push(es.npmToken(rel));
-    for (const [re, what] of SECRETS) {
-      const m = t.match(re);
-      if (m) errors.push(es.looksLike(rel, line(t, m.index), what));
-    }
+  for (const rel of listFiles(dir, () => true, dir, new Set([".git", "node_modules"]))) {
+    const file = path.join(dir, rel);
+    if (!lstatSync(file).isFile()) { errors.push(es.specialFile(rel)); continue; }
+    errors.push(...secretErrors(rel, readFileSync(file)));
   }
   return { errors };
 }

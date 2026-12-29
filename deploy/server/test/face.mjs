@@ -263,9 +263,16 @@ export const faces = tools => async function walk() {
   counters("UPDATE TABLE SET score=0 WHERE identifier=' company-login'");
 
   step("a browser that cannot, as the one inside some mail applications, leads to the password and the codes");
+  const stored = database(`SELECT row_to_json(d) FROM ${table} d JOIN authentik_core_user u ON u.id=d.user_id WHERE u.email='${luz}'`, "authentik");
   cli("recover", luz);
   assert.equal((await session(shared)).status, 401);
   assert.ok(!saved()[luz]);
+  // As if it had been on its way during the recovery. The link still opens after it has tried.
+  database(`INSERT INTO ${table} SELECT * FROM json_populate_record(null::${table}, '${stored.replaceAll("'", "''")}')`, "authentik");
+  const tardy = await newPage();
+  await (await device(tardy)).add((await both.keys()).find(key => key.credentialId === Buffer.from(saved()[luz][0], "base64url").toString("base64")));
+  await button(tardy);
+  await refused(tardy);
   const old = await newPage();
   await old.addInitScript(() => { delete Navigator.prototype.credentials; });
   await follow(old, luz);

@@ -7,11 +7,13 @@
 // masculine that names something else, or should; `narrow`, what does not fit with the longest word, on a computer and on a phone, where
 // the pages are opened with the engine of the iPhone too if it is installed (`engines`); and of what the company writes itself,
 // «cliente azul» and «cliente.example», `own`, the texts and addresses that have it, and `changed`, where the word got into it.
-// With OIKSYS_WALK_BUILT the portal is the one already built there: `other` are the texts with the word that site.json has
-// now, when the portal was built with another.
+// With OIKSYS_WALK_BUILT the portal is the one already built there: `other` are the texts that still have the word it was built
+// with, when site.json has another now.
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { chromium, webkit } from "playwright-core";
+import W from "../public/_frame/v1/es-company.js";
+import { nounOf } from "../public/_frame/v1/company-model.js";
 import { CLIENT_NOUN, builtNoun } from "../src/installation.mjs";
 import { disagrees, standsAlone } from "./agreement.mjs";
 import { tempDir } from "./tmp.mjs";
@@ -181,22 +183,27 @@ async function onPhone(browser, origin, { role, worded, narrow }) {
   });
 }
 
-const noun = built ? builtNoun(built) : CLIENT_NOUN;
+const noun = CLIENT_NOUN, before = built && builtNoun(built);
+// In Administración, «Empresa», the word is chosen: its question says «los clientes», its answers are other words, «Uno» and
+// «Varios» are how many, and beside the right gender is the wrong one, «los aulas». Only there, and only those texts.
+const { label, common, other: another, one: single, many, m, f } = W.words, upper = (text) => text[0].toUpperCase() + text.slice(1);
+const CHOICE = new Set([label, single, many, ...[...common.map((one) => upper(nounOf(one).plural)), another].map((one) => `${label}: ${one}`), (noun.gender === "f" ? m : f)(noun.plural)]);
+const chosen = ({ where, text }) => where.startsWith("/equipo/?ver=empresa") && CHOICE.has(text);
 const running = await start(), browser = await chromium.launch(), phone = existsSync(webkit.executablePath()) ? await webkit.launch() : null, asked = PEOPLE[company];
 try {
   if (company === "new-company") await openAppointments(browser, running.address);
   const walks = await Promise.all(asked.map((role) => walk(browser, running.address, role)));
   if (phone) await Promise.all(walks.map((one) => onPhone(phone, running.address, one)));
-  const all = walks.flatMap((one) => one.said), forms = ({ singular, plural }) => `(?:${singular}|${plural})`;
+  const all = walks.flatMap((one) => one.said).filter((one) => !chosen(one)), forms = ({ singular, plural }) => `(?:${singular}|${plural})`;
   const link = (text) => text.startsWith("→ "), word = new RegExp(`(?<!\\p{L})${forms(noun)}(?!\\p{L})`, "iu"), wrong = disagrees(noun);
   // An address is never told in our words, so the noun has no place in one.
-  const changed = new RegExp(`${forms(noun)} azul|${forms(noun)}\\.example|^→ .*${forms(noun)}`, "iu"), now = new RegExp(forms(CLIENT_NOUN), "iu");
+  const changed = new RegExp(`${forms(noun)} azul|${forms(noun)}\\.example|^→ .*${forms(noun)}`, "iu"), old = before && new RegExp(forms(before), "iu");
   const unique = (which) => [...new Set(all.filter(({ text }) => which(text)).map(({ text }) => text))];
   const list = (which, from = all) => { const found = new Map(); for (const { role, where, text } of from) if (which(text)) found.set(text, [...(found.get(text) ?? []), `${role} ${where}`]); return [...found].map(([text, where]) => ({ text, where: [...new Set(where)].slice(0, 4) })); };
   console.log(JSON.stringify({ engines: phone ? 2 : 1, onPhone: walks.map((one) => one.worded.length), pages: Object.fromEntries(asked.map((role, i) => [role, walks[i].pages])), dialogs: [...new Set(walks.flatMap((one) => [...one.opened]))],
     said: unique((text) => word.test(text) && !link(text)), own: unique((text) => WRITTEN.test(text)), late: walks.flatMap((one) => one.late),
     left: list((text) => !link(text) && /\bclientes?\b/i.test(text.replace(OWN, "").replace(TOOL, ""))), odd: list((text) => !link(text) && wrong(text)), changed: list((text) => changed.test(text)),
     narrow: list(() => true, walks.flatMap((one) => one.narrow)), alone: noun.gender === "f" ? list((text) => !link(text) && standsAlone(text)) : [],
-    other: CLIENT_NOUN.singular === noun.singular ? [] : list((text) => now.test(text)) }, null, process.env.PRETTY ? 1 : 0));
+    other: old ? list((text) => old.test(text)) : [] }, null, process.env.PRETTY ? 1 : 0));
 } finally { await browser.close(); await phone?.close(); await running.close(); for (const close of closers) await close(); }
 process.exit(0);
