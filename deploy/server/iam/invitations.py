@@ -8,8 +8,6 @@ import json
 import os
 from pathlib import Path
 import re
-import smtplib
-import ssl
 import sys
 import uuid
 
@@ -25,6 +23,7 @@ from authentik.stages.authenticator_totp.models import TOTPDevice
 
 sys.path.insert(0, "/app")
 from configure import COMPANY, configure, TEXT
+from relay import relay
 
 CREDENTIAL = "Bearer " + Path("/run/secrets/door").read_text()
 if not re.fullmatch("Bearer [0-9a-f]{80}", CREDENTIAL):
@@ -63,10 +62,7 @@ def send(address, url):
 <p>{escape(TEXT['body'])}</p>
 <a href="{escape(url)}" style="display:inline-block;padding:10px 18px;background:#0047ff;color:white;font-weight:600;text-decoration:none">{escape(TEXT['button'])}</a>
 </main></body></html>""", subtype="html")
-    with smtplib.SMTP(os.environ["SMTP_HOST"], int(os.environ["SMTP_PORT"]), timeout=8) as smtp:
-        if os.environ["LAB"] != "1":
-            smtp.starttls(context=ssl.create_default_context())
-            smtp.login(os.environ["SMTP_USER"], Path("/run/secrets/smtp").read_text())
+    with relay() as smtp:
         smtp.send_message(message)
 
 

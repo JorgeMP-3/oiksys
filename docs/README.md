@@ -5,6 +5,7 @@
 | How to install, back up, restore and update a standalone server | [Installation guide](install.md) and [the rehearsal](installation-rehearsal.md) |
 | How a copy leaves the server every night, encrypted, and how to go on from it if the server is lost | [A copy every night](nightly-copy.md) |
 | How the owner hears that the server has fallen, and what to do then | [A notice when it falls](fall-notice.md) |
+| How the owner sees every Friday how much it is used, and what is counted | [How much it is used](weekly-count.md) |
 | What each piece does, how they talk and what the names mean | [How it is built](architecture.md) |
 | How to set up a company with its own accounts and no Plane | [Installation without Plane](without-plane.md) |
 | What a piece promises to the others | [Contracts](contracts/README.md) |
