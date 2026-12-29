@@ -3,7 +3,7 @@
   "rename": "  El permiso «{before}» ({action}) pasa a llamarse «{after}». Quien lo tiene lo conserva.",
   "duplicate": "Dos permisos tienen el mismo nombre. Cada uno debe tener un nombre distinto.",
   "action": "  Permiso para «{label}» ({action}).",
-  "incompatible": "Esta versión del portal no puede leer estas aplicaciones: {names}. Mantén la versión actual o elige otra compatible con ellas.",
+  "incompatible": "El portal de destino no puede leer {names}. Sigue con la versión actual o elige otra compatible.",
   "beforeRead": "Antes:",
   "afterRead": "Ahora:",
   "read": "  Lectura para agentes «{purpose}» ({key}). {scope} {rows} Campos junto al cliente: {fields}. {limits}.",

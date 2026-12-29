@@ -818,7 +818,7 @@ def switch(rollback):
             # reader on the live, read-only catalogue before writing a marker.
             if rollback:
                 build(candidate)
-            applications.catalogue(SITE, revision(candidate), names)
+            applications.catalogue(SITE, revision(candidate), names, switching=True)
         # Download while the company is still open: if it fails, nothing has changed yet. Going back needs no network.
         for image in pinned(candidate):
             if subprocess.run(["docker", "image", "inspect", image], stdout=subprocess.DEVNULL,

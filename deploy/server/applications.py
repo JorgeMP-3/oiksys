@@ -88,10 +88,22 @@ def status(state):
         print(f"Free on the installation filesystem: {shutil.disk_usage(state).free // 1024} KiB.")
 
 
+def incompatible(site, names):
+    def label(name):
+        if re.fullmatch("[a-z][a-z0-9-]{1,30}[a-z0-9]", name):
+            try:
+                return f'{visible(read(site / "modules" / name / MANIFEST)["titulo"])} ({name})'
+            except (OSError, ValueError, KeyError, TypeError):
+                pass
+        return visible(name)
+
+    return ValueError(way_out.TEXT["incompatible"].format(names=", ".join(map(label, sorted(names)))))
+
+
 def require_support(release, site=None):
     if not (release / OPERATOR).is_file():
         if site and policy(site):
-            raise ValueError(way_out.TEXT["incompatible"].format(names=", ".join(sorted(policy(site)))))
+            raise incompatible(site, policy(site))
         raise ValueError("This release cannot host applications. Use a compatible release or retire "
                          "the installed applications first with remove-app --keep-data.")
     going = way_out.names(policy(site)) if site else []
@@ -119,13 +131,20 @@ def require_isolation():
         subprocess.run(["docker", "network", "rm", network], check=True, stdout=subprocess.DEVNULL)
 
 
-def catalogue(site, revision, names):
-    routes = json.loads(subprocess.check_output([
-        "docker", "run", "--rm", "--network=none", "-v", f"{site}:/site:ro",
-        "oiksys-local:" + revision, "node", OPERATOR, "routes"]))
+def catalogue(site, revision, names, *, switching=False):
+    try:
+        routes = json.loads(subprocess.check_output([
+            "docker", "run", "--rm", "--network=none", "-v", f"{site}:/site:ro",
+            "oiksys-local:" + revision, "node", OPERATOR, "routes"]))
+    except (subprocess.CalledProcessError, ValueError) as error:
+        if switching:
+            raise incompatible(site, names) from error
+        raise
     different = (set(names) ^ {route["id"] for route in routes}) | (set(names) ^ set(policy(site)))
     if different:
-        raise ValueError(way_out.TEXT["incompatible"].format(names=", ".join(sorted(different))))
+        if switching:
+            raise incompatible(site, different)
+        raise ValueError("Check the application manifest, route and allowed roles.")
     # The page of the keys of an application with a way out has an audience of its own.
     if len(routes) + sum("outside" in route for route in routes) > 128:
         raise ValueError("The portal signer supports at most 128 application audiences.")
@@ -218,7 +237,7 @@ def review(directory):
         way_out.describe(manifest)
     try:
         describe_reads(read_keys(manifest))
-    except (KeyError, TypeError) as error:
+    except (KeyError, TypeError, AttributeError, ValueError) as error:
         raise ValueError("Check the agent_operations in the manifest.") from error
     print("SHA-256", digest(content, directory / "server"))
 
