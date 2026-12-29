@@ -18,7 +18,8 @@ export default catalogue({
     groups: { first: "Lo primero", today: "Hoy", week: "Esta semana", later: "Más adelante", undated: "Sin fecha", shared: "Con otros clientes" },
     // Whose things are seen. Two with the same name are told apart by the end of their reference.
     reading: "Leyendo el resto…", which: { one: "Lo de un cliente", unread: phrase`El cliente ${agree("elegido", "elegida")}`, all: "Todos los clientes", label: "Ver lo de un cliente", ref: (end) => ` · ref. ${end}`, unsure: agree(" · no se sabe cuál de ellos", " · no se sabe cuál de ellas") },
-    sources: { tasks: "Tarea", pieces: "Pieza", reception: "Recepción", ads: "Anuncios", offers: "Ofertas", notifications: "Plane", agents: "Agente", clients: "Cliente", ready: "Piezas", requests: "Pregunta" },
+    sources: { tasks: "Tarea", pieces: "Pieza", reception: "Recepción", ads: "Anuncios", offers: "Ofertas", notifications: "Plane", agents: "Agente", clients: "Cliente", ready: "Piezas", requests: "Pregunta", problems: "Problema" }, aTool: "Herramienta",
+    told: { told: (who) => `Lo cuenta ${who}`, asked: (who) => `La pide ${who}`, answered: (who) => `${who} te ha contestado`, solved: (who) => `${who} lo da por resuelto`, reopened: (who) => `${who} lo ha abierto otra vez` },
     facts: { client: "Cliente", due: "Para", who: "Lleva", from: "Escribe", channel: "Canal", format: "Formato", author: "Autoría", since: "Espera desde", from_: "Desde", received: "Llegó", code: "En Plane" },
     nobody: "Nadie", urgent: "Urgente", team: "Del equipo", theTeam: "El equipo", untitled: "Revisa en Plane", late: (day) => `${day}, con retraso`, lateMark: "Con retraso", noClient: "Sin cliente",
     expired: (name) => `${name} ha caducado y sus anuncios siguen`, undatedOffer: (name) => `${name} tiene anuncios y no tiene fecha de fin`,
@@ -43,10 +44,10 @@ export default catalogue({
     partial: (names) => `Solo se ha podido leer una parte de ${names}. Puede faltar algo en la lista.`,
     // An application that says so of its own answer. It may not be a failure: some wait for this person to do something first.
     incomplete: (names) => `Puede faltar algo de ${names}.`,
-    moreIn: { tasks: ["Hay más tareas que no salen aquí.", "Abrir Plane"], offers: ["Hay más ofertas que no salen aquí.", "Abrir Resumen"], pieces: ["Hay más piezas que no salen aquí.", "Abrir Piezas"], requests: ["Hay más preguntas que no salen aquí."] },
-    moreOfAll: (names) => `Hay más ${names} que no salen aquí.`, moreNames: { tasks: "tareas", offers: "ofertas", pieces: "piezas", requests: "preguntas" },
+    moreIn: { tasks: ["Hay más tareas que no salen aquí.", "Abrir Plane"], offers: ["Hay más ofertas que no salen aquí.", "Abrir Resumen"], pieces: ["Hay más piezas que no salen aquí.", "Abrir Piezas"], requests: ["Hay más preguntas que no salen aquí."], problems: ["Hay más problemas que no salen aquí.", "Abrir Ayuda"] },
+    moreOfAll: (names) => `Hay más ${names} que no salen aquí.`, moreNames: { tasks: "tareas", offers: "ofertas", pieces: "piezas", requests: "preguntas", problems: "problemas" },
     offline: (hour) => `Sin conexión. Lista de las ${hour}.`,
-    missingNames: { tasks: "tus tareas", pieces: "las piezas por revisar", reception: "Recepción", ads: "Anuncios", offers: "las ofertas", ready: "las piezas listas para publicar", notifications: "los avisos de Plane", agents: "los avisos de tus agentes", clients: "los avisos de tus clientes", requests: "las preguntas del equipo" },
+    missingNames: { tasks: "tus tareas", pieces: "las piezas por revisar", reception: "Recepción", ads: "Anuncios", offers: "las ofertas", ready: "las piezas listas para publicar", notifications: "los avisos de Plane", agents: "los avisos de tus agentes", clients: "los avisos de tus clientes", requests: "las preguntas del equipo", problems: "los problemas que se cuentan en Ayuda" },
     left: (n) => (n === null ? "" : n === 0 ? "No queda nada." : n === 1 ? "Queda una." : `Quedan ${n}.`),
     older: (n) => (n ? `Ver ${plural(n, "conversación más antigua", "conversaciones más antiguas")}` : "Ver conversaciones más antiguas"), olderDown: "No se han podido traer las más antiguas.", allInPlane: (n) => (n ? `Ver todos en Plane: hay ${n} más sin leer` : "Ver todos en Plane"), seen: "Vistos",
     held: { mine: (n, late, urgent = 0) => {

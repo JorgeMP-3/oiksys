@@ -181,7 +181,9 @@ A document of the build has marks (`<!--ok:menu-->`, `foot`, `tabs`, `name`, `ro
 - **A problem that is half written** is in `sessionStorage`, in `ok:draft:<person>:`, until it is sent, they sign out or
   another person comes in, also after closing its form: asking for the form again, from anywhere, brings it back. When the page is
   loaded again with the form open, the form is there with it, whatever answers.
-- **Sending a problem** is `POST /api/issues/create`, of the module `issues`, with a `requestId` of its own. The module makes one
+- **Telling a problem** has two ways, and the page takes the one the server gives it. With `problems` in `can`, the portal keeps it:
+  [`oiksys-problems.v1`](oiksys-problems-v1.md). Without it, it goes to Incidencias, if it is installed, and the next three points are about that one.
+- **Sending a problem to Incidencias** is `POST /api/issues/create`, of the module `issues`, with a `requestId` of its own. The module makes one
   problem of each: the same again answers which one it made, and with another text, or while it is not confirmed, `409`. The page
   keeps the id until it knows, with what has gone with it, and after a `409` asks for that. Then it says that the one before
   arrived, with its number. It says «No se ha enviado» only after a refusal; after a failure, or without an answer, that nobody
@@ -229,6 +231,7 @@ about it. Any other failure is named above the list.
 | `signals` | `GET /api/sections/paid` (`nexo-paid.v1`): offers that ended with adverts running, adverts that go badly, and pieces ready to publish, each with an optional `client` | Who has Paid | Open its client, and its own list in Resumen (`/next/paid-media/`), which opens with that same permission |
 | `notifications` | `GET /api/sections/notifications` (`nexo-notificaciones.v1`). `unread`, `{ total, mentions }`, apart from each other: how many wait besides those that came. One of a kind the page does not know says that there is a change | Who has Inicio and a link with Plane | Open in Plane |
 | `agents` | `GET /api/agentes/v2/notices` | Who has Inicio, in a company with Plane, also without the link | «Visto», and open |
+| `problems` | `GET /api/problems/v1/home` ([`oiksys-problems.v1`](oiksys-problems-v1.md#in-inicio)): what others tell, in «Te toca» of whoever administers, and the answers to one's own, in «Avisos» | Who has Inicio, in a company without Incidencias | Open it in Ayuda; an answer, «Visto» too |
 | `clients` | `GET /api/inicio/avisos` | Who has Inicio, with the events of the applications on | Open |
 | `app:<nombre>` | The address an application gives in its manifest: [installed applications](#installed-applications) | Who has Inicio and the `leer` grant of that application now | Open |
 

@@ -14,7 +14,7 @@ import { ask, askEnd, button, closeButton, doneLine, empty, enter, facts, focusR
 import { together } from "./together.js";
 
 const t = T.home, a = T.actions;
-const SOURCE_ICON = { tasks: "task", pieces: "piece", reception: "chat", ads: "ads", offers: "signal", notifications: "notice", agents: "agent", clients: "clients", ready: "piece" };
+const SOURCE_ICON = { tasks: "task", pieces: "piece", reception: "chat", ads: "ads", offers: "signal", notifications: "notice", agents: "agent", clients: "clients", ready: "piece", problems: "issues" };
 // The first of these a row admits is its button in the list; the panel has them all.
 const FIRST = ["review", "seen", "see", "open", "openPlane"];
 // With no more than these, one look is enough and nobody chooses whose they are.
@@ -35,8 +35,8 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
   const set = (change) => { Object.assign(ui, change); draw(); };
 
   // Where nothing sends rows yet: this company has none of the applications that would.
-  // Their agents only bring notices, and what people ask each other comes from no application.
-  const bare = () => Object.entries(home.state().sources).every(([id, { kind }]) => ["agents", "requests"].includes(id) || kind === "absent");
+  // Their agents only bring notices, and what people ask or tell each other comes from no application.
+  const bare = () => Object.entries(home.state().sources).every(([id, { kind }]) => ["agents", "requests", "problems"].includes(id) || kind === "absent");
   // Whether the list can be of one client: with little, one look is enough.
   const several = () => clientsIn(home.lists(true).mine, home.state().clients).length > 1 && countOf(home.lists()) > MANY;
   // With something to list, the clients are asked for by whoever may register the first one, and to choose one of them.

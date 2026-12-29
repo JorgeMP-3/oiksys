@@ -66,6 +66,8 @@ const write = sender(csrf);
 export const send = async (...asked) => { const answer = await noted(write(...asked)); return answer.status === 401 && await ended() ? closed : answer; };
 
 const MINE = draftsOf(data.person?.id ?? "");
+/** The last page of this person that was not asking for help: Ayuda says its name with a problem (help.js). */
+export const LAST = "last";
 /** What is half written, in this tab until it is sent: of this person only, and gone when they sign out. */
 export const drafts = {
   get: (key) => { try { return sessionStorage.getItem(MINE + key); } catch { return null; } },
@@ -368,5 +370,8 @@ function health() {
 }
 
 /** @param {{ own?: () => { title: string, url: string, context: string }[] }} [o]  what this page has in its own list, for the search box */
-export function startFrame({ own } = {}) { openSession(over); person(); search(own); guard(); menuConnection(); health(); returned(renew); keyboard(); onePress(); }
+export function startFrame({ own } = {}) {
+  openSession(over); person(); search(own); guard(); menuConnection(); health(); returned(renew); keyboard(); onePress();
+  if (location.pathname !== PAGES.all && !location.pathname.startsWith(PAGES.guias)) drafts.set(LAST, location.pathname);
+}
 export { PAGES, T };

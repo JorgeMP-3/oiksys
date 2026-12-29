@@ -15,6 +15,7 @@ import https from "node:https";
 import { fileURLToPath } from "node:url";
 import { setTimeout as wait } from "node:timers/promises";
 import { chromium, devices } from "playwright-core";
+import { png } from "../../../test-support/problems-cases.mjs";
 
 const REPO = fileURLToPath(new URL("../../../", import.meta.url)), STATE = "/var/lib/oiksys", KEPT = "/var/lib/oiksys-trial";
 const NEW = REPO + "deploy/server/oiksys", INSTALLED = STATE + "/release/deploy/server/oiksys", APPOINTMENTS = REPO + "deploy/appointments";
@@ -188,6 +189,19 @@ async function finds(who, page) {
   Object.assign(found, { templates, exceptions });
   return found;
 }
+/** What each one reads in Ayuda, with its pictures. An earlier release may not have it: apart from what is compared in both. */
+const problems = async (pages) => Object.fromEntries(await Promise.all(Object.entries(pages).map(async ([who, page]) => {
+  const { status, data } = await get(page, "/api/problems/v1");
+  if (status !== 200) return [who, status];
+  return [who, await Promise.all(data.items.map(async ({ id }) => {
+    const { item } = (await get(page, "/api/problems/v1/" + id)).data;
+    const pictures = await Promise.all(item.messages.filter(({ picture }) => picture).map(({ picture }) => again(() => page.evaluate(async (src) => {
+      const answer = await fetch(src), sum = await crypto.subtle.digest("SHA-256", await answer.arrayBuffer());
+      return [answer.status, new Uint8Array(sum).toHex()];
+    }, picture.src))));
+    return { item, pictures };
+  }))];
+})));
 const everybody = async (pages) => Object.fromEntries(await Promise.all(Object.entries(pages).map(async ([who, page]) => [who, await finds(who, page)])));
 const logos = async () => (await Promise.all([[settings.PORTAL, "/brand/logo.svg"], [settings.LOGIN, "/static/brand/logo.svg"]].map(([host, path]) => ask(host, path)))).map(({ status, body }) => (status === 200 ? sha(body).slice(0, 12) : status));
 const ask = (host, path) => new Promise((done) => {
@@ -406,6 +420,11 @@ async function trial() {
   at("work in the new release");
   await send(owner, "/api/citas/v1/lista", { id: randomUUID(), client: clients.Nogal, date: day(3), time: "12:15", reason: "Apuntada en la nueva" }, 201);
   await send(owner, "/api/admin/client-registry", { name: "Librería Tilo" }, 201);
+  const { item } = await send(pages.sol, "/api/problems/v1", { request_id: randomUUID(), kind: "problem", title: "No me deja mover una cita", text: "", page: "Citas", device: null, picture: { png: png({ width: 390, height: 844 }).toString("base64") } }, 201);
+  await send(owner, `/api/problems/v1/${item.id}/messages`, { request_id: randomUUID(), revision: 1, text: "Ya se puede.", picture: null, state: "solved" }, 201);
+  const told = await problems(pages);
+  assert.deepEqual([told.owner.length, told.sol[0].item.unread, told.sol[0].pictures[0][0], told.mar, told.luz], [1, 1, 200, [], 403]);
+  const stillTold = async (label) => { assert.deepEqual(await problems(pages), told, label); tell(`${label}: the problem, its answer and its picture are there, for the same people`); };
   expected = await everybody(pages);
   assert.deepEqual([expected.owner.appointments.length, expected.owner.clients.length], [kept.found.owner.appointments.length + 2, kept.found.owner.clients.length + 1]);
   await look("1-updated", pages);
@@ -415,6 +434,7 @@ async function trial() {
   await same("back in the earlier release, with what was added in the new one", earlier);
   await must("update again", NEW, "update");
   await same("updated again", next);
+  await stillTold("updated again");
   at("open now the invitation sent by the earlier release");
   try {
     people.nube = { ...LATER };
@@ -473,6 +493,7 @@ async function trial() {
   tell(`after the restoration the browsers ${status === 200 ? "are still signed in" : "have to sign in again"} (${status})`);
   if (status !== 200) { at("sign in again, with the same password and phone"); await Promise.all(Object.keys(PEOPLE).map(async (who) => { await pages[who].context().close(); pages[who] = await comeBack(people[who]); })); }
   await same("restored in an empty place", next);
+  await stillTold("restored in an empty place");
   await look("2-restored", pages);
 }
 async function lookAgain() {
