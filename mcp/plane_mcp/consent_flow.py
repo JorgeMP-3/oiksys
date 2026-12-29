@@ -18,8 +18,9 @@ from plane_mcp.models import (AgentConnection, ConsentCredential, ConsentDeliver
                               OAuthCode, PendingAuthorization, User)
 
 
-# Of the words that the person accepts (mcp/web/src/es.js). It goes up with them: 2 says that an agent asks other areas and drafts answers.
-VERSION = '2'
+# Of the words that the person accepts (mcp/web/src/es.js). It goes up with them: 2 said that an agent asks other areas, in its own
+# words, and drafts answers; 3, that it prepares the questions and the person sends them. Whoever accepted 2 goes on: they allowed more.
+VERSION = '3'
 
 
 class Unavailable(Exception):

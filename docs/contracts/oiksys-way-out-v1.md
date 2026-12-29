@@ -52,7 +52,7 @@ the way out directly, without an application; (S) on an installed server, `deplo
 | `clave.quien` | A GET that says whose a key is: its address, and the fields with the identifier, the name and the e-mail. Only the way out asks it. `rechazo`, optional, is the field and the exact words with which the program itself refuses a key: [what it is for](#7-what-is-still-valid-outside-and-who-finds-out) |
 | `clave.crear`, `clave.pasos` | Where a person makes and deletes a key, and up to six sentences in Spanish that explain it |
 
-The application has to be [by client](oiksys-permisos-v1.md#a-permission), and the actions, its own. As with the rest of the manifest, [`update-app`](../install.md#update-an-application) refuses a version that changes any of it.
+The application has to be [by client](oiksys-permisos-v1.md#a-permission), and the actions, its own.
 
 *What a company key would change, for a program that has one for everybody:* a second value of `clave.de`, put by whoever administers.
 
@@ -64,6 +64,12 @@ The address is never in the manifest. `review-app` and `add-app` write the progr
 sudo deploy/server/oiksys add-app deploy/plane-tasks --digest "$REVIEWED_SHA256" --roles admin member \
   --outside https://plane.example.test/demo
 ```
+
+[`update-app`](../install.md#update-an-application) requires `--outside` for the first `salida`. Once accepted, the same
+address is implicit. The program and key definition stay fixed. New routes may follow the old ones in order
+(the first match wins), and a write can name additional fields. Every existing field and route retains its action.
+The installer shows the additions with their actions and asks for confirmation before stopping any service.
+An existing action still works for whoever has it. A new action needs a separate grant.
 
 | Rule | How it is proved |
 |---|---|

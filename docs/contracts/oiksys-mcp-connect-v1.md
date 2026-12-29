@@ -83,7 +83,7 @@ the same release. While one of them is still the previous one, nobody can connec
 
 `plane`, `anuncios`, `crm`, `tableros`, `context` and `mcp`, each `none`, `read` or `write`, plus one box for deleting that only
 counts in areas with `write`. `context` is [what is known of a client](oiksys-context-v1.md#what-the-agent-gets). Its `write` changes no text: it
-lets the agent [ask another area and draft answers](oiksys-requests-v1.md#the-consent), which a person approves, and nothing in it can be deleted.
+lets the agent [prepare questions for another area and draft answers](oiksys-requests-v1.md#the-consent), which a person sends and approves, and nothing in it can be deleted.
 **Only what the company has is offered:** `areas` names them, and one that is not there, or
 deleting where nothing can be deleted, is refused. In a company without applications those are `context` and `mcp`, both with `write`. There is
 nothing to choose, and the page says what the agent can do and what it cannot.

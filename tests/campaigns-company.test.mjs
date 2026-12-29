@@ -273,6 +273,7 @@ for (const { name, wide, launch, context } of browsers()) {
       const { bottom, height } = await at(press(page, "Aprobar"));
       assert.deepEqual([bottom <= 844, bottom > 780, height >= 44], [true, true, true], "at the foot of the screen, without scrolling");
       await fits("the piece");
+      assert.equal(await page.getByRole("link", { name: "Cerrar" }).count(), 0, "one way back to the list, not two");
       await press(page, "Pedir cambios").click();
       const what = page.getByLabel("Qué hay que cambiar");
       await keyboard(page, 480);
@@ -288,6 +289,7 @@ for (const { name, wide, launch, context } of browsers()) {
       await enter("nora", "/campanas/");
       await press(page, "Subir una pieza").click();
       assert.equal((await at(press(page, "Subir"))).top < 80, true, "what sends the form is at the top, where no keyboard reaches");
+      assert.equal(await page.getByText("arrástrala").isVisible(), false, "there is nothing to drag with a finger");
       await fits("the form");
     });
   });

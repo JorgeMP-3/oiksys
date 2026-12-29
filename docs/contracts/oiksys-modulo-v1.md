@@ -200,6 +200,9 @@ The standalone server reserves the page path `/source/` for the release archive.
 - `TZ` is the time zone of the company (`installation.timeZone`): today, on the server, is its day.
 - `OIKSYS_APPLICATION` is the audience and `OIKSYS_ORIGIN` the issuer. Verify the
   [signed pass](oiksys-identity-v1.md#the-pass) with the public JWK in `/run/identity.jwk`.
+  The portal gives the same one again for some seconds, so a good one may arrive with three left and run out on its way. Whoever
+  opens a page with one like that gets a 302 to the same address and never a code: the portal then gives another pass, or the
+  sign-in. For any other request it is a 401, and nothing is done.
   The proxy forwards the pass, method, URI, body, content type and Accept. It drops browser credentials and
   other browser headers, strips response cookies and marks responses private and non-cacheable.
 - Use `http://proxy:8081/internal/identity/v1/me` with that pass. For
@@ -219,4 +222,9 @@ The standalone server reserves the page path `/source/` for the release archive.
   when the server and its data are ready. The startup window is `max(15, timeout_s + 5)` seconds. A failed
   check discards the candidate and its private copy of the data. The installer flushes the new package and
   data before confirmation. Failures after confirmation do not roll back the update automatically.
-  This command accepts changes to the server tree and manifest version while keeping existing grants.
+- A new server tree and `version` alone need no prompt. With explicit terminal confirmation, [`update-app`](../install.md#update-an-application)
+  also accepts new entries in `acceso.acciones` and additions to [`servidor.salida`](oiksys-way-out-v1.md#2-what-whoever-installs-accepts).
+  The remaining manifest, including old action names and labels, must match. A repeated package asks for nothing new.
+  The installer reloads the catalogue and preserves grants. Each grant names one action, even for all clients.
+  No person, role or agent receives a new action. A stored row for a newly declared action blocks the update.
+  The previous manifest, policy, pages, package and data return together on recovery before confirmation.

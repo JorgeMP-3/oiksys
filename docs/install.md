@@ -253,6 +253,7 @@ that client are not seen either. A client gets the adverts of one of three inven
 
 Open **Panel de anuncios** as one of them, and then as somebody with other clients. Each one sees the adverts of theirs, and no total has what they do not see.
 Taking a client away in Administración takes its adverts away on the next thing that the page asks: at the latest five minutes later, or on coming back to it.
+Take it from the person if they have «Clientes» in their own name, as the first owner of a company does: that counts before their role.
 
 **What Panel de anuncios does not do**, to know it before showing it:
 
@@ -364,9 +365,10 @@ An installation that already has Campañas gets the one of a new release in the 
 
 ### Update an application
 
-Use `update-app` for a correction that preserves the manifest apart from `version`. It keeps the application's
-grants, roles, routes, service credential and stored records. Changing what a grant means or how data is stored
-requires a separate migration plan. Removing and reinstalling would start with empty storage and no grants.
+Use `update-app` for a correction or when a reviewed application asks for more. It keeps existing roles, grants,
+records, service credentials and people's keys. [What it can add](contracts/oiksys-modulo-v1.md#package-for-the-standalone-server)
+is limited to actions and a way out, including more routes or fields at the same address. Changing a label, replacing
+an address, dropping an action or changing how data is stored still needs a separate plan.
 
 Back up the installation. Allow room for another copy of the application's data. Review the new directory as
 above and set `REVIEWED_SHA256` to the new digest from the reviewer. On the running installation, use
@@ -376,15 +378,29 @@ sudo deploy/server/oiksys update-app cuts /root/cuts-v2 --digest "$REVIEWED_SHA2
 sudo deploy/server/oiksys status
 ```
 
-Only this application closes during the change. The installer stops its server and gateway, copies its private
+**The first time it goes out**, add `--outside` with the address, just as when installing. For example, if a reviewed
+version of Citas adds reminders through Agenda, use
+
+```sh
+sudo deploy/server/oiksys update-app appointments /root/citas-v2 --digest "$REVIEWED_SHA256" --outside https://agenda.example.test
+```
+
+For later updates omit the address. It stays the same. Read the new permissions and what may go outside.
+For additions, type **sí** in the terminal to continue. A pipe, a blank answer or a refusal leaves the company
+running as it was. A new route can use a permission people already have. **A new action belongs to nobody.**
+Give it afterwards in **Administración**, for example to one role for one client. If the installer finds an old
+permission record for the new action it stops. Check the records before trying again.
+
+A correction closes only the application. An addition briefly closes the portal and the door for agents too,
+so both read the new catalogue. The installer stops the application's server and gateway, copies its private
 data and checks the new server from a separate process on its private network. Keep the health endpoint independent
 of the gateway and return 200 only after startup and data migrations succeed. The new server has **15 seconds**
 to pass the check, or `timeout_s` plus 5 seconds if longer. Test the migration against a representative data
 volume first. A failed startup returns an error and reopens the previous package with the untouched original data.
 The installer flushes the code, copied data and startup writes to disk before confirming the update.
 After an interruption run `oiksys start`.
-It restores the previous version unless the new server already passed the check and the installer recorded that
-decision. A later failure does not trigger an automatic rollback. Check the version in `status`, open the page and verify
+It restores the previous version, data, manifest and way out unless the installer already recorded its
+decision to open the new version. A later failure does not trigger an automatic rollback. Check the version in `status`, open the page and verify
 the records with two team accounts. `rollback` changes the portal release only.
 
 ### Remove an application
@@ -682,6 +698,11 @@ sudo node deploy/server/test/accounts.mjs --recovery
 The last command needs the repository's test dependencies and Chromium installed for the test user, as in the [README](../README.md#test-it). Use a fresh lab once per run. It checks matching login errors, sets the lab counter to its limit, checks the refusal and the operator report, and then checks access from an unaffected network. It restarts delivery before opening the owner's first invitation, the employee and guest invitations, and a guest recovery message. In each case it uses the original link. The owner adds the first client from Inicio, sees it in both pages and writes and confirms a first text without changing permissions. A new team member sees no clients. It consumes the invitations, sets randomly generated passwords in memory and writes screenshots under `test-results/install/`. It never displays the credentials. The separate boundary check verifies certificates with Caddy's local CA and checks public routes and published ports.
 
 **Use `--recovery` only on a disposable lab host.** It removes the owner link in the test database, stops the services, backs up, restores into an empty directory, upgrades, rolls back and tries a broken release. At each step it checks another administrator, a guest and a disabled employee, and verifies that the owner’s withdrawn permission stays withdrawn. It interrupts recovery after delivery, stops and starts the server, checks the pending request and signs in with a replacement link. It then disables the owner in the database and recovers again after restart. A test process checks the first outgoing event after restore with the cursor from before the backup. The original data and private archive stay under `/var/lib/oiksys-test-*` until you dispose of that host. Omit the flag for the account checks alone.
+
+To rehearse an update with more permissions, use a fresh disposable lab with the first invitation unused.
+Run `sudo node deploy/server/test/accounts.mjs --update-app` with Chromium and `script` (util-linux).
+It creates two appointments, cuts the update before confirmation, recovers with `start`, then accepts the new
+action and address and grants the action for one client in Administración.
 
 For the application rehearsal, use a fresh disposable lab and leave the first invitation unused. In place of the
 account recovery drill, run

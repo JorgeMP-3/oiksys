@@ -1,8 +1,9 @@
 // The requests, for the agent of a person (oiksys.requests.v1, «For the agent of a person»). It asks, reads and drafts by the rules of
-// requests.mjs, with less than its person has: nothing here approves, throws a draft away or deletes, and there is no way to say it.
+// requests.mjs, with less than its person has: what it asks waits until they send it, and nothing here sends, approves, throws a
+// draft away or deletes, nor is there a way to say it.
 import { randomUUID } from "node:crypto";
 import { agentDoor, connected, fail, invalid, iso } from "./context.mjs";
-import { KIND, READS, REQUESTS_SCHEMA, sameWords, uuid } from "./requests.mjs";
+import { KIND, PREPARED, READS, REQUESTS_SCHEMA, sameWords, uuid } from "./requests.mjs";
 
 const SHOWN_WAITING = 20;
 const LINE = ["id", "kind", "state", "client", "area", "asked_by", "asked_at", "drafted_by", "drafted_at"];
@@ -39,7 +40,7 @@ export class AgentRequests {
   }
   /** A request as its agent gets it, with the text it is about. `one` says what the person may do in the portal, and it is not what their agent may.
    * What it gives is written down here: the texts of the client and, unless it was asked or drafted just now, that it was read. */
-  async given(tx, me, { may, review, ...request }, { writes = true, wrote = false } = {}) {
+  async given(tx, me, { may, review, to_send, ...request }, { writes = true, wrote = false } = {}) {
     const [about] = request.about ? await this.context.texts(tx, request.client.id, request.about) : [], texts = [about?.view, request.answer?.text].filter(Boolean);
     if (!wrote) await this.requests.log(tx, me, request.id, "read");
     if (texts.length) await this.context.record(tx, me.id, me.agent, request.client.id, texts);
@@ -53,10 +54,10 @@ export class AgentRequests {
     }));
   }
 
-  /** What this person asked that area about that client and has no answer yet, also by hand. */
+  /** What this person asked that area about that client and has no answer yet, also by hand, and what their agents prepared and they have not sent. */
   async waitingThere(tx, me, { client_id: clientId, area }) {
-    return tx.query(`SELECT id, question, about, asked_at, draft_id FROM oiksys_requests WHERE asked_by=$1 AND client_id=$2 AND area=$3 AND kind=$4
-      AND deleted_at IS NULL AND answered_by IS NULL ORDER BY asked_at DESC, id`, [me.id, clientId, area, KIND]);
+    return tx.query(`SELECT id, kind, question, about, asked_at, draft_id FROM oiksys_requests WHERE asked_by=$1 AND client_id=$2 AND area=$3 AND kind = ANY($4)
+      AND deleted_at IS NULL AND answered_by IS NULL ORDER BY asked_at DESC, id`, [me.id, clientId, area, [KIND, PREPARED]]);
   }
   async ask(given, { another, ...change }) {
     /** What there is already: the same question or, unless this is another matter, the others that wait there. The same words go first: a call that is
@@ -73,7 +74,7 @@ export class AgentRequests {
         const shown = others.slice(0, SHOWN_WAITING);
         for (const one of shown) await this.requests.log(tx, me, one.id, "read");
         return { refused: "already_waiting", more_requests: others.length - shown.length, requests: shown.map(one =>
-          ({ id: one.id, question: one.question, asked_at: iso(one.asked_at), state: one.draft_id ? "drafted" : "waiting" })) };
+          ({ id: one.id, question: one.question, asked_at: iso(one.asked_at), state: one.kind === PREPARED ? "prepared" : one.draft_id ? "drafted" : "waiting" })) };
       }
       const request = same ? await this.requests.one(tx, me, same.id) : await this.requests.ask(tx, me, randomUUID(), change);
       return { request: await this.given(tx, me, request, { wrote: !same }) };
@@ -98,9 +99,9 @@ export class AgentRequests {
   }
   async list(given) {
     return this.turn(given, async () => {
-      const { mine, more_mine, to_answer, more_to_answer } = await this.requests.list({ id: given.person_id.toLowerCase() });
+      const { mine, more_mine, to_answer, more_to_answer, to_send, more_to_send } = await this.requests.list({ id: given.person_id.toLowerCase() });
       await this.db.tx(async tx => this.requests.log(tx, await this.me(tx, given), null, "listed"));
-      return { schema_version: REQUESTS_SCHEMA, mine: mine.map(line), more_mine, to_answer: to_answer.map(line), more_to_answer };
+      return { schema_version: REQUESTS_SCHEMA, mine: mine.map(line), more_mine, to_answer: to_answer.map(line), more_to_answer, to_send: to_send.map(line), more_to_send };
     });
   }
   /** How many questions wait for a draft that this person may write through their agent. Only the number. */
