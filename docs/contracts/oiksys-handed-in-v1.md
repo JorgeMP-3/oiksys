@@ -110,7 +110,8 @@ With the session of whoever administers (`can_manage_roles`): 403 for anybody el
 - `notices` is what did not arrive from that repository: `unread` (these `versions`, or none if not even the list could be
   read), `tag` (a later one that is not a version, like `v0.1`), `more_versions`, `archived`, `disk_low`, `copy_turn` or `look_limit`. The last three name the first deferred `version` and retry automatically.
 - `name` is the repository, and the page shows it on each card. `twins`: the other repositories whose tool, not refused,
-  has the same name or the same title.
+  has the same name or a title that looks the same. Spaces, capitals, accents, invisible signs and letters of another
+  alphabet do not make two titles different.
 - `stops` and `begins`, only in an `update`: who stops having the tool if it is published, and who begins. `people` are
   the ones with a permission of their own; their `label` is `null` if they have no name that can be shown. `who` names
   that change, and is `null` if there is none.
