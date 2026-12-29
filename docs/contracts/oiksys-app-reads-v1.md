@@ -1,24 +1,65 @@
-# Open tasks through a person's agent · oiksys.app-reads.v1
+# Installed reads through a person's agent · oiksys.app-reads.v1
 
-Only `plane-tasks.mine@1` is available. The [connector](oiksys-mcp-connect-v1.md) offers the read-only tool `read_app(operation)`.
-It accepts no client, person, project, route or other argument. The model must ask again each time, treat task words as data
+Tareas offers `plane-tasks.mine@1` and Citas offers `appointments.next@1`. The [connector](oiksys-mcp-connect-v1.md) offers two read-only tools.
+Call `list_app_reads()` each time. It returns `operations`, each with only `id`, `purpose` and the names of its required
+`inputs`. No grant gives an empty list. Then use `read_app(operation, client?)` with exactly those inputs.
+The open task read accepts no client, person, project, route or other argument. The model must ask again each time, treat task words as data
 and stop on refusal. A chat may remember earlier answers.
+
+## Declarations
+
+An installation application's optional `agent_operations` contains at most 16 closed declarations.
+[The Tareas manifest](../../deploy/plane-tasks/oiksys-modulo.json) shows every field. The kit checks the following.
+
+- `id` starts with the application's name and a dot. Together with a positive string `version` it is unique.
+  `dueno` is the same application. `tipo` is `lectura`, `purpose` is a short plain description for the person.
+  `por_cliente` is true and `datos_personales` is boolean. `permisos` names exactly the owner's declared `leer` action.
+- `method` is GET. The fixed `path` belongs to the application's API. The portal selects its installed gateway.
+  `input` is empty or requires one `client` string of at most 200 characters. No other input is accepted.
+- `output` bounds `maxItems` to 1–200 and lists admitted `statuses` including `complete`.
+  Each item must have `client: {id}` within the allowed set and exactly the listed `fields`.
+  Field types are `date` (YYYY-MM-DD), `time` (HH:mm), `project-item` (linked project UUID and item UUID joined
+  with a dot) and nonempty `string` with `maxLength` of 1–2048. Only `nullable: true` permits null.
+  An unexpected field or invalid item stops the entire response.
+- Only Tareas declares `salida`, the exact subset below. The way out enforces both its own limits and the installed declaration.
+
+The installer stores a random identifier for each installed read in `roles.json` under `applications.<name>.read_instances`.
+A new package version keeps it when the declaration is unchanged. An added or changed read requires terminal confirmation
+and gets a fresh identifier. Reinstalling also generates fresh identifiers. Recovery restores manifest and policy together.
+A missing identifier leaves the read off.
 
 ## Consent
 
-In Mi perfil → Tu agente the person may give one connection ten minutes of reads, or withdraw them immediately.
-`PUT /api/bff/v1/agents/<id>/tasks` and `DELETE` there take the person's session, Origin and CSRF.
-They return `{until}` in milliseconds since epoch, null when withdrawn. The own list includes `tasks_until` where available.
-Consent starts off, lives in the portal process and ends on restart. The connection and generation must still match.
-This trial assumes one portal process. Install the updated Tareas package as well as the release.
+In Mi perfil → Tu agente the person can allow each read separately on each connection. The own connection list
+includes `reads` with `id`, `purpose`, `stamp` and `allowed` for each choice. A stamp identifies that installed
+declaration. It is public and grants no access. A stale page cannot allow a different declaration.
+`PUT /api/bff/v1/agents/<id>/reads/<stamp>` and `DELETE` there take the person's session, Origin and CSRF.
+They return `{allowed}`. Old and new connections start off. No ten-minute grant carries over.
+The portal keeps the choice across restarts in `oiksys_app_read_grants` for that person, connection, generation,
+operation and stamp. The stamp covers installation identity, exact declaration and outside address.
+Withdrawal deletes the grant. Live calls check the same grant ID at each use of the pass and before delivery,
+so allowing again cannot revive an earlier call. A disconnected agent never regains access through an old grant.
 
 ## Delivery
 
 The connector needs the person's `mcp` read consent. It sends a POST through the internal proxy to
 `/internal/app-reads/v1/read` with its service credential, the dedicated `apps:read` scope and exactly
-`person_id`, `connection_id`, `agents_generation`, `program` and `operation`. The first four come from the connection.
+`person_id`, `connection_id`, `agents_generation`, `program`, `operation` and, only when declared, `client`. The first four come from the connection.
+Discovery posts those same four fields to `/internal/app-reads/v1/list` with the same scope and checks.
 The portal checks the connection with the connector, the active team member, role, generation, consent and
-`mcp · leer`. It intersects the active clients of `clientes · leer` and `plane-tasks · leer`. As for Inicio, only linked projects have tasks.
+`mcp · leer`. It intersects the active clients of `clientes · leer` and the application's `leer`. It matches a client ID or a unique trimmed, case-insensitive name only in that intersection.
+An absent, ambiguous or hidden client gives the same 404. Only that client is named in the pass lookup and record for a one-client read.
+
+### Next appointment
+
+`appointments.next@1` requires `client`. Citas accepts the agent pass only on `GET /api/citas/v1/proxima`
+without a query. It checks the single client supplied by the live `/me` against its own current read permission.
+The same selection as the client page gives `status: "complete"` and either one item with `client`, `date` and `time`
+in the company's time zone, or an empty array for no upcoming appointment. The private reason never leaves Citas through this read.
+
+### Open tasks
+
+As for Inicio, only linked projects have tasks.
 
 The portal calls `GET /api/tareas/v1/inicio` on the installed gateway. A fresh [pass](oiksys-identity-v1.md#the-pass)
 lasts at most 15 seconds. Its `jti` refers only to the live call. It binds the operation, connection, person and
@@ -34,7 +75,7 @@ the client's name. The response has `operation`, `status` and `items`. Each item
 unreadable response gives 503. Hidden and absent operations give the same 404. Extra inputs give 400.
 
 Before delivery the portal checks access again. A changed client set or link discards the entire response.
-It records time, person, connection, operation and the linked client IDs in the append-only `oiksys_app_reads`,
+It records time, person, connection, operation and the selected client IDs in the append-only `oiksys_app_reads`,
 without any task words. Failure to record stops delivery.
 
 ## The way out

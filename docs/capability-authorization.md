@@ -77,7 +77,7 @@ accounts, invitations, roles or grants. This includes an administrator changing 
 | `PATCH /api/profile` | The person of the session, and only their proposal of role and department. It gives neither. Not for guests | `profile-http` |
 | `GET /api/whatsapp-binding`, `POST /api/whatsapp-binding` | **Own data**, with an OikSys sign-in, checked again when writing | `bff-oidc` |
 | `GET /api/bff/v1/personal-tokens`, `DELETE /api/bff/v1/personal-tokens/{id}` | **Own data** | `personal-tokens` |
-| `PUT /api/bff/v1/agents/{id}/tasks`, `DELETE /api/bff/v1/agents/{id}/tasks` | Own session, origin and CSRF. Consent to read tasks for ten minutes or withdrawal | `agents` |
+| `PUT /api/bff/v1/agents/{id}/reads/{stamp}`, `DELETE /api/bff/v1/agents/{id}/reads/{stamp}` | Own session, origin and CSRF. Allow one declared read for this connection or withdrawal | `agents` |
 | `GET /api/bff/v1/agents`, `DELETE /api/bff/v1/agents/{id}` | **Own data**. The connector refuses one that is not of that person | `agents` |
 | `GET /api/bff/v1/clients/{client}/context`, `PUT /api/bff/v1/clients/{client}/context/{id}`, `POST /api/bff/v1/clients/{client}/context/{id}/confirm`, `DELETE /api/bff/v1/clients/{client}/context/{id}` | **Team**, with `clientes · leer` and `context · leer` on that client. Writing, confirming and deleting ask for more, again inside the transaction ([who may](contracts/oiksys-context-v1.md#who-may)) | `context` |
 | `GET /api/bff/v1/context-changes` | **Own data**, for the team: the texts that this person wrote and somebody else changed, only of the clients where they have the two permissions of the row above now | `context` |
@@ -96,6 +96,7 @@ All need **service**. The scopes are written in the private file of `OIKSYS_PERM
 | `GET /internal/permisos/v1/personas/{user_id}`, `GET /internal/permisos/v1/clientes`, `GET /internal/permisos/v1/comprobar` | `apps`: it only hears about its own applications. A guest has none, even if a permission was stored for them | scope, `permissions` |
 | `GET /internal/permisos/v1/agentes/{agent_id}` | `apps`, the same | `permissions` |
 | `PUT /internal/permisos/v1/agentes/{agent_id}` | `agent_subjects: "write"`, only for the service `agente` | `permissions` |
+| `POST /internal/app-reads/v1/list` | Only `mcp` with `apps:read`. Only operations permitted now for that connection | `app-reads` |
 | `POST /internal/app-reads/v1/read` | Only `mcp` with `apps:read`. Live connection and consent, team, role, `mcp`, `clientes` and application read permissions. Recorded before delivery | `app-reads` |
 | `POST /internal/context/v1/read` | `context:read`, only for the service `mcp`. Then the connection has to be alive, and its person has to have `mcp · leer` and the two permissions to read that client | `context` |
 | `POST /internal/requests/v1/areas`, `POST /internal/requests/v1/ask`, `POST /internal/requests/v1/list`, `POST /internal/requests/v1/read`, `POST /internal/requests/v1/draft`, `POST /internal/requests/v1/waiting` | `requests:agent`, only for the service `mcp`. Then the connection has to be alive, and its person has to have `mcp · leer`, `mcp · editar` to prepare a question or draft, and what [the request](contracts/oiksys-requests-v1.md#who-may) asks of a person. Nothing here sends a question or approves | `requests-agent` |

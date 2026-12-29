@@ -1,4 +1,4 @@
-import { IDENTITY_MODULES } from "../modules.mjs";
+import { IDENTITY_MODULES, INSTALLED } from "../modules.mjs";
 import { createHash, createPrivateKey, createPublicKey, randomUUID, sign, verify } from 'node:crypto';
 import { INSTALLATION } from '../installation.mjs';
 
@@ -38,7 +38,7 @@ function claimsValid(claims, now, audiences) {
     && /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/.test(claims.language));
   check(HASH.test(claims.authorization_version) && UUID.test(claims.jti));
   if (claims.canal === 'agent') {
-    check(claims.member_type === 'team' && claims.aud === 'plane-tasks' && claims.operation === 'plane-tasks.mine@1'
+    check(claims.member_type === 'team' && INSTALLED.get(claims.aud)?.manifest.agent_operations?.some(op => op.id + '@' + op.version === claims.operation)
       && UUID.test(claims.connection_id) && claims.herramienta === undefined && claims.intento === undefined);
   } else if (claims.canal === 'token_personal') {
     check(claims.member_type === 'team' && claims.herramienta === undefined && claims.intento === undefined);

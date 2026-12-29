@@ -278,9 +278,11 @@ export class RequestStore {
     await this.log(tx, me, id, "approved");
     return this.one(tx, me, id);
   }
-  async remove(tx, me, id) {
-    const { may } = await this.open(tx, me, id, true);
+  /** `state`: "prepared" when it is thrown away, which only takes one that still waits to be sent. */
+  async remove(tx, me, id, { state = null } = {}) {
+    const { row, may } = await this.open(tx, me, id, true);
     if (!may.delete) fail(403, "forbidden");
+    if (state === PREPARED && row.kind !== PREPARED) fail(409, "already_sent");
     await tx.run(`UPDATE oiksys_requests SET question=NULL, deleted_at=$2, ${NO_DRAFT} WHERE id=$1`, [id, this.now()]);
     await this.log(tx, me, id, "deleted");
   }
@@ -305,6 +307,12 @@ export const READS = {
   discard(body) {
     exactly(body, ["draft_id"]);
     return { draft_id: uuid(body.draft_id) };
+  },
+  // Without a body, it erases it whatever its state is.
+  remove(body) {
+    if (body === null || Object.keys(body).length === 0) return {};
+    exactly(body, ["state"]);
+    return body.state === PREPARED ? { state: PREPARED } : invalid();
   },
   approve(body) {
     exactly(body, ["draft_id", "known", "choice", "text_id"]);
@@ -341,7 +349,7 @@ export async function handleRequests(store, { path, search, method, body, identi
   }
   const id = uuid(given), answer = request => ({ schema_version: REQUESTS_SCHEMA, request });
   if (method === "GET") return answer(await own(identity.id, () => few(() => store.permissions.snapshot(tx => store.one(tx, reading, id)))));
-  const change = write === "remove" ? null : READS[write](await body());
+  const change = READS[write](await body());
   return own(identity.id, async () => {
     const ahead = write === "ask" ? await store.aheadOfAsking(reading, change) : ["draft", "discard"].includes(write) ? await store.aheadOfDraft(reading, id) : null;
     return store.db.tx(async tx => {

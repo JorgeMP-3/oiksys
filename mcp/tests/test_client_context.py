@@ -17,7 +17,7 @@ from test_agent_connections import FIRST, LEVELS, MARTA, connected, portal, row,
 
 pytestmark = pytest.mark.oiksys_guard
 BAKERY, SHOP, CAR, HIDDEN = ('cl_' + str(n).zfill(26) for n in range(1, 5))
-TOOLS = ['ask_area', 'draft_answer', 'get_client_context', 'my_requests', 'read_app', 'whoami']
+TOOLS = ['ask_area', 'draft_answer', 'get_client_context', 'list_app_reads', 'my_requests', 'read_app', 'whoami']
 WHO = {'id': MARTA, 'display_name': 'Luis Pardo'}
 
 
@@ -230,9 +230,8 @@ def test_the_instructions_begin_with_when_to_call_it():
     for plane in (True, False):
         with pytest.MonkeyPatch.context() as patch:
             patch.setattr(installation, 'PLANE', plane)
-            patch.setattr(installation, 'TASKS', True)
             said = mcp_server.instructions()
-        assert 'read_app(operation="plane-tasks.mine@1")' in said[:150]
+        assert said.startswith('For live data always call `list_app_reads`, then `read_app(operation, client?)`.')
         assert re.search(r'call get_client_context with that name as `client` before you answer', said[:600]), said[:600]
         assert all(name in said[:1200] for name in ('ask_area', 'my_requests', 'draft_answer')), said[:1200]
         assert '{brand}' not in said and '{company}' not in said and len(said) < 4096  # where Claude Code cuts them
@@ -256,7 +255,7 @@ def test_agent_task_read_only_uses_the_current_connection(client, ask, monkeypat
     def read(**fields):
         return rpc(client, ask.pair, 'tools/call', name='read_app', arguments={'operation': operation, **fields}).json()['result']
 
-    for fields in ({'person_id': MARTA}, {'operation': 'other'}, {'client': HIDDEN}, {'path': '/anything'}):
+    for fields in ({'person_id': MARTA}, {'operation': 'x' * 101}, {'client': 'x' * 201}, {'path': '/anything'}):
         assert read(**fields)['isError']
     assert seen == []
     for status in ('complete', 'incomplete', 'no_key'):
@@ -267,3 +266,47 @@ def test_agent_task_read_only_uses_the_current_connection(client, ask, monkeypat
                      'program': 'Claude Code', 'operation': operation}] * 5
     allow(ask.connection, mcp='none')
     assert read()['isError'] and len(seen) == 5
+
+
+def test_discovery_changes_in_the_same_chat_without_refreshing_tool_names(client, ask, monkeypatch):
+    operations, items = [], []
+    current = {'person_id': MARTA, 'agents_generation': FIRST, 'connection_id': ask.connection, 'program': 'Claude Code'}
+
+    def route(request):
+        body = json.loads(request.content)
+        if request.url.path == '/internal/app-reads/v1/list':
+            assert body == current
+            return httpx.Response(200, json={'operations': operations})
+        assert request.url.path == '/internal/app-reads/v1/read'
+        if not operations:
+            return httpx.Response(404)
+        op = operations[0]
+        assert body == {**current, 'operation': op['id'], **{key: BAKERY for key in op['inputs']}}
+        return httpx.Response(200, json={'operation': op['id'], 'status': 'complete', 'items': items})
+
+    monkeypatch.setattr(mcp, '_apps', httpx.AsyncClient(base_url='http://portal.invalid', transport=httpx.MockTransport(route)))
+
+    def call(name, **args):
+        return rpc(client, ask.pair, 'tools/call', name=name, arguments=args).json()['result']
+
+    tools = rpc(client, ask.pair, 'tools/list').json()['result']['tools']
+    assert {'read_app', 'list_app_reads'} <= {tool['name'] for tool in tools}
+    assert call('list_app_reads', client=HIDDEN)['isError']
+    frozen_names = call('list_app_reads')['structuredContent']['operations']
+    assert frozen_names == []
+    for operation, inputs, first, change in (
+        ('plane-tasks.mine@1', [], [{'title': 'A'}], [{'title': 'A'}, {'title': 'B'}]),
+        ('appointments.next@1', ['client'], [{'date': '2031-04-04'}], [{'date': '2031-04-05'}]),
+    ):
+        operations[:] = [{'id': operation, 'purpose': 'Read', 'inputs': inputs}]
+        assert operations[0] not in frozen_names
+        for items in (first, change):
+            found, = call('list_app_reads')['structuredContent']['operations']
+            assert found == operations[0]
+            args = {'operation': found['id'], **{key: BAKERY for key in found['inputs']}}
+            assert call('read_app', **args)['structuredContent']['items'] == items
+        operations.clear()
+        assert call('list_app_reads')['structuredContent']['operations'] == []
+        assert call('read_app', **args)['isError']
+    allow(ask.connection, mcp='none')
+    assert call('list_app_reads')['isError']

@@ -37,9 +37,9 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       await name(owner, people[0].email);
       await connect(people[0].key);
       await go("/next/perfil/?ver=agente");
-      const allow = page.getByRole("button", { name: "Dejarle ver mis tareas 10 minutos" });
+      const allow = page.getByRole("button", { name: "Permitir · Ver mis tareas abiertas con cliente, estado y fecha" });
       await allow.click();
-      const stop = page.getByRole("button", { name: "Quitar permiso de tareas" });
+      const stop = page.getByRole("button", { name: "Quitar permiso · Ver mis tareas abiertas con cliente, estado y fecha" });
       await stop.waitFor();
       assert.equal(await wide(page), 0);
       if (process.env.AGENTS_SCREENSHOTS) for (const colorScheme of ["light", "dark"]) {

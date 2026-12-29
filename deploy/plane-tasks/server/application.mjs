@@ -272,7 +272,8 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
       const home = rows(tasks, who.projects, finishes ?? new Set());
       if (!who.agent) return home;
       const status = tasks.state !== "connected" ? "no_key" : home.incomplete || tasks.waiting ? "incomplete" : "complete";
-      return { operation: "plane-tasks.mine@1", status, items: home.items.filter(one => one.client) };
+      return { operation: "plane-tasks.mine@1", status, items: home.items.filter(one => one.client)
+        .map(({ id, title, due, context, revision, client }) => ({ id, title, due, state: context, revision: revision ?? null, client: { id: client.id } })) };
     }
     return { ...tasks, today: localDay(new Date(now())), creates: open.size > 0, unfinished: making.unfinished(who.person, open), items: tasks.items.map(linked) };
   }

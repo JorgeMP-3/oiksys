@@ -189,3 +189,24 @@ test("Inicio writes the names that an application does not know, only of the cli
   assert.deepEqual(await rowsOf([item("1", { id: "cl_a", name: "Suyo" })], names), [["Suyo"], 1, [""]]);
   assert.deepEqual(await rowsOf([item("1", { id: "cl_a" })], null), [[""], 2, [""]], "without the names, the row is there");
 });
+
+test("a Citas agent can only read the next time for the one client in both live lists", async t => {
+  const app = visits();
+  let selected = ["cl_a"];
+  const portal = await listen(t, (req, res) => {
+    const path = req.url.split("?")[0];
+    res.end(JSON.stringify(path === "/identity/v1/me" ? { ...answers[path], clientes: selected.map(id => ({ id, nivel: "read" })) } : answers[path]));
+  });
+  const own = await listen(t, appointments({ app: "appointments", issuer: "test", jwk, authorization: "Bearer test", visits: app, base: portal + "/" }));
+  const next = "/api/citas/v1/proxima";
+  const ask = (path, method = "GET", more = {}) => fetch(own + path, { method, redirect: "manual", headers: {
+    "x-oiksys-identity": passOf(0, { canal: "agent", operation: "appointments.next@1", connection_id: id(1), ...more }) } });
+  assert.equal((await ask(next)).status, 200);
+  for (const path of ["/api/citas/v1/lista", "/api/citas/v1/cliente?client=cl_a", "/api/citas/v1/inicio", next + "?client=cl_a", "/citas/page.js"])
+    assert.equal((await ask(path)).status, 403);
+  for (const path of [next, "/api/citas/v1/lista", "/api/citas/v1/mover", "/api/citas/v1/anular", "/api/citas/v1/inicio"])
+    assert.equal((await ask(path, "POST")).status, 403);
+  for (const wrong of [{ operation: "other" }, { connection_id: null }, { canal: "token_personal" }, { herramienta: id(2) }])
+    assert.equal((await ask(next, "GET", wrong)).status, 403);
+  for (selected of [[], ["cl_b"], ["cl_a", "cl_b"]]) assert.equal((await ask(next)).status, 403);
+});

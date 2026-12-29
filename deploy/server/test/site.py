@@ -1334,6 +1334,68 @@ class Installation(unittest.TestCase):
             self.assertEqual((self.site / "modules/cuts" / module.MANIFEST).read_bytes(), before)
             self.assertNotIn("outside", module.policy(self.site)["cuts"])
 
+    def test_the_installer_refuses_every_character_that_the_portal_refuses_in_a_question(self):
+        source = """import { legible } from "./src/characters.mjs"; const all = [];
+            for (let point = 0; point <= 0x10ffff; point++) if (!legible("a" + String.fromCodePoint(point) + "b")) all.push(point);
+            console.log(JSON.stringify(all));"""
+        refused = json.loads(subprocess.check_output(["node", "--input-type=module", "-e", source], cwd=REPO))
+        module, _ = self.application_host()
+        self.assertGreater(len(refused), 4096)
+        self.assertEqual([hex(point) for point in refused if not module.hides(chr(point))], [])
+        self.assertEqual([letter for letter in "aÁñüç¿€ 日ش·«»—\u0301\ufe0f" if module.hides(letter)], [])
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_a_package_with_something_unseen_is_refused_before_it_is_printed_and_an_installed_one_is_still_read(self, *_):
+        module, args = self.application_host()
+        state, file = self.state, args.directory / module.MANIFEST
+        base = module.read(file)
+        unseen = {"c1": "\x9b1A\x9b2K\x9b1G  Permiso para «Ver los avisos", "bidi": "Ver \u202e)sosiva", "invisible": "Ver\u200b", "line": "Ver\u2028otra\x85línea",
+                  "tag": "Ver\U000e0041", "emoji": "Ver 👩\u200d🎨", "half": "Ver \ud83d"}
+
+        def package(change):
+            manifest = json.loads(json.dumps(base))
+            change(manifest)
+            file.write_text(json.dumps(manifest))
+            args.digest = module.digest(file.read_bytes(), args.directory / "server")
+
+        def refused(run):
+            said = StringIO()
+            with redirect_stdout(said), patch("sys.stdin.isatty", return_value=True), patch("sys.stdout.isatty", return_value=True), \
+                    self.assertRaisesRegex(ValueError, r"characters that are not seen.*U\+[0-9A-F]{4}"):
+                run()
+            self.assertEqual(said.getvalue(), "")
+
+        for label in unseen.values():
+            for change in (lambda m: m["acceso"]["acciones"].update(leer=label), lambda m: m.update(titulo=label), lambda m: m["dueno"].update(nombre=label)):
+                package(change)
+                refused(lambda: module.prepare(state, "test", args))
+                refused(lambda: module.review(args.directory))
+        self.assertEqual(module.installed(state), [])
+        package(lambda m: None)
+        with redirect_stdout(StringIO()):
+            module.prepare(state, "test", args)
+        module.apply(state, lambda *_, **__: None)
+        args.action, args.id = "update-app", "cuts"
+        self.confirm.reset_mock()
+        self.confirm.return_value = "sí"
+        for name, label in unseen.items():
+            package(lambda m: m["acceso"]["acciones"].update(exportar="Exportar todo", avisos=label))
+            with self.subTest(name):
+                refused(lambda: module.prepare(state, "test", args))
+        self.confirm.assert_not_called()
+        package(lambda m: m["acceso"]["acciones"].update(exportar="Exportar todo", avisos="Ver los avisos"))
+        with redirect_stdout(StringIO()) as said, patch("sys.stdin.isatty", return_value=True), patch("sys.stdout.isatty", return_value=True):
+            module.prepare(state, "test", args)
+        self.assertEqual(module.read(state / ".application-change/plan")["additions"]["actions"], ["exportar", "avisos"])
+        self.assertIn("Ver los avisos", said.getvalue())
+        # One that is installed with it since before.
+        installed = self.site / "modules/cuts" / module.MANIFEST
+        old = module.read(installed)
+        old["acceso"]["acciones"]["leer"] = "Leer\x85"
+        installed.write_text(json.dumps(old))
+        self.assertEqual([route["id"] for route in module.catalogue(self.site, "test", ["cuts"])], ["cuts"])
+
     @patch("os.fchown")
     @patch("os.chown")
     def test_an_action_alone_cannot_revive_a_grant_and_a_failed_probe_rolls_back(self, *_):
@@ -1371,6 +1433,70 @@ class Installation(unittest.TestCase):
 
     @patch("os.fchown")
     @patch("os.chown")
+    def test_application_reads_need_a_terminal_and_keep_only_unchanged_identities(self, *_):
+        module, args = self.going_out()
+        state, name = self.state, "plane-tasks"
+        args.directory = self.state.parent / "tasks"
+        shutil.copytree(REPO / "deploy/plane-tasks", args.directory)
+        file = args.directory / module.MANIFEST
+        candidate = module.read(file)
+        reads = candidate.pop("agent_operations")
+        pending = state / ".application-change"
+
+        def prepare():
+            file.write_text(json.dumps(candidate))
+            args.digest = module.digest(file.read_bytes(), args.directory / "server")
+            module.prepare(state, "test", args)
+
+        def compose(*cmd, **options):
+            if cmd[0] == "exec":
+                return SimpleNamespace(stdout="t")
+
+        with redirect_stdout(StringIO()):
+            prepare()
+        module.apply(state, compose)
+        module.configure(state, "test")
+        (state / "dist").mkdir()
+        old = module.policy(self.site)[name]
+        args.action, args.id, args.outside = "update-app", name, None
+        candidate["agent_operations"] = reads
+        with redirect_stdout(StringIO()), patch("sys.stdin.isatty", return_value=False), self.assertRaisesRegex(ValueError, "terminal"):
+            prepare()
+        self.assertEqual(module.policy(self.site)[name], old)
+        self.confirm.return_value = "sí"
+        self.setup.__globals__.update(compose=compose, revision=lambda: "test")
+        for confirmed in (False, True):
+            with redirect_stdout(StringIO()) as output, patch("sys.stdin.isatty", return_value=True), patch("sys.stdout.isatty", return_value=True):
+                prepare()
+            self.assertIn("plane-tasks.mine@1", output.getvalue())
+            self.assertIn("Mi perfil", output.getvalue())
+            (pending / "pages/dist").mkdir(parents=True)
+            (state / "maintenance").write_text("application-update")
+            with patch.object(module, "probe_service"):
+                module.try_update(state, "test", compose, None)
+            current = module.policy(self.site)[name]
+            if confirmed:
+                (state / "maintenance").write_text("application-ready")
+            with redirect_stdout(StringIO()):
+                self.ops["repair"]()
+            self.assertEqual(module.policy(self.site)[name], current if confirmed else old)
+        instance = current["read_instances"]["plane-tasks.mine@1"]
+        candidate["version"] = "2.0.0"
+        with patch("builtins.input", side_effect=AssertionError):
+            prepare()
+        self.assertNotIn("additions", module.read(pending / "plan"))
+        self.assertEqual(module.policy(pending / "site")[name], current)
+        reads[0]["output"]["fields"]["extra"] = {"type": "string", "maxLength": 20}
+        with redirect_stdout(StringIO()), patch("sys.stdin.isatty", return_value=False), self.assertRaisesRegex(ValueError, "terminal"):
+            prepare()
+        self.assertNotEqual(module.policy(pending / "site")[name]["read_instances"]["plane-tasks.mine@1"], instance)
+        self.assertEqual(module.policy(self.site)[name], current)
+        fresh = {}
+        module.prepare_reads(fresh, module.read(self.site / "modules" / name / module.MANIFEST))
+        self.assertNotEqual(fresh["read_instances"]["plane-tasks.mine@1"], instance)
+
+    @patch("os.fchown")
+    @patch("os.chown")
     def test_new_rules_keep_the_old_order_meanings_keys_and_address_even_after_a_cut(self, *_):
         module, args = self.going_out()
         state, name = self.state, "plane-tasks"
@@ -1402,13 +1528,14 @@ class Installation(unittest.TestCase):
         next_version = module.read(file)
         next_version["acceso"]["acciones"]["pause"] = "Pausar"
         rules = next_version["servidor"]["salida"]["rutas"]
-        rules[-1]["campos"]["paused"] = "pause"
+        edit = next(place for place, rule in enumerate(rules) if rule["metodo"] == "PATCH")
+        rules[edit]["campos"]["paused"] = "pause"
         rules.append({"metodo": "GET", "ruta": "/{proyecto}/history", "accion": "leer"})
         for change in (lambda m: m["acceso"]["acciones"].pop("leer"),
                        lambda m: m["acceso"]["acciones"].update(leer="Another meaning"),
                        lambda m: m["servidor"]["salida"]["rutas"].reverse(),
                        lambda m: m["servidor"]["salida"]["rutas"][0].update(accion="pause"),
-                       lambda m: m["servidor"]["salida"]["rutas"][-2]["campos"].update(state="pause"),
+                       lambda m: m["servidor"]["salida"]["rutas"][edit]["campos"].update(state="pause"),
                        lambda m: m["servidor"]["salida"]["clave"].update(cabecera="Another"),
                        lambda m: m["servidor"].pop("salida")):
             invalid = json.loads(json.dumps(next_version))
