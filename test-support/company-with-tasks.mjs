@@ -15,7 +15,7 @@ import { appointments } from "../deploy/appointments/server/application.mjs";
 import { book } from "../deploy/appointments/server/book.mjs";
 import { planeTasks } from "../deploy/plane-tasks/server/application.mjs";
 import { readKinds } from "../deploy/plane-tasks/server/kinds.mjs";
-import { openRecord } from "../deploy/plane-tasks/server/record.mjs";
+import { openRecord, recordAt } from "../deploy/plane-tasks/server/record.mjs";
 import { inventedPlane, task, uuid } from "./invented-plane.mjs";
 import { AGENTS } from "./connected-agents.mjs";
 import { justInstalled } from "./just-installed.mjs";
@@ -34,13 +34,13 @@ export const companyWithTasks = async (t, { beside, ...options } = {}) => withTa
 async function withTasks(t, start, beside) {
   const { createIdentitySigner, IDENTITY_ISSUER } = await import("../src/identity/jwt.mjs"), { parseServices, tokenHash } = await import("../src/permissions.mjs"), { PUBLIC_ORIGIN } = await import("../src/oauth-client.mjs"), { applicationOf } = await import("../src/modules.mjs");
   /** `projects`, `people`: the ones of the invented Plane. `kinds`, what its two kinds have of their own. `now`: the clock of the application and of the way out. */
-  return async ({ projects = {}, people = [], kinds = [], wire, ...more } = {}) => {
+  return async ({ projects = {}, people = [], kinds = [], wire, recordPath, ...more } = {}) => {
     const file = kindsWith(...kinds);
     const plane = await inventedPlane(t, { projects, people });
     const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 }), signer = createIdentitySigner({ privateKey: privateKey.export({ type: "pkcs8", format: "pem" }), kid: "test-key", modules: { [APP]: ["team"], ["clave:" + APP]: ["team"], ...(beside ? { [beside]: ["team"] } : {}) } });
     const token = randomBytes(40).toString("hex"), folder = mkdtempSync(join(tmpdir(), "company-keys-")), address = plane.address + "/demo", received = [];
     const keep = openKeep({ folder, db: new DatabaseSync(":memory:"), credential: token, application: APP, address });
-    const written = new DatabaseSync(":memory:"), record = openRecord(written, { retention: 730 });
+    const written = new DatabaseSync(":memory:"), record = recordPath ? recordAt(recordPath, { retention: 730 }) : openRecord(written, { retention: 730 });
     let tasks = null, way = null;
     const listen = async (answer) => { const server = createServer(answer); server.listen(0, "127.0.0.1"); await once(server, "listening"); return { server, own: "http://127.0.0.1:" + server.address().port }; };
     const app = await listen((req, res) => { received.push(req.method + " " + req.url); return tasks(req, res); }), out = await listen((req, res) => way(req, res));
