@@ -28,7 +28,7 @@ function catalogue(signer) {
 
 export class AppReads {
   #calls = new Map();
-  #granting = new Set();
+  granting = new Set(); // Pending PUTs in this portal, registered before even looking up the session.
 
   constructor({ context, agents, signer, fetchImpl }) {
     Object.assign(this, { context, agents, signer, fetchImpl });
@@ -66,10 +66,10 @@ export class AppReads {
 
   async access(tx, call) {
     const { given, op } = call, person = given.person_id;
-    if (!permitted(await this.holder(tx, given), op)) hidden();
+    const who = await this.holder(tx, given);
     const [grant] = await tx.query(`SELECT id FROM oiksys_app_read_grants WHERE person_id=$1 AND connection_id=$2
-      AND generation=$3 AND operation=$4 AND stamp=$5`, [person, given.connection_id, given.agents_generation, op.id, op.stamp]);
-    if (!grant || call.grant && call.grant !== grant.id) hidden();
+      AND generation=$3 AND operation=$4 AND stamp=$5`, [person, given.connection_id, given.agents_generation, op?.id ?? "", op?.stamp ?? ""]);
+    if (!grant || !op || !permitted(who, op) || call.grant && call.grant !== grant.id) hidden();
     call.grant = grant.id;
     inputOf(op, given);
     const permissions = this.context.permissions;
@@ -79,29 +79,26 @@ export class AppReads {
     const rows = await tx.query("SELECT id, name FROM oiksys_clients WHERE state='active' AND id = ANY($1) ORDER BY id",
       [clientes.filter(id => open.has(id))]);
     if (given.client !== undefined) {
-      const name = s => s.trim().normalize("NFKC").toLowerCase();
-      const matches = rows.filter(row => row.id === given.client || name(row.name) === name(given.client));
+      const name = s => s.normalize("NFKD").replace(/\p{M}/gu, "").trim().replace(/\s+/gu, " ").toLowerCase();
+      const requested = name(given.client);
+      const matches = rows.filter(row => row.id === given.client || name(row.name) === requested);
       if (matches.length !== 1) hidden();
       return matches;
     }
     return rows.map(row => ({ ...row, project: proyectos?.[row.id] ?? null }));
   }
 
-  async consent(personId, id, stamp, allow) {
+  async consent(personId, attempt, allow) {
+    const { id, stamp } = attempt;
     const op = [...this.reads.values()].find(one => one.stamp === stamp) ?? hidden();
-    // Like AgentCuts, this only tracks calls still waiting in this portal. Register before the first await.
-    const attempt = { id, stamp, withdrawn: new Set() };
-    if (allow) this.#granting.add(attempt);
-    try {
-      const person = await personId() ?? fail(403, "forbidden");
-      if (!allow) {
-        for (const pending of this.#granting) {
-          if (pending.id === id && pending.stamp === stamp) pending.withdrawn.add(person);
-        }
+    const person = await personId() ?? fail(403, "forbidden");
+    if (!allow) {
+      for (const pending of this.granting) {
+        if (pending.id === id && pending.stamp === stamp) pending.withdrawn.add(person);
       }
-      const one = allow ? await this.connection(person, id) : null;
-      return await this.saveConsent(person, op, one, attempt);
-    } finally { this.#granting.delete(attempt); }
+    }
+    const one = allow ? await this.connection(person, id) : null;
+    return this.saveConsent(person, op, one, attempt);
   }
 
   async saveConsent(person, op, one, { id, stamp, withdrawn }) {
@@ -155,7 +152,6 @@ export class AppReads {
   }
 
   async list(given) {
-    if (!this.reads.size) return { operations: [] };
     try {
       await this.active({ given });
       const operations = await this.context.permissions.snapshot(async tx => {
@@ -174,9 +170,9 @@ export class AppReads {
   }
 
   async read(given) {
-    const op = this.reads.get(given.operation) ?? hidden();
+    await this.active({ given });
+    const op = this.reads.get(given.operation);
     const call = { given, op };
-    await this.active(call);
     const clients = await this.context.permissions.snapshot(tx => this.access(tx, call));
     this.check(call);
     const now = this.context.now();

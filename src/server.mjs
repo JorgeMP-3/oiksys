@@ -53,7 +53,7 @@ import { myPieces } from "./my-pieces.mjs";
 import { myClients } from "./my-clients.mjs";
 import { createPersonalTokens } from "./personal-tokens.mjs";
 import { AppReads, createAppReadService } from "./app-reads.mjs";
-import { Agents, agentsRoute, connectorClient, handleAgents } from "./agents.mjs";
+import { Agents, agentsRoute, connectorClient, handleAgents, readConsent } from "./agents.mjs";
 import { ContextError, ContextStore, contextRoute, createContextService, handleContext } from "./context.mjs";
 import { RequestStore, handleRequests, requestsRoute } from "./requests.mjs";
 import { AgentRequests, createRequestsService } from "./requests-agent.mjs";
@@ -991,6 +991,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     if (!portalHost(host)) return res.writeHead(404).end();
     portalHeaders(res);
     let problemRoute = false;
+    let consent;
     try {
       if (!req.url.startsWith("/") || req.url.startsWith("//") || req.url.length > 8192) throw new OAuthError(400, "invalid_url");
       const url = new URL(req.url, PUBLIC_ORIGIN), path = decodeURIComponent(url.pathname);
@@ -998,6 +999,8 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
         || path === '/api/admin/personal-tokens' || path.startsWith('/api/admin/personal-tokens/')) && !config.personalTokens)
         return json(res, 404, { error: { code: 'not_found' } });
       if (agentsRoute(path) && !agents) return json(res, 404, { error: { code: "not_found" } });
+      consent = agents && readConsent(path);
+      if (consent && req.method === "PUT") appReads.granting.add(consent);
       if (path.startsWith('/api/kit/v1/')) return await kitRead(req, res, url);
       if ((path === "/api/views/v1" || path.startsWith("/api/views/v1/")) && !config.views) throw new OAuthError(404, "not_found");
       const probeCookie = cookies(req).get(COOKIE);
@@ -1368,7 +1371,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
         // The agents people have connected (oiksys.agent-connections.v1).
         if (agentsRoute(path)) {
           try {
-            return json(res, 200, await handleAgents(agents, { path, search: url.search, method: req.method, identity, personId: () => ownId(session),
+            return json(res, 200, await handleAgents(agents, { path, consent, search: url.search, method: req.method, identity, personId: () => ownId(session),
               authorized: async tx => Boolean(await currentActor(tx, roles, identity, session.id, now(),
                 () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now })))) }));
           } catch (error) { throw [400, 403, 404, 405, 503].includes(error.status) ? new OAuthError(error.status, error.code) : error; }
@@ -2046,6 +2049,8 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       else if (!res.headersSent && status === 409) json(res, status, { error: { code: error.code === "read_limit" ? "read_limit" : "read_conflict" } });
       else if (!res.headersSent) json(res, status, { error: status === 401 ? "authentication_required" : status === 403 ? "forbidden" : "request_failed" });
       else res.end();
+    } finally {
+      if (consent) appReads.granting.delete(consent);
     }
     }).catch(error => {
       // Last resort: nothing a request does may reach the process as an unhandled rejection.

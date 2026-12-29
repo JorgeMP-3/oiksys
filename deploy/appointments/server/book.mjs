@@ -36,7 +36,9 @@ export function book(db, { retention, day = localDay, now = Date.now }) {
   return {
     today: day,
     next(client) {
-      const visit = coming(ofClient.all(client));
+      // Someone may still mark an earlier arrival on the page. The agent only sees future slots.
+      const current = new Date(now()), today = day(current), time = current.toTimeString().slice(0, 5);
+      const visit = ofClient.all(client).find(v => !v.arrived_by && (v.date > today || v.date === today && v.time > time));
       return visit ? { date: visit.date, time: visit.time } : null;
     },
     find: (id) => one.get(String(id)) ?? null,
