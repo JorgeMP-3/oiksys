@@ -70,9 +70,12 @@ primary key, plus up to six overflow pages per program, two for its key and four
 and the transient write-ahead log. A larger database from before the update keeps its free space for reuse.
 
 The connector sweeps on startup and each minute, even without new visits. An upgrade backlog drains in batches of
-128 requests and 128 programs per second. It removes expired requests and their short-lived consent state. A program
-without a connection expires after an hour, with protection through any open request's full 15 minutes. A connection
-keeps its program, including on upgrade. No live request or connection is evicted to make room.
+128 requests and 128 programs at a time. It removes expired requests and their short-lived consent state. A program
+without a connection normally lasts 30 days. When a new registration needs a place, the oldest unused registration
+more than an hour old makes room. On upgrade the same rule applies to any excess over 512. An open request protects
+its program for the full 15 minutes. A connection keeps its program, including on upgrade. If a program tries an
+identifier the connector no longer knows, the page asks the person to remove the connection in their assistant and
+add it again.
 
 At capacity, a new registration gets 503 with `temporarily_unavailable` and an explanation in Spanish. A new
 authorization gets a Spanish 503 page without a redirect. The person can finish an open consent. Code exchange,

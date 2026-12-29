@@ -20,7 +20,8 @@ MAX_REQUESTS = 1024
 MAX_ADDRESSES = 2048  # per public endpoint, including the previous hour until its counters expire
 CLIENT_BYTES = 24 * 1024 - 128  # leave room for timestamps and kind
 REQUEST_BYTES = 16 * 1024 - 128  # digest, expiry and used flag
-UNUSED_CLIENT_TTL = timedelta(hours=1)
+UNUSED_CLIENT_TTL = timedelta(days=30)
+MIN_CLIENT_AGE = timedelta(hours=1)
 BATCH = 128
 logger = logging.getLogger(__name__)
 
@@ -46,10 +47,10 @@ def discard_expired(session, now):
                         .execution_options(synchronize_session=False)).rowcount
 
 
-def discard_unused(session):
+def discard_unused(session, *, age=UNUSED_CLIENT_TTL, limit=BATCH):
     # The first DELETE takes SQLite's writer lock even if it matches nothing. The count,
     # any replacement and the insert below must share it, including across workers.
-    cutoff = datetime.now(timezone.utc) - UNUSED_CLIENT_TTL
+    cutoff = datetime.now(timezone.utc) - age
     # A person may have started just before the registration aged out. Keep it through
     # their entire consent window, then a connection protects it indefinitely.
     pending = select(func.coalesce(func.json_extract(PendingAuthorization.request_data, '$.client_id'), '')).where(
@@ -57,19 +58,30 @@ def discard_unused(session):
         func.json_valid(PendingAuthorization.request_data))
     expired = select(OAuthClient.client_id).where(
         OAuthClient.created_at < cutoff, OAuthClient.client_id.not_in(select(AgentConnection.client_id)),
-        OAuthClient.client_id.not_in(pending)).limit(BATCH)
+        OAuthClient.client_id.not_in(pending)
+    ).order_by(OAuthClient.created_at, OAuthClient.client_id).limit(limit)
     return session.exec(delete(OAuthClient).where(OAuthClient.client_id.in_(expired))
                         .execution_options(synchronize_session=False)).rowcount
+
+
+def make_room(session, *, incoming=0, budget=BATCH):
+    # An upgrade can start over capacity. The sweeper drains only the excess.
+    count = session.exec(select(func.count()).select_from(OAuthClient).where(
+        OAuthClient.client_id.not_in(select(AgentConnection.client_id)))).one()
+    needed = count + incoming - MAX_CLIENTS
+    if needed <= 0:
+        return 0
+    removed = discard_unused(session, age=MIN_CLIENT_AGE, limit=min(needed, budget))
+    if incoming and removed < needed:
+        raise Full
+    return removed
 
 
 def admit_client(session, client_id):
     discard_unused(session)
     current = session.get(OAuthClient, client_id)
     if current is None:
-        count = session.exec(select(func.count()).select_from(OAuthClient).where(
-            OAuthClient.client_id.not_in(select(AgentConnection.client_id)))).one()
-        if count >= MAX_CLIENTS:
-            raise Full
+        make_room(session, incoming=1)
     return current
 
 
@@ -84,12 +96,14 @@ def sweep():
     with Session(_engine) as session:
         now = int(time.time())
         pending = discard_expired(session, now)
-        clients = discard_unused(session)
+        clients = discard_unused(session, limit=BATCH)
+        if clients < BATCH:
+            clients += make_room(session, budget=BATCH - clients)
         session.exec(delete(ConnectConsent).where(ConnectConsent.expires_at <= now))
         session.exec(delete(ConnectAssertion).where(ConnectAssertion.expires_at <= now))
         session.exec(text("DELETE FROM ratebucket WHERE expires_at <= :now").bindparams(now=now))
         session.commit()
-        return max(pending, clients) == BATCH
+        return max(pending, clients) >= BATCH
 
 
 async def run(stop):
