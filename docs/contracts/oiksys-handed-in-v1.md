@@ -15,7 +15,8 @@ answers 404 at these addresses until the operator enables [handed-in tools](../i
 | The portal | **No** | No | No | Yes |
 
 Only the collector mounts the organisation key. The server stores it in a mode-0400 file inside the private
-installation, including in its private backup. The portal can tell it «look now», and it answers how it went. It
+installation, including in its private backup. A replacement is staged inside the installation in a private
+directory. After a cut, `start` removes any unfinished staging before backups resume. The portal can tell it «look now», and it answers how it went. It
 is in no answer, page, log or file of the folder.
 
 ## What the collector leaves
@@ -25,7 +26,7 @@ is in no answer, page, log or file of the folder.
 <OIKSYS_BFF_HERRAMIENTAS_DIR>/.handed-in/<digest>/     the built page and the manifest of a version
 ```
 
-- **A version is a tag, `v0.1.0`.** The collector writes down its commit and brings its files once. It runs none.
+- **A version is a tag, `v0.1.0`.** The collector pins its commit and fetches files only when it needs a copy. It runs none.
 - **`digest`** is the SHA-256 of the paths and the bytes of that copy, the same one with which a tool is
   [registered](oiksys-caja-v1.md#what-is-published). Publication checks every byte. When serving files, a bounded cache reuses a digest only while every path, inode,
   size, change time and modification time still match. The portal checks the registry and permissions on every use.
@@ -43,9 +44,31 @@ is in no answer, page, log or file of the folder.
 - Each look has a 70 second request deadline, 5,000 requests and 120 MB of response bytes. A JSON reply has at most
   4 MB. A version may visit 500 commits. Each tree allows 2,000 entries, 5 MB per file and 40 MB in all. File bytes
   must match both the declared length and Git blob ID. The collector drains outstanding requests on failure.
-- The three newest accepted trials per repository stay on disk. A successful index replacement precedes reclamation.
-  Older numbers and commits are remembered. A discarded trial is no longer available and answers 404. Published
-  versions and interrupted publications have independent copies.
+
+### Space for trials
+
+All repositories share 256 MiB of retained trials, up to three versions each. A look admits at most 128 MiB
+more, with 64 MiB allowed for one version being checked. The current and replacement indexes have a limit of
+32 MB each. Together these fit within 512 MiB. Each copy is charged for its directories and files, using the
+larger of allocated blocks and file length with a minimum of 4 KiB per entry. On an installation, the separate
+checkout in memory is bounded by the collector's 96 MiB temporary filesystem. During a rebuild the staged
+copy is already included in the 64 MiB reservation. The compiler has a separate 128 MiB filesystem in memory.
+Together these allowances stay below 768 MiB including the two temporary filesystems.
+
+Before fetching a version and again before staging it, the collector requires 512 MiB free for other services
+plus the 64 MiB stage and 32 MB index, and at least 8,192 free inodes where reported. A small disk can hit this
+reserve before the shared quota. The next look releases older trials to make room. If even the index replacement
+cannot fit, the last complete index stays in place. `oiksys status` reports the directory's actual KiB.
+
+A complete listing removes the copies of deleted repositories. A limited listing cannot prove a deletion.
+A successful index replacement precedes reclamation. After a cut, the next look removes leftover staging and
+unreferenced copies before downloading. Published versions and interrupted publications have independent copies
+outside this quota. Their permissions stay in force.
+
+A full pass rotates the starting repository on the next look. When one repository consumes the request, time or
+byte budget, the next look begins after that repository, even when it had no accepted version. First copies take precedence over second and third
+copies, newest arrivals first within a round. A reclaimed trial answers 404. Its version number and original
+commit remain pinned. A missing latest trial can come back only from that commit with the same digest.
 
 ## The addresses
 
@@ -79,13 +102,13 @@ With the session of whoever administers (`can_manage_roles`): 403 for anybody el
 ```
 
 - There is one row for each repository, with its last version. `looked` is `null` if it has never been looked at.
-- `state` of the list: `ok`, `never`, `unreachable`, `key_refused` or `failed`. `more`: there are more repositories than
+- `state` of the list: `ok`, `never`, `unreachable`, `key_refused`, `disk_low` or `failed`. `more`: there are more repositories than
   fit, so one may be missing.
 - `state` of a tool: `new`, `update`, `published` or `refused`. A refused one says its `reason`, and has neither `digest`
   nor `open` unless it is the name that clashes: `public`, `secret`, `personal`, `writes`, `other_version`, `too_big`,
-  `strange_files`, `invalid`, `build_pending`, `build_failed`, `build_mismatch`, `damaged`, `archived`, `nobody`, `no_version` (none arrived), `name_in_use` or `renamed`.
+  `strange_files`, `invalid`, `build_pending`, `build_failed`, `build_mismatch`, `copy_evicted` (trial reclaimed), `damaged`, `archived`, `nobody`, `no_version` (none arrived), `name_in_use` or `renamed`.
 - `notices` is what did not arrive from that repository: `unread` (these `versions`, or none if not even the list could be
-  read), `tag` (a later one that is not a version, like `v0.1`), `more_versions` or `archived`.
+  read), `tag` (a later one that is not a version, like `v0.1`), `more_versions`, `archived`, `disk_low`, `copy_turn` or `look_limit`. The last three name the first deferred `version` and retry automatically.
 - `name` is the repository, and the page shows it on each card. `twins`: the other repositories whose tool, not refused,
   has the same name or the same title.
 - `stops` and `begins`, only in an `update`: who stops having the tool if it is published, and who begins. `people` are

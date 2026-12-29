@@ -5,6 +5,9 @@ import os
 from pathlib import Path
 import runpy
 import secrets
+import signal
+import subprocess
+import sys
 import tempfile
 from types import SimpleNamespace
 import unittest
@@ -41,6 +44,21 @@ class ToolInstallation(unittest.TestCase):
         self.assertEqual(files, ["-f", "tools.yaml", "-f", "git-api.yaml"])
         self.assertEqual(config, {"TOOLS_ADDRESS": "https://github.com/workshop"})
 
+    def test_status_counts_the_private_trials_only_when_enabled(self):
+        with redirect_stdout(StringIO()) as output:
+            tools.status(self.state)
+        self.assertEqual(output.getvalue(), "")
+        self.save()
+        trials = self.state / "tools/published/.handed-in"
+        (trials / "index.json").write_bytes(b"x" * 4096)
+        with redirect_stdout(StringIO()) as output:
+            tools.status(self.state)
+        self.assertRegex(output.getvalue(), r"[1-9][0-9]* KiB")
+        self.assertNotIn(self.key.decode(), output.getvalue())
+        with patch("subprocess.run", return_value=SimpleNamespace(returncode=1)), redirect_stdout(StringIO()) as output:
+            tools.status(self.state)
+        self.assertIn(tools.TEXT["unavailable"], output.getvalue())
+
     def test_only_a_name_and_a_private_terminal_outside_the_lab(self):
         terminal = SimpleNamespace(isatty=lambda: False, buffer=BytesIO(self.key + b"\n"))
         with patch.object(tools.sys, "stdin", terminal), redirect_stdout(StringIO()) as output:
@@ -55,6 +73,24 @@ class ToolInstallation(unittest.TestCase):
         self.save()
         with self.assertRaises(ValueError):
             tools.read_key(self.state, self.release, "another", True)
+
+    @unittest.skipUnless(os.getuid() == 0, "root assigns the secret to the service account")
+    def test_killing_first_activation_after_writing_the_key_leaves_nothing_outside(self):
+        child = """
+import os, secrets, signal, sys, tools
+from pathlib import Path
+tools.flush_filesystem = lambda path: os.kill(os.getpid(), signal.SIGKILL)
+tools.save(Path(sys.argv[1]), "workshop", secrets.token_bytes(32))
+"""
+        killed = subprocess.run([sys.executable, "-c", child, self.state], cwd=SERVER, capture_output=True)
+        self.assertEqual(killed.returncode, -signal.SIGKILL)
+        self.assertEqual(list(self.state.parent.iterdir()), [self.state])
+        self.assertFalse(tools.enabled(self.state))
+        self.assertTrue((self.state / ".tools-incoming/key").is_file())
+        tools.discard_staging(self.state)
+        self.assertEqual(list(self.state.iterdir()), [])
+        tools.save(self.state, "workshop", self.key)
+        tools.check(self.state, self.release)
 
     def test_a_cut_keeps_one_key_and_no_staging_file_in_the_installation(self):
         self.save()

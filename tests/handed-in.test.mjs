@@ -10,7 +10,7 @@ import { dirname, join } from "node:path";
 import test, { after, before } from "node:test";
 import { publishCopy } from "../deploy/example/repositories.mjs";
 import { look } from "../deploy/herramientas/collector.mjs";
-import { refuse, repositories } from "../deploy/herramientas/repositories.mjs";
+import { LIMITS, refuse, repositories } from "../deploy/herramientas/repositories.mjs";
 import { rowOf } from "../public/_frame/v1/handed-in.js";
 import { PUBLIC_ORIGIN } from "../src/oauth-client.mjs";
 import { build } from "../test-support/build.mjs";
@@ -242,7 +242,7 @@ test("an update for other roles says who stops having it and who begins, and pre
 // A host that answers what each test says. `on`: the answer of one repository to one question, before the ordinary one.
 const COMMIT = "c".repeat(40), named = (bytes) => createHash("sha1").update(`blob ${bytes.length}\0`).update(bytes).digest("hex");
 function invented(repos, state = {}) {
-  return repositories({ address: "https://github.com/empresa-ejemplo", key: KEY, fetchImpl: async (address) => {
+  return repositories({ address: "https://github.com/empresa-ejemplo", key: KEY, limits: { ...LIMITS, ...state.limits }, fetchImpl: async (address) => {
     if (state.down) throw new Error("down");
     const url = new URL(address), page = Number(url.searchParams.get("page") ?? 1), cut = (all) => Response.json(all.slice((page - 1) * 100, page * 100));
     if (url.pathname.startsWith("/orgs/")) return cut(Object.entries(repos).map(([name, one]) => ({ id: one.id, name, private: true, archived: one.archived ?? false })));
@@ -418,7 +418,7 @@ test("handed-in numbers cannot take credit for different files installed by hand
 });
 
 test("old trials are reclaimed without deleting a published version or forgetting its tag", async t => {
-  const { hand, as, kept } = await start(t), olga = await as(OWNER);
+  const { hand, as, kept, host } = await start(t), olga = await as(OWNER);
   await hand("gasto", "0.1.0", files("gasto", "0.1.0", "one"));
   const [first] = (await olga.look()).tools;
   assert.equal((await olga.publish(first)).status, 200);
@@ -429,6 +429,11 @@ test("old trials are reclaimed without deleting a published version or forgettin
   assert.deepEqual(await (await as(ANA)).menu(), ["gasto"]);
   const index = JSON.parse(await readFile(join(kept(), "index.json")));
   assert.ok(index.repositories[0].versions["0.1.0"].commit);
+  host.repositories.delete("gasto");
+  assert.deepEqual((await olga.look()).tools, []);
+  assert.deepEqual(await readdir(kept()), ["index.json"], "a deleted repository leaves no trials");
+  assert.deepEqual(await (await as(ANA)).menu(), ["gasto"], "published separately");
+  assert.ok(JSON.parse(await readFile(join(kept(), "index.json"))).repositories[0].versions["0.1.0"].commit);
 });
 
 test("an earlier commit, a large binary build or a mixed-case private filename stops a delivery", async t => {
@@ -447,4 +452,85 @@ test("an earlier commit, a large binary build or a mixed-case private filename s
   await hand("large", "0.1.0", { ...files("large", "0.1.0", "x"), "dist/a.png": bytes });
   await hand("hidden", "0.1.0", { ...files("hidden", "0.1.0", "x"), ".ENV": "x" });
   assert.deepEqual((await olga.look()).tools.map(t => [t.name, t.reason]), [["hidden", "secret"], ["large", "secret"], ["past", "secret"]]);
+});
+
+test("a full cache gives each repository a turn, reuses only the pinned commit and recovers after a cut", async t => {
+  const dir = await tempDir(t, "copy-space-"), unit = 1024;
+  // Room for one padded trial per look and one in the cache. The first repository is always busy.
+  const storage = { stage: 128 * unit, arrivals: 128 * unit, kept: 128 * unit };
+  const names = ["gasto", "coste", "taller"], brought = [];
+  let tick = 0, moved = false;
+  const source = {
+    list: async () => ({ repositories: names.map((name, i) => ({ id: i + 1, name, private: true })) }),
+    versions: async name => ({ versions: [{ version: "0.1.0", commit: moved && name === "gasto" ? "replacement" : "original" }] }),
+    files: async ({ name }, commit) => {
+      brought.push([name, commit]);
+      const tree = files(name, "0.1.0", name);
+      tree["dist/assets/foto-AbCd1234.png"] = Buffer.alloc(60 * unit);
+      return new Map(Object.entries(tree).map(([path, text]) => [path, Buffer.from(text)]));
+    },
+  };
+  const run = () => look({ dir, source, storage, now: () => ++tick });
+  const first = await run(), old = first.repositories[0].versions["0.1.0"].digest;
+  assert.ok(old);
+  assert.equal(first.repositories[1].notices[0].code, "copy_turn");
+  assert.ok(rowOf({ state: "refused", notices: first.repositories[1].notices }).lines.some(line => line.includes("turno")));
+  await mkdir(join(dir, ".incoming-abcdef"));
+  await mkdir(join(dir, "a".repeat(64)));
+  moved = true;
+  for (const name of ["coste", "taller", "gasto"]) {
+    const index = await run(), rows = index.repositories.flatMap(repo => Object.values(repo.versions));
+    assert.deepEqual(brought.at(-1), [name, "original"]);
+    assert.equal(rows.filter(row => row.digest).length, 1);
+    assert.ok(rows.some(row => row.refused === "copy_evicted"));
+    assert.equal((await readdir(dir)).length, 2, "one trial and the committed index");
+  }
+  const last = JSON.parse(await readFile(join(dir, "index.json")));
+  const restored = last.repositories.find(repo => repo.name === "gasto").versions["0.1.0"];
+  assert.equal(restored.digest, old);
+  assert.equal(restored.moved, true);
+});
+
+test("low disk space stops before any download, explains the delay and retries once space returns", async t => {
+  const dir = await tempDir(t, "disk-low-"), source = invented({ gasto: { id: 1 } });
+  let calls = 0;
+  const download = source.files;
+  source.files = (...args) => { calls++; return download(...args); };
+  const blocked = await look({ dir, source, storage: { reserve: Number.MAX_SAFE_INTEGER } });
+  assert.equal(calls, 0);
+  assert.deepEqual(await readdir(dir), ["index.json"]);
+  const { notices } = blocked.repositories[0];
+  assert.deepEqual(notices, [{ code: "disk_low", version: "0.1.0" }]);
+  assert.ok(rowOf({ state: "refused", notices }).lines.some(line => line.includes("poco espacio")));
+  const retried = await look({ dir, source });
+  assert.ok(retried.repositories[0].versions["0.1.0"].digest);
+  assert.equal(calls, 1);
+});
+
+test("a previous release can leave a cache larger than the disk reserve", async t => {
+  const dir = await tempDir(t, "old-cache-"), source = invented({ gasto: { id: 1 } });
+  const first = await look({ dir, source }), prior = first.repositories[0].versions["0.1.0"];
+  delete prior.bytes;
+  await writeFile(join(dir, "index.json"), JSON.stringify(first));
+  await writeFile(join(dir, ".index-next"), "interrupted");
+  const limited = await look({ dir, source, storage: { reserve: Number.MAX_SAFE_INTEGER } });
+  assert.deepEqual(await readdir(dir), ["index.json"]);
+  assert.equal(limited.repositories[0].versions["0.1.0"].refused, "copy_evicted");
+  assert.equal(limited.repositories[0].notices[0].code, "disk_low");
+  assert.equal((await look({ dir, source })).repositories[0].versions["0.1.0"].digest, prior.digest);
+});
+
+test("the next look starts after the repository that spent the whole request budget", async t => {
+  const dir = await tempDir(t, "out-of-turn-");
+  const source = invented({
+    antes: { id: 1 },
+    grande: { id: 2, on: path => path.startsWith("/git/trees/") && new Response("x".repeat(32_000)) },
+    despues: { id: 3 },
+  }, { limits: { bytes: 24_000 } });
+  const first = await look({ dir, source });
+  assert.equal(first.state, "failed");
+  assert.deepEqual(first.repositories.map(r => r.id), [1, 2]);
+  assert.equal(first.repositories[1].notices[0].code, "look_limit");
+  const second = await look({ dir, source });
+  assert.ok(second.repositories.find(repo => repo.id === 3)?.versions["0.1.0"].digest);
 });

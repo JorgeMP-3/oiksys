@@ -538,6 +538,7 @@ def write_pages(site, folder):
 
 def start():
     clean_relay()
+    tools.discard_staging(STATE)
     marker = STATE / "installing"
     if marker.is_file():
         # Before anything that can be cut: the mark goes away once the portal opens, and the next start is like any other.
@@ -1169,6 +1170,7 @@ def main():
         weekly.status(STATE, RELEASE)
         compose("ps", "--all")
         applications.status(STATE)
+        tools.status(STATE)
         print(agents.TEXT["open"].format(name=door()) if door() else agents.TEXT["closed"])
         if args.action == "status" and subprocess.check_output(
                 ["docker", "ps", "-q", "--filter", "name=^/oiksys-portal-1$"]).strip():
