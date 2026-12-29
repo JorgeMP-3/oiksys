@@ -38,11 +38,13 @@ def read(path):
         data = json.loads(Path(path).read_text(), object_pairs_hook=mapping)
     except json.JSONDecodeError as error:
         raise SystemExit(TEXT["syntax"].format(error.lineno)) from None
-    fields = "host mail owner workspace timezone projects columns labels months kinds choices carried".split()
+    fields = "file_limit_mib host mail owner workspace timezone projects columns labels months kinds choices carried".split()
     require(isinstance(data, dict), "JSON")
     for key in fields:
         require(key in data, key)
     require(set(data) == set(fields), ", ".join(sorted(set(data) - set(fields))))
+    limit = data["file_limit_mib"]
+    require(type(limit) is int and 1 <= limit <= 4096, "file_limit_mib", "limit")
     mail = data["mail"]
     require(isinstance(mail, dict) and set(mail) == {"host", "user", "from"}, "mail")
     for host in (data["host"], mail["host"]):

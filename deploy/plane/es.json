@@ -1,4 +1,5 @@
 {
+  "limit": "Escribe el límite por archivo en file_limit_mib como un número entero de 1 a 4096. Por ejemplo, 256.",
   "invalid": "Revisa «{}» en el archivo de instalación.",
   "duplicate": "Hay un nombre repetido en «{}».",
   "syntax": "El archivo no es JSON válido. Revisa la línea {}.",

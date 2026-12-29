@@ -35,7 +35,8 @@ class Config(unittest.TestCase):
                            ("projects", [["X", "A"], ["X", "B"]]), ("projects", [["X", "A"], ["Y", "A"]]),
                            ("labels", []), ("months", ["2027-13"]), ("workspace", "../"), ("host", "bad host"),
                            ("kinds", [{"id": "test", "name": "A", "steps": ["A", "a"]}]),
-                           ("timezone", "/etc"), ("extra", True)):
+                           ("timezone", "/etc"), ("extra", True), ("file_limit_mib", 0),
+                           ("file_limit_mib", 1.1), ("file_limit_mib", True), ("file_limit_mib", 4097)):
             path.write_text(json.dumps({**self.example, key: value}))
             with self.subTest(key=key), self.assertRaises(SystemExit):
                 board.read(path)
@@ -52,14 +53,17 @@ class Config(unittest.TestCase):
                 self.assertNotIn("ports", item)
                 self.assertRegex(item["image"], "@sha256:[a-f0-9]{64}$")
                 self.assertEqual(item["dns"], ["127.0.0.1"])
-            self.assertEqual(int(services["api"]["environment"]["FILE_SIZE_LIMIT"]), 128 * 1024**2)
-            self.assertGreater(int(services["proxy"]["environment"]["FILE_SIZE_LIMIT"]), stack.LIMIT)
+            self.assertEqual(int(services["api"]["environment"]["FILE_SIZE_LIMIT"]), 256 * 1024**2)
+            self.assertGreater(int(services["proxy"]["environment"]["FILE_SIZE_LIMIT"]), 256 * 1024**2)
+            larger = stack.compose({**self.example, "file_limit_mib": 512}, version)["services"]
+            for name in ("api", "proxy"):
+                self.assertGreaterEqual(int(larger[name]["environment"]["FILE_SIZE_LIMIT"]), 512 * 1024**2)
 
     def test_one_way_out(self):
         with patch.object(way_out, "folders", return_value=(self.root, self.root)):
-            def get(name="plane-tasks"):
-                return way_out.configure(self.root, name, "https://plane.example.test/equipo", "private", self.root)
-            self.assertNotIn("extra_hosts", get())
+            def get(name="plane-tasks", private=True):
+                return way_out.configure(self.root, name, "https://plane.example.test/equipo", "private", self.root, private_host=private)
+            self.assertNotIn("extra_hosts", get(private=False))
             folder = self.root / "private-outside/plane-tasks"
             folder.mkdir(parents=True)
             for host in ("another.test 10.1.1.1", "plane.example.test 127.0.0.1", "plane.example.test 198.51.100.1"):
@@ -67,11 +71,11 @@ class Config(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     get()
             (folder / "host").write_text("plane.example.test 10.1.1.1")
-            with self.assertRaises(FileNotFoundError):
+            with self.assertRaises(ValueError):
                 get()
             (folder / "root.crt").write_bytes(Path("/etc/ssl/certs/ca-certificates.crt").read_bytes())
             self.assertEqual(get()["extra_hosts"], {"plane.example.test": "10.1.1.1"})
-            self.assertNotIn("NODE_EXTRA_CA_CERTS", get("other")["environment"])
+            self.assertNotIn("NODE_EXTRA_CA_CERTS", get("other", private=False)["environment"])
 
     def test_interrupted_dump(self):
         loader = importlib.machinery.SourceFileLoader("installer", str(here / "plane"))

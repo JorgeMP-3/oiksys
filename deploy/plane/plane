@@ -13,7 +13,7 @@ import subprocess
 import sys
 import time
 from board import read, tasks, TEXT
-from stack import compose, ROOT, HERE, GATEWAY, FRONT, LIMIT, APP, BASE
+from stack import compose, ROOT, HERE, GATEWAY, FRONT, APP, BASE
 
 STORE = ROOT / "plane.creds"
 BOARD = ROOT / "board.json"
@@ -99,7 +99,7 @@ def check(data):
     flags = info["config"]
     expected = dict(enable_signup=False, is_workspace_creation_disabled=True, has_llm_configured=False,
                     has_unsplash_configured=False, is_magic_login_enabled=True, is_smtp_configured=True,
-                    is_email_password_enabled=False, file_size_limit=LIMIT)
+                    is_email_password_enabled=False, file_size_limit=data["file_limit_mib"] * 1024**2)
     if (any(flags.get(k) != v for k, v in expected.items()) or info["instance"]["is_telemetry_enabled"]
             or not info["instance"]["is_setup_done"]):
         raise ValueError("configuration")

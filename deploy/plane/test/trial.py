@@ -9,12 +9,15 @@ import mail
 here = Path(__file__).resolve().parents[1]
 if __name__ == "__main__":
     start = time.monotonic()
+    example = json.loads((here / "example.json").read_text())
+    size = example["file_limit_mib"] * 1024**2
+    steps = next(k["steps"] for k in example["kinds"] if k["id"] == "video")
     action = sys.argv[1]
     if action not in ("install", "restore"):
         raise SystemExit("trial.py install|restore")
     if action == "restore":
         data = json.loads(Path("/var/lib/plane/board.json").read_text())
-        if data != json.loads((here / "example.json").read_text()):
+        if data != example:
             raise SystemExit("example only")
     hosts = Path("/etc/hosts")
     if "plane.example.test" not in hosts.read_text():
@@ -39,11 +42,11 @@ if __name__ == "__main__":
                            input=mail.password.encode(), check=True)
         def fixture(mode):
             result = subprocess.check_output(["docker", "exec", "-i", "plane-api-1", "python", "manage.py", "shell", "-c",
-                                             (here / "test/fixture.py").read_text()], input=mode.encode())
+                                             (here / "test/fixture.py").read_text()], input=json.dumps([mode, steps, size]).encode())
             return next(line[8:] for line in result.decode().splitlines() if line.startswith("FIXTURE "))
 
         ids = fixture("create" if action == "install" else "verify")
-        with subprocess.Popen(["node", here / "test/phone.mjs", ids], stdin=subprocess.PIPE) as browser:
+        with subprocess.Popen(["node", here / "test/phone.mjs", ids, str(size)], stdin=subprocess.PIPE) as browser:
             try:
                 code = mail.codes.get(timeout=60)
                 browser.communicate((code + "\n").encode(), timeout=140)

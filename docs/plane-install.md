@@ -38,13 +38,20 @@ The contents of `deploy/plane` must not be writable by other users. Verify the a
    [Link projects, permissions and personal accounts](install.md#tareas-the-tasks-of-plane) separately.
    Know the approved project UUIDs before granting access.
 
+The portal backup includes the private hostname, IP address and public CA. Restoring that archive
+does not require copying them again. Restore Plane with its corresponding TLS data and the same address,
+check the CA and connection before reconnecting personal accounts, then follow the portal's reconnection
+instructions. A portal rollback to a version without private routing stops before changing the current
+installation. Keep the compatible release and its installer. Never delete the private settings to force
+a rollback.
+
 ## What runs
 
 The two image lists pin the upstream Community releases and their dependencies by registry digest.
 [Compose settings](../deploy/plane/stack.py) follow upstream `deployments/cli/community`, omitting the
 public Space and instance administration sites. No images are rebuilt. Bootstrap uses the stock Django
 models and web views. A single worker with two processes limits concurrency. The signed upload limit is
-128 MiB. Caddy allows another 64 KiB for the multipart envelope. This does not change avatar limits.
+set by `file_limit_mib` (an integer from 1 through 4096, initially 256 MiB). Caddy allows another 64 KiB for the multipart envelope. This does not change avatar limits.
 
 All services use an internal Docker network, local DNS only, no published Docker ports and no Docker logs.
 Systemd forwards two incoming connections to Caddy and one outgoing connection from the bridge to the

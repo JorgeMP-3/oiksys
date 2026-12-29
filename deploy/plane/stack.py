@@ -7,12 +7,12 @@ HERE = Path(__file__).resolve().parent
 ROOT = Path("/var/lib/plane")
 GATEWAY = "172.29.81.1"
 FRONT = "172.29.81.250"
-LIMIT = 128 * 1024**2
 BASE = ["plane-db", "plane-redis", "plane-mq", "plane-minio"]
 APP = ["api", "worker", "beat-worker", "web", "live", "proxy"]
 
 
 def compose(data, version):
+    limit = data["file_limit_mib"] * 1024**2
     images = json.loads((HERE / (version + ".json")).read_text())
     services = {}
 
@@ -36,7 +36,7 @@ def compose(data, version):
                AWS_ACCESS_KEY_ID="storage", AWS_SECRET_ACCESS_KEY="${STORE:?}", AWS_REGION="us-east-1",
                AWS_S3_BUCKET_NAME="uploads", AWS_S3_ENDPOINT_URL="http://plane-minio:9000", USE_MINIO="1",
                WEB_URL="https://" + host, CORS_ALLOWED_ORIGINS="https://" + host, APP_DOMAIN=host,
-               FILE_SIZE_LIMIT=str(LIMIT), GUNICORN_WORKERS="1", ENABLE_SIGNUP="0", DISABLE_WORKSPACE_CREATION="1",
+               FILE_SIZE_LIMIT=str(limit), GUNICORN_WORKERS="1", ENABLE_SIGNUP="0", DISABLE_WORKSPACE_CREATION="1",
                ENABLE_MAGIC_LINK_LOGIN="1", ENABLE_EMAIL_PASSWORD="0")
     add("plane-db", "postgres", db, mounts=["pgdata:/var/lib/postgresql/data"])
     add("plane-redis", "valkey", mounts=["redisdata:/data"])
@@ -60,7 +60,7 @@ def compose(data, version):
     add("web", "plane-frontend")
     add("live", "plane-live", dict(**live, **redis, API_BASE_URL="http://api:8000"))
     # Multipart form data has overhead in addition to the signed object size.
-    proxy = add("proxy", "plane-proxy", dict(APP_DOMAIN=host, FILE_SIZE_LIMIT=str(LIMIT + 65536)),
+    proxy = add("proxy", "plane-proxy", dict(APP_DOMAIN=host, FILE_SIZE_LIMIT=str(limit + 65536)),
                 mounts=[f"{HERE}/Caddyfile:/etc/caddy/Caddyfile:ro", f"{ROOT}/tls:/data"])
     proxy["networks"] = {"default": {"ipv4_address": FRONT}}
     network = dict(internal=True, ipam={"config": [{"subnet": "172.29.81.0/24", "gateway": GATEWAY}]})

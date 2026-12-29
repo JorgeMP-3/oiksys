@@ -4,7 +4,7 @@ import sys
 from plane.db.models import Workspace, Project, Issue, IssueComment, User, FileAsset
 from rest_framework.test import APIClient
 
-mode = sys.stdin.read().strip()
+mode, steps, size = json.load(sys.stdin)
 user = User.objects.get(email="owner@example.test")
 space = Workspace.objects.get(slug="equipo", owner=user)
 project = Project.objects.get(workspace=space, identifier="NUBE", name="Autos Nubelia")
@@ -22,13 +22,13 @@ def post(path, body):
 
 if mode == "create":
     parent = post("", {"name": "Winter offer"})
-    for task in ("Artwork", "Video"):
+    for task in steps:
         post("", {"name": task, "parent_id": str(parent)})
     post(f"{parent}/comments/", {"comment_html": "<p>Use the second cut</p>"})
 piece = Issue.objects.get(project=project, name="Winter offer")
-assert set(Issue.objects.filter(parent=piece).values_list("name", flat=True)) == {"Artwork", "Video"}
+assert set(Issue.objects.filter(parent=piece).values_list("name", flat=True)) == set(steps)
 assert IssueComment.objects.filter(issue=piece, comment_html__contains="second cut").exists()
 info = {"project": str(project.pk), "issue": str(piece.pk)}
 if mode != "create":
-    info["asset"] = str(FileAsset.objects.get(issue=piece, is_uploaded=True, size=128 * 1024**2).pk)
+    info["asset"] = str(FileAsset.objects.get(issue=piece, is_uploaded=True, size=size).pk)
 print("FIXTURE " + json.dumps(info))
