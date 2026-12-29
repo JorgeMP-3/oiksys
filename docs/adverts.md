@@ -41,7 +41,7 @@ Plan of 29 December 2026, corrected the same day after another agent tried to pr
 | **5** | **Google** | The same | 6 |
 | **6** | **Writing a target, the three figures on the page of a client, and agents that read the same** | – | With [the second of Next](plan.md#next) |
 
-**What is behind 2, 3 and 4 is decided today, 29 December.** [Ad Studio](adverts-projects.md), a free program that already reads Meta by advert and by day, and also creates, publishes and pauses, is being tried until 14:15 with an invented Meta. If it holds, those deliveries read from it and get shorter, and the application does not change on the screen.
+**2, 3 and 4 are made by us.** [Ad Studio](adverts-ad-studio.md), the best free program that was found, was tried on 29 December and saves nothing once it has to follow the clients of OikSys. Its calls to Meta are copied, and [the invented Meta](../samples/ads/invented-meta/) of that trial is the one that 2 and 3 read. **A day that Meta does not send is written down as not known:** there it disappeared.
 
 **2 does not begin until the owner has used the page,** and 3 not until he has used the panel installed. Nothing waits for a review. Each of 1 and 2 has one after it is joined, only of who sees what and of the key, and before real figures arrive.
 

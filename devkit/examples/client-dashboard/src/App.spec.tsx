@@ -1,4 +1,5 @@
 import { configureTransport, readCapability, type OikSysError } from "@oiksys/client";
+import { ToolBoundary } from "@oiksys/ui";
 import { renderToString } from "react-dom/server";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startSimulator } from "../oiksys/testing.mjs";
@@ -19,6 +20,14 @@ describe("panel-cliente against the simulator", () => {
     configureTransport(sim.as("invitado"));
     const error = await readCapability("bff.clientes").catch(e => e) as OikSysError;
     expect(clientView({ status: "error", error })).toContain(es.noAccess.title);
+  });
+  // Without a browser React does not call the boundary by itself: this gives it the state React would.
+  it("says that it could not be shown, with a way to try again, when a screen fails", () => {
+    const boundary = new ToolBoundary({ children: <p>the tool</p> });
+    expect(renderToString(boundary.render())).toContain("the tool");
+    boundary.state = ToolBoundary.getDerivedStateFromError();
+    const html = renderToString(boundary.render());
+    expect(html).toContain("No se ha podido mostrar"); expect(html).toContain("Reintentar"); expect(html).not.toContain("the tool");
   });
   it("says when the identity does not answer", async () => {
     configureTransport(sim.as("ana", { fault: "identidad" }));
