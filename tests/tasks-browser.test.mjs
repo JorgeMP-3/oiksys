@@ -74,15 +74,33 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       }
       assert.equal(await wide(page), 0);
       const { id: item, revision, title: task } = (await company.readApp(mine)).body.items.find(one => one.title === "Factura de noviembre");
+      let height;
       for (const [label, result] of [["Descartar", "Propuesta descartada"], ["Terminar la tarea", "Tarea terminada en Plane"]]) {
+        mine.program = height ? "W".repeat(300) : "Mateo Lino";
+        const agent = height ? "W".repeat(59) + "…" : mine.program;
         const { body } = await company.propose(mine, { item, revision, task });
         assert.equal(body.result, "prepared");
         await go("/next/");
-        await page.locator('[data-key="proposals:' + body.id + '"] .ok-row-main').click();
+        const row = page.locator('[data-key="proposals:' + body.id + '"]');
+        await row.waitFor();
+        const mark = "Agente · Nombre sin comprobar · «" + agent + "»";
+        assert.ok((await said(row)).includes(mark));
+        height ??= (await row.boundingBox()).height;
+        assert.equal((await row.boundingBox()).height, height);
+        const capture = async place => {
+          if (!process.env.AGENTS_SCREENSHOTS) return;
+          for (const colorScheme of ["light", "dark"]) {
+            await page.emulateMedia({ colorScheme });
+            await page.screenshot({ path: process.env.AGENTS_SCREENSHOTS + "/proposal-" + [computer ? "computer" : "phone", place, colorScheme, agent.length].join("-") + ".png" });
+          }
+        };
+        await capture("row");
+        await row.locator(".ok-row-main").click();
         const panel = page.locator(".ok-panel");
         await panel.getByText(task, { exact: true }).waitFor();
         const text = await said(panel);
-        for (const what of [mine.program, body.client.name, "Última modificación", momentOf(revision, Date.now(), "Europe/Madrid"), body.state, "a terminada"]) assert.ok(text.includes(what), text);
+        for (const what of [mark, body.client.name, "Última modificación", momentOf(revision, Date.now(), "Europe/Madrid"), body.state, "a terminada"]) assert.ok(text.includes(what), text);
+        await capture("panel");
         assert.equal(await wide(page), 0);
         assert.equal(company.plane.asked.filter(req => req.method === "PATCH").length, 0);
         await press(panel, label);

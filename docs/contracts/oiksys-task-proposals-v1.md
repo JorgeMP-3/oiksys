@@ -32,7 +32,10 @@ The JSON body has those three fields and the connection's `person_id`, `connecti
 complete list with the existing read pass. A unique title must contain the supplied phrase after normalizing case,
 accents and spaces. Its ID, revision and client must all agree. Checking a phrase cannot prove who chose it.
 The person sees the actual saved Plane title, client, agent, when the task was last changed (its `revision`, in words) and the
-proposed change before deciding.
+proposed change before deciding. The row and panel identify the program as an agent. The API reports
+`verified` only as true when the live connection verifies the same program name. Otherwise both places show
+«Nombre sin comprobar». They display at most 60 characters of the program name, with at most two consecutive
+combining marks. The row gives this one line. The decision stays bound to the connection ID.
 
 During this read only, the portal supplies `preparing` on the live internal `/me` response. The portal chooses
 a fresh proposal ID, the checked project and task pair and, for handover, the OikSys recipient ID. The way out
@@ -41,8 +44,11 @@ Plane accounts. It uses the existing list response. Neither account nor the stat
 Repeating a page cannot change the binding. It expires after a day and is removed on the next cleanup.
 An approval with no binding, including one prepared before the upgrade, cannot leave. Prepare it again.
 
-The maximum per person across connections is five pending changes, one per task and twenty preparations per
-company day. A pending proposal expires after 24 hours. A duplicate or unreadable list gives 409, a full
+Each person has five visible waiting places across connections, one per task, and twenty preparations per
+company day. The waiting limit uses the same connection and permission checks as the list. When a new proposal
+needs a place held by a hidden proposal, the portal expires that hidden row in the same transaction, preferring
+the same task and then the oldest. A failed preparation takes no place. A decision in progress still blocks
+the same task. The daily count includes discarded and expired rows. A pending proposal expires after 24 hours. A duplicate or unreadable list gives 409, a full
 queue gives 429 and hidden or absent tasks give the same 404. A 409 `already_proposed` refers to a pending
 decision. A 409 `revision_used` means a change succeeded or could have succeeded. Consult Plane before acting.
 No request chooses a route, body, state or actor.
@@ -100,4 +106,5 @@ which gives the agent neither assignments nor project membership. A proposal can
   The portal runs cleanup every 30 seconds with proposals enabled and on the next preparation.
 
 **Residual risk for real use.** Plane may change between the last check and the PATCH. This needs the owner's
-acceptance before use with real people. All verification so far uses invented accounts and tasks.
+acceptance before use with real people. In a handover, anyone added to the task in this interval loses
+the assignment because Plane replaces the whole list of assignees. All verification so far uses invented accounts and tasks.

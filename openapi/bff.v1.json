@@ -13810,13 +13810,13 @@
     "schemas": {
       "TaskProposal": {
         "type": "object", "additionalProperties": false,
-        "required": ["id", "action", "program", "at", "client", "item", "revision", "title", "state", "result"],
+        "required": ["id", "action", "program", "verified", "at", "client", "item", "revision", "title", "state", "result"],
         "if": { "properties": { "action": { "const": "plane-tasks.handover@1" } } },
         "then": { "required": ["receiver"] }, "else": { "not": { "required": ["receiver"] } },
         "properties": {
           "id": { "type": "string", "format": "uuid" }, "action": { "enum": ["plane-tasks.finish@1", "plane-tasks.handover@1"] },
           "receiver": { "type": "string", "minLength": 1, "maxLength": 200 },
-          "program": { "type": "string" }, "at": { "type": "string", "format": "date-time" },
+          "program": { "type": "string" }, "verified": { "type": "boolean" }, "at": { "type": "string", "format": "date-time" },
           "client": { "type": "object", "required": ["id", "name"], "properties": { "id": { "type": "string" }, "name": { "type": "string" } } },
           "item": { "type": "string" }, "revision": { "type": "string" }, "title": { "type": "string" },
           "state": { "type": "string" }, "result": { "const": "prepared" }
