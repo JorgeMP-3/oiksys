@@ -2824,6 +2824,7 @@
                         "never",
                         "unreachable",
                         "key_refused",
+                        "disk_low",
                         "failed"
                       ]
                     },
@@ -2925,8 +2926,14 @@
                                     "unread",
                                     "tag",
                                     "more_versions",
-                                    "archived"
+                                    "archived",
+                                    "disk_low",
+                                    "copy_turn",
+                                    "look_limit"
                                   ]
+                                },
+                                "version": {
+                                  "type": "string"
                                 },
                                 "versions": {
                                   "type": "array",
@@ -3206,6 +3213,7 @@
                         "never",
                         "unreachable",
                         "key_refused",
+                        "disk_low",
                         "failed"
                       ]
                     },
@@ -3307,8 +3315,14 @@
                                     "unread",
                                     "tag",
                                     "more_versions",
-                                    "archived"
+                                    "archived",
+                                    "disk_low",
+                                    "copy_turn",
+                                    "look_limit"
                                   ]
+                                },
+                                "version": {
+                                  "type": "string"
                                 },
                                 "versions": {
                                   "type": "array",
