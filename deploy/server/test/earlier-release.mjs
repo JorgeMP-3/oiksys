@@ -224,7 +224,7 @@ const count = (all, name) => Number(all[name]?.split(" ")[0]);
 /** What only a person can judge (earlier-release.md), on a computer and on an iPhone. */
 const SIGN_IN = "/auth/oidc/login", LOOK = {
   nobody: { entrada: "/", cuentas: SIGN_IN },
-  owner: { inicio: "/next/", clientes: "/next/clientes/", citas: "/citas/", ayuda: "/next/guias/", perfil: "/next/perfil/", administracion: "/equipo/#altas", permisos: "/equipo/#permisos" },
+  owner: { inicio: "/next/", clientes: "/next/clientes/", citas: "/citas/", ayuda: "/next/guias/", perfil: "/next/perfil/", administracion: "/equipo/#altas", permisos: "/equipo/?ver=puestos&abre=member" },
   sol: { inicio: "/next/", clientes: "/next/clientes/", citas: "/citas/", ayuda: "/next/guias/", perfil: "/next/perfil/" },
   luz: { inicio: "/", citas: "/citas/" },
 };
@@ -236,12 +236,12 @@ async function look(label, pages) {
     const page = pages[who] ?? nobody;
     for (const [name, path] of Object.entries(places)) for (const [size, viewport] of [["computer", { width: 1440, height: 960 }], ["iphone", devices["iPhone 13"].viewport]]) {
       await page.setViewportSize(viewport);
-      await page.goto("about:blank"); // Administración reads which tab it is only when it loads.
+      await page.goto("about:blank"); // Until the release of its new page, Administración reads which tab it is only when it loads.
       if (path === SIGN_IN) { await again(() => page.goto(origin + path)); await passwords(page).first().waitFor(); } else await go(page, path);
       // The panels of Administración arrive after the page, and until then it says nothing.
       if (path.startsWith("/equipo/")) {
         const from = Date.now();
-        await page.locator("select:visible").first().waitFor({ timeout: 20_000 }).then(() => console.log(`The panel ${name} ${size} took ${Date.now() - from} ms`), () => fails(`${label}: ${path} stays empty (${size})`));
+        await page.locator("select:visible, .adm-row:visible, #ok-permits:visible").first().waitFor({ timeout: 20_000 }).then(() => console.log(`The panel ${name} ${size} took ${Date.now() - from} ms`), () => fails(`${label}: ${path} stays empty (${size})`));
       }
       await page.evaluate(() => document.fonts.ready);
       await page.waitForTimeout(800);
