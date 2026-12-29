@@ -31,12 +31,12 @@ WHICH = ('Nothing was read. These names are only like the one you gave, or it fi
 NOBODY = ('Among the clients whose texts this person may read, none has that name. It may not exist or may not be for them, and nobody '
           'can tell you which. Say that you find no such client for them. Do not say that nothing is written.')
 NONE = ('There is no client whose texts this person may read. Whoever administers gives that permission in the portal, in '
-        'Administración → Permisos → «Lo que sabemos».')
+        'Administración, in the page of the person or of their role: «Dar un permiso», «Lo que sabemos».')
 CONNECT_AGAIN = (f'The person has not allowed this agent to read what the company knows of its clients. Tell them how to allow it: '
-                 f'connect this agent again from «Mi agente», in {PROFILE}. The page that opens asks for it. Nothing was read.')
+                 f'connect this agent again from «Tu agente», in {PROFILE}. The page that opens asks for it. Nothing was read.')
 UNREADABLE = ('OikSys could not be read now. This does not mean that nothing is written. Tell the person that you could not '
               'check it, and that they can ask again in a moment.')
-OVER = f'The access with which this agent was connected has ended. The person connects it again from «Mi agente», in {PROFILE}.'
+OVER = f'The access with which this agent was connected has ended. The person connects it again from «Tu agente», in {PROFILE}.'
 
 
 def words(text):

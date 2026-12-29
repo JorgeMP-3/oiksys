@@ -14,9 +14,9 @@ from plane_mcp.oiksys_requests import Refused
 from plane_mcp.tools.client_context import ASKS, NOBODY, OVER, PROFILE, connection_of, named
 
 CONNECT_AGAIN = (f'The person has not allowed this agent to ask other areas, to read their questions or to draft answers. Tell them how to allow it: connect '
-                 f'this agent again from «Mi agente», in {PROFILE}. The page that opens says what it will be able to do. Nothing was read or sent.')
+                 f'this agent again from «Tu agente», in {PROFILE}. The page that opens says what it will be able to do. Nothing was read or sent.')
 ONLY_READS = ('Nothing was sent. The account of this person lets their agent read, and not ask or draft. Whoever administers can allow it in the portal, in '
-              'Administración → Permisos, «Agentes» → «Editar». Tell the person so.')
+              'Administración, in the page of the person or of their role: «Dar un permiso», «Agentes», «Editar». Tell the person so.')
 UNREADABLE = ('OikSys could not be read now. This does not mean that there are no requests. Tell the person that you could not check it, and that '
               'they can ask again in a moment.')
 UNKNOWN = ('OikSys did not answer, and nobody knows whether {what} was kept. Tell the person exactly that. To know it, look at my_requests, or call again '
@@ -34,7 +34,7 @@ WHICH_AREA = ('Nothing was sent. These are the areas that can answer about this 
               + OFFER_FIRST.strip())
 ONE_AREA = ('Nothing was sent. This is the only area that can answer about this client, whatever its name says, so it is the one to ask, with its "id". ' + OFFER_FIRST.strip())
 NOBODY_CAN = ('Nothing was sent, because no area can answer about this client now: in none of them is there somebody else who may write and confirm it. Tell the person. '
-              'Whoever administers gives those permissions in the portal, in Administración → Permisos → «Lo que sabemos».')
+              'Whoever administers gives those permissions in the portal, in Administración, in the page of each person or role: «Dar un permiso», «Lo que sabemos».')
 ALREADY = ('Nothing was sent. This person already asked that area about this client, and it has no answer yet: "requests" has the questions. If one of them asks the '
            'same, also in other words, do not ask again: say that it waits, and since when. If yours is about another matter, call again with another_matter=true.')
 ASKED = ('It waits for "asked_area", in the name of this person and with exactly the words of "question": say them to the person. Whoever of that area may answer about this client '
