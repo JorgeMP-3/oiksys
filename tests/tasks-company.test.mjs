@@ -299,19 +299,21 @@ test("Citas and Tareas share one connection but no consent and no hidden client"
   assert.doesNotMatch(JSON.stringify(records), /privada|15:20|09:15/);
 });
 
-test("withdrawing a read wins over an earlier grant still waiting for the connector", async t => {
+for (const waiting of ["session", "connector"]) test(`withdrawing a read wins over an earlier grant still waiting for the ${waiting}`, async t => {
   const wire = connector();
   const { owner, member, company: { db, readApp, listReads } } = await opened(t, wire);
   await firstTasks(owner.api, () => [grant(owner.id, "*"), grant(member.id, "*")]);
   const mine = await wire.connect(db, member.id), path = await taskConsent(member, mine);
-  const started = Promise.withResolvers(), resume = Promise.withResolvers(), fetch = wire.fetch;
-  wire.fetch = async (...args) => {
-    if (args[0].includes("/people/")) {
-      wire.fetch = fetch;
+  const started = Promise.withResolvers(), resume = Promise.withResolvers();
+  const [service, method, match] = waiting === "session" ? [db, "query", "FROM sessions"] : [wire, "fetch", "/people/"];
+  const original = service[method];
+  service[method] = async (...args) => {
+    if (args[0].includes(match)) {
+      service[method] = original;
       started.resolve();
       await resume.promise;
     }
-    return fetch(...args);
+    return original.apply(service, args);
   };
   const granting = member.api(path, "PUT");
   await started.promise;
