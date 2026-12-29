@@ -296,6 +296,12 @@ test("two with the same name can be told apart, and what does not arrive is said
   const two = await olga.look(), [good, other] = ["cobros", "zz-otro"].map((name) => rowOf(by(two, name)));
   assert.ok(good.lines.includes("Repositorio: cobros.")); assert.ok(other.lines.includes("Repositorio: zz-otro."));
   assert.match(good.alert[0], /los repositorios titulo y zz-otro/); assert.match(other.alert[0], /los repositorios cobros y titulo/);
+  // Titles that nobody can tell apart on the screen: two spaces, a hard space, an invisible sign and letters of another alphabet.
+  const looks = { "caja-a": "Caja del día", "caja-b": "Caja  del día", "caja-c": "Caja\u00a0del día", "caja-d": "Ca\u200bja del día", "caja-e": "Cаjа del día", "caja-z": "Caja del mes" };
+  for (const [name, title] of Object.entries(looks)) await hand(name, "0.1.0", files(name, "0.1.0", "x", { titulo: title }));
+  const same = await olga.look(), five = Object.keys(looks).slice(0, 5);
+  for (const name of five) assert.deepEqual([by(same, name).state, by(same, name).twins], ["new", five.filter((one) => one !== name)], name);
+  assert.deepEqual([by(same, "caja-z").twins, by(same, "cobros").twins], [[], ["titulo", "zz-otro"]]);
 
   const repos = { vale: { id: 50 }, rara: { id: 51, tags: ["v0.1", "v0", "nota"] }, siguiente: { id: 52, tags: ["v0.1.0", "v0.2"] }, vieja: { id: 53, tags: ["v0.1.0", "v0.1"] }, vacia: { id: 54, tags: [] }, codigo: { id: 55, tags: ["antes-de-verano"] },
     archivada: { id: 56, archived: true }, muchas: { id: 57, tags: [...Array(301)].map((_, i) => `v0.${i}.0`), on: (rest) => rest.startsWith("/git/trees/") && Response.json({ truncated: true, tree: [] }) } };

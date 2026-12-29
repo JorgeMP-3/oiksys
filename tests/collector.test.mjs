@@ -91,9 +91,11 @@ test("only kit inputs reach the build and every served path and byte counts", as
     assert.deepEqual(JSON.parse(input), ["index.html", Buffer.from("source").toString("base64")]);
     res.end(reply);
   });
+  // A new job can arrive while Docker is bringing back the listener of the previous one.
+  const next = rebuild(work, files, socket);
   await listen(service, socket);
   t.after(() => service.close());
-  await rebuild(work, files, socket);
+  await next;
   files.set("dist/icon.png", Buffer.from([255, 0, 2]));
   await assert.rejects(rebuild(work, files, socket), { refused: "build_mismatch" });
   files.delete("dist/icon.png");

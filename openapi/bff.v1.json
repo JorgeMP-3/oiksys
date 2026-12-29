@@ -905,8 +905,8 @@
     "/internal/permisos/v1/clientes": {
       "get": {
         "operationId": "permisos.clientes",
-        "summary": "Active clients a person is allowed",
-        "description": "See the written contract for validation, errors and authorization details.",
+        "summary": "Active clients of a person or active registry IDs for a company reader",
+        "description": "A person and action are required except with con=activos, which accepts only app and con, for the named installed service with a company key. See the written contract.",
         "x-oiksys-capacidad": {
           "id": "permisos.clientes",
           "version": "1",
@@ -965,13 +965,22 @@
                   },
                   "required": [
                     "schema_version",
-                    "user_id",
                     "app",
-                    "accion",
-                    "todos",
-                    "clientes",
-                    "registro_version",
-                    "permisos_version"
+                    "clientes"
+                  ],
+                  "oneOf": [
+                    {
+                      "required": [
+                        "user_id",
+                        "accion",
+                        "todos",
+                        "registro_version",
+                        "permisos_version"
+                      ]
+                    },
+                    {
+                      "maxProperties": 3
+                    }
                   ]
                 }
               }
@@ -1045,7 +1054,7 @@
           {
             "name": "persona",
             "in": "query",
-            "required": true,
+            "required": false,
             "schema": {
               "type": "string",
               "format": "uuid"
@@ -1072,7 +1081,7 @@
           {
             "name": "accion",
             "in": "query",
-            "required": true,
+            "required": false,
             "schema": {
               "type": "string",
               "pattern": "^[a-z][a-z0-9-]{0,31}$",
@@ -1082,6 +1091,17 @@
                 "borrar"
               ],
               "description": "Must belong to the installation's active permission catalogue."
+            }
+          },
+          {
+            "name": "con",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "proyectos",
+                "activos"
+              ]
             }
           }
         ],

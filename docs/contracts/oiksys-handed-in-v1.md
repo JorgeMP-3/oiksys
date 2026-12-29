@@ -110,7 +110,8 @@ With the session of whoever administers (`can_manage_roles`): 403 for anybody el
 - `notices` is what did not arrive from that repository: `unread` (these `versions`, or none if not even the list could be
   read), `tag` (a later one that is not a version, like `v0.1`), `more_versions`, `archived`, `disk_low`, `copy_turn` or `look_limit`. The last three name the first deferred `version` and retry automatically.
 - `name` is the repository, and the page shows it on each card. `twins`: the other repositories whose tool, not refused,
-  has the same name or the same title.
+  has the same name or a title that looks the same. Spaces, capitals, accents, invisible signs and letters of another
+  alphabet do not make two titles different.
 - `stops` and `begins`, only in an `update`: who stops having the tool if it is published, and who begins. `people` are
   the ones with a permission of their own; their `label` is `null` if they have no name that can be shown. `who` names
   that change, and is `null` if there is none.
@@ -189,8 +190,14 @@ folder. Only the supervisor can change UID and GID. It discards the compiler's o
 
 The read-only image has a 128 MiB scratch filesystem in memory, at most 8,192 inodes, one CPU, 1 GiB of RAM,
 no swap and 64 tasks. The supervisor runs one build at a time, checks for surviving processes before reading
-the result and clears the workspace with a fresh unprivileged process. A 35-second timeout, surviving processes
-or a failed cleanup ends the container and discards the scratch filesystem. No build state enters a backup.
+the result and clears the workspace with a fresh unprivileged process. Cleanup restores the original permissions
+of the scratch mount even when the previous job left no files. A cut in the input, a 35-second timeout, surviving
+processes or a failed cleanup ends the container and discards the scratch filesystem. Docker restarts it. The next
+request allows up to four seconds for a missing or closed listener to return within its 40-second deadline.
+A build already submitted is never repeated on a lost reply. No build state enters a backup.
+
+On a disposable Linux host with local Docker, run `node deploy/server/test/rebuilder.mjs` as root from a committed
+checkout. It checks a successful build after each of a read-only workspace, an interrupted input and a leftover process.
 
 ## Installed services
 

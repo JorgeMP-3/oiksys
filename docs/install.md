@@ -80,7 +80,7 @@ The installer refuses a release without private support before switching or rest
 - Each person has one of the two. To change, or if the phone is lost, run `sudo deploy/server/oiksys recover <address>`: what they had stops working and the new link lets them choose again. The owner administers the portal. The Authentik console is private.
 - Opening an invitation or a recovery link leaves any session of that browser alone. **Continuar** closes it, in the portal too, before asking for the face or a password. Whoever stops there and opens the portal reaches the sign-in. Use a private window to keep both sessions.
 - Each page says whose account it is. A browser holds one enrolment or sign-in at a time. If another invitation or the sign-in page is opened in another tab, the first one goes back to its first page when used, says that it has to start again and saves nothing typed until then. They delete the entry they had already added to their code app, because the key is new. A phone replaces the key of the face by itself. If the other person presses **Continuar** or signs in, the enrolment that was halfway ends and its link no longer works: send them another one.
-- Invitation and recovery links expire in 24 hours and work once: **Continuar** spends them. From then on the person has 15 minutes to finish in that same browser, where the same message also opens the enrolment again. After that time, or in another browser, the page says that the link no longer works. Resend it from their page in **Administración**, or repeat `recover`. On a shared computer, do not leave before you are in the portal, and sign out when you go: during those 15 minutes, whoever sits down there could go on with your enrolment and be in your account without you noticing. If you must, press **¿No eres tú?** or close the private window, and ask for another link. Unopened links survive a restart of the delivery service. Before the owner's first sign-in, `sudo deploy/server/oiksys resend` sends a new link and invalidates the old one.
+- Invitation and recovery links expire in 24 hours and work once: **Continuar** spends them. From then on the person has 15 minutes to finish in that same browser, where the same message also opens the enrolment again. After that time, or in another browser, the page says that the link no longer works. Resend it from their page in **Administración**, or repeat `recover`. If the page of the code is loaded again, it asks for the password again: the same or another. On a shared computer, do not leave before you are in the portal, and sign out when you go: during those 15 minutes, whoever sits down there could finish your enrolment with a password or a face of their own, and what you chose would not open your account. If you left the page of the code open on the screen, they could also type a code and be in without you noticing. If you must, press **¿No eres tú?** or close the private window, and ask for another link. Unopened links survive a restart of the delivery service. Before the owner's first sign-in, `sudo deploy/server/oiksys resend` sends a new link and invalidates the old one.
 - In Inicio, press **Añade tu primer cliente**. The first owner of a new company sees that client in **Clientes** and **Inicio**. Open it and under **Lo que sabemos** press **Escribir**, save the text and confirm it.
 - The installer records [four personal permissions](contracts/oiksys-permisos-v1.md#the-first-owner-of-a-new-company) for all current and future clients. Find them under the owner's name in **Administración** and their history in **Registro**. An owner can change or withdraw them. An update, a restore or a restart preserves the company's choices. A later owner receives no automatic access. When changing owners, review the former owner's personal permissions too, because those remain. With them, somebody who stays as an administrator can still give an agent of the company every client.
 - The rest of the team starts without access to any client. To share the list, open **Administración**, choose a person, or a role in **Puestos**, press **Dar un permiso** and give **Clientes**, for all the clients or some of them. **This list is the limit of every application by client:** nobody has in one a client that is not here, so taking it from here takes it from all of them at once. To take one from somebody who has all, press **Cambiar** beside **Clientes**, choose **Solo estos clientes** and untick it. From then on, a client that is registered later has to be ticked for them.
@@ -317,35 +317,47 @@ sudo deploy/server/oiksys update-app appointments deploy/appointments
 
 ### Panel de anuncios, with invented figures
 
-The release also brings **Panel de anuncios**, in `deploy/adverts`: every advert of the clients of a person, with its picture, what it spent, the contacts it brought
-and what each one cost, and which campaigns go badly. Its identifier is `adverts` and its page `/panel-de-anuncios/`. It has no dependencies outside Node.js.
+**Panel de anuncios** combines the original invented cards with one nightly advert of an
+[invented Meta](../samples/ads/invented-meta/README.md#nightly-reader). All figures are invented.
+There is no connection to real advertising networks. Use only a private test server with a name
+ending in `.test`, trusted HTTPS and the fixture's reader enabled. An isolated lab can use HTTP
+on the private network of the way out. The accepted origin also serves the pictures.
+See the [company read contract](contracts/oiksys-adverts-v1.md).
 
-**Its adverts and its figures are invented, and every screen says so.** It reads no account of Meta or Google. It is for trying the panel before
-[the deliveries that read a real account](adverts.md#order). Like [Citas](#citas-the-first-application), it comes with the release and there is no digest to ask for:
+Back up first. If the original storage-free sample is installed, record its permissions and run
+`sudo deploy/server/oiksys remove-app adverts --keep-data` **after updating the portal and before
+adding this version**. The first sample has no stored data. Its permissions must be given again.
+`update-app` refuses a change of storage. For later compatible versions use `update` followed by
+`update-app adverts deploy/adverts`.
 
 ```sh
 sudo deploy/server/oiksys backup /root/before-adverts.tar.gz
-sudo deploy/server/oiksys add-app deploy/adverts --roles admin member
+sudo deploy/server/oiksys add-app deploy/adverts --roles admin member --outside https://graph.example.test:8090
 sudo deploy/server/oiksys status
 ```
 
-Then, in **Administración**, give **Panel de anuncios → Ver anuncios** and **Clientes → Ver**, for the same clients: without the second, the adverts of
-that client are not seen either. A client gets the adverts of one of three invented advertisers, always the same one: a kitchen shop, a bakery or a driving school.
+1. In **Administración**, grant **Panel de anuncios → Ver anuncios** and **Clientes → Ver** for
+   the same clients. Check individual overrides too. The administrator needs access to the panel for
+   both clients when changing an assignment. A full grant allows removal after a client is archived.
+2. In **Panel de anuncios → Lectura de Meta** (`/panel-de-anuncios/_key/`), assign account 100 to
+   the bakery. Paste only the fixture's invented word, 16–255 letters, digits, underscores or hyphens.
+   Press **Leer ahora** or wait for the first hourly round from 02:00 in the company time zone.
+   The page distinguishes the last successful read, last night and the manual attempt.
+3. In `/panel-de-anuncios/` find **El pan de la madrugada** and open its picture. Someone without
+   the bakery must see neither the card nor its figures. The panel and the 30-day block on the client's
+   page check access again on every request. The panel refreshes on return and every five minutes.
 
-Open **Panel de anuncios** as one of them, and then as somebody with other clients. Each one sees the adverts of theirs, and no total has what they do not see.
-Taking a client away in Administración takes its adverts away on the next thing that the page asks: at the latest five minutes later, or on coming back to it.
-Take it from the person if they have «Clientes» in their own name, as the first owner of a company does: that counts before their role.
+A transfer leaves yesterday and earlier days with the previous client. A correction moves the
+entire current assignment to the right client. Removing the account discards that assignment's
+figures. Reassigning it to the last client allows up to 35 days of its own period to be read again.
+A different client starts today. Read before a transfer to fill any missing days. Only euros are accepted. There are
+no writes to the network, agent operations, videos to play or entries in Inicio.
 
-**What Panel de anuncios does not do**, to know it before showing it:
-
-- **It changes nothing, here or in Meta or Google.** Nobody can stop an advert or write how much a contact may cost: that figure is invented too.
-- **It stores nothing.** The figures are made each time and end yesterday, so tomorrow the last day is another one. There is nothing of it in the backups.
-- **It puts nothing in Inicio or in the page of a client,** and agents do not read it.
-- **It adds euros only,** and the video of an advert does not play.
-- **It is not the one that will read Meta.** That one goes out of the installation, which cannot be changed later: this one is [taken out](#remove-an-application) and the other installed,
-  and the permissions are given again.
-
-An installation that already has it gets the one of a new release in the two steps of Citas: `update`, and then `update-app adverts deploy/adverts`.
+Copies include the SQLite figures, pictures and account assignments. The encrypted company key
+stays outside in `/var/lib/oiksys-keys/adverts`. Root can open it. After restoring, check the assignments,
+revoke old keys outside and connect again. Opening the agents' door leaves this key valid. Removal
+writes `ties.json` in the retired keys folder and lists keys that might still work outside.
+Keep the assignment file with the retired data.
 
 ### Tareas, the tasks of Plane
 
@@ -709,7 +721,8 @@ If `restore` reports a startup failure, it takes the candidate down and frees th
 
 **A restore also disconnects everybody from the programs that an application goes out to,** such as Plane, because the keys are in no copy. Whoever administers writes
 again which account each person has, and each person connects. The command writes until what day and hour the copy knew of the keys. For the ones connected later, each person
-looks in the other program for the ones called «OikSys» and deletes them.
+looks in the other program for the ones called «OikSys» and deletes them. For the [company reader](#panel-de-anuncios-with-invented-figures)
+the account assignments survive. Whoever administers reviews them and reconnects the company key.
 
 ## Update and return
 

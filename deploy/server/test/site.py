@@ -1914,6 +1914,48 @@ class Installation(unittest.TestCase):
 
     @patch("os.fchown")
     @patch("os.chown")
+    def test_company_reader_keeps_the_ties_and_reports_the_key_even_when_retirement_is_cut(self, *_):
+        module, args = self.going_out()
+        state, way = self.state, self.way_out
+        args.directory, args.outside = REPO / "deploy/adverts", "https://graph.example.test"
+        args.digest = module.digest(module.manifest_bytes(args.directory), args.directory / "server")
+        with redirect_stdout(StringIO()) as output:
+            module.prepare(state, "test", args)
+        for text in ("clave de la empresa", "GET /act_{cuenta}/insights?fields=", "/pictures/", "sin clave"):
+            self.assertIn(text, output.getvalue())
+        module.apply(state, lambda *cmd: None)
+        identity = state / "identity"
+        identity.mkdir()
+        for file in ("signing", "public.jwk"):
+            (identity / file).write_text("placeholder")
+        module.configure(state, "test")
+        services = module.read(state / module.OVERLAY)["services"]
+        self.assertEqual(services["way-out-adverts"]["environment"]["TZ"], module.time_zone(self.site))
+        self.assertTrue(any(volume.endswith(":/data") for volume in services["app-adverts"]["volumes"]))
+        with closing(sqlite3.connect(state / "way-out/adverts/accounts.db")) as db, db:
+            db.executescript("""CREATE TABLE people(email, since, state);
+                INSERT INTO people VALUES('company',1798455600000,'connected');
+                CREATE TABLE rounds(at); CREATE TABLE outside(email, at);
+                CREATE TABLE ties(id,network,account,client,first,last,publication,succeeded);
+                INSERT INTO ties VALUES('old','Meta','100','cl_a',NULL,'2026-12-28','first',1798455600000);
+                INSERT INTO ties VALUES('new','Meta','100','cl_b','2026-12-29',NULL,NULL,NULL);""")
+        with redirect_stdout(StringIO()) as output:
+            way.warn_door(state, module.policy(self.site))
+            way.warn_restored(state)
+        self.assertIn("sigue valiendo", output.getvalue())
+        self.assertIn("conserva las cuentas", output.getvalue())
+        module.prepare(state, "test", SimpleNamespace(action="remove-app", id="adverts"))
+        with patch("subprocess.run"), patch.object(way, "erase", side_effect=InterruptedError()), self.assertRaises(InterruptedError):
+            module.apply(state, lambda *cmd: None)
+        with patch("subprocess.run"):
+            module.apply(state, lambda *cmd: None)
+        [folder] = (state / "retired").glob("adverts-*-keys")
+        self.assertEqual([row["client"] for row in json.loads((folder / "ties.json").read_text())], ["cl_a", "cl_b"])
+        self.assertIn("clave de empresa", (folder / way.LEFT).read_text())
+        self.assertFalse((state / "way-out/adverts").exists())
+
+    @patch("os.fchown")
+    @patch("os.chown")
     def test_the_way_out_has_its_own_network_and_its_keys_are_outside_every_copy(self, *_):
         module, args = self.going_out()
         state, keys, calls = self.state, self.way_out.KEYS, []

@@ -342,6 +342,29 @@ def test_a_refused_proposal_gives_possibilities_without_naming_a_cause(action, c
     assert ('full name' in text) == (action == 'handover')
 
 
+def test_agent_reports_a_paused_handover_without_guessing_names(client, ask, monkeypatch):
+    allow(ask.connection, mcp='write')
+    answers = iter(['handover_limit', 'proposal_limit', 'try_later'])
+
+    def route(request):
+        return httpx.Response(429, json={'error': {'code': next(answers)}, 'name': 'Clara Ruiz'})
+
+    monkeypatch.setattr(mcp, '_apps', httpx.AsyncClient(base_url='http://portal.invalid', transport=httpx.MockTransport(route)))
+
+    def refused():
+        fields = {'item': FIRST + '.' + FIRST, 'revision': 'one', 'task': 'cambiar las cuerdas', 'to': 'Mateo Lino'}
+        result = rpc(client, ask.pair, 'tools/call', name='prepare_task_handover', arguments=fields).json()['result']
+        assert result['isError']
+        text = result['content'][0]['text']
+        assert 'Clara' not in text and 'Mateo' not in text
+        return text
+
+    paused = refused()
+    assert 'ten minutes' in paused and 'Do not try other names' in paused and '«Te toca»' not in paused
+    assert 'tomorrow' in refused()
+    assert 'in a minute' in refused()
+
+
 def test_agent_distinguishes_a_waiting_proposal_from_a_used_revision(client, ask, monkeypatch):
     allow(ask.connection, mcp='write')
     answers = iter(['already_proposed', 'revision_used', 'incomplete'])

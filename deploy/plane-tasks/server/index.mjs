@@ -2,15 +2,16 @@
 // docs/contracts/oiksys-modulo-v1.md) and the address of Plane that whoever installs accepted (docs/contracts/oiksys-way-out-v1.md).
 import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
-import { DatabaseSync } from "node:sqlite";
 import { planeTasks } from "./application.mjs";
 import { kindsIn } from "./kinds.mjs";
-import { openRecord } from "./record.mjs";
+import { recordAt } from "./record.mjs";
 
 const RETENTION = 730;
-const record = openRecord(new DatabaseSync("/data/tasks.db"), { retention: RETENTION });
-record.forget();
-setInterval(record.forget, 12 * 3600_000).unref();
+const record = recordAt("/data/tasks.db", { retention: RETENTION });
+if (!record) console.error("Cannot open /data/tasks.db. Tareas is read-only. Check the file and free space, then restart Tareas.");
+else setInterval(() => {
+  try { record.forget(); } catch { console.error("Cannot clean up /data/tasks.db. Check the file and free space."); }
+}, 12 * 3600_000).unref();
 
 // Whoever installs reads here why nobody can create. The names in the file are of the company, and are not written.
 try { kindsIn(); } catch (error) { console.error(error.message); }

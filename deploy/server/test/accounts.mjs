@@ -377,6 +377,7 @@ async function interruptEnrollment(admin, target) {
   step = "disable and reactivate a person during enrolment";
   const page = await newPage();
   await page.goto(await invitation(target.email));
+  await withCodes(page);
   await submit(page);
   const fields = page.locator('input[type="password"]:visible');
   await fields.first().waitFor();

@@ -3,6 +3,7 @@
 // Nothing of a request goes to the output, and neither does an error of the outside.
 import { createPublicKey, verify } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { companyReader } from "./company.mjs";
 
 export class Refused extends Error { constructor(status, code) { super(code); Object.assign(this, { status, code }); } }
 const no = (status, code) => { throw new Refused(status, code); };
@@ -65,7 +66,7 @@ function turns() {
  *   `path`, the one of the application, without bars; `credential`, its own, to ask the portal; `address`, the accepted one; `salida`, what its manifest declares
  * @returns the function that answers each request, with `round()`, which looks at every key
  */
-export function wayOut({ application, path, issuer, jwk, credential, address, salida, operations = [], keep, base = "http://proxy:8081/internal/", wait = WAIT }) {
+export function wayOut({ application, path, issuer, jwk, credential, address, salida, operations = [], keep, base = "http://proxy:8081/internal/", destination = "http://app-" + application + ":8083", calendar, wait = WAIT }) {
   const taskRead = operations.find(op => op.id + "@" + op.version === TASKS)?.salida;
   const permitsList = taskRead?.metodo === "GET" && taskRead.accion === "leer" && taskRead.maxPages === 40
     && taskRead.ruta === "/api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/" && "?" + taskRead.query === LIST;
@@ -140,6 +141,8 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
     return response.json().catch(() => no(503, "unavailable"));
   }
   const authorization = "Bearer " + credential;
+  const company = salida.clave.de === "empresa"
+    ? companyReader({ keep, application, origin, salida, authorization, destination, calendar, portal, repeated, no }) : null;
   /** What the portal knows of a person now. An answer that is not whole is none. */
   async function person(id) {
     const said = await portal("permisos/v1/personas/" + id, { authorization });
@@ -559,6 +562,21 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
       if (!["GET", "HEAD"].includes(req.method)) no(405, "method_not_allowed");
       return { status: 200, type: file.type, body: file.body, headers: { "content-security-policy": CSP, "x-content-type-options": "nosniff" } };
     }
+    if (company) {
+      const what = route.slice(api.length);
+      if (req.url !== route || !["me", "tie", "read"].includes(what)) no(404, "not_found");
+      if (["canal", "herramienta", "intento", "approval"].some(field => Object.hasOwn(pass.claims, field))) no(403, "forbidden");
+      const body = req.method === "PUT" || what === "tie" && req.method === "DELETE" ? await bodyOf(req) : {};
+      const [me, scope] = await Promise.all([portal("identity/v1/me", { "X-Oiksys-Identity": pass.token }),
+        portal("permisos/v1/clientes?" + new URLSearchParams({ persona: by, app: application, accion: "leer" }), { authorization })]);
+      if (me?.schema_version !== "oiksys.identity.v1" || me.user?.id !== by || me.user.member_type !== "team"
+        || me.capabilities?.manage_people !== true || me.authorization_version !== pass.claims.authorization_version
+        || scope?.schema_version !== "oiksys.permisos.v1" || scope.user_id !== by || scope.app !== application || scope.accion !== "leer"
+        || typeof scope.todos !== "boolean" || !Array.isArray(scope.clientes) || (!scope.todos && !scope.clientes.length)
+        || !scope.clientes.every(id => typeof id === "string" && /^cl_[0-9a-hjkmnp-tv-z]{26}$/.test(id))) no(403, "forbidden");
+      if (req.method === "POST" && (req.headers["transfer-encoding"] || Number(req.headers["content-length"] ?? 0))) no(422, "invalid_request");
+      return json(200, await company.administer(by, req.method, what, body, scope));
+    }
     // Each time, and not once for each pass: here everything changes something or shows it.
     const [me, { may, generation }] = await Promise.all([portal("identity/v1/me", { "X-Oiksys-Identity": pass.token }), person(by)]);
     if (me?.user?.id !== by || me.user.member_type !== "team" || !may) no(403, "forbidden");
@@ -582,6 +600,13 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
     res.on("close", () => closed.abort());
     try {
       if (/^\/(?:api\/)?[a-z0-9-]+\/_key\//.test(route)) out = route.startsWith(`/${path}/_key/`) || route.startsWith(`/api/${path}/_key/`) ? await keyPage(req, route) : no(404, "not_found");
+      else if (company) {
+        // The installer probes the private listener with an unsigned GET after a route update.
+        if (!req.headers.authorization && !req.headers["x-oiksys-identity"]) no(401, "authentication_required");
+        if (req.url !== "/_publications" || req.method !== "GET" || req.headers.authorization !== authorization
+          || req.headers["x-oiksys-identity"]) no(403, "forbidden");
+        out = json(200, { publications: company.publications() });
+      }
       else if (route === "/_account" && req.method === "GET") out = json(200, await account(passOf(req, application)));
       else if (route === "/_accounts" && req.method === "GET") out = json(200, await accounts(passOf(req, application)));
       else if (route.startsWith("/out/")) { const { status, type, body, later } = await goOut(req, passOf(req, application), closed.signal); out = { status, type, body, headers: later ? { "retry-after": later } : {} }; }
@@ -596,5 +621,5 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
     }
     res.writeHead(out.status, { "content-type": out.type, "cache-control": "private, no-store", ...out.headers }).end(req.method === "HEAD" ? undefined : out.body);
   }
-  return Object.assign(answer, { round });
+  return Object.assign(answer, { round: company?.round ?? round });
 }

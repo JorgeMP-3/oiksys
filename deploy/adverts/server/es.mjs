@@ -25,6 +25,7 @@ export const about = n => n < 1 ? "menos de 1" : String(Math.round(n));
 
 const t = {
   title: "Panel de anuncios", views: "Vistas", all: "Anuncios", campaigns: "Campañas",
+  sampleSpend: "Gasto inventado · 30 días", connection: "Lectura de Meta",
   invented: "Anuncios y cifras inventados", none: "—", unnamed: "Sin nombre", retry: "Reintentar",
   // Nothing to show, for four reasons: it is on its way, nothing was chosen that spent, it could not be read, and (below) no client yet.
   loading: "Cargando los anuncios…", nothingSpent: "Ningún anuncio gastó nada con esta elección.", noCampaigns: "No hay campañas con esta elección.",

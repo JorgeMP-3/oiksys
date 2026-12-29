@@ -61,6 +61,22 @@ export async function sharedBrowser(tools) {
     await page.getByText("Cuenta: " + email).waitFor();
     assert.equal(await passwords(page).count(), 2);
   }
+  // The page of the code, loaded again, asks for the password first. It does not show the one of before, and a code is not enough.
+  async function chooseAgain(page, email) {
+    await choose(page, email);
+    await page.getByText(copy.passwordAgain).waitFor();
+    assert.deepEqual([await otp(page).count(), await passwords(page).first().inputValue()], [0, ""]);
+  }
+  // The last code arrives, or not, and the browser is left without the answer.
+  async function loseCode(page, code, reply) {
+    await page.route("**/api/v3/flows/executor/**", reply, { times: 1 });
+    await otp(page).fill(code);
+    await press(page);
+    const lost = page.locator("ak-stage-flow-error ak-empty-state > span");
+    await lost.waitFor({ state: "attached" });
+    assert.equal(await ours(lost), JSON.stringify(copy.reload));
+  }
+  const taken = async route => { await route.fetch({ maxRedirects: 0, timeout: 60000 }); await route.fulfill({ status: 503 }); };
   async function type(page, value) {
     await passwords(page).first().fill(value);
     await passwords(page).nth(1).fill(value);
@@ -247,6 +263,8 @@ export async function sharedBrowser(tools) {
   await tab.close();
   const back = await newTab(admin);
   await follow(back, sol);
+  await chooseAgain(back, sol);
+  await type(back, password[sol]);
   await scan(back, sol);
   const seeds = { [sol]: await enter(back, sol, "member") };
   step("the mail opened again after finishing says what to do, and they can sign out and in");
@@ -413,6 +431,18 @@ export async function sharedBrowser(tools) {
   await scan(recovery, luz);
   await enter(recovery, luz, "client");
 
+  step("somebody loses the last answer and leaves");
+  cli("recover", mar);
+  const left = await newPage();
+  await follow(left, mar);
+  await first(left, mar);
+  await press(left);
+  await choose(left, mar);
+  await type(left, password[mar]);
+  await scan(left, mar);
+  await loseCode(left, await nextCode(await seedOf(left)), taken);
+  const since = Date.now();
+
   step("the person goes on after losing any of the answers to «Continuar»");
   for (const number of [1, 2, 3, 4, 5, 6]) {
     cli("recover", luz);
@@ -441,6 +471,19 @@ export async function sharedBrowser(tools) {
     }
     await phone.context().close();
   }
+
+  step("and whoever loads that page more than a minute later starts again, and is not in");
+  await left.waitForTimeout(Math.max(0, 61000 - (Date.now() - since)));
+  known = factors();
+  await left.reload();
+  await first(left, mar, true);
+  await press(left);
+  await choose(left, mar);
+  await type(left, password[mar]);
+  await scan(left, mar);
+  seeds[mar] = await enter(left, mar, "admin");
+  await signOut(left);
+  await left.context().close();
   await recovery.goto(origin + "/auth/oidc/login");
   await signIn(recovery, luz, password[luz], seeds[luz]);
 
@@ -473,20 +516,14 @@ export async function sharedBrowser(tools) {
   await scan(recovery, earlier);
   const phone = await copied(recovery);
   assert.ok(phone === await seedOf(recovery), "The button copied something else");
-  async function lose(reply) {
-    await recovery.route("**/api/v3/flows/executor/**", reply, { times: 1 });
-    await otp(recovery).fill(await nextCode(phone));
-    await press(recovery);
-    const lost = recovery.locator("ak-stage-flow-error ak-empty-state > span");
-    await lost.waitFor({ state: "attached" });
-    assert.equal(await ours(lost), JSON.stringify(copy.reload));
-  }
   // First the request does not arrive. Then it does, and what is lost is the answer.
-  await lose(route => route.fulfill({ status: 503 }));
+  await loseCode(recovery, await nextCode(phone), route => route.fulfill({ status: 503 }));
   await recovery.reload();
+  await chooseAgain(recovery, earlier);
+  await type(recovery, password[earlier]);
   await scan(recovery, earlier);
   assert.ok(phone === await seedOf(recovery), "The page gave another key");
-  await lose(async route => { await route.fetch({ maxRedirects: 0, timeout: 60000 }); await route.fulfill({ status: 503 }); });
+  await loseCode(recovery, await nextCode(phone), taken);
   await press(late);
   await dead(late);
   await late.context().close();
