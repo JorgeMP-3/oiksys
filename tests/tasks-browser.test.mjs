@@ -34,6 +34,29 @@ for (const { name, wide: computer, launch, context } of browsers()) {
     const field = (page) => page.getByLabel("Pega aquí la clave"), press = (page, name) => page.getByRole("button", { name, exact: true }).click(), alerts = (page) => page.locator(".way .ok-alert");
     const paste = async (page, key) => { await field(page).fill(key); await press(page, "Conectar"); };
 
+    open("an administrator sees why a changed Plane account was disconnected, even with a warm list", async ({ api, page, owner, name, connect, go }) => {
+      const account = people[0], email = account.email;
+      await name(owner, email);
+      await connect(account.key);
+      const list = () => api("/api/tareas/v1/lista");
+      assert.ok((await list()).body.items.length);
+      try {
+        account.email = "replacement@example.test";
+        const hidden = await list();
+        assert.deepEqual([hidden.status, hidden.body.state, hidden.body.items], [200, "ended", []]);
+        await go(KEY);
+        const warning = page.getByText(/Lucía Roble .*cerró la conexión porque la cuenta o su correo cambiaron en Plane/);
+        await warning.waitFor();
+        assert.match(await said(warning), /Borra allí la clave/);
+        if (process.env.AGENTS_SCREENSHOTS) for (const colorScheme of ["light", "dark"]) {
+          await page.emulateMedia({ colorScheme });
+          await page.screenshot({ fullPage: true, path: `${process.env.AGENTS_SCREENSHOTS}/account-${computer ? "computer" : "phone"}-${colorScheme}.png` });
+        }
+        assert.ok(!(await said(page.locator("body"))).includes(account.email));
+        assert.equal(await wide(page), 0);
+      } finally { account.email = email; }
+    });
+
     open("allow this agent to see my open tasks from Inicio, then stop it", async ({ page, wire, company, owner, name, connect, go }) => {
       const mine = await wire.connect(company.db, owner);
       await name(owner, people[0].email);
