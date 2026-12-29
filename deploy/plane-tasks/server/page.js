@@ -23,8 +23,10 @@ function el(tag, attributes = {}, ...children) {
   node.append(...children.filter((child) => child != null));
   return node;
 }
-async function read(path) {
-  let response = await ask(path);
+/** `again`: whether what does not come is asked for once more. A machine that is busy answers the second time, and nobody has to press anything. */
+async function read(path, again = true) {
+  let response = await ask(path).catch((error) => { if (!again) throw error; });
+  if (again && (!response || response.status >= 500)) { await new Promise((go) => setTimeout(go, 1000)); return read(path, false); }
   // The pass of the portal may have run out on its way, and the next one is new. If it is the session, `ask` stops the page by itself.
   if (response.status === 401) response = await ask(path);
   if (!response.ok) throw Object.assign(Error(), { status: response.status, code: await codeOf(response) });
