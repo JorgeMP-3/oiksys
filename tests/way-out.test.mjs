@@ -911,6 +911,41 @@ test("two agents of one person share the remaining Plane requests and cannot exh
   assert.equal((await (await agent(olga))()).status, 200);
 });
 
+async function prepareForApproval(world, { approval: id, approved_item: item, approved_receiver: receiver }) {
+  const pass = passFor(olga, world.clock, { canal: "agent", connection_id: randomUUID(), operation: "plane-tasks.mine@1" });
+  world.portal = url => url.pathname === "/identity/v1/me" ? {
+    user: { id: olga, member_type: "team" }, authorization_version: "v1", agents_generation: generation(1),
+    clientes: [{ id: "cl_mill" }], proyectos: { cl_mill: mill }, preparing: { id, item, receiver }
+  } : null;
+  assert.equal((await world.ask("/_account", { pass })).status, 200);
+  assert.equal((await world.ask("/_accounts", { pass })).status, 403);
+  const target = "/out" + LIST(mill) + "?" + READS[0].salida.query;
+  assert.equal((await world.ask(target, { pass })).status, 200);
+  return () => world.ask(target, { pass });
+}
+
+test("a task read binds one state and account across restarts without permitting a rebind", async t => {
+  const world = await installed(t);
+  await world.ready();
+  await world.ready(hugo, "hugo@example.test", "key-hugo");
+  const task = world.plane.projects[mill].tasks[0];
+  task.assignees = [olgaThere];
+  const approval = randomUUID(), item = mill + "." + task.id;
+  const again = await prepareForApproval(world, { approval, approved_item: item, approved_receiver: hugo });
+  const saved = world.keep.prepared(approval);
+  assert.equal(saved.destination, hugoThere);
+  assert.equal(saved.state, stateId(task.state));
+  assert.equal((await again()).status, 200);
+  task.state = "En curso";
+  assert.equal((await again()).status, 403);
+  await world.start();
+  assert.deepEqual(world.keep.prepared(approval), saved);
+  world.clock += DAY;
+  assert.equal(world.keep.prepared(approval), undefined);
+  world.keep.rounded();
+  assert.equal(world.db.prepare("SELECT COUNT(*) AS n FROM prepared").get().n, 0);
+});
+
 test("a session approval can spend exactly one finish on the checked task in the checked state", async t => {
   const world = await installed(t);
   world.may.terminar = world.may.pasar = { cl_mill: mill };
@@ -919,6 +954,7 @@ test("a session approval can spend exactly one finish on the checked task in the
   task.assignees = [olgaThere];
   const approval = randomUUID(), item = mill + "." + task.id;
   const claims = { approval, approved_item: item };
+  await prepareForApproval(world, claims);
   const pass = passFor(olga, world.clock, claims), path = "/out" + LIST(mill) + task.id + "/";
   const me = { user: { id: olga, member_type: "team" }, authorization_version: "v1",
     approval: { id: approval, item, action: "plane-tasks.finish@1", revision: task.updated_at, generation: generation(1) } };
@@ -957,6 +993,8 @@ test("a session approval for handover can only send a sole assignment to the cho
   const project = world.plane.projects[mill], task = project.tasks[0];
   const approval = randomUUID(), item = mill + "." + task.id;
   const claims = { approval, approved_item: item, approved_receiver: hugo };
+  task.assignees = [olgaThere];
+  await prepareForApproval(world, claims);
   const pass = passFor(olga, world.clock, claims), path = "/out" + LIST(mill) + task.id + "/";
   const me = { user: { id: olga, member_type: "team" }, authorization_version: "v1",
     approval: { id: approval, item, action: "plane-tasks.handover@1", receiver: hugo, revision: task.updated_at, generation: generation(1) } };

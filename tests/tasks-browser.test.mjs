@@ -109,7 +109,18 @@ for (const { name, wide: computer, launch, context } of browsers()) {
         await page.getByRole("button", { name: "Quitar permiso · " + purpose }).waitFor();
       }
       const { id: item, revision, title: task } = (await company.readApp(mine)).body.items.find(one => one.title === "Factura de noviembre");
-      const to = "Mateo Lino", { body } = await company.propose(mine, { item, revision, task, to }, "handover");
+      const to = "Mateo Lino";
+      const hand = () => company.propose(mine, { item, revision, task, to }, "handover");
+      const first = await hand();
+      assert.equal(first.body.result, "prepared");
+      await go("/next/");
+      await page.locator('[data-key="proposals:' + first.body.id + '"] .ok-row-main').click();
+      company.plane.fault = ({ path }) => path.endsWith("/project-members-lite/") ? 503 : null;
+      await press(page.locator(".ok-panel"), "Pasar la tarea");
+      await page.getByText("No hemos cambiado la tarea. Puedes pedir al agente que vuelva a prepararla", { exact: false }).first().waitFor();
+      assert.equal(company.written.prepare("SELECT COUNT(*) AS n FROM changes").get().n, 0);
+      company.plane.fault = () => null;
+      const { body } = await hand();
       assert.equal(body.result, "prepared");
       await go("/next/");
       await page.locator('[data-key="proposals:' + body.id + '"] .ok-row-main').click();
