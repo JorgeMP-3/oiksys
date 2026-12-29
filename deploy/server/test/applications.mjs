@@ -257,12 +257,21 @@ export async function applications({ admin, employee, guest, origin, newPage, cl
 }
 
 // A fresh disposable lab, accounts.mjs --update-app. Stop immediately before the installer commits.
-export async function updateApplication({ admin, employee, origin, cli, step }) {
+export async function updateApplication({ admin, employee, origin, cli, database, step }) {
   const name = "appointments", list = "/api/citas/v1/lista", panel = "/api/admin/permisos", state = "/var/lib/oiksys";
   const park = () => Promise.all([admin, employee].map(page => afterMaintenance(() => page.goto(origin + "/auth/metodos"))));
-  step("install Citas");
+  step("install Citas without rows in Inicio or a block on a client");
   await park();
-  cli("add-app", "deploy/appointments", "--roles", "admin", "member");
+  const dir = mkdtempSync("/tmp/appointments-"), file = "/oiksys-modulo.json";
+  cpSync("deploy/appointments", dir, { recursive: true });
+  const before = readFileSync(dir + file, "utf8"), old = JSON.parse(before);
+  old.version = "1.0.0";
+  old.descripcion = "Las citas del taller.";
+  delete old.interfaz.inicio;
+  delete old.interfaz.cliente;
+  writeFileSync(dir + file, JSON.stringify(old));
+  const reviewed = () => cli("review-app", dir).match(/^SHA-256 ([0-9a-f]{64})$/m)[1];
+  cli("add-app", dir, "--roles", "admin", "member", "--digest", reviewed());
   await park();
   const client = async name => {
     const made = await request(admin, "/api/admin/client-registry", { method: "POST", write: true, body: { name } });
@@ -272,15 +281,58 @@ export async function updateApplication({ admin, employee, origin, cli, step }) 
   const first = await client("Pino"), second = await client("Roble");
   const user_id = (await request(employee, "/auth/session")).data.user.id;
   const person = { kind: "persona", user_id, app: name, clients: "*" }, role = { kind: "rol", role: "admin", app: name, clients: "*" };
-  const changes = [role, person].flatMap(target => ["leer", "editar", "llegada"].map(action => ({ ...target, action })));
-  changes.push({ ...person, app: "clientes", action: "leer", clients: [first] });
-  const { version } = (await request(admin, panel)).data;
-  assert.equal((await request(admin, panel, { method: "PUT", write: true, body: { version, changes } })).status, 200);
+  const give = async changes => {
+    const { version } = (await request(admin, panel)).data;
+    assert.equal((await request(admin, panel, { method: "PUT", write: true, body: { version, changes } })).status, 200);
+  };
+  const all = target => ["leer", "editar", "llegada"].map(action => ({ ...target, action }));
+  await give([...all(role), { ...person, app: "clientes", action: "leer", clients: [first] }]);
   const date = (await request(admin, list)).data.today;
-  for (const [client, reason] of [[first, "Primera visita"], [second, "Revisión"]]) {
-    const body = { id: crypto.randomUUID(), client, date, time: "15:00", reason };
+  const yesterday = new Date(Date.parse(date) - 86400000).toISOString().slice(0, 10);
+  for (const [client, reason, day] of [[first, "Primera visita", date], [second, "Revisión", date], [first, "Clase anterior", yesterday]]) {
+    const body = { id: crypto.randomUUID(), client, date: day, time: "15:00", reason };
     assert.equal((await request(admin, list, { method: "POST", write: true, body })).status, 201);
   }
+  const records = async () => ({
+    visits: (await readAgain(admin, list + "?desde=" + yesterday)).data.items,
+    grants: (await readAgain(admin, panel)).data,
+    audit: database("SELECT row_to_json(p) FROM permisos_audit p WHERE app='appointments' ORDER BY id")
+  });
+  const original = await records();
+  assert.equal(original.visits.length, 3);
+  assert.ok(original.audit);
+  const places = async (page, visible) => {
+    await afterMaintenance(() => page.goto(origin + "/next/"));
+    const data = JSON.parse(await page.locator("#ok-data").textContent());
+    assert.equal(data.sources.includes("app:appointments"), visible);
+    assert.equal(data.blocks.some(block => block.id === "app:appointments"), visible);
+    const row = page.locator(".ok-row", { hasText: "Primera visita" });
+    if (visible) await row.waitFor();
+    else assert.equal(await row.count(), 0);
+    await page.goto(origin + "/next/clientes/?cliente=" + first);
+    const block = page.locator('[data-block="app:appointments"]');
+    if (visible) {
+      await block.getByText(/Primera visita/).waitFor();
+      await block.getByText(/Clase anterior/).waitFor();
+    } else assert.equal(await block.count(), 0);
+  };
+  await places(admin, false);
+  await places(employee, false);
+  await park();
+  step("add both places to Citas");
+  const update = "deploy/server/oiksys update-app appointments deploy/appointments";
+  const accept = command => execFileSync("script", ["-qec", command, "/dev/null"], { input: "sí\n", encoding: "utf8" });
+  const placesShown = accept(update);
+  for (const word of ["Inicio", "ficha de cada cliente", old.descripcion, JSON.parse(before).descripcion])
+    assert.ok(placesShown.indexOf(word) >= 0 && placesShown.indexOf(word) < placesShown.indexOf("¿Aceptas"));
+  await park();
+  assert.deepEqual(await records(), original);
+  await places(admin, true);
+  await places(employee, false);
+  for (const path of ["inicio", "cliente?client=" + first])
+    assert.equal((await request(employee, "/api/citas/v1/" + path)).status, 403);
+  console.log("Only the existing reader saw Citas in Inicio and on the client. History, grants and audit stayed intact");
+  await give(all(person));
   const verify = async () => {
     await park();
     for (const [page, allowed] of [[admin, [first, second]], [employee, [first]]]) {
@@ -291,17 +343,14 @@ export async function updateApplication({ admin, employee, origin, cli, step }) 
   };
   await verify();
 
-  const dir = mkdtempSync("/tmp/appointments-"), file = "/oiksys-modulo.json";
-  cpSync("deploy/appointments", dir, { recursive: true });
-  const before = readFileSync(dir + file, "utf8"), next = JSON.parse(before);
+  const next = JSON.parse(before);
   next.version = "2.0.0";
   next.acceso.acciones.remind = "Enviar recordatorios";
   next.servidor.salida = { programa: "Agenda", rutas: [{ metodo: "GET", ruta: "/{proyecto}/dates", accion: "remind" }],
     clave: { de: "persona", cabecera: "X-Api-Key", quien: { ruta: "/me", id: "id", nombre: "name", correo: "email" },
       crear: "/settings", pasos: ["Abre Agenda y crea una clave."] } };
   writeFileSync(dir + file, JSON.stringify(next));
-  const digest = cli("review-app", dir).match(/^SHA-256 ([0-9a-f]{64})$/m)[1];
-  const args = ["update-app", name, dir, "--outside", "https://agenda.example.test", "--digest", digest];
+  const args = ["update-app", name, dir, "--outside", "https://agenda.example.test", "--digest", reviewed()];
   assert.throws(() => cli(...args), error => error.stderr.includes("Sin confirmación"));
   const cut = dir + "/cut.py";
   writeFileSync(cut, `import os, runpy
@@ -315,7 +364,7 @@ def interrupted(path, content, **options):
 module.store = interrupted
 ops["main"]()
 `);
-  const terminal = command => execFileSync("script", ["-qec", [command, ...args].join(" "), "/dev/null"], { input: "sí\n", encoding: "utf8" });
+  const terminal = command => accept([command, ...args].join(" "));
   step("interrupt after the private probe and restore the old Citas");
   assert.throws(() => terminal("python3 " + cut), error => error.status === 77);
   const installed = state + "/site/modules/appointments" + file;
@@ -325,7 +374,8 @@ ops["main"]()
   assert.ok(!JSON.parse(readFileSync(state + "/applications.json")).services["way-out-appointments"]);
   assert.ok(!existsSync(state + "/way-out/appointments"));
   await verify();
-  console.log("The cut restored both appointments, their readers and the original manifest without a way out");
+  assert.deepEqual((await records()).visits, original.visits);
+  console.log("The cut restored the appointments, their readers and the original manifest without a way out");
 
   step("accept the new action and address");
   const shown = terminal("deploy/server/oiksys");
@@ -337,13 +387,13 @@ ops["main"]()
   assert.equal((await readAgain(admin, "/api/citas/_key/me")).data.program, "Agenda");
   step("grant only Pino to the member role in Administración");
   await admin.goto(origin + "/equipo/?ver=puestos&abre=member");
-  const give = "Dar un permiso", dialog = admin.locator("dialog[open]");
-  await admin.locator(".ok-panel").getByRole("button", { name: give }).click();
+  const button = "Dar un permiso", dialog = admin.locator("dialog[open]");
+  await admin.locator(".ok-panel").getByRole("button", { name: button }).click();
   await dialog.locator("select").selectOption(name);
   await dialog.getByLabel("Enviar recordatorios", { exact: true }).check();
   await dialog.getByLabel("Ver citas", { exact: true }).uncheck();
   await dialog.getByLabel("Pino", { exact: true }).check();
-  await dialog.getByRole("button", { name: give }).click();
+  await dialog.getByRole("button", { name: button }).click();
   await admin.getByText("Permiso dado", { exact: true }).waitFor();
   assert.deepEqual((await actions(employee)).remind, { all: false, clients: [first] });
   assert.deepEqual((await actions(admin)).remind, none);

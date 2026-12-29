@@ -70,7 +70,9 @@ sudo deploy/server/oiksys add-app deploy/plane-tasks --digest "$REVIEWED_SHA256"
 ```
 
 [`update-app`](../install.md#update-an-application) requires `--outside` for the first `salida`. Once accepted, the same
-address is implicit. The program and key definition stay fixed. New routes may follow the old ones in order
+address is implicit. The program and key definition stay fixed. The instructions in `clave.pasos` can change.
+The installer shows both sets of instructions for confirmation. People keep their accounts and keys.
+New routes may follow the old ones in order
 (the first match wins), and a write can name additional fields. Every existing field and route retains its action.
 The installer shows the additions with their actions and asks for confirmation before stopping any service.
 An existing action still works for whoever has it. A new action needs a separate grant.

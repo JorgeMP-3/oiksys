@@ -310,16 +310,48 @@ def prepare_reads(policy, manifest, previous=None):
     return changed
 
 
+def label_key(label):
+    return " ".join(unicodedata.normalize("NFKC", label).casefold().split())
+
+
 def distinct_labels(actions):
-    labels = {" ".join(unicodedata.normalize("NFKC", label).casefold().split()) for label in actions.values()}
+    labels = {label_key(label) for label in actions.values()}
     if len(labels) != len(actions):
         raise ValueError(way_out.TEXT["duplicate"])
+
+
+def presentation_changes(previous, kept):
+    """Set aside only display text and newly declared places. Existing endpoints stay in the comparison."""
+    text, lines = way_out.TEXT, []
+    for field in ("titulo", "descripcion"):
+        if previous[field] != kept[field]:
+            lines.append(text[field].format(before=visible(previous[field]), after=kept[field]))
+            kept[field] = previous[field]
+
+    before = previous["servidor"].get("salida", {}).get("clave", {})
+    after = kept["servidor"].get("salida", {}).get("clave", {})
+    if "pasos" in before and "pasos" in after and before["pasos"] != after["pasos"]:
+        for heading, steps in (("oldSteps", before["pasos"]), ("newSteps", after["pasos"])):
+            lines.append(text[heading])
+            lines.extend(f"    {i}. {visible(step)}" for i, step in enumerate(steps, 1))
+        after["pasos"] = before["pasos"]
+
+    ui = kept["interfaz"]
+    places = [key for key in ("inicio", "cliente") if key in ui and key not in previous["interfaz"]]
+    if places:
+        if not ui["menu"] or "leer" not in kept["acceso"]["acciones"]:
+            raise ValueError(text["needsPage"])
+        for key in places:
+            lines.append(text[key].format(path=ui.pop(key)))
+        lines.append(text["placeAccess"].format(label=kept["acceso"]["acciones"]["leer"]))
+    return lines
 
 
 def additions(previous, manifest):
     """Set aside new requests and wording changes. The remaining declarations must still match in order."""
     kept = deepcopy(manifest)
     kept["version"] = previous["version"]
+    lines = presentation_changes(previous, kept)
     # prepare_reads compares every versioned operation independently, after validation.
     if "agent_operations" in previous:
         kept["agent_operations"] = previous["agent_operations"]
@@ -328,10 +360,12 @@ def additions(previous, manifest):
     actions, old_actions = kept["acceso"]["acciones"], previous["acceso"]["acciones"]
     distinct_labels(actions)
     new = {key: actions.pop(key) for key in list(actions) if key not in old_actions}
-    same = "The package must keep the same manifest apart from version, action labels, new actions, agent reads and new ways out."
+    same = "The package must keep the same manifest apart from version, display text, new places, new actions, agent reads and new ways out."
     if list(actions) != list(old_actions):
         raise ValueError(same)
-    renamed = {key: (old_actions[key], label) for key, label in actions.items() if old_actions[key] != label}
+    for key, label in actions.items():
+        if old_actions[key] != label:
+            lines.append(way_out.TEXT["rename"].format(action=key, before=visible(old_actions[key]), after=label))
     actions.update(old_actions)
     before = previous["servidor"].get("salida")
     routes = []
@@ -353,14 +387,14 @@ def additions(previous, manifest):
             del rules[count:]
     if kept != previous:
         raise ValueError(same)
-    return new, routes, renamed
+    return new, routes, lines
 
 
-def confirm_update(manifest, address, actions, routes, reads, renamed, previous):
+def confirm_update(manifest, address, actions, routes, reads, lines, previous):
     text = way_out.TEXT
     print(text["update"].format(name=manifest["titulo"], version=manifest["version"]))
-    for key, (before, after) in renamed.items():
-        print(text["rename"].format(action=key, before=visible(before), after=after))
+    for line in lines:
+        print(line)
     for key, label in actions.items():
         print(text["action"].format(label=label, action=key))
     if actions:
@@ -432,12 +466,16 @@ def prepare(state, revision, args):
             store(pending / "original.json", manifest_bytes(module))
             store(module / MANIFEST, content)
             route = next(row for row in catalogue(site, revision, names) if row["id"] == name)
-            actions, routes, renamed = additions(previous, manifest)
+            if previous["titulo"] != manifest["titulo"] and any(
+                    label_key(read(site / "modules" / other / MANIFEST)["titulo"]) == label_key(manifest["titulo"])
+                    for other in names if other != name):
+                raise ValueError(way_out.TEXT["sameTitle"])
+            actions, routes, lines = additions(previous, manifest)
             reads = prepare_reads(policies[name], manifest, previous)
             if reads:
                 store(site / "roles.json", json.dumps(roles, ensure_ascii=False).encode())
-            if actions or routes or reads or renamed:
-                confirm_update(manifest, address, actions, routes, reads, renamed, previous)
+            if actions or routes or reads or lines:
+                confirm_update(manifest, address, actions, routes, reads, lines, previous)
                 store(pending / "original-roles.json", (state / "site/roles.json").read_bytes())
                 route["additions"] = {"actions": list(actions), "firstOutside": bool(address and "salida" not in previous["servidor"])}
             store(pending / "plan", json.dumps(route).encode())
