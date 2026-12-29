@@ -26,7 +26,7 @@ function address({ view: list = view, open: one = open, ...chosen } = {}) {
 
 let { view, open, choice } = placeOf();
 // What was read: the list, the names of the clients and what is open; `one` is `null` if it is not theirs or does not exist.
-let list = null, names = new Map(), one, turn = 0, reading = false, reload = null, note = "", listAt = 0;
+let list = null, names = new Map(), one, turn = 0, reading = false, reload = null, note = "", listAt = 0, drawn = "";
 
 // ── What is asked of the server ──────────────────────────────────────────────
 async function read(path, asked = {}) {
@@ -71,7 +71,7 @@ async function fill() {
         delete card.dataset.wants;
         if (data) img.src = data; else img.replaceWith(noPicture());
       }
-    } catch { /* The place stays empty, and it is asked for again with the next answer. */ break; }
+    } catch (error) { /* The place stays empty, and it is asked for again with the next answer. */ lost ||= error.status === 403; break; }
   }
   filling = false;
   // One that is left out may be of a client that is no longer theirs: then its card goes too.
@@ -202,20 +202,23 @@ function drawTop() {
   says.hidden = !note; says.textContent = note;
   views.replaceChildren(...[["", t.all], ["campaigns", t.campaigns]].map(([to, name]) => link({ view: to, open: null }, { class: "ok-tab", "aria-current": to === view ? "page" : null }, name)));
 }
+/** Only if it is another one than the one on the screen: it can have a thousand cards, and it is read again with everything. */
 function drawList() {
+  const now = JSON.stringify([view, choice, list, [...names]]);
+  if (now === drawn) return;
+  drawn = now;
   const held = document.activeElement;
   if (area.firstChild !== filters) area.replaceChildren(filters, body, foot);
   fillBoxes();
   body.replaceChildren(...(view ? drawCampaigns(list) : drawAdverts(list)).filter(Boolean));
   foot.replaceChildren(...[list.invented && el("p", {}, t.invention), el("p", {}, t.contact)].filter(Boolean));
   if (held !== document.activeElement && held.isConnected) held.focus({ preventScroll: true });
-  mark();
 }
 /** Which one of the list is open. */
 function mark() {
   for (const row of area.querySelectorAll("li[data-id]")) {
     row.toggleAttribute("data-open", row.dataset.id === open?.id);
-    row.querySelector("a").toggleAttribute("aria-current", row.dataset.id === open?.id);
+    if (row.dataset.id === open?.id) row.querySelector("a").setAttribute("aria-current", "true"); else row.querySelector("a").removeAttribute("aria-current");
   }
 }
 function drawOpen() {
@@ -250,7 +253,7 @@ function enter() {
   const other = open?.id !== before.open?.id || open?.kind !== before.open?.kind;
   if (other) one = undefined;
   // Another list has other things in it: what is there of the one before does not wait on the screen.
-  if (view !== before.view) { list &&= { ...list, adverts: null }; area.replaceChildren(loading()); }
+  if (view !== before.view) { list &&= { ...list, adverts: null }; drawn = ""; area.replaceChildren(loading()); }
   if (split.parentNode === host) {
     const hidden = alone();
     drawTop();
@@ -279,7 +282,7 @@ async function drawWaiting(waiting) {
   if (!can) read("/api/bff/v1/administrators").then(({ administrators }) => { about.textContent = to(administrators.map(({ name }) => name).filter(name => name !== user.display_name)); }).catch(() => {});
 }
 /** Leaves nothing of what was read, on the screen or behind it. */
-function clear() { list = null; one = undefined; names = new Map(); pictures.clear(); wanted.clear(); body.replaceChildren(); panel.replaceChildren(); }
+function clear() { list = null; drawn = ""; one = undefined; names = new Map(); pictures.clear(); wanted.clear(); body.replaceChildren(); panel.replaceChildren(); }
 const said = () => JSON.stringify([list, [...names], one ?? null]);
 
 /** `quiet`: nobody asked for it. Then nothing moves if nothing has changed, and if it cannot be read, what there was stays and says so. */
