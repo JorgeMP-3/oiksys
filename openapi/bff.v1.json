@@ -8549,7 +8549,13 @@
                           "ended_by"
                         ],
                         "properties": {
-                          "tasks_until": { "type": ["integer", "null"] },
+                          "reads": { "type": "array", "items": {
+                            "type": "object", "required": ["id", "purpose", "stamp", "allowed"], "additionalProperties": false,
+                            "properties": {
+                              "id": { "type": "string" }, "purpose": { "type": "string" },
+                              "stamp": { "type": "string", "pattern": "^[0-9a-f]{64}$" }, "allowed": { "type": "boolean" }
+                            }
+                          } },
                           "id": {
                             "type": "string",
                             "format": "uuid"
@@ -8641,16 +8647,17 @@
         }
       }
     },
-    "/api/bff/v1/agents/{id}/tasks": {
+    "/api/bff/v1/agents/{id}/reads/{stamp}": {
       "put": {
-        "operationId": "agent.allowTasks",
-        "summary": "Allow ten minutes of task reads",
-        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }],
+        "operationId": "agent.allowRead",
+        "summary": "Allow one installed read on a connection",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+          { "name": "stamp", "in": "path", "required": true, "schema": { "type": "string", "pattern": "^[0-9a-f]{64}$" } }],
         "security": [{ "sesion": [] }],
         "x-oiksys-sin-capacidad": "Only the person can change consent on their own connection.",
         "responses": {
-          "200": { "description": "Expiry in milliseconds or null after withdrawal", "content": { "application/json": {
-            "schema": { "type": "object", "required": ["until"], "properties": { "until": { "type": ["integer", "null"] } } }
+          "200": { "description": "Consent after the change", "content": { "application/json": {
+            "schema": { "type": "object", "required": ["allowed"], "properties": { "allowed": { "type": "boolean" } } }
           } } },
           "401": { "description": "Authentication required" },
           "403": { "description": "Forbidden" },
@@ -8660,14 +8667,15 @@
         }
       },
       "delete": {
-        "operationId": "agent.stopTasks",
-        "summary": "End task reads immediately",
-        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }],
+        "operationId": "agent.stopRead",
+        "summary": "Withdraw one installed read immediately",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+          { "name": "stamp", "in": "path", "required": true, "schema": { "type": "string", "pattern": "^[0-9a-f]{64}$" } }],
         "security": [{ "sesion": [] }],
         "x-oiksys-sin-capacidad": "Only the person can change consent on their own connection.",
         "responses": {
-          "200": { "description": "Expiry in milliseconds or null after withdrawal", "content": { "application/json": {
-            "schema": { "type": "object", "required": ["until"], "properties": { "until": { "type": ["integer", "null"] } } }
+          "200": { "description": "Consent after the change", "content": { "application/json": {
+            "schema": { "type": "object", "required": ["allowed"], "properties": { "allowed": { "type": "boolean" } } }
           } } },
           "401": { "description": "Authentication required" },
           "403": { "description": "Forbidden" },

@@ -30,11 +30,15 @@ A missing identifier leaves the read off.
 
 ## Consent
 
-In Mi perfil → Tu agente the person may give one connection ten minutes of reads, or withdraw them immediately.
-`PUT /api/bff/v1/agents/<id>/tasks` and `DELETE` there take the person's session, Origin and CSRF.
-They return `{until}` in milliseconds since epoch, null when withdrawn. The own list includes `tasks_until` where available.
-Consent starts off, lives in the portal process and ends on restart. The connection and generation must still match.
-This trial assumes one portal process. Install the updated Tareas package as well as the release.
+In Mi perfil → Tu agente the person can allow each read separately on each connection. The own connection list
+includes `reads` with `id`, `purpose`, `stamp` and `allowed` for each choice. A stamp identifies that installed
+declaration. It is public and grants no access. A stale page cannot allow a different declaration.
+`PUT /api/bff/v1/agents/<id>/reads/<stamp>` and `DELETE` there take the person's session, Origin and CSRF.
+They return `{allowed}`. Old and new connections start off. No ten-minute grant carries over.
+The portal keeps the choice across restarts in `oiksys_app_read_grants` for that person, connection, generation,
+operation and stamp. The stamp covers installation identity, exact declaration and outside address.
+Withdrawal deletes the grant. Live calls check the same grant ID at each use of the pass and before delivery,
+so allowing again cannot revive an earlier call. A disconnected agent never regains access through an old grant.
 
 ## Delivery
 
