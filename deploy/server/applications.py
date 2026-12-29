@@ -245,6 +245,9 @@ def confirm_update(manifest, address, actions, routes):
         print(text["grant"])
     if routes:
         way_out.describe(manifest, address, routes)
+        if any(action not in actions for rule in routes
+               for action in ([rule["accion"]] if "accion" in rule else rule["campos"].values())):
+            print(text["existing"])
     print(text["pause"])
     try:
         if sys.stdin.isatty() and sys.stdout.isatty() and input(text["confirm"]).strip().casefold() in ("sí", "si"):
@@ -310,7 +313,7 @@ def prepare(state, revision, args):
             if actions or routes:
                 confirm_update(manifest, address, actions, routes)
                 store(pending / "original-roles.json", (state / "site/roles.json").read_bytes())
-                route["newActions"] = list(actions)
+                route["additions"] = {"actions": list(actions), "firstOutside": bool(address and "salida" not in previous["servidor"])}
             store(pending / "plan", json.dumps(route).encode())
             flush_filesystem(pending)
             return
@@ -448,7 +451,7 @@ def apply(state, compose, recovering=False):
 def stop_update(state, compose, route, door):
     name = route["id"]
     services = ["gateway-" + name, "app-" + name]
-    if "newActions" in route:
+    if "additions" in route:
         # The portal and connector keep the catalogue in memory. The way out
         # binds the file itself, so replacing its name alone leaves the old rules.
         services.extend(["proxy", "portal"])
@@ -479,6 +482,18 @@ def check_unused(compose, name, actions):
         raise ValueError(way_out.TEXT["conflict"])
 
 
+def probe_service(state, revision, app, url, timeout, expected):
+    # Probe from a separate network peer, so a loopback-only listener also fails.
+    with Path(__file__).with_name("probe.mjs").open("rb") as script:
+        probe = subprocess.run([
+            "docker", "run", "--rm", "-i", "--network=oiksys_" + app, "oiksys-local:" + revision,
+            "node", "--input-type=module", "-", url,
+            str(timeout * 1000), str(expected)], stdin=script)
+    if probe.returncode:
+        status(state)
+        raise ValueError(f"{url} failed its health check.")
+
+
 def try_update(state, revision, compose, door):
     """Keep the original offline and the candidate out of public routing until it answers."""
     pending = state / ".application-change"
@@ -487,8 +502,8 @@ def try_update(state, revision, compose, door):
     app = "app-" + name
     current, candidate = state / "applications" / name, pending / "package"
     stop_update(state, compose, route, door)
-    if "newActions" in route:
-        check_unused(compose, name, route["newActions"])
+    if "additions" in route:
+        check_unused(compose, name, route["additions"]["actions"])
     # Copy only after the last write. A failed startup may already have migrated /data.
     for item in ("credential", "data"):
         if (current / item).exists():
@@ -498,7 +513,7 @@ def try_update(state, revision, compose, door):
     flush_directory(current.parent)
     candidate.rename(current)
     module = Path("site/modules") / name / MANIFEST
-    if "newActions" in route:
+    if "additions" in route:
         store(state / module, (pending / module).read_bytes())
         store(state / "site/roles.json", (pending / "site/roles.json").read_bytes())
         (state / "dist").rename(pending / "original-dist")
@@ -507,20 +522,14 @@ def try_update(state, revision, compose, door):
         (pending / "pages/dist").rename(state / "dist")
         configure(state, revision, door)
     compose("up", "-d", "--no-deps", app)
-    # Probe from a separate network peer, so a loopback-only listener also fails.
-    with Path(__file__).with_name("probe.mjs").open("rb") as script:
-        probe = subprocess.run([
-            "docker", "run", "--rm", "-i", "--network=oiksys_" + app, "oiksys-local:" + revision,
-            "node", "--input-type=module", "-", f"http://{app}:8080{route['health']}",
-            str(route["timeout"] * 1000)], stdin=script)
-    if probe.returncode:
-        status(state)
-        raise ValueError("The new application failed its health check.")
-    if "newActions" in route:
+    probe_service(state, revision, app, f"http://{app}:8080{route['health']}", route["timeout"], 200)
+    if "additions" in route:
         # Load the new catalogue while the public listener is still down.
         compose("up", "-d", "--wait", "--wait-timeout", "120", "portal")
         if "outside" in route:
             compose("up", "-d", "--no-deps", way_out.service(name))
+            # The way out must answer on the private network and refuse an unsigned request.
+            probe_service(state, revision, app, "http://way-out:8082/_account", 5, 401)
     else:
         store(state / module, (pending / module).read_bytes())
     # The first successful health response may follow a data migration.
@@ -547,20 +556,20 @@ def finish_update(state, compose, confirmed, revision, door):
             shutil.rmtree(pending / "failed")
         if (pending / "original.json").exists():
             (pending / "original.json").replace(state / "site/modules" / name / MANIFEST)
-        if "newActions" in route:
+        if "additions" in route:
             if (pending / "original-roles.json").exists():
                 (pending / "original-roles.json").replace(state / "site/roles.json")
             if (pending / "original-dist").exists():
                 if (state / "dist").exists():
                     shutil.rmtree(state / "dist")
                 (pending / "original-dist").rename(state / "dist")
-            if "outside" in route and name not in way_out.names(policy(state / "site")):
+            if route["additions"]["firstOutside"]:
                 subprocess.run(["docker", "network", "rm", "--force", "oiksys_out-" + name], check=True)
                 way_out.erase(state, name)
             configure(state, revision, door)
         flush_filesystem(state)
     compose("up", "-d", "--no-deps", *services(state, name))
-    if "newActions" in route:
+    if "additions" in route:
         if door:
             compose("up", "-d", "--no-deps", "connector")
         compose("up", "-d", "--wait", "--wait-timeout", "120", "proxy")

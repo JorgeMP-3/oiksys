@@ -583,7 +583,7 @@ def change_application(args=None):
         if args.action == "update-app":
             # Only the operator still at the terminal can accept new requests.
             detach()
-            if "newActions" in applications.read(pending / "plan"):
+            if "additions" in applications.read(pending / "plan"):
                 pages = pending / "pages"
                 pages.mkdir()
                 write_pages(pending / "site", pages)

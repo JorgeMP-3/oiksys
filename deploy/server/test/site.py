@@ -1376,6 +1376,41 @@ class Installation(unittest.TestCase):
 
     @patch("os.fchown")
     @patch("os.chown")
+    def test_an_action_alone_cannot_revive_a_grant_and_a_failed_probe_rolls_back(self, *_):
+        module, args = self.application_host()
+        state = self.state
+        module.prepare(state, "test", args)
+        calls = []
+
+        def compose(*cmd, **options):
+            calls.append(cmd)
+            if cmd[0] == "exec":
+                self.assertIn("actions=pause", cmd)
+                return SimpleNamespace(stdout=unused)
+
+        module.apply(state, compose)
+        module.configure(state, "test")
+        (state / "dist").mkdir()
+        args.id, args.action = "cuts", "update-app"
+        file = args.directory / module.MANIFEST
+        candidate = module.read(file)
+        candidate["acceso"]["acciones"]["pause"] = "Pausar"
+        file.write_text(json.dumps(candidate))
+        args.digest = module.digest(file.read_bytes(), args.directory / "server")
+        self.setup.__globals__.update(compose=compose, revision=lambda: "test", detach=lambda: None,
+                                      write_pages=lambda site, output: (output / "dist").mkdir())
+        self.confirm.return_value = "sí"
+        for unused, error in (("f", "permisos guardados"), ("", "permisos guardados"), ("t", "probe")):
+            with redirect_stdout(StringIO()), patch("sys.stdin.isatty", return_value=True), patch("sys.stdout.isatty", return_value=True), \
+                    patch.object(module, "probe_service", side_effect=ValueError("probe")) as probe, self.assertRaisesRegex(ValueError, error):
+                self.ops["change_application"](args)
+            self.assertEqual(probe.called, unused == "t")
+            self.assertFalse((state / "maintenance").exists())
+            self.assertNotIn("pause", module.read(self.site / "modules/cuts" / module.MANIFEST)["acceso"]["acciones"])
+        self.assertNotIn("revoke", str(calls))
+
+    @patch("os.fchown")
+    @patch("os.chown")
     def test_new_rules_keep_the_old_order_meanings_keys_and_address_even_after_a_cut(self, *_):
         module, args = self.going_out()
         state, name = self.state, "plane-tasks"
@@ -1461,7 +1496,7 @@ class Installation(unittest.TestCase):
         # The same package now has nothing to ask for.
         with patch("builtins.input", side_effect=AssertionError):
             module.prepare(state, "test", args)
-        self.assertNotIn("newActions", module.read(pending / "plan"))
+        self.assertNotIn("additions", module.read(pending / "plan"))
 
     @patch("os.fchown")
     @patch("os.chown")
