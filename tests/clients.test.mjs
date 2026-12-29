@@ -202,7 +202,7 @@ test("migration 9 is applied on a database at the previous version, with data, a
   const dump = async () => JSON.stringify([await db.query("SELECT * FROM settings"), await db.query("SELECT user_id, name, is_guest FROM identities")]);
   const rows = await dump();
 
-  assert.deepEqual(await migrate(db), [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45]);
+  assert.deepEqual(await migrate(db), [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46]);
   assert.deepEqual(await migrate(db), [], "repeating does nothing");
   assert.equal(await schemaVersion(db), 46);
   const after = (await db.query(tables)).map(row => row.table_name);
