@@ -74,9 +74,10 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.getByText("La has subido tú: la aprueba otra persona.").waitFor();
 
       await enter("marta", "/next/");
-      const row = page.getByRole("link", { name: /Cartel de Reyes/ }).first();
+      // In Inicio a row is read there, and opens from there.
+      const fromHome = async () => { await page.getByRole("link", { name: /Cartel de Reyes/ }).first().click(); await page.locator(".ok-panel").getByRole("link", { name: "Abrir", exact: true }).click(); };
       await page.getByText("Por aprobar, versión 1").first().waitFor();
-      await row.click();
+      await fromHome();
       await page.waitForURL(/\/campanas\/\?item=/);
       await shot(page).waitFor();
       await press(page, "Pedir cambios").click();
@@ -88,7 +89,7 @@ for (const { name, wide, launch, context } of browsers()) {
 
       await enter("nora", "/next/");
       await page.getByText("Cambios pedidos en la versión 1").first().waitFor();
-      await page.getByRole("link", { name: /Cartel de Reyes/ }).first().click();
+      await fromHome();
       await piece(page).locator(".cam-said").getByText("El precio es 12 €, no 21 €").waitFor();
       await press(page, "Subir la versión 2").click();
       await fill(page, { name: null, file: image("cartel-reyes-v2.png", [30, 120, 40, 255]) });
