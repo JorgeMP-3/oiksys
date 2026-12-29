@@ -1,6 +1,7 @@
 // OikSys frame v1 · what every page inside the frame shares: drawer, theme, who you are, sign-out and menu.
 // A page of the shell imports this and calls startFrame(); a page of a module gets it through mount.js.
 // The menu comes from the session and the role matrix (menu-model.js). No inline code: CSP.
+import { onePress } from "./twice.js";
 import T from "./es.js";
 import ICONS from "./icons.js";
 import PAGES from "./pages.js";
@@ -95,6 +96,7 @@ function wire(signal) {
   }, { signal });
   // pre.js announces every change (a click here, the console, the system going dark): the switches follow it.
   document.addEventListener("oiksys:theme", markTheme, { signal });
+  onePress(signal);
   markTheme();
 }
 

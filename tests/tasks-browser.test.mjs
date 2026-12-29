@@ -1,5 +1,5 @@
 // Tareas and the page of its key in a browser, on a computer and on a phone, in a company just installed: the first day, from
-// saying which account each person has to seeing a task in Inicio, and what is read when something is missing.
+// saying which account each person has to seeing a task in Inicio and finishing it, and what is read when something is missing.
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import { bookshop, cafe, companyWithTasks, firstTasks, memberThere, ownerThere, someTasks } from "../test-support/company-with-tasks.mjs";
@@ -10,7 +10,7 @@ const people = [{ id: ownerThere, name: "Lucía", email: "lucia@example.test", k
 const said = async (place) => (await place.innerText()).replace(/\s+/g, " ").trim();
 const wide = (page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
-for (const { name, launch, context } of browsers()) {
+for (const { name, wide: computer, launch, context } of browsers()) {
   describe(name, { skip: launch ? false : "the engine is not installed" }, () => {
     let browser;
     before(async () => { browser = await launch(); });
@@ -22,7 +22,9 @@ for (const { name, launch, context } of browsers()) {
         const { page, origin, api } = tools, { users } = (await api("/api/admin/people")).body, id = (who) => users.find((one) => one.display_name === who).id;
         const [owner, member] = [id("Lucía Roble"), id("Mateo Lino")], grant = (person, clients) => ({ kind: "persona", user_id: person, app: "plane-tasks", action: "leer", clients });
         const [first, second] = await firstTasks(api, (a) => [grant(owner, "*"), grant(member, [a])]);
-        const name = (person, account) => api(`/api${KEY}people/${person}`, "PUT", { account }), connect = (key) => api(`/api${KEY}me`, "PUT", { key });
+        // What is prepared says whether it was done: without it, whoever fails is the next one, far from here.
+        const put = async (path, body) => { const { status, body: answer } = await api(`/api${KEY}${path}`, "PUT", body); assert.equal(status, 200, `${path}: ${status} ${JSON.stringify(answer)}`); };
+        const name = (person, account) => put("people/" + person, { account }), connect = (key) => put("me", { key });
         await use({ ...tools, company, owner, member, first, second, grant, name, connect, go: async (path) => { await page.goto(origin + path); await page.locator("main:not([aria-busy])").waitFor(); }, enter: (who) => page.goto(`${origin}/__entrar?quien=${who}`) });
       });
     });
@@ -113,6 +115,138 @@ for (const { name, launch, context } of browsers()) {
       assert.doesNotMatch(await said(page.locator("main")), /nada pendiente/);
       await go("/tareas/");
       await page.getByText("En Plane no estás en el proyecto de Café de la Plazuela.").waitFor();
+    });
+
+    /** The owner, connected and with the permission to finish the tasks of the bookshop, and not the ones of the café. */
+    const finishes = async ({ api, owner, first, name, connect }) => {
+      const { version } = (await api("/api/admin/permisos")).body;
+      assert.equal((await api("/api/admin/permisos", "PUT", { version, changes: [{ kind: "persona", user_id: owner, app: "plane-tasks", action: "terminar", clients: [first] }] })).status, 200);
+      await name(owner, "lucia@example.test");
+      await connect("plane_api_owner");
+    };
+    // Where a window has just opened or closed, a second press in the same place does nothing for half a second (twice.js).
+    const moment = (page) => page.waitForTimeout(600);
+    // The list takes no touch for a quarter of a second after a row has left it (`settling`, work-controls.js).
+    const rowOf = (page, title) => page.locator(".ok-row", { hasText: title }), panel = (page) => page.locator(".ok-panel"), openRow = async (page, title) => { await page.waitForTimeout(300); await rowOf(page, title).locator(".ok-row-main").click(); await panel(page).getByText(title).first().waitFor(); };
+    const finish = async (page) => { await panel(page).getByRole("button", { name: "Terminar", exact: true }).click(); await page.getByRole("dialog").getByRole("button", { name: "Terminar", exact: true }).click(); };
+
+    open("a task is finished from Inicio, asking first, and it does not come back", async (tools) => {
+      const { page, company, api, go } = tools, title = "Revisar el presupuesto de la estantería", sent = () => company.plane.asked.filter(({ method }) => method === "PATCH").length;
+      await finishes(tools);
+      await go("/next/");
+      await rowOf(page, title).waitFor();
+      assert.equal(await page.locator(".ok-rows").getByRole("button", { name: /Terminar/ }).count(), 0, "a finger that slips on the list finishes nothing");
+      await openRow(page, title);
+      await panel(page).getByRole("button", { name: "Terminar", exact: true }).click();
+      const question = page.getByRole("dialog");
+      assert.match(await said(question), /¿Terminar «Revisar el presupuesto de la estantería»\? Queda terminada en Plane para todo el equipo, con tu nombre\. Desde Inicio no se puede deshacer\./);
+      assert.equal(await wide(page), 0);
+      await moment(page);
+      await question.getByRole("button", { name: "Cancelar" }).click();
+      assert.deepEqual([await question.count(), sent()], [0, 0]);
+      await moment(page);
+      await finish(page);
+      await page.locator(".ok-done", { hasText: "Terminada" }).getByText(title).waitFor();
+      assert.deepEqual([await rowOf(page, title).count(), sent(), company.plane.projects[bookshop].tasks[0].state], [0, 1, "Hecha"]);
+      await go("/next/");
+      await rowOf(page, "Factura de noviembre").waitFor();
+      assert.equal(await rowOf(page, title).count(), 0);
+      // Of a client where they may only see: neither here nor asking directly.
+      await openRow(page, "Cartel de Reyes");
+      assert.equal(await panel(page).getByRole("button", { name: "Terminar" }).count(), 0);
+      const { items } = (await api("/api/tareas/v1/inicio")).body, { id, revision, completion } = items.find((one) => one.title === "Cartel de Reyes"), { status, body } = await api("/api/tareas/v1/inicio", "POST", { id, revision, done: true });
+      assert.deepEqual([completion, status, body.error.code, sent()], [undefined, 403, "forbidden", 1]);
+    });
+
+    /** Two quick presses in the middle of a button, as many people do, with so many milliseconds between them. */
+    const twice = async (page, button, between) => { const { x, y, width, height } = await button.boundingBox(), at = [x + width / 2, y + height / 2], press = () => (computer ? page.mouse.click(...at) : page.touchscreen.tap(...at)); await press(); if (between) await page.waitForTimeout(between); await press(); };
+    open("two quick presses on «Terminar» open the question and leave it there; two in it finish the task once, and open nothing of what was under it", async (tools) => {
+      const { page, company, go } = tools, sent = () => company.plane.asked.filter(({ method }) => method === "PATCH").length;
+      await finishes(tools);
+      await go("/next/");
+      for (const [n, title, between] of [[1, "Factura de noviembre", 0], [2, "Pedir las fotos nuevas", 180]]) {
+        await openRow(page, title);
+        await twice(page, panel(page).getByRole("button", { name: "Terminar", exact: true }), between);
+        await moment(page);
+        assert.deepEqual([await page.getByRole("dialog").count(), sent()], [1, n - 1], `${between} ms`);
+        await twice(page, page.getByRole("dialog").getByRole("button", { name: "Terminar", exact: true }), between);
+        await page.locator(".ok-done", { hasText: "Terminada" }).getByText(title).waitFor();
+        assert.deepEqual([new URL(page.url()).pathname, sent()], ["/next/", n], `${between} ms`);
+      }
+      // One that is not in the same moment is for what is there.
+      await openRow(page, "Revisar el presupuesto de la estantería");
+      await panel(page).getByRole("button", { name: "Terminar", exact: true }).click();
+      await moment(page);
+      await page.getByRole("dialog").getByRole("button", { name: "Cancelar" }).click();
+      await moment(page);
+      await panel(page).getByRole("link", { name: "Abrir", exact: true }).click();
+      await page.waitForURL(/\/tareas\//);
+    });
+
+    open("a task that is handed over in Plane while it is open here is only no longer in the list, also after a yes to the question", async (tools) => {
+      const { page, company, api, go } = tools, tasks = company.plane.projects[bookshop].tasks, sent = () => company.plane.asked.filter(({ method }) => method === "PATCH").length, line = page.locator(".ok-done");
+      await finishes(tools);
+      await go("/next/");
+      // The list reads itself again when they come back. An old press before takes away what was kept of it for thirty seconds.
+      const away = async (one) => { Object.assign(one, { assignees: [memberThere], updated_at: "2026-12-28T10:40:00.000000Z" }); assert.equal((await api("/api/tareas/v1/inicio", "POST", { id: `${bookshop}.${tasks[0].id}`, revision: "old", done: true })).status, 409); await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange"))); };
+      await openRow(page, "Factura de noviembre");
+      await away(tasks[3]);
+      await line.getByText("Ya no está en tu lista").waitFor();
+      assert.match(await said(line), /Factura de noviembre/);
+      await openRow(page, "Pedir las fotos nuevas");
+      await panel(page).getByRole("button", { name: "Terminar", exact: true }).click();
+      const question = page.getByRole("dialog");
+      await question.waitFor();
+      await away(tasks[1]);
+      await panel(page).waitFor({ state: "detached" });
+      await moment(page);
+      await question.getByRole("button", { name: "Terminar", exact: true }).click();
+      await question.waitFor({ state: "detached" });
+      await line.getByText("Ya no está en tu lista").waitFor();
+      assert.match(await said(line), /Pedir las fotos nuevas/);
+      assert.deepEqual([await page.getByText("Esto ya no está pendiente").count(), sent()], [0, 0]);
+    });
+
+    open("a task that could not be finished says why, and what nobody knows is looked at", async (tools) => {
+      const { page, company, api, owner, grant, go } = tools, tasks = company.plane.projects[bookshop].tasks, sent = () => company.plane.asked.filter(({ method }) => method === "PATCH").length;
+      await finishes(tools);
+      await go("/next/");
+      // Somebody finishes it in Plane while it is open here.
+      await openRow(page, "Factura de noviembre");
+      Object.assign(tasks[3], { state: "Hecha", updated_at: "2026-12-28T10:30:00.000000Z" });
+      await finish(page);
+      await page.locator(".ok-done", { hasText: "Ya no está en tu lista" }).waitFor();
+      assert.deepEqual([await rowOf(page, "Factura de noviembre").count(), sent()], [0, 0]);
+      // Plane does it and does not say so.
+      await openRow(page, "Pedir las fotos nuevas");
+      company.plane.fault = ({ method }) => (method === "PATCH" ? "lost" : sent() ? 500 : null);
+      await finish(page);
+      await panel(page).getByText("No se sabe si se ha guardado.").waitFor({ timeout: 15_000 });
+      company.plane.fault = () => null;
+      await panel(page).getByRole("button", { name: "Comprobar" }).click();
+      await page.locator(".ok-done", { hasText: "Ya no está en tu lista" }).waitFor();
+      assert.deepEqual([sent(), tasks[1].state], [1, "Hecha"]);
+      // The permission goes between seeing it and pressing.
+      await openRow(page, "Revisar el presupuesto de la estantería");
+      const { version } = (await api("/api/admin/permisos")).body;
+      assert.equal((await api("/api/admin/permisos", "PUT", { version, changes: [{ ...grant(owner, null), action: "terminar" }] })).status, 200);
+      await finish(page);
+      await panel(page).getByText("Ya no tienes permiso para esto.").waitFor();
+      assert.deepEqual([await panel(page).getByRole("button", { name: "Terminar" }).count(), sent(), tasks[0].state], [0, 1, "En curso"]);
+    });
+
+    open("with one project closed and no tasks in the other, Inicio does not say that nothing is pending", async (tools) => {
+      const { page, company, owner, name, connect, go } = tools;
+      await go("/next/");
+      await rowOf(page, "Tus tareas de Plane aún no están conectadas").waitFor();
+      await name(owner, "lucia@example.test");
+      await connect("plane_api_owner");
+      company.plane.projects[bookshop].tasks = [];
+      company.plane.fault = ({ project }) => (project === cafe ? 403 : null);
+      await go("/next/");
+      await page.getByText("No ves nada pendiente").waitFor();
+      await page.getByText("De algún cliente no puedes ver lo que hay en Tareas.").waitFor();
+      assert.doesNotMatch(await said(page.locator("main")), /No tienes nada pendiente|Puede faltar algo/);
     });
 
     open("with the page open, a failure takes nothing away, and whoever loses the permission or the client sees nothing more", async ({ page, origin, company, member, first, grant, connect, go, enter }) => {

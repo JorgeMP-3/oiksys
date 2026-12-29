@@ -8,7 +8,7 @@ export class Refused extends Error { constructor(status, code) { super(code); Ob
 const no = (status, code) => { throw new Refused(status, code); };
 
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/, EMAIL = /^[^\s@]{1,64}@[^\s@]{1,189}$/, KEY = /^[\x21-\x7e]{1,255}$/;
-const PASS = 15_000, WAIT = 10_000, SHORT = 3000, PORTAL = 3000, MINUTE = 60_000, MOST = 4 * 1024 * 1024, AT_ONCE = 16;
+const PASS = 15_000, WAIT = 10_000, SHORT = 3000, PORTAL = 3000, MINUTE = 60_000, MOST = 4 * 1024 * 1024, CHANGE = 16 * 1024, AT_ONCE = 16;
 const TYPES = { html: "text/html; charset=utf-8", js: "text/javascript", mjs: "text/javascript", css: "text/css" };
 const FILES = ["page.html", "page.js", "page.css", "es.mjs"].map((name) => [name, TYPES[name.split(".").at(-1)], readFileSync(new URL(name, import.meta.url), "utf8")]);
 const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
@@ -16,7 +16,7 @@ const part = (text) => JSON.parse(Buffer.from(text, "base64url"));
 
 /** The routes that the manifest declares, as they are looked for: `{espacio}` is of the accepted address, and `{proyecto}` is taken out. */
 function routesOf(declared, workspace) {
-  return declared.map(({ metodo, ruta, accion }) => ({ method: metodo, action: accion, path: new RegExp("^" + ruta.split("/").map((piece) =>
+  return declared.map(({ metodo, ruta, accion, campos }) => ({ method: metodo, action: accion, fields: campos, path: new RegExp("^" + ruta.split("/").map((piece) =>
     piece === "{espacio}" ? workspace : piece === "{proyecto}" ? "(?<project>[A-Za-z0-9_-]{1,64})" : piece === "*" ? "[A-Za-z0-9_-]{1,64}" : piece.replace(/[^\w-]/g, "\\$&")).join("/") + "$") }));
 }
 /** So many at a time; the rest wait in the order they came. */
@@ -122,8 +122,8 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
 
   // ---- The outside
 
-  async function outside(target, key, time, accept = "application/json") {
-    const response = await fetch(origin + target, { redirect: "manual", headers: { accept, [cabecera]: key }, signal: AbortSignal.timeout(time) }), chunks = [];
+  async function outside(target, key, time, { accept = "application/json", method = "GET", body, signal } = {}) {
+    const response = await fetch(origin + target, { method, body, redirect: "manual", headers: { accept, ...(body === undefined ? {} : { "content-type": "application/json" }), [cabecera]: key }, signal: AbortSignal.any([AbortSignal.timeout(time), ...(signal ? [signal] : [])]) }), chunks = [];
     const type = response.headers.get("content-type") ?? "application/octet-stream", later = response.headers.get("retry-after"), has = repeated(key);
     let size = 0, repeats = has(type + "\n" + (later ?? "") + "\n");
     for await (const chunk of response.body ?? []) { if ((size += chunk.length) > MOST) throw Error("too large"); repeats ||= has(chunk); chunks.push(chunk); }
@@ -204,29 +204,52 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
     if (state === "refused") { const key = keep.keyOf(row); if (key !== null) looked(row, key); }
     return { user_id: id, account: row?.account ?? null, state, until: row?.until ? new Date(row.until).toISOString() : null };
   }
-  async function goOut(req, pass) {
+  /**
+   * The body of a change: `{ text, actions }`. Only declared fields, and one at least: without any there would be no permission to ask
+   * for. It goes out written again from what was checked, and not as it came.
+   */
+  async function changeOf(req, fields) {
+    const chunks = [];
+    let size = 0, body;
+    for await (const chunk of req) if ((size += chunk.length) <= CHANGE) chunks.push(chunk);
+    try { body = size > CHANGE ? null : JSON.parse(Buffer.concat(chunks)); } catch { /* the same as a body of another shape */ }
+    const names = body && typeof body === "object" && !Array.isArray(body) ? Object.keys(body) : [];
+    if (!names.length || !names.every((name) => Object.hasOwn(fields, name))) no(403, "not_declared");
+    return { text: JSON.stringify(body), actions: [...new Set(names.map((name) => fields[name]))] };
+  }
+  /** `gone`: whoever asks has closed the request, and nobody waits for the answer. */
+  async function goOut(req, pass, gone) {
     const began = now(), id = pass.claims.sub, target = req.url.slice("/out".length), [route] = target.split("?");
-    // The first delivery sends no change, whatever the manifest declares: there is nothing here that could.
-    const found = req.method === "GET" ? routes.filter(({ method }) => method === "GET").map((one) => ({ ...one, match: one.path.exec(route) })).find(({ match }) => match) : null;
-    if (!found) no(403, "not_declared");
-    const [{ may, generation }, projects] = await Promise.all([once(pass, "person", () => person(id)), once(pass, "projects " + found.action, () => projectsFor(id, found.action))]);
-    if (!may || !projects.has(found.match.groups.project)) no(403, "forbidden");
-    alive(id, generation);
-    const usable = (...states) => {
+    const found = routes.filter(({ method }) => method === req.method).map((one) => ({ ...one, match: one.path.exec(route) })).find(({ match }) => match) ?? no(403, "not_declared");
+    const change = found.fields ? await changeOf(req, found.fields) : null, usable = (...states) => {
       const row = keep.row(id);
       if (!states.includes(row?.state)) no(409, "no_key");
       const key = keep.keyOf(row);
       if (key === null) { erase(row, "unreadable"); no(409, "no_key"); }
       return [row, key];
     };
-    let [row, key] = usable("connected", "refused");
-    if (row.state === "refused" && await looked(row, key) !== "connected") no(409, "no_key");
+    /** Whether the portal says yes to each action, now or, with `once`, once for each pass. */
+    async function allowed(actions, ask) {
+      const [{ may, generation }, ...lists] = await Promise.all([ask("person", () => person(id)), ...actions.map((action) => ask("projects " + action, () => projectsFor(id, action)))]);
+      if (!may || !lists.every((projects) => projects.has(found.match.groups.project))) no(403, "forbidden");
+      alive(id, generation);
+    }
+    let row, key;
+    if (!change) {
+      await allowed([found.action], (name, work) => once(pass, name, work));
+      [row, key] = usable("connected", "refused");
+      if (row.state === "refused" && await looked(row, key) !== "connected") no(409, "no_key");
+    }
     const answer = await room(async () => {
+      // The last thing before a change leaves is the question about it, and its yes is for nothing else.
+      if (change) await allowed(change.actions, (name, work) => work());
       const left = wait - (now() - began);
+      // Nobody waits for it any more, or there is no time to know what became of it: it has not left, and that is known.
+      if (change && (gone.aborted || left <= 0)) no(503, "unavailable");
       if (left <= 0) no(504, "outside_timeout");
       // Read again after the wait: a key that was cut meanwhile does not go out.
       [row, key] = usable("connected");
-      return outside(target, key, left, req.headers.accept).catch((error) => no(...(error.name === "TimeoutError" ? [504, "outside_timeout"] : [502, "outside_failed"])));
+      return outside(target, key, left, { accept: req.headers.accept, method: req.method, body: change?.text, signal: gone }).catch((error) => no(...(error.name === "TimeoutError" ? [504, "outside_timeout"] : [502, "outside_failed"])));
     });
     // The outside says the same of a dead key and of a project where this person is not. Only it knows which one it is.
     if ([401, 403].includes(answer.status) && await looked(row, key) === "refused") no(409, "no_key");
@@ -318,11 +341,12 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
 
   async function answer(req, res) {
     let out;
-    const [route] = req.url.split("?");
+    const [route] = req.url.split("?"), closed = new AbortController();
+    res.on("close", () => closed.abort());
     try {
       if (/^\/(?:api\/)?[a-z0-9-]+\/_key\//.test(route)) out = route.startsWith(`/${path}/_key/`) || route.startsWith(`/api/${path}/_key/`) ? await keyPage(req, route) : no(404, "not_found");
       else if (route === "/_account" && req.method === "GET") out = json(200, await account(passOf(req, application)));
-      else if (route.startsWith("/out/")) { const { status, type, body, later } = await goOut(req, passOf(req, application)); out = { status, type, body, headers: later ? { "retry-after": later } : {} }; }
+      else if (route.startsWith("/out/")) { const { status, type, body, later } = await goOut(req, passOf(req, application), closed.signal); out = { status, type, body, headers: later ? { "retry-after": later } : {} }; }
       else no(404, "not_found");
     } catch (error) {
       const { status, code } = error instanceof Refused ? error : { status: 503, code: "unavailable" };

@@ -12,7 +12,7 @@ import { test } from "node:test";
 import { gzipSync } from "node:zlib";
 import { DAY, openKeep, RECORD, YEAR } from "../deploy/server/way-out/keep.mjs";
 import { repeated, wayOut } from "../deploy/server/way-out/way-out.mjs";
-import { inventedPlane, listening, task, uuid } from "../test-support/invented-plane.mjs";
+import { inventedPlane, listening, stateId, task, uuid } from "../test-support/invented-plane.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
 
 const [olga, hugo, ada, guest] = [1, 2, 3, 4].map((n) => uuid(1, n)), [olgaThere, hugoThere, adaThere, botThere] = [1, 2, 3, 4].map((n) => uuid(2, n));
@@ -162,13 +162,17 @@ test("if the portal does not say, the answer is no and nothing is erased", async
   assert.equal((await world.out()).status, 200);
 });
 
-test("only what is declared goes out, and in this delivery no change does", async (t) => {
+test("only what is declared goes out", async (t) => {
   const world = await installed(t);
   world.may.terminar = world.may.pasar = world.may.leer;
   await world.ready();
   const before = world.plane.asked.length, one = LIST(mill) + uuid(7, 1) + "/";
-  for (const method of ["PATCH", "POST", "PUT", "DELETE"]) for (const route of [one, LIST(mill)]) for (const body of [{ state: "x" }, { assignees: [] }, { name: "x" }, {}])
+  for (const method of ["PATCH", "POST", "PUT", "DELETE"]) for (const route of [one, LIST(mill)]) for (const body of [{ state: "x" }, { assignees: [] }, { name: "x" }, {}]) {
+    if (method === "PATCH" && route === one && (body.state || body.assignees)) continue;
     assert.deepEqual(said(await world.ask("/out" + route, { method, body, headers: { "content-type": "application/json" } })), [403, "not_declared"], method + route);
+  }
+  for (const body of ["", "null", "[]", '["state"]', '"state"', "{", '{"state":"x","name":"y"}', '{"__proto__":{"state":"x"}}', '{"toString":"x"}', JSON.stringify({ state: "x".repeat(16 * 1024) })])
+    assert.deepEqual(said(await world.ask("/out" + one, { method: "PATCH", body })), [403, "not_declared"], body.slice(0, 40));
   assert.deepEqual(said(await world.ask("/out" + one, { method: "HEAD" })), [403, "not_declared"]);
   for (const route of ["/api/v1/users/me/", "/", "/api/v1/workspaces/demo/projects/", `/api/v1/workspaces/other/projects/${mill}/work-items/`, LIST(mill).slice(0, -1), LIST(mill) + "a/b/", LIST(mill) + "%2e%2e/", LIST(mill) + "/", "/" + LIST(mill),
     LIST(mill) + "a.b/", LIST("%2e%2e"), LIST(mill) + "x".repeat(65) + "/", LIST(mill) + "x%0d%0aX-Other:1/", "//elsewhere.example.test/", "@elsewhere.example.test/"])
@@ -178,6 +182,100 @@ test("only what is declared goes out, and in this delivery no change does", asyn
   assert.equal(raw, 403);
   assert.equal(world.plane.asked.length, before);
   assert.equal((await world.ask("/out" + one)).body.name, "Tarea de 1");
+});
+
+const change = (world, body, { person = olga, project = mill, n = 1, ...more } = {}) => world.ask(`/out${LIST(project)}${uuid(7, n)}/?expand=state`, { person, method: "PATCH", body, ...more });
+const changes = (world) => world.plane.asked.filter(({ method }) => method === "PATCH");
+
+test("a change goes out once, as it was checked and with the key of whoever asks", async (t) => {
+  const world = await installed(t);
+  world.may.terminar = { cl_mill: mill };
+  await world.ready(); await world.ready(hugo, "hugo@example.test", "key-hugo");
+  const done = await change(world, `{ "state": "nothing", "state": "${stateId("Hecha")}" }`, { person: hugo });
+  assert.deepEqual([done.status, done.body.state.name, done.body.updated_by], [200, "Hecha", hugoThere]);
+  assert.deepEqual(changes(world).map(({ text, type, key }) => [text, type, key]), [[JSON.stringify({ state: stateId("Hecha") }), "application/json", "key-hugo"]], "a field twice is one");
+  // What Plane refuses comes back as it is, and one that nobody answers is not tried again.
+  assert.deepEqual([(await change(world, { state: "nothing" })).status, (await change(world, { state: stateId("Hecha") }, { n: 9 })).status], [400, 404]);
+  world.plane.fault = ({ method }) => (method === "PATCH" ? 500 : null);
+  assert.deepEqual(said(await change(world, { state: stateId("Hecha") })), [500, null]);
+  world.plane.asked.length = 0; world.plane.fault = ({ method }) => (method === "PATCH" ? "hang" : null);
+  const cut = change(world, { state: stateId("Hecha") });
+  while (!changes(world).length) await new Promise((next) => setTimeout(next, 5));
+  world.plane.cut();
+  assert.deepEqual(said(await cut), [502, "outside_failed"]);
+  await new Promise((next) => setTimeout(next, 100));
+  assert.equal(changes(world).length, 1);
+});
+
+test("a change asks the portal each time, for the action of each field", async (t) => {
+  const world = await installed(t), pass = passFor(olga, world.clock), state = { state: stateId("Hecha") }, assignees = { assignees: [hugoThere] };
+  await world.ready();
+  assert.equal((await world.out(olga, mill, { pass })).status, 200);
+  assert.deepEqual(said(await change(world, state, { pass })), [403, "forbidden"], "with only `leer`");
+  world.may.terminar = { cl_mill: mill };
+  assert.deepEqual(said(await change(world, assignees, { pass })), [403, "forbidden"], "with only `terminar`");
+  assert.deepEqual(said(await change(world, { ...state, ...assignees }, { pass })), [403, "forbidden"], "one of the two is not enough");
+  for (const project of [bakery, archived, nobody]) assert.deepEqual(said(await change(world, state, { project, n: 2, pass })), [403, "forbidden"], "of another client, archived and of nobody");
+  assert.equal(changes(world).length, 0);
+  assert.equal((await change(world, state, { pass })).status, 200);
+  world.may.terminar = {};
+  assert.deepEqual(said(await change(world, state, { pass })), [403, "forbidden"], "the yes to the one before is not kept, with the same pass");
+  world.may.terminar = { cl_mill: mill };
+  world.team.get(olga).permisos = {};
+  assert.deepEqual(said(await change(world, state, { pass })), [403, "forbidden"], "nor what is known of the person");
+  world.portal = () => 500;
+  assert.deepEqual(said(await change(world, state, { pass })), [503, "unavailable"]);
+  assert.equal(changes(world).length, 1);
+});
+
+test("a key that is cut while the portal answers about a change does not go out", async (t) => {
+  const world = await installed(t);
+  world.may.terminar = { cl_mill: mill };
+  await world.ready();
+  let answer, asked;
+  const held = new Promise((go) => { answer = go; }), question = new Promise((go) => { asked = go; });
+  world.portal = async ({ pathname, searchParams }) => { if (pathname.includes("clientes") && searchParams.get("accion") === "terminar") { asked(); await held; } return null; };
+  const doing = change(world, { state: stateId("Hecha") });
+  await question;
+  assert.equal((await world.ask("/api/tareas/_key/people/" + olga, { person: ada, method: "DELETE" })).status, 200);
+  answer();
+  assert.deepEqual([said(await doing), changes(world).length], [[409, "no_key"], 0]);
+});
+
+test("a change that waited for its place asks when it is about to leave, and one that nobody waits for does not leave", async (t) => {
+  const world = await installed(t);
+  world.may.terminar = { cl_mill: mill };
+  await world.ready(); await world.ready(hugo, "hugo@example.test", "key-hugo");
+  let waiting = 0, go, full;
+  const together = new Promise((resolve) => { go = resolve; }), sixteen = new Promise((resolve) => { full = resolve; });
+  world.plane.before = ({ path, method }) => { if (path === "/api/v1/users/me/" || method === "PATCH") return undefined; if (++waiting === 16) full(); return together; };
+  const first = Array.from({ length: 16 }, () => world.out(hugo));
+  await sixteen;
+  const refused = change(world, { state: stateId("Hecha") }), given = new AbortController();
+  const left = fetch(`${world.own}/out${LIST(mill)}${uuid(7, 1)}/`, { method: "PATCH", signal: given.signal, headers: { "x-oiksys-identity": passFor(hugo, world.clock) }, body: JSON.stringify({ state: stateId("Hecha") }) }).catch(({ name }) => name);
+  await new Promise((next) => setTimeout(next, 200));
+  given.abort();
+  assert.equal(await left, "AbortError");
+  await new Promise((next) => setTimeout(next, 50));
+  world.may[olga] = { leer: world.may.leer };
+  go();
+  assert.ok((await Promise.all(first)).every(({ status }) => status === 200));
+  assert.deepEqual(said(await refused), [403, "forbidden"], "the permission went while it waited");
+  await new Promise((next) => setTimeout(next, 100));
+  assert.equal(changes(world).length, 0);
+});
+
+test("once nobody waits for an answer, the request to the outside is cut", async (t) => {
+  let arrived, cut;
+  const [there, ended] = [new Promise((resolve) => { arrived = resolve; }), new Promise((resolve) => { cut = resolve; })];
+  const slow = await outsideOf(t, (req, res) => { arrived(); res.on("close", () => cut(res.writableEnded)); }), world = await installed(t, { address: slow.address }), given = new AbortController();
+  world.may.terminar = { cl_mill: mill };
+  await world.ready();
+  const left = fetch(`${world.own}/out${LIST(mill)}${uuid(7, 1)}/`, { method: "PATCH", signal: given.signal, headers: { "x-oiksys-identity": passFor(olga, world.clock) }, body: JSON.stringify({ state: stateId("Hecha") }) }).catch(({ name }) => name);
+  await there;
+  given.abort();
+  const late = new Promise((resolve) => { setTimeout(resolve, 2000, "still there").unref(); });
+  assert.deepEqual([await left, await Promise.race([ended, late])], ["AbortError", false]);
 });
 
 test("each person goes with their own key, also two at once", async (t) => {

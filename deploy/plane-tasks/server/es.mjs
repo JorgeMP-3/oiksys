@@ -7,6 +7,9 @@ export default {
   untitled: "Tarea sin nombre",
   // The rows of Inicio that are not a task.
   home: {
+    // What the button of Inicio says, what is said afterwards, and what is told before.
+    completion: { label: "Terminar", past: "Terminada", about: "Queda terminada en Plane para todo el equipo, con tu nombre." },
+    unnamed: "Tus tareas de Plane aún no están conectadas", unnamedAbout: "Ábrelo para ver quién lo arregla",
     connect: "Conecta tu cuenta de Plane", connectAbout: "Para ver aquí tus tareas",
     again: "Vuelve a conectar con Plane", againAbout: "Hasta entonces no se ven tus tareas",
     missing: "Faltan tareas: no se ha podido leer todo de Plane", missingAbout: "Ábrelo para ver de quién", more: (n) => `Tienes ${n} tareas abiertas. Ábrelo para verlas todas`,
