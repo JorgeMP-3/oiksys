@@ -33,7 +33,7 @@ export const CAMPAIGNS = [
 ];
 
 /** Numbers between 0 and 1, always the same for the same text (mulberry32). */
-function dice(text) {
+export function dice(text) {
   let a = 2166136261;
   for (const letter of text) a = Math.imul(a ^ letter.charCodeAt(0), 16777619);
   return () => {
@@ -43,7 +43,7 @@ function dice(text) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-function arrivals(mean, roll) {
+export function arrivals(mean, roll) {
   const limit = Math.exp(-mean);
   let count = 0;
   for (let product = roll(); product > limit; product *= roll()) count++;

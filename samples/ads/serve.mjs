@@ -5,7 +5,7 @@ import { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = fileURLToPath(new URL(".", import.meta.url)), look = fileURLToPath(new URL("../../public/_frame/v1/", import.meta.url));
-const FILES = new Set(["index.html", "campaigns.html", "panel.js", "panel.css", "panel.mjs", "panel-words.js", "agency.mjs", "day-bars.js", "pictures.js", "page.js", "page.css", "words.js", "verdict.mjs", "figures.mjs", "chart.js", "drawings.js", "dom.js"]);
+const FILES = new Set(["index.html", "reviewer.html", "reviewer.js", "reviewer.css", "reviewer.mjs", "reviewer-words.js", "bench.mjs", "bench-texts.mjs", "usual.mjs", "opinion.mjs", "campaigns.html", "panel.js", "panel.css", "panel.mjs", "panel-words.js", "agency.mjs", "day-bars.js", "pictures.js", "page.js", "page.css", "words.js", "verdict.mjs", "figures.mjs", "chart.js", "drawings.js", "dom.js"]);
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2" };
 const HEADERS = { "content-security-policy": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
   "x-content-type-options": "nosniff", "referrer-policy": "no-referrer" };
