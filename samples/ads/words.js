@@ -5,6 +5,8 @@ const day = new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "long", ti
 const short = new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "short", timeZone: "UTC" });
 
 export const money = cents => euros.format(cents / 100);
+/** The most that a contact may cost, whole: 4,50 € is not 5 €. */
+export const most = target => target % 100 ? exact.format(target / 100) : money(target);
 /** Two amounts side by side: with cents when rounding would make them look the same, or when one has them. */
 export const pair = (a, b) => (money(a) === money(b) && Math.round(a) !== Math.round(b)) || b % 100 ? [exact.format(a / 100), exact.format(b / 100)] : [money(a), money(b)];
 export const longDay = date => day.format(Date.parse(date));

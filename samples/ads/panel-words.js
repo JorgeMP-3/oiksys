@@ -1,5 +1,5 @@
 // What is read on the panel, in Spanish. The rest of the words are the ones of words.js.
-import { longDay, money } from "./words.js";
+import { longDay, money, most } from "./words.js";
 
 const weekday = new Intl.DateTimeFormat("es-ES", { weekday: "long", timeZone: "UTC" });
 const count = n => n === 1 ? "1 anuncio" : `${n} anuncios`;
@@ -32,7 +32,7 @@ export const P = {
   inCampaign: name => `Su campaña es «${name}».`, seeCampaign: "Ver la campaña",
   others: "Los otros anuncios de su campaña", itsAdverts: "Sus anuncios", inPeriod: "En los días elegidos", nothing: "nada en estos días",
   ended: date => `Dejó de salir el ${longDay(date)}.`, began: date => `Empezó el ${longDay(date)}.`,
-  limit: (client, target) => `Para ${client}, un contacto puede costar ${money(target)} como mucho.`,
+  limit: (client, target) => `Para ${client}, un contacto puede costar ${most(target)} como mucho.`,
   mended: "La última semana, en cambio, va bien. Si sigue así, dejará de avisar.",
   oneSays: "De este anuncio solo no se puede decir todavía: tiene pocas cifras.",
 };
