@@ -157,9 +157,9 @@ def preflight():
 
 
 def company_name(name):
-    if not re.fullmatch(r"[^\W_][\w .·-]{0,59}", name) or "_" in name:
+    if not re.fullmatch(r"[^\W_](?:[\w .,·-]|&(?= ))*", name) or "_" in name or len(name) > 60:
         sys.exit("Start the company name with a letter or digit. Use up to 60 letters, digits, "
-                 "spaces, dots, middle dots or hyphens.")
+                 "spaces, dots, commas, middle dots, hyphens or an & followed by a space.")
     return name
 
 
@@ -605,15 +605,10 @@ def change_application(args=None):
         print("Application ready:", added)
 
 
-def close_company():
-    # The accounts and the connector take the name when they start. The proxy and the portal keep the folders they started with.
-    compose("rm", "-sf", "proxy", "portal", "invitations", *(["connector"] if door() else []))
-
-
 def return_company():
-    """Go back to the company that was open before the change."""
+    """A release before this one closed the portal to change the company. If that was cut, the one of before comes back."""
     original = STATE / COMPANY / "original"
-    close_company()
+    compose("rm", "-sf", "proxy", "portal", "invitations", *(["connector"] if door() else []))
     # A folder that is a relative link leads nowhere from here.
     if os.path.lexists(original):
         if SITE.exists():
@@ -621,67 +616,30 @@ def return_company():
         original.rename(SITE)
         flush_directory(STATE)
     rebuild()
-
-
-def finish_company():
     (STATE / "maintenance").unlink()
     flush_directory(STATE)
     shutil.rmtree(STATE / COMPANY)
 
 
 def change_company(args):
-    """Change what the company is called and what it calls its clients. Its accounts, permissions and data stay."""
-    if args.name is None and args.logo is None and args.client_noun is None:
-        sys.exit("Say what changes with --name, --logo or --client-noun.")
+    """Change in the portal what the company is called, its logo and what it calls its clients. Everybody goes on working."""
     changes = {}
     if args.name is not None:
         changes["name"] = company_name(args.name)
     if args.client_noun is not None:
         changes["clientNoun"] = client_noun(args.client_noun)
-    logo = company_logo(args.logo) if args.logo else None
-    # The copy has files instead of links: one from outside would publish a file of the server.
-    for path in SITE.rglob("*"):
-        if path.is_symlink() and not (path.exists() and path.resolve().is_relative_to(SITE.resolve())):
-            sys.exit(TEXT["companyLink"].format(path=path))
-    detach()
-    pending = STATE / COMPANY
-    if pending.exists():
-        shutil.rmtree(pending)
-    (pending / "pages").mkdir(parents=True)
-    site = pending / "site"
-    shutil.copytree(SITE, site)
-    settings = json.loads((site / "site.json").read_text())
-    settings["installation"].update(changes)
-    write_json(site / "site.json", settings)
-    if logo:
-        for name in ("logo.svg", "favicon.svg"):
-            (site / "public/brand" / name).write_text(logo)
-    # Everybody goes on working until the new pages are whole.
+    if args.logo:
+        changes["logo"] = company_logo(args.logo)
+    if not changes:
+        sys.exit("Say what changes with --name, --logo or --client-noun.")
+    # One before this has no company of its own to change.
+    if not (RELEASE / "deploy/server/company.mjs").exists():
+        raise OperatorError(TEXT["companyOlder"])
     try:
-        write_pages(site, pending / "pages")
-        # The pages say which word they were written with. An older release writes them without looking at it.
-        if args.client_noun and not (pending / "pages/dist/client-noun.json").exists():
-            raise OperatorError(TEXT["companyOlder"])
-        flush_filesystem(pending)
-    except BaseException:
-        shutil.rmtree(pending)
-        print(TEXT["companyUnchanged"], file=sys.stderr)
-        raise
-    applications.store(STATE / "maintenance", b"company")
-    flush_directory(STATE)
-    try:
-        close_company()
-        SITE.rename(pending / "original")
-        site.rename(SITE)
-        shutil.rmtree(STATE / "dist")
-        (pending / "pages/dist").rename(STATE / "dist")
-        start()
-    except BaseException:
-        print(TEXT["companyReturns"], file=sys.stderr)
-        return_company()
-        finish_company()
-        raise
-    finish_company()
+        compose("exec", "-T", "portal", "node", "deploy/server/company.mjs", input=json.dumps(changes).encode())
+    except subprocess.CalledProcessError as error:
+        raise OperatorError(TEXT["companyUnchanged"]) from error
+    print(TEXT["companyChanged"])
 
 
 def check_database():
@@ -869,7 +827,6 @@ def repair():
     if marker.is_file() and marker.read_text() == "company":
         print(TEXT["companyReturns"], flush=True)
         return_company()
-        finish_company()
         return
     print("Recovering an interrupted operation. The last confirmed release will start.", flush=True)
     if old.exists():

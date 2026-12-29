@@ -22,7 +22,7 @@ from authentik.providers.oauth2.id_token import hash_session_key
 from authentik.stages.authenticator_totp.models import TOTPDevice
 
 sys.path.insert(0, "/app")
-from configure import COMPANY, configure, TEXT
+from configure import company, configure, rename, TEXT
 from relay import relay
 
 CREDENTIAL = "Bearer " + Path("/run/secrets/door").read_text()
@@ -52,11 +52,12 @@ def send(address, url, who=None, recovery=False):
         subject, reason, button = TEXT["recoverSubject"], TEXT["recover"], TEXT["recoverButton"]
     else:
         subject, reason, button = TEXT["subject"], TEXT["invited" if who else "ready"], TEXT["button"]
-    lines = [reason.format(who=who, company=COMPANY), TEXT["app"], TEXT["time"]]
+    name = company()
+    lines = [reason.format(who=who, company=name), TEXT["app"], TEXT["time"]]
     message = EmailMessage()
     message["From"] = os.environ["SMTP_FROM"]
     message["To"] = address
-    message["Subject"] = subject.format(company=COMPANY)
+    message["Subject"] = subject.format(company=name)
     message.set_content("\n\n".join([message["Subject"], *lines, url]) + "\n")
     # Keep a plain text alternative. No images, fonts or tracking requests leave the mail reader.
     message.add_alternative(f"""
@@ -119,6 +120,11 @@ def issue(user, request_id, who=None, recovery=False):
 @transaction.atomic
 def handle(path, data):
     check(isinstance(data, dict))
+    if path == "/company":
+        name = data.get("name")
+        check(set(data) == {"name"} and isinstance(name, str) and 1 <= len(name.strip()) <= 60 and name.isprintable())
+        rename(name)
+        return {"ok": True}
     users = User.objects.select_for_update()
     if path == "/invitar":
         check(set(data) - {"invita"} == {"solicitud", "nombre", "correo", "admin"})

@@ -10,13 +10,15 @@ credential of a service that has the scope `identidad:person`. No other scope gi
 ```json
 {"schema_version": "oiksys.mcp-person.v1", "user_id": "<uuid>", "status": "active", "member_type": "team",
  "display_name": "Ana", "agents_generation": "<uuid>",
- "plane": {"linked": true, "plane_user_id": "<uuid>", "generation": "<uuid>"}}
+ "plane": {"linked": true, "plane_user_id": "<uuid>", "generation": "<uuid>"}, "company": "Empresa Ejemplo"}
 ```
 
 - `member_type` is `team` or `client`. `display_name` may be empty and is never an address.
 - `agents_generation` changes when the access of the person ends. A connection made with another one is over:
   [`oiksys.agent-connections.v1`](oiksys-agent-connections-v1.md#the-generation-of-a-person).
 - `plane` is `null` without a link. `generation` changes each time the link is made again.
+- `company` is what the company is called now ([`oiksys-company.v1`](oiksys-company-v1.md)). It is for the consent page and
+  the instructions of an agent. Without it the connector goes on with the last one it knows, first the one of its folder.
 
 | Answer | When |
 |---|---|
