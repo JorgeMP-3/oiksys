@@ -11,6 +11,8 @@ export const stateId = (name) => uuid(9, Object.keys(GROUPS).indexOf(name) + 1);
 
 /** A task of Plane with what it has when nobody says otherwise. `state`, by its name. */
 export const task = (n, more = {}) => ({ id: uuid(7, n), name: `Tarea ${n}`, target_date: null, priority: "none", state: "Por hacer", assignees: [], updated_at: "2026-12-28T10:00:00.000000Z", created: n, archived: false, ...more });
+/** The short name of a project, in capitals. */
+export const shortName = (project) => "P" + project.slice(0, 8).replace(/^0+/, "") + project.slice(-2);
 /** A project of any size, with as many open tasks as it is said, spread over all of it. Each of `mine` ([account, how many]) has some of the open ones. */
 export function largeProject(size, mine = [], open = size) {
   const part = (n) => Math.floor(n * open / size), tasks = Array.from({ length: size }, (_, n) => task(n + 1, part(n + 1) > part(n) ? {} : { state: "Hecha" })), going = tasks.filter(({ state }) => state !== "Hecha");
@@ -39,7 +41,7 @@ export async function inventedPlane(t, { workspace = "demo", people = [], projec
     if (recent.length >= perMinute) return [429, { detail: "Request was throttled.", error_code: 5900 }];
     if (path === "/api/v1/users/me/") return [200, { id: person.id, email: person.email, display_name: person.name }];
     const [, , built, part] = builds ? /^\/api\/v1\/workspaces\/([^/]+)\/projects\/(?:([^/]+)\/(labels\/)?)?$/.exec(path) ?? [] : [];
-    if (builds && method === "POST" && path.endsWith("/projects/")) { const id = uuid(5, ++changes); projects[id] = { members: { [person.id]: 20 }, tasks: [], labels: {} }; return [201, { id, ...change }]; }
+    if (builds && method === "POST" && path.endsWith("/projects/")) { const id = uuid(5, ++changes); projects[id] = { members: { [person.id]: 20 }, tasks: [], labels: {}, short: change.identifier }; return [201, { id, ...change }]; }
     if (built && part && method === "POST") { const id = uuid(6, ++changes); projects[built].labels[change.name] = id; return [201, { id }]; }
     if (built && !part && method === "DELETE") { delete projects[built]; return [204, undefined]; }
     const [, space, id, what, one] = /^\/api\/v1\/workspaces\/([^/]+)\/projects\/([^/]+)\/(work-items|states|labels|project-members-lite)\/(?:([^/]+)\/)?$/.exec(path) ?? [], project = projects[id], active = (account) => (project?.left?.includes(account) ? 0 : project?.members[account] ?? 0), role = active(person.id);
@@ -47,7 +49,7 @@ export async function inventedPlane(t, { workspace = "demo", people = [], projec
     if (space !== workspace || !role) return [403, { detail: "You do not have permission to perform this action." }];
     const fields = query.get("fields")?.split(",").filter(Boolean), expands = query.get("expand")?.split(",") ?? [];
     const named = Object.entries(project.labels ?? {});
-    const drawn = ({ created, archived, state, external, ...rest }) => { const all = { parent: null, completed_at: null, description_html: "<p></p>", ...rest, sequence_id: created, labels: (rest.labels ?? []).map((name) => (expands.includes("labels") ? { id: project.labels[name], name, color: "#60646C" } : project.labels[name])), state: state && (expands.includes("state") ? { id: stateId(state), name: state, color: "#60646C", group: GROUPS[state] } : stateId(state)) }; return fields ? Object.fromEntries(Object.entries(all).filter(([name]) => fields.includes(name))) : all; };
+    const drawn = ({ created, archived, state, external, ...rest }) => { const all = { parent: null, completed_at: null, description_html: "<p></p>", ...rest, sequence_id: created, project: expands.includes("project") ? { id, identifier: project.short ?? shortName(id) } : id, labels: (rest.labels ?? []).map((name) => (expands.includes("labels") ? { id: project.labels[name], name, color: "#60646C" } : project.labels[name])), state: state && (expands.includes("state") ? { id: stateId(state), name: state, color: "#60646C", group: GROUPS[state] } : stateId(state)) }; return fields ? Object.fromEntries(Object.entries(all).filter(([name]) => fields.includes(name))) : all; };
     if (what === "states") { const all = project.states ?? STATES; return [200, { grouped_by: null, total_count: all.length, next_page_results: false, results: all.map((name) => ({ id: stateId(name), name, group: GROUPS[name], default: name === "Pendiente" })) }]; }
     if (what === "labels") return [200, { grouped_by: null, total_count: named.length, next_page_results: false, results: named.map(([name, id]) => ({ id, name, color: "#60646C" })) }];
     if (what === "project-members-lite") { const all = Object.entries(project.members); return [200, { grouped_by: null, total_count: all.length, next_page_results: false, results: all.map(([account, one]) => { const { name = "", whole = name, email = "", bot = false } = people.find(({ id }) => id === account) ?? {}; return { id: account, first_name: whole, last_name: "", email, avatar: "", avatar_url: null, display_name: name, role: one, is_active: active(account) > 0, is_bot: bot }; }) }]; }

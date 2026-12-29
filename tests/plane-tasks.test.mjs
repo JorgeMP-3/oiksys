@@ -13,7 +13,7 @@ import { planeReader } from "../deploy/plane-tasks/server/plane.mjs";
 import { openRecord } from "../deploy/plane-tasks/server/record.mjs";
 import { textFor } from "../deploy/plane-tasks/server/text.mjs";
 import { applicationRows, listsOf } from "../public/_frame/v1/home-model.js";
-import { inventedPlane, largeProject, listening, standInWayOut, stateId, task, uuid } from "../test-support/invented-plane.mjs";
+import { inventedPlane, largeProject, listening, shortName, standInWayOut, stateId, task, uuid } from "../test-support/invented-plane.mjs";
 
 const [olga, hugo] = [uuid(1, 1), uuid(1, 2)], [olgaThere, hugoThere] = [uuid(2, 1), uuid(2, 2)], [mill, bakery, choir] = [uuid(3, 1), uuid(3, 2), uuid(3, 3)];
 const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 }), jwk = { ...publicKey.export({ format: "jwk" }), kid: "test" };
@@ -75,7 +75,7 @@ test("each person sees the open tasks they have, of the clients they may read an
   assert.deepEqual(titles(await world.list(olga)), ["Ayer", "Fotos del pan", "Presupuesto", "De los dos"], "by day, and what has none, last");
   assert.deepEqual(titles(await world.list(hugo)), ["De Hugo", "De los dos"], "he may not read the bakery");
   const [, , first] = (await world.list(olga)).items;
-  assert.deepEqual(first, { id: `${mill}.${uuid(7, 1)}`, title: "Presupuesto", due: "2026-12-30", state: "En curso", priority: "high", open: true, shared: false, revision: "2026-12-28T10:00:00.000000Z", client: "cl_a", url: `https://plane.example.test/demo/projects/${mill}/issues/${uuid(7, 1)}` });
+  assert.deepEqual(first, { id: `${mill}.${uuid(7, 1)}`, title: "Presupuesto", due: "2026-12-30", state: "En curso", priority: "high", open: true, shared: false, revision: "2026-12-28T10:00:00.000000Z", client: "cl_a" });
   assert.ok(!world.plane.asked.some((one) => one.project === choir), "nobody asks for the project of no client");
   // The four combinations of the two that have to say yes.
   world.clock += 31_000; world.plane.projects[bakery].members = { [hugoThere]: 15 };
@@ -231,7 +231,7 @@ test("one task is opened as it is in Plane at that moment, and only if it is of 
   await world.list(olga);
   world.plane.projects[mill].tasks[0].state = "Hecha";
   const { status, body } = await open(mine);
-  assert.deepEqual([status, body.title, body.state, body.open, body.client, body.today, body.url], [200, "Mía", "Hecha", false, "cl_a", "2026-12-28", `https://plane.example.test/demo/projects/${mill}/issues/${uuid(7, 1)}`]);
+  assert.deepEqual([status, body.title, body.state, body.open, body.client, body.today, body.url], [200, "Mía", "Hecha", false, "cl_a", "2026-12-28", `https://plane.example.test/demo/browse/${shortName(mill)}-1/`], "the address that also works for whoever still has to sign in to Plane");
   for (const item of [`${mill}.${uuid(7, 2)}`, `${mill}.${uuid(7, 99)}`, `${choir}.${uuid(7, 3)}`, mill, `${mill}.x`, `${mine}.1`, ""]) assert.equal((await open(item)).status, 404, item);
   world.plane.projects[mill].tasks[0].assignees = [hugoThere];
   assert.equal((await open(mine)).status, 404, "it was handed over in Plane");
@@ -540,6 +540,13 @@ const post = async (world, body, person = olga) => { const { status, body: said 
 const inPlane = (world, where = mill) => world.plane.projects[where].tasks.map(({ name, assignees, target_date, labels = [], parent = null, created_by, description_html = null }) => ({ name, assignees, day: target_date, labels, parent, by: created_by, text: description_html }));
 const posts = (world) => world.plane.asked.filter(({ method }) => method === "POST").length;
 
+test("a piece that is already in Plane is answered with the other address if its short name does not come", async (t) => {
+  const world = await studio(t);
+  world.plane.fault = ({ method, path }) => (method === "GET" && /work-items\/[^/]+\/$/.test(path) ? 500 : null);
+  const said = await post(world, piece(1));
+  assert.deepEqual([said.done, said.url], [true, `https://plane.example.test/demo/projects/${mill}/issues/${said.item.split(".")[1]}`]);
+});
+
 test("a piece is created with its steps, under the name of whoever creates it, and is in their list at once", async (t) => {
   const world = await studio(t);
   assert.equal((await world.list(olga)).creates, true);
@@ -547,7 +554,7 @@ test("a piece is created with its steps, under the name of whoever creates it, a
   assert.deepEqual([some, choices, kinds.map(({ id, steps, missing }) => [id, steps, missing])], [[{ id: hugoThere, name: "Hugo" }, { id: olgaThere, name: "Olga" }], [{ name: "Sale en", options: [{ id: uuid(41, 3), name: "escaparate", on: false }, { id: uuid(41, 2), name: "web", on: false }] }], [["image", ["Diseño"], []], ["video", ["Diseño", "Montaje"], []]]]);
   assert.doesNotMatch(JSON.stringify(some), /@/, "never an e-mail");
   const said = await post(world, piece(1)), [first, ...steps] = inPlane(world), id = said.item.split(".")[1];
-  assert.deepEqual([said.done, said.made, said.of, said.given, said.url], [true, 3, 3, [], `https://plane.example.test/demo/projects/${mill}/issues/${id}`]);
+  assert.deepEqual([said.done, said.made, said.of, said.given, said.url], [true, 3, 3, [], `https://plane.example.test/demo/browse/${shortName(mill)}-${world.plane.projects[mill].tasks[0].created}/`]);
   assert.deepEqual(first, { name: "Anuncio de enero", assignees: [olgaThere], day: "2027-01-07", labels: ["Sale en: web", "Vídeo"], parent: null, by: olgaThere, text: null }, "it is of whoever creates it, and has the label of its kind");
   assert.deepEqual(steps, [["Diseño", hugoThere], ["Montaje", olgaThere]].map(([step, who]) => ({ name: `${step} · Anuncio de enero`, assignees: [who], day: "2027-01-07", labels: [], parent: id, by: olgaThere, text: null })), "each step has the name and the day of its piece");
   assert.deepEqual(titles(await world.list(olga)), ["Anuncio de enero", "Montaje · Anuncio de enero"]);
@@ -909,7 +916,7 @@ const origin = async (world, item, person = olga) => { const { status, body } = 
 const partOf = (world, where, n) => `${where}.${world.plane.projects[where].tasks[n].id}`;
 
 test("the page of a copy and of its steps leads to the first one, and only for whoever may read it now", async (t) => {
-  const world = await studio(t, both()), made = await post(world, copied(await look(world))), there = { title: "Paseo", client: "cl_a", url: `https://plane.example.test/demo/projects/${mill}/issues/${uuid(7, 1)}` };
+  const world = await studio(t, both()), made = await post(world, copied(await look(world))), there = { title: "Paseo", client: "cl_a", url: `https://plane.example.test/demo/browse/${shortName(mill)}-1/` };
   assert.deepEqual([await origin(world, made.item), await origin(world, partOf(world, bakery, 2)), await origin(world, FROM)], [there, there, null], "the copy, a step of hers, and the original");
   // A copy of the copy leads to the first one.
   const second = await post(world, copied(await look(world, "cl_c", { item: made.item }), 2, { from: made.item }));
