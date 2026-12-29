@@ -33,6 +33,19 @@ def names(values, field, limit=20, length=60, prefix=False):
     unique([name(v, field, length, prefix) for v in values], field)
 
 
+def check_waits(kind):
+    steps = set(kind["steps"])
+    waits = kind.get("waits", {})
+    require(isinstance(waits, dict) and waits.keys() <= steps, kind["name"], "waits")
+    for before in waits.values():
+        require(isinstance(before, list) and before and all(isinstance(s, str) and s in steps for s in before)
+                and len(set(before)) == len(before), kind["name"], "waits")
+    while steps:
+        ready = {step for step in steps if not steps.intersection(waits.get(step, []))}
+        require(ready, kind["name"], "cycle")
+        steps -= ready
+
+
 def read(path):
     try:
         data = json.loads(Path(path).read_text(), object_pairs_hook=mapping)
@@ -42,7 +55,8 @@ def read(path):
     require(isinstance(data, dict), "JSON")
     for key in fields:
         require(key in data, key)
-    require(set(data) == set(fields), ", ".join(sorted(set(data) - set(fields))))
+    extra = set(data) - set(fields) - {"finishes"}
+    require(not extra, ", ".join(sorted(extra)))
     limit = data["file_limit_mib"]
     require(type(limit) is int and 1 <= limit <= 4096, "file_limit_mib", "limit")
     mail = data["mail"]
@@ -68,8 +82,10 @@ def read(path):
         unique(column, "projects")
     cols = data["columns"]
     names(cols, "columns")
-    require(len(cols) >= 3 and cols[-1] == "Publicado" and
+    require(len(cols) >= 4 and cols[-2:] == ["Hecho", "Publicado"] and
             not {v.casefold() for v in cols} & {"backlog", "todo", "in progress", "done", "cancelled"}, "columns", "columns")
+    finishes = {"step": cols[-2], "piece": cols[-1]}
+    require(data.setdefault("finishes", finishes) == finishes, "finishes", "finishes")
     labels = data["labels"]
     names(labels, "labels", 200, 80)
     months = data["months"]
@@ -78,10 +94,12 @@ def read(path):
     kinds = data["kinds"]
     require(isinstance(kinds, list) and 1 <= len(kinds) <= 20, "kinds")
     for kind in kinds:
-        require(isinstance(kind, dict) and set(kind) in ({"id", "name", "steps"}, {"id", "name", "steps", "labels"}), "kinds")
+        require(isinstance(kind, dict) and {"id", "name", "steps"} <= kind.keys()
+                <= {"id", "name", "steps", "labels", "waits"}, "kinds")
         require(re.fullmatch("[a-z][a-z0-9-]{0,31}", name(kind["id"], "kinds.id")), "kinds.id")
         name(kind["name"], "kinds.name")
         names(kind["steps"], "kinds.steps")
+        check_waits(kind)
         names(kind.get("labels", []), "kinds.labels", length=80)
         require(set(kind.get("labels", [])) <= set(labels), "labels", "labels")
     for field in ("name", "id"):
@@ -100,4 +118,4 @@ def read(path):
 
 
 def tasks(data):
-    return {"schema_version": "oiksys.plane-tasks.kinds.v1", **{k: data[k] for k in ("kinds", "choices", "carried")}}
+    return {"schema_version": "oiksys.plane-tasks.kinds.v1", **{k: data[k] for k in ("kinds", "choices", "carried", "finishes")}}

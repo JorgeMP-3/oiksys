@@ -14,6 +14,13 @@ import board
 import stack
 
 
+def installer():
+    loader = importlib.machinery.SourceFileLoader("installer", str(here / "plane"))
+    module = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
+    loader.exec_module(module)
+    return module
+
+
 class Config(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
@@ -25,7 +32,61 @@ class Config(unittest.TestCase):
         value = board.tasks(self.example)
         self.assertEqual(value["schema_version"], "oiksys.plane-tasks.kinds.v1")
         self.assertEqual(value["kinds"][0]["steps"], self.example["kinds"][0]["steps"])
+        self.assertEqual(value["kinds"][0]["waits"], {"Publicar": ["Diseño"]})
+        self.assertEqual(value["kinds"][1]["waits"], {"Publicar": ["Diseño"], "Publicar vídeo": ["Vídeo"]})
+        self.assertEqual(value["finishes"], {"step": "Hecho", "piece": "Publicado"})
         self.assertNotIn("owner", value)
+
+    def test_waits(self):
+        path = self.root / "board.json"
+        image, video = self.example["kinds"]
+        for waits in (None, [], {"Publicar": []}, {"No": ["Diseño"]}, {"Publicar": ["Vídeo"]},
+                      {"Publicar": ["Diseño", "Diseño"]}, {"Publicar": [{}]}, {"Diseño": ["Diseño"]},
+                      {"Diseño": ["Publicar"], "Publicar": ["Diseño"]}):
+            image["waits"] = waits
+            path.write_text(json.dumps(self.example))
+            with self.subTest(waits=waits), self.assertRaisesRegex(SystemExit, "Imagen"):
+                board.read(path)
+        del image["waits"]
+        video["waits"]["Publicar vídeo"] = ["Publicar", "Vídeo"]
+        path.write_text(json.dumps(self.example))
+        self.assertEqual(board.read(path), self.example)
+        video["waits"]["Diseño"] = ["Publicar vídeo"]
+        path.write_text(json.dumps(self.example))
+        with self.assertRaisesRegex(SystemExit, "sí mismo"):
+            board.read(path)
+
+    def test_finishes(self):
+        path = self.root / "board.json"
+        for field, value in (("columns", ["A", "B", "Publicado", "Hecho"]),
+                             ("columns", ["A", "B", "Publicado"]), ("columns", ["A", "Publicado", "Hecho", "Publicado"]),
+                             ("finishes", None), ("finishes", {"step": "Hecho"}),
+                             ("finishes", {"step": "Diseño", "piece": "Publicado"}),
+                             ("finishes", {"step": "Publicado", "piece": "Hecho"})):
+            path.write_text(json.dumps({**self.example, field: value}))
+            with self.subTest(field=field, value=value), self.assertRaises(SystemExit):
+                board.read(path)
+        finishes = self.example.pop("finishes")
+        path.write_text(json.dumps(self.example))
+        self.assertEqual(board.tasks(board.read(path))["finishes"], finishes)
+
+    def test_publish_only_after_board(self):
+        module = installer()
+        module.KINDS = self.root / "kinds.json"
+        with patch.object(module, "dc") as dc:
+            module.seed(self.example, make_board=False)
+            self.assertFalse(module.KINDS.exists())
+            self.assertFalse(json.loads(dc.call_args_list[0].kwargs["input"])[2])
+            for failure in (0, 1):
+                dc.side_effect = [None] * failure + [RuntimeError()]
+                with self.assertRaises(RuntimeError):
+                    module.seed(self.example)
+                self.assertFalse(module.KINDS.exists())
+            dc.side_effect = None
+            module.seed(self.example)
+            self.assertEqual(json.loads(module.KINDS.read_text()), board.tasks(self.example))
+            with self.assertRaises(SystemExit):
+                module.seed(self.example)
 
     def test_invalid(self):
         path = self.root / "board.json"
@@ -59,9 +120,7 @@ class Config(unittest.TestCase):
                 self.assertGreaterEqual(int(larger[name]["environment"]["FILE_SIZE_LIMIT"]), 512 * 1024**2)
 
     def test_interrupted_dump(self):
-        loader = importlib.machinery.SourceFileLoader("installer", str(here / "plane"))
-        module = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
-        loader.exec_module(module)
+        module = installer()
         module.DUMP = self.root / "plane.dump"
         module.DUMP.write_bytes(b"good")
         for failure in (0, 1):

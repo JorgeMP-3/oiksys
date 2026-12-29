@@ -2,7 +2,7 @@
 import json
 import sys
 import uuid
-from plane.db.models import Workspace, WorkspaceMember, Project, Issue, IssueComment, User, Profile, FileAsset
+from plane.db.models import Workspace, WorkspaceMember, Project, ProjectMember, State, Issue, IssueComment, User, Profile, FileAsset
 from plane.api.rate_limit import ApiKeyRateThrottle
 from plane.authentication.rate_limit import AuthenticationThrottle
 from rest_framework.settings import api_settings
@@ -12,6 +12,9 @@ mode, steps, size = json.load(sys.stdin)
 user = User.objects.get(email="owner@example.test")
 space = Workspace.objects.get(slug="equipo", owner=user)
 project = Project.objects.get(workspace=space, identifier="NUBE", name="Autos Nubelia")
+for identifier in ("NUBE", "BRISA"):
+    completed = State.objects.filter(workspace=space, project__identifier=identifier, group="completed")
+    assert list(completed.order_by("sequence").values_list("name", flat=True)) == ["Hecho", "Publicado"]
 client = APIClient(HTTP_HOST="plane.example.test")
 client.force_authenticate(user)
 assert client.post("/api/workspaces/", {"slug": "other", "name": "Other"}, format="json", secure=True).status_code == 403
@@ -30,16 +33,23 @@ if mode == "create":
     member.set_unusable_password()
     member.save()
     WorkspaceMember.objects.create(workspace=space, member=member, role=15)
+    ProjectMember.objects.create(workspace=space, project=project, member=member, role=15)
     profile, _ = Profile.objects.get_or_create(user=member)
     profile.last_workspace_id, profile.is_onboarded = space.id, True
     profile.save()
-    parent = post("", {"name": "Winter offer"})
+    parent = post("", {"name": "Winter offer", "assignee_ids": [str(user.pk)]})
     for task in steps:
-        post("", {"name": task, "parent_id": str(parent)})
+        person = member if task.startswith("Publicar") else user
+        post("", {"name": task, "parent_id": str(parent), "assignee_ids": [str(person.pk)]})
     post(f"{parent}/comments/", {"comment_html": "<p>Use the second cut</p>"})
 piece = Issue.objects.get(project=project, name="Winter offer")
 assert set(Issue.objects.filter(parent=piece).values_list("name", flat=True)) == set(steps)
 assert IssueComment.objects.filter(issue=piece, comment_html__contains="second cut").exists()
+design = Issue.objects.get(parent=piece, name="Diseño", assignees=user)
+publish = Issue.objects.get(parent=piece, name="Publicar", assignees__email="member@example.test")
+if mode == "handoff":
+    assert design.state.name == "Hecho" and design.completed_at
+    assert publish.state.group != "completed" and piece.state.group != "completed"
 info = {"project": str(project.pk), "issue": str(piece.pk)}
 if mode == "addresses":
     # Both code requests must be counted separately while their one-minute limits are live.

@@ -14,13 +14,19 @@ The contents of `deploy/plane` must not be writable by other users. Verify the a
    (without protocol or port), owner, mail relay hostname, user and sender. Use a dedicated SMTP login,
    STARTTLS on 587 and no tracking. Choose the workspace slug and the IANA time zone.
    Each project is a unique uppercase code and a display name. The first column is the default,
-   the middle columns are started and the only completed column is «Publicado». Reserve the stock state
-   names for initialization. Months are ordered, distinct calendar months. Each creates one project cycle.
+   the middle columns are started and the last two are completed, «Hecho» then «Publicado».
+   Reserve the stock state names for initialization. Months are ordered, distinct calendar months.
+   Each creates one project cycle.
    Labels used in kinds and prefixes must exist. [Tareas](contracts/oiksys-plane-tasks-v1.md#the-kinds-of-piece)
-   defines kinds, choices and carried prefixes. These are first-install settings. Later edits to the file do
-   not synchronize the projects.
-2. Run `deploy/plane/plane validate /root/board.json` before setting up the system. On the dedicated host
-   run `deploy/plane/plane install /root/board.json` as root. The password prompt is private. Automation
+   defines kinds, choices and carried prefixes. Each kind can say which steps wait for others in
+   `waits`, using exact step names from that kind. Cycles are refused. The two `finishes` names
+   match the last two columns. Steps end in «Hecho» and pieces in «Publicado». Changes to the
+   installation file after setup do not synchronize the projects.
+2. Run `deploy/plane/plane validate /root/board.json` before setting up the system. On a matching portal
+   release without Tareas, run `/var/lib/oiksys/release/deploy/plane/join --check` before provisioning.
+   This requires bundled Tareas 1.7.0 or later and private routing. On the dedicated Plane host
+   run `deploy/plane/plane install /root/board.json --defer-board` as root. For a standalone Plane
+   with no portal, omit `--defer-board` to create the board immediately. The password prompt is private. Automation
    can pass a single line on stdin with `--password-stdin`. Never use a command argument or shell trace.
    The administrator can sign in by email code. No shared password is issued. An uninvited address may
    receive a code but cannot join. The proxy opens only after setup. An interruption leaves the instance
@@ -30,12 +36,17 @@ The contents of `deploy/plane` must not be writable by other users. Verify the a
    replace** any incoming `X-Forwarded-For` with the client's IP. Use a separate HTTPS
    hostname from the portal, including on private networks. The private leg uses the same hostname
    and Caddy's local CA. Nothing else should be able to reach either listener.
-4. On the portal instance prepare a root-only directory with `root.crt` from
-   `/var/lib/plane/tls/caddy/pki/authorities/local/root.crt`, `kinds.json` from `/var/lib/plane` and
-   `target` containing one line like `plane.example.test 10.10.30.12 equipo`. Transfer only these
-   three files through an authenticated channel. Run `/var/lib/oiksys/release/deploy/plane/join /root/plane-join`
-   on a matching portal release without Tareas. This checks TLS, backs up the portal, installs its bundled
-   application and checks its [private way out](contracts/oiksys-way-out-v1.md#private-https-destinations).
+4. On the portal prepare the root-only directory `/root/plane-join` with `root.crt` from
+   `/var/lib/plane/tls/caddy/pki/authorities/local/root.crt` and `target` containing one line like
+   `plane.example.test 10.10.30.12 equipo`. Use an authenticated channel. Run
+   `/var/lib/oiksys/release/deploy/plane/join /root/plane-join`. This checks TLS, backs up the portal,
+   installs Tareas and checks its [private way out](contracts/oiksys-way-out-v1.md#private-https-destinations).
+5. On Plane run `deploy/plane/plane board` once. It checks both completed columns in every project
+   before producing `/var/lib/plane/kinds.json`. Transfer that file to `/root/plane-join` and run
+   `/var/lib/oiksys/release/deploy/plane/join /root/plane-join kinds` on the portal. The running
+   application validates the file before it becomes visible. Keep this order for existing installations
+   too, using the [application update](install.md#update-an-application) and editing existing projects
+   in Plane. Never run first-install commands on a populated board.
    [Link projects, permissions and personal accounts](install.md#tareas-the-tasks-of-plane) separately.
    Know the approved project UUIDs before granting access.
 
@@ -106,6 +117,15 @@ authentication counters, two email codes, the expected signed-in users and disti
 It rejects HTTP 429 responses and failed assets. Repeat with the installation's actual terminator
 before admitting users. Capture traffic at the system container's interface during login and upload.
 The phone-size browser uses the web upload endpoints with synthetic bytes. Check the upload form separately.
+
+With a test portal, use `trial.py install --join`. At each `JOIN` line the outer runner performs that
+step and confirms its name on stdin. For `application`, install Tareas as in step 4. For `kinds`, transfer
+and publish the file as in step 5. For `handoff`, link the invented client to NUBE and connect both
+invented accounts. Run [handoff](../deploy/plane/test/handoff.mjs) with the test portal origin and
+the owner's and member's authenticated Playwright pages. It checks that «Publicar» waits for «Diseño»,
+finishes «Diseño» from Inicio, and looks for «Publicar» in the other person's Inicio while «Publicar
+vídeo» still waits. After confirmation the fixture checks «Hecho» in Plane and the open piece.
+
 Record peak memory, disk, wall time and any blocked requests. At 3.55 GB/month (about 3.31 GiB/month),
 allow at least 42.6 GB for one year of files alone, plus images, the OS, database, dumps and update space.
 A 24 GiB allocation is temporary. Check free space monthly and expand before free space falls below 8 GiB.

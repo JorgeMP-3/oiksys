@@ -1,4 +1,4 @@
-"""One transaction inside Plane's manage.py shell, before opening the proxy."""
+"""One transaction per installation phase inside Plane's manage.py shell."""
 import calendar
 import json
 import sys
@@ -45,6 +45,13 @@ def setup(data, password):
     profile.language, profile.start_of_the_week, profile.last_workspace_id = "es", 1, space.id
     profile.save()
 
+
+def projects(data):
+    space = Workspace.objects.get(slug=data["workspace"], owner__email=data["owner"])
+    owner = space.owner
+    if Project.objects.filter(workspace=space).exists():
+        raise RuntimeError("Not an empty board")
+
     def ask(method, path, body=None):
         client = APIClient(HTTP_HOST=data["host"])
         client.force_authenticate(owner)
@@ -60,18 +67,20 @@ def setup(data, password):
         base = str(project.id) + "/"
         states = base + "states/"
         have = {state.name: states + str(state.id) + "/" for state in State.objects.filter(project=project)}
-        for old, index in [("Todo", 0), ("In Progress", 1), ("Done", -1)]:
+        for old, index in [("Todo", 0), ("In Progress", 1), ("Done", -2)]:
             ask("patch", have[old], {"name": cols[index]})
-        for column in cols[2:-1]:
+        for column in cols[2:-2]:
             ask("post", states, {"name": column, "group": "started", "color": "#8E4EC6"})
+        ask("post", states, {"name": cols[-1], "group": "completed", "color": "#268359"})
         ask("post", have["Todo"] + "mark-default/")
         for old in ("Backlog", "Cancelled"):
             ask("delete", have[old])
         query = State.objects.filter(project=project)
         for i, column in enumerate(cols, 1):
             ask("patch", states + str(query.get(name=column).id) + "/", {"sequence": i * 10000})
-        if (list(query.order_by("sequence").values_list("name", flat=True)) != cols
-                or list(query.filter(group="completed").values_list("name", flat=True)) != [cols[-1]]):
+        ordered = query.order_by("sequence")
+        if (list(ordered.values_list("name", flat=True)) != cols
+                or list(ordered.filter(group="completed").values_list("name", flat=True)) != cols[-2:]):
             raise RuntimeError("Unexpected columns")
         for label in data["labels"]:
             ask("post", base + "issue-labels/", {"name": label, "color": "#3E63DD"})
@@ -84,4 +93,8 @@ def setup(data, password):
 
 
 with transaction.atomic():
-    setup(*json.load(sys.stdin))
+    data, password, make_board = json.load(sys.stdin)
+    if password is not None:
+        setup(data, password)
+    if make_board:
+        projects(data)

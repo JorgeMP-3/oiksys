@@ -13,6 +13,12 @@ import mail
 here = Path(__file__).resolve().parents[1]
 
 
+def checkpoint(name):
+    # When a portal is present, let the outer command operate it across the zone boundary.
+    if "--join" in sys.argv and input("JOIN " + name + "\n") != name:
+        raise RuntimeError("Portal did not confirm " + name)
+
+
 def read_codes(browser):
     received = {}
     deadline = time.monotonic() + 60
@@ -72,8 +78,13 @@ if __name__ == "__main__":
     server = mail.start()
     try:
         if action == "install":
-            subprocess.run([here / "plane", "install", here / "example.json", "--password-stdin", "--relay-ca", mail.cert],
+            subprocess.run([here / "plane", "install", here / "example.json", "--password-stdin", "--relay-ca", mail.cert,
+                            "--defer-board"],
                            input=(mail.password + "\n").encode(), check=True)
+            assert not Path("/var/lib/plane/kinds.json").exists()
+            checkpoint("application")
+            subprocess.run([here / "plane", "board"], check=True)
+            checkpoint("kinds")
         else:
             subprocess.run([here / "plane", "restore"], check=True)
         print(f"{action} {time.monotonic() - start:.1f} s", flush=True)
@@ -109,6 +120,9 @@ if __name__ == "__main__":
                     except subprocess.TimeoutExpired:
                         os.killpg(browser.pid, signal.SIGKILL)
         fixture("verify")
+        if action == "install" and "--join" in sys.argv:
+            checkpoint("handoff")
+            fixture("handoff")
         subprocess.run(["/etc/oiksys/backup-pre"], check=True)
         print("Dump verified", flush=True)
     finally:

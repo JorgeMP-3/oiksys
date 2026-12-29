@@ -17,6 +17,7 @@ from stack import compose, ROOT, HERE, GATEWAY, FRONT, APP, BASE
 
 STORE = ROOT / "plane.creds"
 BOARD = ROOT / "board.json"
+KINDS = ROOT / "kinds.json"
 VERSION = ROOT / "version"
 DUMP = ROOT / "plane.dump"
 CA = ROOT / "tls/caddy/pki/authorities/local/root.crt"
@@ -134,13 +135,25 @@ def eligible(version):
         raise SystemExit(TEXT["early"])
 
 
+def seed(data, password=None, make_board=True):
+    if KINDS.exists():
+        raise SystemExit(TEXT["exists"])
+    phase("board" if make_board else "workspace")
+    dc("exec", "-T", "api", "python", "manage.py", "shell", "-c", "exec(open('/seed.py').read())",
+       input=json.dumps([data, password, make_board]).encode(), stdout=subprocess.DEVNULL)
+    dc("exec", "-T", "api", "python", "manage.py", "clear_cache")
+    if make_board:
+        atomic(KINDS, json.dumps(tasks(data)).encode())
+
+
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("action", choices=["validate", "install", "backup", "restore", "upgrade", "check"])
+    parser.add_argument("action", choices=["validate", "install", "board", "backup", "restore", "upgrade", "check"])
     parser.add_argument("file", nargs="?")
     parser.add_argument("--version", choices=["1.5.1", "1.5.3"], default="1.5.1")
     parser.add_argument("--bind", default="127.0.0.1")
     parser.add_argument("--password-stdin", action="store_true")
+    parser.add_argument("--defer-board", action="store_true")
     parser.add_argument("--relay-ca", type=Path)
     args = parser.parse_args()
     action = args.action
@@ -176,7 +189,6 @@ def main():
         if args.relay_ca:
             shutil.copyfile(args.relay_ca, ROOT / "relay-ca.pem")
         atomic(BOARD, json.dumps(data).encode())
-        atomic(ROOT / "kinds.json", json.dumps(tasks(data)).encode())
         atomic(VERSION, args.version.encode())
         keys = {key: secrets.token_hex(32) for key in ["APP", "LIVE", "MQ", "STORE", "DB"]}
         run("systemd-creds", "encrypt", "--with-key=host", "-", STORE, input=json.dumps(keys).encode())
@@ -189,6 +201,8 @@ def main():
         if not DUMP.is_file() or not (ROOT / "uploads").is_dir() or not CA.is_file():
             raise FileNotFoundError("copy")
     config(data, version)
+    if action == "board":
+        return seed(data)
     if action == "backup":
         return backup()
     if action == "check":
@@ -217,10 +231,7 @@ def main():
     api = dc("ps", "-q", "api", stdout=subprocess.PIPE).stdout.decode().strip()
     wait("docker", "exec", api, "python", "-c", "import socket; socket.create_connection(('127.0.0.1',8000),1)")
     if action == "install":
-        phase("board")
-        dc("exec", "-T", "api", "python", "manage.py", "shell", "-c", "exec(open('/seed.py').read())",
-           input=json.dumps([data, password]).encode(), stdout=subprocess.DEVNULL)
-        dc("exec", "-T", "api", "python", "manage.py", "clear_cache")
+        seed(data, password, make_board=not args.defer_board)
     dc("up", "-d", *APP)
     check(data)
     if action == "upgrade":
