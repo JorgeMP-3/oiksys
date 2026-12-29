@@ -70,9 +70,54 @@ export function outsideAddress(value, out) {
   return Boolean(found[3]) === out.rutas.some(({ ruta }) => ruta.includes("{espacio}"));
 }
 
+// oiksys.app-reads.v1. Closed, flat records. The portal supplies the client name.
+function agentReads(m, endpoint) {
+  const at = "agent_operations", reads = m.agent_operations;
+  check(Array.isArray(reads) && reads.length <= 16, at);
+  const keys = new Set();
+  for (const op of reads) {
+    fields(op, at, ["id", "version", "dueno", "tipo", "purpose", "permisos", "por_cliente", "datos_personales",
+      "method", "path", "input", "output"], ["salida"]);
+    check(op.dueno === m.nombre && plain(op.id, 90) && op.id.startsWith(m.nombre + ".")
+      && /^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/.test(op.id) && typeof op.version === "string" && /^[1-9]\d{0,3}$/.test(op.version), at + ".id");
+    const key = op.id + "@" + op.version;
+    check(!keys.has(key), at + ".id");
+    keys.add(key);
+    check(op.tipo === "lectura" && plain(op.purpose, 160) && op.por_cliente === true && m.acceso.por_cliente
+      && typeof op.datos_personales === "boolean", at);
+    check(Object.hasOwn(m.acceso.acciones, "leer") && Array.isArray(op.permisos) && op.permisos.length === 1
+      && op.permisos[0] === m.nombre + ":leer", at + ".permisos");
+    check(op.method === "GET" && endpoint(op.path) && op.path !== m.servidor.salud, at + ".path");
+    fields(op.input, at + ".input", [], ["client"]);
+    if ("client" in op.input) {
+      fields(op.input.client, at + ".input.client", ["type", "maxLength"]);
+      check(op.input.client.type === "string" && op.input.client.maxLength === 200, at + ".input.client");
+    }
+    fields(op.output, at + ".output", ["maxItems", "statuses", "fields"]);
+    const { maxItems, statuses, fields: row } = op.output;
+    check(Number.isInteger(maxItems) && maxItems >= 1 && maxItems <= 200
+      && unique(statuses, s => ["complete", "incomplete", "no_key"].includes(s)) && statuses.includes("complete")
+      && object(row) && Object.keys(row).length >= 1 && Object.keys(row).length <= 16, at + ".output");
+    for (const [name, spec] of Object.entries(row)) {
+      check(field(name) && name !== "client", at + ".output.fields");
+      fields(spec, at + ".output.fields", spec?.type === "string" ? ["type", "maxLength"] : ["type"], ["nullable"]);
+      check(["string", "date", "time", "project-item"].includes(spec.type) && (!("nullable" in spec) || spec.nullable === true)
+        && (spec.type !== "string" || Number.isInteger(spec.maxLength) && spec.maxLength >= 1 && spec.maxLength <= 2048), at + ".output.fields");
+    }
+    if ("salida" in op) {
+      const out = op.salida;
+      fields(out, at + ".salida", ["metodo", "ruta", "accion", "query", "maxPages"]);
+      check(key === "plane-tasks.mine@1" && out.metodo === "GET" && out.accion === "leer"
+        && out.ruta === "/api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/"
+        && out.query === "per_page=250&order_by=state__group&expand=state&fields=id,name,target_date,priority,state,assignees,updated_at"
+        && out.maxPages === 40 && m.servidor.salida?.rutas.some(r => r.metodo === out.metodo && r.ruta === out.ruta && r.accion === out.accion), at + ".salida");
+    } else check(key !== "plane-tasks.mine@1", at + ".salida");
+  }
+}
+
 export function application(m) {
   fields(m, "", ["schema", "nombre", "titulo", "descripcion", "tipo", "ruta", "version", "dueno",
-    "capacidades", "permisos", "datos_propios", "publicacion", "servidor", "acceso", "interfaz"]);
+    "capacidades", "permisos", "datos_propios", "publicacion", "servidor", "acceso", "interfaz"], ["agent_operations"]);
   check(m.schema === "oiksys-modulo.v1", "schema");
   check(m.tipo === "aplicacion", "tipo");
   check(availableName(m.nombre), "nombre");
@@ -125,6 +170,7 @@ export function application(m) {
     wayOut(server.salida, actions);
     check(m.acceso.por_cliente, "acceso.por_cliente");
   }
+  if ("agent_operations" in m) agentReads(m, endpoint);
   const ui = m.interfaz;
   fields(ui, "interfaz", ["menu"], ["inicio", "cliente", "busqueda"]);
   check(typeof ui.menu === "boolean", "interfaz.menu");
@@ -137,7 +183,7 @@ export function application(m) {
 
 function readApplication(dir, name, policy, matrix) {
   const field = "roles.json applications." + name;
-  fields(policy, field, ["roles"], ["agents", "outside"]);
+  fields(policy, field, ["roles"], ["agents", "outside", "read_instances"]);
   check(unique(policy.roles, r => r !== "client" && matrix.roles.some(role => role.id === r)), field + ".roles");
   check(!("agents" in policy) || typeof policy.agents === "boolean", field + ".agents");
   const folder = join(dir, "modules", name), file = join(folder, "oiksys-modulo.json");
@@ -154,7 +200,11 @@ function readApplication(dir, name, policy, matrix) {
   check(!policy.agents || (app.perClient && app.actions.includes("leer")), field + ".agents");
   // It goes out with an address that somebody accepted, or it is not installed. Without anything declared, there is no address to accept.
   check(app.wayOut ? outsideAddress(policy.outside, app.wayOut) : !("outside" in policy), field + ".outside");
-  return { ...app, roles: policy.roles, agent: policy.agents === true, outside: policy.outside ?? null };
+  const instances = policy.read_instances ?? {};
+  check(object(instances) && Object.entries(instances).every(([key, value]) =>
+    app.manifest.agent_operations?.some(op => op.id + "@" + op.version === key)
+    && typeof value === "string" && /^[a-f0-9]{32}$/.test(value)), field + ".read_instances");
+  return { ...app, readInstances: instances, roles: policy.roles, agent: policy.agents === true, outside: policy.outside ?? null };
 }
 
 // The installation is an allowlist. Only open a file after validating its directory

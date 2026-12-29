@@ -11421,6 +11421,44 @@
           }
         }
       },
+    "/internal/app-reads/v1/list": {
+      "post": {
+        "operationId": "agent.listReads",
+        "summary": "List permitted reads for a connection",
+        "security": [{ "servicioBearer": [] }],
+        "x-oiksys-sin-capacidad": "Only the connector with apps:read and the consent of this person.",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": {
+          "type": "object", "additionalProperties": false,
+          "required": ["person_id", "agents_generation", "connection_id", "program"],
+          "properties": {
+            "person_id": { "type": "string", "format": "uuid" },
+            "agents_generation": { "type": "string", "format": "uuid" },
+            "connection_id": { "type": "string", "format": "uuid" },
+            "program": { "type": "string", "minLength": 1, "maxLength": 300 }
+          }
+        } } } },
+        "responses": {
+          "200": { "description": "Permitted operations only", "content": { "application/json": { "schema": {
+            "type": "object", "required": ["operations"], "properties": {
+              "operations": { "type": "array", "items": {
+                "type": "object", "additionalProperties": false, "required": ["id", "purpose", "inputs"],
+                "properties": {
+                  "id": { "type": "string" }, "purpose": { "type": "string" },
+                  "inputs": { "type": "array", "items": { "const": "client" } }
+                }
+              } }
+            }
+          } } } },
+          "400": { "description": "Invalid request" },
+          "413": { "description": "Body too large" },
+          "401": { "description": "Authentication required" },
+          "403": { "description": "Forbidden" },
+          "404": { "description": "Not found" },
+          "405": { "description": "Method not allowed" },
+          "503": { "description": "Unavailable" }
+        }
+      }
+    },
     "/internal/app-reads/v1/read": {
       "post": {
         "operationId": "agent.readApp",

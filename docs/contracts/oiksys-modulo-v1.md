@@ -227,7 +227,9 @@ The standalone server reserves the page path `/source/` for the release archive.
   check discards the candidate and its private copy of the data. The installer flushes the new package and
   data before confirmation. Failures after confirmation do not roll back the update automatically.
 - A new server tree and `version` alone need no prompt. With explicit terminal confirmation, [`update-app`](../install.md#update-an-application)
-  also accepts new entries in `acceso.acciones` and additions to [`servidor.salida`](oiksys-way-out-v1.md#2-what-whoever-installs-accepts).
+  also accepts new entries in `acceso.acciones`, additions to [`servidor.salida`](oiksys-way-out-v1.md#2-what-whoever-installs-accepts)
+  and new or changed [`agent_operations`](oiksys-app-reads-v1.md#declarations). Each new or changed read starts off.
+  No existing read may disappear during an update.
   The remaining manifest, including old action names and labels, must match. A repeated package asks for nothing new.
   The installer reloads the catalogue and preserves grants. Each grant names one action, even for all clients.
   No person, role or agent receives a new action. A stored row for a newly declared action blocks the update.

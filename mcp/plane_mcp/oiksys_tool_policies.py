@@ -10,11 +10,11 @@ POLICIES.update({name: ('crm', 'editar') for name in CRM_SERVICE_TOOLS})
 POLICIES.update({'list_my_changes': ('mcp', 'leer'), 'mi_dia': ('mcp', 'leer'), 'whoami': ('mcp', 'leer'),
                  'list_client_changes': ('mcp', 'leer'),
                  # The portal decides on the client, on every read. The tool looks at the area `context` of the connection.
-                 'get_client_context': ('mcp', 'leer'), 'read_app': ('mcp', 'leer'),
+                 'get_client_context': ('mcp', 'leer'), 'read_app': ('mcp', 'leer'), 'list_app_reads': ('mcp', 'leer'),
                  # The same with the requests: whoever may not ask or draft is told why, and where it is given.
                  'ask_area': ('mcp', 'leer'), 'my_requests': ('mcp', 'leer'), 'draft_answer': ('mcp', 'leer')})
 # The portal decides on each call of these, and the tool tells an outage from a refusal. Every company has them.
-PORTAL_DECIDES = frozenset({'read_app', 'get_client_context', 'ask_area', 'my_requests', 'draft_answer'})
+PORTAL_DECIDES = frozenset({'list_app_reads', 'read_app', 'get_client_context', 'ask_area', 'my_requests', 'draft_answer'})
 
 for name in (
     'delete_work_item_attachment',

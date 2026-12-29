@@ -1,6 +1,8 @@
 {
   "update": "Esto es lo nuevo que pide {name} en la versión {version}:",
   "action": "  Permiso para «{label}» ({action}).",
+  "read": "  Lectura para agentes «{purpose}» ({key}). Campos junto al cliente: {fields}.",
+  "optIn": "Cada persona tendrá que autorizar estas lecturas en Mi perfil.",
   "existing": "Quien ya tenga uno de los permisos indicados podrá usarlo también en las rutas nuevas.",
   "grant": "Nadie recibe los permisos nuevos al actualizar. Se dan después en Administración.",
   "pause": "Para actualizar se cerrará el portal unos instantes.",
