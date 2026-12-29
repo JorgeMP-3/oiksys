@@ -12,10 +12,10 @@ With AI, anybody can make an application in an afternoon. But each one lives apa
 
 ## Who it is for
 
-Companies of any trade. Each one runs its own copy, on its own server, with its name, its colours and its data.
+Companies of any trade. Each one runs its own copy, on its own server, with its name, its colours and its data. What it is meant to change for them:
 
 - **Whoever works there** has one account and one place to begin, and so does their agent.
-- **Whoever needs an application** can make it with their own agent, without being a programmer, and does not begin from nothing.
+- **Whoever needs an application** makes it with their own agent, without being a programmer and without beginning from nothing.
 - **Whoever runs the company** decides in one place who may see and do what, and takes it away in the same place.
 
 ## How it is organised
@@ -29,8 +29,8 @@ flowchart TB
     knows["<b>What the company knows</b><br><br>Clients<br>Context<br>Skills"]
     does["<b>What gets done</b><br><br>Tools<br>Requests<br>Record"]
   end
-  people(["People"]) -- "by the portal" --> core
-  agents(["Their AI agents"]) -- "by a door of their own" --> core
+  people(["People"]) -- "through the portal" --> core
+  agents(["Their AI agents"]) -- "through a door of their own" --> core
   core --> made["<b>2 · Applications made for OikSys</b><br>Citas, Campañas, Anuncios,<br>and those that people make"]
   core --> joined["<b>2 · Programs that already exist</b><br>connected, such as Plane"]
   around["<b>3 · What goes round them</b><br>Installer, backups, kit"] -.- core
@@ -49,7 +49,7 @@ The base that every company needs. It is nine pieces, in three groups:
 | | **Context** | What is known of a client, who confirmed it and when |
 | | **Skills** | How the company does each job, step by step |
 | **What gets done** | **Tools** | What an agent can read or do in the applications |
-| | **Requests** | Questions from one area of the company to another. A person approves the answer, and it is kept |
+| | **Requests** | What people and agents ask one another, such as a question to another area of the company. A person approves the answer, and it is kept |
 | | **Record** | Who did what, person or agent |
 
 [The Core](core.md) says where each piece ends, and its rules.
@@ -73,17 +73,17 @@ They rest on the Core, and each company installs the ones it wants. There are tw
 
 | | |
 |---|---|
-| **Works** | Seven pieces of the Core: portal, people and permissions, clients, context, agents, requests and record. The installer, the backups, Citas, and the tasks of Plane |
+| **Works** | Seven pieces of the Core: portal, people and permissions, clients, context, agents, requests and record. The installer, the backups and the application Citas. Plane is connected: its tasks are seen and finished from OikSys |
 | **Half made** | Tools: there is a catalogue without a screen, and agents do not see the applications that a company installs |
 | **Under way** | Campañas and Anuncios |
 | **Not started** | Skills |
-| **Later** | Installing applications made by others. The kit already makes them and tries them on a computer, but a company installs only ours. ClickUp, another program for tasks |
+| **Later** | Installing the applications that people make. An agent can already make one with the kit and try it on a computer, but for now a company installs only those of this project. Connecting ClickUp, another program for tasks |
 
 [The Core](core.md#the-nine-pieces) has the limits of each piece today, and [the plan](plan.md) what comes next.
 
 ## One example, from beginning to end
 
-Marta looks after a bakery that is late with a payment. She asks her agent to claim it.
+Marta works in an office, and one of the clients she looks after is a bakery. It is late with a payment, and she asks her agent to claim it.
 
 | | What happens | Today |
 |---|---|---|

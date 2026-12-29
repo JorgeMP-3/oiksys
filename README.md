@@ -19,7 +19,7 @@ flowchart LR
 | **The applications** | What a company can work without. It installs the ones it wants: made for OikSys, or programs it already has, connected |
 | **What goes round them** | The installer, the backups, and the kit with which a person and their agent make an application |
 
-**State: in development. No company uses it yet.** Seven of the nine pieces of the Core work, with invented data. [What works today](docs/idea.md#what-works-today) says the rest.
+**State: in development. No company uses it yet.** Seven of the nine pieces of the Core work, with invented data. See [what works today and what does not](docs/idea.md#what-works-today).
 
 **Read next:** [what OikSys is](docs/idea.md), in one page with an example · [the Core](docs/core.md) · [how it is built](docs/architecture.md) · [the plan](docs/plan.md)
 
