@@ -133,9 +133,7 @@ export async function handleAgents(agents, { path, search, method, identity, per
   if (match && UUID.test(match[1])) {
     if (!agents.reads) fail(404, "not_found");
     if (!["PUT", "DELETE"].includes(method)) fail(405, "method_not_allowed");
-    const person = await personId();
-    if (!person) fail(403, "forbidden");
-    return agents.reads.consent(person, match[1].toLowerCase(), match[2], method === "PUT");
+    return agents.reads.consent(personId, match[1].toLowerCase(), match[2], method === "PUT");
   }
   const id = path === base ? null : path.slice(base.length + 1).toLowerCase();
   if (id !== null && !UUID.test(id)) fail(404, "not_found");
