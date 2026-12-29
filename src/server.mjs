@@ -215,7 +215,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     isProxy: config.identity?.isInternalRequest ?? null });
   const agents = config.agents ? new Agents({ db, permissions, address: config.agents.address, now, cuts: context.cuts,
     client: connectorClient({ ...config.agents, fetchImpl }) }) : null;
-  const appReads = agents && new AppReads({ context, agents, signer: config.identity?.signer, fetchImpl });
+  const appReads = agents && new AppReads({ context, agents, signer: config.identity?.signer, fetchImpl, noun: () => company.live().noun });
   if (agents) agents.reads = appReads;
   // Finish the upgrades to membership, client lists and read consent before answering anyone.
   const membershipReady = membership.prepare().then(() => permissions.prepareList()).then(() => company.open())

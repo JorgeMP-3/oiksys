@@ -40,12 +40,19 @@ export async function sharedBrowser(tools) {
     known = now;
   }
 
+  const starts = copy.start.split("<br>")[0];
   // What each page of the enrolment has to say, and whose account it names.
   async function first(page, email, again = false) {
     // The page before may be this same one, without the notice.
     if (again) await page.getByText(AGAIN).waitFor();
     await page.getByText("Cuenta: " + email).waitFor();
-    await page.getByText(copy.start).waitFor();
+    // The first page offers the face. What this walk leaves halfway are passwords and codes: face.mjs does the other.
+    const codes = page.getByText(copy.startCodes);
+    await page.getByText(starts).or(codes).first().waitFor();
+    if (!await codes.count()) {
+      await page.locator('a[href*="way=codes"]').click();
+      await codes.waitFor();
+    }
     if (!again) assert.equal(await page.getByText(AGAIN).count(), 0);
     assert.equal(await passwords(page).count(), 0);
   }
@@ -192,7 +199,7 @@ export async function sharedBrowser(tools) {
   const spent = await invitation(owner);
 
   for (const [label, url, message] of [
-    ["a new invitation", await invitation(sol), copy.start],
+    ["a new invitation", await invitation(sol), starts],
     ["a used invitation", spent, copy.expired],
     ["the sign-in page", login + "/if/flow/company-login/", copy.whoseSession.replace("{email}", owner)],
   ]) {
