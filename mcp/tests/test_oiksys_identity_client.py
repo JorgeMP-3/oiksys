@@ -2,6 +2,7 @@ import asyncio
 
 import httpx
 
+from plane_mcp import installation
 from plane_mcp.oiksys_identity import IdentityClient, Person
 
 PLANE = '11111111-1111-4111-8111-111111111111'
