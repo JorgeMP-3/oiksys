@@ -309,6 +309,16 @@ Then, in this order:
 time asks for between 318 and 394. It opens when it is loaded again a minute later. The people of an office share the address, and so the limit.
 Whoever runs that Plane can avoid it without modifying it, with a cache for `/assets/` in the proxy in front of it: the names of those files change with what they have.
 
+**Raise what Plane admits from each key.** It comes with 60 requests a minute for each person, and creating a piece and copying it at once to three clients needs more. Whoever runs that Plane
+changes it without modifying it: `API_KEY_RATE_LIMIT=300/minute` in its `plane.env`, where it comes as `60/minute`, and starts its `api` again. In the folder of that Plane:
+
+```sh
+docker compose -f docker-compose.yml --env-file plane.env up -d --no-deps api
+```
+
+Plane does not answer until it has started, about a minute. **With 60 nothing is lost,** but it is slower: the page waits and goes on by itself, so the last of those three copies came a minute later. If somebody asks for much more, a part of their tasks can be missing for up to a minute, and Inicio says so.
+Each person has their own count, so one does not hold back another.
+
 The keys are in `/var/lib/oiksys-keys`, outside the installation, and **no copy has them**. Whoever has root on this server can open them. OikSys can delete
 its copy of a key and not the key: when somebody leaves, the page of the connection says which ones may still work in Plane, and they
 are deleted there.
@@ -323,6 +333,8 @@ People create a task with its steps, and copy it to another client, once the com
 sudo install -m 644 kinds.json /var/lib/oiksys/applications/plane-tasks/data/kinds.json
 sudo docker exec oiksys-app-plane-tasks-1 node /server/kinds.mjs
 ```
+
+In each kind, `waits` says which step waits for which: `"waits": { "Publicar": ["Diseño"] }`. Then «Publicar» is in the Inicio of whoever has it only when «Diseño» is finished, with since when it waits and where it goes out. **Update Tareas to 1.6.0 before writing it:** an earlier one refuses the whole file, and nobody could create.
 
 The second command says which kinds it has read, or what is wrong. A change needs no restart. [The contract](contracts/oiksys-plane-tasks-v1.md#the-kinds-of-piece) says what each field is. The labels have to be in each project of Plane, with the same name. `backup` takes the file, as the rest of the data of Tareas.
 
