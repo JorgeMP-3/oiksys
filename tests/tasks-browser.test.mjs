@@ -8,6 +8,7 @@ import { uuid } from "../test-support/invented-plane.mjs";
 import { apiOf, browsers, openOn } from "../test-support/work-browser.mjs";
 
 const start = await companyWithTasks({ after }), KEY = "/tareas/_key/";
+const { momentOf } = await import("../public/_frame/v1/clients-context.js");
 const people = [{ id: ownerThere, name: "Lucía", email: "lucia@example.test", key: "plane_api_owner" }, { id: memberThere, name: "Mateo", email: "mateo@example.test", key: "plane_api_member" }];
 const said = async (place) => (await place.innerText()).replace(/\s+/g, " ").trim();
 const wide = (page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -81,7 +82,7 @@ for (const { name, wide: computer, launch, context } of browsers()) {
         const panel = page.locator(".ok-panel");
         await panel.getByText(task, { exact: true }).waitFor();
         const text = await said(panel);
-        for (const what of [mine.program, body.client.name, revision, body.state, "a terminada"]) assert.ok(text.includes(what), text);
+        for (const what of [mine.program, body.client.name, "Última modificación", momentOf(revision, Date.now(), "Europe/Madrid"), body.state, "a terminada"]) assert.ok(text.includes(what), text);
         assert.equal(await wide(page), 0);
         assert.equal(company.plane.asked.filter(req => req.method === "PATCH").length, 0);
         await press(panel, label);
@@ -127,7 +128,7 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       const panel = page.locator(".ok-panel");
       await panel.getByText(task, { exact: true }).waitFor();
       const text = await said(panel);
-      for (const what of [mine.program, body.client.name, revision, to, "Seguirá abierta"]) assert.ok(text.includes(what), text);
+      for (const what of [mine.program, body.client.name, "Última modificación", momentOf(revision, Date.now(), "Europe/Madrid"), to, "Seguirá abierta"]) assert.ok(text.includes(what), text);
       assert.equal(await wide(page), 0);
       assert.equal(company.plane.asked.filter(req => req.method === "PATCH").length, 0);
       await press(panel, "Pasar la tarea");
