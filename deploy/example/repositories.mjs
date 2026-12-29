@@ -3,12 +3,12 @@
 // own process and in a private file. What this one adds is the way to publish, because the database of the example is in
 // the memory of its portal.
 import { spawn } from "node:child_process";
-import { cp, mkdir, mkdtemp, rename, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { request } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { publish } from "../herramientas/publish.mjs";
+import { publishCopy as writeCopy } from "../herramientas/publisher.mjs";
 import { FOLDER } from "../../src/handed-in.mjs";
 
 const program = (path) => fileURLToPath(new URL(path, import.meta.url));
@@ -31,15 +31,8 @@ const ask = (socketPath) => new Promise((done, fail) => {
   req.on("timeout", () => req.destroy(new Error("timeout"))).on("error", fail).end();
 });
 
-/** Publishes a kept copy. The publisher takes a tool as its folder: the manifest, and the page in `dist/`. */
-export const publishCopy = (portal) => async (operation, hooks) => {
-  const { server, toolsRoot } = portal(), work = await mkdtemp(join(tmpdir(), "oiksys-publish-"));
-  try {
-    await cp(join(toolsRoot, FOLDER, operation.digest), join(work, "dist"), { recursive: true });
-    await rename(join(work, "dist/oiksys-modulo.json"), join(work, "oiksys-modulo.json"));
-    return await publish({ db: server.db, root: toolsRoot }, { ...operation, source: work }, hooks);
-  } finally { await rm(work, { recursive: true, force: true }); }
-};
+// Here the publisher runs in this process. On an installation the same function has a socket of its own.
+export const publishCopy = portal => operation => writeCopy(portal().toolsRoot, operation);
 
 /** @param {number} port where the stand-in listens · @param {() => object} portal the portal, once it has started */
 export async function exampleRepositories(port, portal) {

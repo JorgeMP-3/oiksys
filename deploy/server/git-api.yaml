@@ -1,0 +1,19 @@
+# A lab never loads this file. Only a fixed TCP connection, with TLS negotiated by the collector.
+services:
+  git-api:
+    image: oiksys-tools:${REVISION}
+    pull_policy: never
+    restart: unless-stopped
+    command: [node, deploy/herramientas/exit.mjs]
+    read_only: true
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    mem_limit: 128m
+    pids_limit: 32
+    logging: {driver: none}
+    volumes: ["${STATE}/tools/api:/api"]
+    networks: [git-api]
+  collector:
+    depends_on: [git-api]
+networks:
+  git-api: {}

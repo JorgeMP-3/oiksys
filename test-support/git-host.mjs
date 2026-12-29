@@ -17,11 +17,11 @@ const git = (dir, ...args) => {
 };
 
 /**
- * @param {{ dir: string, port?: number, host?: string, readers?: string[], members?: string[] | null }} options
+ * @param {{ dir: string, port?: number, host?: string, socket?: string, readers?: string[], members?: string[] | null }} options
  *   `readers`: the passes that only read, of the collector. `members`: the ones of the people who upload; with null,
  *   whoever uses this computer uploads without one.
  */
-export async function gitHost({ dir, port = 0, host = "127.0.0.1", readers = [], members = null }) {
+export async function gitHost({ dir, port = 0, host = "127.0.0.1", socket, readers = [], members = null }) {
   const repositories = new Map(), asked = [];
   let last = randomInt(100_000_000, 900_000_000);
   const folder = (one) => join(dir, `${one.id}.git`);
@@ -92,7 +92,11 @@ export async function gitHost({ dir, port = 0, host = "127.0.0.1", readers = [],
         const tags = git(folder(one), "for-each-ref", "refs/tags", "--format=%(refname:lstrip=2) %(objectname) %(*objectname)").toString().split("\n").filter(Boolean);
         return json(200, tags.map((line) => { const [tag, object, commit] = line.split(" "); return { name: tag, commit: { sha: commit || object } }; }).slice((page - 1) * size, page * size));
       }
-      const [, kind, sha] = rest.match(/^\/git\/(trees|blobs)\/([0-9a-f]{40})$/) ?? [];
+      const [, kind, sha] = rest.match(/^\/git\/(trees|blobs|commits)\/([0-9a-f]{40})$/) ?? [];
+      if (kind === "commits") {
+        const [parents, ...message] = git(folder(one), "show", "-s", "--format=%P%n%B", sha).toString().split("\n");
+        return json(200, { sha, message: message.join("\n"), parents: parents ? parents.split(" ").map(sha => ({ sha })) : [] });
+      }
       if (kind === "trees") {
         const tree = git(folder(one), "ls-tree", "-r", "-t", "-l", "-z", sha).toString().split("\0").filter(Boolean).map((line) => {
           const [, mode, type, object, size, file] = line.match(/^(\d+) (\w+) (\w+) +(\S+)\t(.*)$/s);
@@ -104,9 +108,10 @@ export async function gitHost({ dir, port = 0, host = "127.0.0.1", readers = [],
       return json(404, { message: "Not Found" });
     } catch { if (!res.headersSent) json(404, { message: "Not Found" }); }
   });
-  server.listen(port, host);
+  if (socket) server.listen(socket);
+  else server.listen(port, host);
   await once(server, "listening");
-  const origin = `http://localhost:${server.address().port}`;
+  const origin = socket ? "http://localhost" : `http://localhost:${server.address().port}`;
   return { address: `${origin}/${ORGANISATION}`, repositories, asked, create, folder: (name) => folder(repositories.get(name)),
     close: () => new Promise((done) => { server.close(done); server.closeAllConnections(); }) };
 }

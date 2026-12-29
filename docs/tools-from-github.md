@@ -1,6 +1,6 @@
 # Tools from GitHub
 
-A plan of 29 December 2026. **The first slice is built, against a stand-in for GitHub:** [what it promises](contracts/oiksys-handed-in-v1.md) and [how to try it](../deploy/example/README.md#hand-in-a-tool). The rest is not. The owner asked for it that day: what people make with their agent goes to the company's organisation in GitHub, and OikSys takes it from there. It is only for **tools that read**.
+A plan of 29 December 2026. **The first slice is built, against a stand-in for GitHub:** [what it promises](contracts/oiksys-handed-in-v1.md) and [how to try it](../deploy/example/README.md#hand-in-a-tool). [Part 3](install.md#tools-handed-in-by-the-team) also runs on an installed company with invented data. The owner asked for it that day: what people make with their agent goes to the company's organisation in GitHub, and OikSys takes it from there. It is only for **tools that read**.
 
 **Each tool is a private repository. The person never sees Git: their agent saves and hands in. In the portal, whoever administers tries, publishes and withdraws.**
 
@@ -22,7 +22,7 @@ A plan of 29 December 2026. **The first slice is built, against a stand-in for G
 ## How OikSys reads it
 
 - **With an application of GitHub that belongs to the company and only reads** (`Contents: read`). It [is not tied to a person and takes no seat](https://docs.github.com/en/apps/creating-github-apps/about-creating-github-apps/deciding-when-to-build-a-github-app), and its passes [last an hour](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-an-installation-access-token-for-a-github-app). A person's token is less work, but stops when they leave. It is enough for the first slice.
-- **Its key never enters the portal.** Today the portal has no way out to the internet and no page of it can publish. A small program beside it, the *collector*, has the key as a secret of the server, reaches only `api.github.com`, and is the only one that writes the folder of tools. The key [does not expire](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/managing-private-keys-for-github-apps): changing it has to be easy.
+- **Its key never enters the portal.** The portal has no way out to the internet. The *collector* holds the read-only token and reaches only `api.github.com`. It keeps the versions that can be tried. The separate publisher writes the published copies. Repeat `oiksys tools` with the organisation name to change the token.
 - **It asks, because GitHub cannot call a private network.** Every five minutes, and with «Mirar ahora». GitHub [prefers calls, and does not count a question whose answer has not changed](https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api). Without GitHub, what is published goes on working.
 - **It sees every repository it is given.** With «all», new tools appear by themselves, and so would anything else in that organisation. Hence the first question at the end.
 
@@ -63,7 +63,7 @@ It comes after «Four faults of the kit», which touches the same files. Left ou
 | | Part | Ends when |
 |---|---|---|
 | 2 | **Handing in, whole:** «Te toca», the two invented people, «Devolver» and «Retirar» | The story above, all of it, in the example company |
-| 3 | **The collector on an installed server,** with its secret and its way out. The installer turns tools on, which today it does not | A restored copy and an update keep the tools and their permissions |
+| 3 | **[The collector on an installed server](install.md#tools-handed-in-by-the-team)** with its secret and its way out | A restored copy and an update keep the tools and their permissions |
 | 4 | **Building again and comparing** | A page changed by hand is refused |
 | 5 | **Connecting GitHub from Administración,** [with a link that has the permissions already filled in](https://docs.github.com/en/apps/sharing-github-apps/registering-a-github-app-from-a-manifest) | An owner does it without a terminal |
 | 6 | **The person's first day:** account, `guardar`, and handing in without an account | Somebody who has never used GitHub hands in a tool |

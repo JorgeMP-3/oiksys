@@ -1,0 +1,102 @@
+"""Configuration, rotation, an interrupted change, and acceptance of a release before downtime."""
+from contextlib import redirect_stdout
+from io import BytesIO, StringIO
+import os
+from pathlib import Path
+import runpy
+import secrets
+import tempfile
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+SERVER = Path(__file__).resolve().parents[1]
+OPS = runpy.run_path(str(SERVER / "oiksys"))
+tools = OPS["tools"]
+
+
+class ToolInstallation(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.state = Path(temporary.name) / "installation"
+        self.state.mkdir()
+        self.release = SERVER.parents[1]
+        self.key = secrets.token_urlsafe(32).encode()
+
+    def save(self):
+        with patch("os.chown"), patch("os.fchown"):
+            tools.save(self.state, "workshop", self.key)
+
+    def test_off_by_default_and_no_exit_in_a_lab(self):
+        files, config = [], {}
+        tools.compose(self.state, config, files, False)
+        self.assertEqual((files, config, list(self.state.iterdir())), ([], {}, []))
+        self.save()
+        tools.compose(self.state, config, files, True)
+        self.assertEqual(files, ["-f", "tools.yaml"])
+        self.assertEqual(config, {"TOOLS_ADDRESS": "http://localhost/workshop"})
+        files.clear()
+        tools.compose(self.state, config, files, False)
+        self.assertEqual(files, ["-f", "tools.yaml", "-f", "git-api.yaml"])
+        self.assertEqual(config, {"TOOLS_ADDRESS": "https://github.com/workshop"})
+
+    def test_only_a_name_and_a_private_terminal_outside_the_lab(self):
+        terminal = SimpleNamespace(isatty=lambda: False, buffer=BytesIO(self.key + b"\n"))
+        with patch.object(tools.sys, "stdin", terminal), redirect_stdout(StringIO()) as output:
+            for name in ("", "someone/else", "a?", "-other", "..", "https://workshop.test"):
+                with self.assertRaises(ValueError):
+                    tools.read_key(self.state, self.release, name, True)
+            with self.assertRaises(ValueError):
+                tools.read_key(self.state, self.release, "workshop", False)
+            self.assertTrue(tools.read_key(self.state, self.release, "workshop", True) == self.key)
+        self.assertNotIn(self.key.decode(), output.getvalue())
+        self.assertIn("datos inventados", output.getvalue())
+        self.save()
+        with self.assertRaises(ValueError):
+            tools.read_key(self.state, self.release, "another", True)
+
+    def test_a_cut_keeps_one_key_and_no_staging_file_in_the_installation(self):
+        self.save()
+        root = self.state / "tools"
+        before = set(root.iterdir())
+        old = self.key
+        self.key = secrets.token_urlsafe(32).encode()
+        replace = Path.replace
+
+        def interrupted(path, target):
+            if target == root / "key":
+                raise InterruptedError()
+            return replace(path, target)
+
+        with patch.object(Path, "replace", interrupted), self.assertRaises(InterruptedError):
+            self.save()
+        self.assertTrue((root / "key").read_bytes() == old)
+        self.assertEqual(set(root.iterdir()), before)
+        self.save()
+        self.assertTrue((root / "key").read_bytes() == self.key)
+        self.assertEqual((root / "key").stat().st_mode & 0o777, 0o400)
+
+    @unittest.skipUnless(os.getuid() == 0, "root assigns the secret to the service account")
+    def test_copy_validation_and_rollback_refuse_incomplete_state_before_stopping(self):
+        tools.save(self.state, "workshop", self.key)
+        tools.check(self.state, self.release)
+        key = self.state / "tools/key"
+        key.chmod(0o644)
+        with self.assertRaises(ValueError):
+            tools.check(self.state, self.release)
+        key.chmod(0o400)
+        for folder in ("release", "previous"):
+            (self.state / folder).mkdir()
+            (self.state / folder / "revision").write_text(folder)
+        with patch.dict(OPS["switch"].__globals__, STATE=self.state, RELEASE=self.state / "release", compose=self.fail):
+            with self.assertRaisesRegex(ValueError, tools.TEXT["first"]):
+                OPS["switch"](True)
+        self.assertFalse((self.state / "maintenance").exists())
+        key.unlink()
+        with self.assertRaises(FileNotFoundError):
+            tools.check(self.state, self.release)
+
+
+if __name__ == "__main__":
+    unittest.main()

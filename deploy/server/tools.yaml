@@ -1,0 +1,63 @@
+# Only when enabled. The portal may read both trees and contact each writer through its own socket.
+x-writer: &writer
+  image: oiksys-tools:${REVISION}
+  pull_policy: never
+  restart: unless-stopped
+  network_mode: none
+  read_only: true
+  security_opt: [no-new-privileges:true]
+  cap_drop: [ALL]
+  tmpfs: ["/tmp:size=96m,mode=1777"]
+  mem_limit: 512m
+  pids_limit: 64
+  logging: {driver: local, options: {max-size: 32k, max-file: "1", compress: "false"}}
+
+services:
+  portal:
+    environment:
+      OIKSYS_BFF_HERRAMIENTAS: "1"
+      OIKSYS_BFF_HERRAMIENTAS_DIR: /tools
+      OIKSYS_TOOL_SERVICES: "1"
+    volumes:
+      - ${STATE}/tools/published:/tools:ro
+      - ${STATE}/tools/collector:/run/collector:ro
+      - ${STATE}/tools/publisher:/run/publisher:ro
+
+  publisher:
+    <<: *writer
+    command: [node, deploy/herramientas/publisher.mjs]
+    volumes:
+      - ${STATE}/site:/site:ro
+      - ${STATE}/tools/published:/tools
+      - ${STATE}/tools/published/.handed-in:/tools/.handed-in:ro
+      - ${STATE}/tools/publisher:/run/publisher
+    healthcheck:
+      test: [CMD, node, -e, "require('net').connect('/run/publisher/portal.sock').end()"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+  collector:
+    <<: *writer
+    command: [node, deploy/herramientas/collector.mjs]
+    environment:
+      LAB: ${LAB}
+      OIKSYS_COLLECTOR_ADDRESS: ${TOOLS_ADDRESS}
+      OIKSYS_COLLECTOR_DIR: /incoming
+      OIKSYS_COLLECTOR_SOCKET: /run/collector/portal.sock
+      OIKSYS_COLLECTOR_KEY_FILE: /run/secrets/reader
+      OIKSYS_GIT_SOCKET: /api/git.sock
+    secrets: [reader]
+    volumes:
+      - ${STATE}/site:/site:ro
+      - ${STATE}/tools/published/.handed-in:/incoming
+      - ${STATE}/tools/collector:/run/collector
+      - ${STATE}/tools/api:/api:ro
+    healthcheck:
+      test: [CMD, node, -e, "require('net').connect('/run/collector/portal.sock').end()"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+secrets:
+  reader: {file: "${STATE}/tools/key"}

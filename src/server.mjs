@@ -2096,7 +2096,8 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   process.umask(0o077);
   loadConfig().then(async config => {
-    const server = createBffServer(config);
+    const collector = config.tools && process.env.OIKSYS_TOOL_SERVICES === "1" ? (await import("./tool-services.mjs")).toolServices : null;
+    const server = createBffServer(config, { collector });
     // It does not listen with a schema older than its own: the migrations go first, with `node src/db.mjs migrar`.
     if (!await ready(server.db) || !await server.membershipReady) { await server.db.close(); throw new Error("schema"); }
     installLastResort();
