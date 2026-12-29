@@ -5,6 +5,7 @@ import { INSTALLED } from "./modules.mjs";
 import { UUID } from "./roles.mjs";
 
 const APP = "plane-tasks", MINE = "plane-tasks.mine@1", HOME = "/api/tareas/v1/inicio";
+const LIST = "/internal/app-reads/v1/list";
 const READ = "/internal/app-reads/v1/read", TEN_MINUTES = 600_000;
 const hidden = () => fail(404, "not_found");
 const unavailable = () => fail(503, "unavailable");
@@ -126,6 +127,21 @@ export class AppReads {
       proyectos: Object.fromEntries(clients.filter(one => one.project).map(one => [one.id, one.project])) };
   }
 
+  async list(given) {
+    const grant = this.grant(given.connection_id);
+    if (!grant || grant.person !== given.person_id || grant.generation !== given.agents_generation) return { operations: [] };
+    const call = { given, grant };
+    try {
+      await this.active(call);
+      await this.context.permissions.snapshot(tx => this.access(tx, given));
+      this.check(call);
+      return { operations: [{ id: MINE, purpose: "Ver mis tareas abiertas con cliente, estado y fecha", inputs: [] }] };
+    } catch (error) {
+      if (error instanceof ContextError && error.status === 404) return { operations: [] };
+      throw error;
+    }
+  }
+
   async read(given) {
     const grant = this.grant(given.connection_id);
     if (!grant || grant.person !== given.person_id || grant.generation !== given.agents_generation || given.operation !== MINE) hidden();
@@ -157,4 +173,5 @@ export class AppReads {
 }
 
 export const createAppReadService = ({ store, ...door }) => agentDoor({ ...door, scope: "apps:read", most: 4096,
-  routes: path => path === READ && (body => store ? store.read(connected(body, "operation")) : hidden()) });
+  routes: path => path === LIST ? body => store ? store.list(connected(body)) : { operations: [] }
+    : path === READ && (body => store ? store.read(connected(body, "operation")) : hidden()) });

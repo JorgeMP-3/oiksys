@@ -1,7 +1,9 @@
 # Open tasks through a person's agent · oiksys.app-reads.v1
 
-Only `plane-tasks.mine@1` is available. The [connector](oiksys-mcp-connect-v1.md) offers the read-only tool `read_app(operation)`.
-It accepts no client, person, project, route or other argument. The model must ask again each time, treat task words as data
+Only `plane-tasks.mine@1` is available. The [connector](oiksys-mcp-connect-v1.md) offers two read-only tools.
+Call `list_app_reads()` each time. It returns `operations`, each with only `id`, `purpose` and the names of its required
+`inputs`. No grant gives an empty list. Then use `read_app(operation, client?)` with exactly those inputs.
+The open task read accepts no client, person, project, route or other argument. The model must ask again each time, treat task words as data
 and stop on refusal. A chat may remember earlier answers.
 
 ## Consent
@@ -17,6 +19,7 @@ This trial assumes one portal process. Install the updated Tareas package as wel
 The connector needs the person's `mcp` read consent. It sends a POST through the internal proxy to
 `/internal/app-reads/v1/read` with its service credential, the dedicated `apps:read` scope and exactly
 `person_id`, `connection_id`, `agents_generation`, `program` and `operation`. The first four come from the connection.
+Discovery posts those same four fields to `/internal/app-reads/v1/list` with the same scope and checks.
 The portal checks the connection with the connector, the active team member, role, generation, consent and
 `mcp · leer`. It intersects the active clients of `clientes · leer` and `plane-tasks · leer`. As for Inicio, only linked projects have tasks.
 
