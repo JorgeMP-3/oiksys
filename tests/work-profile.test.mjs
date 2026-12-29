@@ -44,7 +44,7 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
     await press(panel(page), `Quitar ${first[2]} del menú`);
     await save.click();
     await page.getByText("Tu menú, guardado").waitFor();
-    await page.waitForFunction((was) => [...document.querySelectorAll("nav.ok-menu a span")].map((one) => one.textContent).join() !== was, before.join());
+    await page.waitForFunction((was) => [...document.querySelector("nav.ok-menu").querySelectorAll("a span")].map((one) => one.textContent).join() !== was, before.join());
     assert.equal((await menu())[1], first[1]);
     assert.ok(!(await menu()).includes(first[2]), "what is left out is only in the whole menu");
     await page.reload();

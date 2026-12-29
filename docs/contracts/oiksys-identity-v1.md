@@ -91,6 +91,7 @@ already has. It never looks for a key where the JWT says.
 | `iat`, `nbf`, `exp` | Seconds. `nbf` is `iat`, and `exp` is 15 seconds later at most. No margin is added |
 | `jti` | A UUID of this pass |
 | `canal`, `herramienta` | `canal: "herramienta"` with the UUID of the [tool that proposed the action](oiksys-caja-v1.md). `canal: "token_personal"`, without `herramienta`, in a read with a [personal key](oiksys-token-personal-v1.md). They give no permission |
+| `canal: "agent"`, `operation`, `connection_id` | [One live call](oiksys-app-reads-v1.md), only `plane-tasks.mine@1` for `plane-tasks`. The client and project links are bound by `authorization_version`. Only its own peer can use `/me`, with no browser session. No administration, tool or personal key |
 | `intento` | The UUID of a [confirmed action](#the-pass-of-a-confirmed-action). Only with `canal: "herramienta"` |
 
 The module receives the public key as a JWK (`kty`, `n`, `e`, `kid`, `alg`, `use`) from whoever installs it. To change the

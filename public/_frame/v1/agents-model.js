@@ -24,7 +24,7 @@ export function agentOf(value) {
   const good = UUID.test(id) && typeof program === "string" && typeof verified === "boolean" && (goesTo === null || typeof goesTo === "string")
     && areas && typeof areas === "object" && Object.values(areas).every((level) => LEVELS.includes(level)) && typeof deletes === "boolean"
     && Number.isSafeInteger(since) && moment(used) && typeof connected === "boolean" && moment(ended) && (connected ? ended === null : by === null || typeof by === "string");
-  return good ? { id, program: named(program), verified, goesTo, areas, deletes, since, used, connected, ended, by } : null;
+  return good ? { ...(moment(value.tasks_until) ? { tasksUntil: value.tasks_until } : {}), id, program: named(program), verified, goesTo, areas, deletes, since, used, connected, ended, by } : null;
 }
 
 /**
