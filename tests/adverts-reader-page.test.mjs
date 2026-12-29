@@ -1,0 +1,54 @@
+import assert from "node:assert/strict";
+import { after, test } from "node:test";
+import { companyWithAdverts, prepareAgency } from "../test-support/company-with-adverts.mjs";
+import { inventedMeta } from "../test-support/invented-meta.mjs";
+import { browsers, openOn } from "../test-support/work-browser.mjs";
+
+const start = await companyWithAdverts({ after });
+const phone = browsers(["phone"]).find(one => one.launch);
+const home = "/panel-de-anuncios/", output = process.env.OIKSYS_TEST_PICTURES;
+const capture = async (page, name) => {
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  if (output) await page.screenshot({ path: output + "/" + name + ".png" });
+};
+
+test("on a phone the administrator connects the invented account and orders a read", { skip: phone ? false : "no browser is installed" }, async t => {
+  const { address, key } = await inventedMeta(t);
+  const company = await start({ address });
+  t.after(company.close);
+  const { lumbre } = await prepareAgency(company);
+  const browser = await phone.launch();
+  t.after(() => browser.close());
+  const options = { browser, context: phone.context, origin: company.address, ready: ".pan-card" };
+  let id;
+  await openOn(t, { ...options, path: home + "?rol=admin" }, async ({ page }) => {
+    await page.getByRole("link", { name: "Lectura de Meta" }).click();
+    await page.getByLabel("Número de cuenta de Meta").fill("100");
+    await page.locator(".way select").first().selectOption(lumbre);
+    await page.getByRole("button", { name: "Asignar cuenta" }).click();
+    await page.locator(".way-key").waitFor();
+    await page.evaluate(value => { document.querySelector(".way-key").value = value; }, key);
+    await page.getByRole("button", { name: "Conectar", exact: true }).click();
+    await page.getByText("Clave comprobada y guardada.").waitFor();
+    assert.equal(await page.locator(".way-key").inputValue(), "");
+    await page.getByRole("button", { name: "Leer ahora" }).click();
+    await page.getByText(/Lectura manual.*Completada/).waitFor();
+    await page.evaluate(() => scrollTo(0, 0));
+    await capture(page, "administracion");
+    await page.getByRole("link", { name: "Ir a la aplicación" }).click();
+    const card = page.locator('.pan-card[data-id^="meta-"]');
+    await card.waitFor();
+    id = await card.getAttribute("data-id");
+    await card.getByRole("link").click();
+    await page.waitForFunction(() => document.querySelector(".pan-big img")?.naturalWidth === 400);
+    await page.locator(".pan-open .pan-figure").waitFor();
+    await capture(page, "marta");
+  });
+  await openOn(t, { ...options, path: home + "?rol=member" }, async ({ page, api }) => {
+    assert.equal(await page.getByRole("link", { name: "Lectura de Meta" }).count(), 0);
+    assert.equal(await page.locator('.pan-card[data-id^="meta-"]').count(), 0);
+    assert.equal((await api("/api" + home + "v1/advert?id=" + id)).status, 404);
+    assert.equal((await api("/api" + home + "_key/me")).status, 403);
+    await capture(page, "luis");
+  });
+});

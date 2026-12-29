@@ -12,7 +12,7 @@ export function companyReader({ keep, application, origin, salida, authorization
   const run = (sql, ...args) => db.prepare(sql).run(...args);
   db.exec(`CREATE TABLE IF NOT EXISTS ties (
       id TEXT PRIMARY KEY, network TEXT NOT NULL, account TEXT NOT NULL, client TEXT NOT NULL,
-      first TEXT, last TEXT, publication TEXT, succeeded INTEGER);
+      first TEXT, last TEXT, publication TEXT, succeeded INTEGER, scheduled TEXT NOT NULL);
     CREATE UNIQUE INDEX IF NOT EXISTS tied_once ON ties(network, account) WHERE last IS NULL;
     CREATE TABLE IF NOT EXISTS readings (
       kind TEXT PRIMARY KEY, tie TEXT NOT NULL, day TEXT NOT NULL, at INTEGER NOT NULL, state TEXT NOT NULL);
@@ -99,8 +99,9 @@ export function companyReader({ keep, application, origin, salida, authorization
       else if (before) run("DELETE FROM ties WHERE id=?", before.id);
       if (!remove) {
         const last = db.prepare("SELECT max(last) AS last FROM ties WHERE network=? AND account=?").get(network, account).last;
-        run("INSERT INTO ties(id,network,account,client,first) VALUES(?,?,?,?,?)",
-          randomUUID(), network, account, client, last ? offset(last, 1) : null);
+        const scheduled = new Date(calendar()).getHours() < 2 ? today() : offset(today(), 1);
+        run("INSERT INTO ties(id,network,account,client,first,scheduled) VALUES(?,?,?,?,?,?)",
+          randomUUID(), network, account, client, last ? offset(last, 1) : null, scheduled);
       }
       keep.note(by, COMPANY, remove ? "untied" : transfer ? "transferred" : before ? "corrected" : "tied",
         JSON.stringify([network, before?.account ?? account, before?.client ?? null, remove ? null : client]));
@@ -129,6 +130,7 @@ export function companyReader({ keep, application, origin, salida, authorization
       if (await reader.verify() !== "EUR") return mark("currency");
       const data = await reader.read({ since, until });
       const publication = randomUUID();
+      state = "delivery";
       await deliver("/read", { tie, publication, since, until, data }, signal);
       db.exec("BEGIN IMMEDIATE");
       try {
@@ -149,8 +151,10 @@ export function companyReader({ keep, application, origin, salida, authorization
       const tie = current(), night = reading("night");
       keyFor(tie);
       // A backup may stop the portal or interrupt this very round. Retry when it comes back.
-      if (tie && new Date(calendar()).getHours() >= 2 && (night?.day !== today() || ["portal", "cut"].includes(night.state)))
+      if (tie && today() >= tie.scheduled && new Date(calendar()).getHours() >= 2
+        && (night?.day !== today() || ["portal", "delivery", "cut"].includes(night.state)))
         await collect("night", null);
+      run("UPDATE ties SET publication=NULL WHERE succeeded < ?", now() - 730 * 864e5);
       keep.rounded();
       await prune().catch(() => {});
     });

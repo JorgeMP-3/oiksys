@@ -44,7 +44,7 @@ function history({ tie, data, since, until }, before) {
 }
 
 export function nightStore(db, { authorization, wayOut = "http://way-out:8082", day = localDay }) {
-  db.exec(`PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;
+  db.exec(`PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA secure_delete=ON;
     CREATE TABLE IF NOT EXISTS snapshots (publication TEXT PRIMARY KEY, tie TEXT NOT NULL, network TEXT NOT NULL,
       account TEXT NOT NULL, client TEXT NOT NULL, report TEXT NOT NULL, picture BLOB NOT NULL);`);
   const reports = db.prepare("SELECT report FROM snapshots WHERE publication=? AND tie=? AND network=? AND account=? AND client=?");
@@ -76,6 +76,15 @@ export function nightStore(db, { authorization, wayOut = "http://way-out:8082", 
       else {
         check(Array.isArray(input.keep) && input.keep.every(id => typeof id === "string"));
         db.prepare("DELETE FROM snapshots WHERE publication NOT IN (SELECT value FROM json_each(?))").run(JSON.stringify(input.keep));
+        // Transferred and disconnected accounts receive no fresh reports to roll the window forward.
+        const first = dateAfter(day(), -RETENTION);
+        for (const row of db.prepare("SELECT publication, report FROM snapshots").all()) {
+          const report = JSON.parse(row.report);
+          if (report.days[0]?.date < first) {
+            report.days = report.days.filter(one => one.date >= first);
+            db.prepare("UPDATE snapshots SET report=? WHERE publication=?").run(JSON.stringify(report), row.publication);
+          }
+        }
       }
       res.writeHead(204).end();
     } catch { res.writeHead(503).end(); }
@@ -93,7 +102,9 @@ export function nightStore(db, { authorization, wayOut = "http://way-out:8082", 
     for (const tie of publications) {
       const client = clients.find(one => one.id === tie.client);
       if (!client || tie.last && tie.last < dates[0]) continue;
-      const report = lookup(tie), starts = report.days[0].date;
+      const report = lookup(tie);
+      if (!report.days.length) continue;
+      const starts = report.days[0].date;
       const amounts = new Map(report.days.map(one => [one.date, one]));
       const days = dates.filter(date => date >= starts && (!tie.last || date <= tie.last)).map(date => {
         const one = amounts.get(date);

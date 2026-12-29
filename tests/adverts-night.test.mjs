@@ -35,6 +35,8 @@ test("a night without a person, transfers, corrections, gaps, currency and cuts"
   assert.ok((await admin("me", "PUT", { key })).until);
   // Neither the service credential nor the public listener starts a read, not even for a declared route.
   const calls = (await fixture()).reads;
+  await admin("read", "POST", { account: "101", fields: "business" }, 422);
+  await admin("read?fields=business", "POST", undefined, 404);
   for (const path of ["/out/act_100", "/out/act_100/ads?fields=business", "/_account", "/_accounts", "/read"])
     assert.equal((await night.service(path)).status, 403);
   assert.equal((await night.service("/api/panel-de-anuncios/_key/read", "POST")).status, 401);

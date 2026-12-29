@@ -34,9 +34,9 @@ export function graph({ origin, salida, account, key, repeated, signal }) {
     const page = JSON.parse(await bytes(url, "application/json", signal, "Bearer " + key));
     // Some Graph continuations contain the key. Never follow, log or forward one. Take only the cursor.
     const { paging, ...body } = page;
-    if (body.error || (paging && typeof paging !== "object")) throw Error();
-    const next = paging?.next === undefined ? null : paging.cursors?.after;
-    if (next !== null && (typeof next !== "string" || !/^[a-zA-Z0-9_=-]{1,512}$/.test(next))) throw Error();
+    if (body.error || (paging !== undefined && (!paging || typeof paging !== "object" || Array.isArray(paging)))) throw Error();
+    const more = paging?.next !== undefined, next = more ? paging.cursors?.after : null;
+    if (more && (typeof paging.next !== "string" || !paging.next || typeof next !== "string" || !/^[a-zA-Z0-9_=-]{1,512}$/.test(next))) throw Error();
     check(JSON.stringify([body, next]));
     return { body, next };
   }
@@ -64,7 +64,7 @@ export function graph({ origin, salida, account, key, repeated, signal }) {
     const { body } = await get(ads);
     const advert = body.data?.[0];
     if (!Array.isArray(body.data) || body.data.length !== 1 || advert.account_id !== account) throw Error();
-    const { image_url: address, ...creative } = advert.creative;
+    const { id, account_id, adset_id, effective_status, campaign, creative } = advert;
     const days = [], seen = new Set();
     let cursor = null;
     do {
@@ -76,7 +76,8 @@ export function graph({ origin, salida, account, key, repeated, signal }) {
       days.push(...rows.filter(row => row.ad_id === advert.id));
       cursor = page.next;
     } while (cursor);
-    const result = { advert: { ...advert, creative }, days, image: await picture(address) };
+    const result = { advert: { id, account_id, adset_id, effective_status, campaign: { id: campaign.id, name: campaign.name },
+      creative: { id: creative.id, title: creative.title, body: creative.body } }, days, image: await picture(creative.image_url) };
     check(JSON.stringify(result));
     return result;
   }
