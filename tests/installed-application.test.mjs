@@ -60,7 +60,9 @@ test("an application only goes out by what it declares, to an address that someb
   const read = change => application({ ...tasks, servidor: { ...tasks.servidor, salida: { ...out, ...change } } });
   assert.deepEqual([application(tasks).wayOut, application(manifest).wayOut], [out, null]);
   const route = more => ({ rutas: [{ ...list, ...more }] }), key = more => ({ clave: { ...out.clave, ...more } }), who = more => key({ quien: { ...out.clave.quien, ...more } });
-  assert.equal(read(route({ ruta: "/api/v1.2/{proyecto}/*" })).wayOut.rutas.length, 1);
+  const alternate = { ...list, ruta: "/api/v1.2/{proyecto}/*" };
+  assert.equal(read({ rutas: [list, alternate] }).wayOut.rutas.length, 2);
+  assert.throws(() => read({ rutas: [alternate] }), /agent_operations/, "the agent read still needs its exact list");
   const silent = Object.fromEntries(Object.entries(out.clave.quien).filter(([name]) => name !== "rechazo"));
   assert.ok(read(key({ quien: silent })), "it does not have to say how the program refuses a key");
   for (const [change, why] of [[{ extra: 1 }, "a field nobody knows"], [{ programa: "" }], [{ programa: "OikSys" }], [{ rutas: [] }], [{ rutas: Array(21).fill(list) }], [{ rutas: [list, list] }, "the same twice"],
