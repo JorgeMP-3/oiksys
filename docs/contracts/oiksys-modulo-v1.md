@@ -196,6 +196,10 @@ The standalone server reserves the page path `/source/` for the release archive.
   manifest then the files under `server/` in depth-first order, sorting names by UTF-16 code unit. For each file
   feed SHA-256 the UTF-8 bytes of `JSON.stringify([relativePath, byteLength])`, a newline and the raw bytes.
   Paths use `/` relative to the package root. Other top-level entries and empty directories are not installed.
+- During review, installation and update, each terminal row that includes package text starts with `|`.
+  The installer wraps the text to fit the terminal, at most 80 columns. Just before asking for confirmation
+  it counts new actions and places, changed texts (including action labels), proposed personal key steps,
+  new or changed agent reads and new or extended routes out. An unchanged set of steps counts as zero.
 - The installer runs `node /server/index.mjs` with Node 24 from the installed release. The working directory is
   `/server`, user and group 1000. Listen on port 8080 on all IPv4 interfaces. Serve the original public paths.
   Bundle dependencies and assets locally. There are no install scripts, external downloads or outgoing Internet access.
@@ -236,7 +240,9 @@ The standalone server reserves the page path `/source/` for the release archive.
   and new or changed [`agent_operations`](oiksys-app-reads-v1.md#declarations). Each new or changed read starts off.
   No existing read may disappear during an update.
 - The installer names each new place (`inicio` or `cliente`), its address and the read permission that applies.
-  The current client limits still apply. Changing or removing a place, changing `menu` or `busqueda`, and changes to
+  It warns that the place must stay. For Inicio it explains when a person can finish a row there, and for
+  Tareas that enabled agent proposals appear there too. The current client limits still apply.
+  Changing or removing a place, changing `menu` or `busqueda`, and changes to
   `datos_propios`, including starting to keep data, are refused.
 - The installer shows the old and new wording for `titulo`, `descripcion`, labels in `acceso.acciones` and
   instructions in `servidor.salida.clave.pasos`. A changed title cannot match another installed application's title.

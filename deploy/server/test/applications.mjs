@@ -323,7 +323,7 @@ export async function updateApplication({ admin, employee, origin, cli, database
   step("add both places to Citas");
   const update = "deploy/server/oiksys update-app appointments deploy/appointments";
   const accept = command => execFileSync("script", ["-qec", command, "/dev/null"], { input: "sí\n", encoding: "utf8" });
-  const placesShown = accept(update);
+  const placesShown = accept(update).replace(/\r?\n\| /g, "");
   for (const word of ["Inicio", "ficha de cada cliente", old.descripcion, JSON.parse(before).descripcion])
     assert.ok(placesShown.indexOf(word) >= 0 && placesShown.indexOf(word) < placesShown.indexOf("¿Aceptas"));
   await park();

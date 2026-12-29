@@ -10,6 +10,7 @@ from pathlib import Path
 import shutil
 import sqlite3
 import subprocess
+import textwrap
 from durable import flush_directory, store
 
 KEYS = Path("/var/lib/oiksys-keys")
@@ -35,19 +36,40 @@ def supported(release):
     return (release / PROGRAM).is_file()
 
 
-def describe(manifest, address=None, routes=None):
+def package_line(line):
+    """Keep the mark on every physical row, including when a transcript is read at 80 columns."""
+    try:
+        columns = os.get_terminal_size().columns or 80
+    except OSError:
+        columns = 80
+    # Allow two cells per character when the line may contain wide characters.
+    cells = 1 if all(ord(c) <= 255 for c in line) else 2
+    width = max(1, (min(columns, 80) - 2) // cells)
+    for row in textwrap.wrap(line, width, break_on_hyphens=False, drop_whitespace=False):
+        print("| " + row)
+
+
+def describe_steps(steps):
+    for number, step in enumerate(steps, 1):
+        package_line(f"  {number}. {step}")
+
+
+def describe(manifest, address=None, routes=None, *, include_steps=True):
     """What whoever installs reads before accepting it."""
     out = manifest["servidor"]["salida"]
-    print(TEXT["goes"].format(program=out["programa"], address=address or TEXT["noAddress"]))
+    package_line(TEXT["goes"].format(program=out["programa"], address=address or TEXT["noAddress"]))
     if out["clave"]["de"] == "empresa":
         for route in routes or out["rutas"]:
-            print(f"  GET {route['ruta']}?{route['query']} ({route['accion']})")
-        print(TEXT["companyKey"].format(program=out["programa"], pictures=out["clave"]["imagenes"]))
+            package_line(f"  GET {route['ruta']}?{route['query']} ({route['accion']})")
+        package_line(TEXT["companyKey"].format(program=out["programa"], pictures=out["clave"]["imagenes"]))
         return
     for route in routes or out["rutas"]:
         needs = route["accion"] if "accion" in route else ", ".join(f"{field}: {action}" for field, action in route["campos"].items())
-        print(f"  {route['metodo']} {route['ruta']} ({needs})")
-    print(TEXT["key"].format(program=out["programa"]))
+        package_line(f"  {route['metodo']} {route['ruta']} ({needs})")
+    package_line(TEXT["key"].format(program=out["programa"]))
+    if include_steps:
+        print(TEXT["steps"])
+        describe_steps(out["clave"]["pasos"])
 
 
 def accept(manifest, address, lab, release):

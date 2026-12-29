@@ -11,6 +11,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+from typing import NamedTuple
 import unicodedata
 import zoneinfo
 import agents
@@ -232,7 +233,8 @@ def review(directory):
     content = manifest_bytes(directory)
     manifest = package_manifest(content)
     print("Application pages share the portal origin and can act with the visitor's session.")
-    print(json.dumps({key: manifest.get(key) for key in ("nombre", "titulo", "version", "dueno")}))
+    print(way_out.TEXT["marked"])
+    way_out.package_line(json.dumps({key: manifest.get(key) for key in ("nombre", "titulo", "version", "dueno")}))
     if "salida" in manifest.get("servidor", {}):
         way_out.describe(manifest)
     try:
@@ -278,9 +280,14 @@ def describe_read(key, op):
     rows = text["oneRow"] if count == 1 else text["rows"].format(count=count)
     limits = [text["fieldLength"].format(field=name, limit=spec["maxLength"])
               for name, spec in fields.items() if spec["type"] == "string"]
-    print(text["read"].format(purpose=visible(op["purpose"]), key=key, scope=scope, rows=rows,
-                              fields=", ".join(fields), limits=", ".join(limits) or text["noText"]))
-    print(text["readFrom"].format(path=op["path"], data=text["personal"] if op["datos_personales"] else text["notPersonal"]))
+    nullable = [name for name, spec in fields.items() if spec.get("nullable")]
+    statuses = [text["statuses"][status] for status in op["output"]["statuses"]]
+    way_out.package_line(text["read"].format(purpose=visible(op["purpose"]), key=key))
+    way_out.package_line(f"  {scope} {rows}")
+    way_out.package_line(text["fields"].format(fields=", ".join(fields), limits=", ".join(limits) or text["noText"]))
+    way_out.package_line(text["nullable"].format(fields=", ".join(nullable)) if nullable else text["required"])
+    way_out.package_line(text["responses"].format(statuses=", ".join(statuses)))
+    way_out.package_line(text["readFrom"].format(path=op["path"], data=text["personal"] if op["datos_personales"] else text["notPersonal"]))
 
 
 def describe_reads(reads, previous=None):
@@ -320,6 +327,12 @@ def distinct_labels(actions):
         raise ValueError(way_out.TEXT["duplicate"])
 
 
+class Presentation(NamedTuple):
+    texts: list[str]
+    places: list[str]
+    steps_changed: bool
+
+
 def presentation_changes(previous, kept):
     """Set aside only display text and newly declared places. Existing endpoints stay in the comparison."""
     text, lines = way_out.TEXT, []
@@ -330,10 +343,8 @@ def presentation_changes(previous, kept):
 
     before = previous["servidor"].get("salida", {}).get("clave", {})
     after = kept["servidor"].get("salida", {}).get("clave", {})
-    if "pasos" in before and "pasos" in after and before["pasos"] != after["pasos"]:
-        for heading, steps in (("oldSteps", before["pasos"]), ("newSteps", after["pasos"])):
-            lines.append(text[heading])
-            lines.extend(f"    {i}. {visible(step)}" for i, step in enumerate(steps, 1))
+    steps_changed = "pasos" in before and "pasos" in after and before["pasos"] != after["pasos"]
+    if steps_changed:
         after["pasos"] = before["pasos"]
 
     ui = kept["interfaz"]
@@ -342,16 +353,15 @@ def presentation_changes(previous, kept):
         if not ui["menu"] or "leer" not in kept["acceso"]["acciones"]:
             raise ValueError(text["needsPage"])
         for key in places:
-            lines.append(text[key].format(path=ui.pop(key)))
-        lines.append(text["placeAccess"].format(label=kept["acceso"]["acciones"]["leer"]))
-    return lines
+            del ui[key]
+    return Presentation(lines, places, steps_changed)
 
 
 def additions(previous, manifest):
     """Set aside new requests and wording changes. The remaining declarations must still match in order."""
     kept = deepcopy(manifest)
     kept["version"] = previous["version"]
-    lines = presentation_changes(previous, kept)
+    changes = presentation_changes(previous, kept)
     # prepare_reads compares every versioned operation independently, after validation.
     if "agent_operations" in previous:
         kept["agent_operations"] = previous["agent_operations"]
@@ -365,7 +375,7 @@ def additions(previous, manifest):
         raise ValueError(same)
     for key, label in actions.items():
         if old_actions[key] != label:
-            lines.append(way_out.TEXT["rename"].format(action=key, before=visible(old_actions[key]), after=label))
+            changes.texts.append(way_out.TEXT["rename"].format(action=key, before=visible(old_actions[key]), after=label))
     actions.update(old_actions)
     before = previous["servidor"].get("salida")
     routes = []
@@ -387,25 +397,45 @@ def additions(previous, manifest):
             del rules[count:]
     if kept != previous:
         raise ValueError(same)
-    return new, routes, lines
+    return new, routes, changes
 
 
-def confirm_update(manifest, address, actions, routes, reads, lines, previous):
+def confirm_update(manifest, address, actions, routes, reads, changes, previous):
     text = way_out.TEXT
-    print(text["update"].format(name=manifest["titulo"], version=manifest["version"]))
-    for line in lines:
-        print(line)
+    way_out.package_line(text["update"].format(name=manifest["titulo"], version=manifest["version"]))
+    for line in changes.texts:
+        way_out.package_line(line)
+    first_outside = "salida" not in previous["servidor"]
+    steps = manifest["servidor"].get("salida", {}).get("clave", {}).get("pasos", [])
+    if changes.steps_changed:
+        print(text["oldSteps"])
+        way_out.describe_steps(map(visible, previous["servidor"]["salida"]["clave"]["pasos"]))
+        print(text["newSteps"])
+        way_out.describe_steps(steps)
+    for place in changes.places:
+        way_out.package_line(text[place].format(path=manifest["interfaz"][place]))
+    if "inicio" in changes.places:
+        print(text["finish"])
+        if manifest["nombre"] == "plane-tasks":
+            print(text["proposals"])
+    if changes.places:
+        way_out.package_line(text["placeAccess"].format(label=manifest["acceso"]["acciones"]["leer"]))
+        print(text["fixedPlace"])
     for key, label in actions.items():
-        print(text["action"].format(label=label, action=key))
+        way_out.package_line(text["action"].format(label=label, action=key))
     if actions:
         print(text["grant"])
     describe_reads(reads, read_keys(previous))
     if routes:
-        way_out.describe(manifest, address, routes)
+        way_out.describe(manifest, address, routes, include_steps=first_outside)
         if any(action not in actions for rule in routes
                for action in ([rule["accion"]] if "accion" in rule else rule["campos"].values())):
             print(text["existing"])
+    print(text["marked"])
     print(text["pause"])
+    print(text["summary"].format(actions=len(actions), places=len(changes.places), texts=len(changes.texts),
+                                 steps=len(steps) if first_outside or changes.steps_changed else 0,
+                                 reads=len(reads), routes=len(routes)))
     try:
         if sys.stdin.isatty() and sys.stdout.isatty() and input(text["confirm"]).strip().casefold() in ("sí", "si"):
             return
@@ -470,12 +500,12 @@ def prepare(state, revision, args):
                     label_key(read(site / "modules" / other / MANIFEST)["titulo"]) == label_key(manifest["titulo"])
                     for other in names if other != name):
                 raise ValueError(way_out.TEXT["sameTitle"])
-            actions, routes, lines = additions(previous, manifest)
+            actions, routes, changes = additions(previous, manifest)
             reads = prepare_reads(policies[name], manifest, previous)
             if reads:
                 store(site / "roles.json", json.dumps(roles, ensure_ascii=False).encode())
-            if actions or routes or reads or lines:
-                confirm_update(manifest, address, actions, routes, reads, lines, previous)
+            if actions or routes or reads or any(changes):
+                confirm_update(manifest, address, actions, routes, reads, changes, previous)
                 store(pending / "original-roles.json", (state / "site/roles.json").read_bytes())
                 route["additions"] = {"actions": list(actions), "firstOutside": bool(address and "salida" not in previous["servidor"])}
             store(pending / "plan", json.dumps(route).encode())
@@ -503,6 +533,8 @@ def prepare(state, revision, args):
     if adding:
         distinct_labels(manifest["acceso"]["acciones"])
         reads = prepare_reads(policies[name], manifest)
+        if reads or "salida" in manifest["servidor"]:
+            print(way_out.TEXT["marked"])
         if reads:
             store(site / "roles.json", json.dumps(roles, ensure_ascii=False).encode())
             describe_reads(reads)

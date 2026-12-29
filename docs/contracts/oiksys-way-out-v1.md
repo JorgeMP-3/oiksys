@@ -63,6 +63,7 @@ For `empresa`, only the [adverts manifest](../../deploy/adverts/oiksys-modulo.js
 ## 2. What whoever installs accepts
 
 The address is never in the manifest. `review-app` and `add-app` write the program, the address, each route with its fields and its action, and who puts the key. For company reads they also show the exact queries and picture path.
+For a personal key they show all the numbered steps a person will follow. So does `update-app` when adding the first way out.
 
 ```sh
 sudo deploy/server/oiksys add-app deploy/plane-tasks --digest "$REVIEWED_SHA256" --roles admin member \
