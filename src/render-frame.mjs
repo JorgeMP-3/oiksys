@@ -144,7 +144,7 @@ ${LENS}
 
 /**
  * The frame around a page: the rail (with its scrim) and the top bar. The same markup serves the pages the build
- * renders (frameDocument) and the pages of modules, which receive it through /_frame/v1/frame.json (mount.js).
+ * renders (frameDocument) and the pages that link the shell, which receive it through /_frame/v1/frame.json (bridge.js).
  * @param {{ site: object, lockup: string }} o
  */
 export function frameChrome({ site, lockup }) {

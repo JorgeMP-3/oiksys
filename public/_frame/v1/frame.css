@@ -33,6 +33,20 @@
 .ok .ok-top { display: flex; align-items: center; gap: var(--ok-sp-4); min-height: 3.5rem; }
 .ok .ok-top-grow { flex: 1; display: flex; justify-content: center; min-width: 0; }
 .ok .ok-sheet { container: ok-sheet / inline-size; flex: 1; min-width: 0; padding: var(--ok-sp-6) clamp(var(--ok-sp-4), 3vw, 2.25rem); border: 1px solid var(--ok-line); border-radius: var(--ok-r-sheet); background: var(--ok-surface); box-shadow: var(--ok-shadow-1); }
+/* A page of a module until the frame is around it (mount.js): its content would be seen without a menu, and then move. Meanwhile
+   there is the shape of the frame, with the measures of work.css: the place of the mark and of the tabs on a phone, and the one of
+   the menu on a wide screen. If the frame does not come, the page is seen as it is. */
+.ok > [data-ok-frame]:not([data-ok-frame-error]) { visibility: hidden; animation: ok-alone 0s 4s both; }
+.ok:has(> [data-ok-frame]:not([data-ok-frame-error]))::before { content: ""; position: fixed; z-index: -1; inset: calc(3.25rem + env(safe-area-inset-top)) 0 0; background: linear-gradient(var(--ok-line) 0 0) 0 calc(100% - min(3.5rem, 80px) - env(safe-area-inset-bottom)) / 100% 1px no-repeat var(--ok-surface); animation: ok-alone 0s 4s reverse both; }
+.ok:has(> [data-frame-home]:not([hidden])) > [data-ok-frame] { visibility: visible; animation: none; }
+.ok:has(> [data-frame-home]:not([hidden]))::before { content: none; }
+@keyframes ok-alone { from { visibility: hidden; } to { visibility: visible; } }
+@media (max-width: 59.99rem) and (max-height: 30rem) and (orientation: landscape) {
+  .ok:has(> [data-ok-frame]:not([data-ok-frame-error]))::before { inset: 0 0 0 calc(5rem + env(safe-area-inset-left)); border-left: 1px solid var(--ok-line); background: var(--ok-surface); }
+}
+@media (min-width: 60rem) {
+  .ok:has(> [data-ok-frame]:not([data-ok-frame-error]))::before { inset: 0 0 0 14rem; background: var(--ok-surface); box-shadow: -1px 0 0 var(--ok-line); }
+}
 /* A panel (Home, Clients, Pieces, Plan): no paper. Its cards sit on the ground, so no box holds another box. */
 .ok .ok-sheet.is-bare { padding: var(--ok-sp-5) clamp(var(--ok-sp-2), 2vw, var(--ok-sp-5)) var(--ok-sp-6); border-color: transparent; background: none; box-shadow: none; }
 .ok .ok-btn.ok-menu-btn { display: none; }

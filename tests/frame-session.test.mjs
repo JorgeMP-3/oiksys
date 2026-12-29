@@ -110,8 +110,8 @@ test("before the page knows who the person is a 401 is an answer, and so is one 
 
 test("every script of the frame asks through session.js", async () => {
   // Who does not: the pages without a session (entry.js, guest.js), what puts the frame around a module before it starts
-  // (mount.js, bridge.js), and the frame's own sign-out and health of the modules (shell.js, work-frame.js).
-  const apart = new Set(["session.js", "entry.js", "guest.js", "mount.js", "bridge.js", "shell.js", "work-frame.js"]), found = [];
+  // (pre.js, mount.js, bridge.js), and the frame's own sign-out and health of the modules (shell.js, work-frame.js).
+  const apart = new Set(["session.js", "entry.js", "guest.js", "pre.js", "mount.js", "bridge.js", "shell.js", "work-frame.js"]), found = [];
   for (const folder of ["../public/_frame/v1/", "../public/", "../public/herramientas/"]) for (const name of await readdir(new URL(folder, import.meta.url))) {
     if (!name.endsWith(".js") || name === "sw.js" || (folder.includes("_frame") && apart.has(name))) continue;
     if (/(?<![\w.])fetch\(/.test(await readFile(new URL(folder + name, import.meta.url), "utf8"))) found.push(folder + name);
@@ -162,7 +162,7 @@ describe("in a browser, every page: nothing of the person stays, and the way bac
     const DROPPED = "net::ERR_NETWORK_CHANGED";
     let dropped = false;
     page.on("requestfailed", (one) => { dropped ||= one.failure()?.errorText === DROPPED; });
-    // The person comes in, and goes: the server writes the page too, so it no longer knows them either. Around a module it does
+    // The person comes in, and goes: the server writes the page too, so it no longer knows them either. With the bridge it does
     // not: there the page stays, and what is asked for is what says that it is over.
     const enter = async () => { now.over = false; await context.request.get(base + "/__entrar?quien=dueno"); };
     const leave = async () => { await context.clearCookies(); now.over = true; };
@@ -189,7 +189,7 @@ describe("in a browser, every page: nothing of the person stays, and the way bac
       while (!await typed() && !await entry.isVisible() && !await again.isVisible() && Date.now() < until);
     };
     const lines = () => page.evaluate(() => document.body.innerText.split("\n").map((line) => line.trim()).filter((line) => line && line !== "Saltar al contenido"));
-    // Around a module: the notice, with the way back to the same place, and nothing else to read.
+    // With the bridge: the notice, with the way back to the same place, and nothing else to read.
     const ended = async (path) => {
       await again.waitFor();
       assert.deepEqual([await lines(), await again.getAttribute("href"), await again.evaluate((node) => node === document.activeElement)], [LEFT, path, true], path);
@@ -210,7 +210,7 @@ describe("in a browser, every page: nothing of the person stays, and the way bac
   // What is left to read, in the look of the page: the company, beside its mark, and the notice.
   const LEFT = ["Empresa Ejemplo", F.noSession, F.again];
 
-  const EVERY = [...new Set(Object.values(PAGES)), "a client", "/equipo/", "/m/muestra/", "/__modulo/", "/__modulo-v1/"], MODULES = ["/__modulo/", "/__modulo-v1/"];
+  const EVERY = [...new Set(Object.values(PAGES)), "a client", "/equipo/", "/m/muestra/", "/__modulo/", "/__modulo-v1/"], BRIDGED = ["/__modulo-v1/"];
   assert.ok(EVERY.length > 12, String(EVERY.length));
   for (let part = 0; part < AT_ONCE; part++) step(`every page of the frame, a client, Administración, a tool and the two kinds of module: part ${part + 1} of ${AT_ONCE}`, async (t) => {
     const { now, base, page, errors, client, enter, leave, open, search, ended, signIn, written } = await visit(t);
@@ -219,7 +219,7 @@ describe("in a browser, every page: nothing of the person stays, and the way bac
       await open(one === "a client" ? client : one);
       // Where the page says it is: a page may put its own query in the address (the month of the plan).
       const here = page.url().slice(base.length), whole = await written();
-      assert.equal(whole, !MODULES.includes(one), `${one}: whether the server writes it`);
+      assert.equal(whole, !BRIDGED.includes(one), `${one}: whether the server writes its frame`);
       if (whole) await leave(); else now.over = true;
       await search();
       await (whole ? signIn : ended)(here);
@@ -228,7 +228,7 @@ describe("in a browser, every page: nothing of the person stays, and the way bac
   });
 
   for (const path of ["/__modulo/", "/__modulo-v1/"]) step(`what was typed in the search and every dialog, open or closed, leave the document (${path})`, async (t) => {
-    const { now, page, errors, open, ended } = await visit(t);
+    const { now, page, errors, leave, open, ended, signIn } = await visit(t), bridged = BRIDGED.includes(path);
     await open(path);
     await page.locator("[data-ok-search-input]").fill("sur");
     await page.locator("[data-ok-search-list] a").first().waitFor();
@@ -239,8 +239,9 @@ describe("in a browser, every page: nothing of the person stays, and the way bac
       shown.showModal();
       window.kept = [document.querySelector("[data-ok-search]"), read, shown];
     });
-    now.over = true;
+    if (bridged) now.over = true; else await leave();
     await page.evaluate(() => { import("/_frame/v1/session.js").then(({ ask }) => ask("/api/bff/v1/my-clients")); });
+    if (!bridged) { await signIn(path); return assert.deepEqual(errors, []); }
     await ended(path);
     assert.deepEqual(await page.evaluate(() => window.kept.map((node) => node.isConnected)), [false, false, false], path);
     await page.keyboard.press("/");

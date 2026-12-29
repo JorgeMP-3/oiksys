@@ -351,8 +351,7 @@ test("the BFF: sign-in with no session, frame with a session, and nothing else u
   for (const name of ["es", "icons", "pages", "menu-model", "dom", "session-model"]) assert.match(shell, new RegExp(`from "\\./${name}\\.js\\?v=[0-9a-f]{16}"`));
   assert.match(frameHtml, /<body class="ok ok-work" data-ok-issues="[01]" data-ok-current="home">/);
 
-  // A page of a module receives the same frame by frame.json and mounts it with mount.js (oiksys-frame.v1). It asks
-  // for a session: without it there is no frame to mount.
+  // The bridge receives the frame by frame.json (oiksys-frame.v1). It asks for a session: without it there is no frame to mount.
   assert.notEqual((await f.request("/_frame/v1/frame.json")).status, 200);
   const manifest = await (await f.request("/_frame/v1/frame.json", await f.signIn(ANA))).json();
   assert.deepEqual(Object.keys(manifest).sort(), ["issues", "rail", "theme", "top", "version"]);
@@ -360,7 +359,9 @@ test("the BFF: sign-in with no session, frame with a session, and nothing else u
   assert.match(manifest.top, /data-ok-rail-open/);
   assert.doesNotMatch(manifest.rail + manifest.top, /\sstyle=|<style|<script|\son[a-z]+=|\{marca\}/i);
   const mount = await (await f.request("/_frame/v1/mount.js")).text();
-  assert.match(mount, /from "\.\/shell\.js\?v=[0-9a-f]{16}"/);
+  // A page of a module has the frame of these pages, with their script and their sheet (tests/applications-frame.test.mjs).
+  assert.match(mount, /from "\.\/work-frame\.js\?v=[0-9a-f]{16}"/);
+  assert.match(mount, /sheet\("work\.css\?v=[0-9a-f]{16}"\)/);
   // The default theme of the installation travels in pre.js: a page that the build does not paint does not flicker with
   // the other one.
   assert.match(await (await f.request("/_frame/v1/pre.js")).text(), /^document\.documentElement\.dataset\.okThemeDefault \|\|= "oiksys";\n/);
