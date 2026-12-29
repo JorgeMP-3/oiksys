@@ -69,11 +69,13 @@ const REGISTRY = `SELECT c.id, c.state, ARRAY(SELECT o.project_id::text FROM oik
 export class PermissionsStore {
   // roles: the RoleStore, which gives each person's current role with the same snapshot as the transaction.
   constructor(db, matrix, roles, now = Date.now, noun = CLIENT_NOUN) {
-    this.db = db; this.roles = roles; this.now = now; this.apps = namedApps(noun);
+    this.db = db; this.roles = roles; this.now = now; this.call(noun);
     // roles.seen withdraws through here what was seeded for somebody who first signs in as a guest.
     if (roles && !roles.permissions) roles.permissions = this;
     this.editable = matrix.roles.filter(r => r.id !== "client").map(r => ({ id: r.id, label: r.label }));
   }
+  /** The list of clients as the company calls it, that can change while the portal runs. */
+  call(noun) { this.apps = namedApps(noun); }
   // Rows that are no longer valid (a role, app or action that left the catalogue, a badly formed scope) do not count:
   // they deny.
   async templates(handle = this.db, role = null) {

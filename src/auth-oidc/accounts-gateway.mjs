@@ -4,15 +4,16 @@ export class GatewayError extends Error {
 }
 
 export class AccountsGateway {
-  constructor({ token, origin, fetchImpl = fetch }) {
+  // namesCompany: this gateway takes the name of the company when it changes (oiksys-company.v1). Any other refuses the order.
+  constructor({ token, origin, namesCompany = false, fetchImpl = fetch }) {
     if (typeof token !== "string" || !/^[A-Za-z0-9_-]{32,256}$/.test(token)) throw new Error("Token de puerta inválido");
     const url = new URL(origin);
     if (url.origin !== origin || url.username || url.password || !["http:", "https:"].includes(url.protocol))
       throw new Error("Origen de puerta inválido");
-    this.token = token; this.origin = origin; this.fetch = fetchImpl;
+    this.token = token; this.origin = origin; this.namesCompany = namesCompany; this.fetch = fetchImpl;
   }
   async send(command, data) {
-    if (!["invitar", "reenviar", "anular", "grupo-mfa", "logout", "recover", "suspend"].includes(command)) throw new Error("Orden inválida");
+    if (!["invitar", "reenviar", "anular", "grupo-mfa", "logout", "recover", "suspend", "company"].includes(command)) throw new Error("Orden inválida");
     let response;
     try {
       response = await this.fetch(this.origin + "/" + command, { method: "POST", redirect: "error", signal: AbortSignal.timeout(15000),
