@@ -97,7 +97,8 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
     const secret = page.locator(".ok-secret code");
     await secret.waitFor();
     assert.match(await secret.innerText(), /^oks_pat_[\w-]{20,}$/);
-    assert.equal(await panel(page).getByRole("button", { name: "Retirar", exact: true }).count(), 1);
+    // The key is shown first, and the list is read again after it.
+    await panel(page).getByRole("button", { name: "Retirar", exact: true }).waitFor();
     // It is not said again: neither when the part is closed and opened, nor when the page is loaded.
     if (wide) await press(panel(page), "Cerrar"); else await page.goBack();
     await row.click();
