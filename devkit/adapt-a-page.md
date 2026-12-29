@@ -35,4 +35,4 @@ It is in one browser, and nobody else can read it. Ask whether they want to keep
 
 - Two people with different clients: what one writes about a client appears only to who sees that client. Read and write.
 - The old page and the new one side by side, with the same rows.
-- `../../devkit comprobar .` without a failure. Then `../../devkit proponer .`, and say in one sentence where the file is and who has to receive it.
+- `../../devkit comprobar .` without a failure.
