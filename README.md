@@ -73,7 +73,7 @@ To use another port, run `PORT=5000 pnpm start`.
 
 For [Taller Veta](deploy/workshop/README.md), the workshop without Plane, run `pnpm start:workshop` and open <http://localhost:4394/>. This command builds its own temporary copy. See [setting up a company without Plane](docs/without-plane.md) for a persistent installation.
 
-Both examples come with clients and permissions. For a company as the installer leaves it, with its owner, one more person and nothing else, run `PORT=4395 node test-support/just-installed.mjs` and open <http://localhost:4395/>.
+Both examples come with clients and permissions. For a company as the installer leaves it, with [the first owner’s permissions](docs/contracts/oiksys-permisos-v1.md#the-first-owner-of-a-new-company), one more team member and no clients, run `PORT=4395 node test-support/just-installed.mjs` and open <http://localhost:4395/>.
 
 **If it runs on another computer**, it only answers on that one. Bring its port to yours over SSH, leave that terminal open and use the same address:
 

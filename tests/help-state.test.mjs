@@ -244,7 +244,7 @@ test("each one is told how they get a permission, and nobody is sent to ask them
   for (const who of ["otra persona que administra", "quien administra"]) assert.match(last({ own: false, who }, "falta"), new RegExp(`Pídeselo a ${who}\\.$`));
   // That nobody has given it to them is not known: the company may not have it.
   assert.match(last({ own: true, who: null }, "falta"), /puede que no tengas permiso/);
-  assert.match(last({ own: true, who: null }, "alta"), /no da permiso a nadie/);
+  assert.match(last({ own: true, who: null }, "alta"), /Para dar o quitar acceso, abre Administración/);
 });
 
 test("that each part of a client says which application it comes from is told where there is one", () => {

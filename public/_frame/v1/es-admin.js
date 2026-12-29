@@ -149,6 +149,7 @@ export default catalogue({
 
   // ── Log ──
   record: {
+    install: "La instalación del portal",
     none: ["Todavía no hay nada", "Aquí queda quién cambia qué, y no se puede borrar."], down: "No se ha podido leer el registro.", more: "Ver más antiguas", someone: "Alguien", system: "El servidor", host: "Quien administra el servidor", update: "La actualización del portal", agents: { agent_ended: (who, program, name) => `${who} desconectó ${program}, el agente de ${name}`, agent_end_requested: (who, program, name) => `${who} pidió desconectar ${program}, el agente de ${name}, y no hubo respuesta` }, nothing: "nada", noRole: "sin puesto", noRoles: "ningún puesto", asRole: "lo de su puesto",
     role: (who, whom, before, after) => `${who} cambió el puesto de ${whom}: de ${before} a ${after}`, firstRole: (who, whom, after) => `${who} dio a ${whom} el puesto ${after}`,
     setting: (who, what, before, after) => `${who} cambió «${what}»: antes, ${before}; ahora, ${after}`, level: (who, role, section, before, after) => `${who} cambió la página ${section} para ${role}: antes, ${before}; ahora, ${after}`,

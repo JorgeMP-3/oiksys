@@ -43,7 +43,9 @@ All persistent state lives under `/var/lib/oiksys`, accessible only to root. Kee
 - Opening an invitation or a recovery link leaves any session of that browser alone. **Continuar** closes it, in the portal too, before asking for a password. Whoever stops there and opens the portal reaches the sign-in. Use a private window to keep both sessions.
 - Each page says whose account it is. A browser holds one enrolment or sign-in at a time. If another invitation or the sign-in page is opened in another tab, the first one goes back to its first page when used, says that it has to start again and saves nothing typed until then. They delete the entry they had already added to their code app, because the key is new. If the other person presses **Continuar** or signs in, the enrolment that was halfway ends and its link no longer works: send them another one.
 - Invitation and recovery links expire in 24 hours and work once: **Continuar** spends them. From then on the person has 15 minutes to finish in that same browser, where the same message also opens the enrolment again. After that time, or in another browser, the page says that the link no longer works. Resend it from their page in **Administración**, or repeat `recover`. On a shared computer, do not leave before you are in the portal, and sign out when you go: during those 15 minutes, whoever sits down there could go on with your enrolment and be in your account without you noticing. If you must, press **¿No eres tú?** or close the private window, and ask for another link. Unopened links survive a restart of the delivery service. Before the owner's first sign-in, `sudo deploy/server/oiksys resend` sends a new link and invalidates the old one.
-- Nobody sees a client until somebody gives that permission, not even the owner who registered it. Inicio starts with **Añade tu primer cliente**. Then open **Administración**, choose a person, or a role in **Puestos**, press **Dar un permiso** and give **Clientes**, for all the clients or some of them. **This list is the limit of every application by client:** nobody has in one a client that is not here, so taking it from here takes it from all of them at once. To take one from somebody who has all, press **Cambiar** beside **Clientes**, choose **Solo estos clientes** and untick it. From then on, a client that is registered later has to be ticked for them.
+- In Inicio, press **Añade tu primer cliente**. The first owner of a new company sees that client in **Clientes** and **Inicio**. Open it and under **Lo que sabemos** press **Escribir**, save the text and confirm it.
+- The installer records [four personal permissions](contracts/oiksys-permisos-v1.md#the-first-owner-of-a-new-company) for all current and future clients. Find them under the owner's name in **Administración** and their history in **Registro**. An owner can change or withdraw them. An update, a restore or a restart preserves the company's choices. A later owner receives no automatic access. When changing owners, review the former owner's personal permissions too, because those remain.
+- The rest of the team starts without access to any client. To share the list, open **Administración**, choose a person, or a role in **Puestos**, press **Dar un permiso** and give **Clientes**, for all the clients or some of them. **This list is the limit of every application by client:** nobody has in one a client that is not here, so taking it from here takes it from all of them at once. To take one from somebody who has all, press **Cambiar** beside **Clientes**, choose **Solo estos clientes** and untick it. From then on, a client that is registered later has to be ticked for them.
 - Open **Administración** at `/equipo/` and press **Invitar**. Enter a name, address and the least privileged role needed: the page calls it **puesto**. The person receives their own invitation, which stops working when they finish. The same second factor is required for every role. Confirm delivery in the list, under **Aún no han entrado**. In the page of that person you can resend or cancel an unfinished invitation.
 - Only an owner can appoint, invite or remove an administrator, change their permissions or choose which roles administer. Existing administrators and grants stay in place after an update.
 - Choose **De fuera del equipo** directly for a guest. In the page of a person, **Cambiar si es del equipo o de fuera**, under **Más acciones**, changes an existing account on its next request.
@@ -201,6 +203,37 @@ An installation that already has Citas gets the one of a new release in two step
 sudo deploy/server/oiksys update-app appointments deploy/appointments
 ```
 
+### Panel de anuncios, with invented figures
+
+The release also brings **Panel de anuncios**, in `deploy/adverts`: every advert of the clients of a person, with its picture, what it spent, the contacts it brought
+and what each one cost, and which campaigns go badly. Its identifier is `adverts` and its page `/panel-de-anuncios/`. It has no dependencies outside Node.js.
+
+**Its adverts and its figures are invented, and every screen says so.** It reads no account of Meta or Google. It is for trying the panel before
+[the deliveries that read a real account](adverts.md#order). Like [Citas](#citas-the-first-application), it comes with the release and there is no digest to ask for:
+
+```sh
+sudo deploy/server/oiksys backup /root/before-adverts.tar.gz
+sudo deploy/server/oiksys add-app deploy/adverts --roles admin member
+sudo deploy/server/oiksys status
+```
+
+Then, in **Administración**, give **Panel de anuncios → Ver anuncios** and **Clientes → Ver**, for the same clients: without the second, the adverts of
+that client are not seen either. A client gets the adverts of one of three invented advertisers, always the same one: a kitchen shop, a bakery or a driving school.
+
+Open **Panel de anuncios** as one of them, and then as somebody with other clients. Each one sees the adverts of theirs, and no total has what they do not see.
+Taking a client away in Administración takes its adverts away on the next thing that the page asks: at the latest five minutes later, or on coming back to it.
+
+**What Panel de anuncios does not do**, to know it before showing it:
+
+- **It changes nothing, here or in Meta or Google.** Nobody can stop an advert or write how much a contact may cost: that figure is invented too.
+- **It stores nothing.** The figures are made each time and end yesterday, so tomorrow the last day is another one. There is nothing of it in the backups.
+- **It puts nothing in Inicio or in the page of a client,** and agents do not read it.
+- **It adds euros only,** and the video of an advert does not play.
+- **It is not the one that will read Meta.** That one goes out of the installation, which cannot be changed later: this one is [taken out](#remove-an-application) and the other installed,
+  and the permissions are given again.
+
+An installation that already has it gets the one of a new release in the two steps of Citas: `update`, and then `update-app adverts deploy/adverts`.
+
 ### Tareas, the tasks of Plane
 
 The release also brings **Tareas**, in `deploy/plane-tasks`: each person sees the open tasks they have in your Plane, in Inicio and in
@@ -243,6 +276,47 @@ Tareas keeps who finished or handed over each task from OikSys, which one, to wh
 An installation that already has Tareas gets the one of a new release in this order: **first the portal,** with [`update`](#update-and-return), and then
 `update-app plane-tasks deploy/plane-tasks`, as [below](#update-an-application). The other way round, a portal of before does not understand all that the new one answers: Inicio says
 «No se ha podido leer Tareas» to whoever something is missing for, until the portal is updated. The page of Tareas works meanwhile, and nothing is lost.
+
+### Campañas, what somebody has to approve
+
+The release also brings **Campañas**, in `deploy/campaigns`. Somebody uploads the picture of a piece, a poster for example, for a client. Who
+looks after that client sees it on their phone, asks for a change or approves it, and later both know which file is the good one. Its identifier is `campaigns` and
+its page `/campanas/`. It has no dependencies outside Node.js. Like [Citas](#citas-the-first-application), it comes with the release and there is no digest to ask for:
+
+```sh
+sudo deploy/server/oiksys backup /root/before-campanas.tar.gz
+sudo deploy/server/oiksys add-app deploy/campaigns --roles admin member
+sudo deploy/server/oiksys status
+```
+
+Then, in **Administración**, give each one what they need, for the same clients:
+
+| What they do | What to give |
+|---|---|
+| See the pieces of a client, with every version and what was said of it | **Campañas → Ver las piezas** and **Clientes → Ver** |
+| Upload a piece, and another version of it | Also **Campañas → Subir piezas y versiones** |
+| Approve a version, or ask for changes | Also **Campañas → Aprobar o pedir cambios** |
+
+**Whoever uploaded a version does not decide on it**, even with that permission: there have to be two people. A version that waits is in the Inicio of
+everybody who may approve it, and a change that was asked for, in the one of whoever uploaded it. They open Campañas and are not finished from
+Inicio: «Aprobar» waits until the picture of that version has loaded.
+
+**What is kept is a picture to look at, and not the file to print.** The browser draws it again as a JPEG of up to 2 MB, which leaves out where and when a photograph was
+taken. The server takes it apart and writes it again with only what draws it. Beside each version is the name of the original file, which whoever made it keeps where they always do.
+
+Everything is in one database, pictures too, and goes in the [backups](#back-up-and-restore). **Each version takes up to 2 MB of the disk that the
+installation shares**, and with less than 1 GB free Campañas takes no more. A piece is deleted, with all its versions, 730 days after the last thing that happened to it, or after the day it was for if that is later.
+An upload that was left half way is deleted after a day.
+
+**What Campañas does not do**, to know it before a company counts on it:
+
+- **It does not say who.** An application does not receive the names of people yet: it says «tú» or «otra persona», and keeps the identifier.
+- **An approval is not taken back**, and a piece is not deleted nor given another name. If something is wrong, another version is uploaded.
+- **It takes pictures only.** Of a PDF or a video, a picture of it is uploaded.
+- **It is for the team.** A client who signs in as a guest does not open it.
+
+An installation that already has Campañas gets the one of a new release in the two steps of Citas: `update`, and then
+`update-app campaigns deploy/campaigns`. The pieces, the pictures and the permissions stay.
 
 ### Recover from a full disk
 
@@ -574,9 +648,9 @@ Instead of the steps from 2 on, a test can go through the whole of it in Chromiu
 sudo node deploy/server/test/accounts.mjs --recovery
 ```
 
-The last command needs the repository's test dependencies and Chromium installed for the test user, as in the [README](../README.md#test-it). Use a fresh lab once per run. It checks matching login errors, sets the lab counter to its limit, checks the refusal and the operator report, and then checks access from an unaffected network. It restarts delivery before opening the owner's first invitation, the employee and guest invitations, and a guest recovery message. In each case it uses the original link. The owner adds the first client from Inicio, reads in both pages that their role may not see it yet, gives that permission in **Administración → Permisos** and sees the client. It consumes the invitations, sets randomly generated passwords in memory and writes screenshots under `test-results/install/`. It never displays the credentials. The separate boundary check verifies certificates with Caddy's local CA and checks public routes and published ports.
+The last command needs the repository's test dependencies and Chromium installed for the test user, as in the [README](../README.md#test-it). Use a fresh lab once per run. It checks matching login errors, sets the lab counter to its limit, checks the refusal and the operator report, and then checks access from an unaffected network. It restarts delivery before opening the owner's first invitation, the employee and guest invitations, and a guest recovery message. In each case it uses the original link. The owner adds the first client from Inicio, sees it in both pages and writes and confirms a first text without changing permissions. A new team member sees no clients. It consumes the invitations, sets randomly generated passwords in memory and writes screenshots under `test-results/install/`. It never displays the credentials. The separate boundary check verifies certificates with Caddy's local CA and checks public routes and published ports.
 
-**Use `--recovery` only on a disposable lab host.** It removes the owner link in the test database, stops the services, backs up, restores into an empty directory, upgrades, rolls back and tries a broken release. At each step it checks another administrator, a guest and a disabled employee. It interrupts recovery after delivery, stops and starts the server, checks the pending request and signs in with a replacement link. It then disables the owner in the database and recovers again after restart. A test process checks the first outgoing event after restore with the cursor from before the backup. The original data and private archive stay under `/var/lib/oiksys-test-*` until you dispose of that host. Omit the flag for the account checks alone.
+**Use `--recovery` only on a disposable lab host.** It removes the owner link in the test database, stops the services, backs up, restores into an empty directory, upgrades, rolls back and tries a broken release. At each step it checks another administrator, a guest and a disabled employee, and verifies that the owner’s withdrawn permission stays withdrawn. It interrupts recovery after delivery, stops and starts the server, checks the pending request and signs in with a replacement link. It then disables the owner in the database and recovers again after restart. A test process checks the first outgoing event after restore with the cursor from before the backup. The original data and private archive stay under `/var/lib/oiksys-test-*` until you dispose of that host. Omit the flag for the account checks alone.
 
 For the application rehearsal, use a fresh disposable lab and leave the first invitation unused. In place of the
 account recovery drill, run

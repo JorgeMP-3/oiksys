@@ -9,6 +9,7 @@ import { build } from "../../src/build.mjs";
 import { createBffServer } from "../../src/server.mjs";
 import { ClientRegistry } from "../../src/clients.mjs";
 import { IdentityMap } from "../../src/auth-oidc/identity-map.mjs";
+import { installOwner } from "../../src/auth-oidc/first-owner.mjs";
 import { INSTALLATION, SERVICES } from "../../src/installation.mjs";
 import { MATRIX } from "../../src/installation-roles.mjs";
 import { tempDir } from "../../test-support/tmp.mjs";
@@ -24,11 +25,12 @@ const people = {
   pendiente: { id: BEA, name: "Bruno Olmo" },
 };
 
-/** `justInstalled`: the same people the day the installer finishes, with its roles: no client, no permission and no tool yet. */
+/** `justInstalled`: the installer's roles and first owner, with no client or tool yet. */
 async function directory(db, justInstalled) {
   const identities = new IdentityMap({ db });
   for (const [subject, { id, name, membership }] of Object.entries(people)) {
-    if (id === OWNER) await identities.firstOwner(issuer, subject, OWNER);
+    if (id === OWNER && justInstalled) await installOwner(db, issuer, subject, id);
+    else if (id === OWNER) await identities.firstOwner(issuer, subject, id);
     else {
       await db.run("INSERT INTO oiksys_users VALUES ($1,NULL,'active',0)", [id]);
       await identities.bind(db, issuer, subject, id, OWNER);
