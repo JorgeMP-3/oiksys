@@ -62,20 +62,36 @@ export class ContextStore {
     return { client, edit: await may("context", "editar"), confirm: await may("context", "confirmar") };
   }
 
-  /** All the readable texts at once, without the authors or the same words twice. */
-  async searchable(person, patterns) {
+  /** Read candidates in small batches in one snapshot. Stop as soon as the box knows it has more.
+   * A cursor closes with the transaction, even if a read fails or the time runs out. */
+  async searchable(person, patterns, deadline, enough) {
     return this.permissions.snapshot(async tx => {
+      // Include time queued for a connection. PostgreSQL treats a timeout of zero as unlimited.
+      async function limit() {
+        const left = Math.ceil(deadline - performance.now());
+        if (left <= 0) throw new Error("timeout");
+        await tx.query("SELECT set_config('statement_timeout', $1, true)", [String(left)]);
+      }
+      await limit();
       // The client page starts with the directory, which requires a readable catalogue.
       await this.permissions.checkCatalogue(person, tx);
       const clients = await this.readable(tx, person);
-      if (!clients.length) return [];
-      return tx.query(`SELECT c.id, c.client_id, o.name, v.version, v.title, v.body,
+      if (!clients.length) return;
+      await limit();
+      await tx.query(`DECLARE answers NO SCROLL CURSOR FOR SELECT c.id, c.client_id, o.name, v.version, v.title, v.body,
           k.version AS k_version, k.title AS k_title, CASE WHEN k.version <> v.version THEN k.body END AS k_body
         ${VERSIONS} JOIN oiksys_clients o ON o.id = c.client_id
         WHERE c.client_id = ANY($1) AND (
           (v.title || ' ' || v.body) COLLATE "C" ~* ALL($2::text[]) OR
           (k.version <> v.version AND (k.title || ' ' || k.body) COLLATE "C" ~* ALL($2::text[])))
         ORDER BY lower(o.name), c.client_id, c.created_at, c.id`, [clients.map(one => one.id), patterns]);
+      const batch = 32;
+      while (true) {
+        await limit();
+        const rows = await tx.query(`FETCH FORWARD ${batch} FROM answers`);
+        if (performance.now() >= deadline) throw new Error("timeout");
+        if (rows.some(enough) || rows.length < batch) return;
+      }
     });
   }
 
