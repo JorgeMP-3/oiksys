@@ -273,6 +273,7 @@ for (const { name, wide, launch, context } of browsers()) {
       const { bottom, height } = await at(press(page, "Aprobar"));
       assert.deepEqual([bottom <= 844, bottom > 780, height >= 44], [true, true, true], "at the foot of the screen, without scrolling");
       await fits("the piece");
+      assert.equal(await page.getByRole("link", { name: "Cerrar" }).count(), 0, "one way back to the list, not two");
       await press(page, "Pedir cambios").click();
       const what = page.getByLabel("Qué hay que cambiar");
       await keyboard(page, 480);

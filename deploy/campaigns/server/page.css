@@ -65,7 +65,7 @@
 }
 /* No room for both: the piece takes the place of the list, and the way back is the first thing. */
 @container ok-sheet (max-width: 55.99rem) {
-  [data-open] > .ok-ph, [data-open] .cam-list, .cam-close { display: none; }
+  [data-open] > .ok-ph, [data-open] .cam-list, .cam-top > .cam-close { display: none; }
   .cam-top { justify-content: flex-start; margin-block: calc(-1 * var(--ok-sp-2)); }
   .cam-back { display: inline-flex; }
 }
