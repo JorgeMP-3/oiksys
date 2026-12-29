@@ -643,6 +643,27 @@ test("without a file nobody is offered to create, and with one that is not under
   for (const bad of ["{", "[]", file({ schema_version: "2" }), file({ kinds: [] }), file({ kinds: [{ id: "a", name: "A", steps: ["Uno", "Uno"] }] }), file({ kinds: [{ id: "A", name: "A", steps: [] }] }), file({ other: 1 }), file({ choices: [{ name: "Sale en" }] }), file({ carried: [""] }), file({ finishes: { task: "Hecho" } }), file({ finishes: { step: "" } }), file({ finishes: { piece: 1 } }), file({ finishes: null })]) assert.throws(() => readKinds(bad), /^Error: kinds: /, bad);
 });
 
+test("three copies read each project once, and when Plane admits no more the page is told that it is that", async (t) => {
+  const world = await studio(t), original = (await post(world, piece(1))).item, from = world.plane.asked.length, count = (what) => world.plane.asked.slice(from).filter(({ method, path }) => method === "GET" && path.endsWith(what)).length;
+  world.can[olga].push("cl_c");
+  world.makes[olga].push("cl_c");
+  world.linked.cl_c = choir;
+  world.plane.projects[choir] = { ...project([]), labels: LABELS(43) };
+  for (const client of ["cl_b", "cl_c"]) assert.equal((await world.ask(`/api/tareas/v1/copiar?item=${original}&client=${client}`)).status, 200);
+  const { kind, due, ...copy } = piece(2, { from: original, client: "cl_b", labels: [] });
+  for (const [n, client] of ["cl_b", "cl_c"].entries()) assert.equal((await post(world, { ...copy, id: uuid(60, 2 + n), client })).done, true);
+  assert.deepEqual([count("/labels/"), count("/project-members-lite/"), count("/work-items/")], [2, 2, 1], "the form had read them");
+  // Somebody leaves the project after the form was read: Plane refuses them in their step, that stays without anybody, and it is said.
+  world.plane.projects[bakery].left = [hugoThere];
+  const late = await post(world, { ...copy, id: uuid(60, 5) });
+  assert.deepEqual([late.done, late.kept], [true, ["Diseño"]]);
+  world.clock += 60_000;
+  assert.deepEqual(await post(world, { ...copy, id: uuid(60, 6) }), [409, "cannot_do_it"]);
+  world.plane.fault = () => 429;
+  world.clock += 60_000;
+  assert.deepEqual(await post(world, { ...copy, id: uuid(60, 7), client: "cl_c" }), [503, "too_many"]);
+});
+
 // ---- A step that waits for another one
 
 const WAITS = readKinds(JSON.stringify({ schema_version: "oiksys.plane-tasks.kinds.v1", kinds: [{ id: "image", name: "Imagen", steps: ["Diseño", "Publicar"], waits: { Publicar: ["Diseño"] } },
@@ -760,7 +781,7 @@ test("Plane refuses a part: what is there is said, and nothing is asked for agai
   assert.deepEqual([await post(world, piece(1, { title: "Cambiado" })), (await world.list(olga)).unfinished.map(({ made, of }) => [made, of])], [[409, "half_refused"], [[2, 3]]]);
   assert.deepEqual([await post(world, { id: uuid(60, 1), leave: true }), (await world.list(olga)).unfinished, inPlane(world).length], [{ done: true, left: true }, [], 2], "and it can be left as it is");
   world.plane.fault = ({ method }) => (method === "POST" ? 429 : null);
-  assert.deepEqual(await post(world, piece(2)), [503, "unavailable"]);
+  assert.deepEqual(await post(world, piece(2)), [503, "too_many"]);
   world.plane.fault = ({ method, text }) => (method === "POST" && text.includes("Montaje ·") ? 429 : null);
   const slow = await post(world, piece(3));
   assert.deepEqual([slow.done, slow.made, slow.wait], [false, 2, 20], "Plane asks to wait");
@@ -817,6 +838,7 @@ test("what a copy cannot take is said before anything leaves, and what is missin
   assert.deepEqual([await post(world, copied(said)), posts(world)], [[409, "text_too_long"], 0]);
   assert.deepEqual(await look(world, "cl_b", { item: `${mill}.${uuid(7, 4)}` }), [409, "is_a_step"]);
   world.plane.fault = ({ path, project: one }) => (one === mill && path.endsWith("/work-items/") ? 500 : null);
+  world.clock += 20_000;
   assert.deepEqual(await look(world), [503, "unavailable"]);
 });
 
@@ -860,7 +882,7 @@ test("one that is cut before its people are set goes on from there, and undoes n
   assert.deepEqual([inPlane(world).map(({ assignees }) => assignees), posts(world), (await world.list(olga)).unfinished], [[[olgaThere], [olgaThere], [hugoThere, olgaThere]], 3, []]);
   // Plane saves it and nobody hears it: it is looked at, and not sent again.
   world.plane.fault = ({ method }) => (method === "PATCH" ? "lost" : null);
-  const quick = await giving(t, { parts: { last: 6000, change: 200, after: 1500 } });
+  const quick = await giving(t, { parts: { last: 6000, change: 600, after: 1500 } });
   quick.plane.fault = ({ method }) => (method === "PATCH" ? "lost" : null);
   assert.equal((await post(quick, piece(2))).done, false);
   assert.deepEqual([(await post(quick, { id: uuid(60, 2) })).done, quick.sent().length, inPlane(quick)[1].assignees], [true, 1, [hugoThere]]);

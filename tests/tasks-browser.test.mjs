@@ -314,8 +314,12 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       await page.getByText("Floristería del Puente: Plane no lo ha admitido, y no se ha creado nada.").waitFor();
       assert.deepEqual([await page.getByLabel("Café de la Plazuela").count(), await page.getByLabel("Floristería del Puente", { exact: true }).isChecked()], [0, true]);
       assert.equal(await wide(page), 0);
-      company.plane.fault = () => null;
+      // Plane admits no more for a while: it is said, and it goes on by itself.
+      company.plane.fault = ({ project }) => (project === florist ? 429 : null);
       await press(page, "Copiar");
+      await page.getByText("Plane admite pocas peticiones por minuto. Sigue solo dentro de un momento.").waitFor();
+      assert.equal(await wide(page), 0);
+      company.plane.fault = () => null;
       await page.getByText("«Paseo» ya está en Plane, en Floristería del Puente, con sus 2 pasos.").waitFor();
       assert.deepEqual([named(cafe), named(florist)], [[["Paseo", [ownerThere], ["Sale en: web", "Vídeo"]], ["Diseño gráfico · Paseo", [memberThere], []], ["Vídeo · Paseo", [ownerThere], []]], [["Paseo", [ownerThere], ["Vídeo"]], ["Diseño gráfico · Paseo", [ownerThere], []], ["Vídeo · Paseo", [ownerThere], []]]]);
       assert.deepEqual([await page.getByRole("button", { name: "Copiar", exact: true }).count(), await page.getByRole("link", { name: "Ver aquí" }).count()], [0, 2]);
