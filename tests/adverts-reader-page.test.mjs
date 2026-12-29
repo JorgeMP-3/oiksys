@@ -55,6 +55,16 @@ test("on a phone the administrator connects the invented account and orders a re
     await page.reload();
     await page.locator(".pan-open").getByText(/Meta no lo devuelve desde el/).waitFor();
     await capture(page, "absent");
+    const registry = "/api/admin/client-registry/" + lumbre;
+    assert.equal((await api(registry, "PATCH", { version: 1, state: "archived" })).status, 200);
+    await page.goto(company.address + home + "_key/");
+    await page.getByText(/se pierden los días sin leer desde la última lectura hasta ayer/).waitFor();
+    await capture(page, "archived");
+    let warning;
+    page.once("dialog", async dialog => { warning = dialog.message(); await dialog.dismiss(); });
+    await page.getByRole("button", { name: "Retirar la cuenta" }).click();
+    assert.match(warning, /como máximo los últimos 90 días/);
+    assert.equal((await api(registry, "PATCH", { version: 2, state: "active" })).status, 200);
   });
   await openOn(t, { ...options, path: home + "?rol=member" }, async ({ page, api }) => {
     await page.getByText("Todavía no hay anuncios para ti.").waitFor();

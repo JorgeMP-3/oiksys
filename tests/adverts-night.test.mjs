@@ -105,14 +105,16 @@ test("a night without a person, transfers, corrections, gaps, currency and cuts"
   const retried = await read();
   assert.equal(retried.manual.state, "read");
   assert.equal(retried.night.state, "failed", "a manual retry does not disguise a failed night");
-  assert.deepEqual((await owner.get("advert?id=" + extra.id)).advert.days[12], { date: "2026-12-07", spend: null, results: null });
+  const kept = open.advert.days.find(day => day.date === "2026-12-07");
+  assert.deepEqual(kept, { date: "2026-12-07", spend: 112, results: 1 });
+  assert.deepEqual((await owner.get("advert?id=" + extra.id)).advert.days[12], kept, "an omitted row keeps its last known figures");
   await fixture({ mode: "complete" });
   // An unacknowledged staging write is invisible. Recovery reports the cut and removes the orphan.
   night.accounts.exec("UPDATE readings SET state='reading' WHERE kind='manual'");
   night.snapshots.exec("INSERT INTO batches SELECT 'orphan',tie,network,account,client,since,since,'[]' FROM assignments");
   night.restart();
   assert.equal((await admin()).manual.state, "cut");
-  assert.equal((await owner.get("advert?id=" + extra.id)).advert.days[12].spend, null);
+  assert.deepEqual((await owner.get("advert?id=" + extra.id)).advert.days[12], kept);
   await night.round();
   assert.equal(saved().length, 1);
   assert.equal(night.snapshots.prepare("SELECT count(*) n FROM batches").get().n, 0);

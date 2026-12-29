@@ -94,7 +94,7 @@ export function graph({ origin, salida, account, key, repeated, signal }) {
     } while (cursor);
   }
 
-  async function read({ since, until }) {
+  async function read({ since, until, sinceFor }) {
     // The old application can only keep 401. Never let a different first advert replace it while upgrading.
     const all = new Map();
     let size = 0;
@@ -110,7 +110,9 @@ export function graph({ origin, salida, account, key, repeated, signal }) {
       }
       const image = await picture(creative.image_url);
       if ((size += image.length) > 8 * MAX) throw Error();
-      all.set(id, { advert, days: [], image });
+      const start = sinceFor ? sinceFor(id) : since;
+      if (start < since) since = start;
+      all.set(id, { advert, days: [], image, ...(ads ? { since: start } : {}) });
     }
     if (!ads && !all.size) throw Error();
     // Request small, disjoint ranges. Keep the whole attempt private until every page has arrived.
@@ -120,8 +122,10 @@ export function graph({ origin, salida, account, key, repeated, signal }) {
       for await (const row of pages(insights ?? legacy, window)) {
         const item = all.get(row.ad_id);
         if (!ads && !item) continue;
-        if (!item || row.date_start < since || row.date_start > window.until) throw Error();
-        item.days.push(row);
+        if (!item || typeof row.date_start !== "string" || row.date_start !== row.date_stop
+          || row.date_start < since || row.date_start > window.until) throw Error();
+        // A longer catch-up for one advert must not replace older days of the others.
+        if (!ads || row.date_start >= item.since) item.days.push(row);
       }
       since = new Date(Date.parse(end) + 864e5).toISOString().slice(0, 10);
     }

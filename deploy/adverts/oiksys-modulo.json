@@ -2,7 +2,7 @@
   "schema": "oiksys-modulo.v1",
   "nombre": "adverts",
   "tipo": "aplicacion",
-  "version": "3.0.1",
+  "version": "3.0.2",
   "titulo": "Panel de anuncios",
   "descripcion": "Los anuncios de cada cliente, con sus imágenes, gastos y contactos. Incluye una lectura nocturna de Meta.",
   "ruta": "/panel-de-anuncios/",
