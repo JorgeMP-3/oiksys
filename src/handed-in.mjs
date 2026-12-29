@@ -5,6 +5,7 @@
 import { createHash } from "node:crypto";
 import { lstat, readFile, realpath } from "node:fs/promises";
 import { extname, join } from "node:path";
+import { sameLook } from "./same-look.mjs";
 import { verifiedDigest, ToolRegistry } from "./tool-registry.mjs";
 import { MIME_TYPES, SEGMENT, validateManifest } from "./tools.mjs";
 
@@ -153,7 +154,7 @@ export class HandedIn {
       list.push({ ...row, ...about, state, ...(clash ? { reason: clash } : {}) });
     }
     // Two that cannot be told apart by what they say of themselves: each one names the repository of the other.
-    const said = (one) => [one.open.split("/")[2], one.title.trim().toLowerCase()], open = list.filter((one) => one.state !== "refused");
+    const said = (one) => [one.open.split("/")[2], sameLook(one.title)], open = list.filter((one) => one.state !== "refused");
     for (const one of open) one.twins = open.filter((other) => other !== one && said(other).some((text, i) => text === said(one)[i])).map((other) => other.name).sort((a, b) => a.localeCompare(b));
     return { schema_version: HANDED_IN, looked: index.looked, state: index.state, more: index.more === true, tools: list.sort((a, b) => a.name.localeCompare(b.name)) };
   }

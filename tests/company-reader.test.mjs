@@ -14,7 +14,7 @@ import { listening } from "../test-support/invented-plane.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
 
 const { servidor: { salida } } = JSON.parse(readFileSync("deploy/adverts/oiksys-modulo.json"));
-const client = "cl_" + "a".repeat(26), actor = randomUUID(), application = "adverts";
+const client = "cl_" + "a".repeat(26), other = "cl_" + "b".repeat(26), actor = randomUUID(), application = "adverts";
 const png = PNG.sync.write({ width: 1, height: 1, data: Buffer.from([217, 96, 82, 255]) });
 
 test("only fixed Graph reads, an active account and a real bounded PNG can be published", async t => {
@@ -56,6 +56,7 @@ test("only fixed Graph reads, an active account and a real bounded PNG can be pu
     for await (const chunk of req) chunks.push(chunk);
     const body = Buffer.concat(chunks).toString();
     if (repeated(key)(body) || body.includes("pictures/") || body.includes("paging") || body.includes("image_url")) crossed = true;
+    if (req.url === "/correct" && mode === "interrupted") return res.destroy();
     if (req.url === "/read") {
       delivered++;
       if (mode === "interrupted") return res.destroy();
@@ -70,9 +71,9 @@ test("only fixed Graph reads, an active account and a real bounded PNG can be pu
     repeated, no: (_, code) => { throw Error(code); }, portal: async () => {
       if (mode === "unavailable") throw Error();
       return { schema_version: "oiksys.permisos.v1", app: application,
-        clientes: mode === "inactive" ? [] : mode === "malformed" ? [client, null] : [client] };
+        clientes: mode === "inactive" ? [] : mode === "malformed" ? [client, null] : [client, other] };
     } });
-  const admin = (what, method = "GET", data = {}) => reader.administer(actor, method, what, data);
+  const admin = (what, method = "GET", data = {}) => reader.administer(actor, method, what, data, { todos: true, clientes: [client, other] });
   const tie = { client, account: "100", network: "Meta", previous: null };
   await admin("tie", "PUT", tie);
   await assert.rejects(admin("tie", "PUT", tie), /changed/);
@@ -109,6 +110,8 @@ test("only fixed Graph reads, an active account and a real bounded PNG can be pu
   assert.equal((await admin("read", "POST")).manual.state, "delivery");
   assert.equal(delivered, 2);
   assert.deepEqual(reader.publications(), [whole], "lost acknowledgement cannot select the new snapshot");
+  await assert.rejects(admin("tie", "PUT", { ...tie, previous: whole.id, client: other, reason: "correction" }), /correction_failed/);
+  assert.deepEqual(reader.publications(), [whole], "a cut while copying leaves the existing assignment complete");
   assert.equal(crossed, false);
   for (const path of [dir, folder]) for (const file of readdirSync(path)) assert.ok(!repeated(key)(readFileSync(join(path, file))));
   clock += 86400_000;

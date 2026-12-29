@@ -48,21 +48,22 @@ export function nightStore(db, { authorization, wayOut = "http://way-out:8082", 
     CREATE TABLE IF NOT EXISTS snapshots (publication TEXT PRIMARY KEY, tie TEXT NOT NULL, network TEXT NOT NULL,
       account TEXT NOT NULL, client TEXT NOT NULL, report TEXT NOT NULL, picture BLOB NOT NULL);`);
   const reports = db.prepare("SELECT report FROM snapshots WHERE publication=? AND tie=? AND network=? AND account=? AND client=?");
-  const lookup = tie => {
+  const lookup = (tie, allowMissing = false) => {
     const row = reports.get(tie.publication, tie.id, tie.network, tie.account, tie.client);
+    if (!row && allowMissing) return null;
     check(row);
     return JSON.parse(row.report);
   };
 
   function store(input) {
     const { publication, tie, data } = input;
-    const report = history(input, tie.publication ? lookup(tie) : null);
+    const report = history(input, tie.publication ? lookup(tie, true) : null);
     db.prepare("INSERT INTO snapshots VALUES(?,?,?,?,?,?,?)").run(publication, tie.id, tie.network,
       tie.account, tie.client, JSON.stringify(report), Buffer.from(data.image, "base64"));
   }
 
   async function receive(req, res) {
-    if (req.method !== "POST" || !["/read", "/prune"].includes(req.url) || req.headers.authorization !== authorization
+    if (req.method !== "POST" || !["/read", "/prune", "/correct"].includes(req.url) || req.headers.authorization !== authorization
       || req.headers["x-oiksys-identity"]) return res.writeHead(403).end();
     try {
       const chunks = [];
@@ -73,7 +74,15 @@ export function nightStore(db, { authorization, wayOut = "http://way-out:8082", 
       }
       const input = JSON.parse(Buffer.concat(chunks));
       if (req.url === "/read") store(input);
-      else {
+      else if (req.url === "/correct") {
+        // Keep the entire stored window, including days that Graph will no longer return.
+        const { before, publication, id, client } = input;
+        const copied = db.prepare(`INSERT INTO snapshots
+          SELECT ?,?,network,account,?,report,picture FROM snapshots
+          WHERE publication=? AND tie=? AND network=? AND account=? AND client=?`)
+          .run(publication, id, client, before.publication, before.id, before.network, before.account, before.client);
+        check(copied.changes === 1);
+      } else {
         check(Array.isArray(input.keep) && input.keep.every(id => typeof id === "string"));
         db.prepare("DELETE FROM snapshots WHERE publication NOT IN (SELECT value FROM json_each(?))").run(JSON.stringify(input.keep));
         // Transferred and disconnected accounts receive no fresh reports to roll the window forward.

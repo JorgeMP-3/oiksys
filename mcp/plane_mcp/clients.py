@@ -21,12 +21,13 @@ from urllib.parse import urlsplit
 
 import anyio
 import httpx
-from sqlalchemy import delete
-from sqlmodel import Session, select
+from sqlmodel import Session
 from starlette.concurrency import run_in_threadpool
 
+from plane_mcp import oauth_storage
 from plane_mcp.db import _engine
-from plane_mcp.models import AgentConnection, OAuthClient
+from plane_mcp.models import OAuthClient
+from plane_mcp.pages import REQUEST_TOO_LARGE
 
 logger = logging.getLogger(__name__)
 
@@ -40,6 +41,10 @@ CIMD_REFRESH = timedelta(days=1)
 
 class ClientError(Exception):
     """The client or its redirect is not valid: the error cannot be redirected."""
+
+
+class UnknownClient(ClientError):
+    """The program needs to register again before the person can connect it."""
 
 
 class ClientBusy(ClientError):
@@ -142,16 +147,12 @@ def client_identity(client: OAuthClient, redirect_uri: str, *, warned: bool = Fa
     return ClientIdentity(name, host, verified)
 
 
-UNUSED_CLIENT_TTL = timedelta(days=30)
-
-
-def purge_unused_clients(session: Session) -> None:
-    """Delete the clients without any connection that are more than 30 days old: anyone can create DCR and CIMD ones,
-    and without this the table would grow without limit."""
-    cutoff = datetime.now(timezone.utc) - UNUSED_CLIENT_TTL
-    used = select(AgentConnection.client_id)
-    session.exec(delete(OAuthClient).where(OAuthClient.created_at < cutoff,
-                                           OAuthClient.client_id.not_in(used)))
+def _metadata(client_id: str, name: str, uris: list[str]) -> str:
+    redirects = json.dumps(uris, ensure_ascii=False, separators=(",", ":"))
+    # Count bytes after JSON escaping. A limit on characters alone is not a storage bound.
+    if sum(len(part.encode()) for part in (client_id, name, redirects)) > oauth_storage.CLIENT_BYTES:
+        raise ValueError(REQUEST_TOO_LARGE)
+    return redirects
 
 
 def register_client(session: Session, client_id: str, body: dict) -> OAuthClient:
@@ -164,10 +165,10 @@ def register_client(session: Session, client_id: str, body: dict) -> OAuthClient
     grant_types = body.get("grant_types") or ["authorization_code"]
     if not isinstance(grant_types, list) or not set(grant_types) <= {"authorization_code", "refresh_token"}:
         raise ValueError("Solo se admiten authorization_code y refresh_token")
-    purge_unused_clients(session)
-    client = OAuthClient(client_id=client_id, kind="dcr",
-                         client_name=clean_name(body.get("client_name"), "Agente"),
-                         redirect_uris=json.dumps(uris))
+    name = clean_name(body.get("client_name"), "Agente")
+    redirects = _metadata(client_id, name, uris)
+    oauth_storage.admit_client(session, client_id)
+    client = OAuthClient(client_id=client_id, kind="dcr", client_name=name, redirect_uris=redirects)
     session.add(client)
     return client
 
@@ -334,7 +335,7 @@ def cached_client(session: Session, client_id: str, *, cimd_enabled: bool) -> OA
         return None
     client = session.get(OAuthClient, client_id)
     if client is None or client.kind != "dcr":
-        raise ClientError("Cliente desconocido")
+        raise UnknownClient
     return client
 
 
@@ -345,11 +346,15 @@ def store_cimd_client(session: Session, client_id: str, document: dict) -> OAuth
     if (not isinstance(uris, list) or not uris or len(uris) > MAX_REDIRECT_URIS
             or not all(valid_redirect_uri(uri) for uri in uris)):
         raise ClientError("redirect_uris no válidas")
-    purge_unused_clients(session)
-    client = session.get(OAuthClient, client_id) or OAuthClient(
+    name = clean_name(document.get("client_name"), urlsplit(client_id).hostname or "Agente")
+    try:
+        redirects = _metadata(client_id, name, uris)
+    except ValueError as exc:
+        raise ClientError(CIMD_FAILED) from exc
+    client = oauth_storage.admit_client(session, client_id) or OAuthClient(
         client_id=client_id, kind="cimd", client_name="", redirect_uris="[]")
-    client.client_name = clean_name(document.get("client_name"), urlsplit(client_id).hostname or "Agente")
-    client.redirect_uris = json.dumps(uris)
+    client.client_name = name
+    client.redirect_uris = redirects
     client.fetched_at = datetime.now(timezone.utc)
     session.add(client)
     session.commit()
