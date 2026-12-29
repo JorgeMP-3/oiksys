@@ -53,7 +53,10 @@ entries by `bff:install` commit together. The role templates and everyone else's
 
 An owner can narrow or withdraw these grants in Administración. Starting, updating, recovering an account or restoring a
 backup never adds them again. A later owner receives no automatic grant. Removing someone from the owners leaves their
-personal grants in place while they remain on the team. Review those grants separately when handing over.
+personal grants in place while they remain on the team. Review those grants separately when handing over: a former first
+owner who stays as an administrator, and whose role has an application for all clients, can still give an agent of the
+company every client in it until an owner takes the four grants away. An agent that the first owner connects as themselves
+reads the same clients as they do.
 
 The [usual rules for questions](oiksys-requests-v1.md) apply. The first owner can draft and approve an answer to another
 person's question addressed to their role. They cannot answer their own question or one addressed to another role.

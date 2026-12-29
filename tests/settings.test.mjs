@@ -17,7 +17,7 @@ test("GET of settings keeps the values and their version even if another adminis
   const intercept = handle => ({ ...handle,
     query: async (sql, params) => {
       const rows = await handle.query(sql, params);
-      if (sql === "SELECT key, value FROM settings") { reached.resolve(); await resume.promise; }
+      if (sql === "SELECT key, value FROM settings WHERE key NOT LIKE 'company.%'") { reached.resolve(); await resume.promise; }
       return rows;
     },
     tx: callback => handle.tx(tx => callback(intercept(tx))),

@@ -3,6 +3,7 @@
 import { data, drafts, read, send, session, band, startFrame, T } from "./work-frame.js";
 import A from "./es-admin.js";
 import { createAdmin } from "./admin-state.js";
+import { createCompany } from "./company-state.js";
 import { mountAdmin } from "./admin-view.js";
 
 startFrame();
@@ -27,4 +28,4 @@ show();
 addEventListener("popstate", admin.moved);
 addEventListener("hashchange", admin.turned);
 admin.start();
-mountAdmin(place, { admin, data });
+mountAdmin(place, { admin, company: createCompany({ read, send, kept: drafts, saved: () => location.reload() }), data });

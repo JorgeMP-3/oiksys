@@ -5,6 +5,7 @@ from time import monotonic
 
 import httpx
 
+from plane_mcp import installation
 from plane_mcp.oiksys_permissions import _uuid, MAX_AGE, MAX_ENTRIES
 
 
@@ -82,6 +83,7 @@ class IdentityClient:
                 raise ValueError('invalid Plane link')
             if self._clock() >= started + MAX_AGE:
                 raise ValueError('expired person')
+            installation.called(body.get('company'))
             person = PersonProfile(user_id, body['member_type'], body['display_name'], plane_id, generation, agents_generation)
         except (httpx.HTTPError, ValueError, TypeError, RecursionError):
             self._people.pop(user_id, None)
