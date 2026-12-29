@@ -90,6 +90,8 @@ def status(state):
 
 def require_support(release, site=None):
     if not (release / OPERATOR).is_file():
+        if site and policy(site):
+            raise ValueError(way_out.TEXT["incompatible"].format(names=", ".join(sorted(policy(site)))))
         raise ValueError("This release cannot host applications. Use a compatible release or retire "
                          "the installed applications first with remove-app --keep-data.")
     going = way_out.names(policy(site)) if site else []
@@ -121,8 +123,9 @@ def catalogue(site, revision, names):
     routes = json.loads(subprocess.check_output([
         "docker", "run", "--rm", "--network=none", "-v", f"{site}:/site:ro",
         "oiksys-local:" + revision, "node", OPERATOR, "routes"]))
-    if set(names) != {route["id"] for route in routes} or set(names) != set(policy(site)):
-        raise ValueError("Check the application manifest, route and allowed roles.")
+    different = (set(names) ^ {route["id"] for route in routes}) | (set(names) ^ set(policy(site)))
+    if different:
+        raise ValueError(way_out.TEXT["incompatible"].format(names=", ".join(sorted(different))))
     # The page of the keys of an application with a way out has an audience of its own.
     if len(routes) + sum("outside" in route for route in routes) > 128:
         raise ValueError("The portal signer supports at most 128 application audiences.")
@@ -178,6 +181,11 @@ def hides(letter):
     """Whether a character is not seen, or moves or erases what is beside it in a terminal. A label needs none of them, so
     the ones that emojis use are here too. The rest are the ones that the portal refuses in a question (src/characters.mjs)."""
     return unicodedata.category(letter) in ("Cc", "Cf", "Cs", "Zl", "Zp") or 0xE0000 <= ord(letter) <= 0xE0FFF
+
+
+def visible(label):
+    """Older installations may still have terminal controls in their wording."""
+    return "".join(ascii(c)[1:-1] if hides(c) else c for c in label)
 
 
 def package_manifest(content):
@@ -243,10 +251,27 @@ def read_keys(manifest):
     return {op["id"] + "@" + op["version"]: op for op in manifest.get("agent_operations", [])}
 
 
-def describe_reads(reads):
+def describe_read(key, op):
+    text = way_out.TEXT
+    fields = op["output"]["fields"]
+    count = op["output"]["maxItems"]
+    scope = text["oneClient"] if "client" in op["input"] else text["allClients"]
+    rows = text["oneRow"] if count == 1 else text["rows"].format(count=count)
+    limits = [text["fieldLength"].format(field=name, limit=spec["maxLength"])
+              for name, spec in fields.items() if spec["type"] == "string"]
+    print(text["read"].format(purpose=visible(op["purpose"]), key=key, scope=scope, rows=rows,
+                              fields=", ".join(fields), limits=", ".join(limits) or text["noText"]))
+    print(text["readFrom"].format(path=op["path"], data=text["personal"] if op["datos_personales"] else text["notPersonal"]))
+
+
+def describe_reads(reads, previous=None):
     text = way_out.TEXT
     for key, op in reads.items():
-        print(text["read"].format(purpose=op["purpose"], key=key, fields=", ".join(op["output"]["fields"])))
+        if previous and key in previous:
+            print(text["beforeRead"])
+            describe_read(key, previous[key])
+            print(text["afterRead"])
+        describe_read(key, op)
     if reads:
         print(text["optIn"], flush=True)
 
@@ -312,18 +337,16 @@ def additions(previous, manifest):
     return new, routes, renamed
 
 
-def confirm_update(manifest, address, actions, routes, reads, renamed):
+def confirm_update(manifest, address, actions, routes, reads, renamed, previous):
     text = way_out.TEXT
     print(text["update"].format(name=manifest["titulo"], version=manifest["version"]))
     for key, (before, after) in renamed.items():
-        # Older installations may still have terminal controls in a label.
-        visible = "".join(ascii(c)[1:-1] if hides(c) else c for c in before)
-        print(text["rename"].format(action=key, before=visible, after=after))
+        print(text["rename"].format(action=key, before=visible(before), after=after))
     for key, label in actions.items():
         print(text["action"].format(label=label, action=key))
     if actions:
         print(text["grant"])
-    describe_reads(reads)
+    describe_reads(reads, read_keys(previous))
     if routes:
         way_out.describe(manifest, address, routes)
         if any(action not in actions for rule in routes
@@ -395,7 +418,7 @@ def prepare(state, revision, args):
             if reads:
                 store(site / "roles.json", json.dumps(roles, ensure_ascii=False).encode())
             if actions or routes or reads or renamed:
-                confirm_update(manifest, address, actions, routes, reads, renamed)
+                confirm_update(manifest, address, actions, routes, reads, renamed, previous)
                 store(pending / "original-roles.json", (state / "site/roles.json").read_bytes())
                 route["additions"] = {"actions": list(actions), "firstOutside": bool(address and "salida" not in previous["servidor"])}
             store(pending / "plan", json.dumps(route).encode())

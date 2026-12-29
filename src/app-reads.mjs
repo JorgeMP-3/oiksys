@@ -9,6 +9,13 @@ const READ = "/internal/app-reads/v1/read";
 const hidden = () => fail(404, "not_found");
 const version = value => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 
+// Manifest objects have no key order. Arrays, including the list of statuses, do.
+function ordered(value) {
+  if (Array.isArray(value)) return value.map(ordered);
+  if (value === null || typeof value !== "object") return value;
+  return Object.fromEntries(Object.keys(value).sort().map(key => [key, ordered(value[key])]));
+}
+
 const permitted = (who, op) => who?.role && who.permisos[op.dueno]?.leer && who.permisos.clientes?.leer;
 
 function catalogue(signer) {
@@ -18,8 +25,9 @@ function catalogue(signer) {
     for (const op of app.manifest.agent_operations ?? []) {
       const id = op.id + "@" + op.version, instance = app.readInstances[id];
       if (!instance) continue;
-      const stamp = version([instance, op, app.outside]);
-      reads.set(id, { ...op, id, stamp, url: "http://gateway-" + app.id + ":8080" + op.path,
+      const stamp = version([instance, ordered(op), app.outside]);
+      const previousStamp = version([instance, op, app.outside]);
+      reads.set(id, { ...op, id, stamp, previousStamp, url: "http://gateway-" + app.id + ":8080" + op.path,
         listed: { id, purpose: op.purpose, inputs: Object.keys(op.input) } });
     }
   }
@@ -33,6 +41,19 @@ export class AppReads {
   constructor({ context, agents, signer, fetchImpl }) {
     Object.assign(this, { context, agents, signer, fetchImpl });
     this.reads = catalogue(signer);
+  }
+
+  // The portal is updated before its applications. While the installed declarations
+  // still have their original order, carry over only exact matches from that portal.
+  async prepare() {
+    if (!this.reads.size) return;
+    await this.context.db.tx(async tx => {
+      await this.context.permissions.lock(tx);
+      for (const { id, stamp, previousStamp } of this.reads.values()) {
+        if (stamp !== previousStamp) await tx.run(`UPDATE oiksys_app_read_grants SET stamp=$1
+          WHERE operation=$2 AND stamp=$3`, [stamp, id, previousStamp]);
+      }
+    });
   }
 
   // Even if a permission was lost, its person can still remove a stored consent.

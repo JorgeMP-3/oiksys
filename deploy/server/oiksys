@@ -803,7 +803,8 @@ def switch(rollback):
             stage(candidate)
         if revision(candidate) == revision():
             sys.exit("Already running that revision.")
-        if applications.installed(STATE):
+        names = applications.installed(STATE)
+        if names:
             applications.require_support(candidate, SITE)
         if series(candidate) != series(RELEASE):
             sys.exit("Infrastructure versions differ. Use a migration plan.")
@@ -812,6 +813,12 @@ def switch(rollback):
         agent = agents.address(config, candidate)
         if tailnet_ports(lab, config["PORTAL"], config["LOGIN"], agent):
             tailnet_files(candidate, lab, agent)
+        if names:
+            # stage() already built the new release. Use the other portal's own
+            # reader on the live, read-only catalogue before writing a marker.
+            if rollback:
+                build(candidate)
+            applications.catalogue(SITE, revision(candidate), names)
         # Download while the company is still open: if it fails, nothing has changed yet. Going back needs no network.
         for image in pinned(candidate):
             if subprocess.run(["docker", "image", "inspect", image], stdout=subprocess.DEVNULL,

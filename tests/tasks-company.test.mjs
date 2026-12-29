@@ -2,7 +2,7 @@
 // the portal gives to the way out (docs/contracts/oiksys-way-out-v1.md, section 9), and that a key only passes where it has to.
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
-import { generateKeyPairSync, randomUUID } from "node:crypto";
+import { createHash, generateKeyPairSync, randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { bookshop, cafe, companyWithTasks, firstTasks, ownerThere, memberThere, someTasks } from "../test-support/company-with-tasks.mjs";
@@ -148,6 +148,61 @@ async function taskConsent(member, mine, allowed = false) {
   assert.equal(read.allowed, allowed);
   return "/api/bff/v1/agents/" + mine.id + "/reads/" + read.stamp;
 }
+
+test("the first start keeps earlier Citas and Tareas consent through reordered declarations", async t => {
+  const wire = connector();
+  const { owner, member, company: { db, signer, readApp, listReads }, set } = await opened(t, wire);
+  const [a] = await firstTasks(owner.api, () => [grant(owner.id, "*"), grant(member.id, "*")]);
+  await set([{ ...grant(member.id, "*"), app: BESIDE }]);
+  const mine = await wire.connect(db, member.id), other = await wire.connect(db, member.id);
+  const { AppReads } = await import("../src/app-reads.mjs");
+  const { INSTALLED } = await import("../src/modules.mjs");
+  const { PermissionsStore } = await import("../src/permissions.mjs");
+  const { MATRIX } = await import("../src/installation-roles.mjs");
+  const context = { db, permissions: new PermissionsStore(db, MATRIX) };
+  const before = new Map(INSTALLED);
+  const prior = (app, op) => createHash("sha256").update(JSON.stringify([
+    app.readInstances[op.id + "@" + op.version], op, app.outside])).digest("hex");
+  const reverse = obj => Object.fromEntries(Object.entries(obj).reverse());
+  const start = async () => {
+    const reads = new AppReads({ context, signer });
+    await reads.prepare();
+    return reads;
+  };
+  for (const app of before.values()) {
+    const op = app.manifest.agent_operations[0], id = op.id + "@" + op.version;
+    for (const connection of [mine, other]) {
+      const stamp = prior(app, connection === mine ? op : { ...op, path: op.path + "/different" });
+      await db.run(`INSERT INTO oiksys_app_read_grants (person_id, connection_id, generation, operation, stamp, at)
+        VALUES ($1,$2,$3,$4,$5,123)`, [member.id, connection.id, connection.agents_generation, id, stamp]);
+    }
+  }
+  const saved = () => db.query("SELECT * FROM oiksys_app_read_grants ORDER BY id");
+  const original = await saved(), first = await start(), converted = await saved();
+  assert.deepEqual(converted, original.map(row => row.connection_id === mine.id
+    ? { ...row, stamp: first.reads.get(row.operation).stamp } : row));
+  assert.equal((await listReads(mine)).body.operations.length, 2);
+  assert.deepEqual((await listReads(other)).body.operations, []);
+  assert.equal((await readApp(mine)).status, 200);
+  assert.equal((await readApp(mine, { operation: "appointments.next@1", client: a })).status, 200);
+  try {
+    for (const [name, app] of before) {
+      const op = app.manifest.agent_operations[0], fields = reverse(op.output.fields);
+      const changed = reverse({ ...op, output: reverse({ ...op.output, fields }) });
+      INSTALLED.set(name, { ...app, manifest: { ...app.manifest, agent_operations: [changed] } });
+    }
+    const next = await start();
+    for (const [id, op] of first.reads) assert.equal(next.reads.get(id).stamp, op.stamp);
+    assert.deepEqual(await saved(), converted);
+    const tasks = INSTALLED.get(APP);
+    INSTALLED.set(APP, { ...tasks, outside: "https://other.example.test/demo" });
+    assert.notEqual((await start()).reads.get("plane-tasks.mine@1").stamp, first.reads.get("plane-tasks.mine@1").stamp);
+  } finally { for (const [name, app] of before) INSTALLED.set(name, app); }
+  assert.equal((await member.api(await taskConsent(member, mine, true), "DELETE")).status, 200);
+  await start();
+  assert.deepEqual((await listReads(mine)).body.operations.map(op => op.id), ["appointments.next@1"]);
+  assert.equal((await readApp(mine)).status, 404);
+});
 
 test("persistent task reads for one connection: the same open rows as Inicio, with no buttons, and no trace of a client withdrawn", async t => {
   const wire = connector();
