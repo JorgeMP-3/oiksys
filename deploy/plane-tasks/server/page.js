@@ -21,7 +21,9 @@ function el(tag, attributes = {}, ...children) {
   return node;
 }
 async function read(path) {
-  const response = await ask(path);
+  let response = await ask(path);
+  // The pass of the portal may have run out on its way, and the next one is new. If it is the session, `ask` stops the page by itself.
+  if (response.status === 401) response = await ask(path);
   if (!response.ok) throw Object.assign(Error(), { status: response.status, code: await codeOf(response) });
   return response.json();
 }

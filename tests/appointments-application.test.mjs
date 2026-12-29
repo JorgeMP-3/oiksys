@@ -102,17 +102,42 @@ test("the appointments that version 1.0.0 wrote are there with the new one, and 
   assert.deepEqual(now(), [["09:15", true, 1], ["12:00", false, 3]]);
 });
 
+const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 }), jwk = { ...publicKey.export({ format: "jwk" }), kid: "test" };
+/** The pass of Ana, given `ago` seconds ago. */
+function passOf(ago, more = {}) {
+  const at = Math.floor(Date.now() / 1000) - ago, text = [{ alg: "RS256", kid: "test", typ: "oiksys.identity.v1+jwt" }, { sub: ana, aud: "appointments", iss: "test", iat: at, nbf: at, exp: at + 15, member_type: "team", authorization_version: 1, ...more }].map((value) => Buffer.from(JSON.stringify(value)).toString("base64url")).join(".");
+  return text + "." + sign("RSA-SHA256", Buffer.from(text), privateKey).toString("base64url");
+}
+const listen = async (t, answer) => { const server = createServer(answer); server.listen(0, "127.0.0.1"); await once(server, "listening"); t.after(() => { server.closeAllConnections(); server.close(); }); return "http://127.0.0.1:" + server.address().port; };
+const answers = { "/identity/v1/me": { user: { id: ana, member_type: "team" }, authorization_version: 1, clientes: [{ id: "cl_a", nivel: "read" }] }, "/permisos/v1/clientes": { clientes: ["cl_a"] }, "/permisos/v1/comprobar": { permitido: true } };
+
+test("whoever opens the page with a pass that ran out on its way goes for another, and never reads a code", async (t) => {
+  let ended = null;
+  const portal = await listen(t, (req, res) => { const path = req.url.split("?")[0]; if (path === ended) res.statusCode = 401; res.end(JSON.stringify(answers[path])); }), app = visits();
+  const own = await listen(t, appointments({ app: "appointments", issuer: "test", jwk, authorization: "Bearer test", visits: app, base: portal + "/" }));
+  const ask = async (path, pass, more = {}) => { const got = await fetch(own + path, { redirect: "manual", headers: { "x-oiksys-identity": pass }, ...more }); return [got.status, got.headers.get("location")]; };
+  const good = passOf(0), late = passOf(16), item = "/citas/?item=" + id(1);
+  assert.deepEqual(await ask(item, good), [200, null]);
+  for (const path of [item, "/citas/page.js"]) assert.deepEqual(await ask(path, late), [302, path]);
+  // It ran out between this application and the portal.
+  ended = "/identity/v1/me";
+  assert.deepEqual(await ask(item, good), [302, item]);
+  // The credential of the application is no reason to ask again, and neither is a pass that never was good.
+  ended = "/permisos/v1/clientes";
+  assert.deepEqual(await ask(item, good), [401, null]);
+  ended = null;
+  for (const wrong of ["", late.slice(0, -4), passOf(16, { aud: "plane-tasks" }), passOf(16, { iss: "other" })]) assert.deepEqual(await ask(item, wrong), [401, null], wrong.slice(-8));
+  // With it nothing is read and nothing is written.
+  const written = { method: "POST", body: JSON.stringify({ id: id(1), client: "cl_a", date: TODAY, time: "09:15", reason: "Clase" }) };
+  assert.deepEqual([await ask("/api/citas/v1/lista", late), await ask("/api/citas/v1/lista", late, written), await ask(item, late, { method: "POST" }), app.find(id(1))], [[401, null], [401, null], [401, null], null]);
+});
+
 test("a portal that takes more than two seconds is waited for, and one that does not answer leaves nothing saved, before the gateway gives up", { timeout: 20_000 }, async (t) => {
-  const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 }), jwk = { ...publicKey.export({ format: "jwk" }), kid: "test" };
-  const encoded = (value) => Buffer.from(JSON.stringify(value)).toString("base64url"), now = Math.floor(Date.now() / 1000);
-  const text = [{ alg: "RS256", kid: "test", typ: "oiksys.identity.v1+jwt" }, { sub: ana, aud: "appointments", iss: "test", iat: now, nbf: now, exp: now + 15, member_type: "team", authorization_version: 1 }].map(encoded).join(".");
-  const pass = text + "." + sign("RSA-SHA256", Buffer.from(text), privateKey).toString("base64url");
-  const listen = async (answer) => { const server = createServer(answer); server.listen(0, "127.0.0.1"); await once(server, "listening"); t.after(() => { server.closeAllConnections(); server.close(); }); return "http://127.0.0.1:" + server.address().port; };
-  const answers = { "/identity/v1/me": { user: { id: ana, member_type: "team" }, authorization_version: 1, clientes: [{ id: "cl_a", nivel: "read" }] }, "/permisos/v1/clientes": { clientes: ["cl_a"] }, "/permisos/v1/comprobar": { permitido: true } };
+  const pass = passOf(0);
   /** One appointment, with a portal whose first answers take `late`; null, they never come. */
   async function noting(late) {
-    const app = visits(), portal = await listen((req, res) => { const path = req.url.split("?")[0]; if (late !== null) setTimeout(() => res.end(JSON.stringify(answers[path])), path.endsWith("comprobar") ? 0 : late); });
-    const own = await listen(appointments({ app: "appointments", issuer: "test", jwk, authorization: "Bearer test", visits: app, base: portal + "/" })), began = Date.now();
+    const app = visits(), portal = await listen(t, (req, res) => { const path = req.url.split("?")[0]; if (late !== null) setTimeout(() => res.end(JSON.stringify(answers[path])), path.endsWith("comprobar") ? 0 : late); });
+    const own = await listen(t, appointments({ app: "appointments", issuer: "test", jwk, authorization: "Bearer test", visits: app, base: portal + "/" })), began = Date.now();
     const { status } = await fetch(own + "/api/citas/v1/lista", { method: "POST", headers: { "x-oiksys-identity": pass }, body: JSON.stringify({ id: id(1), client: "cl_a", date: TODAY, time: "09:15", reason: "Clase" }) });
     return [status, Boolean(app.find(id(1))), Date.now() - began < 5000];
   }

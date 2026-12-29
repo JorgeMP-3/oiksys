@@ -200,6 +200,9 @@ The standalone server reserves the page path `/source/` for the release archive.
 - `TZ` is the time zone of the company (`installation.timeZone`): today, on the server, is its day.
 - `OIKSYS_APPLICATION` is the audience and `OIKSYS_ORIGIN` the issuer. Verify the
   [signed pass](oiksys-identity-v1.md#the-pass) with the public JWK in `/run/identity.jwk`.
+  The portal gives the same one again for some seconds, so a good one may arrive with three left and run out on its way. Whoever
+  opens a page with one like that gets a 302 to the same address and never a code: the portal then gives another pass, or the
+  sign-in. For any other request it is a 401, and nothing is done.
   The proxy forwards the pass, method, URI, body, content type and Accept. It drops browser credentials and
   other browser headers, strips response cookies and marks responses private and non-cacheable.
 - Use `http://proxy:8081/internal/identity/v1/me` with that pass. For

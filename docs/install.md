@@ -253,6 +253,7 @@ that client are not seen either. A client gets the adverts of one of three inven
 
 Open **Panel de anuncios** as one of them, and then as somebody with other clients. Each one sees the adverts of theirs, and no total has what they do not see.
 Taking a client away in Administración takes its adverts away on the next thing that the page asks: at the latest five minutes later, or on coming back to it.
+Take it from the person if they have «Clientes» in their own name, as the first owner of a company does: that counts before their role.
 
 **What Panel de anuncios does not do**, to know it before showing it:
 

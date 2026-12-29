@@ -279,7 +279,7 @@ function uploading(of = null) {
   const f = t.form, id = of?.id ?? crypto.randomUUID(), n = of ? of.n + 1 : 1, title = of ? f.next(n, of.name) : f.first;
   let chosen = null, preview = "", upload = crypto.randomUUID(), arrived = false, busy = "", unsure = false, own = "", stop = null;
   const wrong = el("p", { role: "alert", hidden: true }), label = (text, control, hint) => el("label", { class: "ok-field" }, el("span", { class: "ok-field-label" }, text), control, hint ? el("span", { class: "ok-hint" }, hint) : null);
-  const input = el("input", { type: "file", accept: "image/*", name: "image", "aria-label": f.image, onchange: () => choose(input.files[0]) }), shot = el("img", { alt: f.chosen, hidden: true }), pick = el("span", { class: "ok-btn" }, f.pick), says = el("small", {}, f.drop);
+  const input = el("input", { type: "file", accept: "image/*", name: "image", "aria-label": f.image, onchange: () => choose(input.files[0]) }), shot = el("img", { alt: f.chosen, hidden: true }), pick = el("span", { class: "ok-btn" }, f.pick), drop = matchMedia("(pointer: fine)").matches ? f.drop : "", says = el("small", {}, drop);
   const name = el("input", { class: "ok-input", name: "name", required: true, maxlength: 120, autocomplete: "off", placeholder: f.example });
   const allowed = uploadable(), who = el("select", { name: "client", required: true }, ...(allowed.length > 1 ? [el("option", { value: "" }, f.choose)] : []), ...allowed.map((one) => el("option", { value: one, selected: one === client }, names.get(one))));
   const due = el("input", { class: "ok-input", type: "date", name: "due", required: true, min: list.today, oninput: () => day.toggleAttribute("data-empty", !due.value) }), day = el("span", { class: "cam-day", "data-empty": true }, due, el("span", { "aria-hidden": "true" }, f.day)), file = el("input", { class: "ok-input", name: "file", required: true, maxlength: 160, autocomplete: "off", autocapitalize: "off", spellcheck: "false" });
@@ -313,7 +313,7 @@ function uploading(of = null) {
     shot.hidden = !drawn;
     drawn ? shot.setAttribute("src", preview) : shot.removeAttribute("src");
     pick.textContent = drawn ? f.change : f.pick;
-    says.textContent = drawn ? f.chosen : f.drop;
+    says.textContent = drawn ? f.chosen : drop;
     draw(problem);
   }
   async function submit(event) {
