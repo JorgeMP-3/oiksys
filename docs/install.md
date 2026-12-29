@@ -389,9 +389,14 @@ An installation that already has Campañas gets the one of a new release in the 
 
 ### Update an application
 
+For an agent to read tasks, first update the portal, then run `sudo deploy/server/oiksys update-app plane-tasks deploy/plane-tasks`
+from a terminal for Tareas 1.4.0 or later. This adds a declaration to 1.3.x. Earlier versions still require reinstallation as described above.
+The portal offers no read until the declaration is installed.
+
 Use `update-app` for a correction or when a reviewed application asks for more. It keeps existing roles, grants,
 records, service credentials and people's keys. [What it can add](contracts/oiksys-modulo-v1.md#package-for-the-standalone-server)
-is limited to actions and a way out, including more routes or fields at the same address. Changing a label, replacing
+includes actions, a way out with more routes or fields at the same address, and new or changed
+[agent reads](contracts/oiksys-app-reads-v1.md#declarations). A changed read needs fresh consent on each connection. Changing a label, replacing
 an address, dropping an action or changing how data is stored still needs a separate plan.
 
 Back up the installation. Allow room for another copy of the application's data. Review the new directory as

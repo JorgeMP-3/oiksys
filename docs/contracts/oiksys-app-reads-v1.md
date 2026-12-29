@@ -1,8 +1,32 @@
 # Open tasks through a person's agent · oiksys.app-reads.v1
 
-Only `plane-tasks.mine@1` is available. The [connector](oiksys-mcp-connect-v1.md) offers the read-only tool `read_app(operation)`.
-It accepts no client, person, project, route or other argument. The model must ask again each time, treat task words as data
+Only `plane-tasks.mine@1` is available. The [connector](oiksys-mcp-connect-v1.md) offers two read-only tools.
+Call `list_app_reads()` each time. It returns `operations`, each with only `id`, `purpose` and the names of its required
+`inputs`. No grant gives an empty list. Then use `read_app(operation, client?)` with exactly those inputs.
+The open task read accepts no client, person, project, route or other argument. The model must ask again each time, treat task words as data
 and stop on refusal. A chat may remember earlier answers.
+
+## Declarations
+
+An installation application's optional `agent_operations` contains at most 16 closed declarations.
+[The Tareas manifest](../../deploy/plane-tasks/oiksys-modulo.json) shows every field. The kit checks the following.
+
+- `id` starts with the application's name and a dot. Together with a positive string `version` it is unique.
+  `dueno` is the same application. `tipo` is `lectura`, `purpose` is a short plain description for the person.
+  `por_cliente` is true and `datos_personales` is boolean. `permisos` names exactly the owner's declared `leer` action.
+- `method` is GET. The fixed `path` belongs to the application's API. The portal selects its installed gateway.
+  `input` is empty or requires one `client` string of at most 200 characters. No other input is accepted.
+- `output` bounds `maxItems` to 1–200 and lists admitted `statuses` including `complete`.
+  Each item must have `client: {id}` within the allowed set and exactly the listed `fields`.
+  Field types are `date` (YYYY-MM-DD), `time` (HH:mm), `project-item` (linked project UUID and item UUID joined
+  with a dot) and nonempty `string` with `maxLength` of 1–2048. Only `nullable: true` permits null.
+  An unexpected field or invalid item stops the entire response.
+- Only Tareas declares `salida`, the exact subset below. The way out enforces both its own limits and the installed declaration.
+
+The installer stores a random identifier for each installed read in `roles.json` under `applications.<name>.read_instances`.
+A new package version keeps it when the declaration is unchanged. An added or changed read requires terminal confirmation
+and gets a fresh identifier. Reinstalling also generates fresh identifiers. Recovery restores manifest and policy together.
+A missing identifier leaves the read off.
 
 ## Consent
 
@@ -17,6 +41,7 @@ This trial assumes one portal process. Install the updated Tareas package as wel
 The connector needs the person's `mcp` read consent. It sends a POST through the internal proxy to
 `/internal/app-reads/v1/read` with its service credential, the dedicated `apps:read` scope and exactly
 `person_id`, `connection_id`, `agents_generation`, `program` and `operation`. The first four come from the connection.
+Discovery posts those same four fields to `/internal/app-reads/v1/list` with the same scope and checks.
 The portal checks the connection with the connector, the active team member, role, generation, consent and
 `mcp · leer`. It intersects the active clients of `clientes · leer` and `plane-tasks · leer`. As for Inicio, only linked projects have tasks.
 
