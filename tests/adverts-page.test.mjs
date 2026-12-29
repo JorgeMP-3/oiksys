@@ -1,0 +1,66 @@
+// The example of docs/adverts.md in a browser, at the size of a phone: Marta finds the advert of the bakery that takes most of its money,
+// Luis finds nothing of the bakery, and what is taken away from Marta leaves her screen. Who sees what is tested whole in
+// tests/adverts-company.test.mjs: here, that the page shows no more than what it was given.
+import assert from "node:assert/strict";
+import { after, test } from "node:test";
+import { companyWithAdverts, prepareAgency } from "../test-support/company-with-adverts.mjs";
+import { browsers, openOn } from "../test-support/work-browser.mjs";
+
+const start = await companyWithAdverts({ after }), BAKERY = "Obrador Lumbre";
+// Safari if it is there, which is what opens it on most of their phones.
+const phone = browsers(["phone"]).reverse().find(({ launch }) => launch);
+
+test("the example: the bakery, its dearest advert and why, and nothing of it for who does not have it", { skip: phone ? false : "no browser is installed", timeout: 120_000 }, async (t) => {
+  const browser = await phone.launch();
+  t.after(() => browser.close());
+  const company = await start({ day: () => "2026-12-29" }), { lumbre } = await prepareAgency(company);
+  t.after(company.close);
+  const HOME = "/panel-de-anuncios/", API = "/api/panel-de-anuncios/v1/", ready = ".pan-card", card = (page) => page.locator(".pan-list .pan-card"), html = (page) => page.locator(".pan-page").innerHTML();
+  const asked = (page, path) => page.evaluate(async (to) => { const answer = await fetch(to); return { status: answer.status, body: await answer.json().catch(() => null) }; }, API + path);
+  const spent = async (page) => Number((await page.locator(".pan-tile b").first().innerText()).replace(/\D/g, ""));
+  let advert, campaign, all;
+
+  await openOn(t, { browser, context: phone.context, origin: company.address, path: HOME + "?rol=admin", ready }, async ({ page, api, writes }) => {
+    all = await spent(page);
+    await page.getByLabel("Cliente", { exact: true }).selectOption({ label: BAKERY });
+    await page.waitForFunction((name) => [...document.querySelectorAll(".pan-list .pan-from")].every((one) => one.textContent.includes(name)), BAKERY);
+    const { body } = await asked(page, "adverts?client=" + lumbre);
+    assert.equal(await card(page).count(), body.adverts.length);
+    assert.equal(body.adverts.reduce((sum, one) => sum + (one.spent ?? 0), 0), body.now.spent, "the total is the sum of the cards");
+    assert.ok(await spent(page) < all);
+    advert = body.adverts[0].id;
+    assert.ok(body.adverts.every((one) => (one.spent ?? 0) <= body.adverts[0].spent), "the one that takes most of the money comes first");
+    await card(page).first().getByText("Su campaña va mal").waitFor();
+
+    await card(page).first().getByRole("link").click();
+    const open = page.locator(".pan-open");
+    await open.locator(".pan-verdict").waitFor();
+    await page.waitForFunction(() => document.querySelector(".pan-big img")?.naturalWidth > 0);
+    await page.getByText("Anuncios y cifras inventados").waitFor();
+    assert.equal(await open.getByRole("heading", { level: 2 }).innerText(), body.adverts[0].text);
+    campaign = (await asked(page, "advert?id=" + advert)).body.campaign.id;
+
+    // Taken away while she looks at it: the next thing that the page asks takes it from the screen, with its picture.
+    const { version } = (await api("/api/admin/permisos")).body, others = body.clients.filter((id) => id !== lumbre);
+    assert.equal((await api("/api/admin/permisos", "PUT", { version, changes: [{ kind: "rol", role: "admin", app: "adverts", action: "leer", clients: others }] })).status, 200);
+    await page.evaluate(() => dispatchEvent(new Event("focus")));
+    await page.getByText("Ese anuncio no está, o es de un cliente que no ves.").waitFor();
+    for (const left of [BAKERY, lumbre, body.adverts[0].text]) assert.ok(!(await html(page)).includes(left), left);
+    await open.getByRole("link", { name: "Anuncios" }).click();
+    await card(page).first().waitFor();
+    assert.ok(await spent(page) < all, "nor in the total");
+    assert.deepEqual(writes, ["/api/admin/permisos"], "the panel only looks");
+  });
+
+  await openOn(t, { browser, context: phone.context, origin: company.address, path: HOME + "?rol=member", ready }, async ({ page }) => {
+    for (const left of [BAKERY, lumbre]) assert.ok(!(await html(page)).includes(left), left);
+    assert.ok(await spent(page) < all);
+    for (const path of ["advert?id=" + advert, "campaign?id=" + campaign, "picture?id=" + advert, "adverts?client=" + lumbre]) assert.equal((await asked(page, path)).status, 404, path);
+    const { body } = await asked(page, "pictures?ids=" + advert);
+    assert.ok(!(advert in body));
+    // An address that somebody sent: it says so, and shows the rest.
+    await page.goto(`${company.address}${HOME}?client=${lumbre}&advert=${advert}`);
+    await page.getByText("Ese anuncio no está, o es de un cliente que no ves.").waitFor();
+    assert.ok(!(await html(page)).includes(BAKERY));
+  });
+});
