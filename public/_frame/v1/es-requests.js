@@ -30,7 +30,7 @@ export default catalogue({
     where: (client, n) => `Quedará en «Lo que sabemos» de ${client}, confirmado con tu nombre. Hoy lo pueden leer ${people(n)}.`,
     place: "¿Dónde va?", another: "Como un texto más", instead: (title) => `En lugar de «${title}»`, now: "Ahora dice:",
     stuck: phrase`Esta respuesta no se puede aprobar: quien la escribió ya no puede escribir de este cliente, y tú tampoco. Descártala.`,
-    approve: "Aprobar", approving: "Aprobando…", change: "Cambiar", discard: "Descartar", discarding: "Descartando…",
+    read: "He leído el cambio", approve: "Aprobar", approving: "Aprobando…", change: "Cambiar", discard: "Descartar", discarding: "Descartando…",
   },
   discard: { title: "¿Descartar esta respuesta?", text: "La pregunta vuelve a esperar.", yes: "Descartar" },
   answer: { new: (who, when) => `Contestó ${who}, ${when}.`, still_right: (who, when) => `${who} dice que ya estaba escrito, ${when}.`, deleted: (who, when) => `${who} borró después lo que contestaba, ${when}.`, open: (client) => `Abrir ${client}` },
@@ -39,12 +39,13 @@ export default catalogue({
     invalid: "Ese texto no se puede guardar: tiene algún carácter que no se ve. Escríbelo sin copiar y pegar.",
     unknown: "No ha llegado la respuesta y no se sabe si se ha guardado. Lo que has escrito sigue aquí. Pulsa otra vez: no saldrá repetido.", down: "No se ha guardado. Lo que has escrito sigue aquí.",
     denied: "Ya no tienes permiso para contestar esto. Lo que has escrito sigue aquí: cópialo antes de cerrar.", gone: "Esta pregunta ya no está pendiente. Lo que has escrito sigue aquí: cópialo antes de cerrar.",
-    draft: (who) => `Mientras escribías, ${who} ha escrito otra respuesta. Lo tuyo sigue aquí. Si sigues, queda en su lugar.`,
+    draft: (who) => `Mientras escribías, ${who} ha escrito otra respuesta. Lo tuyo sigue aquí. Si sigues, queda en su lugar.`, own: "Lo que enviaste antes sí se guardó. Si sigues, queda esto en su lugar.",
+    dropped: "Mientras escribías se ha descartado la respuesta que cambiabas. Lo que has escrito sigue aquí.", unread: "No se ha podido comprobar si la pregunta sigue pendiente. Lo que has escrito sigue aquí.",
   },
   // What was asked of an answer and was not done.
   acted: {
     choice: "Elige dónde va.", unknown: "No se sabe si se ha guardado. Puedes pulsar otra vez: no saldrá repetido.", down: "No se ha guardado.", invalid: "No se ha guardado.", denied: "Ya no tienes permiso para esto.",
-    draft: "Alguien ha cambiado la respuesta mientras la mirabas. Esto es lo que hay ahora.", context: phrase`Mientras lo mirabas ha cambiado lo que está escrito de este cliente. Míralo otra vez antes de aprobar.`,
+    draft: "Alguien ha cambiado la respuesta mientras la mirabas. Esto es lo que hay ahora.", written: "Alguien ha escrito una respuesta mientras mirabas la pregunta.", dropped: "La respuesta que mirabas se ha descartado.", context: phrase`Mientras lo mirabas ha cambiado lo que está escrito de este cliente. Míralo otra vez antes de aprobar.`,
   },
   // Asking, from the page of the client.
   ask: {

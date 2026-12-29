@@ -7,7 +7,7 @@ import PAGES from "./pages.js";
 import { ask, askEnd, button, closeButton, facts, icon, linkButton, loading, problemLine } from "./work-controls.js";
 import { clientPageOf } from "./client-id.js";
 import { momentOf } from "./clients-context.js";
-import { lineOf } from "./requests.js";
+import { frontOf, lineOf } from "./requests.js";
 
 const quiet = (text) => html`<p class="ok-quiet">${text}</p>`;
 const box = (name, { title, text }, more = nothing) => html`<div class="ok-known-before">${name ? html`<span class="ok-quiet">${name}</span>` : nothing}<b>${title}</b><span class="ok-known-text">${text}</span>${more}</div>`;
@@ -38,7 +38,10 @@ function dialog({ form, title, fields, closed }) {
     } else if (box_) { const own = box_; box_ = said = null; own.close(); }
   };
 }
-const saidIn = (text) => html`<div data-ok-said tabindex="-1">${problemLine(text, nothing, "ok-said")}</div>`;
+const saidIn = (text, changed = false) => html`<div class=${changed ? "ok-changed" : nothing} data-ok-said tabindex="-1">${problemLine(text, nothing, "ok-said")}</div>`;
+// What they had in front is another thing: the second of two quick presses is not for it either (`ok-changed`, twice.js).
+const CHANGED = ["draft", "written", "dropped", "context"];
+const NOTHING = { draft: false, discard: false, approve: { new: false, replaces: false, still_right: false } };
 
 /**
  * The panel of a question in Inicio.
@@ -48,37 +51,42 @@ const saidIn = (text) => html`<div data-ok-said tabindex="-1">${problemLine(text
 export function answersView({ answers, me, timeZone, close }) {
   const when = (iso) => momentOf(iso, Date.now(), timeZone), whoOf = (person) => person?.display_name || Q.someone;
 
-  function known({ review, may }, busy, doing) {
+  /** What is wrong with what they pressed, or what has changed since they had it in front, and then only the way to say that they have read it. */
+  const told = ({ request, problem, changed }) => html`${problem ? html`<div class=${CHANGED.includes(problem) ? "ok-changed" : nothing}>${problemLine(Q.acted[problem] ?? Q.acted.down)}</div>` : nothing}
+    ${changed ? html`<div class="ok-known-do">${button({ label: Q.kept.read, variant: "primary", click: () => answers.accept(frontOf(request)) })}</div>` : nothing}`;
+  function known({ review, may }, { busy: doing, front }) {
+    const busy = Boolean(doing);
     const texts = review?.texts ?? [];
     if (!review) return nothing;
     if (!texts.length) return quiet(Q.known.none);
     return html`<section class="ok-block-of" aria-labelledby="ok-already"><header><h3 id="ok-already">${Q.known.name}</h3></header>
-      ${texts.map((one) => box("", one, may.approve.still_right ? html`<span class="ok-known-do">${button({ label: doing === one.id ? Q.kept.approving : Q.known.answers, about: one.title, disabled: busy, click: () => answers.approve({ choice: "still_right", text_id: one.id }) })}</span>` : nothing))}
+      ${texts.map((one) => box("", one, may.approve.still_right ? html`<span class="ok-known-do">${button({ label: doing === one.id ? Q.kept.approving : Q.known.answers, about: one.title, disabled: busy, click: () => answers.approve({ choice: "still_right", text_id: one.id }, front) })}</span>` : nothing))}
       ${may.draft ? nothing : quiet(Q.known.only)}</section>`;
   }
   /** What will be kept, word by word, whose it is, who will read it and what is already there: all of it before the button. */
-  function drafted({ client, draft, drafted_by: author, drafted_at: at, drafted_program: program, may, review }, { busy, problem, place }) {
-    const texts = review?.texts ?? [], several = texts.length > 0 && may.approve.replaces, on = (choice, id = null) => place?.choice === choice && place.text_id === id;
-    const pick = (choice, one, words) => html`<label class="ok-pick"><input type="radio" name="ok-where" .checked=${on(choice, one?.id)} ?disabled=${Boolean(busy)} @change=${() => answers.choose(choice, one?.id)}><span>${words}${one ? html`<small class="ok-known-text">${Q.kept.now} ${one.text}</small>` : nothing}</span></label>`;
+  function drafted({ client, draft, drafted_by: author, drafted_at: at, drafted_program: program, may: could, review }, state) {
+    const { busy, place, front, changed } = state, may = changed ? NOTHING : could, texts = review?.texts ?? [], several = texts.length > 0 && may.approve.replaces, on = (choice, id = null) => place?.choice === choice && place.text_id === id;
+    const pick = (choice, one, words) => html`<label class="ok-pick"><input type="radio" name="ok-where" .checked=${on(choice, one?.id)} ?disabled=${Boolean(busy)} @change=${() => answers.choose(choice, one?.id, front)}><span>${words}${one ? html`<small class="ok-known-text">${Q.kept.now} ${one.text}</small>` : nothing}</span></label>`;
     const acts = [
-      (may.approve.new || may.approve.replaces) && button({ label: busy === "approving" ? Q.kept.approving : Q.kept.approve, variant: "primary", disabled: Boolean(busy), click: () => answers.approve() }),
-      may.draft && button({ label: answers.half(answers.state().id) ? Q.resume : Q.kept.change, disabled: Boolean(busy), click: answers.write }),
-      may.discard && button({ label: busy === "discarding" ? Q.kept.discarding : Q.kept.discard, variant: "quiet", disabled: Boolean(busy), click: () => askDiscard(draft) }),
+      (may.approve.new || may.approve.replaces) && button({ label: busy === "approving" ? Q.kept.approving : Q.kept.approve, variant: "primary", disabled: Boolean(busy), click: () => answers.approve(undefined, front) }),
+      may.draft && button({ label: answers.half(answers.state().id) ? Q.resume : Q.kept.change, disabled: Boolean(busy), click: () => answers.write(front) }),
+      may.discard && button({ label: busy === "discarding" ? Q.kept.discarding : Q.kept.discard, variant: "quiet", disabled: Boolean(busy), click: () => askDiscard(draft, front) }),
     ].filter(Boolean);
     return html`<section class="ok-kept" aria-labelledby="ok-kept"><h3 id="ok-kept" tabindex="-1">${Q.kept.name}</h3>
         <div class="ok-kept-text"><b>${draft.title}</b><p class="ok-known-text">${draft.text}</p></div>
         ${quiet(author?.id === me ? Q.kept.yours(when(at), program) : Q.kept.wrote(whoOf(author), when(at), program))}
         ${review ? html`<p>${Q.kept.where(client.name, review.readers)}</p>` : nothing}</section>
-      ${several ? html`<div class="ok-fill"><fieldset><legend>${Q.kept.place}</legend>${may.approve.new ? pick("new", null, Q.kept.another) : nothing}${texts.map((one) => pick("replaces", one, Q.kept.instead(one.title)))}</fieldset></div>` : known({ review, may: { ...may, draft: true } }, Boolean(busy), busy)}
-      ${may.approve.new || may.approve.replaces ? nothing : quiet(Q.kept.stuck)}
-      ${problem ? problemLine(Q.acted[problem] ?? Q.acted.down) : nothing}
-      <div class="ok-known-do">${acts}</div>`;
+      ${several ? html`<div class="ok-fill"><fieldset><legend>${Q.kept.place}</legend>${may.approve.new ? pick("new", null, Q.kept.another) : nothing}${texts.map((one) => pick("replaces", one, Q.kept.instead(one.title)))}</fieldset></div>` : known({ review, may: { ...may, draft: true } }, state)}
+      ${could.approve.new || could.approve.replaces ? nothing : quiet(Q.kept.stuck)}
+      ${told(state)}
+      ${acts.length ? html`<div class="ok-known-do">${acts}</div>` : nothing}`;
   }
-  const askDiscard = (draft) => ask({ title: Q.discard.title, text: Q.discard.text, body: (shut) => html`${box("", draft)}${askEnd(shut, button({ label: Q.discard.yes, variant: "primary", click: () => { shut(); answers.discard(); } }))}` });
-  function waiting(request, { busy, problem }) {
-    return html`${known(request, Boolean(busy), busy)}
-      ${problem ? problemLine(Q.acted[problem] ?? Q.acted.down) : nothing}
-      ${request.may.draft ? html`<div class="ok-panel-do">${button({ label: answers.half(request.id) ? Q.resume : Q.write, variant: "primary", disabled: Boolean(busy), click: answers.write })}</div>` : nothing}`;
+  const askDiscard = (draft, front) => ask({ title: Q.discard.title, text: Q.discard.text, body: (shut) => html`${box("", draft)}${askEnd(shut, button({ label: Q.discard.yes, variant: "primary", click: () => { shut(); answers.discard(front); } }))}` });
+  function waiting(request, state) {
+    const { busy, front, changed } = state, may = changed ? { ...NOTHING, draft: request.may.draft } : request.may;
+    return html`${known({ ...request, may }, state)}
+      ${told(state)}
+      ${may.draft && !changed ? html`<div class="ok-panel-do">${button({ label: answers.half(request.id) ? Q.resume : Q.write, variant: "primary", disabled: Boolean(busy), click: () => answers.write(front) })}</div>` : nothing}`;
   }
   function answered({ client, answer: { by, at, choice, text, deleted } }) {
     const href = clientPageOf(client.id, PAGES.clients);
@@ -106,7 +114,7 @@ export function answersView({ answers, me, timeZone, close }) {
       <blockquote class="ok-said-text">${request.question}</blockquote>
       <label><span>${Q.form.name}</span><input type="text" autocomplete="off" enterkeyhint="next" ?autofocus=${!title} ?readonly=${saving} .value=${title} aria-invalid=${bad("noTitle", "longTitle")} aria-describedby=${problem ? "ok-said" : nothing} @keydown=${next} @input=${(event) => answers.type({ title: event.target.value })}></label>
       <label><span>${Q.form.text}</span><textarea rows="6" ?autofocus=${Boolean(title)} ?readonly=${saving} .value=${text} placeholder=${Q.form.example} aria-invalid=${bad("noText", "longText")} aria-describedby=${problem ? "ok-said" : nothing} @input=${(event) => answers.type({ text: event.target.value })}></textarea></label>
-      ${problem ? saidIn(problem.kind === "draft" ? Q.problems.draft(whoOf(request.drafted_by)) : wordsOf(Q.problems[problem.kind] ?? Q.problems.down, problem.over)) : nothing}
+      ${problem ? saidIn(problem.kind === "draft" ? (request.drafted_by?.id === me ? Q.problems.own : Q.problems.draft(whoOf(request.drafted_by))) : wordsOf(Q.problems[problem.kind] ?? Q.problems.down, problem.over), CHANGED.includes(problem.kind)) : nothing}
       ${problem?.kind === "draft" && request.draft ? box("", request.draft) : nothing}
       <p class="ok-quiet">${Q.form.about} ${Q.form.keeps}</p>
       <div class="ok-ask-end">${button({ label: T.close, click: shut })}${button({ label: saving ? Q.form.looking : Q.form.look, type: "submit", variant: "primary", disabled: saving })}</div>

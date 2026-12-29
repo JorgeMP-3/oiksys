@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createHome } from "../public/_frame/v1/home-state.js";
-import { answersRead, createAnswers, createAsking, lineOf, requestRows, TOLD } from "../public/_frame/v1/requests.js";
+import { answersRead, createAnswers, createAsking, frontOf, lineOf, requestRows, TOLD } from "../public/_frame/v1/requests.js";
 import Q from "../public/_frame/v1/es-requests.js";
 
 const BEA = { id: "bea", display_name: "Bea Ejemplo" }, OLGA = { id: "olga", display_name: "Olga Ejemplo" }, LUIS = { id: "luis", display_name: "Luis Pardo" };
@@ -180,6 +180,161 @@ test("what is known changes while it is looked at: nothing is approved, and wher
   assert.deepEqual([one.done, store.texts], [[["one", "answered"]], [{ id: "pays", ...SAID }]]);
 });
 
+test("what changes by itself is said, and nothing of it is approved or thrown away before they say that they have read it", async () => {
+  const store = company(), luis = (text) => store.write(LUIS, "/requests/one/draft", { draft_id: store.all.get("one").draft?.id ?? null, title: ASKED, text }, "PUT"), said = ({ problem, changed, request }) => [problem, changed, request.draft?.text ?? null];
+  store.ask();
+  const one = await panel(store);
+  // Somebody writes an answer where there was none, and then another one.
+  luis("A 30 días.");
+  await one.answers.look();
+  assert.deepEqual(said(one.now()), ["written", "written", "A 30 días."]);
+  one.answers.accept();
+  assert.deepEqual(said(one.now()), [null, null, "A 30 días."]);
+  const read = one.now().front;
+  luis("A 90 días, y sin recargo.");
+  await one.answers.look();
+  assert.deepEqual(said(one.now()), ["draft", "draft", "A 90 días, y sin recargo."]);
+  for (const act of ["approve", "discard", "approve", "write"]) await one.answers[act]();
+  assert.deepEqual([store.way.writes, store.texts, one.now().form], [[], [], null], "no press sends it");
+  // Read again without another change, it is still not read.
+  await one.answers.look();
+  assert.equal(one.now().changed, "draft");
+  // Another one comes while they press that they have read this one: it is not read either.
+  const drawn = frontOf(one.now().request);
+  luis("A 90 días.");
+  await one.answers.look();
+  one.answers.accept(drawn);
+  assert.equal(one.now().changed, "draft");
+  one.answers.accept(frontOf(one.now().request));
+  assert.equal(one.now().changed, null);
+  // A press on what was drawn before: the page knew more than what was on the screen.
+  await one.answers.approve(undefined, read);
+  await one.answers.discard(read);
+  one.answers.write(read);
+  assert.deepEqual([store.way.writes, one.now().form], [[], null]);
+  // What could not be read for a while is compared with what they had in front, and not with nothing.
+  store.way.refuse = () => 503;
+  await one.answers.look(true);
+  store.way.refuse = null;
+  luis("A 120 días.");
+  await one.answers.look();
+  assert.deepEqual(said(one.now()), ["draft", "draft", "A 120 días."]);
+  // It is as it was before: there is nothing to say.
+  Object.assign(store.all.get("one").draft, { id: one.now().front.draft });
+  await one.answers.look();
+  assert.deepEqual(said(one.now()), [null, null, "A 120 días."]);
+  await one.answers.approve();
+  assert.deepEqual([store.way.writes, store.texts.map(({ text }) => text)], [["POST one/approve"], ["A 120 días."]]);
+});
+
+test("a text that changes by itself does not answer, nor one that appears, before it is read", async () => {
+  const store = company();
+  store.ask();
+  store.texts.push({ id: "pays", title: "Cómo paga", text: "A 15 días." });
+  const one = await panel(store), place = { choice: "still_right", text_id: "pays" };
+  store.texts[0].text = "A 120 días.";
+  await one.answers.look();
+  await one.answers.approve(place);
+  assert.deepEqual([one.now().problem, store.way.writes], ["context", []]);
+  one.answers.accept();
+  await one.answers.approve(place);
+  assert.deepEqual([one.done, store.way.writes], [[["one", "answered"]], ["POST one/approve"]]);
+  // A draft that somebody threw away: what is left may answer too, and it is said why it is another thing.
+  const other = company();
+  other.ask();
+  other.texts.push({ id: "pays", title: "Cómo paga", text: "A 15 días." });
+  other.write(LUIS, "/requests/one/draft", { draft_id: null, ...SAID }, "PUT");
+  const two = await panel(other);
+  other.all.get("one").draft = null;
+  await two.answers.look();
+  await two.answers.approve(place);
+  assert.deepEqual([two.now().problem, other.way.writes], ["dropped", []]);
+  // Whoever has nothing to approve is told nothing.
+  const three = company({ may: { edit: true, confirm: false } });
+  three.ask();
+  const writer = await panel(three);
+  three.write(LUIS, "/requests/one/draft", { draft_id: null, ...SAID }, "PUT");
+  await writer.answers.look();
+  assert.deepEqual([writer.now().problem, writer.now().changed], [null, null]);
+});
+
+test("theirs never takes the place of what somebody else wrote since they began, without saying it first", async () => {
+  const luis = (store, text = "Lo de Luis") => store.write(LUIS, "/requests/one/draft", { draft_id: store.all.get("one").draft?.id ?? null, title: ASKED, text }, "PUT");
+  for (const how of ["read behind the form", "half written, taken up later", "half written, in another load of the page"]) {
+    const store = company();
+    store.ask();
+    let one = await panel(store);
+    one.answers.write();
+    one.answers.type({ text: "Lo de Olga" });
+    if (how !== "read behind the form") one.answers.close();
+    luis(store);
+    if (how === "half written, in another load of the page") one = await panel(store, new Map(one.tab)); else await one.answers.look();
+    if (how === "half written, taken up later") one.answers.accept();
+    if (how !== "read behind the form") one.answers.write();
+    await one.answers.draft();
+    assert.deepEqual([one.now().form.problem.kind, one.now().form.text, one.now().request.draft.text, store.way.writes], ["draft", "Lo de Olga", "Lo de Luis", []], how);
+    // Closed and taken up again, it has been said already. Another one that comes after is said again.
+    one.answers.close();
+    one.answers.accept();
+    one.answers.write();
+    luis(store, "Otra de Luis");
+    await one.answers.draft();
+    assert.deepEqual([one.now().form.problem.kind, one.now().request.draft.text], ["draft", "Otra de Luis"], how);
+    await one.answers.draft();
+    assert.deepEqual([one.now().form, one.now().changed, one.now().problem, one.now().request.draft.text, one.tab.size], [null, null, null, "Lo de Olga", 0], how);
+  }
+  // Their own, whose answer was lost and which the page has read since, is not of somebody else.
+  const store = company();
+  store.ask();
+  const one = await panel(store);
+  store.way.next.push("lost after");
+  await one.write();
+  await one.answers.look();
+  await one.answers.draft();
+  assert.deepEqual([one.now().form, one.now().request.draft.text], [null, SAID.text]);
+  // The one that they were changing was thrown away: theirs takes the place of nothing.
+  one.answers.write();
+  one.answers.type({ text: "A 45 días." });
+  store.all.get("one").draft = null;
+  await one.answers.draft();
+  assert.deepEqual([one.now().form.problem.kind, one.now().form.text], ["dropped", "A 45 días."]);
+  await one.answers.draft();
+  assert.deepEqual([one.now().form, one.now().request.draft.text], [null, "A 45 días."]);
+});
+
+test("while somebody writes, the question and the form stay until they close it, with what happened", async () => {
+  const row = (id) => ({ key: "requests:" + id, id, source: "requests", kind: "decision", title: id, waits: true, actions: ["see"] });
+  for (const [how, happens, kind] of [
+    ["withdrawn", (store) => store.all.clear(), "gone"],
+    ["answered by another", (store) => { store.write(LUIS, "/requests/one/draft", { draft_id: null, ...SAID }, "PUT"); store.write(LUIS, "/requests/one/approve", { draft_id: "draft-1", known: "", choice: "new", text_id: null }, "POST"); }, "gone"],
+    ["no network", (store) => { store.way.refuse = () => 503; }, "unread"],
+  ]) for (const sure of [false, true]) {
+    const store = company(), tab = new Map(), as = store.as(OLGA, tab);
+    store.ask();
+    let query = "?abre=requests:one", answers = null;
+    // As home.js joins them.
+    const home = createHome({ sources: { requests: async () => { const status = store.way.refuse?.(); if (status) throw Object.assign(new Error("refused"), { status }); return [...store.all.values()].filter(({ answered }) => !answered).map(({ id }) => row(id)); } }, send: as.send,
+      address: { search: () => query, push: (to) => { query = to; }, replace: (to) => { query = to; } }, writing: (key) => Boolean(answers?.writing(key.slice("requests:".length))) });
+    answers = createAnswers({ ...as, finished: (id, what) => home.finished("requests:" + id, what), left: () => home.load("requests") });
+    home.subscribe(() => { if (answers.state() && home.state().open !== "requests:" + answers.state().id) answers.leave(); });
+    await home.start();
+    answers.open("one");
+    await tick();
+    answers.write();
+    answers.type({ text: "Una respuesta larga" });
+    happens(store);
+    for (let n = 0; n < 2; n++) await Promise.all([home.fresh(sure), answers.look(sure)]);
+    const name = `${how}, ${sure}`, told = how === "no network" && !sure ? null : kind;
+    assert.deepEqual([home.state().open, Boolean(home.find("requests:one")), answers.state()?.form?.text, answers.state()?.form?.problem?.kind ?? null], ["requests:one", true, "Una respuesta larga", told], name);
+    // Nothing of what they wrote is lost by closing, and then the list says what is true.
+    answers.close();
+    await tick();
+    await home.fresh(sure);
+    if (how !== "no network") assert.deepEqual([home.state().open, home.find("requests:one"), home.state().gone, tab.size], [null, null, {}, 1], name);
+    else assert.deepEqual([Boolean(home.find("requests:one")), tab.size], [!sure, 1], name);
+  }
+});
+
 test("a text that is there may already answer, and a draft that is not worth it is thrown away", async () => {
   const store = company();
   store.ask();
@@ -198,6 +353,7 @@ test("somebody was first, or they may no longer: the list is read again, and wha
   const one = await panel(store), other = await panel(store, new Map(), LUIS);
   await one.write();
   await other.answers.look();
+  other.answers.accept();
   await one.answers.approve();
   await other.answers.approve();
   assert.deepEqual([other.left, other.done, store.texts.length], [["one"], [], 1]);

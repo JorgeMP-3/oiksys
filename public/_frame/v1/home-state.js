@@ -11,9 +11,10 @@ import { onTheWay, perform, LEAVES, TOGETHER } from "./work-actions.js";
  * @param {(url: string, body: object, method?: string) => Promise<{ status: number, body: any }>} o.send
  * @param {{ search: () => string, push: (query: string) => void, replace: (query: string) => void }} o.address
  * @param {string} [o.timeZone]  the company's: today is its day
+ * @param {(key: string) => boolean} [o.writing]  whether somebody is writing in that row: it stays until they close it
  * @param {() => boolean} [o.calm]  whether nobody has touched the page since it opened: there is no finger to surprise
  */
-export function createHome({ sources, send, address, timeZone, calm = () => false, now = () => new Date() }) {
+export function createHome({ sources, send, address, timeZone, writing = () => false, calm = () => false, now = () => new Date() }) {
   const { track, ended } = onTheWay();
   const listeners = new Set(), place = () => placeOf(address.search());
   let state = { ...place(), sources: Object.fromEntries(Object.keys(sources).map((id) => [id, { kind: "loading", rows: [] }])), together: false,
@@ -84,13 +85,16 @@ export function createHome({ sources, send, address, timeZone, calm = () => fals
   };
   // As many pages as there are on screen: a row of the second one is not gone because the first one is read again.
   const whole = async (id, pages = state.sources[id].pages ?? 1) => { let all = { rows: [], next: null, pages: 0 }; do all = { ...answered(await sources[id](all.next ?? undefined), all.rows), pages: all.pages + 1 }; while (all.next && all.pages < pages); return all; };
+  /** The row where somebody is writing stays as it was, also when its source no longer sends it: closing it is theirs. `kept`: it goes with the next read, whatever it says. */
+  const holding = (id, answer) => { const row = state.open && writing(state.open) && readOf(state.open) === id && find(state.open); return row && !answer.rows.some(({ key }) => key === row.key) ? { ...answer, rows: [...answer.rows, { ...row, kept: true }] } : answer; };
+  const unkept = (rows) => rows.filter((row) => !row.kept);
   // How many rows of each source have been finished from here.
   const finishedOf = new Map();
   /** Reads a source; with `more`, what comes after what is already here («Ver más antiguas»). When that fails, what was here stays and `failed` says it. */
   async function load(id, more = false, first = false) {
     const finished = finishedOf.get(id), before = more ? state.sources[id].rows : [], from = more ? state.sources[id].next : null;
     set({ sources: { ...state.sources, [id]: { ...state.sources[id], kind: state.sources[id].rows.length ? "ready" : "loading" } } });
-    const answer = await (more ? sources[id](from).then((found) => ({ ...answered(found, before), pages: (state.sources[id].pages ?? 1) + 1 })) : whole(id)).catch((error) => (more ? { ...state.sources[id], failed: true } : failed(error, state.sources[id].rows)));
+    const answer = await (more ? sources[id](from).then((found) => ({ ...answered(found, before), pages: (state.sources[id].pages ?? 1) + 1 })) : whole(id)).catch((error) => (more ? { ...state.sources[id], failed: true } : failed(error, unkept(state.sources[id].rows)))).then((found) => holding(id, found));
     // It began before something of it was finished, and would put it back: it is asked for again.
     if (finishedOf.get(id) !== finished) return load(id, more, first);
     // What cannot wait does not stay behind a line that somebody may not press: while nobody has touched anything, it goes to its place.
@@ -141,11 +145,11 @@ export function createHome({ sources, send, address, timeZone, calm = () => fals
     if (strict && state.done) set({ done: null });
     const before = state.sources, ids = Object.keys(sources).filter((id) => before[id].kind !== "loading");
     const found = await Promise.all(ids.map(async (id) => {
-      try { return await whole(id, before[id].pages); } catch (error) { return failed(error, strict ? [] : before[id].rows); }
+      try { return await whole(id, before[id].pages); } catch (error) { return failed(error, strict ? [] : unkept(before[id].rows)); }
     }));
     const keys = () => flat(lists, state.view).map((row) => row.key).join(" "), seen = keys();
     // What the person has done meanwhile in a source is newer than what was read of it.
-    const kept = ids.map((id, i) => [id, found[i]]).filter(([id]) => state.sources[id] === before[id] && !before[id].rows.some((row) => state.busy.has(row.key)));
+    const kept = ids.map((id, i) => [id, holding(id, found[i])]).filter(([id]) => state.sources[id] === before[id] && !before[id].rows.some((row) => state.busy.has(row.key)));
     set({ sources: { ...state.sources, ...Object.fromEntries(kept) }, ...(kept.some(([, answer]) => answer.kind === "ready") ? { read: now() } : {}) });
     if (keys() !== seen) set({ came: state.came + 1 });
     // Whether they may still see what they have just done, nobody says once it is in no list: it is not named any more.

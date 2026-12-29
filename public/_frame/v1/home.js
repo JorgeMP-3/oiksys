@@ -24,7 +24,10 @@ const { sources } = homeReads({ data, read, pages: PAGES });
 const address = { search: () => location.search, push: (query) => history.pushState(null, "", location.pathname + query), replace: (query) => history.replaceState(null, "", location.pathname + query) };
 let calm = true;
 for (const type of ["pointerdown", "pointermove", "keydown", "wheel", "scroll"]) addEventListener(type, () => { calm = false; }, { once: true, capture: true, passive: true });
-const home = createHome({ sources, send, address, timeZone: data.time_zone, calm: () => calm });
+// The questions about a client are read and answered in their own panel. It is made after the first read has begun.
+const OWN = "requests:";
+let answers = null;
+const home = createHome({ sources, send, address, timeZone: data.time_zone, calm: () => calm, writing: (key) => key.startsWith(OWN) && Boolean(answers?.writing(key.slice(OWN.length))) });
 
 const top = band({ onView: (view) => home.go({ view }), onBack: () => home.go({ open: null }) });
 const show = () => {
@@ -49,8 +52,8 @@ const notes = await Promise.all((data.notes ?? []).filter((id) => Object.hasOwn(
 const place = document.querySelector("[data-ok-home]"), { okNewInterface: until, okNewGuide: guide } = place.dataset;
 // The first days of the new interface: one line with the way to the written guide, until the person closes it.
 if (until) await import("./new-interface.js").then(({ stillNew, closedBy, close }) => { const user = data.person; if (user?.id && stillNew(until) && !closedBy(user)) notes.unshift({ id: "new_interface", href: guide, close: () => close(user) }); }).catch(() => { /* Inicio works without it */ });
-// A question about a client is read, answered and approved in its own panel.
-const me = data.person?.id ?? "", OWN = "requests:", answers = createAnswers({ read, send, drafts, finished: (id, what) => home.finished(OWN + id, what), left: () => home.load("requests"), told: (id) => answersRead(me).add(id) && home.load("requests") });
+const me = data.person?.id ?? "";
+answers = createAnswers({ read, send, drafts, finished: (id, what) => home.finished(OWN + id, what), left: () => home.load("requests"), told: (id) => answersRead(me).add(id) && home.load("requests") });
 home.subscribe(() => { const { open } = home.state(); if (answers.state() && open !== OWN + answers.state().id) answers.leave(); });
 const shown = mountHome(place, { home, data, read, notes: notes.filter(Boolean), administrators, panels: { requests: answersView({ answers, me, timeZone: data.time_zone, close: () => home.go({ open: null }) }) } });
 answers.subscribe(shown.draw);

@@ -20,6 +20,8 @@ const block = (page) => page.locator('[data-block="context"]'), panel = (page) =
 /** Two quick presses in the middle of a button, as many people do, with so many milliseconds between them; or one on each of two. */
 const middle = async (one) => { const { x, y, width, height } = await one.boundingBox(); return [x + width / 2, y + height / 2]; };
 const presses = async (page, touch, between, ...where) => { for (const [n, at] of where.entries()) { if (n && between) await page.waitForTimeout(between); await (touch ? page.touchscreen.tap(...at) : page.mouse.click(...at)); } };
+// Nobody fills a form in half a second. A press in the same place as the one that opened it would be taken for its second one (twice.js).
+const calm = (page) => page.waitForTimeout(600);
 const leaves = (page) => page.locator(".ok-ask-end").getByRole("button", { name: "Cerrar" }).click();
 const focused = (page) => page.evaluate(() => document.activeElement?.textContent ?? "");
 
@@ -53,6 +55,7 @@ for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ?
     await block(page).getByRole("button", { name: /^(Preguntar|Preguntar otra cosa|Seguir escribiendo)$/ }).click();
     await form(page).locator("textarea").fill(question);
     await form(page).getByRole("radio", { name: whom }).check();
+    await calm(page);
     await button(form(page), "Preguntar").click();
     await closed(page);
     await block(page).locator(".ok-asked", { hasText: question }).waitFor();
@@ -69,9 +72,11 @@ for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ?
     await button(panel(page), "Escribir la respuesta").click();
     if (title) await form(page).locator("input").fill(title);
     await form(page).locator("textarea").fill(text);
+    await calm(page);
     await button(form(page), "Ver cómo queda").click();
     await closed(page);
     await button(panel(page), "Aprobar").waitFor();
+    await calm(page);
   }
 
   open("Bea asks, Olga reads exactly what will be kept and approves it, Bea finds it, and Marta sees nothing at any step", "accounts", async ({ page, as }) => {
@@ -222,9 +227,7 @@ for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ?
 
   open("two quick presses do each thing once, and nothing of what comes under the finger; two different ones do both", "accounts", async ({ page, as }) => {
     const QUESTION = "¿Quién recoge el pan?", TEXT = "Horario", olga = await as("admin"), desk = olga.page, touch = Boolean(context.hasTouch), sent = [];
-    // What has just opened or closed takes no second press in the same place for half a second (twice.js).
-    const calm = () => Promise.all([page.waitForTimeout(700), desk.waitForTimeout(700)]);
-    const twice = async (at, one, between = 180) => { await one.scrollIntoViewIfNeeded(); const where = await middle(one); await presses(at, touch, between, where, where); await calm(); };
+    const twice = async (at, one, between = 180) => { await one.scrollIntoViewIfNeeded(); const where = await middle(one); await presses(at, touch, between, where, where); await calm(at); };
     const id = await client(page, QUICK);
     assert.equal((await olga.api(`/api/bff/v1/clients/${id}/context/${crypto.randomUUID()}`, "PUT", { version: 0, title: TEXT, text: "De siete a tres." })).status, 200);
     for (const one of [page, desk]) one.on("request", (own) => own.method() !== "GET" && own.url().includes("/requests/") && sent.push(own.method() + own.url().replace(/.*\/requests\/[^/]+/, "")));
@@ -240,16 +243,25 @@ for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ?
     // On a phone the question takes the place of the list: the row is where the button that answers it without another question will be.
     await opens(desk, QUESTION);
     const answers = button(panel(desk), `Esto ya lo contesta: ${TEXT}`), [x, y] = await middle(answers);
-    for (const between of [0, 300]) {
+    // On a busy machine two presses may be further apart than those of a person: then they were not quick, and it is done again.
+    await desk.route("**/approve", (route) => route.abort());
+    for (const between of [0, 200]) for (let gap = 1000, tries = 0; gap > 450; tries++) {
+      assert.ok(tries < 5, "the machine is too slow to press twice quickly");
+      sent.splice(1);
       await desk.goto(demo.address + HOME);
       await row(desk, QUESTION).waitFor();
       let at = await middle(row(desk, QUESTION));
       if (touch) { await desk.evaluate((by) => scrollBy(0, by), at[1] - y); at = [x, (await middle(row(desk, QUESTION)))[1]]; assert.ok(Math.abs(at[1] - y) < 8, `the row is ${at[1] - y} from the button`); }
+      await desk.evaluate(() => { globalThis.pressed = []; addEventListener("pointerdown", ({ timeStamp }) => globalThis.pressed.push(timeStamp), { capture: true }); });
       await presses(desk, touch, between, at, at);
       await answers.waitFor();
-      await calm();
-      assert.deepEqual([await form(desk).count(), sent.length], [0, 1], `${between} ms: reading it answers nothing`);
+      await calm(desk);
+      const [first, second] = await desk.evaluate(() => globalThis.pressed);
+      gap = second - first;
+      if (gap <= 450) assert.deepEqual([await form(desk).count(), sent.length], [0, 1], `${between} ms: reading it answers nothing`);
     }
+    sent.splice(1);
+    await desk.unroute("**/approve");
 
     await twice(desk, button(panel(desk), "Escribir la respuesta"));
     // Long enough for «Aprobar» to be where the bar of the phone comes back.
@@ -263,10 +275,11 @@ for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ?
     assert.deepEqual([await form(desk).count(), sent], [0, ["PUT", "PUT/draft", "DELETE/draft"]]);
     await button(panel(desk), "Escribir la respuesta").click();
     await form(desk).locator("textarea").fill(Array.from({ length: 24 }, (_, n) => `Día ${n + 1}: lo recoge la encargada.`).join("\n"));
+    await calm(desk);
     await button(form(desk), "Ver cómo queda").click();
     const approve = button(panel(desk), "Aprobar"), where = panel(desk).getByRole("radio", { name: "Como un texto más" });
     await approve.waitFor();
-    await calm();
+    await calm(desk);
     if (touch) await desk.evaluate((by) => scrollBy(0, by), (await middle(approve))[1] - (context.viewport.height - 36)); else await approve.scrollIntoViewIfNeeded();
     const last = await middle(approve);
     if (touch) assert.ok(Math.abs(last[1] - (context.viewport.height - 36)) < 8, `«Aprobar» is at ${last[1]}`);
@@ -276,7 +289,63 @@ for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ?
     await desk.waitForTimeout(180);
     await presses(desk, touch, 0, last);
     await desk.locator(".ok-done", { hasText: "Contestado" }).waitFor();
-    await calm();
+    await calm(desk);
     assert.deepEqual([sent.slice(4), await panel(desk).count(), new URL(desk.url()).pathname, await desk.evaluate(() => globalThis.samePage)], [["POST/approve"], 0, HOME, true]);
+  });
+
+  open("what changes while it is in front is said before anything of it is approved or thrown away, and a form that is open stays", "accounts", async ({ page, as }) => {
+    const QUESTION = "¿Quién firma los pedidos?", olga = await as("admin"), desk = olga.page, other = await as("admin"), sent = [];
+    await asks(page, QUICK, QUESTION);
+    await opens(desk, QUESTION);
+    await writes(desk, "La encargada.");
+    const one = "/api/bff/v1/requests/" + new URL(desk.url()).searchParams.get("abre").split(":")[1], kept = panel(desk).locator(".ok-kept-text p"), read = button(panel(desk), "He leído el cambio"), approve = button(panel(desk), "Aprobar");
+    desk.on("request", (own) => own.method() !== "GET" && sent.push(own.method()));
+    // From another place, while this page looks at it; and the page reads again by itself, as on coming back to its tab.
+    const change = async (text) => { const { draft } = (await other.api(one)).body.request; assert.equal((await other.api(one + "/draft", "PUT", { draft_id: draft.id, title: "Pedidos", text })).status, 200); };
+    const back = async () => { const again = desk.waitForResponse((answer) => answer.url().endsWith(one)); await desk.evaluate(() => document.dispatchEvent(new Event("visibilitychange"))); await again; };
+    const says = async (text) => { await read.waitFor(); await panel(desk).getByText("Alguien ha cambiado la respuesta mientras la mirabas. Esto es lo que hay ahora.").waitFor(); assert.deepEqual([await kept.innerText(), await approve.count(), await button(panel(desk), "Descartar").count(), await panel(desk).getByRole("radio").count(), sent], [text, 0, 0, 0, []]); };
+    const goesOn = async () => { await calm(desk); await read.click(); await approve.waitFor(); await calm(desk); };
+
+    await change("El dueño.");
+    await back();
+    await says("El dueño.");
+    await goesOn();
+    // It changes with the finger on the button: what is on the screen is still the one of before.
+    await panel(desk).getByRole("radio", { name: "Como un texto más" }).check();
+    await approve.scrollIntoViewIfNeeded();
+    await change("Nadie.");
+    await desk.mouse.move(...await middle(approve));
+    await desk.mouse.down();
+    await back();
+    assert.equal(await kept.innerText(), "El dueño.");
+    await desk.mouse.up();
+    await says("Nadie.");
+    await goesOn();
+    // It changes with the question of throwing it away in front.
+    await button(panel(desk), "Descartar").click();
+    await form(desk).getByText("Nadie.").waitFor();
+    await change("Todos.");
+    await back();
+    await read.waitFor({ state: "attached" });
+    await calm(desk);
+    await button(form(desk), "Descartar").click();
+    await closed(desk);
+    await says("Todos.");
+    await goesOn();
+    // Bea takes the question back while Olga writes: the form stays, with her words and what happened, until she closes it.
+    await button(panel(desk), "Cambiar").click();
+    await form(desk).locator("textarea").fill("Los dos, y siempre juntos.");
+    await button(block(page), `Retirar: ${QUESTION}`).click();
+    await calm(page);
+    await button(form(page), "Retirar").click();
+    await page.locator(".ok-done", { hasText: "Pregunta retirada" }).waitFor();
+    await back();
+    await form(desk).getByText("Esta pregunta ya no está pendiente. Lo que has escrito sigue aquí: cópialo antes de cerrar.").waitFor();
+    assert.deepEqual([await form(desk).locator("textarea").inputValue(), await row(desk, QUESTION).count(), sent], ["Los dos, y siempre juntos.", 1, []]);
+    await calm(desk);
+    await leaves(desk);
+    await closed(desk);
+    await desk.getByText("Esto ya no está pendiente. Puede que alguien lo haya resuelto.").waitFor();
+    assert.deepEqual([await row(desk, QUESTION).count(), await panel(desk).count()], [0, 0]);
   });
 });
