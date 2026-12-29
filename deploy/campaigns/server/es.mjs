@@ -43,7 +43,7 @@ export default {
   none: { title: "Aún no hay piezas", upload: "Sube la primera. Quien la aprueba la verá en su Inicio.", look: "Cuando alguien suba una, saldrá aquí.", filtered: clientText("No hay piezas de ese cliente") },
 
   // Inicio and the page of a client.
-  home: { review: (n) => `Por aprobar, versión ${n}`, changes: (n) => `Cambios pedidos en la versión ${n}` },
+  home: { review: (n) => `Por aprobar, versión ${n}`, look: "Ábrela para ver la imagen y aprobarla, o para pedir un cambio.", changes: (n) => `Cambios pedidos en la versión ${n}` },
   several: (names) => (names.length > 3 ? `${names.slice(0, 2).join(", ")} y ${names.length - 2} más` : names.join(", ")), lastGood: "Última aprobada", goodOf: (name, file) => `${name}: ${file}`,
 
   // Who may see pieces and has no client yet: the company has none, or none of this person's is active.

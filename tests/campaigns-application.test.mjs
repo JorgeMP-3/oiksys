@@ -66,7 +66,7 @@ test("the story: a version is uploaded, a change is asked for, another one comes
   let now = 1000;
   const app = store({ now: () => ++now }), rows = (person, reads = all, can = both) => app.home({ reads, can, person }).items;
   assert.deepEqual(first(app), { id: id(1), n: 1 });
-  assert.deepEqual([rows(uploader), rows(approver)], [[], [{ id: id(1), title: "Cartel de Reyes", due: "2027-01-03", client: { id: "cl_bakery" }, context: "Por aprobar, versión 1" }]]);
+  assert.deepEqual([rows(uploader), rows(approver)], [[], [{ id: id(1), title: "Cartel de Reyes", due: "2027-01-03", client: { id: "cl_bakery" }, context: "Por aprobar, versión 1", text: "Ábrela para ver la imagen y aprobarla, o para pedir un cambio." }]]);
   assert.deepEqual(say(app, 1, 201, "changes", " El precio es 12 €, no 21 €\r\nGracias "), { id: id(1), n: 1 });
   assert.deepEqual([rows(approver), rows(uploader)], [[], [{ id: id(1), title: "Cartel de Reyes", due: "2027-01-03", client: { id: "cl_bakery" }, context: "Cambios pedidos en la versión 1", text: "El precio es 12 €, no 21 €\nGracias" }]]);
   assert.deepEqual(app.record("cl_bakery").items, [{ label: "Cambios pedidos", text: "Cartel de Reyes" }]);

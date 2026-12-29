@@ -163,7 +163,7 @@ export function pieces(db, { retention, day = localDay, now = Date.now }) {
      */
     home: ({ reads, can, person }) => work(readable(reads).flatMap((piece) => {
       const { upload, decide } = doable(piece, person, can), row = { id: piece.id, title: piece.name, due: piece.due, client: { id: piece.client } };
-      if (decide) return [{ ...row, context: t.home.review(piece.n) }];
+      if (decide) return [{ ...row, context: t.home.review(piece.n), text: t.home.look }];
       return piece.what === "changes" && piece.made_by === person && upload ? [{ ...row, context: t.home.changes(piece.n), text: piece.text }] : [];
     })),
     /** The block of a client's page: what waits, and which file is the good one of the last piece that was approved. */
