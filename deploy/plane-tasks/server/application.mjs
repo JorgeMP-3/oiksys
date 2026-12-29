@@ -57,8 +57,9 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
     const { alg, kid, typ } = part(header), pass = part(claims), at = Math.floor(now() / 1000);
     if (alg !== "RS256" || kid !== jwk.kid || typ !== "oiksys.identity.v1+jwt" || !verify("RSA-SHA256", Buffer.from(header + "." + claims), key, Buffer.from(signature, "base64url"))
       || pass.aud !== app || pass.iss !== issuer || pass.iat !== pass.nbf || pass.nbf > at || at >= pass.exp || pass.exp - pass.iat > 15) throw new Refused(401, "authentication_required");
-    // No tool, personal key or agent sees the tasks of a person.
-    if (pass.member_type !== "team" || pass.canal !== undefined) throw new Refused(403, "forbidden");
+    const agent = pass.canal === "agent" && app === "plane-tasks" && pass.operation === "plane-tasks.mine@1"
+      && UUID.test(pass.connection_id) && UUID.test(pass.jti) && UUID.test(pass.sub) && !("herramienta" in pass || "intento" in pass);
+    if (pass.member_type !== "team" || pass.canal !== undefined && !agent) throw new Refused(403, "forbidden");
     return pass;
   }
   /** On which clients they may do something now, and which project each one has. */
@@ -75,7 +76,10 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
     if (!proyectos || typeof proyectos !== "object") throw Error();
     const projects = new Map(clientes.filter((id) => Object.hasOwn(proyectos, id)).map((id) => [id, proyectos[id]]));
     if ([...projects.values()].some((id) => !UUID.test(id))) throw Error();
-    return { person, token, projects, unlinked: clientes.filter((id) => !projects.has(id)), waiting: clientes.length ? null : await waitsFor(person, signal) };
+    const agent = pass.canal === "agent";
+    if (agent && (!Array.isArray(me.clientes) || clientes.some(id => !me.clientes.some(one => one.id === id)
+      || me.proyectos?.[id] !== proyectos[id]) || me.clientes.length !== clientes.length)) throw new Refused(403, "forbidden");
+    return { person, token, projects, agent, unlinked: clientes.filter((id) => !projects.has(id)), waiting: clientes.length ? null : await waitsFor(person, signal) };
   }
   /** Seeing no client is not the same as having no permission (docs/contracts/oiksys-work-v1.md). */
   async function waitsFor(person, signal) {
@@ -98,12 +102,12 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
   };
 
   /** The tasks of whoever asks and what there is to say of them. `state`: `connected`, or why there is nothing to read. */
-  async function tasksOf({ person, token, projects, unlinked, waiting }, account) {
+  async function tasksOf({ person, token, projects, unlinked, waiting, agent }, account) {
     const out = { state: account.state, renew: null, items: [], unread: [], outside: [], unlinked, waiting };
     if (waiting || account.state !== "connected") return out;
     if (Date.parse(account.until) - now() < RENEW) out.renew = localDay(new Date(account.until));
     let read;
-    try { read = await reader.list({ person, account: account.account, projects, ask: asker(token) }); }
+    try { read = await reader.list({ person, account: account.account, projects, fresh: agent, ask: asker(token) }); }
     catch (error) { if (error.code === "no_key") return { ...out, state: "refused", renew: null }; throw error; }
     // Nothing at all is a fault, and not a day without tasks.
     if (read.some(({ why }) => why === "unread") && !read.some(({ some }) => some)) throw Error();
@@ -219,6 +223,12 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
       if (!task) throw gone(who.person, one);
       return { ...linked(named(task)), hand: may && task.open, today: localDay(new Date(now())) };
     }
+    if (who.agent) {
+      const tasks = await tasksOf(who, account);
+      const home = rows(tasks, who.projects, new Set());
+      const status = tasks.state !== "connected" ? "no_key" : home.incomplete || tasks.waiting ? "incomplete" : "complete";
+      return { operation: "plane-tasks.mine@1", status, items: home.items.filter(one => one.client) };
+    }
     // Without knowing where they may finish, none is offered.
     const [tasks, finishes] = await Promise.all([tasksOf(who, account), path === "inicio" ? clientsFor(who.person, "terminar", AbortSignal.timeout(WHO)).then(({ clientes }) => new Set(clientes), () => new Set()) : null]);
     return path === "inicio" ? rows(tasks, who.projects, finishes) : { ...tasks, today: localDay(new Date(now())), items: tasks.items.map(linked) };
@@ -230,6 +240,7 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
     const url = new URL(req.url, "http://application"), file = files.get(url.pathname), token = req.headers["x-oiksys-identity"], signal = AbortSignal.timeout(WHO);
     try {
       if (req.url === "/api/tareas/salud" && req.method === "GET") return json(200, { ok: true });
+      if (passOf(token).canal === "agent" && (req.url !== "/api/tareas/v1/inicio" || req.method !== "GET")) throw new Refused(403, "forbidden");
       if (url.pathname.startsWith("/api/")) {
         // The pass may have three seconds left: the way out sees it now, and not after the portal has answered.
         const [who, account] = await Promise.all([whoAsks(token, signal), accountOf(token, signal)]);
