@@ -136,9 +136,8 @@ Replace the placeholder with the administrator's ID. Keep the link private. The 
 
 ## Tools handed in by the team
 
-**Use invented data only.** A handed-in tool is a page built by its author. The collector checks it but cannot yet
-prove that the build came from the code alongside it. Use a company with invented people and clients. Only light
-tools that read can be published. Actions and tools with a server stay off.
+**Use invented data only.** The server builds each new version from its source and compares the entire page.
+The code itself can still do harm. Only light tools that read can be published. Actions and tools with a server stay off.
 
 The setting is off on every installation. It adds no service, key or network until the operator enables it.
 Choose a dedicated organisation with only private repositories for tools. Give the collector a fine-grained
@@ -156,12 +155,28 @@ sudo deploy/server/oiksys tools empresa-ejemplo
 The collector checks on startup and every five minutes. Open **Herramientas → Entregadas → Mirar ahora** as an
 administrator. Open a version, check the page and the roles shown, then publish. A colleague in an allowed role
 can open the tool from their menu. A refused key or an unreachable Git host leaves the published tools available.
-If the command is interrupted, run `sudo deploy/server/oiksys start`. Check the connection again and repeat the
+If the command is interrupted, run `sudo deploy/server/oiksys start`. This removes any uncommitted key inside
+the private installation before backups can resume. Check the connection again and repeat the
 command if the change did not take effect. A different organisation cannot be substituted in place.
+
+The [isolated build](contracts/oiksys-handed-in-v1.md#rebuilding-on-an-installed-server) uses one CPU and up to
+1 GiB of RAM. Allow space for the optional image. On the amd64 rehearsal host Docker reported 757 MB in total,
+about 296 MB unique with the base image shared. Build caches need additional space. No dependency is installed
+from a handed-in repository.
+
+Earlier trials stay closed until the server checks the original commit. A published version keeps working.
+If a page differs, cannot be built or the original commit is missing, ask the author to use the current kit and
+deliver a higher version with `./devkit proponer`. Moving the tag cannot fix that version.
 
 Only the collector mounts the private reader file. The portal mounts the tools read-only. A separate publisher
 switches the version. The collector has no network interface to other services. An independent relay lets its
 TLS connection reach only `api.github.com:443`. A lab never starts that relay and uses only the local test host.
+
+`sudo deploy/server/oiksys status` shows how much disk space the trial copies and index take. The
+[shared quota](contracts/oiksys-handed-in-v1.md#space-for-trials) keeps up to 256 MiB of trials and allows
+up to 512 MiB in total during collection. If a row says the server is low on space, free space on the installation
+filesystem and press **Mirar ahora**. Leave at least 608 MiB free and 8,192 inodes before a download. Under
+load, repositories take turns automatically. Reclaiming a trial leaves published tools and grants in place.
 
 The [private backup](#back-up-and-restore) includes the reader file, the tools, their history and permissions.
 Protect the archive as carefully as the live keys. Restoring an old copy can restore an expired or revoked key.
@@ -178,11 +193,16 @@ node deploy/server/test/tools.mjs
 ```
 
 This installs a fresh lab, uses the local Git stand-in, enables tools through the operator command and walks the
-administrator and colleague through the browser. It updates to a second local commit of the same source, backs up,
+administrator and colleague through the browser. It builds a tool with the kit, checks the refusal of a hand-edited
+page at phone width, then publishes the same tool with the ordinary build. It updates to a second local commit of the same source, backs up,
 moves the original away, restores into the empty state directory and rolls back. Each time it reads from the Git
 host again and checks the published files and grants. Only in a lab may the test feed its random key on standard
 input. The private copy and original are left under `/var/lib/oiksys-test-*` on the disposable host.
 On a fresh lab with its first invitation unused, the same walk starts at `node deploy/server/test/accounts.mjs --tools`.
+
+For the disk reserve alone, run `node deploy/server/test/tool-space.mjs` as root on a disposable Linux host with
+Docker and permission to mount tmpfs. It shares a 330 MiB disk with the installer's PostgreSQL, offers large
+deliveries for six looks and checks that database writes and a checkpoint succeed.
 
 ## Install a reviewed application
 
@@ -297,35 +317,43 @@ sudo deploy/server/oiksys update-app appointments deploy/appointments
 
 ### Panel de anuncios, with invented figures
 
-The release also brings **Panel de anuncios**, in `deploy/adverts`: every advert of the clients of a person, with its picture, what it spent, the contacts it brought
-and what each one cost, and which campaigns go badly. Its identifier is `adverts` and its page `/panel-de-anuncios/`. It has no dependencies outside Node.js.
+**Panel de anuncios** combines the original invented cards with one nightly advert of an
+[invented Meta](../samples/ads/invented-meta/README.md#nightly-reader). All figures are invented.
+There is no connection to real advertising networks. Use only a private test server with a name
+ending in `.test`, trusted HTTPS and the fixture's reader enabled. The accepted origin also serves
+the pictures. See the [company read contract](contracts/oiksys-adverts-v1.md).
 
-**Its adverts and its figures are invented, and every screen says so.** It reads no account of Meta or Google. It is for trying the panel before
-[the deliveries that read a real account](adverts.md#order). Like [Citas](#citas-the-first-application), it comes with the release and there is no digest to ask for:
+Back up first. If the original storage-free sample is installed, record its permissions and run
+`sudo deploy/server/oiksys remove-app adverts --keep-data` **after updating the portal and before
+adding this version**. The first sample has no stored data. Its permissions must be given again.
+`update-app` refuses a change of storage. For later compatible versions use `update` followed by
+`update-app adverts deploy/adverts`.
 
 ```sh
 sudo deploy/server/oiksys backup /root/before-adverts.tar.gz
-sudo deploy/server/oiksys add-app deploy/adverts --roles admin member
+sudo deploy/server/oiksys add-app deploy/adverts --roles admin member --outside https://graph.example.test:8090
 sudo deploy/server/oiksys status
 ```
 
-Then, in **Administración**, give **Panel de anuncios → Ver anuncios** and **Clientes → Ver**, for the same clients: without the second, the adverts of
-that client are not seen either. A client gets the adverts of one of three invented advertisers, always the same one: a kitchen shop, a bakery or a driving school.
+1. In **Administración**, grant **Panel de anuncios → Ver anuncios** and **Clientes → Ver** for
+   the same clients. Check individual overrides too. The administrator needs access to the panel.
+2. In **Panel de anuncios → Lectura de Meta** (`/panel-de-anuncios/_key/`), assign account 100 to
+   the bakery. Paste only the fixture's invented word, 16–255 letters, digits, underscores or hyphens.
+   Press **Leer ahora** or wait for the first hourly round from 02:00 in the company time zone.
+   The page distinguishes the last successful read, last night and the manual attempt.
+3. In `/panel-de-anuncios/` find **El pan de la madrugada** and open its picture. Someone without
+   the bakery must see neither the card nor its figures. The panel and the 30-day block on the client's
+   page check access again on every request. The panel refreshes on return and every five minutes.
 
-Open **Panel de anuncios** as one of them, and then as somebody with other clients. Each one sees the adverts of theirs, and no total has what they do not see.
-Taking a client away in Administración takes its adverts away on the next thing that the page asks: at the latest five minutes later, or on coming back to it.
-Take it from the person if they have «Clientes» in their own name, as the first owner of a company does: that counts before their role.
+A transfer leaves yesterday and earlier days with the previous client. A correction removes the
+mistaken assignment's figures. Read again for the right client. Only euros are accepted. There are
+no writes to the network, agent operations, videos to play or entries in Inicio.
 
-**What Panel de anuncios does not do**, to know it before showing it:
-
-- **It changes nothing, here or in Meta or Google.** Nobody can stop an advert or write how much a contact may cost: that figure is invented too.
-- **It stores nothing.** The figures are made each time and end yesterday, so tomorrow the last day is another one. There is nothing of it in the backups.
-- **It puts nothing in Inicio or in the page of a client,** and agents do not read it.
-- **It adds euros only,** and the video of an advert does not play.
-- **It is not the one that will read Meta.** That one goes out of the installation, which cannot be changed later: this one is [taken out](#remove-an-application) and the other installed,
-  and the permissions are given again.
-
-An installation that already has it gets the one of a new release in the two steps of Citas: `update`, and then `update-app adverts deploy/adverts`.
+Copies include the SQLite figures, pictures and account assignments. The encrypted company key
+stays outside in `/var/lib/oiksys-keys/adverts`. Root can open it. After restoring, check the assignments,
+revoke old keys outside and connect again. Opening the agents' door leaves this key valid. Removal
+writes `ties.json` in the retired keys folder and lists keys that might still work outside.
+Keep the assignment file with the retired data.
 
 ### Tareas, the tasks of Plane
 
@@ -469,6 +497,10 @@ An installation that already has Campañas gets the one of a new release in the 
 
 1. Check both space and inodes with `df -h /var/lib/oiksys` and `df -i /var/lib/oiksys`. If an application is
    still filling the disk, stop just its container, for example `sudo docker stop oiksys-app-cuts-1`.
+   For [handed-in tools](#tools-handed-in-by-the-team), `sudo deploy/server/oiksys status` reports the trial
+   copies and index in KiB. With the portal stopped, `sudo du -sk /var/lib/oiksys/tools/published/.handed-in`
+   measures the same directory. The collector stops downloading at the reserve and reclaims older trials on
+   the next look. Preserve the index, the published folders and the key.
 2. Make room **before** running `start` or `remove-app`. Extend the filesystem or move an old backup to another
    private disk and verify the copy before freeing the original. Check the retention policy before disposing of
    archived data. Leave the live databases, credentials, maintenance markers and `.application-change` intact.
@@ -685,7 +717,8 @@ If `restore` reports a startup failure, it takes the candidate down and frees th
 
 **A restore also disconnects everybody from the programs that an application goes out to,** such as Plane, because the keys are in no copy. Whoever administers writes
 again which account each person has, and each person connects. The command writes until what day and hour the copy knew of the keys. For the ones connected later, each person
-looks in the other program for the ones called «OikSys» and deletes them.
+looks in the other program for the ones called «OikSys» and deletes them. For the [company reader](#panel-de-anuncios-with-invented-figures)
+the account assignments survive. Whoever administers reviews them and reconnects the company key.
 
 ## Update and return
 

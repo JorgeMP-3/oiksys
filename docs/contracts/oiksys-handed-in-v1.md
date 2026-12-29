@@ -10,12 +10,14 @@ answers 404 at these addresses until the operator enables [handed-in tools](../i
 | | Has the key | Reaches the Git host | Writes the folder of tools | Decides who may |
 |---|---|---|---|---|
 | The collector, `deploy/herramientas/collector.mjs` | Yes | Yes, only its API, and only to read | `.handed-in/` | No |
+| The installed rebuilder, `deploy/rebuild/server.mjs` | No | No | No | No |
 | The publisher, `deploy/herramientas/publisher.mjs` | No | No | The published tools | No |
 | The portal | **No** | No | No | Yes |
 
 Only the collector mounts the organisation key. The server stores it in a mode-0400 file inside the private
-installation, including in its private backup. The portal can tell it «look now», and it answers how it went. It
-is in no answer, page, log or file of the folder.
+installation, including in its private backup. Each new key is staged inside the installation in a private
+directory. After a cut, `start` removes any unfinished staging before backups resume. The portal can ask the
+collector to look now and receive a status. The key stays out of responses, pages, logs and trial files.
 
 ## What the collector leaves
 
@@ -24,7 +26,7 @@ is in no answer, page, log or file of the folder.
 <OIKSYS_BFF_HERRAMIENTAS_DIR>/.handed-in/<digest>/     the built page and the manifest of a version
 ```
 
-- **A version is a tag, `v0.1.0`.** The collector writes down its commit and brings its files once. It runs none.
+- **A version is a tag, `v0.1.0`.** The collector pins its commit and fetches files only when it needs a copy. It runs none.
 - **`digest`** is the SHA-256 of the paths and the bytes of that copy, the same one with which a tool is
   [registered](oiksys-caja-v1.md#what-is-published). Publication checks every byte. When serving files, a bounded cache reuses a digest only while every path, inode,
   size, change time and modification time still match. The portal checks the registry and permissions on every use.
@@ -42,9 +44,31 @@ is in no answer, page, log or file of the folder.
 - Each look has a 70 second request deadline, 5,000 requests and 120 MB of response bytes. A JSON reply has at most
   4 MB. A version may visit 500 commits. Each tree allows 2,000 entries, 5 MB per file and 40 MB in all. File bytes
   must match both the declared length and Git blob ID. The collector drains outstanding requests on failure.
-- The three newest accepted trials per repository stay on disk. A successful index replacement precedes reclamation.
-  Older numbers and commits are remembered. A discarded trial is no longer available and answers 404. Published
-  versions and interrupted publications have independent copies.
+
+### Space for trials
+
+All repositories share 256 MiB of retained trials, up to three versions each. A look admits at most 128 MiB
+more, with 64 MiB allowed for one version being checked. The current and replacement indexes have a limit of
+32 MB each. Together these fit within 512 MiB. Each copy is charged for its directories and files, using the
+larger of allocated blocks and file length with a minimum of 4 KiB per entry. On an installation, the separate
+checkout in memory is bounded by the collector's 96 MiB temporary filesystem. During a rebuild the staged
+copy is already included in the 64 MiB reservation. The compiler has a separate 128 MiB filesystem in memory.
+Together these allowances stay below 768 MiB including the two temporary filesystems.
+
+Before fetching a version and again before staging it, the collector requires 512 MiB free for other services
+plus the 64 MiB stage and 32 MB index, and at least 8,192 free inodes where reported. A small disk can hit this
+reserve before the shared quota. The next look releases older trials to make room. If even the index replacement
+cannot fit, the last complete index stays in place. `oiksys status` reports the directory's actual KiB.
+
+A complete listing removes the copies of deleted repositories. A limited listing cannot prove a deletion.
+A successful index replacement precedes reclamation. After a cut, the next look removes leftover staging and
+unreferenced copies before downloading. Published versions and interrupted publications have independent copies
+outside this quota. Their permissions stay in force.
+
+A pass that reaches the arrival limit rotates the starting repository on the next look. When one repository consumes the request, time or
+byte budget, the next look begins after that repository, even when it had no accepted version. First copies take precedence over second and third
+copies, newest arrivals first within a round. A reclaimed trial answers 404. Its version number and original
+commit remain pinned. A missing latest trial can come back only from that commit with the same digest.
 
 ## The addresses
 
@@ -78,13 +102,13 @@ With the session of whoever administers (`can_manage_roles`): 403 for anybody el
 ```
 
 - There is one row for each repository, with its last version. `looked` is `null` if it has never been looked at.
-- `state` of the list: `ok`, `never`, `unreachable`, `key_refused` or `failed`. `more`: there are more repositories than
+- `state` of the list: `ok`, `never`, `unreachable`, `key_refused`, `disk_low` or `failed`. `more`: there are more repositories than
   fit, so one may be missing.
 - `state` of a tool: `new`, `update`, `published` or `refused`. A refused one says its `reason`, and has neither `digest`
   nor `open` unless it is the name that clashes: `public`, `secret`, `personal`, `writes`, `other_version`, `too_big`,
-  `strange_files`, `invalid`, `damaged`, `archived`, `nobody`, `no_version` (none arrived), `name_in_use` or `renamed`.
+  `strange_files`, `invalid`, `build_pending`, `build_failed`, `build_mismatch`, `copy_evicted` (trial reclaimed), `damaged`, `archived`, `nobody`, `no_version` (none arrived), `name_in_use` or `renamed`.
 - `notices` is what did not arrive from that repository: `unread` (these `versions`, or none if not even the list could be
-  read), `tag` (a later one that is not a version, like `v0.1`), `more_versions` or `archived`.
+  read), `tag` (a later one that is not a version, like `v0.1`), `more_versions`, `archived`, `disk_low`, `copy_turn` or `look_limit`. The last three name the first deferred `version` and retry automatically.
 - `name` is the repository, and the page shows it on each card. `twins`: the other repositories whose tool, not refused,
   has the same name or the same title.
 - `stops` and `begins`, only in an `update`: who stops having the tool if it is published, and who begins. `people` are
@@ -127,10 +151,46 @@ A live version with the same number and different files is refused as `other_ver
 
 Of each version published this way, `tool_bundles` keeps the commit, who published it and when.
 
-## What it does not prove
+## Rebuilding on an installed server
 
-That the page comes from the code beside it: whoever made the tool built it. Building it again is a later part of the
-plan, and comes before any real data. Until then, only invented tools.
+The installed collector sends the [kit's list of source files](../../devkit/bin/pack.mjs) from that commit over a
+private Unix socket. It leaves out `dist/`, the expected fingerprint, Git metadata and everything outside that list.
+The server image contains the dependencies of its own light-tool template, installed from the frozen lockfile with
+install scripts disabled. The job uses the release's Vite and UI plugins. It skips package scripts, installs, and
+discovery of Vite and PostCSS configuration. The example company has no rebuild service.
+
+The ordinary kit build was byte-for-byte reproducible in separate directories and in the isolated image.
+After the compiler exits, the supervisor checks the resulting tree independently. It refuses links, special files
+and oversized output. It returns only `failed` or the SHA-256 of every served file in sorted path order, with
+each file prefixed by the JSON array of its relative path and byte length and a newline. Vite's private `.vite/`
+metadata is ignored. The collector compares the whole page, including extra or missing assets. Only a match yields
+`rebuilt: true` and a trial. The trial's own digest also covers the original manifest.
+
+- `build_mismatch` means the submitted page differs from what its source produced.
+- `build_failed` means missing input, a build failure or invalid output. An older delivery that lacks the source,
+  uses extra packages or needs a different kit may fail either check. Use the current kit and its dependencies,
+  increment the version and run `./devkit proponer` again. The same number always keeps its result.
+- `build_pending` closes an older cached trial immediately on upgrade, including bookmarked trials and publication
+  requests. While the tag is listed, the collector retries its original commit and requires the original digest
+  even if the tag moved. If the commit is unavailable, submit a new version. A lost connection to the builder is
+  retried. It can never count as a match.
+
+Already published copies and grants survive upgrades. A later delivery can complete an interrupted publication
+without activating an unchecked earlier page. A successful comparison establishes reproducibility. The code
+itself can still be harmful. Use invented data only and [review what it does](oiksys-caja-v1.md#known-limit).
+
+### What the compiler can do
+
+**Assume arbitrary code execution.** For example, a Tailwind `@plugin` directive in CSS can load JavaScript from
+the repository. Every job runs as UID and GID 65534 without capabilities or permission to gain privileges. The
+container has no external network, database, Docker socket, site, key or tool folders. Its only shared volume holds
+the supervisor's socket (0660 in a 0710 folder, root and the collector group). The compiler cannot enter that
+folder. Only the supervisor can change UID and GID. It discards the compiler's output streams.
+
+The read-only image has a 128 MiB scratch filesystem in memory, at most 8,192 inodes, one CPU, 1 GiB of RAM,
+no swap and 64 tasks. The supervisor runs one build at a time, checks for surviving processes before reading
+the result and clears the workspace with a fresh unprivileged process. A 35-second timeout, surviving processes
+or a failed cleanup ends the container and discards the scratch filesystem. No build state enters a backup.
 
 ## Installed services
 

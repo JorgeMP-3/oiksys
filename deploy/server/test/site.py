@@ -1944,6 +1944,7 @@ class Installation(unittest.TestCase):
         service = module.read(overlay)["services"]["way-out-plane-tasks"]
         self.assertEqual(service["extra_hosts"], {"plane.example.test": "10.10.30.12"})
         self.assertEqual(service["dns"], ["127.0.0.1"])
+        self.assertEqual(service["environment"]["TZ"], module.time_zone(self.site))
         self.assertEqual(service["environment"]["NODE_EXTRA_CA_CERTS"], "/run/outside.crt")
         self.assertNotIn("extra_hosts", module.read(overlay)["services"]["app-plane-tasks"])
         # The catalogue also refuses a call from an old installer on the current release.
@@ -1976,6 +1977,85 @@ class Installation(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "salida privada"):
             self.ops["cold"].check_applications(state)
         self.assertEqual(module.read(overlay)["services"]["way-out-plane-tasks"]["extra_hosts"], service["extra_hosts"])
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_private_plane_and_the_company_reader_keep_separate_destinations(self, *_):
+        module, args = self.going_out()
+        state = self.state
+        private = state / "private-outside/plane-tasks"
+        private.mkdir(parents=True)
+        (private / "host").write_text("plane.example.test 10.10.30.12")
+        shutil.copyfile("/etc/ssl/certs/ca-certificates.crt", private / "root.crt")
+        with redirect_stdout(StringIO()):
+            module.prepare(state, "test", args)
+            module.apply(state, lambda *cmd: None)
+            args.directory = REPO / "deploy/adverts"
+            args.digest = module.digest(module.manifest_bytes(args.directory), args.directory / "server")
+            args.outside = "https://graph.example.invalid"
+            with redirect_stderr(StringIO()), self.assertRaisesRegex(ValueError, "allowed roles"):
+                module.prepare(state, "test", args)
+            args.outside = "https://graph.example.test"
+            module.prepare(state, "test", args)
+            module.apply(state, lambda *cmd: None)
+        identity = state / "identity"
+        identity.mkdir()
+        for file in ("signing", "public.jwk"):
+            (identity / file).write_text("placeholder")
+        module.configure(state, "test")
+        services = module.read(state / module.OVERLAY)["services"]
+        plane, reader = services["way-out-plane-tasks"], services["way-out-adverts"]
+        for service in (plane, reader):
+            self.assertEqual(service["environment"]["TZ"], module.time_zone(self.site))
+        self.assertEqual(plane["extra_hosts"], {"plane.example.test": "10.10.30.12"})
+        self.assertEqual(plane["environment"]["NODE_EXTRA_CA_CERTS"], "/run/outside.crt")
+        self.assertEqual(reader["environment"]["OIKSYS_OUTSIDE"], args.outside)
+        self.assertNotIn("extra_hosts", reader)
+        self.assertNotIn("dns", reader)
+        self.assertNotIn("NODE_EXTRA_CA_CERTS", reader["environment"])
+        self.assertFalse(any("private-outside" in mount for mount in reader["volumes"]))
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_company_reader_keeps_the_ties_and_reports_the_key_even_when_retirement_is_cut(self, *_):
+        module, args = self.going_out()
+        state, way = self.state, self.way_out
+        args.directory, args.outside = REPO / "deploy/adverts", "https://graph.example.test"
+        args.digest = module.digest(module.manifest_bytes(args.directory), args.directory / "server")
+        with redirect_stdout(StringIO()) as output:
+            module.prepare(state, "test", args)
+        for text in ("clave de la empresa", "GET /act_{cuenta}/insights?fields=", "/pictures/", "sin clave"):
+            self.assertIn(text, output.getvalue())
+        module.apply(state, lambda *cmd: None)
+        identity = state / "identity"
+        identity.mkdir()
+        for file in ("signing", "public.jwk"):
+            (identity / file).write_text("placeholder")
+        module.configure(state, "test")
+        services = module.read(state / module.OVERLAY)["services"]
+        self.assertEqual(services["way-out-adverts"]["environment"]["TZ"], module.time_zone(self.site))
+        self.assertTrue(any(volume.endswith(":/data") for volume in services["app-adverts"]["volumes"]))
+        with closing(sqlite3.connect(state / "way-out/adverts/accounts.db")) as db, db:
+            db.executescript("""CREATE TABLE people(email, since, state);
+                INSERT INTO people VALUES('company',1798455600000,'connected');
+                CREATE TABLE rounds(at); CREATE TABLE outside(email, at);
+                CREATE TABLE ties(id,network,account,client,first,last,publication,succeeded);
+                INSERT INTO ties VALUES('old','Meta','100','cl_a',NULL,'2026-12-28','first',1798455600000);
+                INSERT INTO ties VALUES('new','Meta','100','cl_b','2026-12-29',NULL,NULL,NULL);""")
+        with redirect_stdout(StringIO()) as output:
+            way.warn_door(state, module.policy(self.site))
+            way.warn_restored(state)
+        self.assertIn("sigue valiendo", output.getvalue())
+        self.assertIn("conserva las cuentas", output.getvalue())
+        module.prepare(state, "test", SimpleNamespace(action="remove-app", id="adverts"))
+        with patch("subprocess.run"), patch.object(way, "erase", side_effect=InterruptedError()), self.assertRaises(InterruptedError):
+            module.apply(state, lambda *cmd: None)
+        with patch("subprocess.run"):
+            module.apply(state, lambda *cmd: None)
+        [folder] = (state / "retired").glob("adverts-*-keys")
+        self.assertEqual([row["client"] for row in json.loads((folder / "ties.json").read_text())], ["cl_a", "cl_b"])
+        self.assertIn("clave de empresa", (folder / way.LEFT).read_text())
+        self.assertFalse((state / "way-out/adverts").exists())
 
     @patch("os.fchown")
     @patch("os.chown")

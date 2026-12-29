@@ -1,17 +1,52 @@
 // The Spanish text of the page of the key. `program` is the name of the outside program, from the manifest of the application.
 const day = (value) => new Date(value).toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" });
 
+const when = at => new Date(at).toLocaleString("es-ES", { dateStyle: "medium", timeStyle: "short" });
+
 export default {
+  company: {
+    title: "Lectura de Meta", intro: "Todo es inventado. Cada noche se leen los anuncios hasta ayer, desde las dos de la madrugada.",
+    latest: at => at ? "Última lectura completa · " + when(at) : "Todavía no hay una lectura completa.",
+    night: "Lectura nocturna", manual: "Lectura manual", now: "Leer ahora", busy: "Leyendo…", refresh: "Actualizar",
+    states: {
+      reading: "Leyendo…", read: "Completada", failed: "Falló la lectura. Se conserva la última completa.",
+      key_refused: "Meta ya no acepta la clave. Pon otra y pulsa «Leer ahora».",
+      cut: "Se interrumpió la lectura. Se conserva la última completa.",
+      delivery: "No se pudo guardar la lectura. Se conserva la última completa.",
+      portal: "Falló la consulta de clientes. Se volverá a intentar.",
+      inactive: "El cliente ya no está activo. No se ha leído la cuenta.",
+      no_key: "Falta la clave de empresa.", currency: "Solo se admiten cuentas en euros.",
+      tomorrow: "Esta cuenta cambió de cliente hoy. Los primeros datos llegarán mañana.",
+    },
+    result: (kind, at, state) => kind + " · " + when(at) + " · " + state,
+    account: "Cuenta de anuncios", number: "Número de cuenta de Meta", client: "Cliente", choose: "Elige un cliente",
+    tied: (account, client) => "Cuenta " + account + " · " + client, save: "Asignar cuenta", assign: "Cambiar de cliente",
+    done: "Cuenta asignada.", removed: "Asignación y clave retiradas.", reason: "Motivo del cambio",
+    chooseReason: "Elige qué ha ocurrido", transfer: "La cuenta cambia de dueño hoy", correction: "Se asignó por error",
+    terms: "En un traspaso, el cliente anterior conserva sus días hasta ayer. Si fue un error, se borran las lecturas de esa asignación. Después pulsa «Leer ahora» para recuperarlas con el cliente correcto.",
+    untie: "Retirar la cuenta", confirm: "Se borrarán las lecturas de esta asignación y se quitará la clave. ¿Continuar?",
+    key: "Clave de empresa", keyNote: "Usa solo una clave de prueba. Se guarda fuera del panel y de las copias.",
+    expires: at => "Conectada hasta el " + day(at) + ".", missing: "Sin conectar. Asigna la cuenta antes de poner la clave.",
+    needed: "Falta conectar la clave.", replace: "Sustituir clave", pasted: "Clave comprobada y guardada.",
+    pending: at => "La clave retirada el " + when(at) + " puede seguir valiendo en Meta. Bórrala también allí.",
+    errors: {
+      forbidden: "Sin acceso. Solo quien administra puede configurar la lectura.", key_refused: "No se ha podido comprobar la clave para esa cuenta.",
+      inactive: "Elige un cliente activo.", no_tie: "Asigna una cuenta primero.", currency: "Solo se admiten cuentas en euros.",
+      invalid_request: "Comprueba la cuenta, el cliente y el motivo del cambio.", busy: "Ya hay una operación en curso. Espera un momento.",
+      changed: "La asignación ha cambiado. Comprueba el cliente y prueba otra vez.",
+    },
+  },
   loading: "Cargando tu conexión…", unread: "No se ha podido leer tu conexión.", retry: "Reintentar", back: "Volver",
   title: (program) => `Tu conexión con ${program}`,
   noName: { text: (program) => `Falta saber cuál es tu cuenta de ${program}. Pide a quien administra que lo diga. Después podrás conectarla aquí.`, own: "Puedes decirlo tú, aquí abajo." },
-  ended: (program) => `Tu conexión con ${program} se cerró, porque tu acceso terminó o alguien la cortó. Pide a quien administra que vuelva a decir cuál es tu cuenta.`,
+  ended: (program) => `Tu conexión con ${program} se cerró. Pide a quien administra que vuelva a decir cuál es tu cuenta.`,
   account: (program, email) => `Tu cuenta de ${program} es ${email}.`,
   refused: (program) => `${program} ya no acepta tu clave. Puede haber caducado, o la has borrado allí. Conecta con otra.`,
   connected: (since, until) => `Conectado desde el ${day(since)}. Se acaba el ${day(until)}.`,
   about: (program) => `OikSys solo usa tu clave cuando tú estás mirando, y para lo que puedes ver aquí. Nadie puede leerla en ninguna pantalla. Quien administra el servidor sí podría abrirla. Desconectar la borra de OikSys, y en ${program} la borras tú.`,
   open: (program) => `Abrir ${program}`, field: "Pega aquí la clave", connect: "Conectar", connecting: "Conectando…", change: "Conectar con otra clave", disconnect: "Desconectar", go: "Ir a la aplicación",
   done: "Conectado.", gone: "Desconectado. OikSys ya no tiene tu clave.",
+  changed: (program, since) => `El ${day(since)} ${program} indicó que tu clave ya no correspondía a la cuenta que tenías aquí. OikSys la borró y cerró la conexión. Pide a quien administra que revise la cuenta y borre la clave en ${program}.`,
   pending: (program, since) => `La clave que OikSys borró el ${day(since)} puede seguir valiendo en ${program}. Bórrala allí: es la que se llama «OikSys».`,
   errors: {
     key_refused: (program) => `${program} no acepta esa clave. Cópiala entera, o crea otra.`,
@@ -26,6 +61,7 @@ export default {
     title: (program) => `Quién es quién en ${program}`, text: (program) => `Escribe el correo que tiene cada persona en ${program}. Después, cada una conecta la suya. Si lo guardas otra vez, su conexión se cierra y tiene que volver a conectar.`,
     field: (name) => `Correo de ${name}`, save: "Guardar", cut: "Cortar", unread: "No se ha podido leer la lista del equipo.", someone: "Alguien que ya no está",
     states: { not_named: "Sin cuenta", named: "Falta que conecte", connected: "Conectada", refused: "Su clave ya no vale", ended: "Se cerró. Hay que volver a decir su cuenta" },
+    changed: (program, name, email, at) => `${name} (${email}). El ${day(at)} OikSys cerró la conexión porque la cuenta o su correo cambiaron en ${program}. Borra allí la clave «OikSys» y comprueba a quién pertenece la cuenta antes de volver a asignarla.`,
     left: (program) => `Claves que pueden seguir valiendo en ${program}`, leftText: "OikSys ya las ha borrado. Solo dejan de valer cuando su dueño, o quien administra allí, las borra.", line: (name, email, at) => `${name} (${email}), borrada de aquí el ${day(at)}`,
   },
 };

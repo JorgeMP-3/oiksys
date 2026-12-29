@@ -143,6 +143,16 @@ export function repositories({ address, key, fetchImpl = fetch, limits = LIMITS 
     if (wanted.some(entry => !Number.isSafeInteger(entry.size) || entry.size < 0 || entry.size > limits.file)
       || wanted.reduce((sum, entry) => sum + entry.size, 0) > limits.all) throw refuse("too_big");
 
+    // Count implicit directories too. A malformed tree can omit the parents of a deep path.
+    const paths = new Set();
+    for (const { path } of wanted) {
+      let parent = "";
+      for (const part of path.split("/")) {
+        parent += "/" + part;
+        paths.add(parent);
+        if (paths.size > limits.files) throw refuse("too_big");
+      }
+    }
     const files = new Map();
     // Drain in-flight requests before moving to the next repository or returning a partial index.
     let failure;

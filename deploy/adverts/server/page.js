@@ -207,6 +207,9 @@ const drawCampaign = ({ campaign: one, adverts }) => [kindOf(one), heading(one.n
 // `invented` stays in sight over every list and over what is open: nobody may take the figures for real.
 const invented = el("p", { class: "pan-invented", hidden: true }, el("span", {}, t.invented)), says = el("p", { class: "ok-alert is-warn", role: "status", hidden: true });
 const top = el("div", { class: "ok-ph" }, el("div", { class: "ok-ph-main" }, el("h1", { class: "ok-h1" }, t.title))), views = el("nav", { class: "ok-tabs", "aria-label": t.views });
+read("/auth/session").then(({ user }) => {
+  if (user.can_manage_roles === true) top.append(el("a", { class: "ok-btn", href: HOME + "_key/" }, t.connection));
+}).catch(() => {});
 const area = el("section", { class: "pan-list", "aria-label": t.title }), panel = el("article", { class: "pan-open", "aria-labelledby": "pan-title", hidden: true }), split = el("div", { class: "pan-split" }, area, panel);
 const filters = el("div", { class: "pan-filters" }, boxes.client, boxes.where, boxes.days), body = el("div", { class: "pan-body" }), foot = el("div", { class: "pan-foot" });
 const loading = () => el("p", { class: "ok-loading", role: "status" }, t.loading);

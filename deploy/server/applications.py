@@ -790,6 +790,7 @@ def configure(state, revision, door=None):
             networks["out-" + name] = {}
             services[way_out.service(name)] = way_out.configure(
                 state, name, route["outside"], app, keys, private_host="private_outside" in policies[name])
+            services[way_out.service(name)]["environment"]["TZ"] = zone
     services["portal"] = {
         "environment": {"OIKSYS_IDENTITY_PEERS": json.dumps(peers), "OIKSYS_IDENTITY_KID": "installation",
                         "OIKSYS_IDENTITY_KEY_FILE": "/identity/signing",

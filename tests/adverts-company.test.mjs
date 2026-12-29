@@ -1,34 +1,11 @@
 // The portal, its sessions and client permissions, the gateway of the example, and the real application.
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
-import { companyWithAdverts, prepareAgency } from "../test-support/company-with-adverts.mjs";
+import { companyWithAdverts, enter, prepareAgency } from "../test-support/company-with-adverts.mjs";
 
 const start = await companyWithAdverts({ after });
 const PAGE = "/panel-de-anuncios/", API = "/api" + PAGE + "v1/";
 const grant = (role, clients, app = "adverts") => ({ kind: "rol", role, app, action: "leer", clients });
-
-async function enter(company, role) {
-  const signIn = await fetch(company.address + PAGE + "?rol=" + role, { redirect: "manual" });
-  assert.equal(signIn.headers.get("location"), PAGE);
-  const cookie = signIn.headers.getSetCookie().map(line => line.split(";")[0]).join("; ");
-  const session = await (await fetch(company.address + "/auth/session", { headers: { cookie } })).json();
-  const api = async (path, method = "GET", data, headers = {}) => {
-    const response = await fetch(company.address + path, { method, redirect: "manual", headers: { cookie, "content-type": "application/json",
-      "x-csrf-token": session.csrf_token, ...headers }, body: JSON.stringify(data) });
-    const text = await response.text();
-    return { status: response.status, location: response.headers.get("location"), body: response.headers.get("content-type")?.includes("json") ? JSON.parse(text) : text };
-  };
-  const get = async path => {
-    const { status, body } = await api(API + path);
-    assert.equal(status, 200, path);
-    return body;
-  };
-  const give = async (...changes) => {
-    const path = "/api/admin/permisos", { version } = (await api(path)).body;
-    assert.equal((await api(path, "PUT", { version, changes })).status, 200);
-  };
-  return { id: session.user.id, api, get, give };
-}
 
 test("the other person's list, totals, days, details and pictures are exactly those of their own client, even after a cut", async t => {
   const company = await start({ day: () => "2026-12-29" });

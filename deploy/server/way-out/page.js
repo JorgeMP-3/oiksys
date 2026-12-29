@@ -16,7 +16,7 @@ function el(tag, attributes = {}, ...children) {
 }
 async function read(url) {
   const response = await ask(url);
-  if (!response.ok) throw Error();
+  if (!response.ok) throw Object.assign(Error(), { status: response.status });
   return response.json();
 }
 /** Asks for a change and gives what there is after it, or the code of why not. */
@@ -70,7 +70,63 @@ function team(me, { people, pending }, users) {
       input, el("button", { class: "ok-btn" }, t.team.save), alive ? el("button", { type: "button", class: "ok-btn is-quiet", onclick: (event) => press(event.currentTarget.form, () => change(API + "people/" + id, "DELETE")) }, t.team.cut) : null));
   };
   return [el("section", { class: "ok-section" }, el("h2", { class: "ok-h2" }, t.team.title(me.program)), el("p", {}, t.team.text(me.program)), el("ul", { class: "way-people" }, ...everybody.map(row))),
-    pending.length ? el("section", { class: "ok-section" }, el("h2", { class: "ok-h2" }, t.team.left(me.program)), el("p", {}, t.team.leftText), el("ul", {}, ...pending.map((one) => el("li", {}, t.team.line(nameOf(one.user_id), one.account, one.at))))) : null];
+    pending.length ? el("section", { class: "ok-section" }, el("h2", { class: "ok-h2" }, t.team.left(me.program)), el("p", {}, t.team.leftText), el("ul", {}, ...pending.map((one) => el("li", {}, one.reason === "account_changed"
+      ? alert(t.team.changed(me.program, nameOf(one.user_id), one.account, one.at))
+      : t.team.line(nameOf(one.user_id), one.account, one.at))))) : null];
+}
+
+async function company(me, note) {
+  const c = t.company, tie = me.tie;
+  const { clients } = await read("/api/bff/v1/my-clients").catch(() => ({ clients: [] }));
+  const names = new Map(clients.map(({ id, name }) => [id, name]));
+  const button = (label, run, primary = false) => el("button", { class: primary ? "ok-btn is-primary" : "ok-btn", type: "button", onclick: run }, label);
+  const field = (label, input) => el("label", { class: "ok-field" }, label, input);
+  const section = (title, ...children) => el("section", { class: "ok-card" }, el("h2", { class: "ok-h2" }, title), ...children);
+  async function send(what, method, data, message) {
+    for (const control of host.querySelectorAll("button")) control.disabled = true;
+    if (what === "read") now.textContent = c.busy;
+    const { code } = await change(API + what, method, data);
+    await load(() => code ? alert(c.errors[code] ?? t.errors.other(me.program), "is-bad") : message ? alert(message, "is-good") : null);
+  }
+  const now = button(c.now, () => send("read", "POST"), true);
+  now.disabled = !tie || !me.until || me.busy;
+  const result = (kind, run) => run && alert(c.result(kind, run.at, c.states[run.state]),
+    run.state === "read" ? "is-good" : ["failed", "cut", "portal", "delivery", "key_refused"].includes(run.state) ? "is-bad" : "is-warn");
+  const readings = el("section", { class: "ok-card" },
+    tie && el("h2", { class: "ok-h2" }, c.tied(tie.account, names.get(tie.client) ?? tie.client)),
+    el("p", {}, c.latest(tie?.succeeded)), result(c.night, me.night), result(c.manual, me.manual),
+    el("div", { class: "way-do" }, now, me.busy ? button(c.refresh, () => load()) : null,
+      el("a", { class: "ok-btn", href: "/" + path + "/" }, t.go)));
+
+  const account = el("input", { class: "ok-input", inputmode: "numeric", pattern: "[1-9][0-9]{0,24}", required: true });
+  const choose = (label, options) => el("select", { class: "ok-input", required: true },
+    el("option", { value: "" }, label), ...options.map(([id, name]) => el("option", { value: id }, name)));
+  const client = choose(c.choose, [...names].filter(([id]) => id !== tie?.client));
+  const reason = choose(c.chooseReason, [["transfer", c.transfer], ["correction", c.correction]]);
+  const assign = el("form", { onsubmit(event) {
+    event.preventDefault();
+    send("tie", "PUT", { network: me.network, account: tie?.account ?? account.value, client: client.value,
+      previous: tie?.id ?? null, reason: reason.value }, c.done);
+  } }, tie ? null : field(c.number, account), field(c.client, client), tie && field(c.reason, reason),
+  tie && el("p", { class: "ok-meta" }, c.terms), el("button", { class: "ok-btn" }, tie ? c.assign : c.save));
+  const assignment = section(c.account, assign, tie && el("div", { class: "way-do" },
+    button(c.untie, () => { if (confirm(c.confirm)) send("tie", "DELETE", { previous: tie.id }, c.removed); })));
+
+  const key = el("input", { class: "ok-input way-key", type: "text", required: true, autocomplete: "off", spellcheck: "false",
+    autocapitalize: "none", autocorrect: "off", maxlength: 255 });
+  document.addEventListener("oiksys:session-ended", () => { key.value = ""; }, { once: true });
+  const connection = section(c.key, el("p", {}, me.until ? c.expires(me.until) : tie ? c.needed : c.missing),
+    el("p", { class: "ok-meta" }, c.keyNote),
+    tie && el("form", { onsubmit(event) {
+      event.preventDefault();
+      const value = key.value.trim();
+      key.value = "";
+      if (value) send("me", "PUT", { key: value }, c.pasted);
+    } }, field(t.field, key), el("button", { class: "ok-btn" }, me.until ? c.replace : t.connect)),
+    me.until && el("div", { class: "way-do" }, button(t.disconnect, () => send("me", "DELETE", null, t.gone))),
+    ...me.pending.map(({ at }) => alert(c.pending(at))));
+  host.replaceChildren(el("div", { class: "ok-ph" }, el("div", { class: "ok-ph-main" }, el("h1", { class: "ok-h1" }, c.title),
+    el("p", { class: "ok-meta" }, c.intro))), ...[note(me), readings, ...(tie ? [connection, assignment] : [assignment, connection])].filter(Boolean));
 }
 
 /** Reads and paints everything. `note`: what has just happened, said above. */
@@ -78,13 +134,13 @@ async function load(note = () => null) {
   host.setAttribute("aria-busy", "true");
   try {
     const me = await read(API + "me");
+    if (me.company) return await company(me, note);
     const others = me.administers ? await Promise.all([read(API + "people"), read("/api/admin/people")]).then(([list, { users }]) => team(me, list, users), () => [alert(t.team.unread)]) : [];
-    const above = [note(me), ...me.pending.map((one) => alert(t.pending(me.program, one.at) + " ", "is-warn", there(me, "ok-link")))];
+    const above = [note(me), ...me.pending.map((one) => one.reason === "account_changed" ? alert(t.changed(me.program, one.at)) : alert(t.pending(me.program, one.at) + " ", "is-warn", there(me, "ok-link")))];
     host.replaceChildren(el("div", { class: "ok-ph" }, el("div", { class: "ok-ph-main" }, el("h1", { class: "ok-h1" }, t.title(me.program)))), ...above.filter(Boolean), mine(me), ...others.filter(Boolean));
-  } catch {
-    host.replaceChildren(el("div", { class: "ok-state", role: "alert" }, el("p", {}, t.unread), el("button", { type: "button", class: "ok-btn", onclick: () => load() }, t.retry)));
-  }
-  host.removeAttribute("aria-busy");
+  } catch (error) {
+    host.replaceChildren(el("div", { class: "ok-state", role: "alert" }, el("p", {}, error.status === 403 ? t.company.errors.forbidden : t.unread), el("button", { type: "button", class: "ok-btn", onclick: () => load() }, t.retry)));
+  } finally { host.removeAttribute("aria-busy"); }
 }
 
 host.append(el("p", { class: "ok-loading", role: "status" }, t.loading));
