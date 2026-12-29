@@ -601,6 +601,8 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
     try {
       if (/^\/(?:api\/)?[a-z0-9-]+\/_key\//.test(route)) out = route.startsWith(`/${path}/_key/`) || route.startsWith(`/api/${path}/_key/`) ? await keyPage(req, route) : no(404, "not_found");
       else if (company) {
+        // The installer probes the private listener with an unsigned GET after a route update.
+        if (!req.headers.authorization && !req.headers["x-oiksys-identity"]) no(401, "authentication_required");
         if (req.url !== "/_publications" || req.method !== "GET" || req.headers.authorization !== authorization
           || req.headers["x-oiksys-identity"]) no(403, "forbidden");
         out = json(200, { publications: company.publications() });

@@ -13,7 +13,7 @@ test("a night without a person, transfers, corrections, gaps, currency and cuts"
   const company = await start({ address, day: () => date, now: () => new Date(date + "T00:00:00").setHours(hour) });
   t.after(company.close);
   const { night } = company;
-  const { lumbre: bakery, timon: school } = await prepareAgency(company);
+  const { lumbre: bakery, timon: school, brizal } = await prepareAgency(company);
   const owner = await enter(company, "admin"), member = await enter(company, "member");
   const noKey = body => assert.ok(!JSON.stringify(body).includes(key), "no credential in the answer");
   const admin = async (path = "me", method = "GET", data, expected = 200) => {
@@ -37,6 +37,7 @@ test("a night without a person, transfers, corrections, gaps, currency and cuts"
   const calls = (await fixture()).reads;
   await admin("read", "POST", { account: "101", fields: "business" }, 422);
   await admin("read?fields=business", "POST", undefined, 404);
+  assert.equal((await fetch(night.exit + "/_account")).status, 401);
   for (const path of ["/out/act_100", "/out/act_100/ads?fields=business", "/_account", "/_accounts", "/read"])
     assert.equal((await night.service(path)).status, 403);
   assert.equal((await night.service("/api/panel-de-anuncios/_key/read", "POST")).status, 401);
@@ -114,6 +115,13 @@ test("a night without a person, transfers, corrections, gaps, currency and cuts"
   assert.notEqual(current.id, extra.id);
   assert.deepEqual((await member.get("advert?id=" + current.id)).advert.days, [{ date: "2026-12-30", spend: 134, results: 1 }]);
   assert.equal((await member.api(API + picture)).status, 404);
+  // Take this client away in the same session, then give back the original role.
+  const access = clients => owner.give({ kind: "persona", user_id: member.id, app: "adverts", action: "leer", clients });
+  await access([brizal]);
+  for (const path of ["advert?id=", "picture?id="]) assert.equal((await member.api(API + path + current.id)).status, 404);
+  assert.equal((await member.get("adverts")).adverts.some(one => one.id === current.id), false);
+  await access(null);
+  assert.equal((await member.api(API + "picture?id=" + current.id)).status, 200);
   const fixed = await assign(bakery, changed.tie.id, "correction");
   assert.equal((await member.api(API + "picture?id=" + current.id)).status, 404);
   assert.equal((await owner.api(API + "advert?id=" + current.id)).status, 404);
