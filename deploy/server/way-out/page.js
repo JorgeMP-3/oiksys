@@ -70,7 +70,9 @@ function team(me, { people, pending }, users) {
       input, el("button", { class: "ok-btn" }, t.team.save), alive ? el("button", { type: "button", class: "ok-btn is-quiet", onclick: (event) => press(event.currentTarget.form, () => change(API + "people/" + id, "DELETE")) }, t.team.cut) : null));
   };
   return [el("section", { class: "ok-section" }, el("h2", { class: "ok-h2" }, t.team.title(me.program)), el("p", {}, t.team.text(me.program)), el("ul", { class: "way-people" }, ...everybody.map(row))),
-    pending.length ? el("section", { class: "ok-section" }, el("h2", { class: "ok-h2" }, t.team.left(me.program)), el("p", {}, t.team.leftText), el("ul", {}, ...pending.map((one) => el("li", {}, t.team.line(nameOf(one.user_id), one.account, one.at))))) : null];
+    pending.length ? el("section", { class: "ok-section" }, el("h2", { class: "ok-h2" }, t.team.left(me.program)), el("p", {}, t.team.leftText), el("ul", {}, ...pending.map((one) => el("li", {}, one.reason === "account_changed"
+      ? alert(t.team.changed(me.program, nameOf(one.user_id), one.account, one.at))
+      : t.team.line(nameOf(one.user_id), one.account, one.at))))) : null];
 }
 
 /** Reads and paints everything. `note`: what has just happened, said above. */
@@ -79,7 +81,7 @@ async function load(note = () => null) {
   try {
     const me = await read(API + "me");
     const others = me.administers ? await Promise.all([read(API + "people"), read("/api/admin/people")]).then(([list, { users }]) => team(me, list, users), () => [alert(t.team.unread)]) : [];
-    const above = [note(me), ...me.pending.map((one) => alert(t.pending(me.program, one.at) + " ", "is-warn", there(me, "ok-link")))];
+    const above = [note(me), ...me.pending.map((one) => one.reason === "account_changed" ? alert(t.changed(me.program, one.at)) : alert(t.pending(me.program, one.at) + " ", "is-warn", there(me, "ok-link")))];
     host.replaceChildren(el("div", { class: "ok-ph" }, el("div", { class: "ok-ph-main" }, el("h1", { class: "ok-h1" }, t.title(me.program)))), ...above.filter(Boolean), mine(me), ...others.filter(Boolean));
   } catch {
     host.replaceChildren(el("div", { class: "ok-state", role: "alert" }, el("p", {}, t.unread), el("button", { type: "button", class: "ok-btn", onclick: () => load() }, t.retry)));
