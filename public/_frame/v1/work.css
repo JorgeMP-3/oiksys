@@ -228,6 +228,7 @@
 .ok-row[data-new] .ok-row-main b { font-weight: var(--ok-strong); }
 .ok-row-context { display: flex; gap: var(--ok-dot); min-width: 0; color: var(--ok-fg-3); font-size: var(--ok-t-small); line-height: 1.35; }
 .ok-row-context > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ok-row-agent { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .ok-row-when-in, .ok-row-whose { flex: none; }
 .ok-row-context > span:not([data-warn]) + :is(.ok-row-when-in, .ok-row-whose)::before { content: var(--ok-sep, "·"); margin-right: var(--ok-dot); color: var(--ok-fg-3); }
 /* Why a row cannot wait, before whose it is. It is said whole: when both do not fit in the line, whose it is goes to the next one. */

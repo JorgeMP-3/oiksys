@@ -604,7 +604,7 @@ async function canPrepare(t) {
   const prepare = (body = input) => propose(mine, body);
   const decide = (id, decision = "approve", as = member, extra) => as.api(PROPOSALS, "POST", { id, decision, ...extra });
   const list = async (as = member) => (await as.api(PROPOSALS)).body.proposals;
-  return { owner, member, as, store, db, plane, keep: company.keep, written: company.written, a, b, set, mine, task, input, tasks, path, own, allow, choices, prepare, propose, writes, decide, list };
+  return { owner, member, as, store, db, plane, wire, keep: company.keep, written: company.written, a, b, set, mine, task, input, tasks, path, own, allow, choices, prepare, propose, writes, decide, list };
 }
 
 test("a prepared finish waits for its person and only one of two approvals reaches Plane", async t => {
@@ -742,6 +742,53 @@ test("a prepared finish uses a unique title from the complete list and caps twen
   assert.deepEqual(codes, [...Array(5).fill(200), ...Array(15).fill(429)]);
   assert.equal((await list()).length, 5);
   assert.equal((await prepare(proposal(extra[0]))).status, 409);
+  assert.equal(writes(), 0);
+});
+
+for (const removed of ["client", "agent"]) test("a sixth proposal fits when five are hidden by a removed " + removed, async t => {
+  const { member, plane, db, set, b, allow, own, mine, wire, propose, prepare, list, writes, decide, tasks } = await canPrepare(t);
+  await member.api(allow, "PUT");
+  const extra = Array.from({ length: 5 }, (_, i) => task(100 + i, { name: "Invented order " + (100 + i), assignees: [memberThere] }));
+  plane.projects[bookshop].tasks.push(...extra);
+  const old = [];
+  for (const one of extra) {
+    const { body } = await prepare({ item: bookshop + "." + one.id, task: one.name, revision: one.updated_at });
+    assert.equal(body.verified, false);
+    old.push(body.id);
+  }
+  assert.equal((await list()).length, 5);
+  const other = await wire.connect(db, member.id, { program: "Mateo Lino", verified: true });
+  other.areas.mcp = "write";
+  assert.equal((await member.api(await taskConsent(member, other), "PUT")).status, 200);
+  assert.equal((await member.api(allow.replace(mine.id, other.id), "PUT")).status, 200);
+  const { id: item, title, revision } = tasks.find(one => one.client.id === b);
+  const sixth = (task = title) => propose(other, { item, task, revision });
+  assert.equal((await sixth()).status, 429);
+  if (removed === "client") await set([grant(member.id, [b])]);
+  else assert.equal((await member.api(own, "DELETE")).status, 200);
+  assert.deepEqual(await list(), []);
+  assert.equal((await sixth("Missing task")).status, 404);
+  assert.equal((await db.query("SELECT id FROM oiksys_task_proposals WHERE result='prepared'")).length, 5);
+  const fresh = await sixth();
+  assert.equal(fresh.status, 200);
+  assert.equal(fresh.body.verified, true);
+  assert.deepEqual(await list(), [fresh.body]);
+  if (removed === "client") {
+    await set([grant(member.id, "*")]);
+    assert.equal((await list()).length, 5);
+  }
+  const expired = await db.query("SELECT proposal_id FROM oiksys_task_proposal_log WHERE event='expired'");
+  assert.equal(expired.length, 1);
+  assert.ok(old.includes(expired[0].proposal_id));
+  assert.equal((await decide(expired[0].proposal_id)).status, 404);
+  if (removed === "agent") {
+    const index = old.findIndex(id => id !== expired[0].proposal_id);
+    const one = extra[index];
+    const same = await propose(other, { item: bookshop + "." + one.id, task: one.name, revision: one.updated_at });
+    assert.equal(same.status, 200);
+    assert.deepEqual(await db.query("SELECT result FROM oiksys_task_proposals WHERE id=$1", [old[index]]), [{ result: "expired" }]);
+    assert.deepEqual(await list(), [fresh.body, same.body]);
+  }
   assert.equal(writes(), 0);
 });
 
@@ -912,6 +959,9 @@ test("a prepared handover waits for separate consent and hands over only to the 
   assert.equal(proposal.status, 200);
   const { id } = proposal.body;
   assert.equal(proposal.body.receiver, to);
+  const duplicate = await hand();
+  assert.equal(duplicate.status, 409);
+  assert.deepEqual(await hand({ to: "Nobody" }), duplicate);
   assert.deepEqual(await list(), [proposal.body]);
   assert.equal((await decide(id, "approve", member, { to: member.id })).status, 400);
   assert.equal(writes(), 0);
