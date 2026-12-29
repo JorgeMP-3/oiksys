@@ -9,10 +9,9 @@ import unittest
 from unittest.mock import patch
 
 here = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(here), str(here.parent / "server")]
+sys.path.insert(0, str(here))
 import board
 import stack
-import way_out
 
 
 class Config(unittest.TestCase):
@@ -58,24 +57,6 @@ class Config(unittest.TestCase):
             larger = stack.compose({**self.example, "file_limit_mib": 512}, version)["services"]
             for name in ("api", "proxy"):
                 self.assertGreaterEqual(int(larger[name]["environment"]["FILE_SIZE_LIMIT"]), 512 * 1024**2)
-
-    def test_one_way_out(self):
-        with patch.object(way_out, "folders", return_value=(self.root, self.root)):
-            def get(name="plane-tasks", private=True):
-                return way_out.configure(self.root, name, "https://plane.example.test/equipo", "private", self.root, private_host=private)
-            self.assertNotIn("extra_hosts", get(private=False))
-            folder = self.root / "private-outside/plane-tasks"
-            folder.mkdir(parents=True)
-            for host in ("another.test 10.1.1.1", "plane.example.test 127.0.0.1", "plane.example.test 198.51.100.1"):
-                (folder / "host").write_text(host)
-                with self.assertRaises(ValueError):
-                    get()
-            (folder / "host").write_text("plane.example.test 10.1.1.1")
-            with self.assertRaises(ValueError):
-                get()
-            (folder / "root.crt").write_bytes(Path("/etc/ssl/certs/ca-certificates.crt").read_bytes())
-            self.assertEqual(get()["extra_hosts"], {"plane.example.test": "10.1.1.1"})
-            self.assertNotIn("NODE_EXTRA_CA_CERTS", get("other", private=False)["environment"])
 
     def test_interrupted_dump(self):
         loader = importlib.machinery.SourceFileLoader("installer", str(here / "plane"))

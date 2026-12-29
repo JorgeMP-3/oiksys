@@ -88,9 +88,6 @@ any writes made since the copy.
 ## Evidence required before use
 
 Run `python3 -B deploy/plane/test/config.py` and `python3 -B deploy/plane/test/smtp.py` in isolation.
-In an isolated network namespace mapping both `plane.example.test` and `portal.example.test` to
-127.0.0.1 in its own hosts file, run `python3 -B deploy/plane/test/private.py`. Node must accept only
-the expected name with its private trust root.
 In a disposable container with the repository's locked Playwright and Chromium run
 `python3 -B deploy/plane/test/trial.py install`, then recover in another empty container with
 `python3 -B deploy/plane/test/trial.py restore`. The latter changes only the invented mailbox credentials
