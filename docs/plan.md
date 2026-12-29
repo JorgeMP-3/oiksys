@@ -39,12 +39,14 @@ The owner accepted this on 28 December 2026. Since the 29th, whoever leads the p
 - **The applications look like the rest of OikSys:** on a phone, Tareas, Citas, Campañas and Anuncios have the same tabs below as Inicio.
 - **[The tools a team hands in](tools-from-github.md)** also on an installed company, and an update and a restored copy keep them. The server builds each one again and refuses a page that does not come from its own code.
 - **Entering with the face or the fingerprint.** Codes stay for whoever cannot. The owner has still to try it on a real iPhone.
+- **[What could hurt somebody](https://github.com/JorgeMP-3/oiksys/issues/292) before real people come in,** as the reviews left it: ten points corrected. What is left there waits for the owner, for the day of the installation or has a date.
 
 Under way. A limit is when the work stops and what there is gets shown:
 
 | What | Ends when | Limit |
 |---|---|---|
-| **What has to be closed before real people** | What the reviews left for «before real use» is in one list, and what could hurt somebody is corrected first | 30 December, 18:00 |
+| **An update can add the places of an application** | An installed application gains its place in Inicio, and keeps its history and its permissions | 30 December, 14:00 |
+| **[All of an invented Meta](adverts.md), with its history** | The panel shows the same as it has, also after a night that failed and a figure corrected later | 30 December, 20:00 |
 | **Plane ready for the company's own server** | It installs from zero with one order, connected to OikSys, and a copy is restored in an empty place | 31 December, 18:00 |
 
 What is written at the same time is cheap; whole suites are not, and there are three places for them. The base goes first when the machine is short.
