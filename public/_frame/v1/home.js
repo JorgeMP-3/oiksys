@@ -9,6 +9,7 @@ import { mountHome } from "./home-view.js";
 import { answersRead, createAnswers } from "./requests.js";
 import { answersView } from "./requests-view.js";
 import { createSending } from "./requests-send.js";
+import { proposalView } from "./task-proposals.js";
 import { sendingView } from "./requests-send-view.js";
 import { changesSeen, createChanged } from "./context-changes.js";
 import { createUnconfirmed } from "./context-unconfirmed.js";
@@ -68,6 +69,7 @@ const pending = createUnconfirmed({ read, send, me, left: () => home.load("uncon
 home.subscribe(() => { const { open } = home.state(); for (const [own, one] of [[OWN, answers], [OWN, sending], ["context:", changed], ["unconfirmed:", pending]]) if (one.state() && open !== own + one.state().id) one.leave(); });
 const shut = () => home.go({ open: null }), o = { timeZone: data.time_zone, close: shut }, toAnswer = answersView({ answers, me, ...o }), toSend = sendingView({ sending, ...o });
 const shown = mountHome(place, { home, data, read, notes: notes.filter(Boolean), administrators, panels: { context: changedView({ changed, ...o }), unconfirmed: unconfirmedView({ pending, me, ...o }),
+  proposals: proposalView({ home, send, draw: () => shown.draw(), ...o }),
   requests: { panel: (row) => (row.prepared ? toSend : toAnswer).panel(row), follow: () => { toAnswer.follow(); toSend.follow(); } } } });
 for (const one of [answers, sending, changed, pending]) one.subscribe(shown.draw);
 // The conversations without a client had their own block in the previous home, and links that lead to it.

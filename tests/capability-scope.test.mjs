@@ -23,6 +23,8 @@ import { once } from 'node:events';
 import { mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createBffServer } from '../src/server.mjs';
+import { look } from '../deploy/herramientas/collector.mjs';
+import { publishCopy } from '../deploy/example/repositories.mjs';
 import { ClientRegistry, parseRegistryServices } from '../src/clients.mjs';
 import { parseServices, tokenHash } from '../src/permissions.mjs';
 import { OidcClient } from '../src/auth-oidc/client.mjs';
@@ -81,6 +83,17 @@ const JEV_STATE = {
   resultado: { estado: 'budget_exhausted', clientes: 8, agotadas: 2, fallidas: 0 },
 };
 
+// One repository with one tool handed in, for a role that nobody here has: publishing it changes what no person of these reaches.
+const HANDED = {
+  list: async () => ({ more: false, repositories: [{ id: 700, name: 'handed', private: true, archived: false }] }),
+  versions: async () => ({ versions: [{ version: '0.1.0', commit: 'c'.repeat(40) }], more: false, nearly: null }),
+  files: async () => new Map(Object.entries({
+    'oiksys-modulo.json': JSON.stringify(toolManifest('handed', { dueno: { nombre: 'Nora Ejemplo', correo: 'nora@oiksys.example' }, capacidades: [], permisos: [], publicacion: { nivel: 'grupo', roles: ['studio'] } })),
+    'src/App.tsx': 'export {};', 'dist/assets/app-AbCd1234.js': 'export {};',
+    'dist/index.html': '<!doctype html><html lang="es"><title>x</title><script type="module" src="/m/handed/assets/app-AbCd1234.js"></script>',
+  }).map(([path, text]) => [path, Buffer.from(text)])),
+};
+
 let f;
 const cleanups = [], shim = { after: fn => cleanups.push(fn) };
 
@@ -89,6 +102,9 @@ before(async () => {
   const dir = await tempDir(shim, 'capability-scope-bff-'), tools = join(dir, 'tools'), dist = join(dir, 'dist');
   await mkdir(tools); await mkdir(dist);
   attachToolFixtures(shim, tools, db);
+  // The collector of the example company: looking leaves its time, and publishing copies what was brought.
+  let looks = 0;
+  const kept = join(tools, '.handed-in'), collector = { look: () => look({ dir: kept, source: HANDED, now: () => ++looks }), publish: publishCopy(() => ({ server, toolsRoot: tools })) };
   const server = createBffServer({ key: randomBytes(32), secret: 's'.repeat(40), ownerIds: [OWNER], matrix, workspace: 'demo', dist,
     websDir: join(dir, 'webs'), capabilities: true, tools: { dir: tools },
     permissions: { services: parseServices(SERVICES) }, clientRegistry: { services: parseRegistryServices(SERVICES) },
@@ -98,7 +114,7 @@ before(async () => {
     accountsGateway: { async send() { throw new Error('no IAM in this test'); } },
     // Off by default: on here so that the proof of every administration operation meets its check and not a 404.
     adoptedResend: true, whatsappBinding: { key: randomBytes(32) }, personalTokens: true, agents: AGENTS },
-  { db, now: () => NOW, catalogue: async () => SNAPSHOT, fetchImpl: async (url, options) => {
+  { db, collector, now: () => NOW, catalogue: async () => SNAPSHOT, fetchImpl: async (url, options) => {
     const id = tokens.get(options.headers.authorization.slice(7));
     // Plane answers /nexo/estudio as the session's own person: Ana has one piece on P1, everybody else none.
     if (new URL(url).pathname.endsWith('/nexo/estudio')) {
@@ -136,6 +152,9 @@ before(async () => {
   await publishTool(tools, toolManifest('summary'));
   const [tool] = await db.query("SELECT id FROM tool_registry WHERE name='summary'");
   await db.run('INSERT INTO permisos_herramientas_persona VALUES ($1,$2,true,$3,$4)', [ANA, tool.id, OWNER, NOW]);
+  assert.equal((await collector.look()).state, 'ok');
+  const [handed] = JSON.parse(await readFile(join(kept, 'index.json'), 'utf8')).repositories;
+  assert.ok(handed.versions['0.1.0'].digest, JSON.stringify(handed));
   // A person of the own login linked to a Plane user, for the identity bridge door.
   const map = new IdentityMap({ db, now: () => NOW });
   await map.linkPlaneUser(ISSUER, OWNER, OWNER, OWNER);
@@ -180,11 +199,11 @@ before(async () => {
     body: body === undefined ? undefined : JSON.stringify(body) });
   const json = async response => { const text = await response.text(); try { return JSON.parse(text); } catch { return text; } };
   // What a refused write must leave untouched.
-  const fingerprint = async () => JSON.stringify(await db.query(`SELECT (SELECT count(*)::int FROM permisos_audit) AS permisos,
+  const fingerprint = async () => await readFile(join(kept, 'index.json'), 'utf8') + JSON.stringify(await db.query(`SELECT (SELECT count(*)::int FROM permisos_audit) AS permisos,
     (SELECT count(*)::int FROM role_access_audit) AS access, (SELECT count(*)::int FROM settings_audit) AS settings,
     (SELECT count(*)::int FROM oiksys_clients) AS clients, (SELECT revision::text FROM oiksys_client_registry) AS revision,
-    (SELECT count(*)::int FROM permisos_persona) AS grants`));
-  f = { db, server, base, c, as, service, json, proxy, asked, fingerprint, linked: linked.id };
+    (SELECT count(*)::int FROM permisos_persona) AS grants, (SELECT count(*)::int FROM tool_bundles) AS bundles`));
+  f = { handed: { repository: handed.id, digest: handed.versions['0.1.0'].digest }, db, server, base, c, as, service, json, proxy, asked, fingerprint, linked: linked.id };
 });
 after(async () => { for (const fn of cleanups.reverse()) await fn(); });
 
@@ -232,6 +251,10 @@ const ADMIN = {
   'mfa.personas': {},
   'roles.personas': {},
   'invitaciones.listar': { oidc: true },
+  'bff.handed-in': {},
+  'bff.handed-in-look': { body: async () => ({}) },
+  'bff.handed-in-publish': { body: async () => f.handed },
+  'bff.handed-in-access': { params: () => ({ digest: f.handed.digest }) },
 };
 
 // acceso: persona, per client.
@@ -345,7 +368,7 @@ test('coverage: every capability of openapi/bff.v1.json is exercised or exempt w
 // Also the operations that are not a capability of the catalogue, so that none is left without its proof.
 test('every operation under /api/admin/: 401 without a session, 403 for a person of the team who does not administer and for a guest, and nothing changes', async () => {
   const admin = Object.entries(CATALOGUE.paths).filter(([path]) => path.startsWith('/api/admin/'))
-    .flatMap(([path, item]) => Object.keys(item).map(method => [method.toUpperCase(), path.replace('{id}', NOBODY)]));
+    .flatMap(([path, item]) => Object.keys(item).map(method => [method.toUpperCase(), path.replace('{id}', NOBODY).replace('{digest}', f.handed.digest)]));
   assert.ok(admin.length > 0);
   const before = await f.fingerprint();
   await Promise.all(admin.map(async ([method, path]) => {

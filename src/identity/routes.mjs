@@ -88,7 +88,7 @@ function readIdentity(identity) {
 // session without deleting its row yet (a removal in the map of the own login) counts on the next request.
 // `capabilities(userId)`, if given, returns the current capability reading only the BFF's database: withdrawing
 // the administration counts on the next request, without waiting for the 15 s assertion to expire.
-export function createIdentityHandler({ sessions, signer, authenticate, isInternalRequest, revalidate, secondFactor, secondFactorHolder, capabilities, membership, membershipMode, clientsPanel = '0', panelClients, applicationAllowed, b2, personalTokenActive, appReads, now = Date.now }) {
+export function createIdentityHandler({ sessions, signer, authenticate, isInternalRequest, revalidate, secondFactor, secondFactorHolder, capabilities, membership, membershipMode, clientsPanel = '0', panelClients, applicationAllowed, b2, personalTokenActive, appReads, proposals, now = Date.now }) {
   // `secondFactor(session, userId, hermes)`: false when that person must not enter Agentes from that session without the
   // second factor. Asked on every assertion of the agente audience, fresh or cached; without it, Agentes stays
   // closed. `hermes`: Hermes's panel (/agentes/hermes/), where the proof is required whatever the grant says right now.
@@ -115,7 +115,7 @@ export function createIdentityHandler({ sessions, signer, authenticate, isIntern
     await db.run('DELETE FROM identity_snapshots WHERE expires<=$1', [now()]);
     for (const [key, entry] of cache) if (entry.expires <= now()) cache.delete(key);
   };
-  async function fresh(req, res, module, local, tool, provenance) {
+  async function fresh(req, res, module, local, tool, provenance, approval) {
     const startedAt = now();
     const sourceMode = membershipMode ? await membershipMode() : null;
     const session = local.tokens?.provider === 'sonda'
@@ -154,8 +154,9 @@ export function createIdentityHandler({ sessions, signer, authenticate, isIntern
       value.clientes = tool.datos_propios.alcance === 'cliente'
         ? [...new Set(value.clientes.map(client => client.id))].sort().map(id => ({ id, nivel: 'read' })) : [];
     }
+    if (approval && (value.user.id !== approval.person_id || value.user.member_type !== 'team')) fail(403, 'module_forbidden');
     const version = createHash('sha256').update(JSON.stringify(value)).digest('hex');
-    const { token, claims } = signer.issue({ user: value.user, authorization_version: version, audience: module, startedAt, now: now(),
+    const { token, claims } = signer.issue({ user: value.user, authorization_version: version, audience: module, startedAt, now: now(), approval,
       ...(provenance ? { canal: 'herramienta', herramienta: provenance } : {}) });
     const snapshot = { schema_version: 'oiksys.identity.v1', ...value, ...(tool ? { _tool: { nombre: tool.nombre, id: tool.id, datos_propios: tool.datos_propios } } : {}), ...(membershipMode ? { _membership_mode: sourceMode } : {}),
       authorization_version: version, valid_until: new Date(claims.exp * 1000).toISOString() };
@@ -170,7 +171,7 @@ export function createIdentityHandler({ sessions, signer, authenticate, isIntern
     });
     const entry = { token, jti: claims.jti, expires: Math.min(Date.parse(snapshot.valid_until), claims.exp * 1000), user: value.user.id,
       capabilities: value.capabilities, member_type: value.user.member_type, membership_mode: sourceMode, shadow };
-    if (!provenance) cache.set(local.id + ':' + module, entry);
+    if (!provenance && !approval) cache.set(local.id + ':' + module, entry);
     return entry;
   }
   async function handleIdentity(req, res) {
@@ -359,6 +360,10 @@ export function createIdentityHandler({ sessions, signer, authenticate, isIntern
           const live = await capabilities(value.user.id), manage = value.capabilities?.manage_people === true && live.manage_people === true;
           value.capabilities = { manage_people: manage, see_clients: manage && value.capabilities?.see_clients === true && live.see_clients === true };
         }
+        if (claims.approval !== undefined) {
+          if (!proposals || path !== ME) fail(403, 'module_forbidden');
+          value.approval = await proposals.approved(claims);
+        }
         if (target !== null) {
           if (typeof capabilities !== 'function') fail(503, 'identity_unavailable');
           if (value.capabilities?.manage_people !== true) fail(403, 'forbidden');
@@ -400,6 +405,10 @@ export function createIdentityHandler({ sessions, signer, authenticate, isIntern
     }
     return true;
   }
+  handleIdentity.issueForApproval = async (req, res, session, row) => {
+    if (!proposals || !await sessions.active(session.id) || revalidate && !await revalidate(session)) fail(403, 'module_forbidden');
+    return (await fresh(req, res, 'plane-tasks', session, undefined, undefined, row)).token;
+  };
   handleIdentity.issueForTool = async (req, res, module, session, toolId) => {
     if (!signer.modules.includes(module) || !UUID.test(toolId) || !await sessions.active(session.id)
       || (revalidate && !await revalidate(session))) fail(403, 'module_forbidden');

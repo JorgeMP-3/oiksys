@@ -17,8 +17,8 @@ for (const { name, wide: computer, launch, context } of browsers()) {
     let browser;
     before(async () => { browser = await launch(); });
     after(() => browser?.close());
-    const open = (title, use, agents = false) => test(title, { timeout: 120_000 }, async (t) => {
-      const wire = agents ? connector() : null, company = await start({ projects: someTasks(), people, wire });
+    const open = (title, use, agents = false, kinds = []) => test(title, { timeout: 120_000 }, async (t) => {
+      const wire = agents ? connector() : null, company = await start({ projects: someTasks(), people, wire, kinds });
       t.after(company.close);
       await openOn(t, { browser, context, origin: company.address, path: "/__entrar?quien=dueno", ready: "[data-ok-home]" }, async (tools) => {
         const { page, origin, api } = tools, { users } = (await api("/api/admin/people")).body, id = (who) => users.find((one) => one.display_name === who).id;
@@ -56,6 +56,39 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       await stop.click();
       await allow.waitFor();
       assert.equal((await company.readApp(mine)).status, 404);
+    }, true);
+
+    open("review a prepared finish in Te toca, discard it, then approve a fresh one", async ({ page, wire, company, api, grant, owner, name, connect, go }) => {
+      const mine = await wire.connect(company.db, owner);
+      mine.areas.mcp = "write";
+      const { version } = (await api("/api/admin/permisos")).body;
+      assert.equal((await api("/api/admin/permisos", "PUT", { version, changes: [
+        { ...grant(owner, "*"), action: "terminar" }, { ...grant(owner, "*"), app: "mcp", action: "editar" }] })).status, 200);
+      await name(owner, people[0].email);
+      await connect(people[0].key);
+      await go("/next/perfil/?ver=agente");
+      for (const purpose of ["Ver mis tareas abiertas con cliente, estado y fecha", "Preparar el cierre de una tarea para que yo lo apruebe"]) {
+        await press(page, "Permitir · " + purpose);
+        await page.getByRole("button", { name: "Quitar permiso · " + purpose }).waitFor();
+      }
+      assert.equal(await wide(page), 0);
+      const { id: item, revision, title: task } = (await company.readApp(mine)).body.items.find(one => one.title === "Factura de noviembre");
+      for (const [label, result] of [["Descartar", "Propuesta descartada"], ["Terminar la tarea", "Tarea terminada en Plane"]]) {
+        const { body } = await company.propose(mine, { item, revision, task });
+        assert.equal(body.result, "prepared");
+        await go("/next/");
+        await page.locator('[data-key="proposals:' + body.id + '"] .ok-row-main').click();
+        const panel = page.locator(".ok-panel");
+        await panel.getByText(task, { exact: true }).waitFor();
+        const text = await said(panel);
+        for (const what of [mine.program, body.client.name, revision, body.state, "a terminada"]) assert.ok(text.includes(what), text);
+        assert.equal(await wide(page), 0);
+        assert.equal(company.plane.asked.filter(req => req.method === "PATCH").length, 0);
+        await press(panel, label);
+        await page.getByText(result, { exact: false }).first().waitFor();
+      }
+      assert.equal(company.plane.asked.filter(req => req.method === "PATCH").length, 1);
+      assert.ok(!(await company.readApp(mine)).body.items.some(one => one.id === item));
     }, true);
 
     open("the owner says who is who, connects, and opens a task from Inicio", async ({ page, company, go }) => {
@@ -270,6 +303,34 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       await page.getByText("«Cartel» ya está en Plane, en Librería Papel de Río, con su paso.").waitFor();
       assert.deepEqual([times, company.plane.projects[bookshop].tasks.filter((one) => one.name.includes("Cartel")).length], [2, 2]);
     });
+
+    open("a step appears in Inicio when the one it waits for is finished inside Plane, with since when and where", async ({ page, company, api, owner, name, connect, go, first }) => {
+      const { version } = (await api("/api/admin/permisos")).body, tasks = company.plane.projects[bookshop].tasks, row = page.locator(".ok-row", { hasText: "Publicar · Cartel" }), item = page.locator(".tar-list li", { hasText: "Publicar · Cartel" });
+      assert.equal((await api("/api/admin/permisos", "PUT", { version, changes: ["crear", "terminar"].map((action) => ({ kind: "persona", user_id: owner, app: "plane-tasks", action, clients: "*" })) })).status, 200);
+      await name(owner, "lucia@example.test");
+      await connect("plane_api_owner");
+      const label = company.plane.projects[bookshop].labels["Sale en: web"], steps = [["Diseño gráfico", memberThere], ["Publicar", ownerThere]].map(([step, who]) => ({ name: step, people: [who] }));
+      assert.equal((await api("/api/tareas/v1/crear", "POST", { id: "00000000-0000-4000-8000-000000000003", client: first, kind: "image", title: "Cartel", due: "2030-01-07", labels: [label], steps })).body.done, true);
+      const picture = async (what) => { if (process.env.TASKS_SCREENSHOTS) for (const colorScheme of ["light", "dark"]) { await page.emulateMedia({ colorScheme }); await page.waitForTimeout(300); await page.screenshot({ path: `${process.env.TASKS_SCREENSHOTS}/ready-${what}-${computer ? "desk" : "phone"}-${colorScheme}.png`, fullPage: true }); } };
+      await go("/next/");
+      await page.locator(".ok-row", { hasText: "Factura de noviembre" }).first().waitFor();
+      assert.equal(await row.count(), 0);
+      await go("/tareas/");
+      assert.match(await said(item), /Espera a Diseño gráfico/);
+      await picture("waits");
+      // Mateo finishes his in Plane. What was read a moment ago may stay for thirty seconds: creating another one takes it away.
+      Object.assign(tasks.find((one) => one.name === "Diseño gráfico · Cartel"), { state: "Hecha", completed_at: new Date(Date.now() - 3 * 86400_000).toISOString() });
+      assert.equal((await api("/api/tareas/v1/crear", "POST", { id: "00000000-0000-4000-8000-000000000004", client: first, kind: "image", title: "Otro", due: "2030-01-08", labels: [], steps })).body.done, true);
+      await go("/next/");
+      await row.first().waitFor();
+      assert.match(await said(row.first()), /web · espera desde el \d+ \p{L}+ · vence el 7 ene/u);
+      assert.equal(await wide(page), 0);
+      await picture("home");
+      await go("/tareas/");
+      assert.match(await said(page.locator(".tar-list li").first()), /^Publicar · Cartel .*Te espera desde el \d+ de \p{L}+ · web/u);
+      assert.equal(await wide(page), 0);
+      await picture("list");
+    }, false, [{ steps: ["Diseño gráfico", "Publicar"], waits: { Publicar: ["Diseño gráfico"] } }]);
 
     open("a task is finished from Inicio, asking first, and it does not come back", async (tools) => {
       const { page, company, api, go } = tools, title = "Revisar el presupuesto de la estantería", sent = () => company.plane.asked.filter(({ method }) => method === "PATCH").length;

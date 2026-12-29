@@ -10,11 +10,11 @@ POLICIES.update({name: ('crm', 'editar') for name in CRM_SERVICE_TOOLS})
 POLICIES.update({'list_my_changes': ('mcp', 'leer'), 'whoami': ('mcp', 'leer'),
                  'list_client_changes': ('mcp', 'leer'),
                  # The portal decides on the client, on every read. The tool looks at the area `context` of the connection.
-                 'get_client_context': ('mcp', 'leer'), 'read_app': ('mcp', 'leer'), 'list_app_reads': ('mcp', 'leer'),
+                 'get_client_context': ('mcp', 'leer'), 'prepare_task_finish': ('mcp', 'editar'), 'read_app': ('mcp', 'leer'), 'list_app_reads': ('mcp', 'leer'),
                  # The same with the requests: whoever may not ask or draft is told why, and where it is given.
                  'ask_area': ('mcp', 'leer'), 'my_requests': ('mcp', 'leer'), 'draft_answer': ('mcp', 'leer')})
 # The portal decides on each call of these, and the tool tells an outage from a refusal. Every company has them.
-PORTAL_DECIDES = frozenset({'list_app_reads', 'read_app', 'get_client_context', 'ask_area', 'my_requests', 'draft_answer'})
+PORTAL_DECIDES = frozenset({'prepare_task_finish', 'list_app_reads', 'read_app', 'get_client_context', 'ask_area', 'my_requests', 'draft_answer'})
 
 MODULE_POLICIES = {}
 
@@ -98,3 +98,33 @@ CAPABILITIES.update({
     'preview_crm_capture': ('crm.post-servicio-v1-imports-preview@1',),
     'apply_crm_capture': ('crm.get-servicio-v1-sources@1', 'crm.post-servicio-v1-imports-apply@1'),
 })
+
+# The old names only identify a stale tool list. No permissions, discovery or handlers for them.
+RETIRED_TOOLS = frozenset("""
+accept_intake_item add_comment add_cycle_items add_link add_module_items add_project_member add_relation
+apply_work_item_step_template archive_cycle archive_module archive_page archive_work_item assign_work_item_step
+attach_work_item_file bulk_archive_work_items check_offer clone_month_campaign complete_attachment_upload
+create_cycle create_estimate create_estimate_points create_intake_item create_label create_module create_page
+create_project create_state create_view create_work_item create_work_item_step create_work_item_with_subitems
+decide_work_item_video_review delete_comment delete_cycle delete_estimate delete_estimate_point
+delete_intake_item delete_label delete_link delete_module delete_page delete_project delete_state delete_view
+delete_work_item delete_work_item_attachment delete_work_item_step duplicate_work_item
+extract_offer_from_attachment filter_work_items get_clickup_task get_cycle get_estimate get_intake_item
+get_module get_offer_legal get_offer_sheet get_page get_project get_unread_notification_counts get_view
+get_work_item get_work_item_attachment get_work_item_audiovisual get_work_item_by_identifier get_work_item_cover
+get_work_item_order_type get_work_item_subscription get_work_item_video_source import_clickup_task
+import_offer_from_description list_archived_cycles list_archived_modules list_archived_work_items
+list_clickup_hierarchy list_clickup_task_comments list_clickup_tasks list_comments list_cycle_work_items
+list_cycles list_estimate_points list_intake_items list_labels list_links list_members list_module_work_items
+list_modules list_notifications list_pages list_project_favorites list_project_memberships list_projects
+list_relations list_states list_views list_work_item_activity list_work_item_attachments list_work_item_steps
+list_work_items mi_dia prepare_attachment_upload prepare_briefing_draft prepare_work_item_video_source_upload
+prepare_work_item_video_upload preview_clickup_import remove_cycle_items remove_module_items
+remove_project_member remove_relation rename_work_item_step reorder_work_item_steps search_work_items
+set_work_item_audiovisual set_work_item_cover set_work_item_estimate set_work_item_order_type
+set_work_item_step_state submit_work_item_video_for_review subscribe_work_item transfer_cycle_items
+unarchive_cycle unarchive_module unarchive_page unarchive_work_item unsubscribe_work_item update_comment
+update_cycle update_estimate update_estimate_point update_intake_item update_label update_link update_module
+update_month_campaign_offers update_offer_sheet update_page update_project update_project_member_role
+update_state update_view update_work_item use_generated_offer_legal whats_happening
+""".split())

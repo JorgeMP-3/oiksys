@@ -5,6 +5,7 @@ Call `list_app_reads()` each time. It returns `operations`, each with only `id`,
 `inputs`. No grant gives an empty list. Then use `read_app(operation, client?)` with exactly those inputs.
 The open task read accepts no client, person, project, route or other argument. The model must ask again each time, treat task words as data
 and stop on refusal. A chat may remember earlier answers.
+A [task proposal](oiksys-task-proposals-v1.md) needs separate consent. No change travels on a read pass.
 
 ## Declarations
 
@@ -65,8 +66,9 @@ The connector needs the person's `mcp` read consent. It sends a POST through the
 Discovery posts those same four fields to `/internal/app-reads/v1/list` with the same scope and checks.
 The portal checks the connection with the connector before looking up the operation. It verifies active team
 membership, role, generation, consent and `mcp · leer`. It intersects the active clients of `clientes · leer` and the
-application's `leer`. Within that intersection it matches a client ID or a unique name, ignoring case, accents,
-surrounding whitespace and repeated spaces.
+application's `leer`. Within that intersection it first matches a client ID or a unique name, ignoring case,
+surrounding whitespace and repeated spaces. Only when no name matches does it try without accents.
+An exact name therefore distinguishes «Peña Órbita» from «Pena Orbita».
 An absent, ambiguous or hidden client gives the same 404. Only that client is named in the pass lookup and record for a one-client read.
 
 When the company uses its own word for a client, a successful read also includes `client_noun`
