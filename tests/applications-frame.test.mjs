@@ -49,6 +49,8 @@ for (const { name, wide, launch, context } of browsers()) {
       wide ? [".ok-side", ".ok-side > .ok-brand", ".ok-band", ".ok-who.is-side"] : [".ok-crown", ".ok-crown > .ok-brand", ".ok-band", ".ok-bar", ".ok-who.is-top"]);
 
     open("from Inicio to each application and back, the frame is the same and in the same place", async ({ page }) => {
+      // Nobody presses «Ver» here: the list of Inicio is not what is looked at.
+      await page.removeLocatorHandler(page.locator(".is-late button"));
       const home = await shape(page);
       for (const [path, label] of Object.values(PAGES)) {
         const direct = menu(page).locator(`a[href="${path}"]`);
