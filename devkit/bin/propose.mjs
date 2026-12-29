@@ -10,7 +10,7 @@ import { loadCatalogue } from "../catalogue/catalogue.mjs";
 import { check } from "../check/check.mjs";
 import { DEVKIT } from "./prepare.mjs";
 import { run } from "./environment.mjs";
-import { ADMINISTRATOR, PROPOSALS, REPOSITORIES } from "../installation.mjs";
+import { ADMINISTRATOR, ORIGIN, PROPOSALS, REPOSITORIES } from "../installation.mjs";
 import { handIn, keep, kept } from "./hand-in.mjs";
 import { packed, withHome, withPeople } from "./pack.mjs";
 import { zip } from "./zip.mjs";
@@ -19,6 +19,9 @@ import es from "./es.mjs";
 // The built page, as paths of the tool. Vite's own notes stay out: they are never served.
 const built = (copy, at = "dist/") => readdirSync(path.join(copy, at), { withFileTypes: true }).flatMap((entry) =>
   entry.name.startsWith(".") ? [] : entry.isDirectory() ? built(copy, `${at}${entry.name}/`) : [at + entry.name]);
+
+// Where whoever administers looks at what has been handed in.
+const PAGE = `${ORIGIN}/next/herramientas/`;
 
 async function yes(question) {
   const prompt = createInterface({ input: stdin, output: stdout });
@@ -31,7 +34,7 @@ async function upload(dir, manifest, tree) {
   console.log(es.uploading);
   try {
     const { url, again } = await handIn(dir, manifest, tree, { address: REPOSITORIES });
-    console.log(again ? es.handedInAlready(manifest, url) : es.handedIn(manifest, url, ADMINISTRATOR));
+    console.log(again ? es.handedInAlready(manifest, url, PAGE) : es.handedIn(manifest, url, ADMINISTRATOR, PAGE));
     return 0;
   } catch (error) {
     if (!Object.hasOwn(es.handInFailed, error.code)) throw error;

@@ -2914,6 +2914,149 @@
                             "required": [
                               "version"
                             ]
+                          },
+                          "notices": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "code": {
+                                  "enum": [
+                                    "unread",
+                                    "tag",
+                                    "more_versions",
+                                    "archived"
+                                  ]
+                                },
+                                "versions": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                },
+                                "tag": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "code"
+                              ]
+                            }
+                          },
+                          "twins": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "stops": {
+                            "type": "object",
+                            "properties": {
+                              "roles": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string"
+                                    },
+                                    "label": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "label"
+                                  ]
+                                }
+                              },
+                              "people": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string"
+                                    },
+                                    "label": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "label"
+                                  ]
+                                }
+                              }
+                            },
+                            "required": [
+                              "roles",
+                              "people"
+                            ]
+                          },
+                          "begins": {
+                            "type": "object",
+                            "properties": {
+                              "roles": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string"
+                                    },
+                                    "label": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "label"
+                                  ]
+                                }
+                              },
+                              "people": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string"
+                                    },
+                                    "label": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "label"
+                                  ]
+                                }
+                              }
+                            },
+                            "required": [
+                              "roles",
+                              "people"
+                            ]
+                          },
+                          "who": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "pattern": "^[0-9a-f]{64}$"
                           }
                         },
                         "required": [
@@ -2921,16 +3064,21 @@
                           "name",
                           "version",
                           "moved",
+                          "notices",
                           "state",
                           "published"
                         ]
                       }
+                    },
+                    "more": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
                     "schema_version",
                     "looked",
                     "state",
+                    "more",
                     "tools"
                   ]
                 }
@@ -3148,6 +3296,149 @@
                             "required": [
                               "version"
                             ]
+                          },
+                          "notices": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "code": {
+                                  "enum": [
+                                    "unread",
+                                    "tag",
+                                    "more_versions",
+                                    "archived"
+                                  ]
+                                },
+                                "versions": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                },
+                                "tag": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "code"
+                              ]
+                            }
+                          },
+                          "twins": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "stops": {
+                            "type": "object",
+                            "properties": {
+                              "roles": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string"
+                                    },
+                                    "label": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "label"
+                                  ]
+                                }
+                              },
+                              "people": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string"
+                                    },
+                                    "label": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "label"
+                                  ]
+                                }
+                              }
+                            },
+                            "required": [
+                              "roles",
+                              "people"
+                            ]
+                          },
+                          "begins": {
+                            "type": "object",
+                            "properties": {
+                              "roles": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string"
+                                    },
+                                    "label": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "label"
+                                  ]
+                                }
+                              },
+                              "people": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string"
+                                    },
+                                    "label": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "label"
+                                  ]
+                                }
+                              }
+                            },
+                            "required": [
+                              "roles",
+                              "people"
+                            ]
+                          },
+                          "who": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "pattern": "^[0-9a-f]{64}$"
                           }
                         },
                         "required": [
@@ -3155,16 +3446,21 @@
                           "name",
                           "version",
                           "moved",
+                          "notices",
                           "state",
                           "published"
                         ]
                       }
+                    },
+                    "more": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
                     "schema_version",
                     "looked",
                     "state",
+                    "more",
                     "tools"
                   ]
                 }
@@ -3261,7 +3557,7 @@
       "post": {
         "operationId": "bff.handed-in-publish",
         "summary": "Publish a version that has been handed in",
-        "description": "Publishes the kept copy with that SHA-256. The first version also gives the permission to the roles of its manifest; for administrator roles it requires an owner.",
+        "description": "Publishes the kept copy with that SHA-256. The first version gives the permission to the roles of its manifest, and a later one to those who begin to have it, if `who` says that it was read; for administrator roles it requires an owner.",
         "x-oiksys-capacidad": {
           "id": "bff.handed-in-publish",
           "version": "1",
@@ -3427,6 +3723,13 @@
                   },
                   "digest": {
                     "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
+                  "who": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
                     "pattern": "^[0-9a-f]{64}$"
                   }
                 },
