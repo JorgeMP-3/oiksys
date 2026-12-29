@@ -125,6 +125,12 @@ async function newPage() {
 }
 
 const submit = async page => page.locator('button[type="submit"]:visible').last().click();
+// The first line of an error, without what comes after an address nor the key of a link.
+function said(error) {
+  let line = String(error?.message).split("\n")[0].replace(/\?\S*/g, "?…");
+  for (const key of keys) line = line.replaceAll(key, "…");
+  return line.slice(0, 200);
+}
 const loginField = page => page.locator('input[name="uidField"]:visible, input[name="uid_field"]:visible, input[autocomplete="username"]:visible').first();
 
 async function follow(page, email) {
@@ -132,8 +138,15 @@ async function follow(page, email) {
   if (!sharedBrowser) return page.goto(link);
   // Click the actual message in this same tab, without publishing the inbox.
   const message = mailboxOrigin() + "/view/latest.html?query=to:" + email;
-  await page.route(message, route => route.continue(), { times: 1 });
-  await page.goto(message);
+  const read = async () => {
+    await page.route(message, route => route.continue(), { times: 1 });
+    await page.goto(message);
+  };
+  // The mailbox of the lab is not OikSys. If the browser could not open it, say so and look once more.
+  await read().catch(error => {
+    console.warn("The mailbox did not open:", said(error));
+    return read();
+  });
   const button = page.getByRole("link", { name: new RegExp(`^(${copy.button}|${copy.recoverButton})$`) });
   assert.ok(await button.getAttribute("href") === link);
   await button.click();
@@ -641,7 +654,7 @@ try {
   console.log("No event or log keeps the link of an invitation");
   assert.equal(external.size, 0, "A page requested an external resource");
 } catch (error) {
-  console.error("Failed at", step, error.name, error.cause?.code ?? "", error.stack?.match(/(?:accounts|applications|face|problems|shared-browser).mjs:\d+/g)?.join(", "));
+  console.error("Failed at", step, error.name, error.cause?.code ?? "", error.stack?.match(/(?:accounts|applications|face|problems|shared-browser).mjs:\d+/g)?.join(", "), "|", said(error));
   for (const page of pages) {
     if (page.isClosed()) continue;
     console.error(new URL(page.url()).pathname, await page.title());
