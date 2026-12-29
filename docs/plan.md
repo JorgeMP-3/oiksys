@@ -22,7 +22,7 @@ The owner accepted this on 28 December 2026. Since the 29th, whoever leads the p
 - **The way in:** somebody who does not know OikSys goes from the mail to Inicio without help.
 - **An agent of the company** never gets a client that whoever gives it cannot see.
 - **The search** finds a text inside the answers by its words, only for who may read it.
-- **Whoever wrote an answer is told** in «Te toca» when somebody else changes it.
+- **Whoever wrote an answer is told** in «Avisos» when somebody else changes it.
 - **The owner sees every client** from the first day, in a company just installed.
 
 Under way. A limit is when the work stops and what there is gets shown:
