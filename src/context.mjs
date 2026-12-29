@@ -8,6 +8,8 @@ import { authenticatedService } from "./permissions.mjs";
 import { UUID } from "./roles.mjs";
 
 export const CONTEXT_SCHEMA = "oiksys.context.v1", MAX_TITLE = 80, MAX_TEXT = 2000, SHOWN_DELETIONS = 20;
+// For how long whoever wrote a text is told that somebody else changed it, longer than a holiday, and how many texts at most.
+export const TOLD_FOR = 30 * 86_400_000, TOLD_MOST = 50;
 
 export class ContextError extends Error {
   constructor(status, code, extra = {}) { super(code); this.status = status; this.code = code; this.extra = extra; }
@@ -100,6 +102,24 @@ export class ContextStore {
     });
   }
 
+  /** The texts where somebody else has replaced what this person wrote, the newest change first: one for each text, with its last version, and only
+   * while they may read it. Whoever confirmed that version, as whoever approves a request does, has read it and is told nothing. What a request wrote counts
+   * from its approval, when it took the place of the other. */
+  async changes(person) {
+    return this.permissions.snapshot(async tx => {
+      const rows = await tx.query(`SELECT * FROM (SELECT c.id, c.client_id, o.name, v.version, v.title, v.author, mine.title AS was, coalesce(r.answered_at, v.at) AS at
+        FROM oiksys_context c JOIN oiksys_clients o ON o.id = c.client_id AND o.state = 'active'
+        JOIN LATERAL (SELECT * FROM oiksys_context_versions WHERE context_id = c.id ORDER BY version DESC LIMIT 1) v ON v.author <> $2
+        JOIN LATERAL (SELECT title FROM oiksys_context_versions WHERE context_id = c.id AND author = $2 ORDER BY version DESC LIMIT 1) mine ON true
+        LEFT JOIN oiksys_requests r ON r.text_id = c.id AND r.text_version = v.version AND r.choice = 'replaces'
+        WHERE c.client_id = ANY($1) AND NOT EXISTS (SELECT 1 FROM oiksys_context_confirmations y WHERE y.context_id = c.id AND y.version = v.version AND y.person = $2)) changed
+        WHERE at > $3 ORDER BY at DESC, id LIMIT ${TOLD_MOST}`, [await this.reads(tx, person), person, this.now() - TOLD_FOR]);
+      const who = await this.people(tx, rows.map(row => row.author));
+      return { schema_version: CONTEXT_SCHEMA, changes: rows.map(row => ({ id: row.id, version: row.version, title: row.title, was: row.was === row.title ? null : row.was,
+        client: { id: row.client_id, name: row.name }, by: who(row.author), at: iso(row.at) })) };
+    });
+  }
+
   // The three writes take the transaction of whoever calls and check the permission in it, under the lock that the changes of
   // permissions, roles and clients take: what was allowed when it began is still allowed when it is written.
   async write(tx, person, owner, clientId, id, change) {
@@ -178,22 +198,27 @@ export class ContextStore {
       return answer;
     });
   }
-  async readable(tx, person) {
+  /** The clients whose texts this person may read now. */
+  async reads(tx, person) {
     const [listed, known] = [await this.permissions.clients(person, "clientes", "leer", tx), await this.permissions.clients(person, "context", "leer", tx)];
-    const ids = listed.clientes.filter(id => known.clientes.includes(id));
+    return listed.clientes.filter(id => known.clientes.includes(id));
+  }
+  async readable(tx, person) {
     return tx.query(`SELECT c.id, c.name, (SELECT count(*)::int FROM oiksys_context t WHERE t.client_id = c.id) AS texts
-      FROM oiksys_clients c WHERE c.id = ANY($1) AND c.state = 'active' ORDER BY lower(c.name), c.id`, [ids]);
+      FROM oiksys_clients c WHERE c.id = ANY($1) AND c.state = 'active' ORDER BY lower(c.name), c.id`, [await this.reads(tx, person)]);
   }
 }
 
 const ROUTE = /^\/api\/bff\/v1\/clients\/([^/]+)\/context(?:\/([^/]+)(\/confirm)?)?$/;
-export const contextRoute = path => ROUTE.test(path);
+const CHANGES = "/api/bff/v1/context-changes";
+export const contextRoute = path => path === CHANGES || ROUTE.test(path);
 
 /** `authorized(tx)`: who the person is now, read again inside the transaction that writes, or null. The caller has checked the session, and `Origin` and CSRF in a write. */
 export async function handleContext(store, { path, search, method, body, identity, authorized }) {
-  const [, clientId, text, confirming] = ROUTE.exec(path);
+  const [, clientId, text, confirming] = ROUTE.exec(path) ?? [];
   if (identity.is_guest !== false) fail(403, "forbidden");
   if (search) invalid();
+  if (path === CHANGES) return method === "GET" ? store.changes(identity.id) : fail(405, "method_not_allowed");
   if (!(text === undefined ? ["GET"] : confirming ? ["POST"] : ["PUT", "DELETE"]).includes(method)) fail(405, "method_not_allowed");
   if (text === undefined) return store.page(identity.id, identity.is_owner === true, clientId);
   if (!UUID.test(text)) invalid();
