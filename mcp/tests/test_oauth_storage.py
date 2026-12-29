@@ -10,7 +10,7 @@ from sqlmodel import Session, select
 from plane_mcp import oauth, oauth_storage as storage
 from plane_mcp.config import get_settings
 from plane_mcp.db import _engine
-from plane_mcp.models import ConnectAssertion, ConnectConsent, OAuthClient, PendingAuthorization, RateBucket
+from plane_mcp.models import AgentConnection, ConnectAssertion, ConnectConsent, OAuthClient, PendingAuthorization, RateBucket
 from plane_mcp.pages import DOOR_FULL
 from test_oauth import _authorize_params, _pkce, _register, cimd_document  # noqa: F401
 
@@ -21,6 +21,59 @@ BODY = {'client_name': 'Reader', 'redirect_uris': [BACK]}
 def start(client, program, **extra):
     return client.get('/oauth/authorize', params=_authorize_params(program, _pkce()[1], BACK, **extra),
                       follow_redirects=False)
+
+
+def test_yesterdays_registration_survives_cleanup_and_another_registration(client, monkeypatch):
+    monkeypatch.setattr(get_settings(), 'connect_enabled', True)
+    program = _register(client, [BACK])
+    with Session(_engine) as db:
+        db.get(OAuthClient, program).created_at = datetime.now(timezone.utc) - timedelta(days=1)
+        db.commit()
+    storage.sweep()
+    _register(client, [BACK])
+    assert start(client, program).status_code == 302
+
+
+def test_a_full_door_replaces_only_the_oldest_unprotected_program(client, monkeypatch):
+    monkeypatch.setattr(get_settings(), 'connect_enabled', True)
+    monkeypatch.setattr(storage, 'MAX_CLIENTS', 4)
+    connected = _register(client, [BACK])
+    with Session(_engine) as db:
+        db.add(AgentConnection(user_id='person', client_id=connected, client_name='Reader'))
+        db.commit()
+    halfway, newer, oldest, recent = [_register(client, [BACK]) for _ in range(4)]
+    assert start(client, halfway).status_code == 302
+    with Session(_engine) as db:
+        for program, hours in [(connected, 6), (halfway, 5), (newer, 2), (oldest, 3)]:
+            db.get(OAuthClient, program).created_at = datetime.now(timezone.utc) - timedelta(hours=hours)
+        db.commit()
+        previous = db.get(OAuthClient, oldest)
+    storage.sweep()
+    with Session(_engine) as db:
+        assert db.get(OAuthClient, oldest)  # No eviction until the next registration.
+    incoming = _register(client, [BACK])
+    with Session(_engine) as db:
+        assert set(db.exec(select(OAuthClient.client_id))) == {connected, halfway, newer, recent, incoming}
+    page = start(client, oldest)
+    assert page.status_code == 400 and 'location' not in page.headers and oldest not in page.text
+    assert 'quita la conexión con OikSys y vuelve a añadirla' in page.text
+    # The identifier may also disappear between resolution and acquiring the writer lock.
+    assert oauth._start('192.0.2.1', previous, 'not-used', '{}').body == page.content
+    assert start(client, newer).status_code == 302
+    assert client.post('/oauth/register', json=BODY).status_code == 503
+
+
+def test_an_upgrade_keeps_the_newest_registrations_up_to_the_limit(client, monkeypatch):
+    programs = [_register(client, [BACK]) for _ in range(4)]
+    with Session(_engine) as db:
+        for i, program in enumerate(programs):
+            db.get(OAuthClient, program).created_at = datetime.now(timezone.utc) - timedelta(days=i + 1)
+        db.commit()
+    monkeypatch.setattr(storage, 'MAX_CLIENTS', 2)
+    monkeypatch.setattr(storage, 'BATCH', 1)
+    assert storage.sweep() and storage.sweep() and not storage.sweep()
+    with Session(_engine) as db:
+        assert set(db.exec(select(OAuthClient.client_id))) == set(programs[:2])
 
 
 def test_used_and_abandoned_starts_expire_without_a_new_visitor(client, monkeypatch):

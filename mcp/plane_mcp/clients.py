@@ -43,6 +43,10 @@ class ClientError(Exception):
     """The client or its redirect is not valid: the error cannot be redirected."""
 
 
+class UnknownClient(ClientError):
+    """The program needs to register again before the person can connect it."""
+
+
 class ClientBusy(ClientError):
     """Downloads or DNS at the limit: an immediate refusal that is not remembered as a failure."""
 
@@ -331,7 +335,7 @@ def cached_client(session: Session, client_id: str, *, cimd_enabled: bool) -> OA
         return None
     client = session.get(OAuthClient, client_id)
     if client is None or client.kind != "dcr":
-        raise ClientError("Cliente desconocido")
+        raise UnknownClient
     return client
 
 

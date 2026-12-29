@@ -32,6 +32,7 @@ from sqlmodel import Session, select
 from plane_mcp import agent_connections, tokens, revocations, nexo_profile, issues_profile, first_party, branding
 from plane_mcp.clients import (
     ClientError,
+    UnknownClient,
     client_identity,
     client_redirect_uris,
     redirect_matches,
@@ -46,7 +47,7 @@ from plane_mcp.models import User
 from plane_mcp import oauth_storage
 from plane_mcp.models import PendingAuthorization
 from plane_mcp.config import encrypt
-from plane_mcp.pages import DOOR_FULL, REQUEST_TOO_LARGE, error_page
+from plane_mcp.pages import DOOR_FULL, REQUEST_TOO_LARGE, error_page, unknown_client_page
 from plane_mcp.plane import service_call
 import json
 from datetime import datetime, timezone
@@ -184,7 +185,7 @@ def _start(ip, client, bridge_state, encoded):
                 return _oauth_error("invalid_request", "Too many authorization requests", 429)
             # Resolution ran before the writer lock. Do not start after concurrent expiry.
             if client.kind != "first_party" and session.get(OAuthClient, client.client_id) is None:
-                return error_page("Cliente desconocido")
+                return unknown_client_page()
             oauth_storage.admit_request(session, PendingAuthorization(
                 id=tokens.digest(bridge_state), request_data=encoded, expires_at=int(time.time()) + REQUEST_TTL_SECONDS))
         except oauth_storage.Full:
@@ -200,6 +201,8 @@ async def authorize(request: Request):
         client = await resolve_client(q.get("client_id", ""), cimd_enabled=get_settings().oauth_cimd_enabled)
     except oauth_storage.Full:
         return error_page(DOOR_FULL, 503)
+    except UnknownClient:
+        return unknown_client_page()
     except ClientError as exc:
         return error_page(str(exc))
     registered = client_redirect_uris(client)
