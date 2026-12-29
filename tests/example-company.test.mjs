@@ -37,9 +37,7 @@ test("the example company", async t => {
       assert.notEqual((await read(demo, path, ana)).status, 403, path);
     }
     // Administración is only for who administers, its page included.
-    assert.equal((await read(demo, "/api/equipo/v1/personas", ana)).status, 403);
-    const page = await read(demo, "/equipo/", ana);
-    assert.deepEqual([page.status, page.headers.get("location")], [302, "/_shell/sin-acceso/equipo/"]);
+    for (const path of ["/api/equipo/v1/personas", "/equipo/"]) assert.deepEqual([(await read(demo, path, ana)).status, (await read(demo, path, guest)).status, (await read(demo, path, owner)).status], [403, 403, 200], path);
   });
 
   await t.test("each task opens its own page, which names it", async () => {

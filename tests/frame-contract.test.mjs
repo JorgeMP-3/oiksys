@@ -25,8 +25,8 @@ function checkSession(value, isGuest, search = !isGuest) {
   assert.ok(value.user.plane_role === null || typeof value.user.plane_role === 'number');
   assert.equal(value.user.is_guest, isGuest); assert.ok(Array.isArray(value.user.projects));
   keys(value.workspace, ['slug']); types(value.workspace, { slug: 'string' });
-  keys(value.capabilities, ['format_approvals', 'eventos_avisos', 'herramientas']);
-  types(value.capabilities, { format_approvals: 'boolean', eventos_avisos: 'boolean', herramientas: 'boolean' });
+  keys(value.capabilities, ['invitations', 'format_approvals', 'eventos_avisos', 'herramientas']);
+  types(value.capabilities, { invitations: 'boolean', format_approvals: 'boolean', eventos_avisos: 'boolean', herramientas: 'boolean' });
 }
 
 function checkMatrix(body) {

@@ -1,6 +1,6 @@
 # Permissions by person, application, client and action: `oiksys.permisos.v1`
 
-Who may do what, on which clients. Whoever administers decides it in «Administración → Permisos», the portal's server
+Who may do what, on which clients. Whoever administers decides it in Administración, person by person or by role, the portal's server
 keeps it, and the modules and the connector ask it. **Each API that gives or changes data asks again on every request:**
 that the proxy, the menu or the connector already looked is not enough. If in doubt, no.
 
@@ -120,7 +120,8 @@ as another role does not change the person or their permissions.
 
 ```json
 {"schema_version": "oiksys.permisos.v1", "version": 4,
- "apps": [{"id": "anuncios", "label": "Anuncios", "por_cliente": true}],
+ "apps": [{"id": "anuncios", "label": "Anuncios", "por_cliente": true},
+          {"id": "citas", "label": "Citas", "por_cliente": true, "roles": ["paid"]}],
  "actions": ["leer", "editar", "borrar"],
  "app_actions": {"agente": ["usar", "contexto", "crear", "administrar"], "clientes": ["leer"],
   "context": ["leer", "editar", "confirmar"]},
@@ -138,6 +139,9 @@ as another role does not change the person or their permissions.
 - `team_default` is what every role starts with. `templates` already has it, until somebody takes it away.
 - `app_actions` replaces `actions` for the applications it names. `action_labels` has the names of the actions of `context`
   and of the applications of the installation.
+- `roles`, only in an application of the installation, are the roles that `roles.json` admits in it. A permission of that
+  application for another role, or for a person who has another one or none, is accepted, saved and listed, and gives
+  nothing until the role is admitted. Whoever shows permissions says so and does not offer it.
 - `invalid` lists the exceptions that cannot be read. They deny until somebody saves them again.
 - With tools on it also carries [their permissions](oiksys-permisos-herramientas-v1.md#administration-apiadminpermisos).
 

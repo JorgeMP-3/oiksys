@@ -34,8 +34,8 @@ for (const { name, launch, context } of browsers()) {
     open("the owner is told where to give a permission, and is not sent to ask anybody nor to what is not there", "dueno", async ({ page, go, answers }) => {
       await go(HELP);
       const said = await answers(), all = Object.values(said).join(" ");
-      assert.deepEqual(Object.keys(said).filter((title) => /menú|Plane|primer día|interfaz nueva|junto/i.test(title)), [], "nothing of what this company does not have");
-      assert.match(said["Falta algo que deberías ver"], /puede que no tengas permiso para verlo\. Dátelo en Administración, en «Permisos»\./);
+      assert.deepEqual(Object.keys(said).filter((title) => /Plane|primer día|interfaz nueva|junto/i.test(title)), [], "nothing of what this company does not have");
+      assert.match(said["Falta algo que deberías ver"], /puede que no tengas permiso para verlo\. Dátelo en Administración\./);
       assert.doesNotMatch(all + await page.locator("main").innerText(), /quien administra|[Pp]ídeselo|Pregúntaselo|\{|null|undefined/);
       assert.match(said["Contar un problema y seguirlo"], /Los que cuenta tu equipo están en Inicio, en «Te toca»/);
       // Each one opens what it says, and what it names is there.
@@ -44,8 +44,9 @@ for (const { name, launch, context } of browsers()) {
       await page.getByRole("button", { name: "Nuevo cliente" }).waitFor();
       await follow("Dejar entrar a otra persona", "Abrir Administración");
       await page.getByRole("button", { name: "Invitar", exact: true }).waitFor();
-      await page.getByLabel("Rol de la invitación").waitFor();
-      await page.getByRole("link", { name: "Permisos", exact: true }).or(page.getByRole("button", { name: "Permisos", exact: true })).or(page.getByRole("tab", { name: "Permisos", exact: true })).first().waitFor();
+      await page.locator(".adm-row", { hasText: "Lucía Roble" }).waitFor();
+      await follow("Ordenar tu menú", "Abrir Tu menú");
+      await page.locator(".ok-order li").first().waitFor();
     });
 
     open("whoever does not administer is told whom to ask, by name", "empleado", async ({ page, go, answers }) => {

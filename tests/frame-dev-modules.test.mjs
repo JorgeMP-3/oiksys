@@ -33,7 +33,7 @@ test("the preview answers the reads of /equipo/ with the shape of its API, and s
   const people = planePeople.plane.people;
   for (const user of ours) assert.ok(people.some((person) => person.id === user.id), "every person of OikSys is in Plane");
   assert.equal(people.filter((person) => !person.active).length, 1, "one, deactivated in Plane");
-  assert.equal(people.filter((person) => !ours.some((user) => user.id === person.id)).length, 2, "two, only in Plane");
+  assert.equal(people.filter((person) => !ours.some((user) => user.id === person.id)).length, 3, "two, only in Plane, and one whose account is joined and who has not come in");
   for (const person of people) assert.deepEqual(Object.keys(person).sort(), ["active", "display_name", "first_name", "id", "last_name", "role"]);
   assert.deepEqual(await get("/api/equipo/v1/bajas"), [200, { schema_version: "oiksys-team.bajas.v1", bajas: [] }]);
   assert.deepEqual((await get("/api/equipo/v1/personas?equipo=vacio"))[1].plane.people, []);
@@ -77,8 +77,7 @@ test("the preview answers the reads of /equipo/ with the shape of its API, and s
   assert.deepEqual(await menu(), []);
   assert.equal((await page("/m/ejemplo/?herramientas=ok"))[0], 200);
 
-  // The shapes are the modules': the names the harness answers with are the ones their code writes.
-  const grep = async (dir, word) => { const { execFile } = await import("node:child_process"); return new Promise((resolve) => execFile("grep", ["-rlF", word, join(root, dir), "--include=*.mjs", "--include=*.js", "--include=*.jsx", "--include=*.ts", "--include=*.tsx", "--exclude-dir=node_modules", "--exclude-dir=app"], (error, out) => resolve(out.trim()))); };
-  for (const [dir, word] of [["modulos/equipo", "oiksys-team.personas.v1"], ["modulos/equipo", "oiksys-team.bajas.v1"], ["modulos/equipo", "plane_unavailable"]])
-    assert.notEqual(await grep(dir, word), "", `${word} is not in ${dir}`);
+  // The shapes are the module's: the names the harness answers with are the ones of its contract.
+  const contract = await readFile(join(root, "docs/contracts/oiksys-team-v1.md"), "utf8");
+  for (const word of ["oiksys-team.personas.v1", "oiksys-team.bajas.v1", "plane_unavailable"]) assert.ok(contract.includes(word), word);
 });

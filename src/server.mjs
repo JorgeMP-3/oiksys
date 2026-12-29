@@ -1277,10 +1277,10 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
           // The frame shows its search box on this signal: present only while the search route is on and open to this person.
           ...(config.search && !identity.is_guest ? { search: true } : {}),
           // And its person's view (oiksys-views.v1) on this one: only while Views are on and for the team.
-          ...(config.views && SERVICES.plane && !identity.is_guest ? { views: true } : {}),
+          ...(config.views && !identity.is_guest ? { views: true } : {}),
           ...(config.planeAutolink ? { plane_autolink_attempted: Boolean(session.tokens.planeAutolinkAttempted) } : {}),
           login_propio: session.tokens.provider === OIDC || Boolean(session.tokens.oidc),
-          capabilities: { ...(!SERVICES.plane ? { invitations: Boolean(invitations) } : {}), format_approvals: Boolean(config.formatApprovalsEnabled && session.tokens.scope === APPROVAL_SCOPE && see("studio")),
+          capabilities: { invitations: Boolean(invitations), format_approvals: Boolean(config.formatApprovalsEnabled && session.tokens.scope === APPROVAL_SCOPE && see("studio")),
             eventos_avisos: Boolean(config.events && see("home") && !identity.is_guest),
             herramientas: Boolean(publishedTools && !identity.is_guest),
             // Present only while they are on: the page asks for the person's tokens on this signal.
@@ -1927,7 +1927,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       }
       // Choosing the HTML before painting avoids loading internal menus and readers for the guest.
       if (portalPage) {
-        if (!SERVICES.plane && (clean === "/equipo" || clean.startsWith("/equipo/")) && !session.user.can_manage_roles)
+        if ((clean === "/equipo" || clean.startsWith("/equipo/")) && !session.user.can_manage_roles)
           return await errorPage(req, res, 403);
         if (/^\/(?:next\/)?webs(?:\/index\.html|\/)?$/.test(clean)) {
           if (!VISTA_HOST) return await errorPage(req, res, 404);

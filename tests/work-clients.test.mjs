@@ -64,13 +64,13 @@ for (const { name, wide, launch, context } of browsers()) {
       const none = page.locator(".ok-none"), there = none.getByText("Hay 5 clientes y no ves ninguno");
       await page.reload();
       await there.waitFor();
-      assert.equal(await none.getByRole("link", { name: "Abrir Permisos" }).getAttribute("href"), "/equipo/#permisos");
+      assert.match(await none.getByRole("link", { name: "Abrir Administración" }).getAttribute("href"), /^\/equipo\/\?abre=[0-9a-f-]{36}$/, "their own page");
       assert.equal(await page.locator("[data-ok-count]").textContent(), "", "a zero would say that there is none");
-      await none.getByText("No tienes permiso para verlos. Dátelo en Administración, en «Permisos», por rol o por persona.").waitFor();
+      await none.getByText("No tienes permiso para verlos. Dátelo en Administración, en tu nombre o en tu puesto.").waitFor();
       // While Plane does not say of which ones they are, that they may not see them is not known.
       known = false;
       await page.reload();
-      await none.getByText("Sin Plane, hace falta permiso para verlos. Dátelo en Administración, en «Permisos», por rol o por persona.").waitFor();
+      await none.getByText("Sin Plane, hace falta permiso para verlos. Dátelo en Administración, en tu nombre o en tu puesto.").waitFor();
       await page.getByText("Plane no responde: puede faltar algún cliente.").waitFor();
       known = true;
       down = true;

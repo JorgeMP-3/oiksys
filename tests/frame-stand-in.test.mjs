@@ -37,7 +37,7 @@ test("«sin acceso»: a person of the team reads whom to ask, and a guest gets a
   assert.match(main(team), /<p data-ok-admins-named="Pídeselo a \{who\} y vuelve a entrar desde el menú\." data-ok-admins-there="[^"]+">Los permisos los da quien administra OikSys\. /);
   // What is only for an owner arrives hidden, and page.js shows it.
   assert.deepEqual(links(team), [["ok-btn is-primary", "/next/", "Volver a Inicio"]]);
-  assert.match(main(team), /<p data-ok-own hidden>Dátelo en Administración[^<]+<\/p>.*<a class="ok-btn is-primary" href="\/equipo\/#permisos" data-ok-own hidden>Abrir Permisos<\/a>/s);
+  assert.match(main(team), /<p data-ok-own hidden>Dátelo en Administración[^<]+<\/p>.*<a class="ok-btn is-primary" href="\/equipo\/" data-ok-own hidden>Abrir Administración<\/a>/s);
 
   const answer = await f.request("/_shell/sin-acceso/crm/", await f.signIn(GUEST)), guest = await answer.text();
   assert.equal(answer.status, 200);

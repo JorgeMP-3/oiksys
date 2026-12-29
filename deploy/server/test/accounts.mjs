@@ -229,6 +229,7 @@ async function account(page) {
     .filter(node => node.getClientRects().length).length === 1);
   await page.locator("[data-ok-who] > summary:visible").click();
 }
+const row = (page, name) => page.locator("li.adm-row").filter({ hasText: name });
 
 const cli = (...args) => execFileSync("deploy/server/oiksys", args, { stdio: "pipe", encoding: "utf8" });
 const database = (sql, name = "bff") => execFileSync("docker", ["exec", "oiksys-postgres-1", "psql", "-U", "postgres",
@@ -441,19 +442,21 @@ async function check() {
     await admin.locator('a[href="/equipo/"]:visible').first().click();
   }
   step = "load accounts";
-  await admin.goto(origin + "/equipo/#altas");
-  await admin.locator("[data-panel][data-local]").waitFor();
-  await admin.locator(".adm-inv-form").waitFor();
+  await admin.goto(origin + "/equipo/");
+  await row(admin, settings.OWNER_NAME || "Administración").waitFor();
   async function invite(name, email, role) {
     step = "invite " + name;
-    const form = admin.locator(".adm-inv-form");
-    await form.locator('[name="nombre"]').fill(name);
-    await form.locator('[name="correo"]').fill(email);
+    await admin.locator('[data-ok-action="invite"]').click();
+    const form = admin.getByRole("dialog").locator("form");
+    await form.getByLabel("Nombre", { exact: true }).fill(name);
+    await form.getByLabel("Correo", { exact: true }).fill(email);
     await form.locator("select").selectOption(role);
     const created = admin.waitForResponse(r => r.url() === origin + "/api/admin/invitations" && r.request().method() === "POST");
-    await form.locator("button").click();
+    await form.getByRole("button", { name: "Enviar invitación" }).click();
     assert.equal((await created).status(), 202);
-    await admin.locator(".adm-inv-list li").filter({ hasText: email }).waitFor();
+    // The page opens the person who was just invited, and on a phone that covers the list.
+    await admin.goto(origin + "/equipo/");
+    await row(admin, name).getByText("Invitación enviada").waitFor();
     const saved = await admin.evaluate(async email => {
       const { invitations } = await (await fetch("/api/admin/invitations")).json();
       return invitations.find(row => row.email === email);
@@ -467,9 +470,7 @@ async function check() {
     newPage, newTab, signIn, ownerSignsIn, signOut, session, nextCode, seedOf, database, cli, step: label => { step = label; } });
   const sol = await invite("Sol Taller", "sol@workshop.test", "member");
   await invite("Luz Visita", "luz@workshop.test", "client");
-  step = "check guest classification before enrolment";
-  const membership = admin.getByLabel("Clasificación de Luz Visita", { exact: true });
-  assert.equal(await membership.inputValue(), "client");
+  await row(admin, "Luz Visita").getByText("De fuera del equipo", { exact: true }).waitFor();
   await admin.evaluate(() => document.fonts.ready);
   await admin.screenshot({ path: pictures + "/owner.png" });
   console.log("Owner invited a team member and a guest directly");
@@ -503,14 +504,15 @@ async function check() {
   await invite("Mar Taller", "mar@workshop.test", "admin");
   const second = await enroll("mar@workshop.test");
   const id = await protectOwner(admin, second);
-  await admin.goto(origin + "/equipo/#altas");
+  await admin.goto(origin + "/equipo/");
   await interruptEnrollment(admin, await invite("Nube Taller", "nube@workshop.test", "member"));
   step = "revoke employee";
   await admin.reload();
-  const remove = admin.getByRole("row").filter({ hasText: "Sol Taller" }).getByRole("button", { name: "Dar de baja" });
-  await remove.click();
+  await row(admin, "Sol Taller").locator("a").click();
+  await admin.getByRole("button", { name: "Más acciones" }).last().click();
+  await admin.getByRole("menuitem", { name: "Quitar el acceso" }).click();
   const removed = admin.waitForResponse(r => r.url() === origin + "/api/admin/identities" && r.request().method() === "POST");
-  await admin.getByRole("dialog").getByRole("button", { name: "Dar de baja" }).click();
+  await admin.getByRole("dialog").getByRole("button", { name: "Quitar el acceso" }).click();
   assert.equal((await removed).status(), 200);
   // Do not touch the old browser while disabled. A rejected request alone could clear its cookie.
   assert.equal(await order(admin, { orden: "activar", user_id: sol.user_id }), 200);
@@ -526,19 +528,18 @@ async function check() {
   if (process.argv.includes("--recovery")) {
     step = "run maintenance with the original owner unlinked";
     database(`DELETE FROM oiksys_identities WHERE user_id='${id}'`);
-    await second.goto(origin + "/equipo/#altas");
+    await second.goto(origin + "/equipo/");
     await rehearse(async label => {
       step = label;
       await second.reload();
-      await second.locator(".adm-inv-form").waitFor();
+      await row(second, "Luz Visita").waitFor();
       assert.equal((await session(second)).role, "admin");
       assert.equal(database(`SELECT count(*) FROM oiksys_identities WHERE user_id='${id}'`), "0");
       assert.equal((await session(guest)).guest, true);
       assert.equal((await session(employee)).status, 401);
       await guest.reload();
       await source(guest);
-      await second.getByRole("row").filter({ hasText: "Sol Taller" }).getByText("De baja", { exact: true }).waitFor();
-      await second.locator(".adm-inv-list li").filter({ hasText: "Sol Taller" }).getByText("Alta completada").waitFor();
+      await row(second, "Sol Taller").getByText("Sin acceso", { exact: true }).waitFor();
       // The guest page shows the exact revision in its source link.
       const evidence = ["updated", "rolled-back", "failed-update"].includes(label) ? guest : second;
       await evidence.screenshot({ path: pictures + "/" + label + ".png" });
@@ -565,7 +566,7 @@ try {
     if (page.isClosed()) continue;
     console.error(new URL(page.url()).pathname, await page.title());
     if (new URL(page.url()).pathname === "/equipo/")
-      console.error((await page.locator("[data-accounts]").allTextContents()).map(s => s.slice(0, 360)));
+      console.error((await page.locator("li.adm-row").allTextContents()).map(s => s.replace(/\s+/g, " ").slice(0, 360)));
     console.error(await page.locator("input:visible, button:visible").evaluateAll(nodes =>
       nodes.map(n => [n.localName, n.name, n.type, n.autocomplete]).slice(0, 15)));
   }

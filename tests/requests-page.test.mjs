@@ -123,8 +123,8 @@ for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ?
     const kept = panel(olga.page).locator(".ok-kept-text"), approve = button(panel(olga.page), "Aprobar");
     assert.equal(await focused(olga.page), "Esto es lo que se guardará");
     assert.deepEqual([await kept.locator("b").innerText(), await kept.locator("p").innerText()], [QUESTION, ANSWER]);
-    // Bea, Olga, Luis and León read what is known of that client.
-    await panel(olga.page).getByText(`Quedará en «Lo que sabemos» de ${EMPTY}, confirmado con tu nombre. Hoy lo pueden leer 4 personas.`).waitFor();
+    // Bea, Olga, Luis, León and Hugo, who is invited to Cuentas, read what is known of that client.
+    await panel(olga.page).getByText(`Quedará en «Lo que sabemos» de ${EMPTY}, confirmado con tu nombre. Hoy lo pueden leer 5 personas.`).waitFor();
     await panel(olga.page).getByText("De este cliente no hay nada escrito todavía.").waitFor();
     // All of it comes before the button, that covers nothing.
     const below = await approve.evaluate((one) => { const top = one.getBoundingClientRect().top; return [...one.closest(".ok-panel").querySelectorAll(".ok-kept-text, .ok-kept ~ p, .ok-kept > p")].every((other) => other.getBoundingClientRect().bottom <= top); });

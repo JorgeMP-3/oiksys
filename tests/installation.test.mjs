@@ -33,7 +33,7 @@ import { versionValue } from "./src/webs-store.mjs";
 import { CSP } from "./src/serve.mjs";
 import { connectMailFramePage, connectPlaneFramePage } from "./src/render-frame-connect.mjs";
 import { mobileGuidePage } from "./src/render-frame-sheets.mjs";
-import { profilePage } from "./src/render-frame.mjs";
+import { profilePage } from "./src/render-profile.mjs";
 import { installationScript } from "./src/installation.mjs";
 
 const dir = process.argv[2];
@@ -63,7 +63,6 @@ for (const page of ["https://oiksys.example/", "https://id.oiksys.example/x", "h
 }
 const SITE = JSON.parse(await readFile("deploy/example/site.json", "utf8"));
 const hostsIn = text => [...new Set(text.match(/[a-z0-9.-]+[.](?:app|example)(?![a-z0-9-])/g) ?? [])].sort();
-const hrefs = html => [...html.matchAll(/href="(https:[^"]+)"/g)].map(m => m[1]);
 console.log(JSON.stringify({
   installation: INSTALLATION, loginIssuer: LOGIN_ISSUER, oidcCallback: OIDC_CALLBACK,
   clientIssuer: client.issuer, clientRedirect: client.redirectUri,
@@ -76,7 +75,7 @@ console.log(JSON.stringify({
   // Hosts named in the guides: the connector of Plane, the one of the mail and the installation itself.
   texts: [connectPlaneFramePage, connectMailFramePage, mobileGuidePage].map(page => hostsIn(page({ site: SITE, lockup: "" }))),
   webs: [...new Set((installationScript(await readFile("public/_frame/v1/webs-model.js", "utf8")) + await readFile("public/_frame/v1/es-webs.js", "utf8")).match(/https:[/][/][a-z0-9.-]+/g))].map(u => u.slice(8)),
-  profile: hrefs(profilePage({ site: SITE, lockup: "" })), csps,
+  profile: profilePage({ site: SITE, lockup: "" }).match(/https:[^"&]+/g), csps,
 }));
 `;
 

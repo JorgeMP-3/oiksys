@@ -33,9 +33,9 @@ Look at the pictures of `0-earlier`, `1-updated` and `2-restored`, each one at t
 | Owner | **Clientes**, `/next/clientes/` | Four clients, not the archived one. Open Nogal: its last and its next appointment |
 | Owner | **Citas**, `/citas/` | The week, «Nueva cita» within reach of the thumb, and the menu around it |
 | Owner | Ayuda, `/next/guias/` | It names only what this company has. «Contar un problema» and «Problemas», with the one of the trial, only in `1-updated` and `2-restored` |
-| Owner | Administración, `/equipo/#altas` and `#permisos` | Who has come in and who has not. The permissions of Citas, by their names |
+| Owner | Administración, `/equipo/`, and in it **Puestos** | Who has come in and who has not. The permissions of Citas, by their names, in the page of Sol |
 | Member (Sol) | **Inicio**, Clientes, Citas | Two clients and only their appointments. «Mover» and «Anular» only in those of Nogal. Change to dark in the menu under the name: is everything readable? |
-| Member (Sol) | Mi perfil, `/next/perfil/` | Her name, her role and the way out |
+| Member (Sol) | Mi perfil, `/next/perfil/` | Her name, her role, what she can see and the way out |
 | Guest (Luz) | `/` and `/citas/` | A page of her own, with no menu of the team. The refusal says whom to ask |
 | Nobody | **The entry**, `/`, and **the sign-in** it opens | The green logo of «Taller Verde», which is only in these two pages. Spanish everywhere |
 | Nobody | **An invitation**, from the mail to Inicio | On an iPhone: the keyboard does not cover the button, and the key can be copied without a second phone |

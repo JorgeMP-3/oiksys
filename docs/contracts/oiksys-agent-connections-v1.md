@@ -9,7 +9,7 @@ portal decides who may see and end them.** It needs no application installed.
 - A connection belongs to one person of the team and does nothing that person cannot do at that moment.
 - **Ended is final.** The next call of that agent is refused, without waiting for a cache, and so is renewing its token.
   Nothing brings the connection back. To come in again, the person connects again and it is another connection.
-- **What ends the access of a person ends their agents for good:** «Dar de baja», withdrawing their sign-in and recovering a
+- **What ends the access of a person ends their agents for good:** «Quitar el acceso», withdrawing their sign-in and recovering a
   lost phone or password. Activating the person again, or giving them a sign-in again, does not bring them back.
 - **Restoring a backup ends every connection it carries,** before the connector answers anybody, also if the restore was
   interrupted and started again. Whoever was cut after the backup was made stays out, and the rest connect again.

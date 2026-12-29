@@ -116,18 +116,22 @@ export async function sharedBrowser(tools) {
     await press(page);
     await done;
   }
-  // What the page tells them to ask for: the owner sends it again from «Altas y bajas», on another computer.
-  async function resend(email) {
+  // What the page tells them to ask for: the owner sends it again from Administración, on another computer.
+  async function resend(name) {
     const office = await newPage();
     await office.goto(origin + "/auth/oidc/login");
     await ownerSignsIn(office);
-    await office.goto(origin + "/equipo/#altas");
-    const row = office.locator(".adm-inv-list li").filter({ hasText: email });
-    assert.equal(await row.locator(".adm-state").innerText(), "Enviada");
-    await row.getByRole("button", { name: "Reenviar" }).click();
+    await office.goto(origin + "/equipo/");
+    const row = office.locator(".adm-row").filter({ hasText: name });
+    await row.getByText("Invitación enviada").waitFor();
+    await row.getByRole("link").click();
+    await office.locator(".ok-panel").getByRole("button", { name: "Más acciones" }).click();
+    // On a phone the menu is a sheet of buttons.
+    await office.getByRole("dialog").getByRole("button", { name: "Reenviar invitación" }).click();
     const sent = office.waitForResponse(r => r.url().endsWith("/resend") && r.request().method() === "POST");
-    await office.getByRole("dialog").getByRole("button", { name: "Reenviar" }).click();
+    await office.getByRole("dialog").getByRole("button", { name: "Reenviar", exact: true }).click();
     assert.equal((await sent).status(), 202);
+    await office.goto(origin + "/next/");
     await signOut(office);
     await office.context().close();
   }
@@ -299,7 +303,7 @@ export async function sharedBrowser(tools) {
   assert.equal((await session(two)).guest, true);
   changed();
   step("the administrator finishes with another link");
-  await resend(mar);
+  await resend("Mar Taller");
   known = factors();
   await follow(one, mar);
   await first(one, mar);

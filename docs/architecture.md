@@ -82,7 +82,7 @@ The code is moving from Spanish to English. Identifiers that other pieces depend
 | `capacidad` | One operation of the catalogue that a tool or an agent can use |
 | `herramienta` · `modulo` | A tool · an application with its own server and data. In the kit, B1 is a tool that only reads and B2 one with data of its own |
 | `permisos`, `acceso`, `ajustes`, `registro` | Permissions, access of roles to sections, settings, record of changes |
-| `equipo` | The Administración page: people, roles and permissions |
+| `equipo` | The address of the Administración page, which is of the portal, and the service with the people of Plane |
 | `eventos` · `salida` | The notices between pieces · the list of those still to be sent |
 | `avisos`, `bandeja`, `piezas`, `muro` | Notices, inbox, pieces of design work, wall of ads |
 | `Estudio`, `Paid Media` | Sections of a marketing agency, the first kind of company OikSys was made for |

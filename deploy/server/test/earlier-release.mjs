@@ -222,11 +222,15 @@ const RULES = `SELECT f.slug, s.name, fb."order", fb.evaluate_on_plan, fb.re_eva
   LEFT JOIN authentik_policies_policybinding b ON b.target_id=fb.policybindingmodel_ptr_id LEFT JOIN authentik_policies_policy p ON p.policy_uuid=b.policy_id`;
 const PERMISSIONS = ["model", "object"].map((kind) => `SELECT r.name, c.app_label, c.model, p.codename, ${kind === "object" ? "g.object_pk" : "''"} AS object
   FROM guardian_role${kind}permission g JOIN authentik_rbac_role r ON r.uuid=g.role_id JOIN auth_permission p ON p.id=g.permission_id JOIN django_content_type c ON c.id=p.content_type_id`).join(" UNION ALL ");
+const sql = (database, text) => run("docker", "exec", "oiksys-postgres-1", "psql", "-U", "postgres", "-d", database, "-v", "ON_ERROR_STOP=1", "-tAc", text);
+// Restoring gives everybody a new one, so that no agent of before is valid (oiksys-agent-connections-v1.md). `generations`
+// asks that it did; the rest of each person has to be as it was.
+const whole = (table) => (table === "public.oiksys_users" ? "(to_jsonb(t) - 'agents_generation')" : "t");
+const generations = () => new Map(sql("bff", "SELECT id, agents_generation FROM oiksys_users").split("\n").map((line) => line.split("|")));
 /** What is stored, table by table, without a browser: how many rows and what they say. */
 function inside() {
-  const sql = (database, text) => run("docker", "exec", "oiksys-postgres-1", "psql", "-U", "postgres", "-d", database, "-v", "ON_ERROR_STOP=1", "-tAc", text);
   const read = (database) => sql(database, "SELECT quote_ident(schemaname) || '.' || quote_ident(tablename) FROM pg_tables WHERE schemaname NOT IN ('pg_catalog','information_schema') ORDER BY 1").split("\n");
-  const sums = (database) => sql(database, read(database).map((table) => `SELECT '${database} ${table} ' || count(*) || ' ' || md5(coalesce(string_agg(t::text, '|' ORDER BY t::text), '')) FROM ${table} t`).join(" UNION ALL "));
+  const sums = (database) => sql(database, read(database).map((table) => `SELECT '${database} ${table} ' || count(*) || ' ' || md5(coalesce(string_agg(${whole(table)}::text, '|' ORDER BY ${whole(table)}::text), '')) FROM ${table} t`).join(" UNION ALL "));
   const says = [["sign-in rules", RULES], ["role permissions", PERMISSIONS]].map(([name, text]) => sql("authentik", `SELECT '${name} ' || count(*) || ' ' || md5(string_agg(t::text, '|' ORDER BY t::text)) FROM (${text}) t`));
   const book = run("docker", "exec", `oiksys-app-${APP}-1`, "node", "-e", `const { DatabaseSync } = require("node:sqlite"); const db = new DatabaseSync("/data/appointments.db", { readOnly: true });
     for (const table of ["visits", "cancelled"]) { const all = db.prepare("SELECT * FROM " + table + " ORDER BY id").all(); console.log("citas " + table + " " + all.length + " " + require("node:crypto").createHash("md5").update(JSON.stringify(all)).digest("hex")); }`);
@@ -238,7 +242,7 @@ const count = (all, name) => Number(all[name]?.split(" ")[0]);
 /** What only a person can judge (earlier-release.md), on a computer and on an iPhone. */
 const SIGN_IN = "/auth/oidc/login", LOOK = {
   nobody: { entrada: "/", cuentas: SIGN_IN },
-  owner: { inicio: "/next/", clientes: "/next/clientes/", citas: "/citas/", ayuda: "/next/guias/", perfil: "/next/perfil/", administracion: "/equipo/#altas", permisos: "/equipo/#permisos" },
+  owner: { inicio: "/next/", clientes: "/next/clientes/", citas: "/citas/", ayuda: "/next/guias/", perfil: "/next/perfil/", administracion: "/equipo/#altas", permisos: "/equipo/?ver=puestos&abre=member" },
   sol: { inicio: "/next/", clientes: "/next/clientes/", citas: "/citas/", ayuda: "/next/guias/", perfil: "/next/perfil/" },
   luz: { inicio: "/", citas: "/citas/" },
 };
@@ -250,12 +254,12 @@ async function look(label, pages) {
     const page = pages[who] ?? nobody;
     for (const [name, path] of Object.entries(places)) for (const [size, viewport] of [["computer", { width: 1440, height: 960 }], ["iphone", devices["iPhone 13"].viewport]]) {
       await page.setViewportSize(viewport);
-      await page.goto("about:blank"); // Administración reads which tab it is only when it loads.
+      await page.goto("about:blank"); // Until the release of its new page, Administración reads which tab it is only when it loads.
       if (path === SIGN_IN) { await again(() => page.goto(origin + path)); await passwords(page).first().waitFor(); } else await go(page, path);
       // The panels of Administración arrive after the page, and until then it says nothing.
       if (path.startsWith("/equipo/")) {
         const from = Date.now();
-        await page.locator("select:visible").first().waitFor({ timeout: 20_000 }).then(() => console.log(`The panel ${name} ${size} took ${Date.now() - from} ms`), () => fails(`${label}: ${path} stays empty (${size})`));
+        await page.locator("select:visible, .adm-row:visible, #ok-permits:visible").first().waitFor({ timeout: 20_000 }).then(() => console.log(`The panel ${name} ${size} took ${Date.now() - from} ms`), () => fails(`${label}: ${path} stays empty (${size})`));
       }
       await page.evaluate(() => document.fonts.ready);
       await page.waitForTimeout(800);
@@ -457,7 +461,7 @@ async function trial() {
   await park(pages);
 
   const archive = `${KEPT}/copy-${Date.now()}.tar.gz`;
-  const before = inside();
+  const before = inside(), agents = generations();
   await must("copy", NEW, "backup", archive);
   assert.equal(statSync(archive).mode & 0o077, 0);
   await same("after the copy", next);
@@ -488,6 +492,9 @@ async function trial() {
   const strange = different.filter((name) => !MOVES.has(name));
   if (strange.length) fails(`not as it was in the copy: ${strange.join(", ")}`);
   tell(`inside the restored copy: ${Object.keys(before).length} tables and files as they were, but ${different.length} that the accounts service or the installer write by themselves`);
+  const now = generations(), alike = [...agents].filter(([id, one]) => !now.has(id) || now.get(id) === one);
+  if (!agents.size || alike.length) fails(`restoring did not end the agents of ${alike.length} of ${agents.size} people`);
+  else tell(`restoring ended the agents of the ${agents.size} people`);
   tell(`inside: ${count(after, "bff public.oiksys_users")} people, ${count(after, "authentik public.authentik_stages_authenticator_totp_totpdevice")} phones, ${count(after, "citas visits")} appointments`);
   const status = (await get(owner, "/auth/session")).status;
   tell(`after the restoration the browsers ${status === 200 ? "are still signed in" : "have to sign in again"} (${status})`);

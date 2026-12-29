@@ -70,18 +70,6 @@ test("marca.js puts the name only in the templates, never in the module's data",
   assert.equal(span.writes, writes, "with no changes nothing is written");
 });
 
-test("Equipo puts the name in the template before the data, and does not break without marca.js", async () => {
-  const source = (await readFile(join(repo, "modulos/equipo/web/marca.js"), "utf8")).replace(/^export /m, "");
-  // Shell not deployed: there is no oiksysMarcar and the marker stays in view, with no exception.
-  assert.equal(vm.runInNewContext(source + "\nBRAND", {}), "{marca}");
-  const d = dom(), p = await page(new d.El(), d);
-  globalThis.oiksysMarcar = p.marcar;
-  const { confirmText } = await import("../modulos/equipo/web/admin-model.js");
-  const { BRAND } = await import("../modulos/equipo/web/marca.js");
-  assert.equal(BRAND, "OikSys");
-  assert.match(confirmText({ name: "Ana {marca}" }, "desactivar"), /^Dar de baja a Ana \{marca\} en OikSys\./);
-});
-
 // What a person sees in a module never carries the name by hand: if it goes back to Nexo, it would say OikSys. And in
 // the HTML a marker is only valid inside data-oiksys-marca: outside, nobody replaces it. Nobody reads the comments; the
 // identifiers (parseOikSys, solo_oiksys) are not the name.

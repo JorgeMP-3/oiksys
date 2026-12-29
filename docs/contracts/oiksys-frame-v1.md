@@ -59,7 +59,7 @@ A module serves its own page and asks for the frame:
 
   Only the first one sets `data-ok-frame-error`. A session that ends later, with the page open, is [another matter](#the-end-of-the-session): the content goes.
 - **A guest** has no menu: the page takes them to `/`, which is theirs.
-- **If `mount.js` does not even arrive,** `frame-link.js` shows the hidden link. Each module serves its own copy of that file, the same in all: [`modulos/equipo/web/frame-link.js`](../../modulos/equipo/web/frame-link.js).
+- **If `mount.js` does not even arrive,** `frame-link.js` shows the hidden link. Each module serves its own copy of that file, the same in all: [`modulos/example/web/frame-link.js`](../../modulos/example/web/frame-link.js), beside a page to copy.
 - **The styles of a module** read the tokens and use the components. They do not define `--ok-*` nor write a colour by hand.
 
 ## The bridge
@@ -214,7 +214,8 @@ These can be linked and shared. Nothing in an address gives access: the page ask
 | `/next/noticias/?tipo=<application>` | The news of that application |
 | `/next/guias/?tipo=<application>` | The guides of that application |
 | `/next/conexiones/#app-<application>` | Its place in the map |
-| `/next/perfil/#mi-vista` | «Mi vista» |
+| `/next/perfil/?ver=<part>` | A part of Mi perfil: `menu`, `puesto`, `permisos`, `plane`, `claves`, `agente`, `puestos` or `guardado`. The older `#mi-vista` leads to `menu` and `#mi-agente` to `agente` |
+| `/equipo/?ver=<view>` | Administración: `puestos`, `registro` or `ajustes`, and without it, the people. `abre=<id>` opens one of its list. The tabs of the page before (`#permisos`, `#altas`…) lead to the same place |
 
 A filter that is not one of these is ignored.
 
@@ -225,7 +226,7 @@ A filter that is not one of these is ignored.
 | Field | It is there when |
 |---|---|
 | `search: true` | The [search](oiksys-busqueda-v1.md) is on and the person is of the team |
-| `views: true` | The [views](oiksys-views-v1.md) are on, there is Plane and the person is of the team |
+| `views: true` | The [views](oiksys-views-v1.md) are on and the person is of the team |
 | `client_access` | Always. `false`: guests may not enter, and their page shows no project |
 | `plane_connected` | Always. `true` if the account of this session is connected to Plane. **It does not say that Plane answers** |
 | `plane_connectable` | Always. `true` if this person can connect their account now, at `/auth/plane/connect` |
@@ -254,7 +255,7 @@ Asking again gives the same. `connect` is only there when the person can do it a
 
 **If any of the three is missing,** the build leaves out what explains them together: Guías, Aplicaciones with the page of each one, Conexiones and the first page of Conectar. The menu does not have them and their addresses answer 404.
 
-Without Plane, `GET /auth/metodos` answers `{"plane":false,"propio":true,"unico":true}`, the portal serves Administración at `/equipo/` if the installation has that section, and `capabilities.invitations` says whether invitations can be sent.
+The portal serves Administración at `/equipo/` if the installation has that section, and `capabilities.invitations` of `/auth/session` says whether invitations can be sent. Without Plane, `GET /auth/metodos` answers `{"plane":false,"propio":true,"unico":true}`.
 
 ## Versions
 

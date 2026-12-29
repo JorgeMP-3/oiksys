@@ -7,20 +7,20 @@ Cada módulo conserva sus propios datos, API y despliegue. Plane organiza los pr
 
 | Dueño | Qué conserva y resuelve | Cómo participa {marca} App |
 | --- | --- | --- |
-| {marca} App (BFF) | Sesión, personas, roles, vínculos y Webs. | Da entrada a las herramientas y módulos. |
+| {marca} App (BFF) | Sesión, personas, puestos, vínculos y Webs. | Da entrada a las herramientas y módulos. |
 | Plane | Proyectos, tareas, aprobaciones y adjuntos. | Se conecta a Plane por su API. |
 | Anuncios | Anuncios de Meta, veredictos y propuestas por cliente. | Da acceso a Anuncios. |
 | CRM | Contactos y resultados de los clientes. | Módulo en marcha, separado de Plane y de Anuncios; sus lecturas siguen en modo sombra. |
 | Tableros | Pizarras de proyectos. | Da acceso a Tableros. ClickUp sigue siendo origen de datos. |
-| Equipo y Administración | Personas, ajustes, roles y permisos. | El panel administra también permisos del MCP. |
+| Equipo y Administración | Personas, ajustes, puestos y permisos. | El panel administra también permisos del MCP. |
 | MCP de {marca} | Acceso de asistentes a las herramientas, según los permisos de cada persona. | Se conecta a las API de los módulos y a Plane. |
 | Correo y Vaultwarden | Buzones y sus permisos; contraseñas del equipo. | Ofrece entradas a sus herramientas. |
 | Webs | Registro de webs, versiones y revisiones. | El BFF guarda versiones y Vista sirve los archivos. |
 
 ## Qué guarda {marca} App
 
-Solo su estado propio: sesiones, Webs, preferencias, roles de presentación y
-auditoría del portal. Los roles de {marca} App no cambian las
+Solo su estado propio: sesiones, Webs, preferencias, puestos y
+auditoría del portal. Los puestos de {marca} App no cambian las
 pertenencias ni amplían los permisos nativos de Plane. La identidad de trabajo se
 comprueba con el backend; este documento no crea un servicio nuevo de cuentas.
 El catálogo y las guías son contenido público versionado, no copias de datos vivos.

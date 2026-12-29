@@ -31,7 +31,7 @@ export function forbiddenPage({ site, lockup, section }) {
   const d = t.denied, named = (text) => text.replace("{name}", section.label);
   return page({ site, lockup, title: named(d.title), current: "", heading: named(d.heading),
     text: [`<p data-ok-admins-named="${esc(d.named)}" data-ok-admins-there="${esc(d.there)}">${esc(d.text)}</p>`, `<p data-ok-own hidden>${esc(d.own)}</p>`],
-    actions: `<a class="ok-btn is-primary" href="/equipo/#permisos" data-ok-own hidden>${esc(d.toPermissions)}</a><a class="ok-btn is-primary" href="${PAGES.home}">${esc(t.home)}</a>` });
+    actions: `<a class="ok-btn is-primary" href="/equipo/" data-ok-own hidden>${esc(d.toPermissions)}</a><a class="ok-btn is-primary" href="${PAGES.home}">${esc(t.home)}</a>` });
 }
 
 /** For a guest: static, with their own way back («/», where the BFF gives them the page of their project). */

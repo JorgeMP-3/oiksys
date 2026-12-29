@@ -46,9 +46,9 @@ test("/equipo/ is called «Administración» in the menu, in its page and when i
   const dist = await tempDir(t, "administration-"); await build(dist);
   const { sections } = JSON.parse(await read("content/roles.json"));
   assert.equal(sections.find((section) => section.href === "/equipo/").label, "Administración");
-  const module = await read("modulos/equipo/web/index.html");
-  assert.match(module, /<title data-oiksys-marca="Administración · \{MARCA\}">Administración<\/title>/);
-  assert.match(module, /<h1 class="ok-h1">Administración<\/h1>/);
+  const own = await readFile(join(dist, "equipo/index.html"), "utf8");
+  assert.match(own, /<title>Administración · OikSys<\/title>/);
+  assert.match(own, /<h1[^>]*>Administración<\/h1>/);
   for (const page of ["_shell/no-disponible/administration/index.html", "next/index.html", "next/aplicaciones/index.html", "next/guias/index.html"]) {
     const html = await readFile(join(dist, page), "utf8");
     if (page.startsWith("_shell/")) assert.match(html, /<h1[^>]*>Administración no está disponible ahora<\/h1>/);
