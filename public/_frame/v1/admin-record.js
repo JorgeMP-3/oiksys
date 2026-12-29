@@ -9,8 +9,8 @@ const plainValue = (value, roleName) => (value === true ? A.yes.toLowerCase() : 
  * @param {object} o  what was read of the settings, the pages and the permissions, and the names of people, roles and scopes
  */
 export function sentenceOf(entry, { config, access, permits, who, roleName, scope, verb }) {
-  // The lists that the update wrote, so that nobody lost anything (docs/contracts/oiksys-permisos-v1.md).
-  const actor = entry.actor?.id === "bff:clients-list" ? r.update : who(entry.actor, entry.kind === "identidad" ? r.host : r.system), target = who(entry.target);
+  // The installer's initial grants and the lists written by the update (docs/contracts/oiksys-permisos-v1.md).
+  const actor = entry.actor?.id === "bff:install" ? r.install : entry.actor?.id === "bff:clients-list" ? r.update : who(entry.actor, entry.kind === "identidad" ? r.host : r.system), target = who(entry.target);
   // What the server does by itself when somebody comes in, or when an application is tried.
   if (Object.hasOwn(r.probe, entry.action)) return r.probe[entry.action];
   if (entry.action === "email_set") return r.emailSet(target);
