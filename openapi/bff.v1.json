@@ -1770,7 +1770,7 @@
       "put": {
         "operationId": "permisos.administracion_editar",
         "summary": "Change administrative settings",
-        "description": "Only owners can edit exceptions for administrators or templates of roles that administer, including tool grants and deletions. A denied change rejects the whole batch with 403 own_permissions.",
+        "description": "Only owners can edit exceptions for administrators or templates of roles that administer, including tool grants and deletions (403 own_permissions). Other administrators may add only clients they can read in that application to a company agent, and need * to grant * (403 agent_grant_out_of_scope). Either error rejects the whole batch.",
         "x-oiksys-capacidad": {
           "id": "permisos.administracion_editar",
           "version": "1",
@@ -2849,7 +2849,7 @@
       "post": {
         "operationId": "clientes.crear",
         "summary": "Create a client",
-        "description": "See the written contract for validation, errors and authorization details.",
+        "description": "A first Plane link that grants a company agent a client outside the administrator's read access requires an owner (403 agent_grant_out_of_scope).",
         "responses": {
           "201": {
             "description": "Successful response",
@@ -3040,7 +3040,7 @@
       "patch": {
         "operationId": "clientes.editar",
         "summary": "Change a client",
-        "description": "See the written contract for validation, errors and authorization details.",
+        "description": "A first Plane link that grants a company agent a client outside the administrator's read access requires an owner (403 agent_grant_out_of_scope).",
         "responses": {
           "200": {
             "description": "Successful response",

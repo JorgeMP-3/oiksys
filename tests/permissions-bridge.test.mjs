@@ -160,3 +160,81 @@ test('agent grants use the same client registry bridge and fail closed', async t
   await db.run('DROP TABLE oiksys_plane_owners CASCADE');
   await assert.rejects(store.checkAgent(id, 'anuncios', 'leer', A));
 });
+
+const ADMIN = "00000000-0000-4000-8000-000000000003", AGENT = "ag_aaaaaaaaaaaaaaaaaaaa", PAUSED = "ag_bbbbbbbbbbbbbbbbbbbb";
+const grant = (clients, app = "anuncios", agent_id = AGENT) => ({ kind: "agente", agent_id, app, action: "leer", clients });
+const access = (app, clients) => ({ kind: "persona", user_id: ADMIN, app, action: "leer", clients });
+const denied = { status: 403, body: { error: "agent_grant_out_of_scope" } };
+async function agents(t) {
+  const company = await setup(t), { db, store, put, A } = company;
+  await store.roles.seen({ id: ADMIN, display_name: "Dirección", is_guest: false });
+  await db.run("INSERT INTO role_assignments VALUES ($1,'management',$2,0)", [ADMIN, OWNER]);
+  await store.setAgent(AGENT, "Informe", "active");
+  await store.setAgent(PAUSED, "Avisos", "paused");
+  await put([{ kind: "rol", role: "management", app: "anuncios", action: "leer", clients: "*" }, access("clientes", [A])]);
+  const as = tx => store.roles.effective({ id: ADMIN, is_guest: false }, tx);
+  const edit = async (changes, version) => store.update({ id: ADMIN, ...await as(db) }, { version: version ?? await store.version(), changes }, as);
+  return { ...company, edit };
+}
+
+test("company agents: only new clients count, with both old and current Plane projects", async t => {
+  const { store, put, edit, A, B } = await agents(t);
+  assert.equal((await store.check(OWNER, "anuncios", "leer", B)).permitido, false);
+  await put([grant([P3])]); // The owner need not see B.
+  const version = await store.version();
+  assert.deepEqual(await edit([grant([P3])]), { status: 200, body: { version } });
+  assert.equal((await edit([grant([B, P1])])).status, 200, "keeps B and adds a project of A");
+  await put([access("anuncios", [])]);
+  assert.equal((await edit([grant([P2])])).status, 200, "removes B and keeps A by another name");
+  assert.deepEqual(await edit([grant([A, B])]), denied, "undo would give B back");
+  assert.equal((await edit([grant(null)])).status, 200);
+  assert.deepEqual(await edit([grant([A])]), denied, "revoked access counts now");
+  await put([access("anuncios", [P1])]);
+  assert.equal((await edit([grant([A])])).status, 200, "the editor holds the old project");
+});
+
+test("company agents: a hidden addition rejects the entire batch after the version check", async t => {
+  const { store, edit, A, B } = await agents(t);
+  const before = await store.read(owner);
+  const changes = [{ kind: "persona", user_id: PAID, app: "crm", action: "leer", clients: [B] },
+    grant([A]), grant([A, P3], "anuncios", PAUSED)];
+  assert.equal((await edit(changes, before.body.version - 1)).status, 409);
+  assert.deepEqual(await edit(changes), denied, "«Clientes» limits the wildcard of the role, even for a paused agent");
+  assert.deepEqual(await store.read(owner), before, "no grant, exception or audit entry");
+  assert.deepEqual(await edit([grant([A], "crm")]), denied, "access to Ads is no access to CRM");
+  assert.deepEqual(await edit([grant([NO_CLIENT])]), denied);
+});
+
+test("company agents: if Plane history is unreadable no addition is saved and removal still works", async t => {
+  const { db, store, put, edit, A, B } = await agents(t);
+  await put([grant([B])]);
+  const before = await store.read(owner);
+  await db.run("ALTER TABLE oiksys_plane_owners RENAME TO missing_history");
+  await assert.rejects(edit([grant([A, B])]), /oiksys_plane_owners/);
+  assert.deepEqual(await store.read(owner), before);
+  assert.equal((await edit([grant(null)])).status, 200);
+});
+
+test("company agents: all current clients do not include future ones, and a wildcard may always be reduced", async t => {
+  const { put, edit, A, B, SIN } = await agents(t);
+  await put([access("clientes", [A, B, SIN])]);
+  assert.deepEqual(await edit([grant("*")]), denied);
+  await put([access("clientes", "*")]);
+  assert.equal((await edit([grant("*")])).status, 200);
+  await put([access("clientes", [])]);
+  assert.equal((await edit([grant("*")])).status, 200);
+  assert.equal((await edit([grant([B])])).status, 200);
+  assert.deepEqual(await edit([grant("*")]), denied);
+  assert.equal((await edit([grant([])])).status, 200);
+});
+
+test("company agents: first load cannot expand an orphan grant, but keeping a hidden client needs no new access", async t => {
+  const { db, store, put, B } = await agents(t), registry = new ClientRegistry(db, Date.now, false, store);
+  const project = { plane_project_id: ORPHAN };
+  await put([grant([ORPHAN, P3])]);
+  const before = await registry.list();
+  await assert.rejects(new ClientRegistry(db).seed([{ name: "Nueva", ...project }], { apply: true }), { status: 403, code: denied.body.error });
+  assert.deepEqual(await registry.list(), before);
+  await registry.update(ADMIN, B, { version: 1, ...project }, async () => true);
+  assert.equal((await store.checkAgent(AGENT, "anuncios", "leer", B)).permitido, true);
+});

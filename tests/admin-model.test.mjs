@@ -118,6 +118,7 @@ test("a plan of adoption that is not right does nothing", () => {
 
 test("the reason of a refusal is read in both shapes of error", () => {
   assert.equal(whyNot(403, { error: "own_permissions" }).kind, "own");
+  assert.equal(whyNot(403, { error: "agent_grant_out_of_scope" }).kind, "agentScope");
   assert.equal(whyNot(403, { error: { code: "mfa_required" } }).kind, "secondFactor");
   assert.deepEqual(whyNot(400, { error: { code: "invalid_invitation", field: "correo" } }), { kind: "invalid", field: "email" });
 });
