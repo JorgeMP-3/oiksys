@@ -31,7 +31,8 @@ The owner accepted this on 28 December 2026. Since the 29th, whoever leads the p
 - **A tool made with the kit** opens for a colleague with its figures, and says so when it cannot.
 - **[Installing in a private network](going-live.md#how-people-get-in)** with real mail, under the Tailscale name of the machine.
 - **An installed application can ask for more** in an update, with the yes of whoever installs. Nobody receives the new permission by it.
-- **[The panel of adverts](adverts.md),** installed: a person sees every advert of their clients, with its picture and its figures, all invented. It only reads. One of those adverts comes [from an invented Meta](contracts/oiksys-adverts-v1.md), by itself at night or with «Leer ahora».
+- **[The panel of adverts](adverts.md),** installed: a person sees every advert of their clients, with its picture and its figures, all invented. It only reads. They come [from an invented Meta](contracts/oiksys-adverts-v1.md) with their history, by themselves at night or with «Leer ahora».
+- **An update can add the places of an application:** it gains its place in Inicio, and keeps its history and its permissions.
 - **Creating a piece with its steps** in Plane from Tareas, and copying it to one or several clients. A step appears in Inicio when the one it waits for is finished.
 - **[An agent reads the tasks of Plane](agents-read-applications.md)** of its person, the same list as in Inicio, and the next appointment of a client in Citas. It reads from when they allow it in Mi perfil until they withdraw it.
 - **[Handing in a tool](tools-from-github.md#the-first-slice-8-hours),** its first part, in the example company: the agent hands it in, whoever administers opens it and publishes it, and a colleague has it.
@@ -45,8 +46,7 @@ Under way. A limit is when the work stops and what there is gets shown:
 
 | What | Ends when | Limit |
 |---|---|---|
-| **An update can add the places of an application** | An installed application gains its place in Inicio, and keeps its history and its permissions | 30 December, 14:00 |
-| **[All of an invented Meta](adverts.md), with its history** | The panel shows the same as it has, also after a night that failed and a figure corrected later | 30 December, 20:00 |
+| **One place to try everything** | In the invented school, with one account, the owner tries what was joined on 29 December in one walk | 30 December, 09:00 |
 | **Plane ready for the company's own server** | It installs from zero with one order, connected to OikSys, and a copy is restored in an empty place | 31 December, 18:00 |
 
 What is written at the same time is cheap; whole suites are not, and there are three places for them. The base goes first when the machine is short.
