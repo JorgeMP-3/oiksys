@@ -2,11 +2,12 @@
 // (`git http-backend`). It lets the example company hand in, open and publish a tool with no organisation, no account
 // and no way out to the internet. Nothing of it is used with a real organisation.
 import { spawn, spawnSync } from "node:child_process";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
-import { randomInt } from "node:crypto";
+import { randomBytes, randomInt } from "node:crypto";
 import { once } from "node:events";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 
 export const ORGANISATION = "empresa-ejemplo";
 const git = (dir, ...args) => {
@@ -108,4 +109,14 @@ export async function gitHost({ dir, port = 0, host = "127.0.0.1", readers = [],
   const origin = `http://localhost:${server.address().port}`;
   return { address: `${origin}/${ORGANISATION}`, repositories, asked, create, folder: (name) => folder(repositories.get(name)),
     close: () => new Promise((done) => { server.close(done); server.closeAllConnections(); }) };
+}
+
+// Started by itself (git-host.mjs FOLDER PORT KEY-FILE), it writes in KEY-FILE a pass that only reads, for the collector.
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+  const [dir, port, file] = process.argv.slice(2), key = randomBytes(24).toString("base64url");
+  try {
+    const host = await gitHost({ dir, port: Number(port), readers: [key] });
+    writeFileSync(file, key, { mode: 0o600, flag: "wx" });
+    console.log(host.address);
+  } catch (error) { console.error(error.code ?? "failed"); process.exit(1); }
 }

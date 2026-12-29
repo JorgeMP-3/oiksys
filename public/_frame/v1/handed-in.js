@@ -1,0 +1,77 @@
+// OikSys frame v1 · «Entregadas», in Herramientas and only for whoever administers: what the team has handed in, to open it
+// and publish it (GET and POST /api/admin/handed-in, oiksys-handed-in.v1). A company without its collector answers 404, and
+// then the page says nothing of it. The button carries the digest of what its row shows, so that is what is published.
+import { el, read } from "./dom.js";
+import { sender } from "./work-actions.js";
+import T from "./es-handed-in.js";
+
+const API = "/api/admin/handed-in", TRIAL = /^\/m\/[a-z][a-z0-9-]{1,30}[a-z0-9]\/~[0-9a-f]{64}\/$/, IN_USE = /^\/m\/[a-z][a-z0-9-]{1,30}[a-z0-9]\/$/;
+
+/** What a row says. No DOM: the words, and what can be done with it. */
+export function rowOf(tool) {
+  const refused = tool.state === "refused" || !Object.hasOwn(T.states, tool.state), roles = (tool.roles ?? []).map((role) => role.label), state = refused ? "refused" : tool.state;
+  const lines = refused ? [T.version(tool.version), T.reasons[tool.reason] ?? T.reasons.invalid] : [tool.text, T.by(tool.owner, tool.version),
+    `${T.reads(tool.reads.map((id) => T.what[id] ?? id))} ${state === "update" ? T.sameUse : T.forWhom(tool.everybody, roles)}`];
+  if (tool.published && state !== "published") lines.push(T.inUse(tool.published.version));
+  if (tool.moved) lines.push(T.moved);
+  return { title: tool.title || tool.name, badge: T.states[state], lines: lines.filter(Boolean),
+    open: state === "published" ? (IN_USE.test(tool.published?.path ?? "") ? tool.published.path : null) : !refused && TRIAL.test(tool.open ?? "") ? tool.open : null,
+    publish: state === "new" ? T.publish(tool.everybody, roles) : state === "update" ? T.update(tool.version) : null };
+}
+export const when = (at, now = new Date()) => {
+  const date = new Date(at), time = date.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
+  return date.toDateString() === now.toDateString() ? `hoy a las ${time}` : `el ${date.toLocaleDateString("es-ES", { day: "numeric", month: "long" })} a las ${time}`;
+};
+
+export async function mountHandedIn(host, csrf, onPublished) {
+  const send = sender(async () => csrf, { timeout: 90_000 });
+  const look = el("button", { class: "ok-btn is-sm", type: "button", text: T.look }), said = el("p", { class: "ok-meta", role: "status" }), body = el("div", { class: "ok-section" });
+  let busy = false;
+  // One thing at a time: while it looks or publishes, no other button answers.
+  async function during(button, text, action) {
+    if (busy) return;
+    busy = true;
+    const before = button.textContent;
+    button.textContent = text; button.setAttribute("aria-disabled", "true");
+    try { await action(); } finally { busy = false; button.textContent = before; button.removeAttribute("aria-disabled"); }
+  }
+  function show(value, done) {
+    const silence = T.silence[value.state];
+    said.textContent = [done, silence, value.looked ? T.looked(when(value.looked)) : T.never].filter(Boolean).join(" ");
+    if (!value.tools.length) return body.replaceChildren(el("div", { class: "ok-state" }, el("b", { text: T.none[0] }), el("p", { text: T.none[1] })));
+    body.replaceChildren(el("ul", { class: "ok-grid ok-list", "aria-label": T.title }, ...value.tools.map((tool) => {
+      const row = rowOf(tool), name = el("span", { class: "ok-sr", text: " " + row.title });
+      const publish = row.publish && el("button", { class: "ok-btn is-sm is-primary", type: "button" }, row.publish, name.cloneNode(true));
+      publish?.addEventListener("click", () => during(publish, T.publishing, async () => {
+        const answer = await send(API + "/publish", { repository: tool.repository, digest: tool.digest }).catch(() => ({ status: 0 }));
+        const code = answer.body?.error?.code ?? answer.body?.error, ok = answer.status === 200;
+        const now = await read(API).catch(() => value);
+        show(now, ok ? T.published(row.title, tool.version, answer.body.again) : T.failed[code] ?? T.reasons[code] ?? T.failed.other);
+        look.focus();
+        if (ok) onPublished?.();
+      }));
+      return el("li", { class: "ok-card ok-app-card" },
+        el("h3", { class: "ok-item-title" }, row.title + " ", el("span", { class: `ok-badge ${row.badge[1]}`, text: row.badge[0] })), ...row.lines.map((text) => el("p", { text })),
+        (row.open || publish) && el("div", { class: "ok-app-actions" }, row.open && el("a", { class: "ok-btn is-sm", href: row.open }, T.open, name), publish));
+    })));
+  }
+  async function load() {
+    said.textContent = T.loading;
+    try { show(await read(API)); }
+    catch (error) {
+      if (error.status === 404) { host.hidden = true; return; }
+      const retry = el("button", { class: "ok-btn is-sm", type: "button", text: T.retry });
+      retry.addEventListener("click", load);
+      said.textContent = T.down; body.replaceChildren(retry);
+    }
+    host.hidden = false;
+  }
+  look.addEventListener("click", () => during(look, T.looking, async () => {
+    const answer = await send(API + "/look", {}).catch(() => ({ status: 0 }));
+    if (answer.status === 200) return show(answer.body);
+    said.textContent = T.silence.failed;
+  }));
+  host.setAttribute("aria-labelledby", "ok-g-handed");
+  host.replaceChildren(el("h2", { class: "ok-h2", id: "ok-g-handed" }, T.title + " ", el("span", { class: "ok-meta", text: T.note })), el("div", { class: "ok-app-actions" }, look, said), body);
+  await load();
+}
