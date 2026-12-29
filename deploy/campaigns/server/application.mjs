@@ -37,7 +37,8 @@ export function campaigns({ app, issuer, jwk, authorization, pieces, base = "htt
 
   async function portal(path, headers = { authorization }) {
     const response = await fetch(base + path, { headers, signal: AbortSignal.timeout(times.portal) });
-    if ([401, 403].includes(response.status)) throw new Refused(response.status, response.status === 401 ? "authentication_required" : "forbidden");
+    // Of the credential of this application, it is a fault. Of the pass, it ran out on the way.
+    if ([401, 403].includes(response.status)) throw new Refused(response.status, response.status === 403 ? "forbidden" : headers.authorization ? "authentication_required" : "expired");
     if (!response.ok) throw Error();
     return response.json();
   }
@@ -48,7 +49,9 @@ export function campaigns({ app, issuer, jwk, authorization, pieces, base = "htt
     try { head = part(header); pass = part(claims); } catch { throw new Refused(401, "authentication_required"); }
     const { alg, kid, typ } = head, now = Math.floor(Date.now() / 1000);
     if (alg !== "RS256" || kid !== jwk.kid || typ !== "oiksys.identity.v1+jwt" || !verify("RSA-SHA256", Buffer.from(header + "." + claims), key, Buffer.from(signature, "base64url"))
-      || pass.aud !== app || pass.iss !== issuer || pass.iat !== pass.nbf || pass.nbf > now || now >= pass.exp || pass.exp - pass.iat > 15) throw new Refused(401, "authentication_required");
+      || pass.aud !== app || pass.iss !== issuer || pass.iat !== pass.nbf || pass.nbf > now || pass.exp - pass.iat > 15) throw new Refused(401, "authentication_required");
+    // The portal gives the same one for some seconds, and it may arrive with three left (REUSE_MARGIN, src/identity/routes.mjs).
+    if (now >= pass.exp) throw new Refused(401, "expired");
     // With `canal` it is a tool or a program with a key of the person, and not the person looking at the picture.
     if (pass.member_type !== "team" || ["canal", "herramienta", "intento"].some((name) => pass[name] !== undefined)) throw new Refused(403, "forbidden");
     // The clients are the ones of now: the pass may have been made some seconds before the last one was registered.
@@ -138,9 +141,8 @@ export function campaigns({ app, issuer, jwk, authorization, pieces, base = "htt
 
   return async (req, res) => {
     const json = (status, body, headers = {}) => res.writeHead(status, { "content-type": "application/json", ...headers }).end(JSON.stringify(body));
-    const began = Date.now();
+    const began = Date.now(), url = new URL(req.url, "http://application"), file = files.get(url.pathname);
     try {
-      const url = new URL(req.url, "http://application"), file = files.get(url.pathname);
       if (req.url === "/api/campanas/salud" && req.method === "GET") return json(200, { ok: true });
       // Whoever opens the page without permission gets a page (docs/contracts/oiksys-work-v1.md).
       const opens = url.pathname === "/campanas/" && ["GET", "HEAD"].includes(req.method);
@@ -160,6 +162,8 @@ export function campaigns({ app, issuer, jwk, authorization, pieces, base = "htt
     } catch (error) {
       // What is still arriving is not waited for: the connection ends with the answer.
       const headers = req.complete ? {} : { connection: "close" };
+      // Whoever opens the page does not read a code: it is asked for again, and the portal gives another pass, or the sign-in.
+      if (error.code === "expired" && file && ["GET", "HEAD"].includes(req.method)) return res.writeHead(302, { location: url.pathname + url.search, "cache-control": "no-store" }).end();
       return error instanceof Refused ? json(error.status, { error: { code: error.code } }, headers) : json(503, { error: { code: "unavailable" } }, headers);
     }
   };

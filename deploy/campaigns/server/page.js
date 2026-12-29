@@ -29,8 +29,15 @@ const button = (text, click, look = "", more = {}) => el("button", { type: "butt
 const pause = (time) => new Promise((resolve) => setTimeout(resolve, time));
 
 // ── What is asked of the server ──────────────────────────────────────────────
-async function read(path) {
+/** Asked once more when it did not arrive in time: also a 401, because `ask` stops the page by itself when the session has ended. */
+async function get(path) {
   const response = await ask(path);
+  if (response.status !== 401 && response.status < 500) return response;
+  await pause(AGAIN);
+  return ask(path);
+}
+async function read(path) {
+  const response = await get(path);
   if (!response.ok) throw Object.assign(Error(), { status: response.status });
   return response.json();
 }
@@ -55,7 +62,7 @@ async function send(path, body, { late = LATE, signal } = {}) {
 /** Asked again once by itself when nobody knows: each change has a name, and is not made twice. */
 async function sendTwice(path, body) {
   const first = await send(path, body);
-  if (first.status !== null) return first;
+  if (first.status !== null && first.status !== 401) return first;
   await pause(AGAIN);
   return send(path, body);
 }
@@ -70,7 +77,7 @@ function pictureOf({ picture: id, width, height, n }) {
   for (const old of pictures.keys()) { if (pictures.size <= HELD) break; if (old !== id) { URL.revokeObjectURL(pictures.get(old).img.src); pictures.delete(old); } }
   (async () => {
     try {
-      const response = await ask(API + "imagen?v=" + id);
+      const response = await get(API + "imagen?v=" + id);
       if (!response.ok) throw Error();
       const drawn = new Promise((resolve, reject) => { one.img.onload = resolve; one.img.onerror = reject; });
       one.img.src = URL.createObjectURL(new Blob([await response.arrayBuffer()], { type: "image/jpeg" }));
@@ -331,7 +338,9 @@ function uploading(of = null) {
   async function sent(body) {
     busy = f.sending; stop = new AbortController(); draw(); save.focus();
     const { signal } = stop, asking = new URLSearchParams({ id: upload, client: of?.client ?? body.client, mini: chosen.small.size });
-    const { status } = await send("subida?" + asking, new Blob([chosen.small, chosen.large]), { late: UPLOAD, signal });
+    const sending = () => send("subida?" + asking, new Blob([chosen.small, chosen.large]), { late: UPLOAD, signal });
+    let { status } = await sending();
+    if (status === 401) ({ status } = await sending());
     busy = ""; stop = null;
     if (signal.aborted) { box.close(); return false; }
     arrived = status === 201;

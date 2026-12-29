@@ -249,10 +249,14 @@ test("a pass that is not of this person, of this application and of now does not
   await up(uploader, 101);
   await call(uploader, "pieza", poster);
   const ask = async (pass, path = "/api/campanas/v1/lista") => (await fetch(own + path, { redirect: "manual", headers: pass === null ? {} : { "x-oiksys-identity": pass } })).status;
-  for (const pass of [null, "", "a", "a.b.c", "a.b.c.d", passOf(approver, {}, other), passOf(approver, { aud: "appointments" }), passOf(approver, { iss: "other" }), passOf(approver, { iat: now - 60, nbf: now - 60, exp: now - 45 }), passOf(approver, { exp: now + 3600 }), passOf(approver).slice(0, -4)]) {
+  for (const pass of [null, "", "a", "a.b.c", "a.b.c.d", passOf(approver, {}, other), passOf(approver, { aud: "appointments" }), passOf(approver, { iss: "other" }), passOf(approver, { exp: now + 3600 }), passOf(approver).slice(0, -4)]) {
     assert.equal(await ask(pass), 401, String(pass).slice(0, 20));
     assert.equal(await ask(pass, "/campanas/"), 401);
   }
+  // One of ours that ran out on the way: nothing is read with it, and whoever opens the page goes for another.
+  const late = passOf(approver, { iat: now - 60, nbf: now - 60, exp: now - 45 }), again = await fetch(own + "/campanas/?item=" + id(1), { redirect: "manual", headers: { "x-oiksys-identity": late } });
+  assert.deepEqual([await ask(late), again.status, again.headers.get("location")], [401, 302, "/campanas/?item=" + id(1)]);
+  assert.equal((await call(approver, "decision", { id: id(1), n: 1, key: id(201), decision: "approve" }, { claims: { iat: now - 60, nbf: now - 60, exp: now - 45 } })).status, 401);
   for (const claims of [{ canal: "mcp" }, { herramienta: "aprobar" }, { intento: id(1) }, { member_type: "client" }, { authorization_version: 2 }]) {
     assert.equal(await ask(passOf(approver, claims)), 403, JSON.stringify(claims));
     assert.equal((await call(approver, "decision", { id: id(1), n: 1, key: id(201), decision: "approve" }, { claims })).status, 403);

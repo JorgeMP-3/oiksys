@@ -57,6 +57,9 @@
 
 @container ok-sheet (min-width: 56rem) {
   [data-open] > .cam-split { grid-template-columns: 19rem minmax(0, 1fr); }
+  .cam-piece { position: relative; }
+  .cam-top { position: absolute; top: 0; right: 0; }
+  #cam-title { padding-right: 6rem; }
   /* It moves by itself, so that whoever goes from one to the next finds the beginning of each. */
   [data-open] .cam-list { position: sticky; top: var(--ok-sp-4); max-height: calc(100dvh - 2 * var(--ok-sp-4)); overflow-y: auto; }
 }
@@ -71,6 +74,9 @@
 .cam-dialog .ok-field + .ok-field { margin-top: var(--ok-sp-4); }
 .cam-dialog :is(input, select) { width: 100%; }
 .cam-dialog .ok-dialog-b { overflow-wrap: anywhere; }
+/* What it sends stays in sight however long the form is. */
+.cam-dialog.is-form[open] { display: flex; flex-direction: column; }
+.cam-dialog.is-form > .ok-dialog-b { flex: 1; min-height: 0; }
 .cam-fields { min-width: 0; margin: 0; padding: 0; border: 0; }
 .cam-fields:disabled select { border-color: var(--ok-line); background-color: var(--ok-surface-2); color: var(--ok-fg-3); }
 .cam-fields + p { margin: var(--ok-sp-4) 0 0; }
@@ -106,9 +112,8 @@
 
   /* A form takes the whole screen, with what sends it at the top, where no keyboard reaches. */
   .ok .cam-dialog.is-form { width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; border: 0; border-radius: 0; }
-  .cam-dialog.is-form[open] { display: flex; flex-direction: column; }
   .cam-dialog.is-form > .ok-dialog-h { order: 1; padding-block: var(--ok-sp-4) 0; border: 0; }
-  .cam-dialog.is-form > .ok-dialog-b { order: 2; flex: 1; min-height: 0; padding-bottom: 45vh; }
+  .cam-dialog.is-form > .ok-dialog-b { order: 2; padding-bottom: 45vh; }
   .cam-dialog.is-form > .ok-dialog-f { justify-content: space-between; padding: calc(var(--ok-sp-2) + env(safe-area-inset-top)) var(--ok-sp-4) var(--ok-sp-2); border-top: 0; border-bottom: 1px solid var(--ok-line); }
   .ok .cam-larger { width: 100vw; height: 100dvh; max-height: none; margin: 0; border: 0; border-radius: 0; }
 }
