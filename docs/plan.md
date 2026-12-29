@@ -30,7 +30,7 @@ Under way on 29 December. A limit includes the review:
 | **«Sin confirmar» in «Te toca»** | Whoever may confirm sees the texts that nobody has confirmed | 21:00 |
 | **Each question of an agent waits for its person** | Nothing goes out until they say yes in the portal | 22:00 |
 | **Entering with the face or the fingerprint** | The owner tries it on a real iPhone. Codes stay for whoever cannot | 23:00 |
-| **[Adverts](adverts.md),** one panel with all of them, which only reads | It installs in an invented agency, and the owner sees every advert with its picture and its figures, all invented. Reading Meta and Google comes after | 30 December, 12:00 |
+| **[Adverts](adverts.md),** one panel with all of them, installed. It only reads | In an invented agency, a person sees every advert of their clients, with its picture and its figures, all invented. Reading Meta comes after | 30 December, 12:00 |
 
 It is where the work stops and what there is gets shown. What is written at the same time is cheap; whole suites are not, and there are three places for them. The base goes first when the machine is short.
 
