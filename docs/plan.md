@@ -11,7 +11,7 @@ The owner accepted this on 28 December 2026. Since the 29th, whoever leads the p
 - **The base:** accounts, invitations, installing, updating, [the nightly copy](nightly-copy.md) outside the server and the notice when it falls. [Taking a client away](contracts/oiksys-permisos-v1.md#the-list-clientes-is-the-limit) works in one place for every application by client. [Only an owner decides who administers](https://github.com/JorgeMP-3/oiksys/pull/158).
 - **The door for agents:** everybody in a company may connect one, unless the permission is taken from them, and an agent that is cut off stops at once.
 - **One answer:** what the company knows of a client, the same [on its page](https://github.com/JorgeMP-3/oiksys/pull/149) and [through an agent](https://github.com/JorgeMP-3/oiksys/pull/147).
-- **[One request](contracts/oiksys-requests-v1.md):** a person, or their agent, asks another area about a client. Somebody there approves the answer, and it is kept.
+- **[One request](contracts/oiksys-requests-v1.md):** a person asks another area about a client, or sends the question that their agent prepared. Somebody there approves the answer, and it is kept.
 - **[Tasks of Plane](plane-plan.md):** seeing them in Inicio, finishing one and handing it to somebody else, with invented tasks.
 - **For any company:** the interface that the owner chose, Administración, Mi perfil, telling a problem, and each company's own word for its clients.
 - **For an agency:** [Webs](https://github.com/JorgeMP-3/oiksys/pull/120), with the new interface. It [leaves the portal](out-of-the-portal.md) later, to be an application.

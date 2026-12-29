@@ -291,7 +291,7 @@ test("the agents of the people: what each one may do goes no further than `mcp`,
   assert.equal(may({ plane: "read", anuncios: "write", crm: "read", mcp: "write" }, true), "Lee Plane y CRM; lee, cambia y borra en Anuncios");
   assert.equal(may({ plane: "write", mcp: "read" }, true), "Lee Plane");
   assert.equal(may({ context: "read", mcp: "read" }), "Lee lo que sabemos");
-  assert.equal(may({ context: "write", plane: "write", crm: "read", mcp: "write" }), "Lee CRM; lee y cambia Plane; lee lo que sabemos, pregunta a otras áreas y prepara respuestas");
+  assert.equal(may({ context: "write", plane: "write", crm: "read", mcp: "write" }), "Lee CRM; lee y cambia Plane; lee lo que sabemos y prepara preguntas y respuestas");
   assert.deepEqual([read([]), read([one])[0].since, read([one])[0].last, read([one])[0].person.name], [[], 1_800_000_000_000, null, ""]);
   for (const wrong of [null, {}, { schema_version: "oiksys.admin-agents.v1" }, { schema_version: "oiksys.bff-agents.v1", agents: [] }]) assert.throws(() => agentsOf(wrong));
   for (const change of [{ connected: undefined }, { person: null }, { program: 7 }, { id: "x" }, { areas: null }]) assert.throws(() => read([{ ...one, ...change }]), JSON.stringify(change));

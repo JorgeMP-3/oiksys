@@ -162,7 +162,7 @@ async function before(db) {
 async function update(db) {
   for (const table of ["problem_deletions", "problem_receipts", "problem_pictures", "problem_messages", "problems", "oiksys_request_log", "oiksys_requests", "oiksys_clients_list"]) await db.run("DROP TABLE " + table);
   await db.run("DELETE FROM schema_migrations WHERE version >= 40");
-  assert.deepEqual(await migrate(db), [40, 41, 42, 43]);
+  assert.deepEqual(await migrate(db), [40, 41, 42, 43, 44]);
 }
 
 test("the update does not open what is known of a client to whoever only reached that client in another application", async t => {

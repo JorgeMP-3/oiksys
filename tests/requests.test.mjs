@@ -37,7 +37,7 @@ async function agency(t) {
   return { ...f, at, see, list, areas, ask, draft, discard, approve, seen, drop, log, bakery, drafted };
 }
 const choice = (one, two, three) => ({ new: one, replaces: two, still_right: three }), NOTHING = { draft: false, discard: false, approve: choice(false, false, false), delete: false };
-const EMPTY = { schema_version: "oiksys.requests.v1", mine: [], more_mine: 0, next_mine: null, to_answer: [], more_to_answer: 0, next_to_answer: null };
+const EMPTY = { schema_version: "oiksys.requests.v1", mine: [], more_mine: 0, next_mine: null, to_answer: [], more_to_answer: 0, next_to_answer: null, to_send: [], more_to_send: 0 };
 const person = id => ({ id, display_name: NAMES[id] });
 
 test("the story: Lucía asks, Marta drafts and approves, whoever may read it reads it, and Hugo gets nothing", async t => {
