@@ -33,7 +33,9 @@ describe("webkit, phone", { skip: launch ? false : "the engine is not installed"
 
     await openOn(t, { browser, context, origin: company.address, path: "/__entrar?quien=empleado", ready: ".ok-list-area" }, async ({ page, api }) => {
       const group = page.locator("section[aria-labelledby=ok-g-unconfirmed]"), rows = group.locator(".ok-row"), panel = page.locator(".ok-panel"), done = page.locator(".ok-done");
-      const read = async (what) => (await what.innerText()).replace(/\s+/g, " ").trim(), opens = async (row) => { await row.locator(".ok-row-main").click(); await panel.locator(".ok-kept-text").waitFor(); return read(panel); };
+      // The list takes no press for a quarter of a second after a row has left it (`settling`, work-controls.js).
+      const calm = () => page.waitForTimeout(600);
+      const read = async (what) => (await what.innerText()).replace(/\s+/g, " ").trim(), opens = async (row) => { await calm(); await row.locator(".ok-row-main").click(); await panel.locator(".ok-kept-text").waitFor(); return read(panel); };
       const home = async () => { await page.goto(company.address + HOME); await page.locator('.ok-list-area[aria-busy="false"]').waitFor(); };
       const who = await whoIs(api);
       await home();
