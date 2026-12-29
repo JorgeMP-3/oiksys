@@ -13,6 +13,7 @@ from durable import flush_directory, flush_filesystem, store
 
 TEXT = json.loads(Path(__file__).with_name("tools.es.json").read_text())
 IMAGE = "oiksys-tools"
+BUILDER = "oiksys-rebuilder"
 NAME = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,37}[a-z0-9])?")
 MANIFEST = "tools.yaml"
 EXIT = "git-api.yaml"
@@ -30,7 +31,8 @@ def status(state):
 
 
 def require_support(release):
-    if not all((release / "deploy/server" / name).is_file() for name in (MANIFEST, EXIT)):
+    if not (release / "deploy/rebuild/server.mjs").is_file() or not all(
+            (release / "deploy/server" / name).is_file() for name in (MANIFEST, EXIT)):
         raise ValueError(TEXT["first"])
 
 

@@ -125,6 +125,11 @@ tools.save(Path(sys.argv[1]), "workshop", secrets.token_bytes(32))
         for folder in ("release", "previous"):
             (self.state / folder).mkdir()
             (self.state / folder / "revision").write_text(folder)
+        # A previous release can know how to collect without knowing how to rebuild.
+        server = self.state / "previous/deploy/server"
+        server.mkdir(parents=True)
+        for file in (tools.MANIFEST, tools.EXIT):
+            (server / file).touch()
         with patch.dict(OPS["switch"].__globals__, STATE=self.state, RELEASE=self.state / "release", compose=self.fail):
             with self.assertRaisesRegex(ValueError, tools.TEXT["first"]):
                 OPS["switch"](True)

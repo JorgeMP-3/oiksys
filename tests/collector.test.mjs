@@ -1,12 +1,14 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { createServer } from "node:http";
-import { lstat, writeFile } from "node:fs/promises";
+import { lstat, mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { randomBytes } from "node:crypto";
 import test from "node:test";
 import { spawn } from "node:child_process";
 import { tempDir } from "../test-support/tmp.mjs";
+import { pageDigest } from "../deploy/herramientas/page-digest.mjs";
+import { rebuild } from "../deploy/herramientas/rebuild.mjs";
 import { listen } from "../deploy/herramientas/socket.mjs";
 import { gitApi } from "../deploy/herramientas/git-api.mjs";
 import { LIMITS, repositories } from "../deploy/herramientas/repositories.mjs";
@@ -71,4 +73,35 @@ test("a private socket survives a killed listener without taking a live socket o
   await writeFile(file, "");
   await assert.rejects(listen(createServer(), file), /invalid_socket/);
   assert.ok((await lstat(file)).isFile());
+});
+
+test("only kit inputs reach the build and every served path and byte counts", async t => {
+  const work = await tempDir(t, "build-"), socket = join(work, "server.sock");
+  const files = new Map([["index.html", Buffer.from("source")], ["other", Buffer.from("private")],
+    ["dist/index.html", Buffer.from("page")], ["dist/icon.png", Buffer.from([255, 0, 1])]]);
+  await mkdir(join(work, "dist"));
+  for (const [file, bytes] of files) await writeFile(join(work, file), bytes);
+  let reply = pageDigest(new Map([["icon.png", files.get("dist/icon.png")], ["index.html", files.get("dist/index.html")]]));
+  const service = createServer(async (req, res) => {
+    assert.equal(req.method, "POST");
+    assert.equal(req.url, "/build");
+    assert.equal(req.headers.authorization, undefined);
+    let input = "";
+    for await (const part of req) input += part;
+    assert.deepEqual(JSON.parse(input), ["index.html", Buffer.from("source").toString("base64")]);
+    res.end(reply);
+  });
+  await listen(service, socket);
+  t.after(() => service.close());
+  await rebuild(work, files, socket);
+  files.set("dist/icon.png", Buffer.from([255, 0, 2]));
+  await assert.rejects(rebuild(work, files, socket), { refused: "build_mismatch" });
+  files.delete("dist/icon.png");
+  files.set("dist/other.png", Buffer.from([255, 0, 1]));
+  await assert.rejects(rebuild(work, files, socket), { refused: "build_mismatch" });
+  reply = "failed";
+  await assert.rejects(rebuild(work, files, socket), { refused: "build_failed" });
+  reply = "diagnostic that must never be shown";
+  await assert.rejects(rebuild(work, files, socket), { message: "invalid_reply" });
+  await assert.rejects(rebuild(work, new Map(), socket), { refused: "build_failed" });
 });

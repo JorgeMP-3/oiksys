@@ -34,6 +34,14 @@ export class HandedIn {
     try {
       const value = JSON.parse(await readFile(join(this.dir, "index.json"), "utf8"));
       if (!Array.isArray(value?.repositories)) throw new Error("invalid_index");
+      // On an upgrade the portal may start before the first successful look. A legacy digest must
+      // not open a trial or authorize a publication, even through a bookmarked URL.
+      if (this.collector.requireRebuild) for (const repo of value.repositories) {
+        for (const trial of Object.values(repo.versions)) if (trial.digest && trial.rebuilt !== true) {
+          delete trial.digest;
+          trial.refused = "build_pending";
+        }
+      }
       return value;
     } catch (error) { if (error.code === "ENOENT") return { looked: null, state: "never", repositories: [] }; throw error; }
   }
@@ -103,7 +111,8 @@ export class HandedIn {
   // committed publication of this repository, with the exact bytes that were registered, can resume.
   async #pending(tool, tx) {
     if (!tool.repository || tool.live) return null;
-    const [row] = await tx.query("SELECT version, digest FROM tool_bundles WHERE tool_id=$1 AND name=$2 AND source_commit IS NOT NULL", [tool.id, tool.name]);
+    const rows = await tx.query("SELECT version, digest FROM tool_bundles WHERE tool_id=$1 AND name=$2 AND source_commit IS NOT NULL", [tool.id, tool.name]);
+    const [row] = rows.sort((a, b) => later(a.version, b.version) ? -1 : 1);
     if (!row) return null;
     const dir = join(this.published.dir, ".pending-" + tool.id, row.version);
     try {
@@ -185,10 +194,16 @@ export class HandedIn {
         const [mine] = rows;
         if (rows.length > 1 || (mine && (mine.repository !== String(id) || mine.name !== name))) throw new Stop(409, "name_in_use");
         let live = (await this.published.active(name, tx))?.manifest;
+        let previous = live?.version ?? null;
         if (mine && !live) {
           const pending = await this.#pending(mine, tx);
           if (!pending) throw new Stop(409, "damaged");
-          await writer({ command: "activate", id: mine.id, name, version: pending.version, digest: pending.digest, previous: null });
+          // On an upgrade the pending page might predate checks. Keep its committed grants,
+          // but prepare the verified replacement in the same private folder without exposing it.
+          if (!this.collector.requireRebuild || from.versions[pending.version]?.digest === pending.digest) {
+            await writer({ command: "activate", id: mine.id, name, version: pending.version, digest: pending.digest, previous: null });
+            previous = pending.version;
+          }
           live = pending.manifest;
         }
         let grant = roles, all = roles, people = [];
@@ -210,7 +225,7 @@ export class HandedIn {
         await this.permissions.writeTools(tx, actor.id, grant.map(role => ({ kind: "rol", subject: role, herramienta: uuid, permitido: true })));
         await tx.run("UPDATE tool_bundles SET source_commit=$4, published_by=$5, published_at=$6 WHERE tool_id=$1 AND name=$2 AND version=$3",
           [uuid, name, version, commit, actor.id, this.now()]);
-        const operation = { id: uuid, name, version, digest, previous: live?.version ?? null };
+        const operation = { id: uuid, name, version, digest, previous };
         await writer({ command: "prepare", ...operation });
         return operation;
       });

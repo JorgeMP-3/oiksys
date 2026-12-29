@@ -3,7 +3,7 @@ import { chmod, lstat, unlink } from "node:fs/promises";
 import { connect } from "node:net";
 import { once } from "node:events";
 
-export async function listen(server, path) {
+export async function listen(server, path, mode = 0o600) {
   const prior = await lstat(path).catch(error => { if (error.code !== "ENOENT") throw error; });
   if (prior) {
     if (!prior.isSocket() || prior.uid !== process.getuid()) throw new Error("invalid_socket");
@@ -18,6 +18,6 @@ export async function listen(server, path) {
   }
   server.listen(path);
   await once(server, "listening");
-  await chmod(path, 0o600);
+  await chmod(path, mode);
   return server;
 }

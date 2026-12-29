@@ -1,6 +1,6 @@
 # Tools from GitHub
 
-A plan of 29 December 2026. **The first slice is built, against a stand-in for GitHub:** [what it promises](contracts/oiksys-handed-in-v1.md) and [how to try it](../deploy/example/README.md#hand-in-a-tool). [Part 3](install.md#tools-handed-in-by-the-team) also runs on an installed company with invented data. The owner asked for it that day: what people make with their agent goes to the company's organisation in GitHub, and OikSys takes it from there. It is only for **tools that read**.
+A plan of 29 December 2026. **The first slice is built, against a stand-in for GitHub:** [what it promises](contracts/oiksys-handed-in-v1.md) and [how to try it](../deploy/example/README.md#hand-in-a-tool). [Parts 3 and 4](install.md#tools-handed-in-by-the-team) run on an installed company with invented data. The owner asked for it that day: what people make with their agent goes to the company's organisation in GitHub, and OikSys takes it from there. It is only for **tools that read**.
 
 **Each tool is a private repository. The person never sees Git: their agent saves and hands in. In the portal, whoever administers tries, publishes and withdraws.**
 
@@ -31,9 +31,9 @@ A plan of 29 December 2026. **The first slice is built, against a stand-in for G
 - **A version is a tag, `v0.1.0`.** A tag can be moved, so the collector writes down the exact commit, downloads its files once, runs none of them, and keeps that copy with its SHA-256.
 - **What is tried and what is published are that same copy.** The button carries its SHA-256, so nobody copies it, and a version that arrives meanwhile is not published by mistake. The same number with other files is refused.
 - **A tool is tied to the number that GitHub gives its repository.** Another repository with the same name cannot replace it.
-- **Who builds: at first, the kit of whoever made it,** and the built page goes up in the same commit. It costs nothing, and the server builds nothing.
-- **What that does not prove:** that the page comes from the code beside it. The box has no network, but [in some browsers a tool made to do harm can still take data out](contracts/oiksys-caja-v1.md#known-limit), and only reading its code stops that. So before real client data, **part 4 builds it again** from the commit, on another computer, and compares.
-- **Not in GitHub's own machines:** the instructions would live in the repository, where whoever makes the tool can change them.
+- **The kit builds the page** and hands it in with the source in one commit.
+- **An installed server [builds the same version again](contracts/oiksys-handed-in-v1.md#rebuilding-on-an-installed-server)** in isolation, using the release's instructions. It refuses a different page before anyone can try or publish it.
+- **Read the code too.** [In some browsers a tool made to do harm can still take data out](contracts/oiksys-caja-v1.md#known-limit). The example company still relies on the author's build.
 
 ## What is never in the repository
 
@@ -72,7 +72,7 @@ It comes after «Four faults of the kit», which touches the same files. Left ou
 
 ## What is supposed
 
-The hours. That building twice gives the same files: if not, the second build is what gets published. And that Nora can be told by the e-mail written in the tool. It proves nothing, so it never gives permissions.
+The hours are estimates. The ordinary kit gave identical files in the server rehearsal. We also assume the email address in a tool reaches Nora. It proves nothing about her identity and never gives permissions.
 
 ## What only the owner decides
 

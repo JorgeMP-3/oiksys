@@ -13,6 +13,7 @@ import { pathToFileURL } from "node:url";
 import { loadCatalogue } from "../../devkit/catalogue/catalogue.mjs";
 import { checkSecrets } from "../../devkit/check/check.mjs";
 import { gitApi } from "./git-api.mjs";
+import { rebuild } from "./rebuild.mjs";
 import { listen } from "./socket.mjs";
 import { trials } from "./trials.mjs";
 import { stageBundle } from "./bundle.mjs";
@@ -28,7 +29,7 @@ export async function readIndex(dir) {
 }
 
 // One version, once: its files are looked at in a folder that is thrown away, and only the page and the manifest stay.
-async function bring(dir, source, repository, { version, commit }, store, previous) {
+async function bring(dir, source, repository, { version, commit }, store, previous, verify) {
   const files = await source.files(repository, commit), work = await mkdtemp(join(tmpdir(), "oiksys-collected-"));
   let staged;
   try {
@@ -43,10 +44,13 @@ async function bring(dir, source, repository, { version, commit }, store, previo
     if (manifest.version !== version) throw refuse("other_version");
     const catalogue = loadCatalogue().capabilities;
     if (manifest.capacidades.some((asked) => catalogue.find((one) => one.id === asked.id)?.tipo === "accion")) throw refuse("writes");
-    if (previous?.expected && digest !== previous.expected) throw refuse("other_version");
+    const expected = previous?.digest ?? previous?.expected;
+    if (expected && digest !== expected) throw refuse("other_version");
+    // Count the private stage before the build, including a delivery that will be refused.
     const bytes = await store.charge(staged.dist);
+    if (verify) await verify(work, files);
     if (!await lstat(join(dir, digest)).catch(() => null)) await rename(staged.dist, join(dir, digest));
-    return { digest, bytes };
+    return { digest, bytes, ...(verify ? { rebuilt: true } : {}) };
   } finally { await staged?.cleanup(); await rm(work, { recursive: true, force: true }); }
 }
 
@@ -55,8 +59,8 @@ async function bring(dir, source, repository, { version, commit }, store, previo
  * repository stays in it, said in its `notices`: what it had is kept and the ones after it arrive. Only a host that does not
  * answer, a key that it does not accept or a fault of this computer stops the look.
  */
-export async function look({ dir, source, now = Date.now, storage }) {
-  try { return await collect(dir, source, now, storage); }
+export async function look({ dir, source, now = Date.now, storage, verify }) {
+  try { return await collect(dir, source, now, storage, verify); }
   catch (error) {
     // At critically low space even the small index replacement can fail. Keep the last complete one.
     if (!["ENOSPC", "EDQUOT"].includes(error.code)) throw error;
@@ -64,7 +68,7 @@ export async function look({ dir, source, now = Date.now, storage }) {
   }
 }
 
-async function collect(dir, source, now, storage) {
+async function collect(dir, source, now, storage, verify) {
   await mkdir(dir, { recursive: true });
   const before = await readIndex(dir), known = new Map(before.repositories.map((one) => [one.id, one])), found = [];
   const store = await trials(dir, before, storage);
@@ -92,13 +96,15 @@ async function collect(dir, source, now, storage) {
           const previous = versions[version];
           if (previous) {
             versions[version] = { ...previous, moved: previous.commit !== commit };
-            if (previous.refused !== "copy_evicted" || version !== latest) continue;
+            const missing = previous.refused === "copy_evicted" && version === latest;
+            const legacy = verify && previous.digest && previous.rebuilt !== true;
+            if (!missing && !legacy) continue;
           }
           if (archived || paused) continue;
           const pin = previous ? { commit: previous.commit, moved: previous.commit !== commit } : { commit };
           try {
             paused = await store.pause();
-            if (!paused) versions[version] = { ...pin, at: now(), ...await bring(dir, source, repository, { version, commit: pin.commit }, store, previous) };
+            if (!paused) versions[version] = { ...pin, at: now(), ...await bring(dir, source, repository, { version, commit: pin.commit }, store, previous, verify) };
           } catch (error) {
             if (error.host && error.reason === "failed") notices.push({ code: "look_limit", version });
             if (error.pause) paused = error.pause;
@@ -130,7 +136,7 @@ async function collect(dir, source, now, storage) {
 export async function serve({ dir, address, key, socket, api, lab = false }) {
   const source = repositories({ address, key, ...(api ? { fetchImpl: gitApi(api, lab) } : {}) });
   let looking = null;
-  const refresh = () => looking ??= look({ dir, source }).catch(() => ({ state: "failed" })).finally(() => { looking = null; });
+  const refresh = () => looking ??= look({ dir, source, verify: api ? rebuild : undefined }).catch(() => ({ state: "failed" })).finally(() => { looking = null; });
   const server = createServer(async (req, res) => {
     if (req.method !== "POST" || req.url !== "/look") return res.writeHead(404).end();
     const { state } = await refresh();

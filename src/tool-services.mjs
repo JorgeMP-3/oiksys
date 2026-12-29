@@ -20,6 +20,7 @@ function ask(service, path, operation) {
 }
 
 export const toolServices = {
+  requireRebuild: true,
   look: () => ask("collector", "/look").catch(() => ({ state: "failed" })),
   publish: operation => ask("publisher", "/publish", operation),
 };
