@@ -79,13 +79,15 @@ Do the same with the key typed from the paper. A letter copied wrong is only fou
 3. It closes the portal, checks the database, writes the file, reads it back and opens the portal again.
 4. It encrypts and sends. If the network fails it tries again for half an hour, with the portal open.
 5. It brings back what arrived and compares it with what was sent. Only then does it have a name there and count as a copy.
-6. It deletes the ones of this server beyond the last fourteen, counting also those made with `nightly now`. **If the one of tonight fails, it deletes nothing.** It never touches another file, nor the copies of another server. **If the dates in the names do not agree with the order in which the copies arrived, it deletes nothing:** one of the two clocks was wrong some night, or somebody copied the files there again. `status` says so, because meanwhile the other machine fills up. To mend it, check the time of both machines, wait until fourteen new ones have arrived in order, and delete there by hand every copy of this server that arrived before those fourteen, whatever its date says.
+6. It deletes the ones of this company beyond the last fourteen, counting also those made with `nightly now`. **If the one of tonight fails, it deletes nothing.** It never touches another file, nor the copies of another server or of another company. **If the dates in the names do not agree with the order in which the copies arrived, it deletes nothing:** one of the two clocks was wrong some night, or somebody copied the files there again. `status` says so, because meanwhile the other machine fills up. To mend it, check the time of both machines, wait until fourteen new ones have arrived in order, and delete there by hand every copy of this server that arrived before those fourteen, whatever its date says.
 
 `sudo deploy/server/oiksys status` says when the last good copy was made and, if the last night failed, why. The details are in `sudo journalctl -u oiksys-nightly`. **With [the notice](fall-notice.md) on, the owner gets a mail** when the last good copy is more than 26 hours old. Without it nobody is told: look at `status` once a week.
 
 If the server is turned off or the run is killed halfway, the portal opens again by itself, also after a restart, and that night counts as failed. If it cannot, it tries again every minute: `sudo journalctl -u oiksys-reopen` says why. No unencrypted copy is left on the disk: until it is encrypted it has no name, and Linux drops it with the program. If the server was off at that hour, there is no copy until the following night.
 
 A portal that somebody has stopped stays stopped, and that night counts as failed. `sudo deploy/server/oiksys nightly off` ends the copies, for example in a server that the company has left. Those already sent stay.
+
+**Another company installed on the same server sends nothing** until somebody turns it on there, with step 3, and `status` says so. [How it is told apart](weekly-count.md#when-something-fails) is the same for the notice and for the mail of every Friday. Its copies have a name of their own, so the ones of the first company are never deleted. The first one, restored on this server, goes on by itself. If the second one turned it on in the meantime, turn it on again: there is room for the settings of one company.
 
 ## Who can delete the copies
 

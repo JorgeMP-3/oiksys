@@ -87,6 +87,8 @@ Healthchecks writes the mail, and it has no other language. In Spanish: the name
 
 **A restored company calls nobody.** These settings are outside the installation, so no copy carries them, and `restore` says so when it ends. A rehearsal never says that all is well in the place of the real one. Each server that turns it on gets three checks of its own.
 
+**Another company installed on the same server calls nobody either,** until somebody runs `watch set` there, and then it gets three checks of its own. The calls of the first one have stopped, so its owner gets the mail in ten minutes, unless somebody ran `watch off` and paused its check before. The first one, restored on this server, calls again by itself. If the second one turned it on in the meantime, repeat `watch set`.
+
 When a company moves for good, run `watch set` on the new server and delete the three of the old one in Healthchecks. A clone of the whole disk does carry the settings: run `watch off` in it before anything else.
 
 `sudo deploy/server/oiksys watch off` stops the calls. Then pause the check «OikSys» in Healthchecks before ten minutes, or it writes that OikSys has fallen. Pausing it while the server still calls does nothing. To turn it on again, repeat `watch set`. `oiksys stop` is told like any other fall.
@@ -112,7 +114,7 @@ It was tried with version 5.0.3, from its image. The mails and the calls of 5.1 
 
 | In `/var/lib/oiksys-watch/` | What it has |
 |---|---|
-| `settings.json` | The three addresses, the machine that gets them and whether it is on |
+| `settings.json` | The three addresses, the machine that gets them, the identifiers of the owners, which say of which company it is, and whether it is on |
 | `last.json` | For `works`, `disk` and `copy`: whether the last call that arrived said that it was well (`well`), and when (`at`). `failed`, why the last one did not arrive. Of the company also: the last look (`looked`), what was missed in the last hour (`lost`: when, seconds, and whether the installer had it closed), the last time that something was wrong (`bad`), the last time that the owner heard that it is back (`back`), and whether it comes and goes (`unsteady`). There is a second one in `/run/oiksys-watch/`, which is the one that counts until a restart, because the disk can be full |
 
 When something has just stopped, the calls go on, and say that it does not answer since a moment ago. If the server had been silent for so long that the owner already has the mail, it says nothing until people can sign in: otherwise they would hear that it is back before it is.

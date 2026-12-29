@@ -519,7 +519,7 @@ def start():
     check_site(config)
     marker.unlink(missing_ok=True)
     nightly.after_start(STATE, RELEASE)
-    watch.after_start(RELEASE)
+    watch.after_start(STATE, RELEASE)
     weekly.after_start(STATE, RELEASE)
     print("Portal https://" + config["PORTAL"] + " · " + revision())
     way_out.show_left(STATE)
@@ -1075,7 +1075,7 @@ def main():
     elif args.action == "restore":
         restore(args.archive)
         nightly.status(STATE)
-        watch.status()
+        watch.status(STATE)
         weekly.status(STATE, RELEASE)
     elif args.action in ("update", "rollback"):
         try:
@@ -1096,7 +1096,7 @@ def main():
             compose("stop")
             return
         nightly.status(STATE)
-        watch.status()
+        watch.status(STATE)
         weekly.status(STATE, RELEASE)
         compose("ps", "--all")
         applications.status(STATE)
