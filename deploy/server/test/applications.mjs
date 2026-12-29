@@ -287,7 +287,8 @@ export async function updateApplication({ admin, employee, origin, cli, database
   };
   const all = target => ["leer", "editar", "llegada"].map(action => ({ ...target, action }));
   await give([...all(role), { ...person, app: "clientes", action: "leer", clients: [first] }]);
-  const date = (await request(admin, list)).data.today;
+  assert.equal((await request(employee, list)).status, 403, "seeing the client alone gives no access to Citas");
+  const date = (await readAgain(admin, list)).data.today;
   const yesterday = new Date(Date.parse(date) - 86400000).toISOString().slice(0, 10);
   for (const [client, reason, day] of [[first, "Primera visita", date], [second, "Revisión", date], [first, "Clase anterior", yesterday]]) {
     const body = { id: crypto.randomUUID(), client, date: day, time: "15:00", reason };
