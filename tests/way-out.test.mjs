@@ -104,7 +104,7 @@ test("a pass is good when it first comes and for fifteen seconds more, and only 
   for (const [bad, why] of [["", "none"], ["a.b.c", "nonsense"], [now() + ".more", "four parts"], [passFor(olga, world.clock, { aud: "citas" }), "of another application"], [passFor(olga, world.clock, { aud: "clave:plane-tasks" }), "of the key"],
     [passFor(olga, world.clock, {}, { key: other.privateKey }), "signed by somebody else"], [passFor(olga, world.clock, {}, { head: { alg: "none" } }), "of another kind"], [passFor(olga, world.clock, {}, { head: { kid: "old" } }), "of another key"],
     [passFor(olga, world.clock, { iss: "https://other.example.test" }), "of another portal"], [passFor(olga, world.clock, { exp: Math.floor(world.clock / 1000) + 3600 }), "too long"], [passFor(olga, world.clock + 5000), "of later"]]) {
-    for (const path of ["/_account", "/out" + LIST(mill)]) assert.deepEqual(said(await world.ask(path, { pass: bad })), [401, "authentication_required"], why);
+    for (const path of ["/_account", "/_accounts", "/out" + LIST(mill)]) assert.deepEqual(said(await world.ask(path, { pass: bad })), [401, "authentication_required"], why);
   }
   assert.equal(world.plane.asked.length, before, "nothing left");
 });
@@ -115,7 +115,7 @@ test("no tool, personal key, agent or guest goes out with the key of a person", 
   const before = world.plane.asked.length;
   for (const more of [{ canal: "token_personal" }, { canal: "herramienta", herramienta: randomUUID() }, { canal: "agente" }, { canal: null }, { member_type: "client" }, { member_type: undefined }]) {
     const pass = passFor(olga, world.clock, more);
-    for (const path of ["/_account", "/out" + LIST(mill)]) assert.deepEqual(said(await world.ask(path, { pass })), [403, "forbidden"], JSON.stringify(more));
+    for (const path of ["/_account", "/_accounts", "/out" + LIST(mill)]) assert.deepEqual(said(await world.ask(path, { pass })), [403, "forbidden"], JSON.stringify(more));
     const key = passFor(olga, world.clock, { ...more, aud: "clave:plane-tasks" });
     assert.equal((await world.me(olga, { pass: key })).status, 403);
   }
@@ -152,6 +152,7 @@ test("if the portal does not say, the answer is no and nothing is erased", async
     world.portal = ({ pathname }) => (pathname.includes("personas") ? wrong : null);
     assert.deepEqual(said(await world.out()), [503, "unavailable"], JSON.stringify(wrong));
     assert.deepEqual(said(await world.ask("/_account")), [503, "unavailable"]);
+    assert.deepEqual(said(await world.ask("/_accounts")), [503, "unavailable"], "and nobody is taken for somebody who cannot receive");
     await world.way.round();
     assert.deepEqual([world.keys(), world.keep.row(olga).state], [[olga], "connected"]);
   }
@@ -160,6 +161,20 @@ test("if the portal does not say, the answer is no and nothing is erased", async
   assert.equal(went(world).length, before);
   world.portal = null;
   assert.equal((await world.out()).status, 200);
+});
+
+test("the accounts of the others are the ones that are connected and whose access goes on, without a key or an e-mail", async (t) => {
+  const world = await installed(t), all = async (person) => (await world.ask("/_accounts", { person })).body.accounts?.map(({ user_id, account, name, ...more }) => [user_id, account, name, ...Object.keys(more)]);
+  world.team.get(hugo).name = "Hugo Prado";
+  await world.ready(); await world.ready(hugo, "hugo@example.test", "key-hugo"); await world.ready(ada, "ada@example.test", "key-ada");
+  const everybody = [[ada, adaThere, null], [hugo, hugoThere, "Hugo Prado"], [olga, olgaThere, null]];
+  assert.deepEqual(await all(olga), everybody);
+  // Whoever lost every permission does not come, whoever came in again since then has to be named again, and whoever cannot use it asks for nothing.
+  world.team.get(ada).permisos = {};
+  assert.deepEqual([await all(olga), said(await world.ask("/_accounts", { person: ada }))], [everybody.slice(1), [403, "forbidden"]]);
+  world.team.get(hugo).agents_generation = generation(7);
+  assert.deepEqual([await all(olga), world.keys()], [everybody.slice(2), [olga, ada].sort()], "and the key of an access that ended is erased there and then");
+  assert.equal((await world.ask("/_accounts", { method: "POST" })).status, 404);
 });
 
 test("only what is declared goes out", async (t) => {
@@ -319,11 +334,12 @@ test("an answer that is too large, too slow or cut is none", async (t) => {
     if (how === "cut") { res.writeHead(200, { "content-length": "100" }); res.write("{"); return setTimeout(() => res.destroy(), 20); }
     return how === "drip" ? void (res.writeHead(200), res.write("{")) : undefined;
   });
-  const world = await installed(t, { address: outside.address, wait: 400 });
-  await world.ready();
-  assert.deepEqual(said(await world.out()), [502, "outside_failed"], "small until it is opened");
-  how = "right"; assert.equal((await world.out()).body.text.length, 3 * 1024 * 1024);
-  how = "cut"; assert.deepEqual(said(await world.out()), [502, "outside_failed"]);
+  // Only what never ends has a short wait: opening 3 MB takes longer than that on a busy machine.
+  const patient = await installed(t, { address: outside.address }), world = await installed(t, { address: outside.address, wait: 400 });
+  await patient.ready(); await world.ready();
+  assert.deepEqual(said(await patient.out()), [502, "outside_failed"], "small until it is opened");
+  how = "right"; assert.equal((await patient.out()).body.text.length, 3 * 1024 * 1024);
+  how = "cut"; assert.deepEqual(said(await patient.out()), [502, "outside_failed"]);
   how = "drip"; assert.deepEqual(said(await world.out()), [504, "outside_timeout"], "it began and does not end");
   how = "silent"; assert.deepEqual(said(await world.out()), [504, "outside_timeout"]);
   const count = outside.got.length;

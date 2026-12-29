@@ -223,7 +223,7 @@ Then, in this order:
 1. In **Clientes**, each client needs its project of Plane.
 2. In **Administración → Permisos**, whoever is going to see their tasks needs **Tareas → Ver mis tareas** and **Clientes → Leer**, for the same clients.
    A client that is not in their list «Clientes» gives no tasks, and the same page says who is missing one. With **Terminar mis tareas** as well, they finish theirs from Inicio.
-   «Pasar mis tareas a otra persona» does nothing yet.
+   With **Pasar mis tareas a otra persona**, they hand over one that is only theirs, from its page. Whoever receives it needs to have connected their account, to be in that project of Plane and to see that client in Tareas.
 3. In **Tareas → Tu conexión con Plane**, whoever administers writes the e-mail that each person has in Plane. They need the first permission too.
 4. Each person opens the same page on their phone, makes a key in Plane with the steps it shows, and pastes it.
 
@@ -237,7 +237,7 @@ The keys are in `/var/lib/oiksys-keys`, outside the installation, and **no copy 
 its copy of a key and not the key: when somebody leaves, the page of the connection says which ones may still work in Plane, and they
 are deleted there.
 
-Tareas keeps who finished each task from OikSys, which one and when, and never its title. What is more than 730 days old is deleted.
+Tareas keeps who finished or handed over each task from OikSys, which one, to whom and when, and never its title. What is more than 730 days old is deleted.
 
 An installation that already has Tareas gets the one of a new release in this order: **first the portal,** with [`update`](#update-and-return), and then
 `update-app plane-tasks deploy/plane-tasks`, as [below](#update-an-application). The other way round, a portal of before does not understand all that the new one answers: Inicio says
