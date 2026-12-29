@@ -11,6 +11,9 @@ roles, grants, profiles and branding after updating, restoring a private backup 
 the stopped containers or the current portal image, and going back to the earlier release. A restore must also
 invalidate the previous agent connections. This path
 skips the screenshots, broken upgrade and removal and reinstallation of Citas in the longer manual trial.
+With `night --cancel`, it also runs [cancel.py](cancel.py) once the new release is up and the browser is idle.
+If that minute fails, it repeats just that minute once. A second failure fails the check even if the backup,
+restore and rollback succeed.
 
 It takes about 25 minutes. Two checkouts on the lab host, with the test dependencies and Chromium of the [README](../../../README.md#test-it) in the new one:
 

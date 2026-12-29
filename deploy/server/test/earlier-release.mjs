@@ -9,7 +9,7 @@
 // updates an installation to a copy of itself; this one crosses two real releases. How to run it: earlier-release.md.
 // The passwords and the keys of the phones are random, of invented people, and stay in a private folder of this host.
 import assert from "node:assert/strict";
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from "node:fs";
 import https from "node:https";
@@ -347,6 +347,14 @@ async function night() {
   };
   await must("update", NEW, "update");
   await same("upgrade", next);
+  if (process.argv.includes("--cancel")) {
+    // The browser is parked and the candidate is running. Nothing else uses the lab during the timing check.
+    const check = () => spawnSync("python3", [REPO + "deploy/server/test/cancel.py"], { stdio: "inherit" }).status === 0;
+    console.log("Checking cancelled sign-ins");
+    if (check()) console.log("Cancelled sign-ins passed");
+    else if (check()) console.log("Cancelled sign-ins passed on retry");
+    else { console.log("Cancelled sign-ins failed twice"); fails("Cancelled sign-ins"); }
+  }
   const archive = KEPT + "/backup.tar.gz", before = generations();
   await must("backup", NEW, "backup", archive);
   assert.equal(statSync(archive).mode & 0o077, 0);
