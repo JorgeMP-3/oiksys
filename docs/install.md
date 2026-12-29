@@ -4,7 +4,9 @@ Use a dedicated **Linux x86-64** server with root access, Docker Engine, Compose
 
 ## Install
 
-1. Point both DNS names directly at the server's public IPv4 address with **A records only**. Do not publish AAAA records for either name. Open TCP 80 and 443 over IPv4 for Caddy. The installation listens on IPv4 only so Docker preserves each source address for sign-in limits. Keep administrative access private. Use a trusted, self-contained SVG logo beginning with `<svg `. It becomes part of the portal HTML.
+Choose [private access through Tailscale Serve](#private-access-through-tailscale-serve) or public access. For private access skip the public DNS and firewall changes in step 1 and use the private example below for the install command.
+
+1. **Public access.** Point both DNS names directly at the server's public IPv4 address with **A records only**. Do not publish AAAA records for either name. Open TCP 80 and 443 over IPv4 for Caddy. The installation listens on IPv4 only so Docker preserves each source address for sign-in limits. Keep administrative access private. Use a trusted, self-contained SVG logo beginning with `<svg `. It becomes part of the portal HTML.
 2. Get an authenticated SMTP relay with STARTTLS for invitations. It must accept the sender address you choose. This is separate from connecting personal mailboxes. Prepare a phone with an app for time-based one-time passwords (TOTP). Check that the server and phone clocks are correct.
 3. Check out the reviewed release. Only files committed in Git at `HEAD` go into the release. Anyone signed in, including guests, can download that exact tree. Keep site files, credentials, personal information and local changes outside it.
 
@@ -33,9 +35,37 @@ sudo deploy/server/oiksys install portal.workshop.example id.workshop.example \
 
 `--time-zone` is where the company's day begins and ends. Inicio and its applications take today from there, wherever each person's phone is. Use the name of the zone in the [IANA database](https://www.iana.org/time-zones), such as `America/Mexico_City`. Without it the company gets `Europe/Madrid`. To change it later, edit `installation.timeZone` in `/var/lib/oiksys/site/site.json` and run `sudo deploy/server/oiksys stop` and then `start`. A name that does not exist stops the command, which says which one it is. If the server has no list to look for it in, the command asks for the package `tzdata`.
 
-`--owner-name` is how the lists of people name the owner. Without it they say **Propietario**. Port 587 is the default. Use `--smtp-port` to change it. Caddy obtains and renews public certificates automatically. The portal and accounts each own a separate database on the private PostgreSQL server. The first start applies hundreds of Authentik migrations. The installer checks both HTTPS names against the local proxy before reporting success. Open each address from outside the server too.
+`--owner-name` is how the lists of people name the owner. Without it they say **Propietario**. Port 587 is the default. Use `--smtp-port` to change it. For public access Caddy obtains and renews certificates automatically. The portal and accounts each own a separate database on the private PostgreSQL server. The first start applies hundreds of Authentik migrations. The installer checks both addresses against the local proxy before reporting success. Open each address from outside the server too.
 
 All persistent state lives under `/var/lib/oiksys`, accessible only to root. Keep it on a protected disk. The installation has its own network, accounts and data. The `site` subdirectory holds the branding, public addresses and `roles.json` with three initial roles, **Administrador**, **Equipo** and **Invitado**. Leave Plane, the password manager and personal mail disconnected. Adding an integration later requires its own setup and credentials. People can connect their own agents once you open [the door for agents](#the-door-for-agents), which stays closed until you ask for it.
+
+## Private access through Tailscale Serve
+
+Reserve one machine name **exclusively for OikSys**. Browsers send cookies across HTTPS ports on that name. Strict Transport Security (HSTS) enforces HTTPS across the name for a year. Tailscale supplies the certificate, whose public record includes the machine name. Leave Funnel off. Limit access in the private network to the intended people and ports. Start with the owner alone.
+
+Use `tailscale serve status` and check for free local ports. Replace the example with the machine's full lower-case name and two different ports from 1024 to 65535. Keep TCP 80 and 443 closed. Use the same reviewed checkout, trusted SVG, owner confirmation and authenticated STARTTLS mail relay as above. Omit `--lab`, which would keep all mail in a test inbox.
+
+```sh
+sudo deploy/server/oiksys install school.music.ts.net:8471 school.music.ts.net:8472 \
+  "Blue Workshop" owner@workshop.example /root/logo.svg \
+  --owner-name "Olga Ejemplo" --smtp-host smtp.workshop.example \
+  --smtp-user invitations@workshop.example --sender invitations@workshop.example
+sudo docker port oiksys-proxy-1
+```
+
+Check for exactly `8083/tcp -> 127.0.0.1:8471` and `8084/tcp -> 127.0.0.1:8472`. The installer probes those HTTP listeners locally. If Serve runs elsewhere, arrange private loopback forwarding first. On the machine running Serve:
+
+```sh
+sudo tailscale serve --bg --https=8471 http://127.0.0.1:8471
+sudo tailscale serve --bg --https=8472 http://127.0.0.1:8472
+tailscale serve status
+```
+
+From an allowed device check `https://school.music.ts.net:8471/auth/metodos` and `https://school.music.ts.net:8472/if/flow/company-login/` with `curl -sS -D - -o /dev/null`. Both must return 200 and `Strict-Transport-Security: max-age=31536000`. Confirm that a device outside the group cannot connect. The ten password submissions per minute, including successes, are shared across Serve users. Existing sessions continue when the limit is reached.
+
+Keep [agents](#the-door-for-agents) closed at first. To open them later, use `sudo deploy/server/oiksys open-agents school.music.ts.net:8473` (or `--agents school.music.ts.net:8473` at install). Check for the extra `8085/tcp -> 127.0.0.1:8473`, restrict access and run `sudo tailscale serve --bg --https=8473 http://127.0.0.1:8473`. Remove that route with `sudo tailscale serve --https=8473 off` before `close-agents`.
+
+**For every maintenance command** use a checkout containing `deploy/server/tailnet.yaml`. Earlier installers can expose public ports. The installer refuses a release without private support before switching or restoring it. Keep the same name and ports when restoring. Serve routes and network permissions live outside the backup. Repeat the binding and HTTPS checks after maintenance.
 
 ## First account and invitations
 
@@ -376,10 +406,10 @@ grants. Repeat any later removals before opening the restored host to the team.
 ## The door for agents
 
 People connect their own agent, such as Claude Code or Codex, to the company. The agent enters as that person and does
-nothing that they cannot do. **The door has a name of its own and is closed until you give it one.** While it is closed
+nothing that they cannot do. **The door has an address of its own and is closed until you give it one.** While it is closed
 nothing of it runs, no address answers and no page speaks of it. It needs no application and no Plane.
 
-Point a third DNS name at the server, like the other two. Give it during the installation with
+For [private access](#private-access-through-tailscale-serve) use a third port on the same name. For public access point a third DNS name at the server, like the other two. Give it during the installation with
 `--agents agents.workshop.example`, or later on the running company:
 
 ```sh
@@ -494,7 +524,7 @@ The command refuses to overwrite an installation. If the terminal disconnects, r
 
 After a **power failure during restore**, keep traffic blocked. If `/var/lib/oiksys` exists on the previously empty host, run `sudo deploy/server/oiksys start` and check the restored accounts. Otherwise repeat `restore` with the original archive. An interrupted extraction can leave a private directory named `/var/lib/.oiksys-restore-…` containing credentials. Once the operation has stopped, remove only the temporary directory you have verified belongs to that attempt. Never delete the installed directory.
 
-If `restore` reports a startup failure, it takes the candidate down and frees the destination. Correct the cause and repeat `restore` with the original archive. It rebuilds the portal image from the archived release and needs network access to the pinned dependencies. Point the two names at the replacement and verify the owner, a restricted user, a guest and a disabled user. A restore returns the access decisions and sessions **of people** to their state at backup time. Reapply later removals before reopening traffic.
+If `restore` reports a startup failure, it takes the candidate down and frees the destination. Correct the cause and repeat `restore` with the original archive. It rebuilds the portal image from the archived release and needs network access to the pinned dependencies. Reconnect Serve or point the public names at the replacement. Verify the owner, a restricted user, a guest and a disabled user. A restore returns the access decisions and sessions **of people** to their state at backup time. Reapply later removals before reopening traffic.
 
 **A restore ends every connection of an agent, also the good ones.** The archive cannot say who was cut after it was made. The connections end before the door answers anybody, also if the restore was interrupted and started again. Tell people that they have to connect their agents again.
 
@@ -506,7 +536,7 @@ looks in the other program for the ones called «OikSys» and deletes them.
 
 **Before you update, look at [the keys of Webs](#keys-of-webs-when-plane-is-connected)** if this portal has Plane connected and something publishes in Webs by itself. Some of those keys stop until a person does something.
 
-Use a maintenance window. Keep the old checkout available. Before updating, verify that both names have A records pointing to this server and no AAAA records. Allow old IPv6 DNS entries to expire before switching. Check out the next reviewed commit, use its backup command on the running installation and then update. Archives made before the inventory was introduced need the original matching restore command. Make a fresh checked copy before upgrading.
+Use a maintenance window. Keep the old checkout available. For private access check [Serve and the installer version](#private-access-through-tailscale-serve). For public access verify that both names have A records pointing to this server and no AAAA records. Allow old IPv6 DNS entries to expire before switching. Check out the next reviewed commit, use its backup command on the running installation and then update. Archives made before the inventory was introduced need the original matching restore command. Make a fresh checked copy before upgrading.
 
 ```sh
 git fetch origin

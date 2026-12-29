@@ -2,7 +2,7 @@
 {$AGENTS_SITE} {
 	import visitor
 	request_header -Oiksys-*
-	import /etc/caddy/agents-lab/*.caddy
+	import /etc/caddy/agents-tailnet/*.caddy
 	@door path /mcp /.well-known/oauth-authorization-server /.well-known/oauth-protected-resource /.well-known/oauth-protected-resource/mcp /oauth/authorize /oauth/token /oauth/register /oauth/revoke /oauth/connect/*
 	handle @door {
 		request_body {
