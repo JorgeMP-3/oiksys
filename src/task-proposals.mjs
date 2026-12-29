@@ -5,6 +5,7 @@ import { agentDoor, connected, ContextError, exactly, fail, invalid, iso, plain 
 import { UUID } from "./roles.mjs";
 import P from "../public/_frame/v1/es-profile.js";
 import { tidy } from "../public/_frame/v1/company-model.js";
+import { sameLook } from "./same-look.mjs";
 
 const PREPARE = "/internal/task-proposals/v1/finish";
 const PREPARE_HANDOVER = "/internal/task-proposals/v1/handover";
@@ -28,15 +29,8 @@ function usableName(value) {
   const chars = [...letters(value)];
   return chars.length > 0 && !scripts.some(script => chars.some(c => script.test(c)) && !chars.every(c => script.test(c)));
 }
-function nameKey(value) {
-  // Common Cyrillic and Greek lookalikes of Latin letters are ambiguous even
-  // when the unsafe spelling is on the other person's record.
-  return exactName(value).normalize("NFKD").replace(/[\p{M}\p{Cc}\p{Cf}\p{Z}\p{Default_Ignorable_Code_Point}\u2800]/gu, "")
-    .replace(/[аα]/gu, "a").replace(/в/gu, "b").replace(/с/gu, "c").replace(/[еε]/gu, "e")
-    .replace(/н/gu, "h").replace(/[іι]/gu, "i").replace(/ј/gu, "j").replace(/[кκ]/gu, "k")
-    .replace(/м/gu, "m").replace(/[оο]/gu, "o").replace(/[рρ]/gu, "p").replace(/ѕ/gu, "s")
-    .replace(/т/gu, "t").replace(/[хχ]/gu, "x").replace(/у/gu, "y");
-}
+// Common Cyrillic and Greek lookalikes of Latin letters are ambiguous even when the unsafe spelling is on the other person's record.
+const nameKey = value => sameLook(tidy(value));
 const finish = { id: FINISH, tipo: "accion", dueno: APP, permission: "terminar", method: "POST", path: HOME,
   purpose: P.agent.door.finishProposal };
 const handover = { ...finish, id: HANDOVER, permission: "pasar", path: PASS, purpose: P.agent.door.handoverProposal };
