@@ -131,7 +131,9 @@ Who needs it to sign in: whoever administers, whoever has `agente · administrar
 required, it is saved first and the service is told afterwards, as many times as needed. `agente · administrar` is told
 afterwards too, and until then the agents' pages already ask for it.
 
-For somebody who administers, the portal does not trust that alone: it looks for `mfa` in the `amr` of each sign-in.
+For somebody who administers, the portal does not trust that alone: it looks for `mfa` in the `amr` of each sign-in. An
+accounts service that lets people enter with a passkey, without a password, has to put it there too, and only if the device
+said that it had checked the person.
 
 ## The accounts gateway
 
@@ -181,9 +183,16 @@ The portal does not keep the `expires_at` of these.
 The [standalone server](../install.md) brings its own gateway, for its Authentik. Besides the above:
 
 - **It asks everybody for the second factor**, whatever the role or the person has. `grupo-mfa` is answered and changes
-  nothing.
-- It takes `invita`. The mail says who invites, to which company and what for, and before the button which application
-  the person needs on the phone and for how long. For the first owner and without a name it invites in nobody's name. The
+  nothing. A passkey counts as both, because it is a device and the face, the fingerprint or the PIN that opens it. The `amr`
+  is `["webauthn", "mfa"]`.
+- **An enrolment starts with a passkey, and offers a password and codes** on its first page and on the one that asks for the
+  face. Each account has one of the two. The passkey is the whole enrolment: it signs the person in.
+- **A device that has not checked the person does not count.** Authentik saves a passkey without looking at that, so the flow
+  looks first: it does not save it and goes on with a password and codes. At the sign-in both refuse it.
+- A passkey belongs to the name of the sign-in, without its port. Several companies on one name share what the phone offers,
+  and each one only takes its own.
+- It takes `invita`. The mail says who invites, to which company and what for, and before the button that it is opened on the
+  phone and what the phone will ask. For the first owner and without a name it invites in nobody's name. The
   one of `recover` says that the access is being recovered.
 - Its links work once and last 24 hours, and are only in the mail: no log or event keeps them. Opening one spends nothing.
   **Continuar** spends it, and only one browser can. Every step looks again at whether the enrolment comes from the last
@@ -199,13 +208,13 @@ The [standalone server](../install.md) brings its own gateway, for its Authentik
 - In the [Tailscale lab](../tailnet-lab.md) the invitation and issuer use the HTTPS sign-in port.
   The return address uses the HTTPS portal port on the same host. Mail stays in the lab inbox.
 - The first owner is linked once, in an empty database. No account is linked by its address.
-- `anular` deletes the name, the address, the password and the second factor, and keeps a disabled account with the
+- `anular` deletes the name, the address, the password, the passkey and the second factor, and keeps a disabled account with the
   `solicitud`, so that a late retry invites nobody.
 - Opening an invitation or recovery link leaves existing sessions alone and names its account. **Continuar** signs this
-  browser out of Authentik and of [the portal](#leaving-the-portal-before-an-enrolment) before it asks for a password.
+  browser out of Authentik and of [the portal](#leaving-the-portal-before-an-enrolment) before it asks for a face or a password.
   Whoever stops at any later step and opens the portal reaches the sign-in. The other devices of whoever was signed in
   stay as they were.
-- **The last code of an enrolment signs that person in,** in that browser, with the second factor in the `amr`, and takes
+- **The face, or the last code, of an enrolment signs that person in,** in that browser, with the second factor in the `amr`, and takes
   them to the portal. It is one request with the end of the link. If its answer is lost, the link no longer works and they
   sign in with what they have just chosen.
 - **What somebody types goes to the account of the link in their own tab, or to none.** A browser holds one enrolment or
@@ -238,7 +247,7 @@ operator does, with `oiksys recover <address>`, for somebody who lost their phon
 
 - It needs an active, linked person and the address of their invitation. The original owner may also be disabled or
   unlinked. Only the original installation address and the subject from the first owner link qualify. A conflict stops recovery.
-- It closes their sessions, deletes their password, their second factor and their earlier links, and sends another link.
+- It closes their sessions, deletes their password, their passkey, their second factor and their earlier links, and sends another link.
   The portal first commits session closure and a pending request. If delivery fails, the gateway rolls back its changes.
   `oiksys status` reports pending requests. Each explicit retry keeps the pending recovery but assigns a fresh
   delivery ID, replacing any earlier link even if it expired, was consumed or lost its flow during a restart.

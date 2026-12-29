@@ -8,9 +8,9 @@ from authentik.events.models import Event, EventAction
 from authentik.policies.reputation.models import Reputation
 
 sys.path.insert(0, "/app")
-from configure import ATTEMPTS, LIMIT_EVENT, TEXT, WINDOW
+from configure import ATTEMPTS, COUNTER, LIMIT_EVENT, TEXT, WINDOW
 
-active = Reputation.objects.filter(identifier="")
+active = Reputation.objects.filter(identifier=COUNTER)
 attempts = active.aggregate(total=Sum("score"))["total"] or 0
 blocked = active.filter(score__gt=ATTEMPTS).count()
 events = Event.objects.filter(created__gte=now() - timedelta(hours=24))

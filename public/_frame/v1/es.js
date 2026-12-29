@@ -153,8 +153,8 @@ export default catalogue({
     card: "Cómo entrar, el menú, cada aplicación y a quién pedir ayuda.",
     enterTitle: "Entrar",
     enter: [
-      ["Una sola cuenta", "Tu cuenta de {marca} sirve para todo {marca}: no hay una contraseña distinta para cada aplicación. Abre {marca}, pulsa «{login}» y entra con tu correo de trabajo y tu contraseña."],
-      ["La primera vez", "Te llega un correo de alta para crear tu contraseña. Si te pide un segundo factor, es una app de códigos en el móvil o una llave de acceso. Si no te ha llegado el correo, pide tu alta a quien administra {marca}."],
+      ["Una sola cuenta", "Tu cuenta de {marca} sirve para todo {marca}: no hay una contraseña distinta para cada aplicación. Abre {marca}, pulsa «{login}» y entra con la cara o la huella, o con tu correo de trabajo y tu contraseña."],
+      ["La primera vez", "Te llega un correo para activar tu cuenta. Ábrelo en el móvil: si puede, entrarás con la cara, la huella o el PIN. Si no, con una contraseña y una app de códigos. Si no te ha llegado el correo, pide tu alta a quien administra {marca}."],
       ["En el móvil", "Es la misma dirección. El menú está abajo, y «{allShort}» abre todo lo demás."],
     ],
     menuTitle: "El menú",

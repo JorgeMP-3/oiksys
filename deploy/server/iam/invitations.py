@@ -20,6 +20,7 @@ from authentik.flows.models import FlowToken
 from authentik.flows.planner import FlowPlan
 from authentik.providers.oauth2.id_token import hash_session_key
 from authentik.stages.authenticator_totp.models import TOTPDevice
+from authentik.stages.authenticator_webauthn.models import WebAuthnDevice
 
 sys.path.insert(0, "/app")
 from configure import COMPANY, configure, TEXT
@@ -74,6 +75,7 @@ def send(address, url, who=None, recovery=False):
 def reset(user):
     FlowToken.objects.including_expired().filter(user=user).delete()
     TOTPDevice.objects.filter(user=user).delete()
+    WebAuthnDevice.objects.filter(user=user).delete()
     user.set_unusable_password()
     user.attributes.pop("grant", None)
 
@@ -179,7 +181,7 @@ def handle(path, data):
         issue(user, identifier(data["solicitud"]), inviter(data))
         return {"ok": True, "expires_at": int(user.attributes["grant"]["expires"] * 1000)}
     else:
-        # The installation requires TOTP for everyone. Lifting a role requirement
+        # The installation requires a second factor of everyone. Lifting a role requirement
         # can never weaken this independent site-wide minimum.
         check(path == "/grupo-mfa" and set(data) == {"subject", "opcional"}
               and isinstance(data["opcional"], bool))

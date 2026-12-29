@@ -1,12 +1,13 @@
 // Run only on an isolated lab host. Never trace URLs, form values, screenshots of enrolment or mail.
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { createHash, createHmac, randomBytes } from "node:crypto";
+import { createHash, createHmac, randomBytes, X509Certificate } from "node:crypto";
 import { mkdir, readFile } from "node:fs/promises";
 import { isDeepStrictEqual } from "node:util";
 import { setTimeout as wait } from "node:timers/promises";
 import { chromium, devices, webkit } from "playwright-core";
 import { firstClient } from "../../../test-support/first-client.mjs";
+import { faces } from "./face.mjs";
 import { rehearse } from "./recovery.mjs";
 import { sharedBrowser as walk } from "./shared-browser.mjs";
 import copy from "../iam/es.json" with { type: "json" };
@@ -73,8 +74,15 @@ async function nextCode(seed) {
 }
 
 const sharedBrowser = process.argv.includes("--shared-browser");
+// Only Chromium can pretend a face, and no browser asks for one in a page whose certificate it does not trust: here it trusts
+// the authority of this lab.
+const withFace = process.argv.includes("--face");
+const authority = withFace ? await Promise.all(["root", "intermediate"].map(async name => createHash("sha256").update(
+  new X509Certificate(await readFile(`/var/lib/oiksys/caddy/caddy/pki/authorities/local/${name}.crt`)).publicKey
+    .export({ type: "spki", format: "der" })).digest("base64"))) : [];
 const browser = sharedBrowser ? await webkit.launch() : await chromium.launch({ args: [
   "--host-resolver-rules=MAP " + settings.PORTAL + " 127.0.0.1, MAP " + settings.LOGIN + " 127.0.0.1",
+  ...(withFace ? ["--ignore-certificate-errors-spki-list=" + authority] : []),
 ] });
 let step = "start";
 const pages = [];
@@ -104,8 +112,8 @@ function watch(page) {
 }
 const newTab = async page => watch(await page.context().newPage());
 async function newPage() {
-  const context = await browser.newContext({ ignoreHTTPSErrors: !new URL(origin).port, locale: "es-ES",
-    ...(sharedBrowser ? devices["iPhone 13"] : { viewport: { width: 1440, height: 960 } }) });
+  const context = await browser.newContext({ ignoreHTTPSErrors: !withFace && !new URL(origin).port, locale: "es-ES",
+    ...(withFace ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : sharedBrowser ? devices["iPhone 13"] : { viewport: { width: 1440, height: 960 } }) });
   await context.route(/^https?:/, route => {
     const target = new URL(route.request().url()).origin;
     if (target === origin || target === login) return route.continue();
@@ -130,6 +138,12 @@ async function follow(page, email) {
   await button.click();
 }
 
+// The enrolment starts with the face. This is the other way.
+async function withCodes(page) {
+  await page.locator('a[href*="way=codes"]').click();
+  await page.getByText(copy.startCodes).waitFor();
+}
+
 let ownerSignsIn;
 async function enroll(email) {
   const page = await newPage();
@@ -137,6 +151,7 @@ async function enroll(email) {
   step = "open invitation";
   await follow(page, email);
   await page.getByText(copy.account.replace("{email}", email)).waitFor();
+  await withCodes(page);
   await submit(page);
   step = "choose password";
   const passwords = page.locator('input[type="password"]:visible');
@@ -297,9 +312,9 @@ async function checkPasswordPolicy() {
   const known = await submitForm(settings.FIRST_ADMIN);
   const unknown = await submitForm("unused@workshop.test");
   assert.ok(known.response_errors && isDeepStrictEqual(known, unknown));
-  assert.equal(counters(`SELECT score FROM ${table} WHERE identifier=''`), "2");
+  assert.equal(counters(`SELECT score FROM ${table} WHERE identifier=' company-login'`), "2");
   // Put the lab's own counter at the limit. No repeated password guessing.
-  counters(`UPDATE ${table} SET score=10, expires=now()+interval '60 seconds' WHERE identifier=''`);
+  counters(`UPDATE ${table} SET score=10, expires=now()+interval '60 seconds' WHERE identifier=' company-login'`);
   const denied = await submitForm(settings.FIRST_ADMIN);
   assert.ok(JSON.stringify(denied).includes(copy.pause));
   const status = cli("status");
@@ -308,7 +323,7 @@ async function checkPasswordPolicy() {
   assert.ok(status.includes("Veces que se ha superado el límite en 24 h: 1"));
   assert.ok(!status.includes(settings.FIRST_ADMIN));
   // Keep the high count on another network. The owner can still sign in from here.
-  counters(`UPDATE ${table} SET ip='192.0.2.1' WHERE identifier=''`);
+  counters(`UPDATE ${table} SET ip='192.0.2.1' WHERE identifier=' company-login'`);
   await page.context().close();
   console.log("The password errors matched, the open form was limited and status reported the attempts");
 }
@@ -467,7 +482,40 @@ async function recover(admin, guest, id) {
   await signOut(again);
 }
 
+async function inviteFrom(admin, name, email, role) {
+  step = "invite " + name;
+  await admin.locator('[data-ok-action="invite"]').click();
+  const form = admin.getByRole("dialog").locator("form");
+  await form.getByLabel("Nombre", { exact: true }).fill(name);
+  await form.getByLabel("Correo", { exact: true }).fill(email);
+  await form.locator("select").selectOption(role);
+  const created = admin.waitForResponse(r => r.url() === origin + "/api/admin/invitations" && r.request().method() === "POST");
+  await form.getByRole("button", { name: "Enviar invitación" }).click();
+  assert.equal((await created).status(), 202);
+  // The page opens the person who was just invited, and on a phone that covers the list.
+  await admin.goto(origin + "/equipo/");
+  await row(admin, name).getByText("Invitación enviada").waitFor();
+  const saved = await admin.evaluate(async email => {
+    const { invitations } = await (await fetch("/api/admin/invitations")).json();
+    return invitations.find(row => row.email === email);
+  }, email);
+  await invitation(email);
+  assert.ok(letters.get(email).includes(copy.invited.split("{company}")[0].replace("{who}", settings.OWNER_NAME)));
+  assert.equal(saved.role, role);
+  assert.equal(saved.state, "sent");
+  assert.ok(saved.expires_at > Date.now() && saved.expires_at <= Date.now() + 86400000);
+  return saved;
+}
+
+// Whoever has a phone enters with the face, the fingerprint or the PIN. The first owner too.
+async function checkFaces() {
+  const walk = faces({ origin, login, copy, owner: settings.FIRST_ADMIN, inviteFrom, invitation, follow, withCodes, enroll, arrived: inside,
+    newPage, newTab, signIn, submit, session, nextCode, seedOf, database, cli, order, row, pictures, step: label => { step = label; } });
+  await walk();
+}
+
 async function check() {
+  if (withFace) return checkFaces();
   if (!sharedBrowser) {
     await checkPasswordPolicy();
     await restartDelivery(settings.FIRST_ADMIN);
@@ -482,30 +530,7 @@ async function check() {
   step = "load accounts";
   await admin.goto(origin + "/equipo/");
   await row(admin, settings.OWNER_NAME || "Administración").waitFor();
-  async function invite(name, email, role) {
-    step = "invite " + name;
-    await admin.locator('[data-ok-action="invite"]').click();
-    const form = admin.getByRole("dialog").locator("form");
-    await form.getByLabel("Nombre", { exact: true }).fill(name);
-    await form.getByLabel("Correo", { exact: true }).fill(email);
-    await form.locator("select").selectOption(role);
-    const created = admin.waitForResponse(r => r.url() === origin + "/api/admin/invitations" && r.request().method() === "POST");
-    await form.getByRole("button", { name: "Enviar invitación" }).click();
-    assert.equal((await created).status(), 202);
-    // The page opens the person who was just invited, and on a phone that covers the list.
-    await admin.goto(origin + "/equipo/");
-    await row(admin, name).getByText("Invitación enviada").waitFor();
-    const saved = await admin.evaluate(async email => {
-      const { invitations } = await (await fetch("/api/admin/invitations")).json();
-      return invitations.find(row => row.email === email);
-    }, email);
-    await invitation(email);
-    assert.ok(letters.get(email).includes(copy.invited.split("{company}")[0].replace("{who}", settings.OWNER_NAME)));
-    assert.equal(saved.role, role);
-    assert.equal(saved.state, "sent");
-    assert.ok(saved.expires_at > Date.now() && saved.expires_at <= Date.now() + 86400000);
-    return saved;
-  }
+  const invite = (...person) => inviteFrom(admin, ...person);
   if (sharedBrowser) return walk({ admin, origin, login, copy, owner: settings.FIRST_ADMIN, invite, invitation, follow,
     newPage, newTab, signIn, ownerSignsIn, signOut, session, nextCode, seedOf, database, cli, step: label => { step = label; } });
   const sol = await invite("Sol Taller", "sol@workshop.test", "member");
@@ -600,7 +625,7 @@ try {
   console.log("No event or log keeps the link of an invitation");
   assert.equal(external.size, 0, "A page requested an external resource");
 } catch (error) {
-  console.error("Failed at", step, error.name, error.cause?.code ?? "", error.stack?.match(/(?:accounts|applications|problems|shared-browser).mjs:\d+/g)?.join(", "));
+  console.error("Failed at", step, error.name, error.cause?.code ?? "", error.stack?.match(/(?:accounts|applications|face|problems|shared-browser).mjs:\d+/g)?.join(", "));
   for (const page of pages) {
     if (page.isClosed()) continue;
     console.error(new URL(page.url()).pathname, await page.title());

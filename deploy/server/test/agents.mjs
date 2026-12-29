@@ -80,6 +80,9 @@ export async function enroll(browser, email) {
   });
   secrets.set(email, person);
   await page.goto(await invitation(email));
+  // The enrolment starts with the face. This is the other way.
+  await page.locator('a[href*="way=codes"]').click();
+  await page.waitForURL(/way=codes/);
   await submit(page);
   const passwords = page.locator('input[type="password"]:visible');
   await passwords.first().fill(person.password);

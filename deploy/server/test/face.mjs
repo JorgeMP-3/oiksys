@@ -1,0 +1,306 @@
+// Entering with the face, the fingerprint or the PIN of a device, in Chromium with a device that it pretends. The key goes
+// to the person of the link that is open or to nobody, and one that is not good opens nothing: of another company, deleted
+// by a recovery, of somebody taken out, or that has not looked at the person. Whoever cannot finds the password and the codes.
+import assert from "node:assert/strict";
+import { generateKeyPairSync, randomBytes } from "node:crypto";
+
+export const faces = tools => async function walk() {
+  const { origin, login, copy, owner, inviteFrom, invitation, follow, withCodes, enroll, arrived, newPage, newTab, signIn, submit, session,
+    nextCode, seedOf, database, cli, order, row, pictures } = tools;
+  const step = label => { tools.step(label); console.log("·", label); };
+  const table = "authentik_stages_authenticator_webauthn_webauthndevice";
+  const saved = () => JSON.parse(database(`SELECT coalesce(json_object_agg(email, keys), '{}') FROM (SELECT u.email,
+    json_agg(d.credential_id) AS keys FROM ${table} d JOIN authentik_core_user u ON u.id=d.user_id GROUP BY u.email) people`, "authentik"));
+  const signedIn = email => Number(database(`SELECT count(*) FROM authentik_core_authenticatedsession s
+    JOIN authentik_core_user u ON u.id=s.user_id WHERE u.email='${email}'`, "authentik"));
+
+  // A phone with its keys. `looks: false` answers without having looked at anybody.
+  async function device(page, { looks = true } = {}) {
+    const chrome = await page.context().newCDPSession(page);
+    await chrome.send("WebAuthn.enable", { enableUI: false });
+    const { authenticatorId } = await chrome.send("WebAuthn.addVirtualAuthenticator", { options: { protocol: "ctap2",
+      transport: "internal", hasResidentKey: true, hasUserVerification: looks, isUserVerified: looks, automaticPresenceSimulation: true } });
+    return {
+      keys: async () => (await chrome.send("WebAuthn.getCredentials", { authenticatorId })).credentials,
+      add: credential => chrome.send("WebAuthn.addCredential", { authenticatorId, credential }),
+    };
+  }
+  // The window of the phone stays open until `answer`.
+  const slow = page => page.addInitScript(() => {
+    const original = navigator.credentials.create.bind(navigator.credentials);
+    navigator.credentials.create = async options => {
+      const key = await original(options);
+      await new Promise(resolve => { window.answer = resolve; });
+      return key;
+    };
+  });
+  const answer = async page => { await page.waitForFunction(() => window.answer); await page.evaluate(() => window.answer()); };
+  // The browser obeys the page and refuses by itself a device that has not looked. An altered page asks for nothing, and for
+  // the key it wants.
+  const altered = (page, key) => page.addInitScript(id => {
+    for (const name of ["create", "get"]) {
+      const original = navigator.credentials[name].bind(navigator.credentials);
+      navigator.credentials[name] = ({ publicKey, ...rest }) => {
+        publicKey.userVerification = "discouraged";
+        if (publicKey.authenticatorSelection) publicKey.authenticatorSelection.userVerification = "discouraged";
+        if (name === "get") publicKey.allowCredentials = [{ type: "public-key", id: Uint8Array.from(atob(id), c => c.charCodeAt(0)) }];
+        return original({ publicKey, ...rest });
+      };
+    }
+  }, key?.credentialId ?? "");
+  const starts = copy.start.split("<br>")[0];
+  const waiting = page => page.locator("ak-stage-authenticator-webauthn, ak-stage-authenticator-validate-webauthn").first();
+  const other = page => page.locator('a[href*="next="]:visible');
+  const ours = node => node.evaluate(element => getComputedStyle(element, "::before").content);
+  async function first(page, email) {
+    await page.getByText(copy.account.replace("{email}", email)).waitFor();
+    await page.getByText(starts).waitFor();
+  }
+  async function inside(page, expected) {
+    await arrived(page);
+    assert.equal((await session(page)).role, expected);
+  }
+  async function enrol(page, email, expected) {
+    await follow(page, email);
+    await first(page, email);
+    await submit(page);
+    await inside(page, expected);
+    assert.equal(saved()[email].length, 1);
+    assert.equal(signedIn(email), 1);
+  }
+  async function button(page, address = "/auth/oidc/login") {
+    await page.goto(origin + address);
+    const face = page.locator('a[data-ouia-component-id="passwordless"]:visible');
+    assert.equal(await ours(face), JSON.stringify(copy.faceLogin));
+    await face.click();
+  }
+  // It did not work: the page says so in Spanish, lets them try again and leads to the other way.
+  async function failed(page) {
+    await page.locator("ak-empty-state:not([loading])").first().waitFor();
+    assert.equal(await ours(page.locator("ak-empty-state > span").first()), JSON.stringify(copy.faceFailed));
+    assert.equal(await ours(page.locator(".pf-c-form button:visible")), JSON.stringify(copy.faceRetry));
+    assert.equal(await ours(other(page)), JSON.stringify(copy.faceOther));
+  }
+  async function refused(page) {
+    await page.getByText(copy.faceRefused).waitFor();
+    await page.locator('a.pf-c-button[href^="/flows/-/cancel/"]:visible').click();
+    await page.waitForURL(url => url.origin === origin);
+    assert.equal((await session(page)).status, 401);
+  }
+  // The other way, from the page of the password on.
+  async function codes(page, expected) {
+    const password = randomBytes(24).toString("base64url"), fields = page.locator('input[type="password"]:visible');
+    await fields.nth(1).waitFor();
+    await fields.first().fill(password);
+    await fields.nth(1).fill(password);
+    await submit(page);
+    const code = page.locator('ak-stage-authenticator-totp input[name="code"]:visible').first();
+    await code.waitFor();
+    const seed = await seedOf(page);
+    await code.fill(await nextCode(seed));
+    await submit(page);
+    await inside(page, expected);
+    return { password, seed };
+  }
+  const leaves = page => page.context().clearCookies();
+
+  step("the first owner enters with the face, administers, and the next day the face is enough");
+  const admin = await newPage(), phone = await device(admin);
+  await follow(admin, owner);
+  await first(admin, owner);
+  await admin.screenshot({ path: pictures + "/face-start.png" });
+  await submit(admin);
+  await inside(admin, "admin");
+  const administers = page => page.evaluate(async () => (await fetch("/api/admin/invitations")).status);
+  assert.equal(await administers(admin), 200);
+  await leaves(admin);
+  await button(admin);
+  await inside(admin, "admin");
+  assert.equal(await administers(admin), 200);
+  step("signing in again, as the portal asks before what matters, takes the face too");
+  await button(admin, "/auth/oidc/login?reauth=1");
+  await inside(admin, "admin");
+  assert.deepEqual(Object.keys(saved()), [owner]);
+
+  await admin.goto(origin + "/equipo/");
+  const people = {};
+  for (const [who, name, role] of [["sol", "Sol Taller", "member"], ["luz", "Luz Visita", "client"], ["mar", "Mar Taller", "admin"], ["ugo", "Ugo Taller", "member"]])
+    people[who] = await inviteFrom(admin, name, who + "@workshop.test", role);
+  const { sol, luz, mar, ugo } = Object.fromEntries(Object.entries(people).map(([who, { email }]) => [who, email]));
+
+  step("two people one after the other in the same browser: each one keeps a key of their own");
+  const shared = await newPage(), both = await device(shared);
+  await enrol(shared, sol, "member");
+  const [solKey] = saved()[sol];
+  await follow(shared, luz);
+  await first(shared, luz);
+  assert.equal((await session(await visit(shared))).role, "member");
+  await submit(shared);
+  await inside(shared, "client");
+  assert.equal(signedIn(sol), 0);
+  assert.deepEqual(saved()[sol], [solKey]);
+  assert.equal(saved()[luz].length, 1);
+  assert.equal((await both.keys()).length, 2);
+  async function visit(page) {
+    const tab = await newTab(page);
+    await tab.goto(origin + "/next/");
+    return tab;
+  }
+
+  step("a window that asks for the face of one person, while another opens their link in the same browser, saves nothing");
+  const one = await newPage();
+  await slow(one);
+  await device(one);
+  await follow(one, mar);
+  await first(one, mar);
+  await submit(one);
+  await one.waitForFunction(() => window.answer);
+  await one.getByText(mar).first().waitFor();
+  const two = await newTab(one);
+  await two.goto(await invitation(ugo));
+  await first(two, ugo);
+  await answer(one);
+  await one.getByText(/^Hay que empezar de nuevo/).waitFor();
+  assert.ok(!saved()[mar] && !saved()[ugo]);
+  step("and once that other person is in, the window of the first one is of no use");
+  await submit(one);
+  await waiting(one).or(one.getByText(copy.expired.split(".")[0])).first().waitFor();
+  await device(two);
+  await two.reload();
+  await first(two, ugo);
+  await submit(two);
+  await inside(two, "member");
+  await one.goto(await invitation(mar));
+  await one.getByText(copy.expired.split(".")[0]).first().waitFor();
+  assert.equal((await session(two)).role, "member");
+  assert.deepEqual([saved()[mar], saved()[ugo].length], [undefined, 1]);
+
+  step("a device that has not looked at the person leaves no key: the password and the codes follow");
+  cli("recover", ugo);
+  const blind = await newPage();
+  await altered(blind);
+  await device(blind, { looks: false });
+  await follow(blind, ugo);
+  await first(blind, ugo);
+  await submit(blind);
+  const ugoIs = await codes(blind, "member");
+  assert.ok(!saved()[ugo]);
+  step("and it does not open the account of anybody at the sign-in either");
+  const [ownKey] = await phone.keys();
+  const careless = await newPage();
+  await altered(careless, ownKey);
+  await (await device(careless, { looks: false })).add(ownKey);
+  await button(careless);
+  await refused(careless);
+
+  step("whoever has a password and codes goes on with them");
+  await leaves(blind);
+  await blind.goto(origin + "/auth/oidc/login");
+  await signIn(blind, ugo, ugoIs.password, ugoIs.seed);
+
+  step("a key of another company with the same address opens nothing");
+  const stranger = await newPage();
+  await (await device(stranger)).add({ credentialId: randomBytes(16).toString("base64"), isResidentCredential: true,
+    rpId: new URL(login).hostname, userHandle: randomBytes(32).toString("base64"), signCount: 1,
+    privateKey: generateKeyPairSync("ec", { namedCurve: "P-256" }).privateKey.export({ type: "pkcs8", format: "der" }).toString("base64") });
+  await button(stranger);
+  await refused(stranger);
+
+  step("nobody signs in again as somebody else with a key of their own");
+  await altered(blind, ownKey);
+  await (await device(blind)).add(ownKey);
+  await button(blind, "/auth/oidc/login?reauth=1");
+  await blind.getByText(copy.faceRefused).waitFor();
+  assert.equal((await session(await visit(blind))).role, "member");
+
+  step("asking for a face does not give more attempts to type a password");
+  const counters = (sql, ...rest) => database(sql.replace("TABLE", "authentik_policies_reputation_reputation"), "authentik", ...rest);
+  counters("UPDATE TABLE SET score=10, expires=now()+interval '5 minutes' WHERE identifier=' company-login'");
+  assert.ok(Number(counters("SELECT count(*) FROM TABLE WHERE identifier=' company-login'")) > 0);
+  const guess = await newPage();
+  for (let times = 0; times < 3; times++) {
+    await button(guess);
+    await waiting(guess).waitFor();
+  }
+  assert.equal(counters("SELECT max(score) FROM TABLE WHERE identifier=' company-login'"), "10");
+  await guess.goto(origin + "/auth/oidc/login");
+  await guess.locator('input[name="uidField"]:visible').fill(ugo);
+  await guess.locator('input[type="password"]:visible').fill(randomBytes(12).toString("hex"));
+  await submit(guess);
+  await guess.getByText(copy.pause).waitFor();
+  counters("UPDATE TABLE SET score=0 WHERE identifier=' company-login'");
+
+  step("a browser that cannot, as the one inside some mail applications, leads to the password and the codes");
+  cli("recover", luz);
+  assert.equal((await session(shared)).status, 401);
+  assert.ok(!saved()[luz]);
+  const old = await newPage();
+  await old.addInitScript(() => { delete Navigator.prototype.credentials; });
+  await follow(old, luz);
+  await first(old, luz);
+  await submit(old);
+  await failed(old);
+  await old.getByText(luz).first().waitFor();
+  await old.screenshot({ path: pictures + "/face-other-way.png" });
+  await other(old).click();
+  await codes(old, "client");
+  assert.ok(!saved()[luz]);
+  await leaves(old);
+  await button(old);
+  await failed(old);
+  await other(old).click();
+  await old.locator('input[name="uidField"]:visible').waitFor();
+  assert.ok(new URL(old.url()).searchParams.get("next").startsWith("/application/o/authorize/"));
+  step("a recovery deletes the key: the one before opens nothing");
+  await leaves(shared);
+  const before = await both.keys();
+  const luzOnly = await newPage(), luzPhone = await device(luzOnly);
+  const luzKey = before.find(key => key.credentialId !== Buffer.from(solKey, "base64url").toString("base64"));
+  await luzPhone.add(luzKey);
+  await button(luzOnly);
+  await refused(luzOnly);
+
+  step("whoever is taken out does not come in with their key");
+  const gone = await newPage();
+  await (await device(gone)).add(before.find(key => key !== luzKey));
+  await button(gone);
+  await inside(gone, "member");
+  assert.equal(await order(admin, { orden: "desactivar", user_id: people.sol.user_id }), 200);
+  assert.equal((await session(gone)).status, 401);
+  await leaves(gone);
+  await button(gone);
+  await gone.waitForURL(url => url.origin === origin && !url.pathname.startsWith("/auth/"));
+  assert.equal((await session(gone)).status, 401);
+  assert.equal(signedIn(sol), 0);
+
+  step("an answer that is lost when the key is saved costs a reload, and the link is spent for any other browser");
+  cli("recover", ugo);
+  const cut = await newPage();
+  await slow(cut);
+  await device(cut);
+  await follow(cut, ugo);
+  await first(cut, ugo);
+  await submit(cut);
+  await cut.waitForFunction(() => window.answer);
+  const late = await newPage();
+  await late.goto(await invitation(ugo));
+  await late.getByText(copy.expired.split(".")[0]).first().waitFor();
+  await cut.route(url => url.pathname.startsWith("/api/v3/flows/executor/"), async route => {
+    await route.fetch({ maxRedirects: 0 });
+    await route.fulfill({ status: 503 });
+  }, { times: 1 });
+  await answer(cut);
+  await cut.locator("ak-stage-flow-error").waitFor({ state: "attached" });
+  assert.equal(saved()[ugo].length, 1);
+  await cut.reload();
+  await inside(cut, "member");
+  assert.equal(saved()[ugo].length, 1);
+
+  step("an administrator who started with codes administers, and one who recovers with the face too");
+  await enroll(mar);
+  cli("recover", mar);
+  const again = await newPage();
+  await device(again);
+  await enrol(again, mar, "admin");
+  assert.equal(await administers(again), 200);
+};
