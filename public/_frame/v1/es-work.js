@@ -35,6 +35,8 @@ export default catalogue({
       mine: ["No tienes nada pendiente", "Lo que te toque aparecerá aquí."],
       arrived: ["No ha llegado nada nuevo", "Aquí verás lo que te digan otras personas y tus agentes."],
     },
+    // Of some client they cannot see what an application has, and nobody can say that there is nothing.
+    unseen: (names) => ["No ves nada pendiente", phrase`De ${agree("algún", "alguna")} cliente no puedes ver lo que hay en ${names}.`],
     // The first day of a company: what nobody has done yet, and where it is done.
     start: { name: "Para empezar", client: ["Añade tu primer cliente", "Con su nombre basta"] },
     missing: (names) => `No se ${/^(los|las|tus) | y /.test(names) ? "han" : "ha"} podido leer ${names}. Puede faltar algo en la lista.`,
@@ -55,6 +57,8 @@ export default catalogue({
     unsure: "Ya no tienes permiso para eso, y no se ha podido comprobar si aún puedes verlo.",
     sinceDay: (day) => `desde ${day}`,
     confirm: { title: (name) => `¿Aprobar ${name}?`, text: "Quien prepara los anuncios la verá como lista para publicar. Se guarda tu nombre.", action: "Aprobar", unread: "Ahora no se puede leer esta pieza, y no se ha aprobado. Vuelve a intentarlo." },
+    // `label` is what the application calls it, such as «Terminar».
+    finish: { title: (label, title) => `¿${label} «${title}»?`, text: "Desde Inicio no se puede deshacer.", unread: "Ahora no se puede leer, y no se ha enviado nada. Vuelve a intentarlo." },
     notes: { new_interface: ["{marca} estrena interfaz. El menú ya no se agrupa por áreas y en Inicio ya no se eligen los bloques. Lo elegido se guarda, pero no se ve.", "Mira qué cambia y dónde está ahora cada cosa", "Entendido"], connect_plane: ["Tu cuenta no está conectada con Plane: faltan tus tareas y tus avisos.", "Conectar"], connect_ask: (who) => [`Tu cuenta no está conectada con Plane: faltan tus tareas y tus avisos. Pídeselo a ${who}.`], choose_role: ["Aún no tienes un puesto asignado.", "Decir cuál es"], role_said: (role) => [`Has dicho que tu puesto es ${role}. Lo confirma quien administra.`] },
     clients: "Tus clientes", noClients: "No se han podido leer tus clientes.",
   },
@@ -109,7 +113,7 @@ export default catalogue({
   },
   problems: {
     denied: "Ya no tienes permiso para esto.", gone: "Ya no se puede. Quizá alguien lo ha resuelto.", changed: "Alguien lo ha cambiado antes. Esto es lo que hay ahora.",
-    down: "No se ha guardado.", notSaved: "No se guardó.", unknown: "No se sabe si se ha guardado.",
+    down: "No se ha guardado.", notSaved: "No se guardó.", unknown: "No se sabe si se ha guardado.", notYet: "Todavía no consta que se haya guardado.", inside: "Desde Inicio no se puede. Ábrelo y termínalo allí.",
     author: "Es tuya: la tiene que aprobar otra persona.", annotations: "Tiene anotaciones sin resolver.",
   },
 });

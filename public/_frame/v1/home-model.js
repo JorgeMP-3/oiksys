@@ -40,10 +40,11 @@ const partOf = (part) => {
  * What there is to say of an answer besides its rows, and goes with them (`rows.missing`):
  * - `next`, the address of the older ones, and `all`, where all of them are;
  * - `missing`, the parts that could not be read, and `partial`, the ones read by halves: names of `missingNames`;
+ * - `lacking`, the clients of whom something will not come however many times it is asked for: only their page says it;
  * - `more`, what there is besides and where: `{ id, href }`;
  * - `total`, how many wait there in all, also the ones that have not come. Null when it does not say it.
  */
-export const about = ({ next = null, all = null, missing = [], partial = [], more = [], total = null }) => ({ next, all, missing, partial, more, total });
+export const about = ({ next = null, all = null, missing = [], partial = [], lacking = [], more = [], total = null }) => ({ next, all, missing, partial, lacking, more, total });
 const count = (value) => (Number.isSafeInteger(value) && value >= 0 ? value : null);
 /**
  * Whether a source says that it is not here, or not of this person: nothing is said about it. Without their account of
@@ -234,26 +235,32 @@ export function agentRows(notices) {
 }
 
 const LONG = { title: 200, context: 120, client: 200, text: 2000 };
+const short = (value, most) => Boolean(text(value)) && Array.from(value).length <= most;
+/** Whether an application says well how a row is finished (`completion`), or does not offer it. `revision` goes back as it came. */
+const finishes = ({ completion, revision }) => completion == null || (short(completion.label, 40) && short(completion.past, 60) && (completion.about == null || short(completion.about, 160)) && (Number.isSafeInteger(revision) || short(revision, 200)));
 const cut = (value, most) => { const whole = text(value); return whole.length > most ? Array.from(whole).slice(0, most - 1).join("").trimEnd() + "…" : whole; };
 /**
  * The rows of an application of the installation (oiksys-work.v1, «Installed applications»): each one opens in it. Its
  * `client` may have only the identifier. One that cannot be a row, or two that a link could not tell apart, and nothing of
  * that answer is believed: Inicio says that the application could not be read, and not that there is less to do. With
- * `incomplete`, others of this person may be missing: it is `partial`, as any other source that was read by halves.
+ * `incomplete`, others of this person may be missing. `true`, and asking again may bring them: it is `partial`, as any other source
+ * that was read by halves. A list, and they will not come: it is of those clients (`lacking`).
  */
 export function applicationRows(value, app) {
   const source = "app:" + app.id, seen = new Set(), said = (value) => value == null || typeof value === "string";
   const right = ({ id, title, due, client, context, text: body }) => text(id) && text(title) && !seen.has(id) && said(context) && said(body) && (due == null || day(due))
     && (client == null || ((text(client.id) || text(client.name)) && said(client.id) && said(client.name)));
-  if (value?.schema_version !== "oiksys-work.v1" || !Array.isArray(value.items) || ![undefined, true, false].includes(value.incomplete)) invalid(source);
+  const some = Array.isArray(value?.incomplete) ? value.incomplete : null;
+  if (value?.schema_version !== "oiksys-work.v1" || !Array.isArray(value.items) || !(some ? some.every(text) : [undefined, true, false].includes(value.incomplete))) invalid(source);
   const rows = value.items.map((item) => {
-    if (!item || !right(item)) invalid(source);
+    if (!item || !right(item) || !finishes(item)) invalid(source);
     seen.add(item.id);
-    const client = item.client ? { id: text(item.client.id) || null, name: cut(item.client.name, LONG.client) } : null;
+    const client = item.client ? { id: text(item.client.id) || null, name: cut(item.client.name, LONG.client) } : null, { completion } = item;
     return row(source, item.id, "decision", { title: cut(item.title, LONG.title), label: app.label, icon: app.icon, client, context: cut(item.context, LONG.context), due: day(item.due), body: cut(item.text, LONG.text),
-      href: app.href + "?item=" + encodeURIComponent(item.id), actions: ["open"] });
+      href: app.href + "?item=" + encodeURIComponent(item.id), actions: completion ? ["finish", "open"] : ["open"],
+      ...(completion ? { finish: { url: app.home, revision: item.revision, label: text(completion.label), past: text(completion.past), about: text(completion.about) } } : {}) });
   });
-  return Object.assign(rows, about({ partial: value.incomplete ? [source] : [] }));
+  return Object.assign(rows, about({ partial: value.incomplete === true ? [source] : [], lacking: some ?? [] }));
 }
 
 const localDay = (now, timeZone) => inZone(timeZone, { year: "numeric", month: "2-digit", day: "2-digit" }).format(now);

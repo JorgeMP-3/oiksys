@@ -157,7 +157,7 @@ Each one is plain HTML with these classes. `node test-support/frame-preview.mjs 
 | Chart | `.ok-report`, `.ok-report-unit`, `.ok-chart` on `<figure>`, `.ok-chart-grid`, `.ok-chart-now`, `.ok-chart-before`, `.ok-legend` (`.is-now`, `.is-before`), `.ok-spark`, `.ok-track` (`.is-done`, `.is-now`, `.is-stopped`) | It also gives its values in a table or in words |
 | Board | `.ok-boards`, `.ok-board`, `.ok-board-h`, `.ok-board-row`, `.ok-board-cols`, `.ok-board-who`, `.ok-board-cell` (`.is-prev`), `.ok-board-when`, `.ok-piece` (`.has-alert`), `.ok-piece-alert`, `.ok-piece-tags`, `.ok-piece-kpis`, `.ok-piece-foot` | An alert is a sentence, not only a border |
 | Video | `.ok-videos`, `.ok-video` (`.is-featured`), `.ok-video-poster` (`.is-soon`), `.ok-video-len`, `.ok-video-body`, `.ok-chapters` | The poster is a `<button>`. Nothing of the video loads before it is pressed |
-| Dialog | `dialog.ok-dialog`, `.ok-dialog-h`, `.ok-dialog-b`, `.ok-dialog-f` | Opened with `showModal()` |
+| Dialog | `dialog.ok-dialog`, `.ok-dialog-h`, `.ok-dialog-b`, `.ok-dialog-f` | Opened with `showModal()`. In a page with the frame, when any `<dialog>` opens or closes, the second of two quick presses in the same place does nothing on what is now there |
 | States | `.ok-skel` (`.is-figure`), `.ok-loading`, `.ok-state` (`.is-center`) | Loading, empty, failed and denied are four states, each with its text |
 | Helpers | `.ok-sr` (only for a screen reader), `.ok-ic` (an icon), `.ok-label` | |
 
