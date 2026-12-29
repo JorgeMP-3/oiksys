@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
-import { cp, readFile, writeFile } from "node:fs/promises";
+import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 import { promisify } from "node:util";
@@ -35,7 +35,9 @@ for (const [company, from, noun, least, written, before] of COMPANIES) test(`${c
   const env = { ...process.env, OIKSYS_INSTALLATION_DIR: dir }, run = (...args) => promisify(execFile)(process.execPath, args, { env, maxBuffer: 2 ** 24 });
   // One of them changes its word in its folder when its portal is already built, and turns it on again: all of it says the new one.
   if (before) {
-    env.OIKSYS_WALK_BUILT = join(dir, "built");
+    // The portal writes its pages again beside the ones it has, and the walk ends without waiting for it to take them away.
+    Object.assign(env, { OIKSYS_WALK_BUILT: join(dir, "built"), TMPDIR: join(dir, "tmp") });
+    await mkdir(env.TMPDIR);
     await run("deploy/server/build-site.mjs", env.OIKSYS_WALK_BUILT);
     const settings = JSON.parse(await readFile(join(dir, "site.json"), "utf8"));
     await writeFile(join(dir, "site.json"), JSON.stringify({ ...settings, installation: { ...settings.installation, clientNoun: noun } }));
