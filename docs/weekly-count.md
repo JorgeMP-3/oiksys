@@ -51,7 +51,7 @@ It asks both databases for totals, without being able to change them, and for th
 `oiksys-weekly.timer` runs the program of the installed release every hour, and it does nothing if the mail of the last Friday has already left. So a server that was off, a closed portal or a relay that does not answer only make it late, with the same figures. If the relay goes quiet when it already has the message, it is not sent again, and `status` says that nobody knows whether it arrived. If it refuses the address of one owner, the others get it, and both `status` and the last line of their mail say so.
 
 - **An update** goes on. **A rollback** to a release without it says that the mail stops.
-- **Another company installed on the same server** begins with it off, because nobody has told its people. It is another one when it shares no owner with the one that turned it on. So a second owner changes nothing, and changing all of them at once turns it off.
+- **Another company installed on the same server** begins with it off, because nobody has told its people. It is another one when it shares no owner with the one that turned it on, and each installation makes its first owner anew, also for the same person. A second owner changes nothing. Changing all of them at once turns it off.
 - **A restore on the same server** goes on, and never repeats a Friday. **On another server** nothing is sent until somebody turns it on there, because these settings are outside the installation. `restore` says it when it ends. A clone of the whole disk does write: run `weekly off` in it.
 
 `python3 deploy/server/test/weekly.py` tries the mail, and `tests/weekly-count.test.mjs` what is counted.
