@@ -5,7 +5,7 @@ from uuid import uuid4
 import httpx
 from sqlmodel import Session, select
 
-from plane_mcp import consent_binding, consent_proof
+from plane_mcp import consent_binding
 from plane_mcp.config import encrypt, get_settings
 from plane_mcp.db import _engine
 from plane_mcp.identity import AgentCall
@@ -35,37 +35,9 @@ def test_legacy_connection_does_not_require_new_binding(monkeypatch):
     assert asyncio.run(consent_binding.current(AgentCall('legacy', 0, 'absent', 'agent')))
 
 
-def test_new_binding_requires_current_bff_proof_and_exact_plane_user(monkeypatch):
-    call, person = setup(monkeypatch)
-    async def proof(_http, **kwargs):
-        assert kwargs['person_id'] == person and kwargs['connection_id'] == call.connection_id
-        return 'synthetic-proof', call.user_id
-    monkeypatch.setattr(consent_proof, 'acquire', proof)
-    assert asyncio.run(consent_binding.current(call))
-    wrong = AgentCall(str(uuid4()), 0, call.connection_id, 'agent')
-    assert not asyncio.run(consent_binding.current(wrong))
-    monkeypatch.setattr(get_settings(), 'connect_outbox_enabled', False)
-    assert not asyncio.run(consent_binding.current(call))
-
-
-def test_terminal_bff_status_revokes_locally_but_unavailable_does_not(monkeypatch):
+def test_retired_binding_never_grants_access(monkeypatch):
     call, _ = setup(monkeypatch)
-    async def unavailable(*_args, **_kwargs):
-        raise consent_proof.InvalidProof('synthetic')
-    monkeypatch.setattr(consent_proof, 'acquire', unavailable)
-    status = [503]
-    def respond(_request):
-        return httpx.Response(status[0], json={'status': 'terminal'} if status[0] == 200 else {'error': 'unavailable'})
-    monkeypatch.setattr(consent_binding, 'transport', httpx.MockTransport(respond))
     assert not asyncio.run(consent_binding.current(call))
-    with Session(_engine) as db:
-        assert db.get(ConsentDelivery, 'a' * 64).state == 'completed'
-    status[0] = 200
-    assert not asyncio.run(consent_binding.current(call))
-    with Session(_engine) as db:
-        assert db.get(ConsentDelivery, 'a' * 64).state == 'terminal'
-        assert db.get(AgentConnection, call.connection_id).plane_token_encrypted == ''
-        assert {'revoke_bff', 'revoke_plane'} <= {event.kind for event in db.exec(select(ConsentOutbox)).all()}
 
 
 def test_dispatch_denies_a_stale_binding_before_panel(monkeypatch):

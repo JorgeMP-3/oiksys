@@ -228,7 +228,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   const consentStore = consentResolver ? new ConsentBindings({ db, current: consentResolver.current, now }) : null;
   const consentService = createConsentBindingService({ enabled: Boolean(config.mcpConsentBinding), store: consentStore,
     services: config.permissions?.services ?? null, isProxy: config.identity?.isInternalRequest ?? null,
-    receiptKeys: config.mcpConsentBinding?.receiptKeys ?? null, signer: config.identity?.signer?.planeCredential, now });
+    receiptKeys: config.mcpConsentBinding?.receiptKeys ?? null, now });
   const whatsapp = config.whatsappBinding ? new WhatsAppBindings(db, config.whatsappBinding.key, now) : null;
   // A missing proxy credential closes the internal service; the mTLS listener is installed separately.
   const whatsappService = createWhatsAppDelegationService({ store: whatsapp, proxyKey: config.delegationProxyKey, clientHeader: 'x-oiksys-service-client' });

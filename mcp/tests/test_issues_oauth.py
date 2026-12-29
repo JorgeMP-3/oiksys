@@ -116,17 +116,19 @@ def test_fixed_issues_authorization_cannot_expand_or_redirect(client, issues_ena
     assert issues_enabled == []
 
 
-def test_dcr_same_name_and_callback_has_consent_and_no_issues_scope(client, issues_enabled):
+def test_dcr_same_name_and_callback_has_consent_and_no_issues_scope(client, issues_enabled, monkeypatch):
+    from plane_mcp.config import get_settings
+    monkeypatch.setattr(get_settings(), 'connect_enabled', True)
     cid = _register(client, redirect_uris=[CALLBACK], name='Nexo Issues')
     _, challenge = _pkce()
     response = client.get('/oauth/authorize', follow_redirects=False,
         params=_authorize_params(cid, challenge, CALLBACK, purpose='nexo_issues', verified='true'))
     assert response.status_code == 302
-    assert [r.url.path for r in issues_enabled] == ['/auth/mcp/requests/']
+    assert [r.url.path for r in issues_enabled] == []
     response = client.get('/oauth/authorize', follow_redirects=False,
         params=_authorize_params(cid, challenge, CALLBACK, scope='nexo.issues.identity'))
     assert response.status_code == 400
-    assert len(issues_enabled) == 1
+    assert not issues_enabled
 
 
 @pytest.mark.parametrize('origin,auth,form', [

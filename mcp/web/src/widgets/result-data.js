@@ -2,7 +2,7 @@
 // orders of this month and the previous one, with their source, and Meta's leads, spend and CPL by account. It
 // calculates no figure: it puts them side by side as they arrive. A missing figure is «—», never a zero. It paints no
 // UUID or email: accounts come out as «Cuenta 1», «Cuenta 2» and free text goes through `visible`.
-import { visible } from './work-item-data.js';
+import { visible } from './visible.js';
 
 const LEVELS = [['account', 'cuenta'], ['campaign', 'campañas'], ['ad', 'anuncios']];
 const METRICS = [['leads', 'Leads'], ['spend', 'Gasto'], ['cpl', 'CPL']];

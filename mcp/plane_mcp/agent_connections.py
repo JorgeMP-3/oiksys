@@ -34,11 +34,9 @@ MAX_BODY = 1024
 
 
 def offered():
-    """The areas this company has something in, to consent to and to tell the agent about. `mcp` is the agent itself and
-    `context`, what is known of a client: always there, and alone in a company without applications. With Plane they are
-    all offered."""
+    # Keep the example's other application areas. No site or switch offers direct Plane access.
     if installation.PLANE:
-        return AREAS
+        return tuple(area for area in AREAS if area != 'plane')
     settings = get_settings()
     catalogue = settings.capability_tools == '1'  # the reads of the applications, whichever they are
     present = {'anuncios': bool(settings.anuncios_tool_set) or catalogue, 'crm': bool(settings.crm_providers) or catalogue,
@@ -140,7 +138,7 @@ def shown(connection, now):
         'id': str(UUID(connection.id)), 'person_id': connection.person_id,
         'agents_generation': connection.agents_generation,
         'program': connection.client_name, 'verified': connection.verified is True, 'goes_to': connection.goes_to,
-        'areas': {area: levels[area] if levels.get(area) in ('read', 'write') else 'none' for area in AREAS},
+        'areas': {area: levels[area] if area != 'plane' and levels.get(area) in ('read', 'write') else 'none' for area in AREAS},
         'allow_delete': connection.allow_delete is True,
         'created_at': seconds(connection.created_at), 'last_used_at': seconds(connection.last_used_at),
         'ended_at': ended_at, 'ended_by': None if ended_at is None else ended_by or 'access',

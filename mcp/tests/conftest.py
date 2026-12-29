@@ -37,7 +37,7 @@ def simulated_plane(monkeypatch, request):
         # These tests isolate the catalogue and the native consent from the portal's guard.
         monkeypatch.setattr(PlaneToolServer, 'list_tools', MCPServer.list_tools)
         for probe in ('contract_probe', 'delete_probe', 'reset_probe', 'compact_json_probe', 'compact_content_probe'):
-            monkeypatch.setitem(POLICIES, probe, ('plane', 'editar'))
+            monkeypatch.setitem(POLICIES, probe, ('mcp', 'editar'))
         from plane_mcp.oiksys_identity import Person
         async def allowed(self, call, name, arguments):
             return (Person('11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222'), True) if call else (None, False)
@@ -56,29 +56,10 @@ def simulated_plane(monkeypatch, request):
             return RegistrySnapshot(1, frozenset(pairs.values()), pairs, frozenset(),
                                     {client: project for project, client in pairs.items()})
         monkeypatch.setattr(PlaneMCP, 'registry_for_listing', registry)
-        async def relations(self, person, name, arguments):
-            return [arguments['project_id']]
-        monkeypatch.setattr(PlaneMCP, 'resolve_relation_projects', relations)
-        async def resolved(self, project, action):
-            return project
-        monkeypatch.setattr(PlaneMCP, 'authorize_resolved_project', resolved)
-        async def clickup_source(self, places, links):
-            return None
-        monkeypatch.setattr(PlaneMCP, 'authorize_clickup_source', clickup_source)
         from plane_mcp import oiksys_listings
-        monkeypatch.setattr(oiksys_listings, 'allowed_project', lambda *args: True)
-        original_catalog = oiksys_listings.catalog
-        async def catalog(server, name, arguments, call, photo, scope, registry, denied):
-            if name == 'list_project_favorites':
-                return await server._call_authorized(name, arguments)
-            return await original_catalog(server, name, arguments, call, photo, scope, registry, denied)
-        monkeypatch.setattr(oiksys_listings, 'catalog', catalog)
-        async def multi(server, name, arguments, call, photo, registry, denied):
-            return await server._call_authorized(name, arguments)
-        monkeypatch.setattr(oiksys_listings, 'multi', multi)
-        async def clickup(server, name, arguments, call, photo, registry):
-            return await server._call_authorized(name, arguments)
-        monkeypatch.setattr(oiksys_listings, 'clickup', clickup)
+        async def change_list(server, arguments, call, photo, registry, denied):
+            return await server._call_authorized('list_my_changes', arguments)
+        monkeypatch.setattr(oiksys_listings, 'change_list', change_list)
     pending={}
     exchanged=set()
     revoked=[]

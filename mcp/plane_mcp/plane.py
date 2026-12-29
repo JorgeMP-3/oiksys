@@ -1,4 +1,4 @@
-"""Only HTTP to Plane. Identity and project permissions remain Plane's decision."""
+"""First-party portal exchanges and revocation of old credentials only."""
 # _extract_detail adapted from makeplane/plane-python-sdk (MIT),
 # plane/errors/errors.py at 721061d6f0d0047e431dd5fed66920d31296ba2b.
 # Copyright (c) 2025 Plane Software, Inc. See ../THIRD_PARTY_NOTICES.md.
@@ -7,13 +7,9 @@ from http.cookies import CookieError, SimpleCookie
 from urllib.parse import urlsplit
 
 import httpx
-from sqlmodel import Session
 from mcp.server.mcpserver.exceptions import ToolError
 
-from plane_mcp.config import get_settings, decrypt
-from plane_mcp.db import _engine, take_limit
-from plane_mcp.models import AgentConnection
-from plane_mcp._api_budget import spend_reserved
+from plane_mcp.config import get_settings
 
 # Replaced only by the simulated Plane in service tests.
 transport = None
@@ -211,82 +207,3 @@ async def service_call(endpoint, payload):
                               # authorization code. Credentials remain redacted.
                               oauth=endpoint not in ('nexo/section', 'nexo/check'), fields=payload)
     return response.json()
-
-
-async def _connection_credential(call):
-    """The Plane key of the call's own connection, after its identity checks."""
-    if get_settings().connect_outbox_enabled:
-        from plane_mcp.consent_renewal import ensure, RenewalUnavailable
-        try:
-            await ensure(call.connection_id)
-        except RenewalUnavailable:
-            raise PlaneError(503, 'Plane credential renewal is pending. Retry later.') from None
-    if get_settings().principal_mode == 'person' and call.person_id:
-        from plane_mcp.oiksys_identity import IdentityClient
-        settings = get_settings()
-        if not settings.oiksys_bff_url or not settings.oiksys_bff_token:
-            raise PlaneError(403, 'Connect Plane to use this tool')
-        async with httpx.AsyncClient(base_url=settings.oiksys_bff_url,
-                headers={'Authorization': 'Bearer ' + settings.oiksys_bff_token},
-                trust_env=False, follow_redirects=False) as http:
-            profile = await IdentityClient(http).person(call.person_id)
-        from plane_mcp import delegated_plane
-        binding = delegated_plane.current_delegated_binding.get()
-        with Session(_engine) as session:
-            if binding:
-                linked = delegated_plane.channel_connection(session, profile, *binding)
-                valid = linked and linked.id == call.connection_id and linked.user_id == call.user_id
-            else:
-                linked = session.get(AgentConnection, call.connection_id)
-                valid = (profile and linked and profile.plane_user_id == call.user_id
-                         and profile.generation and profile.generation == linked.plane_generation
-                         and linked.plane_token_encrypted)
-            if not valid:
-                raise PlaneError(403, 'Connect Plane to use this tool')
-    with Session(_engine) as session:
-        connection = session.get(AgentConnection, call.connection_id)
-        if connection is None or connection.revoked_at or connection.user_id != call.user_id:
-            raise PlaneError(401, 'Reconnect your Plane account')
-        if not spend_reserved(call, connection.plane_token_id, session) and not take_limit(session, 'plane-user-minute', connection.user_id, get_settings().limit_plane_min, 60):
-            session.commit()
-            raise PlaneError(429, f'Plane token limit: {get_settings().limit_plane_min} requests per minute. Retry next minute.')
-        session.commit()
-        credential = decrypt(connection.plane_token_encrypted)
-    return credential
-
-
-async def call_api(call, method, path, *, params=None, json=None):
-    if not path.startswith('/api/v1/') or '..' in path or urlsplit(path).netloc:
-        raise ValueError('Plane API paths must be absolute /api/v1/ paths')
-    from plane_mcp import agent_principal
-    if call is not None and agent_principal.current_bot_call.get() is call:
-        # An OikSys agent's read: the dedicated read-only bot (oiksys.agents.v2 §5.3 point 5).
-        credential = agent_principal.bot_credential()
-        if method.upper() != 'GET' or not credential:
-            raise PlaneError(403, 'Agent call unavailable')
-        with Session(_engine) as session:
-            permitted = take_limit(session, 'plane-agent-bot-minute', call.user_id, get_settings().limit_plane_min, 60)
-            session.commit()
-        if not permitted:
-            raise PlaneError(429, f'Plane token limit: {get_settings().limit_plane_min} requests per minute. Retry next minute.')
-    else:
-        credential = await _connection_credential(call)
-    async with httpx.AsyncClient(base_url=get_settings().plane_base_url, transport=transport,
-                                timeout=30, trust_env=False, follow_redirects=False) as client:
-        response = await client.request(method, path, params=params, json=json,
-                                        headers={'X-Api-Key': credential})
-    if response.status_code >= 400:
-        error = _error_json(response)
-        native_auth_failed = response.status_code == 403 and isinstance(error, dict) and error.get('detail') == 'Given API token is not valid'
-        if response.status_code == 401 or native_auth_failed:
-            raise PlaneError(401, 'Plane credential expired or revoked. Reconnect your account.')
-        if response.status_code == 403:
-            raise PlaneError(403, "Plane denied this action (403). Check the connected person's project role and permissions.")
-        if response.status_code == 429:
-            retry = response.headers.get('Retry-After', '60')
-            seconds = min(int(retry), 86400) if re.fullmatch(r'[0-9]{1,5}', retry) else 60
-            raise PlaneError(429, f'Plane rate limit reached. Retry after {seconds} seconds.')
-        raise _response_error(response, f'Plane API returned {response.status_code}',
-                private=[credential, get_settings().service_secret], inputs=(params, json),
-                fields={key for value in (params, json) if isinstance(value, dict) for key in value})
-    return response.json() if response.content else {}

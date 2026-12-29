@@ -9,7 +9,7 @@ from plane_mcp import actions
 from plane_mcp.db import _engine
 from plane_mcp.models import AgentAction
 from plane_mcp.tools import context
-from test_m2_tools import fake, invoke
+from action_fixture import fake, invoke
 
 
 def seed(fake, count=60, *, status='applied', age=0):
