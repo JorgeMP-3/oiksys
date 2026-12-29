@@ -158,19 +158,35 @@ async function enroll(email) {
   const seed = await seedOf(page);
   await otp.first().fill(await nextCode(seed));
   await submit(page);
-  await signIn(page, email, password, seed);
-  if (sharedBrowser && email === settings.FIRST_ADMIN) {
+  await inside(page);
+  if (email === settings.FIRST_ADMIN) {
     ownerSignsIn = page => signIn(page, email, password, seed);
+    // Administering needs a sign-in with the second factor. The enrolment is one.
+    assert.equal(await page.evaluate(async () => (await fetch("/api/admin/invitations")).status), 200);
     await signOut(page);
     await signIn(page, email, password, seed);
     assert.equal((await session(page)).owner, true);
     console.log("The owner signed out and back in after ordinary activation");
+  }
+  if (sharedBrowser && email === settings.FIRST_ADMIN) {
     step = "reauthenticate the signed-in owner through the portal";
     await page.goto(origin + "/auth/oidc/login?reauth=1");
     await signIn(page, email, password, seed);
     console.log("The signed-in owner confirmed the password and factor for the portal");
   }
   return page;
+}
+
+async function inside(page) {
+  step = "return to portal";
+  await page.waitForURL(url => url.origin === origin && !url.pathname.startsWith("/auth/"));
+  await page.waitForTimeout(750);
+  const { port } = new URL(origin);
+  if (sharedBrowser && port) {
+    const names = (await page.context().cookies(origin)).map(cookie => cookie.name);
+    assert.ok(names.includes(`__Host-lab-${port}-nexo`));
+    assert.ok(!names.includes("__Host-nexo"));
+  }
 }
 
 async function signIn(page, email, password, seed) {
@@ -209,14 +225,7 @@ async function signIn(page, email, password, seed) {
   await verification.waitFor();
   await verification.fill(await nextCode(seed));
   await submit(page);
-  step = "return to portal";
-  await page.waitForURL(url => url.origin === origin && !url.pathname.startsWith("/auth/"));
-  await page.waitForTimeout(750);
-  if (sharedBrowser && port) {
-    const names = (await page.context().cookies(origin)).map(cookie => cookie.name);
-    assert.ok(names.includes(`__Host-lab-${port}-nexo`));
-    assert.ok(!names.includes("__Host-nexo"));
-  }
+  await inside(page);
 }
 
 const session = page => page.evaluate(async () => {
