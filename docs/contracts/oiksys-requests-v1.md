@@ -242,6 +242,8 @@ something sent twice leaves nothing. No page shows it yet.
   another one says it again. In the page of the client, the text says which question of theirs it answers, those same days.
 - **Nothing is sent again by itself.** What is half written stays in that tab, and when no answer came the page says that it is not known
   whether it was kept: pressing again repeats nothing.
+- **Opening a question answers nothing.** On a phone it takes the place of the list, so the second of two quick presses in the same
+  place does nothing when a question has just opened or closed.
 
 ## What proves it
 

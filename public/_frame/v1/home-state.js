@@ -253,6 +253,7 @@ export function createHome({ sources, send, address, timeZone, calm = () => fals
   function finished(key, action) {
     const row = find(key), focus = nextTo(flat(lists, state.view), key), wasOpen = state.open === key;
     if (!row) return load(readOf(key));
+    finishedOf.set(sourceOf(key), (finishedOf.get(sourceOf(key)) ?? 0) + 1);
     set({ done: { key, action, title: row.title }, gone: null });
     put(key, null);
     if (wasOpen) go({ open: null }, { replace: true });

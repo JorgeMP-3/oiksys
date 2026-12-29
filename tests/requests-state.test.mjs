@@ -361,6 +361,21 @@ test("what is answered in its panel leaves the list, which goes on with the next
   assert.deepEqual([home.state().open, home.state().gone, home.state().done], [null, {}, null]);
 });
 
+test("a read that began before the answer does not put the question back", async () => {
+  let held = null, reads = 0;
+  const row = { key: "requests:one", source: "requests", kind: "decision", title: "one", waits: true, actions: ["see"] };
+  const home = createHome({ sources: { requests: async () => { reads++; if (!held) return reads > 2 ? [] : [row]; await held.wait; return [row]; } }, send: async () => { throw new Error("nothing is sent from the list"); }, address: { search: () => "", push: () => {}, replace: () => {} } });
+  await home.start();
+  held = {};
+  held.wait = new Promise((done) => { held.go = done; });
+  const { go } = held, before = home.load("requests");
+  held = null;
+  await home.finished("requests:one", "answered");
+  go();
+  await before;
+  assert.deepEqual([home.find("requests:one"), home.state().done.action], [null, "answered"]);
+});
+
 test("which answers have been read is of each person, in this browser, and only the last ones", () => {
   const kept = new Map(), store = { getItem: (key) => kept.get(key) ?? null, setItem: (key, value) => kept.set(key, value) }, bea = answersRead("bea", store);
   assert.deepEqual([bea.has("x"), bea.add("x"), bea.has("x"), bea.add("x"), answersRead("olga", store).has("x")], [false, true, true, false, false]);

@@ -13,10 +13,13 @@ import { apiOf, browsers, openOn } from "../test-support/work-browser.mjs";
 const LIST = "/next/clientes/", HOME = "/next/", ENGINES = browsers().filter(({ name }) => ["webkit, phone", "chromium, computer"].includes(name));
 // When to give up, and not how long it should take: the whole suite runs several of these at once.
 const LIMIT = 240_000;
-const folder = await tempDir({ after }, "requests-page-"), EMPTY = "Hotel Cala Surna", KNOWN = "Óptica Nortelia";
+const folder = await tempDir({ after }, "requests-page-"), EMPTY = "Hotel Cala Surna", KNOWN = "Óptica Nortelia", QUICK = "Panadería Calamiga";
 
 const button = (at, name, exact = true) => at.getByRole("button", { name, exact }), form = (page) => page.locator(".ok-ask"), closed = (page) => form(page).waitFor({ state: "detached" });
 const block = (page) => page.locator('[data-block="context"]'), panel = (page) => page.locator(".ok-panel.is-request"), row = (page, question) => page.locator(".ok-list-area .ok-row", { hasText: question });
+/** Two quick presses in the middle of a button, as many people do, with so many milliseconds between them; or one on each of two. */
+const middle = async (one) => { const { x, y, width, height } = await one.boundingBox(); return [x + width / 2, y + height / 2]; };
+const presses = async (page, touch, between, ...where) => { for (const [n, at] of where.entries()) { if (n && between) await page.waitForTimeout(between); await (touch ? page.touchscreen.tap(...at) : page.mouse.click(...at)); } };
 const leaves = (page) => page.locator(".ok-ask-end").getByRole("button", { name: "Cerrar" }).click();
 const focused = (page) => page.evaluate(() => document.activeElement?.textContent ?? "");
 
@@ -215,5 +218,66 @@ for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ?
     await leaves(olga.page);
     await olga.page.getByText("Esto ya no está pendiente. Puede que alguien lo haya resuelto.").waitFor();
     assert.deepEqual([await panel(olga.page).count(), await row(olga.page, QUESTION).count()], [0, 0]);
+  });
+
+  open("two quick presses do each thing once, and nothing of what comes under the finger; two different ones do both", "accounts", async ({ page, as }) => {
+    const QUESTION = "¿Quién recoge el pan?", TEXT = "Horario", olga = await as("admin"), desk = olga.page, touch = Boolean(context.hasTouch), sent = [];
+    // What has just opened or closed takes no second press in the same place for half a second (twice.js).
+    const calm = () => Promise.all([page.waitForTimeout(700), desk.waitForTimeout(700)]);
+    const twice = async (at, one, between = 180) => { const where = await middle(one); await presses(at, touch, between, where, where); await calm(); };
+    const id = await client(page, QUICK);
+    assert.equal((await olga.api(`/api/bff/v1/clients/${id}/context/${crypto.randomUUID()}`, "PUT", { version: 0, title: TEXT, text: "De siete a tres." })).status, 200);
+    for (const one of [page, desk]) one.on("request", (own) => own.method() !== "GET" && own.url().includes("/requests/") && sent.push(own.method() + own.url().replace(/.*\/requests\/[^/]+/, "")));
+
+    await block(page).getByText(TEXT, { exact: true }).or(button(block(page), "Preguntar")).first().waitFor();
+    await button(block(page), "Preguntar").scrollIntoViewIfNeeded();
+    await twice(page, button(block(page), "Preguntar"));
+    assert.deepEqual([await form(page).count(), await form(page).getByRole("radio", { checked: true }).count(), sent], [1, 0, []]);
+    await form(page).locator("textarea").fill(QUESTION);
+    await form(page).getByRole("radio", { name: "Olga Ejemplo" }).check();
+    await twice(page, button(form(page), "Preguntar"));
+    assert.deepEqual([await form(page).count(), await block(page).locator(".ok-asked").count(), sent], [0, 1, ["PUT"]]);
+
+    // On a phone the question takes the place of the list: the row is where the button that answers it without another question will be.
+    await opens(desk, QUESTION);
+    const answers = button(panel(desk), `Esto ya lo contesta: ${TEXT}`), [x, y] = await middle(answers);
+    for (const between of [0, 300]) {
+      await desk.goto(demo.address + HOME);
+      await row(desk, QUESTION).waitFor();
+      let at = await middle(row(desk, QUESTION));
+      if (touch) { await desk.evaluate((by) => scrollBy(0, by), at[1] - y); at = [x, (await middle(row(desk, QUESTION)))[1]]; assert.ok(Math.abs(at[1] - y) < 8, `the row is ${at[1] - y} from the button`); }
+      await presses(desk, touch, between, at, at);
+      await answers.waitFor();
+      await calm();
+      assert.deepEqual([await form(desk).count(), sent.length], [0, 1], `${between} ms: reading it answers nothing`);
+    }
+
+    await twice(desk, button(panel(desk), "Escribir la respuesta"));
+    // Long enough for «Aprobar» to be where the bar of the phone comes back.
+    await form(desk).locator("textarea").fill(Array.from({ length: 24 }, (_, n) => `Día ${n + 1}: lo recoge la encargada.`).join("\n"));
+    await twice(desk, button(form(desk), "Ver cómo queda"));
+    assert.deepEqual([await form(desk).count(), sent], [0, ["PUT", "PUT/draft"]]);
+    await twice(desk, button(panel(desk), "Descartar"));
+    assert.deepEqual([await form(desk).count(), sent.length], [1, 2]);
+    await twice(desk, button(form(desk), "Descartar"));
+    await button(panel(desk), "Escribir la respuesta").waitFor();
+    assert.deepEqual([await form(desk).count(), sent], [0, ["PUT", "PUT/draft", "DELETE/draft"]]);
+    await button(panel(desk), "Escribir la respuesta").click();
+    await form(desk).locator("textarea").fill(Array.from({ length: 24 }, (_, n) => `Día ${n + 1}: lo recoge la encargada.`).join("\n"));
+    await button(form(desk), "Ver cómo queda").click();
+    const approve = button(panel(desk), "Aprobar"), where = panel(desk).getByRole("radio", { name: "Como un texto más" });
+    await approve.waitFor();
+    await calm();
+    if (touch) await desk.evaluate((by) => scrollBy(0, by), (await middle(approve))[1] - (context.viewport.height - 36)); else await approve.scrollIntoViewIfNeeded();
+    const last = await middle(approve);
+    if (touch) assert.ok(Math.abs(last[1] - (context.viewport.height - 36)) < 8, `«Aprobar» is at ${last[1]}`);
+    await desk.evaluate(() => { globalThis.samePage = true; });
+    // Where it goes, and at once the button, twice.
+    await presses(desk, touch, 0, await middle(where), last);
+    await desk.waitForTimeout(180);
+    await presses(desk, touch, 0, last);
+    await desk.locator(".ok-done", { hasText: "Contestado" }).waitFor();
+    await calm();
+    assert.deepEqual([sent.slice(4), await panel(desk).count(), new URL(desk.url()).pathname, await desk.evaluate(() => globalThis.samePage)], [["POST/approve"], 0, HOME, true]);
   });
 });
