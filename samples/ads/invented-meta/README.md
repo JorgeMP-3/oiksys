@@ -37,7 +37,16 @@ origin, such as `https://graph.example.test:8090`. Use `--certificate` and `--pr
 name's test TLS files on the fixture server, or terminate TLS at a private proxy.
 Only loopback offers the test controls. Do not expose this service publicly.
 
-The reader uses authenticated GETs for account 100. The original three queries still give 401
+The reader uses authenticated GETs. `--account 100` serves only the bakery and
+`--account 700` only the music school. For the latter, mount the six PNG files in the
+[`school`](school/) directory beside `graph.py`, read-only. Without this option, the reader
+serves both accounts when the directory is present and just the bakery when mounted alone.
+An installed school should select 700 so that even a different assignment cannot read the bakery.
+The school has six adverts in five campaigns, with the piano as the second picture of the
+guitar carousel and a still image for the video. The recital has a scheduled end in January.
+All the figures are invented. The December example spends about €500 in the last 30 days.
+
+For account 100, the original three queries still give 401
 and its 35 days to 2.0.2. The two additional queries page through all eleven adverts and daily rows.
 Past figures are tied to the calendar day. The bakery has running and stopped adverts, including a
 video, carousels and one without figures. The reader fetches only the first image. Temporary PNGs

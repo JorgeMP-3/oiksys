@@ -1,4 +1,4 @@
-"""Disposable Graph. The optional company reader serves only the invented account."""
+"""Disposable Graph for invented accounts only."""
 
 import argparse
 import hashlib
@@ -9,6 +9,7 @@ import ssl
 import struct
 import time
 import zlib
+from pathlib import Path
 from urllib.request import Request, urlopen
 from datetime import date, timedelta
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -47,27 +48,49 @@ BAKERY = {
 }
 
 
-def bakery_rows(fixture, window):
+# Daily base spend in cents and contacts per week. The January recital is still looking for its first reply.
+SCHOOL = {
+    "701": ("710", "El coro", "2026-10-01", None, 375, 5, "image", "choir",
+            "Canta con nosotros los martes", "No hace falta saber solfeo. Ven a un ensayo y decides."),
+    "702": ("720", "Clases para adultos", "2026-09-15", None, 300, 4, "image", "piano",
+            "Piano para adultos, desde cero", "Una clase a la semana, a la hora que te venga bien. La primera es gratis."),
+    "703": ("720", "Clases para adultos", "2026-09-15", None, 225, 2, "carousel", "guitar",
+            "Guitarra, bajo o batería", "Te prestamos el instrumento el primer mes."),
+    "704": ("730", "Audición de enero", "2026-12-21", "2027-01-16", 450, 0, "image", "recital",
+            "Audición de enero: sábado 16, a las seis", "Tocan nuestros alumnos en la Sala grande. Entrada libre."),
+    "705": ("740", "Los más pequeños", "2026-11-01", None, 375, 5, "video", "children",
+            "Su primer instrumento es la voz", "Música y juego, de tres a seis años. Los sábados por la mañana."),
+    "706": ("750", "Regala música", "2026-12-01", "2026-12-24", 300, 5, "image", "gift",
+            "Regala un mes de música", "Un bono con su nombre, para poner bajo el árbol."),
+}
+
+
+def reader_rows(fixture, account, catalogue, window):
     start, end = (date.fromisoformat(window[field]) for field in ("since", "until"))
     if not 0 <= (end - start).days < 35:
         raise ValueError
-    fixture.latest = max(end, fixture.latest or end)
+    if account == "100":
+        fixture.latest = max(end, fixture.latest or end)
     rows = []
     for index in range((end - start).days + 1):
         day = start + timedelta(days=index)
         text = day.isoformat()
-        for ad in fixture.visible():
-            _, _, first, last, cents, leads, *_ = BAKERY[ad]
+        for ad in fixture.visible(catalogue):
+            _, _, first, last, cents, leads, *_ = catalogue[ad]
             if text < first or (last and text > last) or cents is None:
                 continue
             if fixture.mode == "gap" and ad == "401" and day == end - timedelta(days=22):
                 continue
-            if ad == "401":
+            if account == "700":
+                # Vary each day, independently of the page boundaries and of the date of the read.
+                cents += (day.toordinal() * int(ad)) % 101 - 50
+                leads = int((day.toordinal() * 3 + int(ad)) % 7 < leads)
+            elif ad == "401":
                 cents += max(0, (day - date(2026, 11, 25)).days) % 35
                 cents += fixture.corrections.get(text, 0)
             else:
                 cents += (day.toordinal() * int(ad)) % 43
-            rows.append(dict(account_id="100", ad_id=ad, date_start=text, date_stop=text,
+            rows.append(dict(account_id=account, ad_id=ad, date_start=text, date_stop=text,
                              impressions="500", clicks="25", action_values=[dict(action_type="purchase", value="12.50")],
                              spend=f"{cents // 100}.{cents % 100:02}", actions=[dict(action_type="lead", value=str(leads))]))
     return rows
@@ -204,16 +227,20 @@ class Graph(BaseHTTPRequestHandler):
         if fixture.mode == "expired":
             return 400, {"error": {"code": 190}}
         fixture.reads += 1
-        if path == ACCOUNT:
-            return 200, dict(id=ACCOUNT, account_id="100", currency="USD" if fixture.mode == "dollars" else "EUR")
-        if path == ACCOUNT + "/ads":
-            legacy = fields["limit"] == "1"
-            visible = ["401"] if legacy else fixture.visible()
+        root = path.split("/")[0]
+        if root not in self.server.accounts:
+            return 404, {}
+        account, catalogue = root[4:], self.server.accounts[root]
+        if path == root:
+            return 200, dict(id=root, account_id=account, currency="USD" if fixture.mode == "dollars" else "EUR")
+        if path == root + "/ads":
+            legacy = root == ACCOUNT and fields["limit"] == "1"
+            visible = ["401"] if legacy else fixture.visible(catalogue)
             if "after" not in fields:
                 fixture.links.clear()
             rows = []
             for ad in visible:
-                group, name, first, last, _, _, kind, scene, title, body = BAKERY[ad]
+                group, name, first, last, _, _, kind, scene, title, body = catalogue[ad]
                 link = f"pictures/{secrets.token_hex(16)}.png"
                 fixture.links[link] = (time.time() + 60, scene)
                 creative = dict(id=str(int(ad) + 99), title=title, body=body, image_url=f"{self.server.origin}/{link}")
@@ -221,20 +248,21 @@ class Graph(BaseHTTPRequestHandler):
                     creative["video_id"] = "900"
                 if kind == "carousel":
                     other = f"pictures/{secrets.token_hex(16)}.png"
-                    fixture.links[other] = (time.time() + 60, "ring")
+                    fixture.links[other] = (time.time() + 60, "piano" if account == "700" else "ring")
                     slides = [{"picture": creative["image_url"]}, {"picture": f"{self.server.origin}/{other}"}]
                     creative["object_story_spec"] = {"link_data": {"child_attachments": slides}}
                 timing = {"start_time": first + "T00:00:00+0100"}
                 if last:
                     timing["end_time"] = last + "T23:59:59+0100"
-                rows.append(dict(id=ad, account_id="100", adset_id=str(int(group) + 100), adset=timing,
-                                 effective_status="PAUSED" if last else "ACTIVE",
+                # Initial state at the rehearsal. A scheduled end can still be in the future.
+                rows.append(dict(id=ad, account_id=account, adset_id=str(int(group) + 100), adset=timing,
+                                 effective_status="PAUSED" if last and last < "2026-12-29" else "ACTIVE",
                                  campaign=dict(id=group, name=name), creative=creative))
             return self.page(path, fields, key, rows)
-        if path == ACCOUNT + "/insights":
+        if path == root + "/insights":
             window = json.loads(fields["time_range"])
             rows = (insights(window["since"], date.fromisoformat(window["until"]), fixture.mode)
-                    if fields["limit"] == "20" else bakery_rows(fixture, window))
+                    if root == ACCOUNT and fields["limit"] == "20" else reader_rows(fixture, account, catalogue, window))
             return self.page(path, fields, key, rows)
         return 404, {}
 
@@ -271,10 +299,10 @@ class Fixture:
         for ad in ADS:
             self.add(ad, "ACTIVE", "300", "500")
 
-    def visible(self):
+    def visible(self, catalogue):
         if self.mode == "empty":
             return []
-        return [ad for ad in BAKERY if self.mode != "missing" or ad != "401"]
+        return [ad for ad in catalogue if self.mode != "missing" or ad != "401"]
 
     def order(self, name, days=7):
         if name == "fail":
@@ -348,14 +376,21 @@ class Fixture:
         return 404, {"error": {"code": 100, "message": "Unknown fixture resource"}}
 
 
-def server(port=8090, *, digest=None, origin=None, host="127.0.0.1"):
+def server(port=8090, *, digest=None, origin=None, host="127.0.0.1", account=None):
     httpd = HTTPServer((host, port), Graph)
     httpd.digest = digest
     httpd.controls = host == "127.0.0.1"
     httpd.origin = origin or f"http://127.0.0.1:{httpd.server_port}"
-    httpd.images = {row[7]: None for row in BAKERY.values()} if digest else {}
-    for scene in httpd.images:
-        httpd.images[scene] = pastry(scene)
+    httpd.accounts, httpd.images = {}, {}
+    if digest and account in (None, "100"):
+        httpd.accounts[ACCOUNT] = BAKERY
+        httpd.images = {scene: pastry(scene) for scene in {row[7] for row in BAKERY.values()}}
+    # The bakery rehearsal still mounts the script alone. The school mounts its own pictures beside it.
+    school = Path(__file__).with_name("school")
+    if digest and (account == "700" or account is None and school.is_dir()):
+        httpd.accounts["act_700"] = SCHOOL
+        for row in SCHOOL.values():
+            httpd.images[row[7]] = (school / (row[7] + ".png")).read_bytes()
     httpd.fixture = Fixture()
     return httpd
 
@@ -363,6 +398,7 @@ def server(port=8090, *, digest=None, origin=None, host="127.0.0.1"):
 if __name__ == "__main__":
     args = argparse.ArgumentParser()
     args.add_argument("--reader", action="store_true", help="read the SHA-256 of an invented word from stdin")
+    args.add_argument("--account", choices=("100", "700"), help="serve only this account in reader mode")
     args.add_argument("--host", default="127.0.0.1")
     args.add_argument("--origin")
     args.add_argument("--certificate", help="PEM certificate chain for the private fixture")
@@ -378,7 +414,7 @@ if __name__ == "__main__":
     digest = input().strip() if config.reader else None
     if (config.reader and len(digest) != 64) or (config.host != "127.0.0.1" and not (digest and config.origin)):
         args.error("A private listener needs --reader and --origin")
-    httpd = server(config.port, digest=digest, origin=config.origin, host=config.host)
+    httpd = server(config.port, digest=digest, origin=config.origin, host=config.host, account=config.account)
     if config.certificate or config.private_key:
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         context.load_cert_chain(config.certificate, config.private_key)

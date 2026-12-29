@@ -1,6 +1,6 @@
 # Nightly advertising read · `oiksys.adverts.v1`
 
-29 December 2026. One invented Meta account, all its adverts and one active assignment. The
+29 December 2026. One invented Meta account per installation, all its adverts and one active assignment. The
 [manifest](../../deploy/adverts/oiksys-modulo.json) declares the complete queries. The
 [way out](oiksys-way-out-v1.md) initiates every read. The panel only receives the result.
 
@@ -82,7 +82,8 @@ limited manual request. No continuation is kept across attempts.
 
 ## All adverts and history
 
-Only the [invented Meta](../../samples/ads/invented-meta/) is supported. It models
+Only the [invented Meta](../../samples/ads/invented-meta/) is supported. It offers the bakery
+(100) and the music school (700). A fixture can restrict its reader to one account. It models
 [ad status and ad sets](https://developers.facebook.com/docs/marketing-api/reference/adgroup/) and
 [creative fields](https://developers.facebook.com/docs/marketing-api/reference/ad-creative/).
 The fixture supplies start and end times, a first picture for a carousel and a poster for a video.
