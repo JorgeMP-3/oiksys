@@ -217,6 +217,10 @@ export class AppReads {
     try {
       const response = await this.fetchImpl(op.url, { method: "GET", redirect: "manual",
         headers: { "X-Oiksys-Identity": token, accept: "application/json" }, signal: AbortSignal.timeout(12_000) });
+      if (preparing && response.status === 403) {
+        await response.body?.cancel();
+        hidden();
+      }
       result = await resultOf(response, op, clients);
     } finally { this.#calls.delete(claims.jti); }
     await this.active(call);

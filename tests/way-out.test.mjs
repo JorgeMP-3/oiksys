@@ -977,6 +977,15 @@ test("a session approval can spend exactly one finish on the checked task in the
   me.approval.revision = "changed";
   assert.equal((await patch(done)).status, 403);
   me.approval.revision = task.updated_at;
+  // A proposal prepared on an older release has no stored binding. An otherwise
+  // valid approval with that id must stop, even after every current read.
+  const older = randomUUID(), unbound = passFor(olga, world.clock, { approval: older, approved_item: item });
+  me.approval.id = older;
+  await world.ask("/_account", { pass: unbound });
+  await world.ask(path + "?expand=state&fields=id,name,target_date,priority,state,assignees,updated_at,parent", { pass: unbound });
+  await world.ask("/out" + LIST(mill).replace("work-items", "states"), { pass: unbound });
+  assert.equal((await world.ask(path, { pass: unbound, method: "PATCH", body: done })).status, 403);
+  me.approval.id = approval;
   assert.equal(changes(world).length, 0);
   assert.deepEqual((await Promise.all([patch(done), patch(done)])).map(r => r.status).sort(), [200, 403]);
   assert.equal(changes(world).length, 1);

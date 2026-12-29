@@ -826,6 +826,8 @@ test("a prepared handover refuses another connected Plane account of the same re
   assert.deepEqual((await decide(id)).body, { result: "refused", reason: "cannot_receive" });
   assert.equal(writes(), 0);
   assert.deepEqual(project.tasks[2].assignees, [memberThere]);
+  keep.remove(owner.id, "named");
+  assert.deepEqual(await hand(), missing);
 });
 
 test("a prepared finish refuses a different open state even with the same revision", async t => {

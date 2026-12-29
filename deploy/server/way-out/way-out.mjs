@@ -255,6 +255,14 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
   }
   async function agentAccount(pass) {
     const me = await live(pass), id = pass.claims.sub, row = keep.row(id);
+    // The portal alone chooses this recipient. A missing account must be indistinguishable
+    // from an absent person, before reading any project or revealing a directory.
+    if (me.preparing?.receiver) {
+      const target = keep.row(me.preparing.receiver);
+      if (target?.state !== "connected" || target.until <= now() || !UUID.test(target.account)) no(403, "forbidden");
+      pass.destination ??= target.account;
+      if (target.account !== pass.destination) no(403, "forbidden");
+    }
     if (!row || row.generation !== me.agents_generation) return { user_id: id, state: "not_named" };
     if (row.state !== "connected" || row.until <= now()) return { user_id: id, state: row.state === "connected" ? "ended" : row.state };
     pass.account ??= row.account;
@@ -323,10 +331,10 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
   function prepare(pass, { id, item, receiver }, project, answer) {
     if (answer.status !== 200 || !item.startsWith(project + ".")) return;
     const task = JSON.parse(answer.body).results?.find(one => project + "." + one.id === item);
-    if (!task || !task.assignees?.includes(pass.account) || ["completed", "cancelled"].includes(task.state?.group)) return;
+    if (!Array.isArray(task?.assignees) || !task.assignees.includes(pass.account) || ["completed", "cancelled"].includes(task.state?.group)) return;
     const target = receiver && keep.row(receiver);
     if (!UUID.test(id) || !UUID.test(task.state?.id) || pass.until <= now()
-        || receiver && (target?.state !== "connected" || target.until <= now() || !UUID.test(target.account))
+        || receiver && (target?.state !== "connected" || target.until <= now() || target.account !== pass.destination)
         || !keep.prepare({ id, item, state: task.state.id, account: pass.account, receiver, destination: target?.account }))
       no(403, "forbidden");
   }
