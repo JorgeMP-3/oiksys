@@ -86,8 +86,8 @@ export const wayOut = (problem) => ({ down: "retry", notSaved: "retry", unknown:
 export const problemText = (problem) => T.problems[problem.kind] ?? T.problems.down;
 
 /** A write of the browser: the session's token, JSON both ways, and an answer that is not JSON is an empty one. */
-export const sender = (csrf, { timeout = 15_000 } = {}) => async (url, body, method = "POST") => {
-  const response = await ask(url, { method, signal: AbortSignal.timeout(timeout),
+export const sender = (csrf, { timeout = 15_000 } = {}) => async (url, body, method = "POST", { timeout: own = timeout } = {}) => {
+  const response = await ask(url, { method, signal: AbortSignal.timeout(own),
     headers: { "content-type": "application/json", "x-csrf-token": await csrf() }, body: JSON.stringify(body) });
   return { status: response.status, body: await response.json().catch(() => null) };
 };
