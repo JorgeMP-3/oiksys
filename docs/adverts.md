@@ -41,7 +41,7 @@ Plan of 29 December 2026, corrected the same day after another agent tried to pr
 | **5** | **Google** | The same | 6 |
 | **6** | **Writing a target, the three figures on the page of a client, and agents that read the same** | – | With [the second of Next](plan.md#next) |
 
-**What is behind 2, 3 and 4 is decided today, 29 December.** [Ad Studio](adverts-projects.md), a free program that already reads Meta by advert and by day, and also creates, publishes and pauses, is being tried until 14:15 with an invented Meta. If it holds, those deliveries read from it and get shorter, and the application does not change on the screen.
+**2, 3 and 4 are made by us.** [Ad Studio](adverts-ad-studio.md), the best free program that was found, was tried on 29 December and saves nothing once it has to follow the clients of OikSys. Its calls to Meta are copied, and [the invented Meta](../samples/ads/invented-meta/) of that trial is the one that 2 and 3 read. **A day that Meta does not send is written down as not known:** there it disappeared.
 
 **2 does not begin until the owner has used the page,** and 3 not until he has used the panel installed. Nothing waits for a review. Each of 1 and 2 has one after it is joined, only of who sees what and of the key, and before real figures arrive.
 
@@ -58,7 +58,7 @@ Each one was read in the code or the contracts at `6f2d9728`, or tried.
 | **The figures come through one door,** with the invented source behind it | Deliveries 3 to 5 change the source and not the page |
 | **The figures are invented and say so on every screen** | Nobody may take them for real |
 | **The pictures are served by the application** | The portal admits none from another address (`img-src 'self' data:`), and the ones that Meta gives [are temporary](https://developers.facebook.com/docs/marketing-api/reference/ad-image) |
-| **This installation will be thrown away** | `update-app` accepts no change in the manifest except `version`, and going out is one. For delivery 3 it is taken out and installed again: its data are put away and its permissions have to be given again. That is why nothing is stored in this one |
+| **This sample has no storage** | [`update-app`](install.md#update-an-application) can add a way out and actions while keeping earlier permissions. Adding storage or changing the description «Todo es inventado» still needs a separate plan before real figures arrive |
 | **Unknown is `null`, never zero. Each currency has its own total** | [The rules of the research](https://github.com/JorgeMP-3/oiksys/blob/538151fe/docs/ads-research.md#1-what-we-already-had) |
 | **It can be used with 1,000 adverts** | An agency with thirty clients has them |
 
@@ -86,7 +86,7 @@ The owner, 29 December: in future «los propios agentes puedan parar anuncios, c
 - **More is stored than is shown,** from the first real night: views, clicks, and what the sales were worth. The past cannot always be asked for again.
 - **What counts as a contact has a name for each client.** For a shop it is a sale.
 - **Seeing, pausing, preparing and publishing are four permissions,** by client.
-- **The installer has to accept a manifest that asks for more,** with the yes of whoever installs. Today it does not, and each new network or action would lose the history and the permissions. It is of the Core, and is needed before delivery 3.
+- **Whoever installs accepts the new requests.** The first way out needs an address. Further routes use that same address. Whoever administers grants each new action afterwards.
 
 **What still stays out:** reports to send, playing videos, and rows in Inicio.
 

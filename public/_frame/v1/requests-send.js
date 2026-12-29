@@ -1,0 +1,123 @@
+// OikSys frame v1 · the question that an agent has prepared, in Inicio: its person sends it, corrects it or throws it away
+// (docs/contracts/oiksys-requests-v1.md). No DOM here (tests/requests-send.test.mjs): requests-send-view.js draws it.
+//
+// While it waits it never changes, so what they have in front is what there is. Sending it is asking it by hand with its
+// identifier: the words that go are the ones that this page sends, and the same thing sent twice is sent once.
+import { SCHEMA, addressOf, clean, halfOf, heard, lacksOf, problemOf, readAreasOf, unread, yes } from "./requests.js";
+
+/**
+ * @param {object} o
+ * @param {(url: string) => Promise<any>} o.read  rejects with `status`
+ * @param {(url: string, body: object, method: string) => Promise<{ status: number, body: any }>} o.send  rejects when no answer came
+ * @param {{ get: (key: string) => string | null, set: (key: string, value: string | null) => void }} o.drafts
+ * @param {(id: string, what: "sent" | "thrown") => unknown} o.finished  it leaves the list, because of what they have just done
+ * @param {(id: string) => unknown} o.left  it does not wait for them any more: the list is read again
+ */
+export function createSending({ read, send, drafts, finished, left }) {
+  const { tell, subscribe } = heard(), key = (id) => "send:" + id, half = (id) => halfOf(drafts, key(id), "question", "area");
+  let now = null, turn = 0;
+  const amend = (change) => { now = { ...now, ...change }; tell(); }, inForm = (change) => amend({ form: { ...now.form, ...change } });
+  const isOpen = (id) => now?.id === id;
+  /** It was sent or thrown away in another place. What is half written stays until they close it. */
+  function gone(id) {
+    if (now.form) return inForm({ busy: false, problem: { kind: "gone" } });
+    amend({ kind: "gone", request: null, busy: null, problem: null });
+    return left(id);
+  }
+
+  /** Reads it again. With `sure`, what could not be read again does not stay. */
+  async function look(sure = false) {
+    const { id } = now, own = ++turn, late = () => own !== turn || !isOpen(id);
+    try {
+      const body = await read(addressOf(id)), request = body?.schema_version === SCHEMA && body.request?.id ? body.request : unread();
+      if (late()) return;
+      if (request.state !== "prepared") return gone(id);
+      amend({ kind: "ready", request: request.to_send ? request : unread() });
+    } catch (error) {
+      if (late()) return;
+      if ([403, 404].includes(error?.status)) return gone(id);
+      if (!now.form && (!now.request || sure)) amend({ kind: "down", request: null });
+    }
+  }
+  function open(id) {
+    if (!isOpen(id)) { now = { id, kind: "loading", request: null, form: null, busy: null, problem: null }; look(); }
+    return now;
+  }
+  const leave = () => { now = null; turn++; };
+
+  /** Asks it, with these words and to this area. Gives what went wrong, or null. */
+  async function put(id, { client, about }, question, area) {
+    const answer = await send(addressOf(id), { client_id: client.id, area, question, about }, "PUT").catch(() => null);
+    if (!yes(answer)) return problemOf(answer);
+    drafts.set(key(id), null);
+    if (isOpen(id)) amend({ busy: null, form: null });
+    finished(id, "sent");
+    return null;
+  }
+  /** As it is. What was half changed is not what they have in front, and does not go. */
+  async function submitAsIs() {
+    if (!now?.request || now.busy || now.form) return;
+    const { id, request } = now;
+    amend({ busy: "sending", problem: null });
+    const kind = await put(id, request, request.question, request.area.id);
+    if (!kind || !isOpen(id)) return;
+    // Other words with that identifier: it was sent from somewhere else.
+    if (["gone", "different"].includes(kind)) return gone(id);
+    if (kind === "area") await look();
+    if (isOpen(id) && now.kind === "ready") amend({ busy: null, problem: kind === "area" ? null : kind });
+  }
+  async function discard() {
+    if (!now?.request || now.busy) return;
+    const { id } = now;
+    amend({ busy: "discarding", problem: null });
+    // Sent from somewhere else meanwhile, it is not thrown away: somebody may be answering it.
+    const state = await read(addressOf(id)).then((body) => body?.request?.state, (error) => (error?.status === 404 ? "gone" : null));
+    if (state && state !== "prepared") return isOpen(id) ? gone(id) : left(id);
+    const answer = state ? await send(addressOf(id), {}, "DELETE").catch(() => null) : { status: 0 }, kind = yes(answer) ? null : problemOf(answer);
+    if (!kind || kind === "gone") { drafts.set(key(id), null); if (isOpen(id)) amend({ busy: null }); return finished(id, "thrown"); }
+    if (isOpen(id)) amend({ busy: null, problem: kind === "unknown" ? "unsure" : kind === "denied" ? kind : "notThrown" });
+  }
+
+  // ── Changing it before it goes ──
+  const keep = () => { const { question, area } = now.form, { request } = now; drafts.set(key(now.id), question === request.question && area === request.area.id ? null : JSON.stringify({ question, area: area ?? "" })); };
+  function change() {
+    if (!now?.request || now.busy) return;
+    const { question, area } = half(now.id) ?? { question: now.request.question, area: now.request.area.id };
+    amend({ problem: null, form: { question, area: area || null, areas: { kind: "loading", list: [] }, busy: false, problem: null } });
+    return areas();
+  }
+  async function areas() {
+    const { id, request } = now, mine = () => isOpen(id) && now.form;
+    inForm({ areas: { kind: "loading", list: [] } });
+    try {
+      const list = await readAreasOf(read, request.client.id);
+      if (mine()) inForm({ areas: { kind: "ready", list }, area: list.length === 1 ? list[0].id : list.some((one) => one.id === now.form.area) ? now.form.area : null });
+    } catch (error) { if (mine()) inForm({ areas: { kind: "down", list: [] }, ...([403, 404].includes(error?.status) ? { problem: { kind: error.status === 404 ? "gone" : "denied" } } : {}) }); }
+  }
+  function type(changed) {
+    if (!now?.form || now.form.busy) return;
+    const { problem } = now.form, said = problem && !["unknown", "denied", "gone"].includes(problem.kind);
+    now = { ...now, form: { ...now.form, ...changed, ...(said ? { problem: null } : {}) } };
+    keep();
+    if (said || "area" in changed) tell();
+  }
+  function close() {
+    if (!now?.form || now.form.busy) return;
+    const { id, form: { problem } } = now;
+    amend({ form: null });
+    if (["gone", "denied"].includes(problem?.kind)) { drafts.set(key(id), null); amend({ kind: "gone", request: null }); left(id); }
+  }
+  async function submit() {
+    if (!now?.form || now.form.busy) return;
+    const { id, request, form } = now, question = clean(form.question), lacks = lacksOf(question, form.area);
+    if (lacks) return inForm({ problem: lacks });
+    inForm({ busy: true, problem: null });
+    const kind = await put(id, request, question, form.area);
+    if (!kind || !isOpen(id) || !now.form) return;
+    inForm({ busy: false, problem: { kind: kind === "different" ? "gone" : kind } });
+    if (kind === "area") { inForm({ area: null }); return areas(); }
+  }
+
+  return { open, leave, look, send: submitAsIs, discard, change, areas, type, close, submit, subscribe,
+    state: () => now, half: (id) => Boolean(half(id)), writing: (id) => isOpen(id) && Boolean(now.form) };
+}

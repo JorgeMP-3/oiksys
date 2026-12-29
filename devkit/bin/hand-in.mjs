@@ -1,0 +1,118 @@
+// `./devkit proponer`, the part that uploads: each tool is a private repository of the company, and each version a tag.
+// The only file of the kit that knows how a repository is made. Its address is `repositories` in installation.json:
+// without one, nothing here runs.
+// What goes up is kept first, on this computer, and is told by a code: what the person saw is what is uploaded.
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { run } from "./environment.mjs";
+import { DEVKIT } from "./prepare.mjs";
+import { RECORD } from "./pack.mjs";
+
+const VERSION = /^v(\d+)\.(\d+)\.(\d+)$/;
+const later = (a, b) => { for (let i = 1; i < 4; i++) if (a[i] !== b[i]) return Number(a[i]) > Number(b[i]); return false; };
+const isLocal = (address) => new URL(address).protocol === "http:"; // installation.mjs admits it only for this computer
+const fail = (code, detail) => { throw Object.assign(new Error(code), { code, detail }); };
+const folder = (manifest) => path.join(DEVKIT, "propuestas", `${manifest.nombre}-${manifest.version}.git`);
+
+// Git with nothing of this person's settings: no hooks, no signature, no other address in place of this one, no saved
+// login, and the bytes as they are, also on Windows.
+function git(dir, args, { env = {}, input } = {}) {
+  const none = path.join(dir, "no-settings");
+  if (!existsSync(none)) writeFileSync(none, "");
+  const clean = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_")));
+  const result = run("git", ["-c", "core.autocrlf=false", "-c", "core.fileMode=false", "-c", "credential.helper=", ...args],
+    { cwd: dir, input, maxBuffer: 64 * 1024 * 1024, timeout: 120_000, env: { ...clean, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: none, GIT_ATTR_NOSYSTEM: "1", GIT_TERMINAL_PROMPT: "0", GIT_DIR: dir, ...env } });
+  if (result.status !== 0) fail("git", String(result.stderr || result.error?.message || "").trim().split("\n").slice(-3).join("\n"));
+  return result.stdout;
+}
+
+/** Keeps the checked files, with the built page, as they will go up. @returns {string} the code that names them */
+export function keep(manifest, copy, files) {
+  const dir = folder(manifest);
+  rmSync(dir, { recursive: true, force: true });
+  mkdirSync(dir, { recursive: true });
+  git(dir, ["init", "--quiet", "--bare", "--object-format=sha1", dir]);
+  git(dir, ["add", "--force", "--pathspec-from-file=-", "--pathspec-file-nul"], { env: { GIT_WORK_TREE: copy, GIT_LITERAL_PATHSPECS: "1" }, input: files.join("\0") });
+  return git(dir, ["write-tree"]).trim().slice(0, 12);
+}
+
+/** The whole name of what was kept with that code, or null: another code, or another version of the tool. */
+export function kept(manifest, code) {
+  const dir = folder(manifest);
+  if (!/^[0-9a-f]{12}$/.test(code ?? "") || !existsSync(path.join(dir, "index"))) return null;
+  const tree = git(dir, ["write-tree"]).trim();
+  return tree.startsWith(code) ? tree : null;
+}
+
+// The login is the one of the person, asked of `gh` for that address and never for this computer. It is not written
+// anywhere, and it does not go among the arguments of a program, where the others of the computer could read it.
+function personLogin(address) {
+  if (isLocal(address)) return null;
+  const asked = run("gh", ["auth", "token", "--hostname", new URL(address).hostname]);
+  return asked.status === 0 && asked.stdout.trim() ? asked.stdout.trim() : fail("noSession", new URL(address).hostname);
+}
+
+function readRecord(dir) {
+  try { return JSON.parse(readFileSync(path.join(dir, RECORD), "utf8")); } catch { return null; }
+}
+// Whoever goes on with a tool on another computer has it from its repository.
+function cameFrom(dir, remote) {
+  const shown = run("git", ["-C", dir, "rev-parse", "--show-prefix"]);
+  if (shown.status !== 0 || shown.stdout.trim()) return false;
+  const origin = run("git", ["-C", dir, "remote", "get-url", "origin"]);
+  return origin.status === 0 && origin.stdout.trim().replace(/\.git$/, "") === remote.replace(/\.git$/, "");
+}
+
+/**
+ * Uploads what was kept as a version of its repository, which is created the first time.
+ * @returns {Promise<{ url: string, again: boolean }>} `again`: that same version was already there
+ */
+export async function handIn(dir, manifest, tree, { address, login = personLogin(address) }) {
+  const { origin, hostname, pathname } = new URL(address), owner = pathname.slice(1), name = manifest.nombre;
+  const url = `${address}/${name}`, remote = `${url}.git`, own = folder(manifest);
+  const api = async (method, route, body) => {
+    let response;
+    try {
+      response = await fetch((hostname === "github.com" ? "https://api.github.com" : `${origin}/api/v3`) + route, {
+        method, redirect: "manual", signal: AbortSignal.timeout(30_000), body: body && JSON.stringify(body),
+        headers: { accept: "application/vnd.github+json", "x-github-api-version": "2022-11-28", "user-agent": "oiksys-kit", ...(login ? { authorization: `Bearer ${login}` } : {}) },
+      });
+    } catch { fail("unreachable", address); }
+    if (response.status === 401) fail("noSession", hostname);
+    return { status: response.status, body: await response.json().catch(() => null) };
+  };
+
+  let found = await api("GET", `/repos/${owner}/${name}`);
+  if (found.status === 404) {
+    found = await api("POST", `/orgs/${owner}/repos`, { name, private: true, description: manifest.titulo, has_issues: false, has_wiki: false, has_projects: false });
+    // The name is taken by one this person cannot see.
+    if (found.status === 422) fail("nameTaken", url);
+    if (found.status !== 201 || !Number.isSafeInteger(found.body?.id)) fail("mayNotCreate", owner);
+    writeFileSync(path.join(dir, RECORD), JSON.stringify({ repositories: address, id: found.body.id }, null, 2) + "\n");
+  } else {
+    // A repository with this name is only the one of this tool if this folder made it, or came from it.
+    const record = readRecord(dir), mine = found.status === 200 && record?.repositories === address && record.id === found.body?.id;
+    if (found.status !== 200) fail(found.status < 400 ? "nameTaken" : "unreachable", url);
+    if (!mine && !cameFrom(dir, remote)) fail("nameTaken", url);
+  }
+  if (found.body.private !== true) fail("publicRepository", url);
+
+  const secret = login ? { GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: `http.${origin}/.extraHeader`, GIT_CONFIG_VALUE_0: `Authorization: Basic ${Buffer.from(`x-access-token:${login}`).toString("base64")}` } : {};
+  git(own, ["fetch", "--quiet", "--no-tags", "--prune", remote, "+refs/heads/*:refs/there/*", "+refs/tags/*:refs/tags/*"], { env: secret });
+  const refs = new Map(git(own, ["for-each-ref", "--format=%(refname) %(objectname)"]).split("\n").filter(Boolean).map((line) => line.split(" ")));
+  const tag = `v${manifest.version}`, mine = tag.match(VERSION);
+  if (refs.has(`refs/tags/${tag}`)) {
+    if (git(own, ["rev-parse", `refs/tags/${tag}^{tree}`]).trim() !== tree) fail("versionTaken", manifest.version);
+    return { url, again: true };
+  }
+  const last = [...refs.keys()].map((ref) => ref.replace("refs/tags/", "").match(VERSION)).filter(Boolean).reduce((a, b) => (a && later(a, b) ? a : b), null);
+  if (last && !later(mine, last)) fail("versionBehind", last[0].slice(1));
+  const before = refs.get("refs/there/main"), who = manifest.dueno;
+  const commit = git(own, ["commit-tree", tree, ...(before ? ["-p", before] : []), "-m", `Version ${manifest.version}`],
+    { env: { GIT_AUTHOR_NAME: who.nombre, GIT_AUTHOR_EMAIL: who.correo, GIT_COMMITTER_NAME: who.nombre, GIT_COMMITTER_EMAIL: who.correo } }).trim();
+  // Both or neither: a version is never half there.
+  git(own, ["push", "--quiet", "--atomic", remote, `${commit}:refs/heads/main`, `${commit}:refs/tags/${tag}`], { env: secret });
+  rmSync(own, { recursive: true, force: true });
+  return { url, again: false };
+}

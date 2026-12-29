@@ -36,7 +36,7 @@ export function createClients({ reads, blocks, send, address, manages = false, f
   const query = (changes) => {
     const params = new URLSearchParams(address.search());
     // A link to another client, or a copy of the client's address, leaves the match behind.
-    if ("cliente" in changes) for (const name of ["texto", "version", "desde", "hasta"]) params.delete(name);
+    if ("cliente" in changes) for (const name of ["texto", "version", "desde", "hasta", "corregir"]) params.delete(name);
     for (const [name, value] of Object.entries(changes)) value ? params.set(name, value) : params.delete(name);
     const text = params.toString();
     return text ? "?" + text : "";
@@ -365,12 +365,14 @@ export function createClients({ reads, blocks, send, address, manages = false, f
     workLacks: () => [...new Set(WORK.filter(unsure).flatMap((id) => (state.work[id].kind === "down" ? [id] : state.work[id].short)))],
     /** Which parts will not come of this client, however many times they are asked for. In the list nothing is said of it. */
     workUnseen: (id) => WORK.filter((one) => !unsure(one) && state.work[one].lacking?.includes(id)),
+    /** Something of what waits has been done in the page of the client: those sources are read again. */
+    ended: (...ids) => readBeside(ids.filter((id) => WORK.includes(id))),
     /** Reads again what could not be read. What was read of it stays meanwhile. */
     readWork: () => { const again = WORK.filter(unsure); if (!again.length) return; set({ work: { ...state.work, ...Object.fromEntries(again.map((id) => [id, { ...state.work[id], kind: "loading", short: [] }])) } }); return readBeside(again); },
     /** Whether a source has not answered yet, and whether this person has any. */
     workReading: () => WORK.length > 0 && (!state.together || WORK.some((id) => state.work[id].kind === "loading")), 
     // The questions of the others are of no application: with nothing else, there is a part for them only when there is one.
-    hasWork: () => WORK.some((id) => !["requests", "context"].includes(id) && state.work[id].kind !== "absent") || Boolean(client() && beside.get(client().id)?.length),
+    hasWork: () => WORK.some((id) => !["requests", "context", "unconfirmed"].includes(id) && state.work[id].kind !== "absent") || Boolean(client() && beside.get(client().id)?.length),
     /** Whether a source has more than what it has given: the rest is where Inicio says. */
     workMore: () => WORK.some((id) => state.work[id].more),
     href: (id) => query({ cliente: id }) || "?",

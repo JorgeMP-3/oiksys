@@ -1,4 +1,4 @@
-# The third port of a Tailscale lab, after tailnet.yaml.
+# The third port of a Tailscale installation, after tailnet.yaml.
 services:
   proxy:
     ports: ["127.0.0.1:${AGENTS_PORT}:8085"]
@@ -6,4 +6,4 @@ services:
       AGENTS_SITE: http://${TAILNET_HOST}:8085
       AGENTS_PORT: ${AGENTS_PORT}
     volumes:
-      - ./test/connector.caddy:/etc/caddy/agents-lab/cookies.caddy:ro
+      - ./tailnet-connector.caddy:/etc/caddy/agents-tailnet/cookies.caddy:ro

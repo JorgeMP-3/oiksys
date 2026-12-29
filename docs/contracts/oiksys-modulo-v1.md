@@ -222,4 +222,9 @@ The standalone server reserves the page path `/source/` for the release archive.
   when the server and its data are ready. The startup window is `max(15, timeout_s + 5)` seconds. A failed
   check discards the candidate and its private copy of the data. The installer flushes the new package and
   data before confirmation. Failures after confirmation do not roll back the update automatically.
-  This command accepts changes to the server tree and manifest version while keeping existing grants.
+- A new server tree and `version` alone need no prompt. With explicit terminal confirmation, [`update-app`](../install.md#update-an-application)
+  also accepts new entries in `acceso.acciones` and additions to [`servidor.salida`](oiksys-way-out-v1.md#2-what-whoever-installs-accepts).
+  The remaining manifest, including old action names and labels, must match. A repeated package asks for nothing new.
+  The installer reloads the catalogue and preserves grants. Each grant names one action, even for all clients.
+  No person, role or agent receives a new action. A stored row for a newly declared action blocks the update.
+  The previous manifest, policy, pages, package and data return together on recovery before confirmation.
