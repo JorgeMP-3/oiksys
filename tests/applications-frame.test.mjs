@@ -6,7 +6,10 @@ import { after, before, describe, test } from "node:test";
 import { companyWithApplications, firstWeek, PAGES } from "../test-support/company-with-applications.mjs";
 import { apiOf, browsers, keyboard, openOn } from "../test-support/work-browser.mjs";
 
-const start = await companyWithApplications({ after }), FRAME = "/_frame/v1/module.html", REFUSED = /Content Security Policy|Refused to/;
+// Closed at the end of all, and not when the hook that started a company ends.
+const closers = [];
+after(async () => { for (const close of closers.reverse()) await close(); });
+const start = await companyWithApplications({ after: (close) => closers.push(close) }), FRAME = "/_frame/v1/module.html", REFUSED = /Content Security Policy|Refused to/;
 const cookieOf = async (company, who) => (await fetch(`${company.address}/__entrar?quien=${who}`, { redirect: "manual" })).headers.getSetCookie().map((line) => line.split(";")[0]).join("; ");
 
 test("the server writes the frame of a module for each person, and for nobody else", async (t) => {
@@ -59,7 +62,7 @@ for (const { name, wide, launch, context } of browsers()) {
         assert.deepEqual(await shape(page), home, label);
         assert.equal(await menu(page).locator("[aria-current]").count(), 1, label);
         // Its own title is for whoever listens to the page: on the screen it is once.
-        assert.ok((await page.locator(".ok-stage h1").boundingBox()).height <= 1, label);
+        assert.ok((await page.locator(".ok-stage .ok-ph h1").boundingBox()).height <= 1, label);
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${label} fits`);
         await menu(page).locator('a[href="/next/"]').first().click();
         await page.locator("[data-ok-home]").waitFor();

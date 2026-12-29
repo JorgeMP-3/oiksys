@@ -357,9 +357,12 @@ for (const { name, wide, launch, context } of browsers()) {
     open("what comes by itself is read at the foot, and nothing moves under whoever is reading", async (tools) => {
       const { page, company, enter } = tools, row = page.locator(`li[data-id="${id(8)}"]`), LIST_READ = "**/api/citas/v1/lista?*";
       await crowded(tools);
+      // Where the first ones of the day are above what is seen: the first one in sight is what stays in its place.
+      if (wide) await page.setViewportSize({ width: 1440, height: 640 });
       await enter("empleado", "/citas/");
       await row.waitFor();
       await row.evaluate((node) => { node.scrollIntoView({ block: "center" }); });
+      assert.ok((await page.locator(`li[data-id="${id(1)}"]`).boundingBox()).y < 0, "the first one is out of sight");
       const { y } = await row.boundingBox(), same = async () => { const now = (await row.boundingBox()).y; assert.ok(Math.abs(now - y) <= 1, `it was at ${y} and is at ${now}`); };
       await page.route(LIST_READ, cut);
       await comeBack(page);
@@ -453,7 +456,8 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.route("**/api/citas/v1/lista?*", (route) => (++times === 1 ? route.fulfill({ status: 401, json: { error: { code: "expired" } } }) : route.fallback()));
       await enter("empleado", "/citas/");
       await week(page).getByText("16:00").waitFor();
-      assert.deepEqual([times, await note(page).isVisible()], [2, false]);
+      // Read again by itself, and maybe once more when the page ends loading.
+      assert.deepEqual([times > 1, await note(page).isVisible()], [true, false]);
     });
 
     open("what somebody is writing is not touched while others work", async (tools) => {
