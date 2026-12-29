@@ -14,12 +14,23 @@ export class RoleStore {
     this.db = db; this.matrix = matrix; this.owners = new Set(ownerIds); this.now = now; this.settings = settings;
   }
   async setting(key, fallback, handle = this.db) { return this.settings ? (await this.settings.values(handle))[key] : fallback; }
+  adminRoles(handle = this.db) { return this.setting("administran.roles", DEFAULT_ADMIN_ROLES, handle); }
+  // After checking the caller under bff.ajustes, check both sides of the change. Use stored
+  // assignments even for disabled people and guests: restoring access revives their role.
+  async mayManage(tx, actorId, { people = [], roles = [] }) {
+    if (this.owners.has(actorId)) return true;
+    if (people.some(id => id === actorId || this.owners.has(id))) return false;
+    const admins = await this.adminRoles(tx);
+    if (roles.some(role => admins.includes(role))) return false;
+    return !people.length || !(await tx.query(
+      "SELECT 1 FROM role_assignments WHERE user_id = ANY($1) AND role = ANY($2) LIMIT 1", [people, admins])).length;
+  }
   effectiveRole(identity, assigned, adminRoles = DEFAULT_ADMIN_ROLES) {
     return effectiveRole(identity, assigned, this.owners, adminRoles);
   }
   async effective(identity, handle = this.db) {
     const [row] = identity.is_guest ? [] : await handle.query("SELECT role FROM role_assignments WHERE user_id=$1", [identity.id]);
-    return this.effectiveRole(identity, row?.role, await this.setting("administran.roles", DEFAULT_ADMIN_ROLES, handle));
+    return this.effectiveRole(identity, row?.role, await this.adminRoles(handle));
   }
   async seen(identity, localGuest = undefined) {
     // Plane's last answer: what arrives later without the person's session (a Webs token) has nobody to ask it.
@@ -54,7 +65,7 @@ export class RoleStore {
   }
   async list(actor) {
     if (!actor.can_manage_roles) return null;
-    const adminRoles = await this.setting("administran.roles", DEFAULT_ADMIN_ROLES);
+    const adminRoles = await this.adminRoles();
     const clients = await this.setting("personas.incluir_clientes", false);
     const mode = await this.membership?.current();
     const rows = await this.db.query(`SELECT i.user_id, i.name, ${mode === '1' ? 'NULL AS is_guest' : 'i.is_guest'}, a.role, p.data FROM identities i
@@ -103,13 +114,15 @@ export class RoleStore {
     const [target] = mode === '1' ? [] : await this.db.query("SELECT * FROM identities WHERE user_id=$1", [userId]);
     const targetGuest = mode === '1' ? await this.membership.resolve(userId, null, this.db, false, mode) : target ? Boolean(target.is_guest) : null;
     // «client» is the role of a guest (effectiveRole gives it): it is never assigned to a person of the team.
-    if (targetGuest !== false || role === "client" || !this.matrix.roles.some(r => r.id === role) || (this.owners.has(userId) && !actor.is_owner))
+    if (targetGuest !== false || role === "client" || !this.matrix.roles.some(r => r.id === role))
       return { status: 400, body: { error: "invalid_role_assignment" } };
     return this.db.tx(async tx => {
       // The same lock as the settings serializes the authorization with both ways of revoking it.
       await tx.query("SELECT pg_advisory_xact_lock(hashtext('bff.ajustes'))");
       if (authorized && !await authorized(tx)) return { status: 403, body: { error: "forbidden" } };
       if (!(await this.effective(actor, tx)).can_manage_roles) return { status: 403, body: { error: "forbidden" } };
+      if (!await this.mayManage(tx, actor.id, { people: [userId], roles: [role] }))
+        return { status: 403, body: { error: "forbidden" } };
       if (await this.membership?.current(tx) === '1' && await this.membership.resolve(userId, null, tx, true, '1') !== false)
         return { status: 400, body: { error: "invalid_role_assignment" } };
       // The earlier role is read under the same row lock as the write: the audit does not cross over.

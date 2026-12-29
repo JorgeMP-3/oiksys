@@ -23,7 +23,7 @@ Before activation, an operator who neither wrote nor reviewed these changes must
 
 ### Access decisions
 
-The [permissions contract](contracts/oiksys-permisos-v1.md) lets the `admin` role edit its own template. An administrator can therefore grant themselves every client. Owner-only changes would require updating the contract, the portal and the checks for direct and role-based grants together.
+The installer records one owner in `owners`. The portal accepts several. [Account recovery](install.md) restores the original owner's access after losing a phone. There is no command to appoint a successor if that person leaves the company. Decide how to transfer ownership before that happens.
 
 What is [known of a client](contracts/oiksys-context-v1.md) leaves two small points from its [review](https://github.com/JorgeMP-3/oiksys/pull/138#issuecomment-8160011064):
 

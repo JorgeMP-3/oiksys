@@ -259,6 +259,7 @@ export class IdentityMap {
       check(await authorized(tx) === true, "forbidden");
       // Check the actual target under the write lock. In a withdrawal, user_id and
       // generation are optional preconditions, never evidence of who owns the link.
+      let targets = [];
       if (["desactivar", "retirar", "deshacer-adopcion"].includes(order)) {
         let target = order === "desactivar" ? user_id : plane_user_id;
         if (order === "retirar") {
@@ -267,11 +268,20 @@ export class IdentityMap {
           target = link?.user_id;
         }
         check(target !== actor && !this.owners.has(target), "forbidden");
+        targets = [target];
+      }
+      if (order === "activar") targets = [user_id];
+      // Older accounts can have a separate Plane ID. Changing their status also ends that ID's sessions.
+      if (["activar", "desactivar"].includes(order) && !this.owners.has(actor) && typeof user_id === "string") {
+        const [user] = await tx.query("SELECT plane_user_id FROM oiksys_users WHERE id=$1", [user_id]);
+        if (user?.plane_user_id) targets.push(user.plane_user_id);
       }
       // Which account is an owner's is decided by an owner or from the server, never by another administrator: whoever
       // signs in with it is the owner. In these orders either ID can be that of an owner.
-      if (["enlazar", "enlazar-plane", "adoptar"].includes(order) && !this.owners.has(actor))
-        check(![user_id, plane_user_id].some(id => this.owners.has(id)), "forbidden");
+      if (["enlazar", "enlazar-plane", "adoptar"].includes(order)) {
+        targets = [user_id, plane_user_id];
+        if (!this.owners.has(actor)) check(!targets.some(id => this.owners.has(id)), "forbidden");
+      }
       // A damaged installation may have lost the original link. Only host recovery
       // can reclaim the account recorded by firstOwner, even while the portal is up.
       if (order === "crear" && this.owners.size) {
@@ -282,7 +292,7 @@ export class IdentityMap {
         check(!reserved.length, "forbidden");
       }
       // Over the same transaction: the tx() of each order reuses it instead of opening another.
-      await before(tx, order, data);
+      await before(tx, order, data, targets.filter(id => typeof id === "string" && UUID.test(id)));
       const result = await orders(new IdentityMap({ db: tx, now: this.now }))[order]();
       await after(tx, order, data, result);
       return result;

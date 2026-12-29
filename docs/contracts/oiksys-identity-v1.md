@@ -160,8 +160,9 @@ Without Plane it is always `1`. Another value stops the start.
 
 `GET` and `PUT /api/admin/membership`, only for whoever administers, with `Origin` and `X-CSRF-Token` to change:
 
-- `GET` gives `{"people": [{"user_id", "name", "is_owner", "member_type"}]}`. `member_type` is `null` for somebody not
-  classified.
+- `GET` gives `{"people": [{"user_id", "name", "is_owner", "owner_only", "member_type"}]}`. `member_type` is `null` for somebody not
+  classified. `owner_only` marks configured owners and people with a stored administrator role, even while guests.
+  Changing their classification needs an owner (403 `forbidden` otherwise).
 - `PUT {"user_id", "member_type"}` classifies: 200 with both. 400 `invalid_membership`, also to make an owner a guest,
   whoever asks; 404 `not_found`; 503 `membership_unavailable` if the accounts service could not require their second
   factor. The errors are `{"error": "<code>"}`. It counts on the next request, and is logged.

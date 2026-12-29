@@ -13,6 +13,7 @@ export default catalogue({
     allClients: agree("Ver todos", "Ver todas"),
     activeClient: "Cliente activo", reference: "Referencia del cliente",
     directorySetting: "Si las personas invitadas aparecen en la lista de personas.",
+    adminRolesSetting: "Estos roles pueden gestionar al resto del equipo. Los propietarios administran siempre.",
     guestSetting: "Si las personas invitadas pueden entrar. Con «no», ven «Tu acceso no está activo».",
     admin: "Administración", adminHelp: "Personas, roles, permisos y ajustes del equipo.",
     adminTabs: "Secciones de administración",

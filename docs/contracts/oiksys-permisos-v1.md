@@ -104,6 +104,18 @@ away from it is only seen by whoever is [a member of its project in Plane](oiksy
 
 Only whoever administers (`can_manage_roles`).
 
+**Only an owner changes access for administrators.** This includes the template of every role in the current
+[`administran.roles` setting](oiksys-config-v1.md), personal exceptions for anyone assigned one of those roles, and
+the exceptions of every configured owner. It applies to clients, applications and tools, including removal of an
+exception to restore an inherited grant. A person keeps their stored assignment while disabled or classified as a guest.
+The server checks the caller and the targets under the same lock as role and settings changes, before writing any part of
+the batch. Existing assignments, invitations and grants stay in place.
+
+Administrators can still invite other people into ordinary roles and grant them clients. The portal records who invited
+each person and who granted access. It cannot tell whether somebody controls a second address and signs in as that
+other person. A personal agent reads with its person's grants. A company agent has separate grants. Previewing a menu
+as another role does not change the person or their permissions.
+
 `GET /api/admin/permisos`:
 
 ```json
@@ -138,8 +150,8 @@ Only whoever administers (`can_manage_roles`).
 {"kind": "agente", "agent_id": "ag_…", "app": "anuncios", "action": "leer", "clients": ["cl_…"]}
 ```
 
-`"clients": null` leaves a role with nothing there, and a person with what their role says. It is accepted for
-any person, also one who left.
+`"clients": null` leaves a role with nothing there, and a person with what their role says. An authorised caller
+can also remove an exception for somebody who left.
 
 | Answer | When |
 |---|---|
@@ -147,7 +159,7 @@ any person, also one who left.
 | 400 `invalid_permissions` | An application, action or role that does not exist, a badly formed scope, no changes or repeated ones, or a permission for somebody who is not of the team |
 | 400 `too_many_clients`, with `max` | A list is longer than what that application takes |
 | 400 `agent_action_not_enabled` | `editar` or `borrar` for an agent |
-| 403 `own_permissions` | Whoever is not an owner changes their own exceptions, or the template of their own role unless it is `admin` |
+| 403 `own_permissions` | A non-owner tries to change an administrator's exceptions or the template of a role that administers |
 | 403 `forbidden` | Whoever writes does not administer, looked at again when saving |
 | 409 `version_conflict`, with `version` | Somebody changed something after it was read. Read it again |
 

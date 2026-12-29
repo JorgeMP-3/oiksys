@@ -1770,7 +1770,7 @@
       "put": {
         "operationId": "permisos.administracion_editar",
         "summary": "Change administrative settings",
-        "description": "See the written contract for validation, errors and authorization details.",
+        "description": "Only owners can edit exceptions for administrators or templates of roles that administer, including tool grants and deletions. A denied change rejects the whole batch with 403 own_permissions.",
         "x-oiksys-capacidad": {
           "id": "permisos.administracion_editar",
           "version": "1",
@@ -2234,7 +2234,7 @@
       "put": {
         "operationId": "acceso.administracion_editar",
         "summary": "Change administrative settings",
-        "description": "See the written contract for validation, errors and authorization details.",
+        "description": "Changing section access for any role in administran.roles requires an owner. Otherwise the entire batch returns 403 own_role.",
         "x-oiksys-capacidad": {
           "id": "acceso.administracion_editar",
           "version": "1",
@@ -2567,7 +2567,7 @@
       "put": {
         "operationId": "configuracion.administracion_editar",
         "summary": "Change administrative settings",
-        "description": "See the written contract for validation, errors and authorization details.",
+        "description": "Only owners can include administran.roles. Otherwise the entire batch returns 403 forbidden.",
         "x-oiksys-capacidad": {
           "id": "configuracion.administracion_editar",
           "version": "1",
@@ -4026,7 +4026,7 @@
       "post": {
         "operationId": "identidades.administrar",
         "summary": "Administrar vínculos de identidad",
-        "description": "Nadie puede dar de baja ni desvincular a un propietario o a sí mismo. La baja cierra las sesiones y deja sin validez los enlaces de emergencia. La reactivación exige volver a entrar.",
+        "description": "Only owners manage administrator accounts or assign administrator roles during linking. Nobody may disable or unlink themselves or an owner. Disabling ends sessions and emergency links. Reactivation requires signing in again.",
         "x-oiksys-sin-capacidad": "La orden puede modificar IAM y Plane; el campo efecto_externo de oiksys-capacidades.v1 no puede describir ambos efectos ni IAM. La respuesta tampoco tiene schema_version; no se publica una ficha engañosa.",
         "security": [
           {
@@ -4501,6 +4501,10 @@
                             "type": "boolean",
                             "description": "Configured owners cannot be classified as guests."
                           },
+                          "owner_only": {
+                            "type": "boolean",
+                            "description": "Changing this person's classification requires an owner, including when a guest has a stored administrator role."
+                          },
                           "member_type": {
                             "type": [
                               "string",
@@ -4606,6 +4610,7 @@
       "put": {
         "operationId": "membership.update",
         "summary": "Change person classification",
+        "description": "Only owners may change the classification of an owner or anyone assigned a role that administers. An owner cannot be a guest.",
         "security": [
           {
             "sesion": []
@@ -4852,6 +4857,7 @@
       "put": {
         "operationId": "roles.persona_editar",
         "summary": "Confirm the role of a person",
+        "description": "Only owners may assign a role that administers or change the role of an administrator or owner.",
         "x-oiksys-sin-capacidad": "The change may synchronize MFA with IAM, an effect that efecto_externo of oiksys-capacidades.v1 cannot describe. The answer has no schema_version.",
         "security": [
           {
@@ -5106,6 +5112,7 @@
       "post": {
         "operationId": "invitaciones.crear",
         "summary": "Create an invitation",
+        "description": "Only owners may invite somebody into a role that administers.",
         "x-oiksys-sin-capacidad": "The order stores an invitation, and the worker creates an account in IAM and may send mail; the contract describes neither several external effects nor IAM. The answer has no schema_version.",
         "security": [
           {
@@ -5277,6 +5284,7 @@
       "post": {
         "operationId": "invitaciones.resend",
         "summary": "Request a resend",
+        "description": "Only owners may resend administrator invitations. Both the invitation and current roles count.",
         "x-oiksys-sin-capacidad": "The order asks IAM to send the mail again; the contract does not describe IAM and mail as combined effects. The answer has no schema_version.",
         "security": [
           {
@@ -5406,6 +5414,7 @@
       "post": {
         "operationId": "invitaciones.cancel",
         "summary": "Request a cancellation",
+        "description": "Only owners may cancel administrator invitations. Both the invitation and current roles count.",
         "x-oiksys-sin-capacidad": "The order asks IAM to cancel an invitation; the contract does not describe IAM as an external effect. The answer has no schema_version.",
         "security": [
           {
@@ -5535,6 +5544,7 @@
       "post": {
         "operationId": "invitaciones.retry",
         "summary": "Request a retry",
+        "description": "Only owners may retry administrator invitations. Both the invitation and current roles count.",
         "x-oiksys-sin-capacidad": "The order retries in IAM and may send mail; the contract describes neither several external effects nor IAM. The answer has no schema_version.",
         "security": [
           {
@@ -6094,6 +6104,7 @@
       "get": {
         "operationId": "bff.administrators",
         "summary": "Names of active team members who can manage roles",
+        "description": "Administrators who are not owners receive only owners' names, so they can ask for access.",
         "x-oiksys-sin-capacidad": "Contains personal data (names); not published as a catalogue capability.",
         "security": [
           {
@@ -6102,7 +6113,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Up to ten administrator names, sorted by name",
+            "description": "Up to ten administrator names, sorted by name. Administrators who are not owners receive only owner names.",
             "headers": {
               "Cache-Control": {
                 "schema": {
@@ -7304,6 +7315,7 @@
       "post": {
         "operationId": "adoptedEnrollments.resend",
         "summary": "Resend enrollment to an adopted account",
+        "description": "Only owners may resend an administrator's enrollment.",
         "x-oiksys-sin-capacidad": "This operation sends mail through IAM and is guarded by the existing administrative session, not permisos.v1.",
         "security": [
           {
