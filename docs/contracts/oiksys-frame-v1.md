@@ -12,11 +12,12 @@ This is for a page that the proxy serves directly: a module. **A [tool](oiksys-c
 
 | File | What it is |
 |---|---|
-| `/_frame/v1/pre.js` | A classic script, before the stylesheets. It sets theme and mode before the first paint, and leaves `oiksysTheme` |
+| `/_frame/v1/pre.js` | A classic script, before the stylesheets. It sets theme and mode before the first paint, leaves `oiksysTheme`, and on a page of a module already asks for its frame |
 | `/_frame/v1/tokens.css` | The values of the look, `--ok-*`, for every theme and mode, and the fonts |
 | `/_frame/v1/frame.css` | The base and the components |
-| `/_frame/v1/mount.js` | A module script that puts the menu and the top bar around the content of the page |
-| `/_frame/v1/frame.json` | What `mount.js` reads. Without a session it answers 401 |
+| `/_frame/v1/mount.js` | A module script that puts around the content of the page the frame of the portal: its menu, its band and, on a phone, its tabs |
+| `/_frame/v1/module.html` | What `mount.js` reads: the frame as the server writes it for whoever is signed in. Without a session it answers 401, and to a guest, 403 |
+| `/_frame/v1/frame.json` | What [the bridge](#the-bridge) reads. Without a session it answers 401 |
 | `/_frame/v1/fonts/` | Archivo and JetBrains Mono (SIL OFL), with their version in the file name |
 | `/_frame/v1/session.js` | A module, only if the page makes requests with the session of the person: [`ask`](#the-end-of-the-session) |
 
@@ -49,15 +50,11 @@ A module serves its own page and asks for the frame:
 
 - **Order.** As above: the sheets of the module after those of the frame, and its scripts after `mount.js`. `marca.js` gives the visible name of the product ([`oiksys-shell.v1`](oiksys-shell-v1.md)).
 - **The host** is the one element with `data-ok-frame`. It becomes the sheet of the page and gets the class `ok-sheet`, so `:not(.ok-sheet)` styles it until then, or if the frame never comes. Use `<main>`, or a `<div>` if the content already has its own `<main>`. `data-ok-current` is the entry of the menu to mark.
-- **If the frame fails, the content stays:**
-
-  | What fails | What the page gets |
-  |---|---|
-  | `frame.json` cannot be read, also for lack of a session (401) | No menu. The host gets `data-ok-frame-error` and a link to `/` |
-  | `frame.json` came, and the session has ended when the page asks for it (401) | The frame without a menu, a notice above the content and a link to sign in again, which comes back here |
-  | The session cannot be read when the page opens (503, no answer) | The frame, with a notice above the content and a link to try again on the same page |
-
-  Only the first one sets `data-ok-frame-error`. A session that ends later, with the page open, is [another matter](#the-end-of-the-session): the content goes.
+- **Until the frame comes** the content is not seen, and in its place there is the shape of the frame. After 4 seconds without it, the content is seen as it is.
+- **The title** of the page is in the band, with the name that the entry has in the menu. A `.ok-ph h1` that says the same is only for a screen reader; one that says something else is seen too.
+- **The window scrolls,** not a box inside the page. What the module keeps in sight with `position: sticky` or `fixed` in its own sheets stays free of the frame on a phone: what is at the `bottom` goes over the tabs, and what is `sticky` at the `top` goes down by the height of the clock. Count 3.75 rem for the band. A `<dialog>` goes over everything, and nothing in it is moved.
+- **When the person comes back** to a page that was open, the menu is put as it is for them now, without touching the content. If this entry is not theirs any more, the page is loaded again.
+- **If the frame fails, the content stays,** without a menu: when `mount.js` cannot read `module.html`, also for lack of a session (401), or the sheet of the frame, the host gets `data-ok-frame-error` and a link to `/`. A session that ends later, with the page open, is [another matter](#the-end-of-the-session): the content goes.
 - **A guest** has no menu: the page takes them to `/`, which is theirs.
 - **If `mount.js` does not even arrive,** `frame-link.js` shows the hidden link. Each module serves its own copy of that file, the same in all: [`modulos/example/web/frame-link.js`](../../modulos/example/web/frame-link.js), beside a page to copy.
 - **The styles of a module** read the tokens and use the components. They do not define `--ok-*` nor write a colour by hand.
@@ -69,7 +66,7 @@ A page that links the shell ([`oiksys-shell.v1`](oiksys-shell-v1.md)), as the to
 - **What changes.** The menu and the top bar go beside the content. The variables `--ox-*` of the shell take the values of the frame, in the theme and mode of the person, from the first paint: grounds, lines, text, the main action, states, focus, shadows, corners and type.
 - The older names of `/styles.css` and `/nexo-ui.css` take them too, and so do the grid, the axes and the single line of a chart. `.btn` and `.btn-outline` inside `.ox-main` become the button of the frame, with its height and padding. `data-theme` on `<html>` follows the mode, also when it changes.
 - **What does not.** The content of the page and its scripts, the rest of the sizes and spacing, the colours of the series of a chart (`--ox-chart-1` to `-5`) and any colour written by hand.
-- **All or nothing.** If the menu cannot be put, nothing of it stays: the page goes on alone, with `data-shell-error` on its host and a link to `/`. A session that is not there or cannot be read, and a guest, are as in [a page of a module](#a-page-of-a-module).
+- **All or nothing.** If the menu cannot be put, nothing of it stays: the page goes on alone, with `data-shell-error` on its host and a link to `/`. When `frame.json` came and the session has ended (401), or cannot be read (503, no answer), the page keeps the frame, with a notice above the content and a link to sign in again or to try again. A guest is taken to `/`.
 - **With the search on,** the top bar also shows on wide screens, and the content starts 3.5 rem lower.
 - **Inside the box of a tool** there is no storage and no menu, so the portal gives the look in the name of the browser frame, exactly `ok:frame=next;theme=<theme>;mode=light|dark` ([`oiksys-caja.v1`](oiksys-caja-v1.md)). With any other name the tool keeps the values of the shell. The name is read once: a theme or a mode changed with the tool open reaches it on the next load.
 
@@ -82,10 +79,11 @@ A page that links the shell ([`oiksys-shell.v1`](oiksys-shell-v1.md)), as the to
 One rule for every page with the frame, by `mount.js` or by the bridge, once the page knows who the person is.
 
 - **What ends it.** A 401 of `GET /auth/session`, and nothing else. It is asked once after any 401 to a request made with `ask`, because a module answers 401 of its own and so does a list of the portal that Plane refuses. The reads of the frame and of its pages use `ask`; the health of the modules and signing out do not. Any other status, or no answer, never ends it: it is the failure of whoever asked.
-- **What stays on screen.** The mark, «Tu sesión ha terminado» and «Entrar de nuevo», with the focus. Taken out of the document, not only hidden: the menu, the name of the person, the search box with what was typed and found, every dialog, open or closed, and **the content of the module**. The title of the page goes back to the one it opened with.
+- **A page of a module** has the same rule as the pages that the server writes for the person, and leaves nothing on screen: it empties itself whole, the content of the module included, and loads again. The sign-in says why and leads back ([`oiksys-work.v1`](oiksys-work-v1.md#the-frame-around-it)).
+- **What stays on screen with the bridge.** The mark, «Tu sesión ha terminado» and «Entrar de nuevo», with the focus. Taken out of the document, not only hidden: the menu, the name of the person, the search box with what was typed and found, every dialog, open or closed, and **the content of the module**. The title of the page goes back to the one it opened with.
 - **What was on its way** gives no answer and no failure, and `ask` sends nothing else.
 - **The way back** is the same address. Its query and fragment wait in this tab, in `ok:place` of `sessionStorage`, and `pre.js` puts them back once. Without storage, the page opens without them, and so does the Inicio that `shell.js` draws.
-- **A page the server writes for the person** has the same rule and leaves nothing on screen: it empties itself whole and loads again, and the sign-in says why ([`oiksys-work.v1`](oiksys-work-v1.md#the-frame-around-it)).
+- **Somebody else signs in,** or signs out, on another tab of the same browser: the page of a module that was open is emptied at once and loaded again, for whoever is there now.
 
 A module takes part with the requests it makes itself:
 
