@@ -545,8 +545,9 @@ a rollback. They work again on returning to the newer portal. To withdraw one, d
 newer portal before going back.
 
 An application with a page and a read action (`leer`) can add rows to **Inicio**, a block on each client's
-page if it works by client, or both. The installer shows each new place and its address. People with
-read access see the same clients as before. Nobody gains access.
+page if it works by client, or both. The installer shows each new place and its address. In Inicio people
+can also finish rows when the application offers it and they have permission. Adding Tareas there also
+shows agent proposals if enabled. People with read access see the same clients as before. Nobody gains access.
 
 For changes to the title, description, instructions for creating a personal key or name of a permission,
 compare the old and new wording in the terminal. An action keeps its key and permissions. Two actions
@@ -569,6 +570,8 @@ sudo deploy/server/oiksys update-app appointments /root/citas-v2 --digest "$REVI
 ```
 
 For later updates omit the address. It stays the same. Read the new permissions and what may go outside.
+Lines beginning with `|` include text supplied by the application. Check the totals just above the question,
+especially after long instructions for creating a personal key. Scroll back to read any changes you missed.
 For additions, changed reads or wording changes, check the details and type **sí** in the terminal to continue.
 A pipe, a blank answer or a refusal leaves the company running as it was. A new route can use a permission
 people already have. **A new action belongs to nobody.**

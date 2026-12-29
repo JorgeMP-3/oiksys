@@ -27,6 +27,7 @@ An installation application's optional `agent_operations` contains at most 16 cl
 `review-app` and `add-app` show each read's purpose, versioned ID, source path and personal data declaration.
 They say whether the agent must name one client or can ask for all permitted clients, how many rows it can
 receive per request, which fields come with the client and the character limit of each text field.
+They also list the fields that can have a null value and the possible response statuses in declaration order.
 `update-app` shows new reads the same way. For a changed read it shows both the previous and proposed terms
 before asking for confirmation. Each person still chooses which reads to allow in Mi perfil.
 

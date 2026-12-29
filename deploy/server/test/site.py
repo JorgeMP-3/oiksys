@@ -25,6 +25,11 @@ SERVER = Path(__file__).resolve().parents[1]
 REPO = SERVER.parents[1]
 
 
+def unwrapped(output):
+    """Compare complete phrases even where a terminal row ends mid-word."""
+    return output.replace("\n| ", "")
+
+
 class Installation(unittest.TestCase):
     def setUp(self):
         work = tempfile.TemporaryDirectory()
@@ -1374,6 +1379,56 @@ class Installation(unittest.TestCase):
                 db.execute("INSERT INTO people VALUES (?, ?, ?, 1798455600000)", (person, person + "@example.test", state))
                 (self.way_out.KEYS / name / person).write_text("marked key")
 
+    def test_wrapped_package_rows_stay_marked_and_the_count_precedes_the_question(self):
+        module, args = self.going_out()
+        original = module.read(args.directory / module.MANIFEST)
+        del original["interfaz"]["inicio"]
+        candidate = module.read(args.directory / module.MANIFEST)
+        candidate["acceso"]["acciones"]["borrar"] = "Borrar tareas"
+        candidate["descripcion"] = "Mis tareas." + " " * 70 + "No se añade ningún permiso." + "\u00a0" * 60 + self.way_out.TEXT["pause"]
+        candidate["servidor"]["salida"]["clave"]["pasos"] = [f"{i} " + "日" * 240 for i in range(6)]
+        actions, routes, changes = module.additions(original, candidate)
+        for width in (80, 40):
+            with self.subTest(width=width), redirect_stdout(StringIO()) as output, \
+                    patch("os.get_terminal_size", return_value=os.terminal_size((width, 24))), \
+                    patch("sys.stdin.isatty", return_value=True), patch("sys.stdout.isatty", return_value=True):
+                def refuse(question):
+                    lines = output.getvalue().splitlines()
+                    self.assertEqual(lines[-1], "Permisos nuevos: 1  Lugares: 1  Textos: 1  Pasos: 6  Lecturas: 0  Rutas: 0")
+                    self.assertEqual(lines.count(self.way_out.TEXT["pause"]), 1)
+                    self.assertGreater(len(lines), 24)
+                    for line in lines[:-1]:
+                        if line.startswith("| "):
+                            self.assertLessEqual(len(line) + line.count("日"), width)
+                        else:
+                            self.assertIn(line, self.way_out.TEXT.values())
+                    marked = "".join(line[2:] for line in lines if line.startswith("| "))
+                    self.assertIn(candidate["descripcion"], marked)
+                    self.assertIn("Borrar tareas", marked)
+                    self.assertEqual(marked.count("日"), 1440)
+                    return "no"
+
+                self.confirm.side_effect = refuse
+                with self.assertRaisesRegex(ValueError, "Sin confirmación"):
+                    module.confirm_update(candidate, args.outside, actions, routes, {}, changes, original)
+
+    def test_first_way_out_shows_every_step_and_adding_tasks_to_home_explains_what_it_does(self):
+        module, args = self.going_out()
+        original = module.read(args.directory / module.MANIFEST)
+        del original["interfaz"]["inicio"], original["servidor"]["salida"], original["agent_operations"]
+        candidate = module.read(args.directory / module.MANIFEST)
+        actions, routes, changes = module.additions(original, candidate)
+        with redirect_stdout(StringIO()) as output, self.assertRaisesRegex(ValueError, "Sin confirmación"):
+            module.confirm_update(candidate, args.outside, actions, routes, module.read_keys(candidate), changes, original)
+        said = unwrapped(output.getvalue())
+        self.assertIn("terminar una fila si la aplicación lo ofrece y hay permiso", said)
+        self.assertIn("propuestas de los agentes", said)
+        self.assertIn("no podrán quitar ni mover", said)
+        outside = candidate["servidor"]["salida"]
+        for n, step in enumerate(outside["clave"]["pasos"], 1):
+            self.assertEqual(said.count(f"{n}. {step}"), 1)
+        self.assertIn(f"Pasos: 6  Lecturas: 1  Rutas: {len(outside['rutas'])}", said)
+
     @patch("os.fchown")
     @patch("os.chown")
     def test_only_a_yes_in_a_terminal_can_add_an_action_or_an_address(self, *_):
@@ -1572,18 +1627,25 @@ class Installation(unittest.TestCase):
                 with redirect_stdout(StringIO()) as review, patch("sys.argv", ["oiksys", "review-app", str(directory)]):
                     self.ops["main"]()
                 details, digest = review.getvalue().split("SHA-256 ")
-                line = next(line for line in details.splitlines() if read in line)
-                self.assertIn(module.read(directory / module.MANIFEST)["agent_operations"][0]["purpose"], line)
-                self.assertIn(fields, line)
+                block = details[details.index("Lectura para agentes"):]
+                read_text = unwrapped(block)
+                manifest = module.read(directory / module.MANIFEST)
+                self.assertIn(read, read_text)
+                self.assertIn(manifest["agent_operations"][0]["purpose"], read_text)
+                self.assertIn(fields, read_text)
                 if name == "plane-tasks":
-                    self.assertIn("Sin indicar un cliente", line)
-                    self.assertIn("200 filas", line)
+                    self.assertIn("Sin indicar un cliente", read_text)
+                    self.assertIn("200 filas", read_text)
+                    self.assertIn("sin valor: due, revision", read_text)
+                    self.assertIn("completa, incompleta, sin clave válida", read_text)
                     for length in (2048, 300, 100):
-                        self.assertIn(f"{length} caracteres", line)
+                        self.assertIn(f"{length} caracteres", read_text)
                 else:
-                    self.assertIn("debe indicar un cliente", line)
-                    self.assertIn("una fila", line)
-                    self.assertIn("Sin texto libre", line)
+                    self.assertIn("debe indicar un cliente", read_text)
+                    self.assertIn("una fila", read_text)
+                    self.assertIn("Sin texto libre", read_text)
+                    self.assertIn("Todos los campos deben tener valor.", read_text)
+                    self.assertIn("Respuestas posibles: completa.", read_text)
                 self.assertIn("Mi perfil", details)
                 command = ["oiksys", "add-app", str(directory), "--digest", digest.strip(), "--roles", *args.roles]
                 if name == "plane-tasks":
@@ -1593,8 +1655,12 @@ class Installation(unittest.TestCase):
                         patch.dict(self.setup.__globals__, open=lambda *_: lock):
                     self.ops["main"]()
                 before_ready, _ = install.getvalue().split("Application ready:")
-                self.assertIn(line, before_ready)
+                self.assertIn(block, before_ready)
                 self.assertIn("Mi perfil", before_ready)
+                if name == "plane-tasks":
+                    for step in manifest["servidor"]["salida"]["clave"]["pasos"]:
+                        self.assertIn(step, unwrapped(details))
+                        self.assertIn(step, unwrapped(before_ready))
 
     @patch("os.fchown")
     @patch("os.chown")
@@ -1630,7 +1696,7 @@ class Installation(unittest.TestCase):
             module.review(args.directory)
 
         def accept(question):
-            before, after = shown.getvalue().split("Ahora:")
+            before, after = unwrapped(shown.getvalue()).split("Ahora:")
             self.assertIn("Antes:", before)
             self.assertIn("debe indicar un cliente", before)
             self.assertIn("una fila", before)
@@ -1640,7 +1706,8 @@ class Installation(unittest.TestCase):
             self.assertIn("1500 caracteres", after)
             self.assertIn("/api/citas/v1/lista", after)
             for output, part in ((install, before), (review, after)):
-                self.assertIn(next(line for line in output.getvalue().splitlines() if "Lectura para agentes" in line), part)
+                details = unwrapped(output.getvalue())
+                self.assertIn(details[details.index("Lectura para agentes"):details.index(self.way_out.TEXT["optIn"])], part)
             return "sí"
 
         self.confirm.side_effect = accept
@@ -1648,6 +1715,27 @@ class Installation(unittest.TestCase):
             module.prepare(self.state, "test", args)
         self.confirm.assert_called_once()
         self.assertNotEqual(module.policy(pending / "site"), module.policy(self.site))
+
+    def test_a_read_shows_changed_nullable_fields_and_possible_responses(self):
+        module, args = self.going_out()
+        file = args.directory / module.MANIFEST
+        previous = module.read_keys(module.read(file))
+        for change, expected in (
+            (lambda out: out["fields"]["due"].pop("nullable"), "sin valor: revision."),
+            (lambda out: out["fields"]["revision"].pop("nullable"), "sin valor: due."),
+            (lambda out: out["statuses"].reverse(), "sin clave válida, incompleta, completa."),
+            (lambda out: out["statuses"].remove("no_key"), "posibles: completa, incompleta."),
+            (lambda out: out["statuses"].remove("incomplete"), "posibles: completa, sin clave válida."),
+        ):
+            manifest = module.read(file)
+            change(manifest["agent_operations"][0]["output"])
+            with redirect_stdout(StringIO()) as shown:
+                module.describe_reads(module.read_keys(manifest), previous)
+            before, after = unwrapped(shown.getvalue()).split("Ahora:")
+            self.assertIn("sin valor: due, revision.", before)
+            self.assertIn("posibles: completa, incompleta, sin clave válida.", before)
+            self.assertNotIn(expected, before)
+            self.assertIn(expected, after)
 
     @patch("os.fchown")
     @patch("os.chown")
@@ -1792,7 +1880,7 @@ class Installation(unittest.TestCase):
         self.confirm.reset_mock()
 
         def accept(question):
-            self.assertIn("«Crear y copiar piezas» (crear) pasa a llamarse «Crear y copiar tareas»", output.getvalue())
+            self.assertIn("«Crear y copiar piezas» (crear) pasa a llamarse «Crear y copiar tareas»", unwrapped(output.getvalue()))
             self.assertNotIn("plane-tasks.mine@1", output.getvalue())
             self.assertNotIn("permisos nuevos", output.getvalue())
             return "sí"
@@ -1853,7 +1941,7 @@ class Installation(unittest.TestCase):
             with redirect_stdout(StringIO()) as output, patch("sys.stdin.isatty", return_value=True), patch("sys.stdout.isatty", return_value=True):
                 prepare()
             self.assertIn("plane-tasks.mine@1", output.getvalue())
-            self.assertIn("«Crear y copiar piezas» (crear) pasa a llamarse «Crear y copiar tareas»", output.getvalue())
+            self.assertIn("«Crear y copiar piezas» (crear) pasa a llamarse «Crear y copiar tareas»", unwrapped(output.getvalue()))
             self.assertIn("Mi perfil", output.getvalue())
             (pending / "pages/dist").mkdir(parents=True)
             (state / "maintenance").write_text("application-update")
@@ -1958,7 +2046,7 @@ class Installation(unittest.TestCase):
                 module.prepare(state, "test", args)
             self.assertIn("paused: pause", output.getvalue())
             for word in (previous_step, steps[0], "ficha de cada cliente"):
-                self.assertIn(word, output.getvalue())
+                self.assertIn(word, unwrapped(output.getvalue()))
             self.assertIn("GET /{proyecto}/history", output.getvalue())
             self.assertNotIn("state: terminar", output.getvalue())
             (pending / "pages/dist").mkdir(parents=True)
@@ -2150,7 +2238,7 @@ class Installation(unittest.TestCase):
             self.way_out.describe(module.read(args.directory / module.MANIFEST))
             module.prepare(state, "test", args)
         for text in ("https://plane.example.test/demo", "GET /api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/ (leer)", "(state: terminar, assignees: pasar)", "su propia clave de Plane"):
-            self.assertIn(text, output.getvalue())
+            self.assertIn(text, unwrapped(output.getvalue()))
         module.apply(state, lambda *cmd: calls.append(cmd))
         identity = state / "identity"
         identity.mkdir()
