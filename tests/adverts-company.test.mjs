@@ -27,7 +27,7 @@ async function enter(company, role) {
     const path = "/api/admin/permisos", { version } = (await api(path)).body;
     assert.equal((await api(path, "PUT", { version, changes })).status, 200);
   };
-  return { api, get, give };
+  return { id: session.user.id, api, get, give };
 }
 
 test("the other person's list, totals, days, details and pictures are exactly those of their own client, even after a cut", async t => {
@@ -69,7 +69,8 @@ test("the other person's list, totals, days, details and pictures are exactly th
     await absent(member, path.replace(bakery, "cl_absent"));
   }
   // The very next request still uses the same session and may have the old pass.
-  await owner.give(grant("admin", [school], "clientes"));
+  // The first owner of a company has «Clientes» in their own name, which counts before their role.
+  await owner.give({ kind: "persona", user_id: owner.id, app: "clientes", action: "leer", clients: [school] });
   for (const path of hiddenPaths) await absent(owner, path);
   for (const path of ["adverts", "campaigns", batch]) assert.deepEqual(await owner.get(path), await member.get(path));
 });

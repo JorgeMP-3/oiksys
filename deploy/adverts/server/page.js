@@ -6,7 +6,7 @@ import { chart, spark } from "./chart.js";
 import { dayBars, picker } from "./day-bars.js";
 import { el } from "./dom.js";
 import { icon, play } from "./icons.js";
-import t, { change, contacts, longDay, money, shortDay, why } from "./es.mjs";
+import t, { change, contacts, count, longDay, money, shortDay, why } from "./es.mjs";
 
 const API = "/api/panel-de-anuncios/v1/", HOME = "/panel-de-anuncios/", host = document.querySelector(".pan-page");
 const NETWORKS = ["Meta", "Google"], WEEKS = 35, TOGETHER = 60, EVERY = 300_000;
@@ -52,7 +52,11 @@ function adopt(answer) {
 const pictures = new Map(), wanted = new Map();
 let filling = false;
 const near = new IntersectionObserver(seen => {
-  for (const { isIntersecting, target } of seen) if (isIntersecting) { near.unobserve(target); wanted.set(target.dataset.wants, target.dataset.client); }
+  for (const { isIntersecting, target } of seen) if (isIntersecting) {
+    near.unobserve(target);
+    // The same advert can be in the list and in what is open: the other one may have brought its picture meanwhile.
+    if (target.dataset.wants) wanted.set(target.dataset.wants, target.dataset.client);
+  }
   fill();
 }, { rootMargin: "800px 0px" });
 const look = () => { for (const card of host.querySelectorAll("[data-wants]")) near.observe(card); };
@@ -136,7 +140,7 @@ function charts({ byDay }) {
     says.replaceChildren(...(day ? [el("b", {}, t.dayOf(day.date)), ...nets.map(where => el("span", {}, net(where), day[where] ? ` ${money(day[where].spent)}, ${contacts(day[where].results)}` : ` ${t.none}`)), ...(day.missing ? [el("span", {}, t.dayMissing(day.missing))] : [])] : [t.help]));
   };
   const pick = picker(told); told(null);
-  const euros = n => money(n * 100), row = day => el("tr", {}, el("th", { scope: "row" }, shortDay(day.date)), nets.flatMap(where => [el("td", {}, day[where] ? money(day[where].spent) : t.none), el("td", {}, day[where] ? String(day[where].results) : t.none)]));
+  const euros = n => money(n * 100), row = day => el("tr", {}, el("th", { scope: "row" }, shortDay(day.date)), nets.flatMap(where => [el("td", {}, day[where] ? money(day[where].spent) : t.none), el("td", {}, day[where] ? count(day[where].results) : t.none)]));
   const table = el("div", { class: "pan-table", tabindex: "0", role: "region", "aria-label": t.table });
   return el("section", { class: "pan-days" }, el("div", { class: "pan-legend" }, nets.map(net)), says,
     el("div", { class: "pan-pair" }, dayBars({ title: t.byDaySpent, label: t.byDaySpent, days: byDay, value: (day, where) => (day[where]?.spent ?? 0) / 100, axis: euros, pick }),
@@ -145,7 +149,7 @@ function charts({ byDay }) {
 }
 function drawAdverts({ adverts, now, before, silent }) {
   return [
-    el("dl", { class: "pan-tiles" }, tile(t.spent, spentOf(now), now.spent, before?.spent), tile(t.results, now.results === null ? t.none : String(now.results), now.results, before?.results), tile(t.each, now.cost === null ? t.none : money(now.cost), now.cost, before?.cost)),
+    el("dl", { class: "pan-tiles" }, tile(t.spent, spentOf(now), now.spent, before?.spent), tile(t.results, now.results === null ? t.none : count(now.results), now.results, before?.results), tile(t.each, now.cost === null ? t.none : money(now.cost), now.cost, before?.cost)),
     el("p", { class: "pan-small" }, before ? t.against(choice.days) : t.noBefore(choice.days), now.missing ? ` ${t.missing(now.missing)}` : ""),
     adverts.length ? charts(list) : "",
     el("div", { class: "pan-head" }, el("h2", {}, t.count(adverts.length)), el("div", {}, boxes.state, boxes.order)),

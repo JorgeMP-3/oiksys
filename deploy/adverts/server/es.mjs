@@ -13,7 +13,9 @@ export const money = cents => euros.format(cents / 100);
 const pair = (a, b) => (money(a) === money(b) && Math.round(a) !== Math.round(b)) || b % 100 ? [exact.format(a / 100), exact.format(b / 100)] : [money(a), money(b)];
 export const longDay = date => day.format(Date.parse(date));
 export const shortDay = date => short.format(Date.parse(date)).replace(".", "");
-export const contacts = n => n === 1 ? "1 contacto" : `${n} contactos`;
+const whole = new Intl.NumberFormat("es-ES", { useGrouping: "always" });
+export const count = n => whole.format(n);
+export const contacts = n => n === 1 ? "1 contacto" : `${count(n)} contactos`;
 /** «about 46»: what should have come is never a whole number. */
 export const about = n => n < 1 ? "menos de 1" : String(Math.round(n));
 

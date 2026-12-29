@@ -50,6 +50,8 @@ export function chart(one, target) {
     el("span", { class: "ads-key is-got" }, T.got, " ", got), el("span", { class: "ads-key is-due" }, T.due, " ", due), date);
   const plot = svg("svg", { class: "ads-plot", height: HIGH, tabindex: "0", role: "img" });
   const box = el("figure", { class: "ads-chart" }, el("figcaption", {}, T.chart), legend, plot);
+  // Room at both sides for the longest number, which is one of the two at the end.
+  const digits = String(Math.ceil(Math.max(points[last].due, points[last].got))).length, left = Math.max(26, 6 + 7 * digits), right = 14 + 9 * digits;
   let x, hair, dots, chosen = last;
 
   function choose(index) {
@@ -63,7 +65,7 @@ export function chart(one, target) {
     dots.forEach(([dot, y, key]) => { dot.setAttribute("cx", x(chosen)); dot.setAttribute("cy", y(p[key])); });
   }
   function draw(W) {
-    const H = HIGH, left = 26, right = 32, up = 10, down = 24, top = Math.max(points[last].due, points[last].got, 1);
+    const H = HIGH, up = 10, down = 24, top = Math.max(points[last].due, points[last].got, 1);
     const by = step(top), y = v => H - down - v / (top * 1.04) * (H - up - down);
     x = i => left + (last ? i * (W - left - right) / last : 0);
     plot.replaceChildren(); plot.setAttribute("viewBox", `0 0 ${W} ${H}`);
@@ -96,7 +98,7 @@ export function chart(one, target) {
     plot.append(svg("text", { class: "ads-end is-due", x: W - right + 9, y: a + 4 }, about(points[last].due).replace(/\D+/, "<")), svg("text", { class: "ads-end is-got", x: W - right + 9, y: b + 4 }, String(points[last].got)));
     choose(chosen);
   }
-  const at = event => { const r = plot.getBoundingClientRect(); choose(Math.round((event.clientX - r.left - 26) / (r.width - 58) * last)); };
+  const at = event => { const r = plot.getBoundingClientRect(); choose(Math.round((event.clientX - r.left - left) / (r.width - left - right) * last)); };
   plot.addEventListener("pointermove", at); plot.addEventListener("pointerdown", at);
   plot.addEventListener("pointerleave", () => choose(last)); plot.addEventListener("blur", () => choose(last));
   plot.addEventListener("keydown", event => {
