@@ -705,3 +705,115 @@ test("the text of a copy has no image and no address of this Plane, and mentions
   assert.equal(of('<p><mention-component entity_identifier="here" entity_name="user_mention"></mention-component><mention-component entity_identifier="gone"></mention-component></p>'), '<p><mention-component entity_identifier="here" entity_name="user_mention"></mention-component></p>');
   assert.deepEqual([of('<p>a<img src="x"></p>'), of('<input type="checkbox" checked="">'), of(null), of("")], ["<p>a</p>", '<input type="checkbox">', "<p></p>", "<p></p>"]);
 });
+
+/** Who may also hand over in the client where it is created. */
+const giving = (t, more = {}) => studio(t, { hands: { [olga]: ["cl_a", "cl_b"] }, ...more }), left = (world) => world.written.prepare("SELECT people FROM parts ORDER BY rowid").all().map(({ people: one }) => one);
+
+test("whoever may also hand over sets the people of the steps afterwards, so that Plane tells them, and nobody else does", async (t) => {
+  const world = await giving(t);
+  const during = [];
+  world.plane.before = ({ method, text }) => { if (method === "PATCH") during.push([inPlane(world).length, JSON.parse(text).assignees]); };
+  const said = await post(world, piece(1));
+  assert.deepEqual([said.done, said.kept, inPlane(world).map(({ assignees }) => assignees)], [true, [], [[olgaThere], [hugoThere], [olgaThere]]]);
+  assert.deepEqual(during, [[3, [hugoThere]]], "when everything is there, and nothing is set of what is hers");
+  assert.deepEqual(world.plane.asked.filter(({ method }) => method === "POST").map(({ text }) => JSON.parse(text).assignees), [[olgaThere], [olgaThere], [olgaThere]]);
+  // She may in one client and not in the other: there they go in the first request.
+  world.hands = { [olga]: ["cl_a"] };
+  assert.equal((await post(world, piece(2, { client: "cl_b", labels: [] }))).done, true);
+  assert.deepEqual([during.length, inPlane(world, bakery).map(({ assignees }) => assignees)], [1, [[olgaThere], [hugoThere], [olgaThere]]]);
+  assert.equal((await post(world, piece(3, { client: "cl_b", labels: [], steps: [{ name: "Diseño", people: [olgaThere] }, { name: "Montaje", people: [] }] }), hugo)).done, true, "and so does Hugo");
+  assert.equal(during.length, 1);
+});
+
+test("one that is cut before its people are set goes on from there, and undoes nothing that somebody did meanwhile", async (t) => {
+  const world = await giving(t), steps = [{ name: "Diseño", people: [hugoThere] }, { name: "Montaje", people: [hugoThere, olgaThere] }];
+  world.plane.fault = ({ method }) => (method === "PATCH" ? 500 : null);
+  const half = await post(world, piece(1, { steps }));
+  assert.deepEqual([half.done, half.made, half.of, half.wait, inPlane(world).map(({ assignees }) => assignees)], [false, 3, 3, 3, [[olgaThere], [olgaThere], [olgaThere]]]);
+  assert.deepEqual((await world.list(olga)).unfinished.map(({ made, of }) => [made, of]), [[3, 3]]);
+  world.plane.fault = () => null;
+  // Somebody gave the first one to nobody in Plane.
+  world.plane.projects[mill].tasks[1].assignees = [];
+  assert.equal((await post(world, { id: uuid(60, 1) })).done, true);
+  assert.deepEqual([inPlane(world).map(({ assignees }) => assignees), posts(world), (await world.list(olga)).unfinished], [[[olgaThere], [], [hugoThere, olgaThere]], 3, []]);
+  // Plane saves it and nobody hears it: it is looked at, and not sent again.
+  world.plane.fault = ({ method }) => (method === "PATCH" ? "lost" : null);
+  const quick = await giving(t, { parts: { last: 6000, change: 200, after: 1500 } });
+  quick.plane.fault = ({ method }) => (method === "PATCH" ? "lost" : null);
+  assert.equal((await post(quick, piece(2))).done, false);
+  assert.deepEqual([(await post(quick, { id: uuid(60, 2) })).done, quick.sent().length, inPlane(quick)[1].assignees], [true, 1, [hugoThere]]);
+  quick.plane.fault = ({ method }) => (method === "PATCH" ? 429 : null);
+  assert.deepEqual([(await post(quick, piece(3))).wait, left(quick).slice(3)], [20, [null, "sent", null]]);
+});
+
+test("a permission to hand over that is taken away in between leaves the step with whoever creates it, and says so", async (t) => {
+  const world = await giving(t);
+  world.accounts[olga].may = ({ method }) => method !== "PATCH";
+  const said = await post(world, piece(1));
+  assert.deepEqual([said.done, said.kept, inPlane(world)[1].assignees, world.sent().length], [true, ["Diseño"], [olgaThere], 0]);
+  assert.deepEqual((await post(world, piece(1))).kept, ["Diseño"], "also if the first answer was lost");
+  world.accounts[olga].may = undefined;
+  world.plane.fault = ({ method }) => (method === "PATCH" ? 400 : null);
+  assert.deepEqual((await post(world, piece(2))).kept, ["Diseño"], "somebody who is no longer in the project");
+  // If it is not known whether they may, nothing is created.
+  world.portalDown = "clientes";
+  assert.equal((await post(world, piece(3)))[0], 503);
+});
+
+const both = (more) => ({ projects: { [mill]: { ...project(original()), labels: LABELS(41) }, [bakery]: { ...project([]), labels: LABELS(42) }, [choir]: { ...project([]), labels: LABELS(43) } }, linked: { cl_a: mill, cl_b: bakery, cl_c: choir }, can: { [olga]: ["cl_a", "cl_b", "cl_c"], [hugo]: ["cl_b"] }, makes: { [olga]: ["cl_a", "cl_b", "cl_c"] }, ...more });
+const origin = async (world, item, person = olga) => { const { status, body } = await world.ask("/api/tareas/v1/tarea?item=" + item, { person }); return status === 200 ? body.origin : status; };
+const partOf = (world, where, n) => `${where}.${world.plane.projects[where].tasks[n].id}`;
+
+test("the page of a copy and of its steps leads to the first one, and only for whoever may read it now", async (t) => {
+  const world = await studio(t, both()), made = await post(world, copied(await look(world))), there = { title: "Paseo", client: "cl_a", url: `https://plane.example.test/demo/projects/${mill}/issues/${uuid(7, 1)}` };
+  assert.deepEqual([await origin(world, made.item), await origin(world, partOf(world, bakery, 2)), await origin(world, FROM)], [there, there, null], "the copy, a step of hers, and the original");
+  // A copy of the copy leads to the first one.
+  const second = await post(world, copied(await look(world, "cl_c", { item: made.item }), 2, { from: made.item }));
+  assert.deepEqual([second.done, await origin(world, second.item)], [true, there]);
+  // Hugo has a step of the copy and may not read the client of the original: it looks like any other task.
+  const his = partOf(world, bakery, 1), before = world.plane.asked.length;
+  assert.equal(await origin(world, his, hugo), null);
+  assert.ok(!world.plane.asked.slice(before).some((one) => one.project === mill), "and Plane is not even asked");
+  world.can[hugo] = ["cl_a", "cl_b"];
+  assert.deepEqual(await origin(world, his, hugo), there, "it does not matter whose it is");
+  // He may in OikSys and not in Plane; and she may no longer in OikSys.
+  world.plane.projects[mill].members = { [olgaThere]: 15 };
+  assert.equal(await origin(world, his, hugo), null);
+  world.can[olga] = ["cl_b", "cl_c"];
+  assert.equal(await origin(world, made.item), null);
+  world.can[olga] = ["cl_a", "cl_b", "cl_c"];
+  world.plane.fault = ({ project: one }) => (one === mill ? 500 : null);
+  assert.equal(await origin(world, made.item), null, "without knowing, it is not said, and the task is still opened");
+  const raw = JSON.stringify([world.plane.projects[bakery], world.plane.projects[choir]]);
+  assert.ok([mill, uuid(7, 1), "cl_a"].every((one) => !raw.includes(one)), "in Plane nothing says it");
+});
+
+const rows = (world) => world.written.prepare("SELECT client, part, step, kind, origin FROM pieces ORDER BY rowid").all().map((one) => Object.values(one));
+
+test("which one it comes from, of which kind it is and which step is each outlast finishing, two years and an update", async (t) => {
+  const world = await studio(t, both({ finishes: { [olga]: ["cl_b"] } })), made = await post(world, copied(await look(world)));
+  await post(world, piece(5, { kind: "image", steps: [{ name: "Diseño", people: [hugoThere] }] }));
+  const kept = [["cl_b", 0, null, "video", FROM], ["cl_b", 1, "Diseño", "video", FROM], ["cl_b", 2, "Montaje", "video", FROM], ["cl_a", 0, null, "image", null], ["cl_a", 1, "Diseño", "image", null]];
+  assert.deepEqual(rows(world), kept, "the copy is of the only kind whose labels the original has");
+  const [project_, id] = made.item.split("."), { revision } = (await world.ask("/api/tareas/v1/tarea?item=" + made.item)).body;
+  assert.equal((await world.ask("/api/tareas/v1/inicio", { method: "POST", body: { id: made.item, revision, done: true } })).status, 200);
+  assert.equal((await origin(world, made.item)).title, "Paseo");
+  world.clock += 800 * 86400_000;
+  world.record.forget();
+  assert.deepEqual([world.written.prepare("SELECT count(*) AS n FROM creations").get().n, rows(world), world.record.origin(project_, id)], [0, kept, FROM]);
+  assert.deepEqual(rows({ written: (openRecord(world.written, { retention: 730 }), world.written) }), kept, "opened again");
+  assert.ok(!JSON.stringify(world.written.prepare("SELECT * FROM pieces").all()).match(new RegExp([olga, hugo, olgaThere, hugoThere].join("|"))), "it says nothing of anybody");
+});
+
+test("what was created with 1.3.0 is taken by the record of now", () => {
+  const db = new DatabaseSync(":memory:");
+  db.exec(`CREATE TABLE creations (person TEXT NOT NULL, id TEXT NOT NULL, at INTEGER NOT NULL, client TEXT NOT NULL, project TEXT NOT NULL, source TEXT, digest TEXT NOT NULL, asked TEXT, over INTEGER, PRIMARY KEY (person, id));
+    CREATE TABLE parts (person TEXT NOT NULL, id TEXT NOT NULL, part INTEGER NOT NULL, sent INTEGER, task TEXT, result TEXT CHECK (result IN ('sent', 'done', 'refused', 'unknown')), PRIMARY KEY (person, id, part));
+    INSERT INTO creations VALUES ('p', '1', 1, 'cl_b', 'B', 'A.first', '', NULL, 2), ('q', '2', 2, 'cl_c', 'C', 'B.b0', '', NULL, 3), ('p', '3', 3, 'cl_a', 'A', NULL, '', '{"kind":"video","title":"Otra","steps":[{"name":"Diseño"},{"name":"Montaje"}]}', NULL);
+    INSERT INTO parts VALUES ('p', '1', 0, 1, 'b0', 'done'), ('p', '1', 1, 1, 'b1', 'done'), ('q', '2', 0, 1, 'c0', 'done'), ('p', '3', 0, 1, 'a0', 'done'), ('p', '3', 1, 1, 'a1', 'done'), ('p', '3', 2, NULL, NULL, NULL);`);
+  const record = openRecord(db, { retention: 730, now: () => 5 });
+  assert.deepEqual([record.origin("B", "b1"), record.origin("C", "c0"), record.origin("A", "a0"), record.kindOf("A", "a0")], ["A.first", "A.first", null, "video"]);
+  assert.deepEqual([record.unfinished("p").map(({ tasks }) => tasks), rows({ written: db }).slice(-2)], [[["a0", "a1", null]], [["cl_a", 0, null, "video", null], ["cl_a", 1, "Diseño", "video", null]]]);
+  record.made({ person: "p", id: "3", part: 2, task: "a2" });
+  assert.deepEqual(rows({ written: db }).at(-1), ["cl_a", 2, "Montaje", "video", null], "and one that was half way goes on");
+});

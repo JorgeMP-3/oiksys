@@ -212,6 +212,28 @@ export function planeReader({ now = Date.now, time = TIME } = {}) {
    * Sends a change of a task, once, and says what became of it: `done`, `unknown`, or the refusal: nothing was saved. `is(task)`: whether the task,
    * as Plane has it afterwards, is as it was asked. What Plane answers to the change is not enough, and nor is that nothing came: it is looked at.
    */
+  /** What a task of any account is called, or null: it is not there, or whoever asks may not see it. */
+  async function nameOf({ project, id, ask, end }) {
+    const { status, code, body } = await ask(`${project}/work-items/${id}/?fields=id,name`, end);
+    return !code && status === 200 && typeof body?.name === "string" ? body.name.trim() : null;
+  }
+  /** Who has a step now, by account. `null`, it is not there any more; `undefined`, it is not known. */
+  async function assigned({ project, id, ask, wait }) {
+    const { status, code, body } = await ask(`${project}/work-items/${id}/?fields=id,assignees`, AbortSignal.timeout(wait)).catch(() => ({}));
+    return code ? undefined : status === 404 ? null : status === 200 && Array.isArray(body?.assignees) ? body.assignees : undefined;
+  }
+  /** Sets the people of a step that was just created: `done`, `refused`, `later`, when Plane asks to wait, or `unknown`. Asking twice for the same leaves the same. */
+  async function assign({ project, id, people, ask, times }) {
+    const over = changing(project);
+    let known = false;
+    try {
+      const { status, code } = await ask(`${project}/work-items/${id}/`, AbortSignal.timeout(times.change), { assignees: people }).catch(() => ({}));
+      if (code === "no_key") { known = true; throw new Refused(409, "no_key"); }
+      const said = code ? (code === "forbidden" ? "refused" : "unknown") : status === 200 ? "done" : status === 429 ? "later" : status >= 400 && status < 500 ? "refused" : "unknown";
+      known = said !== "unknown";
+      return said;
+    } finally { over(known); }
+  }
   async function change({ project, id, body, ask, is, times }) {
     const over = changing(project), path = `${project}/work-items/${id}/`;
     let known = false;
@@ -227,5 +249,5 @@ export function planeReader({ now = Date.now, time = TIME } = {}) {
   }
   /** What this person had read of a project is no longer so. Of the others nothing is touched: nobody has asked yet whether this one may change anything. */
   function forget(who, project) { const key = keyOf(who, project); kept.delete(key); forgotten.set(key, {}); }
-  return { list, one, endings, members, labels, piece, steps, find, create, change, forget };
+  return { list, one, endings, members, labels, piece, steps, find, create, nameOf, assigned, assign, change, forget };
 }
