@@ -28,5 +28,6 @@ export function sentenceOf(entry, { config, access, permits, who, roleName, scop
     const value = (one) => (one == null ? (entry.scope === "persona" ? r.asRole : r.nothing) : one === true ? A.yes.toLowerCase() : one === false ? A.no.toLowerCase() : scope(thing, one) || A.yes.toLowerCase()).replace(/^de /, "");
     return r.permit(actor, entry.scope === "rol" ? r.roleOf(roleName(entry.role)) : entry.scope === "agente" ? r.agentOf(permits.agentList.find((one) => one.id === entry.target?.id)?.name ?? target) : r.personOf(target), thing.label, verb(thing, entry.operation).toLowerCase(), value(entry.before), value(entry.after));
   }
+  if (entry.action === "problem_deleted" && entry.actor?.id && entry.actor.id === entry.target?.id) return `${actor} ${r.verbs.problem_deleted}`;
   return r.verbs[entry.action] ? `${actor} ${r.verbs[entry.action]} ${target}` : r.other(actor, entry.action, entry.target ? target : "");
 }

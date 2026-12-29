@@ -104,8 +104,11 @@ for (const { name, launch, context } of browsers()) {
       // It is done and nobody hears it, not even when the list is asked for.
       let gone = false;
       wire.fails = (method) => method === "POST" ? (gone = true, "lost") : gone ? "down" : null;
+      // The page asks for the list by itself: until that has failed too, it could still find out without the button.
+      const unread = page.waitForResponse((answer) => gone && answer.url().endsWith("/api/admin/agents") && !answer.ok());
       await end();
       await page.getByText(/No se sabe si/).first().waitFor();
+      await unread;
       assert.equal(await done.filter({ hasText: "desconectado" }).count(), 0);
       wire.fails = () => null;
       await page.getByRole("button", { name: "Comprobar", exact: true }).first().click();

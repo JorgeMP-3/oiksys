@@ -39,5 +39,7 @@ test("nothing of the record is left out: neither how an invitation ended nor tha
   assert.equal(tell({ kind: "invitacion", action: "enrollment_factor_optional_by_role", actor: ana, target: bea }), "Ana no exigió segundo factor al invitar, por su puesto, a Bea");
   assert.equal(tell({ kind: "invitacion", action: "cancelled", target: bea }), "El servidor anuló la invitación de Bea");
   assert.equal(tell({ kind: "problema", action: "problem_deleted", actor: ana, target: bea }), "Ana borró un problema que contó Bea");
+  const own = { ...ana, id: "00000000-0000-4000-8000-000000000001" };
+  assert.equal(tell({ kind: "problema", action: "problem_deleted", actor: own, target: own }), "Ana borró un problema que contó");
   assert.equal(A.record.quiet, undefined);
 });
