@@ -62,6 +62,11 @@ export default catalogue({
       withdrawn: "Esta pregunta ya se envió, y después se retiró. Si quieres hacerla otra vez, pulsa «Preguntar».",
     },
   },
+  // Nobody else can answer: whoever administers reads how it is solved, and the others, whom to ask.
+  alone: {
+    own: phrase`Ahora no puedes preguntar: nadie más puede contestar sobre este cliente. Da permiso a otra persona del equipo para ver este cliente y para leer, escribir y confirmar «Lo que sabemos». Si aún no está, invítala antes.`,
+    other: phrase`Ahora no puedes preguntar: nadie más puede contestar sobre este cliente. Pide a {who} que otra persona del equipo pueda contestar.`, open: "Abrir Administración",
+  },
   // One's own questions, in the page of the client.
   own: {
     waiting: "Esperando respuesta", drafted: "Falta aprobar la respuesta", said: (when, program) => (program ? `Lo preguntó tu agente (${program}), ${when}.` : `Lo preguntaste ${when}.`), who: (names) => `Lo puede contestar ${names}.`, nobody: "Ahora no lo puede contestar nadie.",

@@ -47,6 +47,8 @@ top.offer(manages);
 addEventListener("popstate", clients.moved);
 returned(clients.fresh);
 clients.start();
+// With the page left open, whether somebody has answered what this person asked: as Ayuda and Inicio, from time to time, and not in front of something that is being written.
+setInterval(() => { const one = clients.client(); if (one && !document.hidden && !document.querySelector(".ok-ask")) asking.again(one.id); }, 30_000);
 mountClients(document.querySelector("[data-ok-clients]"), { clients, context, asks: asking, data, blocks, costs: reads.costs, manages,
   // Nobody asks themselves.
   administrators: async () => namedSentence("{who}", (await readAdministrators()).filter((name) => name !== data.person?.name), T.clients.admins),

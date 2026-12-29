@@ -241,10 +241,16 @@ something sent twice leaves nothing. No page shows it yet.
 
 - **It is asked from «Lo que sabemos»,** in the page of the client, by whoever reads it. They choose among people, with the name of
   their role under them. Their questions that wait stay there, with who can answer them, and can be withdrawn.
+- **Where nobody else can answer, it is said before they write.** The page reads `request-areas` with what is known of the client. When
+  there is none, that takes the place of «Preguntar»: whoever administers reads which permission somebody else needs, with the link to
+  Administración, and the others, whom to ask. What was already half written can still be opened. If it cannot be read, the button stays.
+- **A page that stays open finds the answer by itself.** While a question of theirs waits, what they asked is read again every 30 seconds, not
+  with the tab out of sight nor with a form open. When it could not be read, what is on the screen stays.
 - **It is answered in «Te toca»** of [Inicio](oiksys-work-v1.md), by whoever has `your_turn`. The question opens in a panel of its own, which
   first shows what is already written. Writing the answer and approving it are two steps, also for the same person: the button
   «Aprobar» comes after the exact text, the client, how many people may read it and what is already written. When there is more than one way to
-  approve, none is chosen beforehand.
+  approve, none is chosen beforehand. The title that the form suggests is the question, and it loses its marks only when it names
+  what is asked («Cómo pagan»): in any other case it could say the opposite of the answer.
 - **Whoever asked is told in «Avisos»,** for seven days since it was answered. That it has been read is noted in that browser only, so
   another one says it again. In the page of the client, the text says which question of theirs it answers, those same days.
 - **Nothing is sent again by itself.** What is half written stays in that tab, and when no answer came the page says that it is not known
