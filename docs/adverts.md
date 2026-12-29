@@ -58,7 +58,7 @@ Each one was read in the code or the contracts at `6f2d9728`, or tried.
 | **The figures come through one door,** with the invented source behind it | Deliveries 3 to 5 change the source and not the page |
 | **The figures are invented and say so on every screen** | Nobody may take them for real |
 | **The pictures are served by the application** | The portal admits none from another address (`img-src 'self' data:`), and the ones that Meta gives [are temporary](https://developers.facebook.com/docs/marketing-api/reference/ad-image) |
-| **This installation will be thrown away** | `update-app` accepts no change in the manifest except `version`, and going out is one. For delivery 3 it is taken out and installed again: its data are put away and its permissions have to be given again. That is why nothing is stored in this one |
+| **This sample has no storage** | [`update-app`](install.md#update-an-application) can add a way out and actions while keeping earlier permissions. Adding storage or changing the description «Todo es inventado» still needs a separate plan before real figures arrive |
 | **Unknown is `null`, never zero. Each currency has its own total** | [The rules of the research](https://github.com/JorgeMP-3/oiksys/blob/538151fe/docs/ads-research.md#1-what-we-already-had) |
 | **It can be used with 1,000 adverts** | An agency with thirty clients has them |
 
@@ -86,7 +86,7 @@ The owner, 29 December: in future «los propios agentes puedan parar anuncios, c
 - **More is stored than is shown,** from the first real night: views, clicks, and what the sales were worth. The past cannot always be asked for again.
 - **What counts as a contact has a name for each client.** For a shop it is a sale.
 - **Seeing, pausing, preparing and publishing are four permissions,** by client.
-- **The installer has to accept a manifest that asks for more,** with the yes of whoever installs. Today it does not, and each new network or action would lose the history and the permissions. It is of the Core, and is needed before delivery 3.
+- **Whoever installs accepts the new requests.** The first way out needs an address. Further routes use that same address. Whoever administers grants each new action afterwards.
 
 **What still stays out:** reports to send, playing videos, and rows in Inicio.
 

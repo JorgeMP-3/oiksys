@@ -1,4 +1,5 @@
 """Generate the private application services and proxy routes from the installed catalogue."""
+from copy import deepcopy
 import hashlib
 import json
 import os
@@ -8,6 +9,7 @@ import secrets
 import shutil
 import stat
 import subprocess
+import sys
 import tempfile
 import zoneinfo
 import agents
@@ -207,6 +209,54 @@ def copy_server(source, target):
         os.chmod(directory, 0o755)
 
 
+def additions(previous, manifest):
+    """Subtract only new requests from a validated manifest. The rest must match exactly."""
+    kept = deepcopy(manifest)
+    kept["version"] = previous["version"]
+    actions = kept["acceso"]["acciones"]
+    new = {key: actions.pop(key) for key in list(actions) if key not in previous["acceso"]["acciones"]}
+    before = previous["servidor"].get("salida")
+    routes = []
+    if "salida" in kept["servidor"]:
+        if not before:
+            routes = kept["servidor"].pop("salida")["rutas"]
+        else:
+            # First match wins, so a new rule can only follow all the old ones.
+            rules = kept["servidor"]["salida"]["rutas"]
+            for old, rule in zip(before["rutas"], rules):
+                fields = rule.get("campos", {})
+                extra = {key: fields.pop(key) for key in list(fields) if key not in old.get("campos", {})}
+                if extra:
+                    routes.append({**rule, "campos": extra})
+            count = len(before["rutas"])
+            routes.extend(rules[count:])
+            del rules[count:]
+    if kept != previous:
+        raise ValueError("The package must keep the same manifest apart from version, new actions and new ways out.")
+    return new, routes
+
+
+def confirm_update(manifest, address, actions, routes):
+    text = way_out.TEXT
+    print(text["update"].format(name=manifest["titulo"], version=manifest["version"]))
+    for key, label in actions.items():
+        print(text["action"].format(label=label, action=key))
+    if actions:
+        print(text["grant"])
+    if routes:
+        way_out.describe(manifest, address, routes)
+        if any(action not in actions for rule in routes
+               for action in ([rule["accion"]] if "accion" in rule else rule["campos"].values())):
+            print(text["existing"])
+    print(text["pause"])
+    try:
+        if sys.stdin.isatty() and sys.stdout.isatty() and input(text["confirm"]).strip().casefold() in ("sí", "si"):
+            return
+    except EOFError:
+        pass
+    raise ValueError(text["cancelled"])
+
+
 def prepare(state, revision, args):
     """Check a complete candidate before interrupting any running service."""
     require_support(state / "release", state / "site")
@@ -245,12 +295,25 @@ def prepare(state, revision, args):
             if name != args.id or name not in policies:
                 raise ValueError("Choose an installed application matching the package name.")
             previous = read(module / MANIFEST)
-            # A correction cannot silently reinterpret grants, routes or stored records.
-            if manifest != {**previous, "version": manifest.get("version")}:
-                raise ValueError("The package must keep the same manifest apart from version.")
+            address = policies[name].get("outside")
+            if address and args.outside is not None and args.outside != address:
+                raise ValueError(way_out.TEXT["sameAddress"])
+            if not address:
+                address = args.outside
+                way_out.accept(manifest, address, read(state / "settings.json")["LAB"] == "1", state / "release")
+                if address:
+                    if (state / way_out.KEEP / name).exists() or (way_out.KEYS / name).exists():
+                        raise ValueError(way_out.TEXT["oldKeys"])
+                    policies[name]["outside"] = address
+                    store(site / "roles.json", json.dumps(roles, ensure_ascii=False).encode())
             store(pending / "original.json", manifest_bytes(module))
             store(module / MANIFEST, content)
             route = next(row for row in catalogue(site, revision, names) if row["id"] == name)
+            actions, routes = additions(previous, manifest)
+            if actions or routes:
+                confirm_update(manifest, address, actions, routes)
+                store(pending / "original-roles.json", (state / "site/roles.json").read_bytes())
+                route["additions"] = {"actions": list(actions), "firstOutside": bool(address and "salida" not in previous["servidor"])}
             store(pending / "plan", json.dumps(route).encode())
             flush_filesystem(pending)
             return
@@ -385,14 +448,62 @@ def apply(state, compose, recovering=False):
     return name if plan["add"] else None
 
 
-def try_update(state, revision, compose):
+def stop_update(state, compose, route, door):
+    name = route["id"]
+    services = ["gateway-" + name, "app-" + name]
+    if "additions" in route:
+        # The portal and connector keep the catalogue in memory. The way out
+        # binds the file itself, so replacing its name alone leaves the old rules.
+        services.extend(["proxy", "portal"])
+        if door:
+            services.append("connector")
+        if way_out.service(name) in read(state / OVERLAY)["services"]:
+            services.append(way_out.service(name))
+    compose("rm", "-sf", *services)
+
+
+def check_unused(compose, name, actions):
+    """Nobody can write grants now. Even a dormant row must not become a live grant."""
+    if not actions:
+        return
+    query = """
+        SELECT NOT EXISTS (
+          SELECT FROM (
+            SELECT app, action FROM permisos_rol
+            UNION ALL SELECT app, action FROM permisos_persona
+            UNION ALL SELECT app, action FROM agent_grants
+          ) grants WHERE app = :'app' AND action = ANY(string_to_array(:'actions', ','))
+        );
+    """
+    result = compose("exec", "-T", "postgres", "psql", "-U", "bff", "-d", "bff", "-qAtX",
+                     "-v", "ON_ERROR_STOP=1", "-v", "app=" + name, "-v", "actions=" + ",".join(actions),
+                     "-f", "-", input=query, stdout=subprocess.PIPE, text=True)
+    if result.stdout.strip() != "t":
+        raise ValueError(way_out.TEXT["conflict"])
+
+
+def probe_service(state, revision, app, url, timeout, expected):
+    # Probe from a separate network peer, so a loopback-only listener also fails.
+    with Path(__file__).with_name("probe.mjs").open("rb") as script:
+        probe = subprocess.run([
+            "docker", "run", "--rm", "-i", "--network=oiksys_" + app, "oiksys-local:" + revision,
+            "node", "--input-type=module", "-", url,
+            str(timeout * 1000), str(expected)], stdin=script)
+    if probe.returncode:
+        status(state)
+        raise ValueError(f"{url} failed its health check.")
+
+
+def try_update(state, revision, compose, door):
     """Keep the original offline and the candidate out of public routing until it answers."""
     pending = state / ".application-change"
     route = read(pending / "plan")
     name = route["id"]
     app = "app-" + name
     current, candidate = state / "applications" / name, pending / "package"
-    compose("rm", "-sf", "gateway-" + name, app)
+    stop_update(state, compose, route, door)
+    if "additions" in route:
+        check_unused(compose, name, route["additions"]["actions"])
     # Copy only after the last write. A failed startup may already have migrated /data.
     for item in ("credential", "data"):
         if (current / item).exists():
@@ -401,30 +512,38 @@ def try_update(state, revision, compose):
     flush_directory(pending)
     flush_directory(current.parent)
     candidate.rename(current)
-    compose("up", "-d", "--no-deps", app)
-    # Probe from a separate network peer, so a loopback-only listener also fails.
-    with Path(__file__).with_name("probe.mjs").open("rb") as script:
-        probe = subprocess.run([
-            "docker", "run", "--rm", "-i", "--network=oiksys_" + app, "oiksys-local:" + revision,
-            "node", "--input-type=module", "-", f"http://{app}:8080{route['health']}",
-            str(route["timeout"] * 1000)], stdin=script)
-    if probe.returncode:
-        status(state)
-        raise ValueError("The new application failed its health check.")
     module = Path("site/modules") / name / MANIFEST
-    store(state / module, (pending / module).read_bytes())
+    if "additions" in route:
+        store(state / module, (pending / module).read_bytes())
+        store(state / "site/roles.json", (pending / "site/roles.json").read_bytes())
+        (state / "dist").rename(pending / "original-dist")
+        flush_directory(pending)
+        flush_directory(state)
+        (pending / "pages/dist").rename(state / "dist")
+        configure(state, revision, door)
+    compose("up", "-d", "--no-deps", app)
+    probe_service(state, revision, app, f"http://{app}:8080{route['health']}", route["timeout"], 200)
+    if "additions" in route:
+        # Load the new catalogue while the public listener is still down.
+        compose("up", "-d", "--wait", "--wait-timeout", "120", "portal")
+        if "outside" in route:
+            compose("up", "-d", "--no-deps", way_out.service(name))
+            # The way out must answer on the private network and refuse an unsigned request.
+            probe_service(state, revision, app, "http://way-out:8082/_account", 5, 401)
+    else:
+        store(state / module, (pending / module).read_bytes())
     # The first successful health response may follow a data migration.
     # Do not let the caller confirm or delete the original until it is durable.
     flush_filesystem(state)
 
 
-def finish_update(state, compose, confirmed):
+def finish_update(state, compose, confirmed, revision, door):
     """An interruption before the private check commits always restores the untouched package."""
     pending = state / ".application-change"
-    name = read(pending / "plan")["id"]
-    app, gateway = "app-" + name, "gateway-" + name
+    route = read(pending / "plan")
+    name = route["id"]
     if not confirmed:
-        compose("rm", "-sf", gateway, app)
+        stop_update(state, compose, route, door)
         if (pending / "package").exists():
             # A failed data copy can leave no room to restart the original.
             shutil.rmtree(pending / "package")
@@ -437,8 +556,23 @@ def finish_update(state, compose, confirmed):
             shutil.rmtree(pending / "failed")
         if (pending / "original.json").exists():
             (pending / "original.json").replace(state / "site/modules" / name / MANIFEST)
+        if "additions" in route:
+            if (pending / "original-roles.json").exists():
+                (pending / "original-roles.json").replace(state / "site/roles.json")
+            if (pending / "original-dist").exists():
+                if (state / "dist").exists():
+                    shutil.rmtree(state / "dist")
+                (pending / "original-dist").rename(state / "dist")
+            if route["additions"]["firstOutside"]:
+                subprocess.run(["docker", "network", "rm", "--force", "oiksys_out-" + name], check=True)
+                way_out.erase(state, name)
+            configure(state, revision, door)
         flush_filesystem(state)
-    compose("up", "-d", "--no-deps", app, gateway)
+    compose("up", "-d", "--no-deps", *services(state, name))
+    if "additions" in route:
+        if door:
+            compose("up", "-d", "--no-deps", "connector")
+        compose("up", "-d", "--wait", "--wait-timeout", "120", "proxy")
     return name
 
 
