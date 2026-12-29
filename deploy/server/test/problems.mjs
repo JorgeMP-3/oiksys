@@ -18,7 +18,7 @@ export async function problems({ admin, employee, guest, origin, newPage, invite
     const context = await engine.newContext({ ...devices["iPhone 13"], locale: "es-ES", ignoreHTTPSErrors: true, storageState: await employee.context().storageState() }), phone = await context.newPage();
     phone.setDefaultTimeout(60000);
     const shot = (page, name) => page.screenshot({ path: `${pictures}/problem-${name}.png` });
-    const go = async (page, path) => { await page.goto(origin + path); await page.locator(".ok-list-area:not([aria-busy])").waitFor({ state: "attached" }); };
+    const go = async (page, path) => { await page.goto(origin + path); await page.locator('.ok-list-area:not([aria-busy="true"])').waitFor({ state: "attached" }); };
     const row = (page) => page.locator(".ok-row", { hasText: TITLE }), form = phone.locator("dialog[open]");
 
     step("tell a problem with a picture, and lose the answer");
