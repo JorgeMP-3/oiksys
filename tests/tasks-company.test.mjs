@@ -563,3 +563,13 @@ test("an update keeps the unchanged read alone, and a restored copy grants neith
   assert.deepEqual(await next(replacement), missing);
   assert.deepEqual(await list(replacement), [MINE]);
 });
+
+test("both reads use the current company's word for a client without changing any names or titles", async t => {
+  const { owner, mine, next, readApp } = await readingBoth(t);
+  const tasks = await readApp(mine), appointment = await next(mine);
+  const { revision, company } = (await owner.api("/api/company/v1")).body;
+  const noun = { singular: "alumno", plural: "alumnos", gender: "m" };
+  assert.equal((await owner.api("/api/company/v1", "PUT", { revision, request_id: randomUUID(), company: { ...company, noun } })).status, 200);
+  assert.deepEqual((await readApp(mine)).body, { ...tasks.body, client_noun: noun });
+  assert.deepEqual((await next(mine)).body, { ...appointment.body, client_noun: noun });
+});
