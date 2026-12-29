@@ -19,8 +19,21 @@
 .tar-dialog .ok-h2:focus { outline: none; }
 .tar-dialog select { width: 100%; }
 .tar-dialog p { margin: var(--ok-sp-3) 0 0; }
+.tar-new { margin: 0 0 var(--ok-sp-4); }
+.tar-half p { margin: 0 0 var(--ok-sp-2); }
+.tar-half .ok-btn { margin-right: var(--ok-sp-2); }
+.tar-piece { display: grid; gap: var(--ok-sp-4); max-width: 34rem; }
+.tar-piece h2, .tar-piece p, .tar-piece .ok-alert { margin: 0; overflow-wrap: anywhere; }
+.tar-piece h2 { font: 600 var(--ok-t-lead) / 1.35 var(--ok-font); }
+.tar-piece p:not(.ok-alert) { color: var(--ok-fg-2); font-size: var(--ok-t-small); }
+.tar-piece .ok-select, .tar-piece select { width: 100%; }
+.tar-piece fieldset { display: grid; gap: var(--ok-sp-3); min-width: 0; margin: 0; padding: 0; border: 0; }
+.tar-piece legend { margin-bottom: var(--ok-sp-1); padding: 0; font-size: var(--ok-t-small); font-weight: 500; }
+.tar-piece .tar-marks { display: flex; flex-wrap: wrap; gap: 0 var(--ok-sp-4); }
+.tar-piece .tar-marks legend { float: left; width: 100%; }
+.tar-piece .tar-do { display: flex; flex-wrap: wrap; gap: var(--ok-sp-3); }
 /* On a phone the day goes under the task, and the button takes the whole line. */
 @media (max-width: 37.5rem) {
   .tar-list a { grid-template-columns: minmax(0, 1fr); }
-  .tar-one .ok-btn { width: 100%; }
+  .tar-one .ok-btn, .tar-new .ok-btn, .tar-piece .tar-do .ok-btn { width: 100%; }
 }

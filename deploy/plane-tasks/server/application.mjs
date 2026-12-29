@@ -4,10 +4,11 @@
 import { createPublicKey, verify } from "node:crypto";
 import { readFileSync } from "node:fs";
 import t from "./es.mjs";
+import { pieces } from "./pieces.mjs";
 import { planeReader, Refused } from "./plane.mjs";
 
 const TYPES = { html: "text/html; charset=utf-8", js: "text/javascript", mjs: "text/javascript", css: "text/css" };
-const files = new Map([["/tareas/", "page.html"], ["/tareas/page.js", "page.js"], ["/tareas/page.css", "page.css"], ["/tareas/es.mjs", "es.mjs"], ["/tareas/frame-link.js", "frame-link.js"]]
+const files = new Map([["/tareas/", "page.html"], ["/tareas/page.js", "page.js"], ["/tareas/piece.js", "piece.js"], ["/tareas/page.css", "page.css"], ["/tareas/es.mjs", "es.mjs"], ["/tareas/frame-link.js", "frame-link.js"]]
   .map(([path, name]) => [path, { type: TYPES[name.split(".").at(-1)], body: readFileSync(new URL(name, import.meta.url)) }]));
 const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 
@@ -15,6 +16,8 @@ const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 's
 const WHO = 3000, READ = 8000, RENEW = 14 * 86400_000;
 // A change leaves in the first five, or it does not; then it waits four for Plane and two to look at the task again.
 const TIMES = { before: 5000, change: 4000, after: 2000 };
+// Each part of a piece leaves in the first six, and the last one is waited for four: the rest is asked for again, with another pass.
+const PARTS = { last: 6000, change: 4000, after: 1500 };
 // Inicio is one screen. With more than these, the first ones by day, and a row says that there are more.
 const ROWS = 200;
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/, STATES = new Set(["not_named", "named", "connected", "refused", "ended"]);
@@ -35,12 +38,13 @@ const byDay = (a, b) => (a.due ?? "9").localeCompare(b.due ?? "9") || a.title.lo
 
 /**
  * What answers each request.
- * @param {{ app: string, issuer: string, jwk: object, authorization: string, outside: string, base?: string, wayOut?: string, reader?: object, now?: () => number, record: object, times?: object }} o
+ * @param {{ app: string, issuer: string, jwk: object, authorization: string, outside: string, base?: string, wayOut?: string, reader?: object, now?: () => number, record: object, times?: object, parts?: object, kinds?: () => object | null }} o
  *   `jwk`, the portal's public key; `authorization`, the credential of this application; `outside`, the address of Plane with its workspace;
- *   `record`, where each change is written down (record.mjs)
+ *   `record`, where each change is written down (record.mjs); `kinds`, the kinds of piece of this company as they are now, or null (kinds.mjs)
  */
-export function planeTasks({ app, issuer, jwk, authorization, outside, base = "http://proxy:8081/internal/", wayOut = "http://way-out:8082/", now = Date.now, reader = planeReader({ now }), record, times = TIMES }) {
+export function planeTasks({ app, issuer, jwk, authorization, outside, base = "http://proxy:8081/internal/", wayOut = "http://way-out:8082/", now = Date.now, reader = planeReader({ now }), record, times = TIMES, parts = PARTS, kinds = () => null }) {
   const inTurn = turns(), key = createPublicKey({ format: "jwk", key: jwk }), projectsOf = `out/api/v1/workspaces/${outside.split("/").at(-1)}/projects/`;
+  const making = pieces({ reader, record, outside, kinds, now, times: parts });
 
   async function read(url, headers, signal) {
     const response = await fetch(url, { headers, signal });
@@ -90,11 +94,11 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
     if (said?.user_id !== person || !STATES.has(said.state) || (said.state === "connected" && !UUID.test(said.account))) throw Error();
     return said;
   }
-  /** Asks Plane by the way out. With `change`, it is what a task has to have from now on. */
-  const asker = (token) => async (path, signal, change) => {
-    const response = await fetch(wayOut + projectsOf + path, { headers: { "X-Oiksys-Identity": token, accept: "application/json", ...(change ? { "content-type": "application/json" } : {}) }, redirect: "manual", signal, ...(change ? { method: "PATCH", body: JSON.stringify(change) } : {}) });
+  /** Asks Plane by the way out. With `change`, it is what a task has to have from now on or, with POST, what a new one has. */
+  const asker = (token) => async (path, signal, change, method = change ? "PATCH" : "GET") => {
+    const response = await fetch(wayOut + projectsOf + path, { headers: { "X-Oiksys-Identity": token, accept: "application/json", ...(change ? { "content-type": "application/json" } : {}) }, redirect: "manual", signal, method, ...(change ? { body: JSON.stringify(change) } : {}) });
     const code = response.headers.get("x-oiksys-way-out") ?? undefined;
-    return { status: response.status, code, body: response.ok && !code ? await response.json() : (await response.body?.cancel(), undefined) };
+    return { status: response.status, code, body: (response.ok || response.status === 409) && !code ? await response.json() : (await response.body?.cancel(), undefined) };
   };
 
   /** The tasks of whoever asks and what there is to say of them. `state`: `connected`, or why there is nothing to read. */
@@ -179,12 +183,14 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
   /** The other people of OikSys who may have a task of this project in Plane, with their account, the name they have there and the one they have here (`here`). */
   async function connected({ project, ask, end }, { person, token }) {
     const [members, accounts] = await Promise.all([reader.members({ project, ask, end }), accountsNow(token, end)]);
-    return accounts.filter((one) => one.user_id !== person && members.has(one.account)).map((one) => ({ id: one.user_id, account: one.account, name: members.get(one.account) || one.name || t.nameless, here: one.name }));
+    return accounts.filter((one) => one.user_id !== person && members.has(one.account)).map((one) => ({ id: one.user_id, account: one.account, name: members.get(one.account).name || one.name || t.nameless, here: one.name }));
   }
   /** Hands a task over to `to`, a person of OikSys. */
   function hand({ item, revision, to }, who, account, left) {
     if (typeof to !== "string") throw new Refused(422, "invalid_request");
     return changeTask({ item, revision }, "pasar", who, account, left, async (named) => {
+      // The way out gives the members of a project to whoever may read it: without this, whoever may not hand over would learn who can receive.
+      if (!await onProject(who.person, "pasar", named, named.end)) throw new Refused(403, "forbidden");
       const receiver = (await connected(named, who)).find(({ id }) => id === to), theirs = [receiver?.account];
       return { against: (task) => (task.shared ? "shared" : receiver ? null : "cannot_receive"), receiver: to, body: { assignees: theirs }, is: ({ assignees }) => JSON.stringify(assignees) === JSON.stringify(theirs),
         // Without this client, or with another account by now, it would leave one list and appear in none.
@@ -204,36 +210,64 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
     return { people: people.map(({ id, name, here }) => ({ id, name: here && called(name) > 1 ? `${name} (${here})` : name })).sort((a, b) => a.name.localeCompare(b.name, "es") || a.id.localeCompare(b.id)) };
   }
 
-  async function answer(req, url, who, account, left) {
+  /** Where they may create now, with the project of each client. What they create has to be in their list, so they have to read there too. */
+  async function creates({ person, projects }, end) {
+    if (!making.ready()) return new Map();
+    const { proyectos } = await clientsFor(person, "crear", end);
+    return new Map([...projects].filter(([client, project]) => proyectos?.[client] === project));
+  }
+  const canCreate = (who) => creates(who, AbortSignal.timeout(WHO));
+  /** What there is to choose before creating, or before copying `item`: in which clients and, with `client`, what its project has. */
+  async function choices(url, who, account, copies) {
+    if (account.state !== "connected") throw new Refused(409, "no_key");
+    const from = copies ? taskNamed(url.searchParams.get("item") ?? "", who) : null, all = await canCreate(who), client = url.searchParams.get("client");
+    if (from) all.delete(from.client);
+    if (client === null) return { clients: [...all.keys()] };
+    if (!all.has(client)) throw new Refused(404, "not_found");
+    const more = { ask: asker(who.token), end: AbortSignal.timeout(READ) }, place = { client, project: all.get(client), ...more };
+    return from ? making.proposal({ ...from, ...more }, place, account.account) : making.form(place, account.account);
+  }
+  function make(body, who, account, since) {
+    if (account.state !== "connected") throw new Refused(409, "no_key");
+    return inTurn(`${who.person} ${body.id}`, async () => {
+      const said = await making.make(body, { person: who.person, account: account.account, ask: asker(who.token), since, may: async (client) => (await canCreate(who)).get(client) ?? null, taskNamed: (item) => taskNamed(item, who) });
+      return said.item ? { ...said, url: linked({ id: said.item }).url } : said;
+    });
+  }
+
+  async function answer(req, url, who, account, left, since) {
     const path = url.pathname.startsWith("/api/tareas/v1/") ? url.pathname.slice("/api/tareas/v1/".length) : "";
-    if (!["inicio", "lista", "tarea", "personas", "pasar"].includes(path)) throw new Refused(404, "not_found");
+    if (!["inicio", "lista", "tarea", "personas", "pasar", "crear", "copiar"].includes(path)) throw new Refused(404, "not_found");
     if (path === "inicio" && req.method === "POST") { const body = await bodyOf(req); return inTurn(body.id, () => finish(body, who, account, left)); }
     if (path === "pasar" && req.method === "POST") { const body = await bodyOf(req); return inTurn(body.item, () => hand(body, who, account, left)); }
+    if (path === "crear" && req.method === "POST") return make(await bodyOf(req), who, account, since);
     if (req.method !== "GET" || path === "pasar") throw new Refused(405, "method_not_allowed");
+    if (path === "crear" || path === "copiar") return choices(url, who, account, path === "copiar");
     if (path === "personas") return receivers(url.searchParams.get("item") ?? "", who, account, AbortSignal.timeout(READ));
     if (path === "tarea") {
       const one = taskNamed(url.searchParams.get("item") ?? "", who);
       if (account.state !== "connected") throw new Refused(409, "no_key");
-      // Without knowing whether they may hand it over, it is not offered.
-      const [task, may] = await Promise.all([reader.one({ account: account.account, ...one, ask: asker(who.token) }), onProject(who.person, "pasar", one, AbortSignal.timeout(WHO)).catch(() => false)]);
+      // Without knowing whether they may hand it over, or copy it, it is not offered.
+      const [task, may, others] = await Promise.all([reader.one({ account: account.account, ...one, ask: asker(who.token) }), onProject(who.person, "pasar", one, AbortSignal.timeout(WHO)).catch(() => false), canCreate(who).catch(() => new Map())]);
       if (!task) throw gone(who.person, one);
-      return { ...linked(named(task)), hand: may && task.open, today: localDay(new Date(now())) };
+      const { step, ...rest } = named(task);
+      return { ...linked(rest), hand: may && task.open, copies: !step && [...others.keys()].some((client) => client !== one.client), today: localDay(new Date(now())) };
     }
     // Without knowing where they may finish, none is offered.
-    const [tasks, finishes] = await Promise.all([tasksOf(who, account), path === "inicio" ? clientsFor(who.person, "terminar", AbortSignal.timeout(WHO)).then(({ clientes }) => new Set(clientes), () => new Set()) : null]);
-    return path === "inicio" ? rows(tasks, who.projects, finishes) : { ...tasks, today: localDay(new Date(now())), items: tasks.items.map(linked) };
+    const [tasks, finishes, open] = await Promise.all([tasksOf(who, account), path === "inicio" ? clientsFor(who.person, "terminar", AbortSignal.timeout(WHO)).then(({ clientes }) => new Set(clientes), () => new Set()) : null, path === "lista" && account.state === "connected" ? canCreate(who).catch(() => new Map()) : new Map()]);
+    return path === "inicio" ? rows(tasks, who.projects, finishes) : { ...tasks, today: localDay(new Date(now())), creates: open.size > 0, unfinished: making.unfinished(who.person, open), items: tasks.items.map(linked) };
   }
 
   return async (req, res) => {
     const json = (status, body) => res.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(body));
-    const began = performance.now(), left = () => times.before - (performance.now() - began);
+    const began = performance.now(), since = () => performance.now() - began, left = () => times.before - since();
     const url = new URL(req.url, "http://application"), file = files.get(url.pathname), token = req.headers["x-oiksys-identity"], signal = AbortSignal.timeout(WHO);
     try {
       if (req.url === "/api/tareas/salud" && req.method === "GET") return json(200, { ok: true });
       if (url.pathname.startsWith("/api/")) {
         // The pass may have three seconds left: the way out sees it now, and not after the portal has answered.
         const [who, account] = await Promise.all([whoAsks(token, signal), accountOf(token, signal)]);
-        return json(200, await answer(req, url, who, account, left));
+        return json(200, await answer(req, url, who, account, left, since));
       }
       // Whoever opens the page without permission gets a page (docs/contracts/oiksys-work-v1.md).
       const opens = url.pathname === "/tareas/" && ["GET", "HEAD"].includes(req.method);

@@ -2,14 +2,14 @@
   "schema": "oiksys-modulo.v1",
   "nombre": "plane-tasks",
   "tipo": "aplicacion",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "titulo": "Tareas",
   "descripcion": "Tus tareas de Plane, para verlas aquí y abrirlas allí.",
   "ruta": "/tareas/",
   "dueno": { "nombre": "OikSys", "correo": "tareas@oiksys.example" },
   "capacidades": [],
   "permisos": [],
-  "datos_propios": { "base": "SQLite", "que": "Quién ha terminado o pasado cada tarea desde OikSys, y cuándo", "datos_personales": true, "retencion_dias": 730 },
+  "datos_propios": { "base": "SQLite", "que": "Quién ha creado, copiado, terminado o pasado cada tarea desde OikSys, y cuándo", "datos_personales": true, "retencion_dias": 730 },
   "publicacion": { "nivel": "general" },
   "servidor": { "salud": "/api/tareas/salud", "protegida": "/api/tareas/v1/lista", "timeout_s": 12, "salida": {
     "programa": "Plane",
@@ -17,8 +17,10 @@
       { "metodo": "GET", "ruta": "/api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/", "accion": "leer" },
       { "metodo": "GET", "ruta": "/api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/*/", "accion": "leer" },
       { "metodo": "GET", "ruta": "/api/v1/workspaces/{espacio}/projects/{proyecto}/states/", "accion": "terminar" },
-      { "metodo": "GET", "ruta": "/api/v1/workspaces/{espacio}/projects/{proyecto}/project-members-lite/", "accion": "pasar" },
-      { "metodo": "PATCH", "ruta": "/api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/*/", "campos": { "state": "terminar", "assignees": "pasar" } }
+      { "metodo": "GET", "ruta": "/api/v1/workspaces/{espacio}/projects/{proyecto}/project-members-lite/", "accion": "leer" },
+      { "metodo": "GET", "ruta": "/api/v1/workspaces/{espacio}/projects/{proyecto}/labels/", "accion": "crear" },
+      { "metodo": "PATCH", "ruta": "/api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/*/", "campos": { "state": "terminar", "assignees": "pasar" } },
+      { "metodo": "POST", "ruta": "/api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/", "campos": { "name": "crear", "description_html": "crear", "target_date": "crear", "labels": "crear", "assignees": "crear", "parent": "crear", "external_source": "crear", "external_id": "crear" } }
     ],
     "clave": {
       "de": "persona", "cabecera": "X-Api-Key",
@@ -35,6 +37,6 @@
       ]
     }
   } },
-  "acceso": { "por_cliente": true, "acciones": { "leer": "Ver mis tareas", "terminar": "Terminar mis tareas", "pasar": "Pasar mis tareas a otra persona" } },
+  "acceso": { "por_cliente": true, "acciones": { "leer": "Ver mis tareas", "terminar": "Terminar mis tareas", "pasar": "Pasar mis tareas a otra persona", "crear": "Crear y copiar piezas" } },
   "interfaz": { "menu": true, "inicio": "/api/tareas/v1/inicio" }
 }
