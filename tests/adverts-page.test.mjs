@@ -18,10 +18,13 @@ test("the example: the bakery, its dearest advert and why, and nothing of it for
   const HOME = "/panel-de-anuncios/", API = "/api/panel-de-anuncios/v1/", ready = ".pan-card", card = (page) => page.locator(".pan-list .pan-card"), html = (page) => page.locator(".pan-page").innerHTML();
   const asked = (page, path) => page.evaluate(async (to) => { const answer = await fetch(to); return { status: answer.status, body: await answer.json().catch(() => null) }; }, API + path);
   const spent = async (page) => Number((await page.locator(".pan-tile b").first().innerText()).replace(/\D/g, ""));
+  // What says that it is invented is in front of everything, wherever the page is: under the bar of the portal, and not behind it.
+  const inSight = (page, at) => page.waitForFunction((at) => { scrollTo(0, at); const { left, top, width, height } = document.querySelector(".pan-invented span").getBoundingClientRect(); return scrollY >= at && document.elementFromPoint(left + width / 2, top + height / 2)?.closest(".pan-invented"); }, at);
   let advert, campaign, all;
 
   await openOn(t, { browser, context: phone.context, origin: company.address, path: HOME + "?rol=admin", ready }, async ({ page, api, writes }) => {
     all = await spent(page);
+    for (const at of [1500, 0]) await inSight(page, at);
     await page.getByLabel("Cliente", { exact: true }).selectOption({ label: BAKERY });
     await page.waitForFunction((name) => [...document.querySelectorAll(".pan-list .pan-from")].every((one) => one.textContent.includes(name)), BAKERY);
     const { body } = await asked(page, "adverts?client=" + lumbre);
@@ -36,7 +39,7 @@ test("the example: the bakery, its dearest advert and why, and nothing of it for
     const open = page.locator(".pan-open");
     await open.locator(".pan-verdict").waitFor();
     await page.waitForFunction(() => document.querySelector(".pan-big img")?.naturalWidth > 0);
-    await page.getByText("Anuncios y cifras inventados").waitFor();
+    for (const at of [600, 0]) await inSight(page, at);
     assert.equal(await open.getByRole("heading", { level: 2 }).innerText(), body.adverts[0].text);
     assert.match((await open.innerText()).replace(/\s+/g, " "), /Tu máximo es 4,50 €.*un contacto puede costar 4,50 € como mucho/, "the maximum is the same figure everywhere");
     campaign = (await asked(page, "advert?id=" + advert)).body.campaign.id;
