@@ -41,7 +41,7 @@ export default catalogue({
     title: "Tu agente", about: "Claude o ChatGPT, con tu cuenta", now: (n) => (n ? many(n, "conectado", "conectados") : "Ninguno conectado"), asks: "WhatsApp espera tu permiso", text: "Ve y hace lo mismo que tú, nada más.", connect: "Conectarlo",
     guides: [["/conectar/", "Por dónde empezar", "Una vez, con tu cuenta"], ["/conectar/plane/", "{marca} y Plane", "Tus proyectos y tus tareas"], ["/conectar/correo/", "Tu correo", "Eliges qué lee y a quién escribe"], ["/conectar/clickup/", "ClickUp", "Solo para consultar lo de antes"]],
     door: {
-      allowRead: "Permitir", stopRead: "Quitar permiso", readNote: "El permiso dura hasta que lo quites o desconectes el agente. Lo que lea puede quedar en el chat.",
+      allowRead: "Permitir", stopRead: "Quitar permiso", readNote: "Cerrar sesión no detiene al agente. Para impedir que siga leyendo, quita el permiso o desconecta el agente. Lo que lea puede quedar en el chat.",
       readFailed: "No se pudo confirmar el permiso. Vuelve a mirar la lista.",
       text: "Un agente es tu programa de inteligencia artificial. Entra con tu cuenta y nunca puede más que tú.", down: "Los agentes no responden ahora: no podemos saber cuáles tienes conectados.", list: "Conectados", connect: "Conectar tu agente", another: "Conectar otro agente", which: "Qué programa usas",
       paste: (program) => `Abre esta página en el ordenador donde usas ${program}. Copia esta línea, pégala en el terminal (en Windows, PowerShell) y pulsa Intro:`,

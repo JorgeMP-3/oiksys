@@ -12319,6 +12319,7 @@
           "403": { "description": "Forbidden" },
           "404": { "description": "Not found" },
           "405": { "description": "Method not allowed" },
+          "429": { "description": "Read limit reached, ask again in a minute" },
           "503": { "description": "Unavailable" }
         }
       }
