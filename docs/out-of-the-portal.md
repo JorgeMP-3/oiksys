@@ -1,76 +1,75 @@
 # Piezas, Plan, Webs and Resultados out of the portal
 
-Proposal of 29 December 2026. Nothing here is built. [The Core](core.md) says that these four leave the portal, because they serve an agency.
+Proposal of 29 December 2026, corrected the same day after another agent tried to prove it wrong. Nothing here is built. [The Core](core.md) says that these four leave the portal, because they serve an agency.
 
-**Recommendation: two applications, not four.** «Campañas», with Piezas and Plan inside, goes first. Webs goes second. Resultados is not moved: it leaves the portal and comes back with Anuncios. **Nine parts, and the first two already serve.**
+**Recommendation: build one small thing now, «Campañas».** One person uploads a picture, and another approves it or asks for a change. It is an application installed like Citas. **About seven hours, with its review.** The rest waits until two people have used it more than once.
 
-## What changes for a person
+A company that installs OikSys today has none of the four, so nobody is waiting for them to leave. What is missing is something for the agency.
 
-An agency that installs OikSys today gets none of the four. Three only draw what a modified Plane answers, and the installer never sets the address that Webs needs. A dentist does not see them today either, so the gain is for the agency.
+## The first piece
 
-**Example.** Nora uploads the picture of a poster for the bakery from her phone. Marta, who looks after the bakery, finds «Cartel de Reyes» in Inicio, opens it and writes «El precio es 12 €, no 21 €». Nora uploads version 2, and Marta approves that version. In Plan, the January campaign now has «Pieza» ticked, and still lacks its legal text. Luis, who does not have the bakery, sees nothing.
+**Example.** Nora uploads «Cartel de Reyes», for the bakery, from her computer. Marta, who looks after the bakery, finds it in Inicio on her phone, opens it and writes «El precio es 12 €, no 21 €». Nora uploads version 2. Marta sees it and approves it. A week later either of them opens Campañas and knows which file is the good one: version 2, `cartel-reyes-v2.psd`. Luis, who does not have the bakery, sees nothing.
 
-**The smallest version that serves:** parts 1 and 2. Upload a picture, ask for changes, approve. Without Plane, and without changing the Core.
+**What it has**
+- A list, and a page for each piece: client, name, day it is needed, versions, and what was said of each. A version keeps its picture and the name of the original file. The file itself stays where it is.
+- [The screen that the owner chose](https://github.com/JorgeMP-3/oiksys/issues/108): while somebody writes a change, there is no «Aprobar».
+- A row in Inicio that opens the piece: for whoever may approve, when a version waits, and for whoever uploaded it, when a change is asked for.
 
-## The doubts that decide it
+**Rules for the builder**
 
-| Doubt | Answer | Who has to do it |
-|---|---|---|
-| **Approve from Inicio** | Possible today: a row may have [one button with its own word](contracts/oiksys-work-v1.md#finishing-a-row-of-an-application), tied to a version. But it shows no picture, and nobody should approve what they do not see. Until part 4 the row only opens the piece | Core: the picture in the row |
-| **Files** | They pass today with `timeout_s: 60`. With the 5 of Citas, a slow upload is cut. The browser reduces each picture to 2 MB. Video does not work: the gateway drops the header that players use | Kit: receiving and showing a picture |
-| **The page of a client** | Exists: lines of text with a link. Enough | Nobody |
-| **Who did it** | An application gets identifiers and no names, unless it [goes out to another program](contracts/oiksys-permisos-v1.md#questions-from-a-service) | Core |
-| **A guest** | Sees nothing of an application. The link of a web opens for anybody who has it, as now | Nobody |
-| **A public address** | No application has one, and Webs needs it | Core |
-| **New permissions later** | `update-app` refuses them, and reinstalling starts empty. The first Campañas declares them all: see, edit, approve | Campañas |
+| Rule | Why |
+|---|---|
+| **It is approved only inside Campañas, once that picture has loaded.** Its rows in Inicio never carry `completion` | Inicio drops a picture that it does not know and still draws the button (`applicationRows`, `home-model.js`). A page left open or an earlier portal would approve unseen |
+| One write checks that the version is the last one and has no decision. Otherwise, 409. A pass with `canal` is refused | Two people at once, or a program instead of a person |
+| **The manifest is final from version 1.0.0:** `timeout_s: 60`; actions `leer`, `editar` and `aprobar`; `inicio` and `cliente`, which may answer with an empty list; SQLite, 730 days | `update-app` accepts no change except `version` (`applications.py`), and reinstalling starts empty |
+| An upload has two steps: the file goes to a private place, and a second, short request makes the version. It checks person, client and permission again. What is left half way is deleted after a day | The pass may have 3 seconds left when a file starts to arrive. A lost answer can be asked again without a second version |
+| The browser draws the picture again as a JPEG, 2 MB at most. The server checks kind and size, and serves it with `nosniff` | It loses its place and date, and a page cannot pass for a picture |
 
-**Why Piezas and Plan go together.** The step «Pieza» of a campaign is the approval of its piece, and applications cannot ask each other. Apart, they would need a new channel in the Core.
+**Where:** `deploy/campaigns/` and tests of its own. It starts from a copy of Citas, as Tareas did, and changes nothing in the portal, the kit or the installer. An application gets no names of people, so it says «tú» or «otra persona» and keeps the identifier: names arrive later without losing anything.
 
-**Why Resultados is not moved.** It adds up adverts and sales that no installed company has. Those figures come with [Anuncios](https://github.com/JorgeMP-3/oiksys/blob/JorgeMP-3/ads-research/docs/ads-research.md), whose own plan has to change the way out first: it only takes [one key for each person and a project in every address](contracts/oiksys-way-out-v1.md#1-what-an-application-declares).
+**Two halves, one delivery.** First, about four hours: install, upload, and see it on a phone. Then, about three: decide, Inicio, and the review.
 
-**Existing data.** Only Webs keeps any in OikSys, and no company installed with our installer can have it. Nothing is imported, and the old tables stay unused. If a company with webs appears, bringing them is one more part.
+**It is done when,** on an installed server:
+1. The story above works with two accounts, one on a phone, and Luis gets a 404.
+2. `update-app` to 1.0.1 keeps pieces, pictures and permissions, and a failed update goes back.
+3. A slow upload arrives, one that is cut leaves nothing, and a second decision is refused.
 
-## The parts
+**What says whether to go on:** a designer and the person who really approves do one correction, and both name the good file without asking each other. If the second time they go back to the chat, or the one who approves is a client of the agency, the rest is not built as it is written here.
 
-Each is about four hours of one agent, with its review. The likeliest to grow are 7 and 9.
+## What comes after, in this order
 
-| | Part | What the owner tries | Touches | After |
+| | Part | Hours | Touches | Not beside |
 |---|---|---|---|---|
-| **1** | **Campañas: a piece with its picture** and its versions, installable. The kit gains the base of an application | Uploads a poster from the phone. Somebody without that client does not see it | `deploy/campaigns/`, `devkit/application/` | – |
-| **2** | **Approve or ask for changes,** with [the screen he chose](https://github.com/JorgeMP-3/oiksys/issues/108). Row in Inicio, line in the page of the client | The story of Nora and Marta, with two accounts | `deploy/campaigns/` | 1 |
-| **3** | **Core: a picture in a row of Inicio, and the names of people** | In Citas, reads who noted an appointment | `src/permissions.mjs`, Inicio, two contracts, Citas | – |
-| **4** | **Plan,** by month, with the four steps he chose: offer, legal text, piece, publication. Approving from Inicio | Says what each campaign lacks without opening it | `deploy/campaigns/` | 2, 3 |
-| **5** | **Core: a public address for an application,** declared by it and accepted by whoever installs | Opens a test page there without signing in. The portal does not open there | `deploy/server/`, contracts of applications | – |
-| **6** | **Webs: upload a version** and see it at its address | Uploads a web and opens it on another phone | `deploy/websites/` | 1, 5 |
-| **7** | **Webs: the screens of today,** moved: compare, approve, discard | The same as in the sample, now installed | `deploy/websites/` | 6 |
-| **8** | **Piezas, Plan and Resultados leave the portal** | The example agency has Campañas, and the old addresses lead there | `src/`, `public/_frame/`, `deploy/example/` | 4 |
-| **9** | **Webs leaves the portal** | The same, with Webs | As 8 | 7, 8 |
+| **1** | **The names of people,** for any application | 2 | `src/permissions.mjs`, its contract | Part 1 of [the ways](https://github.com/JorgeMP-3/oiksys/blob/JorgeMP-3/plan-one-way-of-working/docs/one-way-of-working.md): same file |
+| **2** | **Plan, by month,** inside Campañas, with the four steps the owner chose: offer, legal text, piece, publication | 4 | `deploy/campaigns/` | – |
+| **3** | **Piezas, Plan and Resultados leave the portal.** `/api/sections/plan` stays: the daily tasks of Inicio read it. `/api/sections/planner` goes, with the monthly page and its block in the page of a client | 4 to 6 | `src/server.mjs`, `pages.js`, `menu-model.js`, Inicio, Clientes, the example | Parts 1 and 2 of the ways, and anything on Inicio |
+| **4** | **A public address for an application,** accepted by whoever installs | 4 | `deploy/server/`, the contract of applications | Other work on the installer |
+| **5** | **Webs as an application:** upload, compare, approve and withdraw | 8 | `deploy/websites/` | After 4 |
+| **6** | **Webs leaves the portal** | 3 | The same as 3 | After 3 and 5 |
 
-**At the same time:** 1, 3 and 5; then 2 and 6; then 4 and 7. Parts 8 and 9 go one after the other, and not beside other work on Inicio or Clientes. **Start with 1 and 2, and wait for the owner to try them before part 4.** Parts 3 and 5 serve other applications too.
+Only 2 can go beside 1, 3 or 4. The hours are supposed. Plan goes with Piezas because its step «Pieza» is that approval, and applications cannot ask each other. Resultados has no figures of its own: it comes back with [Anuncios](https://github.com/JorgeMP-3/oiksys/blob/JorgeMP-3/ads-research/docs/ads-research.md). Nothing is imported: no company installed with our installer can have webs in the portal, and the other three keep nothing there.
 
-**For whoever builds:**
-- An approval is refused if there is a newer version, or if a program asks for it and not a person.
-- The permission is checked before receiving a file and again before keeping it: the pass lasts 15 seconds, and an upload may last longer.
-- From the earlier branches (`better-interface`, `piece-5-piezas`, `piece-6-resultados-plan`) take words, styles and plain functions. Their reads expect the modified Plane.
-- The portal reserves the name `webs`: the application needs another identifier and path.
+**Before Webs moves: how a public preview is withdrawn.** Today it cannot be. A discarded version still opens for anybody with the link, browsers may keep it for a year, and the database refuses to delete it. Recommended:
+- **Who:** whoever may approve. Discarding withdraws the link at once, and the page says so.
+- **How long:** 90 days, and whoever may approve can extend it. Then the files are deleted, and the record stays.
+- **The link:** with a part that cannot be guessed, and without copies kept in browsers. What somebody has already downloaded cannot be recalled.
+- **After restoring a backup:** every preview is closed until somebody opens it again, because the backup does not know what was withdrawn later.
 
-**What stays out:** video, PDF, guests who approve, uploading a web from a program, publishing adverts, bringing pieces from Plane, and the actions of the connector that need the modified Plane.
+## What stays out
 
-**What it supposes of the other plans.** *One action and one agent* gives agents a way into installed applications. Campañas joins it later, to read and propose, never to approve. *The day it is turned on* does not wait for this. Webs will need one more name and certificate. *One way of working* does not touch it.
+Video and PDF, guests who approve, approving from Inicio, uploading a web from a program, bringing pieces from Plane, and agents. When *One action* gives agents a way in, they may read and propose here, never approve.
 
 ## How sure this is
 
-- **Read:** the contracts, the installer, Citas, Tareas, the server of Webs and the four screens. `installedMatrix` in `src/installation-roles.mjs` removes the four where there is no Plane or no address for Webs. Of the branches, only what they change and part of `better-interface`.
-- **Tried** on 29 December, with the real `Gatewayfile` and an invented application: 5 MB at 250 KB/s fails after 6 seconds with `timeout_s: 5`, and arrives whole in 20 with 60. The header `Range` does not arrive.
-- **Supposed:** the hours; that 2 MB is enough to judge a design; the space, 200 MB for each 100 versions, also in the nightly copies; and that an agency wants its pieces in OikSys.
-
-**The cheapest way to find out whether it is wrong:** ask the owner the first question below before part 1. If pieces stay in Plane, Campañas has to read them there, and parts 1, 2 and 4 change.
+- **Read in the code today:** the reasons in the table of rules, and what is said of `plan`, `planner` and Webs.
+- **Tried:** a slow upload of 5 MB fails with `timeout_s: 5` and arrives with 60. By the other agent: an update that adds `inicio` or `cliente` is refused, and a discarded web answers 200.
+- **Supposed:** the hours. Citas took about seven and a half from its first commit until it was joined, with its part of the portal, which this does not have. Also that 2 MB is enough to judge a design, and the space, 200 MB for each 100 versions, in every nightly copy too.
 
 ## What only the owner decides
 
 | Question | Recommended |
 |---|---|
-| Do designers upload to OikSys the picture to approve? | **Yes.** The working file stays where it is |
-| Are Piezas and Plan one application, «Campañas»? | **Yes** |
-| Does Resultados wait for Anuncios? It changes a line of the Core that he accepted | **Yes.** Today it would be an empty page |
-| Do the clients of the agency approve pieces themselves? | **Not now.** It opens the permissions of the Core to guests |
+| **Before starting:** is Campañas built, with designers uploading the picture to approve? | **Yes,** the first piece only |
+| Before part 3: does Resultados wait for Anuncios? It changes a line of the Core that he accepted | **Yes** |
+| Before part 5: is a preview withdrawn as written above? | **Yes** |
+| Do the clients of the agency approve by themselves? | **Not now.** It opens the permissions of the Core to guests |
