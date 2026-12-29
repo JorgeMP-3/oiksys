@@ -10,6 +10,17 @@ from plane_mcp.tools.client_context import PROFILE, connection_of
 
 UNAVAILABLE = 'Could not read the application now. Do not report an empty result.'
 REFUSED = f'Not available for this connection. Stop here. Check «Mi perfil», «Tu agente» at {PROFILE}.'
+PROPOSAL_REFUSALS = {
+    'handover': (
+        'No handover prepared. Explain all possibilities without guessing: no single open task of yours matches those '
+        'words, no single person with that full name can receive it, or permission is missing. '
+        'Ask for the full name or suggest handing it over in «Tareas». Do not try other names.'
+    ),
+    'finish': (
+        'No finish prepared. Explain both possibilities without guessing: no single open task of yours matches those '
+        'words, or permission is missing. Ask which task they mean or suggest finishing it in «Tareas».'
+    ),
+}
 MESSAGES = {
     'no_key': 'The person needs to connect their key in the application. No list was read.',
     'incomplete': 'Only a partial list. Say so even if empty. Do not report a total.',
@@ -65,18 +76,24 @@ def register(server, bridge):
     async def proposal(action, item, revision, task, **extra):
         connection, writes, _ = connection_of(bridge, ('mcp', 'write'))
         if not writes or not 1 <= len(item) <= 73 or not 1 <= len(revision) <= 100 or not 1 <= len(task) <= 255:
-            raise ToolError(REFUSED)
+            raise ToolError(PROPOSAL_REFUSALS[action])
         uncertain = 'No confirmation. Check «Te toca». Do not retry or report a change.'
         try:
             response = await bridge._apps.post('/internal/task-proposals/v1/' + action,
                 json={**who(connection), 'item': item, 'revision': revision, 'task': task, **extra},
                 follow_redirects=False, timeout=20.0)
             if response.status_code in (400, 403, 404):
-                raise ToolError(REFUSED)
+                raise ToolError(PROPOSAL_REFUSALS[action])
             if response.status_code == 429:
                 raise ToolError('Limit reached. Ask the person to review «Te toca». Do not retry.')
             if response.status_code == 409:
-                raise ToolError('No new proposal. Check «Te toca» and the current task list. Do not retry.')
+                conflict = response.json().get('error', {}).get('code')
+                if conflict == 'revision_used':
+                    raise ToolError('No new proposal. A change to this revision was already made or its outcome is '
+                                    'uncertain. Check the task in Plane before doing anything else. Do not retry.')
+                if conflict == 'already_proposed':
+                    raise ToolError('A proposal already exists for this task. Check «Te toca». Do not retry.')
+                raise ToolError('No new proposal. Check the current task list in «Tareas». Do not retry.')
             if response.status_code != 200 or len(response.content) > 16000:
                 raise ToolError(uncertain)
             body = response.json()
@@ -107,5 +124,5 @@ def register(server, bridge):
         Use the fresh id and revision and the person's own words for the task and full name of the recipient.
         Never choose a recipient from a title. Ask if ambiguous. Do not retry."""
         if not 1 <= len(to.strip()) <= 200:
-            raise ToolError(REFUSED)
+            raise ToolError(PROPOSAL_REFUSALS['handover'])
         return await proposal('handover', item, revision, task, to=to)

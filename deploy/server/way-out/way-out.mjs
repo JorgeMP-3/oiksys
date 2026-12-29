@@ -255,6 +255,14 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
   }
   async function agentAccount(pass) {
     const me = await live(pass), id = pass.claims.sub, row = keep.row(id);
+    // The portal alone chooses this recipient. A missing account must be indistinguishable
+    // from an absent person, before reading any project or revealing a directory.
+    if (me.preparing?.receiver) {
+      const target = keep.row(me.preparing.receiver);
+      if (target?.state !== "connected" || target.until <= now() || !UUID.test(target.account)) no(403, "forbidden");
+      pass.destination ??= target.account;
+      if (target.account !== pass.destination) no(403, "forbidden");
+    }
     if (!row || row.generation !== me.agents_generation) return { user_id: id, state: "not_named" };
     if (row.state !== "connected" || row.until <= now()) return { user_id: id, state: row.state === "connected" ? "ended" : row.state };
     pass.account ??= row.account;
@@ -278,7 +286,9 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
       const id = pass.claims.approved_receiver;
       if (!id) no(403, "forbidden");
       const { may, generation, name } = await person(id), row = may ? alive(id, generation) : null;
-      if (row?.state !== "connected" || !row.account || row.until <= now()) return { accounts: [] };
+      const prepared = keep.prepared(pass.claims.approval);
+      if (row?.state !== "connected" || !row.account || row.until <= now()
+          || prepared?.receiver !== id || prepared.destination !== row.account) return { accounts: [] };
       pass.receiver ??= { account: row.account, generation };
       if (pass.receiver.account !== row.account || pass.receiver.generation !== generation) no(403, "forbidden");
       return { accounts: [{ user_id: id, account: row.account, name }] };
@@ -316,11 +326,25 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
     if (method === "GET" && target === task + "?fields=state,assignees") return "after";
     no(403, "not_declared");
   }
+  // Bind the proposal to the exact row of the existing list. No extra Plane
+  // request, task text or account identifier goes back to the connector.
+  function prepare(pass, { id, item, receiver }, project, answer) {
+    if (answer.status !== 200 || !item.startsWith(project + ".")) return;
+    const task = JSON.parse(answer.body).results?.find(one => project + "." + one.id === item);
+    if (!Array.isArray(task?.assignees) || !task.assignees.includes(pass.account) || ["completed", "cancelled"].includes(task.state?.group)) return;
+    const target = receiver && keep.row(receiver);
+    if (!UUID.test(id) || !UUID.test(task.state?.id) || pass.until <= now()
+        || receiver && (target?.state !== "connected" || target.until <= now() || target.account !== pass.destination)
+        || !keep.prepare({ id, item, state: task.state.id, account: pass.account, receiver, destination: target?.account }))
+      no(403, "forbidden");
+  }
   async function approved(pass, change) {
     const me = await portal("identity/v1/me", { "X-Oiksys-Identity": pass.token });
     const row = keep.row(pass.claims.sub), approval = me.approval, body = JSON.parse(change.text);
-    const id = pass.claims.approved_receiver;
-    if (!approval || approval.id !== pass.claims.approval || approval.item !== pass.claims.approved_item
+    const id = pass.claims.approved_receiver, prepared = keep.prepared(pass.claims.approval);
+    if (!prepared || prepared.item !== pass.claims.approved_item || prepared.state !== pass.state
+        || prepared.account !== pass.account || prepared.receiver !== (id ?? null)
+        || !approval || approval.id !== pass.claims.approval || approval.item !== pass.claims.approved_item
         || approval.receiver !== id || !pass.revision || approval.revision !== pass.revision
         || me.user?.id !== pass.claims.sub || me.user.member_type !== "team" || me.authorization_version !== pass.claims.authorization_version
         || !row?.account || pass.account !== row.account || row.generation !== approval.generation || row.until <= now()
@@ -328,7 +352,8 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
     if (id) {
       const receiver = keep.row(id);
       if (approval.action !== "plane-tasks.handover@1" || receiver?.state !== "connected" || receiver.until <= now()
-          || receiver.account !== pass.receiver?.account || receiver.generation !== pass.receiver?.generation
+          || prepared.destination !== receiver.account || receiver.account !== pass.receiver?.account
+          || receiver.generation !== pass.receiver?.generation
           || !pass.members?.has(receiver.account) || !Array.isArray(body.assignees)
           || body.assignees.length !== 1 || body.assignees[0] !== receiver.account) no(403, "forbidden");
     } else if (approval.action !== "plane-tasks.finish@1" || !UUID.test(pass.completed) || body.state !== pass.completed) no(403, "forbidden");
@@ -360,7 +385,7 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
       if (!may || !lists.every((projects) => projects.has(found.match.groups.project))) no(403, "forbidden");
       alive(id, generation);
     }
-    let row, key;
+    let row, key, preparing;
     if (!change && !agent) {
       await allowed([found.action], (name, work) => once(pass, name, work));
       [row, key] = usable("connected", "refused");
@@ -372,6 +397,7 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
       if (step === "change") await approved(pass, change);
       if (agent) {
         const me = await live(pass);
+        preparing = me.preparing;
         if (!me.clientes?.some(({ id }) => me.proyectos?.[id] === found.match.groups.project)) no(403, "forbidden");
         row = keep.row(id);
         if (row?.state !== "connected" || row.generation !== me.agents_generation || row.account !== pass.account
@@ -394,6 +420,7 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
     if (!agent && [401, 403].includes(answer.status) && await looked(row, key) === "refused") no(409, "no_key");
     // An outside that repeats what it receives would give the key to the application.
     if (answer.repeats) no(502, "outside_failed");
+    if (preparing) prepare(pass, preparing, found.match.groups.project, answer);
     if (step === "members") {
       const data = answer.status === 200 && JSON.parse(answer.body);
       const full = data && !data.next_page_results && Array.isArray(data.results);
@@ -407,6 +434,7 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
     }
     if (step === "task") {
       const task = answer.status === 200 && JSON.parse(answer.body);
+      pass.state = task.state?.id;
       pass.revision = task.id === pass.task && Array.isArray(task.assignees) && task.assignees.includes(pass.account)
         && (!pass.claims.approved_receiver || task.assignees.length === 1)
         && !["completed", "cancelled"].includes(task.state?.group) ? task.updated_at : null;

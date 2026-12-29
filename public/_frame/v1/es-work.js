@@ -124,7 +124,7 @@ export default catalogue({
       proposalHanded: "Tarea traspasada en Plane", proposalShared: "La tarea está compartida y no se puede traspasar desde aquí",
       proposalCannotReceive: "Esa persona ya no puede recibir la tarea. Revisa la asignación en Plane",
       proposalDone: "Tarea terminada en Plane", proposalDiscarded: "Propuesta descartada",
-      proposalChanged: "La tarea cambió. Comprueba cómo está en Plane", proposalRefused: "No se pudo aplicar la propuesta. Revisa la tarea y tus permisos",
+      proposalChanged: "La tarea cambió. Comprueba cómo está en Plane", proposalRefused: "No hemos cambiado la tarea. Puedes pedir al agente que vuelva a prepararla",
       proposalUnknown: "Sin confirmar. Comprueba en Plane cómo está la tarea antes de hacer nada más",
       proposalGone: "Esta propuesta ya no está disponible", discardUnknown: "No se pudo confirmar el descarte",
       seen: "Visto", approve: "Aprobada", checked: "Sí se guardó", left: "Ya no está en tu lista", answered: "Contestado", drafted: "Enviado. Falta que alguien lo apruebe", sent: "Pregunta enviada", thrown: "Pregunta descartada", already: "Ya se había enviado, así que no se ha descartado", confirmed: "Confirmado" },

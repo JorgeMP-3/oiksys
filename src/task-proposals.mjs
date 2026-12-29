@@ -4,6 +4,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { agentDoor, connected, ContextError, exactly, fail, invalid, iso, plain } from "./context.mjs";
 import { UUID } from "./roles.mjs";
 import P from "../public/_frame/v1/es-profile.js";
+import { tidy } from "../public/_frame/v1/company-model.js";
 
 const PREPARE = "/internal/task-proposals/v1/finish";
 const PREPARE_HANDOVER = "/internal/task-proposals/v1/handover";
@@ -15,6 +16,26 @@ const PASS = "/api/tareas/v1/pasar";
 const DAY = 86_400_000, MAX_WAITING = 5, MAX_DAY = 20;
 const hidden = () => fail(404, "not_found");
 const words = text => text.normalize("NFKD").replace(/\p{M}/gu, "").trim().replace(/\s+/gu, " ").toLowerCase();
+// An exact spelling selects a person. A looser comparison can only veto that choice.
+// Keep even invalid directory entries in the collision check. A name the page would
+// clean up must not make its visible twin appear unique.
+const exactName = value => tidy(value).toLowerCase();
+const letters = value => value.replace(/[^\p{L}]/gu, "");
+const scripts = [/\p{Script=Latin}/u, /\p{Script=Cyrillic}/u, /\p{Script=Greek}/u];
+function usableName(value) {
+  if (!/^[\p{L}\p{M} .’'-]+$/u.test(value) || /\p{Default_Ignorable_Code_Point}/u.test(value)) return false;
+  const chars = [...letters(value)];
+  return chars.length > 0 && !scripts.some(script => chars.some(c => script.test(c)) && !chars.every(c => script.test(c)));
+}
+function nameKey(value) {
+  // Common Cyrillic and Greek lookalikes of Latin letters are ambiguous even
+  // when the unsafe spelling is on the other person's record.
+  return exactName(value).normalize("NFKD").replace(/[\p{M}\p{Cc}\p{Cf}\p{Z}\p{Default_Ignorable_Code_Point}\u2800]/gu, "")
+    .replace(/[аα]/gu, "a").replace(/в/gu, "b").replace(/с/gu, "c").replace(/[еε]/gu, "e")
+    .replace(/н/gu, "h").replace(/[іι]/gu, "i").replace(/ј/gu, "j").replace(/[кκ]/gu, "k")
+    .replace(/м/gu, "m").replace(/[оο]/gu, "o").replace(/[рρ]/gu, "p").replace(/ѕ/gu, "s")
+    .replace(/т/gu, "t").replace(/[хχ]/gu, "x").replace(/у/gu, "y");
+}
 const finish = { id: FINISH, tipo: "accion", dueno: APP, permission: "terminar", method: "POST", path: HOME,
   purpose: P.agent.door.finishProposal };
 const handover = { ...finish, id: HANDOVER, permission: "pasar", path: PASS, purpose: P.agent.door.handoverProposal };
@@ -60,10 +81,12 @@ export class TaskProposals {
   async receiver(tx, person, client, project, name, row) {
     const people = await tx.query(`SELECT u.id, COALESCE(NULLIF(i.name, ''), p.name) AS name FROM oiksys_users u
       LEFT JOIN identities i ON i.user_id=u.id LEFT JOIN identities p ON p.user_id=u.plane_user_id WHERE u.status='active'`);
-    const exact = text => text.normalize("NFC").trim().replace(/\s+/gu, " ").toLowerCase();
-    const matches = people.filter(one => one.name && !one.name.includes("@") && exact(one.name) === exact(name));
+    if (!usableName(name)) hidden();
+    const key = nameKey(name);
+    const matches = people.filter(one => one.name && nameKey(one.name) === key);
     const [target] = matches;
-    if (matches.length !== 1 || target.id === person || row && (row.receiver_id !== target.id || row.receiver_name !== target.name)
+    if (matches.length !== 1 || !usableName(target.name) || exactName(target.name) !== exactName(name)
+        || target.id === person || row && (row.receiver_id !== target.id || row.receiver_name !== target.name)
         || (await this.permissions.person(target.id, tx))?.member_type !== "team"
         || !(await this.permissions.check(target.id, "clientes", "leer", client, tx)).permitido
         || (await this.permissions.clients(target.id, APP, "leer", tx, true)).proyectos?.[client] !== project) hidden();
@@ -121,8 +144,8 @@ export class TaskProposals {
   async withinLimit(tx, person, item, revision) {
     const rows = await tx.query(`SELECT made, item, revision, result FROM oiksys_task_proposals WHERE person_id=$1
       AND (made>$2 OR (item=$3 AND revision=$4 AND result IN ('done','unknown')))`, [person, this.now() - 26 * 3_600_000, item, revision]);
-    if (rows.some(r => r.item === item && (["prepared", "approved"].includes(r.result) ||
-        r.revision === revision && ["done", "unknown"].includes(r.result)))) fail(409, "already_proposed");
+    if (rows.some(r => r.item === item && r.revision === revision && ["done", "unknown"].includes(r.result))) fail(409, "revision_used");
+    if (rows.some(r => r.item === item && ["prepared", "approved"].includes(r.result))) fail(409, "already_proposed");
     if (rows.filter(r => ["prepared", "approved"].includes(r.result)).length >= MAX_WAITING
         || rows.filter(r => this.context.day(r.made) === this.context.day(this.now())).length >= MAX_DAY) fail(429, "proposal_limit");
   }
@@ -132,7 +155,7 @@ export class TaskProposals {
     if (typeof item !== "string" || item.split(".").length !== 2 || !item.split(".").every(id => UUID.test(id))
         || typeof revision !== "string" || !revision || revision.length > 100) invalid();
     const phrase = words(plain(given.task, 255, ""));
-    if (!phrase || given.to !== undefined && !plain(given.to, 200, "")) invalid();
+    if (!phrase || given.to !== undefined && (typeof given.to !== "string" || given.to.length > 200)) invalid();
     if (this.#preparing.has(person)) fail(429, "proposal_limit");
     this.#preparing.add(person);
     try {
@@ -145,7 +168,8 @@ export class TaskProposals {
         return access;
       });
       // Only a complete, fresh answer can identify one unambiguous title. Never store text supplied by an agent.
-      const result = await this.reads.read({ ...given, operation: MINE });
+      const id = randomUUID();
+      const result = await this.reads.read({ ...given, operation: MINE }, { id, item, receiver: initial.receiver_id });
       if (result.status !== "complete") fail(409, result.status);
       const matches = result.items.filter(one => words(one.title).includes(phrase));
       const [task] = matches;
@@ -158,7 +182,7 @@ export class TaskProposals {
         const [row] = await tx.query(`INSERT INTO oiksys_task_proposals
           (id, person_id, connection_id, generation, program, read_grant, action_grant, action, client_id, item, revision, title, state, made, result, receiver_id, receiver_name)
           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,'prepared',$15,$16) RETURNING *`,
-          [randomUUID(), person, one.id, one.agents_generation, one.program, initial.read_grant, initial.action_grant,
+          [id, person, one.id, one.agents_generation, one.program, initial.read_grant, initial.action_grant,
             initial.action, client.id, item, revision, task.title, task.state, this.now(), initial.receiver_id ?? null, initial.receiver_name ?? null]);
         await this.record(tx, row, "prepared");
         this.reads.check({ given });
@@ -240,7 +264,10 @@ export class TaskProposals {
           : { id: row.item, revision: row.revision, done: true }) });
       const value = await response.json();
       if (response.status === 200 && value?.done === true) result = "done";
-      else if ([401, 403, 404, 409, 422].includes(response.status)) {
+      // Only Tareas' explicit 503 unavailable guarantees the change was not applied.
+      // A broken gateway response or a lost reply after sending remains uncertain.
+      else if ([401, 403, 404, 409, 422].includes(response.status)
+          || response.status === 503 && value?.error?.code === "unavailable") {
         result = "refused";
         reason = ["changed", "only_inside", "no_key", "shared", "cannot_receive"].includes(value?.error?.code) ? value.error.code : "unavailable";
       }

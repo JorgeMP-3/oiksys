@@ -8,6 +8,7 @@ import { uuid } from "../test-support/invented-plane.mjs";
 import { apiOf, browsers, openOn } from "../test-support/work-browser.mjs";
 
 const start = await companyWithTasks({ after }), KEY = "/tareas/_key/";
+const { momentOf } = await import("../public/_frame/v1/clients-context.js");
 const people = [{ id: ownerThere, name: "Lucía", email: "lucia@example.test", key: "plane_api_owner" }, { id: memberThere, name: "Mateo", email: "mateo@example.test", key: "plane_api_member" }];
 const said = async (place) => (await place.innerText()).replace(/\s+/g, " ").trim();
 const wide = (page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -81,7 +82,7 @@ for (const { name, wide: computer, launch, context } of browsers()) {
         const panel = page.locator(".ok-panel");
         await panel.getByText(task, { exact: true }).waitFor();
         const text = await said(panel);
-        for (const what of [mine.program, body.client.name, revision, body.state, "a terminada"]) assert.ok(text.includes(what), text);
+        for (const what of [mine.program, body.client.name, "Última modificación", momentOf(revision, Date.now(), "Europe/Madrid"), body.state, "a terminada"]) assert.ok(text.includes(what), text);
         assert.equal(await wide(page), 0);
         assert.equal(company.plane.asked.filter(req => req.method === "PATCH").length, 0);
         await press(panel, label);
@@ -109,14 +110,25 @@ for (const { name, wide: computer, launch, context } of browsers()) {
         await page.getByRole("button", { name: "Quitar permiso · " + purpose }).waitFor();
       }
       const { id: item, revision, title: task } = (await company.readApp(mine)).body.items.find(one => one.title === "Factura de noviembre");
-      const to = "Mateo Lino", { body } = await company.propose(mine, { item, revision, task, to }, "handover");
+      const to = "Mateo Lino";
+      const hand = () => company.propose(mine, { item, revision, task, to }, "handover");
+      const first = await hand();
+      assert.equal(first.body.result, "prepared");
+      await go("/next/");
+      await page.locator('[data-key="proposals:' + first.body.id + '"] .ok-row-main').click();
+      company.plane.fault = ({ path }) => path.endsWith("/project-members-lite/") ? 503 : null;
+      await press(page.locator(".ok-panel"), "Pasar la tarea");
+      await page.getByText("No hemos cambiado la tarea. Puedes pedir al agente que vuelva a prepararla", { exact: false }).first().waitFor();
+      assert.equal(company.written.prepare("SELECT COUNT(*) AS n FROM changes").get().n, 0);
+      company.plane.fault = () => null;
+      const { body } = await hand();
       assert.equal(body.result, "prepared");
       await go("/next/");
       await page.locator('[data-key="proposals:' + body.id + '"] .ok-row-main').click();
       const panel = page.locator(".ok-panel");
       await panel.getByText(task, { exact: true }).waitFor();
       const text = await said(panel);
-      for (const what of [mine.program, body.client.name, revision, to, "Seguirá abierta"]) assert.ok(text.includes(what), text);
+      for (const what of [mine.program, body.client.name, "Última modificación", momentOf(revision, Date.now(), "Europe/Madrid"), to, "Seguirá abierta"]) assert.ok(text.includes(what), text);
       assert.equal(await wide(page), 0);
       assert.equal(company.plane.asked.filter(req => req.method === "PATCH").length, 0);
       await press(panel, "Pasar la tarea");
