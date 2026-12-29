@@ -370,7 +370,7 @@ def compose(*args, initializing=False, connector=False, **options):
     lab = config["LAB"] == "1"
     if lab:
         files.extend(["-f", "test/lab.yaml"])
-    agent = door()
+    agent = agents.address(config, RELEASE)
     ports = tailnet_ports(lab, config["PORTAL"], config["LOGIN"], agent)
     if ports:
         manifests = tailnet_files(RELEASE, lab, agent)
@@ -543,7 +543,9 @@ def change_door(name):
         sys.exit(agents.TEXT["updateFirst"])
     current = config.get(agents.SETTING)
     if name:
-        tailnet_ports(config["LAB"] == "1", config["PORTAL"], config["LOGIN"], name)
+        lab = config["LAB"] == "1"
+        if tailnet_ports(lab, config["PORTAL"], config["LOGIN"], name):
+            tailnet_files(RELEASE, lab, name)
         if current and current != name:
             sys.exit(agents.TEXT["closeFirst"].format(name=current))
     elif not current:
@@ -806,7 +808,7 @@ def switch(rollback):
             sys.exit("Infrastructure versions differ. Use a migration plan.")
         config = json.loads(SETTINGS.read_text())
         lab = config["LAB"] == "1"
-        agent = door(candidate)
+        agent = agents.address(config, candidate)
         if tailnet_ports(lab, config["PORTAL"], config["LOGIN"], agent):
             tailnet_files(candidate, lab, agent)
         # Download while the company is still open: if it fails, nothing has changed yet. Going back needs no network.

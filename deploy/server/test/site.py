@@ -708,6 +708,14 @@ class Installation(unittest.TestCase):
             self.ops["restore"](target)
         self.assertFalse(self.state.exists())
 
+    def test_private_door_checks_for_the_third_binding_before_recording_the_address(self):
+        self.private_installation()
+        (self.state / "release/deploy/server/connector-tailnet.yaml").unlink()
+        self.setup.__globals__["detach"] = self.fail
+        with self.assertRaisesRegex(ValueError, "Tailscale"):
+            self.ops["change_door"]("school.music.ts.net:8453")
+        self.assertNotIn("AGENTS", json.loads((self.state / "settings.json").read_text()))
+
     def test_private_door_needs_the_third_binding_and_cookie_filter_before_switching(self):
         self.args.agents = "school.music.ts.net:8453"
         self.private_installation()
