@@ -335,7 +335,8 @@ test("a publish token follows what the person who made it may do: role, team or 
   await f.allow(owner,"read",{all_internal:true});assert.equal(await upload(),201);
   const access=matrix.roles.find(entry=>entry.id==="studio").access,level=access.webs;
   t.after(()=>{access.webs=level;});
-  access.webs="none";assert.equal(await upload(),401,"the section is closed to their role");
+  // The server keeps a matrix of its own since the company page: the one of the installation is read when it starts.
+  access.webs="none";await f.restart();assert.equal(await upload(),401,"the section is closed to their role");
 });
 
 test("a publish token made by a Plane administrator or for a Plane project lasts while Plane says so",async t=>{
@@ -352,7 +353,7 @@ test("deployment healthcheck bypasses Host routing only for exact GET /healthz",
   const f=await fixture(t),owner=await f.login();
   for(const host of ["plane-mcp:8000","vista.oiksys.example","unknown.invalid"]) {
     const result=await f.request("/healthz",{host,session:owner});
-    assert.equal(result.status,200,host);assert.deepEqual(result.body,{status:"ok",slot:null,version:null});
+    assert.equal(result.status,200,host);assert.deepEqual(result.body,{status:"ok",slot:null,version:null,company:1});
     assert.equal(result.headers["set-cookie"],undefined);
     assert.equal(result.headers["cache-control"],"private, no-store");
   }

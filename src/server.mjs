@@ -54,6 +54,7 @@ import { myClients } from "./my-clients.mjs";
 import { createPersonalTokens } from "./personal-tokens.mjs";
 import { AppReads, createAppReadService } from "./app-reads.mjs";
 import { Agents, agentsRoute, connectorClient, handleAgents, readConsent } from "./agents.mjs";
+import { TaskProposals, createProposalService, handleProposal, proposalRoute, proposalsFor } from "./task-proposals.mjs";
 import { ContextError, ContextStore, contextRoute, createContextService, handleContext } from "./context.mjs";
 import { RequestStore, handleRequests, requestsRoute } from "./requests.mjs";
 import { AgentRequests, createRequestsService } from "./requests-agent.mjs";
@@ -217,6 +218,9 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     client: connectorClient({ ...config.agents, fetchImpl }) }) : null;
   const appReads = agents && new AppReads({ context, agents, signer: config.identity?.signer, fetchImpl, noun: () => company.live().noun });
   if (agents) agents.reads = appReads;
+  const proposals = appReads && proposalsFor(appReads.reads).length ? new TaskProposals(appReads) : null;
+  const proposalService = createProposalService({ store: proposals, services: config.permissions?.services ?? null,
+    isProxy: config.identity?.isInternalRequest ?? null });
   // Finish the upgrades to membership, client lists and read consent before answering anyone.
   const membershipReady = membership.prepare().then(() => permissions.prepareList()).then(() => company.open())
     .then(() => appReads?.prepare()).then(() => true, () => false);
@@ -703,7 +707,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       return person?.member_type === "team" && Object.hasOwn(person.permisos, app);
     }),
     clientsPanel: config.clientsPanel ?? '0', panelClients: (...args) => permissions.identityClients(...args),
-    personalTokenActive: activeToken, appReads,
+    personalTokenActive: activeToken, appReads, proposals,
     capabilities: async userId => {
       const manage = await roles.canManage(userId);
       return { manage_people: manage, see_clients: manage && await roles.setting("personas.incluir_clientes", false) === true };
@@ -792,7 +796,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       () => useViews ? views.menuOrder(user) : undefined);
     return personMenu({ matrix, user, see: id => id === "webs" ? webAccess : roles.canSee(user, id, levels), readable, applications,
       connected: plane_connected, workspace: config.workspace, search, approve: capabilities.format_approvals,
-      events: config.events, gallery: Boolean(publishedTools), noun: company.live().noun, ...own });
+      events: config.events, gallery: Boolean(publishedTools), proposals: Boolean(proposals), noun: company.live().noun, ...own });
   }
   const pageOf = session => pageFor({ user: session.user, plane_connected: planeConnected(session),
     views: config.views, search: config.search,
@@ -974,6 +978,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     if (req.url?.split("?")[0] === "/internal/client-registry/v1/clients") return internalRegistry(req, res);
     if (await permissionsService(req, res)) return;
     if (await appReadService(req, res)) return;
+    if (await proposalService(req, res)) return;
     if (await contextService(req, res)) return;
     if (await requestsService(req, res)) return;
     if (await directoryService(req, res)) return;
@@ -1378,6 +1383,18 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
               authorized: async tx => Boolean(await currentActor(tx, roles, identity, session.id, now(),
                 () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now })))) }));
           } catch (error) { throw [400, 403, 404, 405, 503].includes(error.status) ? new OAuthError(error.status, error.code) : error; }
+        }
+        if (proposalRoute(path)) {
+          if (identity.is_guest !== false || session.tokens.provider === "sonda") throw new OAuthError(403, "forbidden");
+          res.setHeader("Cache-Control", "private, no-store");
+          try {
+            const person = await ownId(session);
+            return json(res, 200, await handleProposal(proposals, { method: req.method, search: url.search, person,
+              body: () => requestBody(req, 1024), issue: row => identityHandler.issueForApproval(req, res, session, row) }));
+          } catch (error) {
+            if (error instanceof ContextError) return json(res, error.status, { error: { code: error.code } });
+            throw error;
+          }
         }
         if (contextRoute(path) || requestsRoute(path)) {
           if (session.tokens.provider === "sonda") throw new OAuthError(403, "forbidden");
@@ -2065,6 +2082,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   // The pruning of the notices of Eventos goes here, without looking at the flag: when it is off, what was received
   // earlier expires after 30 days too.
   const timer = setTimer(() => { flushRevocations().catch(() => {}); invitations?.drain().catch(() => {}); adoptedResends?.drain().catch(() => {}); if (mfa?.gateway) mfa.drain().catch(() => {});
+    proposals?.prune().catch(() => {});
     events.prune().catch(() => {}); teamActions?.recoverPending().catch(() => {}); homeTimes.tick(); company.catchUp().catch(() => {}); if (consentStore) { consentStore.expireUnassigned().catch(() => {}); consentStore.scrubTerminals().catch(() => {}); } }, 30_000).unref();
   server.once("listening", () => { problems.prune().catch(() => {}); });
   server.on("close", () => { clearTimer(timer); homeTimes.close(); company.close(); if (!injected) db.close().catch(() => {}); });
