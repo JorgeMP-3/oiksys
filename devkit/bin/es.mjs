@@ -10,7 +10,7 @@ export default {
   simular [carpeta …] [--puerto 4810]   Sirve el simulador y el build de cada carpeta; para probar lecturas, pnpm dev
   comprobar <carpeta> [--rapido] [--renombrar]
                                         Lo que se mira antes de proponerla (--rapido: sin instalar ni pruebas)
-  proponer <carpeta> [--seco]           La comprueba y prepara el texto de su propuesta
+  proponer <carpeta> [--seco]           La comprueba y deja un archivo con ella y su texto, para enviarlo
   catalogo                              Lo que una herramienta puede leer de OikSys o proponerle
 
 Más en README.md y AGENTS.md.`,
@@ -34,6 +34,7 @@ Rellena oiksys-modulo.json (descripción y dueño) antes de proponerla.`,
   installationUnreadable: "installation.json: no existe o no es JSON",
   installationOrigin: "installation.json: origin tiene que ser una dirección https sin ruta",
   installationProposals: "installation.json: proposals tiene que ser dueño/repositorio o null",
+  installationAdministrator: "installation.json: administrator tiene que tener name y mail, o no estar",
   // simular
   noManifest: (folder) => `${folder}: no tiene oiksys-modulo.json`,
   noBuildYet: (folder) => `${folder}: sin build todavía (pnpm build); la sirvo cuando lo tenga.`,
@@ -88,7 +89,29 @@ ${checked}
   gh issue create -R ${repository} --title "${title}" --body-file <archivo>
 O pégalo en https://github.com/${repository}/issues/new`,
   issueTitle: (name) => `Nueva herramienta: ${name}`,
-  sendToAdministrator: "Envía este texto a quien administra tu OikSys.",
+  fileReady: (file, who) => `
+Hecho. La herramienta y su texto están en un solo archivo:
+
+  ${file}
+
+Envíaselo a ${who ? `${who.name} (${who.mail}), que administra vuestro OikSys` : "quien administra vuestro OikSys: la persona que te dio acceso o que te invitó"}.
+Por correo o por donde soláis enviaros archivos. No hace falta nada más: esa persona la revisa, la publica y te avisa.
+De tu ordenador no va nada más que la herramienta.`,
+  leftOut: (names) => `
+Esto de la carpeta no va en el archivo, porque no es de la herramienta:
+${names.map((name) => `  ${name}`).join("\n")}
+Si la herramienta necesita algo de ahí, va en src/ o en public/.`,
+  homeInside: (names) => `Estos ficheros llevan escrita la carpeta de tu ordenador, con tu nombre de usuario. Quítala antes de proponer:\n${names.map((name) => `  ${name}`).join("\n")}`,
+  dry: "Con --seco no se deja ningún archivo. Sin --seco, la herramienta y este texto quedan en un archivo para enviar.",
+  attach: (file) => `Falta un paso: abre la propuesta y arrastra dentro el archivo ${file}`,
+  forAdministrator: (name) => `
+## Para quien administra OikSys
+
+1. Copia la carpeta \`${name}/\` en \`devkit/herramientas/\` de tu copia de OikSys, en un sitio sin claves ni datos reales.
+2. Que la revise alguien que no la haya hecho. Desde esa carpeta: \`../../devkit comprobar .\`, que también hace el build.
+3. Publícala y da el permiso como dice \`devkit/publishing.md\`, «Review and publication».
+4. Avisa a quien la hizo, con la dirección de la herramienta.
+`,
   question: "¿Comprobar tu sesión y crear esta issue? Se usará la conexión a GitHub. [s/N] ",
   notCreated: "No se ha creado la issue.",
   noSession: "No se ha podido comprobar la sesión de gh. Puedes proponerla manualmente.",
