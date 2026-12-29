@@ -130,6 +130,57 @@ for (const { name, wide: computer, launch, context } of browsers()) {
     const rowOf = (page, title) => page.locator(".ok-row", { hasText: title }), panel = (page) => page.locator(".ok-panel"), openRow = async (page, title) => { await page.waitForTimeout(300); await rowOf(page, title).locator(".ok-row-main").click(); await panel(page).getByText(title).first().waitFor(); };
     const finish = async (page) => { await panel(page).getByRole("button", { name: "Terminar", exact: true }).click(); await page.getByRole("dialog").getByRole("button", { name: "Terminar", exact: true }).click(); };
 
+    open("a piece is created with its steps, is opened from Tareas, and is copied to another client", async ({ page, company, api, owner, name, connect, go }) => {
+      const { version } = (await api("/api/admin/permisos")).body, inPlane = (project) => company.plane.projects[project].tasks.filter(({ created_by }) => created_by === ownerThere).map((one) => [one.name, one.assignees, one.target_date, one.labels]);
+      await name(owner, "lucia@example.test");
+      await connect("plane_api_owner");
+      await go("/tareas/");
+      assert.equal(await page.getByRole("button", { name: "Crear", exact: true }).count(), 0, "without the permission it is not offered");
+      assert.equal((await api("/api/admin/permisos", "PUT", { version, changes: [{ kind: "persona", user_id: owner, app: "plane-tasks", action: "crear", clients: "*" }] })).status, 200);
+      await go("/tareas/");
+      await press(page, "Crear");
+      await page.getByLabel("Cliente").selectOption({ label: "Librería Papel de Río" });
+      await page.getByLabel("Tipo").selectOption({ label: "Vídeo" });
+      await page.getByLabel("Título").fill("Paseo por la librería");
+      await page.getByLabel("Fecha").fill("2027-01-15");
+      await page.getByLabel("web").check();
+      await page.getByLabel("Diseño gráfico").selectOption({ label: "Mateo" });
+      await page.getByLabel("Vídeo", { exact: true }).last().selectOption({ label: "Lucía" });
+      assert.equal(await wide(page), 0);
+      // The first answer is lost, and the page asks again for the same one.
+      let lost = 0;
+      company.plane.fault = ({ method }) => (method === "POST" && !lost++ ? "lost" : null);
+      await press(page, "Crear");
+      await page.getByText("«Paseo por la librería» ya está en Plane, en Librería Papel de Río, con sus 2 pasos.").waitFor();
+      assert.deepEqual(inPlane(bookshop), [["Paseo por la librería", [ownerThere], "2027-01-15", ["Sale en: web", "Vídeo"]], ["Diseño gráfico · Paseo por la librería", [memberThere], "2027-01-15", []], ["Vídeo · Paseo por la librería", [ownerThere], "2027-01-15", []]]);
+      assert.match(await said(page.locator(".tar-one")), /Paseo por la librería Cliente Librería Papel de Río/);
+
+      await press(page, "Copiar a otro cliente");
+      await page.getByLabel("Cliente").waitFor();
+      assert.deepEqual(await page.getByLabel("Cliente").locator("option").allInnerTexts(), ["Café de la Plazuela"]);
+      await page.getByLabel("Título").waitFor();
+      assert.deepEqual([await page.getByLabel("Título").inputValue(), await page.getByLabel("Fecha").inputValue(), await page.getByLabel("web").isChecked(), await page.getByLabel("Diseño gráfico").locator("option:checked").innerText()], ["Paseo por la librería", "", true, "Mateo"]);
+      assert.equal(await wide(page), 0);
+      await press(page, "Copiar");
+      await page.getByText("ya está en Plane, en Café de la Plazuela, con sus 2 pasos.").waitFor();
+      assert.deepEqual(inPlane(cafe), [["Paseo por la librería", [ownerThere], undefined, ["Sale en: web", "Vídeo"]], ["Diseño gráfico · Paseo por la librería", [memberThere], undefined, []], ["Vídeo · Paseo por la librería", [ownerThere], undefined, []]].map(([a, b, , d]) => [a, b, null, d]));
+    });
+
+    open("one that was left half way is said in the list, and going on creates only what is missing", async ({ page, company, api, owner, name, connect, go, first }) => {
+      const { version } = (await api("/api/admin/permisos")).body, id = "00000000-0000-4000-8000-000000000001";
+      assert.equal((await api("/api/admin/permisos", "PUT", { version, changes: [{ kind: "persona", user_id: owner, app: "plane-tasks", action: "crear", clients: "*" }] })).status, 200);
+      await name(owner, "lucia@example.test");
+      await connect("plane_api_owner");
+      company.plane.fault = ({ method, text }) => (method === "POST" && text.includes("Diseño gráfico ·") ? 429 : null);
+      assert.deepEqual((({ status, body }) => [status, body.done, body.made])(await api("/api/tareas/v1/crear", "POST", { id, client: first, kind: "image", title: "Cartel", labels: [], steps: [{ name: "Diseño gráfico", people: [memberThere] }] })), [200, false, 1]);
+      company.plane.fault = () => null;
+      await go("/tareas/");
+      await page.getByText("«Cartel» se quedó a medias: hay 1 de 2 en Plane.").waitFor();
+      await press(page, "Seguir");
+      await page.getByText("«Cartel» ya está en Plane, en Librería Papel de Río, con su paso.").waitFor();
+      assert.equal(company.plane.projects[bookshop].tasks.filter((one) => one.name.includes("Cartel")).length, 2);
+    });
+
     open("a task is finished from Inicio, asking first, and it does not come back", async (tools) => {
       const { page, company, api, go } = tools, title = "Revisar el presupuesto de la estantería", sent = () => company.plane.asked.filter(({ method }) => method === "PATCH").length;
       await finishes(tools);
