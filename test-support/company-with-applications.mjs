@@ -15,7 +15,8 @@ import { adverts } from "../deploy/adverts/server/application.mjs";
 import { localDay, source } from "../deploy/adverts/server/source.mjs";
 import { appointments } from "../deploy/appointments/server/application.mjs";
 import { book } from "../deploy/appointments/server/book.mjs";
-import { campaigns } from "../deploy/campaigns/server/application.mjs";
+import { campaigns, MOST } from "../deploy/campaigns/server/application.mjs";
+import { cleanJpeg } from "../deploy/campaigns/server/jpeg.mjs";
 import { pieces } from "../deploy/campaigns/server/pieces.mjs";
 import { planeTasks } from "../deploy/plane-tasks/server/application.mjs";
 import { readKinds } from "../deploy/plane-tasks/server/kinds.mjs";
@@ -83,8 +84,10 @@ export async function companyWithApplications(t, options = {}) {
   };
 }
 
-// A poster of one colour, as a phone would send it: 30 by 42 dots.
-const POSTER = Buffer.from("/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCAAqAB4DASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAf/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFgEBAQEAAAAAAAAAAAAAAAAAAAYH/8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACEQMRAD8Ak4DVWGgAAAAAAAAAP//Z", "base64");
+// The pictures of the pieces, which say what the name of each one says. They are ours: each is drawn in the `.svg` beside it, and a
+// browser made the two JPEG of it, the whole one and the small one of the list.
+const POSTERS = [["Cartel de Reyes", "kings"], ["Anuncio del horario de enero", "hours"], ["Historia de la inauguración", "opening"]];
+const poster = (name, most) => cleanJpeg(readFileSync(new URL(`./posters/${name}.jpg`, import.meta.url)), most);
 
 /**
  * What a company has after its first week, so that no application is empty: clients, who may do what, tasks with the key of each
@@ -108,10 +111,10 @@ export async function firstWeek(company, { day = localDay() } = {}) {
   const clients = Object.values(known);
   for (const [i, [date, time, reason]] of [[day, "09:30", "Enseñar los carteles de enero"], [day, "12:00", "Fotos del local"], [day, "17:15", "Repasar el presupuesto"], [tomorrow, "10:00", "Primera reunión"]].entries())
     company.visits.make({ id: crypto.randomUUID(), client: clients[i % clients.length], date, time, reason }, ANA);
-  for (const [i, name] of ["Cartel de Reyes", "Anuncio del horario de enero", "Historia de la inauguración"].entries()) {
-    const picture = crypto.randomUUID(), image = { bytes: POSTER, width: 30, height: 42 }, client = clients[i % clients.length];
-    company.pieces.keep({ id: picture, client, small: image, picture: image }, ANA);
-    company.pieces.make({ id: crypto.randomUUID(), client, name, due: tomorrow, picture, file: "cartel-v1.psd" }, ANA);
+  for (const [i, [name, file]] of POSTERS.entries()) {
+    const picture = crypto.randomUUID(), client = clients[i % clients.length];
+    company.pieces.keep({ id: picture, client, small: poster(file + "-small", MOST.small), picture: poster(file, MOST.picture) }, ANA);
+    company.pieces.make({ id: crypto.randomUUID(), client, name, due: tomorrow, picture, file: file + "-v1.psd" }, ANA);
   }
 }
 

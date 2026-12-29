@@ -24,6 +24,12 @@ test("the server writes the frame of a module for each person, and for nobody el
   assert.match(html, /<p class="ok-band-title" aria-hidden="true">Citas<\/p>/);
   assert.match(html, /<a href="\/citas\/"[^>]*aria-current="page"/);
   assert.doesNotMatch(html, /\[\[|<!--ok:(?!module)|\sstyle=/);
+  // Each one with its own drawing, the same wherever it is named.
+  const drawings = (text) => Object.values(PAGES).map(([path]) => [...new Set(Array.from(text.matchAll(new RegExp(`<a href="${path}"[^>]*>\\s*<svg[^>]*>(.*?)</svg>`, "g")), (found) => found[1]))]);
+  const whole = await (await fetch(company.address + "/next/todo/", { headers: { cookie: await cookieOf(company, "dueno") } })).text();
+  assert.deepEqual(drawings(html).map((of) => of.length), [1, 1, 1, 1]);
+  assert.equal(new Set(drawings(html).flat()).size, 4);
+  assert.deepEqual(drawings(whole), drawings(html));
   // By its address, as pre.js asks before the page has said which entry is its own.
   assert.match(await (await ask("dueno", "?at=/campanas/")).text(), /data-ok-current="campaigns"[\s\S]*aria-hidden="true">Campañas</);
   // An entry that this person does not have has no name, and what comes in the address is only text.
