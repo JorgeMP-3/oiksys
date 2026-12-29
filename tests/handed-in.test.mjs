@@ -534,3 +534,15 @@ test("the next look starts after the repository that spent the whole request bud
   const second = await look({ dir, source });
   assert.ok(second.repositories.find(repo => repo.id === 3)?.versions["0.1.0"].digest);
 });
+
+test("a refused build counts against the pass before any other build can start", async t => {
+  const dir = await tempDir(t, "build-space-");
+  const source = invented({ gasto: { id: 1 }, coste: { id: 2 } });
+  let calls = 0;
+  const verify = async () => { calls++; throw refuse("build_mismatch"); };
+  const result = await look({ dir, source, verify, storage: { arrivals: 64 * 1024, stage: 64 * 1024 } });
+  assert.equal(calls, 1);
+  assert.equal(result.repositories[0].versions["0.1.0"].refused, "build_mismatch");
+  assert.equal(result.repositories[1].notices[0].code, "copy_turn");
+  assert.deepEqual(await readdir(dir), ["index.json"]);
+});

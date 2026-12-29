@@ -15,9 +15,9 @@ answers 404 at these addresses until the operator enables [handed-in tools](../i
 | The portal | **No** | No | No | Yes |
 
 Only the collector mounts the organisation key. The server stores it in a mode-0400 file inside the private
-installation, including in its private backup. A replacement is staged inside the installation in a private
-directory. After a cut, `start` removes any unfinished staging before backups resume. The portal can tell it «look now», and it answers how it went. It
-is in no answer, page, log or file of the folder.
+installation, including in its private backup. Each new key is staged inside the installation in a private
+directory. After a cut, `start` removes any unfinished staging before backups resume. The portal can ask the
+collector to look now and receive a status. The key stays out of responses, pages, logs and trial files.
 
 ## What the collector leaves
 
@@ -65,7 +65,7 @@ A successful index replacement precedes reclamation. After a cut, the next look 
 unreferenced copies before downloading. Published versions and interrupted publications have independent copies
 outside this quota. Their permissions stay in force.
 
-A full pass rotates the starting repository on the next look. When one repository consumes the request, time or
+A pass that reaches the arrival limit rotates the starting repository on the next look. When one repository consumes the request, time or
 byte budget, the next look begins after that repository, even when it had no accepted version. First copies take precedence over second and third
 copies, newest arrivals first within a round. A reclaimed trial answers 404. Its version number and original
 commit remain pinned. A missing latest trial can come back only from that commit with the same digest.

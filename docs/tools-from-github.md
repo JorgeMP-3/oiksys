@@ -72,7 +72,7 @@ It comes after «Four faults of the kit», which touches the same files. Left ou
 
 ## What is supposed
 
-The hours. The ordinary kit gave identical files in the server rehearsal. And that Nora can be told by the e-mail written in the tool. It proves nothing, so it never gives permissions.
+The hours are estimates. The ordinary kit gave identical files in the server rehearsal. We also assume the email address in a tool reaches Nora. It proves nothing about her identity and never gives permissions.
 
 ## What only the owner decides
 

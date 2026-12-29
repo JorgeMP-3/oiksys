@@ -46,8 +46,9 @@ async function bring(dir, source, repository, { version, commit }, store, previo
     if (manifest.capacidades.some((asked) => catalogue.find((one) => one.id === asked.id)?.tipo === "accion")) throw refuse("writes");
     const expected = previous?.digest ?? previous?.expected;
     if (expected && digest !== expected) throw refuse("other_version");
-    if (verify) await verify(work, files);
+    // Count the private stage before the build, including a delivery that will be refused.
     const bytes = await store.charge(staged.dist);
+    if (verify) await verify(work, files);
     if (!await lstat(join(dir, digest)).catch(() => null)) await rename(staged.dist, join(dir, digest));
     return { digest, bytes, ...(verify ? { rebuilt: true } : {}) };
   } finally { await staged?.cleanup(); await rm(work, { recursive: true, force: true }); }

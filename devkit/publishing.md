@@ -57,7 +57,7 @@ An account of GitHub that whoever administers has invited to the organisation of
 
 In **Herramientas**, under «Entregadas», they press «Mirar ahora», open the tool, and press «Publicar para…». That publishes it and gives the permission to the roles of its manifest. A later version arrives the same way. If it is for the same roles, the permission stays as it is. If not, the page says who stops having the tool and who begins, before the button. What cannot be published, or did not arrive, says why on its card. This works in the example company and on [installed servers with tools enabled](../docs/install.md#tools-handed-in-by-the-team).
 
-An installed server [builds the page again](../docs/contracts/oiksys-handed-in-v1.md#rebuilding-on-an-installed-server) with its version of the kit and the packages pinned in the light-tool template. If the build fails or the pages differ, use the company's current kit and template dependencies, run `./devkit preparar`, increment the version and hand it in again with `./devkit proponer`. Keep the page as the kit produced it.
+An installed server [builds the page again](../docs/contracts/oiksys-handed-in-v1.md#rebuilding-on-an-installed-server) with its version of the kit and the packages pinned in the light-tool template. If the build fails or the pages differ, use the company's current kit and template dependencies, run `../../devkit preparar .` in the tool's directory, increment the version and hand it in again with `../../devkit proponer .`. Keep the page as the kit produced it.
 
 ## 2. Review and publication, by hand
 

@@ -194,13 +194,16 @@ export class HandedIn {
         const [mine] = rows;
         if (rows.length > 1 || (mine && (mine.repository !== String(id) || mine.name !== name))) throw new Stop(409, "name_in_use");
         let live = (await this.published.active(name, tx))?.manifest;
-        const previous = live?.version ?? null;
+        let previous = live?.version ?? null;
         if (mine && !live) {
           const pending = await this.#pending(mine, tx);
           if (!pending) throw new Stop(409, "damaged");
-          // Use the committed grants, but never activate an earlier, possibly unchecked page on
-          // the way to a later one. The new copy can be prepared in the same private folder.
-          if (pending.digest === digest) await writer({ command: "activate", id: mine.id, name, version, digest, previous: null });
+          // On an upgrade the pending page might predate checks. Keep its committed grants,
+          // but prepare the verified replacement in the same private folder without exposing it.
+          if (!this.collector.requireRebuild || from.versions[pending.version]?.digest === pending.digest) {
+            await writer({ command: "activate", id: mine.id, name, version: pending.version, digest: pending.digest, previous: null });
+            previous = pending.version;
+          }
           live = pending.manifest;
         }
         let grant = roles, all = roles, people = [];
