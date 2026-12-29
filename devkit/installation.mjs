@@ -1,5 +1,7 @@
 // The OikSys this kit works for, from installation.json: its public origin and the GitHub repository that receives
 // the proposals ("owner/name", or null when there is none: the kit then only leaves the file to send).
+// `repositories` is the organisation where each tool has its private repository, as an address: https://github.com/<name>.
+// Without it the kit uploads nothing. http is only for a stand-in on this same computer, which never gets a login.
 // `administrator`, with `name` and `mail`, is who receives the file of a proposal; without it, the kit says what they do.
 // The file in the repository is an invented company. An installation gives its team a kit with its own file.
 import { RESERVED, CLIENT_MODULES } from "./modules/catalogue.mjs";
@@ -45,10 +47,11 @@ export function teamRoles() {
 export function installation(file = process.env.OIKSYS_KIT_INSTALLATION || new URL("installation.json", import.meta.url)) {
   let value;
   try { value = JSON.parse(readFileSync(file, "utf8")); } catch { throw new Error(es.installationUnreadable); }
-  const { origin, proposals, administrator = null } = value ?? {};
+  const { origin, proposals = null, repositories = null, administrator = null } = value ?? {};
   if (typeof origin !== "string" || !/^https:\/\/[a-z0-9.-]+(?::\d+)?$/.test(origin)) throw new Error(es.installationOrigin);
-  if (proposals !== null && !/^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/.test(proposals ?? "")) throw new Error(es.installationProposals);
+  if (repositories !== null && !/^(?:https:\/\/[a-z0-9.-]+|http:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?)\/[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?$/.test(repositories)) throw new Error(es.installationRepositories);
+  if (proposals !== null && !/^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/.test(proposals)) throw new Error(es.installationProposals);
   if (administrator !== null && ![administrator?.name, administrator?.mail].every((text) => typeof text === "string" && text.trim() && !/[\u0000-\u001f\u007f]/.test(text))) throw new Error(es.installationAdministrator);
-  return { origin, proposals, administrator };
+  return { origin, proposals, repositories, administrator };
 }
-export const { origin: ORIGIN, proposals: PROPOSALS, administrator: ADMINISTRATOR } = installation();
+export const { origin: ORIGIN, proposals: PROPOSALS, repositories: REPOSITORIES, administrator: ADMINISTRATOR } = installation();

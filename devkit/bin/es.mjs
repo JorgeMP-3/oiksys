@@ -10,12 +10,13 @@ export default {
   simular [carpeta …] [--puerto 4810]   Sirve el simulador y el build de cada carpeta; para probar lecturas, pnpm dev
   comprobar <carpeta> [--rapido] [--renombrar]
                                         Lo que se mira antes de proponerla (--rapido: sin instalar ni pruebas)
-  proponer <carpeta> [--seco]           La comprueba y deja un archivo con ella y su texto, para enviarlo
+  proponer <carpeta> [--seco] [--entregar <código>]
+                                        La comprueba, enseña lo que subiría y, con un sí, la entrega
   catalogo                              Lo que una herramienta puede leer de OikSys o proponerle
 
 Más en README.md y AGENTS.md.`,
   usageCreate: "Uso: ./devkit crear <nombre> [--completo [--alcance persona|herramienta|cliente]] [--titulo título]",
-  usagePropose: "Uso: ./devkit proponer <carpeta> [--seco]",
+  usagePropose: "Uso: ./devkit proponer <carpeta> [--seco | --entregar <código>]",
   usagePrepare: "Uso: ./devkit preparar <carpeta> [--no-publicadas]",
   usageCheck: "Uso: ./devkit comprobar <carpeta> [--rapido] [--renombrar]",
   // `crear`
@@ -34,6 +35,7 @@ Rellena oiksys-modulo.json (descripción y dueño) antes de proponerla.`,
   installationUnreadable: "installation.json: no existe o no es JSON",
   installationOrigin: "installation.json: origin tiene que ser una dirección https sin ruta",
   installationProposals: "installation.json: proposals tiene que ser dueño/repositorio o null",
+  installationRepositories: "installation.json: repositories tiene que ser la dirección de una organización (https://github.com/<nombre>), o no estar",
   installationAdministrator: "installation.json: administrator tiene que tener name y mail, o no estar",
   // simular
   noManifest: (folder) => `${folder}: no tiene oiksys-modulo.json`,
@@ -54,14 +56,13 @@ Rellena oiksys-modulo.json (descripción y dueño) antes de proponerla.`,
   installPnpm: (version) => `  Sin instalar nada global, usa npx -y pnpm@${version} en lugar de pnpm para cada comando.`,
   git: (ok, found) => `${ok} git: ${found}.`,
   installGit: "  Instala Git desde https://git-scm.com/downloads y abre otra terminal.",
-  gh: (ok, found) => `${ok} gh: ${found}; es opcional, solo sirve para proponer desde la terminal.`,
+  gh: (ok, found) => `${ok} gh: ${found}; es opcional, solo sirve para entregar las herramientas por GitHub.`,
   installed: "instalado",
   ghSession: "  Para comprobar si tienes sesión, ejecuta gh auth status (requiere conexión).",
   installGh: "  Si quieres usarlo: instala GitHub CLI desde https://cli.github.com/ y ejecuta gh auth login.",
   // `proponer`
   fillIn: "Completa la descripción y el dueño en oiksys-modulo.json; sustituye los textos de ejemplo.",
   personalOnly: "Una herramienta personal es solo para uso local. Para proponerla, elige grupo con roles o general.",
-  alreadyRepository: "Esta herramienta ya tiene repositorio. Sube version en el manifiesto, prueba y abre una PR; si actualizaste el kit, ejecuta devkit preparar y vuelve a comprobar. Consulta publishing.md, «After the first version».",
   noCapabilities: "- Ninguna",
   notApplicable: "no aplica",
   noPermissions: "ninguno",
@@ -102,7 +103,44 @@ Esto de la carpeta no va en el archivo, porque no es de la herramienta:
 ${names.map((name) => `  ${name}`).join("\n")}
 Si la herramienta necesita algo de ahí, va en src/ o en public/.`,
   homeInside: (names) => `Estos ficheros llevan escrita la carpeta de tu ordenador, con tu nombre de usuario. Quítala antes de proponer:\n${names.map((name) => `  ${name}`).join("\n")}`,
-  dry: "Con --seco no se deja ningún archivo. Sin --seco, la herramienta y este texto quedan en un archivo para enviar.",
+  peopleInside: (found) => `Estos ficheros tienen un teléfono o un correo de alguien. No se sube nada con datos de personas:\n${found.map((one) => `  ${one}`).join("\n")}
+Quítalo, o cámbialo por uno inventado, que acabe en .example.`,
+  // `proponer`, when the company has an organisation for its tools (hand-in.mjs)
+  noRepositories: "Este kit no tiene escrita la organización de GitHub de tu empresa, así que no ha subido nada.",
+  onlyReads: "Por GitHub solo se entregan las herramientas que leen. Esta tiene su propio servidor o propone cambios, y va en el archivo.",
+  uploading: "Subiéndola…",
+  goesUp: (m, address, own, left) => `
+Para entregarla se sube la versión ${m.version} a un repositorio privado: ${address}/${m.nombre}
+
+Se suben estos ficheros, además de la página ya hecha (dist/) y de la carpeta oiksys/, que es del kit:
+${own.map((name) => `  ${name}`).join("\n")}
+${left.length ? `\nEsto se queda en tu ordenador, porque no es de la herramienta:\n${left.map((name) => `  ${name}`).join("\n")}\nSi la herramienta necesita algo de ahí, va en src/ o en public/.\n` : ""}
+Mira si alguno lleva el nombre o los datos de un cliente de verdad. El kit no puede saberlo, y lo que se sube es difícil de borrar.`,
+  fileInstead: (file) => `
+Quien no tenga cuenta de GitHub puede enviar en su lugar este archivo, que lleva lo mismo:
+  ${file}`,
+  askFirst: (command, folder, code) => `
+Todavía no se ha subido nada. Enseña la lista a quien ha hecho la herramienta y, cuando diga que sí:
+  ${command} proponer ${folder} --entregar ${code}`,
+  questionUpload: "\n¿Entregarla? Se sube con tu cuenta. [s/N] ",
+  notUploaded: "No se ha subido nada.",
+  otherCode: "Ese código no es el de esta versión de la herramienta. Ejecuta otra vez ./devkit proponer <carpeta>, que enseña lo que se sube y da el código.",
+  handedIn: (m, url, who) => `Entregada: ${m.titulo}, versión ${m.version}.
+${who ? `${who.name}, que administra vuestro OikSys,` : "Quien administra vuestro OikSys"} la ve en Herramientas al pulsar «Mirar ahora», y la abre y la publica desde ahí.
+Está guardada en ${url}`,
+  handedInAlready: (m, url) => `La versión ${m.version} ya estaba entregada, igual que esta. Está en ${url}`,
+  notHandedIn: "No se ha entregado.",
+  handInFailed: {
+    unreachable: (address) => `No responde ${address}.`,
+    noSession: (host) => `No hay sesión en ${host}. Quien ha hecho la herramienta entra una vez, en su navegador: gh auth login --hostname ${host} --web\nSi no tiene cuenta, puede enviar el archivo.`,
+    mayNotCreate: (organisation) => `Esta cuenta no puede crear repositorios en ${organisation}. Pide a quien administra que te invite, y acepta la invitación.`,
+    nameTaken: (url) => `Ya hay un repositorio con ese nombre y no es el de esta carpeta: ${url}\nSi es otra herramienta, ponle otro nombre a la tuya. Si es la misma, sigue desde una copia de su repositorio.`,
+    publicRepository: (url) => `Ese repositorio es público, y ahí no se sube nada: ${url}\nPide a quien administra que lo haga privado.`,
+    versionTaken: (version) => `La versión ${version} ya se entregó con otros ficheros. Sube el número de version en oiksys-modulo.json y vuelve a proponerla.`,
+    versionBehind: (last) => `Ya se entregó la versión ${last}, que es posterior. Pon un número mayor en version, en oiksys-modulo.json.`,
+    git: (said) => `Git no ha podido subirla:\n${said}`,
+  },
+  dry: "Con --seco no se deja ningún archivo ni se sube nada.",
   attach: (file) => `Falta un paso: abre la propuesta y arrastra dentro el archivo ${file}`,
   forAdministrator: (name) => `
 ## Para quien administra OikSys
