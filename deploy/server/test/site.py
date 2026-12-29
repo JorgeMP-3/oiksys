@@ -2021,6 +2021,86 @@ class Installation(unittest.TestCase):
 
     @patch("os.fchown")
     @patch("os.chown")
+    def test_company_reader_is_off_during_an_update_even_when_only_the_code_changes(self, *_):
+        module, args = self.going_out()
+        state, name = self.state, "adverts"
+        latest = REPO / "deploy/adverts"
+        args.directory = state.parent / name
+        shutil.copytree(latest, args.directory)
+        file = args.directory / module.MANIFEST
+        old = module.read(file)
+        old["version"] = "2.0.2"
+        del old["servidor"]["salida"]["rutas"][3:]
+        file.write_text(json.dumps(old))
+        args.outside = "https://graph.example.test"
+        args.digest = module.digest(file.read_bytes(), args.directory / "server")
+        with redirect_stdout(StringIO()):
+            module.prepare(state, "test", args)
+        module.apply(state, MagicMock())
+        module.configure(state, "test")
+        (state / "dist").mkdir()
+        installed = self.site / "modules" / name / module.MANIFEST
+        data = state / "applications/adverts/data"
+        data.mkdir(exist_ok=True)
+        sample = data / "adverts.db"
+        sample.write_text("before")
+        marker = state / "way-out/adverts/.trial"
+        args.action, args.id, args.outside, args.directory = "update-app", name, None, latest
+        args.digest = module.digest(module.manifest_bytes(latest), latest / "server")
+        compose = MagicMock()
+        self.setup.__globals__.update(compose=compose, revision=lambda: "test")
+        for change in ("queries", "code", "place"):
+            additions = change != "code"
+            if change == "place":
+                # Only this disposable candidate adds a place on the home page.
+                candidate = module.read(installed)
+                candidate["interfaz"]["inicio"] = "/api/panel-de-anuncios/v1/home"
+                file.write_text(json.dumps(candidate))
+                args.directory = file.parent
+                args.digest = module.digest(file.read_bytes(), args.directory / "server")
+            if additions:
+                # Refusal happens before shutdown. There is nothing to restart in this case.
+                compose.reset_mock()
+                before = installed.read_bytes()
+                self.confirm.return_value = "no"
+                with redirect_stdout(StringIO()) as output, patch("sys.stdin.isatty", return_value=True), \
+                        patch("sys.stdout.isatty", return_value=True), self.assertRaisesRegex(ValueError, "Sin confirmación"):
+                    self.ops["change_application"](args)
+                self.assertIn("Inicio" if change == "place" else "limit=100", output.getvalue())
+                compose.assert_not_called()
+                self.assertFalse(marker.exists())
+                self.assertEqual(installed.read_bytes(), before)
+                self.confirm.return_value = "sí"
+            for confirmed in (False, True):
+                compose.reset_mock()
+                before, contents = installed.read_bytes(), sample.read_text()
+                with redirect_stdout(StringIO()), patch("sys.stdin.isatty", return_value=True), patch("sys.stdout.isatty", return_value=True):
+                    module.prepare(state, "test", args)
+                pending = state / ".application-change"
+                self.assertEqual("additions" in module.read(pending / "plan"), additions)
+                if additions:
+                    (pending / "pages/dist").mkdir(parents=True)
+                (state / "maintenance").write_text("application-update")
+                with patch.object(module, "probe_service"):
+                    module.try_update(state, "test", compose, None)
+                calls = [call.args for call in compose.call_args_list]
+                self.assertEqual(calls[0][:2], ("rm", "-sf"))
+                self.assertIn("way-out-adverts", calls[0])
+                self.assertEqual(marker.exists(), additions)
+                self.assertEqual(any("way-out-adverts" in call for call in calls[1:]), additions)
+                sample.write_text(contents + " updated")
+                if confirmed:
+                    (state / "maintenance").write_text("application-ready")
+                compose.reset_mock()
+                with redirect_stdout(StringIO()):
+                    self.ops["repair"]()
+                self.assertFalse(marker.exists())
+                self.assertTrue(any("up" in call.args and "way-out-adverts" in call.args for call in compose.call_args_list))
+                self.assertEqual(installed.read_bytes(), module.manifest_bytes(args.directory) if confirmed else before)
+                self.assertEqual(sample.read_text(), contents + " updated" if confirmed else contents)
+
+    @patch("os.fchown")
+    @patch("os.chown")
     def test_company_reader_keeps_the_ties_and_reports_the_key_even_when_retirement_is_cut(self, *_):
         module, args = self.going_out()
         state, way = self.state, self.way_out

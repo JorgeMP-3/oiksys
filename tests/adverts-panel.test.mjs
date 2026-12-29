@@ -29,7 +29,8 @@ test("no advert is lost: the ones that did not spend are counted", () => {
     assert.equal(adverts.length + silent, all.length);
   }
   assert.equal(new Set(data.adverts.map(one => one.id)).size, data.adverts.length, "no identifier twice");
-  assert.ok(data.adverts.length > 40);
+  assert.equal(data.adverts.length, 32);
+  assert.ok(!data.adverts.some(ad => advertiser(ad.client).id === "lumbre" && ad.where === "Meta"));
 });
 
 test("one client never shows a figure of another", () => {
@@ -68,7 +69,7 @@ test("there is a before only when there are days for it, and a day not read is n
 test("the campaigns: the worst first, and what has stopped apart", () => {
   const { running, stopped } = chosenCampaigns(data, START);
   assert.equal(running[0].group, "look");
-  assert.ok(stopped.length === 3 && !running.some(one => one.stopped));
+  assert.ok(stopped.length === 1 && !running.some(one => one.stopped));
 });
 
 test("a campaign that was put right last week does not send anybody to look at it", () => {
@@ -83,8 +84,7 @@ test("a campaign that was put right last week does not send anybody to look at i
   assert.equal(warning(one(bad).adverts[0]).group, "look");
 });
 
-test("on every weekday there is one of each verdict, and the bakery's most costly card warns of its campaign", () => {
-  const bakery = clients.find(id => advertiser(id).id === "lumbre");
+test("the built-in examples still cover each verdict on every weekday", () => {
   let today;
   const figures = source(() => today);
   for (let n = 0; n < 7; n++) {
@@ -97,12 +97,8 @@ test("on every weekday there is one of each verdict, and the bakery's most costl
       assert.ok(campaign.days.length <= 35 && campaign.days.every(day => day.date >= panel.dates.at(-35)));
       assert.equal(campaign.spent, judge(campaign.days, campaign.target).spent);
     }
-    const { adverts, silent } = look(panel, { ...START, client: bakery });
-    assert.deepEqual(adverts[0].warning, { of: "campaign", group: "look" }, today);
-    assert.ok(silent > 0 && adverts.some(one => one.stopped && one.spent > 0));
     const all = look(panel, START).adverts;
     assert.deepEqual(new Set(all.map(one => one.format)), new Set(["image", "video", "carousel", "group", "search"]));
-    assert.ok(all.some(one => one.format !== "search" && !one.picture));
     assert.ok(all.some(one => one.missing === 1 && one.spent > 0));
     assert.ok(all.some(one => one.missing > 0 && one.spent === null && one.cost === null && one.results === null));
   }

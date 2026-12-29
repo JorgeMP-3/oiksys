@@ -21,25 +21,12 @@ const KITCHENS = {
 };
 
 const BAKERY = [
-  { id: "roscon", name: "Roscón de Reyes", where: "Meta", starts: 21, adverts: [
-    { id: "ultimo", kind: "ring", text: "El roscón que se acaba el día 5", body: "Hacemos los que caben en el horno. Encarga el tuyo antes del día 3.", button: "Encargar", perDay: 1400, costs: 260 },
-    { id: "nata", kind: "cake", text: "Con nata, con trufa o como toda la vida", body: "Tres tamaños y cuatro rellenos.", button: "Ver los tamaños", format: "carousel", perDay: 900, costs: 310 },
-    { id: "masa", kind: "bread", text: "Dieciocho horas de masa en un minuto", body: "Así se hace, desde la víspera.", button: "Encargar", format: "video", perDay: 1100, costs: 340 },
-    { id: "recoge", kind: "basket", text: "Encárgalo hoy y recógelo el día 5", body: "Sin colas: te decimos la hora.", button: "Elegir hora", perDay: 500, costs: 420 }] },
-  { id: "desayunos", name: "Desayunos a domicilio", where: "Meta", adverts: [
-    { id: "puerta", kind: "croissant", text: "Cruasanes en tu puerta antes de las nueve", body: "De martes a domingo, recién hechos.", button: "Pedir", perDay: 2400, costs: 490 },
-    { id: "huele", kind: null, text: "Despierta con olor a pan", body: "Pan, café y algo dulce para dos.", button: "Pedir", perDay: 1600, costs: null }] },
   { id: "madre", name: "Pan de masa madre", where: "Google", adverts: [
     { id: "barrio", kind: "search", text: "Pan de masa madre · Horno propio", body: "Seis panes cada día, de trigo, centeno y espelta. Abierto desde las siete.", perDay: 450, costs: 290 },
     { id: "abierto", kind: "search", text: "Panadería abierta ahora", body: "También los domingos. Mira el horario y cómo llegar.", perDay: 600, costs: 240 },
     { id: "gluten", kind: "search", text: "Pan sin gluten por encargo", body: "Horno aparte, los miércoles y los sábados.", perDay: 250, costs: 700 }] },
   { id: "tartas", name: "Tartas por encargo", where: "Google", adverts: [
     { id: "grupo", kind: "cake", kinds: ["cake", "ring", "coffee", "croissant"], text: "Tartas por encargo", body: "Google combina 9 imágenes y 12 textos, y no da las cifras de cada combinación.", format: "group", perDay: 1300, costs: 370 }] },
-  { id: "cestas", name: "Cestas de Navidad", where: "Meta", ends: 6, adverts: [
-    { id: "entera", kind: "basket", text: "La cesta que se come entera", body: "Turrón, panettone y un vino de aquí.", button: "Ver las cestas", perDay: 1200, costs: 390 },
-    { id: "equipo", kind: "basket", text: "Para tu equipo, desde diez cestas", body: "Con la tarjeta escrita a mano.", button: "Pedir precio", format: "carousel", perDay: 700, costs: 520 }] },
-  { id: "otono", name: "Panellets y castañas", where: "Meta", ends: 32, adverts: [
-    { id: "castanas", kind: "bread", text: "Vuelve el pan de castaña", body: "Solo en noviembre.", button: "Encargar", perDay: 500, costs: 350 }] },
 ];
 
 const DRIVING = [

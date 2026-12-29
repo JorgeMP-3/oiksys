@@ -59,6 +59,7 @@ const t = {
   inCampaign: name => `Su campaña es «${name}».`, seeCampaign: "Ver la campaña", others: "Los otros anuncios de su campaña", itsAdverts: "Sus anuncios",
   inPeriod: days => `En los últimos ${days} días`,
   ended: date => `Dejó de salir el ${longDay(date)}.`, began: date => `Empezó el ${longDay(date)}.`,
+  absent: date => `Meta no lo devuelve desde el ${longDay(date)}.`,
   limit: (name, target) => `Para ${name}, un contacto puede costar ${most(target)} como mucho.`, limitAlone: target => `Un contacto puede costar ${most(target)} como mucho.`,
   mended: "La última semana, en cambio, va bien. Si sigue así, dejará de avisar.", oneSays: "De este anuncio solo no se puede decir todavía: tiene pocas cifras.",
   judged: (from, to) => `Se mira lo que ha pasado en cinco semanas, del ${longDay(from)} al ${longDay(to)}.`, days: (from, to) => `Del ${longDay(from)} al ${longDay(to)}.`,

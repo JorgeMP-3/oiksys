@@ -37,12 +37,30 @@ origin, such as `https://graph.example.test:8090`. Use `--certificate` and `--pr
 name's test TLS files on the fixture server, or terminate TLS at a private proxy.
 Only loopback offers the test controls. Do not expose this service publicly.
 
-The reader accepts GET only. Account 100 must be reached with the invented word as a bearer header.
-`/act_100/ads` returns the first advert, 401, and its creative. Its PNG address expires after 60 seconds
-or when replaced and refuses credentials. `/act_100/insights` serves the same rows as above in pages.
-A continuation deliberately echoes the word in `paging.next`. Never log the responses or follow that address.
-Rebuild the approved query with `paging.cursors.after`. For 401 alone the complete 35 days give €40.95
-and 35 leads. The last 30 give €35.85 and 30 leads. On loopback, `POST /fixture` also accepts
-`interrupt=read` to cut the second page, `mode=dollars` for a non-euro account and `mode=expired`
-for a rejected key (error 190).
-`GET /fixture` counts authorized reads and picture downloads.
+The reader uses authenticated GETs for account 100. The original three queries still give 401
+and its 35 days to 2.0.2. The two additional queries page through all eleven adverts and daily rows.
+Past figures are tied to the calendar day. The bakery has running and stopped adverts, including a
+video, carousels and one without figures. The reader fetches only the first image. Temporary PNGs
+expire after 60 seconds or when the next list starts, and refuse credentials. A continuation
+deliberately echoes the invented word in `paging.next`. Never log responses or follow that address.
+Rebuild the approved query with `paging.cursors.after`. See the [contract](../../../docs/contracts/oiksys-adverts-v1.md).
+
+### Two local rehearsal orders
+
+On the machine running the plain HTTP fixture, inside its container if applicable, run one command
+and press **Leer ahora**. Both commands send a single POST to loopback. The server refuses these
+orders from other addresses, even on a private listener. The fixture has no host port.
+
+```sh
+python3 graph.py --order correct
+python3 graph.py --order fail
+```
+
+After at least one complete report, `correct` adds €10 once to 401 seven days back. Later reads
+keep that figure. `fail` cuts the second page of the next advert list in half. The following
+attempt is normal. The fixture forgets its changes on restart.
+
+When the entire server listens on loopback only, `POST /fixture` also accepts form fields
+`correct=28`, `interrupt=ads`, `interrupt=read` (insights), `interrupt=limit` (Graph error 80000),
+`mode=missing` (without 401), `mode=empty`, `mode=gap`, `mode=dollars`, `mode=expired` and
+`mode=complete`. `GET /fixture` counts authorized reads and picture downloads.

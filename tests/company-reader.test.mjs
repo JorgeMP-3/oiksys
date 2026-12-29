@@ -34,7 +34,7 @@ test("only fixed Graph reads, an active account and a real bounded PNG can be pu
         truncated: png.subarray(0, -4), trailing: Buffer.concat([png, Buffer.from(key)]) };
       return res.writeHead(200, { "content-type": mode === "mime" ? "text/html" : "image/png" }).end(contents[mode] ?? png);
     }
-    const route = salida.rutas.find(one => one.ruta.replace("{cuenta}", "100") === url.pathname);
+    const route = salida.rutas.findLast(one => one.ruta.replace("{cuenta}", "100") === url.pathname);
     if (!route || auth !== "Bearer " + key) { crossed = true; return json({}, 403); }
     const query = new URLSearchParams(route.query);
     if (query.has("time_range")) query.set("time_range", url.searchParams.get("time_range"));
@@ -44,7 +44,7 @@ test("only fixed Graph reads, an active account and a real bounded PNG can be pu
     if (mode === "forward") return res.writeHead(302, { location: elsewhere }).end();
     if (url.pathname === "/act_100") return json({ id: "act_100", account_id: mode === "identity" ? "101" : "100", currency: "EUR" });
     if (url.pathname.endsWith("/ads")) return json({ data: [{ id: "401", account_id: mode === "account" ? "101" : "100",
-      campaign: { id: "200", name: mode === "repeat" ? key : "A" },
+      adset: { start_time: "2025-01-01" }, campaign: { id: "200", name: mode === "repeat" ? key : "A" },
       creative: { id: "500", title: mode === "encoded" ? Buffer.from(key).toString("base64") : "B",
         image_url: (mode === "host" ? elsewhere : origin) + target + (mode === "query" ? "?more=yes" : "") } }] });
     const data = [{ account_id: mode === "other" ? "101" : "100", ad_id: "401" }];

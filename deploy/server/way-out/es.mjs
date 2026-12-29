@@ -7,11 +7,12 @@ export default {
   company: {
     title: "Lectura de Meta", intro: "Todo es inventado. Cada noche se leen los anuncios hasta ayer, desde las dos de la madrugada.",
     restricted: "La cuenta está asignada a un cliente al que no tienes acceso. Debe cambiarla alguien que pueda ver ese cliente.",
-    archived: "El cliente de esta cuenta ya no está activo. Puedes retirar la cuenta.",
+    archived: "El cliente de esta cuenta ya no está activo. Si la traspasas, conserva sus días ya leídos. El nuevo cliente empieza hoy.",
     latest: at => at ? "Última lectura completa · " + when(at) : "Todavía no hay una lectura completa.",
     night: "Lectura nocturna", manual: "Lectura manual", now: "Leer ahora", busy: "Leyendo…", refresh: "Actualizar",
     states: {
       reading: "Leyendo…", read: "Completada", failed: "Falló la lectura. Se conserva la última completa.",
+      limited: "Meta recibió demasiadas peticiones. Se conserva la última lectura completa y se volverá a intentar en la próxima ronda.",
       key_refused: "Meta ya no acepta la clave. Pon otra y pulsa «Leer ahora».",
       cut: "Se interrumpió la lectura. Se conserva la última completa.",
       delivery: "No se pudo guardar la lectura. Se conserva la última completa.",
@@ -26,7 +27,7 @@ export default {
     done: "Cuenta asignada.", removed: "Asignación y clave retiradas.", reason: "Motivo del cambio",
     chooseReason: "Elige qué ha ocurrido", transfer: "La cuenta cambia de dueño hoy", correction: "Se asignó por error",
     terms: "En un traspaso, el cliente anterior solo conserva los días ya leídos. Si hoy no se ha leído la cuenta, pulsa antes «Leer ahora». Los días que falten no se recuperarán después. Si fue un error, todas las lecturas de esta asignación pasan al cliente correcto.",
-    untie: "Retirar la cuenta", confirm: "Se borrarán las lecturas y la clave. Si vuelves a asignarla al mismo cliente, podrás leer de nuevo hasta 35 días de su etapa. Con otro cliente se empieza el día de la nueva asignación. ¿Continuar?",
+    untie: "Retirar la cuenta", confirm: "Se borrarán las lecturas y la clave. Si vuelves a asignarla al mismo cliente, podrás leer de nuevo parte de su etapa. Con otro cliente se empieza el día de la nueva asignación. ¿Continuar?",
     key: "Clave de empresa", keyNote: "Usa solo una clave de prueba. Se guarda fuera del panel y de las copias.",
     expires: at => "Conectada hasta el " + day(at) + ".", missing: "Sin conectar. Asigna la cuenta antes de poner la clave.",
     needed: "Falta conectar la clave.", replace: "Sustituir clave", pasted: "Clave comprobada y guardada.",
