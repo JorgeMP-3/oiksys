@@ -18,11 +18,11 @@ trap 'docker rm -v "$built" > /dev/null; rm -rf "$out"' EXIT   # -v: the image d
 docker cp -q "$built:/service/plane_mcp/widgets" "$out/widgets"
 docker cp -q "$built:/service/plane_mcp/connect_web" "$out/connect_web"
 if [ -n "${PROFILE_BROWSER_MODULE:-}" ]; then
-  WIDGET_HTML="$out/widgets/piezas.html" CONNECT_WEB="$out/connect_web" \
+  WIDGET_HTML="$out/widgets/anuncios.html" CONNECT_WEB="$out/connect_web" \
     node --test "$root/mcp/web/widget-test.mjs" "$root/mcp/web/browser-test.mjs" "$root/mcp/web/previous-look-test.mjs" > "$out/web" 2>&1 &
 else
   docker run --rm --network none -v "$root:/src:ro" -v "$out:/built:ro" -w /src/mcp/web --entrypoint node \
-    -e WIDGET_HTML=/built/widgets/piezas.html -e CONNECT_WEB=/built/connect_web \
+    -e WIDGET_HTML=/built/widgets/anuncios.html -e CONNECT_WEB=/built/connect_web \
     "$(sed -n 's/^FROM \(node@[^ ]*\) AS web$/\1/p' "$root/mcp/Dockerfile")" \
     --test widget-test.mjs browser-test.mjs previous-look-test.mjs > "$out/web" 2>&1 &
 fi

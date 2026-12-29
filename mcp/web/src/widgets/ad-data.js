@@ -2,7 +2,7 @@
 // no UUID or email: the name goes through `visible`, and IDs, accounts and links are not painted. The figures are the
 // tool's, only formatted: different groups of metrics (currency, definition or origin) are never added up; if an ad has
 // several, the cell shows one value for each group.
-import { visible } from './work-item-data.js';
+import { visible } from './visible.js';
 
 const MAX = 50;
 const CURRENCY = /^[A-Z]{3}$/;

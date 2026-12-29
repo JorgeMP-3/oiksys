@@ -2,10 +2,9 @@
 from contextlib import asynccontextmanager
 from contextvars import ContextVar
 import asyncio
-from functools import partial, wraps
+from functools import wraps
 import importlib
 import json
-import pkgutil
 import re
 import logging
 from inspect import signature
@@ -23,11 +22,10 @@ from mcp_types import CallToolResult, InputRequiredResult, TextContent, ToolAnno
 from sqlmodel import Session
 from starlette.concurrency import run_in_threadpool
 
-from plane_mcp import tokens, permissions, confirm, tools, branding, elicitation, apps, project_status
+from plane_mcp import tokens, permissions, confirm, branding, elicitation, apps, project_status
 from plane_mcp.db import _engine
 from plane_mcp.identity import AgentCall
-from plane_mcp.models import AgentConnection, AgentAction, ToolAudit, DelegatedReadAudit
-from plane_mcp.plane import call_api
+from plane_mcp.models import AgentConnection, AgentAction, ToolAudit
 from plane_mcp.presentation import output_dates
 from plane_mcp.config import get_settings
 from plane_mcp import installation
@@ -35,10 +33,9 @@ from plane_mcp.oiksys_identity import IdentityClient, Unavailable
 from plane_mcp.oiksys_permissions import PermissionClient, _uuid, _client_id
 from plane_mcp.oiksys_context import ContextClient
 from plane_mcp.oiksys_requests import RequestsClient
-from plane_mcp.oiksys_tool_policies import POLICIES, PORTAL_DECIDES, PROJECT_SCOPED, OPTIONAL_PROJECT, CRM_SERVICE_TOOLS, DYNAMIC_TOOLS
+from plane_mcp.oiksys_tool_policies import POLICIES, PORTAL_DECIDES, PROJECT_SCOPED, CRM_SERVICE_TOOLS, DYNAMIC_TOOLS
 from plane_mcp import agent_connections, oiksys_listings, anuncios, events, capabilities, delegated_plane, agent_principal, agent_assertion
-from plane_mcp.action_scope import current_projects, action_projects, clickup_filter
-from plane_mcp.clickup_core.clients import owners
+from plane_mcp.action_scope import current_projects, action_projects
 
 crm_person = ContextVar('crm_person', default=None)
 
@@ -67,35 +64,6 @@ CLIENTS = (
 )
 INSTRUCTIONS = (
     CLIENTS +
-    "{brand} is the {company} hub for Plane, Anuncios and CRM. "
-    "Plane manages projects, work items, cycles and modules. Start with whoami; "
-    "list_projects gives project UUIDs for whats_happening. An identifier like NORTE-12 "
-    "can also be resolved with get_work_item_by_identifier to obtain the piece and project UUIDs. "
-    "Subitem means a lightweight Paso, never a child work item; "
-    "use the work item step tools to read, create, rename, mark, assign, delete, reorder and apply "
-    "workspace templates to Pasos. Templates also fill an empty piece description. Supply "
-    "the workspace slug; project and work item IDs are UUIDs, "
-    "or resolve PROJ-123 with get_work_item_by_identifier. A work item is a «pieza» in the "
-    "people's words, and its order type is «Tipo de encargo». Lists are compact by default; "
-    "use detail=true for full data and follow next_cursor. Writes apply immediately and return "
-    "an action_id; when the reply says undoable=true, list_my_changes and undo_change let you "
-    "undo it while the changed content still matches. Use only the user's requested changes. "
-    + CRM_INSTRUCTIONS +
-    "Deleting a Paso and unlinking relations, cycle/module memberships, links or ads "
-    "require allow_delete. These destructive tools return a preview and confirm_token first: show it to the user, "
-    "then call with identical arguments and the token only after approval. Native Plane "
-    "permissions and the person's consent limits apply to every call. A 403 denies this "
-    "action; the person's role may still allow reading the project. Do not try another identity. "
-    "La ficha de oferta de una pieza se lee con get_offer_sheet. Nunca calcules cifras "
-    "en el agente: usa calculations del backend y check_offer antes de escribir. "
-    "Conserva la procedencia de cada dato y marca las dudas como doubt. "
-    "Para confirmar una duda sin cambiar cifras, relee get_offer_sheet y usa update_offer_sheet "
-    "con fields={}, expected_revision y la procedencia original con status=confirmed, sin by/at. "
-    "get_offer_legal devuelve solo el texto y estado del backend. Headline y legal son literales de su plantilla; nunca los redactes. No publiques un legal con descuadres sin revisar."
-)
-# For a company without Plane. An agent is told only about what its company has.
-WITHOUT_PLANE = (
-    CLIENTS +
     "{brand} is the way into {company} for its people and their agents. Start with whoami: it says who the person is and "
     "what they may do. You act for that person and never have more than they have. A refusal is final: do not try "
     "another identity. If something is not among your tools, say that it is not available here. "
@@ -109,20 +77,22 @@ UNDO = ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=
 
 
 def instructions():
-    if installation.PLANE:
-        text = INSTRUCTIONS if get_settings().crm_providers else INSTRUCTIONS.replace(CRM_INSTRUCTIONS, '')
-    else:
-        text = (WITHOUT_PLANE + (CRM_INSTRUCTIONS if get_settings().crm_providers else '')).strip()
-    text = APP_READS + text
+    text = APP_READS + INSTRUCTIONS + (CRM_INSTRUCTIONS if get_settings().crm_providers else '')
     return text.replace('{brand}', branding.NAME).replace('{company}', installation.COMPANY)
 
 
 def offered(name):
     """Whether this company has what a tool is about. Without applications, who the person is, what is known of a client and the questions between areas."""
     areas = agent_connections.offered()
+    if name == 'list_client_changes':
+        return get_settings().events_enabled
     if name == 'whoami' or name in PORTAL_DECIDES or areas == agent_connections.ALONE:
         return name == 'whoami' or name in PORTAL_DECIDES
-    return ('plane' if name == 'mi_dia' else POLICIES.get(name, ('mcp',))[0]) in areas
+    if isinstance(name, str) and name.startswith('cap_'):
+        return get_settings().capability_tools == '1'
+    if name == 'undo_change':
+        return 'anuncios' in areas
+    return POLICIES.get(name, (None,))[0] in areas
 
 
 class TokenVerifier:
@@ -204,19 +174,9 @@ class CompactMCPServer(MCPServer):
         if agent_principal.is_service(access):
             if not agent_principal.service_token_valid(access.token):
                 return []
-            result = []
-            for tool in tools_available:
-                if tool.name == 'get_project_status':
-                    result.append(tool)
-                elif tool.name in agent_assertion.CEILING:
-                    schema_tool = delegated_plane.tool_schema(tool)
-                    schema_tool.input_schema.get('properties', {}).pop('assignee', None)  # an agent has no «me»
-                    result.append(schema_tool)
-            return result
+            return [tool for tool in tools_available if tool.name == 'get_project_status']
         if delegated_plane.is_service(access):
-            if not delegated_plane.service_token_valid(access.token):
-                return []
-            return [delegated_plane.tool_schema(tool) for tool in tools_available if tool.name in delegated_plane.TOOLS]
+            return []
         if project_status.is_principal(access):
             return [tool for tool in tools_available if tool.name == "get_project_status"] if project_status.valid_token(access.token) else []
         try:
@@ -244,8 +204,6 @@ class CompactMCPServer(MCPServer):
             return []
         scopes = photo.scopes
         pairs = [(scopes.get('anuncios', {}).get('leer'), scopes.get('crm', {}).get('leer'))]
-        pairs.extend((scopes.get('plane', {}).get('leer'), scopes.get('plane', {}).get(action))
-                     for action in ('editar', 'borrar'))
         registry = None
         if any(a and b and a != '*' and b != '*' for a, b in pairs):
             registry = await bridge._permissions.registry()
@@ -259,8 +217,6 @@ class CompactMCPServer(MCPServer):
                         ({registry.canonical(item) for item in b} - {None}))
 
         shared_clients = overlaps(*pairs[0])
-        relation_scopes = dict(zip(('editar', 'borrar'), (overlaps(*pair) for pair in pairs[1:])))
-
         enabled_ads = get_settings().anuncios_tool_set
 
         def visible(name):
@@ -272,7 +228,7 @@ class CompactMCPServer(MCPServer):
             if name == 'undo_change':
                 return any(photo.scopes.get('mcp', {}).get(action) == '*'
                            and any(photo.scopes.get(app, {}).get(action) and bridge.connection_allows(call, app, 'editar')
-                                   for app in ('plane', 'anuncios'))
+                                   for app in ('anuncios',))
                            for action in ('editar', 'borrar'))
             policy = POLICIES.get(name)
             if not policy:
@@ -282,15 +238,10 @@ class CompactMCPServer(MCPServer):
                 return False
             if photo.scopes.get('mcp', {}).get(action) != '*':
                 return False
-            if name in oiksys_listings.MULTI | oiksys_listings.CLICKUP:
+            if name in oiksys_listings.MULTI:
                 return True  # These views filter each result when they are called.
             scope = photo.scopes.get(app, {}).get(action)
             if name in ('get_analysis_dealer_results', 'get_analysis_crm_gap_alert') and not shared_clients:
-                return False
-            if name == 'duplicate_work_item' and (not scopes.get('plane', {}).get('leer')
-                                                  or scopes.get('mcp', {}).get('leer') != '*'):
-                return False
-            if name in ('add_relation', 'remove_relation') and not relation_scopes[action]:
                 return False
             return bool(scope) if name in PROJECT_SCOPED or name in CRM_SERVICE_TOOLS or name in oiksys_listings.CATALOGS or name == 'get_analysis_workspace_wall' else scope == '*'
 
@@ -308,7 +259,7 @@ class CompactMCPServer(MCPServer):
         if agent_principal.is_service(access):
             return await bridge.agent_call(self, access, name, arguments, context)
         if delegated_plane.is_service(access):
-            return await bridge.delegated_call(self, access, name, arguments, context)
+            raise ToolError('Permission denied')
         try:
             access = get_access_token()
             call = AgentCall(user_id='whatsapp-agent', auth_version=0, connection_id='whatsapp-agent', client_id='whatsapp-agent') if project_status.is_principal(access) else bridge.current_call()
@@ -399,7 +350,7 @@ class CompactMCPServer(MCPServer):
                         destructive = action.undo_kind in ('delete_created', 'month_campaign', 'unlink_analysis_ad')
                         access = 'write'
                         app = {
-                            'work': 'plane', 'structure': 'plane', 'analysis': 'anuncios'}.get(action.area)
+                            'analysis': 'anuncios'}.get(action.area)
                         if not app:
                             raise ToolError('Permission denied')
                         # The panel's delete permission remains required for
@@ -411,7 +362,7 @@ class CompactMCPServer(MCPServer):
                     raise ToolError('Permission denied')
                 require_consent('mcp', access)
                 if policy:
-                    area = {'plane': 'work', 'anuncios': 'analysis', 'crm': 'crm',
+                    area = {'anuncios': 'analysis', 'crm': 'crm',
                             'tableros': 'tableros', 'mcp': 'mcp'}.get(policy[0])
                     if not area:
                         raise ToolError('Permission denied')
@@ -432,10 +383,6 @@ class CompactMCPServer(MCPServer):
                 if not selected:
                     result_status = 'denied'
                     raise ToolError('Permission denied')
-                # Plane design data requires work consent as well as the Ads
-                # consent enforced by anuncios.get, even with the v2 flag off.
-                if any(permission.startswith('plane:') for permission in selected[0]['permisos']):
-                    require_consent('work', 'read')
                 with Session(_engine) as session:
                     audit = session.get(ToolAudit, audit_id)
                     audit.person_id, audit.permission_etag = person.user_id, photo.etag
@@ -450,8 +397,7 @@ class CompactMCPServer(MCPServer):
                 result_status = 'denied'
                 raise ToolError('Permission denied')
             listing = (name == oiksys_listings.PERSONAL or name == oiksys_listings.CLIENT_CHANGES or name in oiksys_listings.CATALOGS
-                       or name in oiksys_listings.CLICKUP
-                       or name in oiksys_listings.MULTI and (name != 'search_work_items' or not arguments.get('project_id')))
+                       or name in oiksys_listings.MULTI)
             photo = scope = None
             if name in CRM_SERVICE_TOOLS:
                 crm_started = monotonic()
@@ -479,9 +425,7 @@ class CompactMCPServer(MCPServer):
                     session.commit()
             if not permitted:
                 result_status = 'denied'
-                if (person and name in ('get_analysis_accuracy', 'list_views', 'get_view', 'create_view',
-                                        'update_view', 'delete_view', 'list_members')
-                        and arguments.get('project_id') is None):
+                if person and name == 'get_analysis_accuracy' and arguments.get('project_id') is None:
                     raise ToolError('indica project_id: tu acceso es por proyecto')
                 raise ToolError('Permission denied')
             # Anuncios receives as the acting person the one who has just passed this guard, never another.
@@ -490,11 +434,6 @@ class CompactMCPServer(MCPServer):
                 project = _uuid(arguments.get('project_id'))
                 target_project = _uuid(arguments.get('target_project_id'))
                 projects = list(dict.fromkeys(p for p in (project, target_project) if p))
-                if name in ('add_relation', 'remove_relation'):
-                    projects = await bridge.resolve_relation_projects(person, name, arguments)
-                    if not projects:
-                        result_status = 'denied'
-                        raise ToolError('Permission denied')
                 if projects:
                     scope_token = current_projects.set(projects)
             if name == oiksys_listings.PERSONAL:
@@ -516,7 +455,7 @@ class CompactMCPServer(MCPServer):
                     result = await self._call_authorized(name, arguments, context)
                 finally:
                     events.scope.reset(events_token)
-            elif name in oiksys_listings.CATALOGS or listing and name in oiksys_listings.MULTI | oiksys_listings.CLICKUP:
+            elif name in oiksys_listings.CATALOGS or listing and name in oiksys_listings.MULTI:
                 registry = await bridge.registry_for_listing()
                 if registry is None:
                     registry_unavailable = True
@@ -529,14 +468,8 @@ class CompactMCPServer(MCPServer):
                     session.commit()
                 if name in oiksys_listings.CATALOGS:
                     result = await oiksys_listings.catalog(self, name, arguments, call, photo, scope, registry, registry_denied)
-                elif name in oiksys_listings.CLICKUP:
-                    scoped = clickup_filter.set(partial(oiksys_listings.clickup_projects, photo, registry, registry_denied))
-                    try:
-                        result = await oiksys_listings.clickup(self, name, arguments, call, photo, registry)
-                    finally:
-                        clickup_filter.reset(scoped)
                 else:
-                    result = await oiksys_listings.multi(self, name, arguments, call, photo, registry, registry_denied)
+                    result = await oiksys_listings.change_list(self, arguments, call, photo, registry, registry_denied)
             else:
                 if name in HEAVY_ANALYSIS:
                     settings = get_settings()
@@ -572,11 +505,6 @@ class CompactMCPServer(MCPServer):
         except ToolError as exc:
             if str(exc) == 'Permission denied':
                 result_status = 'denied'
-                if name == 'get_work_item_by_identifier':
-                    raise ToolError('Unable to read listing') from None
-            if (name in oiksys_listings.CLICKUP | oiksys_listings.CLICKUP_IMPORT
-                    and str(exc).endswith(('Permission denied', 'Unable to read listing'))):  # the SDK writes in front
-                raise ToolError(f'{exc}. {oiksys_listings.CLICKUP_HINT}') from None
             raise
         finally:
             if scope_token is not None:
@@ -671,9 +599,10 @@ class PlaneMCP:
         self._principal_counts = {'match': 0, 'mismatch': 0, 'unresolved': 0}
         self._crm_http = None
         self._target = None
-        for info in sorted(pkgutil.iter_modules(tools.__path__), key=lambda info: info.name):
-            if not info.name.startswith('_'):
-                importlib.import_module(f'plane_mcp.tools.{info.name}').register(self.server, self)
+        # Only these adapters are reachable. Installed reads go through the two portal tools.
+        for module in ('analysis', 'analysis_comments', 'analysis_meta_write', 'app_reads', 'client_changes',
+                       'client_context', 'context', 'crm_service', 'project_status', 'requests'):
+            importlib.import_module(f'plane_mcp.tools.{module}').register(self.server, self)
 
     @asynccontextmanager
     async def run(self):
@@ -727,106 +656,13 @@ class PlaneMCP:
                 raise PermissionError('status')
             return value
 
-        async def read_plane(panel, tool, arguments, plane_user, subject):
-            bot = AgentCall(user_id=plane_user, auth_version=0, connection_id='agent-plane-bot',
-                            client_id=agent_principal.SERVICE, person_id=None)
-
-            async def invoke(native_tool, args):
-                tokens_set = (delegated_plane.current_delegated_call.set(bot), agent_principal.current_bot_call.set(bot))
-                try:
-                    value = await server._call_authorized(native_tool, args, context)
-                finally:
-                    agent_principal.current_bot_call.reset(tokens_set[1])
-                    delegated_plane.current_delegated_call.reset(tokens_set[0])
-                if not isinstance(value, CallToolResult) or value.is_error or not isinstance(value.structured_content, dict):
-                    raise PermissionError('plane')
-                return value.structured_content
-
-            async def projects(workspace, cursor):
-                args = {'workspace_slug': workspace, 'limit': 50}
-                if cursor is not None:
-                    args['cursor'] = cursor
-                return await invoke('list_projects', args)
-
-            async def allow(_subject):
-                return True
-
-            async def no_content_audit(*_):
-                return None
-
-            body = await delegated_plane.guarded_read(
-                enabled=True, permissions=None, person_id=subject, name=tool, arguments=arguments,
-                consent=allow, invoke=invoke, audit=no_content_audit, plane_user_id=plane_user,
-                list_projects=projects, panel=panel,
-                resolve_team=lambda plane_id: delegated_plane.active_team_name(self._identity, plane_id))
-            return oiksys_listings.result(body)
-
         try:
             async with agent_principal.authority_client() as authority_http:
                 return await agent_principal.execute(
                     assertion=agent_principal.request_assertion.get(), keys=keys, name=name, arguments=arguments,
-                    engine=_engine, authority_http=authority_http, permissions=self._permissions,
-                    read_status=read_status, read_plane=read_plane)
+                    engine=_engine, authority_http=authority_http, read_status=read_status)
         except Exception:
             raise ToolError(agent_principal.DENIED) from None
-
-    async def delegated_call(self, server, access, name, arguments, context=None):
-        settings = get_settings()
-        assertion = delegated_plane.request_assertion.get()
-        def audit_preflight(reason):
-            try:
-                with Session(_engine) as session:
-                    session.add(DelegatedReadAudit(tool=name if isinstance(name, str) and name in delegated_plane.TOOLS else 'invalid',
-                                                   result='denied', reason=reason))
-                    session.commit()
-            except Exception:
-                pass
-        if (not settings.delegated_plane_enabled or not delegated_plane.service_token_valid(access.token)
-                or not self._identity or not self._permissions or not assertion):
-            audit_preflight('preflight')
-            raise ToolError('Delegated read unavailable')
-        try:
-            keys = delegated_plane.public_keys(settings.delegation_public_keys_file)
-            binding = delegated_plane.binding_client(settings)
-        except Exception:
-            audit_preflight('configuration')
-            raise ToolError('Delegated read unavailable') from None
-        try:
-            async with binding as binding_http:
-                async def invoke(connection_id, tool, args):
-                    with Session(_engine) as session:
-                        connection = session.get(AgentConnection, connection_id)
-                        if not connection or connection.revoked_at:
-                            raise PermissionError('Delegated read unavailable')
-                        call = AgentCall(user_id=connection.user_id, auth_version=0,
-                            connection_id=connection.id, client_id=connection.client_id,
-                            person_id=connection.person_id)
-                    # Delegated reads bypass call_tool's ordinary consent guard.
-                    # Revalidate before every Plane operation, including project resolution.
-                    from plane_mcp.consent_binding import current as current_binding
-                    if not await current_binding(call):
-                        raise PermissionError('Delegated read unavailable')
-                    token = delegated_plane.current_delegated_call.set(call)
-                    try:
-                        value = await server._call_authorized(tool, args, context)
-                    finally:
-                        delegated_plane.current_delegated_call.reset(token)
-                    if not isinstance(value, CallToolResult) or value.is_error or not isinstance(value.structured_content, dict):
-                        raise PermissionError('Delegated read unavailable')
-                    return value.structured_content
-                async def projects(connection_id, workspace, cursor):
-                    args = {'workspace_slug': workspace, 'limit': 50}
-                    if cursor is not None:
-                        args['cursor'] = cursor
-                    return await invoke(connection_id, 'list_projects', args)
-                body = await delegated_plane.execute_verified_channel(
-                    enabled=True, authenticated_service=True, assertion=assertion, keys=keys, name=name,
-                    arguments=arguments, engine=_engine, identity=self._identity, permissions=self._permissions,
-                    binding_http=binding_http, invoke=invoke, list_projects=projects,
-                    pilot_person_id=settings.delegation_pilot_person_id)
-                return oiksys_listings.result(body)
-        except Exception:
-            raise ToolError('Delegated read unavailable') from None
 
     async def principal(self, call):
         if not call or not self._identity:
@@ -856,9 +692,11 @@ class PlaneMCP:
 
     def connection_allows(self, call, app, action):
         """Use the shared v2 reader for new connections; legacy follows its own path."""
+        if app == 'plane':
+            return False
         if not call.person_id:
             return True
-        area = {'plane': 'work', 'anuncios': 'analysis', 'crm': 'crm',
+        area = {'anuncios': 'analysis', 'crm': 'crm',
                 'tableros': 'tableros', 'mcp': 'mcp'}.get(app)
         access = {'leer': 'read', 'editar': 'write', 'borrar': 'delete'}.get(action)
         if not area or not access:
@@ -911,12 +749,7 @@ class PlaneMCP:
             with Session(_engine) as session:
                 action = session.get(AgentAction, action_id)
                 if action and action.user_id == call.user_id and action.connection_id == call.connection_id:
-                    if action.area in ('work', 'structure'):
-                        app = 'plane'
-                    elif action.area == 'analysis':
-                        app = 'anuncios'
-                    else:
-                        app = None
+                    app = 'anuncios' if action.area == 'analysis' else None
                     if app:
                         operation = 'borrar' if action.undo_kind in ('delete_created', 'month_campaign', 'unlink_analysis_ad') else 'editar'
                         policy = (app, operation)
@@ -929,15 +762,11 @@ class PlaneMCP:
         person = await self.principal(call)
         if not person:
             return None, False
-        if name in ('preview_clickup_import', 'import_clickup_task') and arguments.get('project_id') is None:
-            # The target is not in the arguments yet; the importer checks it after resolving it and before answering or
-            # writing.
-            return person, await self._permissions.check(person.user_id, 'mcp', policy[1], generation=person.generation)
         targets = [None]
         if name in PROJECT_SCOPED:
             parse = _client_id if name in ADS_CLIENT_READS else _uuid
             target = parse(arguments.get('project_id'))
-            if arguments.get('project_id') is not None and not target or not target and name not in OPTIONAL_PROJECT:
+            if not target and (arguments.get('project_id') is not None or name != 'get_analysis_accuracy'):
                 return person, False
             targets = [target]
         elif name == 'undo_change':
@@ -953,13 +782,8 @@ class PlaneMCP:
             if not all(targets):
                 return person, False
         for target in targets:
-            check_policy = ('plane', 'leer') if name == 'duplicate_work_item' else policy
-            if not await self._permissions.allows(person.user_id, *check_policy, target, generation=person.generation):
+            if not await self._permissions.allows(person.user_id, *policy, target, generation=person.generation):
                 return person, False
-            if name == 'duplicate_work_item':
-                destination = _uuid(arguments.get('target_project_id')) if arguments.get('target_project_id') is not None else target
-                if not destination or not await self._permissions.allows(person.user_id, 'plane', 'editar', destination, generation=person.generation):
-                    return person, False
             # These reports cross campaign data with the CRM of that same client.
             if name in ('get_analysis_dealer_results', 'get_analysis_crm_gap_alert') and not await self._permissions.allows(
                     person.user_id, 'crm', 'leer', target, generation=person.generation):
@@ -980,7 +804,7 @@ class PlaneMCP:
             return person, None, None
         if name in (oiksys_listings.PERSONAL, oiksys_listings.CLIENT_CHANGES):
             return person, photo, '*'
-        if name in oiksys_listings.MULTI | oiksys_listings.CLICKUP:
+        if name in oiksys_listings.MULTI:
             return person, photo, '*'
         app = oiksys_listings.CATALOGS.get(name)
         scope = photo.scopes.get(app, {}).get('leer')
@@ -989,109 +813,12 @@ class PlaneMCP:
     async def registry_for_listing(self):
         return await self._permissions.registry() if self._permissions else None
 
-    async def authorize_resolved_project(self, project, action):
-        call = self.current_call()
-        person = await self.principal(call)
-        project = _uuid(project)
-        if not person or not project or not self._permissions or not await self._permissions.allows(
-                person.user_id, 'plane', action, project, generation=person.generation):
-            raise ToolError('Permission denied')
-        return project
-
-    async def authorize_clickup_source(self, places, links):
-        """Refuse unless the person may read, in Plane, the clients these ClickUp spaces and folders belong to.
-
-        A place of no known client could be of one this person must not know about, so it asks to read and edit all of
-        them: neither permission implies the other. The answer is the same in every case, so that it does not tell
-        whether a client exists.
-        """
-        person = await self.principal(self.current_call())
-        registry = await self.registry_for_listing()
-        if not person or registry is None:
-            raise ToolError('Permission denied')
-        for place in places:
-            clients = [('leer', client) for client in owners(place, registry, links)]
-            for action, client in clients or [('leer', None), ('editar', None)]:
-                if not await self._permissions.allows(person.user_id, 'plane', action, client,
-                                                      generation=person.generation):
-                    raise ToolError('Permission denied')
-
-    async def resolve_relation_projects(self, person, name, arguments):
-        """Resolve the related pieces with the personal key before authorizing their projects."""
-        from plane_mcp.plane import PlaneError
-        from plane_mcp.tools._common import workspace, item
-        slug = arguments.get('workspace_slug')
-        source = _uuid(arguments.get('project_id'))
-        raw = arguments.get('work_item_ids') if name == 'add_relation' else [arguments.get('related_work_item_id')]
-        if not isinstance(slug, str) or not re.fullmatch(r'[A-Za-z0-9_-]{1,100}', slug) or not source or not isinstance(raw, list) or not 1 <= len(raw) <= 50:
-            return None
-        pending = {_uuid(value) for value in raw}
-        if None in pending:
-            return None
-        photo = await self._permissions.snapshot(person.user_id)
-        registry = await self.registry_for_listing()
-        action = 'editar' if name == 'add_relation' else 'borrar'
-        if not photo or not registry or photo.scopes.get('mcp', {}).get(action) != '*':
-            return None
-        scopes = photo.scopes.get('plane', {})
-        def allowed(project):
-            return registry.allows(scopes.get('leer'), project) and registry.allows(scopes.get(action), project)
-        if not allowed(source):
-            return None
-        found, seen = {source}, set()
-        async def try_project(project):
-            if project in seen or not allowed(project):
-                return
-            seen.add(project)
-            for work_id in list(pending):
-                try:
-                    value = await self.api(item(slug, project, work_id), area='work')
-                except PlaneError as exc:
-                    if exc.status_code in (403, 404):
-                        continue
-                    raise
-                if not isinstance(value, dict) or _uuid(value.get('id')) != work_id:
-                    raise ToolError('Permission denied')
-                pending.remove(work_id)
-                found.add(project)
-        try:
-            await try_project(source)
-            cursor = None
-            page_cursors = set()
-            while pending:
-                if cursor in page_cursors or len(page_cursors) >= 100:
-                    return None
-                page_cursors.add(cursor)
-                page = await self.api(workspace(slug) + 'projects/',
-                                      {'per_page': 50, **({'cursor': cursor} if cursor else {})}, area='work')
-                rows = page.get('results') if isinstance(page, dict) else page
-                if not isinstance(rows, list):
-                    return None
-                for row in rows:
-                    project = _uuid(row.get('id')) if isinstance(row, dict) else None
-                    if not project:
-                        return None
-                    await try_project(project)
-                    if not pending:
-                        break
-                if not pending:
-                    break
-                cursor = page.get('next_cursor') if isinstance(page, dict) and page.get('next_page_results') else None
-                if not cursor:
-                    return None
-            return sorted(found)
-        except (ToolError, ValueError, TypeError):
-            return None
-
     async def __call__(self, scope, receive, send):
         if self._target is None:
             raise RuntimeError('MCP lifespan is not running')
         await self._target(scope, receive, send)
 
     def current_call(self):
-        delegated = delegated_plane.current_delegated_call.get()
-        if delegated is not None:
-            return delegated
         value = get_access_token()
         if value is None or not value.subject or not value.claims:
             raise ToolError('Connect this agent again')
@@ -1101,52 +828,12 @@ class PlaneMCP:
 
     def check(self, area, access='read'):
         call = self.current_call()
-        if agent_principal.current_bot_call.get() is call:
-            # The agents' Plane bot only reads design work (oiksys.agents.v2 §5.3).
-            if access != 'read' or area not in ('work', 'structure'):
-                raise ToolError('Permission denied')
-            return call
         with Session(_engine) as session:
             try:
                 permissions.check(permissions.effective_permissions(session, call.user_id, call.connection_id), area, access)
             except permissions.PermissionDenied as exc:
                 raise ToolError(str(exc)) from exc
         return call
-
-    async def api(self, path, params=None, *, area, access='read', method='GET', json=None,
-                  non_destructive_delete: bool = False, read_only_post: bool = False):
-        method = method.upper()
-        preview_route = re.fullmatch(r'/api/v1/workspaces/[a-zA-Z0-9_-]+/projects/[0-9a-f-]{36}/work-items/[0-9a-f-]{36}/offer/(check|import-description|extract-attachment|briefing-draft)/', path)
-        work_preview = (area == 'work' and preview_route
-            and (preview_route[1] == 'check' or isinstance(json, dict) and json.get('apply') is False))
-        work_preview = work_preview or (area == 'work' and re.fullmatch(
-            r'/api/v1/workspaces/[a-zA-Z0-9_-]+/projects/[0-9a-f-]{36}/month-campaign-offers/preview/', path))
-        if read_only_post and not (method == 'POST' and access == 'read' and work_preview):
-            raise ToolError('Read-only POST is limited to offer previews')
-        if non_destructive_delete and method != 'DELETE':
-            raise ToolError('A non-destructive DELETE declaration requires method DELETE')
-        if area is None and (path not in ('/api/v1/users/me/', '/api/v1/users/me/context/') or method != 'GET'):
-            raise ToolError('An explicit consent area is required for this Plane route')
-        if method == 'DELETE' and not non_destructive_delete:
-            access = 'delete'  # ordinary deletion cannot bypass allow_delete via access='write'
-        elif method not in ('GET', 'HEAD') and access == 'read' and not read_only_post:
-            access = 'write'  # an extension cannot grant writes with read-only consent
-        call = self.check(area, access) if area is not None else self.current_call()
-        if get_settings().principal_mode == 'person' and call.person_id:
-            binding = delegated_plane.current_delegated_binding.get()
-            person = await self._identity.person(call.person_id, fresh=True) if binding and self._identity else await self.principal(call)
-            with Session(_engine) as session:
-                if binding:
-                    connection = delegated_plane.channel_connection(session, person, *binding)
-                    linked = bool(connection and connection.id == call.connection_id and connection.user_id == call.user_id)
-                else:
-                    connection = session.get(AgentConnection, call.connection_id)
-                    linked = (person and connection and person.plane_user_id == call.user_id
-                              and person.generation and person.generation == connection.plane_generation
-                              and connection.plane_token_encrypted)
-            if not linked:
-                raise ToolError('Connect Plane to use this tool')
-        return await call_api(call, method, path, params=params, json=json)
 
     async def record(self, *, tool, area, summary, entity_id=None, undo=None):
         """Extension hook after a successful write; prefer actions.begin/finish before I/O."""

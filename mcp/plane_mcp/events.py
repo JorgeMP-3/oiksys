@@ -333,20 +333,18 @@ scope: ContextVar = ContextVar('event_scope', default=None)
 
 
 def _detail_tool(notice: EventNotice, project: str | None):
-    """The connector's tool that reads the detail from its owner, which checks the permission again. All four need
+    """The connector's tool that reads the detail from its owner, which checks the permission again. Only the ads tools remain, and they need
     `project_id`: if the client has no linked Plane project no call would work, and it returns None."""
-    if not project:
+    if not project or notice.entity_type == 'pieza':
         return None
     native_id = notice.entity_id.split(':', 1)[1]
-    if notice.entity_type == 'pieza':
-        tool, arguments = 'get_work_item', {'work_item_id': native_id}
-    elif notice.entity_type == 'anuncio':
+    if notice.entity_type == 'anuncio':
         tool, arguments = 'get_analysis_ad', {'ad_id': native_id}
     elif notice.entity_type == 'cuenta_publicitaria':
         tool, arguments = 'get_analysis_totals', {}
     else:  # fuente_crm: the client's results
         tool, arguments = 'get_analysis_dealer_results', {}
-    if tool != 'get_work_item' and tool not in get_settings().anuncios_tool_set:
+    if tool not in get_settings().anuncios_tool_set:
         return None
     return {'herramienta': tool, 'argumentos': {'project_id': project, **arguments}}
 

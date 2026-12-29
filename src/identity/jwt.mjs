@@ -115,18 +115,6 @@ export function createIdentitySigner({ privateKey, kid, modules = IDENTITY_MODUL
       return signed({ iss: IDENTITY_ISSUER, aud: 'oiksys-mcp-connect', sub: userId, agents_generation: agentsGeneration, request,
         iat: at, nbf: at, exp: at + 60, jti: randomUUID() }, 'oiksys.mcp-connect.v1+jwt');
     },
-    planeCredential({ userId, request, connectionId, workspace, linkIssuer, linkSubject, planeUserId, linkId, now = Date.now() }) {
-      check(UUID.test(userId) && UUID.test(connectionId) && UUID.test(planeUserId) && UUID.test(linkId)
-        && typeof request === 'string' && /^[A-Za-z0-9_-]{43}$/.test(request)
-        && typeof workspace === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(workspace)
-        && typeof linkIssuer === 'string' && linkIssuer.length > 0 && linkIssuer.length <= 2048
-        && typeof linkSubject === 'string' && linkSubject.length > 0 && linkSubject.length <= 255);
-      const at = Math.floor(now / 1000);
-      return signed({ iss: IDENTITY_ISSUER, aud: 'oiksys-plane-mcp-credential', sub: userId, request,
-        connection_id: connectionId, workspace_slug: workspace, link_issuer: linkIssuer, link_subject: linkSubject,
-        plane_user_id: planeUserId, link_id: linkId, iat: at, nbf: at, exp: at + 60, jti: randomUUID() },
-      'oiksys.plane-mcp-credential.v1+jwt');
-    },
     probe(now = Date.now()) {
       const at = Math.floor(now / 1000);
       return signed({ iss: IDENTITY_ISSUER, aud: PROBE_AUDIENCE, sub: randomUUID(), email: null, email_verified: false,

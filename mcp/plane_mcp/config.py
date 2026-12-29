@@ -147,6 +147,8 @@ class Settings(BaseSettings):
                     or not re.fullmatch(r'[A-Za-z0-9._-]{1,64}', self.connect_receipt_kid)
                     or not re.fullmatch(r'[A-Za-z0-9_-]{1,100}', self.connect_workspace)):
                 raise ValueError('Connect outbox requires the v2 consent guard and pinned service credentials')
+        if self.delegated_plane_enabled:
+            raise ValueError('Direct Plane access for agents has been retired')
         Fernet(self.encryption_key.encode())  # Fail closed, without a fallback key.
         if len(self.service_secret) < 32:
             raise ValueError('A MCP service secret of at least 32 characters is required')

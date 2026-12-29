@@ -32,7 +32,7 @@ test('a completed binding must remain terminal after a disable/reactivate cycle 
  const {db,store,map}=await realFixture(t);
  await store.accept(accepted);
  await store.complete({request:REQUEST,connection_id:CONN,receipt_id:COMPLETE,accepted_at:NOW/1000,completed_at:NOW/1000});
- assert.deepEqual(await store.proof(REQUEST,CONN,()=> 'synthetic-proof'),{proof:'synthetic-proof'});
+ assert.equal((await store.status(REQUEST,CONN,RECEIPT)).status,'accepted');
  await map.setStatus(PLANE,'disabled',PERSON);
  const [terminal] = await db.query('SELECT state, plane_revoke_pending, terminal_at FROM mcp_consent_bindings');
  assert.equal(terminal.state, 'terminal');
@@ -40,7 +40,7 @@ test('a completed binding must remain terminal after a disable/reactivate cycle 
  assert.ok(Number(terminal.terminal_at) > 0);
  // MCP is offline and the post-commit Plane unlink can be unavailable. No poll observes the disabled interval.
  await map.setStatus(PLANE,'active',PERSON);
- await assert.rejects(store.proof(REQUEST,CONN,()=> 'synthetic-proof'),error=>error.code==='unavailable');
+ assert.equal((await store.status(REQUEST,CONN,RECEIPT)).status,'terminal');
 });
 test('a pending handoff cannot accept consent after disable/reactivate without a new handoff',async t=>{
  const {db,store,map}=await realFixture(t);
@@ -55,9 +55,9 @@ test('observing the disabled state makes it terminal across reactivation',async 
  const {store,map}=await realFixture(t);
  await store.accept(accepted);
  await map.setStatus(PLANE,'disabled',PERSON);
- await assert.rejects(store.proof(REQUEST,CONN,()=> 'synthetic-proof'));
+ assert.equal((await store.status(REQUEST,CONN,RECEIPT)).status,'terminal');
  await map.setStatus(PLANE,'active',PERSON);
- await assert.rejects(store.proof(REQUEST,CONN,()=> 'synthetic-proof'));
+ assert.equal((await store.status(REQUEST,CONN,RECEIPT)).status,'terminal');
 });
 
 test('disabling and terminalizing bindings roll back together', async t => {

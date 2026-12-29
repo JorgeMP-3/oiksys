@@ -65,7 +65,6 @@ def test_principal_switch_and_connection_ceiling(monkeypatch, caplog):
 def test_whoami_uses_oiksys_without_plane(monkeypatch):
     from plane_mcp.oiksys_permissions import PermissionSnapshot
     from plane_mcp.tools import context
-    monkeypatch.setattr(context, 'get_settings', lambda: SimpleNamespace(principal_mode='person'))
     profile = PersonProfile(PERSON, 'team', 'Synthetic', None, None, AGENTS)
     class FakeServer:
         def __init__(self):
@@ -158,10 +157,9 @@ def test_unlinked_person_panel_and_connection_ceilings(monkeypatch):
     assert not asyncio.run(bridge.authorize(call, 'get_analysis_dealer_results', {'project_id': PLANE}))[1]
 
 
-def test_whoami_includes_optional_linked_plane_context(monkeypatch):
+def test_whoami_never_requests_linked_plane_context(monkeypatch):
     from plane_mcp.oiksys_permissions import PermissionSnapshot
     from plane_mcp.tools import context
-    monkeypatch.setattr(context, 'get_settings', lambda: SimpleNamespace(principal_mode='person'))
     profile = PersonProfile(PERSON, 'team', 'Synthetic', PLANE, GEN, AGENTS)
     class FakeServer:
         def __init__(self): self.tools = {}
@@ -177,36 +175,8 @@ def test_whoami_includes_optional_linked_plane_context(monkeypatch):
         def current_call(self): return SimpleNamespace(person_id=PERSON)
         async def principal(self, call): return profile
         async def api(self, path, **kwargs):
-            assert path == '/api/v1/users/me/context/' and kwargs == {'area': 'work'}
-            return {'workspaces': [], 'id': PLANE}
+            raise AssertionError('No native requests even with a linked profile')
     server = FakeServer()
     context.register(server, Bridge())
     result = asyncio.run(server.tools['whoami']())
-    assert result['user_id'] == PERSON and result['plane']['workspaces'] == []
-
-
-def test_plane_link_change_denies_before_native_call(monkeypatch):
-    from plane_mcp import mcp_server
-    from mcp.server.mcpserver.exceptions import ToolError
-    monkeypatch.setattr(mcp_server, 'get_settings', lambda: SimpleNamespace(principal_mode='person'))
-    call = AgentCall(PLANE, 0, 'linked', 'synthetic', person_id=PERSON)
-    profile = [PersonProfile(PERSON, 'team', 'Synthetic', PLANE, GEN, AGENTS)]
-    bridge = object.__new__(PlaneMCP)
-    async def principal(_): return profile[0]
-    bridge.principal = principal
-    bridge.check = lambda *args: call
-    calls = []
-    async def native(*args, **kwargs): calls.append(args); return {'ok': True}
-    monkeypatch.setattr(mcp_server, 'call_api', native)
-    with Session(_engine) as session:
-        session.add(AgentConnection(id='linked', user_id=PLANE, person_id=PERSON, plane_generation=GEN,
-            client_id='synthetic', client_name='Synthetic', plane_token_encrypted='synthetic'))
-        session.commit()
-    assert asyncio.run(bridge.api('/api/v1/users/me/', area='work')) == {'ok': True}
-    profile[0] = PersonProfile(PERSON, 'team', 'Synthetic', PLANE, '44444444-4444-4444-8444-444444444444')
-    with pytest.raises(ToolError, match='Connect Plane'):
-        asyncio.run(bridge.api('/api/v1/users/me/', area='work'))
-    profile[0] = PersonProfile(PERSON, 'team', 'Synthetic', None, None, AGENTS)
-    with pytest.raises(ToolError, match='Connect Plane'):
-        asyncio.run(bridge.api('/api/v1/users/me/', area='work'))
-    assert len(calls) == 1
+    assert result['user_id'] == PERSON and 'plane' not in result

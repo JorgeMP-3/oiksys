@@ -16,13 +16,11 @@ from plane_mcp import branding
 
 WIDGETS = Path(__file__).parent / 'widgets'
 BRAND_PLACEHOLDER = '__OIKSYS_MARCA__'
-WORK_ITEMS = 'ui://oiksys/piezas.html'
 ANUNCIOS = 'ui://oiksys/anuncios.html'
 RESULTS = 'ui://oiksys/resultados.html'
-AREA = {WORK_ITEMS: 'plane', ANUNCIOS: 'anuncios', RESULTS: 'anuncios'}
+AREA = {ANUNCIOS: 'anuncios', RESULTS: 'anuncios'}
 # Tools whose result a widget presents; the result itself does not change.
 TOOLS = {
-    'whats_happening': WORK_ITEMS,
     'get_analysis_wall': ANUNCIOS,
     'get_analysis_dealer_results': RESULTS,
 }
@@ -48,10 +46,6 @@ def _reader(filename):
 
 def extension():
     apps = Apps()
-    apps.add_resource(FunctionResource(
-        uri=WORK_ITEMS, name='piezas', title='Piezas de Plane',
-        description='Tabla de piezas con su estado y responsables, solo con lo que devuelve la herramienta.',
-        mime_type=APP_MIME_TYPE, meta={'ui': {'prefersBorder': True}}, fn=_reader('piezas.html')))
     apps.add_resource(FunctionResource(
         uri=ANUNCIOS, name='anuncios', title='Anuncios',
         description='Tabla de anuncios con gasto, leads, CPL y veredicto, solo con lo que devuelve la herramienta.',

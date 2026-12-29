@@ -23,10 +23,7 @@ def test_mcp_starts_without_clickup_token_and_clickup_tools_fail_closed(
         access = _tokens(client, _register(client), 'person-a')['access_token']
         catalog = _rpc(client, access, 'tools/list').json()['result']['tools']
         reads = {'list_clickup_hierarchy', 'list_clickup_tasks', 'get_clickup_task', 'list_clickup_task_comments'}
-        assert {'preview_clickup_import', 'import_clickup_task', *reads} <= {t['name'] for t in catalog}
-        for tool in catalog:
-            if tool['name'] in reads:
-                assert tool['annotations']['readOnlyHint'] is True
+        assert not {'preview_clickup_import', 'import_clickup_task', *reads} & {t['name'] for t in catalog}
         before = len(simulated_plane['requests'])
         for name, extra in [('preview_clickup_import', {'task': 'abc809'}),
                             ('import_clickup_task', {'task': 'abc809', 'confirm_token': 'unused'}),
@@ -36,8 +33,7 @@ def test_mcp_starts_without_clickup_token_and_clickup_tools_fail_closed(
                             ('list_clickup_task_comments', {'task': 'abc809'})]:
             result = _rpc(client, access, 'tools/call', {'name': name,
                 'arguments': {'workspace_slug': 'demo', **extra}}).json()['result']
-            assert result.get('isError') and 'clickup_credential_unavailable' in str(result)
+            assert result.get('isError') and 'Permission denied' in str(result)
             assert str(credential) not in str(result)
         assert len(simulated_plane['requests']) == before
-        assert _call(client, access, 'whoami')['id'] == 'person-a'
         assert client.get('/healthz').status_code == 200
