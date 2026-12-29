@@ -31,7 +31,8 @@ The JSON body has those three fields and the connection's `person_id`, `connecti
 `program`. The portal obtains the program's name from the live connection. It checks access and requests a fresh
 complete list with the existing read pass. A unique title must contain the supplied phrase after normalizing case,
 accents and spaces. Its ID, revision and client must all agree. Checking a phrase cannot prove who chose it.
-The person sees the actual saved Plane title, client, agent, revision and proposed change before deciding.
+The person sees the actual saved Plane title, client, agent, when the task was last changed (its `revision`, in words) and the
+proposed change before deciding.
 
 The maximum per person across connections is five pending changes, one per task and twenty preparations per
 company day. A pending proposal expires after 24 hours. A duplicate or unreadable list gives 409, a full
