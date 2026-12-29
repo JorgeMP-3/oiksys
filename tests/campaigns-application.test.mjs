@@ -1,0 +1,334 @@
+// The server of Campañas (deploy/campaigns): what it keeps, what it takes for a picture, who sees and does what, and what the
+// portal shows of it. Its page is in campaigns-company.test.mjs.
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { generateKeyPairSync, sign } from "node:crypto";
+import { once } from "node:events";
+import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
+import { createServer, request } from "node:http";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { test } from "node:test";
+import { campaigns, MOST } from "../deploy/campaigns/server/application.mjs";
+import { cleanJpeg } from "../deploy/campaigns/server/jpeg.mjs";
+import { addDays, HALF_WAY, localDay, pieces, Refused, WAITING } from "../deploy/campaigns/server/pieces.mjs";
+import { applicationRows } from "../public/_frame/v1/home-model.js";
+import { tempDir } from "../test-support/tmp.mjs";
+
+const [nora, marta, luis] = ["11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222", "33333333-3333-4333-8333-333333333333"], TODAY = "2026-12-29";
+const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`, all = new Set(["cl_bakery", "cl_choir"]), bakery = new Set(["cl_bakery"]), none = new Set();
+const both = { edit: all, approve: all }, refused = (status, code) => (error) => error instanceof Refused && error.status === status && (!code || error.code === code);
+const store = ({ day = () => TODAY, ...more } = {}) => pieces(new DatabaseSync(":memory:"), { retention: 730, day, ...more });
+
+// ── A picture, part by part ──────────────────────────────────────────────────
+const part = (kind, ...body) => { const bytes = Buffer.concat(body.map((one) => Buffer.from(one))), head = Buffer.from([0xff, kind, 0, 0]); head.writeUInt16BE(bytes.length + 2, 2); return Buffer.concat([head, bytes]); };
+const START = Buffer.from([0xff, 0xd8]), END = Buffer.from([0xff, 0xd9]), TABLE = part(0xdb, [0], Buffer.alloc(64, 1)), HUFFMAN = part(0xc4, [0], Buffer.alloc(16), []);
+const frame = (width, height, kind = 0xc0, bits = 8, colours = 1) => part(kind, [bits, height >> 8, height & 255, width >> 8, width & 255, colours], Buffer.alloc(colours * 3, 1));
+const drawing = (bytes = [0x12, 0xff, 0x00, 0x34, 0xff, 0xd0, 0x56]) => Buffer.concat([part(0xda, [1, 1, 0, 0, 63, 0]), Buffer.from(bytes)]);
+const jpeg = ({ width = 30, height = 40, extra = [], size = frame(width, height), scans = [drawing()], after = [] } = {}) => Buffer.concat([START, ...extra, TABLE, size, HUFFMAN, ...scans, END, ...after].map((one) => Buffer.from(one)));
+const picture = cleanJpeg(jpeg(), MOST.picture), small = cleanJpeg(jpeg({ width: 3, height: 4 }), MOST.small);
+
+test("of a picture only what draws it is kept: not the place, nor what a program wrote, nor what comes after it", () => {
+  const plain = cleanJpeg(jpeg(), MOST.picture), extra = [part(0xe0, "JFIF\0", [1, 2, 0, 0, 1, 0, 1, 0, 0]), part(0xe1, "Exif\0\0GPS 28.46 -16.25"), part(0xed, "Photoshop"), part(0xfe, "<script>alert(1)</script>"), part(0xe2, "ICC_PROFILE")];
+  assert.deepEqual([plain.width, plain.height], [30, 40]);
+  const cleaned = cleanJpeg(jpeg({ extra, after: ["<html><script>alert(1)</script>", jpeg()] }), MOST.picture);
+  assert.deepEqual(cleaned, plain, "the same picture, whatever came with it");
+  for (const word of ["Exif", "GPS", "script", "Photoshop", "ICC"]) assert.equal(cleaned.bytes.includes(word), false, word);
+  assert.equal(cleaned.bytes.subarray(6, 10).toString(), "JFIF");
+  assert.deepEqual(cleanJpeg(plain.bytes, MOST.picture), plain, "cleaned twice, it is the same");
+  // Between two passes a program can write too, and the drawing itself has bytes that look like a mark.
+  const passes = cleanJpeg(jpeg({ size: frame(30, 40, 0xc2), scans: [drawing(), part(0xe1, "Exif"), HUFFMAN, drawing([1, 0xff, 0xff, 0x00, 2])] }), MOST.picture);
+  assert.equal(passes.bytes.includes("Exif"), false);
+});
+
+test("what is not a picture, or is one that would do harm to the phone that opens it, is not taken", () => {
+  const good = jpeg(), wrong = {
+    "nothing": Buffer.alloc(0), "a page": Buffer.from("<!doctype html><script>alert(1)</script>"), "a drawing with a program": Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"/>'),
+    "a page that begins as a picture": Buffer.concat([START, Buffer.from("<html><script>alert(1)</script>")]), "a PNG": Buffer.from("89504e470d0a1a0a0000000d49484452", "hex"), "only the ends": Buffer.concat([START, END]),
+    "cut in the drawing": good.subarray(0, -4), "cut in a table": good.subarray(0, 30), "cut before the length": good.subarray(0, 3), "without its size": Buffer.concat([START, TABLE, drawing(), END]), "without a drawing": Buffer.concat([START, TABLE, frame(3, 4), END]),
+    "two sizes": jpeg({ size: Buffer.concat([frame(3, 4), frame(30, 40)]) }), "no height": jpeg({ height: 0 }), "too wide": jpeg({ width: 8193, height: 1 }), "too many pixels": jpeg({ width: 8000, height: 8000 }), "of twelve bits": jpeg({ size: frame(30, 40, 0xc1, 12) }),
+    "of four colours": jpeg({ size: frame(30, 40, 0xc0, 8, 4) }), "of a kind no browser opens": jpeg({ size: frame(30, 40, 0xc9) }), "a size that says less than it has": jpeg({ size: part(0xc0, [8, 0, 40, 0, 30, 3], [1, 1, 1]) }),
+    "hundreds of passes": jpeg({ size: frame(30, 40, 0xc2), scans: Array.from({ length: 300 }, () => drawing()) }), "a length of nothing": Buffer.concat([START, Buffer.from([0xff, 0xe1, 0, 0]), good.subarray(2)]), "an end that is far away": Buffer.concat([START, Buffer.from([0xff, 0xe1, 0xff, 0xff]), good.subarray(2)]),
+    "a part nobody writes": jpeg({ extra: [part(0xdc, [0, 40])] }), "too heavy": jpeg({ extra: Array.from({ length: 34 }, () => part(0xe1, Buffer.alloc(65_000))) }) };
+  for (const [name, bytes] of Object.entries(wrong)) assert.equal(cleanJpeg(bytes, MOST.picture), null, name);
+  assert.equal(cleanJpeg(jpeg({ width: 481 }), MOST.small), null, "a large one in the place of the small one");
+  // Whatever arrives, it answers: none of these stops the server.
+  for (let at = 0; at < good.length; at++) for (const value of [0, 0xd9, 0xda, 0xff]) { const bytes = Buffer.from(good); bytes[at] = value; cleanJpeg(bytes, MOST.picture); }
+});
+
+// ── What is kept ─────────────────────────────────────────────────────────────
+const waiting = (app, n, person = nora, client = "cl_bakery") => app.keep({ id: id(n), client, small, picture }, person);
+const poster = { id: id(1), picture: id(101), client: "cl_bakery", name: "Cartel de Reyes", due: "2027-01-03", file: "cartel-reyes-v1.psd" };
+const first = (app, more = {}) => { waiting(app, Number((more.picture ?? id(101)).slice(-12)), nora, more.client); return app.make({ ...poster, ...more }, nora); };
+const say = (app, n, key, decision = "approve", text) => app.decide({ id: id(1), n, key: id(key), decision, text }, marta);
+
+test("the story: a version is uploaded, a change is asked for, another one comes and is approved, and it is known which is the good one", () => {
+  let now = 1000;
+  const app = store({ now: () => ++now }), rows = (person, reads = all, can = both) => app.home({ reads, can, person }).items;
+  assert.deepEqual(first(app), { id: id(1), n: 1 });
+  assert.deepEqual([rows(nora), rows(marta)], [[], [{ id: id(1), title: "Cartel de Reyes", due: "2027-01-03", client: { id: "cl_bakery" }, context: "Por aprobar, versión 1" }]]);
+  assert.deepEqual(say(app, 1, 201, "changes", " El precio es 12 €, no 21 €\r\nGracias "), { id: id(1), n: 1 });
+  assert.deepEqual([rows(marta), rows(nora)], [[], [{ id: id(1), title: "Cartel de Reyes", due: "2027-01-03", client: { id: "cl_bakery" }, context: "Cambios pedidos en la versión 1", text: "El precio es 12 €, no 21 €\nGracias" }]]);
+  assert.deepEqual(app.record("cl_bakery").items, [{ label: "Cambios pedidos", text: "Cartel de Reyes" }]);
+
+  waiting(app, 102);
+  assert.deepEqual(app.add({ id: id(1), after: 1, picture: id(102), file: "cartel-reyes-v2.psd" }, nora), { id: id(1), n: 2 });
+  assert.deepEqual(rows(marta).map(({ context }) => context), ["Por aprobar, versión 2"]);
+  assert.deepEqual(say(app, 2, 202), { id: id(1), n: 2 });
+  assert.deepEqual([rows(nora), rows(marta)], [[], []]);
+  for (const person of [nora, marta]) {
+    const piece = app.detail(id(1), person, both);
+    assert.deepEqual([piece.state, piece.good, piece.versions.map(({ n, file, decision, own }) => [n, file, decision?.what, decision?.own, own])],
+      ["approved", { n: 2, file: "cartel-reyes-v2.psd" }, [[2, "cartel-reyes-v2.psd", "approve", person === marta, person === nora], [1, "cartel-reyes-v1.psd", "changes", person === marta, person === nora]]]);
+    assert.equal(JSON.stringify(piece).includes(person === nora ? marta : nora), false, "who the other one is stays in the server");
+  }
+  assert.deepEqual(app.record("cl_bakery"), { schema_version: "oiksys-work.v1", client_id: "cl_bakery", items: [{ label: "Última aprobada", text: "Cartel de Reyes: cartel-reyes-v2.psd" }] });
+  // Another one waits: the good one is still the one that was approved, also if what is asked of the new one is a change.
+  waiting(app, 103);
+  app.add({ id: id(1), after: 2, picture: id(103), file: "cartel-reyes-v3.psd" }, nora);
+  assert.deepEqual([app.detail(id(1), marta, both).state, app.detail(id(1), marta, both).good.n], ["review", 2]);
+  say(app, 3, 203, "changes", "Mejor la de antes");
+  assert.deepEqual([app.detail(id(1), marta, both).state, app.detail(id(1), marta, both).good], ["changes", { n: 2, file: "cartel-reyes-v2.psd" }]);
+});
+
+test("the rows of Inicio are read by the portal, and none can be done from there", () => {
+  const app = store();
+  first(app);
+  const answer = app.home({ reads: all, can: both, person: marta }), rows = applicationRows(answer, { id: "campaigns", label: "Campañas", href: "/campanas/" });
+  assert.equal(rows.length, 1);
+  assert.equal(JSON.stringify([answer, rows]).includes("completion"), false);
+});
+
+test("one decision for each version: not a second one, nor of one that is no longer the last, nor of whoever uploaded it", () => {
+  const app = store();
+  first(app);
+  assert.throws(() => app.decide({ id: id(1), n: 1, key: id(201), decision: "approve" }, nora), refused(403, "own_version"));
+  assert.equal(app.detail(id(1), nora, both).can.decide, false);
+  assert.throws(() => say(app, 2, 201), refused(409), "one that has not come yet");
+  say(app, 1, 201, "changes", "Más grande");
+  assert.deepEqual(say(app, 1, 201, "changes", "Más grande"), { id: id(1), n: 1 }, "the same press again, because the answer was lost");
+  for (const [key, decision, text] of [[201, "approve"], [201, "changes", "Otra cosa"], [202, "approve"], [202, "changes", "Más grande"]]) assert.throws(() => say(app, 1, key, decision, text), refused(409), `${key} ${decision}`);
+  assert.throws(() => app.decide({ id: id(1), n: 1, key: id(201), decision: "changes", text: "Más grande" }, luis), refused(409), "the press of somebody else");
+  waiting(app, 102);
+  app.add({ id: id(1), after: 1, picture: id(102), file: "v2.psd" }, nora);
+  assert.throws(() => say(app, 1, 203), refused(409), "the one before is not decided on");
+  say(app, 2, 203);
+  assert.throws(() => app.decide({ id: id(1), n: 2, key: id(204), decision: "changes", text: "Tarde" }, luis), refused(409));
+  assert.throws(() => app.decide({ id: id(9), n: 1, key: id(205), decision: "approve" }, marta), refused(404));
+  assert.deepEqual(app.detail(id(1), marta, both).versions.map(({ decision }) => decision.text), ["", "Más grande"]);
+});
+
+test("what is uploaded waits where nobody sees it, makes one version however many times it is asked for, and goes after a day", () => {
+  let now = 10 * HALF_WAY;
+  const app = store({ now: () => now }), next = (n, more = {}) => app.add({ id: id(1), after: 1, picture: id(n), file: "v2.psd", ...more }, more.by ?? nora);
+  waiting(app, 101);
+  assert.deepEqual([app.clientOf(id(101)), app.find(id(1))], [null, null], "until there is a version, it is not of any client");
+  assert.throws(() => app.make(poster, marta), refused(410), "of whoever sent it, and nobody else");
+  assert.throws(() => app.make({ ...poster, client: "cl_choir" }, nora), refused(410), "for the client it was sent for");
+  assert.equal(app.find(id(1)), null, "and nothing is left of the piece");
+  assert.deepEqual([app.make(poster, nora), app.make(poster, nora)], [{ id: id(1), n: 1 }, { id: id(1), n: 1 }]);
+  assert.deepEqual(waiting(app, 101), { id: id(101) }, "sent again after that, it changes nothing");
+  assert.throws(() => waiting(app, 101, marta), refused(409));
+  assert.throws(() => app.make({ ...poster, id: id(2) }, nora), refused(409), "nor is it the picture of another piece");
+  waiting(app, 102);
+  assert.throws(() => app.make({ ...poster, picture: id(102) }, nora), refused(409), "a piece is not made twice");
+
+  assert.deepEqual([next(102), next(102)], [{ id: id(1), n: 2 }, { id: id(1), n: 2 }]);
+  waiting(app, 103);
+  assert.throws(() => next(103), refused(409), "somebody has uploaded the 2 meanwhile");
+  assert.throws(() => next(104, { after: 2 }), refused(410), "what never arrived");
+  now += HALF_WAY + 1;
+  app.forget();
+  assert.throws(() => next(103, { after: 2 }), refused(410), "after a day it has gone");
+  assert.equal(app.detail(id(1), nora, both).versions.length, 2, "and what makes a version stays");
+  // Whoever begins again and again does not fill the disk.
+  for (let n = 0; n <= WAITING; n++) waiting(app, 110 + n);
+  assert.throws(() => next(110, { after: 2 }), refused(410));
+  assert.deepEqual(next(110 + WAITING, { after: 2 }), { id: id(1), n: 3 });
+});
+
+test("a piece goes whole, with its pictures, when nothing has happened to it for the declared time", () => {
+  let day = TODAY;
+  const db = new DatabaseSync(":memory:"), app = pieces(db, { retention: 730, day: () => day, now: () => Date.parse(day + "T12:00:00Z") }), left = () => ["pieces", "versions", "decisions", "pictures"].map((table) => db.prepare(`SELECT count(*) AS n FROM ${table}`).get().n);
+  first(app, { due: TODAY });
+  day = addDays(TODAY, 400);
+  say(app, 1, 201);
+  day = addDays(TODAY, 1130);
+  assert.deepEqual([app.forget(), left()], [0, [1, 1, 1, 1]], "it was approved later than it was needed");
+  day = addDays(TODAY, 1131);
+  assert.deepEqual([app.forget(), left()], [1, [0, 0, 0, 0]]);
+  assert.equal(localDay(new Date(2027, 0, 5, 23, 59)), "2027-01-05");
+});
+
+test("what does not make sense is refused, and a name does not hide what it says", () => {
+  const app = store();
+  waiting(app, 101);
+  for (const wrong of [{ id: "1" }, { id: null }, { picture: "x" }, { client: "bakery" }, { client: null }, { name: " " }, { name: "x".repeat(121) }, { name: 3 }, { due: "2027-02-30" }, { due: "3/1/2027" }, { due: null }, { file: "" }, { file: "x".repeat(161) }, { file: null }])
+    assert.throws(() => app.make({ ...poster, ...wrong }, nora), refused(422), JSON.stringify(wrong));
+  app.make({ ...poster, name: "Cartel \u202egnp.exe\u0000 👩‍🍳", file: "reyes\u200b\n.psd" }, nora);
+  const { name, file } = app.find(id(1));
+  assert.deepEqual([name, file], ["Cartel gnp.exe  👩‍🍳", "reyes .psd"]);
+  for (const wrong of [{ after: "1" }, { after: undefined }, { file: " " }]) assert.throws(() => app.add({ id: id(1), after: 1, picture: id(102), file: "v2.psd", ...wrong }, nora), refused(422), JSON.stringify(wrong));
+  for (const wrong of [{ n: "1" }, { key: "1" }, { decision: "delete" }, { decision: "changes" }, { decision: "changes", text: " \u200b " }, { decision: "changes", text: "x".repeat(2001) }, { text: "aprobada, pero cambia el precio" }])
+    assert.throws(() => app.decide({ id: id(1), n: 1, key: id(201), decision: "approve", ...wrong }, marta), refused(422), JSON.stringify(wrong));
+  for (const wrong of [{ id: "1" }, { client: "bakery" }, { small: null }, { picture: null }]) assert.throws(() => app.keep({ id: id(103), client: "cl_bakery", small, picture, ...wrong }, nora), refused(422));
+  for (const approved of [0, 1.5, NaN, 3001]) assert.throws(() => app.list({ reads: all, can: both, person: nora, approved }), refused(422));
+});
+
+test("the list has first what is needed first, and only as many of the approved ones as are asked for", () => {
+  let now = 0;
+  const app = store({ now: () => ++now }), names = (more) => { const { items, more: left } = app.list({ reads: all, can: both, person: marta, ...more }); return [items.map(({ name }) => name), left]; };
+  for (const [n, name, due, client] of [[1, "Tarde", "2027-01-20"], [2, "Pronto", "2027-01-02"], [3, "Coro", "2027-01-01", "cl_choir"], [4, "Hecha antes", "2027-01-05"], [5, "Hecha después", "2027-01-04"]]) first(app, { id: id(n), picture: id(100 + n), name, due, client: client ?? "cl_bakery" });
+  for (const n of [4, 5]) app.decide({ id: id(n), n: 1, key: id(200 + n), decision: "approve" }, marta);
+  assert.deepEqual(names(), [["Coro", "Pronto", "Tarde", "Hecha después", "Hecha antes"], 0]);
+  assert.deepEqual(names({ approved: 1 }), [["Coro", "Pronto", "Tarde", "Hecha después"], 1]);
+  assert.deepEqual(names({ reads: bakery }), [["Pronto", "Tarde", "Hecha después", "Hecha antes"], 0]);
+  assert.deepEqual(names({ client: "cl_choir" }), [["Coro"], 0]);
+  assert.deepEqual(names({ reads: none }), [[], 0]);
+});
+
+// ── Who may do what, with the portal in between ──────────────────────────────
+const encoded = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
+const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 }), jwk = { ...publicKey.export({ format: "jwk" }), kid: "test" };
+function passOf(person, claims = {}, key = privateKey) {
+  const now = Math.floor(Date.now() / 1000), text = [{ alg: "RS256", kid: "test", typ: "oiksys.identity.v1+jwt" }, { sub: person, aud: "campaigns", iss: "test", iat: now, nbf: now, exp: now + 15, member_type: "team", authorization_version: 1, ...claims }].map(encoded).join(".");
+  return text + "." + sign("RSA-SHA256", Buffer.from(text), key).toString("base64url");
+}
+/** `may`: what each one may do and with which clients. It is read on every question, and can change half way. */
+async function serverWith(t, may, { times, free, late = 0 } = {}) {
+  const listen = async (answer) => { const server = createServer(answer); server.listen(0, "127.0.0.1"); await once(server, "listening"); t.after(() => { server.closeAllConnections(); server.close(); }); return "http://127.0.0.1:" + server.address().port; };
+  const app = store(), portal = await listen((req, res) => {
+    const { pathname, searchParams: ask } = new URL(req.url, "http://portal"), mine = may[ask.get("persona") ?? pathname.split("/").at(-1)] ?? {}, theirs = mine[ask.get("accion")] ?? [];
+    const answer = pathname === "/identity/v1/me" ? { user: { id: JSON.parse(Buffer.from(req.headers["x-oiksys-identity"].split(".")[1], "base64url")).sub, member_type: "team" }, authorization_version: 1 }
+      : pathname === "/permisos/v1/clientes" ? { clientes: theirs } : pathname === "/permisos/v1/comprobar" ? { permitido: theirs.includes(ask.get("cliente")) } : { permisos: { campaigns: { leer: mine.given } } };
+    if (!mine.given && !theirs.length && pathname === "/permisos/v1/personas/" + luis) answer.permisos = {};
+    if (late !== null) setTimeout(() => res.end(JSON.stringify(answer)), late);
+  });
+  const own = await listen(campaigns({ app: "campaigns", issuer: "test", jwk, authorization: "Bearer test", pieces: app, base: portal + "/", free, ...(times && { times }) }));
+  const call = async (person, path, body, { claims, method = body === undefined ? "GET" : "POST", at = "/api/campanas/v1/" } = {}) => {
+    const response = await fetch(own + at + path, { method, redirect: "manual", headers: { "x-oiksys-identity": passOf(person, claims) }, ...(body !== undefined && { body: Buffer.isBuffer(body) ? body : JSON.stringify(body) }) }), bytes = Buffer.from(await response.arrayBuffer());
+    return { status: response.status, headers: response.headers, bytes, body: /json/.test(response.headers.get("content-type")) ? JSON.parse(bytes) : null };
+  };
+  const mini = jpeg({ width: 3, height: 4 }), up = (person, n, { client = "cl_bakery", body = Buffer.concat([mini, jpeg()]), size = mini.length, ...more } = {}) => call(person, `subida?id=${id(n)}&client=${client}&mini=${size}`, body, more);
+  return { app, own, call, up, mini };
+}
+const story = () => ({ [nora]: { leer: ["cl_bakery"], editar: ["cl_bakery"] }, [marta]: { leer: ["cl_bakery"], aprobar: ["cl_bakery"] }, [luis]: { leer: ["cl_choir"], editar: ["cl_choir"], aprobar: ["cl_choir"] } });
+
+test("the story by its addresses, and whoever does not have that client finds nothing at any of them", async (t) => {
+  const { call, up } = await serverWith(t, story()), statusOf = async (...asked) => (await call(...asked)).status;
+  assert.equal((await up(nora, 101)).status, 201);
+  assert.equal(await statusOf(nora, "imagen?v=" + id(101)), 404, "it waits, and not even whoever sent it reads it");
+  assert.deepEqual((await call(nora, "pieza", poster)).body, { id: id(1), n: 1 });
+  assert.deepEqual((await call(marta, "inicio")).body.items.map(({ context }) => context), ["Por aprobar, versión 1"]);
+  const image = await call(marta, "imagen?v=" + id(101));
+  assert.deepEqual([image.status, ...["content-type", "x-content-type-options", "content-security-policy", "cross-origin-resource-policy"].map((name) => image.headers.get(name)), image.bytes.equals(picture.bytes)], [200, "image/jpeg", "nosniff", "default-src 'none'; sandbox", "same-origin", true]);
+
+  const list = await call(luis, "lista");
+  assert.deepEqual([list.status, list.body.items, list.body.uploads], [200, [], ["cl_choir"]]);
+  for (const path of ["pieza?item=" + id(1), "imagen?v=" + id(101), "cliente?client=cl_bakery", "pieza?item=" + id(9), "imagen?v=" + id(109), "imagen", "pieza"]) assert.equal(await statusOf(luis, path), 404, path);
+  assert.deepEqual([(await call(luis, "miniaturas?v=" + id(101))).body, (await call(luis, "inicio")).body.items, (await call(luis, "lista?client=cl_bakery")).body.items], [{}, [], []]);
+  assert.deepEqual(Object.keys((await call(marta, `miniaturas?v=${id(101)},${id(109)}`)).body), [id(101)]);
+  assert.equal((await up(luis, 102)).status, 404);
+  assert.equal((await up(luis, 102, { client: "cl_choir" })).status, 201);
+  assert.equal(await statusOf(luis, "version", { id: id(1), after: 1, picture: id(102), file: "x.psd" }), 404);
+  assert.equal(await statusOf(luis, "decision", { id: id(1), n: 1, key: id(201), decision: "approve" }), 404);
+  assert.equal(await statusOf(luis, "pieza", { ...poster, id: id(2), picture: id(102) }), 404);
+
+  // Each one does what they were given, and no more.
+  assert.equal(await statusOf(nora, "decision", { id: id(1), n: 1, key: id(201), decision: "approve" }), 403);
+  assert.equal((await up(marta, 103)).status, 403);
+  assert.equal(await statusOf(marta, "version", { id: id(1), after: 1, picture: id(103), file: "x.psd" }), 403);
+  assert.deepEqual([(await call(nora, "pieza?item=" + id(1))).body.can, (await call(marta, "pieza?item=" + id(1))).body.can], [{ upload: true, decide: false }, { upload: false, decide: true }]);
+  assert.equal(await statusOf(marta, "decision", { id: id(1), n: 1, key: id(201), decision: "changes", text: "El precio es 12 €, no 21 €" }), 200);
+  assert.equal(await statusOf(marta, "decision", { id: id(1), n: 1, key: id(202), decision: "approve" }), 409);
+  assert.deepEqual((await call(nora, "inicio")).body.items.map(({ text }) => text), ["El precio es 12 €, no 21 €"]);
+});
+
+test("a pass that is not of this person, of this application and of now does not enter, nor one that came by a tool", async (t) => {
+  const { call, own, up } = await serverWith(t, story()), other = generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey, now = Math.floor(Date.now() / 1000);
+  await up(nora, 101);
+  await call(nora, "pieza", poster);
+  const ask = async (pass, path = "/api/campanas/v1/lista") => (await fetch(own + path, { redirect: "manual", headers: pass === null ? {} : { "x-oiksys-identity": pass } })).status;
+  for (const pass of [null, "", "a", "a.b.c", "a.b.c.d", passOf(marta, {}, other), passOf(marta, { aud: "appointments" }), passOf(marta, { iss: "other" }), passOf(marta, { iat: now - 60, nbf: now - 60, exp: now - 45 }), passOf(marta, { exp: now + 3600 }), passOf(marta).slice(0, -4)]) {
+    assert.equal(await ask(pass), 401, String(pass).slice(0, 20));
+    assert.equal(await ask(pass, "/campanas/"), 401);
+  }
+  for (const claims of [{ canal: "mcp" }, { herramienta: "aprobar" }, { intento: id(1) }, { member_type: "client" }, { authorization_version: 2 }]) {
+    assert.equal(await ask(passOf(marta, claims)), 403, JSON.stringify(claims));
+    assert.equal((await call(marta, "decision", { id: id(1), n: 1, key: id(201), decision: "approve" }, { claims })).status, 403);
+  }
+  assert.equal((await call(marta, "pieza?item=" + id(1))).body.state, "review");
+  assert.equal((await fetch(own + "/api/campanas/salud")).status, 200);
+});
+
+test("a permission that is taken away while a picture is on its way is not one any more when the version is made", async (t) => {
+  const may = story(), { app, call, up } = await serverWith(t, may);
+  assert.equal((await up(nora, 101)).status, 201);
+  may[nora].editar = [];
+  assert.equal((await call(nora, "pieza", poster)).status, 403);
+  may[nora] = { leer: [], editar: ["cl_bakery"], given: ["cl_bakery"] };
+  assert.equal((await call(nora, "pieza", poster)).status, 404, "nor for whoever no longer sees that client");
+  assert.equal(app.find(id(1)), null);
+});
+
+test("whoever has no client is told why, and whoever has no permission does not see the page", async (t) => {
+  const { call } = await serverWith(t, { [nora]: { given: "*" }, [marta]: { given: ["cl_bakery"] }, [luis]: {} });
+  assert.deepEqual([(await call(nora, "lista")).body.waiting, (await call(marta, "lista")).body.waiting, (await call(nora, "inicio")).body.items], ["company", "person", []]);
+  assert.equal((await call(luis, "lista")).status, 403);
+  const page = await call(luis, "", undefined, { at: "/campanas/" });
+  assert.deepEqual([page.status, page.headers.get("location")], [302, "/_shell/sin-acceso/campaigns/"]);
+});
+
+test("a picture that is not one, that is too heavy or for which there is no room is not kept, and the answer says which", async (t) => {
+  let free = Infinity;
+  const { app, call, up, mini } = await serverWith(t, story(), { free: () => free }), codeOf = async (asked) => { const { status, body } = await asked; return [status, body?.error?.code ?? null]; };
+  assert.deepEqual(await codeOf(up(nora, 101, { body: Buffer.concat([mini, Buffer.from("<script>alert(1)</script>")]) })), [422, "invalid_picture"]);
+  assert.deepEqual(await codeOf(up(nora, 101, { body: Buffer.concat([jpeg({ width: 4000, height: 1000 }), jpeg()]), size: jpeg().length })), [422, "invalid_picture"], "a small one that is not small");
+  for (const size of [0, -1, 1.5, "x", 50_000]) assert.deepEqual(await codeOf(up(nora, 101, { size })), [422, "invalid_picture"], String(size));
+  assert.deepEqual(await codeOf(up(nora, "x".repeat(12))), [422, "invalid_picture"]);
+  assert.deepEqual(await codeOf(up(nora, 101, { body: Buffer.alloc(3_000_000) })).catch(() => [413, "too_large"]), [413, "too_large"]);
+  free = 1024 ** 3 - 1;
+  assert.deepEqual(await codeOf(up(nora, 101)), [507, "no_room"]);
+  assert.throws(() => app.make(poster, nora), refused(410), "none of them waits");
+  assert.equal((await call(nora, "pieza", poster)).status, 410);
+  assert.deepEqual(await codeOf(call(nora, "pieza", Buffer.from("{"))), [422, "invalid_request"]);
+  assert.deepEqual(await codeOf(call(nora, "lista", {})), [405, "method_not_allowed"]);
+  assert.deepEqual(await codeOf(call(nora, "borrar", {})), [404, "not_found"]);
+});
+
+test("an upload that is slow arrives, one that is too slow is told so, and one that is cut leaves nothing", { timeout: 30_000 }, async (t) => {
+  const { app, own, call, mini } = await serverWith(t, story(), { times: { portal: 7000, upload: 1500, body: 1000 } }), whole = Buffer.concat([mini, jpeg()]);
+  /** Sent in ten parts, `pause` ms apart; `cut`, the connection goes after that many. */
+  const drip = (n, pause, cut = Infinity) => new Promise((resolve) => {
+    const req = request(`${own}/api/campanas/v1/subida?id=${id(n)}&client=cl_bakery&mini=${mini.length}`, { method: "POST", headers: { "x-oiksys-identity": passOf(nora), "content-length": whole.length } }, (res) => { res.resume(); res.on("end", () => resolve(res.statusCode)); });
+    req.on("error", () => resolve("cut"));
+    const step = Math.ceil(whole.length / 10);
+    let sent = 0;
+    const next = () => { if (sent === cut) return req.destroy(); if (sent === 10 || req.destroyed) return req.end(); req.write(whole.subarray(sent * step, ++sent * step)); setTimeout(next, pause); };
+    next();
+  });
+  assert.deepEqual(await Promise.all([drip(101, 60), drip(102, 400), drip(103, 20, 5)]), [201, 408, "cut"]);
+  assert.equal((await call(nora, "pieza", poster)).status, 201);
+  for (const n of [102, 103]) assert.equal((await call(nora, "pieza", { ...poster, id: id(n), picture: id(n) })).status, 410, String(n));
+  assert.equal(app.list({ reads: all, can: both, person: nora }).items.length, 1);
+});
+
+test("a portal that does not answer leaves nothing saved, and it is known before the gateway gives up", { timeout: 20_000 }, async (t) => {
+  const { app, call } = await serverWith(t, story(), { late: null, times: { portal: 500, upload: 1000, body: 1000 } });
+  first(app);
+  const answer = await call(marta, "decision", { id: id(1), n: 1, key: id(201), decision: "approve" });
+  assert.deepEqual([answer.status, answer.body.error.code, app.detail(id(1), marta, both).state], [503, "unavailable", "review"]);
+});
+
+test("the portal takes the package as it is, with a minute for its uploads, and offers it in Inicio and beside a client", async (t) => {
+  const dir = await tempDir(t, "campanas-"), app = join(dir, "modules/campaigns");
+  await cp(new URL("../deploy/workshop/", import.meta.url).pathname, dir, { recursive: true });
+  await mkdir(app, { recursive: true });
+  await cp(new URL("../deploy/campaigns/oiksys-modulo.json", import.meta.url), join(app, "oiksys-modulo.json"));
+  const roles = JSON.parse(await readFile(join(dir, "roles.json"), "utf8"));
+  await writeFile(join(dir, "roles.json"), JSON.stringify({ ...roles, applications: { campaigns: { roles: roles.roles.map((role) => role.id).filter((one) => one !== "client") } } }));
+  const out = execFileSync(process.execPath, ["--input-type=module", "-e", `import { ROUTES, INSTALLED } from "./src/modules.mjs"; const { interfaz, acceso } = INSTALLED.get("campaigns").manifest; console.log(JSON.stringify([ROUTES, interfaz, Object.keys(acceso.acciones)]))`],
+    { cwd: new URL("..", import.meta.url), encoding: "utf8", env: { ...process.env, OIKSYS_INSTALLATION_DIR: dir } });
+  assert.deepEqual(JSON.parse(out.trim().split("\n").at(-1)), [[{ id: "campaigns", path: "campanas", page: true, health: "/api/campanas/salud", protected: "/api/campanas/v1/lista", timeout: 60 }],
+    { menu: true, inicio: "/api/campanas/v1/inicio", cliente: "/api/campanas/v1/cliente" }, ["leer", "editar", "aprobar"]]);
+});
