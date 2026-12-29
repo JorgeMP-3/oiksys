@@ -882,7 +882,7 @@ test("one that is cut before its people are set goes on from there, and undoes n
   assert.deepEqual([inPlane(world).map(({ assignees }) => assignees), posts(world), (await world.list(olga)).unfinished], [[[olgaThere], [olgaThere], [hugoThere, olgaThere]], 3, []]);
   // Plane saves it and nobody hears it: it is looked at, and not sent again.
   world.plane.fault = ({ method }) => (method === "PATCH" ? "lost" : null);
-  const quick = await giving(t, { parts: { last: 6000, change: 200, after: 1500 } });
+  const quick = await giving(t, { parts: { last: 6000, change: 600, after: 1500 } });
   quick.plane.fault = ({ method }) => (method === "PATCH" ? "lost" : null);
   assert.equal((await post(quick, piece(2))).done, false);
   assert.deepEqual([(await post(quick, { id: uuid(60, 2) })).done, quick.sent().length, inPlane(quick)[1].assignees], [true, 1, [hugoThere]]);

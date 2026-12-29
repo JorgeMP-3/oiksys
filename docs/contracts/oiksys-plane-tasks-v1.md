@@ -258,6 +258,9 @@ It answers `{"done": true, "item", "url", "made", "of", "given", "kept"}`, or **
 | 4 | Each part fits in the 16 KiB of the way out | 409 `text_too_long` |
 | 5 | The portal again. The way out asks it once more before each part | 403 `forbidden` |
 | 6 | Plane does not refuse it | 409 `refused`, if nothing was created, and `half_refused` |
+| Any | Plane admits more requests with this key | 503 `too_many`: nothing is lost. The page says it and asks again after ten seconds. Once the piece is there it is `wait`, with 20 |
+
+**The people and the labels of a project are read once for the form and for what is created from it,** if less than a minute has passed, and the steps of a piece once for its copies to several clients, for twenty seconds. That is for the person who read them alone, and the permissions are asked for every time. If with what was read something cannot be, it is read again before saying so. Whoever leaves the project in that minute is refused by Plane, their step stays without anybody, and `kept` says it.
 
 **One piece, also if it is cut half way:**
 
