@@ -35,6 +35,7 @@ async function company(t, { projects, can = { [olga]: ["cl_a"] }, linked = { cl_
     const url = new URL(req.url, "http://portal"), person = url.searchParams.get("persona") ?? "", say = (body) => res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(body));
     world.portalAsked.push(req.url);
     if (world.portalDown && url.pathname.includes(world.portalDown)) return res.writeHead(503).end();
+    if (world.ended && url.pathname.includes(world.ended)) return res.writeHead(401).end();
     if (url.pathname === "/identity/v1/me") { const { sub } = JSON.parse(Buffer.from(req.headers["x-oiksys-identity"].split(".")[1], "base64url")); return say({ user: { id: sub, member_type: "team" }, authorization_version: "v1" }); }
     if (url.pathname.startsWith("/permisos/v1/personas/")) return say({ permisos: world.granted ? { "plane-tasks": { leer: world.granted } } : {} });
     const action = url.searchParams.get("accion");
@@ -250,6 +251,23 @@ test("without who asks, what they may do or whose account it is, nothing is aske
   // What is not an address of this application is not there, and a reading changes nothing.
   for (const [path, method, expected] of [["terminar", "POST", 404], ["personas", "POST", 405], ["lista", "POST", 405]]) assert.equal((await world.ask("/api/tareas/v1/" + path, { method })).status, expected, path);
   assert.ok(world.plane.asked.every(({ method }) => method === "GET"));
+});
+
+test("whoever opens the page with a pass that ran out on its way goes for another, and never reads a code", async (t) => {
+  const world = await company(t, { projects: { [mill]: project([task(1, { assignees: [olgaThere] })]) } }), at = Math.floor(NOW / 1000), late = { iat: at - 16, nbf: at - 16, exp: at - 1 }, item = `/tareas/?item=${mill}.${uuid(7, 1)}`;
+  const ask = async (path, o) => { const { status, headers } = await world.ask(path, o); return [status, headers.get("location")]; };
+  assert.deepEqual(await ask(item), [200, null]);
+  for (const path of [item, "/tareas/page.js"]) assert.deepEqual(await ask(path, { pass: late }), [302, path]);
+  // It ran out between this application and the portal.
+  world.ended = "identity";
+  assert.deepEqual(await ask(item), [302, item]);
+  // The credential of the application is no reason to ask again, and neither is a pass that never was good.
+  world.ended = "clientes";
+  assert.deepEqual(await ask(item), [401, null]);
+  world.ended = null;
+  for (const wrong of [{ aud: "appointments" }, { iss: "https://other.example.test" }]) assert.deepEqual(await ask(item, { pass: { ...late, ...wrong } }), [401, null], JSON.stringify(wrong));
+  // With it nothing is read and nothing is written.
+  assert.deepEqual([await ask("/api/tareas/v1/lista", { pass: late }), await world.finish(1, { pass: late }), world.plane.asked.length], [[401, null], [401, "expired"], 0]);
 });
 
 const HERS = { assignees: [olgaThere] }, tasksOf = () => ({ [mill]: project([task(1, { ...HERS, name: "Presupuesto" }), task(2, { ...HERS, state: "Hecha" }), task(3, { assignees: [hugoThere] }), task(4, { assignees: [olgaThere, hugoThere], name: "De los dos" })]), [bakery]: project([task(20, HERS)]), [choir]: project([task(30, HERS)]) });

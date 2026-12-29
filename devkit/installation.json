@@ -1,5 +1,6 @@
 {
   "origin": "https://oiksys.example",
   "proposals": null,
+  "repositories": "http://localhost:4390/empresa-ejemplo",
   "administrator": { "name": "Olga Ejemplo", "mail": "olga@oiksys.example" }
 }

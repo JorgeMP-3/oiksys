@@ -97,6 +97,16 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       assert.match(await said(page.locator(".tar")), /Conecta tu cuenta de Plane/);
     });
 
+    open("a pass that runs out on its way to the tasks is not noticed", async ({ page, owner, name, connect, go }) => {
+      let times = 0;
+      await name(owner, "lucia@example.test");
+      await connect("plane_api_owner");
+      await page.route("**/api/tareas/v1/lista", (route) => (++times === 1 ? route.fulfill({ status: 401, json: { error: { code: "expired" } } }) : route.fallback()));
+      await go("/tareas/");
+      await page.getByText(/tareas abiertas/).first().waitFor();
+      assert.equal(times, 2);
+    });
+
     open("when Plane does not answer, or not for everything, it says so and never that there are none", async ({ page, company, owner, name, connect, go }) => {
       await name(owner, "lucia@example.test");
       await connect("plane_api_owner");
@@ -177,9 +187,12 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       company.plane.fault = () => null;
       await go("/tareas/");
       await page.getByText("«Cartel» se quedó a medias: hay 1 de 2 en Plane.").waitFor();
+      // The pass that runs out on its way is not noticed here either.
+      let times = 0;
+      await page.route("**/api/tareas/v1/crear", (route) => (++times === 1 ? route.fulfill({ status: 401, json: { error: { code: "expired" } } }) : route.fallback()));
       await press(page, "Seguir");
       await page.getByText("«Cartel» ya está en Plane, en Librería Papel de Río, con su paso.").waitFor();
-      assert.equal(company.plane.projects[bookshop].tasks.filter((one) => one.name.includes("Cartel")).length, 2);
+      assert.deepEqual([times, company.plane.projects[bookshop].tasks.filter((one) => one.name.includes("Cartel")).length], [2, 2]);
     });
 
     open("a task is finished from Inicio, asking first, and it does not come back", async (tools) => {

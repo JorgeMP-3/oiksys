@@ -15,16 +15,18 @@ const pause = (seconds) => new Promise((go) => setTimeout(go, seconds * 1000));
 export async function finishPiece({ read, body, say }) {
   const end = Date.now() + MOST, given = [];
   for (;;) {
-    let said = null;
+    let said = null, expired = false;
     try {
       const { csrf_token: csrf } = await read("/auth/session");
       const response = await ask(API + "crear", { method: "POST", headers: { "content-type": "application/json", "x-csrf-token": csrf }, body: JSON.stringify(body), signal: AbortSignal.timeout(LATE) }), answer = await response.json().catch(() => null);
       if (response.ok && answer) said = answer;
+      // The pass ran out on its way: nothing was done, and the next one is new. If it is the session, `ask` stops the page by itself.
+      else if (response.status === 401) expired = true;
       else if (response.status < 500 && response.status !== 429 && answer?.error?.code || answer?.error?.code === "kinds_unreadable") return { code: answer.error.code };
     } catch { /* nobody knows whether it arrived: it is asked again */ }
     if (said) { given.push(...said.given ?? []); if (said.done) return { ...said, given: [...new Set(given)] }; say(said.made, said.of); }
     if (Date.now() > end) return { code: "unknown" };
-    await pause(said ? said.wait : 3);
+    await pause(said ? said.wait : expired ? 0.3 : 3);
   }
 }
 

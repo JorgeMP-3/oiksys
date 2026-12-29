@@ -14,7 +14,8 @@
 //                                     one source: ok, vacio, muchos, or a failure (401, 403, 503…)
 import { spawnSync } from "node:child_process";
 import { DEMO_SESSION_MS, demoOrigin, demoTransport, listenDemo, respond } from "../demo.mjs";
-import { readdir, readFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { existsSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -23,6 +24,7 @@ import { packagedCatalogue } from "../../src/capabilities.mjs";
 import { CSP } from "../../src/serve.mjs";
 import { INSTALLATION } from "../../src/installation.mjs";
 import { bff, toolManifest, publishTool, ANA, BEA, OWNER, GUEST } from "../../test-support/tools.mjs";
+import { gitHost } from "../../test-support/git-host.mjs";
 import { keepWritten } from "./kept.mjs";
 import { accounts, directory, ids, members, names as directoryNames, projects, PROJECTS } from "./directory.mjs";
 import { writeFrame } from "../../src/frame-person.mjs";
@@ -541,13 +543,29 @@ async function answer(req, res) {
   return respond(req, res, url, upstream, headers, mine);
 }
 
+// Where `devkit proponer` hands in the tools of the example company: a stand-in for GitHub, on this computer only. Two
+// examples at once share the first one's.
+async function repositories(port, closers) {
+  const dir = await mkdtemp(join(tmpdir(), "oiksys-repositories-"));
+  let host;
+  closers.push(async () => { await host?.close(); await rm(dir, { recursive: true, force: true }); });
+  try {
+    host = await gitHost({ dir, port });
+    console.log(`Tools are handed in at ${host.address} (a stand-in for GitHub)`);
+  } catch (error) {
+    if (error.code !== "EADDRINUSE") throw error;
+    console.error(`Port ${port} is taken: no tool can be handed in to this example. Choose another with OIKSYS_EXAMPLE_REPOSITORIES_PORT.`);
+  }
+}
+
 /**
  * Starts the example company and answers with its address and how to stop it.
  * @param {{ port?: number, host?: string, dist?: string, signIn?: boolean, person?: string, news?: string, views?: string, key?: Buffer, dataDir?: string | null, samples?: boolean }} [o]
  *   dist: a portal already built; without it, one is built with a synthetic recording for every guide video.
+ *   repositoriesPort: where the stand-in for GitHub listens, for the tools that the kit hands in. Without it, there is none.
  *   dataDir: a folder where the clients and what is written of them are kept from one start to the next.
  */
-export async function startExample({ port = 4393, host = "127.0.0.1", dist = null, signIn = false, person = ANA, news = "vacio", views = "si", names, adminDir, dataDir = null, samples = true } = {}) {
+export async function startExample({ port = 4393, host = "127.0.0.1", dist = null, signIn = false, person = ANA, news = "vacio", views = "si", names, adminDir, dataDir = null, samples = true, repositoriesPort = null } = {}) {
   const examples = new Set();
   const closers = [], t = { after: (fn) => closers.push(fn) };
   const personProjects = id => projectsMode !== "ninguno" && linkMode === "ok" ? projects(id) : [];
@@ -564,6 +582,7 @@ export async function startExample({ port = 4393, host = "127.0.0.1", dist = nul
   await publishExamples(samples);
   for (const { id } of await f.server.db.query("SELECT id FROM tool_registry WHERE state='active'")) examples.add(id);
   if (adminDir) closers.unshift(await exampleAdmin(adminDir, f));
+  if (repositoriesPort !== null) await repositories(repositoriesPort, closers);
   transport = demoTransport("oiksys-example", async person => f.signIn(person, { ttl: DEMO_SESSION_MS, anchor: await anchorOf(f.server.db, person) }));
   admin = adminRoutes({ transport, base: f.base, down: () => teamMode === "503" });
   const clients = await directory(f.server);
@@ -588,6 +607,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   }
   const port = Number(process.env.PORT ?? 4393), host = process.env.HOST ?? "127.0.0.1";
   const example = await startExample({ port, host, dist, adminDir: process.env.OIKSYS_EXAMPLE_ADMIN_DIR, dataDir: process.env.OIKSYS_EXAMPLE_DATA_DIR || null, signIn: true, person: OWNER, views: "si", samples: false,
+    repositoriesPort: Number(process.env.OIKSYS_EXAMPLE_REPOSITORIES_PORT ?? 4390),
     names: { [OWNER]: "Olga Ejemplo", [ANA]: "Ana Ejemplo", [BEA]: "Bea Ejemplo", [GUEST]: "Cliente invitado" } });
   console.log(`OikSys is ready: ${example.address}/  (example company, invented data; stop with Ctrl+C)`);
   const stop = async () => { await example.close(); process.exit(0); };

@@ -76,3 +76,67 @@ test("the example: the bakery, its dearest advert and why, and nothing of it for
     assert.ok(!(await html(page)).includes(BAKERY));
   });
 });
+
+test("a client that was taken away goes from an open page, whatever else fails at the same time", { skip: phone ? false : "no browser is installed", timeout: 120_000 }, async (t) => {
+  const browser = await phone.launch();
+  t.after(() => browser.close());
+  const company = await start({ day: () => "2026-12-29" }), { lumbre, brizal, timon } = await prepareAgency(company);
+  t.after(company.close);
+  await openOn(t, { browser, context: phone.context, origin: company.address, path: "/panel-de-anuncios/?rol=admin", ready: ".pan-card" }, async ({ page, api }) => {
+    const NAMES = "**/api/bff/v1/my-clients", SESSION = "**/auth/session", LIST = "**/api/panel-de-anuncios/v1/adverts*", REGISTRY = "/api/admin/client-registry";
+    const fails = (address) => page.route(address, (route) => route.fulfill({ status: 503, json: {} })), back = () => page.evaluate(() => dispatchEvent(new Event("focus")));
+    const give = async (clients) => {
+      const { version } = (await api("/api/admin/permisos")).body;
+      assert.equal((await api("/api/admin/permisos", "PUT", { version, changes: [{ kind: "rol", role: "admin", app: "adverts", action: "leer", clients }] })).status, 200);
+    };
+    const there = (yes) => page.waitForFunction(([yes, ...signs]) => { const html = document.querySelector(".pan-page").innerHTML; return signs.every((sign) => html.includes(sign) === yes); }, [yes, lumbre, BAKERY]);
+    await there(true);
+
+    // The names cannot be read. The list was: it counts, and the names of the others stay.
+    await fails(NAMES);
+    await give([brizal, timon]);
+    await back();
+    await there(false);
+    await page.getByText("No se han podido leer los nombres de los clientes.").waitFor();
+    assert.ok(await page.locator(".pan-card").filter({ hasText: "Cocinas Brizal" }).count() > 0);
+    // Nor does it close the panel to whoever opens it then.
+    await page.reload();
+    await page.locator(".pan-card").filter({ hasText: "Sin nombre" }).first().waitFor();
+    await page.unroute(NAMES);
+    await give("*");
+    await back();
+    await there(true);
+
+    // The last one that this person had is archived, and who they are cannot be read.
+    await give([lumbre]);
+    await back();
+    await page.waitForFunction((bakery) => [...document.querySelectorAll(".pan-list .pan-card")].every((card) => card.dataset.client === bakery), lumbre);
+    const { version } = (await api(REGISTRY)).body.clients.find(({ id }) => id === lumbre), archived = await api(REGISTRY + "/" + lumbre, "PATCH", { version, state: "archived" });
+    assert.equal(archived.status, 200);
+    await fails(SESSION);
+    await back();
+    await there(false);
+    await page.getByText("No tienes ningún cliente en activo").waitFor();
+    await page.unroute(SESSION);
+    assert.equal((await api(REGISTRY + "/" + lumbre, "PATCH", { version: archived.body.version, state: "active" })).status, 200);
+    await give("*");
+    await back();
+    await there(true);
+
+    // One question is never answered. The next one comes at its time, five minutes later at most.
+    await page.clock.install();
+    await page.reload();
+    await there(true);
+    let asked = 0;
+    // The route stays: without any, WebKit lets go the one that was held.
+    await page.route(LIST, (route) => asked++ ? route.continue() : null);
+    while (!asked) { await back(); await page.waitForTimeout(100); }
+    await give([brizal, timon]);
+    await there(true);
+    await page.clock.fastForward(31_000);
+    await page.getByText("No se ha podido poner al día lo que ves.").waitFor();
+    assert.equal(asked, 1);
+    await page.clock.fastForward(270_000);
+    await there(false);
+  });
+});
