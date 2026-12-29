@@ -79,7 +79,7 @@ test("the example: the bakery, its dearest advert and why, and nothing of it for
 test("a client that was taken away goes from an open page, whatever else fails at the same time", { skip: phone ? false : "no browser is installed", timeout: 120_000 }, async (t) => {
   const browser = await phone.launch();
   t.after(() => browser.close());
-  const company = await start({ day: () => "2026-12-29" }), { lumbre, brizal, timon } = await prepareAgency(company);
+  const company = await start({ sampleAgency: true, day: () => "2026-12-29" }), { lumbre, brizal, timon } = await prepareAgency(company);
   t.after(company.close);
   await openOn(t, { browser, context: phone.context, origin: company.address, path: "/panel-de-anuncios/?rol=admin", ready: ".pan-card" }, async ({ page, api }) => {
     const NAMES = "**/api/bff/v1/my-clients", SESSION = "**/auth/session", LIST = "**/api/panel-de-anuncios/v1/adverts*", REGISTRY = "/api/admin/client-registry";

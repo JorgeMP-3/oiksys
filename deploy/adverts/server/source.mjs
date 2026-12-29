@@ -1,5 +1,5 @@
-// The original sample cards, before night.mjs adds the read. Neither an advert nor its picture can be looked up outside
-// the list of clients the portal has just given us.
+// The calendar and the clients of this request, before night.mjs adds the read.
+// Only the rehearsal agency opts in to the original sample cards and their pictures.
 import { CLIENTS } from "./agency.mjs";
 import { campaigns, DAYS } from "./figures.mjs";
 import { picture } from "./scenes.mjs";
@@ -20,7 +20,7 @@ export function advertiser(client) {
 }
 
 /** The only things reused between requests are the three invented histories for today. */
-export function source(day = localDay) {
+export function source(day = localDay, { sampleAgency = false } = {}) {
   const histories = new Map();
   let today;
   return (ids, readFromMeta = new Set()) => {
@@ -29,6 +29,7 @@ export function source(day = localDay) {
     const dates = Array.from({ length: DAYS }, (_, i) => new Date(Date.parse(date) - (DAYS - i) * 864e5).toISOString().slice(0, 10));
     const pictures = new Map();
     const clients = ids.map(client => {
+      if (!sampleAgency) return { id: client, target: 900, currency: "EUR", campaigns: [] };
       const { id, list, target, seed, site } = example(client);
       if (!histories.has(id)) histories.set(id, campaigns(date, seed, list));
       const visible = histories.get(id).filter(one => one.where !== "Meta" || !readFromMeta.has(client));

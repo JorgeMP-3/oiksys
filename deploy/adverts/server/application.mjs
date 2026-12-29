@@ -1,7 +1,7 @@
 // «Panel de anuncios». The page makes only GET requests under /api/panel-de-anuncios/v1/.
 // Each JSON success gives until (yesterday in the company), currency and invented alongside the following.
-//   adverts?days&order&client&where&state  -> clients, waiting, adverts (cards), silent, now, before, byDay
-//   campaigns?client&where                 -> clients, waiting, running, stopped (campaigns, worst first)
+//   adverts?days&order&client&where&state  -> clients, waiting, networks, adverts (cards), silent, now, before, byDay
+//   campaigns?client&where                 -> clients, waiting, networks, running, stopped (campaigns, worst first)
 //   campaign?id&days                       -> campaign, adverts (all its cards)
 //   advert?id&days                         -> advert (card + body, button, starts, ends, own verdict, days), campaign, others (cards)
 //   picture?id                             -> image bytes with their type
@@ -127,14 +127,19 @@ export function adverts({ app, issuer, jwk, authorization, base = "http://proxy:
     const panel = read(data);
     if (path === "cliente") {
       const { now } = look(panel, choice);
-      const items = now.spent === null ? [] : [
+      const items = now.spent === null || !panel.adverts.some(ad => ad.client === choice.client) ? [] : [
         { label: t.sampleSpend, text: money(now.spent) + (now.missing ? " · " + t.missing(now.missing) : "") },
         { label: t.results, text: count(now.results) }, { label: t.each, text: now.cost === null ? t.none : apiece(now.cost) },
       ];
       return json(200, { schema_version: "oiksys-work.v1", client_id: choice.client, items });
     }
-    if (path === "adverts") return send({ ...who, ...look(panel, choice) });
-    if (path === "campaigns") return send({ ...who, ...chosenCampaigns(panel, choice) });
+    if (path === "adverts" || path === "campaigns") {
+      // Check the whole permitted list before applying filters. A filter that returns
+      // nothing must still let the person get back to their other adverts.
+      const networks = NETWORKS.filter(where => panel.adverts.some(ad => ad.where === where));
+      const waiting = who.waiting ?? (networks.length ? null : data.clients.some(one => one.read) ? "adverts" : "account");
+      return send({ clients: who.clients, waiting, networks, ...(path === "adverts" ? look(panel, choice) : chosenCampaigns(panel, choice)) });
+    }
     const open = path === "advert" ? panel.adverts.find(one => one.id === choice.id) : null;
     const campaign = path === "campaign" ? panel.campaigns.find(one => one.id === choice.id) : open?.campaign;
     if (!campaign) throw absent;

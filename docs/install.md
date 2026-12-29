@@ -317,7 +317,7 @@ sudo deploy/server/oiksys update-app appointments deploy/appointments
 
 ### Panel de anuncios, with invented figures
 
-**Panel de anuncios** reads the bakery's Meta adverts each night from an
+**Panel de anuncios** reads the assigned account's adverts each night from an
 [invented Meta](../samples/ads/invented-meta/README.md#nightly-reader). All figures are invented.
 There is no connection to real advertising networks. Use only a private test server with a name
 ending in `.test`, trusted HTTPS and the fixture's reader enabled. An isolated lab can use HTTP
@@ -330,6 +330,11 @@ adding this version**. The first sample has no stored data. Its permissions must
 `update-app` refuses a change of storage. For later compatible versions use `update` followed by
 `update-app adverts deploy/adverts`. A version that only adds the panel to Inicio or a client's page
 can now use [this update](#update-an-application) and keep its permissions.
+
+By default the panel only shows adverts it has read. In the **sample agency only**, to keep the
+example cards when updating, create an empty file before `update-app` with
+`sudo touch /var/lib/oiksys/applications/adverts/data/sample-agency`. The panel checks for
+that file at startup. Leave it absent in other companies.
 
 From 2.0.2 keep the original assignment, data and key.
 Update the portal, replace the private fixture with the current reader script at the same origin,

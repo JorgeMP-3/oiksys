@@ -46,7 +46,7 @@ function addAccount(client, dates, pictures, tie, { since, reports }) {
   }
 }
 
-export function nightStore(db, { authorization, wayOut = "http://way-out:8082", day = localDay }) {
+export function nightStore(db, { authorization, wayOut = "http://way-out:8082", day = localDay, sampleAgency = false }) {
   const store = history(db, day);
   async function receive(req, res) {
     if (req.method !== "POST" || !["/read", "/prune", "/correct"].includes(req.url) || req.headers.authorization !== authorization
@@ -63,19 +63,20 @@ export function nightStore(db, { authorization, wayOut = "http://way-out:8082", 
     } catch { res.writeHead(503).end(); }
   }
 
-  const sample = source(day);
+  const initial = source(day, { sampleAgency });
   async function figures(ids) {
-    if (!ids.length) return sample(ids);
+    if (!ids.length) return initial(ids);
     const response = await fetch(wayOut + "/_publications", { headers: { authorization }, redirect: "error", signal: AbortSignal.timeout(2500) });
     if (response.status !== 200) throw Error();
     const { publications } = await response.json();
     if (!Array.isArray(publications)) throw Error();
     // A transfer can replace the example cards of a different client. Suppress their picture routes too.
-    const result = sample(ids, new Set(publications.map(tie => tie.client)));
+    const result = initial(ids, new Set(publications.map(tie => tie.client)));
     const { dates, clients, picture } = result, pictures = new Map();
     for (const tie of publications) {
       const client = clients.find(one => one.id === tie.client);
       if (!client || tie.last && tie.last < dates[0]) continue;
+      client.read = true;
       addAccount(client, dates, pictures, tie, store.load(tie, dates[0]));
     }
     result.picture = id => pictures.get(id) ?? picture(id);

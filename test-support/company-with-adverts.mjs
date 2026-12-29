@@ -26,7 +26,7 @@ export const companyWithAdverts = async (t, options = {}) => withAdverts(await j
 /** What starts a company, as `start` does, with «Panel de anuncios» beside it. Its installation already has the application. `day`: today, for its server. */
 async function withAdverts(start) {
   const { createIdentitySigner, IDENTITY_ISSUER } = await import("../src/identity/jwt.mjs"), { parseServices, tokenHash } = await import("../src/permissions.mjs"), { PUBLIC_ORIGIN } = await import("../src/oauth-client.mjs");
-  return async ({ day = localDay, now = Date.now, address = "https://graph.example.test", ...more } = {}) => {
+  return async ({ day = localDay, now = Date.now, address = "https://graph.example.test", sampleAgency = false, ...more } = {}) => {
     const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 }), signer = createIdentitySigner({ privateKey: privateKey.export({ type: "pkcs8", format: "pem" }), kid: "test-key", modules: { [APP]: ["team"], [KEY]: ["team"] } });
     const token = randomBytes(32).toString("base64url");
     const servers = [], authorization = "Bearer " + token, folder = mkdtempSync(join(tmpdir(), "adverts-keys-"));
@@ -39,7 +39,7 @@ async function withAdverts(start) {
       return "http://127.0.0.1:" + server.address().port;
     }
     const own = await listen((req, res) => answers(req, res)), exit = await listen((req, res) => way(req, res));
-    const { receive, figures } = nightStore(snapshots, { day, authorization, wayOut: exit });
+    const { receive, figures } = nightStore(snapshots, { day, authorization, wayOut: exit, sampleAgency });
     const destination = await listen(receive);
     function begin() {
       const shared = { issuer: IDENTITY_ISSUER, jwk: signer.jwk, base: internal };
@@ -129,7 +129,7 @@ export async function prepareAgency({ db }) {
 export async function withBakery(t, start) {
   const { inventedMeta } = await import("./invented-meta.mjs");
   const { address, key } = await inventedMeta(t);
-  const company = await start({ address, day: () => "2026-12-29", now: () => new Date("2026-12-29T10:00:00").getTime() });
+  const company = await start({ address, sampleAgency: true, day: () => "2026-12-29", now: () => new Date("2026-12-29T10:00:00").getTime() });
   t.after(company.close);
   const clients = await prepareAgency(company);
   const owner = await enter(company, "admin"), page = "/api/panel-de-anuncios/_key/";
@@ -144,7 +144,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const { inventedMeta } = await import("./invented-meta.mjs");
   const { address, key } = await inventedMeta({ after: fn => closers.push(fn) });
   let hour = 1;
-  const company = await start({ address, now: () => new Date().setHours(hour), port: Number(process.env.PORT ?? 4399), host: process.env.HOST });
+  const company = await start({ address, sampleAgency: true, now: () => new Date().setHours(hour), port: Number(process.env.PORT ?? 4399), host: process.env.HOST });
   const { lumbre } = await prepareAgency(company);
   const owner = await enter(company, "admin"), page = "/api/panel-de-anuncios/_key/";
   assert.equal((await owner.api(page + "tie", "PUT", { network: "Meta", account: "100", client: lumbre, previous: null })).status, 200);
