@@ -228,6 +228,7 @@ A filter that is not one of these is ignored.
 |---|---|
 | `search: true` | The [search](oiksys-busqueda-v1.md) is on and the person is of the team |
 | `views: true` | The [views](oiksys-views-v1.md) are on and the person is of the team |
+| `handed_in: true` | The company has a collector of [tools handed in](oiksys-handed-in-v1.md) and the person administers |
 | `client_access` | Always. `false`: guests may not enter, and their page shows no project |
 | `plane_connected` | Always. `true` if the account of this session is connected to Plane. **It does not say that Plane answers** |
 | `plane_connectable` | Always. `true` if this person can connect their account now, at `/auth/plane/connect` |

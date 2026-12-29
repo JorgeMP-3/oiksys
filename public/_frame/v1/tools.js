@@ -37,7 +37,7 @@ if (root) {
   const make = root.querySelector("[data-ok-gallery-make]");
   if (make && !session.user?.is_guest) make.hidden = false;
   load();
-  // What the team has handed in, for whoever administers. Nobody else asks for it.
+  // What the team has handed in, for whoever administers a company with a collector. Nobody else asks for it.
   const handed = root.querySelector("[data-ok-handed]");
-  if (handed && session.user?.can_manage_roles === true) import("./handed-in.js").then(({ mountHandedIn }) => mountHandedIn(handed, session.csrf_token, load));
+  if (handed && session.handed_in === true) import("./handed-in.js").then(({ mountHandedIn }) => mountHandedIn(handed, session.csrf_token, load));
 }

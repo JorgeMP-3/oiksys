@@ -115,6 +115,9 @@ test("only whoever administers sees, opens and publishes, and an administrator d
   await hand("gasto", "0.1.0", files("gasto", "0.1.0", "x")); await hand("todos", "0.1.0", files("todos", "0.1.0", "x", { publicacion: { nivel: "general" } }));
   const tools = (await olga.look()).tools, [spending, everyone] = tools;
   assert.equal(tools.length, 2);
+  // The page asks only if the session says so: to whoever administers, and in a company with a collector.
+  const without = await bff(t, { dist: join(built, "dist") }), said = async (one, id) => (await (await one.request("/auth/session", await one.signIn(id))).json()).handed_in;
+  assert.deepEqual([await said(env, OWNER), await said(env, ADMIN), await said(env, ANA), await said(without, OWNER)], [true, true, undefined, undefined]);
   for (const [path, method] of [[API, "GET"], [`${API}/${spending.digest}`, "GET"]]) assert.equal((await ana.get(path)).status, 403, method + path);
   assert.deepEqual([(await ana.post(API + "/look", {})).status, (await ana.publish(spending)).status, (await ana.get(spending.open)).status, (await ana.document(spending.open)).status], [403, 403, 404, 404]);
   assert.deepEqual([(await env.request(API)).status, (await env.request(spending.open)).status], [401, 302], "without a session");
