@@ -170,21 +170,22 @@ class Weekly(unittest.TestCase):
         mail = self.relay.mails[-1]
         self.assertEqual((mail["To"], mail["From"], mail["Subject"]),
                          ("owner1@workshop.test", "portal@workshop.test", "Cuánto se ha usado OikSys esta semana"))
-        self.assertEqual(self.text(), """Del martes 5 de enero al viernes 8 de enero, a las 18:00.
-Es la primera cuenta desde que se activó. El viernes que viene verás también esta, para comparar.
-
-Respuestas escritas: 9
-Veces que las leyó un agente: 14
-Preguntas hechas: 5
-Preguntas contestadas: 4
-
-Personas que entraron: 3
-Y en dos días distintos o más: 2
-
-En las personas no contamos a quien es propietario.
-
-Son solo totales. Lo que cada persona lee en la página no se apunta, así que aquí no sale.
-""")
+        self.assertEqual(self.text(), "\n".join([
+            "Del martes 5 de enero al viernes 8 de enero, a las 18:00.",
+            "Es la primera cuenta desde que se activó. El viernes que viene verás también esta, para comparar.",
+            "",
+            "Respuestas escritas: 9",
+            "Veces que las leyó un agente: 14",
+            "Preguntas hechas: 5",
+            "Preguntas contestadas: 4",
+            "",
+            "Personas que entraron: 3",
+            "Y en dos días distintos o más: 2",
+            "",
+            "En las personas no contamos a quien es propietario.",
+            "",
+            "Son solo totales. Lo que cada persona lee en la página no se apunta, así que aquí no sale.",
+            ""]))
         self.assertIn("El último salió el viernes 8 de enero", self.status())
         self.assertEqual(self.until(2027, 1, 18, 10), (1, "Friday 15 18:00"))
         self.assertIn("Del viernes 8 de enero al viernes 15 de enero, a las 18:00.\n"

@@ -10,7 +10,7 @@ process.env.OIKSYS_INSTALLATION_DIR = fileURLToPath(new URL("../deploy/workshop/
 const { MATRIX } = await import("../src/installation-roles.mjs"), { DAY, company } = await import("../test-support/context-company.mjs");
 const { testDb } = await import("../test-support/pg.mjs");
 
-const [OWNER, LUCIA, MARTA] = [1, 2, 3].map(n => `00000000-0000-4000-8000-00000000000${n}`), NAMES = { [OWNER]: "Luis Pardo", [LUCIA]: "Lucía Ramos", [MARTA]: "Marta Gil" };
+const [OWNER, ASKER, ANSWERER] = [1, 2, 3].map(n => `00000000-0000-4000-8000-00000000000${n}`), NAMES = { [OWNER]: "Luis Pardo", [ASKER]: "Lucía Ramos", [ANSWERER]: "Marta Gil" };
 const role = (id, label) => ({ ...MATRIX.roles.find(one => one.id === "carpentry"), id, label }), matrix = { ...MATRIX, roles: [...MATRIX.roles, role("paid", "Paid Media"), role("studio", "Estudio")] };
 const EVERYTHING = ["clientes.leer", "context.leer", "context.editar", "context.confirmar"];
 
@@ -24,29 +24,31 @@ function query(name, values) {
 const ask = async (db, name, values) => { const [row] = await db.query(query(name, values)); return Object.values(row)[0]; };
 
 test("two weeks of a company: what is written, read by an agent, asked and answered, each once and in its week", async t => {
-  const f = await company(t, { names: NAMES, roles: { [LUCIA]: "studio", [MARTA]: "paid" }, matrix });
-  const cafe = await f.client("Café de la Plazuela"), empty = await f.client("Panadería Calamiga"), start = f.clock.now, week = 7 * DAY;
-  for (const id of [LUCIA, MARTA]) await f.give(id, [cafe, empty], ...EVERYTHING);
+  const f = await company(t, { names: NAMES, roles: { [ASKER]: "studio", [ANSWERER]: "paid" }, matrix });
+  const cafe = await f.client("Café de la Plazuela"), empty = await f.client("Panadería Calamiga"), start = f.clock.now;
+  // Any stretch of time is counted the same, and the sessions of this company last seven days.
+  const week = 3 * DAY;
+  for (const id of [ASKER, ANSWERER]) await f.give(id, [cafe, empty], ...EVERYTHING);
   const ok = ({ status, body }) => { assert.ok(status < 300, JSON.stringify(body)); return body; };
   const request = (who, method, path, body) => f.as(who, method, "/api/bff/v1/requests/" + path, body);
-  const question = async id => ok(await request(LUCIA, "PUT", id, { client_id: cafe, area: "paid", question: "¿Cuándo pagan?", about: null }));
-  const draft = async id => ok(await request(MARTA, "PUT", id + "/draft", { draft_id: null, title: "Cuándo pagan", text: "El día 5." })).request.draft.id;
-  const approve = async (id, draft_id) => ok(await request(MARTA, "POST", id + "/approve", { draft_id, choice: "new", text_id: null, known: ok(await request(MARTA, "GET", id)).request.review.known }));
+  const question = async id => ok(await request(ASKER, "PUT", id, { client_id: cafe, area: "paid", question: "¿Cuándo pagan?", about: null }));
+  const draft = async id => ok(await request(ANSWERER, "PUT", id + "/draft", { draft_id: null, title: "Cuándo pagan", text: "El día 5." })).request.draft.id;
+  const approve = async (id, draft_id) => ok(await request(ANSWERER, "POST", id + "/approve", { draft_id, choice: "new", text_id: null, known: ok(await request(ANSWERER, "GET", id)).request.review.known }));
 
   // The first week: two texts, one of them deleted, and a question whose draft waits for the next one.
   const first = randomUUID(), wrong = randomUUID(), [slow, quick, dropped] = [randomUUID(), randomUUID(), randomUUID()];
-  ok(await f.write(LUCIA, cafe, first, 0)); ok(await f.write(LUCIA, cafe, wrong, 0)); ok(await f.remove(LUCIA, cafe, wrong, 1));
+  ok(await f.write(ASKER, cafe, first, 0)); ok(await f.write(ASKER, cafe, wrong, 0)); ok(await f.remove(ASKER, cafe, wrong, 1));
   await question(slow);
   const waiting = await draft(slow);
-  ok(await f.agent(MARTA, cafe));
+  ok(await f.agent(ANSWERER, cafe));
   // The second one, from its first instant: a correction, another text, the draft approved, one more question whole and another that is deleted.
   f.clock.now = start + week;
-  ok(await f.write(LUCIA, cafe, first, 1, { title: "Cómo paga", text: "A 45 días." })); ok(await f.write(MARTA, cafe, randomUUID(), 0));
+  ok(await f.write(ASKER, cafe, first, 1, { title: "Cómo paga", text: "A 45 días." })); ok(await f.write(ANSWERER, cafe, randomUUID(), 0));
   await approve(slow, waiting);
   await question(quick); await approve(quick, await draft(quick));
-  await question(dropped); ok(await request(LUCIA, "DELETE", dropped));
+  await question(dropped); ok(await request(ASKER, "DELETE", dropped));
   // Two readings with texts. The list of clients and a client without texts are not of any answer.
-  ok(await f.agent(MARTA, cafe)); ok(await f.agent(LUCIA, cafe)); ok(await f.agent(LUCIA, null)); ok(await f.agent(LUCIA, empty));
+  ok(await f.agent(ANSWERER, cafe)); ok(await f.agent(ASKER, cafe)); ok(await f.agent(ASKER, null)); ok(await f.agent(ASKER, empty));
 
   const used = (since, until) => ask(f.db, "USED", { since, until });
   assert.deepEqual(await used(start, start + week), { written: 1, read: 1, asked: 1, answered: 0 });
@@ -58,7 +60,7 @@ test("two weeks of a company: what is written, read by an agent, asked and answe
 });
 
 test("the people who came in: by days of the company, without the owner, and nothing but how many", async t => {
-  const db = await testDb(t), accounts = [OWNER, LUCIA, MARTA], owners = `'${OWNER}'`;
+  const db = await testDb(t), accounts = [OWNER, ASKER, ANSWERER], owners = `'${OWNER}'`;
   await db.run("CREATE TABLE authentik_core_user (id integer, uuid uuid, email text, is_active boolean)");
   await db.run(`CREATE TABLE authentik_events_event (action text, created timestamptz, "user" jsonb)`);
   for (const [n, uuid] of accounts.entries()) await db.run("INSERT INTO authentik_core_user VALUES ($1, $2, $3, $4)", [n + 1, uuid, `person${n}@workshop.test`, true]);
