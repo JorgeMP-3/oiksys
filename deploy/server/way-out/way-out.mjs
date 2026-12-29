@@ -8,6 +8,8 @@ export class Refused extends Error { constructor(status, code) { super(code); Ob
 const no = (status, code) => { throw new Refused(status, code); };
 
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/, EMAIL = /^[^\s@]{1,64}@[^\s@]{1,189}$/, KEY = /^[\x21-\x7e]{1,255}$/;
+const TASKS = "plane-tasks.mine@1";
+const LIST = "?per_page=250&order_by=state__group&expand=state&fields=id,name,target_date,priority,state,assignees,updated_at";
 const PASS = 15_000, WAIT = 10_000, SHORT = 3000, PORTAL = 3000, MINUTE = 60_000, MOST = 4 * 1024 * 1024, CHANGE = 16 * 1024, AT_ONCE = 16;
 const TYPES = { html: "text/html; charset=utf-8", js: "text/javascript", mjs: "text/javascript", css: "text/css" };
 const FILES = ["page.html", "page.js", "page.css", "es.mjs"].map((name) => [name, TYPES[name.split(".").at(-1)], readFileSync(new URL(name, import.meta.url), "utf8")]);
@@ -63,11 +65,14 @@ function turns() {
  *   `path`, the one of the application, without bars; `credential`, its own, to ask the portal; `address`, the accepted one; `salida`, what its manifest declares
  * @returns the function that answers each request, with `round()`, which looks at every key
  */
-export function wayOut({ application, path, issuer, jwk, credential, address, salida, keep, base = "http://proxy:8081/internal/", wait = WAIT }) {
+export function wayOut({ application, path, issuer, jwk, credential, address, salida, operations = [], keep, base = "http://proxy:8081/internal/", wait = WAIT }) {
+  const taskRead = operations.find(op => op.id + "@" + op.version === TASKS)?.salida;
+  const permitsList = taskRead?.metodo === "GET" && taskRead.accion === "leer" && taskRead.maxPages === 40
+    && taskRead.ruta === "/api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/" && "?" + taskRead.query === LIST;
   const { now } = keep, publicKey = createPublicKey({ format: "jwk", key: jwk }), accepted = new URL(address), own = salida.rutas.some(({ ruta }) => ruta.includes("{espacio}"));
   const origin = accepted.origin, routes = routesOf(salida.rutas, own ? accepted.pathname.slice(1) : ""), { cabecera, quien, crear, pasos } = salida.clave;
   const files = new Map(FILES.map(([name, type, body]) => [name === "page.html" ? "" : name, { type, body: body.replace("{{application}}", application) }]));
-  const known = new Map(), checked = new Map(), room = gate(AT_ONCE), inTurn = turns();
+  const known = new Map(), calls = new Map(), checked = new Map(), room = gate(AT_ONCE), inTurn = turns();
 
   // ---- Who asks
 
@@ -76,7 +81,7 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
     try {
       const { alg, kid, typ } = part(header), pass = part(claims), at = Math.floor(now() / 1000);
       if (!rest.length && alg === "RS256" && kid === jwk.kid && typ === "oiksys.identity.v1+jwt" && verify("RSA-SHA256", Buffer.from(header + "." + claims), publicKey, Buffer.from(signature, "base64url"))
-        && pass.iss === issuer && UUID.test(pass.sub) && pass.iat === pass.nbf && pass.nbf <= at && at < pass.exp && pass.exp - pass.iat <= 15) return pass;
+        && pass.iss === issuer && UUID.test(pass.sub) && [pass.iat, pass.exp].every(Number.isSafeInteger) && pass.iat === pass.nbf && pass.nbf <= at && pass.exp > pass.iat && pass.exp - pass.iat <= 15) return pass;
     } catch { /* not a pass */ }
     return no(401, "authentication_required");
   }
@@ -84,11 +89,32 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
   function passOf(req, audience) {
     const token = req.headers["x-oiksys-identity"];
     for (const [one, { until }] of known) if (until <= now()) known.delete(one);
-    const pass = known.get(token) ?? { claims: verified(token), until: now() + PASS, said: new Map(), token };
+    for (const [id, call] of calls) if (call.until <= now()) calls.delete(id);
+    // Only the application can reuse a pass across pages of a list. A visit to the key always checks it afresh.
+    const keyPage = audience === "clave:" + application;
+    const pass = (!keyPage && known.get(token)) || { claims: verified(token), until: now() + PASS, said: new Map(), token };
     if (pass.claims.aud !== audience) no(401, "authentication_required");
-    known.set(token, pass);
-    // No tool, personal key or agent goes out with the key of a person, and nor does a guest.
-    if (pass.claims.canal !== undefined || pass.claims.member_type !== "team") no(403, "forbidden");
+    const claims = pass.claims;
+    if ((keyPage || !known.has(token)) && claims.exp * 1000 <= now()) {
+      if (keyPage && claims.member_type === "team" && claims.canal === undefined && claims.herramienta === undefined && claims.intento === undefined) no(401, "expired");
+      no(401, "authentication_required");
+    }
+    if (claims.member_type !== "team") no(403, "forbidden");
+    if (claims.canal === "agent") {
+      if (!permitsList || application !== "plane-tasks" || audience !== application || claims.operation !== TASKS
+          || !UUID.test(claims.connection_id) || !UUID.test(claims.jti) || claims.herramienta !== undefined || claims.intento !== undefined
+          || req.method !== "GET" || !(req.url === "/_account" || req.url.startsWith("/out/"))) no(403, "forbidden");
+      // A single budget per live call, even if the same signature is written another way.
+      if (claims.exp * 1000 <= now()) no(401, "authentication_required");
+      const prior = calls.get(claims.jti);
+      if (prior) return prior;
+      pass.until = claims.exp * 1000;
+      pass.remaining = 40;
+      calls.set(claims.jti, pass);
+      return pass;
+    }
+    if (claims.canal !== undefined) no(403, "forbidden");
+    if (!keyPage) known.set(token, pass);
     return pass;
   }
 
@@ -196,7 +222,23 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
 
   // ---- What the application asks
 
+  // No cached permission, extension of the pass, key repair or other outside lookup for an agent.
+  async function live(pass) {
+    const me = await portal("identity/v1/me", { "X-Oiksys-Identity": pass.token });
+    if (me?.user?.id !== pass.claims.sub || me.user.member_type !== "team" || me.authorization_version !== pass.claims.authorization_version
+        || !UUID.test(me.agents_generation) || pass.until <= now()) no(403, "forbidden");
+    return me;
+  }
+  async function agentAccount(pass) {
+    const me = await live(pass), id = pass.claims.sub, row = keep.row(id);
+    if (!row || row.generation !== me.agents_generation) return { user_id: id, state: "not_named" };
+    if (row.state !== "connected" || row.until <= now()) return { user_id: id, state: row.state === "connected" ? "ended" : row.state };
+    pass.account ??= row.account;
+    if (pass.account !== row.account) no(403, "forbidden");
+    return { user_id: id, state: row.state, account: row.account, until: new Date(row.until).toISOString() };
+  }
   async function account(pass) {
+    if (pass.claims.canal === "agent") return agentAccount(pass);
     const id = pass.claims.sub, { may, generation } = await once(pass, "person", () => person(id));
     if (!may) no(403, "forbidden");
     const row = alive(id, generation), state = row?.state ?? "not_named";
@@ -230,6 +272,14 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
   async function goOut(req, pass, gone) {
     const began = now(), id = pass.claims.sub, target = req.url.slice("/out".length), [route] = target.split("?");
     const found = routes.filter(({ method }) => method === req.method).map((one) => ({ ...one, match: one.path.exec(route) })).find(({ match }) => match) ?? no(403, "not_declared");
+    const agent = pass.claims.canal === "agent";
+    if (agent) {
+      const project = found.match.groups.project;
+      const list = "/api/v1/workspaces/" + accepted.pathname.slice(1) + "/projects/" + project + "/work-items/" + LIST;
+      if (found.action !== "leer" || found.fields || !UUID.test(project) || !target.startsWith(list)
+          || !/^(?:&cursor=250:(?:[1-9]|[12][0-9]|3[0-9]):0)?$/.test(target.slice(list.length))
+          || !pass.account || pass.remaining-- <= 0) no(403, "not_declared");
+    }
     const change = found.fields ? await changeOf(req, found.fields) : null, usable = (...states) => {
       const row = keep.row(id);
       if (!states.includes(row?.state)) no(409, "no_key");
@@ -244,7 +294,7 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
       alive(id, generation);
     }
     let row, key;
-    if (!change) {
+    if (!change && !agent) {
       await allowed([found.action], (name, work) => once(pass, name, work));
       [row, key] = usable("connected", "refused");
       if (row.state === "refused" && await looked(row, key) !== "connected") no(409, "no_key");
@@ -252,16 +302,27 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
     const answer = await room(async () => {
       // The last thing before a change leaves is the question about it, and its yes is for nothing else.
       if (change) await allowed(change.actions, (name, work) => work());
+      if (agent) {
+        const me = await live(pass);
+        if (!me.clientes?.some(({ id }) => me.proyectos?.[id] === found.match.groups.project)) no(403, "forbidden");
+        row = keep.row(id);
+        if (row?.state !== "connected" || row.generation !== me.agents_generation || row.account !== pass.account
+            || row.until <= now() || gone.aborted) no(409, "no_key");
+      }
       const left = wait - (now() - began);
       // Nobody waits for it any more, or there is no time to know what became of it: it has not left, and that is known.
       if (change && (gone.aborted || left <= 0)) no(503, "unavailable");
       if (left <= 0) no(504, "outside_timeout");
       // Read again after the wait: a key that was cut meanwhile does not go out.
-      [row, key] = usable("connected");
-      return outside(target, key, left, { accept: req.headers.accept, method: req.method, body: change?.text, signal: gone }).catch((error) => no(...(error.name === "TimeoutError" ? [504, "outside_timeout"] : [502, "outside_failed"])));
+      if (agent) {
+        key = keep.keyOf(row);
+        if (key === null) no(409, "no_key");
+      } else [row, key] = usable("connected");
+      return outside(target, key, left, { accept: agent ? "application/json" : req.headers.accept, method: req.method, body: change?.text, signal: gone }).catch((error) => no(...(error.name === "TimeoutError" ? [504, "outside_timeout"] : [502, "outside_failed"])));
     });
     // The outside says the same of a dead key and of a project where this person is not. Only it knows which one it is.
-    if ([401, 403].includes(answer.status) && await looked(row, key) === "refused") no(409, "no_key");
+    if (agent && (answer.status === 401 || answer.status === 403 && refusedAs(answer.body))) no(409, "no_key");
+    if (!agent && [401, 403].includes(answer.status) && await looked(row, key) === "refused") no(409, "no_key");
     // An outside that repeats what it receives would give the key to the application.
     if (answer.repeats) no(502, "outside_failed");
     return answer;
@@ -360,6 +421,10 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
       else no(404, "not_found");
     } catch (error) {
       const { status, code } = error instanceof Refused ? error : { status: 503, code: "unavailable" };
+      // Only a known static file with a valid signature and the right audience can ask for a fresh pass.
+      const page = `/${path}/_key/`;
+      if (code === "expired" && ["GET", "HEAD"].includes(req.method) && route.startsWith(page) && files.has(route.slice(page.length)))
+        return res.writeHead(302, { location: req.url, "cache-control": "private, no-store" }).end();
       out = json(status, { error: { code } }, { "x-oiksys-way-out": code });
     }
     res.writeHead(out.status, { "content-type": out.type, "cache-control": "private, no-store", ...out.headers }).end(req.method === "HEAD" ? undefined : out.body);

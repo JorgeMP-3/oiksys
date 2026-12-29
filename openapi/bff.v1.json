@@ -8549,6 +8549,7 @@
                           "ended_by"
                         ],
                         "properties": {
+                          "tasks_until": { "type": ["integer", "null"] },
                           "id": {
                             "type": "string",
                             "format": "uuid"
@@ -8637,6 +8638,42 @@
           "503": {
             "description": "The connector does not answer: it is not known"
           }
+        }
+      }
+    },
+    "/api/bff/v1/agents/{id}/tasks": {
+      "put": {
+        "operationId": "agent.allowTasks",
+        "summary": "Allow ten minutes of task reads",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }],
+        "security": [{ "sesion": [] }],
+        "x-oiksys-sin-capacidad": "Only the person can change consent on their own connection.",
+        "responses": {
+          "200": { "description": "Expiry in milliseconds or null after withdrawal", "content": { "application/json": {
+            "schema": { "type": "object", "required": ["until"], "properties": { "until": { "type": ["integer", "null"] } } }
+          } } },
+          "401": { "description": "Authentication required" },
+          "403": { "description": "Forbidden" },
+          "404": { "description": "Not found" },
+          "405": { "description": "Method not allowed" },
+          "503": { "description": "Unavailable" }
+        }
+      },
+      "delete": {
+        "operationId": "agent.stopTasks",
+        "summary": "End task reads immediately",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }],
+        "security": [{ "sesion": [] }],
+        "x-oiksys-sin-capacidad": "Only the person can change consent on their own connection.",
+        "responses": {
+          "200": { "description": "Expiry in milliseconds or null after withdrawal", "content": { "application/json": {
+            "schema": { "type": "object", "required": ["until"], "properties": { "until": { "type": ["integer", "null"] } } }
+          } } },
+          "401": { "description": "Authentication required" },
+          "403": { "description": "Forbidden" },
+          "404": { "description": "Not found" },
+          "405": { "description": "Method not allowed" },
+          "503": { "description": "Unavailable" }
         }
       }
     },
@@ -11358,6 +11395,87 @@
           }
         }
       },
+    "/internal/app-reads/v1/list": {
+      "post": {
+        "operationId": "agent.listReads",
+        "summary": "List permitted reads for a connection",
+        "security": [{ "servicioBearer": [] }],
+        "x-oiksys-sin-capacidad": "Only the connector with apps:read and the consent of this person.",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": {
+          "type": "object", "additionalProperties": false,
+          "required": ["person_id", "agents_generation", "connection_id", "program"],
+          "properties": {
+            "person_id": { "type": "string", "format": "uuid" },
+            "agents_generation": { "type": "string", "format": "uuid" },
+            "connection_id": { "type": "string", "format": "uuid" },
+            "program": { "type": "string", "minLength": 1, "maxLength": 300 }
+          }
+        } } } },
+        "responses": {
+          "200": { "description": "Permitted operations only", "content": { "application/json": { "schema": {
+            "type": "object", "required": ["operations"], "properties": {
+              "operations": { "type": "array", "items": {
+                "type": "object", "additionalProperties": false, "required": ["id", "purpose", "inputs"],
+                "properties": {
+                  "id": { "type": "string" }, "purpose": { "type": "string" },
+                  "inputs": { "type": "array", "items": { "const": "client" } }
+                }
+              } }
+            }
+          } } } },
+          "400": { "description": "Invalid request" },
+          "413": { "description": "Body too large" },
+          "401": { "description": "Authentication required" },
+          "403": { "description": "Forbidden" },
+          "404": { "description": "Not found" },
+          "405": { "description": "Method not allowed" },
+          "503": { "description": "Unavailable" }
+        }
+      }
+    },
+    "/internal/app-reads/v1/read": {
+      "post": {
+        "operationId": "agent.readApp",
+        "summary": "Read the open tasks of the person of a connection",
+        "security": [{ "servicioBearer": [] }],
+        "x-oiksys-sin-capacidad": "Only the connector with apps:read and the consent of this person.",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": {
+          "type": "object", "additionalProperties": false,
+          "required": ["person_id", "agents_generation", "connection_id", "program", "operation"],
+          "properties": {
+            "person_id": { "type": "string", "format": "uuid" },
+            "agents_generation": { "type": "string", "format": "uuid" },
+            "connection_id": { "type": "string", "format": "uuid" },
+            "program": { "type": "string", "minLength": 1, "maxLength": 300 },
+            "operation": { "const": "plane-tasks.mine@1" }
+          }
+        } } } },
+        "responses": {
+          "200": { "description": "Open task rows, without actions", "content": { "application/json": { "schema": {
+            "type": "object", "required": ["operation", "status", "items"],
+            "properties": {
+              "operation": { "const": "plane-tasks.mine@1" },
+              "status": { "enum": ["complete", "incomplete", "no_key"] },
+              "items": { "type": "array", "maxItems": 200, "items": {
+                "type": "object", "additionalProperties": false, "required": ["id", "title", "state", "due", "revision", "client"],
+                "properties": {
+                  "id": { "type": "string" }, "title": { "type": "string" }, "state": { "type": "string" },
+                  "due": { "type": ["string", "null"], "format": "date" }, "revision": { "type": ["string", "null"] },
+                  "client": { "type": "object", "required": ["id", "name"], "properties": { "id": { "type": "string" }, "name": { "type": "string" } } }
+                }
+              } }
+            }
+          } } } },
+          "400": { "description": "Invalid request" },
+          "413": { "description": "Body too large" },
+          "401": { "description": "Authentication required" },
+          "403": { "description": "Forbidden" },
+          "404": { "description": "Not found" },
+          "405": { "description": "Method not allowed" },
+          "503": { "description": "Unavailable" }
+        }
+      }
+    },
       "/internal/context/v1/read": {
         "post": {
           "operationId": "context.readForAgent",

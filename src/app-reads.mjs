@@ -1,0 +1,172 @@
+// Reads by the agent of a person. Neither end of the call takes an address from the agent.
+import { createHash } from "node:crypto";
+import { agentDoor, connected, ContextError, fail } from "./context.mjs";
+import { INSTALLED } from "./modules.mjs";
+import { inputOf, resultOf } from "./app-read-schema.mjs";
+
+const MINE = "plane-tasks.mine@1";
+const LIST = "/internal/app-reads/v1/list";
+const READ = "/internal/app-reads/v1/read", TEN_MINUTES = 600_000;
+const hidden = () => fail(404, "not_found");
+const version = value => createHash("sha256").update(JSON.stringify(value)).digest("hex");
+
+function catalogue(signer) {
+  const reads = new Map();
+  for (const app of INSTALLED.values()) {
+    if (!signer?.allowsMember(app.id, "team")) continue;
+    for (const op of app.manifest.agent_operations ?? []) {
+      const id = op.id + "@" + op.version, instance = app.readInstances[id];
+      if (!instance) continue;
+      const stamp = version([instance, op, app.outside]);
+      reads.set(id, { ...op, id, stamp, url: "http://gateway-" + app.id + ":8080" + op.path,
+        listed: { id, purpose: op.purpose, inputs: Object.keys(op.input) } });
+    }
+  }
+  return reads;
+}
+
+export class AppReads {
+  #grants = new Map();
+  #calls = new Map();
+
+  constructor({ context, agents, signer, fetchImpl }) {
+    Object.assign(this, { context, agents, signer, fetchImpl });
+    this.reads = catalogue(signer);
+    this.installed = this.reads.has(MINE);
+  }
+
+  async offered(person) {
+    if (!this.installed) return false;
+    const who = await this.context.permissions.snapshot(tx => this.context.permissions.person(person, tx));
+    return Boolean(who?.role && who.permisos[this.reads.get(MINE).dueno]?.leer && who.permisos.clientes?.leer);
+  }
+
+  grant(id) {
+    for (const [key, grant] of this.#grants) if (grant.until <= this.context.now()) this.#grants.delete(key);
+    return this.#grants.get(id);
+  }
+
+  // The connection must still be held by the same person, with the same generation and permission.
+  async connection(person, id) {
+    const found = (await this.agents.cuts.read(() => this.agents.client.of(person))).find(one => one.id === id);
+    if (!found || found.ended_at !== null || !["read", "write"].includes(found.areas.mcp)) hidden();
+    return found;
+  }
+
+  async access(tx, given, op = this.reads.get(MINE)) {
+    const person = await this.context.holder(tx, given).catch(error => {
+      if (error instanceof ContextError && error.status === 403) hidden();
+      throw error;
+    });
+    const permissions = this.context.permissions;
+    const who = await permissions.person(person, tx);
+    if (!op || !who?.role || !who.permisos[op.dueno]?.leer || !who.permisos.clientes?.leer) hidden();
+    const listed = await permissions.clients(person, "clientes", "leer", tx);
+    const { clientes, proyectos } = await permissions.clients(person, op.dueno, "leer", tx, Boolean(op.salida));
+    const open = new Set(listed.clientes);
+    const rows = await tx.query("SELECT id, name FROM oiksys_clients WHERE state='active' AND id = ANY($1) ORDER BY id",
+      [clientes.filter(id => open.has(id))]);
+    if (given.client !== undefined) {
+      const name = s => s.trim().normalize("NFKC").toLowerCase();
+      const matches = rows.filter(row => row.id === given.client || name(row.name) === name(given.client));
+      if (matches.length !== 1) hidden();
+      return matches;
+    }
+    return rows.map(row => ({ ...row, project: proyectos?.[row.id] ?? null }));
+  }
+
+  async consent(person, id, allow) {
+    if (!allow) {
+      if (this.grant(id)?.person === person) this.#grants.delete(id);
+      return { until: null };
+    }
+    const one = await this.connection(person, id);
+    await this.context.permissions.snapshot(tx => this.access(tx, { ...one, connection_id: id }));
+    const until = this.context.now() + TEN_MINUTES;
+    this.#grants.set(id, { person, generation: one.agents_generation, until });
+    return { until };
+  }
+
+  check(call) {
+    const { given, grant, claims } = call;
+    if (this.grant(given.connection_id) !== grant || this.context.cuts.has(given.connection_id, given.person_id)
+        || claims && this.context.now() >= claims.exp * 1000) hidden();
+  }
+
+  async active(call) {
+    this.check(call);
+    const one = await this.connection(call.given.person_id, call.given.connection_id);
+    if (one.agents_generation !== call.grant.generation) hidden();
+  }
+
+  async current(tx, call) {
+    const clients = await this.access(tx, call.given, call.op);
+    this.check(call);
+    if (version(clients) !== call.claims.authorization_version) hidden();
+    return clients;
+  }
+
+  // The signer and the peer were checked by the identity handler. No browser session or reusable snapshot.
+  async me(claims) {
+    const call = this.#calls.get(claims.jti);
+    if (!call || claims.aud !== call.op.dueno || claims.operation !== call.op.id || claims.sub !== call.given.person_id
+        || claims.connection_id !== call.given.connection_id || claims.authorization_version !== call.claims.authorization_version) hidden();
+    await this.active(call);
+    const clients = await this.context.permissions.snapshot(tx => this.current(tx, call));
+    if (this.#calls.get(claims.jti) !== call) hidden();
+    return { schema_version: "oiksys.identity.v1", user: { id: claims.sub, member_type: "team" },
+      authorization_version: claims.authorization_version, valid_until: new Date(claims.exp * 1000).toISOString(),
+      agents_generation: call.grant.generation, clientes: clients.map(({ id }) => ({ id, nivel: "read" })),
+      proyectos: Object.fromEntries(clients.filter(one => one.project).map(one => [one.id, one.project])) };
+  }
+
+  async list(given) {
+    const grant = this.grant(given.connection_id);
+    if (!grant || grant.person !== given.person_id || grant.generation !== given.agents_generation) return { operations: [] };
+    const call = { given, grant };
+    try {
+      await this.active(call);
+      await this.context.permissions.snapshot(tx => this.access(tx, given));
+      this.check(call);
+      return { operations: [this.reads.get(MINE).listed] };
+    } catch (error) {
+      if (error instanceof ContextError && error.status === 404) return { operations: [] };
+      throw error;
+    }
+  }
+
+  async read(given) {
+    const grant = this.grant(given.connection_id);
+    if (!grant || grant.person !== given.person_id || grant.generation !== given.agents_generation || given.operation !== MINE) hidden();
+    const op = this.reads.get(given.operation) ?? hidden();
+    inputOf(op, given);
+    const call = { given, grant, op };
+    await this.active(call);
+    const clients = await this.context.permissions.snapshot(tx => this.access(tx, given, op));
+    this.check(call);
+    const now = this.context.now();
+    const { token, claims } = this.signer.issue({ user: { id: given.person_id, member_type: "team", email: null, email_verified: false, language: "es" },
+      authorization_version: version(clients), audience: op.dueno, canal: "agent", connection_id: given.connection_id, operation: op.id, startedAt: now, now });
+    call.claims = claims;
+    this.#calls.set(claims.jti, call);
+    let result;
+    try {
+      const response = await this.fetchImpl(op.url, { method: "GET", redirect: "manual",
+        headers: { "X-Oiksys-Identity": token, accept: "application/json" }, signal: AbortSignal.timeout(12_000) });
+      result = await resultOf(response, op, clients);
+    } finally { this.#calls.delete(claims.jti); }
+    await this.active(call);
+    await this.context.db.tx(async tx => {
+      await this.context.permissions.lock(tx);
+      await this.current(tx, call);
+      await tx.run("INSERT INTO oiksys_app_reads (person_id, connection_id, operation, clients, at) VALUES ($1,$2,$3,$4,$5)",
+        [given.person_id, given.connection_id, op.id, JSON.stringify(clients.filter(one => !op.salida || one.project).map(one => one.id)), this.context.now()]);
+    });
+    this.check(call);
+    return result;
+  }
+}
+
+export const createAppReadService = ({ store, ...door }) => agentDoor({ ...door, scope: "apps:read", most: 4096,
+  routes: path => path === LIST ? body => store ? store.list(connected(body)) : { operations: [] }
+    : path === READ && (body => store ? store.read(connected(body, "operation", ...Object.hasOwn(body ?? {}, "client") ? ["client"] : [])) : hidden()) });

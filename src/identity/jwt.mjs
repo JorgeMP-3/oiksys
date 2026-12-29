@@ -1,4 +1,4 @@
-import { IDENTITY_MODULES } from "../modules.mjs";
+import { IDENTITY_MODULES, INSTALLED } from "../modules.mjs";
 import { createHash, createPrivateKey, createPublicKey, randomUUID, sign, verify } from 'node:crypto';
 import { INSTALLATION } from '../installation.mjs';
 
@@ -37,7 +37,10 @@ function claimsValid(claims, now, audiences) {
   check(typeof claims.email_verified === 'boolean' && typeof claims.language === 'string'
     && /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/.test(claims.language));
   check(HASH.test(claims.authorization_version) && UUID.test(claims.jti));
-  if (claims.canal === 'token_personal') {
+  if (claims.canal === 'agent') {
+    check(claims.member_type === 'team' && INSTALLED.get(claims.aud)?.manifest.agent_operations?.some(op => op.id + '@' + op.version === claims.operation)
+      && UUID.test(claims.connection_id) && claims.herramienta === undefined && claims.intento === undefined);
+  } else if (claims.canal === 'token_personal') {
     check(claims.member_type === 'team' && claims.herramienta === undefined && claims.intento === undefined);
   } else if (claims.canal !== undefined || claims.herramienta !== undefined) {
     check(claims.canal === 'herramienta' && UUID.test(claims.herramienta)
@@ -89,12 +92,13 @@ export function createIdentitySigner({ privateKey, kid, modules = IDENTITY_MODUL
     modules: audiences,
     allowsMember: (module, type) => policies.get(module)?.includes(type) === true,
     jwk: { ...publicKey.export({ format: 'jwk' }), kid, alg: 'RS256', use: 'sig' },
-    issue({ user, authorization_version, audience, startedAt, now = Date.now(), canal, herramienta: tool, intento, personalTokenExpires }) {
+    issue({ user, authorization_version, audience, startedAt, now = Date.now(), canal, herramienta: tool, intento, personalTokenExpires, connection_id, operation }) {
       const claims = { iss: IDENTITY_ISSUER, aud: audience, sub: user.id, member_type: user.member_type,
         email: user.email, email_verified: user.email_verified, language: user.language,
         authorization_version, iat: Math.floor(startedAt / 1000), nbf: Math.floor(startedAt / 1000),
         exp: Math.floor(startedAt / 1000) + IDENTITY_TTL, jti: randomUUID() };
       if (canal !== undefined || tool !== undefined) Object.assign(claims, { canal, herramienta: tool });
+      if (canal === 'agent') Object.assign(claims, { connection_id, operation });
       if (intento !== undefined) claims.intento = intento;
       if (personalTokenExpires !== undefined) {
         check(canal === undefined && tool === undefined && intento === undefined);

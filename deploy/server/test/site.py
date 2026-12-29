@@ -1371,6 +1371,70 @@ class Installation(unittest.TestCase):
 
     @patch("os.fchown")
     @patch("os.chown")
+    def test_application_reads_need_a_terminal_and_keep_only_unchanged_identities(self, *_):
+        module, args = self.going_out()
+        state, name = self.state, "plane-tasks"
+        args.directory = self.state.parent / "tasks"
+        shutil.copytree(REPO / "deploy/plane-tasks", args.directory)
+        file = args.directory / module.MANIFEST
+        candidate = module.read(file)
+        reads = candidate.pop("agent_operations")
+        pending = state / ".application-change"
+
+        def prepare():
+            file.write_text(json.dumps(candidate))
+            args.digest = module.digest(file.read_bytes(), args.directory / "server")
+            module.prepare(state, "test", args)
+
+        def compose(*cmd, **options):
+            if cmd[0] == "exec":
+                return SimpleNamespace(stdout="t")
+
+        with redirect_stdout(StringIO()):
+            prepare()
+        module.apply(state, compose)
+        module.configure(state, "test")
+        (state / "dist").mkdir()
+        old = module.policy(self.site)[name]
+        args.action, args.id, args.outside = "update-app", name, None
+        candidate["agent_operations"] = reads
+        with redirect_stdout(StringIO()), patch("sys.stdin.isatty", return_value=False), self.assertRaisesRegex(ValueError, "terminal"):
+            prepare()
+        self.assertEqual(module.policy(self.site)[name], old)
+        self.confirm.return_value = "sí"
+        self.setup.__globals__.update(compose=compose, revision=lambda: "test")
+        for confirmed in (False, True):
+            with redirect_stdout(StringIO()) as output, patch("sys.stdin.isatty", return_value=True), patch("sys.stdout.isatty", return_value=True):
+                prepare()
+            self.assertIn("plane-tasks.mine@1", output.getvalue())
+            self.assertIn("Mi perfil", output.getvalue())
+            (pending / "pages/dist").mkdir(parents=True)
+            (state / "maintenance").write_text("application-update")
+            with patch.object(module, "probe_service"):
+                module.try_update(state, "test", compose, None)
+            current = module.policy(self.site)[name]
+            if confirmed:
+                (state / "maintenance").write_text("application-ready")
+            with redirect_stdout(StringIO()):
+                self.ops["repair"]()
+            self.assertEqual(module.policy(self.site)[name], current if confirmed else old)
+        instance = current["read_instances"]["plane-tasks.mine@1"]
+        candidate["version"] = "2.0.0"
+        with patch("builtins.input", side_effect=AssertionError):
+            prepare()
+        self.assertNotIn("additions", module.read(pending / "plan"))
+        self.assertEqual(module.policy(pending / "site")[name], current)
+        reads[0]["output"]["fields"]["extra"] = {"type": "string", "maxLength": 20}
+        with redirect_stdout(StringIO()), patch("sys.stdin.isatty", return_value=False), self.assertRaisesRegex(ValueError, "terminal"):
+            prepare()
+        self.assertNotEqual(module.policy(pending / "site")[name]["read_instances"]["plane-tasks.mine@1"], instance)
+        self.assertEqual(module.policy(self.site)[name], current)
+        fresh = {}
+        module.prepare_reads(fresh, module.read(self.site / "modules" / name / module.MANIFEST))
+        self.assertNotEqual(fresh["read_instances"]["plane-tasks.mine@1"], instance)
+
+    @patch("os.fchown")
+    @patch("os.chown")
     def test_new_rules_keep_the_old_order_meanings_keys_and_address_even_after_a_cut(self, *_):
         module, args = self.going_out()
         state, name = self.state, "plane-tasks"
@@ -1402,13 +1466,14 @@ class Installation(unittest.TestCase):
         next_version = module.read(file)
         next_version["acceso"]["acciones"]["pause"] = "Pausar"
         rules = next_version["servidor"]["salida"]["rutas"]
-        rules[-1]["campos"]["paused"] = "pause"
+        edit = next(place for place, rule in enumerate(rules) if rule["metodo"] == "PATCH")
+        rules[edit]["campos"]["paused"] = "pause"
         rules.append({"metodo": "GET", "ruta": "/{proyecto}/history", "accion": "leer"})
         for change in (lambda m: m["acceso"]["acciones"].pop("leer"),
                        lambda m: m["acceso"]["acciones"].update(leer="Another meaning"),
                        lambda m: m["servidor"]["salida"]["rutas"].reverse(),
                        lambda m: m["servidor"]["salida"]["rutas"][0].update(accion="pause"),
-                       lambda m: m["servidor"]["salida"]["rutas"][-2]["campos"].update(state="pause"),
+                       lambda m: m["servidor"]["salida"]["rutas"][edit]["campos"].update(state="pause"),
                        lambda m: m["servidor"]["salida"]["clave"].update(cabecera="Another"),
                        lambda m: m["servidor"].pop("salida")):
             invalid = json.loads(json.dumps(next_version))
@@ -1738,7 +1803,7 @@ class Installation(unittest.TestCase):
         source.mkdir(exist_ok=True)
         known = ["identidad:person"]
         # A release with the requests of people and not yet those of their agents has `requests.mjs` and not the scope.
-        for file, scope in (("context.mjs", "context:read"), ("requests.mjs", None), ("requests-agent.mjs", "requests:agent")):
+        for file, scope in (("context.mjs", "context:read"), ("requests.mjs", None), ("requests-agent.mjs", "requests:agent"), ("app-reads.mjs", "apps:read")):
             (source / file).touch()
             known += [scope] * bool(scope)
             module.configure(self.state, "test", self.ops["door"]())
