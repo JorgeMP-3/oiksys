@@ -442,7 +442,7 @@ async function check() {
     await admin.locator('a[href="/equipo/"]:visible').first().click();
   }
   step = "load accounts";
-  await admin.locator('a[href="/equipo/"]:visible').first().click();
+  await admin.goto(origin + "/equipo/");
   await row(admin, settings.OWNER_NAME || "Administración").waitFor();
   async function invite(name, email, role) {
     step = "invite " + name;
@@ -454,6 +454,8 @@ async function check() {
     const created = admin.waitForResponse(r => r.url() === origin + "/api/admin/invitations" && r.request().method() === "POST");
     await form.getByRole("button", { name: "Enviar invitación" }).click();
     assert.equal((await created).status(), 202);
+    // The page opens the person who was just invited, and on a phone that covers the list.
+    await admin.goto(origin + "/equipo/");
     await row(admin, name).getByText("Invitación enviada").waitFor();
     const saved = await admin.evaluate(async email => {
       const { invitations } = await (await fetch("/api/admin/invitations")).json();

@@ -130,6 +130,7 @@ export async function sharedBrowser(tools) {
     const sent = office.waitForResponse(r => r.url().endsWith("/resend") && r.request().method() === "POST");
     await office.getByRole("dialog").getByRole("button", { name: "Reenviar" }).click();
     assert.equal((await sent).status(), 202);
+    await office.goto(origin + "/next/");
     await signOut(office);
     await office.context().close();
   }
