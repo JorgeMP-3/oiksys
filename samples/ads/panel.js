@@ -108,8 +108,9 @@ const verdict = one => one.stopped ? "" : el("div", { class: "pan-verdict" },
   el("p", { class: "ads-verdict", "data-group": one.group }, icon(one.group), T.verdicts[one.verdict]),
   el("p", { class: "ads-reason" }, why(one, one.target)), one.mended ? el("p", {}, P.mended) : "", el("p", { class: "pan-small" }, `${T.period(one.days[0].date, one.days.at(-1).date).replace(/^5 semanas, d/, "D")}. ${P.limit(one.client.name, one.target)}`));
 
-function drawAdvert(one, seen) {
-  const here = seen.adverts.find(other => other.id === one.id), others = one.campaign.adverts.length > 1 ? data.adverts.filter(other => other.campaign.id === one.campaign.id && other.id !== one.id) : [];
+function drawAdvert(one) {
+  // Its own figures do not depend on what the list has chosen, only on the days.
+  const here = look(data, { ...START, days: choice.days }).adverts.find(other => other.id === one.id), others = one.campaign.adverts.length > 1 ? data.adverts.filter(other => other.campaign.id === one.campaign.id && other.id !== one.id) : [];
   const { campaign, own } = one;
   return [
     el("span", { class: "ok-panel-kind" }, net(one.where), ` · ${one.client.name}`),
@@ -147,7 +148,7 @@ function draw() {
   body.replaceChildren(...(list ? drawCampaigns() : drawAdverts(seen)).filter(Boolean));
   $("split").toggleAttribute("data-side", Boolean(open)); document.body.toggleAttribute("data-ok-open", Boolean(open));
   panel.hidden = !open;
-  if (open) panel.replaceChildren(el("a", { class: "pan-close", href: list ? "#campanas" : "#" }, P.close), ...(open.campaign ? drawAdvert(open, seen) : drawCampaign(open)).filter(Boolean));
+  if (open) panel.replaceChildren(el("a", { class: "pan-close", href: list ? "#campanas" : "#" }, P.close), ...(open.campaign ? drawAdvert(open) : drawCampaign(open)).filter(Boolean));
   $("back").replaceChildren(icon("back"), P.back[list]); $("back").setAttribute("href", list ? "#campanas" : "#");
 }
 let from = 0, shown = null;
