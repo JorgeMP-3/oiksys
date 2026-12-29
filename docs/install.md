@@ -336,7 +336,11 @@ sudo install -m 644 kinds.json /var/lib/oiksys/applications/plane-tasks/data/kin
 sudo docker exec oiksys-app-plane-tasks-1 node /server/kinds.mjs
 ```
 
-In each kind, `waits` says which step waits for which: `"waits": { "Publicar": ["Diseño"] }`. Then «Publicar» is in the Inicio of whoever has it only when «Diseño» is finished, with since when it waits and where it goes out. **Update Tareas to 1.6.0 before writing it:** an earlier one refuses the whole file, and nobody could create.
+In each kind, `waits` says which step waits for which: `"waits": { "Publicar": ["Diseño"] }`. Then «Publicar» is in the Inicio of whoever has it only when «Diseño» is finished, with since when it waits and where it goes out. 
+
+`finishes` says in which state «Terminar» leaves each thing: `"finishes": { "step": "Hecho", "piece": "Publicado" }`. A board needs it when it has two final states, and **both have to be in each project of Plane, with that name and in the group «Completed»**. Without it, a project with two is only finished inside Plane.
+
+**Update Tareas to 1.7.0 before writing either of them:** an earlier one refuses the whole file, and nobody could create.
 
 The second command says which kinds it has read, or what is wrong. A change needs no restart. [The contract](contracts/oiksys-plane-tasks-v1.md#the-kinds-of-piece) says what each field is. The labels have to be in each project of Plane, with the same name. `backup` takes the file, as the rest of the data of Tareas.
 
