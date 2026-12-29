@@ -140,6 +140,8 @@ test("an invitation describes the current scope of every named action, including
   assert.deepEqual(scopes(), [["leer", [NORTH]], ["notes", []]]);
   permits.templates.assistant.visits = { leer: "*", notes: [SOUTH] };
   assert.deepEqual(scopes(), [["leer", "*"], ["notes", [SOUTH]]]);
+  permits.templates.assistant.visits = {};
+  assert.deepEqual(scopes(), [], "of what a role gives nothing of there is nothing to say");
 });
 
 test("a permission of an application that does not admit the role gives nothing, and the page says so", () => {

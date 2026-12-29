@@ -5,8 +5,8 @@ import { agree, catalogue, clientText, phrase } from "./client-words.js";
 
 const plural = (n, one, many) => `${n} ${clientText(n === 1 ? one : many)}`;
 const list = (names) => (names.length < 2 ? names[0] ?? "" : `${names.slice(0, -1).join(", ")} y ${names.at(-1)}`);
-/** Who can: the owners of the portal, by name. */
-const owners = (names) => (names.length ? `${names.slice(0, -1).join(", ")}${names.length > 1 ? " o " : ""}${names.at(-1)}, ${names.length > 1 ? "titulares" : "titular"} del portal` : "quien es titular del portal");
+/** Who can: an owner of the portal, with the names of the ones there are. */
+const owners = (names) => ["un propietario", ...(names.length ? [new Intl.ListFormat("es", { type: "disjunction" }).format(names)] : [])].join(": ");
 const first = (names, max) => (names.length > max ? `${names.slice(0, max).join(", ")} y ${names.length - max} más` : list(names));
 
 export default catalogue({
@@ -25,7 +25,7 @@ export default catalogue({
   filter: "Buscar a alguien", noMatch: "Nadie se llama así.", unnamed: "Sin nombre", nobody: ["Todavía no hay nadie", "Invita a la primera persona."], choose: { people: ["No encontramos a esa persona", "Puede haberse anulado su invitación."], roles: ["Ese puesto no existe", "Elige otro de la lista."], settings: ["Ese ajuste no está en esta empresa", "Elige otro de la lista."] },
   groups: { asks: "Pendiente de ti", team: "Equipo", invited: "Aún no han entrado", guests: "De fuera del equipo", agents: "Agentes", out: "Sin acceso" },
   cols: { name: "Persona", role: "Puesto", sees: "Ve", apart: "Aparte de su puesto", status: "Acceso" },
-  kinds: { team: "Del equipo", guest: "De fuera del equipo", unknown: "Sin clasificar", agent: "Agente", paused: "En pausa", role: "Puesto", owner: "Del equipo, titular del portal", setting: "Ajuste" },
+  kinds: { team: "Del equipo", guest: "De fuera del equipo", unknown: "Sin clasificar", agent: "Agente", paused: "En pausa", role: "Puesto", owner: "Del equipo, propietario del portal", setting: "Ajuste" },
   noRole: "Sin puesto", sees: (names) => first(names, 4), nothing: "Nada todavía", apart: { more: (names) => `además, ${names}`, less: (names) => `sin ${names}` },
   status: { in: "Entra", waiting: "Sin entrar todavía", invited: "Invitación enviada", failed: "Invitación sin enviar", out: "Sin acceso", plane: "Entra con Plane", none: "Sin cuenta", unknown: "Sin dato" },
   asks: { failed: "Repite la invitación", unknown: "Di si es del equipo o de fuera", departure: "Falta cerrar su acceso en Plane", role: "Dale un puesto", invalid: "Tiene un permiso que no se entiende" },
@@ -78,7 +78,7 @@ export default catalogue({
   // ── Questions and forms. Each one says to whom and what ──
   forms: {
     invite: { title: "Invitar a alguien", text: "Le llega un correo para crear su cuenta.", yes: "Enviar invitación", name: "Nombre", email: "Correo", role: "Puesto", pick: "Elige un puesto", guest: "De fuera del equipo. Solo ve lo suyo." },
-    denied: "· Sin acceso",
+    denied: "sin acceso",
     opens: (sees, pages) => (sees.length || pages.length ? `Con este puesto ve ${list([...new Set([...pages, ...sees])])}.` : "Este puesto todavía no da nada."),
     role: { title: (name) => `Puesto de ${name}`, text: "Verá lo que dé su nuevo puesto. Sus permisos propios se quedan como están.", yes: "Cambiar puesto", proposed: "es lo que ha dicho" },
     take: { title: (thing, name) => `¿Quitar ${thing} a ${name}?`, own: (verbs, thing, which) => `Dejará de poder ${verbs} ${thing}${which ? `, ${which}` : ""}.`, role: (role, what) => `Se quedará con lo que da su puesto, ${role}: ${what}.`, of: (names) => (names.length ? `Dejan de tenerlo ${first(names, 4)}.` : "Hoy nadie tiene este puesto."), yes: "Quitar" },
@@ -103,9 +103,9 @@ export default catalogue({
   menu: { role: "Cambiar puesto", factorOn: "Exigir segundo factor", factorOff: "Quitar la exigencia de segundo factor", type: "Cambiar si es del equipo o de fuera", link: "Unir una cuenta de OikSys", unlink: "Separar su cuenta de OikSys", whatsapp: "Vincular su WhatsApp", whatsappOk: "Confirmar su WhatsApp", whatsappOff: "Quitar su WhatsApp", adopted: "Reenviar su correo de entrada", resend: "Reenviar invitación", retry: "Volver a intentar", cancelInvite: "Anular invitación", off: "Quitar el acceso", on: "Devolver el acceso", type2: "Decir de dónde es" },
   need: { name: "Escribe su nombre.", email: "Escribe su correo entero, con la arroba.", role: "Elige un puesto.", thing: "Elige qué permiso.", action: "Marca al menos una cosa.", clients: "Marca al menos un cliente.", same: "Es lo que ya tiene.", type: "Elige una de las dos.", subject: "No es un identificador: son 32 letras y números en cinco grupos separados por guiones.", number: "Escribe el número entero, con el signo + y el prefijo del país.", registry: "No se ha podido leer la lista de clientes. Cierra y prueba otra vez." },
   problems: {
-    changed: "Alguien lo ha cambiado antes. Esto es lo que hay ahora: revísalo y vuelve a guardar.", own: "No se ha guardado: eso solo lo cambia quien es titular del portal.", secondFactor: "Para esto tienes que haber entrado con segundo factor.", taken: "Ese correo ya tiene cuenta o una invitación.", login: "El servicio de cuentas no responde. No se ha guardado.",
+    changed: "Alguien lo ha cambiado antes. Esto es lo que hay ahora: revísalo y vuelve a guardar.", own: "No se ha guardado: eso solo lo cambia un propietario.", secondFactor: "Para esto tienes que haber entrado con segundo factor.", taken: "Ese correo ya tiene cuenta o una invitación.", login: "El servicio de cuentas no responde. No se ha guardado.",
     linked: "Esa cuenta o esa persona ya están unidas a otra. No se ha cambiado nada.", departure: "Plane no ha contestado. No se ha cambiado nada.", already: "Ya estaba así: alguien lo ha hecho antes.", invalid: "El servidor no lo ha aceptado. Revisa lo que has puesto.", identity: "Esa cuenta no existe en el servicio de cuentas. No se ha cambiado nada.", notAdopted: "No la unió este plan, o ha cambiado después. No se ha tocado.", checked: "Comprobado: esto es lo que hay ahora. Si no está hecho, guárdalo otra vez.", notDone: "Comprobado: no se ha guardado. Puedes hacerlo otra vez.",
-    denied: "No se ha guardado: tu cuenta no puede cambiar esto. Lo de quien administra solo lo cambia quien es titular del portal.", tooMany: (max) => phrase`No se ha guardado: en una lista caben hasta ${max} clientes. Elige «Todos los clientes» o acorta la lista.`, tooBig: "No se ha guardado: es demasiado de una vez. Hazlo por partes.",
+    denied: "No se ha guardado: tu cuenta no puede cambiar esto. Lo de quien administra solo lo cambia un propietario.", tooMany: (max) => phrase`No se ha guardado: en una lista caben hasta ${max} clientes. Elige «Todos los clientes» o acorta la lista.`, tooBig: "No se ha guardado: es demasiado de una vez. Hazlo por partes.",
     undoMoved: "Ya no está como lo dejaste, así que no se ha tocado. Esto es lo que hay ahora.", undoUnread: "No se ha podido leer cómo está ahora, así que no se ha deshecho.", undoUnknown: "No ha llegado la respuesta. Lo que ves es lo que hay ahora.",
   },
   enterAgain: "Entrar otra vez", check: "Comprobar",
@@ -120,7 +120,7 @@ export default catalogue({
   // ── Settings ──
   // The name of each one, what it is for and, where its row has no value to say, the same in fewer words.
   settings: {
-    admins: ["Quién administra", "Los puestos que invitan, dan permisos y cambian estos ajustes. Quien es titular del portal administra siempre."], factor: ["Segundo factor", "Los puestos que tienen que confirmar cada entrada con el móvil o una llave. A quien administra se le pide siempre."],
+    admins: ["Quién administra", "Los puestos que invitan, dan permisos y cambian estos ajustes. Los propietarios administran siempre."], factor: ["Segundo factor", "Los puestos que tienen que confirmar cada entrada con el móvil o una llave. A quien administra se le pide siempre."],
     guests: ["Personas de fuera del equipo", "Lo que pueden hacer las personas invitadas de fuera del equipo."], guestsPlane: "Con Plane, el cambio vale cuando Plane dice quién es cada persona.", entry: ["Página de entrada", "Qué botones ve quien va a entrar."], jev: ["Análisis de anuncios", "Qué se mira cada mañana y cada tarde, y cuánto lleva gastado."],
     tokens: ["Accesos temporales", "Los que crea cada persona para sus programas. Duran unas horas y puedes retirarlos.", "Los de los programas de cada persona"], connected: ["Agentes conectados", "Los programas, como Claude Code o Codex, que cada persona ha conectado para que trabajen por ella. Ninguno puede hacer más de lo que puede su persona.", "Los de cada persona: qué pueden hacer y cómo se desconectan"], agents: ["Agentes", "Crear, pausar y configurar los agentes de la empresa."], adoption: ["Unir cuentas de Plane", "Para la mudanza: une de una vez las cuentas de Plane con las de OikSys, con el plan que prepara quien la hace.", "De una vez, para la mudanza"],
   },

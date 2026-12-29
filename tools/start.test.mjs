@@ -313,7 +313,7 @@ test("pnpm start:workshop serves the portal and enforces the workshop directory"
         await go("/equipo/");
         const panel = admin.locator(".ok-panel"), dialog = admin.locator("dialog[open]");
         await admin.locator(".adm-row", { hasText: "Lucía Roble" }).getByRole("link").click();
-        assert.match(await panel.innerText(), /titular del portal/);
+        assert.match(await panel.innerText(), /propietario del portal/);
         // Nobody closes the access of the owner, nor changes where they are from, nor asks them for what they are always asked.
         assert.deepEqual(await panel.locator(".ok-panel-do").getByRole("button").allInnerTexts(), ["Dar un permiso", "Cambiar puesto"]);
         await admin.locator(".adm-row", { hasText: "Bruno Olmo" }).getByRole("link").click();

@@ -119,7 +119,7 @@ export function mountAdmin(place, { admin, data }) {
     const pages = sections().filter(one => levelOf(access, id, one.id) !== "none").map(one => one.label);
     return html`<div class="ok-fill-note" role="status">
       <p>${f.opens(seen(reasons(permits, { kind: "role", id })), pages)}</p>
-      ${roleScopes(permits, id).map(({ thing, action, value }) => html`<p>${verb(thing, action)} ${value.length ? scope(thing, value) : f.denied}</p>`)}
+      ${roleScopes(permits, id).map(({ thing, action, value }) => html`<p>${thing.label} · ${verb(thing, action)}, ${value.length ? scope(thing, value) : f.denied}</p>`)}
     </div>`;
   };
   // Match the names people actually open, including this installation's aliases.
