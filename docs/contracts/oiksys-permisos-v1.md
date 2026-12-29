@@ -45,6 +45,19 @@ A permission is **an application and an action, with a scope of clients**.
 A question about a client is a yes with `"*"` or with that client in the list. A question without a client is a yes only
 with `"*"`.
 
+### The first owner of a new company
+
+Creating the first account in an empty directory gives that person `clientes · leer` and `context · leer`, `editar` and
+`confirmar`, each for `"*"` (including future clients). The account, the four personal exceptions and their four audit
+entries by `bff:install` commit together. The role templates and everyone else's access stay as they were.
+
+An owner can narrow or withdraw these grants in Administración. Starting, updating, recovering an account or restoring a
+backup never adds them again. A later owner receives no automatic grant. Removing someone from the owners leaves their
+personal grants in place while they remain on the team. Review those grants separately when handing over.
+
+The [usual rules for questions](oiksys-requests-v1.md) apply. The first owner can draft and approve an answer to another
+person's question addressed to their role. They cannot answer their own question or one addressed to another role.
+
 ### The list «Clientes» is the limit
 
 The four rules above say what a person has in an application. **In every application by client, that is then cut to their
