@@ -140,10 +140,10 @@ class Weekly(unittest.TestCase):
                 said.write(str(end.code))
         return said.getvalue()
 
-    def status(self):
+    def status(self, release=None):
         said = StringIO()
         with redirect_stdout(said):
-            weekly.status(self.state)
+            weekly.status(self.state, release or self.host.release)
         return said.getvalue()
 
     def until(self, *date):
@@ -346,10 +346,13 @@ class Weekly(unittest.TestCase):
         with redirect_stderr(StringIO()) as said:
             weekly.after_start(self.state, self.work)
         self.assertIn("deja de salir", said.getvalue())
+        self.assertIn("deja de salir", self.status(self.work))
+        self.assertNotIn("cada viernes a las", self.status(self.work))
         self.assertEqual(self.systemctl, [["--quiet", "disable", "--now", "oiksys-weekly.timer"]])
         with redirect_stderr(StringIO()) as said:
             weekly.after_start(self.state, self.host.release)
         self.assertEqual(said.getvalue(), "")
+        self.assertIn("cada viernes a las", self.status())
         self.assertIn(["--quiet", "enable", "--now", "oiksys-weekly.timer"], self.systemctl)
 
     def test_a_timer_that_stopped_is_seen_in_status(self):

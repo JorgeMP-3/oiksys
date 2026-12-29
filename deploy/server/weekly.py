@@ -218,7 +218,7 @@ def turn_on(host):
         FOLDER.mkdir(mode=0o700, exist_ok=True)
         write("settings.json", {"on": True, "since": now().replace(microsecond=0).isoformat()})
     arrange(host.state, host.release)
-    status(host.state)
+    status(host.state, host.release)
 
 
 def turn_off():
@@ -281,10 +281,12 @@ def after_start(state, release):
         print(TEXT["timer"].format(reason=error), file=sys.stderr)
 
 
-def status(state):
+def status(state, release):
     place, last = read("settings.json"), read("last.json") or {}
     if not place or not place["on"]:
         print(TEXT["off"])
+    elif not supported(release):
+        print(TEXT["waits"])
     else:
         zone, since = ZoneInfo(zone_of(state)), datetime.fromisoformat(place["since"])
         named = lambda name: day(datetime.fromisoformat(name))

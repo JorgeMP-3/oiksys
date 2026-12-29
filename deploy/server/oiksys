@@ -1076,7 +1076,7 @@ def main():
         restore(args.archive)
         nightly.status(STATE)
         watch.status()
-        weekly.status(STATE)
+        weekly.status(STATE, RELEASE)
     elif args.action in ("update", "rollback"):
         try:
             switch(args.action == "rollback")
@@ -1097,7 +1097,7 @@ def main():
             return
         nightly.status(STATE)
         watch.status()
-        weekly.status(STATE)
+        weekly.status(STATE, RELEASE)
         compose("ps", "--all")
         applications.status(STATE)
         print(agents.TEXT["open"].format(name=door()) if door() else agents.TEXT["closed"])
