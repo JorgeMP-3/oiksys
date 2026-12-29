@@ -1,7 +1,7 @@
 // The bench to be tried: twelve invented adverts, one after another, what a person would do with each, and then the truth.
 // What is decided and what it costs comes from reviewer.mjs.
 import { AGENCY } from "./agency.mjs";
-import { bench } from "./bench.mjs";
+import { AHEAD, bench, dayFrom } from "./bench.mjs";
 import { chart } from "./chart.js";
 import { el } from "./dom.js";
 import { icon } from "./drawings.js";
@@ -11,7 +11,7 @@ import { euros, price, truth, V, why } from "./reviewer-words.js";
 import { money, T } from "./words.js";
 import { add } from "./usual.mjs";
 
-const $ = id => document.getElementById(id), body = $("body");
+const $ = id => document.getElementById(id), body = $("page");
 const adverts = bench(), tables = dozens(adverts), rules = usualRules(adverts);
 const every = { usual: measure(adverts, rules), panel: measure(adverts, panelRules), nobody: measure(adverts, nobody) };
 const of = (all, dozen) => dozen.map(one => all.find(({ advert }) => advert.id === one.id));
@@ -42,7 +42,7 @@ const start = n => { keep(n, []); location.hash = `#${n}/1`; };
 function drawStart() {
   const open = Number(Object.keys(kept)[0]), done = tables[open - 1] ? answers(open).length : 0, half = done > 0 && done < DOZEN;
   return [el("section", { class: "rev-start" },
-    el("h2", {}, V.begin), V.intro.map(text => el("p", {}, text)),
+    el("h2", {}, V.begin), V.intro.map(text => el("p", {}, text)), el("p", { class: "rev-note" }, V.mostIs),
     el("dl", { class: "rev-means" }, CHOICES.flatMap(choice => [el("dt", {}, V.choices[choice]), el("dd", {}, V.means[choice])])),
     half ? button({ class: "ok-btn is-primary rev-main-btn", onclick: () => { location.hash = `#${open}/${done + 1}`; } }, V.resume(done + 1)) : "",
     button({ class: `ok-btn rev-main-btn${half ? "" : " is-primary"}`, onclick: () => start(half ? open : done === DOZEN ? open % tables.length + 1 : 1) }, half ? V.again : V.start)), foot()];
@@ -61,7 +61,7 @@ function drawOne({ n, i }) {
       el("div", { class: "rev-picture" }, seen(advert)),
       advert.kind === "search" ? "" : el("div", { class: "rev-said" }, el("h2", {}, advert.text), el("p", {}, advert.body), advert.button ? el("span", { class: "pan-button" }, advert.button) : "")),
     el("dl", { class: "pan-tiles rev-tiles" }, tile(V.spent, money(spent)), tile(V.got, String(got)), tile(V.each, got ? price(spent / got) : V.noneYet), tile(V.most, price(target))),
-    el("p", { class: "pan-small" }, `${V.mostSays(client.name, price(target))} ${V.since(days[0].date)}${missed ? ` ${V.unread(missed.date)}` : ""}`),
+    el("p", { class: "pan-small" }, `${V.since(days[0].date)}${missed ? ` ${V.unread(missed.date)}` : ""}`),
     // Without the red of the panel: that would already be an opinion.
     chart({ days, group: "good", verdict: "good" }, target),
     el("div", { class: "rev-choose", role: "group", "aria-label": V.choose },
@@ -74,7 +74,7 @@ function drawOne({ n, i }) {
 const group = { go: "good", watch: "watch", stop: "look" };
 const chip = (who, choice) => el("span", { class: "pan-flag rev-chip", "data-group": group[choice] }, V.said(who, V.choices[choice].toLowerCase()));
 function row(mine, its) {
-  const { advert } = mine, says = truth(advert, best(advert), nearly(advert));
+  const { advert } = mine, watched = [mine, its].find(one => one.choice === "watch"), says = truth(advert, best(advert), nearly(advert));
   return el("li", { class: "rev-row" },
     el("div", { class: "rev-small" }, seen(advert)),
     el("div", { class: "rev-told" },
@@ -83,8 +83,10 @@ function row(mine, its) {
       says.fault ? el("p", { class: "rev-unseen" }, el("strong", {}, V.unseen), says.fault) : "",
       el("p", {}, says.says),
       mine.choice === its.choice ? "" : el("p", { class: "rev-why" }, why(its.said)),
+      watched ? el("p", { class: "rev-why" }, V.watched(watched.lost.day < AHEAD ? dayFrom(watched.lost.day) : null)) : "",
       el("p", { class: "pan-small" }, V.loses(mine.lost.cents / 100, its.lost.cents / 100))));
 }
+const inEuros = all => all.reduce((n, one) => n + one.lost.cents, 0) / 100;
 const partOf = (all, whole) => per1000(whole) * all.reduce((n, one) => n + one.lost.cents, 0) / Math.max(1, whole.reduce((n, one) => n + one.lost.cents, 0));
 function drawEnd({ n }) {
   const dozen = tables[n - 1], mine = measured(dozen, answers(n), rules), its = of(every.usual, dozen);
@@ -105,7 +107,7 @@ function drawEnd({ n }) {
       el("thead", {}, el("tr", {}, el("td", {}), el("th", { scope: "col" }, V.these), el("th", { scope: "col" }, V.all))),
       el("tbody", {}, line("you", per1000(mine), null), Object.keys(every).map(key => line(key, per1000(of(every[key], dozen)), per1000(every[key]))))),
       el("p", {}, V.which), el("p", {}, V.mix(good, adverts.length, faults)),
-      el("details", {}, el("summary", {}, V.how), V.counted.map(text => el("p", {}, text)))),
+      el("details", {}, el("summary", {}, V.how), [V.sums(dozen.reduce((n, one) => n + one.perDay * AHEAD, 0) / 100, inEuros(mine), inEuros(its), per1000(mine), per1000(its)), ...V.counted].map(text => el("p", {}, text)))),
     button({ class: "ok-btn is-primary rev-main-btn", onclick: () => start(n % tables.length + 1) }, V.another), foot(),
   ];
 }
