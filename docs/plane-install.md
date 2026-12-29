@@ -144,7 +144,11 @@ names `rehearsal.example.ts.net:8471` and `rehearsal.example.ts.net:8472`. These
 loopback listeners. Do not configure Tailscale. Run `python3 -B deploy/plane/test/paired.py` in
 that system container. This lab uses the private Docker bridge address for Plane. It exercises
 the release's installer, application installation and private connection, both completed columns
-and publication of the validated installation file.
+and publication of the validated installation file. Supply this test kit separately when testing
+a portal-only release. The portal must include the private routing change. Pass `--invite` once
+on a fresh example to also accept a real workspace invitation in the disposable relay. The
+invitation check uses Plane's Django API client and a locally issued code. The two independent
+browser sign-ins above use codes received over SMTP.
 
 With a separate test portal, use `trial.py install --join`. At each `JOIN` line the outer runner performs that
 step and confirms its name on stdin. For `application`, install Tareas as in step 4. For `kinds`, transfer
@@ -181,6 +185,23 @@ Compose 2.40.3 ran the pinned images. Time varies with downloads.
 | Tareas 1.7.2 | The real portal test harness, application and way out used a private address and CA in Docker with outside DNS disabled. The gateway was simulated. A visitor without a Plane session followed «Abrir en Plane», entered the code and reached «Publicar». Finishing «Diseño» left it in «Hecho» and the piece open. «Publicar» appeared in the other person's Inicio in 1.27 s. «Publicar vídeo» stayed hidden. Tareas created a video and four steps in 1.99 s. Both labels were verified in Plane. |
 | Local nightly snapshot | The installation's backup program called the hook, validated the dump and snapshotted the system container. The source was stopped before recovery. |
 | Empty recovery | The restore command took 167 s. Including both email logins, the four steps, the comment, file readback and a new dump, the trial took 4 min 8 s. The separate Tareas check passed all 15 checks before and after recovery. |
+
+A separate test started with a fully installed lab portal (10 min 55 s to prepare). One
+`python3 -B deploy/plane/test/paired.py` command installed Plane from empty storage, made a
+portal backup, installed Tareas and checked the private HTTPS connection from its own way out.
+It then created both projects, verified the completed columns, produced a dump and published the
+exact kinds file through the running Tareas reader. This took **18 min 49 s** including image pulls.
+The full portal and Plane shared a single 3.5 GiB system container and two CPUs in this test, with
+no OOM kills. This confirms the operator commands on a private bridge. The user journeys above
+ran separately with the test portal.
+
+On the repeat run the portal was built directly from `bc1b066a`, including personal account
+revalidation and the company reader. The same setup and verification took **14 min 9 s**. An
+additional invitation test then exposed a missing User-Agent in the Django test client. With
+that header supplied, the isolated invitation test passed on the already recovered instance.
+It used the invitation from the relay, confirmed active membership and verified that the member
+could not create another workspace. A valid code without an invitation also failed to create an
+account. These checks used only invented addresses.
 
 The upload run peaked at 2.32 GiB including the browser. Installation and recovery reached the 3 GiB
 cgroup limit including cache, with no OOM kills. After upload, the system container used 1.53 GiB of

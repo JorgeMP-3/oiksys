@@ -4,11 +4,13 @@ import json
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import time
 import mail
 
 state = Path("/var/lib/oiksys")
-kit = state / "release/deploy/plane"
+# For a portal-only release under review, supply this candidate separately.
+kit = Path(__file__).resolve().parents[1]
 plane, join = kit / "plane", kit / "join"
 board = kit / "example.json"
 link = Path("/root/plane-join")
@@ -49,7 +51,9 @@ def main():
         check = subprocess.check_output(["docker", "exec", "oiksys-app-plane-tasks-1", "cat", "/data/kinds.json"])
         assert check == (link / "kinds.json").read_bytes()
         run(plane, "check")
-        print(f"Plane, Tareas and kinds installed in {time.monotonic() - start:.1f} s")
+        print(f"Plane, Tareas and kinds installed in {time.monotonic() - start:.1f} s", flush=True)
+        if "--invite" in sys.argv:
+            mail.check_invitation()
     finally:
         server.shutdown()
         server.server_close()

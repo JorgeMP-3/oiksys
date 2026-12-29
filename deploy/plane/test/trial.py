@@ -101,11 +101,17 @@ if __name__ == "__main__":
                            input=mail.password.encode(), check=True)
             subprocess.run(["docker", "exec", api, "python", "manage.py", "clear_cache"], check=True)
         def fixture(mode):
-            result = subprocess.check_output(["docker", "exec", "-i", "plane-api-1", "python", "manage.py", "shell", "-c",
-                                             (here / "test/fixture.py").read_text()], input=json.dumps([mode, steps, size]).encode())
+            result = subprocess.run(["docker", "exec", "-i", "plane-api-1", "python", "manage.py", "shell", "-c",
+                                     (here / "test/fixture.py").read_text()], stdout=subprocess.PIPE,
+                                    input=json.dumps([mode, steps, size]).encode())
+            if result.returncode:
+                raise RuntimeError("Fixture check failed: " + mode)
+            result = result.stdout
             return next(line[8:] for line in result.decode().splitlines() if line.startswith("FIXTURE "))
 
         ids = fixture("restored" if action == "restore" else "create")
+        if action == "install" or "--invite" in sys.argv:
+            mail.check_invitation()
         with terminator() as edge, subprocess.Popen(
             ["node", here / "test/phone.mjs", ids, str(size), edge], stdin=subprocess.PIPE, start_new_session=True
         ) as browser:
