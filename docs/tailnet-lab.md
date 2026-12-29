@@ -83,7 +83,7 @@ Ask the server operator to be available until the owner has signed in.
 
 The lab sends no Strict-Transport-Security header because that setting affects every port on the machine.
 Its portal cookies have distinct names, but all HTTPS services on the host can receive them. Use a separate
-browser profile for another Authentik installation on this name. This mode is only for rehearsals.
+browser profile for another Authentik installation on this name. For [private production access](install.md#private-access-through-tailscale-serve) install without `--lab` on a dedicated name.
 
 ## If a rehearsal is interrupted
 
@@ -95,7 +95,7 @@ browser profile for another Authentik installation on this name. This mode is on
   count across users, including successful attempts. Further attempts must wait until the window ends.
   If a code is refused repeatedly, wait before trying a fresh one.
 - **Run all maintenance from a checkout that supports this lab** (one containing
-  `deploy/server/test/tailnet.yaml`). An older `oiksys update` can take the lab offline and publish ports 80
+  `deploy/server/tailnet.yaml`). An older `oiksys update` can take the lab offline and publish ports 80
   and 443 on every IPv4 interface. If this happens, run `sudo deploy/server/oiksys start` from the compatible
   checkout and repeat `sudo python3 deploy/server/test/boundary.py` to verify the loopback bindings.
 
@@ -107,4 +107,5 @@ The browser must be able to reach both HTTPS addresses through Serve. Run
 The test reads the private inbox directly. It uses the iPhone 13 profile and takes several people through one browser:
 two invitations at once, a sign-in and a recovery in the browser of somebody else, stopping at every page. After each
 one it checks in PostgreSQL whose password, device and sessions changed. It also works in a local lab with both `.test` names pointing to the server.
+Run `python3 deploy/server/test/bindings.py` to check the published ports with Docker Compose alone.
 Run `sudo sh deploy/server/test/headers.sh` to check header and cookie handling in a separate offline container.

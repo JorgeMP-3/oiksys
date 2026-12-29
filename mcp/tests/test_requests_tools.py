@@ -32,8 +32,8 @@ class Desk(Store):
 
     def __init__(self):
         super().__init__()
-        self.sent, self.says = [], {'areas': ok(areas=[PAID]), 'waiting': ok(waiting=0), 'ask': ok(request=request()), 'read': ok(request=request()),
-                                    'list': ok(mine=[], more_mine=0, to_answer=[], more_to_answer=0), 'draft': ok(request=request('drafted', drafted_by=PEDRO, draft=DRAFT), replaced=None)}
+        self.sent, self.says = [], {'areas': ok(areas=[PAID]), 'waiting': ok(waiting=0), 'ask': ok(request=request('prepared')), 'read': ok(request=request()),
+                                    'list': ok(mine=[], more_mine=0, to_answer=[], more_to_answer=0, to_send=[], more_to_send=0), 'draft': ok(request=request('drafted', drafted_by=PEDRO, draft=DRAFT), replaced=None)}
 
     def __call__(self, asked):
         if not asked.url.path.startswith('/internal/requests/v1/'):
@@ -82,28 +82,33 @@ def asks(use, **more):
     return use('ask_area', **{'client': 'la panadería', 'area': 'paid', 'question': QUESTION, **more})
 
 
-def test_asking_says_first_who_can_answer_and_then_the_exact_words(use, desk):
+def test_asking_says_first_who_can_answer_and_then_that_the_person_sends_it(use, desk):
     first = use('ask_area', client='la panadería', question=QUESTION)
     assert (first['result'], first['areas'], desk.did('ask')) == ('which_area', [PAID], [])
-    assert 'only area' in first['message'] and 'waiting for their yes' in first['message'], 'the agent offers it before it sends anything'
+    assert 'only area' in first['message'] and 'Nothing was prepared' in first['message']
     asked = asks(use)
-    assert (asked['result'], asked['request']['question'], asked['request']['asked_area'], asked['request']['asked_by']) == ('asked', QUESTION, 'Paid Media', 'Lucía Ramos')
+    assert (asked['result'], asked['request']['question'], asked['request']['asked_area'], asked['request']['asked_by']) == ('prepared', QUESTION, 'Paid Media', 'Lucía Ramos')
     assert desk.did('ask') == [{'client_id': BAKERY, 'area': 'paid', 'question': QUESTION, 'about': None, 'another': False}]
-    assert 'exactly the words' in asked['message'] and 'does not come in this conversation' in asked['message']
+    for words in ('has NOT been sent', 'Only the person sends it, in «Te toca» of the portal, https://', 'exact words', 'Do not say that you have asked', 'not prepare it again, neither in other words'):
+        assert words in asked['message']
     asks(use, about=SECOND, another_matter=True)
     assert (desk.did('ask')[-1]['about'], desk.did('ask')[-1]['another']) == (SECOND, True)
+    # The same words as one that the person sent before: that one, which waits for the area.
+    desk.says['ask'] = ok(request=request())
+    sent = asks(use)
+    assert (sent['result'], sent['request']['state']) == ('asked', 'waiting') and 'was sent before' in sent['message'] and 'does not come in this conversation' in sent['message']
 
 
 def test_what_stops_a_question_is_said_and_nothing_else_is_sent(use, desk):
     waits = {'id': FIRST, 'question': 'Otra', 'asked_at': '2026-12-28T17:40:00Z', 'state': 'waiting'}
-    desk.says['ask'] = no(409, 'already_waiting', requests=[waits], more_requests=0)
+    desk.says['ask'] = no(409, 'already_waiting', requests=[waits, {**waits, 'id': SECOND, 'state': 'prepared'}], more_requests=0)
     already = asks(use)
-    assert (already['result'], already['requests'], 'more_requests' in already) == ('already_waiting', [waits], False)
-    assert 'another_matter=true' in already['message']
+    assert (already['result'], already['requests'], 'more_requests' in already) == ('already_waiting', [waits, {**waits, 'id': SECOND, 'state': 'prepared'}], False)
+    assert 'another_matter=true' in already['message'] and 'One that is "prepared" has not been sent' in already['message']
     desk.says['ask'] = no(409, 'cannot_be_answered')
     assert (asks(use)['result'], asks(use)['areas']) == ('which_area', [PAID])
     desk.says['areas'] = ok(areas=[PAID, {'id': 'studio', 'name': 'Estudio'}])
-    assert 'Choose the one' in asks(use)['message'] and 'waiting for their yes' in asks(use)['message']
+    assert 'Choose the one' in asks(use)['message'] and 'ask the person' in asks(use)['message']
     desk.says['areas'] = ok(areas=[])
     assert asks(use)['result'] == use('ask_area', client=BAKERY, question=QUESTION)['result'] == 'nobody_can_answer'
     desk.says['ask'] = no(403, 'agent_only_reads')
@@ -135,9 +140,12 @@ def test_a_client_that_is_not_theirs_is_the_same_as_in_the_other_tool(use, desk)
 def test_the_lists_have_no_words_and_a_request_is_read_one_at_a_time_as_information(use, desk):
     assert use('my_requests')['result'] == 'no_requests'
     one = {key: value for key, value in request().items() if key in ('id', 'kind', 'state', 'client', 'area', 'asked_by', 'asked_at', 'drafted_by', 'drafted_at')}
-    desk.says['list'] = ok(mine=[], more_mine=0, to_answer=[one], more_to_answer=3)
+    desk.says['list'] = ok(mine=[], more_mine=0, to_answer=[one], more_to_answer=3, to_send=[{**one, 'state': 'prepared'}], more_to_send=1)
     lists = use('my_requests')
     assert (lists['result'], lists['more_to_answer'], [row['asked_by'] for row in lists['to_answer']], 'question' in lists['to_answer'][0]) == ('requests', 3, ['Lucía Ramos'], False)
+    assert (lists['to_send'][0]['state'], lists['more_to_send'], lists['asked']) == ('prepared', 1, []) and 'nobody has been asked' in lists['message'] and 'threw away' in lists['message']
+    desk.says['read'] = ok(request=request('prepared'))
+    assert 'has NOT been sent' in use('my_requests', id=FIRST)['message']
 
     desk.says['read'] = ok(request=request(may_draft=True, about=SECOND, about_text=text()))
     read = use('my_requests', id=FIRST)
@@ -176,8 +184,8 @@ def test_a_draft_is_not_an_answer_and_says_what_it_replaces(use, desk):
 
 def test_an_answer_that_does_not_come_is_sent_once_more_and_then_nobody_knows(use, desk):
     down = httpx.ConnectError('down')
-    desk.says['ask'] = [down, ok(request=request())]
-    assert asks(use)['result'] == 'asked'
+    desk.says['ask'] = [down, ok(request=request('prepared'))]
+    assert asks(use)['result'] == 'prepared'
     assert desk.did('ask')[0] == desk.did('ask')[1]
     for bad in ([down, down], [no(503, 'unavailable')] * 2, [httpx.Response(200, text='<html>')], [no(401, 'invalid_service')]):
         desk.says['ask'] = list(bad)
@@ -217,7 +225,7 @@ def test_no_tool_approves_and_the_ones_that_write_do_not_say_that_they_read(clie
     assert sorted(listed) == ['ask_area', 'draft_answer', 'get_client_context', 'my_requests', 'read_app', 'whoami']
     assert {name: tool['annotations']['readOnlyHint'] for name, tool in listed.items() if name != 'whoami'} == {
         'ask_area': False, 'draft_answer': False, 'get_client_context': True, 'my_requests': True, 'read_app': True}
-    assert 'waiting for their yes' in listed['ask_area']['description'] and 'approves nothing' in listed['draft_answer']['description']
+    assert 'It sends nothing. Only the person sends it' in listed['ask_area']['description'] and 'approves nothing' in listed['draft_answer']['description']
 
 
 def test_arguments_that_are_not_ones_send_nothing(use, desk):

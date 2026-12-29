@@ -1,0 +1,6 @@
+# A checkout unaware of private installations must publish nothing by default.
+services:
+  proxy:
+    # The edge network is IPv4. Docker's IPv6-to-IPv4 proxy would collapse
+    # every IPv6 source into one sign-in counter.
+    ports: ["0.0.0.0:80:80", "0.0.0.0:443:443"]
