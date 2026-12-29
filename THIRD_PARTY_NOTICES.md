@@ -8,7 +8,6 @@ Work by other people that is copied into this repository. Keep these notices whe
 | JetBrains Mono, by the JetBrains Mono Project Authors | `public/_frame/v1/fonts/` | SIL Open Font License 1.1: [text](public/_frame/v1/fonts/jetbrains-mono-LICENSE.txt) |
 | Helpers of the connector adapted from four projects | `mcp/plane_mcp/tools/` | MIT: [authors, versions and text](mcp/THIRD_PARTY_NOTICES.md) |
 | Three pictures of Orca's interface, by Lovecast Inc. | `docs/images/interface-research/orca-*.png` | MIT: [text](docs/images/interface-research/orca-LICENSE.txt) |
-| Ponytail, by DietrichGebert: instructions for the agents that write code | `.agents/skills/ponytail/`, at `c018488` | MIT: [text](.agents/skills/ponytail/LICENSE.txt) |
 
 ## Packages that are installed, not copied
 
