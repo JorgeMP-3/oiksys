@@ -9,9 +9,9 @@ import { clientPageOf } from "./client-id.js";
 import { momentOf } from "./clients-context.js";
 import { frontOf, lineOf } from "./requests.js";
 
-const quiet = (text) => html`<p class="ok-quiet">${text}</p>`;
+export const quiet = (text) => html`<p class="ok-quiet">${text}</p>`;
 const box = (name, { title, text }, more = nothing) => html`<div class="ok-known-before">${name ? html`<span class="ok-quiet">${name}</span>` : nothing}<b>${title}</b><span class="ok-known-text">${text}</span>${more}</div>`;
-const retry = (click) => html`<button type="button" @click=${click}>${T.retry}</button>`;
+export const retry = (click) => html`<button type="button" @click=${click}>${T.retry}</button>`;
 const wordsOf = (words, over) => (typeof words === "function" ? words(over) : words);
 // What the head of the page, and the bar of a phone with what has just been done over it, may cover.
 const COVERED = 150;
@@ -25,7 +25,7 @@ function lookAt(id) {
   if (place && (top < COVERED || bottom > innerHeight - COVERED)) place.scrollIntoView({ block: changed ? "start" : "center" });
 }
 /** A form of the page that is open while its state says so. `shown`: the last thing it said, to go on drawing it while it closes. */
-function dialog({ form, title, fields, closed }) {
+export function dialog({ form, title, fields, closed }) {
   let box_ = null, shown = null, said = null;
   return () => {
     const now = form();
@@ -132,13 +132,32 @@ export function answersView({ answers, me, timeZone, close }) {
   return { panel, follow: () => { form(); lookAt(answers.eyes()); } };
 }
 
+export const namesOf = (people, nobody) => Q.ask.names(people.map(({ display_name: name }) => name), nobody);
+/** What is asked and to whom, to send it. `acts`: whoever keeps it (`type`, `areas`, `submit`). `words`: its problems and its button. */
+export const questionForm = (acts, words) => ({ question, areas, area, busy, problem }, shut) => {
+  const none = areas.kind === "ready" && !areas.list.length;
+  function whom() {
+    if (areas.kind === "loading") return html`<p class="ok-quiet" role="status">${Q.ask.reading}</p>`;
+    if (areas.kind === "down") return problemLine(Q.ask.areasDown, retry(() => acts.areas()));
+    if (none) return quiet(Q.ask.none);
+    return areas.list.map((one) => html`<label class="ok-pick"><input type="radio" name="ok-whom" .checked=${one.id === area} ?disabled=${busy} @change=${() => acts.type({ area: one.id })}><span>${namesOf(one.people ?? [], one.name)}${one.people?.some(({ display_name: name }) => name) ? html`<small>${one.name}</small>` : nothing}</span></label>`);
+  }
+  return html`<form class="ok-fill" data-ok-kept novalidate @submit=${(event) => { event.preventDefault(); acts.submit(); }}>
+    <label><span>${Q.ask.question}</span><textarea rows="4" autofocus ?readonly=${busy} .value=${question} placeholder=${Q.ask.example} aria-invalid=${["noQuestion", "longQuestion"].includes(problem?.kind) ? "true" : nothing} aria-describedby=${problem ? "ok-said" : nothing} @input=${(event) => acts.type({ question: event.target.value })}></textarea></label>
+    <fieldset><legend>${Q.ask.whom}</legend>${whom()}</fieldset>
+    ${problem ? saidIn(wordsOf(words.problems[problem.kind] ?? words.problems.down, problem.over)) : nothing}
+    <p class="ok-quiet">${Q.ask.about}</p>
+    <div class="ok-ask-end">${button({ label: T.close, click: shut })}${button({ label: busy ? words.sending : words.send, type: "submit", variant: "primary", disabled: busy || none })}</div>
+  </form>`;
+};
+
 /**
  * Asking from the page of a client, and what became of what one asked.
  * @param {{ asking: ReturnType<typeof import("./requests.js").createAsking>, timeZone?: string, nameOf: (client: string) => string, alone: () => string, administration?: string | null }} o
  *   alone: how it is solved that nobody else can answer, in words. administration: where, for the owner
  */
 export function askingView({ asking, timeZone, nameOf, alone, administration = null }) {
-  const when = (iso) => momentOf(iso, Date.now(), timeZone), namesOf = (people, nobody) => Q.ask.names(people.map(({ display_name: name }) => name), nobody);
+  const when = (iso) => momentOf(iso, Date.now(), timeZone);
   /** Which question of theirs a text answers, under it. */
   const under = (text, client) => asking.of(client).answered.filter(({ answered }) => answered.text_id === text.id).map(({ question }) => quiet(Q.own.answers(lineOf(question))));
   function own(client) {
@@ -157,22 +176,7 @@ export function askingView({ asking, timeZone, nameOf, alone, administration = n
   const withdraw = (client, one) => ask({ title: Q.withdraw.title, text: Q.withdraw.text, body: (shut) => html`<div class="ok-known-before"><span class="ok-known-text">${one.question}</span></div>${askEnd(shut, button({ label: Q.withdraw.yes, variant: "primary", click: () => { shut(); asking.withdraw(client, one); } }))}` });
 
   // ── The form ──
-  function whom({ areas, area, busy }) {
-    if (areas.kind === "loading") return html`<p class="ok-quiet" role="status">${Q.ask.reading}</p>`;
-    if (areas.kind === "down") return problemLine(Q.ask.areasDown, retry(() => asking.areas()));
-    if (!areas.list.length) return quiet(Q.ask.none);
-    return areas.list.map((one) => html`<label class="ok-pick"><input type="radio" name="ok-whom" .checked=${one.id === area} ?disabled=${busy} @change=${() => asking.type({ area: one.id })}><span>${namesOf(one.people ?? [], one.name)}${one.people?.some(({ display_name: name }) => name) ? html`<small>${one.name}</small>` : nothing}</span></label>`);
-  }
-  function fields({ question, areas, area, busy, problem }, shut) {
-    const none = areas.kind === "ready" && !areas.list.length;
-    return html`<form class="ok-fill" data-ok-kept novalidate @submit=${(event) => { event.preventDefault(); asking.submit(); }}>
-      <label><span>${Q.ask.question}</span><textarea rows="4" autofocus ?readonly=${busy} .value=${question} placeholder=${Q.ask.example} aria-invalid=${["noQuestion", "longQuestion"].includes(problem?.kind) ? "true" : nothing} aria-describedby=${problem ? "ok-said" : nothing} @input=${(event) => asking.type({ question: event.target.value })}></textarea></label>
-      <fieldset><legend>${Q.ask.whom}</legend>${whom({ areas, area, busy })}</fieldset>
-      ${problem ? saidIn(wordsOf(Q.ask.problems[problem.kind] ?? Q.ask.problems.down, problem.over)) : nothing}
-      <p class="ok-quiet">${Q.ask.about}</p>
-      <div class="ok-ask-end">${button({ label: T.close, click: shut })}${button({ label: busy ? Q.ask.sending : Q.ask.send, type: "submit", variant: "primary", disabled: busy || none })}</div>
-    </form>`;
-  }
+  const fields = questionForm(asking, { problems: Q.ask.problems, send: Q.ask.send, sending: Q.ask.sending });
   const form = dialog({ form: asking.form, title: ({ client }) => Q.ask.title(nameOf(client)), fields, closed: asking.close });
   return { under, own, waits: (client) => asking.of(client).waiting.length > 0, follow: () => { form(); lookAt(asking.eyes()); },
     /** `first`: there is nothing else to do there. With nobody else to answer there is no button, but for what was already half written. */

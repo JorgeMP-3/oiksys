@@ -70,7 +70,7 @@ export default catalogue({
     where: (clients, apps) => `${first(clients, 2)}, en ${first(apps, 2)}`,
   },
   // Of `mcp`, where there is something else that an agent may write in, `opens`.
-  notes: { mcp: "Lo que puede hacer el agente de cada persona, además de lo que dé cada aplicación. Sin esto, su agente no hace nada. Con «Editar» puede preguntar a otras áreas y preparar respuestas, que siempre aprueba una persona.", opens: "«Editar» también le deja cambiar cosas en las demás aplicaciones, donde su persona pueda y lo aceptara al conectarlo.",
+  notes: { mcp: "Lo que puede hacer el agente de cada persona, además de lo que dé cada aplicación. Sin esto, su agente no hace nada. Con «Editar» puede preparar preguntas a otras áreas, que solo envía su persona, y respuestas, que siempre aprueba alguien.", opens: "«Editar» también le deja cambiar cosas en las demás aplicaciones, donde su persona pueda y lo aceptara al conectarlo.",
     clientes: clientText("El límite de las demás aplicaciones: ninguna da un cliente que no esté aquí. Los agentes de la empresa van aparte."), clientesPlane: clientText("El límite de las demás aplicaciones: ninguna da un cliente que no esté aquí. Sus proyectos de Plane, las webs y los agentes de la empresa van aparte.") },
   levels: { full: "Todo", partial: "Una parte", none: "Nada" },
   roles: { people: (n) => (n ? plural(n, "persona", "personas") : "Nadie"), admins: "Administra", adminsYes: "Sí: invita, da permisos y cambia los ajustes", adminsNo: "No", pages: "Páginas de OikSys", apps: "Aplicaciones y herramientas", fixed: "Lo decide cada aplicación", level: (section, role) => `${section}, para ${role}`, levelLegend: "Qué ve de esta página" },
@@ -140,7 +140,7 @@ export default catalogue({
       const names = (ids) => list(ids.map((id) => this.apps[id] ?? id));
       if (top < 1) return "No puede hacer nada";
       if (alone) return top === 2 ? (erases ? "Lee, cambia y borra" : "Lee y cambia") : "Solo lee";
-      return [[...reads, ...(context === 1 ? ["context"] : [])], writes].map((ids, i) => (ids.length ? `${i ? (erases ? "lee, cambia y borra en" : "lee y cambia") : "lee"} ${names(ids)}` : "")).concat(context === 2 ? "lee lo que sabemos, pregunta a otras áreas y prepara respuestas" : "").filter(Boolean).join("; ").replace(/^./, (letter) => letter.toUpperCase());
+      return [[...reads, ...(context === 1 ? ["context"] : [])], writes].map((ids, i) => (ids.length ? `${i ? (erases ? "lee, cambia y borra en" : "lee y cambia") : "lee"} ${names(ids)}` : "")).concat(context === 2 ? "lee lo que sabemos y prepara preguntas y respuestas" : "").filter(Boolean).join("; ").replace(/^./, (letter) => letter.toUpperCase());
     },
   },
   adoption: { plan: "Plan", review: "Revisar", bad: "Ese plan no vale: no se hará nada.", people: (n) => plural(n, "persona en el plan", "personas en el plan"), join: "Unir", back: "Deshacer", done: "Unida", again: "Ya estaba unida", undone: "Separada y sin acceso", failed: "No se ha hecho", lost: "No se sabe si se ha hecho: comprueba a esta persona antes de repetir", stopped: "Se ha parado aquí. Las siguientes no se han tocado." },

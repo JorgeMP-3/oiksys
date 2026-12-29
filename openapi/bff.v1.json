@@ -9356,7 +9356,9 @@
                       "next_mine",
                       "to_answer",
                       "more_to_answer",
-                      "next_to_answer"
+                      "next_to_answer",
+                      "to_send",
+                      "more_to_send"
                     ],
                     "properties": {
                       "schema_version": {
@@ -9391,6 +9393,18 @@
                         }
                       },
                       "more_to_answer": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "to_send": {
+                        "description": "What agents of this person prepared and they have not sent, the oldest first.",
+                        "type": "array",
+                        "maxItems": 100,
+                        "items": {
+                          "$ref": "#/components/schemas/RequestListed"
+                        }
+                      },
+                      "more_to_send": {
                         "type": "integer",
                         "minimum": 0
                       },
@@ -9497,7 +9511,7 @@
         },
         "put": {
           "operationId": "request.ask",
-          "summary": "Ask an area something about a client",
+          "summary": "Ask an area something about a client, or send the question that an agent of this person prepared with that id",
           "parameters": [
             {
               "name": "id",
@@ -10128,7 +10142,7 @@
       "/internal/requests/v1/ask": {
         "post": {
           "operationId": "requestAgent.ask",
-          "summary": "The agent of a person asks an area",
+          "summary": "The agent of a person prepares a question to an area, which only that person sends",
           "security": [
             {
               "servicioBearer": []
@@ -10313,7 +10327,9 @@
                       "mine",
                       "more_mine",
                       "to_answer",
-                      "more_to_answer"
+                      "more_to_answer",
+                      "to_send",
+                      "more_to_send"
                     ],
                     "properties": {
                       "schema_version": {
@@ -10338,6 +10354,18 @@
                         }
                       },
                       "more_to_answer": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "to_send": {
+                        "description": "What agents of this person prepared and they have not sent, the oldest first.",
+                        "type": "array",
+                        "maxItems": 100,
+                        "items": {
+                          "$ref": "#/components/schemas/RequestWithoutWords"
+                        }
+                      },
+                      "more_to_send": {
                         "type": "integer",
                         "minimum": 0
                       }
@@ -12496,7 +12524,9 @@
               "const": "question"
             },
             "state": {
+              "description": "`prepared`: an agent wrote it and its person has not sent it. Nobody else gets it.",
               "enum": [
+                "prepared",
                 "waiting",
                 "drafted",
                 "answered"
@@ -12798,7 +12828,9 @@
               "const": "question"
             },
             "state": {
+              "description": "`prepared`: an agent wrote it and its person has not sent it. Nobody else gets it.",
               "enum": [
+                "prepared",
                 "waiting",
                 "drafted",
                 "answered"
@@ -12924,7 +12956,9 @@
               "const": "question"
             },
             "state": {
+              "description": "`prepared`: an agent wrote it and its person has not sent it. Nobody else gets it.",
               "enum": [
+                "prepared",
                 "waiting",
                 "drafted",
                 "answered"
@@ -13165,7 +13199,9 @@
               "const": "question"
             },
             "state": {
+              "description": "`prepared`: an agent wrote it and its person has not sent it. Nobody else gets it.",
               "enum": [
+                "prepared",
                 "waiting",
                 "drafted",
                 "answered"
@@ -13219,6 +13255,45 @@
                   "type": "null"
                 }
               ]
+            },
+            "to_send": {
+              "description": "Only with `prepared`: what its person needs in front to send it.",
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "people",
+                "about_title"
+              ],
+              "properties": {
+                "people": {
+                  "description": "Who of that area would see it now.",
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "id",
+                      "display_name"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "display_name": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                },
+                "about_title": {
+                  "description": "The title of the text it is about, or null.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
             },
             "asked_by": {
               "type": "object",

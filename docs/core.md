@@ -68,7 +68,7 @@ If Marta stops looking after the bakery, the next question gets nothing, from he
 |---|---|
 | **0. The door** | In a company without any application, the owner connects an agent, sees it in the portal and cuts it off. It still holds after restoring a backup |
 | **1. One answer** | Luis writes how the bakery pays, in a plain form. Marta reads it in the portal, and her agent answers the same. Luis takes the client away from her, and both stop answering. The record says which agent read it |
-| **2. One request** | Lucía's agent asks another area something that nobody has written. The agent of the area drafts the answer, whoever is responsible approves it on the phone, and the next one who asks finds it done. A third person, without that client, sees nothing |
+| **2. One request** | Lucía's agent prepares a question for another area about something that nobody has written, and she sends it. The agent of the area drafts the answer, whoever is responsible approves it on the phone, and the next one who asks finds it done. A third person, without that client, sees nothing |
 | **3. One way of working** | The company publishes one skill, and agents of three providers receive the same version. Whether they follow it well is measured apart |
 | **4. One action** | An agent proposes a change in one application, Marta approves that exact change in the portal, and it is done once. It can be undone where the application allows it |
 | **5. One agent of the company** | Every morning it leaves in the portal a list of answers that nobody has confirmed. Then it asks whoever knows, with a request, when it is given that permission |
