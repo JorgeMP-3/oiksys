@@ -14,6 +14,11 @@
 .tar-one dt { color: var(--ok-fg-2); }
 .tar-one dd { margin: 0; overflow-wrap: anywhere; }
 .tar-one p { margin: var(--ok-sp-2) 0 0; color: var(--ok-fg-2); font-size: var(--ok-t-small); }
+.tar-one > button.ok-btn { margin-top: var(--ok-sp-4); }
+.tar-dialog .ok-dialog-h > .ok-h2 { margin-left: 0; overflow-wrap: anywhere; }
+.tar-dialog .ok-h2:focus { outline: none; }
+.tar-dialog select { width: 100%; }
+.tar-dialog p { margin: var(--ok-sp-3) 0 0; }
 /* On a phone the day goes under the task, and the button takes the whole line. */
 @media (max-width: 37.5rem) {
   .tar-list a { grid-template-columns: minmax(0, 1fr); }

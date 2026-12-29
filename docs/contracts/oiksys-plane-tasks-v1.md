@@ -1,6 +1,6 @@
 # The tasks of Plane in OikSys: `oiksys.plane-tasks.v1`
 
-> **State: step 1 is built and [reviewed](https://github.com/JorgeMP-3/oiksys/pull/144); step 2 is built and its code is not reviewed yet; step 3 is not built.** The code is in
+> **State: step 1 is built and [reviewed](https://github.com/JorgeMP-3/oiksys/pull/144); steps 2 and 3 are built and their code is not reviewed yet.** The code is in
 > [`deploy/plane-tasks`](../../deploy/plane-tasks). Written on 28 December 2026. The owner decided what it does: a person sees
 > their tasks, finishes one and hands one over, each with their own account of Plane, so that the change carries their name.
 > [The plan](../plane-plan.md) says why. How the key is kept and erased is in
@@ -155,17 +155,22 @@ Each task of a client where this person has `terminar` carries `completion`: «T
 
 ### Handing over (step 3)
 
-`GET /api/tareas/v1/personas?item=` gives who can receive it, and `POST /api/tareas/v1/pasar`, `{"item", "revision", "to"}`, hands it over. It is the same, with these differences:
+It is done from the page of the task, in Tareas. `GET /api/tareas/v1/tarea` says with `hand` whether this person may hand it over, and with `shared`, whether it has more people: then there is no button, and the page says that it is changed in Plane.
+`GET /api/tareas/v1/personas?item=` gives who can receive it, `{"people": [{"id", "name"}]}`, and `POST /api/tareas/v1/pasar`, `{"item", "revision", "to"}`, hands it over, `to` being one of those `id`. It is the same, with these differences:
 
 - In 1, the task has to be **only** of this person. Plane replaces the whole list of people, so one of several would take it from the others: 409 `shared`.
 - In 3, `to` is another person of OikSys, who has connected their account and is, in Plane, an active member of the project with role 15 or 20, and not a bot. Plane also lists those who are no longer active, with `is_active`. Otherwise 409 `cannot_receive`.
 - In 4, two questions: `pasar` for whoever hands it over, and **`leer`, with this client, for whoever receives it.** Without the second, it would leave one list and appear in none.
+  And `_accounts` again: whoever receives it is still connected, with that same account. Otherwise 409 `cannot_receive`.
 - In 5, `PATCH {"assignees": ["<account>"]}`. In 7, that is the only one there.
-- The names are the ones of Plane. Its answer has e-mails, and they are never sent to the page.
+- The way out says who has connected their account, with [`_accounts`](oiksys-way-out-v1.md#what-it-answers). `personas` leaves out whoever does not see this client, with the same question that `pasar` asks again at the end.
+- The names are the ones of Plane. Two people with the same one there also carry the one they have in OikSys, «Lucía (Lucía Roble)», because what is given to the wrong one cannot be taken back from here. Two with the same name in both cannot be told apart.
+  The answer of Plane has e-mails, and they are never sent to the page.
+- Whoever may not hand it over gets 403 `forbidden` before anybody is looked for, so they learn nothing of who could receive it. It rests on the line of [the manifest](#1-the-application) that asks for `pasar` to read the members of a project.
 
 ### What is said of a change, and what is recorded
 
-- **`result_unknown` is not a no.** The page says that nobody knows whether it was saved, and reads again. Neither the application nor the way out sends it twice. *With step 3:* a hand-over whose answer was lost is no longer theirs when the page reads it again, and that 404 has to say «ya no es tuya», from the line that was recorded.
+- **`result_unknown` is not a no.** The page says that nobody knows whether it was saved, and reads again. Neither the application nor the way out sends it twice. A hand-over whose answer was lost is no longer theirs when the page reads it again: if the last thing that this person did to that task from here was to hand it over, and Plane did not refuse it, the 404 is `handed_over` and the page says «Esa tarea ya no es tuya.» It does not say why, because somebody may have changed it in Plane since
 - One line before sending and another with the result: the moment, the person, the action, the client, the project, the task, who receives it, and `sent`, `done`, `refused` or `unknown`. Never the title.
   One that stays in `sent` is an unknown one. If it cannot be written, the change is not sent. A reading is not recorded.
 - The author is the owner of the key, in the task and in its history. Plane writes the history a little later, in another process.
@@ -240,6 +245,15 @@ Read on 28 December 2026 in the published source of Plane, tag `v1.5.1`, commit 
 | Two people who finish the same task at once | One does it, and the other gets 409 `changed`. In Plane there is one change |
 | Plane out of reach | 503 in a tenth of a second, and nothing was sent |
 | Tareas updated before the portal, which is the wrong order | Whoever has tasks sees them, without a button. Whoever something is missing for reads «No se ha podido leer Tareas». Asking directly gets 503, and nothing leaves. Once the portal is updated everything works, with the same accounts connected |
+
+**Handing over, seen on 29 December** on that same company:
+
+| What | What was seen |
+|---|---|
+| A task handed over from its page, coming from Inicio, on a phone (WebKit) | 1.9 seconds. It leaves one list and is in the other one's Inicio at once. In Plane it is only of whoever received it, and its history says who changed it. Opening it again: «Esa tarea ya no es tuya» |
+| Who can receive | Only who has connected, is in that project and sees that client. Asking directly for anybody else gets 409 `cannot_receive` |
+| Somebody without the permission | There is no button, and asking directly gets 403 |
+| Handing over and finishing the same task at once | One is done, and the other finds that it is no longer theirs |
 
 **Seen running,** by whoever made the plan, on 26 and 28 December: the author of a hand-over and of a finish is the owner of the key; the list ignores the filter by person; a permission kept in memory lets a change through.
 

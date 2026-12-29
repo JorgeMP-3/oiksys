@@ -700,12 +700,13 @@ export function createPermissionsService({ store, services, isProxy }) {
         if ((await store.db.query("SELECT 1 FROM sonda_principales WHERE id=$1", [person.toLowerCase()])).length) fail(404, "not_found");
         if (url !== path) fail(400, "invalid_request");
         if (!service.apps.length) fail(403, "app_forbidden");
-        // The keys of an application with a way out end with the access of their person (oiksys.way-out.v1, section 6).
+        // The keys of an application with a way out end with the access of their person, and it tells apart two people by their name here (oiksys.way-out.v1, sections 3 and 6).
         const keeps = goesOut(service.name);
-        const [found, one] = await store.snapshot(async tx => [await store.person(person, tx), keeps ? (await tx.query("SELECT agents_generation FROM oiksys_users WHERE id=$1", [person]))[0] : null]);
+        const [found, one] = await store.snapshot(async tx => [await store.person(person, tx), keeps ? (await tx.query(`SELECT u.agents_generation, COALESCE(NULLIF(i.name, ''), p.name) AS name
+          FROM oiksys_users u LEFT JOIN identities i ON i.user_id=u.id LEFT JOIN identities p ON p.user_id=u.plane_user_id WHERE u.id=$1`, [person]))[0] : null]);
         const permissions = Object.fromEntries(Object.entries(found?.member_type === "team" ? found.permisos : {}).filter(([a]) => service.apps.includes(a)));
         return send(req, res, { schema_version: PERMISSIONS_SCHEMA, user_id: person.toLowerCase(), member_type: found?.member_type ?? null,
-          role: found?.member_type === "team" ? found.role : null, permisos: permissions, ...(keeps ? { agents_generation: one?.agents_generation ?? null } : {}) }), true;
+          role: found?.member_type === "team" ? found.role : null, permisos: permissions, ...(keeps ? { agents_generation: one?.agents_generation ?? null, name: found?.member_type === "team" ? one?.name ?? null : null } : {}) }), true;
       }
       const list = path === PREFIX + "clientes";
       if (!list && path !== PREFIX + "comprobar") fail(404, "not_found");

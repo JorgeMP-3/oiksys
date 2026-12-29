@@ -124,7 +124,10 @@ An answer of the way out itself has the header `X-Oiksys-Way-Out` with its code.
 
 `GET http://way-out:8082/_account` tells the application about the person who asks, never a key: `{"user_id", "account", "state", "until"}`. `account` is the identifier in the
 outside program, and the other two are the ones of [section 8](#8-addresses-of-the-key). An application asks it first, together with its questions to the portal, so that the pass arrives while it is valid.
-The third delivery adds the accounts of the others, for whoever may receive a task.
+
+`GET http://way-out:8082/_accounts` tells it who else has connected their account, for whoever may be given something of that program: `{"accounts": [{"user_id", "account", "name"}]}`. `name` is the one they have in OikSys, or `null`: it tells apart two people who are called the same outside. Only the ones in `connected`, once the portal has said of
+each one that they are of the team, have a permission in this application and are of the same [generation](#6-how-a-key-ends). Never an e-mail or a key. If the portal does not answer about one of them, 503. Whoever asks needs what `_account` needs.
+*Proved:* (T) somebody without a permission, one whose access ended, and the portal down.
 
 ## 4. Where a key is, and who can open it
 
