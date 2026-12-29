@@ -7,6 +7,7 @@ import { promisify } from "node:util";
 import { manifest, put } from "../test-support/appointment-application.mjs";
 import { disagrees, known, standsAlone, textsOf } from "../test-support/agreement.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
+import { applicationIcon, ICONS } from "../src/icons.mjs";
 import { clientNoun } from "../src/installation.mjs";
 import { catalogue, clientText } from "../public/_frame/v1/client-words.js";
 
@@ -77,6 +78,22 @@ test("the browser gets the noun written in its file, and the menu an icon of the
   assert.deepEqual(said, ["shop", "calendar", "apps"]);
   const { clientText: inBrowser } = await import(join(dir, "dist/_frame/v1/client-words.js"));
   assert.equal(inBrowser("Nuevo cliente"), "Nueva comunidad");
+});
+
+test("each application that comes with OikSys has a drawing of its own, and its company may choose another of the set", async () => {
+  const pages = [];
+  for (const name of await readdir("deploy")) {
+    const written = await readFile(join("deploy", name, "oiksys-modulo.json"), "utf8").catch(() => null);
+    if (written && JSON.parse(written).interfaz?.menu) pages.push(JSON.parse(written).nombre);
+  }
+  assert.ok(pages.length >= 4, "the four of today");
+  const drawn = pages.map(id => ICONS[applicationIcon(id)]);
+  assert.ok(drawn.every(drawing => typeof drawing === "string" && drawing !== ICONS.apps), "a new one is added to APP_ICONS");
+  assert.equal(new Set(drawn).size, pages.length, "no two are the same");
+  assert.deepEqual([applicationIcon("appointments", "shop"), applicationIcon("made-here", "paw"), applicationIcon("made-here")], ["shop", "paw", "apps"]);
+  // A name that is not of the set is as if there were none: markup, a name every object has, or something that is not a name.
+  for (const chosen of ["<svg/>", "constructor", "", 7, ["shop"], null]) assert.deepEqual([applicationIcon("appointments", chosen), applicationIcon("made-here", chosen)], ["calendar", "apps"]);
+  assert.equal(applicationIcon("constructor"), "apps");
 });
 
 test("all directory phrases in both genders, preserving the original default and names supplied by people", async t => {
