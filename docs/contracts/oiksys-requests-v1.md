@@ -321,6 +321,8 @@ Every body has the four fields of [the connection](oiksys-context-v1.md#for-the-
   share of another, and deleting a question gives nothing back. In the portal the person goes on without a limit.
 - **The order.** In every action, `connection_over`, `mcp · leer` and, to write, `agent_only_reads`. Then `ask` looks at the client, the same words, `already_waiting`, `about`,
   `cannot_be_answered` and `daily_limit`; and `draft`, at the request, the permission, the same words, `drafted_by_another`, `already_answered`, `draft_changed` and `daily_limit`. The words are compared after [cleaning them](#in-the-portal).
+- **An agent that is cut off leaves what it had sent.** A question goes on waiting in the name of its person, who can withdraw it, and a draft goes on waiting for somebody to approve it.
+  Both keep the name of the program.
 - **Asking never says that somebody else asked the same,** because that request is not for this person. Each of the two is answered, and the
   second one is usually `still_right`.
 
@@ -328,7 +330,7 @@ Every body has the four fields of [the connection](oiksys-context-v1.md#for-the-
 |---|---|
 | 400, 401, 404 for the listener, 405, 413 (16 KiB), 503 | As in [the context](oiksys-context-v1.md#for-the-agent-of-a-person) |
 | 403 `scope_forbidden` | The service does not have `requests:agent` |
-| 403 `connection_over` | The person left, is not of the team, or `agents_generation` is not theirs now |
+| 403 `connection_over` | The person left, is not of the team, or `agents_generation` is not theirs now. Or that connection was ended, also [with the call half way](oiksys-agent-connections-v1.md) |
 | 403 `agent_only_reads` | `ask` or `draft` without `mcp · editar`, before looking at the request |
 | 403 `forbidden` | Without `mcp · leer`. Whoever sees the request and may not do that. The client can be seen, and not what is known of it |
 | 404 `not_found` | As in the portal, byte by byte the same for a request that is not for this person as for one that does not exist |
@@ -432,6 +434,7 @@ What an agent may do, in `tests/requests-agent.test.mjs`, the same way, and the 
 | Each answer leaves its record, without words, and what cannot be recorded is not given | `what is recorded` |
 | 20 writes a day for all the agents of a person, also with two at once for the last one; the person goes on by hand, what is repeated does not count, and nobody uses up the share of another | `the limit of a day` |
 | The agent of a person does not make that person wait, and whoever may not write is refused before the area is read | `the agent of a person does not make` |
+| An agent cut off leaves its question and its draft, and a call that was still waiting does nothing | `an agent that is cut off half way` |
 | The proxy of an installed company lets the six actions through, and only inside | `the proxy of an installed company`, `deploy/server/test/door.sh` |
 | Two real programs do it in an installed company, one after the other | `deploy/server/test/agents.mjs --requests` |
 

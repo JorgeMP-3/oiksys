@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import test from "node:test";
 
 process.env.OIKSYS_INSTALLATION_DIR = fileURLToPath(new URL("../deploy/workshop/", import.meta.url));
-const { MATRIX } = await import("../src/installation-roles.mjs"), { company } = await import("../test-support/context-company.mjs"), { RequestStore } = await import("../src/requests.mjs");
+const { MATRIX } = await import("../src/installation-roles.mjs"), { company } = await import("../test-support/context-company.mjs"), { RequestStore } = await import("../src/requests.mjs"), { connector } = await import("../test-support/connected-agents.mjs");
 
 const [OWNER, ASKER, ANSWERER, WRITER, READER, STRANGER, GUEST] = [1, 2, 3, 4, 6, 7, 8].map(n => `00000000-0000-4000-8000-00000000000${n}`);
 const NAMES = { [OWNER]: "Luis Pardo", [ASKER]: "Lucía Ramos", [ANSWERER]: "Marta Gil", [WRITER]: "Pedro Salas", [READER]: "Inés Olmo", [STRANGER]: "Hugo Prado", [GUEST]: "Clara Soto" };
@@ -21,8 +21,8 @@ const told = ({ status, body }) => [status, body], refused = ({ status, body }) 
 
 /** Lucía asks, and Marta and Pedro are of Paid: she also confirms. Inés reads that client, and Hugo does not have it. Each has an agent that may
  * write, except those that a test takes away. */
-async function agency(t) {
-  const f = await company(t, { names: NAMES, guests: [GUEST], roles: ROLES, matrix }), at = (id, step = "") => `/api/bff/v1/requests/${id}${step}`;
+async function agency(t, more = {}) {
+  const f = await company(t, { names: NAMES, guests: [GUEST], roles: ROLES, matrix, ...more }), at = (id, step = "") => `/api/bff/v1/requests/${id}${step}`;
   const connection = Object.fromEntries(Object.keys(NAMES).map(id => [id, randomUUID()]));
   const agent = async (who, action, fields = {}, { program = "Claude Code", ...more } = {}) => {
     const [{ agents_generation }] = await f.db.query("SELECT agents_generation FROM oiksys_users WHERE id=$1", [who]);
@@ -236,6 +236,32 @@ test("a permission that is being taken away while the area is read is seen, also
     await f.db.run("UPDATE oiksys_users SET status='active' WHERE id=$1", [ANSWERER]);
     await f.db.run("UPDATE oiksys_requests SET draft_id=NULL, draft_title=NULL, draft_text=NULL, drafted_by=NULL, drafted_at=NULL, drafted_connection=NULL, drafted_program=NULL");
   }
+});
+
+test("an agent that is cut off half way: what it sent stays with its person, and what was still waiting does nothing", real, async t => {
+  const wire = connector(), f = await agency(t, { wire }), log = async () => (await f.log()).length;
+  for (const who of [ASKER, ANSWERER]) await wire.connect(f.db, who, { id: f.connection[who] });
+  const { id } = (await f.ask(ASKER)).body.request; await f.draft(ANSWERER, id);
+  /** While somebody changes the permissions a call waits, and meanwhile the agent is cut off. */
+  const cutWhile = async (who, send) => {
+    const held = Promise.withResolvers(), ready = Promise.withResolvers();
+    const changing = f.db.tx(async tx => { await f.server.permisosStore.lock(tx); ready.resolve(); await held.promise; });
+    await ready.promise;
+    const sent = send().then(got => [Date.now(), told(got)]); await new Promise(resolve => setTimeout(resolve, 700));
+    const cut = await f.as(who, "DELETE", "/api/bff/v1/agents/" + f.connection[who]), at = Date.now();
+    held.resolve(); await changing;
+    const [heard, got] = await sent;
+    assert.deepEqual([cut.status, heard >= at], [200, true]);
+    return got;
+  };
+  const over = [403, { error: { code: "connection_over" } }], had = await log();
+  assert.deepEqual(await cutWhile(ASKER, () => f.ask(ASKER, { another: true, question: "¿Y otra?" })), over);
+  assert.deepEqual(await cutWhile(ANSWERER, () => f.draft(ANSWERER, id, null, OTHER)), over);
+  for (const [who, action, fields] of [[ASKER, "list"], [ASKER, "read", { id }], [ASKER, "areas", { client_id: f.bakery }], [ASKER, "waiting"], [ANSWERER, "read", { id }]]) assert.deepEqual(told(await f.for(who, action, fields)), over, action);
+  assert.deepEqual([told(await f.agent(ASKER, f.bakery, { connection: f.connection[ASKER].toUpperCase() })), await log(), (await f.db.query("SELECT id FROM oiksys_requests")).length], [over, had, 1]);
+  // Another agent of hers goes on, and what the two had sent is as it was: Marta approves it by hand.
+  assert.deepEqual((await f.for(ASKER, "list", {}, { connection: randomUUID() })).body.mine.map(one => [one.id, one.state]), [[id, "drafted"]]);
+  assert.deepEqual([(await f.see(ANSWERER, id)).draft.text, (await f.approve(ANSWERER, id)).status], [PAYS.text, 200]);
 });
 
 test("the agent of a person does not make that person wait, and whoever may not write is refused before the area is read", async t => {

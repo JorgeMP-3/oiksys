@@ -130,7 +130,7 @@ needs what the table above says to read, and also `mcp · leer`.
 | 400 `invalid_request` | A field missing, extra or badly formed, or parameters |
 | 401 `invalid_service` | No valid credential |
 | 403 `scope_forbidden` | The service does not have `context:read` |
-| 403 `connection_over` | The person left, is not of the team, or `agents_generation` is not theirs now |
+| 403 `connection_over` | The person left, is not of the team, or `agents_generation` is not theirs now. Or that connection was ended, also [with the call half way](oiksys-agent-connections-v1.md) |
 | 403 `forbidden` | Without `mcp · leer`. Or the person may see the client, and not read what is known of it |
 | 404 `not_found` | As in the portal, without saying which; or it is not the internal listener |
 | 405, 413 | Not a `POST`, or a body of more than 4 KiB |

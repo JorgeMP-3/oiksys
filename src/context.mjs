@@ -38,6 +38,8 @@ export const iso = at => new Date(Number(at)).toISOString();
 export class ContextStore {
   constructor(db, permissions, now = Date.now, timeZone = TIME_ZONE) {
     this.db = db; this.permissions = permissions; this.now = now;
+    // The connections of agents that somebody ended here, so that a call of theirs that was still waiting does nothing. The connector refuses the next ones.
+    this.ended = new Set();
     this.day = at => new Intl.DateTimeFormat("en-CA", { timeZone }).format(Number(at));
   }
 
@@ -146,7 +148,8 @@ export class ContextStore {
   }
 
   /** Who the agent acts for: the person of a connection that still holds, and who may have an agent. */
-  async holder(tx, { person_id: given, agents_generation: generation }) {
+  async holder(tx, { person_id: given, agents_generation: generation, connection_id: connection }) {
+    if (this.ended.has(connection.toLowerCase())) fail(403, "connection_over");
     const person = given.toLowerCase();
     const [holds] = await tx.query("SELECT 1 FROM oiksys_users WHERE id=$1 AND status='active' AND agents_generation=$2", [person, generation]);
     if (!holds || (await this.permissions.person(person, tx))?.member_type !== "team") fail(403, "connection_over");
