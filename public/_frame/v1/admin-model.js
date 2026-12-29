@@ -9,8 +9,8 @@ export const nameOf = (value) => (typeof value === "string" && value.trim() && !
 export const same = (a, b) => JSON.stringify(Array.isArray(a) ? [...a].sort() : a ?? null) === JSON.stringify(Array.isArray(b) ? [...b].sort() : b ?? null);
 
 // ── Where the page is ──
-export const VIEWS = ["people", "roles", "record", "settings"];
-const ASKED = { people: null, roles: "puestos", record: "registro", settings: "ajustes" };
+export const VIEWS = ["people", "roles", "record", "settings", "company"];
+const ASKED = { people: null, roles: "puestos", record: "registro", settings: "ajustes", company: "empresa" };
 export function placeOf(search) {
   const params = new URLSearchParams(search);
   return { view: VIEWS.find((id) => ASKED[id] === params.get("ver")) ?? "people", open: params.get("abre") };

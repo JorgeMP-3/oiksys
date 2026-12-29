@@ -24,13 +24,13 @@ The owner accepted this on 28 December 2026. Since the 29th, whoever leads the p
 - **The search** finds a text inside the answers by its words, only for who may read it.
 - **Whoever wrote an answer is told** in «Avisos» when somebody else changes it.
 - **The owner sees every client** from the first day, in a company just installed.
+- **[Campañas](out-of-the-portal.md#the-first-piece),** its first piece: somebody uploads a picture and somebody else approves it or asks for a change.
 
 Under way. A limit is when the work stops and what there is gets shown:
 
 | What | Ends when | Limit |
 |---|---|---|
 | **The page of the company:** name, logo, word and order of the menu | An owner changes them on the phone, without closing the portal | 17:00 |
-| **[Campañas](out-of-the-portal.md#the-first-piece),** its first piece | Somebody uploads a picture and somebody else approves it on a phone, in an installed company | 19:00 |
 | **«Sin confirmar» in «Te toca»** | Whoever may confirm sees the texts that nobody has confirmed | 21:00 |
 | **Each question of an agent waits for its person** | Nothing goes out until they say yes in the portal | 22:00 |
 | **Entering with the face or the fingerprint** | The owner tries it on a real iPhone. Codes stay for whoever cannot | 23:00 |
@@ -49,16 +49,16 @@ In this order. The hours are of agents, and an estimate.
 |---|---|---|---|---|
 | 1 | **[OikSys on the company's own server](going-live.md)** | The owner signs in from their own devices, and the next day a restored copy has what they wrote | About 3 hours of the owner | The memory of that server, the private installation above and the owner's yes to turn it on |
 | 2 | **[Agents reach installed applications](agents-read-applications.md)** | Claude Code lists Marta's tasks as in Inicio. Her agent also finds the bakery's next appointment in Citas. Luis learns nothing of the bakery. Marta then approves each completion or handover in the portal | 8 hours for the first trial, 32 in all to read, 16 more for changes | Start now. Upgrades need the manifest change above. Approvals reuse the work on questions |
-| 3 | **[A trial with three people](going-live.md#the-first-two-weeks),** without client data | Two weeks have passed, and the line below is true or not | An hour of each person, and the owner's help on the first day | 1, and the owner: who they are and when. It waits for no second owner |
-| 4 | **[One way of working](one-way-of-working.md)** | Two people's agents follow the same steps, and the next day the change of one | 16 hours | 3, if people write one and somebody else goes back to it |
-| 5 | **One action, and one agent of the company** | A person approves one exact change in a program that the company uses, and it is done once | A new plan. [The first](https://github.com/JorgeMP-3/oiksys/pull/171) was twelve parts for a list that needs no agent, which is «Sin confirmar» | 3, which shows which action is worth it |
-| 6 | **The rest of [what leaves the portal](out-of-the-portal.md#what-comes-after-in-this-order)** | Piezas, Plan, Resultados and Webs are no longer in it | 25 to 27 hours | Two people who have used Campañas more than once |
+| 3 | **Handing in a tool, through GitHub** | Nora's agent hands in the tool that it made for her, a repository in the company's organisation. Whoever administers tries it and publishes it, and Ana opens it. Nobody but the agent uses Git | Its plan says it: 29 December, 14:15 | Nothing. The owner chose GitHub on 29 December. First, only tools that read |
+| 4 | **[A trial with three people](going-live.md#the-first-two-weeks),** without client data | Two weeks have passed, and the line below is true or not | An hour of each person, and the owner's help on the first day | 1, and the owner: who they are and when. It waits for no second owner |
+| 5 | **[One way of working](one-way-of-working.md)** | Two people's agents follow the same steps, and the next day the change of one | 16 hours | 4, if people write one and somebody else goes back to it |
+| 6 | **One action, and one agent of the company** | A person approves one exact change in a program that the company uses, and it is done once | A new plan. [The first](https://github.com/JorgeMP-3/oiksys/pull/171) was twelve parts for a list that needs no agent, which is «Sin confirmar» | 4, which shows which action is worth it |
+| 7 | **The rest of [what leaves the portal](out-of-the-portal.md#what-comes-after-in-this-order)** | Piezas, Plan, Resultados and Webs are no longer in it | 25 to 27 hours | Two people who have used Campañas more than once |
 
 **The trial works if** those three people find an answer in OikSys, or through their agent, without asking a colleague, and go back to it in the second week without being told.
 
 ## Waiting for the owner
 
-- **Handing in a tool:** whether it goes next. In a trial of 29 December, somebody who does not program had a working tool in 6 to 17 minutes and no place to hand it in. The proposal is a page where they leave it, and whoever administers tries it and publishes it. First, only tools that read.
 - **The trial:** how people will connect, who the three people are and when to start.
 - **The school:** whether [the installation](https://github.com/JorgeMP-3/oiksys/issues/89), [the tasks of Plane](https://github.com/JorgeMP-3/oiksys/issues/94), One answer and One request are good. Nothing stops for it.
 - **Later, each when it comes:** connecting a real account of adverts, a server for Plane, and which account pays for an agent of the company if it needs a model.

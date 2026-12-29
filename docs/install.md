@@ -18,7 +18,7 @@ read -r revision
 git switch --detach "$revision"
 ```
 
-Replace the invented names, addresses and logo path below. The company name takes 1–60 characters, starting with a letter or digit. Letters with accents, digits, spaces, dots, middle dots and hyphens are allowed. Spell out other punctuation such as `&`, as in **Muebles Ñandú y Faro**. Type the owner's address a second time at the prompt. Read it from a trusted record. The installer stops before creating state or sending an invitation if the addresses differ. It then asks for the SMTP password without echo. It generates every other service credential locally.
+Replace the invented names, addresses and logo path below. The company name takes 1–60 characters, starting with a letter or digit. Letters with accents, digits, spaces, dots, commas, middle dots, hyphens and an `&` between spaces are allowed, as in **Muebles Ñandú & Faro**. The page of the company takes more signs. Type the owner's address a second time at the prompt. Read it from a trusted record. The installer stops before creating state or sending an invitation if the addresses differ. It then asks for the SMTP password without echo. It generates every other service credential locally.
 
 ```sh
 sudo deploy/server/oiksys install portal.workshop.example id.workshop.example \
@@ -44,7 +44,7 @@ All persistent state lives under `/var/lib/oiksys`, accessible only to root. Kee
 - Each page says whose account it is. A browser holds one enrolment or sign-in at a time. If another invitation or the sign-in page is opened in another tab, the first one goes back to its first page when used, says that it has to start again and saves nothing typed until then. They delete the entry they had already added to their code app, because the key is new. If the other person presses **Continuar** or signs in, the enrolment that was halfway ends and its link no longer works: send them another one.
 - Invitation and recovery links expire in 24 hours and work once: **Continuar** spends them. From then on the person has 15 minutes to finish in that same browser, where the same message also opens the enrolment again. After that time, or in another browser, the page says that the link no longer works. Resend it from their page in **Administración**, or repeat `recover`. On a shared computer, do not leave before you are in the portal, and sign out when you go: during those 15 minutes, whoever sits down there could go on with your enrolment and be in your account without you noticing. If you must, press **¿No eres tú?** or close the private window, and ask for another link. Unopened links survive a restart of the delivery service. Before the owner's first sign-in, `sudo deploy/server/oiksys resend` sends a new link and invalidates the old one.
 - In Inicio, press **Añade tu primer cliente**. The first owner of a new company sees that client in **Clientes** and **Inicio**. Open it and under **Lo que sabemos** press **Escribir**, save the text and confirm it.
-- The installer records [four personal permissions](contracts/oiksys-permisos-v1.md#the-first-owner-of-a-new-company) for all current and future clients. Find them under the owner's name in **Administración** and their history in **Registro**. An owner can change or withdraw them. An update, a restore or a restart preserves the company's choices. A later owner receives no automatic access. When changing owners, review the former owner's personal permissions too, because those remain.
+- The installer records [four personal permissions](contracts/oiksys-permisos-v1.md#the-first-owner-of-a-new-company) for all current and future clients. Find them under the owner's name in **Administración** and their history in **Registro**. An owner can change or withdraw them. An update, a restore or a restart preserves the company's choices. A later owner receives no automatic access. When changing owners, review the former owner's personal permissions too, because those remain. With them, somebody who stays as an administrator can still give an agent of the company every client.
 - The rest of the team starts without access to any client. To share the list, open **Administración**, choose a person, or a role in **Puestos**, press **Dar un permiso** and give **Clientes**, for all the clients or some of them. **This list is the limit of every application by client:** nobody has in one a client that is not here, so taking it from here takes it from all of them at once. To take one from somebody who has all, press **Cambiar** beside **Clientes**, choose **Solo estos clientes** and untick it. From then on, a client that is registered later has to be ticked for them.
 - Open **Administración** at `/equipo/` and press **Invitar**. Enter a name, address and the least privileged role needed: the page calls it **puesto**. The person receives their own invitation, which stops working when they finish. The same second factor is required for every role. Confirm delivery in the list, under **Aún no han entrado**. In the page of that person you can resend or cancel an unfinished invitation.
 - Only an owner can appoint, invite or remove an administrator, change their permissions or choose which roles administer. Existing administrators and grants stay in place after an update.
@@ -56,19 +56,20 @@ All persistent state lives under `/var/lib/oiksys`, accessible only to root. Kee
 
 ## Change the name, the logo or the word for clients
 
-One command changes any of the three in an installation that is already in use. Give only what changes.
+Whoever administers changes them in **Administración**, under **Empresa**, with the menu of each role. Everybody has it on the next page they open, and nobody is signed out. The page keeps the last twenty versions and goes back to any of them.
+
+The same change can be made from the server. Give only what changes.
 
 ```sh
 sudo deploy/server/oiksys company --client-noun alumno alumnos m
 sudo deploy/server/oiksys company --name "Green Workshop" --logo /root/new-logo.svg
 ```
 
-They follow the same rules as in [Install](#install). `--client-noun cliente clientes m` goes back to the usual word. A link inside `/var/lib/oiksys/site` that is broken or leads out of it stops the command, which says its name.
+They follow the same rules as in [Install](#install). `--client-noun cliente clientes m` goes back to the usual word. The logo is an SVG; the page also takes a PNG, a JPG or a WebP.
 
-- **What changes.** The portal, the sign-in pages and the next invitations. Accounts, permissions, sessions, clients and the records of the applications stay as they are. Whoever has a page open reads the old word until they load another.
-- **How long it takes.** The new pages are written while everybody goes on working. If they cannot be written, nothing changes and the command says so. Then the portal and the sign-in close until the services start again. It took between 29 and 72 seconds in test installations, the longest on a busy machine.
-- **With [the door for agents](#the-door-for-agents) open,** it closes and opens with them. Its connections stay, and the consent page says the new name.
-- **If it does not open,** the command puts back what there was. If it is interrupted after closing the portal, `sudo deploy/server/oiksys start` does it. Then repeat the command.
+- **What changes.** The portal, the sign-in pages and the next mails. Accounts, permissions, sessions, clients and the records of the applications stay as they are. Whoever has a page open reads the old word until they load another.
+- **How long it takes.** A few seconds, with the portal open. The new pages are written first: if they cannot be written, nothing changes and the command says so.
+- **Where it is kept.** In the portal's database, so a backup, a restore and an update take it along. The folder `/var/lib/oiksys/site` gives the first version and is not changed by this. A release from before the page of the company reads only that folder: after `rollback`, the name, the logo and the word are the ones of the folder, and they come back with the next `update`. Whatever is changed in the folder meanwhile, by hand or with `oiksys company` of that release, enters as one more version.
 - **What it does not change.** The names of the roles and what people wrote. An application from outside says its own words. Citas follows the word from the release that introduced it: if yours is older, [update it](#citas-the-first-application).
 
 ## Lost phone or password

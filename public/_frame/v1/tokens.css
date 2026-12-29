@@ -24,6 +24,7 @@
 
 /* Same in every theme. Sizes are in rem so they follow the person's text size. */
 :root {
+  --ok-logo-ground: #ffffff; /* under the logo of a company that needs it, in light and in dark */
   --ok-t-caption: 0.75rem;
   --ok-t-small: 0.8125rem;
   --ok-t-body: 0.875rem;
