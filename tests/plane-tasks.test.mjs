@@ -2,7 +2,7 @@
 // and a Plane that are invented.
 import assert from "node:assert/strict";
 import { generateKeyPairSync, randomUUID, sign } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
@@ -10,7 +10,8 @@ import { planeTasks } from "../deploy/plane-tasks/server/application.mjs";
 import t_ from "../deploy/plane-tasks/server/es.mjs";
 import { readKinds } from "../deploy/plane-tasks/server/kinds.mjs";
 import { planeReader } from "../deploy/plane-tasks/server/plane.mjs";
-import { openRecord } from "../deploy/plane-tasks/server/record.mjs";
+import { tempDir } from "../test-support/tmp.mjs";
+import { openRecord, recordAt } from "../deploy/plane-tasks/server/record.mjs";
 import { textFor } from "../deploy/plane-tasks/server/text.mjs";
 import { applicationRows, listsOf } from "../public/_frame/v1/home-model.js";
 import { inventedPlane, largeProject, listening, shortName, standInWayOut, stateId, task, uuid } from "../test-support/invented-plane.mjs";
@@ -26,12 +27,12 @@ function passFor(person, more = {}) {
   return text + "." + sign("RSA-SHA256", Buffer.from(text), privateKey).toString("base64url");
 }
 /** Everything together. `can`, which clients each person may read, `finishes`, on which they may finish, `hands`, on which they may hand over, and `makes`, on which they may create; `kinds`, the file of the company; `linked`, the project of each client; `clock`, which moves the time of the application. */
-async function company(t, { projects, can = { [olga]: ["cl_a"] }, linked = { cl_a: mill, cl_b: bakery }, accounts = {}, granted = "*", perMinute, reader, finishes = {}, hands = {}, makes = {}, kinds, parts, times } = {}) {
+async function company(t, { projects, recordPath, can = { [olga]: ["cl_a"] }, linked = { cl_a: mill, cl_b: bakery }, accounts = {}, granted = "*", perMinute, reader, finishes = {}, hands = {}, makes = {}, kinds, parts, times } = {}) {
   const world = { can, finishes, hands, makes, kinds, linked, granted, clock: NOW, portalDown: null, portalAsked: [] };
   world.plane = await inventedPlane(t, { people, projects, perMinute, now: () => world.clock });
   world.accounts = { [olga]: { account: olgaThere, state: "connected", until: YEAR, key: "key-olga" }, [hugo]: { account: hugoThere, state: "connected", until: YEAR, key: "key-hugo" }, ...accounts };
   world.written = new DatabaseSync(":memory:");
-  world.record = openRecord(world.written, { retention: 730, now: () => world.clock });
+  world.record = recordPath ? recordAt(recordPath, { retention: 730 }) : openRecord(world.written, { retention: 730, now: () => world.clock });
   world.lines = () => world.written.prepare("SELECT person, action, client, project, task, receiver, result FROM changes ORDER BY n").all().map((one) => Object.values(one));
   const portal = await listening(t, createServer((req, res) => {
     const url = new URL(req.url, "http://portal"), person = url.searchParams.get("persona") ?? "", say = (body) => res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(body));
@@ -104,7 +105,7 @@ test("what Inicio gets can be drawn, and what is not a task is in the group of t
   world.clock += 31_000; world.plane.fault = () => 403;
   assert.deepEqual(await rows(world, ["cl_a", "cl_b"]), { today: ["Plane no te deja ver ninguno de tus proyectos"] }, "never an empty list");
   world.plane.fault = () => null; world.accounts[olga].until = "2027-01-05T10:00:00Z";
-  assert.deepEqual((await rows(world)).today, ["Renueva tu conexión con Plane antes del 5 de enero", "Para hoy"]);
+  assert.deepEqual((await rows(world)).today, ["Renueva tu conexión con Plane antes del 5 de enero de 2027", "Para hoy"]);
   for (const [state, said] of [["not_named", "Tus tareas de Plane aún no están conectadas"], ["named", "Conecta tu cuenta de Plane"], ["refused", "Vuelve a conectar con Plane"], ["ended", "Vuelve a conectar con Plane"]]) {
     world.accounts[olga].state = state;
     assert.deepEqual(await rows(world, ["cl_a", "cl_b"]), { today: [said] }, state);
@@ -279,7 +280,7 @@ const all = { can: { [olga]: ["cl_a", "cl_b"], [hugo]: ["cl_a"] }, finishes: { [
 test("whoever may finish has how to, on those clients alone, and the task is finished in Plane with their key", async (t) => {
   const world = await company(t, { projects: tasksOf(), ...all }), offered = async (person) => Object.fromEntries((await world.home(person)).items.map(({ title, completion }) => [title, completion?.label]));
   world.accounts[hugo].until = "2027-01-05T10:00:00Z";
-  assert.deepEqual([await offered(olga), await offered(hugo)], [{ Presupuesto: "Terminar", "De los dos": "Terminar", "Tarea 20": undefined }, { "Renueva tu conexión con Plane antes del 5 de enero": undefined, "Tarea 3": "Terminar", "De los dos": "Terminar" }]);
+  assert.deepEqual([await offered(olga), await offered(hugo)], [{ Presupuesto: "Terminar", "De los dos": "Terminar", "Tarea 20": undefined }, { "Renueva tu conexión con Plane antes del 5 de enero de 2027": undefined, "Tarea 3": "Terminar", "De los dos": "Terminar" }]);
   const { items: [{ revision, ...row }] } = await world.home(olga);
   assert.deepEqual(row.completion, { label: "Terminar", past: "Terminada", about: "Queda terminada en Plane para todo el equipo, con tu nombre." });
   assert.equal(applicationRows(await world.home(olga), { id: "plane-tasks", href: "/tareas/", home: "/api/tareas/v1/inicio", label: "Tareas" })[0].actions[0], "finish");
@@ -351,6 +352,29 @@ test("what became of a change is looked at in Plane, and it is never sent twice"
   const other = await company(t, { projects: tasksOf(), ...all });
   other.plane.fault = fails(403); other.accounts[olga].notices = true;
   assert.deepEqual([await other.finish(1), other.lines()[0].at(-1)], [[409, "no_key"], "refused"]);
+});
+
+test("Tareas still opens when its record cannot be opened, and no change leaves", async t => {
+  const dir = await tempDir(t, "tasks-"), damaged = dir + "/tasks.db";
+  writeFileSync(damaged, "damaged");
+  for (const recordPath of [dir, damaged]) {
+    const world = await company(t, { projects: tasksOf(), ...all, hands: all.finishes, makes: all.finishes, recordPath });
+    assert.equal(world.record, null);
+    const list = await world.list(olga), home = await world.home(olga);
+    assert.deepEqual([list.readOnly, list.creates, list.unfinished], [true, false, []]);
+    assert.deepEqual(titles(list), titles(home));
+    assert.ok(titles(list).includes("Presupuesto"));
+    assert.deepEqual(titles(await world.list(hugo)).sort(), ["De los dos", "Tarea 3"]);
+    const see = id => world.ask("/api/tareas/v1/tarea?item=" + mill + "." + uuid(7, id));
+    const { body: item } = await see(1);
+    assert.deepEqual([item.title, item.hand, item.copies, (await see(3)).status], ["Presupuesto", false, false, 404]);
+    assert.deepEqual(await world.finish(1), [503, "unavailable"]);
+    assert.deepEqual(await world.hand(1), [503, "unavailable"]);
+    assert.equal((await world.ask("/api/tareas/v1/crear", { method: "POST", body: piece(1) })).status, 503);
+    assert.ok(world.plane.asked.every(({ method }) => method === "GET"));
+    assert.equal(world.state(1), "Por hacer");
+  }
+  assert.equal(readFileSync(damaged, "utf8"), "damaged");
 });
 
 test("a change that is late does not leave", async (t) => {
@@ -690,7 +714,7 @@ test("a step appears in Inicio when the one it waits for is finished inside Plan
   assert.deepEqual(await said(), [["Nimbo", ["Diseño", "Publicar", "Vídeo", "Publicar vídeo"]], ["Publicar · Nimbo", ["Diseño"]], ["Publicar vídeo · Nimbo", ["Vídeo"]]].map(([title, names]) => [title, names]));
   const first = world.clock;
   inside(world, "Diseño · Nimbo");
-  assert.deepEqual(await shown(world), [["Publicar · Nimbo", today, `web y escaparate · espera desde las ${hour(first)} · vence el 7 ene`]]);
+  assert.deepEqual(await shown(world), [["Publicar · Nimbo", today, `web y escaparate · espera desde las ${hour(first)} · vence el 7 ene 2027`]]);
   assert.deepEqual((await said())[0], ["Publicar · Nimbo", ["web", "escaparate"]], "in the page it goes first");
   world.clock += 3600_000;
   const then = world.clock;
@@ -741,7 +765,7 @@ test("a piece made inside Plane is understood by the names of its steps, and wha
     task(4, { name: "Publicar", assignees: [olgaThere] }), task(5, { name: "Otra", assignees: [olgaThere] }), task(6, { name: "Una parte", parent: uuid(7, 5) })]), labels: LABELS(41) } } });
   assert.deepEqual((await shown(world)).map(([title]) => title), ["Otra", "Publicar"], "one without a piece is a task like any other, and so is one whose parts are no steps");
   inside(world, "Diseño");
-  assert.match((await shown(world))[0].join(), /^Publicar,2026-12-28,web · espera desde .* · vence el 7 ene$/);
+  assert.match((await shown(world))[0].join(), /^Publicar,2026-12-28,web · espera desde .* · vence el 7 ene 2027$/);
   const manifest = JSON.parse(readFileSync(new URL("../deploy/plane-tasks/oiksys-modulo.json", import.meta.url))), asked = [];
   const [{ tasks }] = await planeReader().list({ person: olga, account: olgaThere, projects: new Map([["cl_a", mill]]), fresh: true, ask: async (path) => { asked.push(path.split("?")[1]); return { status: 200, body: { results: [{ id: uuid(7, 9), name: "Publicar", target_date: "2027-01-07", state: { name: "Pendiente", group: "backlog" }, assignees: [olgaThere], updated_at: "x" }], total_count: 1, next_page_results: false } }; } });
   assert.deepEqual([asked, tasks.map(({ due, state, around }) => [due, state, around])], [[manifest.agent_operations[0].salida.query], [["2027-01-07", "Pendiente", undefined]]], "what the agent asks for is what its manifest says");
@@ -776,8 +800,14 @@ test("what a row says of a step that is ready fits in it, and says that there ar
   assert.equal(t_.ready({ since: at("2026-12-28T13:05:00"), where: ["web"] }, null, today), "web · espera desde las 13:05 · sin fecha");
   assert.equal(t_.ready({ since: at("2026-12-27T01:05:00"), where: [] }, today, today), "espera desde ayer a la 1:05 · vence hoy");
   assert.equal(t_.ready({ since: at("2026-12-20T09:00:00"), where: [] }, "2026-12-27", today), "espera desde el 20 dic · venció el 27 dic");
+  assert.equal(t_.day("2025-12-28", today), "28 de diciembre de 2025");
+  assert.equal(t_.day("2026-01-07", today), "7 de enero");
+  assert.match(t_.renew("2027-01-05", today), /5 de enero de 2027/);
+  const old = { since: at("2025-12-31T09:00:00"), where: [] };
+  assert.equal(t_.ready(old, "2024-12-27", today), "espera desde el 31 dic 2025 · venció el 27 dic 2024");
+  assert.equal(t_.readyShort(old, "2026-01-01"), "Te espera desde el 31 de diciembre de 2025");
   const long = t_.ready({ since: at("2026-12-28T13:05:00"), where }, "2027-01-07", today, 120);
-  assert.ok(long.length <= 120 && long.includes(", y más · espera desde las 13:05 · vence el 7 ene"), long);
+  assert.ok(long.length <= 120 && long.includes(", y más · espera desde las 13:05 · vence el 7 ene 2027"), long);
 });
 
 test("Plane refuses a part: what is there is said, and nothing is asked for again by itself", async (t) => {

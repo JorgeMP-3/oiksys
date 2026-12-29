@@ -136,7 +136,7 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
     const said = waiting ? [] : state === "not_named" ? [say("nombrar", t.home.unnamed, t.home.unnamedAbout)] : state === "named" ? [say("conectar", t.home.connect, t.home.connectAbout)]
       : state !== "connected" ? [say("conectar", t.home.again, t.home.againAbout)]
       : [unread.length || items.length > ROWS ? say("faltan", t.home.missing, items.length > ROWS && !unread.length ? t.home.more(items.length) : t.home.missingAbout) : null,
-        all ? say("fuera", t.home.outside, t.home.outsideAbout) : null, renew ? say("renovar", t.home.renew(renew), t.home.renewAbout) : null].filter(Boolean);
+        all ? say("fuera", t.home.outside, t.home.outsideAbout) : null, renew ? say("renovar", t.home.renew(renew, today), t.home.renewAbout) : null].filter(Boolean);
     // Whether asking again may bring what is missing, or of which clients it will not come.
     const incomplete = unread.length ? true : waiting ? [] : state !== "connected" || all || items.length > ROWS ? [...projects.keys()] : closed;
     return { schema_version: "oiksys-work.v1", ...(incomplete === true || incomplete.length ? { incomplete } : {}), items: [...said, ...items.slice(0, ROWS).map(({ id, title, due, client, state, ready, revision }) => ({ id, title, due: ready ? today : due, client: { id: client }, context: ready ? t.ready(ready, due, today, CONTEXT) : state, revision,
@@ -158,7 +158,7 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
     try { const body = size > 8192 ? null : JSON.parse(Buffer.concat(chunks)); if (body && typeof body === "object" && !Array.isArray(body)) return body; } catch { /* the same as a body of another shape */ }
     throw new Refused(422, "invalid_request");
   }
-  const gone = (person, task) => new Refused(404, record.handedOver({ person, ...task }) ? "handed_over" : "not_found");
+  const gone = (person, task) => new Refused(404, record?.handedOver({ person, ...task }) ? "handed_over" : "not_found");
   const onProject = async (person, action, { client, project }, end) => (await clientsFor(person, action, end)).proyectos?.[client] === project;
   /**
    * Changes a task («Finishing» and «Handing over», in the contract, say why in this order). `prepare` reads what this change needs, and gives
@@ -237,7 +237,7 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
 
   /** Where they may create now, with the project of each client. What they create has to be in their list, so they have to read there too. */
   async function creates({ person, projects }, end) {
-    if (!making.ready()) return new Map();
+    if (!record || !making.ready()) return new Map();
     const { proyectos } = await clientsFor(person, "crear", end);
     return new Map([...projects].filter(([client, project]) => proyectos?.[client] === project));
   }
@@ -279,6 +279,7 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
   async function answer(req, url, who, account, left, since) {
     const path = url.pathname.startsWith("/api/tareas/v1/") ? url.pathname.slice("/api/tareas/v1/".length) : "";
     if (!["inicio", "lista", "tarea", "personas", "pasar", "crear", "copiar"].includes(path)) throw new Refused(404, "not_found");
+    if (!record && req.method === "POST" && ["inicio", "pasar", "crear"].includes(path)) throw new Refused(503, "unavailable");
     if (path === "inicio" && req.method === "POST") { const body = await bodyOf(req); return inTurn(body.id, () => finish(body, who, account, left)); }
     if (path === "pasar" && req.method === "POST") { const body = await bodyOf(req); return inTurn(body.item, () => hand(body, who, account, left)); }
     if (path === "crear" && req.method === "POST") return make(await bodyOf(req), who, account, since);
@@ -292,7 +293,7 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
       const [task, may, others, origin] = await Promise.all([reader.one({ account: account.account, ...one, ask: asker(who.token), short: true }), onProject(who.person, "pasar", one, AbortSignal.timeout(WHO)).catch(() => false), canCreate(who).catch(() => new Map()), originOf(one, who)]);
       if (!task) throw gone(who.person, one);
       const { step, short, ...rest } = named(task);
-      return { ...rest, url: addressOf(rest.id, short), hand: may && task.open, copies: !step && [...others.keys()].some((client) => client !== one.client), origin, today: localDay(new Date(now())) };
+      return { ...rest, url: addressOf(rest.id, short), hand: Boolean(record) && may && task.open, copies: !step && [...others.keys()].some((client) => client !== one.client), origin, today: localDay(new Date(now())) };
     }
     // Without knowing where they may finish, none is offered.
     const [tasks, finishes, open] = await Promise.all([tasksOf(who, account), path === "inicio" && !who.agent ? clientsFor(who.person, "terminar", AbortSignal.timeout(WHO)).then(({ clientes }) => new Set(clientes), () => new Set()) : null, path === "lista" && account.state === "connected" ? canCreate(who).catch(() => new Map()) : new Map()]);
@@ -303,7 +304,7 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
       return { operation: "plane-tasks.mine@1", status, items: home.items.filter(one => one.client)
         .map(({ id, title, due, context, revision, client }) => ({ id, title, due, state: context, revision: revision ?? null, client: { id: client.id } })) };
     }
-    return { ...tasks, today: localDay(new Date(now())), creates: open.size > 0, unfinished: making.unfinished(who.person, open), items: tasks.items };
+    return { ...tasks, today: localDay(new Date(now())), creates: open.size > 0, ...(record ? { unfinished: making.unfinished(who.person, open) } : { readOnly: true, unfinished: [] }) };
   }
 
   return async (req, res) => {
