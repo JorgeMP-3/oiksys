@@ -23,6 +23,12 @@ An installation application's optional `agent_operations` contains at most 16 cl
   An unexpected field or invalid item stops the entire response.
 - Only Tareas declares `salida`, the exact subset below. The way out enforces both its own limits and the installed declaration.
 
+`review-app` and `add-app` show each read's purpose, versioned ID, source path and personal data declaration.
+They say whether the agent must name one client or can ask for all permitted clients, how many rows it can
+receive per request, which fields come with the client and the character limit of each text field.
+`update-app` shows new reads the same way. For a changed read it shows both the previous and proposed terms
+before asking for confirmation. Each person still chooses which reads to allow in Mi perfil.
+
 The installer stores a random identifier for each installed read in `roles.json` under `applications.<name>.read_instances`.
 A new package version keeps it when the declaration is unchanged. An added or changed read requires terminal confirmation
 and gets a fresh identifier. Reinstalling also generates fresh identifiers. Recovery restores manifest and policy together.
@@ -35,11 +41,18 @@ includes `reads` with `id`, `purpose`, `stamp` and `allowed` for each choice. A 
 declaration. It is public and grants no access. A stale page cannot allow a different declaration.
 `PUT /api/bff/v1/agents/<id>/reads/<stamp>` and `DELETE` there take the person's session, Origin and CSRF.
 They return `{allowed}`. Old and new connections start off. No ten-minute grant carries over.
+Signing out of the portal does not disconnect the agent. Withdraw the read or disconnect the agent to stop it.
 The portal keeps the choice across restarts in `oiksys_app_read_grants` for that person, connection, generation,
 operation and stamp. The stamp covers installation identity, exact declaration and outside address.
+The portal sorts object keys recursively for the stamp. Array order still matters. While opening the portal,
+before serving requests, it translates an older stamp only if the operation and the stamp computed from the
+installed declaration in its original order, installation identity and address all match. This preserves the
+grant ID, connection, person, generation and time. No missing grant is created.
 Withdrawal cancels all earlier grants for this person, connection and declaration still waiting in the portal,
-even if there was no saved choice. It deletes the grant under the same lock used for granting. Live calls check the same grant ID at each use of the pass and before delivery,
+including those still waiting for the first session lookup, even if there was no saved choice. It deletes the grant under the same lock used for granting. Live calls check the same grant ID at each use of the pass and before delivery,
 so allowing again cannot revive an earlier call. A disconnected agent never regains access through an old grant.
+Losing access to an application or a client leaves the choice visible and revocable in «Mi perfil».
+Restoring that access makes the same grant usable again on the same connection, generation and declaration.
 
 ## Delivery
 
@@ -47,16 +60,19 @@ The connector needs the person's `mcp` read consent. It sends a POST through the
 `/internal/app-reads/v1/read` with its service credential, the dedicated `apps:read` scope and exactly
 `person_id`, `connection_id`, `agents_generation`, `program`, `operation` and, only when declared, `client`. The first four come from the connection.
 Discovery posts those same four fields to `/internal/app-reads/v1/list` with the same scope and checks.
-The portal checks the connection with the connector, the active team member, role, generation, consent and
-`mcp · leer`. It intersects the active clients of `clientes · leer` and the application's `leer`. It matches a client ID or a unique trimmed, case-insensitive name only in that intersection.
+The portal checks the connection with the connector before looking up the operation. It verifies active team
+membership, role, generation, consent and `mcp · leer`. It intersects the active clients of `clientes · leer` and the
+application's `leer`. Within that intersection it matches a client ID or a unique name, ignoring case, accents,
+surrounding whitespace and repeated spaces.
 An absent, ambiguous or hidden client gives the same 404. Only that client is named in the pass lookup and record for a one-client read.
 
 ### Next appointment
 
 `appointments.next@1` requires `client`. Citas accepts the agent pass only on `GET /api/citas/v1/proxima`
 without a query. It checks the single client supplied by the live `/me` against its own current read permission.
-The same selection as the client page gives `status: "complete"` and either one item with `client`, `date` and `time`
-in the company's time zone, or an empty array for no upcoming appointment. The private reason never leaves Citas through this read.
+The read skips marked arrivals and slots at or before the current minute in the company's time zone.
+The client page still allows recording late arrivals. The response gives `status: "complete"` and either one item
+with `client`, `date` and `time`, or an empty array for no upcoming appointment. The private reason never leaves Citas through this read.
 
 ### Open tasks
 
@@ -86,6 +102,11 @@ It cannot ask for other accounts or manage keys. After queuing, each outbound re
 `/me` and checks the linked project, generation, account and usable key. No cached permission, extension,
 redirect, key probe or other outside request is allowed. Only the declared `leer` route below, with the installed
 workspace and a permitted project, is accepted. At most 40 requests share the same pass.
+The way out also counts actual outbound requests for this person in the previous 60 seconds. All agent connections
+share a limit of 40, and stop at 48 including the page and key checks. An agent hitting either limit, or getting
+a 429 from Plane, receives 429 `try_later` through Tareas and the portal. The connector tells the person to ask
+again in a minute. It does not retry or report an empty result. Counts live in the single way-out process and
+start empty after restart. The limit assumes the usual 60 per key and cannot count use outside this installation.
 
 ```text
 GET /api/v1/workspaces/{workspace}/projects/{project}/work-items/?per_page=250&order_by=state__group&expand=state&fields=id,name,target_date,priority,state,assignees,updated_at

@@ -2,7 +2,7 @@
 // the portal gives to the way out (docs/contracts/oiksys-way-out-v1.md, section 9), and that a key only passes where it has to.
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
-import { generateKeyPairSync, randomUUID } from "node:crypto";
+import { createHash, generateKeyPairSync, randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { bookshop, cafe, companyWithTasks, firstTasks, ownerThere, memberThere, someTasks } from "../test-support/company-with-tasks.mjs";
@@ -149,6 +149,61 @@ async function taskConsent(member, mine, allowed = false) {
   return "/api/bff/v1/agents/" + mine.id + "/reads/" + read.stamp;
 }
 
+test("the first start keeps earlier Citas and Tareas consent through reordered declarations", async t => {
+  const wire = connector();
+  const { owner, member, company: { db, signer, readApp, listReads }, set } = await opened(t, wire);
+  const [a] = await firstTasks(owner.api, () => [grant(owner.id, "*"), grant(member.id, "*")]);
+  await set([{ ...grant(member.id, "*"), app: BESIDE }]);
+  const mine = await wire.connect(db, member.id), other = await wire.connect(db, member.id);
+  const { AppReads } = await import("../src/app-reads.mjs");
+  const { INSTALLED } = await import("../src/modules.mjs");
+  const { PermissionsStore } = await import("../src/permissions.mjs");
+  const { MATRIX } = await import("../src/installation-roles.mjs");
+  const context = { db, permissions: new PermissionsStore(db, MATRIX) };
+  const before = new Map(INSTALLED);
+  const prior = (app, op) => createHash("sha256").update(JSON.stringify([
+    app.readInstances[op.id + "@" + op.version], op, app.outside])).digest("hex");
+  const reverse = obj => Object.fromEntries(Object.entries(obj).reverse());
+  const start = async () => {
+    const reads = new AppReads({ context, signer });
+    await reads.prepare();
+    return reads;
+  };
+  for (const app of before.values()) {
+    const op = app.manifest.agent_operations[0], id = op.id + "@" + op.version;
+    for (const connection of [mine, other]) {
+      const stamp = prior(app, connection === mine ? op : { ...op, path: op.path + "/different" });
+      await db.run(`INSERT INTO oiksys_app_read_grants (person_id, connection_id, generation, operation, stamp, at)
+        VALUES ($1,$2,$3,$4,$5,123)`, [member.id, connection.id, connection.agents_generation, id, stamp]);
+    }
+  }
+  const saved = () => db.query("SELECT * FROM oiksys_app_read_grants ORDER BY id");
+  const original = await saved(), first = await start(), converted = await saved();
+  assert.deepEqual(converted, original.map(row => row.connection_id === mine.id
+    ? { ...row, stamp: first.reads.get(row.operation).stamp } : row));
+  assert.equal((await listReads(mine)).body.operations.length, 2);
+  assert.deepEqual((await listReads(other)).body.operations, []);
+  assert.equal((await readApp(mine)).status, 200);
+  assert.equal((await readApp(mine, { operation: "appointments.next@1", client: a })).status, 200);
+  try {
+    for (const [name, app] of before) {
+      const op = app.manifest.agent_operations[0], fields = reverse(op.output.fields);
+      const changed = reverse({ ...op, output: reverse({ ...op.output, fields }) });
+      INSTALLED.set(name, { ...app, manifest: { ...app.manifest, agent_operations: [changed] } });
+    }
+    const next = await start();
+    for (const [id, op] of first.reads) assert.equal(next.reads.get(id).stamp, op.stamp);
+    assert.deepEqual(await saved(), converted);
+    const tasks = INSTALLED.get(APP);
+    INSTALLED.set(APP, { ...tasks, outside: "https://other.example.test/demo" });
+    assert.notEqual((await start()).reads.get("plane-tasks.mine@1").stamp, first.reads.get("plane-tasks.mine@1").stamp);
+  } finally { for (const [name, app] of before) INSTALLED.set(name, app); }
+  assert.equal((await member.api(await taskConsent(member, mine, true), "DELETE")).status, 200);
+  await start();
+  assert.deepEqual((await listReads(mine)).body.operations.map(op => op.id), ["appointments.next@1"]);
+  assert.equal((await readApp(mine)).status, 404);
+});
+
 test("persistent task reads for one connection: the same open rows as Inicio, with no buttons, and no trace of a client withdrawn", async t => {
   const wire = connector();
   const { owner, member, company: { db, plane, readApp, listReads }, set } = await opened(t, wire);
@@ -271,7 +326,11 @@ test("Citas and Tareas share one connection but no consent and no hidden client"
   };
   const hidden = { status: 404, body: { error: { code: "not_found" } } };
   assert.equal((await owner.api(await taskConsent(owner, mine), "PUT")).status, 200);
-  assert.deepEqual(await next(mine, b), hidden);
+  for (const id of [operation, "other.uninstalled@1"]) {
+    wire.asked.length = 0;
+    assert.deepEqual(await readApp(mine, { operation: id, client: b }), hidden);
+    assert.deepEqual(wire.asked, ["GET people/" + owner.id]);
+  }
   await allow(owner, mine);
   await allow(member, other);
   assert.deepEqual((await listReads(other)).body.operations.map(r => [r.id, r.inputs]), [[operation, ["client"]]]);
@@ -287,7 +346,7 @@ test("Citas and Tareas share one connection but no consent and no hidden client"
   assert.match(page.text, /15:20/);
   assert.match(page.text, /Reunión privada/);
   const expected = (date, time) => ({ status: 200, body: { operation, status: "complete", items: [{ date, time, client: { id: b, name } }] } });
-  assert.deepEqual(await next(mine, name.toLowerCase()), expected("2030-01-09", "15:20"));
+  assert.deepEqual(await next(mine, "  cafe   de la PLAZUELA "), expected("2030-01-09", "15:20"));
   visits.move({ id, revision: 0, date: "2030-01-10", time: "09:15" });
   assert.deepEqual(await next(mine, b), expected("2030-01-10", "09:15"));
   for (const client of [b, name, "Ausente", "cl_absent"]) assert.deepEqual(await next(other, client), hidden);
@@ -297,21 +356,28 @@ test("Citas and Tareas share one connection but no consent and no hidden client"
   assert.deepEqual(records.map(r => [r.person_id, r.connection_id, r.operation, JSON.parse(r.clients)]), [
     [member.id, other.id, operation, [a]], [owner.id, mine.id, operation, [b]], [owner.id, mine.id, operation, [b]]]);
   assert.doesNotMatch(JSON.stringify(records), /privada|15:20|09:15/);
+  await set([{ ...grant(owner.id, "*"), app: "clientes" }]);
+  assert.deepEqual(await next(mine, b), expected("2030-01-10", "09:15"), "the same grant is usable again");
+  await db.run("UPDATE oiksys_clients SET name=$1 WHERE id=$2", ["Cafe  de la Plazuela", a]);
+  assert.deepEqual(await next(mine, name), hidden, "two visible matches");
+  assert.deepEqual((await next(other, name)).body.items, [], "only one visible match");
 });
 
-test("withdrawing a read wins over an earlier grant still waiting for the connector", async t => {
+for (const waiting of ["session", "connector"]) test(`withdrawing a read wins over an earlier grant still waiting for the ${waiting}`, async t => {
   const wire = connector();
   const { owner, member, company: { db, readApp, listReads } } = await opened(t, wire);
   await firstTasks(owner.api, () => [grant(owner.id, "*"), grant(member.id, "*")]);
   const mine = await wire.connect(db, member.id), path = await taskConsent(member, mine);
-  const started = Promise.withResolvers(), resume = Promise.withResolvers(), fetch = wire.fetch;
-  wire.fetch = async (...args) => {
-    if (args[0].includes("/people/")) {
-      wire.fetch = fetch;
+  const started = Promise.withResolvers(), resume = Promise.withResolvers();
+  const [service, method, match] = waiting === "session" ? [db, "query", "FROM sessions"] : [wire, "fetch", "/people/"];
+  const original = service[method];
+  service[method] = async (...args) => {
+    if (args[0].includes(match)) {
+      service[method] = original;
       started.resolve();
       await resume.promise;
     }
-    return fetch(...args);
+    return original.apply(service, args);
   };
   const granting = member.api(path, "PUT");
   await started.promise;

@@ -4,6 +4,7 @@
 // another tool, and that a key gets in or out.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -53,7 +54,7 @@ async function start(t) {
     const cookie = await env.signIn(id), { csrf_token: csrf } = await (await env.request("/auth/session", cookie)).json();
     const get = (path, headers = {}) => env.request(path, cookie, { headers });
     const post = async (path, body, headers = {}) => { const r = await env.request(path, cookie, { method: "POST", headers: { origin: PUBLIC_ORIGIN, "content-type": "application/json", "x-csrf-token": csrf, ...headers }, body: JSON.stringify(body) }); return { status: r.status, body: await r.json().catch(() => null) }; };
-    return { get, post, look: async () => (await post(API + "/look", {})).body, publish: (tool, more) => post(API + "/publish", { repository: tool.repository, digest: tool.digest, ...more }),
+    return { get, post, look: async () => (await post(API + "/look", {})).body, publish: (tool, more) => post(API + "/publish", { repository: tool.repository, digest: tool.digest, ...(tool.who ? { who: tool.who } : {}), ...more }),
       document: async (base) => { const r = await get(`${base}index.html`, { "sec-fetch-dest": "iframe", "sec-fetch-site": "same-origin" }); return { status: r.status, text: await r.text(), csp: r.headers.get("content-security-policy") }; },
       menu: async () => (await (await get("/api/herramientas/v1")).json()).herramientas.map((one) => one.nombre) };
   };
@@ -62,7 +63,7 @@ async function start(t) {
 
 test("from the repository to Ana: opened, published with its permission, changed, and the permission stays", { timeout: 120_000 }, async (t) => {
   const { hand, env, as, kept } = await start(t), olga = await as(OWNER), ana = await as(ANA), studio = await as(STUDIO);
-  assert.deepEqual(await (await olga.get(API)).json(), { schema_version: "oiksys-handed-in.v1", looked: null, state: "never", tools: [] });
+  assert.deepEqual(await (await olga.get(API)).json(), { schema_version: "oiksys-handed-in.v1", looked: null, state: "never", more: false, tools: [] });
   const commit = await hand("gasto", "0.1.0", files("gasto", "0.1.0", "Primera"));
   const [first] = (await olga.look()).tools;
   assert.equal(first.state, "new"); assert.equal(first.owner, "Nora Ejemplo"); assert.deepEqual(first.roles.map((role) => role.id), ["paid"]);
@@ -169,7 +170,7 @@ test("it refuses what is public, a key, a .env, the same number with other files
   host.create("vacia");
   const answer = await olga.look(), by = Object.fromEntries(answer.tools.map((tool) => [tool.name, tool.reason ?? tool.state]));
   assert.deepEqual(by, { abierta: "public", clave: "secret", entorno: "secret", escribe: "writes", numero: "other_version", personal: "personal", rota: "invalid", "sin-pagina": "invalid", vale: "new" });
-  for (const tool of answer.tools.filter((one) => one.state === "refused")) { const row = rowOf(tool); assert.deepEqual([row.open, row.publish], [null, null], tool.name); assert.ok(row.lines.at(-1).length > 20); }
+  for (const tool of answer.tools.filter((one) => one.state === "refused")) { const row = rowOf(tool); assert.deepEqual([row.open, row.publish], [null, null], tool.name); assert.ok(row.lines.at(-2).length > 20); }
   // Only the good one was kept: nothing of the others is on this computer.
   assert.equal((await readdir(kept())).filter((name) => /^[0-9a-f]{64}$/.test(name)).length, 1);
   assert.equal((await readdir(kept())).some((name) => name.startsWith(".incoming")), false);
@@ -178,11 +179,133 @@ test("it refuses what is public, a key, a .env, the same number with other files
   const vale = answer.tools.find((tool) => tool.name === "vale");
   await hand("vale", "0.1.0", files("vale", "0.1.0", "Otra cosa"));
   const again = (await olga.look()).tools.find((tool) => tool.name === "vale");
-  assert.equal(again.digest, vale.digest); assert.equal(again.moved, true); assert.match(rowOf(again).lines.at(-1), /Vale la primera/);
+  assert.equal(again.digest, vale.digest); assert.equal(again.moved, true); assert.match(rowOf(again).lines.join(), /Vale la primera/);
   // Published, and made public by somebody afterwards: it cannot be opened or published from there any more.
   host.repositories.get("vale").private = false;
   assert.equal((await olga.look()).tools.find((tool) => tool.name === "vale").reason, "public");
   assert.equal((await olga.get(vale.open)).status, 404); assert.deepEqual(await olga.publish(vale), { status: 409, body: { error: "public" } });
+});
+
+const to = (...roles) => ({ publicacion: { nivel: "grupo", roles } });
+test("an update for other roles says who stops having it and who begins, and pressing the button makes it true", { timeout: 120_000 }, async (t) => {
+  const { hand, env, as } = await start(t), db = env.server.db, olga = await as(OWNER), ana = await as(ANA), bea = await as(BEA), studio = await as(STUDIO), admin = await as(ADMIN);
+  const next = async (version, more, by = olga) => { await hand("gasto", version, files("gasto", version, version, more)); return (await by.look()).tools[0]; };
+  const menus = () => Promise.all([ana, bea, studio].map(async (one) => (await one.menu()).length)), alert = (tool) => rowOf(tool).alert;
+  const first = await next("0.1.0", to("paid")), done = await olga.publish(first);
+  assert.deepEqual(alert(first), []);
+  await db.run("INSERT INTO permisos_herramientas_persona VALUES ($1,$2,true,$3,0)", [BEA, done.body.id, OWNER]);
+  const role = async (id) => (await db.query("SELECT role FROM role_assignments WHERE user_id=$1", [id]))[0]?.role;
+  assert.equal(await role(ANA), "paid");
+
+  // The same roles: nobody is named, and the permission is not touched.
+  const same = await next("0.2.0", to("paid"));
+  assert.equal(same.who, null); assert.deepEqual(alert(same), []); assert.ok(rowOf(same).lines.includes("La seguirán usando los mismos que ahora."));
+  assert.equal((await olga.publish(same)).status, 200);
+  const before = await menus(); assert.equal(before[0], 1); assert.equal(before[2], 0);
+
+  // For others. It is not published for whoever has not been told, and nothing changes then.
+  const other = await next("0.3.0", to("studio"));
+  assert.deepEqual([other.stops.roles.map((one) => one.label), other.begins.roles.map((one) => one.id)], [["Paid Media"], ["studio"]]);
+  assert.match(alert(other)[0], /^Al publicarla dejar(?:á|án) de tenerla Paid Media.*\. Empezará a tenerla /); assert.ok(!rowOf(other).lines.some((text) => /mismos/.test(text)));
+  for (const who of [null, "0".repeat(64)]) assert.deepEqual(await olga.publish(other, { who }), { status: 409, body: { error: "who_changed" } });
+  assert.equal((await olga.publish(other, { who: "x" })).status, 400);
+  assert.deepEqual(await menus(), before); assert.equal((await ana.document("/m/gasto/")).status, 200);
+  // Somebody changes who has it while it is read: what was said is no longer true.
+  await db.run("UPDATE permisos_herramientas_rol SET permitido=false WHERE role='paid'");
+  assert.equal((await olga.publish(other)).body.error, "who_changed");
+  await db.run("UPDATE permisos_herramientas_rol SET permitido=true WHERE role='paid'");
+  assert.equal((await olga.publish(other)).status, 200);
+  assert.deepEqual([(await menus())[0], (await menus())[2], (await ana.document("/m/gasto/")).status, (await studio.document("/m/gasto/")).status], [0, 1, 404, 200]);
+  assert.equal((await db.query("SELECT count(*)::int AS n FROM permisos_audit WHERE role='studio' AND app=$1", ["herramientas:" + done.body.id]))[0].n, 1, "it is in the log");
+
+  // A role to which somebody said no goes on without it, and the page does not promise it.
+  await db.run("UPDATE permisos_herramientas_rol SET permitido=false WHERE role='paid'");
+  const both = await next("0.4.0", to("paid", "studio"));
+  assert.deepEqual(both.begins.roles, []); assert.equal((await olga.publish(both)).status, 200);
+  assert.deepEqual([(await menus())[0], (await menus())[2]], [0, 1]);
+  // One that reaches those who administer: only an owner. And one for nobody is not offered.
+  const bosses = await next("0.5.0", to("studio", "admin"), admin);
+  assert.deepEqual(await admin.publish(bosses), { status: 403, body: { error: "own_permissions" } });
+  assert.equal((await olga.publish(bosses)).status, 200);
+  const nobody = await next("0.6.0", to("inventado"));
+  assert.deepEqual([nobody.state, rowOf(nobody).publish], ["refused", null]);
+});
+
+// A host that answers what each test says. `on`: the answer of one repository to one question, before the ordinary one.
+const COMMIT = "c".repeat(40), named = (bytes) => createHash("sha1").update(`blob ${bytes.length}\0`).update(bytes).digest("hex");
+function invented(repos, state = {}) {
+  return repositories({ address: "https://github.com/empresa-ejemplo", key: KEY, fetchImpl: async (address) => {
+    if (state.down) throw new Error("down");
+    const url = new URL(address), page = Number(url.searchParams.get("page") ?? 1), cut = (all) => Response.json(all.slice((page - 1) * 100, page * 100));
+    if (url.pathname.startsWith("/orgs/")) return cut(Object.entries(repos).map(([name, one]) => ({ id: one.id, name, private: true, archived: one.archived ?? false })));
+    const [, name, rest = ""] = /^\/repos\/empresa-ejemplo\/([^/]+)(\/.*)?$/.exec(url.pathname), one = repos[name], own = one.on?.(rest);
+    if (own) return typeof own === "number" ? new Response("{}", { status: own }) : own;
+    const all = Object.entries(one.files ?? files(name, "0.1.0", "x")).map(([path, text]) => ({ path, type: "blob", mode: "100644", bytes: Buffer.from(text) })).map((file) => ({ ...file, sha: named(file.bytes), size: file.bytes.length }));
+    if (!rest) return Response.json({ id: one.id, private: one.after ?? true });
+    if (rest === "/tags") return cut((one.tags ?? ["v0.1.0"]).map((tag) => ({ name: tag, commit: { sha: COMMIT } })));
+    if (rest.startsWith("/git/trees/")) return Response.json({ truncated: false, tree: [...all.map(({ bytes, ...file }) => file), ...(one.more ?? [])] });
+    return new Response(all.find((file) => rest === "/git/blobs/" + file.sha).bytes);
+  } });
+}
+test("a fault of one repository stays in it: it is named, keeps what it had, and the ones after it arrive", { timeout: 120_000 }, async (t) => {
+  const { host, hand, as, use } = await start(t), olga = await as(OWNER), by = (answer, name) => answer.tools.find((tool) => tool.name === name);
+  // With real Git: a tag that is of a file, which whoever may push can make.
+  for (const name of ["antes", "mala", "zz-despues"]) await hand(name, "0.1.0", files(name, "0.1.0", "x"));
+  const git = (...args) => spawnSync("git", ["--git-dir", host.folder("mala"), ...args], { encoding: "utf8", input: "hola" }).stdout.trim();
+  git("update-ref", "refs/tags/v0.2.0", git("hash-object", "-w", "--stdin"));
+  for (let time = 0; time < 2; time++) {
+    const answer = await olga.look(), bad = by(answer, "mala");
+    assert.deepEqual([answer.state, answer.tools.map((tool) => [tool.name, tool.version, tool.state])], ["ok", ["antes", "mala", "zz-despues"].map((name) => [name, "0.1.0", "new"])]);
+    assert.deepEqual(bad.notices, [{ code: "unread", versions: ["0.2.0"] }]); assert.match(rowOf(bad).lines.join(" "), /No se ha podido traer la 0\.2\.0\. El fallo es de este repositorio/);
+  }
+  assert.equal((await olga.publish(by(await olga.look(), "mala"))).status, 200, "what it had can be published");
+
+  const twice = [{ path: "src/App.tsx/x.ts", type: "blob", mode: "100644", sha: named(Buffer.from("export {};")), size: 10 }];
+  const faults = { "blob 403": { on: (rest) => rest.startsWith("/git/blobs/") && 403 }, "tree 404": { on: (rest) => rest.startsWith("/git/trees/") && 404 }, "tree 409": { on: (rest) => rest.startsWith("/git/trees/") && 409 },
+    "tags 451": { on: (rest) => rest === "/tags" && 451 }, "not JSON": { on: (rest) => rest.startsWith("/git/trees/") && new Response("<html>") }, "a file and a folder with one name": { more: twice }, "public for a moment": { after: false } };
+  const repos = { antes: { id: 1 }, rota: { id: 2 }, "zz-despues": { id: 3 } }, state = {};
+  let id = 10;
+  for (const [what, fault] of Object.entries(faults)) {
+    repos.antes.id = ++id; repos.rota = { id: ++id, ...fault }; repos["zz-despues"].id = ++id; use(invented(repos, state));
+    const answer = await olga.look(), bad = by(answer, "rota");
+    assert.equal(answer.state, "ok", what); assert.equal(by(answer, "zz-despues").state, "new", what); assert.equal(by(answer, "antes").state, "new", what);
+    assert.equal(bad.state, "refused", what); assert.equal(bad.reason, fault.more ? "strange_files" : "no_version", what); assert.ok(fault.more || bad.notices[0].code === "unread", what);
+    // The next look brings it, if it was of the moment.
+    if (!fault.more) { repos.rota = { id }; repos.rota.id = bad.repository; assert.equal(by(await olga.look(), "rota").state, "new", what); }
+  }
+  // The host itself: it stops, everything stays, and no repository is blamed.
+  const was = await olga.look();
+  let asked = 0;
+  repos.antes = { id: 90, on: () => { asked++; state.down = true; return 500; } }; repos["zz-despues"] = { id: 91, on: () => { asked++; return 500; } };
+  const silent = await olga.look();
+  assert.equal(silent.state, "unreachable"); assert.equal(silent.looked, was.looked); assert.deepEqual(silent.tools, was.tools); assert.equal(asked, 1);
+});
+
+test("two with the same name can be told apart, and what does not arrive is said", { timeout: 120_000 }, async (t) => {
+  const { env, hand, as, use } = await start(t), olga = await as(OWNER), by = (answer, name) => answer.tools.find((tool) => tool.name === name);
+  await hand("cobros", "0.1.0", files("cobros", "0.1.0", "la buena")); await hand("zz-otro", "0.1.0", files("cobros", "0.1.0", "la de otro")); await hand("titulo", "0.1.0", files("titulo", "0.1.0", "x", { titulo: "título de COBROS" }));
+  const two = await olga.look(), [good, other] = ["cobros", "zz-otro"].map((name) => rowOf(by(two, name)));
+  assert.ok(good.lines.includes("Repositorio: cobros.")); assert.ok(other.lines.includes("Repositorio: zz-otro."));
+  assert.match(good.alert[0], /los repositorios titulo y zz-otro/); assert.match(other.alert[0], /los repositorios cobros y titulo/);
+
+  const repos = { vale: { id: 50 }, rara: { id: 51, tags: ["v0.1", "v0", "nota"] }, siguiente: { id: 52, tags: ["v0.1.0", "v0.2"] }, vieja: { id: 53, tags: ["v0.1.0", "v0.1"] }, vacia: { id: 54, tags: [] }, codigo: { id: 55, tags: ["antes-de-verano"] },
+    archivada: { id: 56, archived: true }, muchas: { id: 57, tags: [...Array(301)].map((_, i) => `v0.${i}.0`), on: (rest) => rest.startsWith("/git/trees/") && Response.json({ truncated: true, tree: [] }) } };
+  use(invented(repos));
+  let answer = await olga.look();
+  const said = (name) => { const tool = by(answer, name); return tool && [tool.reason ?? tool.state, ...tool.notices.map((one) => one.tag ?? one.code)]; };
+  assert.deepEqual(Object.keys(repos).map(said), [["new"], ["no_version", "v0.1"], ["new", "v0.2"], ["new"], undefined, undefined, ["archived", "archived"], ["too_big", "more_versions"]]);
+  assert.match(rowOf(by(answer, "rara")).lines.join(" "), /«v0\.1», que no es un número de versión/); assert.equal(rowOf(by(answer, "archivada")).lines.filter((text) => /archivado/.test(text)).length, 1);
+  // In use, and archived afterwards: its row stays, says it, and nothing new is published from there.
+  const vale = by(answer, "vale"); assert.equal((await olga.publish(vale)).status, 200);
+  repos.vale.archived = true; repos.vale.tags = ["v0.1.0", "v0.2.0"]; answer = await olga.look();
+  assert.deepEqual([said("vale"), by(answer, "vale").published], [["archived", "archived"], { version: "0.1.0" }]);
+  assert.equal((await olga.get(vale.open)).status, 404); assert.deepEqual(await olga.publish(vale), { status: 409, body: { error: "archived" } });
+  assert.match(await (await env.request("/m/vale/assets/app-AbCd1234.js")).text(), /x/, "the one in use goes on");
+  repos.vale.archived = false;
+  // More repositories than fit: it is said, and what was known does not disappear.
+  use(invented({ ...Object.fromEntries([...Array(1000)].map((_, i) => ["r" + i, { id: 1000 + i, tags: [] }])), vale: repos.vale }));
+  answer = await olga.look();
+  assert.deepEqual([answer.state, answer.more, said("vale")?.length > 0], ["ok", true, true]);
 });
 
 test("the key of the collector goes only to its address, and a silence does not empty the page", { timeout: 120_000 }, async (t) => {

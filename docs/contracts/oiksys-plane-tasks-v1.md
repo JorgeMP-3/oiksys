@@ -35,7 +35,11 @@ Whoever installs gives the address of Plane with its workspace. [The way out](oi
 | `GET labels/` | Which labels a piece can have | `crear` | Creating |
 | `POST work-items/`, only `name`, `description_html`, `target_date`, `labels`, `assignees`, `parent`, `external_source` and `external_id` | Creating a piece and each step | `crear`, for all of them | Creating |
 
-The first three permissions and their routes are declared from step 1, because [an update could not change the manifest](../install.md#update-an-application). It can now add to it, and `crear` does more: the people of a project are read with `leer`, so that whoever creates and may not hand over can choose them. So **whoever had Tareas takes it out and installs it again,** and [loses the keys and the names of the accounts](../install.md#tareas-the-tasks-of-plane). Until its step comes,
+**Before 1.3.0**, reading the people of a project required `pasar`. It now requires `leer` so whoever creates a task can
+choose people without permission to hand it over. That route change requires [reinstallation](../install.md#from-a-tareas-before-130).
+From 1.3.0 onwards, [updating](../install.md#update-an-application) to 1.4.2 keeps accounts, keys and grants.
+The label of `crear` changes from «Crear y copiar piezas» to «Crear y copiar tareas» if it still has the old wording.
+The first three permissions and their routes were declared in step 1. Until its step comes,
 an action answers 404 and nothing on the page offers it. **Before step 2 it was the way out that sent no change,** also if this application asked for one.
 
 ## 2. Who is who
@@ -100,7 +104,7 @@ If any of the three cannot be read: 503, and nothing is asked of Plane. *Proved:
 - **That order gives the open tasks first, so nothing is asked for after the first closed one.** Plane goes to its database once for each task, and an old project is mostly closed. The pages of a project are asked one after another.
 - **It keeps the ones that have this account among their `assignees` and are not in a state of the groups `completed` or `cancelled`.** Plane ignores a filter by person in that list, so the application does it.
 - A project is whole when no task came twice, Plane counted the same on every page, and an open task never came after a closed one. Otherwise something moved between two pages: it reads that project again, once. If it is not whole then, that project is incomplete. *One gap stays:* in a project with more than 250 open tasks, if one that had been read is closed while the next page is on its way, another one can be missing until the next reading.
-- Six requests at a time, forty at most and 8 seconds for everything. Plane allows 60 a minute to each key.
+- Six requests at a time, forty at most and 8 seconds for everything. Plane allows 60 a minute to each key. An [agent](oiksys-app-reads-v1.md#the-way-out) can use at most 40 per minute across its person's connections. A 429 stops the agent read even if a part was ready.
 - Inicio gets 200 tasks at most, the first ones by day. With more, the row that says that tasks are missing says how many there are, and the page has them all.
 - The page «Tareas» reads again by itself every minute and when somebody comes back to it. **When that reading fails, what it shows stays, with a line that says so. When it is refused, nothing stays:** it empties and opens again, and the portal says why. Refused is any 4xx except 429.
 - What was read stays 30 seconds in memory, for that person, and is only used with a permission and a key that have just been asked about. A change made from OikSys
@@ -232,9 +236,12 @@ It answers `{"done": true, "item", "url", "made", "of", "given", "kept"}`, or **
 
 - What was asked for is written down before anything leaves, and which parts are in Plane. The list, `GET lista`, gives in `unfinished` the ones that this person left half way, also after closing the page or on another device.
 - The parts go one after another, the piece first, and two requests with the same `id` wait for each other. The same `id` with other data is 409 `different`.
+- **`crear` and `leer` are asked for before each part,** and before the people are set. The way out only asks for the action of each route.
+- A step that Plane refuses because its person left the project is created without them, and `kept` says it.
+- `made` counts the parts that are in Plane, also of one that was left as it is.
 - When nobody knows what became of a part it is looked for by its `external_id`. If it is not there, **it is not sent again for 30 seconds:** Plane looks for another one before it saves, and not while it saves, so one that was on its way and a second one would be two.
 - Plane answers 409 with the first one to whoever repeats an `external_id`. That is a yes.
-- **The people of the steps are one more place to go on from:** `made` is already `of`, and `done` is false. Whoever goes on reads each step before setting its people. If somebody gave it to another person meanwhile, that is not undone.
+- **The people of the steps are one more place to go on from:** `made` is already `of`, and `done` is false. Who has each step is read before setting its people, always. If somebody gave it to another person meanwhile, that is not undone.
 - `kept` has the steps whose chosen people could not be set: that case, `pasar` taken away in between, or somebody who left the project. The piece is finished all the same, and the page says to set them in Plane.
 
 *Proved:* (T) two people and two clients; the permission taken away before and while it is looked at; Plane that saves and does not answer; the same one asked for twice at once; a piece that needs three requests; each row; a file that is missing and one that is wrong.
@@ -246,13 +253,26 @@ From a task of theirs that is not a step, a person copies it to another client. 
 | It goes | It does not |
 |---|---|
 | The title, that can be changed before | The files and the images of the text |
-| The text, with its boxes to tick again | The days, the month, the model, the state, the priority, the comments and the links |
+| The text, [written again from what is known](#the-text), with its boxes to tick again | The days, the month, the model, the state, the priority, the comments and the links |
 | The steps, in their order, with their people if they are in the other project | Who is not there: it is said by their name, and another one is chosen |
 | The labels of the kinds, of `choices` and of `carried` that the other project has | The other labels, that are said before |
 
-- **In Plane nothing in the copy says that there is an original,** because everybody in that project would read it. There is no link, and the text loses every address of this Plane and the mentions of who is not in the other project. *Not covered:* what somebody wrote in the text with their own words. Which one it was is only [in this application](#which-one-it-comes-from-and-what-each-part-is).
+- **In Plane nothing in the copy says that there is an original,** because everybody in that project would read it. There is no link, and the text, the title and the names of the steps lose every address of this Plane. *Not covered:* what somebody wrote with their own words, such as the name of a client or `MOL-12`. Which one it was is only [in this application](#which-one-it-comes-from-and-what-each-part-is).
 - Plane does not give the steps of a piece, so the whole project is read, in pages of 250 and 40 at most. If it is not whole, 503: a step that is missing would be missing in the copy.
-- A text that does not fit is said before anything is created. It cannot be cut in two.
+- A text that does not fit is said before anything is created. It cannot be cut in two. One of more than 256 KB is not even read.
+- To several clients at once, whoever asks makes one request for each one, each with its own `id` and its own result. The page does so, one after another.
+
+#### The text
+
+It is read once from beginning to end, and **only what is known is written again.** What a later version of Plane adds stays out until somebody puts it in the list.
+
+| Stays | Goes |
+|---|---|
+| Paragraphs, headings, lists, boxes, quotations, code, bold and the like, tables, without their attributes | Colours, sizes and every other attribute |
+| A link with `http` or `https` to another machine | Any other link: its text stays |
+| A mention of somebody who is in the other project | Any other mention, images, files and embedded tasks or pages |
+| A word of the text | A word that has the name of the machine of this Plane, with or without `https`, coded or with other capitals, `<workspace>/projects` and the like, or an identifier like the ones of its projects and tasks: «…» |
+
 
 *Proved:* (T) everything that goes and does not; whoever may not create in the other client, or does not see the first one, or whose piece it is not; a text of 18 KB; a project that cannot be read whole.
 

@@ -24,6 +24,19 @@ export default {
   inUse: (version) => `Ahora se usa la ${version}.`,
   forWhom: (everybody, roles) => `Es para ${everybody ? "todo el equipo" : list(roles)}.`,
   sameUse: "La seguirán usando los mismos que ahora.",
+  stops: (who) => `Al publicarla ${who.length > 1 ? "dejarán" : "dejará"} de tenerla ${list(who)}.`,
+  begins: (who) => `${who.length > 1 ? "Empezarán" : "Empezará"} a tenerla ${list(who)}.`,
+  somebody: "una persona sin nombre",
+  repository: (name) => `Repositorio: ${name}.`,
+  twins: (names) => `Hay otra que se llama igual, en ${names.length > 1 ? "los repositorios" : "el repositorio"} ${list(names)}. Ábrelas y mira cuál es la buena antes de publicar.`,
+  more: "Hay más de 1000 repositorios y no caben todos: puede faltar alguna herramienta.",
+  // What did not arrive, on the card of its repository.
+  notices: {
+    unread: ({ versions }) => `${versions.length ? `No se ha podido traer la ${list(versions)}` : "No se han podido leer sus versiones"}. El fallo es de este repositorio, y se prueba otra vez cada vez que miras. Si sigue, hay que entregar otra versión.`,
+    tag: ({ tag }) => `Tiene la etiqueta «${tag}», que no es un número de versión: son tres, como v0.1.0. Hay que entregarla con ./devkit proponer.`,
+    more_versions: () => "Tiene más de 300 versiones y no caben todas: puede faltar la última.",
+    archived: () => "Su repositorio está archivado.",
+  },
   reads: (what) => (what.length ? `Lee ${list(what)}.` : "No lee nada de OikSys."),
   what: {
     "anuncios.totales": "el gasto y los leads de los anuncios", "crm.resultados": "los leads, las citas y las ventas del CRM", "plane.encargos": "los encargos de cada cliente", "plane.encargo": "un encargo",
@@ -36,6 +49,9 @@ export default {
   published: (title, version, again) => (again ? `${title}: la ${version} ya estaba publicada.` : `${title}: publicada la ${version}.`),
   moved: "Después de entregarla cambiaron los ficheros de esta versión. Vale la primera que llegó. Para un cambio hace falta otro número.",
   reasons: {
+    archived: "Su repositorio está archivado en GitHub, y de ahí no se publica nada. Si hace falta, hay que desarchivarlo.",
+    no_version: "Todavía no ha llegado ninguna versión que se pueda abrir.",
+    nobody: "No es para ningún puesto de tu empresa. Quien la hizo tiene que elegir para quién es, y entregar otra versión.",
     public: "Su repositorio es público y cualquiera puede leerlo. Hazlo privado en GitHub.",
     secret: "Lleva una clave o un fichero .env. Hay que cambiar esa clave ya, y entregar otra versión sin ella.",
     personal: "Es una herramienta personal. Quien la hizo tiene que elegir para quién es, y entregar otra versión.",
@@ -50,9 +66,9 @@ export default {
   },
   // What the button can be told.
   failed: {
-    own_permissions: "También es para quien administra, y ese permiso solo puede darlo la persona dueña.",
+    own_permissions: "Cambia lo que tiene alguien que administra, y eso solo puede decidirlo la persona dueña.",
+    who_changed: "No se ha publicado: mientras mirabas ha cambiado quién la tiene. Léelo otra vez en su ficha.",
     older_version: "Ya se usa una versión posterior.",
-    nobody: "No es para ningún puesto de tu empresa.",
     area_title_conflict: "El nombre de su apartado del menú no es el que ya se usa.",
     not_found: "Esa versión ya no está. Pulsa «Mirar ahora».",
     other: "No se ha podido publicar. Prueba otra vez.",

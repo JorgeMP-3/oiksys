@@ -88,8 +88,22 @@ def status(state):
         print(f"Free on the installation filesystem: {shutil.disk_usage(state).free // 1024} KiB.")
 
 
+def incompatible(site, names):
+    def label(name):
+        if re.fullmatch("[a-z][a-z0-9-]{1,30}[a-z0-9]", name):
+            try:
+                return f'{visible(read(site / "modules" / name / MANIFEST)["titulo"])} ({name})'
+            except (OSError, ValueError, KeyError, TypeError):
+                pass
+        return visible(name)
+
+    return ValueError(way_out.TEXT["incompatible"].format(names=", ".join(map(label, sorted(names)))))
+
+
 def require_support(release, site=None):
     if not (release / OPERATOR).is_file():
+        if site and policy(site):
+            raise incompatible(site, policy(site))
         raise ValueError("This release cannot host applications. Use a compatible release or retire "
                          "the installed applications first with remove-app --keep-data.")
     going = way_out.names(policy(site)) if site else []
@@ -117,11 +131,19 @@ def require_isolation():
         subprocess.run(["docker", "network", "rm", network], check=True, stdout=subprocess.DEVNULL)
 
 
-def catalogue(site, revision, names):
-    routes = json.loads(subprocess.check_output([
-        "docker", "run", "--rm", "--network=none", "-v", f"{site}:/site:ro",
-        "oiksys-local:" + revision, "node", OPERATOR, "routes"]))
-    if set(names) != {route["id"] for route in routes} or set(names) != set(policy(site)):
+def catalogue(site, revision, names, *, switching=False):
+    try:
+        routes = json.loads(subprocess.check_output([
+            "docker", "run", "--rm", "--network=none", "-v", f"{site}:/site:ro",
+            "oiksys-local:" + revision, "node", OPERATOR, "routes"]))
+    except (subprocess.CalledProcessError, ValueError) as error:
+        if switching:
+            raise incompatible(site, names) from error
+        raise
+    different = (set(names) ^ {route["id"] for route in routes}) | (set(names) ^ set(policy(site)))
+    if different:
+        if switching:
+            raise incompatible(site, different)
         raise ValueError("Check the application manifest, route and allowed roles.")
     # The page of the keys of an application with a way out has an audience of its own.
     if len(routes) + sum("outside" in route for route in routes) > 128:
@@ -180,6 +202,11 @@ def hides(letter):
     return unicodedata.category(letter) in ("Cc", "Cf", "Cs", "Zl", "Zp") or 0xE0000 <= ord(letter) <= 0xE0FFF
 
 
+def visible(label):
+    """Older installations may still have terminal controls in their wording."""
+    return "".join(ascii(c)[1:-1] if hides(c) else c for c in label)
+
+
 def package_manifest(content):
     """What a package asks for, before any of it is printed. Only a package that is going to be added or to update another is
     refused here: the portal goes on reading what is already installed (devkit/modules/application.mjs)."""
@@ -208,6 +235,10 @@ def review(directory):
     print(json.dumps({key: manifest.get(key) for key in ("nombre", "titulo", "version", "dueno")}))
     if "salida" in manifest.get("servidor", {}):
         way_out.describe(manifest)
+    try:
+        describe_reads(read_keys(manifest))
+    except (KeyError, TypeError, AttributeError, ValueError) as error:
+        raise ValueError("Check the agent_operations in the manifest.") from error
     print("SHA-256", digest(content, directory / "server"))
 
 
@@ -239,6 +270,31 @@ def read_keys(manifest):
     return {op["id"] + "@" + op["version"]: op for op in manifest.get("agent_operations", [])}
 
 
+def describe_read(key, op):
+    text = way_out.TEXT
+    fields = op["output"]["fields"]
+    count = op["output"]["maxItems"]
+    scope = text["oneClient"] if "client" in op["input"] else text["allClients"]
+    rows = text["oneRow"] if count == 1 else text["rows"].format(count=count)
+    limits = [text["fieldLength"].format(field=name, limit=spec["maxLength"])
+              for name, spec in fields.items() if spec["type"] == "string"]
+    print(text["read"].format(purpose=visible(op["purpose"]), key=key, scope=scope, rows=rows,
+                              fields=", ".join(fields), limits=", ".join(limits) or text["noText"]))
+    print(text["readFrom"].format(path=op["path"], data=text["personal"] if op["datos_personales"] else text["notPersonal"]))
+
+
+def describe_reads(reads, previous=None):
+    text = way_out.TEXT
+    for key, op in reads.items():
+        if previous and key in previous:
+            print(text["beforeRead"])
+            describe_read(key, previous[key])
+            print(text["afterRead"])
+        describe_read(key, op)
+    if reads:
+        print(text["optIn"], flush=True)
+
+
 def prepare_reads(policy, manifest, previous=None):
     """One installation identity per read. Never revive a removed, changed or reinstalled grant."""
     old, instances, changed = read_keys(previous or {}), policy.get("read_instances", {}), {}
@@ -254,8 +310,14 @@ def prepare_reads(policy, manifest, previous=None):
     return changed
 
 
+def distinct_labels(actions):
+    labels = {" ".join(unicodedata.normalize("NFKC", label).casefold().split()) for label in actions.values()}
+    if len(labels) != len(actions):
+        raise ValueError(way_out.TEXT["duplicate"])
+
+
 def additions(previous, manifest):
-    """Subtract only new requests from a validated manifest. The rest must match exactly."""
+    """Set aside new requests and wording changes. The remaining declarations must still match in order."""
     kept = deepcopy(manifest)
     kept["version"] = previous["version"]
     # prepare_reads compares every versioned operation independently, after validation.
@@ -263,8 +325,14 @@ def additions(previous, manifest):
         kept["agent_operations"] = previous["agent_operations"]
     else:
         kept.pop("agent_operations", None)
-    actions = kept["acceso"]["acciones"]
-    new = {key: actions.pop(key) for key in list(actions) if key not in previous["acceso"]["acciones"]}
+    actions, old_actions = kept["acceso"]["acciones"], previous["acceso"]["acciones"]
+    distinct_labels(actions)
+    new = {key: actions.pop(key) for key in list(actions) if key not in old_actions}
+    same = "The package must keep the same manifest apart from version, action labels, new actions, agent reads and new ways out."
+    if list(actions) != list(old_actions):
+        raise ValueError(same)
+    renamed = {key: (old_actions[key], label) for key, label in actions.items() if old_actions[key] != label}
+    actions.update(old_actions)
     before = previous["servidor"].get("salida")
     routes = []
     if "salida" in kept["servidor"]:
@@ -276,27 +344,28 @@ def additions(previous, manifest):
             for old, rule in zip(before["rutas"], rules):
                 fields = rule.get("campos", {})
                 extra = {key: fields.pop(key) for key in list(fields) if key not in old.get("campos", {})}
+                if list(fields) != list(old.get("campos", {})):
+                    raise ValueError(same)
                 if extra:
                     routes.append({**rule, "campos": extra})
             count = len(before["rutas"])
             routes.extend(rules[count:])
             del rules[count:]
     if kept != previous:
-        raise ValueError("The package must keep the same manifest apart from version, new actions, agent reads and new ways out.")
-    return new, routes
+        raise ValueError(same)
+    return new, routes, renamed
 
 
-def confirm_update(manifest, address, actions, routes, reads):
+def confirm_update(manifest, address, actions, routes, reads, renamed, previous):
     text = way_out.TEXT
     print(text["update"].format(name=manifest["titulo"], version=manifest["version"]))
+    for key, (before, after) in renamed.items():
+        print(text["rename"].format(action=key, before=visible(before), after=after))
     for key, label in actions.items():
         print(text["action"].format(label=label, action=key))
     if actions:
         print(text["grant"])
-    if reads:
-        for key, op in reads.items():
-            print(text["read"].format(purpose=op["purpose"], key=key, fields=", ".join(op["output"]["fields"])))
-        print(text["optIn"])
+    describe_reads(reads, read_keys(previous))
     if routes:
         way_out.describe(manifest, address, routes)
         if any(action not in actions for rule in routes
@@ -363,12 +432,12 @@ def prepare(state, revision, args):
             store(pending / "original.json", manifest_bytes(module))
             store(module / MANIFEST, content)
             route = next(row for row in catalogue(site, revision, names) if row["id"] == name)
-            actions, routes = additions(previous, manifest)
+            actions, routes, renamed = additions(previous, manifest)
             reads = prepare_reads(policies[name], manifest, previous)
             if reads:
                 store(site / "roles.json", json.dumps(roles, ensure_ascii=False).encode())
-            if actions or routes or reads:
-                confirm_update(manifest, address, actions, routes, reads)
+            if actions or routes or reads or renamed:
+                confirm_update(manifest, address, actions, routes, reads, renamed, previous)
                 store(pending / "original-roles.json", (state / "site/roles.json").read_bytes())
                 route["additions"] = {"actions": list(actions), "firstOutside": bool(address and "salida" not in previous["servidor"])}
             store(pending / "plan", json.dumps(route).encode())
@@ -394,8 +463,11 @@ def prepare(state, revision, args):
     store(site / "roles.json", json.dumps(roles, ensure_ascii=False).encode())
     routes = catalogue(site, revision, names)
     if adding:
-        if prepare_reads(policies[name], manifest):
+        distinct_labels(manifest["acceso"]["acciones"])
+        reads = prepare_reads(policies[name], manifest)
+        if reads:
             store(site / "roles.json", json.dumps(roles, ensure_ascii=False).encode())
+            describe_reads(reads)
         route = next(row for row in routes if row["id"] == name)
         if manifest["datos_propios"] is not None:
             data = package / "data"
