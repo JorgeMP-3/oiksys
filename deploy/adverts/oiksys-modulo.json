@@ -4,7 +4,7 @@
   "tipo": "aplicacion",
   "version": "2.0.0",
   "titulo": "Panel de anuncios",
-  "descripcion": "Los anuncios de Meta y Google de cada cliente, con sus imágenes, gastos y contactos. Incluye una lectura nocturna de prueba. Todo es inventado.",
+  "descripcion": "Los anuncios de Meta y Google de cada cliente, con sus imágenes, gastos y contactos. Incluye una lectura nocturna.",
   "ruta": "/panel-de-anuncios/",
   "dueno": { "nombre": "OikSys", "correo": "adverts@oiksys.example" },
   "capacidades": [],
@@ -13,7 +13,7 @@
   "publicacion": { "nivel": "general" },
   "servidor": { "salud": "/api/panel-de-anuncios/salud", "protegida": "/api/panel-de-anuncios/v1/adverts", "timeout_s": 5,
     "salida": {
-      "programa": "Meta de prueba",
+      "programa": "Meta",
       "clave": { "de": "empresa", "cabecera": "Authorization", "red": "Meta", "imagenes": "/pictures/" },
       "rutas": [
         {"metodo": "GET", "ruta": "/act_{cuenta}", "accion": "leer", "query": "fields=id,account_id,currency"},
