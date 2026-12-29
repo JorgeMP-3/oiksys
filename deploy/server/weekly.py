@@ -3,10 +3,12 @@
 It counts what is already kept: the texts and the questions in the database of the portal, and the sign-ins in the one of
 the accounts. It never asks for a name, a text or a question, and the totals stay nowhere but in the mail. Nothing from
 before it was turned on is counted, because the people of the company had not been told. What this needs is outside the
-installation, so a restored company does not write in the place of the real one, nor a second time in its own.
+installation, so a restored company does not write in the place of the real one, nor a second time in its own. It says for
+which installation it was turned on, because the people of the next company on the same server have not been told either.
 """
 from contextlib import suppress
 from datetime import datetime, timedelta, timezone
+import fcntl
 import json
 from pathlib import Path
 import re
@@ -75,6 +77,20 @@ def write(name, value):
     flush_directory(FOLDER)
 
 
+def identifiers(state):
+    """Of the owners. Each installation makes its own, and they travel in its copies."""
+    with suppress(OSError, ValueError):
+        return [one.lower() for one in json.loads((state / "secrets/owners").read_text())]
+    return []
+
+
+def chosen(state):
+    """The settings, if it was turned on for this installation: one owner of then is enough."""
+    place = read("settings.json") or {}
+    if place.get("on") and set(place.get("owners", [])) & set(identifiers(state)):
+        return place
+
+
 def now():
     return datetime.now(timezone.utc)
 
@@ -123,8 +139,7 @@ def listed(values):
 
 def owners(state):
     """Those who own the company, as the accounts know them, and which of them are still active."""
-    ids = json.loads((state / "secrets/owners").read_text())
-    found = ask("bff", OWNERS.format(owners=listed([one.lower() for one in ids]))) or []
+    found = ask("bff", OWNERS.format(owners=listed(identifiers(state)))) or []
     return [one["subject"] for one in found], [one["subject"] for one in found if one["active"]]
 
 
@@ -154,12 +169,13 @@ def letter(both, figures, zone):
 
 
 def send(to, text):
-    """Whether it arrived at the relay, or None if nobody can know."""
+    """Whether it arrived at the relay, or None if nobody can know, and the code with which it refused some owner."""
+    message = {"to": to, "subject": TEXT["subject"], "text": text, "missing": TEXT["missing"]}
     try:
         done = subprocess.run(["docker", "exec", "-i", "oiksys-invitations-1", "python3", "/app/post.py"], capture_output=True,
-                              input=json.dumps({"to": to, "subject": TEXT["subject"], "text": text}), text=True, timeout=120)
+                              input=json.dumps(message), text=True, timeout=120)
     except subprocess.TimeoutExpired:
-        return None
+        return None, ""
     except OSError:
         raise Failure("closed") from None
     said = done.stdout.split("\n")[-2:-1]
@@ -168,14 +184,22 @@ def send(to, text):
         raise Failure(word, detail=detail)
     if word not in ("sent", "unsure", "going"):
         raise Failure("closed")
-    return word == "sent" or None
+    return word == "sent" or None, detail
 
 
 def run(host):
     """What the timer runs every hour: the mail of the last Friday, if it has not left."""
-    place, last = read("settings.json"), read("last.json") or {}
-    if not place or not place["on"]:
+    place = chosen(host.state)
+    if not place:
         sys.exit(TEXT["off"])
+    with open(FOLDER / "run.lock", "a") as running:
+        # Whoever runs it by hand on the hour waits for the timer, and then finds that it has left.
+        fcntl.flock(running, fcntl.LOCK_EX)
+        last_mail(host, place)
+
+
+def last_mail(host, place):
+    last = read("last.json") or {}
     zone, since = ZoneInfo(zone_of(host.state)), datetime.fromisoformat(place["since"])
     friday = last_friday(now(), zone)
     # By its date: with another time zone, the same Friday comes at another moment.
@@ -186,19 +210,19 @@ def run(host):
     try:
         if last.get("sending") == name:
             # It was cut just there. Better a mail less, and `status` says it, than the same one twice.
-            sent = None
+            sent, refused = None, ""
         else:
             everybody, active = owners(host.state)
             to = ask("authentik", ADDRESSES.format(owners=listed(active)))
             if not to:
                 raise Failure("nobody")
-            figures = [week and count(week, zone, everybody) for week in both]
+            text = letter(both, [week and count(week, zone, everybody) for week in both], zone)
             write("last.json", {**last, "sending": name})
-            sent = send(to, letter(both, figures, zone))
+            sent, refused = send(to, text)
     except Failure as error:
         write("last.json", {**last, "failed": [name, str(error)]})
         sys.exit(str(error))
-    write("last.json", {"friday": name, "unsure": not sent})
+    write("last.json", {"friday": name, "unsure": not sent, "refused": refused})
 
 
 # What the operator chooses
@@ -206,8 +230,8 @@ def run(host):
 def turn_on(host):
     if not supported(host.release):
         sys.exit(TEXT["updateFirst"])
-    place, zone = read("settings.json"), zone_of(host.state)
-    if not place or not place["on"]:
+    zone = zone_of(host.state)
+    if not chosen(host.state):
         print(TEXT["tell"].format(hour=f"{HOUR}:00", zone=zone))
         try:
             told = input(TEXT["told"])
@@ -216,7 +240,9 @@ def turn_on(host):
         if told.strip().lower() not in ("sí", "si"):
             sys.exit(TEXT["notYet"])
         FOLDER.mkdir(mode=0o700, exist_ok=True)
-        write("settings.json", {"on": True, "since": now().replace(microsecond=0).isoformat()})
+        # The last mail may be of another company.
+        (FOLDER / "last.json").unlink(missing_ok=True)
+        write("settings.json", {"on": True, "since": now().replace(microsecond=0).isoformat(), "owners": identifiers(host.state)})
     arrange(host.state, host.release)
     status(host.state, host.release)
 
@@ -231,14 +257,18 @@ def turn_off():
 
 def arrange(state, release):
     """The timer, by the clock that the company has now. Each start repeats it, so that a new time zone counts."""
-    place = read("settings.json")
-    if not place or not place["on"]:
+    if not (read("settings.json") or {}).get("on"):
         return
-    if not supported(release):
-        # That release does not know the order, and it would fail every hour. The next one that knows it puts it back.
+    place = chosen(state)
+    if not place or not supported(release):
+        # Another company, or a release that does not know the order and would fail every hour. The settings stay: the
+        # company that turned it on, or the next release that knows it, puts the timer back.
         subprocess.run(["systemctl", "--quiet", "disable", "--now", SERVICE + ".timer"], stderr=subprocess.DEVNULL)
-        print(TEXT["waits"], file=sys.stderr)
+        print(TEXT["waits" if place else "off"], file=sys.stderr)
         return
+    if place["owners"] != identifiers(state):
+        # So that a change of owners, one after another, is still the same company.
+        write("settings.json", {**place, "owners": identifiers(state)})
     program = release / "deploy/server/oiksys"
     # Every hour and not only on Fridays: a server that was off, a portal closed for a copy or a relay that did not answer
     # only make it late.
@@ -282,8 +312,8 @@ def after_start(state, release):
 
 
 def status(state, release):
-    place, last = read("settings.json"), read("last.json") or {}
-    if not place or not place["on"]:
+    place, last = chosen(state), read("last.json") or {}
+    if not place:
         print(TEXT["off"])
     elif not supported(release):
         print(TEXT["waits"])
@@ -298,10 +328,12 @@ def status(state, release):
                 print(TEXT["failed"].format(day=named(name), reason=reason))
             elif now() - friday > timedelta(hours=2):
                 print(TEXT["late"].format(day=day(friday)))
-        elif last.get("unsure"):
-            print(TEXT["unsure"].format(day=named(done)))
+        elif not done:
+            print(TEXT["none"])
         else:
-            print(TEXT["sent"].format(day=named(done)) if done else TEXT["none"])
+            print(TEXT["unsure" if last["unsure"] else "sent"].format(day=named(done)))
+            if last.get("refused"):
+                print(TEXT["missed"].format(day=named(done), code=last["refused"]))
     # Docker writes next, straight to the output.
     sys.stdout.flush()
 

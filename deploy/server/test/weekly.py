@@ -47,7 +47,7 @@ class Relay(socketserver.StreamRequestHandler):
         while line := self.rfile.readline().decode().strip():
             word = line.split()[0].upper()
             relay.words.append(word)
-            if word == "RCPT" and relay.trouble == "refuses":
+            if word == "RCPT" and (relay.trouble == "refuses" or relay.trouble == "refuses one" and "owner2" in line):
                 say(f"550 5.1.1 {line[8:]} is not known here")
             elif word == "DATA" and relay.trouble == "full":
                 say("452 no room for owner@workshop.test")
@@ -256,6 +256,23 @@ class Weekly(unittest.TestCase):
         self.assertEqual(self.until(2027, 1, 18, 0)[0], 1)
         self.assertNotIn("Atención", self.status())
 
+    def test_two_runs_at_the_same_moment_send_one(self):
+        self.order("on")
+        self.now = datetime(2027, 1, 8, 18, tzinfo=MADRID)
+        both = [threading.Thread(target=weekly.run, args=(self.host,)) for _ in range(2)]
+        for one in both:
+            one.start()
+        for one in both:
+            one.join()
+        self.assertEqual(len(self.relay.mails), 1)
+
+    def test_an_error_of_this_program_does_not_lose_the_friday(self):
+        self.order("on")
+        self.now = datetime(2027, 1, 8, 18, tzinfo=MADRID)
+        with patch.object(weekly, "letter", side_effect=KeyError), self.assertRaises(KeyError):
+            self.order("run")
+        self.assertEqual(self.until(2027, 1, 11, 0), (1, "Friday 08 19:00"))
+
     def test_a_cut_in_the_middle_does_not_send_it_again(self):
         self.order("on")
         self.now = datetime(2027, 1, 8, 18, tzinfo=MADRID)
@@ -298,6 +315,21 @@ class Weekly(unittest.TestCase):
         for one in ACCOUNT.values():
             self.assertIn(one, came, "none of them is counted among the people")
 
+    def test_one_owner_that_the_relay_refuses_does_not_leave_the_other_without_it(self):
+        self.owners(OWNER, SECOND)
+        self.order("on")
+        self.relay.trouble = "refuses one"
+        self.assertEqual(self.until(2027, 1, 14, 0)[0], 1)
+        self.assertEqual(self.relay.mails[-1]["To"], "owner1@workshop.test")
+        self.assertEqual(self.text().splitlines()[-1], "El servidor de correo no aceptó la dirección de otro propietario, "
+                         "que no ha recibido este correo. Avisa a quien instaló OikSys.")
+        self.assertIn("El último salió el viernes 8 de enero.\nAtención: algún propietario no recibió el del viernes 8 de "
+                      "enero. El servidor de correo no aceptó su dirección (550).", self.status())
+        self.assertNotIn("@", self.status() + (weekly.FOLDER / "last.json").read_text())
+        self.relay.trouble = None
+        self.assertEqual(self.until(2027, 1, 16, 0)[0], 1)
+        self.assertNotIn("no aceptó", self.text() + self.status())
+
     def test_without_an_active_owner_nobody_gets_it(self):
         self.active = set()
         self.order("on")
@@ -332,6 +364,49 @@ class Weekly(unittest.TestCase):
         self.assertNotEqual(weekly.read("settings.json")["since"], began)
         self.assertEqual(self.until(2027, 1, 14, 0)[0], 0, "that Friday was before")
 
+    def test_another_company_on_the_same_server_begins_with_it_off(self):
+        self.order("on")
+        self.until(2027, 1, 9, 0)
+        # Installed in the place of the first one, with its own owner.
+        self.owners(GONE)
+        self.active.add(GONE)
+        self.systemctl.clear()
+        with redirect_stderr(StringIO()) as said:
+            weekly.after_start(self.state, self.host.release)
+        self.assertEqual(self.systemctl, [["--quiet", "disable", "--now", "oiksys-weekly.timer"]])
+        for words in (said.getvalue(), self.status()):
+            self.assertEqual(words, weekly.TEXT["off"] + "\n")
+        self.assertEqual(self.until(2027, 1, 16, 0)[0], 0)
+        said = self.order("on", answer="no")
+        self.assertIn("hay que decírselo a las personas", said)
+        self.assertIn("No se ha activado", said)
+        self.assertEqual(self.until(2027, 1, 23, 0)[0], 0)
+        said = self.order("on")
+        self.assertIn("Se cuenta desde el sábado 23 de enero", said)
+        self.assertIn("Todavía no ha salido ninguno", said, "the last mail was of the first company")
+
+    def test_the_first_company_goes_on_when_it_comes_back(self):
+        self.order("on")
+        self.until(2027, 1, 9, 0)
+        for owners in ([GONE], [OWNER]):
+            self.owners(*owners)
+            with redirect_stderr(StringIO()):
+                weekly.after_start(self.state, self.host.release)
+        self.assertEqual(self.systemctl[-1], ["--quiet", "enable", "--now", "oiksys-weekly.timer"])
+        self.assertIn("El último salió el viernes 8 de enero", self.status())
+        self.assertEqual(self.until(2027, 1, 15, 17)[0], 0, "that Friday had left")
+        self.assertEqual(self.until(2027, 1, 16, 0)[0], 1)
+
+    def test_a_change_of_owners_does_not_turn_it_off(self):
+        self.order("on")
+        for owners in ([OWNER, SECOND], [SECOND]):
+            self.owners(*owners)
+            with redirect_stderr(StringIO()) as said:
+                weekly.after_start(self.state, self.host.release)
+            self.assertEqual(said.getvalue(), "")
+            self.assertIn("Se cuenta desde el martes 5 de enero", self.status())
+        self.assertEqual(self.until(2027, 1, 9, 0)[0], 1)
+
     def test_a_restored_company_does_not_write(self):
         self.order("on")
         # A copy carries the installation and nothing else.
@@ -363,9 +438,9 @@ class Weekly(unittest.TestCase):
     def test_nothing_that_stays_or_is_said_has_an_address_or_a_total(self):
         self.order("on")
         self.until(2027, 1, 9, 0)
-        self.assertEqual(sorted(os.listdir(weekly.FOLDER)), ["last.json", "settings.json"])
-        self.assertEqual(json.loads((weekly.FOLDER / "last.json").read_text()), {"friday": "2027-01-08", "unsure": False})
-        self.assertEqual(set(weekly.read("settings.json")), {"on", "since"})
+        self.assertEqual(sorted(os.listdir(weekly.FOLDER)), ["last.json", "run.lock", "settings.json"])
+        self.assertEqual(json.loads((weekly.FOLDER / "last.json").read_text()), {"friday": "2027-01-08", "unsure": False, "refused": ""})
+        self.assertEqual(set(weekly.read("settings.json")), {"on", "since", "owners"})
         self.assertNotIn("@", self.said + self.status())
 
 
