@@ -55,6 +55,14 @@ async function setup(t, { proxy = true } = {}) {
 }
 const sorted = list => [...list].sort();
 
+test("an ordinary application cannot list active IDs without a person", async t => {
+  const { get } = await setup(t);
+  const query = { app: "anuncios", con: "activos" };
+  assert.equal((await get(query)).status, 403);
+  assert.equal((await get(query, "")).status, 401);
+  assert.equal((await get({ ...query, persona: PAID })).status, 400);
+});
+
 test("identity clients reuse the granted active scope and compare explicit mappings", async t => {
   const { store, put, A, B } = await setup(t);
   assert.deepEqual((await store.identityClients(PAID, 'anuncios', [], false)).clientes, []);

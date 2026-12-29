@@ -1,4 +1,4 @@
-// The only source used by the application. Neither an advert nor its picture can be looked up outside
+// The original sample cards, before night.mjs adds the read. Neither an advert nor its picture can be looked up outside
 // the list of clients the portal has just given us.
 import { CLIENTS } from "./agency.mjs";
 import { campaigns, DAYS } from "./figures.mjs";

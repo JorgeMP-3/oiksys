@@ -198,7 +198,8 @@ The standalone server reserves the page path `/source/` for the release archive.
 - The installer runs `node /server/index.mjs` with Node 24 from the installed release. The working directory is
   `/server`, user and group 1000. Listen on port 8080 on all IPv4 interfaces. Serve the original public paths.
   Bundle dependencies and assets locally. There are no install scripts, external downloads or outgoing Internet access.
-  One that declares `salida` asks [`http://way-out:8082`](oiksys-way-out-v1.md#3-what-happens-with-each-request), and has the accepted address in `OIKSYS_OUTSIDE` to write links.
+  With a [company key](oiksys-adverts-v1.md), the application receives complete reads on a private listener and asks the way out which ones are published.
+  One that declares `salida` for personal keys asks [`http://way-out:8082`](oiksys-way-out-v1.md#3-what-happens-with-each-request), and has the accepted address in `OIKSYS_OUTSIDE` to write links.
 - No application leaves a script installed in the browser: the proxy answers 403 to a request with the header `Service-Worker`.
 - The filesystem is read-only except for temporary space and, when `datos_propios` is set, a private, persistent
   `/data` directory. Put the application's own database there. Each application implements its declared retention.

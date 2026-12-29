@@ -344,7 +344,7 @@ test("an answer that is too large, too slow or cut is none", async (t) => {
   how = "drip"; assert.deepEqual(said(await world.out()), [504, "outside_timeout"], "it began and does not end");
   how = "silent"; assert.deepEqual(said(await world.out()), [504, "outside_timeout"]);
   const count = outside.got.length;
-  how = "drip"; assert.equal((await world.out()).status, 504); assert.equal(outside.got.length, count + 1, "nothing is asked twice");
+  how = "drip"; assert.equal((await world.out()).status, 504); assert.deepEqual(outside.got.slice(count).map(req => req.url), ["/api/v1/users/me/", LIST(mill) + "?per_page=5"], "one ownership check and one request");
 });
 
 test("an outside that repeats the key it received gives it to nobody", async (t) => {
@@ -373,7 +373,8 @@ test("an outside that repeats the key it received gives it to nobody", async (t)
   how = () => ({});
   asWho = (k) => ({ ...person, id: k });
   assert.deepEqual(said(await world.connect(olga, key)), [503, "outside_unavailable"]);
-  assert.equal((await world.ask("/_account")).body.account, olgaThere);
+  assert.deepEqual(said(await world.ask("/_account")), [503, "unavailable"]);
+  assert.equal(world.keep.row(olga).account, olgaThere);
   asWho = (k) => ({ ...person, token: k });
   assert.equal((await world.connect(olga, key)).status, 200);
   // What only looks like it is an answer like any other.
@@ -534,13 +535,69 @@ test("an account is tied to the person the first time, and naming it starts agai
   const world = await installed(t), one = people.find(({ key }) => key === "key-ada");
   t.after(() => { one.email = "ada@example.test"; });
   await world.ready();
-  // Somebody else has now her e-mail in Plane: only the account counts.
+  // The e-mail on its own cannot replace a bound account.
   one.email = "olga@example.test";
   assert.deepEqual(said(await world.connect(olga, "key-ada")), [409, "another_account"]);
   const again = await world.name(olga, "olga@example.test");
   assert.deepEqual([again.body, world.keys(), world.lines(), (await world.me()).body.state, (await world.me()).body.account], [{ still_works: true }, [], [[olga, "named_again"]], "named", null]);
   assert.deepEqual(said(await world.out()), [409, "no_key"]);
   assert.equal((await world.connect(olga, "key-ada")).body.account, adaThere);
+});
+
+test("a reassigned personal account stops reads, changes and reconnection without exposing its new owner", async t => {
+  const world = await installed(t), one = people[0], email = one.email, pass = passFor(olga, world.clock);
+  t.after(() => { one.email = email; });
+  world.may.terminar = { cl_mill: mill };
+  await world.ready();
+  one.email = email.toUpperCase();
+  assert.equal((await world.ask("/_account", { pass })).body.state, "connected");
+  assert.equal((await world.out(olga, mill, { pass })).status, 200);
+  const sent = went(world).length;
+  one.email = "replacement@example.test";
+  assert.deepEqual(said(await change(world, { state: stateId("Hecha") }, { pass })), [409, "no_key"]);
+  assert.deepEqual(said(await world.out()), [409, "no_key"]);
+  assert.deepEqual(said(await world.connect(olga, MARKED)), [409, "account_not_named"]);
+  assert.deepEqual([went(world).length, world.keys(), world.lines()], [sent, [], [[olga, "account_changed"]]]);
+  const list = await world.ask("/api/tareas/_key/people", { person: ada });
+  assert.deepEqual(list.body.pending.map(({ user_id, account, reason }) => [user_id, account, reason]), [[olga, email, "account_changed"]]);
+  assert.ok(!JSON.stringify([list.body, world.keep.record(), (await world.me()).body]).includes(one.email));
+  for (const tryIt of [() => world.out(), () => world.connect(olga, MARKED)]) {
+    one.email = email;
+    await world.ready();
+    one.email = "replacement@example.test";
+    assert.equal((await tryIt()).status, 409);
+    assert.deepEqual(world.keys(), []);
+  }
+  assert.equal(went(world).length, sent);
+});
+
+test("a failed identity lookup blocks reading and signing, then the same key works again", async t => {
+  const world = await installed(t);
+  world.may.terminar = { cl_mill: mill };
+  await world.ready();
+  for (const failure of [503, "garbage"]) {
+    world.plane.fault = ({ path }) => path.endsWith("/users/me/") ? failure : null;
+    assert.deepEqual(said(await world.out()), [503, "unavailable"]);
+    assert.deepEqual(said(await change(world, { state: stateId("Hecha") })), [503, "unavailable"]);
+    assert.deepEqual([went(world).length, world.keys(), world.lines()], [0, [olga], []]);
+  }
+  world.plane.fault = () => null;
+  assert.equal((await world.out()).status, 200);
+});
+
+test("an agent cannot read under the name of the new owner of the connected account", async t => {
+  const world = await installed(t), one = people[0], email = one.email;
+  t.after(() => { one.email = email; });
+  await world.ready();
+  const pass = passFor(olga, world.clock, { canal: "agent", connection_id: randomUUID(), operation: "plane-tasks.mine@1" });
+  world.portal = url => url.pathname === "/identity/v1/me" ? {
+    user: { id: olga, member_type: "team" }, authorization_version: "v1", agents_generation: generation(1),
+    clientes: [{ id: "cl_mill" }], proyectos: { cl_mill: mill }
+  } : null;
+  await world.ask("/_account", { pass });
+  one.email = "replacement@example.test";
+  assert.deepEqual(said(await world.ask("/out" + LIST(mill) + "?" + READS[0].salida.query, { pass })), [409, "no_key"]);
+  assert.deepEqual([went(world).length, world.keys(), world.lines()], [0, [], [[olga, "account_changed"]]]);
 });
 
 test("no answer gives a key back, and no file opens for another person, account or address", async (t) => {
@@ -680,7 +737,7 @@ test("a key that Plane refuses is not used, and one that it takes again comes ba
   assert.equal((await world.ask("/_account")).body.state, "connected");
   // If nobody knows, nothing changes.
   world.clock += 60_000; world.plane.fault = ({ path }) => (path === "/api/v1/users/me/" ? 500 : 403);
-  assert.deepEqual([(await world.out()).status, (await world.ask("/_account")).body.state], [403, "connected"]);
+  assert.deepEqual([(await world.out()).status, (await world.ask("/_account")).status, world.keep.row(olga).state], [503, 503, "connected"]);
   assert.deepEqual(world.keep.record().filter(({ what }) => what === "refused").length, 2);
   // What Plane says of the key before, once there is another, is not about the new one.
   world.plane.fault = () => null; world.clock += 60_000;
@@ -803,7 +860,8 @@ test("an agent pass only opens this person's account and the exact list, with on
   assert.equal((await read("/api/tareas/_key/me")).status, 401);
   assert.equal((await read("/api/tareas/_key/me", { pass: passFor(olga, world.clock, { ...claims, aud: "clave:plane-tasks" }) })).status, 403);
   assert.equal(world.plane.asked.length, before);
-  for (let n = 0; n < 40; n++) assert.equal((await read(list + (n ? "&cursor=250:" + n + ":0" : ""))).status, 200);
+  for (let n = 0; n < 39; n++) assert.equal((await read(list + (n ? "&cursor=250:" + n + ":0" : ""))).status, 200);
+  assert.deepEqual(said(await read(list + "&cursor=250:39:0")), [429, "try_later"], "the ownership check also counts");
   assert.equal((await read(list)).status, 403);
   const again = passFor(olga, world.clock, claims);
   assert.equal((await read("/_account", { pass: again })).status, 200);
@@ -819,7 +877,7 @@ test("an agent pass only opens this person's account and the exact list, with on
   assert.equal((await read("/_account", { pass: renewed })).status, 200);
   world.plane.dead.add(MARKED);
   assert.deepEqual(said(await read(list, { pass: renewed })), [409, "no_key"]);
-  assert.equal(world.plane.asked.length - before, 42, "no users/me request even on a refusal");
+  assert.equal(world.plane.asked.length - before, 43, "the page spent two and a refused ownership check ends the read");
   world.clock += 15_000;
   assert.equal((await read("/_account", { pass: renewed })).status, 401);
 });
@@ -896,13 +954,14 @@ test("two agents of one person share the remaining Plane requests and cannot exh
     return () => world.ask(target, { pass });
   };
   const page = passFor(olga, world.clock);
+  assert.equal((await world.ask("/_account", { pass: page })).status, 200);
   for (let n = 0; n < 20; n++) assert.equal((await world.ask(path, { pass: page })).status, 200);
   const a = await agent(olga), b = await agent(olga);
   const before = world.plane.asked.length;
   const answers = await Promise.all(Array.from({ length: 34 }, (_, n) => n % 2 ? a() : b()));
-  assert.equal(answers.filter(x => x.status === 200).length, 27, "the account check and the page spent 21 already");
-  assert.equal(answers.filter(x => x.status === 429 && x.code === "try_later").length, 7);
-  assert.equal(world.plane.asked.length - before, 27);
+  assert.equal(answers.filter(x => x.status === 200).length, 24, "connection, page, 20 pages of results and two agent checks spent 24");
+  assert.equal(answers.filter(x => x.status === 429 && x.code === "try_later").length, 10);
+  assert.equal(world.plane.asked.length - before, 26);
   for (let n = 0; n < 12; n++) assert.equal((await world.ask(path, { pass: page })).status, 200);
   assert.equal((await (await agent(hugo))()).status, 200);
   world.clock += 59999;

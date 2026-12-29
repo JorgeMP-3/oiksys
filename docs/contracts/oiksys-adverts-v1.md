@@ -1,0 +1,68 @@
+# Nightly advertising read · `oiksys.adverts.v1`
+
+29 December 2026. One invented Meta account, one advert and one active assignment. The
+[manifest](../../deploy/adverts/oiksys-modulo.json) declares the complete queries. The
+[way out](oiksys-way-out-v1.md) initiates every read. The panel only receives the result.
+
+## Whose account and whose days
+
+An administrator with panel access assigns the pair (network, account number) to a registry client.
+Each assignment has its own ID. Only one can be current for that pair. The client need not be unique.
+The way out keeps the assignments, dates, successful publication IDs and read status in `accounts.db`.
+Backups include that database and the panel's SQLite data. Removal saves the assignments in
+`retired/*-keys/ties.json` alongside the retained data, even if the command is interrupted.
+
+- A transfer closes the old assignment through yesterday. The old client keeps those days. The new
+  client starts today and can first see figures tomorrow. The two adverts have different local IDs.
+- A correction withdraws the wrong assignment immediately. It removes its snapshots and picture,
+  retrying cleanup on the next round if interrupted. «Leer ahora» reads afresh for the right client,
+  respecting the last transfer boundary. To correct an account number, remove its assignment and connect again.
+  Previously made backups still contain their own assignments. Review them before reopening a restored site.
+- Every panel request checks the live person and their active clients with `leer`, then looks up only
+  publications for those clients. This includes totals, the client block, detail and both picture routes.
+  A foreign ID gets the same 404 as an absent ID, or is omitted from a batch. Unreadable permissions
+  or publication state give 503. The external account number never decides which client may see a row.
+
+## The key and the read
+
+Only the administrator's live `clave:adverts` session can use `/api/panel-de-anuncios/_key/`.
+`GET me` gives the assignment, key expiry, outstanding deletions, last success, last automatic run and
+last manual run. `PUT tie` takes `{network,account,client,previous}` with the previous assignment ID
+or null. A change requires `reason` of `transfer` or `correction`. `DELETE tie` takes `{previous}` and
+disconnects. A stale ID or concurrent change gives 409. `PUT me` takes `{key}`, `DELETE me` disconnects
+and `POST read` takes no input. The [page](../../deploy/server/way-out/page.js) shows the outcome.
+
+The installer accepts one invented origin under `.test`. A company key opens only the assigned
+account there. At connection and before each read the account GET must return both the exact
+`act_<number>` and the matching `account_id`, in EUR. This establishes access to that account, without
+identifying a personal owner. The encrypted company file is bound to the application, address, network
+and account and lasts a year at most. Replacement, disconnection and removal leave a reminder to
+revoke outside. Restore brings back no keys. Opening the agents' door leaves this key in place and
+gives agents no authority over it.
+
+At the first hourly round from 02:00 in the company zone after assignment, then daily, and at
+«Leer ahora», the way out asks for [active IDs](oiksys-permisos-v1.md) afresh. With no tie or an absent
+or archived client it reads nothing. If the list fails it reads no accounts and reports a failed night.
+A failed Graph read, portal outage, interrupted transfer or restart is retried on the next round
+that day. A 401 or Graph error 190 on an authenticated GET is a rejected key. The administrator
+sees a request to replace it and run «Leer ahora». No hourly retry in that case. A manual read
+does not replace the last night's status.
+
+Only the declared GETs go out. The key travels in `Authorization: Bearer`. The reader constructs the
+query itself from the account, dates and a bounded cursor (12 pages at most). Graph [can include the
+key in a continuation](https://developers.facebook.com/docs/graph-api/reference/object/likes/).
+The reader discards paging links without following them and checks what remains for key echoes.
+It fetches a temporary picture once, without credentials or redirects, from `/pictures/` at the
+accepted origin. Only a decoded and rewritten PNG up to 1200 × 1200 and 1 MiB is accepted.
+
+No person, agent or application credential can use this key to forward a request. The way out sends
+the completed read to the private application port 8083 (`POST /read`), outside the gateway.
+The application writes a fresh snapshot. Only after acknowledgement does the way out atomically
+publish its ID and success. A failure or cut leaves the old publication readable. The application
+credential authenticates these internal writes, `POST /prune` and `GET /_publications` at the way out.
+
+Data include network, account, client, campaign, group, creative and advert IDs, the picture and
+daily spend, leads, views, clicks and sales value. Each run refreshes up to 35 days through yesterday,
+retaining up to 730 days. An omitted day and a day without views that Graph omits cannot be told
+apart. Both have null figures. Only an explicit zero counts as zero. A foreign currency never enters
+the euro totals. The [invented Meta](../../samples/ads/invented-meta/) is the only supported source.

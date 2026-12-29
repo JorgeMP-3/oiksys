@@ -3,6 +3,7 @@
 // Nothing of a request goes to the output, and neither does an error of the outside.
 import { createPublicKey, verify } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { companyReader } from "./company.mjs";
 
 export class Refused extends Error { constructor(status, code) { super(code); Object.assign(this, { status, code }); } }
 const no = (status, code) => { throw new Refused(status, code); };
@@ -65,7 +66,7 @@ function turns() {
  *   `path`, the one of the application, without bars; `credential`, its own, to ask the portal; `address`, the accepted one; `salida`, what its manifest declares
  * @returns the function that answers each request, with `round()`, which looks at every key
  */
-export function wayOut({ application, path, issuer, jwk, credential, address, salida, operations = [], keep, base = "http://proxy:8081/internal/", wait = WAIT }) {
+export function wayOut({ application, path, issuer, jwk, credential, address, salida, operations = [], keep, base = "http://proxy:8081/internal/", destination = "http://app-" + application + ":8083", calendar, wait = WAIT }) {
   const taskRead = operations.find(op => op.id + "@" + op.version === TASKS)?.salida;
   const permitsList = taskRead?.metodo === "GET" && taskRead.accion === "leer" && taskRead.maxPages === 40
     && taskRead.ruta === "/api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/" && "?" + taskRead.query === LIST;
@@ -140,6 +141,8 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
     return response.json().catch(() => no(503, "unavailable"));
   }
   const authorization = "Bearer " + credential;
+  const company = salida.clave.de === "empresa"
+    ? companyReader({ keep, application, origin, salida, authorization, destination, calendar, portal, repeated, no }) : null;
   /** What the portal knows of a person now. An answer that is not whole is none. */
   async function person(id) {
     const said = await portal("permisos/v1/personas/" + id, { authorization });
@@ -182,26 +185,44 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
    * Whose a key is: `{ id, email }`, or `{ refused: true }`; `undefined`, nobody knows. `ended`: the outside said it with the words that the
    * manifest gives, so it is not something in front of it, like a proxy, that refuses everybody.
    */
-  async function whose(key, time, person) {
+  async function whose(key, time, person, agent = false) {
+    charge(person, agent);
     try {
-      charge(person);
       const { status, body } = await outside(quien.ruta, key, time);
+      if (agent && status === 429) return { busy: true };
       if ([401, 403].includes(status)) return { refused: true, ended: refusedAs(body) };
       const said = status === 200 ? JSON.parse(body) : {}, id = said[quien.id], email = said[quien.correo];
-      return typeof id === "string" && id && typeof email === "string" && email && !repeated(key)(id + "\n" + email) ? { id, email: email.toLowerCase() } : undefined;
+      return typeof id === "string" && id && typeof email === "string" && EMAIL.test(email) && !repeated(key)(id + "\n" + email) ? { id, email: email.toLowerCase() } : undefined;
     } catch { return undefined; }
   }
   const refusedAs = (body) => { try { const said = JSON.parse(body); return quien.rechazo !== undefined && Object.entries(quien.rechazo).every(([field, words]) => said[field] === words); } catch { return false; } };
-  /** Whether the key of a row still works, asked once a minute at most. What nobody knows changes nothing. */
+  // Check only a personal key. A late answer must never retire a replacement, even in the same millisecond.
+  const same = (a, b) => a && b && a.since === b.since && a.account === b.account && a.email === b.email && a.generation === b.generation;
+  async function owner(row, key, agent = false) {
+    const id = row.person, said = await whose(key, SHORT, id, agent), current = keep.row(id);
+    if (!same(row, current) || keep.keyOf(current) !== key) no(409, "no_key");
+    if (!said) no(503, "unavailable");
+    if (said.busy) no(429, "try_later");
+    if (said.refused) {
+      if (current.state === "connected") {
+        keep.note(null, id, "refused");
+        keep.state(id, "refused");
+        checked.set(id, { at: now(), answer: Promise.resolve("refused") });
+      }
+      return "refused";
+    }
+    if (said.id !== row.account || said.email !== row.email) {
+      erase(row, "account_changed", { state: "ended" });
+      return "ended";
+    }
+    if (current.state === "refused") keep.state(id, "connected");
+    return "connected";
+  }
+  /** After a refusal, try again once a minute at most. A successful answer never replaces a fresh ownership check. */
   function looked(row, key) {
     const last = checked.get(row.person);
     if (last && now() - last.at < MINUTE) return last.answer;
-    const answer = whose(key, SHORT, row.person).then((said) => {
-      if (said === undefined || keep.row(row.person)?.since !== row.since) return keep.row(row.person)?.state;
-      if (said.refused && row.state === "connected") keep.note(null, row.person, "refused");
-      keep.state(row.person, said.refused ? "refused" : "connected");
-      return keep.row(row.person)?.state;
-    }).catch(() => row.state);
+    const answer = owner(row, key).catch(() => row.state);
     checked.set(row.person, { at: now(), answer });
     return answer;
   }
@@ -217,7 +238,8 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
     keep.remove(row.person, state);
     checked.delete(row.person);
     keep.note(by, row.person, had ? "erased" : "unnamed", reason);
-    return leftBehind(n, key, row.person);
+    // The outside just confirmed that this key works for another account. Never send it again.
+    return reason === "account_changed" || leftBehind(n, key, row.person);
   }
   async function leftBehind(n, key, person) {
     if (n === null) return false;
@@ -246,7 +268,7 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
 
   // ---- What the application asks
 
-  // No cached permission, extension of the pass, key repair or other outside lookup for an agent.
+  // No cached permission, pass extension or key repair for an agent.
   async function live(pass) {
     const me = await portal("identity/v1/me", { "X-Oiksys-Identity": pass.token });
     if (me?.user?.id !== pass.claims.sub || me.user.member_type !== "team" || me.authorization_version !== pass.claims.authorization_version
@@ -269,11 +291,22 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
     if (pass.account !== row.account) no(403, "forbidden");
     return { user_id: id, state: row.state, account: row.account, until: new Date(row.until).toISOString() };
   }
-  async function account(pass) {
+  async function account(pass, check = true) {
     if (pass.claims.canal === "agent") return agentAccount(pass);
     const id = pass.claims.sub, { may, generation } = await once(pass, "person", () => person(id));
     if (!may) no(403, "forbidden");
-    const row = alive(id, generation), state = row?.state ?? "not_named";
+    let row = alive(id, generation);
+    if (check && row?.state === "connected") {
+      // Each request starts here, including a list that Tareas can serve from memory with a reused pass.
+      await room(async () => {
+        if (!same(row, keep.row(id))) no(409, "no_key");
+        const key = keep.keyOf(row);
+        if (key === null) erase(row, "unreadable");
+        else if (await owner(row, key) === "connected") pass.owner = row;
+      });
+      row = keep.row(id);
+    }
+    const state = row?.state ?? "not_named";
     if (pass.claims.approval && state === "connected") pass.account ??= row.account;
     // One that was refused is tried again, for the next request: a fault outside mends itself.
     if (state === "refused") { const key = keep.keyOf(row); if (key !== null) looked(row, key); }
@@ -293,7 +326,7 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
       if (pass.receiver.account !== row.account || pass.receiver.generation !== generation) no(403, "forbidden");
       return { accounts: [{ user_id: id, account: row.account, name }] };
     }
-    await account(pass);
+    await account(pass, false);
     const some = gate(AT_ONCE), all = await Promise.all(keep.rows().filter(({ state }) => state === "connected").map(({ person: id }) => some(async () => {
       const { may, generation, name } = await person(id), row = may ? alive(id, generation) : null;
       return row?.state === "connected" ? [{ user_id: id, account: row.account, name }] : [];
@@ -394,13 +427,30 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
     const answer = await room(async () => {
       // The last thing before a change leaves is the question about it, and its yes is for nothing else.
       if (change) await allowed(change.actions, (name, work) => work());
+      if (!agent) {
+        [row, key] = usable("connected");
+        if (change || !same(pass.owner, row)) {
+          if (await owner(row, key) !== "connected") no(409, "no_key");
+          if (change) await allowed(change.actions, (name, work) => work());
+        }
+      }
       if (step === "change") await approved(pass, change);
       if (agent) {
-        const me = await live(pass);
+        let me = await live(pass);
+        if (!pass.owner) {
+          if (!me.clientes?.some(({ id }) => me.proyectos?.[id] === found.match.groups.project)) no(403, "forbidden");
+          await once(pass, "owner", async () => {
+            const [one, secret] = usable("connected");
+            if (one.generation !== me.agents_generation || one.account !== pass.account || one.until <= now()
+                || await owner(one, secret, true) !== "connected") no(409, "no_key");
+            pass.owner = one;
+          });
+          me = await live(pass);
+        }
         preparing = me.preparing;
         if (!me.clientes?.some(({ id }) => me.proyectos?.[id] === found.match.groups.project)) no(403, "forbidden");
         row = keep.row(id);
-        if (row?.state !== "connected" || row.generation !== me.agents_generation || row.account !== pass.account
+        if (!same(pass.owner, row) || row.state !== "connected" || row.generation !== me.agents_generation || row.account !== pass.account
             || row.until <= now() || gone.aborted) no(409, "no_key");
       }
       const left = wait - (now() - began);
@@ -411,13 +461,16 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
       if (agent) {
         key = keep.keyOf(row);
         if (key === null) no(409, "no_key");
-      } else [row, key] = usable("connected");
+      } else {
+        const [current, secret] = usable("connected");
+        if (!same(row, current) || key !== secret) no(409, "no_key");
+      }
       charge(id, agent);
       return outside(target, key, left, { accept: agent ? "application/json" : req.headers.accept, method: req.method, body: change?.text, signal: gone }).catch((error) => no(...(error.name === "TimeoutError" ? [504, "outside_timeout"] : [502, "outside_failed"])));
     });
     // The outside says the same of a dead key and of a project where this person is not. Only it knows which one it is.
     if (agent && (answer.status === 401 || answer.status === 403 && refusedAs(answer.body))) no(409, "no_key");
-    if (!agent && [401, 403].includes(answer.status) && await looked(row, key) === "refused") no(409, "no_key");
+    if (!agent && [401, 403].includes(answer.status) && await looked(row, key) !== "connected") no(409, "no_key");
     // An outside that repeats what it receives would give the key to the application.
     if (answer.repeats) no(502, "outside_failed");
     if (preparing) prepare(pass, preparing, found.match.groups.project, answer);
@@ -465,12 +518,15 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
     const said = await whose(key, wait, id), refuse = (status, code) => { keep.note(id, id, "refused_on_arrival", code); no(status, code); };
     if (said === undefined) refuse(503, "outside_unavailable");
     if (said.refused) refuse(422, "key_refused");
-    if (before.account ? said.id !== before.account : said.email !== before.email) refuse(409, "another_account");
+    if (said.email !== before.email || before.account && said.id !== before.account) {
+      if (before.account && (said.id === before.account || keep.keyOf(before) === key)) erase(before, "account_changed", { state: "ended" });
+      refuse(409, "another_account");
+    }
     // It has taken a while outside: whoever left meanwhile is not connected.
     const { may, generation } = await person(id);
     if (!may) no(403, "forbidden");
     const row = alive(id, generation), had = row.state !== "named";
-    if (row.state === "ended") no(409, "account_not_named");
+    if (!same(before, row) || row.state === "ended") no(409, "account_not_named");
     // From here to the end there is no wait: of two people with the same account, one of them finds it taken.
     if (keep.taken({ person: id, account: said.id })) refuse(409, "account_taken");
     const old = had ? keep.keyOf(row) : null;
@@ -506,6 +562,21 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
       if (!["GET", "HEAD"].includes(req.method)) no(405, "method_not_allowed");
       return { status: 200, type: file.type, body: file.body, headers: { "content-security-policy": CSP, "x-content-type-options": "nosniff" } };
     }
+    if (company) {
+      const what = route.slice(api.length);
+      if (req.url !== route || !["me", "tie", "read"].includes(what)) no(404, "not_found");
+      if (["canal", "herramienta", "intento", "approval"].some(field => Object.hasOwn(pass.claims, field))) no(403, "forbidden");
+      const body = req.method === "PUT" || what === "tie" && req.method === "DELETE" ? await bodyOf(req) : {};
+      const [me, granted] = await Promise.all([portal("identity/v1/me", { "X-Oiksys-Identity": pass.token }),
+        portal("permisos/v1/personas/" + by, { authorization })]);
+      const clients = granted?.permisos?.[application]?.leer;
+      if (me?.schema_version !== "oiksys.identity.v1" || granted?.schema_version !== "oiksys.permisos.v1"
+        || me.user?.id !== by || me.user.member_type !== "team" || me.capabilities?.manage_people !== true
+        || me.authorization_version !== pass.claims.authorization_version || granted?.user_id !== by || granted.member_type !== "team"
+        || !(clients === "*" || Array.isArray(clients) && clients.length && clients.every(id => typeof id === "string" && /^cl_[0-9a-z]{26}$/.test(id)))) no(403, "forbidden");
+      if (req.method === "POST" && (req.headers["transfer-encoding"] || Number(req.headers["content-length"] ?? 0))) no(422, "invalid_request");
+      return json(200, await company.administer(by, req.method, what, body));
+    }
     // Each time, and not once for each pass: here everything changes something or shows it.
     const [me, { may, generation }] = await Promise.all([portal("identity/v1/me", { "X-Oiksys-Identity": pass.token }), person(by)]);
     if (me?.user?.id !== by || me.user.member_type !== "team" || !may) no(403, "forbidden");
@@ -529,6 +600,13 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
     res.on("close", () => closed.abort());
     try {
       if (/^\/(?:api\/)?[a-z0-9-]+\/_key\//.test(route)) out = route.startsWith(`/${path}/_key/`) || route.startsWith(`/api/${path}/_key/`) ? await keyPage(req, route) : no(404, "not_found");
+      else if (company) {
+        // The installer probes the private listener with an unsigned GET after a route update.
+        if (!req.headers.authorization && !req.headers["x-oiksys-identity"]) no(401, "authentication_required");
+        if (req.url !== "/_publications" || req.method !== "GET" || req.headers.authorization !== authorization
+          || req.headers["x-oiksys-identity"]) no(403, "forbidden");
+        out = json(200, { publications: company.publications() });
+      }
       else if (route === "/_account" && req.method === "GET") out = json(200, await account(passOf(req, application)));
       else if (route === "/_accounts" && req.method === "GET") out = json(200, await accounts(passOf(req, application)));
       else if (route.startsWith("/out/")) { const { status, type, body, later } = await goOut(req, passOf(req, application), closed.signal); out = { status, type, body, headers: later ? { "retry-after": later } : {} }; }
@@ -543,5 +621,5 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
     }
     res.writeHead(out.status, { "content-type": out.type, "cache-control": "private, no-store", ...out.headers }).end(req.method === "HEAD" ? undefined : out.body);
   }
-  return Object.assign(answer, { round });
+  return Object.assign(answer, { round: company?.round ?? round });
 }
