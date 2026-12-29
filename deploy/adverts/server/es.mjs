@@ -9,6 +9,10 @@ const short = new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "short",
 const weekday = new Intl.DateTimeFormat("es-ES", { weekday: "long", timeZone: "UTC" });
 
 export const money = cents => euros.format(cents / 100);
+/** What one contact costs: with its cents when it is little, because 2,60 and 3,40 are not the same price. */
+export const apiece = cents => cents < 1000 ? exact.format(cents / 100) : money(cents);
+/** What one contact may cost, as somebody would write it: with cents only if it has them. */
+const most = target => target % 100 ? exact.format(target / 100) : money(target);
 /** Two amounts side by side: with cents when rounding would make them look the same, or when one has them. */
 const pair = (a, b) => (money(a) === money(b) && Math.round(a) !== Math.round(b)) || b % 100 ? [exact.format(a / 100), exact.format(b / 100)] : [money(a), money(b)];
 export const longDay = date => day.format(Date.parse(date));
@@ -54,7 +58,7 @@ const t = {
   inCampaign: name => `Su campaña es «${name}».`, seeCampaign: "Ver la campaña", others: "Los otros anuncios de su campaña", itsAdverts: "Sus anuncios",
   inPeriod: days => `En los últimos ${days} días`,
   ended: date => `Dejó de salir el ${longDay(date)}.`, began: date => `Empezó el ${longDay(date)}.`,
-  limit: (name, target) => `Para ${name}, un contacto puede costar ${money(target)} como mucho.`, limitAlone: target => `Un contacto puede costar ${money(target)} como mucho.`,
+  limit: (name, target) => `Para ${name}, un contacto puede costar ${most(target)} como mucho.`, limitAlone: target => `Un contacto puede costar ${most(target)} como mucho.`,
   mended: "La última semana, en cambio, va bien. Si sigue así, dejará de avisar.", oneSays: "De este anuncio solo no se puede decir todavía: tiene pocas cifras.",
   judged: (from, to) => `Se mira lo que ha pasado en cinco semanas, del ${longDay(from)} al ${longDay(to)}.`, days: (from, to) => `Del ${longDay(from)} al ${longDay(to)}.`,
   groups: { look: "Van mal", watch: "Vigila", unknown: "Aún no se sabe", good: "Van bien" },
@@ -91,8 +95,8 @@ export function why(j, target) {
     case "expensive": return `Cada contacto cuesta ${real}. Tu máximo es ${limit}.`;
     case "pricey": return `Cada contacto cuesta ${real}, algo más que tu máximo de ${limit}.`;
     case "worse": {
-      const was = before.cost <= target ? `Iba bien, a ${money(before.cost)} por contacto.` : `Antes costaba ${money(before.cost)} cada contacto.`;
-      return recent.cost === null ? `${was} La última semana ha gastado ${money(recent.spent)} sin traer ninguno.` : `${was} La última semana, a ${money(recent.cost)}.`;
+      const was = before.cost <= target ? `Iba bien, a ${apiece(before.cost)} por contacto.` : `Antes costaba ${apiece(before.cost)} cada contacto.`;
+      return recent.cost === null ? `${was} La última semana ha gastado ${money(recent.spent)} sin traer ninguno.` : `${was} La última semana, a ${apiece(recent.cost)}.`;
     }
     case "good": return `Cada contacto cuesta ${real}. Tu máximo es ${limit}.`;
   }

@@ -6,7 +6,7 @@ import { chart, spark } from "./chart.js";
 import { dayBars, picker } from "./day-bars.js";
 import { el } from "./dom.js";
 import { icon, play } from "./icons.js";
-import t, { change, contacts, count, longDay, money, shortDay, why } from "./es.mjs";
+import t, { apiece, change, contacts, count, longDay, money, shortDay, why } from "./es.mjs";
 
 const API = "/api/panel-de-anuncios/v1/", HOME = "/panel-de-anuncios/", host = document.querySelector(".pan-page");
 const NETWORKS = ["Meta", "Google"], WEEKS = 35, TOGETHER = 60, EVERY = 300_000;
@@ -89,7 +89,7 @@ const flag = (group, text) => el("span", { class: "pan-flag", "data-group": grou
 const noPicture = () => el("p", { class: "pan-lost" }, t.pictureLost);
 /** What an advert or a sum spent. Without a single day that could be read, it is not zero. */
 const spentOf = one => one.spent === null ? t.none : money(one.spent);
-const priceOf = one => one.spent === null ? t.unreadDays : one.results ? `${contacts(one.results)} · ${money(one.cost)} ${t.apiece}` : t.noContacts;
+const priceOf = one => one.spent === null ? t.unreadDays : one.results ? `${contacts(one.results)} · ${apiece(one.cost)} ${t.apiece}` : t.noContacts;
 const button = (text, click) => el("button", { type: "button", class: "ok-btn", onclick: click }, text);
 /** A link of this page, followed without loading it again, unless whoever presses wants another tab. */
 const link = (more, props, ...children) => el("a", { href: address(more), onclick: event => { if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); go(more); }, ...props }, ...children);
@@ -149,7 +149,7 @@ function charts({ byDay }) {
 }
 function drawAdverts({ adverts, now, before, silent }) {
   return [
-    el("dl", { class: "pan-tiles" }, tile(t.spent, spentOf(now), now.spent, before?.spent), tile(t.results, now.results === null ? t.none : count(now.results), now.results, before?.results), tile(t.each, now.cost === null ? t.none : money(now.cost), now.cost, before?.cost)),
+    el("dl", { class: "pan-tiles" }, tile(t.spent, spentOf(now), now.spent, before?.spent), tile(t.results, now.results === null ? t.none : count(now.results), now.results, before?.results), tile(t.each, now.cost === null ? t.none : apiece(now.cost), now.cost, before?.cost)),
     el("p", { class: "pan-small" }, before ? t.against(choice.days) : t.noBefore(choice.days), now.missing ? ` ${t.missing(now.missing)}` : ""),
     adverts.length ? charts(list) : "",
     el("div", { class: "pan-head" }, el("h2", {}, t.count(adverts.length)), el("div", {}, boxes.state, boxes.order)),
@@ -195,7 +195,7 @@ const drawCampaign = ({ campaign: one, adverts }) => [kindOf(one), heading(one.n
 
 // ── The page ─────────────────────────────────────────────────────────────────
 // `invented` stays in sight over every list and over what is open: nobody may take the figures for real.
-const invented = el("p", { class: "pan-invented", hidden: true }, t.invented), says = el("p", { class: "ok-alert is-warn", role: "status", hidden: true });
+const invented = el("p", { class: "pan-invented", hidden: true }, el("span", {}, t.invented)), says = el("p", { class: "ok-alert is-warn", role: "status", hidden: true });
 const top = el("div", { class: "ok-ph" }, el("div", { class: "ok-ph-main" }, el("h1", { class: "ok-h1" }, t.title))), views = el("nav", { class: "ok-tabs", "aria-label": t.views });
 const area = el("section", { class: "pan-list", "aria-label": t.title }), panel = el("article", { class: "pan-open", "aria-labelledby": "pan-title", hidden: true }), split = el("div", { class: "pan-split" }, area, panel);
 const filters = el("div", { class: "pan-filters" }, boxes.client, boxes.where, boxes.days), body = el("div", { class: "pan-body" }), foot = el("div", { class: "pan-foot" });

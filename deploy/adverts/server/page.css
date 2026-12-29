@@ -6,7 +6,10 @@
 :where(.pan-page) ul { list-style: none; }
 .pan-page > .ok-ph { margin-bottom: var(--ok-sp-3); }
 .pan-page > .ok-tabs, .pan-page > .ok-alert { margin-bottom: var(--ok-sp-4); }
-.pan-invented { position: sticky; z-index: 5; top: 0; width: fit-content; margin-bottom: var(--ok-sp-3); padding: 0.1875rem var(--ok-sp-2); border: 1px solid var(--ok-line-strong); background: var(--ok-surface); color: var(--ok-fg-2); font-size: var(--ok-t-small); font-weight: 600; }
+/* Its strip is as wide as the sheet, whose padding it takes back: what goes by under it is not read cut in half. */
+.pan-page { --pan-edge: clamp(var(--ok-sp-4), 3vw, 2.25rem); }
+.pan-page > .pan-invented { position: sticky; z-index: 5; top: 0; margin: 0 calc(-1 * var(--pan-edge)) 0.375rem; padding: 0.375rem var(--pan-edge); background: var(--ok-surface); color: var(--ok-fg-2); font-size: var(--ok-t-small); font-weight: 600; }
+.pan-invented span { display: inline-block; padding: 0.1875rem var(--ok-sp-2); border: 1px solid var(--ok-line-strong); }
 
 .pan-split { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ok-sp-6); align-items: start; }
 .pan-list { container: pan-list / inline-size; display: grid; align-content: start; gap: 1rem; min-width: 0; }
@@ -133,7 +136,7 @@
 #pan-title:focus { outline: none; }
 .pan-big { width: 100%; max-width: 24rem; } .pan-big .pan-format { font-size: var(--ok-t-small); } .pan-big .pan-play { width: 4rem; }
 .pan-big .is-search { aspect-ratio: auto; padding: 1.25rem 1rem; } .pan-big .is-search :is(strong, p) { display: block; } .pan-big .is-search strong { font-size: 1.125rem; } .pan-big .is-search p { font-size: var(--ok-t-body); } .pan-big .is-search small { font-size: var(--ok-t-small); }
-.pan-button { justify-self: start; padding: 0.5rem 0.875rem; background: var(--ok-surface-2); color: var(--ok-fg-2); font-size: var(--ok-t-body); font-weight: 600; }
+.pan-button { justify-self: start; padding: 0.5rem 0.875rem; border: 1px solid var(--ok-line); color: var(--ok-fg-2); font-size: var(--ok-t-body); font-weight: 600; }
 .pan-block { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5rem; padding-top: 1rem; border-top: 1px solid var(--ok-line); }
 .pan-block h3 { font: 650 1rem / 1.3 var(--ok-font); }
 .pan-block .pan-cards { margin-top: 0.25rem; }
@@ -151,8 +154,8 @@
 @container pan-list (min-width: 44rem) { .pan-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; } }
 @container ok-sheet (min-width: 54rem) {
   [data-open] > .pan-split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .pan-open { position: sticky; top: var(--ok-sp-3); max-height: calc(100dvh - 2 * var(--ok-sp-3)); padding: 1rem 1.25rem 2rem; overflow-y: auto; border: 1px solid var(--ok-line); background: var(--ok-surface-2); }
-  .pan-open .ads-dot { stroke: var(--ok-surface-2); } .pan-open :is(.pan-picture, .ads-verdict[data-group="unknown"], .pan-button) { background: var(--ok-surface); }
+  .pan-open { position: sticky; top: 2.75rem; max-height: calc(100dvh - 2.75rem - var(--ok-sp-3)); padding: 1rem 1.25rem 2rem; overflow-y: auto; border: 1px solid var(--ok-line); background: var(--ok-surface-2); }
+  .pan-open .ads-dot { stroke: var(--ok-surface-2); } .pan-open :is(.pan-picture, .ads-verdict[data-group="unknown"]) { background: var(--ok-surface); }
   .pan-back { display: none; } .pan-way .pan-close { display: inline-flex; } .pan-way { margin-bottom: -2.5rem; }
 }
 /* No room for both: what is open takes the place of the list, and the way back is the first thing. */

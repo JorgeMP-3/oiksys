@@ -38,6 +38,7 @@ test("the example: the bakery, its dearest advert and why, and nothing of it for
     await page.waitForFunction(() => document.querySelector(".pan-big img")?.naturalWidth > 0);
     await page.getByText("Anuncios y cifras inventados").waitFor();
     assert.equal(await open.getByRole("heading", { level: 2 }).innerText(), body.adverts[0].text);
+    assert.match((await open.innerText()).replace(/\s+/g, " "), /Tu máximo es 4,50 €.*un contacto puede costar 4,50 € como mucho/, "the maximum is the same figure everywhere");
     campaign = (await asked(page, "advert?id=" + advert)).body.campaign.id;
 
     // Taken away while she looks at it: the next thing that the page asks takes it from the screen, with its picture.
@@ -53,6 +54,7 @@ test("the example: the bakery, its dearest advert and why, and nothing of it for
   });
 
   await openOn(t, { browser, context: phone.context, origin: company.address, path: HOME + "?rol=member", ready }, async ({ page }) => {
+    await page.waitForFunction(() => [...document.querySelectorAll(".pan-plot")].filter((plot) => plot.querySelectorAll(".pan-day path").length > 30).length === 2);
     for (const left of [BAKERY, lumbre]) assert.ok(!(await html(page)).includes(left), left);
     assert.ok(await spent(page) < all);
     for (const path of ["advert?id=" + advert, "campaign?id=" + campaign, "picture?id=" + advert, "adverts?client=" + lumbre]) assert.equal((await asked(page, path)).status, 404, path);

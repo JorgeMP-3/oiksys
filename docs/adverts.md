@@ -41,6 +41,8 @@ Plan of 29 December 2026, corrected the same day after another agent tried to pr
 | **5** | **Google** | The same | 6 |
 | **6** | **Writing a target, the three figures on the page of a client, and agents that read the same** | – | With [the second of Next](plan.md#next) |
 
+**What is behind 2, 3 and 4 is decided today, 29 December.** [Ad Studio](adverts-projects.md), a free program that already reads Meta by advert and by day, and also creates, publishes and pauses, is being tried until 14:15 with an invented Meta. If it holds, those deliveries read from it and get shorter, and the application does not change on the screen.
+
 **2 does not begin until the owner has used the page,** and 3 not until he has used the panel installed. Nothing waits for a review. Each of 1 and 2 has one after it is joined, only of who sees what and of the key, and before real figures arrive.
 
 **Why reading Meta is not only «a key of the company».** [The way out](contracts/oiksys-way-out-v1.md) that exists was made for the tasks of Plane. In it every request is of a person who is there, on a project of a client, to one address, with their own key. Here nobody is there at night, the account is of the company, and the pictures come from other addresses. For Google there is more: it is read with a POST to an address with a colon, and `devkit/modules/application.mjs` refuses the colon and takes a POST as a change.
@@ -66,13 +68,31 @@ Each one was read in the code or the contracts at `6f2d9728`, or tried.
 
 **Not worth testing:** the figures one by one, the installer, which Citas already tests, and other browsers than Safari and Chrome.
 
-## What stays out
+## Afterwards: agents that do everything
 
-Stopping an advert, changing a budget or creating one: they spend money, and are asked apart. Also other networks, sales, reports to send, playing videos, an AI of our own that explains, and rows in Inicio.
+The owner, 29 December: in future «los propios agentes puedan parar anuncios, crear anuncios, publicar anuncios, es decir, todo». None of it is in deliveries 1 to 6, and all of it begins with invented adverts.
+
+| | What an agent does | Who says yes |
+|---|---|---|
+| **7** | It warns, and then proposes to stop: [the reviewer](adverts-reviewer.md) | A person with that client, to that advert |
+| **8** | Prepares a new advert, and leaves it paused in the network | Nobody: it does not spend |
+| **9** | Publishes it, or changes what it may spend | A person, to that exact advert and that amount, once. What is not approved in its time expires |
+| **10** | Does some of it alone | Only the owner opens it, for one client, one kind of change and an amount, with an end |
+
+**What is prepared now because it is cheap, and would be dear later:**
+
+- **The networks come from the data,** and are not two that the page knows. TikTok or another is one more.
+- **Each advert keeps its network, its account, its campaign and the identifier that the network gives it.** Without it nobody can order it to stop.
+- **More is stored than is shown,** from the first real night: views, clicks, and what the sales were worth. The past cannot always be asked for again.
+- **What counts as a contact has a name for each client.** For a shop it is a sale.
+- **Seeing, pausing, preparing and publishing are four permissions,** by client.
+- **The installer has to accept a manifest that asks for more,** with the yes of whoever installs. Today it does not, and each new network or action would lose the history and the permissions. It is of the Core, and is needed before delivery 3.
+
+**What still stays out:** reports to send, playing videos, and rows in Inicio.
 
 ## What others have made
 
-Looked at on 29 December, on GitHub, without running any. The question was who shows every advert with its picture.
+Looked at on 29 December, on GitHub, without running any. The question was who shows every advert with its picture. Who creates and stops them is in [another document](adverts-projects.md).
 
 | Program | What it is | For us |
 |---|---|---|
@@ -93,4 +113,4 @@ Looked at on 29 December, on GitHub, without running any. The question was who s
 
 ## What only the owner decides
 
-Connecting a real account, and which one goes first. Deliveries 1 to 3 do not wait for it.
+Connecting a real account, and which one goes first. Deliveries 1 to 3 do not wait for it. Later, who may publish, and how much may be spent.
