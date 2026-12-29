@@ -1,4 +1,4 @@
-// OikSys frame v1 · Mi perfil, without the DOM. «Tu asistente»: what its WhatsApp part shows, decided from
+// OikSys frame v1 · Mi perfil, without the DOM. «Tu agente»: what its WhatsApp part shows, decided from
 // GET /api/whatsapp-binding. «Tu puesto»: the role and department a person proposes, kept in GET /api/profile.
 import { APPLICATIONS, BACKGROUNDS, BLOCKS, DEPARTMENTS, INTERESTS, ROLES, THEMES, emptyProfile } from "../../profile-model.js";
 

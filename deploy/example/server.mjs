@@ -392,7 +392,7 @@ async function answer(req, res) {
     }
     return res.writeHead(failed || 200, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(body));
   }
-  // The person's WhatsApp binding (Mi perfil → «Tu asistente»): the portal's own, or ?whatsapp=verified|opted_in|none|503|falla: `falla`
+  // The person's WhatsApp binding (Mi perfil → «Tu agente»): the portal's own, or ?whatsapp=verified|opted_in|none|503|falla: `falla`
   // shows a verified number whose write fails. A write that works moves the state, as the BFF would.
   if (url.searchParams.has("whatsapp")) whatsappMode = url.searchParams.get("whatsapp");
   if (url.pathname === "/api/whatsapp-binding" && whatsappMode !== "ok") {

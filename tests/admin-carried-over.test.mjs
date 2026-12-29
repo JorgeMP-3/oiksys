@@ -116,8 +116,8 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
     await panel.getByText("Es el de tu puesto.").waitFor();
   });
 
-  open("who administers reads what each role installs for its assistant", "/next/perfil/?rol=admin&ver=puestos", ".ok-about", async ({ page }) => {
-    await page.locator(".ok-about dt", { hasText: "Para su asistente" }).waitFor();
+  open("who administers reads what each role installs for its agent", "/next/perfil/?rol=admin&ver=puestos", ".ok-about", async ({ page }) => {
+    await page.locator(".ok-about dt", { hasText: "Para su agente" }).waitFor();
     if (!wide) assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "nothing leaves the phone by the side");
   });
 });
