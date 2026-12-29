@@ -18,6 +18,7 @@ docker run --rm --network none \
         respond /internal/auth/v1/verify 200
         respond /concert/ 503
         header Set-Cookie __Host-nexo=sample
+        header Strict-Transport-Security max-age=3600
         respond /_shell/no-disponible/concert/ \"unavailable:{header.Cookie}\"
         respond \"seen:{header.X-Authentik-CSRF}|{header.X-Authentik-Username}|{header.X-Authentik-Groups}|{header.X-Authentik-CSRF-Other}\"
     }" >> /tmp/Caddyfile
@@ -32,6 +33,14 @@ docker run --rm --network none \
     login=http://school.music.ts.net:8084
     portal=http://school.music.ts.net:8083
     flow=$login/api/v3/flows/executor/company-login/
+    wget -S -O/dev/null http://portal:8080/auth/session 2>/tmp/headers
+    grep -qi "Strict-Transport-Security: max-age=3600" /tmp/headers
+    for path in "$portal/auth/session" "$login/if/flow/company-login/"; do
+        wget -S -O/dev/null "$path" 2>/tmp/headers
+        grep -qi "X-Content-Type-Options: nosniff" /tmp/headers
+        if grep -qi "Strict-Transport-Security:" /tmp/headers; then echo "HSTS escaped on $path"; exit 1; fi
+    done
+    echo "Neither port behind Serve sent HSTS, even when the upstream did."
     expected=sample
     check --post-data=submit "$flow"
     expected=""

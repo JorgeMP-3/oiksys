@@ -156,8 +156,13 @@ def private_engine_problem():
         return TEXT["privateEngine"].format(version=version)
 
 
-def preflight(lab, portal, login, *, restore=False):
-    if not lab and tailnet_ports(lab, portal, login):
+def private_installation(lab, portal, login):
+    return not lab and tailnet_ports(lab, portal, login) is not None
+
+
+def preflight(*, private=True, restore=False):
+    """Check that the server can host any installation unless a public site or lab was requested."""
+    if private:
         problem = private_engine_problem()
         if problem:
             sys.exit(problem)
@@ -397,7 +402,8 @@ def compose(*args, initializing=False, connector=False, **options):
         manifests = tailnet_files(RELEASE, lab, agent)
         config.update(TAILNET_HOST=config["PORTAL"].split(":")[0],
                       COOKIE_PREFIX="lab" if lab else "oiksys",
-                      TAILNET_HSTS="-Strict-Transport-Security" if lab else "Strict-Transport-Security max-age=31536000",
+                      # Earlier tailnet manifests take this policy from the installer.
+                      TAILNET_HSTS="-Strict-Transport-Security",
                       **{name + "_PORT": port for name, port in ports.items()})
         files.extend(["-f", manifests[0]])
     elif (RELEASE / "deploy/server/public.yaml").is_file():
@@ -727,7 +733,8 @@ def restore(source, *, announced=False):
             settings = cold.validate(candidate)
         except (ValueError, KeyError, OSError, tarfile.TarError, EOFError) as error:
             raise OperatorError(TEXT["incomplete"]) from error
-        preflight(settings["LAB"] == "1", settings["PORTAL"], settings["LOGIN"], restore=True)
+        private = private_installation(settings["LAB"] == "1", settings["PORTAL"], settings["LOGIN"])
+        preflight(private=private, restore=True)
         if not announced:
             watch.before_restore()
         (candidate / cold.INVENTORY).unlink()
@@ -1028,10 +1035,10 @@ def main():
     if args.action not in ("install", "restore") and not SETTINGS.exists():
         sys.exit(TEXT["noInstall"])
     if args.action == "install":
-        preflight(args.lab, args.portal, args.login)
+        preflight(private=private_installation(args.lab, args.portal, args.login))
     elif args.action == "update":
         settings = json.loads(SETTINGS.read_text())
-        preflight(settings["LAB"] == "1", settings["PORTAL"], settings["LOGIN"])
+        preflight(private=private_installation(settings["LAB"] == "1", settings["PORTAL"], settings["LOGIN"]))
     if (STATE / "maintenance").exists() or (STATE / "recovery").exists():
         if args.action != "start":
             marker = STATE / "maintenance"

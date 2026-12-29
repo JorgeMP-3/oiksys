@@ -132,7 +132,7 @@ class Installation(unittest.TestCase):
     def test_install_command_and_advice_before_first_boot(self, *_):
         self.addCleanup(os.umask, os.umask(0o077))
         calls = []
-        self.setup.__globals__.update(open=mock_open(), head=lambda: "original", preflight=lambda *_: None,
+        self.setup.__globals__.update(open=mock_open(), head=lambda: "original", preflight=lambda **_: None,
                                       detach=lambda: None, start=lambda: calls.append("started"))
         args = ["oiksys", "install", self.args.portal, self.args.login, self.args.name,
                 self.args.owner, str(self.args.logo), "--lab"]
@@ -566,20 +566,21 @@ class Installation(unittest.TestCase):
         private = ("school.music.ts.net:8451", "school.music.ts.net:8452")
         for version in ("28.0.0", "29.1.3", "28.2.2-0ubuntu1~24.04.1"):
             with self.subTest(version=version), patch("subprocess.check_output", return_value=version):
-                self.ops["preflight"](False, *private, restore=True)
+                self.ops["preflight"](restore=True)
         with patch("subprocess.check_output", return_value="28.0.0-rc.1"), self.assertRaisesRegex(SystemExit, "rc.1"):
-            self.ops["preflight"](False, *private, restore=True)
+            self.ops["preflight"](restore=True)
         for result in ("", "unknown", "28.invalid", subprocess.CalledProcessError(1, ["docker", "version"])):
             with self.subTest(result=result), patch("subprocess.check_output", side_effect=[result]), \
                     self.assertRaisesRegex(SystemExit, r"28\.0\.0"):
-                self.ops["preflight"](False, *private, restore=True)
+                self.ops["preflight"](restore=True)
         for lab, names in ((True, private), (True, ("school.test", "login.school.test")),
                            (False, ("school.example", "login.school.example"))):
             with self.subTest(lab=lab, names=names), patch("shutil.which", return_value=True), \
                     patch.dict(self.setup.__globals__, run=MagicMock()), \
                     patch("subprocess.check_output", return_value="--wait-timeout") as output:
-                self.ops["preflight"](lab, *names)
-                self.ops["preflight"](lab, *names, restore=True)
+                gated = self.ops["private_installation"](lab, *names)
+                self.ops["preflight"](private=gated)
+                self.ops["preflight"](private=gated, restore=True)
                 output.assert_called_once_with(["docker", "compose", "up", "--help"], text=True)
 
     def test_private_mail_and_ports_survive_restore_without_local_certificates(self):
@@ -606,7 +607,7 @@ class Installation(unittest.TestCase):
         self.assertNotIn("public.yaml", command)
         self.assertNotIn("test/lab.yaml", command)
         self.assertEqual((env["LAB"], env["SMTP_USER"], env["SMTP_HOST"]), ("0", self.args.smtp_user, self.args.smtp_host))
-        self.assertEqual(env["TAILNET_HSTS"], "Strict-Transport-Security max-age=31536000")
+        self.assertEqual(env["TAILNET_HSTS"], "-Strict-Transport-Security")
         self.assertEqual(env["AGENTS"], "")
         self.assertTrue((self.state / "secrets/smtp").stat().st_size)
 
