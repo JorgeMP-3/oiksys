@@ -30,7 +30,7 @@ export default catalogue({
     where: (client, n) => `Quedará en «Lo que sabemos» de ${client}, confirmado con tu nombre. Hoy lo pueden leer ${people(n)}.`,
     place: "¿Dónde va?", another: "Como un texto más", instead: (title) => `En lugar de «${title}»`, now: "Ahora dice:",
     stuck: phrase`Esta respuesta no se puede aprobar: quien la escribió ya no puede escribir de este cliente, y tú tampoco. Descártala.`,
-    read: "He leído el cambio", approve: "Aprobar", approving: "Aprobando…", change: "Cambiar", discard: "Descartar", discarding: "Descartando…",
+    read: "He leído el cambio", above: "Para seguir, pulsa arriba «He leído el cambio».", approve: "Aprobar", approving: "Aprobando…", change: "Cambiar", discard: "Descartar", discarding: "Descartando…",
   },
   discard: { title: "¿Descartar esta respuesta?", text: "La pregunta vuelve a esperar.", yes: "Descartar" },
   answer: { new: (who, when) => `Contestó ${who}, ${when}.`, still_right: (who, when) => `${who} dice que ya estaba escrito, ${when}.`, deleted: (who, when) => `${who} borró después lo que contestaba, ${when}.`, open: (client) => `Abrir ${client}` },
@@ -45,7 +45,8 @@ export default catalogue({
   // What was asked of an answer and was not done.
   acted: {
     choice: "Elige dónde va.", unknown: "No se sabe si se ha guardado. Puedes pulsar otra vez: no saldrá repetido.", down: "No se ha guardado.", invalid: "No se ha guardado.", denied: "Ya no tienes permiso para esto.",
-    draft: "Alguien ha cambiado la respuesta mientras la mirabas. Esto es lo que hay ahora.", written: "Alguien ha escrito una respuesta mientras mirabas la pregunta.", dropped: "La respuesta que mirabas se ha descartado.", context: phrase`Mientras lo mirabas ha cambiado lo que está escrito de este cliente. Míralo otra vez antes de aprobar.`,
+    draft: (who = "Alguien") => `${who} ha cambiado la respuesta mientras la mirabas. Esto es lo que hay ahora.`, written: (who = "Alguien") => `${who} ha escrito una respuesta mientras mirabas la pregunta.`,
+    agent: "Tu agente", own: "Has escrito una respuesta en otro sitio. Esto es lo que hay ahora.", dropped: "La respuesta que mirabas se ha descartado.", context: phrase`Mientras lo mirabas ha cambiado lo que está escrito de este cliente. Míralo otra vez antes de aprobar.`,
   },
   // Asking, from the page of the client.
   ask: {
@@ -58,6 +59,7 @@ export default catalogue({
       unknown: "No ha llegado la respuesta y no se sabe si se ha enviado. Lo que has escrito sigue aquí. Pulsa «Preguntar» otra vez: no saldrá repetida.", down: "No se ha enviado. Lo que has escrito sigue aquí.",
       denied: "Ya no tienes permiso para preguntar esto. Lo que has escrito sigue aquí: cópialo antes de cerrar.", gone: "Ya no ves este cliente. Lo que has escrito sigue aquí: cópialo antes de cerrar.",
       area: "Ahí ya no puede contestar nadie. Elige otra vez.", different: "La pregunta de antes sí se envió, y está en «Lo que sabemos». Si envías esta, serán dos.",
+      withdrawn: "Esta pregunta ya se envió, y después se retiró. Si quieres hacerla otra vez, pulsa «Preguntar».",
     },
   },
   // One's own questions, in the page of the client.

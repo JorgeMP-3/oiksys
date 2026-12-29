@@ -310,7 +310,10 @@ for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ?
     // From another place, while this page looks at it; and the page reads again by itself, as on coming back to its tab.
     const change = async (text) => { const { draft } = (await other.api(one)).body.request; assert.equal((await other.api(one + "/draft", "PUT", { draft_id: draft.id, title: "Pedidos", text })).status, 200); };
     const back = async () => { const again = desk.waitForResponse((answer) => answer.url().endsWith(one)); await desk.evaluate(() => document.dispatchEvent(new Event("visibilitychange"))); await again; };
-    const says = async (text) => { await read.waitFor(); await panel(desk).getByText("Alguien ha cambiado la respuesta mientras la mirabas. Esto es lo que hay ahora.").waitFor(); assert.deepEqual([await kept.innerText(), await approve.count(), await button(panel(desk), "Descartar").count(), await panel(desk).getByRole("radio").count(), sent], [text, 0, 0, 0, []]); };
+    // Who wrote it: another device of hers, somebody else, or her agent.
+    let by = {};
+    await desk.route("**" + one, async (route) => { const response = await route.fetch(), body = await response.json(); await route.fulfill({ response, json: { ...body, request: { ...body.request, ...by } } }); });
+    const says = async (text, who) => { await read.waitFor(); await panel(desk).getByText(who ? `${who} ha cambiado la respuesta mientras la mirabas. Esto es lo que hay ahora.` : "Has escrito una respuesta en otro sitio. Esto es lo que hay ahora.").waitFor(); assert.deepEqual([await kept.innerText(), await approve.count(), await button(panel(desk), "Descartar").count(), await panel(desk).getByRole("radio").count(), sent], [text, 0, 0, 0, []]); };
     const goesOn = async () => { await calm(desk); await read.click(); await approve.waitFor(); await calm(desk); };
 
     await change("El dueño.");
@@ -321,23 +324,25 @@ for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ?
     await panel(desk).getByRole("radio", { name: "Como un texto más" }).check();
     await approve.scrollIntoViewIfNeeded();
     await change("Nadie.");
+    by = { drafted_by: { id: crypto.randomUUID(), display_name: "Luis Pardo" } };
     await desk.mouse.move(...await middle(approve));
     await desk.mouse.down();
     await back();
     assert.equal(await kept.innerText(), "El dueño.");
     await desk.mouse.up();
-    await says("Nadie.");
+    await says("Nadie.", "Alguien");
     await goesOn();
     // It changes with the question of throwing it away in front.
     await button(panel(desk), "Descartar").click();
     await form(desk).getByText("Nadie.").waitFor();
     await change("Todos.");
+    by = { drafted_program: "Claude Code" };
     await back();
     await read.waitFor({ state: "attached" });
     await calm(desk);
     await button(form(desk), "Descartar").click();
     await closed(desk);
-    await says("Todos.");
+    await says("Todos.", "Tu agente");
     await goesOn();
     // Bea takes the question back while Olga writes: the form stays, with her words and what happened, until she closes it.
     await button(panel(desk), "Cambiar").click();
@@ -376,5 +381,50 @@ for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ?
     await calm(desk);
     await button(panel(desk), "Esto ya lo contesta: Cómo paga").click();
     await desk.locator(".ok-done", { hasText: "Contestado" }).waitFor();
+  });
+
+  open("at the end of a long answer that comes back shorter, pressing on in the same place approves nothing", "accounts", async ({ page, as }) => {
+    const QUESTION = "¿Qué hay que llevar?", olga = await as("admin"), desk = olga.page, other = await as("admin"), touch = Boolean(context.hasTouch), lines = (n, word) => Array.from({ length: n }, (_, i) => `${word} ${i + 1}.`).join("\n");
+    await asks(page, EMPTY, QUESTION);
+    await opens(desk, QUESTION);
+    const one = "/api/bff/v1/requests/" + new URL(desk.url()).searchParams.get("abre").split(":")[1], approve = button(panel(desk), "Aprobar"), read = button(panel(desk), "He leído el cambio");
+    const put = async (text) => { const { draft } = (await other.api(one)).body.request; assert.equal((await other.api(one + "/draft", "PUT", { draft_id: draft?.id ?? null, title: "Qué llevar", text })).status, 200); }, state = async () => (await other.api(one)).body.request.state;
+    for (const [from, to] of [[20, 12], [12, 9]]) {
+      await put(lines(from, "Antes"));
+      await opens(desk, QUESTION);
+      await panel(desk).getByRole("radio", { name: "Como un texto más" }).check();
+      await approve.evaluate((it) => it.scrollIntoView({ block: "end" }));
+      await calm(desk);
+      const where = await middle(approve);
+      await put(lines(to, "Ahora"));
+      await presses(desk, touch, 0, where);
+      await read.waitFor();
+      for (let n = 0; n < 2; n++) { await desk.waitForTimeout(800); await presses(desk, touch, 0, where); }
+      await calm(desk);
+      assert.deepEqual([await state(), await read.count(), await approve.count()], ["drafted", 1, 0], `${from} → ${to}`);
+      // It is read from its beginning, and the notice and its button are in sight above it.
+      const [notice, first] = await Promise.all([read, panel(desk).locator(".ok-kept-text")].map((it) => it.boundingBox()));
+      assert.ok(notice.y > 0 && notice.y + notice.height < first.y && first.y < (await desk.evaluate(() => innerHeight)) - 40, JSON.stringify([notice, first]));
+    }
+    await read.click();
+    await calm(desk);
+    await panel(desk).getByRole("radio", { name: "Como un texto más" }).check();
+    await approve.click();
+    await desk.locator(".ok-done", { hasText: "Contestado" }).waitFor();
+  });
+
+  open("whoever withdraws a question that has just been answered finds the answer", "accounts", async ({ page, as }) => {
+    const QUESTION = "¿Quién abre los lunes?", olga = await as("admin");
+    await asks(page, EMPTY, QUESTION);
+    const { id } = (await olga.api("/api/bff/v1/requests")).body.to_answer.find(({ question }) => question === QUESTION), one = "/api/bff/v1/requests/" + id;
+    assert.equal((await olga.api(one + "/draft", "PUT", { draft_id: null, title: "Los lunes", text: "La encargada." })).status, 200);
+    const { draft, review } = (await olga.api(one)).body.request;
+    assert.equal((await olga.api(one + "/approve", "POST", { draft_id: draft.id, known: review.known, choice: "new", text_id: null })).status, 200);
+    await button(block(page), `Retirar: ${QUESTION}`).click();
+    await calm(page);
+    await button(form(page), "Retirar").click();
+    await page.locator(".ok-done", { hasText: "Ya tiene respuesta" }).waitFor();
+    await block(page).getByText(`Contesta a tu pregunta: «${QUESTION}»`).waitFor();
+    assert.deepEqual([await block(page).getByText("La encargada.").count(), await block(page).locator(".ok-asked").count(), (await olga.api(one)).body.request.state], [1, 0, "answered"]);
   });
 });

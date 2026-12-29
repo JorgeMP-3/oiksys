@@ -17,11 +17,12 @@ const wordsOf = (words, over) => (typeof words === "function" ? words(over) : wo
 const COVERED = 150;
 /** Puts the focus where the last thing done left something to read. */
 function lookAt(id) {
-  const place = document.getElementById(id ?? "");
-  place?.focus({ preventScroll: true });
+  const place = document.getElementById(id ?? ""), changed = id === "ok-changed", at = document.activeElement;
+  // What changes by itself does not take the focus from whoever is somewhere else.
+  if (!changed || !at || at === document.body || at.closest(".ok-panel")) place?.focus({ preventScroll: true });
   // What is in sight already stays where it is.
   const { top = 0, bottom = 0 } = place?.getBoundingClientRect() ?? {};
-  if (place && (top < COVERED || bottom > innerHeight - COVERED)) place.scrollIntoView({ block: "center" });
+  if (place && (top < COVERED || bottom > innerHeight - COVERED)) place.scrollIntoView({ block: changed ? "start" : "center" });
 }
 /** A form of the page that is open while its state says so. `shown`: the last thing it said, to go on drawing it while it closes. */
 function dialog({ form, title, fields, closed }) {
@@ -51,9 +52,15 @@ const NOTHING = { draft: false, discard: false, approve: { new: false, replaces:
 export function answersView({ answers, me, timeZone, close }) {
   const when = (iso) => momentOf(iso, Date.now(), timeZone), whoOf = (person) => person?.display_name || Q.someone;
 
-  /** What is wrong with what they pressed, or what has changed since they had it in front, and then only the way to say that they have read it. */
-  const told = ({ request, problem, changed }) => html`${problem ? html`<div class=${CHANGED.includes(problem) ? "ok-changed" : nothing}>${problemLine(Q.acted[problem] ?? Q.acted.down)}</div>` : nothing}
-    ${changed ? html`<div class="ok-known-do">${button({ label: Q.kept.read, variant: "primary", click: () => answers.accept(frontOf(request)) })}</div>` : nothing}`;
+  /** What has changed since they had it in front, and the way to say that they have read it. It is above all of it, far from where they pressed: whoever goes on pressing there says nothing, and approves nothing. */
+  function differs({ request, problem, changed }) {
+    if (!CHANGED.includes(problem)) return nothing;
+    const words = Q.acted[problem], mine = request.drafted_by?.id === me;
+    return html`<div class="ok-changed" id="ok-changed" tabindex="-1">${problemLine(typeof words !== "function" ? words : !mine ? words() : request.drafted_program ? words(Q.acted.agent) : Q.acted.own)}
+      ${changed ? html`<div class="ok-known-do">${button({ label: Q.kept.read, variant: "primary", click: () => answers.accept(frontOf(request)) })}</div>` : nothing}</div>`;
+  }
+  /** What is wrong with what they pressed, beside it. */
+  const told = ({ problem, changed }) => (changed ? quiet(Q.kept.above) : problem && !CHANGED.includes(problem) ? problemLine(Q.acted[problem] ?? Q.acted.down) : nothing);
   function known({ review, may }, { busy: doing, front }) {
     const busy = Boolean(doing);
     const texts = review?.texts ?? [];
@@ -103,7 +110,7 @@ export function answersView({ answers, me, timeZone, close }) {
       ${request && lineOf(request.question) !== request.question.trim() ? html`<p class="ok-panel-text">${request.question}</p>` : nothing}
       ${facts([[T.home.facts.client, href ? html`<a href=${href}>${row.client.name}</a>` : row.client.name], [Q.by, request && row.kind !== "notice" && Q.asked(whoOf(request.asked_by), when(request.asked_at), request.asked_program)]])}
       ${kind === "loading" ? loading() : kind === "gone" ? quiet(Q.gone) : !request ? problemLine(Q.down, retry(() => answers.look()))
-        : request.state === "answered" ? answered(request) : request.draft ? drafted(request, state) : waiting(request, state)}
+        : request.state === "answered" ? answered(request) : html`${differs(state)}${request.draft ? drafted(request, state) : waiting(request, state)}`}
     </article>`;
   }
 
