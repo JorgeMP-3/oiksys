@@ -502,6 +502,10 @@ for that connection and ask «¿Qué tareas tengo?». The [read](contracts/oiksy
 Plane token for the agent. Withdraw it with «Quitar permiso». Consent survives restarts. A new connection or changed declaration starts off.
 The agent may remember earlier answers.
 
+**Reading the next appointment.** Update Citas to 1.2.0 or later. Give the same connection its separate permission
+for the next appointment. Ask «¿Cuándo viene la panadería?» using the name as listed in Clientes. The answer
+contains the date and time in the company zone. The reason remains private.
+
 **What ends a connection, for good.** Its person or an administrator ends it in the portal. «Quitar el acceso» and `recover`
 end all those of that person, and [restoring a backup](#back-up-and-restore) ends everybody's. The next call of that
 agent is refused, and so is renewing its access. To come back, the person pastes the same line again. In the one of

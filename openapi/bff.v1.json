@@ -11444,7 +11444,7 @@
     "/internal/app-reads/v1/read": {
       "post": {
         "operationId": "agent.readApp",
-        "summary": "Read the open tasks of the person of a connection",
+        "summary": "Run one permitted read of an installed application",
         "security": [{ "servicioBearer": [] }],
         "x-oiksys-sin-capacidad": "Only the connector with apps:read and the consent of this person.",
         "requestBody": { "required": true, "content": { "application/json": { "schema": {
@@ -11455,20 +11455,21 @@
             "agents_generation": { "type": "string", "format": "uuid" },
             "connection_id": { "type": "string", "format": "uuid" },
             "program": { "type": "string", "minLength": 1, "maxLength": 300 },
-            "operation": { "const": "plane-tasks.mine@1" }
-          }
+            "operation": { "type": "string", "maxLength": 100 },
+            "client": { "type": "string", "minLength": 1, "maxLength": 200 }
+          },
+          "description": "Supply client only when listed as an input of this operation."
         } } } },
         "responses": {
-          "200": { "description": "Open task rows, without actions", "content": { "application/json": { "schema": {
+          "200": { "description": "Items matching the installed read declaration, without actions", "content": { "application/json": { "schema": {
             "type": "object", "required": ["operation", "status", "items"],
             "properties": {
-              "operation": { "const": "plane-tasks.mine@1" },
+              "operation": { "type": "string" },
               "status": { "enum": ["complete", "incomplete", "no_key"] },
               "items": { "type": "array", "maxItems": 200, "items": {
-                "type": "object", "additionalProperties": false, "required": ["id", "title", "state", "due", "revision", "client"],
+                "type": "object", "required": ["client"], "maxProperties": 17,
+                "additionalProperties": { "type": ["string", "null"], "maxLength": 2048 },
                 "properties": {
-                  "id": { "type": "string" }, "title": { "type": "string" }, "state": { "type": "string" },
-                  "due": { "type": ["string", "null"], "format": "date" }, "revision": { "type": ["string", "null"] },
                   "client": { "type": "object", "required": ["id", "name"], "properties": { "id": { "type": "string" }, "name": { "type": "string" } } }
                 }
               } }
