@@ -41,6 +41,8 @@ All persistent state lives under `/var/lib/oiksys`, accessible only to root. Kee
 
 ## Private access through Tailscale Serve
 
+**Check the server before installing, updating or restoring.** Run `sudo docker version --format '{{.Server.Version}}'` on the destination. Private access requires **Docker Engine 28.0.0 or later**. [Earlier engines](https://docs.docker.com/engine/network/port-publishing/#publishing-ports) can let other machines on the same network segment reach a port even when `docker port` shows `127.0.0.1`. The installer stops if the server version is older or cannot be verified.
+
 Reserve one machine name **exclusively for OikSys**. Browsers send cookies across HTTPS ports on that name. Strict Transport Security (HSTS) enforces HTTPS across the name for a year. Tailscale supplies the certificate, whose public record includes the machine name. Leave Funnel off. Limit access in the private network to the intended people and ports. Start with the owner alone.
 
 Use `tailscale serve status` and check for free local ports. Replace the example with the machine's full lower-case name and two different ports from 1024 to 65535. Keep TCP 80 and 443 closed. Use the same reviewed checkout, trusted SVG, owner confirmation and authenticated STARTTLS mail relay as above. Omit `--lab`, which would keep all mail in a test inbox.

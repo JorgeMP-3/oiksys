@@ -142,7 +142,28 @@ def change_relay(args):
     start()
 
 
-def preflight():
+def private_engine_problem():
+    """Before Engine 28 a neighbour on the same network could reach a published loopback port."""
+    try:
+        version = subprocess.check_output(["docker", "version", "--format", "{{.Server.Version}}"],
+                                          text=True, stderr=subprocess.DEVNULL).strip()
+    except (OSError, subprocess.CalledProcessError, UnicodeError):
+        return TEXT["unknownEngine"]
+    match = re.fullmatch(r"([0-9]+)\.[0-9]+\.[0-9]+(?:[-+~][a-zA-Z0-9.+~_-]+)?", version)
+    if not match:
+        return TEXT["unknownEngine"]
+    if int(match[1]) < 28 or version.startswith(("28.0.0-", "28.0.0~")):
+        return TEXT["privateEngine"].format(version=version)
+
+
+def preflight(lab, portal, login, *, restore=False):
+    if not lab and tailnet_ports(lab, portal, login):
+        problem = private_engine_problem()
+        if problem:
+            sys.exit(problem)
+    # A restore carries its own source and does not require a Git checkout.
+    if restore:
+        return
     if os.uname().machine != "x86_64":
         sys.exit("This release requires Linux x86-64.")
     for program in ("git", "tar", "docker", "sync"):
@@ -691,7 +712,7 @@ def backup(target):
     print(TEXT["backupReady"], target)
 
 
-def restore(source):
+def restore(source, *, announced=False):
     if STATE.exists():
         sys.exit("Restore needs an empty host.")
     if source.stat().st_mode & 0o077:
@@ -703,9 +724,12 @@ def restore(source):
                 cold.verify(STATE.name, stream)
                 stream.seek(0)
                 run("tar", "--numeric-owner", "-C", folder, "-xpzf", "-", stdin=stream)
-            cold.validate(candidate)
+            settings = cold.validate(candidate)
         except (ValueError, KeyError, OSError, tarfile.TarError, EOFError) as error:
             raise OperatorError(TEXT["incomplete"]) from error
+        preflight(settings["LAB"] == "1", settings["PORTAL"], settings["LOGIN"], restore=True)
+        if not announced:
+            watch.before_restore()
         (candidate / cold.INVENTORY).unlink()
         # It goes in with the installation: a restore that is cut and started again still ends them.
         agents.end_earlier(candidate)
@@ -1001,10 +1025,13 @@ def main():
         sys.exit("Maintenance in progress. Wait for it to finish, then run oiksys status." + (f"\n{step}" if step else ""))
     with suppress(OSError):
         LOCK.write_text("")
-    if args.action in ("install", "update"):
-        preflight()
     if args.action not in ("install", "restore") and not SETTINGS.exists():
         sys.exit(TEXT["noInstall"])
+    if args.action == "install":
+        preflight(args.lab, args.portal, args.login)
+    elif args.action == "update":
+        settings = json.loads(SETTINGS.read_text())
+        preflight(settings["LAB"] == "1", settings["PORTAL"], settings["LOGIN"])
     if (STATE / "maintenance").exists() or (STATE / "recovery").exists():
         if args.action != "start":
             marker = STATE / "maintenance"
@@ -1027,10 +1054,14 @@ def main():
         elif args.action not in ("install", "start", "smtp", "stop") or (
                 not RELEASE.exists() and args.action not in ("install", "start")):
             sys.exit(TEXT["continueInstall"])
-    if args.action == "restore" and not STATE.exists():
-        watch.before_restore()
-    if args.action == "restore" and str(args.archive) == "-":
-        args.archive = nightly.received(STATE.parent)
+    if args.action == "restore":
+        # A long download needs the usual warning against restarting the server. If this engine
+        # might refuse the copy, wait until we know which installation it contains.
+        announced = not STATE.exists() and watch.chosen(STATE) is not None and not private_engine_problem()
+        if announced:
+            watch.before_restore()
+        if str(args.archive) == "-":
+            args.archive = nightly.received(STATE.parent)
     if args.action in ("backup", "restore", "update", "rollback"):
         detach()
     if args.action == "install":
@@ -1050,7 +1081,7 @@ def main():
     elif args.action == "backup":
         backup(args.archive)
     elif args.action == "restore":
-        restore(args.archive)
+        restore(args.archive, announced=announced)
         nightly.status(STATE)
         watch.status(STATE)
         weekly.status(STATE, RELEASE)

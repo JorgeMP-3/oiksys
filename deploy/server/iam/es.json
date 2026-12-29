@@ -45,6 +45,8 @@
   "pause": "Demasiados intentos desde esta red. Espera un minuto y vuelve a entrar.",
   "loginStatus": "Intentos de contraseña en los intervalos activos de {seconds} s: {attempts}. Direcciones que han superado el límite: {blocked}. Accesos fallidos registrados en 24 h: {failed}. Veces que se ha superado el límite en 24 h: {incidents}.",
   "noInstall": "No hay ninguna instalación guardada. Repite la orden de instalación o restaura una copia.",
+  "privateEngine": "El servidor tiene Docker Engine {version} y la instalación privada requiere la versión 28.0.0 o posterior.",
+  "unknownEngine": "No se ha podido comprobar la versión de Docker Engine del servidor. La instalación privada requiere la versión 28.0.0 o posterior.",
   "detached": "La operación continúa aunque cierres la terminal. Consulta el resultado con oiksys status.",
   "goesOn": "Sigue en marcha.",
   "companyChanged": "Hecho: el portal ya lo muestra, sin cerrarse. También se cambia en Administración, en Empresa.",
