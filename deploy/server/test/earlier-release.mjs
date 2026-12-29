@@ -153,6 +153,12 @@ async function enroll(person, link, photo = async () => {}) {
   await page.goto(link);
   await page.locator('button[type="submit"]:visible').last().waitFor();
   await photo(page, "1-opened");
+  // The enrolment starts with the face, except in releases before that one. This is the other way.
+  const codes = page.locator('a[href*="way=codes"]');
+  if (await codes.count()) {
+    await codes.click();
+    await page.waitForURL(/way=codes/);
+  }
   await submit(page);
   await passwords(page).nth(1).waitFor();
   await photo(page, "2-password");

@@ -37,7 +37,8 @@ is in no answer, page, log or file of the folder.
 
 ## The addresses
 
-With the session of whoever administers (`can_manage_roles`): 403 for anybody else, and 404 without a collector. The two
+With the session of whoever administers (`can_manage_roles`): 403 for anybody else, and 404 without a collector.
+`/auth/session` carries `handed_in: true` only for whoever administers a company with one, and the page asks nothing without it. The two
 `POST` carry `Origin` and `X-CSRF-Token`.
 
 | Address | What |

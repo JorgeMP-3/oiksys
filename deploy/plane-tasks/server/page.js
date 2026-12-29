@@ -56,6 +56,7 @@ function drawList({ list, names }, ...notes) {
   if (list.waiting) return head(state(t.waiting[list.waiting]));
   if (list.state !== "connected") return head(...notes, state(t.states[list.state]));
   const row = (one) => el("li", {}, el("a", { href: "?item=" + encodeURIComponent(one.id) }, el("b", {}, one.title), el(one.due ? "time" : "span", { datetime: one.due, class: one.due && one.due < list.today ? "is-late" : null }, dueOf(one, list.today)),
+    one.ready ? el("small", { class: "is-ready" }, t.readyShort(one.ready, list.today)) : one.waits ? el("small", {}, t.waits(one.waits)) : one.left ? el("small", {}, t.left(one.left)) : null,
     el("small", {}, [names.get(one.client), one.state, one.priority === "none" ? "" : t.priority[one.priority]].filter(Boolean).join(" · "))));
   // «There are none» is only said when everything was read.
   const whole = !list.unread.length && !list.outside.length;

@@ -47,6 +47,20 @@ a.pf-c-button[href^="/flows/-/cancel/"]::before { content: "{backToPortal}"; fon
 /* When a request gets no answer the page can be loaded again, and the person goes on where they were. */
 :host(ak-stage-flow-error) ak-empty-state > span { font-size: 0; }
 :host(ak-stage-flow-error) ak-empty-state > span::before { content: "{reload}"; font-size: 1.25rem; }
+/* The device asks for the face in a window of its own. Behind it the page says what is going on, what to do if it did not
+   work, and the other way in, which Authentik calls «¿No eres tú?». The sign-in has no account to name yet. */
+:is(:host(ak-stage-authenticator-webauthn), :host(ak-stage-authenticator-validate-webauthn)) :is(ak-empty-state > span, .pf-c-form button, a[href*="next="]) { font-size: 0; }
+:is(:host(ak-stage-authenticator-webauthn), :host(ak-stage-authenticator-validate-webauthn)) ak-empty-state > span::before { content: "{faceFailed}"; font-size: 1.25rem; }
+:is(:host(ak-stage-authenticator-webauthn), :host(ak-stage-authenticator-validate-webauthn)) ak-empty-state[loading] > span::before { content: "{faceAsking}"; }
+:is(:host(ak-stage-authenticator-webauthn), :host(ak-stage-authenticator-validate-webauthn)) .pf-c-form button::before { content: "{faceRetry}"; font-size: 1rem; }
+:is(:host(ak-stage-authenticator-webauthn), :host(ak-stage-authenticator-validate-webauthn)) ak-form-static { order: 1; }
+:is(:host(ak-stage-authenticator-webauthn), :host(ak-stage-authenticator-validate-webauthn)) a[href*="next="] { display: block; padding: .375rem; border: 1px solid #0047ff; text-align: center; }
+:is(:host(ak-stage-authenticator-webauthn), :host(ak-stage-authenticator-validate-webauthn)) a[href*="next="]::before { content: "{faceOther}"; font-size: 1rem; }
+:host(ak-form-static[username="{faceWho}"]) .primary-content { display: none; }
+/* The key of the device comes first in the sign-in: it is one press. */
+a[data-ouia-component-id="passwordless"] { order: -2; font-size: 0; }
+a[data-ouia-component-id="passwordless"]::before { content: "{faceLogin}"; font-size: 1rem; }
+form:has(> a[data-ouia-component-id="passwordless"]) > ak-divider { order: -1; }
 /* One explanation, before what it is about. A computer shows the QR code to the phone. A phone cannot scan itself: there
    the key is copied, and nothing speaks of scanning. */
 :host(ak-stage-authenticator-totp) .qr-container::before { content: "{scan}"; display: block; margin-bottom: 1rem; }
