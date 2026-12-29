@@ -33,7 +33,8 @@ def test_mcp_starts_without_clickup_token_and_clickup_tools_fail_closed(
                             ('list_clickup_task_comments', {'task': 'abc809'})]:
             result = _rpc(client, access, 'tools/call', {'name': name,
                 'arguments': {'workspace_slug': 'demo', **extra}}).json()['result']
-            assert result.get('isError') and 'Permission denied' in str(result)
+            assert result.get('isError') and 'OikSys no longer has this tool' in result['content'][0]['text']
+            assert 'list_app_reads' in result['content'][0]['text']
             assert str(credential) not in str(result)
         assert len(simulated_plane['requests']) == before
         assert client.get('/healthz').status_code == 200

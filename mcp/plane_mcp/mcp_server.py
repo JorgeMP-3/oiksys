@@ -33,7 +33,7 @@ from plane_mcp.oiksys_identity import IdentityClient, Unavailable
 from plane_mcp.oiksys_permissions import PermissionClient, _uuid, _client_id
 from plane_mcp.oiksys_context import ContextClient
 from plane_mcp.oiksys_requests import RequestsClient
-from plane_mcp.oiksys_tool_policies import POLICIES, PORTAL_DECIDES, PROJECT_SCOPED, CRM_SERVICE_TOOLS, DYNAMIC_TOOLS
+from plane_mcp.oiksys_tool_policies import POLICIES, PORTAL_DECIDES, RETIRED_TOOLS, PROJECT_SCOPED, CRM_SERVICE_TOOLS, DYNAMIC_TOOLS
 from plane_mcp import agent_connections, oiksys_listings, anuncios, events, capabilities, delegated_plane, agent_principal, agent_assertion
 from plane_mcp.action_scope import current_projects, action_projects
 
@@ -326,11 +326,14 @@ class CompactMCPServer(MCPServer):
                 result = await self._call_authorized(name, arguments, context)
                 result_status = 'ok'
                 return result
+            from plane_mcp.consent_binding import current as current_binding
+            if safe_name in RETIRED_TOOLS and await current_binding(call):
+                result_status = 'denied'
+                raise ToolError('OikSys no longer has this tool. Refresh the tool list. For tasks, use list_app_reads.')
             if (name == 'get_project_status' or not offered(name) or (name in anuncios.READS | anuncios.WRITES and not anuncios.enabled(name))
                     or (name in CRM_SERVICE_TOOLS and not get_settings().crm_providers)):
                 result_status = 'denied'
                 raise ToolError('Permission denied')
-            from plane_mcp.consent_binding import current as current_binding
             if not await current_binding(call):
                 result_status = 'denied'
                 raise ToolError('Permission denied')

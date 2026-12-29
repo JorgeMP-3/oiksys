@@ -100,9 +100,11 @@ export class AppReads {
     const rows = await tx.query("SELECT id, name FROM oiksys_clients WHERE state='active' AND id = ANY($1) ORDER BY id",
       [clientes.filter(id => open.has(id))]);
     if (given.client !== undefined) {
-      const name = s => s.normalize("NFKD").replace(/\p{M}/gu, "").trim().replace(/\s+/gu, " ").toLowerCase();
+      const name = s => s.normalize("NFC").trim().replace(/\s+/gu, " ").toLowerCase();
+      const plain = s => name(s).normalize("NFKD").replace(/\p{M}/gu, "");
       const requested = name(given.client);
-      const matches = rows.filter(row => row.id === given.client || name(row.name) === requested);
+      const exact = rows.filter(row => row.id === given.client || name(row.name) === requested);
+      const matches = exact.length ? exact : rows.filter(row => plain(row.name) === plain(requested));
       if (matches.length !== 1) hidden();
       return matches;
     }

@@ -107,6 +107,8 @@ original TLS and authentication checks. The flags for that command cannot enable
 Direct Plane tools, including workspace and issue lists, ClickUp imports into Plane, delegated reads and the bot
 account, have been retired. A cached tool name, action record or a previous consent cannot reactivate one. For
 tasks the portal calls Tareas and only [the way out](oiksys-way-out-v1.md) uses the person's key.
+Calling a retired tool on a current connection returns an error explaining its removal and asking the agent
+to refresh its tools and use `list_app_reads` for tasks. The error grants no access and makes no lookup.
 The portal's separate first-party browser sign-in and Issues identity service keep their own exchanges.
 
 ## Never in a log or an answer
