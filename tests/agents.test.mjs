@@ -199,6 +199,8 @@ test("the settings go together, and are off until connecting an agent is on", as
 test("the record cannot be rewritten, and a role that had lost the permission to read does not get it back", async t => {
   const db = await testDb(t);
   await db.run("DROP TABLE oiksys_app_read_grants, oiksys_app_reads, problem_deletions, problem_receipts, problem_pictures, problem_messages, problems, agent_audit, oiksys_request_log, oiksys_requests, oiksys_clients_list, oiksys_context, oiksys_context_versions, oiksys_context_confirmations, oiksys_context_deletions, oiksys_context_reads");
+  await db.run("ALTER TABLE tool_registry DROP COLUMN repository");
+  await db.run("ALTER TABLE tool_bundles DROP COLUMN source_commit, DROP COLUMN published_by, DROP COLUMN published_at");
   await db.run("DELETE FROM schema_migrations WHERE version >= 38");
   const audit = (role, value) => db.run(`INSERT INTO permisos_audit (actor_id,scope,role,app,action,previous_clients,new_clients,changed_at)
     VALUES ('someone','rol',$1,'mcp','leer',NULL,$2,5)`, [role, value]);
