@@ -337,7 +337,7 @@ Three tools of the connector. Each answer has a `result` and a `message` in Engl
 | `result` | What the agent hears |
 |---|---|
 | `asked` | It waits for that area, with its `id`, and its exact words to say them. The answer does not come in this conversation: it will be in what is known of the client |
-| `which_area` | Nothing was sent. `areas` has the ones that can answer about that client. The same if the one it said cannot |
+| `which_area` | Nothing was sent. `areas` has the ones that can answer about that client, and if there is only one it says that it is the one to ask. The same if the one it said cannot |
 | `nobody_can_answer` | Nothing was sent, because no area can answer about that client now. Whoever administers gives those permissions |
 | `already_waiting` | Nothing was sent. `requests` has what this person asked that area about that client and has no answer: if it is the same, say that it waits; if not, `another_matter` |
 | `requests`, `no_requests` | The lists. The words of each question are read one at a time |
@@ -404,6 +404,8 @@ What an agent may do, in `tests/requests-agent.test.mjs`, the same way, and the 
 | The same question twice is one. Another one waiting there stops it, until it says that it is another matter | `one question at a time` |
 | A draft of somebody else is never replaced, and a lost answer writes nothing twice | `the draft of an agent` |
 | Each answer leaves its record, without words, and what cannot be recorded is not given | `what is recorded` |
+| The proxy of an installed company lets the six actions through, and only inside | `the proxy of an installed company`, `deploy/server/test/door.sh` |
+| Two real programs do it in an installed company, one after the other | `deploy/server/test/agents.mjs --requests` |
 
 ## Not in this version
 
