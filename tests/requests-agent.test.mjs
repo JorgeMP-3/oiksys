@@ -259,6 +259,12 @@ test("an agent that is cut off half way: what it sent stays with its person, and
   assert.deepEqual(await cutWhile(ANSWERER, () => f.draft(ANSWERER, id, null, OTHER)), over);
   for (const [who, action, fields] of [[ASKER, "list"], [ASKER, "read", { id }], [ASKER, "areas", { client_id: f.bakery }], [ASKER, "waiting"], [ANSWERER, "read", { id }]]) assert.deepEqual(told(await f.for(who, action, fields)), over, action);
   assert.deepEqual([told(await f.agent(ASKER, f.bakery, { connection: f.connection[ASKER].toUpperCase() })), await log(), (await f.db.query("SELECT id FROM oiksys_requests")).length], [over, had, 1]);
+  // The connector ends that of Pedro and nobody hears it. Whoever administers presses again, and reads that it is over.
+  const his = await wire.connect(f.db, WRITER, { id: f.connection[WRITER] }), press = () => f.as(OWNER, "DELETE", "/api/admin/agents/" + his.id);
+  wire.fails = method => method === "POST" && "lost";
+  assert.deepEqual([(await press()).status, his.ended_by, (await f.read(WRITER, id)).status], [503, "administrator", 200]);
+  wire.fails = () => null;
+  assert.deepEqual([(await press()).status, told(await f.read(WRITER, id))], [200, over]);
   // Another agent of hers goes on, and what the two had sent is as it was: Marta approves it by hand.
   assert.deepEqual((await f.for(ASKER, "list", {}, { connection: randomUUID() })).body.mine.map(one => [one.id, one.state]), [[id, "drafted"]]);
   assert.deepEqual([(await f.see(ANSWERER, id)).draft.text, (await f.approve(ANSWERER, id)).status], [PAYS.text, 200]);
