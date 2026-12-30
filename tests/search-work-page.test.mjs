@@ -1,4 +1,4 @@
-// The box of any page finds the work of the four applications, for whom it is and while it is theirs.
+// The search of any page finds the work of the four applications, for whom it is and while it is theirs; and the layer as a browser opens and closes it.
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import { companyWithApplications, firstWeek } from "../test-support/company-with-applications.mjs";
@@ -18,8 +18,9 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
     const as = (who, use) => openOn(t, { browser, context, origin: company.address, path: "/__entrar?quien=" + who, ready: "main" }, async ({ page, api }) => {
       const input = page.locator("[data-ok-search-input]"), option = page.locator(".ok-search-option"), note = page.locator("[data-ok-search-note]");
       const find = async (text) => {
-        if (await page.locator(".ok-search-panel").isVisible()) await page.locator("[data-ok-search-close]").dispatchEvent("click");
-        if (wide) await page.keyboard.press("Control+k");
+        if (await input.isVisible()) await page.keyboard.press("Escape");
+        // At once after closing it: the field that has just closed is not where they are writing.
+        if (wide) await page.keyboard.press("/");
         else await page.locator("[data-ok-search-open]").tap();
         await input.fill(text);
         await page.waitForFunction(() => { const said = document.querySelector("[data-ok-search-note]").textContent; return said && !/^Buscando|Buscando todavía/.test(said); });
@@ -29,20 +30,28 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
       await use({ page, api, find, input, option, note });
     });
 
-    const whose = (text) => text.split(/\s*\n\s*/)[1].split(" · ")[0];
     let allowed;
+    const whose = (text) => allowed.clients.find(({ name }) => text.split(/\s*\n\s*/).at(-1).includes(name))?.name, OFFER = /^Buscar «.+» en la ayuda/;
     await as("dueno", async ({ page, api, find, input, option, note }) => {
       await page.goto(company.address + "/next/clientes/");
       const found = await find("FACTURA");
       assert.equal(found.length, 1, await note.textContent());
-      assert.match(found[0], /^Factura de noviembre\s+Librería Papel de Río · Por hacer · .+, con retraso$/);
-      assert.equal(await page.locator(".ok-search-group").innerText(), "Tareas");
+      assert.match(found[0], /^Factura de noviembre\s+Tarea de Librería Papel de Río, en Plane\. Por hacer\. Venció ayer$/);
+      // It is a layer over the page, with the focus in it, and the first one in hand.
+      assert.deepEqual(await page.evaluate(() => [document.querySelector("[data-ok-search-layer]").matches(":modal"), document.activeElement.getAttribute("role"), document.querySelector(".ok-search-option").getAttribute("aria-selected")]), [true, "combobox", "true"]);
       // The same poster is a piece for one client and a task for another: each says which.
       const posters = await find("cartel de reyes");
       allowed = (await api("/api/admin/client-registry")).body;
       assert.equal(posters.length, 2);
-      assert.ok(posters.every((text) => allowed.clients.some(({ name }) => name === whose(text))), "each says of which client it is");
-      assert.deepEqual(await page.locator(".ok-search-group").allInnerTexts(), ["Tareas", "Campañas"], "in the order of the menu");
+      assert.ok(posters.every((text) => whose(text)), "each says of which client it is");
+      await page.locator(".ok-search-piece").waitFor();
+      assert.equal(await page.locator(".ok-search-piece").evaluateAll((all) => all.filter((one) => one.complete && one.naturalWidth > 0 && one.getBoundingClientRect().height <= 56).length), 1, "the piece is seen, whole and in its place");
+      // Who to call there: the telephone is read without opening anything.
+      const [client, ...people] = await find("lumbre");
+      assert.match(client, /^Obrador Lumbre\s+Cliente\. /);
+      assert.ok(people.some((text) => /^Inés Lumbre\s+600 000 000\. .+ de Obrador Lumbre$/.test(text)), people.join(" / "));
+      // What was in the report of the morning: nobody had written an answer, and now there is one.
+      for (const [word, answer] of [["invitar", "Dejar entrar a otra persona"], ["permisos", "Dejar entrar a otra persona"], ["contraseña", "Si alguien no puede entrar"]]) assert.ok((await find(word)).some((text) => text.startsWith(answer)), word);
       await find("factura");
       if (wide) await input.press("Enter");
       else await option.first().tap();
@@ -52,11 +61,12 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
 
     await as("empleado", async ({ page, find, note }) => {
       await page.goto(company.address + "/campanas/");
-      assert.deepEqual(await find("factura"), [], "the task of another person is not found");
-      assert.equal(await note.innerText(), "Sin resultados");
+      const [offer, ...none] = await find("factura");
+      assert.ok(OFFER.test(offer) && !none.length, "the task of another person is not found");
+      assert.equal(await note.innerText(), "Nada con ese nombre");
       const theirs = await find("presupuesto"), client = whose(theirs[0]);
       assert.equal(theirs.length, 1);
-      assert.match(theirs[0], /^17:15 · Repasar el presupuesto/);
+      assert.match(theirs[0], /^Repasar el presupuesto\s+Cita de .+\. Hoy, a las 17:15$/);
       // While the page is open, the client is taken from this person.
       const clients = allowed.clients.filter(({ name }) => name !== client).map(({ id }) => id);
       await as("dueno", async ({ api }) => {
@@ -64,9 +74,9 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
         const changes = ["leer", "editar", "llegada"].map((action) => ({ kind: "rol", role: "member", app: "appointments", action, clients }));
         assert.equal((await api("/api/admin/permisos", "PUT", { version, changes })).status, 200);
       });
-      assert.deepEqual(await find("presupuesto"), []);
-      const panel = await page.locator(".ok-search-panel").innerHTML();
-      assert.ok(![/presupuesto/i, new RegExp(client)].some((said) => said.test(panel)), "not even its title");
+      const after = await find("presupuesto");
+      assert.ok(after.length === 1 && OFFER.test(after[0]), after.join());
+      assert.ok(!(await page.locator(".ok-search-panel").innerHTML()).includes(client), "not even of whom it was");
     });
   });
 });
