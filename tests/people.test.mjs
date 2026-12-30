@@ -17,6 +17,13 @@ test('the team reads the names it asks for, also of whoever has left, and nothin
     body: { schema_version: 'oiksys.bff-people.v1', people: [{ id: id(1), name: 'Nora' }, { id: id(2), name: 'Bruno' }] } });
   assert.deepEqual((await named([GUEST])).body.people, []);
 
+  // A name cannot turn round the words beside it, nor bring a line of its own, and one with nothing to see is none.
+  for (const [n, name, said] of [[11, 'Nora\u202e', 'Nora'], [12, 'Nora\u2028Aprobado', 'Nora Aprobado'], [13, '\u3164', null]]) {
+    await db.run('INSERT INTO oiksys_users (id, status, created) VALUES ($1,$2,0)', [id(n), 'active']);
+    await db.run('INSERT INTO identities (user_id, name, is_guest) VALUES ($1,$2,$3)', [id(n), name, false]);
+    assert.deepEqual((await named([id(n)])).body.people.map(one => one.name), said ? [said] : [], JSON.stringify(name));
+  }
+
   // Neither a guest, nor whoever has not signed in.
   for (const [who, status] of [[guest, 403], [null, 401]]) {
     const answer = await request(`${path}?ids=${id(1)}`, who);
@@ -26,7 +33,7 @@ test('the team reads the names it asks for, also of whoever has left, and nothin
   // What no page asks for, with nothing of the database in the answer.
   for (const query of ['', '?ids=', '?ids=x', `?ids=${id(1)},`, `?ids=${id(1)}&ids=${id(2)}`, `?ids=${id(1)}&x=1`, `?x=${id(1)}`, `?ids=${Array.from({ length: 61 }, (_, n) => id(n)).join()}`])
     assert.equal((await request(path + query, cookie)).status, 400, query);
-  assert.equal((await named(Array.from({ length: 60 }, (_, n) => id(n)))).body.people.length, 3);
+  assert.equal((await named(Array.from({ length: 60 }, (_, n) => id(n)))).body.people.length, 5);
 });
 
 test('with the classification of OikSys, whoever is a guest there has no name, whatever Plane said', async t => {

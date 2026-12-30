@@ -43,7 +43,7 @@ export default catalogue({
     guides: [["/conectar/", "Por dónde empezar", "Una vez, con tu cuenta"], ["/conectar/plane/", "{marca} y Plane", "Tus proyectos y tus tareas"], ["/conectar/correo/", "Tu correo", "Eliges qué lee y a quién escribe"], ["/conectar/clickup/", "ClickUp", "Solo para consultar lo de antes"]],
     door: {
       programOff: name => `La empresa ha desactivado ${name} para agentes.`,
-      proposalNote: "Para preparar un cambio también necesita ver tus tareas. Solo tú puedes aprobarlo en «Te toca».",
+      proposalNote: "Para preparar un cambio también necesita ver tus tareas. Solo tú puedes aprobarlo, en Inicio.",
       allowRead: "Permitir", stopRead: "Quitar permiso", readNote: "Salir del portal no detiene al agente. Para impedir que siga leyendo, quita el permiso o desconecta el agente. Lo que lea puede quedar en el chat.",
       readFailed: "No se pudo confirmar el permiso. Vuelve a mirar la lista.",
       text: "Un agente es tu programa de inteligencia artificial. Entra con tu cuenta y nunca puede más que tú.", down: "Los agentes no responden ahora: no podemos saber cuáles tienes conectados.", list: "Conectados", connect: "Conectar tu agente", another: "Conectar otro agente", which: "Qué programa usas",

@@ -10,12 +10,12 @@ Read it when something on the page was done or asked by an agent. OikSys is for 
 
 ```html
 <p class="x-who">
-  <span class="x-agent"><svg viewBox="6 6 88 88" aria-hidden="true"><path d="…"/></svg><span class="x-face" aria-hidden="true">M</span></span>
+  <span class="ok-agent is-m"><svg viewBox="6 6 88 88" aria-hidden="true"><path d="…"/></svg><span class="ok-face is-s" aria-hidden="true">M</span></span>
   <span>El agente de Marta propone un cambio.</span>
 </p>
 ```
 
-The path is the one of `.ok-piece-agents` in `/_frame/v1/brand/oiksys-mark.svg`: copy it, do not draw another. The CSS is in [pieces.md](pieces.md). The words beside it say the same for whoever does not see it.
+The path is the one of `.ok-piece-agents` in `/_frame/v1/brand/oiksys-mark.svg`: copy it, do not draw another. `agentFace()` of `faces.js` draws it in a page of the portal; the styles are in `pieces.css`. The words beside it say the same for whoever does not see it.
 
 ## What it did
 

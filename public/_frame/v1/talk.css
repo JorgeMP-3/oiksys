@@ -2,16 +2,6 @@
    chat: in Inicio, in the one that is open, and in the page of the client, before what is known. Only tokens. */
 .ok-work :is(.ok-talk, .ok-saids) { margin: 0; padding: 0; list-style: none; }
 
-/* A person is a circle, and an agent a square with the face of its person (faces.js). */
-.ok-work .ok-face { position: relative; display: inline-grid; flex: none; place-items: center; width: var(--s); height: var(--s); border-radius: 50%; overflow: hidden; background: var(--ok-accent-soft); color: var(--ok-on-accent-soft); font: 700 calc(var(--s) * 0.38) / 1 var(--ok-font); letter-spacing: -0.02em; word-spacing: 0; }
-.ok-work .ok-face > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: var(--ok-surface-2); }
-.ok-work :is(.ok-face, .ok-agent).is-s { --s: 1.5rem; }
-.ok-work :is(.ok-face, .ok-agent).is-m { --s: 2.25rem; }
-.ok-work :is(.ok-face, .ok-agent).is-l { --s: 3rem; }
-.ok-work .ok-agent { position: relative; display: inline-grid; flex: none; place-items: center; width: var(--s); height: var(--s); background: var(--ok-accent); color: var(--ok-on-accent); }
-.ok-work .ok-agent > svg { height: 72%; fill: currentColor; }
-.ok-work .ok-agent > .ok-face { position: absolute; right: -0.4rem; bottom: -0.4rem; --s: 1.25rem; box-shadow: 0 0 0 2px var(--ok-around, var(--ok-surface)); }
-
 /* ── Whose turn it is ───────────────────────────────────────────────────── */
 .ok-talk-turn { line-height: 1.3; overflow-wrap: anywhere; }
 .ok-panel > .ok-talk-turn { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.875rem; align-items: center; }

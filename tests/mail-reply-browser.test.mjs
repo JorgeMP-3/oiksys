@@ -53,13 +53,14 @@ for (const { name, launch, context, wide } of browsers().filter(one => one.name.
         const when = dateStyle => new Intl.DateTimeFormat("es-ES", { timeZone: "Europe/Madrid", dateStyle, timeStyle: "short" }).format(at);
         assert.ok((await entry.textContent()).includes(when("short")));
         await entry.press("Enter");
-        const time = reply.locator("time");
-        assert.equal(await time.getAttribute("datetime"), at.toISOString());
+        const time = reply.locator(`time[datetime="${at.toISOString()}"]`);
+        await time.waitFor();
         assert.equal(await time.innerText(), when("long"));
         assert.equal(await field.inputValue(), "Sí, adelante.");
         if (proposal.id === high.proposal.id) {
           await field.press("Escape");
-          await panel.waitFor({ state: "detached" });
+          // Inicio always has one in front: with this one closed, it is the first of the list.
+          await page.waitForFunction(() => !new URLSearchParams(location.search).has("abre"));
         }
       }
       await field.fill("Una línea larga con el texto entero. ".repeat(55));
