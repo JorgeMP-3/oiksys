@@ -7,8 +7,9 @@ import { momentOf } from "./clients-context.js";
 import { longDay } from "./work-dates.js";
 import T, { kindOf } from "./es-proposals.js";
 
-// A longer text is opened by whoever wants to read it: the tasks of the next client would be too far.
-const LONG = 280;
+// A longer text is opened by whoever wants to read it: the tasks of the next client would be too far. One with an address is open: it could lead to what
+// is of another client.
+const LONG = 280, ADDRESS = /https?:\/\//i;
 // The day is part of what they say yes to: also its year, when it is not this one.
 const dayOf = (due) => { const year = due.slice(0, 4); return longDay(due) + (year === String(new Date().getFullYear()) ? "" : ` de ${year}`); };
 const said = (one, program) => (typeof one === "function" ? one(program) : one);
@@ -31,7 +32,7 @@ export function changesView({ changes, timeZone, close }) {
       ${items ? html`<ul class="ok-panel-list">${items.map(({ title, who, due, labels }, n) => html`<li><b><bdi>${title}</bdi></b>
         ${kind.app && !who.length && !due && !labels.length ? nothing : html`<small><span>${who.length ? T.list(who.map(({ name }) => name)) : T.nobody}</span><span>${due ? T.until(dayOf(due)) : T.noDay}</span>${labels.map((label) => html`<span><bdi>${label}</bdi></span>`)}</small>`}
         ${!waits && outcome && !whole ? html`<small ?data-warn=${one.state !== "waiting" && outcome[n] !== "done"}>${one.state === "waiting" && outcome[n] !== "done" ? T.states.next : kind.outcomes[outcome[n]]}</small>` : nothing}</li>`)}</ul>` : nothing}
-      ${waits && text ? html`<div class="ok-change-text">${text.length > LONG ? html`<details><summary>${T.words}</summary><p class="ok-panel-text">${text}</p></details>` : html`<h4>${T.words}</h4><p class="ok-panel-text">${text}</p>`}</div>` : nothing}
+      ${waits && text ? html`<div class="ok-change-text">${text.length > LONG ? html`<details ?open=${ADDRESS.test(text)}><summary>${T.words}</summary><p class="ok-panel-text">${text}</p></details>` : html`<h4>${T.words}</h4><p class="ok-panel-text">${text}</p>`}</div>` : nothing}
       ${waits && without.length ? html`<div class="ok-change-left"><h4>${T.without.name}</h4><ul>${without.map((what) => html`<li>${left(what, items)}</li>`)}</ul></div>` : nothing}
     </section>`;
   }

@@ -37,19 +37,19 @@ test("three tasks of two clients are finished with one yes, each one once, and t
   assert.deepEqual(kept.flatMap(Object.values).filter(Boolean), [], "no words are kept");
 });
 
-test("what cannot be finished or handed over is said, and what is not theirs is not there", { timeout: 90_000 }, async (t) => {
+test("what cannot be finished or handed over is said, and what is not theirs is the same as what is not there", { timeout: 90_000 }, async (t) => {
   const { company, owner, member, a, agent, set, lists } = await agency(t, start, { projects: work() }), one = (item, to) => ({ item, ...(to ? { to } : {}) });
   const said = async (operation, ...tasks) => { const { status, body } = await company.prepare(agent, { tasks }, operation); return [status, body.error?.code, body.reason ?? null].join(" "); };
   assert.deepEqual([await said(FINISH, one(at(bookshop, 73))), await said(FINISH, one(at(bookshop, 999))), await said(FINISH, one(at(uuid(3, 9), 70))), await said(FINISH, one(at(cafe, 81))), await said(FINISH, one(at(bookshop, 70)), one(at(bookshop, 70)))],
-    ["404 not_found ", "404 not_found ", "404 not_found ", "409 refused is_over", "409 refused repeated"]);
+    ["409 refused not_theirs", "409 refused not_theirs", "404 not_found ", "409 refused is_over", "409 refused repeated"]);
   // One that he shares: whoever hands it over would take it from the other one. And nobody receives what is already theirs, or without their account.
   assert.deepEqual([await said(HAND, one(at(bookshop, 72), "Lucía Roble")), await said(HAND, one(at(bookshop, 70), "Lucía Roble"))], ["409 refused shared", "409 refused cannot_receive"]);
   assert.equal(changes(company.plane).length, 0);
-  // Without the permission in one of the clients, all of the list is the same answer.
+  // Without the permission nowhere there is no such change. Without it in one of the clients, that they see, it is said.
   await set([{ ...grant(member.id, [], "terminar"), clients: [] }]);
   assert.equal(await said(FINISH, one(at(bookshop, 70))), "404 not_found ");
   await set([grant(member.id, [a], "terminar")]);
-  assert.deepEqual([await said(FINISH, one(at(bookshop, 70)), one(at(cafe, 80))), await said(FINISH, one(at(bookshop, 70)))], ["404 not_found ", "200  "]);
+  assert.deepEqual([await said(FINISH, one(at(bookshop, 70)), one(at(cafe, 80))), await said(FINISH, one(at(bookshop, 70)))], ["409 refused no_permission", "200  "]);
   // The permission is taken away from the one that waits, and it is not seen.
   await set([{ ...grant(member.id, [], "terminar"), clients: [] }]);
   assert.deepEqual(await lists(), []);

@@ -4,7 +4,7 @@
 import { randomUUID } from "node:crypto";
 import { programState, requireProgram } from "./agent-programs.mjs";
 import { answerOf, clientCalled, exact, realDay } from "./app-read-schema.mjs";
-import { mayPropose, ordered, version } from "./app-reads.mjs";
+import { mayPropose, version } from "./app-reads.mjs";
 import { agentDoor, connected, ContextError, exactly, fail, invalid, iso, plain } from "./context.mjs";
 import { LETTERS, REPLY, replyInput, replyOf, replyText } from "./mail-reply.mjs";
 import { personCalled } from "./person-called.mjs";
@@ -35,6 +35,10 @@ const text = (value, most) => typeof value === "string" && value.trim() !== "" &
 const list = (value, most, valid) => Array.isArray(value) && value.length <= most && value.every(valid);
 const object = (value, most) => value !== null && typeof value === "object" && !Array.isArray(value) && JSON.stringify(value).length <= most;
 
+/** The same thing whatever the order in which it was written: the same copies with the clients the other way round are the same change. */
+const unordered = value => (Array.isArray(value) ? value.map(one => JSON.stringify(unordered(one))).sort()
+  : value && typeof value === "object" ? Object.keys(value).sort().map(key => [key, unordered(value[key])]).map(one => JSON.stringify(one)) : value);
+
 /**
  * What the agent said, with each client as its identifier, or a refusal. `clients`: the ones that this person reaches now, each with its
  * `project` and with `does`, whether they may do this change there. It writes in `named` each client that is named. One that does not
@@ -50,7 +54,9 @@ function resolve(fields, given, clients, named, asked, at = "") {
     const value = given[name];
     if (value === undefined || value === null && spec.optional) { if (!spec.optional) wrong(name); continue; }
     const reach = client => {
-      if (!client || spec.action !== "leer" && !client.does) hidden();
+      if (!client) hidden();
+      // They see this client, so what they lack there can be said.
+      if (spec.action !== "leer" && !client.does) fail(409, "refused", { reason: "no_permission", client: client.name });
       named.set(client.id, client);
       beside.push(client);
       return client;
@@ -265,7 +271,7 @@ export class Proposals {
           people = await this.#found(tx, person, op, asked);
           if (!people) return; // What was written of the guess stays.
         }
-        digest = version([op.id, ordered(input)]);
+        digest = version([op.id, unordered(input)]);
         await this.withinLimit(tx, given, active, digest);
       });
       if (!people) hidden();

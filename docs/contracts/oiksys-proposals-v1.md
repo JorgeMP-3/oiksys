@@ -62,7 +62,7 @@ steps, to other clients:
 | `prepare`, `do`, `check` | Three different addresses of the program: it says what would be done, it does one piece, and it says what became of it |
 | `leaves` | Whether it goes to a program outside the company. With `true` the program needs a [way out](oiksys-way-out-v1.md) with personal keys, and `salida` |
 | `undo` | `false`: OikSys cannot undo it, and the person reads that before the yes. No other value is accepted yet |
-| `shows` | What the person sees of each thing before the yes: `title`, always, and `who`, `due`, `labels` and `text` |
+| `shows` | What the person sees of each thing before the yes: `title`, always, and `who`, `due`, `labels` and `text`. They are all that is going to be written: in `text`, where each link leads and who each mention is, and no character that a screen does not draw |
 | `maxItems` | The most things that one yes can do, up to 40 |
 | `salida` | Everything that can leave. `prepare` only has GETs. `do` also has the changes, with the fields that each one may carry. Each route is one of `servidor.salida`, with its action or some of its fields. `query` is the whole query: only `{n}`, a page, and `{id}`, the identifier of something OikSys created, are filled in |
 
@@ -126,9 +126,9 @@ If somebody is called another way, or another person comes to look the same, a l
 | It answers | When |
 |---|---|
 | 400 `invalid_request`, with `field` | The input is not the one of the card. `field` says where: `copies.0.due` |
-| 404 `not_found` | The permission, the consent, a client or a task is not there for this person. It never says which |
-| 409 `refused`, with `reason` | It cannot be done like that. `no_project`, with the `client`, and `too_many` are of the portal. Tareas has `same_client`, `repeated`, `is_over`, `only_inside`, `shared`, `cannot_receive`, `is_a_step`, `outside`, `text_missing`, `text_split`, `price_missing`, `price_several`, `no_key` and those of [creating](oiksys-plane-tasks-v1.md#how-to-ask-for-it) |
-| 409 `already_proposed` | The same change waits for a yes, or is being done |
+| 404 `not_found` | The consent is not there, or a client or a person that was named is of nobody, of two or out of the reach of this person. It never says which |
+| 409 `refused`, with `reason` | It cannot be done like that, and the clients were right. `no_project` and `no_permission`, with the `client`, that this person sees, and `too_many` are of the portal. Tareas has `no_kinds` and `kinds_unreadable`, when the company [has not said its kinds of piece](oiksys-plane-tasks-v1.md#the-kinds-of-piece) or the file cannot be read, `not_theirs`, of a task of somebody else or that is not there, `same_client`, `repeated`, `is_over`, `only_inside`, `shared`, `cannot_receive`, `is_a_step`, `outside`, `text_missing`, `text_split`, `price_missing`, `price_several`, `no_key` and those of [creating](oiksys-plane-tasks-v1.md#how-to-ask-for-it) |
+| 409 `already_proposed` | The same change waits for a yes, or is being done, also with its clients or tasks in another order |
 | 409 `program_off` | The company has the program [turned off for agents](oiksys-app-reads-v1.md#company-switches). Only for whoever could do it: the permission, the client and the consent are looked at first (T) |
 | 429 `proposal_limit` | A list waits for 24 hours. There are five waiting for each person, three for each connection, and twenty and ten prepared in a day |
 | 429 `too_many_names` | Five names of people that did not match, in ten minutes, from this connection |

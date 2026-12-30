@@ -289,15 +289,21 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
     const once = new Set(copies.map((one) => JSON.stringify([one?.client, one?.title, one?.due, one?.replace])));
     if (once.size !== copies.length) throw new Refused(409, "repeated");
     if (account.state !== "connected") throw new Refused(409, "no_key");
+    // Neither the task nor the client is wrong: the company has not said yet which kinds of piece it has, and then nobody creates anything.
+    let ready;
+    try { ready = making.ready(); } catch { throw new Refused(409, "kinds_unreadable"); }
+    if (!ready) throw new Refused(409, "no_kinds");
     // Who each account is here is only for a photo beside the name: without it, the name is enough.
     const from = { ...taskNamed(item, who), ask: asker(who.token), end: AbortSignal.timeout(READ) }, [may, known] = await Promise.all([canCreate(who), accountsNow(who.token, AbortSignal.timeout(WHO)).catch(() => [])]);
     if (copies.some(({ client }) => client === from.client)) throw new Refused(409, "same_client");
     if (copies.some(({ client }) => !may.has(client))) throw new Refused(404, "not_found");
-    const people = new Map(known.map((one) => [one.account, one.user_id])), first = await making.original(from, account.account).catch(later);
+    const people = new Map(known.map((one) => [one.account, one.user_id])), first = await making.original(from, account.account).catch(theirs).catch(later);
     const all = await Promise.all(copies.map((copy) => making.planned(copy, first, { from, item, account: account.account, place: { client: copy.client, project: may.get(copy.client), ask: from.ask, end: from.end } }))).catch(later);
     return { operation: COPY, subject: all[0].subject, parts: all.map(({ parts: items, text, without }, n) => ({ client: { id: copies[n].client }, do: { item, ...copies[n] }, text, without,
       items: items.map(({ who: those, ...one }) => ({ ...one, who: those.map(({ name, account: id }) => ({ name, person: people.get(id) ?? null })) })) })) };
   }
+  // The person has that client, so it is the task: it is of somebody else or it is not there, and which of them is not said.
+  const theirs = (error) => { throw error.code === "not_found" ? new Refused(409, "not_theirs") : error; };
   // An agent is not told to wait here, as a page is: it asks its person, and that needs to know why.
   const later = (error) => { throw error.busy ? new Refused(429, "try_later") : error; };
   const changing = (who, account) => ({ person: who.person, account: account.account, ask: asker(who.token), taskNamed: (item) => taskNamed(item, who) });

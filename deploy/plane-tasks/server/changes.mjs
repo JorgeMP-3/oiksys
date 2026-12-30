@@ -28,7 +28,8 @@ export function changes({ reader, record, may, endOf, times }) {
     const about = new Map(await Promise.all([...places.keys()].map(async (project) => [project, await (operation === FINISH ? reader.endings : reader.members)({ project, ask, end })])));
     const all = await Promise.all(named.map(async ({ item, to, client, project, id }) => {
       const task = await reader.current({ project, id, ask, end });
-      if (!task?.people.includes(account)) no(404, "not_found");
+      // The person has that client. Whether it is of somebody else or it is not there is not said.
+      if (!task?.people.includes(account)) no(409, "not_theirs");
       if (!task.open) no(409, "is_over");
       const { title, due, revision, state, people } = task, part = (who, change, more = {}) => ({ client: { id: client }, do: { item }, text: null, without: [],
         items: [{ title: title || t.untitled, who, due, labels: [], seal: { task: id, revision, state, people: [...people].sort(), change, ...more } }] });

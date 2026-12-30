@@ -43,6 +43,29 @@ test("eight tasks are read whole, one yes creates each of them once, and nobody 
   assert.equal(grant(a, "*").app, "plane-tasks");
 });
 
+test("what is read before the yes is all that is created: where a link leads, who is mentioned and each character of a name", { timeout: 90_000 }, async (t) => {
+  const { company, member, b, agent, lists, decide, made, until } = await agency(t, start), { tasks } = company.plane.projects[bookshop], folder = "https://drive.example.test/alameda/contratos-privados?clave=ABC&n=1";
+  tasks[0].name = "Cartel de oto\u200bño \u202eXYZ\u2028ya\u3164";
+  tasks[1].name = "Gui\u00adon · " + tasks[0].name;
+  tasks[0].description_html = `<p>Mira la <a href="${folder.replace("&", "&amp;")}">carpeta de Alameda</a>, <a href="https://drive.example.test/b"><strong>https://bien.example.test</strong></a> y <a href="https://drive.example.test/c">https://drive.example.test/c</a>.</p>
+    <p><mention-component entity_identifier="${ownerThere}" entity_name="user_mention"></mention-component> lo revisa, y <mention-component entity_identifier="${uuid(2, 9)}" entity_name="user_mention"></mention-component> no.</p><p>Precio 45\u200b €, &#x202e;uno\u2028dos</p>`;
+  assert.equal((await company.prepare(agent, { item: PIECE, copies: [{ client: b, replace: [{ text: "45 €", with: "4\u200b7 €" }, { text: "Alameda", with: "Benimar" }] }] })).status, 200);
+  // The page is of the company that is open now, so it is brought when there is one.
+  const { changeRows } = await import("../public/_frame/v1/proposals-model.js"), [one] = await lists(), [row] = changeRows({ proposals: [one] }), [part] = one.parts;
+  assert.equal(part.text, `Mira la carpeta de Benimar (${folder}), https://bien.example.test (https://drive.example.test/b) y https://drive.example.test/c.\n\n@Lucía lo revisa, y  no.\nPrecio 47 €, uno dos`);
+  assert.equal(row.list.parts[0].text, part.text, "the page shows it as it is");
+  assert.ok(part.without.some(({ kind, count }) => kind === "mentions" && count === 1), "who is not there is not mentioned, and it is said");
+  assert.equal((await decide(member, one, "approve")).status, 200);
+  assert.deepEqual((await until(ended)).parts.map(({ outcome }) => outcome), [["done", "done", "done", "done"]]);
+  const there = made(cafe);
+  assert.deepEqual([there.map(({ name }) => name), part.items.map(({ title }) => title)], Array(2).fill(row.list.parts[0].items.map(({ title }) => title)), "the same in Plane, in the answer and on the page");
+  assert.equal(there[0].name, "Cartel de otoño XYZ ya");
+  // Everything that Plane was given and is not a word: each address and each account has been read.
+  const [{ description_html: html }] = there, said = [...html.matchAll(/="([^"]*)"/g)].map(([, value]) => value.replaceAll("&amp;", "&")).filter((value) => value !== "user_mention");
+  assert.deepEqual(said, [folder, "https://drive.example.test/b", "https://drive.example.test/c", ownerThere]);
+  assert.doesNotMatch(html, /[^\P{C}\n]/u);
+});
+
 const BOTH = [{ client: "Cubiertas Benimar" }, { client: "Canalones Cierzo" }];
 const ended = ({ state }) => state === "ended", outcomes = (one) => one.parts.map(({ state, reason, made, outcome }) => [state, reason, made, outcome]);
 
@@ -209,6 +232,10 @@ test("a client that they do not have, one that is not there and a name of two ar
   await set([grant(member.id, [a, b, twin]), grant(member.id, [a, b, twin], "leer", "clientes")]);
   const asked = plane.asked.length, hidden = [await ask([{ client: "Canalones Cierzo" }]), await ask([{ client: c }]), await ask([{ client: "Nadie" }]), await ask([{ client: "Cubiertas Benimar" }]), await ask([{ client: "benimar" }]), await ask([{ client: "Cierzo" }]), await ask([{ client: "Benim" }]), await ask([{ client: b }], `${workshop}.${uuid(7, 50)}`), await ask([{ client: b }], `${uuid(3, 9)}.${uuid(7, 50)}`)];
   assert.deepEqual(hidden, Array(9).fill({ status: 404, body: { error: { code: "not_found" } } }));
+  // One that they see and where they may not create is said, but not when another one is not theirs.
+  await set([grant(member.id, [a, twin], "crear")]);
+  assert.deepEqual([await ask([{ client: b }]), (await ask([{ client: c }, { client: b }])).status], [{ status: 409, body: { error: { code: "refused" }, reason: "no_permission", client: "Cubiertas Benimar" } }, 404]);
+  await set([grant(member.id, "*", "crear")]);
   assert.equal(plane.asked.length, asked, "and Plane is not asked either");
   assert.equal((await ask([{ client: b }])).status, 200);
   const [one] = await lists(), pass = wire.pass, internal = "/internal/proposals/v1/prepare";
@@ -236,7 +263,15 @@ test("what cannot be prepared is said with its reason, and a person is not burie
   const { company, owner, member, a, b, c, agent, lists, decide } = await agency(t, start), ask = (copies, item = PIECE) => company.prepare(agent, { item, copies });
   const none = (await owner.api("/api/admin/client-registry", "POST", { name: "Sin proyecto" })).body.id;
   const said = async (...o) => { const { status, body: { error, reason, field } } = await ask(...o); return [status, error.code, reason ?? field]; };
+  // Until the company says which kinds of piece it has nobody copies, and nobody looks for the fault in a name.
+  const file = company.kinds();
+  company.kinds(null);
+  assert.deepEqual([await said([{ client: b }]), await said([{ client: "Nadie" }])], [[409, "refused", "no_kinds"], [404, "not_found", undefined]]);
+  company.kinds(() => { throw Error("kinds: it is not JSON"); });
+  assert.deepEqual(await said([{ client: b }]), [409, "refused", "kinds_unreadable"]);
+  company.kinds(file);
   for (const [copies, item, ...expected] of [
+    [[{ client: b }], `${bookshop}.${uuid(7, 52)}`, 409, "refused", "not_theirs"], [[{ client: b }], `${bookshop}.${uuid(7, 999)}`, 409, "refused", "not_theirs"],
     [[{ client: a }], PIECE, 409, "refused", "same_client"], [[{ client: b }, { client: b }], PIECE, 409, "refused", "repeated"], [[{ client: b }], `${bookshop}.${uuid(7, 51)}`, 409, "refused", "is_a_step"], [[{ client: none }], PIECE, 409, "refused", "no_project"],
     [[{ client: b, replace: [{ text: "99 €", with: "1 €" }] }], PIECE, 409, "refused", "text_missing"], [[{ client: b, replace: [{ text: "desde 39 €", with: "a 1 €" }] }], PIECE, 409, "refused", "text_split"],
     [[{ client: b, replace: [{ with: "" }] }], PIECE, 400, "invalid_request", "copies.0.replace.0.with"],
@@ -244,7 +279,7 @@ test("what cannot be prepared is said with its reason, and a person is not burie
   ]) assert.deepEqual(await said(copies, item), expected);
   assert.equal(company.plane.asked.some(({ method }) => method !== "GET"), false);
   assert.equal((await ask([{ client: b }])).status, 200);
-  // The same one, also by its name, waits already. Three of one connection are enough to read.
+  // The same one, also by its name or with the clients the other way round, waits already. Three of one connection are enough to read.
   assert.deepEqual(await said([{ client: "Cubiertas Benimar" }]), [409, "already_proposed", undefined]);
   for (const title of ["Uno", "Dos"]) assert.equal((await ask([{ client: b, title }])).status, 200);
   assert.deepEqual(await said([{ client: c }]), [429, "proposal_limit", undefined]);

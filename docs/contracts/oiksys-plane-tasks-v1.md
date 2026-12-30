@@ -310,6 +310,7 @@ From a task of theirs that is not a step, a person copies it to another client. 
 | `replace` without `text` | The agent does not see the text of the piece, and its person says «en ese, a 45 €». So it is the only price in euros that there is in the title, the steps and the text. With none it is 409 `price_missing`, with two different ones `price_several`. A number alone in `with` keeps the euros as they were written |
 | Labels and people | The ones that go without anybody choosing: those of `choices` that the piece has and exist there, of its kind and of `carried`. Who is not in that project is said by name, and their step stays without anybody |
 | Somebody who leaves in between | Nothing is created without them on its own, as the page does: that part stops with `changed` |
+| What its person reads | The title, the steps and the text that would be created, worked out from it and with nothing left out. Beside the words of a link is where it leads, and a mention has the name of that person. Also when the agent has changed the words of the link |
 
 #### The text
 
@@ -320,6 +321,7 @@ It is read once from beginning to end, and **only what is known is written again
 | Paragraphs, headings, lists, boxes, quotations, code, bold and the like, tables, without their attributes | Colours, sizes and every other attribute |
 | A link with `http` or `https` to another machine | Any other link: its text stays |
 | A mention of somebody who is in the other project | Any other mention, images, files and embedded tasks or pages |
+| Each character that is seen, in the text, the title and the steps | The ones that are not seen, or that turn the line round: U+200B, U+202E |
 | A word of the text | A word that has the name of the machine of this Plane, with or without `https`, coded or with other capitals, `<workspace>/projects` and the like, or an identifier like the ones of its projects and tasks: «…» |
 
 

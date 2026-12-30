@@ -24,7 +24,8 @@ for (const { name, launch, context } of browsers()) {
     };
 
     test("everything is read before the yes, one press does it, and what could not be done is said", { timeout: 120_000 }, async (t) => {
-      const { company, agent, lists, until } = await agency(t, start), { plane } = company;
+      const { company, agent, lists, until } = await agency(t, start), { plane } = company, folder = "https://drive.example.test/alameda/contratos-privados/2027/enero?clave=ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+      plane.projects[bookshop].tasks[0].description_html += `<p>${"Con el material de siempre. ".repeat(12)}Está <a href="${folder}">aquí</a>.</p>`;
       assert.equal((await company.prepare(agent, { item: PIECE, copies: COPIES }, COPY)).status, 200);
       await openOn(t, { browser, context, origin: company.address, path: "/__entrar?quien=empleado", ready: "[data-ok-home]" }, async ({ page, writes }) => {
         const shot = pictures(page);
@@ -35,7 +36,7 @@ for (const { name, launch, context } of browsers()) {
         await row.locator(".ok-row-main").click();
         const text = await said(panel);
         for (const what of ["Cubiertas Benimar 4 tareas", "Canalones Cierzo 4 tareas", "Guion · Cartel de otoño Mateo Sin fecha", "Diseño · Cartel de otoño Lucía Para el lunes 1 de febrero de 2027", "Revisión · Cartel de otoño Sin nadie", "Tejados desde 39 € el metro.", "Tejados desde 45 € el metro.",
-          "Iria no está en ese proyecto: «Revisión · Cartel de otoño» queda sin nadie.", "La etiqueta «Urgente» no existe allí.", "La imagen del texto.", "No puede deshacerlo"]) assert.ok(text.includes(what), `${what}\n${text}`);
+          "Iria no está en ese proyecto: «Revisión · Cartel de otoño» queda sin nadie.", "La etiqueta «Urgente» no existe allí.", "La imagen del texto.", `Está aquí (${folder}).`, "No puede deshacerlo"]) assert.ok(text.includes(what), `${what}\n${text}`);
         await shot("2-read");
         // Taking a picture in WebKit puts a style in the page, and the browser says that its policy forbids it.
         const sent = () => writes.filter((path) => !shots || path !== "/api/bff/v1/csp-informes");
