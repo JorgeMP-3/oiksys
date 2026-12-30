@@ -4,7 +4,7 @@ export const TRAY_ALL_QUERY = "?ver=todo";
 
 export default { home: "/next/", plan: "/next/planificador/", results: "/next/resultados/", studio: "/next/estudio/", paid: "/next/paid-media/", webs: "/next/webs/", noticias: "/next/noticias/", guias: "/next/guias/", aplicaciones: "/next/aplicaciones/", perfil: "/next/perfil/",
   conexiones: "/next/conexiones/", conectar: "/next/conectar/", "conectar-plane": "/next/conectar/plane/", "conectar-correo": "/next/conectar/correo/", "conectar-clickup": "/next/conectar/clickup/",
-  // Build the issues page only for installations that enable it (src/render-frame-issues.mjs).
+  // Old links open the problems view in Ayuda.
   incidencias: "/next/incidencias/",
   // Client list or individual client page with ?cliente=<id>.
   clients: "/next/clientes/",

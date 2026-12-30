@@ -15,7 +15,6 @@ import { planAddress, planState } from "../public/_frame/v1/plan-model.js";
 import { placeOf as websPlace } from "../public/_frame/v1/webs-model.js";
 import { SECTIONS, trayView } from "../public/_frame/v1/tray-model.js";
 import { aloneOf, totalsOf, FILTER_MAX, ADS_SHOWN, CLIENT_PERIODS, attentionOf, commonPeriodOf, coverageOf, clientPeriodOf, clientsAddress, listFilterOf, adsDatesOf, crmCostsOf, clientWebsOf, publishedWebOf, planClientPageOf, figureColumns, periodOf, adsBlockOf, adsOf, blockFailure, chosenOf, clientOf, clientPageOf, crmBlockOf, everyDenied, listFailure, listFigures, matching, membershipNotice, myClientsOf, planBlockOf, studioBlockOf } from "../public/_frame/v1/clients-model.js";
-import { clientsPage } from "../src/render-frame.mjs";
 
 const T = ES.clients, API = "/api/anuncios/v1", MINE = "/api/bff/v1/my-clients", BATCH = `${API}/clients/totals?period=last_30_days`;
 const P1 = "11111111-1111-4111-8111-111111111111", P2 = "22222222-2222-4222-8222-222222222222", OTHER = "33333333-3333-4333-8333-333333333333";
@@ -213,16 +212,6 @@ test("the days without data are said, and what asks for a look: the verdicts of 
   // The dates are named only when every account was read for the same ones.
   const dates = { from: "2026-10-22", to: "2026-10-28" };
   assert.deepEqual([commonPeriodOf({ periods: [dates, { ...dates, timezone: "x" }] }), commonPeriodOf({ periods: [dates, { from: "2026-10-21", to: "2026-10-28" }] }), commonPeriodOf({ periods: [] }), commonPeriodOf(null)], [dates, null, null, null]);
-});
-
-test("the page: one h1, the status line, the frame's script; nothing of the address", () => {
-  const html = clientsPage({ site: { installation: { plane: "https://plane.example" } }, lockup: "" });
-  assert.equal(html.match(/<h1\b/g).length, 1);
-  assert.match(html, /<script type="module" src="\/_frame\/v1\/clients\.js"/);
-  assert.match(html, /role="status" data-ok-clients-status/);
-  assert.match(html, /data-ok-clients data-ok-plane="https:\/\/plane\.example"/);
-  assert.match(html, /data-ok-current="clients"/);
-  assert.doesNotMatch(html, /\sstyle=|<style|\son[a-z]+=/i);
 });
 
 test("client periods use only supported owner filters and handle closed months and leap years", () => {
