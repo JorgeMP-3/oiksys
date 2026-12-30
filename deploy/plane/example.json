@@ -1,0 +1,33 @@
+{
+  "host": "plane.example.test",
+  "file_limit_mib": 256,
+  "owner": "owner@example.test",
+  "mail": {
+    "host": "relay.example.test",
+    "user": "plane@example.test",
+    "from": "plane@example.test"
+  },
+  "workspace": "equipo",
+  "timezone": "Europe/Madrid",
+  "projects": [
+    ["NUBE", "Autos Nubelia"],
+    ["BRISA", "Motor Brisalba"]
+  ],
+  "columns": ["Open", "Campañas nuevas", "Campañas a modificar", "Diseño gráfico y vídeo", "RRSS, web y social media", "Hecho", "Publicado"],
+  "labels": [
+    "Sale en: dealer", "Sale en: web", "Sale en: Meta", "Sale en: Google Ads", "Sale en: WhatsApp",
+    "Vídeo", "Formato: vertical", "Formato: horizontal", "Formato: cuadrado",
+    "Tipo: paseo", "Tipo: opinión", "Tipo: oferta",
+    "Publicación: sin publicar", "Publicación: programado", "Publicación: publicado"
+  ],
+  "months": ["2027-01", "2027-02"],
+  "kinds": [
+    {"id": "image", "name": "Imagen", "steps": ["Diseño", "Publicar"],
+     "waits": {"Publicar": ["Diseño"]}},
+    {"id": "video", "name": "Vídeo", "labels": ["Vídeo"], "steps": ["Diseño", "Publicar", "Vídeo", "Publicar vídeo"],
+     "waits": {"Publicar": ["Diseño"], "Publicar vídeo": ["Vídeo"]}}
+  ],
+  "choices": [{"name": "Dónde sale", "prefix": "Sale en: "}],
+  "carried": ["Formato: ", "Tipo: "],
+  "finishes": {"step": "Hecho", "piece": "Publicado"}
+}
