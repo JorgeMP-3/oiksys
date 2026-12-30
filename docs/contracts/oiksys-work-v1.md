@@ -111,7 +111,8 @@ again.** Nothing it sends is taken for HTML, nor for a link.
   the day says in which group it goes, by [the day of the company](#data), and without one it is «Sin fecha». The row opens the page of the application with `?item=<id>`. An answer with
   something else, such as a `due` that is not a day or a `client` without `id` and `name`, is not believed by halves: Inicio says that
   the application could not be read. A text that is too long is cut with «…»: 200 characters in
-  `title` and in the name, 120 in `context` and 2,000 in `text`.
+  `title` and in the name, 120 in `context` and 2,000 in `text`. It can also bring [its picture, who asks for it, what is asked and
+  its hour](#what-an-item-can-show).
 - **An answer that is not whole says so, and of which clients.** The rows that come are good, and others of this person may be missing.
   `incomplete`, beside `items`, says it. The difference is whether asking again may bring them:
 
@@ -133,7 +134,8 @@ again.** Nothing it sends is taken for HTML, nor for a link.
 - **`interfaz.cliente`** becomes `endpoint` on a block `app:<nombre>`. A GET with `?client=<cl_…>` returns
   `{ "schema_version": "oiksys-work.v1", "client_id": "cl_…", "items": [{ "label": "Próxima cita", "text": "28 dic · 17:30 · Clase de piano" }] }`.
   With another client than the one asked for it is an error. Without items, or with a 403 or a 404, there is no block. Its link opens the page of the
-  application with the same `?client=`, and there the application shows what the block says of that client.
+  application with the same `?client=`, and there the application shows what the block says of that client. Beside `items` it can
+  bring [the pieces themselves](#the-pieces-of-a-client).
 - **Whoever opens its page without permission gets a page.** The menu has the application for anybody with one of its permissions, also without
   `leer`. It sends whoever may not read to [«Sin acceso»](oiksys-shell-v1.md#sin-acceso), `/_shell/sin-acceso/<nombre>/`, with a 302. Any other
   request gets the 403 in JSON.
@@ -153,6 +155,71 @@ again.** Nothing it sends is taken for HTML, nor for a link.
   told that it does not exist, unless the application asks [which clients they have now](oiksys-permisos-v1.md#questions-from-a-service).
 
 [Citas](../../deploy/appointments) does all of it, also finishing: «Ha llegado».
+
+#### What an item can show
+
+`title`, `context` and `text` are words. An item of Inicio can also bring the work itself, with these fields. **None is asked for,
+and one that is not right is left out, with the row in its place:** an application of before may have sent something under one of
+these names, that nobody read. A portal of before does not know them, so the application goes on saying the same in words.
+
+```json
+{ "id": "…", "title": "Cartel de Reyes", "due": "2026-12-31", "client": { "id": "cl_…" }, "context": "Por aprobar, versión 2", "text": "",
+  "picture": { "src": "/api/campanas/v1/imagen?v=…", "small": "/api/campanas/v1/miniatura?v=…", "width": 1080, "height": 1350, "alt": "Cartel de Reyes, versión 2" },
+  "person": { "id": "<uuid>" }, "asks": "espera tu visto bueno", "since": "2026-12-30T08:12:00.000Z", "time": "17:30" }
+```
+
+| Field | What it is | Rule |
+|---|---|---|
+| `picture.src` | The address of the picture, for where it is decided | [Below](#the-address-of-a-picture) |
+| `picture.small` | The same one, light, for a list | The same rule. Without it, `src` |
+| `picture.width`, `picture.height` | The size of the whole one, in points: its place is kept, and nothing moves when it arrives. The small one has the same proportion | Whole numbers from 1 to 20,000, both |
+| `picture.alt` | What it is, for whoever cannot see it | 1 to 200 characters. Without it there is no picture |
+| `person` | `{ id }`: who asks for it, or who made it. The identifier of [the pass](oiksys-identity-v1.md#the-pass), and never a name | An OikSys identifier, in lower case. [The portal writes the name](oiksys-bff-people-v1.md), to somebody of the team |
+| `asks` | What that person asks of whoever looks, as it is said **after their name**: «Nora **espera tu visto bueno**». Only when somebody waits for this person | 1 to 80 characters, on one line. Without a name, the page begins with it: «Espera tu visto bueno» |
+| `since` | Since when it waits | An instant with its zone |
+| `time` | Its hour on the day of `due`, where the company is | `HH:MM`, of 24 hours. A title that begins with it and « · », as «17:30 · Clase de piano», is for a portal of before: this one takes it off |
+
+A `person` without `asks` is who made it or noted it, and nobody waits. What the application may not say of this person it does not
+send: an item is only of a client that they read, and `asks` is only for who can do it now.
+
+##### The address of a picture
+
+The browser asks for it with the session of the person, as `<img>` does. So it can only be **an address of the application itself,
+on this portal**: it begins with the folder of the address that the rows were read from (`interfaz.inicio` or `interfaz.cliente`),
+as `/api/campanas/v1/`. After it come only names, separated by `/`, that begin with a letter or a number, and a query. Another site, another
+application, a page, `data:`, or a way out of the folder, written in any form, is not an address of a picture, and the row is there without it.
+
+**The application promises of that address:**
+
+- **It checks the client of the picture on every request,** as with everything else. Whoever does not see that client gets a 404,
+  also if they had the address from before.
+- It only reads. A `GET` of an application changes nothing.
+- It answers `image/jpeg`, `image/png` or `image/webp`, with `X-Content-Type-Options: nosniff`, and `Content-Security-Policy: default-src 'none'; sandbox` for
+  whoever opens it alone.
+- Another version is another address. What was approved is what was seen.
+
+**The portal keeps no copy.** The gateway puts `Cache-Control: private, no-store` on the answer. The rows do not wait for the pictures: they
+arrive after them. A row that leaves takes its picture with it.
+
+##### The pieces of a client
+
+The block of `interfaz.cliente` can bring, beside `items`, the pieces of that client:
+
+```json
+{ "schema_version": "oiksys-work.v1", "client_id": "cl_…", "items": [{ "label": "Por aprobar", "text": "Cartel de Reyes" }],
+  "work": [{ "id": "…", "title": "Cartel de Reyes", "state": "Por aprobar", "due": "2026-12-31", "picture": { "…": "…" }, "person": { "id": "<uuid>" }, "since": "2026-12-30T08:12:00.000Z" }],
+  "more": 3 }
+```
+
+- Each one has an `id`, a `title` and a `state`: how it is, in 1 to 40 characters. `picture`, `person`, `since` and `time` are the ones above, `due` is a day,
+  and `text` one line of up to 200 characters. It opens with `?item=<id>`, as a row.
+- **`done: true`**: nothing waits in it, and its day is never late.
+- They come in the order in which they are shown. `more` is how many there are besides.
+- **`items` says the same in words,** for a portal of before, and never comes empty when there is `work`. A page that draws `work` does not draw `items` too.
+- With one that has no `id`, `title` or `state`, or two with the same `id`, none of `work` counts, and the block is `items`.
+- What waits for this person in one of them is in its row of Inicio, with the same `id`.
+
+[Campañas](../../deploy/campaigns) sends all of it. [Citas](../../deploy/appointments), the hour and who noted it.
 
 The link with Plane comes from the same session signal as `/auth/session`. If Plane is down, a linked account
 keeps its sources. Each failed read reports an error. Project membership remains unknown during the outage.
