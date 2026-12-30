@@ -59,6 +59,7 @@ CLIENTS = (
     "Except for Citas, when the person names a customer, a shop or another company, or asks how one "
     "pays, whom to call or what was agreed, call get_client_context with that name as `client` before you answer, also if they do not mention "
     "{brand}. Call it again for each question, because what is written changes. "
+    "Mention a whoami mismatch once per user per chat. "
     "If the answer is not written there, say so and prepare the question for another area with ask_area. It sends nothing: only the person does, in «Te toca» of the portal, "
     "so do not ask them for permission before. Tell them its exact words, the client, the area and that it waits there, and never say that you have asked. "
     "When the person asks what waits for them or what became of a question, call my_requests. prepare_message prepares what they say about one, and draft_answer its answer; a person sends or approves it later, never you, so do not wait for a reply here. "
