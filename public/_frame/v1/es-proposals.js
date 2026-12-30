@@ -10,7 +10,13 @@ const KINDS = {
   "mail.reply": {
     app: "Buzón", icon: "mail", label: "Respuesta preparada", title: subject => subject,
     to: "Para", from: "Desde", words: "Tu respuesta", check: { passed: "Firma válida del dominio", failed: "La firma no es válida", unknown: "Remitente sin comprobar" },
-    will: () => "Tu buzón solo permite leer. Esta respuesta no se enviará.",
+    yes: () => "Enviar respuesta", will: () => "Solo se enviará a esta dirección, sin copias ni adjuntos.",
+    offline: "El envío no estaba conectado al preparar esta respuesta. Descártala, conecta el envío en Buzón y pide otra.",
+    doing: () => "Enviando la respuesta…", done: () => "Tu servidor de correo ha aceptado la respuesta.",
+    part: () => "No se ha enviado la respuesta.", again: "",
+    unknown: "No sabemos si salió. No se volverá a enviar. Compruébalo en tu correo.",
+    changed: "El mensaje o la conexión del buzón han cambiado.", access: "Ya no tienes acceso o tu agente se ha desconectado.",
+    stopped: "Comprueba la conexión en Buzón.",
   },
   "appointments.move": {
     app: "Citas", icon: "calendar", label: "Cambio de cita propuesto", title: (when) => when ? `Mover la cita ${when}` : "Mover una cita",
@@ -71,6 +77,7 @@ export default catalogue({
   stops: {
     appointment_moved: "Alguien ya ha cambiado el día o la hora de la cita.", appointment_cancelled: "Alguien ha anulado la cita.",
     appointment_arrived: "Ya se ha apuntado la llegada.", past_slot: "La hora propuesta ya ha pasado.",
+    slot_taken: "Alguien ha apuntado otra cita a esa hora. Pide a tu agente que prepare el cambio de nuevo si quieres que coincidan.",
     client: phrase`Ya no tienes permiso para esto en ${agree("este", "esta")} cliente, así que no se ha seguido.`, access: "Ya no tienes el permiso, o el agente ya no está conectado, así que no se ha seguido.",
     program_off: (program) => `La empresa desactivó ${program ?? "este programa"} para los agentes y no se ha podido terminar en un día.`, late: "No se ha podido terminar en un día.", unavailable: (program) => `${program ?? "El programa"} no ha respondido en un día.`, no_key: (program) => `Tu cuenta${program ? ` de ${program}` : ""} ha estado un día sin conectar.`,
     changed: "Algo ha cambiado después de prepararlo. No se ha hecho lo que no habías visto.", other: (program) => `${program ?? "El programa"} no lo ha aceptado.`,
@@ -78,6 +85,7 @@ export default catalogue({
   again: "Para lo que falta, pide a tu agente que lo prepare otra vez solo con eso.",
   discard: "Descartar", understood: "Entendido", busy: "Un momento…",
   problems: {
+    reply: "Escribe la respuesta en texto sencillo, sin caracteres ocultos y con un máximo de 2048 caracteres.",
     changed: "Algo ha cambiado desde que lo abriste, y no se ha hecho nada. Esto es lo que hay ahora: míralo antes de decidir.",
     unsent: "No se sabe si ha llegado tu respuesta. Puedes repetirla: nada se hace dos veces.",
   },

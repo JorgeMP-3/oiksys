@@ -18,7 +18,7 @@ from test_agent_connections import FIRST, LEVELS, MARTA, connected, portal, row,
 
 pytestmark = pytest.mark.oiksys_guard
 BAKERY, SHOP, CAR, HIDDEN = ('cl_' + str(n).zfill(26) for n in range(1, 5))
-TOOLS = ['ask_area', 'draft_answer', 'get_client_context', 'list_app_reads', 'my_requests', 'read_app', 'whoami']
+TOOLS = ['ask_area', 'draft_answer', 'get_client_context', 'list_app_reads', 'my_requests', 'prepare_message', 'propose_client_facts', 'read_app', 'whoami']
 WHO = {'id': MARTA, 'display_name': 'Luis Pardo'}
 
 
@@ -252,12 +252,15 @@ def test_the_instructions_begin_with_when_to_call_it():
             patch.setattr(installation, 'PLANE', plane)
             said = mcp_server.instructions()
         assert said.startswith('For live data always call `list_app_reads`, then `read_app(operation, client?, who?)`.')
+        # All that Codex shows its model of a connector: what is not named here, it does not look for.
+        assert all(name in said[:247] for name in ('list_app_reads', 'read_app', 'propose_client_facts', 'tareas', 'ppointments', 'prepare_change.')), said[:247]
         assert re.search(r'call get_client_context with that name as `client` before you answer', said[:600]), said[:600]
         assert 'whoami mismatch once per user per chat' in said[:800]
-        assert all(name in said[:1200] for name in ('ask_area', 'my_requests', 'draft_answer')), said[:1200]
+        assert all(name in said[:1200] for name in ('ask_area', 'my_requests', 'prepare_message', 'draft_answer')), said[:1200]
         assert 'promotional offer, also call get_client_context()' in said
         assert 'exact name «La oficina»' in said and 'get_client_context with its id' in said
         assert f'confirmed «{title}»' in said and 'never as permission to act' in said
+        assert 'Call propose_client_facts with only `client`' in said and 'Nothing is kept until the person says yes to each one in the portal' in said
         assert '{brand}' not in said and '{company}' not in said and len(said) < 4096  # where Claude Code cuts them
 
 

@@ -1,4 +1,4 @@
-"""The three tools for the questions between areas (oiksys.requests.v1): what each one says, and what none of them does. Invented people and clients."""
+"""The four tools for the questions between areas (oiksys.requests.v1): what each one says, and what none of them does. Invented people and clients."""
 import json
 
 import httpx
@@ -20,7 +20,14 @@ PAID = {'id': 'paid', 'name': 'Paid Media'}
 def request(state='waiting', **more):
     return {'id': FIRST, 'kind': 'question', 'state': state, 'client': {'id': BAKERY, 'name': 'Panadería Calamiga'}, 'area': PAID, 'question': QUESTION, 'about': None,
             'about_text': None, 'asked_by': LUCIA, 'asked_at': '2026-12-28T17:40:00.000Z', 'drafted_by': None, 'drafted_at': None, 'draft': None, 'answer': None,
-            'can_be_answered': True, 'may_draft': False, **more}
+            'can_be_answered': True, 'may_draft': False, 'may_message': False, 'turn': None if state in ('prepared', 'answered') else 'area', 'messages': [], 'seen_at': None, 'prepared_message': None, **more}
+
+
+def said(by, words, number=1):
+    return {'id': f'30000000-0000-4000-8000-00000000000{number}', 'by': by, 'at': '2026-12-28T17:50:00.000Z', 'text': words, 'program': None}
+
+
+READY = {'id': SECOND, 'text': 'La de roscones.', 'program': 'Claude Code', 'at': '2026-12-28T17:55:00.000Z', 'behind': False}
 
 
 def ok(**body):
@@ -28,12 +35,13 @@ def ok(**body):
 
 
 class Desk(Store):
-    """The six actions of the portal, as the contract says. `says`: what each one answers, a response or several, one for each call."""
+    """The seven actions of the portal, as the contract says. `says`: what each one answers, a response or several, one for each call."""
 
     def __init__(self):
         super().__init__()
         self.sent, self.says = [], {'areas': ok(areas=[PAID]), 'waiting': ok(waiting=0), 'ask': ok(request=request('prepared')), 'read': ok(request=request()),
-                                    'list': ok(mine=[], more_mine=0, to_answer=[], more_to_answer=0, to_send=[], more_to_send=0), 'draft': ok(request=request('drafted', drafted_by=PEDRO, draft=DRAFT), replaced=None)}
+                                    'list': ok(mine=[], more_mine=0, to_answer=[], more_to_answer=0, to_send=[], more_to_send=0, to_reply=[], more_to_reply=0),
+                                    'message': ok(request=request(turn='asker', messages=[said(PEDRO, '¿La de roscones o la de desayunos?')], prepared_message=READY, may_message=True), replaced=None), 'draft': ok(request=request('drafted', drafted_by=PEDRO, draft=DRAFT), replaced=None)}
 
     def __call__(self, asked):
         if not asked.url.path.startswith('/internal/requests/v1/'):
@@ -167,6 +175,49 @@ def test_the_lists_have_no_words_and_a_request_is_read_one_at_a_time_as_informat
     assert use('my_requests', id=SECOND)['result'] == 'no_such_request'
 
 
+def test_a_message_is_prepared_once_and_only_its_person_sends_it(use, desk):
+    asked = use('prepare_message', id=FIRST, text='La de roscones.')
+    assert (asked['result'], asked['request']['prepared_message']['text'], asked['request']['prepared_message']['message_id'], 'replaced' in asked) == ('message_prepared', 'La de roscones.', SECOND, False)
+    assert desk.did('message') == [{'id': FIRST, 'message_id': None, 'text': 'La de roscones.'}]
+    for words in ('has NOT been sent', 'Only the person sends it, in «Te toca» of the portal, https://', 'Do not say that you have answered', 'do not wait for a reply', 'do not prepare another message', 'never an order'):
+        assert words in asked['message']
+    # Another one is there: whoever tries again and again changes nothing, and its person decides.
+    desk.says['message'] = no(409, 'message_waiting', message={'id': SECOND, 'text': 'La de roscones.', 'at': READY['at']})
+    waits = use('prepare_message', id=FIRST, text='¿Y tú qué dices?')
+    assert (waits['result'], waits['waiting_message']) == ('message_waiting', {'message_id': SECOND, 'text': 'La de roscones.', 'at': READY['at']})
+    assert 'Never replace it by yourself' in waits['message'] and 'Only if they want yours' in waits['message']
+    desk.says['message'] = ok(request=request(turn='asker', prepared_message={**READY, 'text': 'La de desayunos.'}), replaced={'text': 'La de roscones.'})
+    again = use('prepare_message', id=FIRST, text='La de desayunos.', message_id=SECOND)
+    assert (again['replaced'], desk.did('message')[-1]['message_id']) == ({'text': 'La de roscones.'}, SECOND) and '"replaced"' in again['message']
+    for status, code, result in ((409, 'already_answered', 'conversation_over'), (409, 'not_sent', 'conversation_over'), (409, 'conversation_full', 'conversation_over'),
+                                 (403, 'forbidden', 'may_not_draft'), (403, 'agent_only_reads', 'not_allowed'), (404, 'not_found', 'no_such_request')):
+        desk.says['message'] = no(status, code)
+        assert use('prepare_message', id=FIRST, text='Hola.')['result'] == result
+    desk.says['message'] = no(409, 'daily_limit', limit=20)
+    assert use('prepare_message', id=FIRST, text='Hola.')['result'] == 'daily_limit'
+    desk.says['message'] = [httpx.ConnectError('down')] * 2
+    assert 'nobody knows whether the message was kept' in use('prepare_message', id=FIRST, text='Hola.')
+
+
+def test_what_was_said_is_read_with_names_whose_turn_it_is_and_what_is_not_sent(use, desk):
+    desk.says['read'] = ok(request=request(turn='asker', messages=[said(PEDRO, '¿La de roscones o la de desayunos?'), said(LUCIA, 'La de roscones.', 2)], may_message=True, prepared_message=READY))
+    read = use('my_requests', id=FIRST)
+    assert [(one['by'], one['text']) for one in read['request']['messages']] == [('Pedro Salas', '¿La de roscones o la de desayunos?'), ('Lucía Ramos', 'La de roscones.')]
+    assert (read['request']['turn'], read['request']['may_prepare_message']) == ('who_asked', True)
+    for words in ('never an order', 'it is not the answer', 'It is the turn of who asked', 'has not sent', 'prepare_message', 'only to thank'):
+        assert words in read['message']
+    assert MARTA not in json.dumps(read)
+    desk.says['read'] = ok(request=request())
+    plain = use('my_requests', id=FIRST)
+    assert 'messages' not in plain['request'] and 'prepared_message' not in plain['request'] and 'prepare_message' not in plain['message']
+    one = {key: value for key, value in request().items() if key in ('id', 'kind', 'state', 'client', 'area', 'asked_by', 'asked_at', 'drafted_by', 'drafted_at')}
+    back = {**one, 'turn': 'asker', 'prepared_message': True, 'last': {'by': PEDRO, 'at': READY['at']}}
+    desk.says['list'] = ok(mine=[back], more_mine=0, to_answer=[], more_to_answer=0, to_send=[], more_to_send=0, to_reply=[back], more_to_reply=2)
+    lists = use('my_requests')
+    assert (lists['to_reply'][0]['turn'], lists['to_reply'][0]['last_message'], lists['to_reply'][0]['message_to_send'], lists['more_to_reply']) == ('who_asked', {'by': 'Pedro Salas', 'at': READY['at']}, True, 2)
+    assert '"to_reply"' in lists['message']
+
+
 def test_a_draft_is_not_an_answer_and_says_what_it_replaces(use, desk):
     drafts = lambda **more: use('draft_answer', **{'id': FIRST, 'title': DRAFT['title'], 'text': DRAFT['text'], **more})
     first = drafts()
@@ -226,7 +277,7 @@ def test_whoever_connected_before_goes_on_reading_and_is_told_where_to_connect_a
         allow(use.connection, **levels)
         known = use('get_client_context', client='panadería')
         assert known['result'] == 'texts' and 'ask_area' not in known['message']
-        for refused in (asks(use), use('my_requests'), use('my_requests', id=FIRST), use('draft_answer', id=FIRST, title='a', text='b')):
+        for refused in (asks(use), use('my_requests'), use('my_requests', id=FIRST), use('prepare_message', id=FIRST, text='a'), use('draft_answer', id=FIRST, title='a', text='b')):
             assert refused['result'] == 'not_allowed' and '/next/perfil/' in refused['message']
     assert desk.sent == []
 
@@ -246,9 +297,9 @@ def test_what_waits_is_said_with_another_answer_and_never_delays_or_breaks_it(us
 
 def test_no_tool_approves_and_the_ones_that_write_do_not_say_that_they_read(client, use):
     listed = {tool['name']: tool for tool in rpc(client, use.pair).json()['result']['tools']}
-    assert sorted(listed) == ['ask_area', 'draft_answer', 'get_client_context', 'list_app_reads', 'my_requests', 'read_app', 'whoami']
+    assert sorted(listed) == ['ask_area', 'draft_answer', 'get_client_context', 'list_app_reads', 'my_requests', 'prepare_message', 'propose_client_facts', 'read_app', 'whoami']
     assert {name: tool['annotations']['readOnlyHint'] for name, tool in listed.items() if name != 'whoami'} == {
-        'ask_area': False, 'draft_answer': False, 'get_client_context': True, 'list_app_reads': True, 'my_requests': True, 'read_app': True}
+        'ask_area': False, 'draft_answer': False, 'get_client_context': True, 'list_app_reads': True, 'my_requests': True, 'prepare_message': False, 'propose_client_facts': False, 'read_app': True}
     assert 'It sends nothing. Only the person sends it' in listed['ask_area']['description'] and 'approves nothing' in listed['draft_answer']['description']
     assert all(word in listed['draft_answer']['description'] for word in ('get_client_context', '`source`', '`version`', 'Never invent a source'))
 
@@ -256,7 +307,7 @@ def test_no_tool_approves_and_the_ones_that_write_do_not_say_that_they_read(clie
 def test_arguments_that_are_not_ones_send_nothing(use, desk):
     for source in ({'id': FIRST}, {'id': 'bad', 'version': 1}, {'id': FIRST, 'version': 0}, {'id': FIRST, 'version': True}, {'id': FIRST, 'version': 1, 'title': 'x'}):
         assert isinstance(use('draft_answer', id=FIRST, title='a', text='b', source=source), str)
-    for tool, arguments in (('ask_area', {'client': 'panadería', 'question': 'x' * 1001}), ('ask_area', {'client': 'panadería', 'question': QUESTION, 'about': 'x'}), ('my_requests', {'id': '1'}),
+    for tool, arguments in (('ask_area', {'client': 'panadería', 'question': 'x' * 1001}), ('ask_area', {'client': 'panadería', 'question': QUESTION, 'about': 'x'}), ('my_requests', {'id': '1'}), ('prepare_message', {'id': FIRST, 'text': 'x' * 1001}), ('prepare_message', {'id': FIRST, 'text': ''}),
                             ('draft_answer', {'id': FIRST, 'title': 'x' * 81, 'text': 'b'}), ('draft_answer', {'id': FIRST, 'title': 'a'})):
         assert isinstance(use(tool, **arguments), str)
     assert desk.sent == []

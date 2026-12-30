@@ -2,13 +2,14 @@
 // one yes for all of it, how it goes and what became of each thing.
 import { html, nothing } from "./lib/lit-html.js";
 import { button, closeButton, facts, icon, problemLine } from "./work-controls.js";
-import { mailReply } from "./mail-reply.js";
+import { mailReply, replyResult } from "./mail-reply.js";
 import { momentOf } from "./clients-context.js";
 import { longDay } from "./work-dates.js";
 import T, { kindOf } from "./es-proposals.js";
 
-// A longer text is opened by whoever wants to read it: the tasks of the next client would be too far.
-const LONG = 280;
+// A longer text is opened by whoever wants to read it: the tasks of the next client would be too far. One with an address is open: it could lead to what
+// is of another client.
+const LONG = 280, ADDRESS = /https?:\/\//i;
 // The day is part of what they say yes to: also its year, when it is not this one.
 const dayOf = (due) => { const year = due.slice(0, 4); return longDay(due) + (year === String(new Date().getFullYear()) ? "" : ` de ${year}`); };
 const said = (one, program) => (typeof one === "function" ? one(program) : one);
@@ -31,7 +32,7 @@ export function changesView({ changes, timeZone, close }) {
       ${items ? html`<ul class="ok-panel-list">${items.map(({ title, who, due, labels }, n) => html`<li><b><bdi>${title}</bdi></b>
         ${kind.app && !who.length && !due && !labels.length ? nothing : html`<small><span>${who.length ? T.list(who) : T.nobody}</span><span>${due ? T.until(dayOf(due)) : T.noDay}</span>${labels.map((label) => html`<span><bdi>${label}</bdi></span>`)}</small>`}
         ${!waits && outcome && !whole ? html`<small ?data-warn=${one.state !== "waiting" && outcome[n] !== "done"}>${one.state === "waiting" && outcome[n] !== "done" ? T.states.next : kind.outcomes[outcome[n]]}</small>` : nothing}</li>`)}</ul>` : nothing}
-      ${waits && text ? html`<div class="ok-change-text">${text.length > LONG ? html`<details><summary>${T.words}</summary><p class="ok-panel-text">${text}</p></details>` : html`<h4>${T.words}</h4><p class="ok-panel-text">${text}</p>`}</div>` : nothing}
+      ${waits && text ? html`<div class="ok-change-text">${text.length > LONG ? html`<details ?open=${ADDRESS.test(text)}><summary>${T.words}</summary><p class="ok-panel-text">${text}</p></details>` : html`<h4>${T.words}</h4><p class="ok-panel-text">${text}</p>`}</div>` : nothing}
       ${waits && without.length ? html`<div class="ok-change-left"><h4>${T.without.name}</h4><ul>${without.map((what) => html`<li>${left(what, items)}</li>`)}</ul></div>` : nothing}
     </section>`;
   }
@@ -43,11 +44,11 @@ export function changesView({ changes, timeZone, close }) {
       <header class="ok-panel-top"><p class="ok-panel-kind">${icon(row.icon)}${row.label}</p>${closeButton(close)}</header>
       <h2 class="ok-panel-title" id="ok-panel-title" tabindex="-1"><bdi>${row.title}</bdi></h2>
       ${waits ? facts([[T.by, T.when(row.proposal.program, momentOf(row.at, Date.now(), timeZone))]]) : nothing}
-      <div role="status">${waits ? nothing : html`<p class="ok-panel-text">${state === "approved" ? `${kind.doing(made, all)} ${T.alone}` : good ? kind.done(all, where) : `${kind.part(made, all)} ${made < all ? kind.again ?? T.again : ""}`}</p>`}</div>
-      ${parts[0].reply ? mailReply(parts[0], kind) : parts.map((one) => part(one, list, one === going))}
+      <div role="status">${waits ? nothing : html`<p class="ok-panel-text">${state === "approved" ? `${kind.doing(made, all)} ${T.alone}` : parts[0].reply ? replyResult(parts[0], kind) : good ? kind.done(all, where) : `${kind.part(made, all)} ${made < all ? kind.again ?? T.again : ""}`}</p>`}</div>
+      ${parts[0].reply ? mailReply(list, kind, changes, doing || off) : parts.map((one) => part(one, list, one === going))}
       ${problem ? problemLine(T.problems[problem]) : nothing}
-      ${waits ? html`<p class="ok-panel-text">${off ? T.off.note(leaves ?? kind.app) : kind.will(all, where)}</p>` : nothing}
-      ${state === "approved" ? nothing : html`<div class="ok-known-do">${waits ? html`${parts[0].reply ? nothing : does("approve", kind.yes(all), "primary")}${does("discard", T.discard, "quiet")}` : does("read", T.understood, "primary")}</div>`}
+      ${waits ? html`<p class="ok-panel-text">${off ? T.off.note(leaves ?? kind.app) : parts[0].reply?.ready === false ? kind.offline : kind.will(all, where)}</p>` : nothing}
+      ${state === "approved" ? nothing : html`<div class="ok-known-do">${waits ? html`${parts[0].reply?.ready === false ? nothing : does("approve", kind.yes(all), "primary")}${does("discard", T.discard, "quiet")}` : does("read", T.understood, "primary")}</div>`}
     </article>`;
   }
   // What becomes of it is said at the top, and the button they have just pressed is at the bottom.

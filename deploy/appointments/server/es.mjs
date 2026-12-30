@@ -12,6 +12,7 @@ export default {
   row: (time, reason) => `${time} · ${reason}`, visit: (day, time, reason) => `${day} · ${time} · ${reason}`,
   reschedule: (from, to) => from.date === to.date ? `del ${dayOf(from.date)}, de las ${from.time} a las ${to.time}`
     : `del ${dayOf(from.date, to.date)} a las ${from.time} al ${dayOf(to.date)} a las ${to.time}`,
+  overlap: (reason, time) => `«${reason}» coincidirá con otra cita a las ${time}.`,
   last: "Última cita", unmarked: "Última sin marcar", coming: "Próxima cita", hidden: "Sin nombre",
   // What the search of the portal says of one. `kind`: any of them is found by it.
   found: { kind: "cita", came: "Vino", unmarked: "Sin marcar si vino" },

@@ -64,7 +64,7 @@ steps, to other clients:
 | `prepare`, `do`, `check` | Three different addresses of the program: it says what would be done, it does one piece, and it says what became of it |
 | `leaves` | Whether it goes to a program outside the company. With `true` the program needs a [way out](oiksys-way-out-v1.md) with personal keys, and `salida` |
 | `undo` | `false`: OikSys cannot undo it, and the person reads that before the yes. No other value is accepted yet |
-| `shows` | What the person sees of each thing before the yes: `title`, always, and `who`, `due`, `labels` and `text` |
+| `shows` | What the person sees of each thing before the yes: `title`, always, and `who`, `due`, `labels` and `text`. They are all that is going to be written: in `text`, where each link leads and who each mention is, and no character that a screen does not draw |
 | `maxItems` | The most things that one yes can do, up to 40 |
 | `salida` | Everything that can leave. `prepare` only has GETs. `do` also has the changes, with the fields that each one may carry. Each route is one of `servidor.salida`, with its action or some of its fields. `query` is the whole query: only `{n}`, a page, and `{id}`, the identifier of something OikSys created, are filled in |
 
@@ -138,7 +138,11 @@ While the company has the program turned off for agents, the list is shown with 
 `{"id", "decision": "approve", "seen"}`, and `discard` or `read` without `seen`. Whoever administers is nobody here: the list of another
 person is 404 (T). In Inicio everything is above the button: a list has one yes, after its last line.
 
+Only for `mail.reply@1` the approval also requires `text`, the complete reviewed message. The server stores it in the displayed part and its seal in the approval transaction. A draft prepared without submission connected is read-only and approval gives 409 `send_not_connected`. The approval pass has null client and project. The agent has no tool to approve or read the edited text.
+
 ## 4. Doing it
+
+**Exception for mail.** The portal asks for submission once. A stopped or interrupted attempt asks only for the [receipt](oiksys-mail-v1.md#submitting-once), even across a restart. The part outcome is `done` for SMTP acceptance, `none` if no message was submitted and `unknown` when acceptance cannot be established. There is no automatic resubmission.
 
 The portal posts `{"id", "do"}` to `do` of the program for each part, one after another for each person. `id` is the one of the part and never
 changes, so asking again is how it goes on after a cut. The program creates each thing once. It answers
@@ -187,9 +191,18 @@ after the portal has checked the input and the client. This operation never make
 
 Only the agent's live pass may post to `/api/citas/v1/propuesta`. Citas supplies both slots in `subject`.
 The reason is the single item's title, for the person alone. The approval binds the client, appointment, revision,
-original slot, reason and destination. Only its approved pass may post to `/api/citas/v1/aprobada`. A move, a cancellation
+original slot, reason and destination. Only its approved pass may post to `/api/citas/v1/aprobada`. As of 1.4.1,
+Citas reads both client lists first and asks `/me` last, immediately before writing. Losing consent, the agent's
+write access, edit permission or the client while those lists arrive stops the move. Turning Citas off for agents
+leaves the move waiting with `program_off` (T, `tests/appointment-proposals.test.mjs`). A move, a cancellation
 or a recorded arrival since preparation stops the part with `appointment_moved`, `appointment_cancelled` or
 `appointment_arrived`. Even a move to the proposed destination by someone else is a conflict.
+
+Since 1.4.2, if the proposed time is already occupied, the title warns the person that the appointments
+will coincide. The seal records only whether the time was occupied. No details of another appointment are
+copied and the agent gets no indication of a clash. If the time becomes occupied after preparation,
+Citas stops with `slot_taken` before writing. A fresh proposal lets the person choose whether to overlap,
+as they can by hand (T, `tests/appointment-proposals.test.mjs`).
 
 Citas saves the move and its receipt (part, person, appointment and time of writing) in one SQLite transaction.
 It keeps the receipt for 730 days, independently of later edits or cancellation. Repeating the approved request
@@ -200,3 +213,4 @@ only `{"items":["done"]}` or `{"items":[]}` (T, `tests/appointment-proposals.tes
 
 The list with its words, until it is discarded, expires or its result is read, or for a week after it ends. After that, only who, with which connection, which change, in which
 clients, how many things and what became of them, without any word of theirs, in `oiksys_proposal_log`, which can only be added to (T).
+Its person and whoever administers [read it](oiksys-agent-reads-v1.md#the-changes-that-it-proposed), of the clients that they see.

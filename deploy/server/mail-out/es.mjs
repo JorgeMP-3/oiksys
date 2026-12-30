@@ -5,7 +5,16 @@ const MONTH = 30 * 86400_000;
 export default {
   title: "Tu correo", loading: "Cargando tu correo…", unread: "No se ha podido mirar si tu correo está conectado.", forbidden: "No tienes acceso a esta página.", retry: "Reintentar",
   none: "No está conectado.",
-  why: "Conéctalo y tu agente de IA podrá decirte qué te ha escrito alguien. Solo lee: no contesta, no borra y no marca nada como leído.",
+  why: "Conéctalo y tu agente de IA podrá decirte qué te ha escrito alguien. Al conectarlo solo podrá leer. No borra ni marca nada como leído.",
+  sending: {
+    connected: "Puedes responder desde este buzón", connect: "Conectar el envío", disconnect: "Desconectar el envío",
+    waiting: "Tu buzón solo permite leer", ready: "Envío conectado.", gone: "Envío desconectado. Puedes seguir leyendo.",
+    connectedNote: "Pídele a tu agente que prepare la respuesta. En Inicio verás a quién va y podrás corregirla. Solo sale si pulsas «Enviar respuesta».",
+    not_connected: "Conecta el envío con la misma clave y permite a tu agente preparar respuestas en Mi perfil. Cada envío lo decides tú en Inicio.",
+    reconnect: "Tu correo ha rechazado la clave de envío. Si ha cambiado, actualízala antes de volver a conectar el envío.",
+    not_allowed: "Pide a quien administra que te permita responder desde Buzón.",
+    unavailable: "El envío no está disponible en este servidor.",
+  },
   connected: (address) => `${address} está conectado.`,
   until: (at, now = Date.now()) => (new Date(at) - now < MONTH ? `La conexión se acaba el ${day(at)}. Pega antes una clave nueva.` : `La conexión dura hasta el ${day(at)}.`),
   lost: "Tu correo se ha desconectado. Conéctalo otra vez.",
@@ -14,7 +23,7 @@ export default {
   steps: "Consigue una clave para OikSys", address: "Tu dirección de correo", key: "Pega aquí la clave", connect: "Conectar", change: "Cambiar la clave", disconnect: "Desconectar", cancel: "Cancelar",
   done: "Clave guardada.", gone: "Desconectado. OikSys ya no tiene tu clave.", still: "La clave de antes sigue valiendo en tu correo. Bórrala también allí.",
   reads: { title: "Qué puede ver tu agente", lines: (days) => [`Lo que ha llegado a tu bandeja de entrada en los últimos ${days} días.`, "De los adjuntos, solo el nombre.", "Nadie más puede leer tu correo con su agente.", "Tu clave se guarda cifrada. Tu agente nunca la ve."] },
-  limit: "La clave que pegas abre todo tu correo. Que aquí solo se lea lo cumple OikSys, no tu correo. Si puedes, crea una clave aparte, no uses tu contraseña.",
+  limit: "La clave que pegas abre todo tu correo. OikSys limita lo que se hace con ella. Si puedes, crea una clave aparte, no uses tu contraseña.",
   shared: { title: "También puedes leer", state: { connected: "", reconnect: " (desconectado: díselo a quien administra)", not_connected: " (sin conectar)" } },
   company: {
     title: "Buzones de la empresa", text: "Un buzón que leen varias personas, como info. Tú lo conectas y dices quién lo lee.", unread: "No se han podido leer los buzones de la empresa.",
@@ -23,6 +32,8 @@ export default {
     left: "Claves que pueden seguir valiendo en el correo", leftText: "OikSys ya las ha borrado. Dejan de valer cuando su dueño las borra allí.", line: (address, at) => `${address}, borrada de aquí el ${day(at)}`,
   },
   errors: {
+    send_refused: "El correo no acepta tu clave para enviar. Puedes seguir leyendo.",
+    not_connected: "Conecta tu buzón antes de activar el envío.",
     invalid_address: "Escribe la dirección completa, como nombre@empresa.es.",
     key_refused: "El correo no acepta esa clave. Cópiala entera o crea otra. No se ha guardado nada.",
     not_allowed: "Tu empresa no permite leer el correo desde aquí.",
