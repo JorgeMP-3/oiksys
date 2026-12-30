@@ -1,0 +1,22 @@
+# The invented mail of Agencia Tejado. Free programs, used as they are: Postfix and Dovecot inside docker-mailserver (MIT), and Roundcube to look at it (GPL).
+# Nothing leaves: what is for anybody outside the agency falls in one mailbox (config/postfix-regexp.cf) and the way to other servers is closed (config/postfix-main.cf).
+name: agency-mail
+services:
+  mail:
+    image: ghcr.io/docker-mailserver/docker-mailserver:17.0.0@sha256:38b84af8852c578a9a1cc8a5fbd5f2c9b6caddfac7048d0c2b46b4d2f5b122b7
+    hostname: correo.tejado.test
+    restart: unless-stopped
+    stop_grace_period: 30s
+    environment: { TZ: Europe/Madrid, OVERRIDE_HOSTNAME: correo.tejado.test, SSL_TYPE: manual, SSL_CERT_PATH: /cert/server.crt, SSL_KEY_PATH: /cert/server.key, SPOOF_PROTECTION: "1", POSTFIX_INET_PROTOCOLS: ipv4, DOVECOT_INET_PROTOCOLS: ipv4,
+      ENABLE_UPDATE_CHECK: "0", ENABLE_AMAVIS: "0", ENABLE_OPENDKIM: "0", ENABLE_OPENDMARC: "0", ENABLE_POLICYD_SPF: "0", ENABLE_QUOTAS: "0" }
+    ports: ["127.0.0.1:18993:993", "127.0.0.1:18465:465"]
+    volumes: ["./data/mail:/var/mail", "./data/state:/var/mail-state", "./data/config:/tmp/docker-mailserver", "./data/cert:/cert:ro"]
+    networks: { default: { aliases: [correo.tejado.test] } }
+  web:
+    image: docker.io/roundcube/roundcubemail:1.7.7-apache-nonroot@sha256:5e9012161b16d30aca2bd426bfbceb618e4ee20743f655f21ef1a0ab0a037204
+    restart: unless-stopped
+    environment: { TZ: Europe/Madrid, ROUNDCUBEMAIL_DEFAULT_HOST: "ssl://correo.tejado.test", ROUNDCUBEMAIL_DEFAULT_PORT: "993", ROUNDCUBEMAIL_SMTP_SERVER: "ssl://correo.tejado.test", ROUNDCUBEMAIL_SMTP_PORT: "465",
+      ROUNDCUBEMAIL_PLUGINS: "agency", ROUNDCUBEMAIL_SKIN: elastic }
+    ports: ["127.0.0.1:18485:8000"]
+    volumes: ["./data/web:/var/roundcube/db", "./web/config.php:/var/roundcube/config/agency.php:ro", "./web:/lab/web:ro", "./web/install.sh:/entrypoint-tasks/post-setup/agency.sh:ro", "./data/keys.json:/lab/keys.json:ro", "./data/cert/root.crt:/lab/root.crt:ro"]
+    depends_on: [mail]

@@ -1,0 +1,14 @@
+<?php
+// Nobody types a password here: agency.php signs in with the key of each invented person. Whoever reaches this address can open every mailbox, so it stays inside the private network.
+$tls = ['ssl' => ['verify_peer' => true, 'verify_peer_name' => true, 'peer_name' => 'correo.tejado.test', 'cafile' => '/lab/root.crt']];
+$config['imap_conn_options'] = $tls;
+$config['smtp_conn_options'] = $tls;
+$config['product_name'] = 'Correo de Agencia Tejado';
+$config['language'] = 'es_ES';
+$config['no_save_sent_messages'] = true; // The server keeps the copy (config/sent.pcre).
+$config['default_list_mode'] = 'threads';
+$config['autoexpand_threads'] = 1;
+$config['sent_mbox'] = 'Sent';
+$config['drafts_mbox'] = 'Drafts';
+$config['junk_mbox'] = 'Junk';
+$config['trash_mbox'] = 'Trash';
