@@ -39,8 +39,11 @@ export function mailbox({ app, issuer, jwk, authorization, base = "http://proxy:
   }
   // The program never supplies the recipient, the letter or the text to the way out.
   async function reply(req, pass, path) {
-    if (pass.operation !== "mail.reply@1" || pass.canal !== "agent" || req.method !== "POST" || path !== "/api/buzon/v1/propuesta") refuse(403, "forbidden");
-    const response = await fetch(new URL("/reply", mail), { method: "POST", headers: { "X-Oiksys-Identity": req.headers["x-oiksys-identity"] }, redirect: "error", signal: AbortSignal.timeout(READ) });
+    const prepare = pass.canal === "agent" && req.method === "POST" && path === "/api/buzon/v1/propuesta";
+    const submit = pass.canal === "approved" && req.method === "POST" && path === "/api/buzon/v1/aprobada";
+    const check = pass.canal === "approved" && req.method === "GET" && req.url === "/api/buzon/v1/hecha?id=" + pass.approved_part;
+    if (!prepare && !submit && !check) refuse(403, "forbidden");
+    const response = await fetch(new URL("/reply", mail), { method: req.method, headers: { "X-Oiksys-Identity": req.headers["x-oiksys-identity"] }, redirect: "error", signal: AbortSignal.timeout(READ) });
     return [response.status, await response.json()];
   }
   return async (req, res) => {

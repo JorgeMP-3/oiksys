@@ -1451,7 +1451,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
           res.setHeader("Cache-Control", "private, no-store");
           try {
             const person = await ownId(session);
-            if (listRoute(path)) return json(res, 200, await handleList(changes, { method: req.method, search: url.search, person, body: () => requestBody(req, 1024) }));
+            if (listRoute(path)) return json(res, 200, await handleList(changes, { method: req.method, search: url.search, person, body: () => requestBody(req, 16_384) }));
             return json(res, 200, await handleProposal(proposals, { method: req.method, search: url.search, person,
               body: () => requestBody(req, 1024), issue: row => identityHandler.issueForApproval(req, res, session, row) }));
           } catch (error) {
