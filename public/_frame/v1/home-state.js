@@ -261,7 +261,7 @@ export function createHome({ sources, send, address, timeZone, writing = () => f
   }
 
   return {
-    finished: track(finished), press, front, row: dressed,
+    finished: track(finished), press, front, row: dressed, lost: leftBy,
     /** The rows that this person has left for later: they are not counted, and they can be brought back. */
     later: () => rows().filter((row) => row.kind !== "notice" && !state.aside.has(row.key) && later(row)),
     /** What has been answered is not in the list while it can still be undone; `again`, what was left for later has changed. */

@@ -44,8 +44,10 @@ const later = createLater({ person: data.person?.id ?? "" });
 const home = createHome({ sources, send, address, timeZone: data.time_zone, calm: () => calm, later: later.is, writing: (key) => key.startsWith(OWN) && [answers, sending].some((one) => one?.writing(key.slice(OWN.length))) });
 
 /** Six seconds to take back an answer: until then its row is apart. What its application says is said by the row, that comes back. */
-const decisions = createDecisions({ ready: session, run: async ({ key, action, press }) => {
-  if (await home.act(action, key, press)) return { ok: true };
+const decisions = createDecisions({ ready: session, run: async ({ key, action, press, title }) => {
+  // It may have gone from the list in those six seconds, handed over or of a client that they no longer see: nothing is sent, and it is said.
+  if (!home.find(key)) home.lost({ key, title });
+  else if (await home.act(action, key, press)) return { ok: true };
   const { problems, done } = home.state();
   return { ok: false, problem: problems.get(key) ?? { kind: "gone", text: T.actions.did[done?.key === key ? done.action : "left"] } };
 } });
