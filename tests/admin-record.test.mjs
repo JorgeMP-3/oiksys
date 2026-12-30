@@ -10,9 +10,9 @@ const bea = { name: "Bea" }, ana = { name: "Ana" };
 
 test("what is done on the server has nobody's name, and is not told as if somebody of the team had done it", () => {
   assert.match(tell({ kind: "permiso", actor: { id: "bff:install" }, target: bea, scope: "persona", app: "clientes", operation: "leer", before: null, after: "*" }), /^La instalación del portal cambió clientes \(leer\) de Bea/);
-  assert.equal(tell({ kind: "identidad", action: "user_created", target: bea }), "Quien administra el servidor creó la cuenta de Bea");
+  assert.equal(tell({ kind: "identidad", action: "user_created", target: bea }), "Quien lleva el servidor creó la cuenta de Bea");
   assert.equal(tell({ kind: "identidad", action: "recovery_requested", actor: ana, target: bea }), "Ana pidió recuperar la cuenta de Bea");
-  assert.equal(tell({ kind: "identidad", action: "recovery_sent", target: bea }), "Quien administra el servidor envió un enlace de recuperación a Bea");
+  assert.equal(tell({ kind: "identidad", action: "recovery_sent", target: bea }), "Quien lleva el servidor envió un enlace de recuperación a Bea");
   assert.equal(tell({ kind: "invitacion", action: "retry_scheduled", target: bea }), "El servidor dejó para luego la invitación de Bea");
 });
 
