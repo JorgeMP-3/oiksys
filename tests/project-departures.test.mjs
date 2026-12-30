@@ -32,7 +32,12 @@ test("a check follows exactly the active client, project, person and current adm
   const there = await owner(preview(HUGO, book));
   assert.equal(there.member, true);
   assert.equal(there.manage, "https://plane.example.test/demo/settings/projects/" + bookshop + "/members");
-  assert.deepEqual(await owner(preview(HUGO, other)), { status: 200, member: false });
+  // An absent email without a verified account cannot prove absence. A known account can.
+  assert.deepEqual(await owner(preview(HUGO, other)), { status: 200, member: null });
+  const saved = plane.projects[cafe].members[memberThere];
+  delete plane.projects[cafe].members[memberThere];
+  assert.deepEqual(await owner(preview(ANA, other)), { status: 200, member: false });
+  plane.projects[cafe].members[memberThere] = saved;
   assert.equal((await owner(preview(ANA, other))).member, true);
   assert.equal((await owner()).projects.length, 0);
   const start = plane.asked.length;
@@ -64,7 +69,7 @@ test("a check follows exactly the active client, project, person and current adm
   assert.equal((await restricted(check)).status, 409);
   assert.equal((await restricted(preview(HUGO, book))).status, 409);
   assert.equal(plane.asked.length, asked);
-  assert.equal((await restricted(preview(HUGO, other))).member, false);
+  assert.equal((await restricted(preview(HUGO, other))).member, null);
   assert.equal(plane.asked.at(-1).key, plane.people.find(one => one.id === memberThere).key);
 
   await give(ANA, "*");
@@ -81,4 +86,48 @@ test("a check follows exactly the active client, project, person and current adm
   await owner({ ...check, id: next.id });
   assert.deepEqual((await owner()).projects, []);
   assert.ok(plane.asked.slice(start).every(one => one.method === "GET"));
+
+  // Without a verified ID, an administrator could simply have named a different email.
+  await give(HUGO, "*");
+  plane.projects[bookshop].left = [];
+  plane.people.find(one => one.id === hugoThere).email = "hugo.olmo@example.test";
+  assert.deepEqual(await owner(preview(HUGO, book)), { status: 200, member: null });
+  await give(HUGO, [other.id]);
+  const [unverified] = (await owner()).projects;
+  const confirm = { action: "confirm", id: unverified.id, checked: null };
+  assert.equal((await owner(confirm)).status, 409);
+  await owner({ action: "project", id: unverified.id });
+  const [still] = (await owner()).projects;
+  assert.ok(still.failed);
+  confirm.checked = still.checked;
+  await give(ANA, [other.id]);
+  assert.equal((await restricted(confirm)).status, 409);
+  assert.equal((await owner({ ...confirm, checked: still.checked - 1 })).status, 409);
+  plane.projects[bookshop].left = [hugoThere];
+  assert.equal((await owner(confirm)).status, 200);
+  assert.equal((await owner(confirm)).status, 409);
+  const closed = await owner();
+  assert.deepEqual(closed.projects.map(row => row.person), [ANA]);
+  assert.equal(closed.confirmedProjects[0].finished.name, "Marta Roble");
+  assert.ok(closed.confirmedProjects[0].finished.at >= still.checked);
+  assert.deepEqual((await restricted()).confirmedProjects, []);
+  await give(HUGO, "*");
+  assert.deepEqual((await owner()).confirmedProjects, []);
+
+  await owner({ "orden": "desactivar", user_id: HUGO }, "/api/admin/identities");
+  const [exit] = (await owner()).departures;
+  const account = async () => (await owner()).departures[0].programs.find(app => app.id === "plane");
+  await owner({ action: "check", event: exit.event, program: "plane" });
+  const unknown = await account();
+  assert.ok(unknown.failed);
+  assert.equal(unknown.finished, null);
+  const record = { action: "confirm", event: exit.event, checked: unknown.checked };
+  assert.equal((await owner({ ...record, checked: record.checked - 1 })).status, 409);
+  plane.people.find(one => one.id === hugoThere).active = false;
+  assert.equal((await owner(record)).status, 200);
+  assert.equal((await owner(record)).status, 409);
+  const { finished } = await account();
+  assert.equal(finished.name, "Marta Roble");
+  assert.ok(finished.at >= record.checked);
+  assert.equal((await db.query("SELECT withdrawal FROM plane_confirmations")).length, 2);
 });

@@ -7226,6 +7226,46 @@
                           }
                         }
                       }
+                    },
+                    "confirmedProjects": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "person",
+                          "client",
+                          "name",
+                          "manage",
+                          "checked",
+                          "failed",
+                          "finished"
+                        ],
+                        "properties": {
+                          "finished": {
+                            "type": "object",
+                            "required": [
+                              "id",
+                              "name",
+                              "at"
+                            ],
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "at": {
+                                "type": "integer"
+                              }
+                            }
+                          }
+                        }
+                      }
                     }
                   },
                   "required": [
@@ -7233,7 +7273,8 @@
                     "version",
                     "programs",
                     "departures",
-                    "projects"
+                    "projects",
+                    "confirmedProjects"
                   ]
                 }
               }
@@ -7344,7 +7385,8 @@
                       "done",
                       "check",
                       "preview",
-                      "project"
+                      "project",
+                      "confirm"
                     ]
                   },
                   "version": {
@@ -7376,6 +7418,9 @@
                   },
                   "client": {
                     "type": "string"
+                  },
+                  "checked": {
+                    "type": "integer"
                   }
                 }
               }

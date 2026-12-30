@@ -76,3 +76,41 @@ for (const { name, launch, context } of browsers()) test(name + " · a departure
       });
     } finally { await browser.close(); }
   });
+
+for (const { name, launch, context } of browsers()) test(name + " · an unverified Plane account needs a human confirmation",
+  { skip: launch ? false : "the engine is not installed" }, async t => {
+    const company = await start();
+    t.after(company.close);
+    await firstWeek(company);
+    const hugo = company.plane.people.find(person => person.id === hugoThere);
+    hugo.email = "hugo.olmo@example.test";
+    const browser = await launch();
+    try {
+      await openOn(t, { browser, context, origin: company.address, path: "/equipo/", ready: ".adm-row" }, async ({ page }) => {
+        await page.locator(".adm-row .ok-row-main").filter({ hasText: "Hugo" }).click();
+        await page.locator(".ok-panel li").filter({ hasText: "Clientes" }).first().getByRole("button").first().click();
+        await page.locator('.ok-ask input[value="some"]').check();
+        await page.locator(".ok-ask label").filter({ hasText: "Librería Papel de Río" }).locator("input").uncheck();
+        await page.locator(".adm-preview").getByText(/No se ha podido comprobar/).waitFor();
+        await page.locator(".ok-ask button[type=submit]").click();
+        const panel = page.locator(".adm-exit");
+        const confirm = async summary => {
+          await panel.getByText(/No se ha podido comprobar desde/).waitFor();
+          await panel.getByText("Confirmar a mano").click();
+          await panel.getByText("Ya no tiene acceso").click();
+          await panel.getByText(summary).click();
+          await panel.getByText(/Hecho por Marta/).waitFor();
+          assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+        };
+        company.plane.projects[bookshop].left = [hugoThere];
+        await confirm("Proyectos revisados a mano");
+        await page.locator(".ok-panel-do").getByRole("button", { name: "Más" }).click();
+        await page.getByText("Quitar el acceso", { exact: true }).last().click();
+        await page.locator(".ok-ask button[type=submit]").click();
+        await panel.getByText(/No se ha podido comprobar desde/).waitFor();
+        hugo.active = false;
+        await confirm("Accesos cerrados");
+        assert.doesNotMatch(await panel.innerText(), /Lo confirmó Plane/);
+      });
+    } finally { await browser.close(); }
+  });

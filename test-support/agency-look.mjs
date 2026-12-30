@@ -42,7 +42,7 @@ export async function giveLook({ db, config, portal, pictures }) {
       const fresh = !(await tx.query("SELECT 1 FROM oiksys_client_cards WHERE client_id = $1", [client])).length, missing = contacts.filter(({ id }) => !known.has(id));
       if (fresh) await handleCard(cards, { ...as(writer), path: path + "card", body: async () => ({ version: 0, line, colour, logo: logo && { png: pictures[logo] } }) });
       for (const { id, ...words } of missing) await handleCard(cards, { ...as(writer), path: path + "contacts/" + id, body: async () => ({ version: 0, ...words }) });
-      said.push(`${name}: ${fresh ? "logo, colour and line put" : "already there"}, ${missing.length} contacts put`);
+      said.push(`${name}: ${fresh ? "look put" : "already there"}, ${missing.length} contacts put`);
     }
     // A photo that somebody took away leaves no mark, and a second time would bring it back. The contacts do leave one, so they say whether this is the first time.
     for (const [name, file] of Object.entries(known.size ? {} : FACES)) {
