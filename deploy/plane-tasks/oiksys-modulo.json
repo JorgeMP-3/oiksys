@@ -36,7 +36,8 @@
         "title": { "type": "string", "maxLength": 255, "optional": true },
         "due": { "type": "date", "optional": true },
         "replace": { "type": "list", "maxItems": 5, "optional": true, "fields": {
-          "text": { "type": "string", "maxLength": 200 }, "with": { "type": "string", "maxLength": 200 }
+          "text": { "type": "string", "maxLength": 200, "optional": true, "help": "The words to change, exactly as they are in the piece. Leave it out to change its only price, whatever it is now" },
+          "with": { "type": "string", "maxLength": 200 }
         } }
       } }
     },

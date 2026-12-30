@@ -27,7 +27,8 @@ steps, to other clients:
       "title": { "type": "string", "maxLength": 255, "optional": true },
       "due": { "type": "date", "optional": true },
       "replace": { "type": "list", "maxItems": 5, "optional": true, "fields": {
-        "text": { "type": "string", "maxLength": 200 }, "with": { "type": "string", "maxLength": 200 }
+        "text": { "type": "string", "maxLength": 200, "optional": true, "help": "The words to change, exactly as they are in the piece. Leave it out to change its only price, whatever it is now" },
+        "with": { "type": "string", "maxLength": 200 }
       } }
     } }
   },
@@ -71,7 +72,8 @@ steps, to other clients:
 `list` has `maxItems`, up to 40, and its own `fields`, with two lists at most one inside the other. `client`, the
 name or the identifier of a client, and `project-item`, the identifier of a task as a read gives it, have `action`:
 the permission that the person needs there, `leer` or the one of the change. At least one of the two is needed, and
-neither can be optional. `optional: true` says that the rest may be missing.
+neither can be optional. `optional: true` says that the rest may be missing. `help`, up to 200 characters, tells the agent what a name alone does not say.
+Whoever installs reads it too.
 
 `review-app`, `add-app` and `update-app` show all of it before asking. Each change gets its random identifier in
 `read_instances`, as the reads do, so a package that alters the card starts again without anybody's consent.
@@ -112,7 +114,7 @@ The agent gets `{"result": "prepared", "operation", "subject", "things", "until"
 |---|---|
 | 400 `invalid_request`, with `field` | The input is not the one of the card. `field` says where: `copies.0.due` |
 | 404 `not_found` | The permission, the consent, a client or a task is not there for this person. It never says which |
-| 409 `refused`, with `reason` | It cannot be done like that. `no_project`, with the `client`, and `too_many` are of the portal. Tareas has `same_client`, `repeated`, `is_a_step`, `outside`, `text_missing`, `text_split`, `no_key` and those of [creating](oiksys-plane-tasks-v1.md#how-to-ask-for-it) |
+| 409 `refused`, with `reason` | It cannot be done like that. `no_project`, with the `client`, and `too_many` are of the portal. Tareas has `same_client`, `repeated`, `is_a_step`, `outside`, `text_missing`, `text_split`, `price_missing`, `price_several`, `no_key` and those of [creating](oiksys-plane-tasks-v1.md#how-to-ask-for-it) |
 | 409 `already_proposed` | The same change waits for a yes, or is being done |
 | 409 `program_off` | The company has the program [turned off for agents](oiksys-app-reads-v1.md#company-switches). Only for whoever could do it: the permission, the client and the consent are looked at first (T) |
 | 429 `proposal_limit` | A list waits for 24 hours. There are five waiting for each person, three for each connection, and twenty and ten prepared in a day, counted together with [the ones of a task](oiksys-task-proposals-v1.md#preparation) |

@@ -228,9 +228,18 @@ test("what cannot be prepared is said with its reason, and a person is not burie
   for (const [copies, item, ...expected] of [
     [[{ client: a }], PIECE, 409, "refused", "same_client"], [[{ client: b }, { client: b }], PIECE, 409, "refused", "repeated"], [[{ client: b }], `${bookshop}.${uuid(7, 51)}`, 409, "refused", "is_a_step"], [[{ client: none }], PIECE, 409, "refused", "no_project"],
     [[{ client: b, replace: [{ text: "99 €", with: "1 €" }] }], PIECE, 409, "refused", "text_missing"], [[{ client: b, replace: [{ text: "desde 39 €", with: "a 1 €" }] }], PIECE, 409, "refused", "text_split"],
+    [[{ client: b, replace: [{ with: "1 €" }] }], `${bookshop}.${uuid(7, 54)}`, 409, "refused", "price_missing"], [[{ client: b, replace: [{ with: "" }] }], PIECE, 400, "invalid_request", "copies.0.replace.0.with"],
     [[], PIECE, 400, "invalid_request", "copies"], [Array.from({ length: 11 }, () => ({ client: b })), PIECE, 400, "invalid_request", "copies"], [[{ client: b, due: "2027-02-30" }], PIECE, 400, "invalid_request", "copies.0.due"], [[{ client: b, who: "Lucía" }], PIECE, 400, "invalid_request", "copies.0.who"], [[{ client: b }], "x", 400, "invalid_request", "item"],
   ]) assert.deepEqual(await said(copies, item), expected);
   assert.equal(company.plane.asked.some(({ method }) => method !== "GET"), false);
+  // «En ese, a 45»: the agent does not see which price there is now. With two, nobody guesses which one it was.
+  assert.equal((await ask([{ client: b, replace: [{ with: "45" }] }])).status, 200);
+  assert.equal((await lists())[0].parts[0].text, "Tejados desde 45 € el metro.");
+  await decide(member, (await lists())[0], "discard");
+  const [piece] = company.plane.projects[bookshop].tasks, { description_html } = piece;
+  piece.description_html += "<p>Y con aislante, 59,50 €.</p>";
+  assert.deepEqual(await said([{ client: b, replace: [{ with: "45 €" }] }]), [409, "refused", "price_several"]);
+  piece.description_html = description_html;
   assert.equal((await ask([{ client: b }])).status, 200);
   // The same one, also by its name, waits already. Three of one connection are enough to read.
   assert.deepEqual(await said([{ client: "Cubiertas Benimar" }]), [409, "already_proposed", undefined]);

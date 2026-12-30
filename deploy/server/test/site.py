@@ -1827,7 +1827,7 @@ class Installation(unittest.TestCase):
             module.review(directory)
         said = unwrapped(review.getvalue())
         for expected in (card["purpose"], "plane-tasks.copy@1", "«Crear y copiar tareas» (crear)", "la persona dice que sí en Inicio",
-                         "item, copies (client, title, due, replace (text, with))", "título, de quién, para cuándo, etiquetas, texto. Como máximo, 40",
+                         "item, copies (client, title, due, replace (text, with))", card["input"]["copies"]["fields"]["replace"]["fields"]["text"]["help"], "título, de quién, para cuándo, etiquetas, texto. Como máximo, 40",
                          "Sale a Plane", "no lo puede deshacer", "/api/tareas/v1/hecha", "description_html, target_date", "autorizar en Mi perfil que su agente prepare",
                          "PATCH /api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/*/ assignees"):
             self.assertIn(expected, said)
