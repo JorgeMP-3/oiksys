@@ -27,7 +27,7 @@ export function talkView({ answers, me, name, timeZone, people, end }) {
   /** Only the hour of what was said today, that is almost always. */
   function hourOf(iso) { const day = when(iso), hour = new Intl.DateTimeFormat("es-ES", { timeZone, hour: "numeric", minute: "2-digit" }).format(new Date(iso)); return day.startsWith("hoy ") ? hour : day; }
   const call = (person, { asked_by: by, messages = [], last, can_answer: people = [] }) => callOf(person, [by, ...messages.map((one) => one.by), last?.by, ...(people ?? [])], Q.someone);
-  const faceOf = (person, size) => face(people && person?.id ? people.of(person) : { name: person?.display_name }, size);
+  const withPhoto = (person) => (people && person?.id ? people.of(person) : { name: person?.display_name }), faceOf = (person, size) => face(withPhoto(person), size), agentOf = (person) => agentFace(withPhoto(person)), myself = { id: me, display_name: name };
 
   // ── Whose turn it is ──
   /** In words, and since when: `[whose, what is known of it]`. `short`: where there is little room. */
@@ -87,7 +87,7 @@ export function talkView({ answers, me, name, timeZone, people, end }) {
     const drop = ready && button({ label: busy === "dropping" ? L.dropping : L.drop, variant: "quiet", disabled: doing, click: () => talk.drop(drawn) });
     // «Visto» ends it when nothing is asked of them. When something is, what they answer is first.
     const first = request.may.seen && !prepared && !asksBack(last), saw = (variant) => request.may.seen ? button({ label: busy === "seeing" ? L.seeing : L.saw, variant, disabled: doing, click: () => talk.seen(drawn) }) : nothing;
-    const by = prepared ? html`<p class="ok-talk-agent">${agentFace({ name })}<span><b>${reply ? L.ready.reply : L.ready.message}</b> ${reply ? L.ready.only : L.ready.onlyIt}${ready.behind ? html`<em>${L.ready.behind}</em>` : nothing}</span></p>` : nothing;
+    const by = prepared ? html`<p class="ok-talk-agent">${agentOf(myself)}<span><b>${reply ? L.ready.reply : L.ready.message}</b> ${reply ? L.ready.only : L.ready.onlyIt}${ready.behind ? html`<em>${L.ready.behind}</em>` : nothing}</span></p>` : nothing;
     // As it will go, large, and its button under it.
     if (prepared && !edit) return html`<section class="ok-talk-paper is-ready" aria-label=${reply ? L.ready.reply : L.ready.message}>${by}<p class="ok-talk-answer">${together(text)}</p>${told}
       <div class="ok-talk-do">${button({ label: busy === "saying" ? L.sending : send, variant: "primary", disabled: doing, click: () => talk.say(drawn) })}${button({ label: reply ? L.change : L.changeIt, disabled: doing, click: () => { wants = true; talk.edit(); } })}${saw()}</div>${more}</section>`;
@@ -104,7 +104,7 @@ export function talkView({ answers, me, name, timeZone, people, end }) {
   /** What will be kept, once there was a conversation: why, who wrote it, and who will read it. */
   function keeps(request) {
     const { client, draft, drafted_by: author, drafted_program: program, review } = request, mine = author?.id === me, who = call(author, request);
-    return html`<p class="ok-talk-agent">${program ? agentFace({ name: mine ? name : author?.display_name }) : faceOf(author, "m")}<span><b>${L.kept.why}</b> ${mine ? (program ? L.kept.yourAgent : L.kept.you) : (program ? L.kept.agent : L.kept.wrote)(who)}</span></p>
+    return html`<p class="ok-talk-agent">${program ? agentOf(mine ? myself : author) : faceOf(author, "m")}<span><b>${L.kept.why}</b> ${mine ? (program ? L.kept.yourAgent : L.kept.you) : (program ? L.kept.agent : L.kept.wrote)(who)}</span></p>
       <h3 class="ok-talk-name" id="ok-kept" tabindex="-1">${draft.title}</h3><p class="ok-talk-answer">${together(draft.text)}</p>
       ${review ? html`<p class="ok-talk-readers">${L.kept.readers(review.readers, client.name)}</p>` : nothing}`;
   }
