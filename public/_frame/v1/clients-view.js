@@ -84,7 +84,7 @@ export function mountClients(place, { clients, context, proposed, card, people, 
   // Whom to ask for access. Without their names, «quien administra»; whoever administers too asks somebody else.
   const named = asking({ names: administrators, anyone: manages ? t.another : t.anyone, tell: () => draw() });
 
-  const owns = Boolean(data.can?.includes("own_permissions")), admin = pageOf(data, "administration"), nameOf = (id) => clients.state().list.clients.find((one) => one.id === id)?.name ?? "", asked = askingView({ asking: asks, timeZone: data.time_zone, nameOf,
+  const owns = Boolean(data.can?.includes("own_permissions")), admin = pageOf(data, "administration"), nameOf = (id) => clients.state().list.clients.find((one) => one.id === id)?.name ?? "", asked = askingView({ asking: asks, people, me: data.person?.id ?? "", name: data.person?.name, timeZone: data.time_zone, nameOf,
     // It is given to somebody else: `permissions` is about one's own.
     alone: () => named(owns ? Q.alone.own : Q.alone.other), administration: owns ? admin : null });
   const under = noteAnswersView({ me: data.person ?? { id: "" }, people, notes, decisions, rowsOf: clients.rowsOf, homeOf: (id) => PAGES.home + addressOf("", { view: "mine", open: "requests:" + id }), dayOf: (iso) => dayIn(iso, Date.now(), data.time_zone) });
@@ -94,7 +94,7 @@ export function mountClients(place, { clients, context, proposed, card, people, 
     document.querySelector(".ok-known-new textarea")?.focus();
   }
   const offered = proposedView({ proposed, me: data.person ?? {}, nameOf, timeZone: data.time_zone, textOf: (client, id) => clients.said(client, "context")?.texts?.find((one) => one.id === id), write });
-  const known = contextView({ offered, answersUnder: under.under, me: data.person?.id ?? "", people, draw: () => draw(), context, asked, timeZone: data.time_zone, textsOf: (id) => clients.said(id, "context")?.texts ?? [], nameOf, readsOf: (id) => clients.said(id, "reads")?.of, again: () => clients.retry("reads"), reads: PAGES.perfil + "?ver=agente",
+  const known = contextView({ offered, answersUnder: under.under, me: data.person?.id ?? "", people, draw: () => draw(), context, asked, timeZone: data.time_zone, textsOf: (id) => clients.said(id, "context")?.texts ?? [], nameOf, readsOf: (id) => clients.said(id, "reads")?.of, again: () => clients.retry("reads"), reads: PAGES.perfil + "?ver=registro",
     denied: () => named(owns ? K.denied.own : K.denied.other), permissions: pageOf(data, "permissions") });
 
   const written = cardView({ card, nameOf });

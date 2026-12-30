@@ -94,7 +94,7 @@ export function contextView({ me, people, draw, context, asked, timeZone, offere
     const words = texts.length < MANY ? [] : wordsOf(find.words), answers = new Map(texts.map((one) => [one.id, answersUnder(one, client)])),
       // The one that somebody waits for goes first; the others stay in their order.
       shown = [...(words.length ? texts.filter((one) => says(one, words)) : texts)].sort((a, b) => Boolean(answers.get(b.id).length) - Boolean(answers.get(a.id).length)), asks = asked.button(client, first && !writes);
-    return html`<div class="ok-cl-scroll">${top}
+    return html`<div class="ok-cl-scroll">${asked.talks(client)}${top}
       ${offered.block(client)}
       ${texts.length < MANY ? nothing : html`<label class="ok-cl-find">${icon("search")}<input type="search" aria-label=${C.known.find} placeholder=${C.known.example} autocomplete="off" spellcheck="false" .value=${find.words} @input=${(event) => { find = { client, words: event.target.value }; draw(); }}></label>`}
       <ul class="ok-knowns">${repeat(shown, ({ id }) => id, (text) => textOf(text, client, halves.get(text.id), words, answers.get(text.id)))}</ul>
