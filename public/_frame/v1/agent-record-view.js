@@ -41,13 +41,15 @@ function read(one, day) {
 /**
  * @param {ReturnType<typeof import("./agent-record.js").daysOf>["days"]} days
  * @param {{ called: (agent: object) => string, own?: string }} o  called: the name of an agent, between quotes and told apart from another one with the
- *   same name. own: how whoever looks is called, when they are all theirs. Without it, each one says whose it is.
+ *   same name. own: how whoever looks is called, when they are all theirs: an agent is then named where it changes, and not every day.
+ *   Without it, each one says whose it is.
  */
 export function recordDays(days, { called, own }) {
   const mine = own !== undefined;
+  let before;
   return html`<div class="ok-acts">${repeat(days, ({ day }) => day, ({ day, agents }) => html`<section class="ok-acts-day"><h3>${longDay(day).replace(/^el /, "").replace(/^./, (letter) => letter.toUpperCase())}</h3>
-    ${repeat(agents, ({ agent }) => agent.id, ({ agent, person, changes, reads }) => { const name = mine ? own : person?.name ?? ""; return html`<div class="ok-acts-of">
-      <p class="ok-acts-who">${sign(name)}<span>${mine ? html`<b>${called(agent)}</b>` : html`<b>${D.of(name)}</b><small>${called(agent)}</small>`}</span></p>
+    ${repeat(agents, ({ agent }) => agent.id, ({ agent, person, changes, reads }) => { const name = mine ? own : person?.name ?? "", named = !mine || agent.id !== before; before = agent.id; return html`<div class="ok-acts-of">
+      ${named ? html`<p class="ok-acts-who">${sign(name)}<span>${mine ? html`<b>${called(agent)}</b>` : html`<b>${D.of(name)}</b><small>${called(agent)}</small>`}</span></p>` : nothing}
       <div>${changes.length ? html`<ul class="ok-acts-changes">${repeat(changes, (one) => one.id, (one) => change(one, day, mine ? null : name))}</ul>` : nothing}
         ${reads.length ? html`<ul class="ok-acts-reads">${reads.map((one) => read(one, day))}</ul>` : nothing}</div>
     </div>`; })}</section>`)}</div>`;

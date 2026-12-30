@@ -1,12 +1,13 @@
 /* What each agent has done (agent-record-view.js), in the record of Administración and in Mi perfil. A change is large, and its steps go along a line:
-   a full mark is what happened, an empty one what did not, and a broken one what nobody knows. What was read is smaller, under it. */
-.ok-acts { container: ok-acts / inline-size; }
+   a full mark is what happened, an empty one what did not, half of one what nobody knows, and one with a dot what is awaited. What was read is
+   smaller, under it. The days go beside each other as soon as two of them fit. */
+.ok-acts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 52rem), 1fr)); column-gap: 2rem; clip-path: inset(0 -100vmax -100vmax); }
 .ok-acts :is(ul, ol) { margin: 0; padding: 0; list-style: none; }
-.ok-acts-day { padding: 1.5rem var(--ok-acts-side, 0px) 0.5rem; }
-.ok-acts-day + .ok-acts-day { border-top: 1px solid var(--ok-hair, var(--ok-line)); }
+/* The line over the first ones is left out by the clip, however many go in a row. */
+.ok-acts-day { container: ok-acts / inline-size; margin-top: -1px; padding: 1.5rem var(--ok-acts-side, 0px) 0.5rem; border-top: 1px solid var(--ok-hair, var(--ok-line)); }
 .ok-work .ok-acts-day > h3 { margin: 0 0 1rem; color: var(--ok-fg); font: var(--ok-strong, 650) 1rem / 1.3 var(--ok-font); }
 .ok-acts-of { display: grid; gap: 0.75rem 2rem; padding-bottom: 1.5rem; }
-.ok-acts-of > div { display: grid; gap: 1rem; min-width: 0; }
+.ok-acts-of > div { grid-column: -2 / -1; display: grid; align-content: start; gap: 1rem; min-width: 0; }
 
 /* The agent is a square, with the face of its person on the corner. */
 .ok-acts-who { display: flex; align-items: center; gap: 0.875rem; min-width: 0; margin: 0; }
@@ -25,11 +26,12 @@
 .ok-act > ol { display: grid; }
 .ok-act > ol > li { position: relative; display: flex; flex-wrap: wrap; gap: 0 0.5rem; padding: 0 0 0.625rem 1.375rem; font-size: var(--ok-t-body); line-height: 1.35; overflow-wrap: anywhere; }
 .ok-act > ol > li:last-child { padding-bottom: 0; font-weight: 600; }
-.ok-act > ol > li::before { content: ""; position: absolute; z-index: 1; left: 0; top: 0.25rem; box-sizing: border-box; width: 0.6875rem; height: 0.6875rem; border: 2px solid var(--ok-act-mark, var(--ok-fg-3)); border-radius: 50%; background: var(--ok-surface); }
+.ok-act > ol > li::before { content: ""; position: absolute; z-index: 1; left: 0; top: 0.25rem; box-sizing: border-box; width: 0.6875rem; height: 0.6875rem; border: 2px solid var(--ok-act-mark, var(--ok-fg-3)); border-radius: 50%; background: transparent; }
 .ok-act > ol > li:not(:last-child)::after { content: ""; position: absolute; left: 0.28125rem; top: 0.9375rem; bottom: -0.25rem; width: 2px; background: var(--ok-line-strong); }
 .ok-act li[data-mark="yes"]::before { background: var(--ok-act-mark, var(--ok-fg-3)); }
 .ok-act li[data-mark="yes"]:last-child { --ok-act-mark: var(--ok-good); }
-.ok-act li:is([data-mark="doubt"], [data-mark="wait"])::before { border-style: dashed; }
+.ok-act li[data-mark="wait"]::before { background: radial-gradient(circle, var(--ok-fg-3) 1.5px, transparent 2px); }
+.ok-act li[data-mark="doubt"]::before { background: linear-gradient(90deg, var(--ok-act-mark) 50%, transparent 50%); }
 .ok-act li[data-mark="doubt"] { --ok-act-mark: var(--ok-warn); color: var(--ok-warn); }
 .ok-act time, .ok-acts-reads time { color: var(--ok-fg-2); font-weight: 400; font-variant-numeric: tabular-nums; }
 .ok-act > ul { margin-top: 0.5rem; color: var(--ok-fg-2); font-size: var(--ok-t-body); line-height: 1.5; }
@@ -52,5 +54,5 @@
   .ok-acts-who { align-self: start; }
   .ok-acts-of > div { max-width: 60rem; }
 }
-.is-admin .ok-acts, .ok-list-area > .ok-acts { --ok-acts-side: var(--ok-gutter); }
+.is-admin .ok-acts, .ok-list-area > .ok-acts { --ok-acts-side: var(--ok-gutter); column-gap: 0; }
 .adm-only.is-first { padding-top: 0.75rem; }

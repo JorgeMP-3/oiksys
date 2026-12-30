@@ -56,6 +56,7 @@ for (const { name, launch, context, wide } of browsers().filter((one) => ["webki
       await page.goto(origin + "/next/perfil/?ver=agente");
       const part = page.getByRole("region", { name: "Lo que ha hecho" }), changes = async () => (await part.locator(".ok-act").allInnerTexts()).map(flat);
       await part.locator(".ok-act").first().waitFor();
+      await shoot(page, "profile-top");
       if (await part.locator("details > summary", { hasText: /día/ }).count()) await part.locator("details > summary", { hasText: /día/ }).click();
       const [finished, expired, unknown, refused, copied] = await changes();
       assert.match(finished, new RegExp(`^Terminar una tarea de (${BOOKS}|${CAFE}) Lo preparó \\d{2}:\\d{2} Dijiste que sí \\d{2}:\\d{2} Hecho \\d{2}:\\d{2}$`));
