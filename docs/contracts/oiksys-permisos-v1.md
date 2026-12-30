@@ -218,6 +218,7 @@ are 404.
 | `scopes`: `apps:read` | Only `mcp`: [read tasks through the installed application](oiksys-app-reads-v1.md) for a person's connection |
 | `scopes`: `apps:propose` | Only `mcp` can prepare [a change of a task](oiksys-task-proposals-v1.md) or [a list of changes](oiksys-proposals-v1.md) for a person's decision |
 | `scopes`: `context:read` | Only `mcp`: read [what is known of a client](oiksys-context-v1.md#for-the-agent-of-a-person) for the agent of a person |
+| `scopes`: `context:propose` | Only `mcp`: [leave texts about a client waiting](oiksys-proposed-texts-v1.md#for-the-agent-of-a-person) for the person of an agent. It keeps none |
 | `scopes`: `requests:agent` | Only `mcp`: [ask, read and draft a request](oiksys-requests-v1.md#for-the-agent-of-a-person) for the agent of a person. It approves nothing |
 | `jev: "productor"` | Write [the state of the reading of ads](oiksys-jev-lectura-v1.md) |
 | `agent_subjects: "write"` | Only `agente`: register agents, below |

@@ -18,7 +18,7 @@ const and = (names) => new Intl.ListFormat("es").format(names);
 
 export default {
   day,
-  readOnly: "Puedes consultar tus tareas. Ahora no se pueden guardar cambios ni ver las piezas a medias. Avisa a quien administra OikSys.",
+  readOnly: "Puedes consultar tus tareas. Ahora no se pueden guardar cambios ni ver las tareas que se quedaron a medias. Avisa a quien administra OikSys.",
   // A step whose turn has come, in Inicio: where its piece goes out, since when it waits, and its day. A phone shows one line, so what matters most goes first. With `most`, only the places that fit, and it is said that there are more.
   ready({ since, where }, due, today, most = Infinity) {
     for (let n = where.length; ; n--) { const text = [n < where.length ? [...where.slice(0, n), "y más"].join(", ") : and(where), "espera " + sinceWhen(since, today, brief), dated(due, today)].filter(Boolean).join(" · "); if (text.length <= most || !n) return text; }
@@ -49,7 +49,7 @@ export default {
     nobody: clientText(agree("Nadie más puede recibirla todavía. Hace falta que esa persona haya conectado su cuenta de Plane, esté en este proyecto y vea a este cliente en OikSys.", "Nadie más puede recibirla todavía. Hace falta que esa persona haya conectado su cuenta de Plane, esté en este proyecto y vea a esta cliente en OikSys.")),
     unread: "No se ha podido mirar quién puede recibirla.", shared: "Esta tarea es de varias personas. Quién la lleva se cambia en Plane.",
     // Why it was not handed over, by what is answered.
-    not: { changed: "Alguien la ha cambiado antes. Mírala otra vez.", shared: "Esta tarea es de varias personas. Quién la lleva se cambia en Plane.", cannot_receive: "Esa persona ya no puede recibirla. Elige a otra.", forbidden: "Ya no tienes permiso para pasar tareas de aquí.", no_key: "No se ha pasado: tu cuenta de Plane ya no está conectada.", failed: "No se ha pasado. Vuelve a intentarlo." },
+    not: { changed: "Alguien la ha cambiado antes. Mírala otra vez.", shared: "Esta tarea es de varias personas. Quién la lleva se cambia en Plane.", cannot_receive: "Esa persona ya no puede recibirla. Elige a otra.", forbidden: "Ya no tienes permiso para pasar tareas de aquí. Lo da quien administra, en Administración.", no_key: "No se ha pasado: tu cuenta de Plane ya no está conectada. Conéctala en Mi perfil.", failed: "No se ha pasado. Prueba otra vez." },
     unknown: "No se sabe si se ha pasado. Si la ves aquí, sigue siendo tuya.",
   },
   // Creating a piece with its steps, and copying one to another client. The words of each kind and of its steps are of the company, in its own file.
@@ -66,8 +66,8 @@ export default {
     half: (title, made, of) => (made < of ? `«${title}» se quedó a medias: hay ${made} de ${of} en Plane.` : `«${title}» se quedó a medias: está en Plane, pero falta poner a las personas en sus pasos.`), halfAbout: "Seguir hace solo lo que falta.", leave: "Dejarla así",
     unknown: "No se sabe si ha terminado. Pulsa «Seguir»: lo que ya está creado no se repite.",
     not: { title_too_long: "El título es demasiado largo para Plane. Acórtalo.", text_too_long: "El texto del original es demasiado largo para copiarlo desde aquí. No se ha creado nada.", cannot_do_it: "Alguna de esas personas ya no está en el proyecto. Elige a otra.", label_gone: "Una de esas etiquetas ya no está en Plane. Vuelve a elegirlas.",
-      label_missing: "A este proyecto de Plane le falta una etiqueta de ese tipo. La crea quien lo administra en Plane.", kind_gone: "Los tipos han cambiado. Vuelve a abrir esta página.", outside: "En Plane no estás en ese proyecto, o no puedes crear en él. Pide a quien lo administra que te añada.", forbidden: "Ya no tienes permiso para crear ahí.",
-      not_found: "Ya no se puede: ha cambiado tu permiso, o el original ya no es tuyo.", is_a_step: "Es un paso de otra tarea. Se copia la tarea entera.", no_key: "Tu cuenta de Plane ya no está conectada.", kinds_unreadable: "El archivo con los tipos de esta empresa no se entiende. Lo arregla quien administra el servidor.", refused: "Plane no lo ha admitido, y no se ha creado nada.", half_refused: "Plane no ha admitido uno de los pasos. Lo que ya estaba creado se queda allí.", different: "Esta ya se empezó con otros datos. Vuelve a la lista: ahí puedes seguirla.", failed: "No se ha creado. Vuelve a intentarlo." },
+      label_missing: "A este proyecto de Plane le falta una etiqueta de ese tipo. La crea quien lo administra en Plane.", kind_gone: "Los tipos han cambiado. Vuelve a abrir esta página.", outside: "En Plane no estás en ese proyecto, o no puedes crear en él. Pide a quien lo administra que te añada.", forbidden: "Ya no tienes permiso para crear ahí. Lo da quien administra, en Administración.",
+      not_found: "Ya no se puede: ha cambiado tu permiso, o el original ya no es tuyo.", is_a_step: "Es un paso de otra tarea. Se copia la tarea entera.", no_key: "Tu cuenta de Plane ya no está conectada. Conéctala en Mi perfil.", kinds_unreadable: "El archivo con los tipos de esta empresa no se entiende. Lo arregla quien lleva el servidor.", refused: "Plane no lo ha admitido, y no se ha creado nada.", half_refused: "Plane no ha admitido uno de los pasos. Lo que ya estaba creado se queda allí.", different: "Esta ya se empezó con otros datos. Vuelve a la lista: ahí puedes seguirla.", failed: "No se ha creado. Prueba otra vez." },
   },
   fields: { client: clientText("Cliente"), due: "Fecha", state: "Estado", priority: "Prioridad" }, open: "Abrir en Plane", openAbout: "Se abre Plane. Puede pedirte que entres.",
   // What there is to say of what was read. `who`, the names, already joined.
@@ -82,7 +82,7 @@ export default {
     ended: { title: "Vuelve a conectar con Plane", text: "Tu conexión se ha cerrado. Pide a quien administra que vuelva a decir cuál es tu cuenta.", go: "Ver la conexión" },
   },
   waiting: {
-    company: { title: clientText("Primero hace falta un cliente"), text: clientText(agree("Cada tarea es de un cliente de la empresa, y no hay ninguno en activo. Lo registra quien administra.", "Cada tarea es de un cliente de la empresa, y no hay ninguna en activo. La registra quien administra.")) },
-    person: { title: clientText("No tienes ningún cliente que ver aquí"), text: clientText("Los clientes que tienes en Tareas ya no están en activo, o faltan en tu lista de Clientes. Lo arregla quien administra, en Permisos.") },
+    company: { title: clientText("Primero hace falta un cliente"), text: clientText(agree("Cada tarea es de un cliente de la empresa, y no hay ninguno en activo. Lo crea quien administra.", "Cada tarea es de un cliente de la empresa, y no hay ninguna en activo. La crea quien administra.")) },
+    person: { title: clientText("No tienes ningún cliente que ver aquí"), text: clientText("Los clientes que tienes en Tareas ya no están en activo, o faltan en tu lista de Clientes. Lo arregla quien administra, en Administración.") },
   },
 };

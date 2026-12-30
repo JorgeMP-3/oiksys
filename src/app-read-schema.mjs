@@ -15,12 +15,14 @@ export function inputOf(op, given) {
 export const realDay = value => typeof value === "string" && /^\d{4}-\d\d-\d\d$/.test(value) && Number.isFinite(Date.parse(value))
   && new Date(value).toISOString().slice(0, 10) === value;
 
-/** Which of these clients is called so, by its identifier or its name. Without accents only if nobody has the exact one, and null if two could be. */
-export function clientCalled(rows, given) {
+/** Which of these clients is called so, by its identifier or its name. Without accents only if nobody has the exact one, and null if two could be.
+ * With `part`, for what its person reads before it is done, whole words of the name are enough if they are of only one: «Benimar». */
+export function clientCalled(rows, given, { part = false } = {}) {
   const name = s => s.normalize("NFC").trim().replace(/\s+/gu, " ").toLowerCase();
   const plain = s => name(s).normalize("NFKD").replace(/\p{M}/gu, "");
   const exact = rows.filter(row => row.id === given || name(row.name) === name(given));
-  const matches = exact.length ? exact : rows.filter(row => plain(row.name) === plain(given));
+  const whole = exact.length ? exact : rows.filter(row => plain(row.name) === plain(given));
+  const matches = whole.length || !part || plain(given).length < 3 ? whole : rows.filter(row => ` ${plain(row.name)} `.includes(` ${plain(given)} `));
   return matches.length === 1 ? matches[0] : null;
 }
 

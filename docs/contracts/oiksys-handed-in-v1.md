@@ -20,6 +20,12 @@ directory. After a cut, `start` removes any unfinished staging before backups re
 collector to look now and receive a status. The key stays out of responses, pages, logs and trial files.
 The same goes for the key of the application that an owner [connects from Administración](#connecting-github).
 
+## From the kit
+
+`proponer` retains the commit from which the work started in the local `.oiksys-repository.json`. Saving a draft does not advance it. The confirmation covers the destination, the starting point, the source including the audience and the built tree. A new delivery requires the expected tip of `main` and an atomic fast-forward of the branch with a new tag. A retry of an identical tag and tree succeeds without another commit.
+
+For a colleague, the private ZIP carries a versioned `oiksys-transfer-v2` header in `PROPUESTA.md`: tool reference, tree, source commit, expected tip and previous proposed tree (`-` for absent fields). A maker without an account can continue if the last file they prepared has exactly the tree now at the tip. The colleague confirms the header and tree together. Older files must be proposed again. These are safeguards against accidentally losing work. They grant no authority and cannot prevent a writer bypassing the kit.
+
 ## What the collector leaves
 
 ```text

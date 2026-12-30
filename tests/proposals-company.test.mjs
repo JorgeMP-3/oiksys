@@ -11,7 +11,7 @@ const start = await companyWithTasks({ after: (fn) => test.after(fn) });
 test("eight tasks are read whole, one yes creates each of them once, and nobody else learns of it", { timeout: 90_000 }, async (t) => {
   const { company, member, owner, a, b, c, agent, lists, decide, made, until } = await agency(t, start);
   assert.deepEqual((await company.listReads(agent)).body.changes.map(({ id, app, input }) => [id, app, Object.keys(input)]), [[COPY, "Tareas", ["item", "copies"]]]);
-  const asked = await company.prepare(agent, { item: PIECE, copies: [{ client: "cubiertas benimar" }, { client: "Canalones Cierzo", due: "2027-02-01", replace: [{ text: "39 €", with: "45 €" }] }] });
+  const asked = await company.prepare(agent, { item: PIECE, copies: [{ client: "BENÍMAR" }, { client: "Canalones Cierzo", due: "2027-02-01", replace: [{ text: "39 €", with: "45 €" }] }] });
   assert.equal(asked.status, 200, JSON.stringify(asked.body));
   assert.deepEqual({ ...asked.body, until: null }, { result: "prepared", operation: COPY, subject: "Cartel de otoño", things: 8, until: null, clients: [{ name: "Cubiertas Benimar", things: 4, without: true }, { name: "Canalones Cierzo", things: 4, without: true }] });
   assert.equal(company.plane.asked.some(({ method }) => method !== "GET"), false, "preparing changes nothing");
@@ -205,8 +205,8 @@ test("a client that they do not have, one that is not there and a name of two ar
   await set([grant(member.id, [a, b]), grant(member.id, [a, b], "leer", "clientes")]);
   const twin = (await owner.api("/api/admin/client-registry", "POST", { name: "Cubiertas Benimar" })).body.id;
   await set([grant(member.id, [a, b, twin]), grant(member.id, [a, b, twin], "leer", "clientes")]);
-  const asked = plane.asked.length, hidden = [await ask([{ client: "Canalones Cierzo" }]), await ask([{ client: c }]), await ask([{ client: "Nadie" }]), await ask([{ client: "Cubiertas Benimar" }]), await ask([{ client: b }], `${workshop}.${uuid(7, 50)}`), await ask([{ client: b }], `${uuid(3, 9)}.${uuid(7, 50)}`)];
-  assert.deepEqual(hidden, Array(6).fill({ status: 404, body: { error: { code: "not_found" } } }));
+  const asked = plane.asked.length, hidden = [await ask([{ client: "Canalones Cierzo" }]), await ask([{ client: c }]), await ask([{ client: "Nadie" }]), await ask([{ client: "Cubiertas Benimar" }]), await ask([{ client: "benimar" }]), await ask([{ client: "Cierzo" }]), await ask([{ client: "Benim" }]), await ask([{ client: b }], `${workshop}.${uuid(7, 50)}`), await ask([{ client: b }], `${uuid(3, 9)}.${uuid(7, 50)}`)];
+  assert.deepEqual(hidden, Array(9).fill({ status: 404, body: { error: { code: "not_found" } } }));
   assert.equal(plane.asked.length, asked, "and Plane is not asked either");
   assert.equal((await ask([{ client: b }])).status, 200);
   const [one] = await lists(), pass = wire.pass, internal = "/internal/proposals/v1/prepare";
@@ -221,6 +221,15 @@ test("a client that they do not have, one that is not there and a name of two ar
   assert.deepEqual([(await member.api("/api/bff/v1/proposals", "POST", { id: one.id, decision: "approve", seen: one.seen }, { "x-csrf-token": "no" })).status, (await lists())[0].state, made(cafe)], [403, "prepared", []]);
 });
 
+test("«en ese, a 45»: the only price is changed without saying which one it was, and with none or with two nobody guesses", { timeout: 60_000 }, async (t) => {
+  const { company, b, agent, lists } = await agency(t, start), [piece] = company.plane.projects[bookshop].tasks;
+  const said = async (item, price) => { const { status, body: { result, reason } } = await company.prepare(agent, { item, copies: [{ client: b, replace: [{ with: price }] }] }); return [status, result ?? reason]; };
+  assert.deepEqual([await said(PIECE, "45"), await said(`${bookshop}.${uuid(7, 54)}`, "45 €")], [[200, "prepared"], [409, "price_missing"]]);
+  assert.equal((await lists())[0].parts[0].text, "Tejados desde 45 € el metro.");
+  piece.description_html += "<p>Y con aislante, 59,50 €.</p>";
+  assert.deepEqual(await said(PIECE, "44 €"), [409, "price_several"]);
+});
+
 test("what cannot be prepared is said with its reason, and a person is not buried in lists", { timeout: 90_000 }, async (t) => {
   const { company, owner, member, a, b, c, agent, lists, decide } = await agency(t, start), ask = (copies, item = PIECE) => company.prepare(agent, { item, copies });
   const none = (await owner.api("/api/admin/client-registry", "POST", { name: "Sin proyecto" })).body.id;
@@ -228,6 +237,7 @@ test("what cannot be prepared is said with its reason, and a person is not burie
   for (const [copies, item, ...expected] of [
     [[{ client: a }], PIECE, 409, "refused", "same_client"], [[{ client: b }, { client: b }], PIECE, 409, "refused", "repeated"], [[{ client: b }], `${bookshop}.${uuid(7, 51)}`, 409, "refused", "is_a_step"], [[{ client: none }], PIECE, 409, "refused", "no_project"],
     [[{ client: b, replace: [{ text: "99 €", with: "1 €" }] }], PIECE, 409, "refused", "text_missing"], [[{ client: b, replace: [{ text: "desde 39 €", with: "a 1 €" }] }], PIECE, 409, "refused", "text_split"],
+    [[{ client: b, replace: [{ with: "" }] }], PIECE, 400, "invalid_request", "copies.0.replace.0.with"],
     [[], PIECE, 400, "invalid_request", "copies"], [Array.from({ length: 11 }, () => ({ client: b })), PIECE, 400, "invalid_request", "copies"], [[{ client: b, due: "2027-02-30" }], PIECE, 400, "invalid_request", "copies.0.due"], [[{ client: b, who: "Lucía" }], PIECE, 400, "invalid_request", "copies.0.who"], [[{ client: b }], "x", 400, "invalid_request", "item"],
   ]) assert.deepEqual(await said(copies, item), expected);
   assert.equal(company.plane.asked.some(({ method }) => method !== "GET"), false);
