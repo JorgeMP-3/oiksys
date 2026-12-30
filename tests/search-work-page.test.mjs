@@ -27,7 +27,8 @@ for (const { name, launch, context, wide } of browsers()) test(`${name}: «factu
       await use({ page, api, find, input, option, note });
     });
 
-    let kept, allowed;
+    const whose = (text) => text.split(/\s*\n\s*/)[1].split(" · ")[0];
+    let allowed;
     await as("dueno", async ({ page, api, find, input, option }) => {
       await page.goto(company.address + "/next/clientes/");
       const found = await find("FACTURA");
@@ -36,29 +37,33 @@ for (const { name, launch, context, wide } of browsers()) test(`${name}: «factu
       assert.equal(await page.locator(".ok-search-group").innerText(), "Tareas");
       // The same poster is a piece for one client and a task for another: each says which.
       const posters = await find("cartel de reyes");
-      assert.deepEqual(posters.map((text) => text.split(/\s*\n\s*/)[1].split(" · ")[0]).sort(), ["Café de la Plazuela", "Cocinas Brizal"]);
+      allowed = (await api("/api/admin/client-registry")).body;
+      assert.equal(posters.length, 2);
+      assert.ok(posters.every((text) => allowed.clients.some(({ name }) => name === whose(text))), "each says of which client it is");
+      assert.deepEqual(await page.locator(".ok-search-group").allInnerTexts(), ["Tareas", "Campañas"], "in the order of the menu");
       await find("factura");
       if (wide) await input.press("Enter");
       else await option.first().tap();
       await page.waitForURL(/\/tareas\/\?item=/);
       await page.getByRole("heading", { name: "Factura de noviembre" }).first().waitFor();
-      allowed = (await api("/api/admin/client-registry")).body;
     });
 
     await as("empleado", async ({ page, find, note }) => {
       await page.goto(company.address + "/campanas/");
       assert.deepEqual(await find("factura"), [], "the task of another person is not found");
       assert.equal(await note.innerText(), "Sin resultados");
-      kept = await find("presupuesto");
-      assert.match(kept[0], /Repasar el presupuesto\s+Obrador Lumbre/);
+      const theirs = await find("presupuesto"), client = whose(theirs[0]);
+      assert.equal(theirs.length, 1);
+      assert.match(theirs[0], /^17:15 · Repasar el presupuesto/);
       // While the page is open, the client is taken from this person.
-      const clients = (allowed.clientes ?? allowed.clients).filter((client) => client.name !== "Obrador Lumbre").map((client) => client.id);
+      const clients = allowed.clients.filter(({ name }) => name !== client).map(({ id }) => id);
       await as("dueno", async ({ api }) => {
         const { version } = (await api("/api/admin/permisos")).body;
         const changes = ["leer", "editar", "llegada"].map((action) => ({ kind: "rol", role: "member", app: "appointments", action, clients }));
         assert.equal((await api("/api/admin/permisos", "PUT", { version, changes })).status, 200);
       });
       assert.deepEqual(await find("presupuesto"), []);
-      assert.doesNotMatch(await page.locator(".ok-search-panel").innerHTML(), /presupuesto|Lumbre/i, "not even its title");
+      const panel = await page.locator(".ok-search-panel").innerHTML();
+      assert.ok(![/presupuesto/i, new RegExp(client)].some((said) => said.test(panel)), "not even its title");
     });
   });

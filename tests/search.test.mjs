@@ -123,10 +123,15 @@ test('HTTP search checks current permissions and publication', async t => {
   assert.deepEqual(found.fuentes[0].resultados.map(item => item.url), [`/next/clientes/?cliente=${client.id}`]);
   assert.notEqual(found.permisos, visible.permisos, 'the same client with less to do in it is another');
   assert.equal(await markOf(), found.permisos);
-  const unseen = await registry.create(OWNER, {name:'Somebody else, unseen'}, async () => true);
-  const others = await permissions.update(owner, {version:direct.body.version, changes:[{...scope, user_id:OWNER, app:'clientes', clients:[unseen.id]}]}, role);
+  // Whoever has every client in some application sees a new one there. Without any of those, not even that it exists.
+  const every = Object.entries((await permissions.person(ANA)).permisos).flatMap(([app, actions]) =>
+    Object.entries(actions).filter(([, clients]) => clients === '*').map(([action]) => ({...scope, app, action, clients:[]})));
+  const narrow = await permissions.update(owner, {version:direct.body.version, changes:every}, role);
+  assert.equal(narrow.status, 200);
+  const before = await markOf(), unseen = await registry.create(OWNER, {name:'Somebody else, unseen'}, async () => true);
+  const others = await permissions.update(owner, {version:narrow.body.version, changes:[{...scope, user_id:OWNER, app:'clientes', clients:[unseen.id]}]}, role);
   assert.equal(others.status, 200);
-  assert.equal(await markOf(), found.permisos, 'what others are given, or a client they do not see, does not show in it');
+  assert.equal(await markOf(), before, 'what others are given, or a client they do not see, does not show in it');
   for (const path of ['/api/bff/v1/buscar?q=x','/api/bff/v1/buscar?q='+ 'a'.repeat(101),PATH+'&fuentes=clientes,clientes',PATH+'&bad=1'])
     assert.equal((await f.request(path,cookie)).status,400);
   f.server.permisosStore.clients=async()=>{throw Error('private');};
