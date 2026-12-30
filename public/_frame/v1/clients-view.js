@@ -8,6 +8,7 @@ import T from "./es-work.js";
 import { count, delta, money } from "../../inicio-anuncios.js";
 import { CLIENT_PERIODS, FILTER_MAX, ofAnyClient } from "./clients-model.js";
 import { contextView } from "./clients-context-view.js";
+import { proposedView } from "./proposed-texts-view.js";
 import { askingView } from "./requests-view.js";
 import K from "./es-context.js";
 import Q from "./es-requests.js";
@@ -73,7 +74,7 @@ const formProblem = (problem) => (problem.kind === "repeated" ? t.form[problem.a
  * @param {{ clients: object, context: ReturnType<typeof import("./clients-context.js").createContext>, blocks: object[], data: object, costs: Function, manages: boolean, connect?: () => Promise<string | null>, administrators?: () => Promise<string | null> }} o
  *   connect: where this person connects their account with Plane, or null when only who administers can. administrators: their names, in words
  */
-export function mountClients(place, { clients, context, asks, blocks, data, costs, manages, connect = async () => null, administrators = async () => null }) {
+export function mountClients(place, { clients, context, proposed, asks, blocks, data, costs, manages, connect = async () => null, administrators = async () => null }) {
   // What is only of this screen: whether the blocks of the open client are out, and the question that is open.
   const ui = { whole: false, filter: false, connect: undefined, all: new Set() }, seen = { open: null, focus: null, problem: null, waits: "" }, at = heights(), left = settling(place, ".is-own");
   let question = null;
@@ -85,7 +86,8 @@ export function mountClients(place, { clients, context, asks, blocks, data, cost
   const owns = Boolean(data.can?.includes("own_permissions")), admin = pageOf(data, "administration"), nameOf = (id) => clients.state().list.clients.find((one) => one.id === id)?.name ?? "", asked = askingView({ asking: asks, timeZone: data.time_zone, nameOf,
     // It is given to somebody else: `permissions` is about one's own.
     alone: () => named(owns ? Q.alone.own : Q.alone.other), administration: owns ? admin : null });
-  const known = contextView({ context, asked, timeZone: data.time_zone, textsOf: (id) => clients.said(id, "context")?.texts ?? [], nameOf, readsOf: (id) => clients.said(id, "reads")?.of, again: () => clients.retry("reads"), reads: PAGES.perfil + "?ver=registro",
+  const offered = proposedView({ proposed, me: data.person ?? {}, nameOf, timeZone: data.time_zone, textOf: (client, id) => clients.said(client, "context")?.texts?.find((one) => one.id === id), write: (client, title) => context.write(client, null, title) });
+  const known = contextView({ context, asked, offered, timeZone: data.time_zone, textsOf: (id) => clients.said(id, "context")?.texts ?? [], nameOf, readsOf: (id) => clients.said(id, "reads")?.of, again: () => clients.retry("reads"), reads: PAGES.perfil + "?ver=registro",
     denied: () => named(owns ? K.denied.own : K.denied.other), permissions: pageOf(data, "permissions") });
 
   /** Two clients with the same name are told apart wherever their name is. */
@@ -304,10 +306,12 @@ export function mountClients(place, { clients, context, asks, blocks, data, cost
     if (context.form() && context.form().client !== chosen.id) context.close();
     if (asks.form() && asks.form().client !== chosen.id) asks.close();
     known.follow();
+    offered.follow();
     asked.follow();
   });
   clients.subscribe(draw);
   context.subscribe(draw);
+  proposed.subscribe(draw);
   asks.subscribe(draw);
   if (unlinked) connect().then((href) => { ui.connect = href; draw(); }, () => {});
   enter(place);
