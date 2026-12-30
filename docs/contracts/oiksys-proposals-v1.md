@@ -194,6 +194,12 @@ leaves the move waiting with `program_off` (T, `tests/appointment-proposals.test
 or a recorded arrival since preparation stops the part with `appointment_moved`, `appointment_cancelled` or
 `appointment_arrived`. Even a move to the proposed destination by someone else is a conflict.
 
+Since 1.4.2, if the proposed time is already occupied, the title warns the person that the appointments
+will coincide. The seal records only whether the time was occupied. No details of another appointment are
+copied and the agent gets no indication of a clash. If the time becomes occupied after preparation,
+Citas stops with `slot_taken` before writing. A fresh proposal lets the person choose whether to overlap,
+as they can by hand (T, `tests/appointment-proposals.test.mjs`).
+
 Citas saves the move and its receipt (part, person, appointment and time of writing) in one SQLite transaction.
 It keeps the receipt for 730 days, independently of later edits or cancellation. Repeating the approved request
 returns the original success. `GET /api/citas/v1/hecha?id=…` accepts only a signed pass for that part and returns

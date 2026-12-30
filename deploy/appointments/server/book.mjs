@@ -24,6 +24,7 @@ export function book(db, { retention, day = localDay, now = Date.now }) {
   const one = db.prepare("SELECT * FROM visits WHERE id = ?"), wasCancelled = db.prepare("SELECT 1 FROM cancelled WHERE id = ?");
   const between = db.prepare("SELECT * FROM visits WHERE date >= ? AND date <= ? ORDER BY date, time, id");
   const ofClient = db.prepare("SELECT * FROM visits WHERE client = ? ORDER BY date, time, id");
+  const occupied = db.prepare("SELECT 1 FROM visits WHERE date = ? AND time = ? LIMIT 1");
   const receipt = db.prepare("SELECT 1 FROM approved_moves WHERE part = ? AND person = ?");
   const moved = (part, person) => Boolean(receipt.get(part, person));
   const work = (items) => ({ schema_version: "oiksys-work.v1", items });
@@ -110,11 +111,11 @@ export function book(db, { retention, day = localDay, now = Date.now }) {
       if (upcoming.some(v => v.id !== visit.id && v.date === visit.date && v.time === visit.time)) throw new Refused(409, "ambiguous_slot");
       if (date === visit.date && time === visit.time) throw new Refused(409, "same_slot");
       const change = { id: visit.id, revision: visit.revision, date, time };
-      return { change, from: { date: visit.date, time: visit.time, reason: visit.reason } };
+      return { change, from: { date: visit.date, time: visit.time, reason: visit.reason }, busy: Boolean(occupied.get(date, time)) };
     },
     moved,
     /** The receipt survives another move or cancellation. A move by hand to the proposed time is never our receipt. */
-    approvedMove(part, person, client, { change, from }) {
+    approvedMove(part, person, client, { change, from, busy }) {
       db.exec("BEGIN IMMEDIATE");
       try {
         if (!moved(part, person)) {
@@ -125,6 +126,8 @@ export function book(db, { retention, day = localDay, now = Date.now }) {
           if (visit.date !== from.date || visit.time !== from.time) throw new Refused(409, "appointment_moved");
           if (visit.revision !== change.revision || visit.reason !== from.reason) throw new Refused(409, "changed");
           if (!clock().ahead(change)) throw new Refused(409, "past_slot");
+          // Citas allows simultaneous appointments. Only accept a clash the person saw before approving.
+          if (busy !== true && occupied.get(change.date, change.time)) throw new Refused(409, "slot_taken");
           this.move(change);
           db.prepare("INSERT INTO approved_moves VALUES (?, ?, ?, ?)").run(part, person, visit.id, now());
         }

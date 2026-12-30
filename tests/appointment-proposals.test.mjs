@@ -182,6 +182,27 @@ test("moving even to the same target, cancelling or recording arrival stops the 
   assert.equal(visits.next(a), null);
 });
 
+test("a newly occupied time stops the move, and only the person sees the clash on a new proposal", async t => {
+  const { visits, id, b, member, prepare, lists, ready, yes, ended } = await open(t);
+  const one = await ready(), other = randomUUID();
+  visits.make({ id: other, client: b, date: NEXT, time: "12:00", reason: "Privada" }, OWNER);
+  assert.equal((await yes(one)).status, 200);
+  const part = await ended();
+  assert.deepEqual([part.state, part.reason, part.outcome], ["stopped", "slot_taken", ["none"]]);
+  assert.equal(visits.find(id).revision, 0);
+  assert.equal((await member(LIST, "POST", { id: one.id, decision: "read" })).status, 200);
+
+  const result = await prepare(), [another] = await lists();
+  assert.equal(result.body.subject, one.subject);
+  assert.doesNotMatch(JSON.stringify(result), /otra cita|Privada|Brizal/);
+  assert.match(another.parts[0].items[0].title, /otra cita a las 12:00/);
+  assert.doesNotMatch(JSON.stringify(another), /Privada|Brizal/);
+  for (const hidden of [other, b]) assert.equal(JSON.stringify(another).includes(hidden), false);
+  assert.equal((await yes(another)).status, 200);
+  assert.deepEqual((await ended()).outcome, ["done"]);
+  assert.deepEqual([visits.find(id).revision, visits.find(other).revision], [1, 0]);
+});
+
 test("an agent pass cannot write and a live approval binds both the original and new appointment", async t => {
   const { wire, visits, id, a, b, member, ready, yes, ended } = await open(t);
   for (const path of ["propuesta", "aprobada", "hecha"]) assert.equal((await member(APP + path, "POST", {})).status, 404);
@@ -231,7 +252,8 @@ test("a lost answer followed by another move never writes again, even if the per
 
 for (const { name, launch, context, wide } of browsers()) test(name + " · the appointment as its person sees it in Inicio and in Citas",
   { skip: launch ? false : "the engine is not installed", timeout: 90_000 }, async t => {
-    const { company, visits, id, ready } = await open(t), shots = process.env.OIKSYS_SHOTS;
+    const { company, visits, id, b, ready } = await open(t), shots = process.env.OIKSYS_SHOTS;
+    visits.make({ id: randomUUID(), client: b, date: NEXT, time: "12:00", reason: "Privada" }, OWNER);
     await ready();
     const browser = await launch();
     t.after(() => browser.close());
@@ -252,7 +274,8 @@ for (const { name, launch, context, wide } of browsers()) test(name + " · the a
       await press(row);
       const text = await panel.innerText();
       for (const what of [NAME, REASON, "10:00", "12:00", "a tu nombre"]) assert.ok(text.includes(what), text);
-      assert.doesNotMatch(text, /Sin nadie|Sin fecha|Plane/);
+      assert.match(text, /otra cita a las 12:00/);
+      assert.doesNotMatch(text, /Sin nadie|Sin fecha|Plane|Privada|Brizal/);
       assert.equal(visits.find(id).revision, 0);
       await shot("review");
       await press(panel.getByRole("button", { name: "Mover la cita", exact: true }));
@@ -267,6 +290,17 @@ for (const { name, launch, context, wide } of browsers()) test(name + " · the a
       await page.locator(".cit-day li[aria-current]").getByText("12:00").waitFor();
       assert.equal(visits.find(id).revision, 1);
       await ready({ time: "15:00" });
+      await page.goto(company.address + "/");
+      await press(row);
+      visits.make({ id: randomUUID(), client: b, date: NEXT, time: "15:00", reason: "Privada" }, OWNER);
+      await press(panel.getByRole("button", { name: "Mover la cita", exact: true }));
+      await panel.getByText(/Alguien ha apuntado otra cita a esa hora/).waitFor();
+      assert.doesNotMatch(await panel.innerText(), /Privada|Brizal/);
+      assert.equal(visits.find(id).revision, 1);
+      await shot("taken");
+      await press(panel.getByRole("button", { name: "Entendido" }));
+      await panel.waitFor({ state: "detached" });
+      await ready({ time: "16:00" });
       await page.goto(company.address + "/");
       await press(row);
       visits.cancel({ id, revision: 1 });
