@@ -53,7 +53,7 @@ export function guidesWithVideos(guides, hasVideo) {
 
 // The files that the HTML links by a fixed name carry ?v=<hash of their content>: if they change, the browser and
 // Cloudflare ask for the new one instead of serving their cached one.
-export const VERSIONED = ["pre.js", "home.js", "home.css", "all.js", "tool.js", "tokens.css", "frame.css", "work.css", "pieces.css", "talk.css", "client.css", "entry.css", "guest.css", "page.js", "connect.js", "clients.js", "admin.js", "admin.css", "company.css", "profile.js", "entry.js", "guest.js", "help.js", "help.css", "profile.css", "proposed-texts.css", "agent-record.css"].map((file) => `/_frame/v1/${file}`)
+export const VERSIONED = ["pre.js", "home.js", "home.css", "all.js", "tool.js", "tokens.css", "frame.css", "work.css", "pieces.css", "talk.css", "proposals.css", "client.css", "entry.css", "guest.css", "page.js", "connect.js", "clients.js", "admin.js", "admin.css", "company.css", "profile.js", "entry.js", "guest.js", "help.js", "help.css", "profile.css", "proposed-texts.css", "agent-record.css"].map((file) => `/_frame/v1/${file}`)
   .concat("/brand/favicon.svg", "/brand/favicon-32.png", "/brand/apple-touch-icon.png");
 
 // A poster that shows the name of the product: an installation made for the versions with two names has one for each.

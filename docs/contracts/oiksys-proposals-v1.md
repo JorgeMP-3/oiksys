@@ -149,7 +149,9 @@ While the company has the program turned off for agents, the list is shown with 
 `GET` gives the lists that wait, the ones that are being done and the ones whose result has not been read. `POST` takes
 `{"id", "decision": "approve", "seen"}`, and `undo`, `discard` or `read` without `seen`. Whoever administers is nobody here: the list of another
 person is 404 (T). In Inicio everything comes before the button, that is always in sight:
-a list has one yes. When the same is done for several clients, what is not the same for all of them is marked.
+a list has one yes. Each client has its sheet, with one row for each thing and what does not go under them. When the same is done for several clients,
+what is not the same for all of them is marked. A double click or a key held down says yes once, and a press of Intro
+that was meant for what was there before is not a yes to what has just come (T, `tests/proposals-browser.test.mjs`).
 
 In `items`, each one of `who` has `name`, as it was read, and `id` and `photo` when they are of the team now, for their face. Without them
 the page draws the initials. Whoever sees the list is of the team, which already sees those photos.
@@ -200,7 +202,9 @@ With `leaves: false`, the portal asks for no project, even for a client with a l
 
 When a part stops the portal asks the program, with `GET` and `?id=` in `check`, what is there. The program answers `items` from what it wrote
 down: nothing leaves, and it needs no permission that may be gone. If after 48 hours nobody has answered, everything of that part is `unknown`.
-Inicio says which things are done, which are not, and which nobody knows about. It stays until the person has read it, or for a week.
+Inicio says, in the same sheets, which things are done, which are not, and which nobody knows about. It stays until the person has read it, or for a week.
+OikSys does not ask again by itself for what is missing. The page gives the person a text to copy for their agent, with what is not there by client. The list
+that the agent prepares from it needs a yes of its own.
 Of a client that they no longer have it only says how many things there were and what became of them (T).
 
 ### Finishing tasks and handing them over
