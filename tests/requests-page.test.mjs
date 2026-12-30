@@ -26,6 +26,8 @@ const quickly = (page, ...steps) => page.evaluate(async (all) => {
 }, steps);
 // Nobody fills a form in half a second. A press in the same place as the one that opened it would be taken for its second one (twice.js).
 const calm = (page) => page.waitForTimeout(600);
+// What has changed has to be read: in the same place, a press waits longer.
+const reads = (page) => page.waitForTimeout(1100);
 const leaves = (page) => page.locator(".ok-ask-end").getByRole("button", { name: "Cerrar" }).click();
 const focused = (page) => page.evaluate(() => document.activeElement?.textContent ?? "");
 
@@ -176,9 +178,9 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     await button(panel(olga.page), "Aprobar").click();
     await panel(olga.page).getByText(/^Mientras lo mirabas ha cambiado/).waitFor();
     assert.deepEqual([await where.count(), await button(panel(olga.page), "Aprobar").count(), (await texts()).length], [0, 0, 3]);
-    await calm(olga.page);
+    await reads(olga.page);
     await button(panel(olga.page), "He leído el cambio").click();
-    await calm(olga.page);
+    await reads(olga.page);
     assert.deepEqual([await where.count(), await panel(olga.page).getByRole("radio", { checked: true }).count()], [4, 0]);
     await panel(olga.page).getByRole("radio", { name: /En lugar de «Cómo paga»/ }).check();
     // The answer to the approval is lost: it says so, and pressing again repeats nothing.
@@ -349,7 +351,7 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     let by = {};
     await desk.route("**" + one, async (route) => { const response = await route.fetch(), body = await response.json(); await route.fulfill({ response, json: { ...body, request: { ...body.request, ...by } } }); });
     const says = async (text, who) => { await read.waitFor(); await panel(desk).getByText(who ? `${who} ha cambiado la respuesta mientras la mirabas. Esto es lo que hay ahora.` : "Has escrito una respuesta en otro sitio. Esto es lo que hay ahora.").waitFor(); assert.deepEqual([await kept.innerText(), await approve.count(), await button(panel(desk), "Descartar").count(), await panel(desk).getByRole("radio").count(), sent], [text, 0, 0, 0, []]); };
-    const goesOn = async () => { await calm(desk); await read.click(); await approve.waitFor(); await calm(desk); };
+    const goesOn = async () => { await reads(desk); await read.click(); await approve.waitFor(); await reads(desk); };
 
     await change("El dueño.");
     await back();
@@ -415,12 +417,12 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     await presses(desk, touch, 0, where);
     await panel(desk).getByText(/^Mientras lo mirabas ha cambiado/).waitFor();
     for (const ms of [400, 700]) { await desk.waitForTimeout(ms); await presses(desk, touch, 0, where); }
-    await calm(desk);
+    await reads(desk);
     const { text, confirmed } = await one(), asked = new URL(desk.url()).searchParams.get("abre").split(":")[1];
     assert.deepEqual([sent, text, confirmed, (await other.api("/api/bff/v1/requests/" + asked)).body.request.state], [["POST"], "A 120 días.", null, "waiting"]);
     await desk.unroute("**/approve");
     await button(panel(desk), "He leído el cambio").click();
-    await calm(desk);
+    await reads(desk);
     await button(panel(desk), "Esto ya lo contesta: Cómo paga").click();
     await desk.locator(".ok-done", { hasText: "Contestado" }).waitFor();
   });
@@ -449,7 +451,7 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
       assert.ok(notice.y > 0 && notice.y + notice.height < first.y && first.y < (await desk.evaluate(() => innerHeight)) - 40, JSON.stringify([notice, first]));
     }
     await read.click();
-    await calm(desk);
+    await reads(desk);
     await panel(desk).getByRole("radio", { name: "Como un texto más" }).check();
     await approve.click();
     await desk.locator(".ok-done", { hasText: "Contestado" }).waitFor();
