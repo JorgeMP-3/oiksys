@@ -126,9 +126,9 @@ Todavía no se ha subido nada. Enseña la lista a quien ha hecho la herramienta 
   notUploaded: "No se ha subido nada.",
   otherCode: "Ese código no es el de esta versión de la herramienta. Ejecuta otra vez ./devkit proponer <carpeta>, que enseña lo que se sube y da el código.",
   handedIn: (m, url, who, page) => `Entregada: ${m.titulo}, versión ${m.version}.
-Todavía no la usa nadie. ${who ? `${who.name}, que administra vuestro OikSys,` : "Quien administra vuestro OikSys"} la ve en Herramientas al pulsar «Mirar ahora», y la abre y la publica desde ahí: ${page}
+Todavía no la usa nadie. ${who ? `${who.name}, que administra vuestro OikSys,` : "Quien administra vuestro OikSys"} la tendrá en unos minutos en su Inicio, en «Te toca», y desde ahí la prueba, la publica o la devuelve: ${page}
 Está guardada en ${url}`,
-  handedInAlready: (m, url, page) => `La versión ${m.version} ya estaba entregada, igual que esta. Quien administra la ve en Herramientas al pulsar «Mirar ahora»: ${page}
+  handedInAlready: (m, url, page) => `La versión ${m.version} ya estaba entregada, igual que esta. Quien administra la tiene en su Inicio, en «Te toca», y si ya la publicó o la devolvió, en Herramientas: ${page}
 Está guardada en ${url}`,
   notHandedIn: "No se ha entregado.",
   handInFailed: {

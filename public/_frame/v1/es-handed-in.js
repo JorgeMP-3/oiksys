@@ -10,7 +10,7 @@ export default {
   looked: (when) => `Mirado ${when}.`,
   never: "Todavía no se ha mirado.",
   loading: "Cargando lo que se ha entregado…",
-  none: ["No hay nada entregado", "Cuando alguien le diga «entrégala» a su agente, pulsa «Mirar ahora» y aparecerá aquí."],
+  none: ["No hay nada entregado", "Cuando alguien le diga «entrégala» a su agente, saldrá sola aquí y en tu Inicio, en «Te toca»."],
   down: "No se ha podido leer lo que se ha entregado.",
   retry: "Reintentar",
   // Why «Mirar ahora» brought nothing new. What was there stays.
