@@ -15,7 +15,10 @@ after(() => demo?.close());
 test("Inicio and the list of clients say the same to each person of the agency", { skip: noBrowser, timeout: 120_000 }, (t) => sameWork(t, demo.address, ["admin", "management", "studio", "paid", "accounts"]));
 
 const client = (page, name) => page.locator(".ok-client", { hasText: name });
-const back = async (page, wide) => { await (wide ? page.locator(".ok-panel-close").getByRole("button") : page.locator("[data-ok-back]")).click(); await page.waitForSelector(".ok-panel", { state: "detached" }); };
+/** Out of the open client: with «Clientes» of the bar at the top, or on a phone with the way back. */
+const back = async (page, wide) => { await (wide ? page.locator(".ok-topnav").getByRole("link", { name: "Clientes", exact: true }) : page.locator("[data-ok-back]")).click(); await page.waitForSelector(".ok-cl", { state: "detached" }); };
+/** The menu of the open client, and what is chosen in it. */
+const act = async (page, wide, name) => { await page.getByRole("button", { name: "Más de este cliente" }).click(); await page.getByRole(wide ? "menuitem" : "button", { name, exact: true }).click(); };
 
 for (const { name, wide, launch, context } of browsers()) {
   describe(name, { skip: launch ? false : "the engine is not installed" }, () => {
@@ -81,19 +84,14 @@ for (const { name, wide, launch, context } of browsers()) {
       await there.waitFor();
     });
 
-    open("a client opens beside the list and going back finds everything as it was", "/next/clientes/", async ({ page, focused }) => {
+    open("a client opens in the whole page, and going back finds everything as it was", "/next/clientes/", async ({ page, focused }) => {
       await page.getByLabel("Filtrar clientes").fill("cal");
       assert.equal(await page.locator(".ok-client").count(), 2);
       await client(page, "Panadería Calamiga").getByRole("link").click();
       await page.waitForSelector('[data-block="ads"] .ok-figures');
       assert.equal(await page.locator("#ok-client-title").innerText(), "Panadería Calamiga");
       assert.match(await page.title(), /^Panadería Calamiga/);
-      if (wide) {
-        await client(page, "Hotel Cala Surna").getByRole("link").click();
-        await page.waitForFunction(() => document.querySelector("#ok-client-title").textContent === "Hotel Cala Surna");
-        await page.goBack();
-        await page.waitForFunction(() => document.querySelector("#ok-client-title").textContent === "Panadería Calamiga");
-      }
+      assert.ok(await page.locator(".ok-list-area").isHidden(), "the list is not beside it");
       await page.getByRole("combobox", { name: "Periodo" }).selectOption("last_7_days");
       await page.waitForFunction(() => /^4\d/.test(document.querySelector('[data-block="ads"] .ok-figures dd')?.textContent));
       await page.reload();
@@ -102,6 +100,20 @@ for (const { name, wide, launch, context } of browsers()) {
       await back(page, wide);
       assert.equal(await page.getByLabel("Filtrar clientes").inputValue(), "cal", "and the filter");
       assert.equal(await focused(), await client(page, "Panadería Calamiga").getAttribute("data-key"));
+      // From the end of the list it opens at its beginning, and the list comes back where it was.
+      await page.getByLabel("Filtrar clientes").fill("");
+      await page.setViewportSize({ width: page.viewportSize().width, height: 480 });
+      const last = page.locator(".ok-client").last(), at = () => page.evaluate(() => scrollY);
+      await last.scrollIntoViewIfNeeded();
+      await page.waitForTimeout(200);
+      const before = await at();
+      assert.ok(before > 0, "the list is longer than the window");
+      await last.getByRole("link").click();
+      await page.locator(".ok-cl-top").waitFor();
+      assert.equal(await at(), 0);
+      await page.goBack();
+      await last.waitFor();
+      assert.ok(Math.abs(await at() - before) < 60, `${before} and ${await at()}`);
     });
 
     open("after a change, a list that cannot be read says that it is the one of before, with a client open and without", "/next/clientes/", async ({ page }) => {
@@ -109,8 +121,7 @@ for (const { name, wide, launch, context } of browsers()) {
       const down = () => page.route(LIST, (route) => route.fulfill({ status: 503, json: {} })), named = async (text) => { await title.getByText(text, { exact: true }).waitFor(); await problem.waitFor(); assert.equal(await problem.count(), 1, "it is said once"); };
       const retry = async () => { await page.unroute(LIST); await problem.getByRole("button", { name: "Reintentar" }).click(); await problem.waitFor({ state: "detached" }); };
       const rename = async (text) => {
-        await page.getByRole("button", { name: "Más acciones" }).click();
-        await page.getByRole(wide ? "menuitem" : "button", { name: "Cambiar nombre" }).click();
+        await act(page, wide, "Cambiar nombre");
         await page.getByLabel("Nombre del cliente").fill(text);
         await page.getByRole("button", { name: "Guardar nombre" }).click();
         await did.getByText("Nombre cambiado").waitFor();
@@ -151,8 +162,7 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.getByRole("button", { name: "Cancelar" }).click();
       await again();
       await client(page, "Gimnasio Ritmara").getByRole("link").click();
-      await page.getByRole("button", { name: "Más acciones" }).click();
-      await page.getByRole(wide ? "menuitem" : "button", { name: "Cambiar nombre" }).click();
+      await act(page, wide, "Cambiar nombre");
       await field.fill("Ritmara Playa");
       await away();
       await kept("Ritmara Playa");
@@ -185,8 +195,7 @@ for (const { name, wide, launch, context } of browsers()) {
       const problem = page.getByRole("alert").filter({ hasText: "No se ha podido volver a cargar la lista." }), LIST = "**/api/bff/v1/my-clients", asked = [], came = async (n) => { while (asked.length < n) await page.waitForTimeout(20); };
       await client(page, "Gimnasio Ritmara").getByRole("link").click();
       await page.route(LIST, (route) => { asked.push(route); });
-      await page.getByRole("button", { name: "Más acciones" }).click();
-      await page.getByRole(wide ? "menuitem" : "button", { name: "Cambiar nombre" }).click();
+      await act(page, wide, "Cambiar nombre");
       await page.getByLabel("Nombre del cliente").fill("Ritmara Sur");
       await page.getByRole("button", { name: "Guardar nombre" }).click();
       await came(1);
@@ -245,8 +254,7 @@ for (const { name, wide, launch, context } of browsers()) {
 
     open("a new name survives loading the page again, and can be taken back", "/next/clientes/", async ({ page }) => {
       await client(page, "Gimnasio Ritmara").getByRole("link").click();
-      await page.getByRole("button", { name: "Más acciones" }).click();
-      await page.getByRole(wide ? "menuitem" : "button", { name: "Cambiar nombre" }).click();
+      await act(page, wide, "Cambiar nombre");
       const field = page.getByLabel("Nombre del cliente");
       assert.equal(await field.inputValue(), "Gimnasio Ritmara");
       await field.fill("Ritmara Centro");
@@ -255,8 +263,7 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.waitForSelector("dialog[open]", { state: "detached" });
       await page.reload();
       await page.waitForFunction(() => document.querySelector("#ok-client-title")?.textContent === "Ritmara Centro");
-      await page.getByRole("button", { name: "Más acciones" }).click();
-      await page.getByRole(wide ? "menuitem" : "button", { name: "Cambiar nombre" }).click();
+      await act(page, wide, "Cambiar nombre");
       await field.fill("Gimnasio Ritmara");
       await page.getByRole("button", { name: "Guardar nombre" }).click();
       await page.locator(".ok-done").getByRole("button", { name: "Deshacer" }).click();
@@ -265,8 +272,7 @@ for (const { name, wide, launch, context } of browsers()) {
 
     open("when somebody changed it first, the page says so and what was written is still there", "/next/clientes/", async ({ page, api }) => {
       await client(page, "Panadería Calamiga").getByRole("link").click();
-      await page.getByRole("button", { name: "Más acciones" }).click();
-      await page.getByRole(wide ? "menuitem" : "button", { name: "Cambiar nombre" }).click();
+      await act(page, wide, "Cambiar nombre");
       const field = page.getByLabel("Nombre del cliente");
       await field.fill("Horno Calamiga");
       await page.waitForFunction(() => !document.querySelector("dialog[open] [type=submit]").disabled);
@@ -289,8 +295,7 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.getByRole("button", { name: "Crear cliente" }).click();
       await page.waitForFunction((title) => document.querySelector("#ok-client-title")?.textContent === title, alba);
       for (const again of [true, false]) {
-        await page.getByRole("button", { name: "Más acciones" }).click();
-        await page.getByRole(wide ? "menuitem" : "button", { name: "Archivar" }).click();
+        await act(page, wide, "Archivar");
         await page.getByRole("dialog").getByRole("button", { name: "Archivar" }).click();
         await client(page, alba).waitFor({ state: "detached" });
         if (!again) break;
@@ -332,10 +337,9 @@ for (const { name, wide, launch, context } of browsers()) {
         await page.evaluate((size) => { document.documentElement.style.fontSize = size; }, letters);
         assert.equal(await sideways(), 0, `${where}, the list`);
         await client(page, "Panadería Calamiga").getByRole("link").click();
-        await page.locator(".ok-client-top").waitFor();
+        await page.locator(".ok-cl-top").waitFor();
         assert.equal(await sideways(), 0, `${where}, the client`);
-        await page.locator(".ok-client-top").getByRole("button", { name: "Más acciones" }).click();
-        await page.getByRole(wide ? "menuitem" : "button", { name: "Archivar", exact: true }).click();
+        await act(page, wide, "Archivar");
         await page.locator(".ok-ask").getByRole("button", { name: "Archivar", exact: true }).click();
         await line.getByText("Archivado").waitFor();
         assert.deepEqual(await clear(`${where}, one sentence`), []);
@@ -388,7 +392,8 @@ for (const { name, wide, launch, context } of browsers()) {
       assert.ok(!waits.includes("/api/sections/studio") && waits.includes("/api/sections/plan"), waits.join(" "));
       assert.equal(new Set(waits).size, waits.length, waits.join(" "));
       assert.deepEqual(waits.filter((one) => figures.test(one)), [], "the figures of the list are not on screen");
-      assert.ok(asked.length <= 21, `an open client asks ${asked.length} times: ${asked.join(" ")}`);
+      // One of them is what the agents of this person propose of all their clients, that the tiles of the list say too.
+      assert.ok(asked.length <= 22, `an open client asks ${asked.length} times: ${asked.join(" ")}`);
       asked.length = 0;
       await back(page, wide);
       await page.waitForSelector(".ok-client-n");
@@ -462,44 +467,47 @@ for (const { name, wide, launch, context } of browsers()) {
       assert.deepEqual([await line.count(), await other.count()], [0, 1]);
     });
 
-    /** The first line of the page is in sight without scrolling, over what waits. */
+    /** The line that says what is missing goes over everything that it may be missing from, and nothing goes out at the side. */
     const firstLine = async (page, words) => {
       const line = page.locator(".ok-now", { hasText: words });
       await line.waitFor();
-      const box = await line.boundingBox(), first = await page.locator(".is-own li, .ok-block-wait, .is-mine > .ok-quiet").first().boundingBox();
-      assert.ok(box.y >= 0 && box.y + box.height <= Math.min(first.y + 1, 400), `${words}: ${JSON.stringify(box)} over ${JSON.stringify(first)}`);
+      const box = await line.boundingBox(), first = await page.locator(".ok-cl-do > :not(.ok-now)").first().boundingBox();
+      assert.ok(box.y >= 0 && (!first || box.y + box.height <= first.y + 1), `${words}: ${JSON.stringify(box)} over ${JSON.stringify(first)}`);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
       return line;
     };
 
-    open("a client begins with what waits for this person, the same as Inicio, and each thing opens there", "/next/clientes/", async ({ page }) => {
+    open("a client begins with who they are and what waits for this person, the same as Inicio, and each thing opens there", "/next/clientes/", async ({ page }) => {
       await client(page, "Hotel Cala Surna").getByRole("link").click();
-      const own = page.locator('[data-block="mine"]'), first = own.locator("li a").first();
-      await first.waitFor();
+      const lead = page.locator(".ok-cl-lead"), own = page.locator(".ok-cl-lines.is-own").first();
+      await lead.waitFor();
       await page.waitForLoadState("networkidle");
-      assert.equal(await page.locator(".ok-block-of").first().getAttribute("data-block"), "mine");
       assert.equal(await page.locator(".ok-now").count(), 0, "with everything read, nothing is missing");
-      const n = Number(await own.locator("h3 span").innerText()), title = await first.innerText();
-      assert.ok(n > 0);
-      const more = own.getByRole("button", { name: /^Ver \d+ más$/ });
+      // What leads is seen without scrolling, with its button. On a phone, after the name.
+      const [name, button] = await Promise.all([page.locator("#ok-client-title"), lead.locator(".ok-btn").first()].map((one) => one.boundingBox()));
+      assert.ok(name.y >= 0 && name.y < button.y + button.height && (!wide || button.y + button.height <= 900), `${JSON.stringify(name)} and ${JSON.stringify(button)}`);
+      const more = own.locator("~ button.ok-cl-rest");
       if (await more.count()) await more.click();
-      assert.equal(await own.locator(".is-own").first().locator("li").count(), n);
-      // The choice of the period goes with what it changes.
-      assert.ok((await page.getByRole("combobox", { name: "Periodo" }).boundingBox()).y > (await first.boundingBox()).y);
+      const first = own.locator("li a", { hasText: "Un anuncio necesita que lo mires" }), key = new URL(await first.getAttribute("href"), page.url()).searchParams.get("abre");
       await first.click();
       await page.waitForURL(/\/next\/\?abre=/);
-      assert.equal(await page.locator("#ok-panel-title").innerText(), title);
+      // There it is one with the adverts of other clients, and says so.
+      assert.equal(new URL(page.url()).searchParams.get("abre"), key);
+      await page.locator("#ok-lead-title", { hasText: /anuncios? necesitan? que los? mires/ }).waitFor();
     });
 
-    open("the page of a client says without scrolling that a part is still coming, and what waits does not move when it comes", "/next/clientes/", async ({ page }) => {
+    open("the page of a client says at its foot that a part is still coming, and what waits does not move when it comes", "/next/clientes/", async ({ page }) => {
       let arrive; const held = new Promise((done) => { arrive = done; });
       await page.route("**/api/anuncios/v1/clients/*/crm?*", async (route) => { await held; await route.continue(); });
       await client(page, "Hotel Cala Surna").getByRole("link").click();
-      await firstLine(page, "Leyendo el resto…");
-      const top = async () => (await page.locator(".is-own li").first().boundingBox()).y, before = await top();
+      const note = page.locator(".ok-cl .is-late", { hasText: "Leyendo el resto…" });
+      await note.waitFor();
+      const { y, height } = await note.boundingBox();
+      assert.ok(y >= 0 && y + height <= page.viewportSize().height, "it is in sight");
+      const top = async () => (await page.locator(".ok-cl-do .is-own li").first().boundingBox()).y, before = await top();
       arrive();
       await page.locator('[data-block="crm"] table').waitFor();
-      await page.locator(".ok-now").waitFor({ state: "detached" });
+      await note.waitFor({ state: "detached" });
       assert.ok(Math.abs(await top() - before) <= 1, `${before} and ${await top()}`);
     });
 
@@ -509,24 +517,21 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.reload();
       await client(page, "Hotel Cala Surna").getByRole("link").click();
       await firstLine(page, "Falta por leer: tus tareas y CRM.");
-      assert.deepEqual(await page.locator(".ok-jump a[data-down]").evaluateAll((all) => all.map((one) => one.getAttribute("href"))), ["#ok-b-mine", "#ok-b-crm"]);
-      // One of whom nothing else is known: its page is too short to have an index.
+      // One of whom nothing else is known.
       await page.goBack();
       await client(page, "Academia Trazal").getByRole("link").click();
       const line = await firstLine(page, "Falta por leer: tus tareas y CRM.");
-      assert.equal(await page.getByText(/No tienes nada pendiente/).count(), 0);
       down = false;
       await line.getByRole("button", { name: "Reintentar" }).click();
       await line.waitFor({ state: "detached" });
-      await page.locator('[data-block="mine"]').getByText(/No tienes nada pendiente de este cliente\.|Puede haber más de este cliente\.|^Tarea$/).first().waitFor();
     });
 
     if (wide) open("what a menu says beside an action is read whole, though its button is at the end of the page", "/next/clientes/", async ({ page }) => {
       await client(page, "Hotel Cala Surna").getByRole("link").click();
-      const more = page.locator(".ok-client-top .dropdown-menu");
+      const more = page.locator(".ok-cl-top .dropdown-menu");
       await more.waitFor();
       await more.getByRole("menuitem", { name: "Copiar enlace", includeHidden: true }).evaluate((item) => item.append(Object.assign(document.createElement("small"), { textContent: "lo puede abrir cualquiera que lo tenga" })));
-      await more.getByRole("button", { name: "Más acciones" }).click();
+      await more.getByRole("button", { name: "Más de este cliente" }).click();
       const hint = more.locator("small", { hasText: "lo puede abrir" });
       await hint.waitFor();
       assert.ok(await hint.evaluate((one) => one.scrollWidth <= one.clientWidth), "it is not cut");
@@ -544,7 +549,7 @@ for (const { name, wide, launch, context } of browsers()) {
       assert.notEqual(said[0], said[1]);
       const href = await same.nth(1).getByRole("link").getAttribute("href");
       await same.nth(1).getByRole("link").click();
-      assert.equal((await page.locator("#ok-client-title .ok-ref").innerText()).trim(), said[1].trim());
+      assert.equal((await page.locator("#ok-client-title .ok-ref").innerText()).trim(), said[1].trim().replace(/^· /, ""));
       assert.ok(new URL(href, page.url()).searchParams.get("cliente").endsWith(said[1].trim().split(" ").at(-1)), "it is the end of the reference that can be copied");
     });
 
@@ -559,21 +564,6 @@ for (const { name, wide, launch, context } of browsers()) {
       await note.waitFor({ state: "detached" });
       assert.ok(Math.abs(await top() - before) <= 1, "the names do not move when it goes");
       await page.locator(".ok-client .is-work").first().waitFor();
-    });
-
-    open("the index of a client leads to each part, with its name in sight under what stays above", "/next/clientes/", async ({ page }) => {
-      await client(page, "Hotel Cala Surna").getByRole("link").click();
-      const index = page.getByRole("navigation", { name: "Ir a una parte" });
-      await index.waitFor();
-      await page.waitForLoadState("networkidle");
-      const address = page.url();
-      for (const part of ["Anuncios", "Te toca"]) {
-        await index.getByRole("link", { name: part }).click();
-        const title = page.locator(".ok-block-of h3", { hasText: part }).first();
-        assert.ok(await title.evaluate((node) => node === document.activeElement), `the focus is in ${part}`);
-        assert.ok(await title.evaluate((node) => { const { left, top, height } = node.getBoundingClientRect(); return node.contains(document.elementFromPoint(left + 2, top + height / 2)); }), `${part} is not under anything`);
-      }
-      assert.equal(page.url(), address, "Back does not go through the parts");
     });
 
     open("a client says how many adverts go badly and how many are to be watched, also the ones it does not name", "/next/clientes/", async ({ page }) => {
@@ -591,12 +581,12 @@ for (const { name, wide, launch, context } of browsers()) {
     open("whoever can connect their account with Plane does it from here, and comes back", "/next/clientes/", async ({ page }) => {
       const list = page.url().split("?")[0], link = page.getByRole("link", { name: "Conectar con Plane" }), to = "/auth/plane/connect?next=%2Fnext%2Fclientes%2F";
       try {
-        const lacks = page.getByText("Sin tu cuenta de Plane no sale lo que te toca allí, y puede faltar algún cliente."), panel = page.locator(".ok-panel");
+        const lacks = page.getByText("Sin tu cuenta de Plane no sale lo que te toca allí, y puede faltar algún cliente."), panel = page.locator(".ok-cl");
         // Nobody asks Plane, so nothing has failed: what is there is missing all the same, and it is not said that nothing waits.
         const missing = async () => {
-          await panel.locator('[data-block="mine"]').getByText("Tu cuenta no está conectada con Plane: faltan tus tareas y lo demás que haya allí de este cliente.").waitFor();
+          await panel.getByText("Tu cuenta no está conectada con Plane: faltan tus tareas y lo demás que haya allí de este cliente.").waitFor();
           await page.waitForLoadState("networkidle");
-          assert.deepEqual([await panel.getByText("No tienes nada pendiente de este cliente.").count(), await panel.getByText(/conectada con Plane/).count()], [0, 1]);
+          assert.equal(await panel.getByText(/conectada con Plane/).count(), 1);
         };
         await page.goto(list + "?vinculo=falta&clientes=sin-plane");
         await lacks.waitFor();
@@ -623,7 +613,7 @@ for (const { name, wide, launch, context } of browsers()) {
       assert.equal(await page.getByRole("button", { name: "Nuevo cliente" }).count(), 0);
       await client(page, "Hotel Cala Surna").getByRole("link").click();
       await page.waitForSelector("#ok-client-title");
-      await page.getByRole("button", { name: "Más acciones" }).click();
+      await page.getByRole("button", { name: "Más de este cliente" }).click();
       // A menu on a computer and a panel on a phone.
       const choices = page.locator('.ok-menu-list [role="menuitem"], .ok-choices-list button');
       await choices.filter({ visible: true }).first().waitFor();

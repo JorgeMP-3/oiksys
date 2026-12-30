@@ -73,7 +73,7 @@ for (const { name, launch, context } of browsers()) describe(name, { skip: launc
     assert.ok(app.asked.includes(`${CLIENT}?client=${client.id}`));
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
     app.blocks = [];
-    await go(app.items, "/next/clientes/?cliente=" + client.id, '[data-block="todos"], .ok-client-page, h1');
+    await go(app.items, "/next/clientes/?cliente=" + client.id, "#ok-client-title");
     assert.equal(await block.count(), 0, "what it says nothing of is not there");
     await go(app.items, "/next/?abre=app:cita:luna", ".ok-lead");
     await page.locator(".ok-lead", { hasText: client.name }).waitFor();

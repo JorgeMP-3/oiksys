@@ -1,1 +1,287 @@
-/* OikSys frame v1 · the page of a client (client-view.js). */
+/* OikSys frame v1 · the page of a client (client-view.js): who they are on the left, still; the work in the middle; what is known on
+   the right, still. Colours, type and shape come from tokens.css; faces, logos and the wall of pieces, from pieces.css.
+   --top is what the frame has over the page, and --pad, the margin of its three columns. */
+
+.ok-work { --cl-1: min(20rem, 28vw); --cl-3: min(23.25rem, 33vw); --cl-ground: var(--ok-surface); --cl-lead: var(--ok-bg); }
+[data-ok-mode="dark"] .ok-work { --cl-ground: var(--ok-bg); --cl-lead: var(--ok-surface); }
+.ok-work .ok-split.is-clients[data-side] { display: block; height: auto; }
+.ok-work .is-clients[data-side] > .ok-list-area { display: none; }
+/* A client that is not there, or that this person does not see. */
+.ok-work .is-clients[data-side] > .ok-panel { min-height: calc(100dvh - var(--ok-topbar-h, var(--ok-head)) - var(--ok-strip, 0px)); border-left: 0; background: none; box-shadow: none; }
+
+.ok-cl { --c1: var(--cl-1); --c3: var(--cl-3); --pad: 2.25rem; --top: var(--ok-topbar-h, var(--ok-head)); --full: calc(100dvh - var(--top) - var(--ok-strip, 0px));
+  display: grid; grid-template-columns: var(--c1) minmax(0, 1fr); align-items: start; min-width: 0; color: var(--ok-fg); font: 400 1.0625rem / 1.42 var(--ok-font); }
+.ok-cl[data-known] { grid-template-columns: var(--c1) minmax(0, 1fr) var(--c3); }
+.ok-work .ok-cl-h { font: var(--ok-head-weight) 1.5625rem / 1.1 var(--ok-font-head); font-stretch: var(--ok-head-stretch); letter-spacing: var(--ok-head-tracking); outline: none; }
+.ok-cl .ok-quiet { color: var(--ok-fg-2); font-size: 0.9375rem; }
+.ok-cl [data-late] { color: var(--ok-bad); }
+.ok-cl [data-warn] { color: var(--ok-warn); }
+.ok-work .ok-cl .ok-btn { font-size: var(--ok-t-lead); }
+
+/* The bar over it, in its three columns: the ground of each one reaches the top of the window. */
+@media (min-width: 60rem) {
+  .ok-work:has(.ok-cl) { --ok-topbar-cols: minmax(0, 1fr) auto; }
+  .ok-work:has(.ok-cl[data-known]) { --ok-topbar-cols: minmax(0, 1fr) minmax(max-content, var(--cl-3)); --ok-topbar-me-ground: var(--ok-surface-2); }
+  .ok-work:has(.ok-cl) .ok-topbar-main { background: linear-gradient(to right, var(--ok-hero) var(--cl-1), var(--cl-ground) 0); }
+  .ok-work:has(.ok-cl) .ok-topbar-main > .ok-brand { width: calc(var(--cl-1) - var(--ok-topbar-pad)); padding-right: 1rem; color: var(--ok-on-hero); --ok-piece-people: var(--ok-hero-piece-people); --ok-piece-agents: var(--ok-hero-piece-agents); --ok-piece-apps: var(--ok-hero-piece-apps); --ok-wordmark: var(--ok-on-hero); }
+  .ok-work:has(.ok-cl) .ok-topbar-main > .ok-brand .ok-brand-company { color: inherit; }
+  .ok-work:has(.ok-cl) .ok-topnav { margin-left: calc(var(--ok-topbar-pad) - 0.875rem); }
+  .ok-work:has(.ok-cl) .ok-band-action { display: none; }
+  /* There is no menu at the side of these pages. */
+  .is-clients > .ok-done-place, .ok-work[data-ok-current="clients"] .ok-covered { left: 0; }
+  /* How many clients there are goes with the name of the page, which the bar does not write. */
+  .ok-work[data-ok-current="clients"] .ok-topbar .ok-band-count { display: none; }
+}
+[data-ok-mode="dark"] .ok-work:has(.ok-cl[data-known]) { --ok-topbar-me-ground: var(--ok-surface); }
+
+/* ── Who they are: on the ground of the brand ───────────────────────────── */
+.ok-cl-who { position: sticky; top: var(--ok-topbar-h, 0px); display: flex; flex-direction: column; min-height: var(--full); max-height: var(--full); overflow: auto; scrollbar-width: none; padding: 1rem var(--pad) 1.75rem; background: var(--ok-hero); color: var(--ok-on-hero); }
+.ok-cl-top { display: flex; align-items: start; justify-content: space-between; }
+.ok-work .ok-cl-who .ok-btn { border-color: currentColor; background: none; color: inherit; }
+.ok-work .ok-cl-who .ok-btn:hover { background: color-mix(in srgb, currentColor 14%, transparent); }
+.ok-work .ok-cl-who .ok-btn.is-quiet { border-color: transparent; }
+.ok-work .ok-cl-who :is(a, button, li, h2):focus-visible { outline-color: currentColor; }
+/* As large as its longest word lets it: --n is how many letters that has. */
+.ok-work .ok-cl-name { margin-top: 1.375rem; font: 860 clamp(1.25rem, calc((var(--c1) - 2 * var(--pad)) / var(--n)), calc(var(--c1) * 0.166)) / 0.99 var(--ok-font-head); font-stretch: 117%; letter-spacing: -0.04em; overflow-wrap: anywhere; text-wrap: balance; outline: none; }
+.ok-cl-name .ok-ref { display: block; margin-top: 0.5rem; color: inherit; font: 500 0.875rem / 1.2 var(--ok-font); letter-spacing: 0; }
+.ok-cl-line { margin-top: 0.75rem !important; font-size: 1.125rem; line-height: 1.35; overflow-wrap: anywhere; }
+.ok-cl-people { display: grid; gap: 1.5rem; margin-top: 1.625rem; }
+.ok-cl-person { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0 0.875rem; align-items: center; outline: none; }
+.ok-cl-person b { display: block; font-weight: 680; line-height: 1.3; overflow-wrap: anywhere; }
+.ok-cl-person small { display: block; font-size: 0.9375rem; line-height: 1.35; overflow-wrap: anywhere; }
+/* Without a colour of its own, its initial is seen over the one of the page. */
+.ok-work .ok-cl-who .ok-logo.is-none { background: var(--c, var(--ok-on-hero)); color: var(--i, var(--ok-hero)); }
+.ok-work .ok-cl-who .ok-face { background: var(--ok-on-hero); color: var(--ok-hero); }
+[data-ok-mode="dark"] .ok-work .ok-cl-who .ok-face { background: var(--ok-surface-2); color: var(--ok-fg); }
+.ok-work .ok-cl-who a { color: inherit; }
+.ok-work .ok-cl-who a:not(.ok-btn) { text-decoration: none; }
+.ok-work .ok-cl-who a:not(.ok-btn):hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.2em; }
+.ok-work .ok-cl-person > a { grid-column: 2 / -1; }
+.ok-cl-phone { margin-top: 0.1875rem; font-size: 1.1875rem; font-weight: 680; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; line-height: 1.3; overflow-wrap: anywhere; }
+.ok-cl-email { font-size: 0.9375rem; overflow-wrap: anywhere; }
+.ok-work .ok-cl-person.is-first > a { grid-column: 1 / -1; }
+.ok-cl-person.is-first > .ok-cl-phone { margin-top: 0.75rem; font-size: 1.75rem; font-weight: 780; letter-spacing: -0.03em; line-height: 1.1; }
+.ok-work .ok-cl .ok-cl-mail { gap: 0.625rem; min-height: 2.875rem; margin-top: 0.875rem; font-weight: 650; }
+.ok-work .ok-cl :is(.ok-cl-mail, .is-icon) .ok-ic { width: 1.25rem; height: 1.25rem; }
+.ok-cl-edit { position: absolute; top: 0; right: -0.5rem; background: var(--ok-hero); opacity: 0; transition: opacity var(--ok-dur); }
+.ok-cl-person:is(:hover, :focus-within) .ok-cl-edit { opacity: 1; }
+/* With a finger it is always there, and what is said beside it leaves it its place. */
+@media (hover: none) { .ok-cl-edit { position: static; margin-right: -0.5rem; opacity: 1; } }
+.ok-cl-none { display: grid; justify-items: start; gap: 0.875rem; margin-top: 1.625rem; }
+.ok-cl-next { display: grid; gap: 0.875rem; margin-top: auto; padding-top: 1.625rem; }
+.ok-cl-next a { display: grid; grid-template-columns: 5.125rem minmax(0, 1fr); gap: 0.75rem; align-items: baseline; line-height: 1.3; }
+.ok-cl-next b { font: 700 1.25rem / 1.3 var(--ok-font-num); letter-spacing: -0.04em; }
+.ok-cl-next span { text-wrap: balance; overflow-wrap: anywhere; }
+.ok-cl-next .is-last { font-size: 0.875rem; opacity: 0.86; }
+.ok-cl-who [data-found], .ok-cl-person[data-found] { box-shadow: 0 0 0 0.625rem color-mix(in srgb, currentColor 16%, transparent), -0.875rem 0 0 0 currentColor; }
+
+/* ── What waits: the largest thing of the page ──────────────────────────── */
+.ok-cl-main { container: ok-cl ok-client / inline-size; min-width: 0; min-height: var(--full); background: var(--cl-ground); }
+.ok-cl-lead { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2.5rem; align-items: center; padding: 1.75rem var(--pad); background: var(--cl-lead); }
+.ok-cl-lead.is-words { grid-template-columns: minmax(0, 1fr); padding-block: 2.5rem; }
+/* As high as there is, and whole: a wide one is as wide as its column lets it, and its height follows. */
+.ok-cl-sheet { --sheet: clamp(15.625rem, calc(100dvh - 36.875rem), 28.75rem); display: block; width: min(46cqi, calc(var(--sheet) * var(--r))); }
+.ok-work .ok-cl-sheet .ok-shot { width: 100%; height: auto; aspect-ratio: var(--r); box-shadow: var(--ok-shadow); }
+.ok-work .ok-cl-say h3 { font: 860 clamp(1.875rem, 5cqi, 3.75rem) / 0.99 var(--ok-font-head); font-stretch: 117%; letter-spacing: -0.04em; overflow-wrap: anywhere; text-wrap: balance; }
+.ok-cl-ask { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.875rem; align-items: center; margin: 1.375rem 0 1.625rem !important; line-height: 1.3; }
+.ok-cl-ask > span:only-child { grid-column: 1 / -1; }
+.ok-cl-ask small { display: block; margin-top: 0.125rem; color: var(--ok-fg-2); font-size: 0.9375rem; }
+.ok-cl-ask .ok-agent { --ok-around: var(--ok-bg); margin: 0 0.375rem 0.375rem 0; }
+.ok-cl-do > .ok-cl-part:first-child, .ok-cl-do > .ok-now + .ok-cl-part { padding-top: 2.25rem; }
+.ok-work .ok-cl-say .ok-btn { min-height: 3.125rem; padding-inline: 1.25rem; font-weight: 650; }
+
+/* ── The work, what is left to do and the rest ──────────────────────────── */
+.ok-cl-part { padding: 2.75rem var(--pad) 0; }
+.ok-cl-do { min-width: 0; padding-bottom: 4rem; }
+.ok-cl-do > :is(.ok-now, .ok-quiet, .ok-wait) { margin-inline: var(--pad); }
+.ok-cl-do > .ok-now { min-height: 2.75rem; margin-top: 0.75rem; font-size: 0.9375rem; }
+.ok-cl-do > .ok-quiet { margin-top: 1.5rem; }
+.ok-cl > .is-late[data-foot] { position: fixed; inset: auto 0 var(--ok-bar-h); height: auto; min-height: 2.75rem; margin: 0; padding-inline: var(--pad); background: var(--cl-ground); }
+/* What there is to do elsewhere, when nothing is left to do here. */
+.ok-cl-only a { display: inline-flex; align-items: center; min-height: 2.75rem; color: inherit; font-weight: 620; text-underline-offset: 0.2em; }
+/* What has just been done is said under the work: neither whom to call nor what is being written stays behind it. */
+.ok-split:has(.ok-done) > .ok-cl { padding-bottom: 11rem; }
+@media (min-width: 51.25rem) { .ok-cl ~ .ok-done-place, .ok-cl > .is-late[data-foot] { left: var(--cl-1); } }
+@media (min-width: 64rem) {
+  .ok-split:has(.ok-done) > .ok-cl { padding-bottom: 0; }
+  .ok-split:has(.ok-done) .ok-cl-do { padding-bottom: 8rem; }
+  .ok-cl[data-known] ~ .ok-done-place, .ok-cl[data-known] > .is-late[data-foot] { right: var(--cl-3); }
+  /* A question that is under its note, in sight, is not said again. */
+  .ok-cl[data-known] :is([data-beside], .ok-cl-part:has([data-beside]):not(:has(.ok-cl-lines > :not([data-beside])))) { display: none; }
+}
+.ok-cl-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.75rem 1.625rem; margin-bottom: 1.375rem; }
+.ok-cl-head > :nth-child(2) { margin-left: auto; }
+.ok-cl-part > .ok-cl-h { margin-bottom: 1rem; }
+.ok-cl-filter { display: flex; gap: 0.25rem; }
+.ok-work .ok-cl-filter button { min-height: 2.5rem; padding: 0 0.75rem; border: 0; border-radius: var(--ok-r-ctl); background: none; color: var(--ok-fg-2); font: 620 var(--ok-t-lead) / 1 var(--ok-font); cursor: pointer; }
+.ok-work .ok-cl-filter button:hover { background: var(--ok-surface-2); }
+.ok-work .ok-cl-filter button[aria-pressed="true"] { background: var(--ok-fg); color: var(--ok-bg); }
+.ok-work .ok-cl-rest { display: inline-flex; align-items: center; min-height: 2.75rem; margin: 0.75rem 1.25rem 0 0; padding: 0; border: 0; background: none; color: inherit; font: 620 var(--ok-t-lead) / 1.2 var(--ok-font); text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }
+.ok-cl-tasks > li { border-top: 1px solid var(--ok-line); }
+.ok-cl-tasks > li:last-child { border-bottom: 1px solid var(--ok-line); }
+.ok-work .ok-cl-tasks a { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: 1rem; align-items: center; min-height: 3.75rem; padding: 0.625rem 0; color: inherit; line-height: 1.35; text-decoration: none; }
+.ok-cl-tasks time { font: 600 0.94em / 1.4 var(--ok-font-num); letter-spacing: -0.03em; }
+.ok-cl-tasks span { overflow-wrap: anywhere; }
+.ok-cl-tasks a:hover > span, .ok-cl-lines a:hover b { text-decoration: underline; text-underline-offset: 0.2em; }
+.ok-work .ok-cl-lines a { display: grid; gap: 0.125rem; min-height: 2.75rem; padding: 0.625rem 0; color: inherit; text-decoration: none; }
+.ok-cl-lines b { font-weight: 660; line-height: 1.3; overflow-wrap: anywhere; }
+.ok-cl-lines small { display: flex; flex-wrap: wrap; gap: 0 0.75rem; color: var(--ok-fg-2); font-size: 0.9375rem; }
+/* With its picture, small: one that waits is recognised before it is read. */
+.ok-work .ok-cl-lines a:has(> .ok-shot) { grid-template-columns: 4.5rem minmax(0, 1fr); column-gap: 1rem; align-items: start; }
+.ok-work .ok-cl-lines a > .ok-shot { grid-row: 1 / 3; width: auto; height: auto; max-width: 4.5rem; max-height: 4.5rem; }
+.ok-cl-do > .ok-blocks { margin: 2.75rem var(--pad) 0; }
+/* What an application says in a few words: each thing large, one beside the other. */
+.ok-work .ok-cl .ok-about { border: 0; display: flex; flex-wrap: wrap; gap: 0.75rem 3rem; }
+.ok-work .ok-cl .ok-about > div { display: block; min-width: 0; max-width: 22rem; padding: 0; border: 0; }
+.ok-work .ok-cl .ok-block-of { padding: 0 0 2.25rem; border-top: 0; }
+.ok-work .ok-cl .ok-block-of > header { font-size: 0.9375rem; }
+.ok-work .ok-cl .ok-block-of > header > h3 { font: var(--ok-head-weight) 1.25rem / 1.2 var(--ok-font-head); font-stretch: var(--ok-head-stretch); letter-spacing: var(--ok-head-tracking); }
+.ok-work .ok-cl .ok-block-of > header > a { color: inherit; font-size: 1rem; font-weight: 620; }
+.ok-work .ok-cl .ok-about dt { color: var(--ok-fg-2); font-size: 0.9375rem; }
+.ok-work .ok-cl .ok-about dd { margin: 0; font-size: 1.375rem; font-weight: 640; line-height: 1.25; overflow-wrap: anywhere; }
+/* A sentence is read, and is not a figure. */
+.ok-work .ok-cl .ok-about dd[data-long] { font-size: 1.0625rem; font-weight: 500; line-height: 1.4; }
+
+/* ── What is known ──────────────────────────────────────────────────────── */
+.ok-cl-known { position: sticky; top: var(--ok-topbar-h, 0px); display: flex; flex-direction: column; min-width: 0; height: var(--full); --ok-around: var(--ok-surface-2); background: var(--ok-surface-2); }
+[data-ok-mode="dark"] .ok-cl-known { --ok-around: var(--ok-surface); background: var(--ok-surface); }
+.ok-cl-scroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 1.25rem 1.75rem 1.25rem; }
+.ok-cl-scroll > :is(.ok-quiet, .ok-known-do, .ok-known-half, .ok-known-alone, .ok-problem) { margin-top: 1rem; }
+.ok-cl-known .ok-known-first { margin-top: 1rem; }
+.ok-work .ok-cl-known .ok-known-first h4 { margin-bottom: 0.25rem; color: inherit; font: 720 1.15625rem / 1.25 var(--ok-font); }
+.ok-cl-find { display: flex; align-items: center; gap: 0.75rem; height: 3.125rem; margin: 1rem 0 0.5rem; padding: 0 0.875rem; border-radius: var(--ok-r-ctl); background: var(--ok-surface); }
+[data-ok-mode="dark"] .ok-cl-find { background: var(--ok-bg); }
+.ok-cl-find:focus-within, .ok-known-new textarea:focus-visible, .ok-known-new input:focus-visible { outline: 2px solid var(--ok-focus); outline-offset: 0; }
+.ok-work :is(.ok-cl-find input, .ok-known-new textarea, .ok-known-new input) { flex: 1; min-width: 0; padding: 0; border: 0; background: none; color: var(--ok-fg); font: 400 1.0625rem / 1.4 var(--ok-font); color-scheme: var(--ok-scheme); }
+.ok-work .ok-cl-find input { height: 100%; outline: none; }
+.ok-work :is(.ok-cl-find input, .ok-known-new textarea, .ok-known-new input)::placeholder { color: var(--ok-fg-3); opacity: 1; }
+.ok-cl-nothing { padding: 0.875rem 0; overflow-wrap: anywhere; }
+.ok-work .ok-cl-known .ok-known { gap: 0.1875rem; margin: 0; padding: 1.125rem 0; border-top: 0; border-bottom: 1px solid var(--ok-line); transition: background 300ms, box-shadow 300ms; }
+.ok-work .ok-cl-known .ok-knowns > .ok-known:last-child { border-bottom: 0; }
+.ok-cl-known .ok-known > header { flex-wrap: nowrap; align-items: start; justify-content: space-between; }
+.ok-work .ok-cl-known .ok-known h4 { font: 720 1.15625rem / 1.25 var(--ok-font); letter-spacing: -0.012em; }
+.ok-work .ok-cl-known .ok-known > header .ok-btn { min-height: 1.75rem; height: 1.75rem; margin: -0.125rem -0.5rem 0 0; color: var(--ok-fg-3); }
+.ok-cl-known .ok-known-text { font-size: 1.0625rem; line-height: 1.36; }
+.ok-cl-known .ok-known-by { display: flex; align-items: center; gap: 0.5625rem; margin-top: 0.5625rem; color: var(--ok-fg-2); font-size: 0.9375rem; line-height: 1.3; }
+.ok-work .ok-cl-known .ok-known-by .ok-face { --s: 1.875rem; }
+.ok-cl-known .ok-known-by small { display: block; font-size: inherit; }
+/* What an agent proposes goes first, apart from what is already known; and what nobody has written, last. */
+.ok-cl-known .ok-pt { margin: 1rem 0 1.25rem; }
+.ok-cl-known .ok-pt-lacks { margin-top: 1.75rem; }
+.ok-work .ok-cl-known .ok-pt-lacks > p > .ok-btn { display: flex; margin: 0.25rem 0 0 -0.75rem; }
+.ok-cl-known .ok-known > :is(.ok-known-do, .ok-known-before, .ok-known-half, .ok-problem, .ok-quiet) { margin-top: 0.75rem; }
+/* Somebody asks, and this note is the answer: a line at its side, as on what is open. */
+.ok-known-ask { display: grid; gap: 0.625rem; margin-top: 0.875rem; padding: 0.875rem 1rem; box-shadow: inset 0.25rem 0 0 var(--ok-accent); background: var(--ok-surface); font-size: 1rem; line-height: 1.35; overflow-wrap: anywhere; }
+[data-ok-mode="dark"] .ok-known-ask { background: var(--ok-bg); }
+.ok-known-asks { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.75rem; align-items: start; }
+.ok-known-ask .ok-known-do { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.ok-work .ok-known-ask .ok-known-do > .is-primary { flex: 1 1 100%; min-height: 2.75rem; }
+.ok-known-sent { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.ok-work .ok-known-sent button { min-height: 2.75rem; border: 0; background: none; color: var(--ok-link); font: 620 1rem / 1 var(--ok-font); text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }
+.ok-cl-known .ok-known-before { background: var(--ok-surface); }
+.ok-work .ok-cl-known mark { padding: 0; background: var(--ok-marker); color: var(--ok-fg); outline: none; }
+.ok-cl-known .ok-known[data-found] { background: var(--ok-accent-soft); box-shadow: 0 0 0 0.75rem var(--ok-accent-soft), -0.9375rem 0 0 0 var(--ok-accent); }
+.ok-known-new { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.5rem; align-items: center; padding: 0.625rem 0.875rem 0.625rem 1.75rem; border-top: 1px solid var(--ok-line); background: var(--ok-surface); }
+[data-ok-mode="dark"] .ok-known-new { background: var(--ok-surface-2); }
+.ok-work .ok-known-new textarea { min-height: 2.875rem; max-height: 12rem; padding-block: 0.6875rem; resize: none; field-sizing: content; }
+.ok-work .ok-known-new input { min-height: 2.875rem; padding-inline: 0.75rem; border-radius: var(--ok-r-ctl); background: var(--ok-surface-2); }
+[data-ok-mode="dark"] .ok-work .ok-known-new input { background: var(--ok-bg); }
+.ok-work .ok-known-new > .ok-btn { min-height: 2.875rem; padding-inline: 1.25rem; font-weight: 650; }
+.ok-known-new[data-open] { padding-inline: 1.75rem; }
+.ok-known-new[data-open] > :is(textarea, input, .ok-problem, .ok-known-before) { grid-column: 1 / -1; }
+.ok-known-new[data-open] > .ok-btn.is-quiet { justify-self: start; margin-left: -0.75rem; }
+
+/* ── The forms of the card ──────────────────────────────────────────────── */
+.ok-card-logo { display: flex; align-items: center; gap: 1rem; }
+.ok-card-logo > div { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; min-width: 0; }
+.ok-work .ok-card-form .ok-file { display: inline-flex; position: relative; cursor: pointer; }
+.ok-work .ok-card-form .ok-file:focus-within { outline: 2px solid var(--ok-focus); outline-offset: 1px; }
+.ok-card-colour { display: flex; align-items: end; gap: 0.75rem; }
+.ok-card-colour > .ok-quiet { padding-bottom: 0.75rem; }
+.ok-work .ok-card-form input[type="color"] { width: 5.25rem; padding: 0.25rem; cursor: pointer; }
+.ok-work .ok-card-form input[data-none] { opacity: 0.45; }
+.ok-ask-far { margin-right: auto; }
+
+/* ── The widths: a laptop, the usual one, a large screen ────────────────── */
+@media (max-width: 85rem) {
+  .ok-work { --cl-1: min(17.75rem, 28vw); --cl-3: min(21rem, 33vw); }
+  .ok-cl { --pad: 1.75rem; }
+  .ok-cl-lead { gap: 1.875rem; }
+  .ok-cl-person.is-first > .ok-cl-phone { font-size: 1.5625rem; }
+  .ok-cl-scroll { padding-inline: 1.375rem; }
+  .ok-known-new { padding-left: 1.375rem; }
+}
+@media (min-width: 105rem) {
+  .ok-work { --cl-1: min(24.5rem, 28vw); --cl-3: min(27.5rem, 33vw); }
+  .ok-cl { --pad: 3rem; font-size: 1.125rem; }
+  .ok-work .ok-cl-h { font-size: 1.875rem; }
+  .ok-work .ok-cl-known .ok-known h4 { font-size: 1.25rem; }
+  .ok-cl .ok-known-text, .ok-work :is(.ok-cl-find input, .ok-known-new textarea, .ok-known-new input) { font-size: 1.125rem; }
+  .ok-cl :is(small, .ok-quiet, .ok-known-by), .ok-cl-lines small { font-size: 1rem; }
+  .ok-cl-person.is-first > .ok-cl-phone { font-size: 2rem; }
+  .ok-cl-next b { font-size: 1.375rem; }
+}
+/* A very wide screen: all of it at once, without going down. What waits goes on the left, as high as the window. */
+@media (min-width: 137.5rem) and (min-height: 56.25rem) {
+  .ok-work { --cl-1: clamp(25rem, 13vw, 28.75rem); --cl-3: clamp(28.75rem, 15.2vw, 33.75rem); }
+  .ok-cl { --pad: clamp(2.75rem, 1.65vw, 3.75rem); height: var(--full); align-items: stretch; font-size: 1.1875rem; }
+  .ok-work .ok-cl-h { font-size: 2rem; }
+  .ok-cl-who, .ok-cl-known { position: static; height: auto; min-height: 0; max-height: none; }
+  .ok-cl-main { min-height: 0; }
+  .ok-cl[data-lead] > .ok-cl-main { display: grid; grid-template-columns: minmax(0, 0.62fr) minmax(0, 1fr); }
+  .ok-cl-do { height: 100%; min-height: 0; overflow: auto; scrollbar-width: thin; padding-bottom: 2.25rem; }
+  /* With nothing that waits, the work goes on the left and the rest beside it. */
+  .ok-cl:not([data-lead]) .ok-cl-do:has(> .is-work ~ :is(.ok-cl-part, .ok-blocks)) { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); grid-template-rows: repeat(11, auto) 1fr; }
+  .ok-cl:not([data-lead]) .ok-cl-do:has(> .is-work ~ :is(.ok-cl-part, .ok-blocks)) > :not(.is-work) { grid-column: 2; }
+  .ok-cl:not([data-lead]) .ok-cl-do:has(> .is-work ~ :is(.ok-cl-part, .ok-blocks)) > .ok-now { grid-column: 1 / -1; }
+  .ok-cl:not([data-lead]) .ok-cl-do > .is-work { grid-column: 1; grid-row: 1 / span 12; }
+  .ok-cl:not([data-lead]) .ok-cl-do > .ok-now ~ .is-work { grid-row: 2 / span 11; }
+  .ok-cl:not([data-lead]) .is-work + :is(.ok-cl-part, .ok-blocks) { padding-top: 2.25rem; }
+  .ok-work .ok-cl .ok-wall b { font-size: 1rem; }
+  .ok-cl-lead, .ok-cl-lead.is-words { grid-template-columns: minmax(0, 1fr); align-content: center; justify-items: center; gap: 2.75rem; min-height: 0; padding: 2.5rem var(--pad); overflow: auto; }
+  .ok-cl-lead .ok-cl-say { width: 100%; max-width: calc((var(--full) - 32.5rem) * 0.707); }
+  .ok-cl-sheet { --sheet: calc(var(--full) - 32.5rem); width: min(100%, calc(var(--sheet) * var(--r))); }
+  .ok-cl-lead.is-words .ok-cl-say { max-width: 40rem; }
+  .ok-work .ok-cl-say h3 { font-size: clamp(2.5rem, 1.7vw, 3.75rem); }
+  .ok-cl-ask { margin: 1.5rem 0 1.875rem !important; }
+  .ok-work .ok-cl-say .ok-btn { min-height: 3.625rem; padding-inline: 1.625rem; font-size: 1.1875rem; }
+  .ok-work .ok-cl-tasks a { grid-template-columns: 7.75rem minmax(0, 1fr); min-height: 4rem; }
+  .ok-cl-line { font-size: 1.3125rem; }
+  .ok-work .ok-cl-name { font-size: clamp(1.25rem, calc((var(--c1) - 2 * var(--pad)) / var(--n)), calc(var(--c1) * 0.172)); }
+  .ok-cl-people { gap: 2.25rem; margin-top: 2.5rem; }
+  .ok-cl-person.is-first > .ok-cl-phone { font-size: 2.375rem; }
+  .ok-cl-phone { font-size: 1.5rem; }
+  .ok-cl-next b { font-size: 1.5625rem; }
+  .ok-cl-next a { grid-template-columns: 6.5rem minmax(0, 1fr); }
+  .ok-cl-scroll { padding: 1.25rem 2.125rem; }
+  .ok-known-new { padding-left: 2.125rem; min-height: 4.875rem; }
+  .ok-work .ok-cl-known .ok-known { padding: 1.375rem 0; }
+  .ok-work .ok-cl-known .ok-known h4 { font-size: 1.3125rem; }
+  .ok-cl .ok-known-text { font-size: 1.1875rem; }
+  .ok-cl :is(small, .ok-quiet, .ok-known-by) { font-size: 1.0625rem; }
+}
+/* A tablet: what is known goes under the work. */
+@media (min-width: 51.25rem) and (max-width: 63.99rem) {
+  .ok-cl[data-known] { grid-template-columns: var(--c1) minmax(0, 1fr); }
+  .ok-cl-who { grid-row: 1 / 3; }
+  .ok-cl-known { grid-column: 2; position: static; height: auto; }
+}
+/* A phone, in one column: who, what waits, the work, what is left to do and what is known. */
+@media (max-width: 51.24rem) {
+  .ok-cl, .ok-cl[data-known] { --pad: 1.25rem; display: block; }
+  .ok-cl-who { --c1: 22.5rem; position: static; min-height: 0; max-height: none; }
+  .ok-work .ok-cl-top .ok-logo { --s: 4rem; }
+  .ok-work .ok-cl-name { margin-top: 0.875rem; }
+  .ok-cl-lead { grid-template-columns: minmax(0, 1fr); gap: 1.375rem; padding: 1.75rem 1.25rem; }
+  .ok-cl-sheet { --sheet: 15.625rem; width: min(100%, calc(var(--sheet) * var(--r))); }
+  .ok-work .ok-cl-say h3 { font-size: 2.25rem; }
+  .ok-cl-head > :nth-child(2) { margin-left: 0; }
+  .ok-cl-filter { margin-left: -0.75rem; }
+  .ok-work .ok-cl-filter button { min-height: 2.75rem; }
+  .ok-work .ok-cl-tasks a { grid-template-columns: 5.5rem minmax(0, 1fr); gap: 0.625rem; }
+  .ok-cl-main { min-height: 0; }
+  .ok-cl-do { padding-bottom: 2.5rem; }
+  .ok-cl-known { position: static; height: auto; }
+  .ok-cl-scroll { overflow: visible; padding: 1.625rem 1.25rem 0.875rem; }
+  .ok-known-new { padding-left: 1.25rem; }
+}

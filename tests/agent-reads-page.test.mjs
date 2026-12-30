@@ -67,7 +67,7 @@ for (const { name, launch, context } of browsers().filter((one) => ["webkit, pho
     await line.waitFor();
     // Nobody has written of it in this company yet.
     assert.match(flat(await line.innerText()), /^Tu agente «Claude Code» miró aquí hoy a las \d{2}:\d{2}\. Todo lo que ha leído$/);
-    assert.equal(await known.locator(":scope > *").last().innerText(), await line.innerText(), "it goes under what is known");
+    assert.equal(await known.locator(".ok-cl-scroll > *").last().innerText(), await line.innerText(), "it goes under what is known");
     const address = page.url();
     await look(page, "bakery");
     // What fails is said in its own line, and what is known stays.
