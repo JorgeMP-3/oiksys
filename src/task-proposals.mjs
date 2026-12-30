@@ -251,7 +251,7 @@ export class TaskProposals {
       // A name that did not match must not skip the cost of the task read and reveal the directory
       // by its timing. An ordinary list cannot bind an approval. Never store text supplied by an agent.
       const binding = initial ? { id, item, receiver: initial.receiver_id } : undefined;
-      const result = await this.reads.read({ ...given, operation: MINE }, binding, initial?.programVersion);
+      const result = await this.reads.read({ ...given, operation: MINE }, binding, initial?.programVersion, given.to === undefined ? FINISH : HANDOVER);
       if (result.status !== "complete") fail(409, result.status);
       if (!initial) hidden();
       const matches = result.items.filter(one => words(one.title).includes(phrase));

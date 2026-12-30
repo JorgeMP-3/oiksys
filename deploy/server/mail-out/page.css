@@ -11,6 +11,8 @@
 .mail-ask { margin: var(--ok-sp-5) 0; padding: var(--ok-sp-5); background: var(--ok-surface-2); font-size: var(--ok-t-lead); }
 .mail-ask b { display: block; }
 .mail-do { display: flex; flex-wrap: wrap; gap: var(--ok-sp-2); }
+.mail-send { margin-top: 3rem; }
+.mail-send .ok-btn { min-height: 2.75rem; }
 .mail-side ul { margin: 0; padding: 0; list-style: none; }
 /* It is not a password field: the browser would offer to keep the key. */
 .mail-key { -webkit-text-security: disc; }

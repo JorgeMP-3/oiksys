@@ -135,8 +135,9 @@ for (const [lost, reason, revoke] of [
   ["the consent", "access", async ({ consent }) => assert.equal((await consent("DELETE")).status, 200)],
   ["the company switch", "program_off", ({ turn }) => turn(false)],
   ["the agent's write access", "access", ({ agent }) => { agent.areas.mcp = "read"; }],
-  ["edit permission", "client", ({ put, b }) => put([grant("editar", [b])])],
-  ["the client", "client", ({ put, b }) => put([grant("leer", [b], "clientes")])],
+  // This is the only client the person has in Citas. Losing it also removes the last effective grant.
+  ["edit permission", "access", ({ put, b }) => put([grant("editar", [b])])],
+  ["the client", "access", ({ put, b }) => put([grant("leer", [b], "clientes")])],
 ]) test("losing " + lost + " while the client lists are in flight prevents the approved move", async t => {
   const session = await open(t), { visits, id, ready, yes, ended } = session;
   const one = await ready(), before = visits.find(id), ask = globalThis.fetch;

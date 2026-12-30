@@ -308,3 +308,21 @@ test("whose name is it, and what a signature says", () => {
   // Nothing invisible, and nothing that makes a text look like another one.
   assert.equal(readable(Buffer.from("ho\u200bla\u202e \u0007mundo"), { type: "text/plain", charset: "utf-8" }).body, "hola mundo");
 });
+
+test("a submission receipt survives process loss, without the body and without allowing a second claim", async t => {
+  const folder = await tempDir(t, "submission-"), file = join(folder, "receipts.db"), part = randomUUID();
+  const open = () => openKeep({ folder, db: new DatabaseSync(file), credential: CREDENTIAL, address: "imaps://mail.example.test" });
+  let keep = open();
+  assert.ok(keep.claim(part, owner, "<first@example.test>"));
+  keep.db.close();
+  keep = open();
+  assert.equal(keep.outcome(part, owner), "unknown");
+  assert.equal(keep.outcome(part, luis), null);
+  assert.equal(keep.claim(part, owner, "<other@example.test>"), false);
+  keep.accepted(part);
+  keep.db.close();
+  keep = open();
+  assert.equal(keep.outcome(part, owner), "accepted");
+  assert.equal(keep.claim(part, owner, "<again@example.test>"), false);
+  keep.db.close();
+});
