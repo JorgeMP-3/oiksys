@@ -200,20 +200,27 @@ test("Inicio writes the names that an application does not know, only of the cli
   assert.deepEqual(await rowsOf([item("1", { id: "cl_a" })], null), [[""], 2, [""]], "without the names, the row is there");
 });
 
-test("the agent skips an unmarked earlier slot, even though its arrival can still be recorded", () => {
+test("the client page and the agent skip unmarked past appointments even when arrival can still be recorded", () => {
   let clock = new Date(2026, 11, 28, 12, 0);
   const app = book(new DatabaseSync(":memory:"), { retention: 30, day: () => localDay(clock), now: () => clock.getTime() });
   const put = (n, date, time) => app.make({ id: id(n), client: "cl_a", date, time, reason: "Clase" }, ana);
   put(1, TODAY, "11:59");
   assert.equal(app.next("cl_a"), null);
+  assert.deepEqual(app.record("cl_a").items, [{ label: "Última sin marcar", text: "28 dic · 11:59 · Clase" }]);
   put(2, TODAY, "12:01");
   put(3, TODAY, "12:30");
   put(4, addDays(TODAY, 1), "08:15");
   app.arrive({ id: id(2), revision: 0, done: true }, ana);
   assert.deepEqual(app.next("cl_a"), { date: TODAY, time: "12:30" });
+  assert.equal(app.ofClient("cl_a").id, id(3));
   clock = new Date(2026, 11, 28, 12, 30);
   assert.deepEqual(app.next("cl_a"), { date: addDays(TODAY, 1), time: "08:15" });
-  assert.equal(app.ofClient("cl_a").id, id(1));
+  assert.equal(app.ofClient("cl_a").id, id(4));
+  assert.deepEqual(app.record("cl_a").items, [
+    { label: "Última cita", text: "28 dic · 12:01 · Clase" },
+    { label: "Última sin marcar", text: "28 dic · 12:30 · Clase" },
+    { label: "Próxima cita", text: "29 dic · 08:15 · Clase" },
+  ]);
 });
 
 test("a Citas agent can only read the next time for the one client in both live lists", async t => {

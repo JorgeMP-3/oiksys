@@ -31,19 +31,21 @@ export function book(db, { retention, day = localDay, now = Date.now }) {
     return visit;
   };
   const mayUndo = (visit, person) => !visit.arrived_by || visit.arrived_by === person;
-  const came = (visit) => visit.date < day() || Boolean(visit.arrived_by);
-  const coming = visits => visits.find(visit => !came(visit));
+  // The client page, its link and the agent use the same local minute. An unmarked slot is not proof of arrival.
+  function schedule(client) {
+    const current = new Date(now()), today = day(current), time = current.toTimeString().slice(0, 5);
+    const visits = ofClient.all(client), ahead = v => v.date > today || (v.date === today && v.time > time);
+    return { next: visits.find(v => !v.arrived_by && ahead(v)), last: visits.findLast(v => v.arrived_by),
+      unmarked: visits.findLast(v => !v.arrived_by && !ahead(v)), latest: visits.at(-1) };
+  }
   return {
     today: day,
     next(client) {
-      // Someone may still mark an earlier arrival on the page. The agent only sees future slots.
-      const current = new Date(now()), today = day(current), time = current.toTimeString().slice(0, 5);
-      const visit = ofClient.all(client).find(v => !v.arrived_by && (v.date > today || v.date === today && v.time > time));
+      const visit = schedule(client).next;
       return visit ? { date: visit.date, time: visit.time } : null;
     },
     find: (id) => one.get(String(id)) ?? null,
-    /** Which one is opened from the page of a client: the next one, or the last one they came to. */
-    ofClient(client) { const visits = ofClient.all(client); return coming(visits) ?? visits.at(-1) ?? null; },
+    ofClient(client) { const { next, latest } = schedule(client); return next ?? latest ?? null; },
     forget() {
       const last = addDays(day(), -retention);
       db.prepare("DELETE FROM cancelled WHERE date < ?").run(last);
@@ -101,11 +103,10 @@ export function book(db, { retention, day = localDay, now = Date.now }) {
     home: ({ reads, can }) => work(between.all(day(), day()).filter((visit) => reads.has(visit.client) && !visit.arrived_by).map((visit) => ({
       id: visit.id, title: t.row(visit.time, visit.reason), due: visit.date, client: { id: visit.client },
       ...(can.arrive.has(visit.client) && { completion: { label: t.arrived, past: t.registered }, revision: visit.revision }) }))),
-    /** The block of a client's page: the last one they came to and the next one. */
     record(client) {
-      const visits = ofClient.all(client);
+      const { last, unmarked, next } = schedule(client);
       const said = (label, visit) => (visit ? [{ label, text: t.visit(short(visit.date), visit.time, visit.reason) }] : []);
-      return { ...work([...said(t.last, visits.findLast(came)), ...said(t.coming, coming(visits))]), client_id: client };
+      return { ...work([...said(t.last, last), ...said(t.unmarked, unmarked), ...said(t.coming, next)]), client_id: client };
     },
   };
 }
