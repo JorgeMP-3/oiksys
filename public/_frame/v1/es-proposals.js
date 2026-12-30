@@ -88,7 +88,7 @@ export default catalogue({
   where: (program) => (program ? ` en ${program}` : ""),
   by: "Lo preparó", when: (who, at) => `${who} · ${at}`,
   running: "En marcha", over: "Terminado", half: "Sin terminar",
-  progress: (made, all) => `${made} de ${all}`, many: (n, things) => (n > 1 && FEW[n] ? first(things.replace(String(n), FEW[n])) : things),
+  progress: (made, all) => `${made} de ${all}`, many: (n, things) => (FEW[n] ? first(things.replace(String(n), n === 1 && things.endsWith("o") ? "un" : FEW[n])) : things),
   nobody: "Sin nadie", noDay: "Sin fecha", until: (day) => `Para ${day}`, sheet: (things, day) => (day ? `${things}, para ${day}` : things),
   words: "Texto", labelled: (names) => (names.length === 1 ? `Etiqueta «${names[0]}»` : `Etiquetas ${list(names.map((name) => `«${name}»`))}`), hidden: phrase`${agree("Un", "Una")} cliente que ya no ves`,
   compared: phrase`Lo subrayado cambia de ${agree("un", "una")} cliente a ${agree("otro", "otra")}.`,

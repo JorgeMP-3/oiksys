@@ -110,6 +110,8 @@ for (const { name, wide, launch, context } of browsers()) {
         } else await press("Terminar las dos tareas");
         await panel.getByText("Las dos tareas están terminadas").waitFor({ timeout: 30_000 });
         assert.equal(changed(), 2);
+        // What is finished no longer waits for them, without going out and coming back.
+        await page.locator('[data-key^="tasks:"]', { hasText: "Medir el alero" }).waitFor({ state: "detached", timeout: 20_000 });
         await press("Entendido");
         await panel.waitFor({ state: "detached" });
         // Two more for Lucía, and one of them is changed by somebody before the yes begins.
@@ -117,7 +119,7 @@ for (const { name, wide, launch, context } of browsers()) {
         await prepare(HAND, items.slice(1).map((item) => ({ item, to: "Lucía" })));
         await page.reload();
         await row.locator(".ok-row-main").click();
-        has(await said(panel), "Pasar dos tareas a Lucía Roble", "Tejados Alameda 1 tarea, sin fecha", "Pedir la chapa Para Lucía Roble", "Cubiertas Benimar 1 tarea, sin fecha", "Llamar al perito Para Lucía Roble", "Dejan de ser tuyas y pasan en Plane a quien ves aquí, con tu nombre.");
+        has(await said(panel), "Pasar dos tareas a Lucía Roble", "Tejados Alameda Una tarea, sin fecha", "Pedir la chapa Para Lucía Roble", "Cubiertas Benimar Una tarea, sin fecha", "Llamar al perito Para Lucía Roble", "Dejan de ser tuyas y pasan en Plane a quien ves aquí, con tu nombre.");
         await shot("7-hand");
         await press("Pasar las dos tareas");
         Object.assign(plane.projects[cafe].tasks.find(({ name: title }) => title === "Llamar al perito"), { name: "Llamar a otro perito", updated_at: "2026-12-29T09:00:00.000000Z" });
