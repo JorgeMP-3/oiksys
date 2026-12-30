@@ -194,8 +194,8 @@ const heading = html`<div class="ok-ph"><div class="ok-ph-main"><h1 class="ok-h1
 const plain = (...inside) => html`<section class="cam-lead is-plain">${inside}</section>`;
 const PAGE = {
   loading: () => plain(html`<p class="cam-quiet" role="status">${t.loading}</p>`),
-  unread: () => plain(html`<div class="ok-state" role="alert"><h2 class="cam-say">${t.unread}</h2><p class="cam-acts"><button type="button" class="ok-btn is-primary" @click=${() => reload()}>${t.retry}</button></p></div>`),
-  waiting: () => plain(html`<div class="ok-state" data-waiting=${gap.of}><h2 class="cam-say">${gap.title}</h2>${gap.about ? html`<p>${gap.about}</p>` : nothing}${gap.way ? html`<p class="cam-acts"><a class="ok-btn is-primary" href=${gap.way.href}>${gap.way.go}</a></p>` : nothing}</div>`),
+  unread: () => plain(html`<div class="ok-state" role="alert"><h2 class="cam-say">${t.unread}</h2><div class="cam-acts"><button type="button" class="ok-btn is-primary" @click=${() => reload()}>${t.retry}</button></div></div>`),
+  waiting: () => plain(html`<div class="ok-state" data-waiting=${gap.of}><h2 class="cam-say">${gap.title}</h2>${gap.about ? html`<p>${gap.about}</p>` : nothing}${gap.way ? html`<div class="cam-acts"><a class="ok-btn is-primary" href=${gap.way.href}>${gap.way.go}</a></div>` : nothing}</div>`),
   ready: () => gallery(now()),
 };
 /** `fill`: whether what this brings on screen may need pictures that are not here. */
@@ -266,6 +266,7 @@ function decide(decision) {
 function undo() {
   const one = decisions.undo();
   if (!one) return;
+  calm = 0;
   if (one.decision === "changes") draft.set(one.text, one.key);
   if (item !== one.key) return go({ item: one.key }, { instead: layer.open });
   write(one.decision === "changes");

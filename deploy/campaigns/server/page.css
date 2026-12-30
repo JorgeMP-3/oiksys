@@ -1,6 +1,6 @@
 /* Campañas, up to the edges of the window and under the bar of the frame: first, large and on the ground of the brand, what waits for
    whoever is looking (gallery.js), and after it the rest, in rows of pictures. A piece opens over the page (large.js). Only tokens. */
-.ok-work[data-ok-current="campaigns"] { --ok-topbar-cols: minmax(0, 1fr) auto; --ok-topbar-ground: var(--ok-hero); --ok-topbar-me-ground: var(--ok-hero); }
+@media (min-width: 60rem) { .ok-work[data-ok-current="campaigns"] { --ok-topbar-cols: minmax(0, 1fr) auto; } }
 .cam { --pad: var(--ok-topbar-pad, 1.25rem); --tall: calc(100dvh - var(--ok-topbar-h, 7rem) - 14.5rem); font-size: var(--ok-t-lead); line-height: 1.42; }
 .cam :is(h1, h2, p, ul):not(:where(.ok-layer-said > p)), .cam-layer :is(h2, p, ol, ul, figure):not(:where(.ok-layer-said > p)) { margin: 0; padding: 0; }
 .cam :is(ul, ol), .cam-layer :is(ul, ol) { list-style: none; }
