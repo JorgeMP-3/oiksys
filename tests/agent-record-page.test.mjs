@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import { after, before, describe, test } from "node:test";
-import { agentsOffice, BOOKS, CAFE, grant, HANDOVER, NEXT } from "../test-support/agents-office.mjs";
+import { agentsOffice, BOOKS, CAFE, grant, HANDED, NEXT } from "../test-support/agents-office.mjs";
 import { companyWithTasks } from "../test-support/company-with-tasks.mjs";
 import { measureOverflow } from "../test-support/phone-overflow.mjs";
 import { browsers, openOn } from "../test-support/work-browser.mjs";
@@ -18,13 +18,13 @@ const HOUR = 3_600_000, WINDOWS = [[3440, 1409], [1440, 900], [1280, 720]], flat
 /** What Jorge would find: tasks asked for, one finished, one that nobody said yes to, one that nobody knows about and a copy that stopped half way. */
 async function day(t) {
   const f = await agentsOffice(t, start), now = Date.now(), codex = randomUUID();
-  const [first] = await f.tasks(), done = await f.ok(f.prepare(first));
+  const [first] = await f.tasks(), done = await f.prepare(first);
   await f.ok(f.readApp(f.mine, { operation: NEXT, client: BOOKS }));
-  assert.deepEqual(await f.ok(f.decide(done.id)), { result: "done" });
+  assert.deepEqual((await f.decide(done)).parts.map(({ outcome }) => outcome), [["done"]]);
   const old = async (id, moments, own) => { for (const [event, ago] of moments) await f.logged(id, event, now - ago * HOUR, own); };
   await old(randomUUID(), [["prepared", 26], ["expired", 2]]);
   await old(randomUUID(), [["prepared", 29], ["approved", 28.9], ["unknown", 28.8]], { client: f.cafe });
-  await old(randomUUID(), [["prepared", 53], ["discarded", 52]], { action: HANDOVER, receiver: f.adminId, client: f.cafe });
+  await old(randomUUID(), [["prepared", 53], ["discarded", 52]], { action: HANDED, receiver: f.adminId, client: f.cafe });
   await f.list(randomUUID(), [["prepared", now - 54 * HOUR], ["approved", now - 53.5 * HOUR]], [[f.books, "done", Array(4).fill("done")], [f.cafe, "stopped", ["done", "done", "unknown", "none"]]]);
   await f.read(now - 28 * HOUR, [f.books, f.cafe]); await f.read(now - 27.5 * HOUR, [f.books, f.cafe]);
   await f.db.run("INSERT INTO oiksys_context_reads (person_id, connection_id, program, client_id, versions, at) VALUES ($1, $2, 'Claude Code', $3, '[]', $4)", [f.memberId, f.mine.id, f.cafe, now - 27 * HOUR]);
@@ -174,6 +174,7 @@ test("who answered and what became of it are said apart, and what is not known i
 test("a change that this page has no words for has those of its program", () => {
   const [one] = answer().changes.lines, what = (own) => D.what({ ...one, app: one.app.name, things: 1, ...own }), clients = ["La oficina", "Isla Norte"], doubt = (change, count) => D.doubt({ change, clients, count });
   assert.deepEqual([what({}), what({ purpose: null }), what({ change: "appointments.move@1" }), what({ change: "plane-tasks.handover@1", to: "" }), what({ change: "plane-tasks.copy@1", things: 3 })], ["Mover una cita", "Un cambio en Citas", "Mover una cita", "Pasar una tarea a otra persona", "Crear 3 tareas"]);
+  assert.deepEqual([what({ change: "plane-tasks.finish@2", things: 2 }), what({ change: "plane-tasks.handover@2", to: "Lucía", things: 3 }), doubt("plane-tasks.finish@2", 2)], ["Dar 2 tareas por hechas", "Pasar 3 tareas a Lucía", "De 2 tareas de La oficina e Isla Norte no se sabe si se han dado por hechas"]);
   assert.equal(doubt("x.move@1", 1), "De un cambio de La oficina e Isla Norte no se sabe si se ha hecho");
   assert.equal(doubt("plane-tasks.copy@1", 2), "De 2 tareas de La oficina e Isla Norte no se sabe si están en Plane");
 });
