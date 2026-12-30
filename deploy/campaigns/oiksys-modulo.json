@@ -13,5 +13,5 @@
   "publicacion": { "nivel": "general" },
   "servidor": { "salud": "/api/campanas/salud", "protegida": "/api/campanas/v1/lista", "timeout_s": 60 },
   "acceso": { "por_cliente": true, "acciones": { "leer": "Ver las piezas", "editar": "Subir piezas y versiones", "aprobar": "Aprobar o pedir cambios" } },
-  "interfaz": { "menu": true, "inicio": "/api/campanas/v1/inicio", "cliente": "/api/campanas/v1/cliente" }
+  "interfaz": { "menu": true, "inicio": "/api/campanas/v1/inicio", "cliente": "/api/campanas/v1/cliente", "busqueda": ["leer"] }
 }

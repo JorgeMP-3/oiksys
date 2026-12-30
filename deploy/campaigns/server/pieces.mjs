@@ -20,13 +20,16 @@ const clean = (text, most, lines = false) => {
   return said.length <= most ? said : "";
 };
 
+/** As it is looked for: small letters without accents. */
+export const plain = (text) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
 /** What somebody asked for is not right (422), is not theirs (404), has changed meanwhile (409) or has to be uploaded again (410). */
 export class Refused extends Error {
   constructor(status, code) { super(code); this.status = status; this.code = code; }
 }
 export const HALF_WAY = 86400_000, WAITING = 5;
-/** How many pieces of a client the portal shows on its page, and how many it says that are more. `RECENT`: how many of the last approved ones Inicio gets. */
-export const SHOWN = 12, RECENT = 20;
+/** How many pieces of a client the portal shows on its page, and how many it says that are more. `RECENT`: how many of the last approved ones Inicio gets. `FOUND`: how many a search. */
+export const SHOWN = 12, RECENT = 20, FOUND = 10;
 
 export function pieces(db, { retention, day = localDay, now = Date.now }) {
   // Another process may have it for a moment, as when root takes a piece away (remove.mjs): it is waited for.
@@ -205,6 +208,12 @@ export function pieces(db, { retention, day = localDay, now = Date.now }) {
         return [decide ? { ...row, context: t.home.review(piece.n), text: t.home.look, person: { id: piece.made_by }, asks: t.home.asks, since: iso(piece.made_at), revision: piece.n, answers: t.home.answers(piece.n, piece.file), ...beforeOf(piece) }
           : { ...row, context: t.home.changes(piece.n), text: piece.text, person: { id: piece.person }, asks: t.home.asksChange, since: iso(piece.decided_at) }];
       })), recent: recent.map((piece) => ({ id: piece.id, title: piece.name, client: { id: piece.client }, picture: pictureOf(piece), person: { id: piece.person }, state: t.state.approved, at: iso(piece.decided_at) })) };
+    },
+    /** What somebody looks for, approved or not: `words`, each one with the clients that are called so. First what waits, by day, and then what was approved, the last one first. */
+    found({ reads, words }) {
+      const all = readable(reads).filter((piece) => words.every(({ word, clients }) => clients.has(piece.client) || plain(`${t.kind} ${piece.name} ${t.state[stateOf(piece)]}`).includes(word)));
+      const hits = [...all.filter(({ what }) => what !== "approve"), ...all.filter(({ what }) => what === "approve").sort((a, b) => b.decided_at - a.decided_at)];
+      return { schema_version: "oiksys-work.v1", more: hits.length > FOUND, found: hits.slice(0, FOUND).map((piece) => ({ id: piece.id, title: piece.name, due: piece.due, client: { id: piece.client }, picture: pictureOf(piece), state: t.state[stateOf(piece)], done: piece.what === "approve" })) };
     },
     /**
      * The block of a client's page: what waits, and which file is the good one of the last piece that was approved. `work`, the pieces

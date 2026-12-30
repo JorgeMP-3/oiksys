@@ -9,6 +9,11 @@ const real = day => DAY.test(day) && addDays(day, 0) === day;
 export const localDay = (now = new Date()) => [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
 const short = day => new Date(day + "T12:00:00Z").toLocaleDateString("es-ES", { timeZone: "UTC", day: "numeric", month: "short" });
 
+/** As it is looked for: small letters without accents. */
+export const plain = (text) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+/** How many appointments a search gets. */
+export const FOUND = 10;
+
 /** What somebody asked for is not right (422), is no longer there (404), has changed meanwhile (409) or was cancelled (410). */
 export class Refused extends Error {
   constructor(status, code) { super(code); this.status = status; this.code = code; }
@@ -23,6 +28,7 @@ export function book(db, { retention, day = localDay, now = Date.now }) {
   const one = db.prepare("SELECT * FROM visits WHERE id = ?"), wasCancelled = db.prepare("SELECT 1 FROM cancelled WHERE id = ?");
   const between = db.prepare("SELECT * FROM visits WHERE date >= ? AND date <= ? ORDER BY date, time, id");
   const ofClient = db.prepare("SELECT * FROM visits WHERE client = ? ORDER BY date, time, id");
+  const every = db.prepare("SELECT * FROM visits ORDER BY date, time, id");
   const work = (items) => ({ schema_version: "oiksys-work.v1", items });
   const known = (id, revision) => {
     const visit = one.get(String(id));
@@ -105,6 +111,13 @@ export function book(db, { retention, day = localDay, now = Date.now }) {
     home: ({ reads, can }) => work(between.all(day(), day()).filter((visit) => reads.has(visit.client) && !visit.arrived_by).map((visit) => ({
       ...seen(visit), client: { id: visit.client },
       ...(can.arrive.has(visit.client) && { completion: { label: t.arrived, past: t.registered }, revision: visit.revision }) }))),
+    /** What somebody looks for, of any day: `words`, each one with the clients that are called so. First what is to come, and then the last ones. */
+    found({ reads, words }) {
+      const today = day(), all = every.all().filter((visit) => reads.has(visit.client) && words.every(({ word, clients }) => clients.has(visit.client) || plain(`${t.found.kind} ${visit.reason} ${visit.time}`).includes(word)));
+      const hits = [...all.filter(({ date }) => date >= today), ...all.filter(({ date }) => date < today).reverse()];
+      return { schema_version: "oiksys-work.v1", more: hits.length > FOUND, found: hits.slice(0, FOUND).map((visit) => ({ ...seen(visit), client: { id: visit.client },
+        ...(visit.arrived_by ? { state: t.found.came, done: true } : visit.date < today && { state: t.found.unmarked, done: true }) })) };
+    },
     /** The block of a client's page: the last one they came to, the last one that passed without a mark and the next one, in words and, in `work`, as they are drawn. The next one goes first there. An arrival is marked on its day: after it, nothing waits in one without a mark. */
     record(client) {
       const { today, last, unmarked, next } = schedule(client);

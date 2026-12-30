@@ -91,6 +91,19 @@ export function worksOf(body, { endpoint, href }) {
 }
 
 /**
+ * What an application finds of what somebody looks for («What an application finds»), whether it waits for them or not. An answer
+ * that is not right is not believed by halves.
+ * @param {{ search: string, href: string }} app
+ */
+export function foundOf(body, { search, href }) {
+  const all = body?.schema_version === "oiksys-work.v1" && Array.isArray(body.found) ? body.found : [null], seen = new Set();
+  const right = (item) => typeof item?.id === "string" && item.id.trim() && !seen.has(item.id) && seen.add(item.id) && line(item.title, LONG.title);
+  if (!all.every(right)) throw new Error("invalid_application");
+  return { more: body.more === true, found: all.map((item) => ({ id: item.id, title: line(item.title, LONG.title), shows: shownOf(item, search), client: typeof item.client?.id === "string" ? item.client.id : "", state: line(item.state, LONG.state), done: item.done === true,
+    due: DAY.test(item.due ?? "") && displayDate(item.due) ? item.due : null, href: `${href}?item=${encodeURIComponent(item.id)}` })) };
+}
+
+/**
  * Writes the name of each person in what is shown (docs/contracts/oiksys-bff-people-v1.md). What waits for it does not wait long:
  * without the names it says what is asked, and not who.
  * @param {(url: string, o?: object) => Promise<any>} read

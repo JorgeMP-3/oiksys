@@ -162,6 +162,7 @@ export function startSearch(box, { menu = null, groups = {}, sheets = true, work
   async function look(query, again = false) {
     const mine = flight = new AbortController(), end = setTimeout(() => mine.abort(), TIMEOUT);
     timer = 0;
+    own?.ask?.(query);
     try {
       const response = await ask(searchUrl(query), { signal: mine.signal });
       // A newer key or a closed layer took this request back: its answer is not shown.
