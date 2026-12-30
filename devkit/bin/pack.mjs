@@ -47,6 +47,7 @@ export const withHome = (dir, files, home = os.homedir()) => files.filter((file)
 // answers for the tool are in its manifest on purpose. It cannot know the name of a client: the person reads the list.
 const MAIL = /(?<![\w.+-])[\w.+-]+@(?:[\w-]+\.)+(?!(?:png|jpe?g|svg|webp|avif|gif|ico|css|[cm]?[jt]sx?)\b)[a-z]{2,}/gi, INVENTED = /@(?:[\w-]+\.)*(?:example|invalid|test)(?:\.(?:com|org|net))?$/i;
 const PHONE = /(?<![\w.,-])(?:\+\d{1,3}[ .-]?)?(?:[6789]\d{2}[ .-]\d{3}[ .-]\d{3}|[6789]\d{2}(?:[ .-]\d{2}){3})(?![\w-])|\+\d{10,14}\b/;
+export const hasPhone = text => PHONE.test(text);
 
 /** The files that have somebody's telephone or e-mail address, with the first one of each. */
 export function withPeople(dir, files, known = []) {

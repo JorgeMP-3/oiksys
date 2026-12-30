@@ -72,6 +72,10 @@ Two people have invented agents, and no program is connected: Bea, one, and Luis
 5. [As Ana](http://localhost:4393/next/?rol=paid), of Paid Media, open it from the menu, if the tool is for them.
 6. As Olga, in [Herramientas](http://localhost:4393/next/herramientas/), press «Retirar». Ana no longer has it. «Publicar otra vez» brings it back with the permissions it had.
 
+### Two people change the same page
+
+For a tool published for Paid Media, [as Ana](http://localhost:4393/next/herramientas/?rol=paid) download **Ficha para tu agente**. Ask two agents to change different things from that same file. The [kit walkthrough](../../devkit/publishing.md#change-a-published-tool) explains how to combine them. Publish the first delivery as Olga. The second agent needs a fresh file, a combined copy and another yes. Check both changes as Ana. As Olga, expand **Historial de versiones** and choose **Recuperar la …**. Give the downloaded file to the agent. Nothing changes for Ana until Olga has tried and published the new delivery.
+
 ### Connect GitHub
 
 The example starts with its stand-in connected, by a key that whoever administers the server would put there. [As Olga](http://localhost:4393/equipo/?ver=ajustes&abre=github&rol=admin), who is an owner, connect it as a company does ([contract](../../docs/contracts/oiksys-handed-in-v1.md#connecting-github)):
