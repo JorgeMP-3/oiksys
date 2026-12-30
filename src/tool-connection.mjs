@@ -150,8 +150,8 @@ export class ToolConnection {
 /** The addresses of Administración, once the session and, in a write, Origin and CSRF have been checked. */
 export async function handleConnection(connection, session, person, { path, method, body, authorized }) {
   const operation = ROUTE.exec(path)[1] ?? "state";
-  if (!connection) return fail(404, "not_found");
   if (person.is_guest !== false || !person.can_manage_roles) return fail(403, "forbidden");
+  if (!connection) return fail(404, "not_found");
   if (method !== METHODS[operation]) return fail(405, "method_not_allowed");
   if (operation === "state") { try { return { status: 200, body: await connection.read(person) }; } catch { return fail(503, "collector_down"); } }
   if (person.is_owner !== true) return fail(403, "forbidden");
