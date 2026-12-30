@@ -1,12 +1,12 @@
 // Campañas in the browser: the pieces of each client, and one of them with its picture, what was said of it and what can be done.
-// The names of the clients come from the portal, for the ones this person sees there; the server of this application only keeps
-// their identifiers. Nobody approves here what they have not seen: «Aprobar» waits for the picture of that version.
+// The names of the clients and of the people come from the portal, for the ones this person sees there; the server of this
+// application only keeps their identifiers. Nobody approves here what they have not seen: «Aprobar» waits for the picture of that version.
 import { ask } from "/_frame/v1/session.js";
 import { readPicture } from "/campanas/picture.js";
 import t from "/campanas/es.mjs";
 
 const API = "/api/campanas/v1/", host = document.querySelector(".cam");
-const LATE = 15_000, UPLOAD = 65_000, LIMIT = 30_000, AGAIN = 1000, EVERY = 60_000, STEP = 30, HELD = 12;
+const LATE = 15_000, UPLOAD = 65_000, LIMIT = 30_000, NAMES = 3000, AGAIN = 1000, EVERY = 60_000, STEP = 30, HELD = 12;
 const placeOf = () => { const asked = new URLSearchParams(location.search); return { item: asked.get("item"), client: asked.get("client") ?? "" }; };
 
 let { item, client } = placeOf(), approved = STEP;
@@ -14,6 +14,8 @@ let { item, client } = placeOf(), approved = STEP;
 let list = null, names = new Map(), piece, csrf = null, turn = 0, reload = null;
 // What could not be read the last time: anything at all, the names of the clients, or the open piece.
 let old = false, nameless = false, lost = false;
+// The names of the people of the open piece, by their identifier. Empty, nobody may say it: a guest, or a portal of before.
+const who = new Map();
 // What this person is looking at: `shown`, the version in front; `last`, the one that was the last when they opened it.
 let shown = null, last = null, writing = false, sending = false, note = null, asked = null, listAt = 0;
 
@@ -179,9 +181,9 @@ function drawList() {
 /** Which one is good, or what has to be changed: the first thing whoever opens a piece wants to know. */
 function stateOf() {
   const { state, good, decision, n, own, can } = piece, file = (name) => el("strong", { class: "cam-file" }, name);
-  if (state === "approved") return el("div", { class: "ok-alert is-good" }, el("div", {}, el("b", {}, t.good(n)), file(piece.file), el("p", {}, t.approvedBy(decision.own, moment(decision.at)))));
+  if (state === "approved") return el("div", { class: "ok-alert is-good" }, el("div", {}, el("b", {}, t.good(n)), file(piece.file), el("p", {}, t.approvedBy(decision.own, who.get(decision.by), moment(decision.at)))));
   const still = (text) => el("div", { class: "ok-alert" }, el("div", {}, el("b", {}, text), file(good.file)));
-  if (state === "changes") return [el("blockquote", { class: "cam-said" }, el("footer", {}, t.askedBy(n, decision.own, moment(decision.at))), el("p", {}, decision.text)), good ? still(t.stillChanges(n, good.n)) : null];
+  if (state === "changes") return [el("blockquote", { class: "cam-said" }, el("footer", {}, t.askedBy(n, decision.own, who.get(decision.by), moment(decision.at))), el("p", {}, decision.text)), good ? still(t.stillChanges(n, good.n)) : null];
   return [good ? still(t.still(n, good.n)) : null, own || !can.decide ? el("p", { class: "cam-quiet" }, own ? t.notMine : t.waits) : null];
 }
 /** `newer`: it arrived while this person was looking at the one before, which does not change under their eyes. */
@@ -203,10 +205,10 @@ function larger(src, { n }) {
   box.firstChild.append(button(t.close, () => box.close(), "is-sm"));
 }
 function versionsOf() {
-  const said = ({ decision: one, n }) => (!one ? (n < piece.n ? t.noDecision : t.state.review) : one.what === "approve" ? t.approvedBy(one.own, moment(one.at)) : `${t.askedBy(n, one.own, moment(one.at))}:`);
+  const said = ({ decision: one, n }) => (!one ? (n < piece.n ? t.noDecision : t.state.review) : one.what === "approve" ? t.approvedBy(one.own, who.get(one.by), moment(one.at)) : `${t.askedBy(n, one.own, who.get(one.by), moment(one.at))}:`);
   return el("section", { class: "cam-versions" }, el("h3", {}, t.versions), el("ol", {}, ...piece.versions.map((one) => el("li", { "data-n": one.n, "aria-current": one.n === shown ? "true" : null }, thumb(one.picture),
     el("div", {}, el("b", {}, t.version(one.n)), " ", one.n === piece.good?.n ? el("span", { class: "ok-badge is-good" }, t.good(one.n)) : null, el("dl", {}, el("dt", { class: "ok-sr" }, t.original), el("dd", { class: "cam-file" }, one.file)),
-      el("p", {}, t.sentBy(one.own, moment(one.at)) + "."), el("p", {}, said(one)), one.decision?.text ? el("p", { class: "cam-words" }, one.decision.text) : null, one.n === shown ? null : button(t.see(one.n), () => look(one.n), "is-sm"))))));
+      el("p", {}, t.sentBy(one.own, who.get(one.by), moment(one.at)) + "."), el("p", {}, said(one)), one.decision?.text ? el("p", { class: "cam-words" }, one.decision.text) : null, one.n === shown ? null : button(t.see(one.n), () => look(one.n), "is-sm"))))));
 }
 /** While somebody writes a change there is no «Aprobar»: only what sends it, and the way out. */
 function doOf(version) {
@@ -275,7 +277,7 @@ async function decide(decision, text = "") {
   await load(() => {
     const mine = piece?.versions.find((one) => one.n === n)?.decision;
     if (mine?.own && mine.what === decision && mine.text === text) return done();
-    const late = !piece || ![409, null].includes(status) ? null : piece.n > n ? t.late.version(piece.n) : mine ? t.late[mine.what === "approve" ? "approved" : "changes"] : null;
+    const late = !piece || ![409, null].includes(status) ? null : piece.n > n ? t.late.version(piece.n) : mine ? t.late[mine.what === "approve" ? "approved" : "changes"](who.get(mine.by)) : null;
     if (late) { if (piece.n > n && last === n) shown = n; return bad(writing && field.value ? `${late} ${t.late.draft}` : late); }
     if (code === "own_version") return bad(t.notMine);
     return [403, 404].includes(status) ? bad(t.denied) : bad(status === null ? t.unsure : t.failed, () => decide(decision, text));
@@ -384,6 +386,12 @@ async function drawWaiting(waiting, mine) {
   // The names are only a help: without them, the sentence is already there. Nobody asks themselves.
   if (!can && user.display_name) read("/api/bff/v1/administrators").then(({ administrators }) => { about.textContent = to(administrators.map(({ name }) => name).filter((name) => name !== user.display_name)); }).catch(() => {});
 }
+/** The piece, once it is known who did each thing in it. Each name is asked for once, and without them it says «otra persona». */
+async function withNames(one) {
+  const wanted = [...new Set(one.versions.flatMap(({ own, by, decision }) => [own ? null : by, decision && !decision.own ? decision.by : null]))].filter((id) => id && !who.has(id));
+  if (wanted.length) await read("/api/bff/v1/people?ids=" + wanted.join(), NAMES).then(({ people }) => { for (const id of wanted) who.set(id, people.find((person) => person.id === id)?.name ?? ""); }).catch(() => {});
+  return one;
+}
 /**
  * The list says what is theirs now, so the one that arrives is always the one on screen. Without the names (`null`) or without the
  * open piece (`failed`) it counts the same.
@@ -391,7 +399,7 @@ async function drawWaiting(waiting, mine) {
 async function readAll() {
   const asking = new URLSearchParams({ ...(client && { client }), aprobadas: approved }), here = item;
   const [everything, mine, open] = await Promise.all([read(API + "lista?" + asking), read("/api/bff/v1/my-clients").then(({ clients }) => new Map(clients.map(({ id, name }) => [id, name])), () => null),
-    here ? read(API + "pieza?item=" + encodeURIComponent(here)).then((piece) => ({ piece }), ({ status }) => (status === 404 ? { piece: null } : { failed: true })) : {}]);
+    here ? read(API + "pieza?item=" + encodeURIComponent(here)).then(withNames).then((piece) => ({ piece }), ({ status }) => (status === 404 ? { piece: null } : { failed: true })) : {}]);
   return { list: everything, names: mine, ...open, here };
 }
 function adopt(answer) {
@@ -479,5 +487,5 @@ load();
 addEventListener("popstate", enter);
 document.addEventListener("visibilitychange", refresh);
 for (const again of ["focus", "pageshow", "online"]) addEventListener(again, refresh);
-document.addEventListener("oiksys:session-ended", () => { for (const { img } of pictures.values()) URL.revokeObjectURL(img.src); pictures.clear(); small.clear(); field.value = ""; });
+document.addEventListener("oiksys:session-ended", () => { for (const { img } of pictures.values()) URL.revokeObjectURL(img.src); pictures.clear(); small.clear(); who.clear(); field.value = ""; });
 setInterval(refresh, EVERY);
