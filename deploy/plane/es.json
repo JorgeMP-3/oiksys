@@ -10,7 +10,7 @@
   "finishes": "En «finishes» escribe «Hecho» para «step» y «Publicado» para «piece».",
   "waits": "Revisa las esperas de «{}». Usa solo pasos de esa pieza y escribe al menos un paso previo, sin repetirlo.",
   "cycle": "En «{}» hay un paso que acaba esperando por sí mismo. Revisa las esperas para que se pueda empezar.",
-  "tasks": "Usa una versión del portal que incluya Tareas 1.7.2 o posterior antes de instalar el tablero.",
+  "tasks": "Antes de instalar el tablero, actualiza el portal a una versión con la opción --private-outside y Tareas 1.7.2 o posterior.",
   "projects": "Cada proyecto necesita un código de 1 a 5 letras mayúsculas o cifras y un nombre, sin repetirlos.",
   "months": "Escribe los meses como 2027-01, en orden y sin repetir.",
   "labels": "Cada etiqueta y prefijo de los tipos de pieza debe existir en la lista de etiquetas.",

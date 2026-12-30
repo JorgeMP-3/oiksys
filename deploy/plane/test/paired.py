@@ -43,6 +43,11 @@ def main():
         shutil.copyfile(data / "tls/caddy/pki/authorities/local/root.crt", link / "root.crt")
         (link / "target").write_text(f"plane.example.test {ip} equipo\n")
         run(join, link)
+        policy = json.loads((state / "site/roles.json").read_text())["applications"]["plane-tasks"]
+        assert policy["private_outside"] is True and policy["outside"] == "https://plane.example.test/equipo"
+        route = json.loads((state / "applications.json").read_text())["services"]["way-out-plane-tasks"]
+        assert route["extra_hosts"] == {"plane.example.test": ip} and route["dns"] == ["127.0.0.1"]
+        assert route["environment"]["NODE_EXTRA_CA_CERTS"] == "/run/outside.crt"
         assert not (data / "kinds.json").exists()
         run(plane, "board")
         run("/etc/oiksys/backup-pre")

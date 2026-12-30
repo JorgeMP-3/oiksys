@@ -24,7 +24,7 @@ The contents of `deploy/plane` must not be writable by other users. Verify the a
    installation file after setup do not synchronize the projects.
 2. Run `deploy/plane/plane validate /root/board.json` before setting up the system. On a matching portal
    release without Tareas, run `/var/lib/oiksys/release/deploy/plane/join --check` before provisioning.
-   This requires bundled Tareas 1.7.2 or later and private routing. On the dedicated Plane host
+   This requires bundled Tareas 1.7.2 or later and an installer that accepts `--private-outside`. On the dedicated Plane host
    run `deploy/plane/plane install /root/board.json --defer-board` as root. For a standalone Plane
    with no portal, omit `--defer-board` to create the board immediately. The password prompt is private. Automation
    can pass a single line on stdin with `--password-stdin`. Never use a command argument or shell trace.
@@ -40,7 +40,11 @@ The contents of `deploy/plane` must not be writable by other users. Verify the a
    `/var/lib/plane/tls/caddy/pki/authorities/local/root.crt` and `target` containing one line like
    `plane.example.test 10.10.30.12 equipo`. Use an authenticated channel. Run
    `/var/lib/oiksys/release/deploy/plane/join /root/plane-join`. This checks TLS, backs up the portal,
-   installs Tareas and checks its [private way out](contracts/oiksys-way-out-v1.md#private-https-destinations).
+   writes the hostname, IP and certificate under `/var/lib/oiksys/private-outside/plane-tasks/` and runs
+   `add-app` with `--outside https://plane.example.test/equipo --private-outside` for this example.
+   Check that the installer prints the expected private IP. The command then checks HTTPS from
+   [the private way out](contracts/oiksys-way-out-v1.md#private-https-destinations).
+   Keep the directory and both files in place without symlinks. Later updates retain the route automatically.
 5. On Plane run `deploy/plane/plane board` once. It checks both completed columns in every project
    before producing `/var/lib/plane/kinds.json`. Transfer that file to `/root/plane-join` and run
    `/var/lib/oiksys/release/deploy/plane/join /root/plane-join kinds` on the portal. The running
