@@ -57,7 +57,7 @@ a role can also receive personal grants. The foot and the full catalogue are ind
 In Menú completo, each group has first what is in the menu of the person, in their order, then the rest, and last Administración
 and Mi perfil.
 
-The optional reads (tools, active view) have a time limit of 1 second between them. Without them the menu comes out with the rest,
+The optional reads (tools, active view, team links) have a time limit of 1 second between them. Without them the menu comes out with the rest,
 and `data.partial` names what is missing. A page with something missing is not a sign that this person may now open less.
 
 ### `data`
@@ -87,10 +87,26 @@ and `data.partial` names what is missing. A page with something missing is not a
 | `notes` | Lines above the list of Inicio: `connect_plane` (the account has no link with Plane), `choose_role` (it can propose its role) | Inicio |
 | `guides` | `true` where the build wrote the sheets of the applications and the guides: with Plane, the mail and the passwords. Ayuda is in every company, and does not say it. Without it the search box offers none of them | All |
 | `news` | `true` where the installation has published news. Without it the search box does not offer that view | All |
-| `partial` | Only when something of this page did not arrive in time: `tools`, `order`. Coming back to the tab does not compare it with a page that lacks something else. Menú completo says it of the tools, with «Reintentar»; Ayuda, of the answer about them, when somebody looks for it | All |
+| `partial` | Only when something of this page did not arrive in time: `tools`, `order`, `links`. Coming back to the tab does not compare it with a page that lacks something else. Menú completo says it of the tools and team links, with «Reintentar»; Ayuda, of the answer about them, when somebody looks for it | All |
 | `catalogue` | **The whole list, not the six of the menu**, in three groups: `pages`, `applications` and `tools`. Menú completo and the search box use it | All |
 
 The id is `ok-data` and the type, `application/json`: the browser never runs it.
+
+### Who controls access
+
+Each item in the `applications` group has a `kind`. Menú completo and Administración use the same meanings.
+
+| Value | Label | Who controls personal access |
+|---|---|---|
+| `integrated` | Integrada | OikSys. This includes an application that uses a company key, such as the adverts panel. |
+| `connected` | Conectada | Another program shares data with OikSys but controls its own personal accounts, as Plane does for Tareas. |
+| `link` | Enlace | OikSys opens a separate program. Only that program grants or withdraws access. |
+
+The administrator's [current custom links](oiksys-team-v1.md#following-a-departure--oiksysdeparturesv1) appear
+in the team's full menu as `link:<id>`, with the public label and HTTPS destination and the host as description.
+They have `out:true` and open beside the portal. A link gives no permission, menu position or module pass.
+Management addresses, responsibility and departure history stay out of this catalogue. A failed list read leaves
+the rest of the menu available and sets `partial` with `links`.
 
 ### Installed applications
 

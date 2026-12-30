@@ -4,12 +4,13 @@ import { button } from "./work-controls.js";
 import { LIST, thingOf, valueOf } from "./admin-model.js";
 import { longMoment } from "./work-dates.js";
 import D from "./es-departures.js";
+import T from "./es-work.js";
 import A from "./es-admin.js";
 
 const path = "/api/admin/departures";
 const label = one => one.name || (one.id === "vault" ? D.account : D.mail);
 const pending = one => one.kind !== "integrated" && !one.finished;
-const open = app => html`<a href=${app.manage} target="_blank" rel="noopener noreferrer">${label(app)} ↗</a>`;
+const open = (app, title = label(app)) => html`<a href=${app.manage} target="_blank" rel="noopener noreferrer">${title} ↗</a>`;
 
 // The list and the checks are independent of taking access away. A return from an outside program checks Plane again.
 export function departurePanel({ admin, read, send, redraw, leads }) {
@@ -112,6 +113,10 @@ export function departurePanel({ admin, read, send, redraw, leads }) {
         ${button({ label: D.cancel, click: () => edit(null), disabled: writing })}
         ${app.custom ? button({ label: D.remove, click: () => write({ action: "remove", id: app.id, version: app.version }), disabled: writing }) : nothing}</div></form>`);
   }
+  function kind(id) {
+    const app = data?.programs.find(one => one.id === id || one.application?.id === id);
+    return app ? html`<small>${T.all.kinds[app.kind]}</small>` : nothing;
+  }
   function list() {
     if (data === undefined) return nothing;
     if (!data) return warning();
@@ -127,9 +132,11 @@ export function departurePanel({ admin, read, send, redraw, leads }) {
         return person ? html`<li><span><b>${leads(person, "people")}</b><small>${row.name}</small></span></li>` : nothing;
       })}</ul>` : nothing}
       <details class="ok-more-of"><summary>${D.applications}</summary><p>${D.detail}</p>
-        <ul class="ok-todos">${data.programs.filter(pending).map(app => html`<li><span><b>${open(app)}</b>
-          <small>${app.responsible || D.admin} · ${new URL(app.manage).host}</small></span>
-          ${button({ label: D.edit, click: () => edit(app), disabled: writing })}</li>`)}</ul>
+        <ul class="ok-todos">${data.programs.map(app => html`<li><span>
+          <b>${app.manage ? open(app, app.application ? app.application.name + " · " + label(app) : label(app)) : label(app)}</b>
+          <small>${T.all.kinds[app.kind]} · ${T.all.access[app.kind]}</small>
+          ${app.manage ? html`<small>${app.responsible || D.admin} · ${new URL(app.manage).host}</small>` : nothing}</span>
+          ${app.manage ? button({ label: D.edit, click: () => edit(app), disabled: writing }) : nothing}</li>`)}</ul>
         ${editing ? form() : button({ label: D.add, click: () => edit({}) })}
         ${problem ? warning() : nothing}
       </details></div>`;
@@ -166,5 +173,5 @@ export function departurePanel({ admin, read, send, redraw, leads }) {
         <small>${app.kind === "connected" ? D.verified(longMoment(app.checked)) : D.confirmed(app.finished.name || app.finished.id, longMoment(app.checked))}</small></span></li>`)}</ul></details>` : nothing}
     </section>`;
   }
-  return { update, list, person, warningBefore };
+  return { update, list, person, warningBefore, kind };
 }

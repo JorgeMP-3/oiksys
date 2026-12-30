@@ -1,4 +1,4 @@
-import { programs, handleDepartures } from "./departures.mjs";
+import { programs, teamLinks, handleDepartures } from "./departures.mjs";
 import { personCache } from "./person-cache.mjs";
 import { homeTiming, homeTimingRoute } from "./home-timing.mjs";
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -803,7 +803,8 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     const webAccess = VISTA_HOST && roles.canSee(user, "webs", levels) && await webs.store.allowed("read", user).catch(() => false);
     const own = await preferences(
       () => publishedTools ? usableTools(user, { tokens: {} }, true) : [],
-      () => useViews ? views.menuOrder(user) : undefined);
+      () => useViews ? views.menuOrder(user) : undefined,
+      () => teamLinks(db));
     return personMenu({ matrix, user, see: id => id === "webs" ? webAccess : roles.canSee(user, id, levels), readable, applications,
       connected: plane_connected, workspace: config.workspace, search, approve: capabilities.format_approvals,
       events: config.events, gallery: Boolean(publishedTools), proposals: Boolean(proposals), handedIn: Boolean(handedIn), noun: company.live().noun, ...own });

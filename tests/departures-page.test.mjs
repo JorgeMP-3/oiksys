@@ -49,12 +49,30 @@ for (const { name, launch, context } of browsers()) test(name + " · a departure
         await page.goto(company.address + "/equipo/");
         await page.locator(".adm-exits summary").first().click();
         assert.equal(await queue.count(), 0);
+        const catalogue = page.locator(".adm-exits");
+        for (const [label, kind] of [["Citas", "Integrada"], ["Campañas", "Integrada"], ["Panel de anuncios", "Integrada"],
+          ["Tareas", "Conectada"], ["Slack", "Enlace"], ["Contraseñas", "Enlace"]]) {
+          assert.match(await catalogue.locator("li").filter({ hasText: label }).innerText(), new RegExp(kind));
+        }
         await page.getByText("Añadir programa").click();
         const form = page.locator(".adm-program");
-        for (const [field, value] of Object.entries({ name: "Library", url: "https://library.example.test/",
-          manage: "https://library.example.test/people", responsible: "Marta" })) await form.locator("input[name=" + field + "]").fill(value);
+        for (const [field, value] of Object.entries({ name: "OneDrive", url: "https://files.example.test/",
+          manage: "https://files.example.test/people", responsible: "Supervisor" })) await form.locator("input[name=" + field + "]").fill(value);
         await form.getByText("Guardar").click();
-        await page.locator(".adm-exits").getByText(/Library/).first().waitFor();
+        await catalogue.getByText(/OneDrive/).first().waitFor();
+        await page.goto(company.address + "/__entrar?quien=empleado");
+        await page.goto(company.address + "/next/todo/");
+        const apps = page.locator("#ok-all-applications + ul");
+        for (const [label, kind] of [["Citas", "Integrada"], ["Tareas", "Conectada"], ["Slack", "Enlace"], ["OneDrive", "Enlace"]]) {
+          const badge = apps.locator("a").filter({ hasText: label }).locator(".ok-app-kind");
+          assert.ok(await badge.isVisible());
+          assert.equal(await badge.innerText(), kind);
+        }
+        const link = apps.locator("a").filter({ hasText: "OneDrive" });
+        assert.equal(await link.getAttribute("href"), "https://files.example.test/");
+        assert.equal(await link.getAttribute("target"), "_blank");
+        assert.doesNotMatch(await page.content(), /files\.example\.test\/people|Supervisor|Hugo Olmo/);
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       });
     } finally { await browser.close(); }
   });
