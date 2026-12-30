@@ -41,7 +41,7 @@ before anything is published.
 
 | Route | What | Who |
 |---|---|---|
-| `GET /api/herramientas/v1` | `{"schema_version": "oiksys-herramientas.menu.v1", "herramientas": [{nombre, titulo, descripcion, ruta}]}`: those this person may use | Session |
+| `GET /api/herramientas/v1` | `{"schema_version": "oiksys-herramientas.menu.v1", "herramientas": [{nombre, titulo, descripcion, ruta}]}`: those this person may use. Optional `edicion: true` for team members when a tool has a publication from Git. [Download the starting point](oiksys-handed-in-v1.md#changing-a-published-tool) | Session |
 | `GET /api/herramientas/v1/<nombre>` | `{"schema_version": "oiksys-herramientas.acceso.v1", id, nombre, version}`; 404 if this person may not use it now. Not stored | Session |
 | `GET /m/<nombre>/` | The portal's page with the frame | Session and permission. Without a session, to the sign-in; otherwise 404 |
 | `GET /m/<nombre>/<…>.html` | The document of the tool, only to be loaded in that frame. Opened by itself, 404 | Session and permission; otherwise 404 |

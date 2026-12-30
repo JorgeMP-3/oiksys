@@ -541,6 +541,8 @@ export default catalogue({
     lede: "Lo que ha creado el equipo con su agente. Cada herramienta lee con tus permisos: en ella ves lo mismo que puedes ver en {marca}.",
     loading: "Cargando tus herramientas…",
     listName: "Herramientas que puedes usar",
+    change: "Ficha para tu agente",
+    changeHelp: "Para pedir un cambio, pasa esta ficha a tu agente con lo que quieres cambiar.",
     count: (n) => (n === 1 ? "1 herramienta." : `${n} herramientas.`),
     open: "Abrir",
     states: {
