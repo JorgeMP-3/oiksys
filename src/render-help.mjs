@@ -25,7 +25,7 @@ export const guidesOf = ({ guides = [] } = {}) => guides.filter((g) => (g.video 
 export const guideTitles = (guides) => Object.fromEntries(guidesOf(guides).map(({ id, title, video }) => [id, { title, video: Boolean(video) }]));
 // The long guides that have a page of their own (content of src/render-frame-connect.mjs and src/render-frame-sheets.mjs).
 // Those of the first day and of the interface are answers of es-help.js, and `whole` leads from each one to its page.
-const written = () => [["webs", "guia-webs", "Administrar Webs", "Permisos, decisiones, claves y versiones"], ["conectores", "conectar", "Conectar Claude o ChatGPT", "Con Plane, con tu correo y con ClickUp"]]
+const written = () => [["conectores", "conectar", "Conectar Claude o ChatGPT", "Con Plane, con tu correo y con ClickUp"]]
   .map(([group, page, title, about, href = PAGES[page]]) => ({ id: page, group, title, about, steps: [], href }));
 
 /** The news as the page needs them: the text goes apart, already written as HTML by the build (newsBodies). */

@@ -72,7 +72,7 @@ export default catalogue({
   },
   // Of `mcp`, where there is something else that an agent may write in, `opens`.
   notes: { mcp: "Lo que puede hacer el agente de cada persona, además de lo que dé cada aplicación. Sin esto, su agente no hace nada. Con «Editar» puede preparar preguntas a otras áreas, que solo envía su persona, y respuestas, que siempre aprueba alguien.", opens: "«Editar» también le deja cambiar cosas en las demás aplicaciones, donde su persona pueda y lo aceptara al conectarlo.",
-    clientes: clientText("El límite de las demás aplicaciones: ninguna da un cliente que no esté aquí. Los agentes de la empresa van aparte."), clientesPlane: clientText("El límite de las demás aplicaciones: ninguna da un cliente que no esté aquí. Sus proyectos de Plane, las webs y los agentes de la empresa van aparte.") },
+    clientes: clientText("El límite de las demás aplicaciones: ninguna da un cliente que no esté aquí. Los agentes de la empresa van aparte."), clientesPlane: clientText("El límite de las demás aplicaciones: ninguna da un cliente que no esté aquí. Sus proyectos de Plane y los agentes de la empresa van aparte.") },
   levels: { full: "Todo", partial: "Una parte", none: "Nada" },
   roles: { people: (n) => (n ? plural(n, "persona", "personas") : "Nadie"), admins: "Administra", adminsYes: "Sí: invita, da permisos y cambia los ajustes", adminsNo: "No", pages: "Páginas de OikSys", apps: "Aplicaciones y herramientas", fixed: "Lo decide cada aplicación", level: (section, role) => `${section}, para ${role}`, levelLegend: "Qué ve de esta página" },
 

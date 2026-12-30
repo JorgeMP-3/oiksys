@@ -1,14 +1,12 @@
 // OikSys frame v1 · Clients: the list of the person's clients and the page of one, decided from the answers
 // alone. No DOM here, so tests/ can run it. The figures of Anuncios are summed by those of Inicio
-// (/inicio-anuncios.js) and the month's alerts are those of Plan del mes (/planner-model.js): nothing is recomputed.
+// (/inicio-anuncios.js).
 import { summarizePaidMedia } from "../../inicio-anuncios.js";
-import { alerts, currentMonth, merge, monthName } from "../../planner-model.js";
 import { CLIENT_ID, clientPageOf } from "./client-id.js";
-import { pieceOf } from "./home-model.js";
-export { CLIENT_ID, clientPageOf, currentMonth, merge, monthName };
+export { CLIENT_ID, clientPageOf };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-export const MAX_SHOWN = 5, FILTER_FROM = 12;
+export const FILTER_FROM = 12;
 
 /**
  * What the address asks for: the list, one client (only its ID, and only when it is well formed and alone), or a
@@ -209,41 +207,6 @@ export function crmBlockOf(body) {
 }
 
 /**
- * Block «Plan del mes» (nexo-planificador.v1, its pages already merged): how many pieces the month has, how many are
- * published and how many carry an alert of Plan del mes.
- */
-export function planBlockOf(value) {
-  if (value?.schema_version !== "nexo-planificador.v1" || !Array.isArray(value.current)) return { kind: "down" };
-  const rows = value.current;
-  return { kind: rows.length ? "ready" : "empty", month: value.month, pieces: rows.length,
-    published: rows.filter((row) => row?.state?.group === "completed").length, alerts: rows.filter((row) => alerts(row).length > 0).length };
-}
-
-/**
- * Block «Piezas abiertas» (nexo-estudio.v1/v2): up to MAX_SHOWN pending and MAX_SHOWN in review, each with its link
- * inside the installation's Plane (or none), and how many more: a number when the answer has them, `more: true`
- * when there is a next page.
- * @param {(href: unknown) => string | null} link  planeLink of work-model.js, for this person's Plane
- * @param {Map<string, string>} [here]  the piece that each row of Inicio opens, by the name of the row (pieceOf): any other one opens where it lives
- */
-export function studioBlockOf(value, link, untitled, here = null) {
-  if (!["nexo-estudio.v1", "nexo-estudio.v2"].includes(value?.schema_version)) return { kind: "down" };
-  const list = (field) => {
-    const items = Array.isArray(value[field]) ? value[field] : value[field]?.items;
-    if (!Array.isArray(items) || value[field]?.state === "unavailable") return null;
-    const known = items.map((item) => ({ name: typeof item?.work_item?.name === "string" && item.work_item.name.trim() ? item.work_item.name : untitled, href: link(item?.href ?? item?.work_item?.href),
-      due: DAY.test(item?.due_date ?? "") ? item.due_date : null, who: item?.author?.display_name ?? item?.assignees?.[0]?.display_name ?? "", key: here?.get(`pieces:${item?.approval?.execution_id}`) === pieceOf(item) ? `pieces:${item.approval.execution_id}` : null }));
-    // What is late first, and what has no day last.
-    known.sort((a, b) => (a.due ?? "9").localeCompare(b.due ?? "9"));
-    return { items: known.slice(0, MAX_SHOWN), extra: Math.max(0, items.length - MAX_SHOWN), more: Boolean(value.next_cursor?.[field]) };
-  };
-  const pending = list("pending"), review = list("to_review");
-  if (!pending && !review) return { kind: "down" };
-  // With a list that could not be read, or with another page, nobody knows that there is nothing: `null` is said, and not left out.
-  return { kind: [pending, review].every((part) => part && !part.items.length && !part.more) ? "empty" : "ready", pending, review };
-}
-
-/**
  * Whether the list has its figure columns: not when Anuncios denies the person, nor when it answered and no client
  * of the list has figures (each would be an empty row). While loading, and with Anuncios down, they stay.
  * @param {{ kind: string, figures?: Map<string, object> }} ads
@@ -331,37 +294,5 @@ export function crmCostsOf(body, totals) {
   return rows.some((row) => row.some((value) => value !== null)) ? { currency: figures.currency, rows } : null;
 }
 
-const WEB_SLUG = /^[a-z0-9][a-z0-9-]{0,62}$/;
-/** Catalog entries linked by the registry's explicit Plane project; never match a client by its name. */
-export function clientWebsOf(body, client) {
-  if (!Array.isArray(body?.webs)) throw Object.assign(new Error("webs_invalid"), { status: 502 });
-  if (body.capabilities?.can_read === false) return [];
-  return client.plane ? body.webs.filter((web) => web?.project_id === client.plane && WEB_SLUG.test(web.slug ?? "") && typeof web.name === "string" && web.name.trim()) : [];
-}
-
-/** The catalog alone does not prove publication: at least one immutable ingested version must exist. */
-export function publishedWebOf(body) {
-  if (!Array.isArray(body?.versions)) throw Object.assign(new Error("web_versions_invalid"), { status: 502 });
-  return body.versions.length > 0;
-}
-
-/** Plan's project names link only through the person's registry list, always to cl_ IDs. */
-export function planClientPageOf(project, clients, base) {
-  const matches = clients.filter((client) => client.plane === project?.id);
-  return matches.length === 1 ? clientPageOf(matches[0].id, base) : null;
-}
-
-const SHORT = ["studio", "plan", "webs", "reception"];
 /** Whether a block says something also of a client that this person only has in the list: what is written of it, and the applications. */
 export const ofAnyClient = (id) => ["context", "reads"].includes(id) || id.startsWith("app:");
-
-/**
- * On a computer two short blocks share a row. The ones left without a pair take it whole, so that their line is as long
- * as the others.
- * @param {string[]} ids  the blocks that are shown, in order
- */
-export function aloneOf(ids) {
-  const alone = new Set();
-  for (let i = 0; i < ids.length; i++) if (SHORT.includes(ids[i])) SHORT.includes(ids[i + 1]) ? i++ : alone.add(ids[i]);
-  return alone;
-}

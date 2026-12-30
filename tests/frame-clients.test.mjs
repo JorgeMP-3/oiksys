@@ -10,10 +10,7 @@ import { meantBy as helpOf, placeOf as helpPlace } from "../public/_frame/v1/hel
 import { meantBy, PARTS } from "../public/_frame/v1/profile-rows.js";
 import { frameRoute } from "../src/frame-entry.mjs";
 import PAGES from "../public/_frame/v1/pages.js";
-import { filtersOf, opening } from "../public/_frame/v1/pieces-model.js";
-import { planAddress, planState } from "../public/_frame/v1/plan-model.js";
-import { placeOf as websPlace } from "../public/_frame/v1/webs-model.js";
-import { aloneOf, totalsOf, FILTER_MAX, ADS_SHOWN, CLIENT_PERIODS, attentionOf, commonPeriodOf, coverageOf, clientPeriodOf, clientsAddress, listFilterOf, adsDatesOf, crmCostsOf, clientWebsOf, publishedWebOf, planClientPageOf, figureColumns, periodOf, adsBlockOf, adsOf, blockFailure, chosenOf, clientOf, clientPageOf, crmBlockOf, everyDenied, listFailure, listFigures, matching, membershipNotice, myClientsOf, planBlockOf, studioBlockOf } from "../public/_frame/v1/clients-model.js";
+import { totalsOf, FILTER_MAX, ADS_SHOWN, CLIENT_PERIODS, attentionOf, commonPeriodOf, coverageOf, clientPeriodOf, clientsAddress, listFilterOf, adsDatesOf, crmCostsOf, figureColumns, periodOf, adsBlockOf, adsOf, blockFailure, chosenOf, clientOf, clientPageOf, crmBlockOf, everyDenied, listFailure, listFigures, matching, membershipNotice, myClientsOf } from "../public/_frame/v1/clients-model.js";
 
 const T = ES.clients, API = "/api/anuncios/v1", MINE = "/api/bff/v1/my-clients", BATCH = `${API}/clients/totals?period=last_30_days`;
 const P1 = "11111111-1111-4111-8111-111111111111", P2 = "22222222-2222-4222-8222-222222222222", OTHER = "33333333-3333-4333-8333-333333333333";
@@ -92,8 +89,8 @@ test("the addresses the contract lets a module link are pages of the portal, and
   const contract = await readFile(new URL("../docs/contracts/oiksys-frame-v1.md", import.meta.url), "utf8");
   const linked = [...contract.matchAll(/^\| `(\/next\/[^?#`]+)([?#][^`]+)` \|/gm)].map(([, page, rest]) => [page, rest]);
   assert.deepEqual(linked, [
-    [PAGES.clients, "?cliente=<cl_…>"], [PAGES.clients, "?cliente=<cl_…>&texto=<uuid>&version=<n>"], [PAGES.clients, "?buscar=<text>"], [PAGES.studio, "?persona=<uuid>"], [PAGES.plan, "?vista=areas"],
-    [PAGES.webs, "?web=<slug>"], [PAGES.incidencias, "#ver=<owner>/<repository>/<number>"],
+    [PAGES.clients, "?cliente=<cl_…>"], [PAGES.clients, "?cliente=<cl_…>&texto=<uuid>&version=<n>"], [PAGES.clients, "?buscar=<text>"],
+    [PAGES.incidencias, "#ver=<owner>/<repository>/<number>"],
     [PAGES.noticias, "?tipo=<application>"], [PAGES.guias, "?tipo=<application>"], [PAGES.conexiones, "#app-<application>"], [PAGES.perfil, "?ver=<part>"],
   ]);
   // What each row says after its address, as the page reads it.
@@ -104,17 +101,7 @@ test("the addresses the contract lets a module link are pages of the portal, and
   says(row(PAGES.clients, "?cliente"), ["periodo", ...CLIENT_PERIODS]);
   assert.equal(listFilterOf("?buscar=sur"), "sur");
   assert.ok(row(PAGES.clients, "?buscar").includes(`${FILTER_MAX} characters`));
-  assert.deepEqual(filtersOf(`?persona=${P1}&proyecto=${P2}&tipo=video&desde=2026-01-02&hasta=2026-01-03`),
-    { who: P1, project_id: P2, kind: "video", from: "2026-01-02", to: "2026-01-03" });
-  assert.deepEqual([opening("?mias=1").who, opening("?vista=rendimiento").view], ["1", "performance"]);
-  says(row(PAGES.studio, "?persona"), ["mias=1", "proyecto=", "tipo=design", "video", "desde", "hasta", "vista=rendimiento"]);
-  const plan = planState(`${PAGES.plan}?vista=areas&month=2026-01&brand=x&model=y&dealer=z&type=vo&show=undecided`);
-  assert.deepEqual(plan, { month: "2026-01", view: "areas", brand: "x", model: "y", filters: { type: "vo", dealer: "z", show: "undecided" } });
-  assert.equal(planAddress(PAGES.plan, planState(PAGES.plan, "2026-01"), { campaign: P1 }), `${PAGES.plan}?month=2026-01#campaign-${P1}`);
-  says(row(PAGES.plan, "?vista"), ["month=", "brand", "model", "dealer", "type=vn", "vo", "show=alerts", "live", "pending", "undecided", "#campaign-"]);
   const source = (file) => readFile(new URL(`../${file}`, import.meta.url), "utf8");
-  assert.deepEqual([websPlace("?web=demo&version=v2&con=v1"), websPlace("?webs=admin").kind], [{ kind: "web", web: "demo", version: "v2", compare: "v1" }, "admin"]);
-  says(row(PAGES.webs, "?web"), ["version=", "con=", "?webs=admin"]);
   // The news and the issues lead to Ayuda, and the browser keeps what followed the «#».
   assert.equal(frameRoute(PAGES.noticias, { live: true, search: "?tipo=crm" }).location, `${PAGES.guias}?tipo=crm&ver=novedades`);
   assert.equal(frameRoute(PAGES.incidencias, { live: true }).location, `${PAGES.guias}?ver=problemas`);
@@ -159,25 +146,6 @@ test("each block: what a failure of its owner does, and what it shows for each a
   for (const body of [null, { schema: "x", status: "ok", sources: [] }, { schema: "oiksys-ads.crm.v1", status: "raro", sources: [] }, { schema: "oiksys-ads.crm.v1", status: "ok" }]) assert.deepEqual(crmBlockOf(body), { kind: "down" });
   assert.deepEqual(crmBlockOf({ schema: "oiksys-ads.crm.v1", status: "ok", sources: [{ provider: "crm-north", counts: { leads_total: 12, appointments_total: 0, sales_total: null } }, { source_name: "Web", complete: false, counts: { leads_total: -1 } }] }).sources,
     [{ name: "crm-north", leads: 12, appointments: 0, sales: null, complete: true }, { name: "Web", leads: null, appointments: null, sales: null, complete: false }]);
-  // Plan del mes: the month's pieces, how many are published, how many carry an alert (active ads on an expired offer).
-  const row = (group, extra = {}) => ({ work_item: { id: group }, state: { group }, ...extra });
-  assert.deepEqual(planBlockOf({ schema_version: "nexo-planificador.v1", month: "2026-11", current: [row("completed"), row("started", { ads: { active: 2 }, offer: { state: "available", expired: true } }), row("backlog")] }),
-    { kind: "ready", month: "2026-11", pieces: 3, published: 1, alerts: 1 });
-  assert.equal(planBlockOf({ schema_version: "nexo-planificador.v1", month: "2026-11", current: [] }).kind, "empty");
-  assert.equal(planBlockOf({ current: [] }).kind, "down");
-  // Piezas abiertas: five of each at most, links only inside Plane, how many more or that there are more.
-  const piece = (n) => ({ work_item: { name: `P${n}`, href: `/demo/${n}/` } });
-  const link = (href) => (href === "/demo/1/" ? "https://plane.example/demo/1/" : null);
-  const studio = studioBlockOf({ schema_version: "nexo-estudio.v2", pending: [1, 2, 3, 4, 5, 6, 7].map(piece), to_review: [piece(8)], next_cursor: { to_review: "c" } }, link, "Sin nombre");
-  assert.deepEqual([studio.kind, studio.pending.items.length, studio.pending.extra, studio.pending.more, studio.review.extra, studio.review.more], ["ready", 5, 2, false, 0, true]);
-  assert.deepEqual(studio.pending.items.slice(0, 2), [{ name: "P1", href: "https://plane.example/demo/1/", key: null, due: null, who: "" }, { name: "P2", href: null, key: null, due: null, who: "" }]);
-  assert.equal(studioBlockOf({ schema_version: "nexo-estudio.v1", pending: [], to_review: [] }, link, "x").kind, "empty");
-  assert.equal(studioBlockOf({ schema_version: "nexo-estudio.v1", pending: { state: "unavailable" }, to_review: { state: "unavailable" } }, link, "x").kind, "down");
-  assert.equal(studioBlockOf({ schema_version: "nexo-paid.v1" }, link, "x").kind, "down");
-  // One list that did not come, or that has another page, is not «nothing pending».
-  const half = studioBlockOf({ schema_version: "nexo-estudio.v1", pending: [], to_review: { state: "unavailable" } }, link, "x"), later = studioBlockOf({ schema_version: "nexo-estudio.v1", pending: [], to_review: [], next_cursor: { pending: "c" } }, link, "x");
-  assert.deepEqual([half.kind, half.review, half.pending.items, later.kind], ["ready", null, [], "ready"]);
-  assert.equal(studioBlockOf({ schema_version: "nexo-estudio.v1", pending: [{ work_item: {} }], to_review: [] }, link, "Sin nombre").pending.items[0].name, "Sin nombre");
 });
 
 // The same week with a second account, in dollars, that has data of two of its seven days.
@@ -243,22 +211,6 @@ test("CRM costs require the displayed spend, currency and dates and preserve eve
   assert.equal(crmCostsOf(body, windowTotals()), null);
 });
 
-test("Webs and Plan match only the registry link the person's list discloses", () => {
-  const body = { webs: [{ slug: "sur", name: "Sur", project_id: P1 }, { slug: "other", name: "Grupo Sur", project_id: P2 }, { slug: "../bad", name: "Bad", project_id: P1 }, { slug: "none", name: "None", project_id: null }] };
-  const client = myClientsOf(MY)[0];
-  assert.deepEqual(clientWebsOf(body, client), [body.webs[0]]);
-  assert.deepEqual(clientWebsOf(body, { ...client, plane: null }), []);
-  assert.deepEqual(clientWebsOf({ ...body, capabilities: { can_read: false } }, client), []);
-  assert.throws(() => clientWebsOf({}, client), /webs_invalid/);
-  assert.equal(publishedWebOf({ versions: [] }), false);
-  assert.equal(publishedWebOf({ versions: [{ label: "v1" }] }), true);
-  assert.throws(() => publishedWebOf({}), /web_versions_invalid/);
-  assert.equal(planClientPageOf({ id: P1 }, myClientsOf(MY), PAGES.clients), "/next/clientes/?cliente=cl_sur");
-  assert.equal(planClientPageOf({ id: OTHER }, myClientsOf(MY), PAGES.clients), null);
-  assert.equal(planClientPageOf({ id: P1 }, [], PAGES.clients), null);
-  assert.equal(planClientPageOf({ id: P1 }, [client, { ...client, id: "cl_duplicate" }], PAGES.clients), null);
-});
-
 test("the address of Clientes: the period of a client and the filter of the list, written and read back", () => {
   assert.equal(clientsAddress("?cliente=cl_sur", { periodo: "last_month" }), "?cliente=cl_sur&periodo=last_month");
   assert.equal(clientPeriodOf(clientsAddress("?cliente=cl_sur", { periodo: "last_90_days" })).key, "last_90_days");
@@ -271,13 +223,4 @@ test("the address of Clientes: the period of a client and the filter of the list
   assert.equal(clientsAddress("?buscar=x", { otro: "1" }), "?buscar=x");
   // One value, short; a repeated one is none.
   assert.deepEqual([listFilterOf(""), listFilterOf("?buscar=a&buscar=b"), listFilterOf("?buscar=" + "a".repeat(200)).length], ["", "", 80]);
-});
-
-test("two short blocks share a row, and the ones without a pair take it whole", () => {
-  const alone = (...ids) => [...aloneOf(ids)];
-  assert.deepEqual(alone("ads", "attention", "crm", "studio", "plan", "todos"), []);
-  assert.deepEqual(alone("ads", "studio", "plan", "webs", "todos", "reception", "tool:cortes"), ["webs", "reception"]);
-  assert.deepEqual(alone("studio", "plan", "webs", "reception"), []);
-  assert.deepEqual(alone("app:citas", "todos", "reception"), ["reception"], "what is long is never on this list");
-  assert.deepEqual(alone(), []);
 });

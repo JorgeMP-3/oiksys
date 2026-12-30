@@ -32,7 +32,7 @@ export function installationAddresses(site) {
   // Absence is explicit in the file. Empty, null or malformed addresses are configuration errors.
   const optional = (object, key) => Object.hasOwn(object, key) ? httpsOrigin(object[key], key) : null;
   const plane = optional(settings, "plane");
-  // Vista serves the Webs previews on its own host; the mail connector is where each person prepares their mailbox.
+  // Vista still identifies retired preview links; the mail connector is where each person prepares their mailbox.
   const vista = plane ? httpsOrigin(settings.vista, "vista") : optional(settings, "vista"), mail = optional(site, "correoUrl");
   // The password manager the guides send people to.
   const vault = optional(site, "vaultUrl");
@@ -128,7 +128,7 @@ export function installationScript(source, addresses = INSTALLATION) {
   });
 }
 
-// The words of content/ (guides, application sheets, Webs) name an address as {installation.<key>} (its https origin)
+// The words of content/ (guides, application sheets) name an address as {installation.<key>} (its https origin)
 // or {installation.<key>.host} (what a person types or sees in the address bar). The build reads every content file
 // through this, so the prose keeps reading naturally and still names this installation's own hosts.
 const TEXT_ADDRESS = /\{installation\.(\w+)(\.host)?\}/g;

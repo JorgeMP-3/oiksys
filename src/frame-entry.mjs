@@ -26,7 +26,7 @@ export function frameRoute(clean, { live, search = "" }) {
   // A page needs a session: without one the entry page comes first and brings the person back.
   const slashless = BUILT.has(clean + "/") || retired.has(clean + "/");
   const page = slashless ? clean + "/" : clean.endsWith("/index.html") ? clean.slice(0, -"index.html".length) : clean;
-  if (retired.has(page)) return { location: FRAME_ROOT };
+  if (retired.has(page)) return { location: page === RETIRED["guia-webs"] ? PAGES.guias : FRAME_ROOT };
   if (BUILT.has(page)) {
     if (live && Object.hasOwn(IN_HELP, page)) {
       const query = new URLSearchParams(search);
@@ -50,6 +50,8 @@ export function frameRoute(clean, { live, search = "" }) {
  */
 export function usualLocation(written, search = "") {
   const path = written.endsWith("/index.html") ? written.slice(0, -"index.html".length) : written;
+  if (/^\/(?:apps\/)?webs\/?$/.test(path)) return FRAME_ROOT;
+  if (/^\/guias\/webs\/?$/.test(path)) return PAGES.guias;
   for (const table of [CANONICAL_PATHS, ALIASES]) {
     const at = [path, path + "/"].find((candidate) => Object.hasOwn(table, candidate));
     if (at !== undefined) return PAGES[table[at]] + search;

@@ -14,12 +14,12 @@ const mainOf = (html) => html.slice(html.search(/<main\b/), html.indexOf("</main
 const hrefs = (html) => [...new Set([...html.matchAll(/href="([^"]*)"/g)].map((m) => m[1]))];
 const SHEETS = Object.entries(PAGES).filter(([key]) => /^(app|guia)-/.test(key));
 const read = async (file) => JSON.parse(await readFile(new URL(`../content/${file}`, import.meta.url), "utf8"));
-const catalogue = [...await read("apps.json"), await read("webs.json")];
+const catalogue = await read("apps.json");
 
 test("every application of the catalogue and every written guide has its page, with all that the catalogue says", async (t) => {
   const f = await bff(t, { buildPages: true });
   const cookie = await f.signIn(ANA);
-  assert.deepEqual(SHEETS.map(([key]) => key).sort(), [...catalogue.map((app) => `app-${app.id}`), "guia-webs", "guia-movil"].sort());
+  assert.deepEqual(SHEETS.map(([key]) => key).sort(), [...catalogue.map((app) => `app-${app.id}`), "guia-movil"].sort());
   assert.deepEqual((await readdir(join(f.dist, "next/apps"))).sort(), catalogue.map((app) => app.id).sort());
   const map = await (await f.request(PAGES.guias, cookie)).text();
 
@@ -74,23 +74,20 @@ test("the buttons of a sheet and of a guide lead to the pages of the frame", asy
   assert.deepEqual(buttons(await main(PAGES["app-crm"])), []);
   assert.deepEqual(buttons(await main(PAGES["app-mcp"])), [[PAGES["conectar-plane"], "Ver la guía"]]);
   assert.deepEqual(buttons(await main(PAGES["app-correo"])).map(([href, name]) => [href.startsWith("https://") ? "https" : href, name]), [["https", "Abrir"], [PAGES["conectar-correo"], "Guía para Claude y ChatGPT"]]);
-  assert.deepEqual(buttons(await main(PAGES["app-webs"])), [[PAGES.webs, "Abrir Webs"]]);
   assert.deepEqual(buttons(await main(PAGES["app-anuncios"])), [["/anuncios/", "Abrir"]]);
   // The video of Plane in Guías, from its sheet.
   assert.ok((await main(PAGES["app-plane"])).includes(`<a class="ok-link" href="${PAGES.guias}#v-plane">`));
-  // Administrar Webs opens the administration of Webs in the frame; the mobile guide, the installed app's address.
-  assert.deepEqual(buttons(await main(PAGES["guia-webs"])), [[`${PAGES.webs}?webs=admin`, "Abrir «Permisos y espacio»"]]);
   assert.deepEqual(buttons(await main(PAGES["guia-movil"])).map(([href]) => href), ["/movil/"]);
 });
 
-test("Aplicaciones and Guías link the sheets and the written guides, Webs and Incidencias", async (t) => {
+test("Aplicaciones and Guías link the sheets and the mobile guide and Incidencias", async (t) => {
   const f = await bff(t, { buildPages: true }), cookie = await f.signIn(ANA);
   const apps = hrefs(mainOf(await (await f.request(PAGES.aplicaciones, cookie)).text()));
   for (const [key, address] of SHEETS.filter(([key]) => key.startsWith("app-"))) assert.ok(apps.includes(address), key);
-  assert.ok(apps.includes(PAGES.webs) && apps.includes(PAGES.incidencias));
+  assert.ok(apps.includes(PAGES.incidencias));
   assert.deepEqual(apps.filter((href) => /^\/(?:apps|shell|incidencias|guias|aplicaciones)\//.test(href)), [], "no link to a usual address");
   // Ayuda is drawn by its script: the addresses of its guides are in the attribute it reads.
   const guides = JSON.parse(/data-ok-help="([^"]*)"/.exec(await (await f.request(PAGES.guias, cookie)).text())[1].replaceAll("&quot;", '"').replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&#39;", "'").replaceAll("&amp;", "&")).guides.flatMap((one) => one.href ?? []);
-  assert.ok(guides.includes(PAGES["guia-webs"]) && guides.includes(PAGES.conectar));
+  assert.ok(guides.includes(PAGES.conectar));
   assert.deepEqual(guides.filter((href) => /^\/guias\/(?!video|videos\.json)/.test(href)), []);
 });

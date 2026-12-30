@@ -94,14 +94,6 @@ const FOLLOW = {
     await s.see("Avisos", s.page.locator(".ok-views:visible").getByRole("link", { name: /^Avisos/ }), true);
     if (/«Visto»/.test(s.said)) await s.see("Visto", s.page.getByRole("button", { name: /^Visto/ }).first());
   },
-  aprobar: async (s) => {
-    await s.go(HOME);
-    // By its name, as the answer says: on a phone the row has no button.
-    await s.page.locator('.ok-row[data-key^="pieces:"] .ok-row-main').first().click();
-    await s.see("Aprobar", s.page.locator(".ok-panel").getByRole("button", { name: /^Aprobar/ }), true);
-    await s.page.locator("dialog[open]").getByText("Se guarda tu nombre").waitFor();
-    await s.page.locator("dialog[open]").getByRole("button", { name: "Aprobar" }).waitFor();
-  },
   cliente: async (s) => { await s.go(CLIENTS); await s.page.locator(".ok-row-main").first().click(); await s.see("Abrir", s.page.locator("[data-block] header a").first()); },
   herramienta: async (s) => {
     await s.also("falta");
@@ -158,12 +150,6 @@ const FOLLOW = {
     await s.page.getByRole("button", { name: "Cambiar puesto" }).waitFor();
   },
   // Of the applications, the one whose steps name a button of its own page here.
-  "app-webs": async (s) => {
-    await s.go("/next/webs/");
-    await s.page.locator(".ok-row", { hasText: "Escapada Salina" }).locator(".ok-row-main").click();
-    await s.see("Comparar", s.page.locator(".ok-web-controls").getByRole("button", { name: "Comparar", exact: true }), true);
-    await s.page.locator(".ok-web-preview[data-compare] iframe").nth(1).waitFor();
-  },
 };
 /** The guides and the applications of the installation: what they name of Inicio is there too. */
 const guide = async (s) => { if (/«(?:Te toca|Avisos)»/.test(s.said)) await s.also("inicio"); };

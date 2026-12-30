@@ -17,11 +17,11 @@ export const TOOL_ROUTE = /^\/m\/[a-z][a-z0-9-]{1,30}[a-z0-9]\/$/;
 
 export function sectionVisible(matrix, user, role, section, readable = NONE) {
   const definition = matrix?.sections?.find(s => s.id === section);
-  if (!definition || definition.status === "soon" || (section === "webs" && user?.is_guest)) return false;
+  if (!definition || !currentSection(definition)) return false;
   // Administración is for who administers, as the BFF says of this session: an entry that would answer «Sin acceso»
   // is not shown, whatever level the role's row has.
   if (section === "administration") return user?.can_manage_roles === true;
-  if (!role) return ["home", "results", "studio", "paid", "webs"].includes(section) || (!user?.is_guest && readable.has(APP_OF[section]));
+  if (!role) return section === "home" || (!user?.is_guest && readable.has(APP_OF[section]));
   return ["full", "partial"].includes(matrix.roles.find((r) => r.id === role)?.access[section]);
 }
 
@@ -40,8 +40,8 @@ export function readableApps(body) {
 // What sits above the areas, and each area with its applications, in the order shown. Grouping is presentation
 // only: the entry IDs are those of the role matrix. A section that is in none of these lists (a department that
 // stops being «soon») goes to the top, so nothing the v1 rail shows is ever missing here.
-export const TOP = ["home", "plan"];
-export const AREAS = [{ id: "studio", entries: ["studio", "webs"] }, { id: "paid", entries: ["paid", "ads", "boards", "results", "crm"] }];
+export const TOP = ["home"];
+export const AREAS = [{ id: "paid", entries: ["ads", "boards", "crm"] }];
 export const FOOT = ["administration"];
 
 /** A name of the bar of the phone in its two lines, broken at the space nearest to its middle; one word is one line. */
@@ -57,7 +57,7 @@ export function menuAreas(matrix) {
   const available = new Set((matrix?.sections ?? []).filter(currentSection).map(s => s.id));
   return (matrix?.areas ?? AREAS).filter(area => area.entries.some(id => available.has(id)));
 }
-export const planeArea = areas => areas.find(area => area.entries.includes("studio")) ?? areas[0];
+export const planeArea = areas => areas.find(area => area.id === "studio") ?? areas[0];
 // The links of Help: entry, address without /next/ and icon. Incidencias only where the installation has it.
 export const HELP = [["aplicaciones", "/aplicaciones/", "apps"], ["guias", "/guias/", "guides"], ["noticias", "/noticias/", "news"], ["incidencias", "/incidencias/", "issues"], ["conexiones", "/conexiones/", "connections"]];
 

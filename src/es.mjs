@@ -17,7 +17,6 @@ export default {
     quick: "Accesos rápidos",
     today: "Te toca hoy",
     notifications: "Notificaciones",
-    organisation: "Mi organización",
     clients: "Tus clientes",
     unsorted: "Por clasificar",
   },
@@ -41,11 +40,7 @@ export default {
     },
   },
   notFound: "No encontrado",
-  // In the answer to an upload to Webs with its key: whoever reads it is looking at why their publication failed.
-  webs: {
-    token_waits_for_plane: "La clave es la correcta, pero el portal todavía no sabe por Plane si quien la generó puede publicar. Esa persona tiene que entrar en el portal y pulsar «Conectar con Plane»: entrar sin conectarlo no basta. Después vale la misma clave. Si no puede, alguien con permiso para publicar genera otra en Webs, en «Clave de publicación», y se cambia donde se publica.",
-    token_without_permission: "La clave es la correcta, pero quien la generó ya no puede publicar en esta web. Alguien con permiso para publicar tiene que generar otra en Webs, en «Clave de publicación», y hay que cambiarla donde se publica.",
-  },
+  previewGone: "Esta vista previa se ha retirado. Pide un nuevo enlace a quien te la envió.",
   secondFactor: {
     message: 'Completa el segundo factor para entrar',
     page: (message, link) => `<!doctype html>
@@ -68,10 +63,6 @@ export default {
 `,
   },
   writtenGuides: {
-    webs: {
-      title: "Administrar Webs",
-      text: "Permisos, decisiones, claves y conservación de versiones.",
-    },
     mcp: {
       title: "Conectar el MCP de {marca}",
       text: "Claude y ChatGPT, paso a paso.",

@@ -186,7 +186,7 @@ export function createClients({ reads, blocks, send, address, manages = false, f
   /** Reads a block again. What it said stays on screen meanwhile, and an answer that another one overtook is dropped. */
   async function readBlock(one, id) {
     const block = reads.block(id);
-    if (!block || (block.plane && !one.plane) || (one.directoryOnly && !ofAnyClient(id))) return;
+    if (!block || (one.directoryOnly && !ofAnyClient(id))) return;
     const key = keyOf(one, id), run = (runs.get(key) ?? 0) + 1;
     runs.set(key, run);
     if (!answers.has(key) || answers.get(key).kind === "down") { answers.set(key, { kind: "loading" }); set({}); }

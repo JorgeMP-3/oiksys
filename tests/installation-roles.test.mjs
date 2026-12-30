@@ -81,15 +81,15 @@ test("the tools in the menu of a role are told to nobody through /roles.json, an
   assert.deepEqual(rolesMatrix.roles.find(r => r.id === "admin").menu, ["home", "tool:nominas", "clients"], "the menu that the server writes keeps it");
 });
 
-test("Webs requires a current grant in the page, API, menu and views. A future section stays closed", async t => {
-  const { bff, ANA, BEA } = await import("../test-support/tools.mjs");
+test("A retired section and a future section stay out of menus and views", async t => {
+  const { bff, BEA } = await import("../test-support/tools.mjs");
   const { sectionVisible } = await import("../public/_frame/v1/menu-model.js");
   const { entryVisible } = await import("../src/views.mjs");
   const rolesMatrix = structuredClone(MATRIX), row = rolesMatrix.roles.find(r => r.id === "paid");
   row.access.webs = "none";
   rolesMatrix.sections.find(s => s.id === "studio").status = "soon";
   const f = await bff(t, { rolesMatrix, buildPages: true });
-  const denied = await f.signIn(ANA), member = await f.signIn(BEA);
+  const member = await f.signIn(BEA);
   await f.server.db.run("DELETE FROM role_assignments WHERE user_id=$1", [BEA]);
   const user = { role: "paid", is_guest: false };
   for (const id of ["webs", "studio"]) {
@@ -97,17 +97,7 @@ test("Webs requires a current grant in the page, API, menu and views. A future s
     assert.equal(entryVisible(rolesMatrix, user, row.access, id), false);
     assert.equal(sectionVisible(rolesMatrix, user, user.role, id), false);
   }
-  for (const path of ["/next/webs/", "/api/webs", "/api/sections/studio"])
-    assert.equal((await f.request(path, denied)).status, 403, path);
-  for (const path of ["/webs/", "/next/webs/", "/next/webs/index.html"]) {
-    const response = await f.request(path, denied, { headers: { accept: "text/html" } });
-    assert.equal(response.status, 403);
-    assert.equal(response.headers.get("cache-control"), "private, no-store");
-    assert.match(await response.text(), /No tienes permiso para entrar aquí/);
-  }
-  assert.equal((await f.request("/webs/", member)).headers.get("location"), "/next/webs/");
-  assert.equal((await f.request("/api/webs", member)).status, 200);
-  assert.equal((await f.request("/api/sections/studio", member)).status, 403);
+  assert.equal((await f.request("/api/sections/studio", member)).status, 410);
 });
 
 test("old profile proposals can be read and replaced without losing preferences or accepting retired options", async t => {
@@ -141,13 +131,13 @@ test("custom names, a new area and a module without a description are consistent
   validateMatrix(custom);
   const menu = menuFor({ matrix: custom, user: { role: "admin" }, plane: SITE.installation.plane,
     labels: { plan: "old", paid: "old" } });
-  assert.equal(menu.top[1].label, "Agenda");
-  assert.deepEqual(menu.areas[0].items.map(item => item.label), ["Publicidad", "Recambios", "Plane"]);
+  assert.deepEqual(menu.top.map(item => item.label), ["Inicio"]);
+  assert.deepEqual(menu.areas[0].items.map(item => item.label), ["Recambios", "Plane"]);
   for (const render of [firstDayGuidePage, interfaceGuidePage]) {
     const html = render({ site: SITE, matrix: custom, lockup: "" });
     // The guide of the first day names the applications; the one that says where each thing was, every page. The menu a
     // person has now has no areas, and none of them names one.
-    for (const name of ["Agenda", "Publicidad"]) assert.equal(html.includes(name), render === interfaceGuidePage, name);
+    for (const name of ["Agenda", "Publicidad"]) assert.ok(!html.includes(name), "renaming a retired section cannot reopen it");
     assert.doesNotMatch(html, /Ventas/);
     assert.match(html, /Recambios/);
     assert.doesNotMatch(html, /Estudio y Paid Media|undefined|\{(?:ads|boards|crm|administration|plan|paid|studio)\}/);

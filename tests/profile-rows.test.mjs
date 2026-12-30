@@ -34,7 +34,7 @@ test("what a page shows with another permission is not lacking, and a permission
   assert.deepEqual(placesOf({ catalogue: catalogue("results", "paid"), sections }).missing, []);
   assert.deepEqual(placesOf({ catalogue: catalogue("results"), sections }).missing, ["Resumen"]);
   const [role] = rolesOf({ menuLabels: { "Paid Media": "Resumen" }, sections: [{ id: "results", label: "Resultados", status: "ready" }, { id: "paid", label: "Paid Media", status: "ready" }], roles: [{ id: "ads", label: "Anuncios", menu: ["paid", "results"], access: { results: "full", paid: "full" } }] });
-  assert.deepEqual([role.menu, role.full], [["Resultados"], ["Resultados"]]);
+  assert.deepEqual([role.menu, role.full], [[], []], "neither retired permission is an available page");
 });
 
 test("a key works until it is withdrawn or its time comes", () => {
@@ -53,9 +53,9 @@ test("the addresses of before open what they opened", () => {
 });
 
 test("«Qué ve cada puesto» says who administers by the list, never by the row, and leaves out what is to come", () => {
-  const matrix = { administrators: ["admin"], sections: [{ id: "home", label: "Inicio" }, { id: "webs", label: "Webs", status: "ready" }, { id: "team", label: "Equipo", status: "soon" }, { id: "administration", label: "Administración", status: "module" }],
-    roles: [{ id: "admin", label: "Encargada", menu: ["home", "tool:a"], access: { webs: "full", administration: "none" } }, { id: "shop", label: "Tienda", access: { administration: "full" } }, { id: "client", label: "Cliente", access: {} }] };
-  assert.deepEqual(rolesOf(matrix).map(({ id, full, none, menu }) => [id, full, none, menu]), [["admin", ["Webs", "Administración"], [], ["Inicio"]], ["shop", [], ["Webs", "Administración"], []]]);
+  const matrix = { administrators: ["admin"], sections: [{ id: "home", label: "Inicio" }, { id: "webs", label: "Webs", status: "ready" }, { id: "crm", label: "CRM", status: "module" }, { id: "team", label: "Equipo", status: "soon" }, { id: "administration", label: "Administración", status: "module" }],
+    roles: [{ id: "admin", label: "Encargada", menu: ["home", "tool:a"], access: { webs: "full", crm: "full", administration: "none" } }, { id: "shop", label: "Tienda", access: { administration: "full" } }, { id: "client", label: "Cliente", access: {} }] };
+  assert.deepEqual(rolesOf(matrix).map(({ id, full, none, menu }) => [id, full, none, menu]), [["admin", ["CRM", "Administración"], [], ["Inicio"]], ["shop", [], ["CRM", "Administración"], []]]);
 });
 
 test("a company rename reaches role menus and grants without rewriting the installation or other names", () => {

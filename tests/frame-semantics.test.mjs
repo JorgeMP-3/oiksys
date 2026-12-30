@@ -69,13 +69,6 @@ test("the landmarks of the frame: the side bar, its navigation and the top bar, 
   assert.equal(chrome.split('aria-label="Navegación de OikSys"').length - 1, 1);
   // The foot is named by the script, only when it has links (below): the markup brings no empty landmark.
   assert.match(chrome, /<div data-ok-menu-foot><\/div>/);
-  // Resultados: the report is not a live region around other live regions; what happens says itself, once.
-  const results = await readFile(join(dist, "next/resultados/index.html"), "utf8"), report = await readFile(join(dist, "_frame/v1/report.js"), "utf8");
-  assert.match(results, /<div class="ok-report" data-ok-report>/);
-  assert.doesNotMatch(results, /data-ok-report[^>]*aria-live/);
-  assert.equal(report.split('role: "status", text: t.ready').length - 1, 1);
-  assert.ok(report.indexOf('role: "status", text: t.ready') < report.indexOf('el("h2", { class: "ok-h2" }, report.project_name'));
-  assert.match(await readFile(join(dist, "_frame/v1/es.js"), "utf8"), /ready: "Informe cargado\."/);
   // «Cómo se conecta»: the map has its own heading, for who cannot see it, before the headings of its layers.
   const connections = await readFile(join(dist, "next/conexiones/index.html"), "utf8");
   // Its ownership table is named by the heading above it, «Quién es dueño de qué».
@@ -109,7 +102,7 @@ test("the rail that shell.js fills: Ayuda names its list, and the foot is a navi
   }
   const admin = await rail({ role: "admin", can_manage_roles: true });
   assert.deepEqual(admin.help, [["Ayuda"], "ok-g-help"]);
-  // Every list of the menu but the first (Inicio, Plan del mes) is named by what stands above it.
+  // Every list of the menu but the first (Inicio) is named by what stands above it.
   assert.deepEqual([admin.groups[0], admin.groups.at(-1), admin.groups.slice(1).every((id) => /^ok-g-[a-z]+$/.test(id))], [null, "ok-g-help", true]);
   assert.deepEqual(admin.foot, ["navigation", "Administración de OikSys", ["Administración"]]);
   const member = await rail({ role: "paid" });
@@ -118,26 +111,18 @@ test("the rail that shell.js fills: Ayuda names its list, and the foot is a navi
 });
 
 test("the sheet of an application says that it is a sheet: its name alone is also the title of a page", () => {
-  assert.equal(sheetTitle("Webs"), "Ficha de Webs · {marca}");
+  assert.equal(sheetTitle("CRM"), "Ficha de CRM · {marca}");
   assert.equal(sheetTitle("MCP de {marca}"), "Ficha de MCP de {marca} · {marca}");
   // The name goes in as it is, never as a pattern of replace().
   assert.equal(sheetTitle("$& y $1"), "Ficha de $& y $1 · {marca}");
 });
 
-test("what the scripts paint: tables with a name in a box that is a group, Plan del mes with no jump from h1 to h3", async () => {
+test("what the scripts paint: tables with a name in a box that is a group", async () => {
   const source = async (name) => readFile(new URL(`../public/_frame/v1/${name}`, import.meta.url), "utf8");
-  const [report, plan] = await Promise.all(["report.js", "plan.js"].map(source));
   assert.match(await source("dom.js"), /el\("div", \{ class: "ok-table-wrap", role: "group", \.\.\.attrs \}, table\)/);
-  assert.ok(report.includes('el("div", { class: "ok-table-wrap", tabindex: "0", role: "group", "aria-label": caption },\n    el("table", { class: "ok-table is-dense" }, el("caption"'));
-  assert.doesNotMatch(report, /ok-table-wrap[^)]*role: "region"/);
   // Herramientas: the page has no heading between its title and the list of tools, so a tool's name is a second
   // level, like «Crea la tuya» under it: a third level there would skip one.
   const tools = await source("tools.js");
   assert.match(tools, /el\("h2", \{ class: "ok-item-title", text: tool\.title \}\)/);
   assert.doesNotMatch(tools, /el\("h[3-6]"/);
-  // A board of the plan is a section of the page, right under its h1.
-  assert.match(plan, /el\("h2", \{ class: "ok-h2", text: entry\.name \}\)/);
-  // …and each piece is a heading under its board.
-  assert.match(plan, /el\("h3", \{ class: "ok-item-title" \}, link\(row\.work_item/);
-  assert.doesNotMatch(plan, /el\("h[4-6]"|el\("h3", \{ class: "ok-h2"/);
 });

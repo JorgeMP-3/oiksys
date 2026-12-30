@@ -96,18 +96,6 @@
         "API"
       ],
       "connection_text": "Incidencias usa la identidad de {marca} y crea o consulta incidencias en GitHub."
-    },
-    {
-      "id": "webs",
-      "data_sources": [
-        "{MARCA}",
-        "Plane"
-      ],
-      "connections": [
-        "OAuth",
-        "API"
-      ],
-      "connection_text": "{MARCA} conserva el registro, versiones y revisiones de Webs. La identidad y la pertenencia al proyecto vienen de Plane; Vista sirve los archivos aislados de la sesión."
     }
   ],
   "url": "{installation.origin}/",
@@ -170,14 +158,6 @@
       "sub": "API y MCP · OAuth",
       "row": 3.6,
       "app": "mcp"
-    },
-    {
-      "id": "webs",
-      "layer": "entradas",
-      "name": "Webs / Vista",
-      "sub": "Estado propio de {MARCA}",
-      "row": 4.8,
-      "app": "webs"
     },
     {
       "id": "issues",
@@ -314,12 +294,6 @@
       "to": "issues",
       "type": "web",
       "label": "Abre Incidencias"
-    },
-    {
-      "from": "personas",
-      "to": "webs",
-      "type": "web",
-      "label": "Revisa versiones"
     },
     {
       "from": "personas",

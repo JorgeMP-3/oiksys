@@ -51,7 +51,7 @@ A contract says what one piece promises to another: the address, the fields, the
 | [`oiksys-capacidades-v1`](oiksys-capacidades-v1.md) | The catalogue of what can be read or done | Off: `OIKSYS_BFF_CAPACIDADES` |
 | [`oiksys-busqueda-v1`](oiksys-busqueda-v1.md) | The search | On; `OIKSYS_BFF_BUSCADOR=0` turns it off |
 | [`oiksys-views-v1`](oiksys-views-v1.md) | The view each person arranges for themselves | On with Plane; `OIKSYS_BFF_VIEWS=0` turns it off |
-| [`nexo-webs-v1`](nexo-webs-v1.md) | Pages under preparation: versions and decisions | In force |
+| [`nexo-webs-v2`](nexo-webs-v2.md) | Retired previews, uploads and decisions | 410 on former installations. [v1](nexo-webs-v1.md) retained for rollback |
 | [`oiksys-jev-lectura-v1`](oiksys-jev-lectura-v1.md) | The settings of the automatic reading of ads | Whoever produces it is not here |
 
 ## How interfaces and tools are built
@@ -78,7 +78,7 @@ A contract says what one piece promises to another: the address, the fields, the
 | [`oiksys-proposals-v1`](oiksys-proposals-v1.md) | An agent prepares a change in any program that declares it, and one yes of its person does all of it | Being built: only the declaration is checked |
 | [`oiksys-agent-connections-v1`](oiksys-agent-connections-v1.md) | Which agents are connected, and how they are cut off | Off: `OIKSYS_AGENTS_ORIGIN` |
 | [`oiksys-agents-v2`](oiksys-agents-v2.md) | An agent with an identity of its own | Off: `PLANE_MCP_AGENTS_V2_ENABLED` |
-| [`nexo-oauth-v1`](../../mcp/docs/contracts/nexo-oauth-v1.md) | The portal's sign-in through the connector | In force |
+| [`nexo-oauth-v2`](../../mcp/docs/contracts/nexo-oauth-v2.md) | The portal's sign-in through the connector | In force. [v1](../../mcp/docs/contracts/nexo-oauth-v1.md) retained for older installations |
 | [`nexo-issues-oauth-v1`](../../mcp/docs/contracts/nexo-issues-oauth-v1.md) | The same, for Incidencias | Its module is not here |
 | [nexo-sections-v2](../../mcp/docs/contracts/nexo-sections-v2.md) | What the portal reads through the connector | Needs Plane. [v1](../../mcp/docs/contracts/nexo-sections-v1.md) retained for older installations |
 | [`oiksys-bff-event-outbox-v1`](oiksys-bff-event-outbox-v1.md) | The events the portal has still to deliver | Off: `OIKSYS_BFF_EVENTOS_SALIDA` |

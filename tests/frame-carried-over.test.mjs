@@ -36,19 +36,6 @@ test("in a browser: what each person sees of all that", { skip: !browserModule &
   }
   const link = (page, name) => page.locator("#ok-rail").getByRole("link", { name, exact: true });
 
-  await t.test("Resultados: the series by days or by weeks, and one read when weeks are already asked for", async () => {
-    const series = [], { page, close } = await open("/next/resultados/", {}, {}, { "/api/sections/results": (url) => { series.push(url.searchParams.get("granularity")); return { status: 409, json: { error: { code: "read_limit" } } }; } });
-    await page.getByLabel(T.results.project, { exact: true }).selectOption({ label: "Uno" });
-    await page.getByRole("button", { name: T.results.go }).click();
-    await page.getByText(T.results.failed["too-big"][0]).waitFor();
-    assert.deepEqual(series, ["day", "week"], "too large by days: asked again by weeks");
-    await page.getByLabel(T.results.series, { exact: true }).selectOption("week");
-    await page.getByRole("button", { name: T.results.go }).click();
-    await page.waitForFunction(() => document.querySelector("[data-ok-report]").getAttribute("aria-busy") === "false");
-    assert.deepEqual(series, ["day", "week", "week"]);
-    await close();
-  });
-
   await t.test("the emergency link: its code leaves the address at once and goes only in the body", async () => {
     const code = "A".repeat(43);
     for (const [answer, said] of [[{ status: 400, json: {} }, "emergencia-no-valida"], [null, "emergencia-fallida"], [{ json: { ok: true } }, null]]) {
