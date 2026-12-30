@@ -104,7 +104,7 @@ export function mountProfile(place, { profile, about, data, who, inMenu, role, s
 
   // ── What is open ──────────────────────────────────────────────────────────
   // Over its title, the group it is in: the page is already named in the way back and beside it.
-  const GROUP = { menu: "look", puesto: "can", permisos: "can", puestos: "can", plane: "can", agente: "connected", claves: "connected", guardado: "more" };
+  const GROUP = { menu: "look", puesto: "can", permisos: "can", puestos: "can", plane: "can", agente: "connected", registro: "connected", claves: "connected", guardado: "more" };
   const panel = ({ sign, title, does }, body) =>
     detailPanel({ section: "profile", kind: T.groups[GROUP[profile.state().open]], sign, title, actions: does, body, close: () => go(null) });
   const block = (title, body, id = title) => html`<section class="ok-block-of" aria-label=${id}><header><h3>${title}</h3></header>${body}</section>`;

@@ -74,7 +74,7 @@ export function createAdmin({ read, send, address, me, where, kept = { get: () =
   }
   /** What the agents have done, or only the one that is open: alone, more of its own fits. What there is stays until the other comes, if it has it. */
   async function readReads() {
-    const run = ++readsRound, agent = agentIn(state.open) ?? "", has = state.reads.agents.length > 0 && ["", agent].includes(state.reads.agent);
+    const run = ++readsRound, agent = agentIn(state.open) ?? "", has = state.reads.agents.length > 0 && readsKind() !== "loading";
     set({ reads: { ...state.reads, kind: has ? "more" : "loading" } });
     const now = readsOf(await read(everybodysAt({ agent })).then((body) => ({ status: 200, body }), (error) => ({ status: error?.status ?? 0 })));
     if (run !== readsRound) return;
@@ -82,6 +82,8 @@ export function createAdmin({ read, send, address, me, where, kept = { get: () =
     // Two of one person with the same name are told apart by since when each one is connected, and only the connector knows it.
     if (where.agents && [...twins(now.agents).keys()].some((id) => !agentSince(id))) await readConnected();
   }
+  /** How what is there goes with what is open: what was read of one agent alone is not everybody's. */
+  const readsKind = () => (["", agentIn(state.open) ?? ""].includes(state.reads.agent) ? state.reads.kind : "loading");
   /** Since when an agent is connected, in words, or nothing when it is not known. */
   const agentSince = (id) => { const since = state.connected?.agents.find((one) => one.id === id)?.since; return since ? longMoment(new Date(since).toISOString()) : ""; };
   /** One page more of the tokens, or of what was done with them. */
@@ -233,7 +235,7 @@ export function createAdmin({ read, send, address, me, where, kept = { get: () =
     readHere();
   }
   return {
-    start, go, ask, change, pick, save, check, undo, one, agents, roles, readRecord, readReads, readTokens, readJev, github, me, local, agentsDoor: where.agents === true, agentSince,
+    start, go, ask, change, pick, save, check, undo, one, agents, roles, readRecord, readReads, readsKind, readTokens, readJev, github, me, local, agentsDoor: where.agents === true, agentSince,
     readConnected, state: () => state, filter: (filter) => set({ filter }), closeForm: () => set({ form: null }), dismiss: () => set({ done: null }), forget: () => set({ adoption: null }),
     /** The list of this view, by groups, with what was written in the filter. */
     groups() { const rows = found([...state.people, ...agents()], state.filter), of = new Map(); for (const row of rows) { const id = groupOf(row, state.permits, !locked(me, row, state.admins)); of.set(id, [...(of.get(id) ?? []), row]); } return of; },

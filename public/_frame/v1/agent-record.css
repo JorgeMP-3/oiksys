@@ -104,7 +104,7 @@ li:is([data-tone="no"], [data-state="waiting"], [data-state="doing"]) .ok-rec-en
   .ok-rec-tones button { padding: 0 0.75rem; font-size: 1rem; }
 }
 /* What leads is beside what was consulted, and the changes under the two. */
-@container ok-rec (min-width: 62rem) and (max-width: 129.99rem) {
+@container ok-rec (min-width: 52rem) and (max-width: 129.99rem) {
   .ok-rec-in[data-lead] { grid-template-columns: minmax(0, 0.72fr) minmax(0, 1fr); }
   .ok-rec-in[data-lead] > section:nth-child(3) { grid-column: 1 / -1; }
   .ok-rec-in[data-lead] > .ok-rec-read { padding-inline: 2.25rem var(--ok-rec-pad); }

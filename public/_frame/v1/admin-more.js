@@ -38,7 +38,7 @@ export function moreOf({ admin, looks, redraw, name, roleName, scope, verb, lead
   }
   /** What the agents have done, or only `alone`, with what the connector knows of it. */
   function reads(alone) {
-    const { kind, agents } = state().reads, k = D.everybody, one = agents.find((agent) => agent.id === alone), every = () => admin.go({ view: "record", open: READS });
+    const { agents } = state().reads, kind = admin.readsKind(), k = D.everybody, one = agents.find((agent) => agent.id === alone), every = () => admin.go({ view: "record", open: READS });
     if (kind === "loading") return loading();
     if (["down", "hidden"].includes(kind)) return empty([k.down, ""], button({ label: T.retry, click: () => admin.readReads() }));
     if (!agents.length) return empty(k.none);
