@@ -4,7 +4,7 @@ const MONTH = 30 * 86400_000;
 
 export default {
   title: "Tu correo", loading: "Cargando tu correo…", unread: "No se ha podido mirar si tu correo está conectado.", forbidden: "No tienes acceso a esta página.", retry: "Reintentar",
-  none: "Todavía no está conectado.",
+  none: "No está conectado.",
   why: "Conéctalo y tu agente de IA podrá decirte qué te ha escrito alguien. Solo lee: no contesta, no borra y no marca nada como leído.",
   connected: (address) => `${address} está conectado.`,
   until: (at, now = Date.now()) => (new Date(at) - now < MONTH ? `La conexión se acaba el ${day(at)}. Pega antes una clave nueva.` : `La conexión dura hasta el ${day(at)}.`),

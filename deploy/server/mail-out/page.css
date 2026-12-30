@@ -1,8 +1,8 @@
 /* The page where a mailbox is connected (oiksys.mail.v1, section 6). Colours, type and controls are those of the frame. */
 .mail-two { display: grid; grid-template-columns: minmax(0, 38rem) minmax(0, 26rem); gap: var(--ok-sp-6) 4rem; align-items: start; }
 .mail p, .mail li { overflow-wrap: anywhere; }
-.mail h2 { margin: 0 0 var(--ok-sp-3); }
-.mail p + h2, .mail ul + h2 { margin-top: var(--ok-sp-6); }
+.mail .ok-h2 { margin: 0 0 var(--ok-sp-3); }
+.mail p + .ok-h2, .mail ul + .ok-h2 { margin-top: var(--ok-sp-6); }
 .mail .ok-alert { max-width: 38rem; margin: 0 0 var(--ok-sp-4); }
 .mail ol { margin: 0 0 var(--ok-sp-5); padding-inline-start: 1.25rem; }
 .mail li { margin: var(--ok-sp-2) 0; }
