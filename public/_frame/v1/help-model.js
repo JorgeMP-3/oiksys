@@ -7,7 +7,9 @@ export const VIEWS = { guides: null, problems: "problemas", news: "novedades" };
 /** Where the page is: the view, the open item and the kind (`?tipo=`, kept from the pages Ayuda takes in). `without`: the view asked for, when there is nothing of it here. */
 export function placeOf(search, offered = Object.keys(VIEWS)) {
   const query = new URLSearchParams(search), asked = Object.keys(VIEWS).find((id) => VIEWS[id] === query.get("ver")), is = !asked || offered.includes(asked);
-  return { view: is ? asked ?? "guides" : "guides", without: is ? null : asked, open: query.get("abrir"), kind: query.get("tipo"), filter: (query.get("buscar") ?? "").slice(0, 80) };
+  // Among the guides, the address of one that is gone opens the answer that took its place.
+  const open = query.get("abrir"), view = is ? asked ?? "guides" : "guides";
+  return { view, without: is ? null : asked, open: view === "guides" && Object.hasOwn(NOW, open ?? "") ? NOW[open] : open, kind: query.get("tipo"), filter: (query.get("buscar") ?? "").slice(0, 80) };
 }
 export function addressOf(search, change) {
   const query = new URLSearchParams(search);
@@ -15,9 +17,10 @@ export function addressOf(search, change) {
   return query.toString() ? `?${query}` : "";
 }
 
-// Two guides of before that were only a recording of the previous interface: the answer that took their place. Nobody
-// offers the recording any more, neither the list nor the search.
-export const NOW = { nexo: "sitios", incidencias: "problema", interfaz: "sitios", "app-issues": "problema" };
+// The guides that are gone, each with the answer that took its place: two that were only a recording of the previous
+// interface, the one that compared it with this one, and the one of the page of a client. Nobody offers them any more,
+// neither the list nor the search, and their addresses still lead somewhere.
+export const NOW = { nexo: "sitios", incidencias: "problema", interfaz: "sitios", cliente: "sitios", "app-issues": "problema" };
 /** «Cómo se conecta», as an open item of Ayuda. */
 export const MAP = "conexiones";
 /** What is written with «%» in a fragment. One that is not well written means nothing here, and does not stop the page. */
@@ -45,7 +48,7 @@ export function hasOf(data, about) {
   const items = (data.catalogue ?? []).flatMap((group) => group.items), can = data.can ?? [];
   return new Set([...can, ...can.map((id) => "can:" + id), ...(data.notes ?? []), ...items.map((item) => item.id), ...(items.some((item) => item.id.startsWith("tool:")) ? ["tool"] : []),
     ...(data.search !== false ? ["search"] : []), ...(about.guides?.length ? ["guides"] : []), ...(data.blocks?.some(({ id }) => id !== "context") ? ["blocks"] : []), ...(about.issues ? ["problems", "shared"] : []), ...(about.kit ? ["kit"] : []), ...(data.news ? ["news"] : []),
-    ...(data.sources ?? []).map((id) => "from:" + id), ...["views", "keys", "invitations", "noInvitations", "wide"].filter((id) => about[id] === true)]);
+    ...(data.sources ?? []).map((id) => "from:" + id), ...["views", "keys", "invitations", "noInvitations", "agents", "wide"].filter((id) => about[id] === true)]);
 }
 /** The name of the page somebody was in, from its path: of an application, whatever was open in it. `null` if it is not in their menu. */
 export const placeOfPage = (path, items) => items.filter(({ href }) => { const own = href.split("?")[0]; return path === own || (own !== "/next/" && own.endsWith("/") && path?.startsWith(own)); }).sort((a, b) => b.href.length - a.href.length)[0]?.label ?? null;
