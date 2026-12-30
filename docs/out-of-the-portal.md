@@ -1,5 +1,7 @@
 # Piezas, Plan, Webs and Resultados out of the portal
 
+**Since 30 December 2026 the four leave now, in [block 1 of the plan](plan.md#now),** without waiting for two people to use Campañas, and nothing is built in their place: Plane does that work. Below is the proposal of the day before, which built Campañas.
+
 Proposal of 29 December 2026, corrected the same day after another agent tried to prove it wrong. Nothing here is built. [The Core](core.md) says that these four leave the portal, because they serve an agency.
 
 **Recommendation: build one small thing now, «Campañas».** One person uploads a picture, and another approves it or asks for a change. It is an application installed like Citas. **About seven hours, with its review.** The rest waits until two people have used it more than once.

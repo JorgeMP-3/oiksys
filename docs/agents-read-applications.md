@@ -1,6 +1,6 @@
 # Agents read installed applications
 
-[Next, step 2](plan.md#next) · Proposal of 29 December 2026 · Invented data only
+Proposal of 29 December 2026, built by the 30th, with invented data only. [The switchboard](plan.md#next), block 3 of the plan, goes on from here
 
 ## Day one · first 8 of 32 agent hours
 
