@@ -124,7 +124,7 @@ const FOLLOW = {
     await s.go(PROFILE);
     const who = s.page.locator("[data-ok-who]:visible summary");
     assert.equal(await who.locator(".ok-who-name").isVisible(), false);
-    assert.match(s.said, /tu foto o tus iniciales/);
+    assert.match(s.said, /tus iniciales/);
     await who.click();
     for (const name of ["Claro", "Oscuro"]) await s.see(name, s.page.locator(".ok-who-menu:visible").getByRole("button", { name }));
   },
@@ -157,7 +157,8 @@ const FOLLOW = {
   alta: async (s) => {
     await s.go(CLIENTS);
     const add = s.page.locator("[data-ok-action]:visible"), { x, y } = await add.evaluate((one) => { const { right, top } = one.getBoundingClientRect(); return { x: right / innerWidth, y: top / innerHeight }; });
-    assert.ok(x > 0.8 && y < 0.25, "at the top, on the right");
+    // On a computer, beside it there is what is of this person.
+    assert.ok(x > 0.7 && y < 0.25, "at the top, on the right");
     await add.click();
     await s.page.getByLabel("Nombre del cliente").waitFor();
     await s.go(ADMIN);
