@@ -47,6 +47,7 @@ Under way. A limit is when the work stops and what there is gets shown:
 | What | Ends when | Limit |
 |---|---|---|
 | **[Handing in a tool](tools-from-github.md), the whole story** | In the example company, a tool handed in appears by itself in «Te toca» of whoever administers, who publishes it or returns it with a reason, and can withdraw it later | 30 December, 14:00 |
+| **[Connecting GitHub from Administración](tools-from-github.md)** | An owner connects the organisation of the tools without a terminal, against the stand-in, and sees it connected | 30 December, 18:00 |
 | **Plane ready for the company's own server** | It installs from zero with one order, connected to OikSys, and a copy is restored in an empty place | 31 December, 18:00 |
 
 What is written at the same time is cheap; whole suites are not, and there are three places for them. The base goes first when the machine is short.
