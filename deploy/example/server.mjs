@@ -23,6 +23,7 @@ import { packagedCatalogue } from "../../src/capabilities.mjs";
 import { CSP } from "../../src/serve.mjs";
 import { INSTALLATION } from "../../src/installation.mjs";
 import { bff, toolManifest, publishTool, ANA, BEA, OWNER, GUEST } from "../../test-support/tools.mjs";
+import { AGENTS, inventedAgents } from "./agents.mjs";
 import { keepWritten } from "./kept.mjs";
 import { accounts, directory, ids, makers, members, names as directoryNames, projects, PROJECTS } from "./directory.mjs";
 import { writeFrame } from "../../src/frame-person.mjs";
@@ -562,12 +563,13 @@ export async function startExample({ port = 4393, host = "127.0.0.1", dist = nul
   const personProjects = id => projectsMode !== "ninguno" && linkMode === "ok" ? projects(id) : [];
   beside = repositoriesPort === null ? null : await exampleRepositories(repositoriesPort, () => f, { github, pages: gitPages });
   if (beside) closers.push(beside.close);
-  f = await bff(t, { collector: beside?.collector, buildPages: !dist, dist, search: true, views: () => viewsMode === "si",
+  const { wire, fill } = inventedAgents();
+  f = await bff(t, { wire, collector: beside?.collector, buildPages: !dist, dist, search: true, views: () => viewsMode === "si",
     members, names: { ...directoryNames, [GUEST]: "Cliente invitado", ...names }, approvals: true, clientsPanel: "1",
     permission: (person, _name, id, tx) => publishedMode === "ok" && (examples.has(id)
       || f.server.permisosStore.mayUseTool(person, id, tx)),
     projects: personProjects,
-    renderFrame: writePage, services: adminServices,
+    renderFrame: writePage, services: { ...adminServices, agents: AGENTS },
     catalogue: packagedCatalogue });
   await membersOf(f.server.db, ids);
   Object.assign(options, { signIn, person });
@@ -582,6 +584,7 @@ export async function startExample({ port = 4393, host = "127.0.0.1", dist = nul
   kept = dataDir ? await keepWritten(f.server.db, dataDir) : null;
   webs = await websDemo({ server: f.server, base: f.base, ids, projects: PROJECTS, owner: OWNER });
   await agencyAdmin(f.server, ids);
+  await fill(f.server.db, clients);
   // With the address that their sign-in brings, by which what is returned to whoever made a tool reaches them.
   for (const { id, email } of Object.values(makers)) await f.server.db.run("UPDATE oiksys_identities SET email=$2, email_verified_at=$3 WHERE user_id=$1", [id, email, Date.now()]);
   work = workRoutes({ company: "agency", server: f.server, base: f.base, transport, clients, ids,

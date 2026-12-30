@@ -104,6 +104,8 @@ repeated.
 | 404 | It is not theirs, does not exist, or the door is closed |
 | 503 | The connector does not answer. After a `DELETE`, it is not known whether it ended: read the list again |
 
+What each agent has read of a client is in [`oiksys.agent-reads.v1`](oiksys-agent-reads-v1.md).
+
 `capabilities.agents` of `/auth/session` says to the pages that these routes exist for that person.
 
 ## Settings

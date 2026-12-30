@@ -8,8 +8,8 @@ import { pathToFileURL } from "node:url";
 export const AGENTS = { origin: "http://connector:8000", token: "t".repeat(40), address: "https://oiksys.example/mcp" };
 const SCHEMA = "oiksys.agent-connections.v1", READS = { plane: "none", anuncios: "none", crm: "none", tableros: "none", context: "read", mcp: "read" };
 
-/** `fails(method, path)` decides what happens to each request: "down", "lost" (done, and nobody hears it) or a Response. */
-export function connector() {
+/** `fails(method, path)` decides what happens to each request: "down", "lost" (done, and nobody hears it) or a Response. `now`, in seconds: when one ends. */
+export function connector({ now = () => 1_800_000_500 } = {}) {
   const state = { connections: [], fails: () => null, asked: [] };
   const answer = (status, body) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
   state.fetch = async (url, { method, headers, body, redirect }) => {
@@ -25,7 +25,7 @@ export function connector() {
     if (method === "GET") return list(path === "all" ? state.connections : state.connections.filter(one => "people/" + one.person_id === path));
     const { person_id, by } = JSON.parse(body), one = state.connections.find(found => path === found.id + "/end" && found.person_id === person_id);
     if (!one) return answer(404, { error: { code: "not_found" } });
-    if (one.ended_at === null) Object.assign(one, { ended_at: 1_800_000_500, ended_by: by });
+    if (one.ended_at === null) Object.assign(one, { ended_at: now(), ended_by: by });
     if (failure === "lost") throw new TypeError("terminated");
     return answer(200, { schema_version: SCHEMA, connection: one });
   };

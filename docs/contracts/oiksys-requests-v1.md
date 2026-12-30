@@ -243,7 +243,7 @@ agent, empty when it was done by hand. The page reads the program and never the 
 
 **`oiksys_request_log`:** who did what, when, and with which agent: `asked`, `drafted`, `discarded` (a draft thrown away), `approved` or
 `deleted`. Since migration 44, `prepared`, by an agent, and then `asked` is the person who sends it, without an agent. An `asked` with an agent is of before. Since migration 42, also [what an agent read](#what-is-recorded): `read` and `listed`. It only grows, and has no words of a question or a draft. It is written in the same transaction, and a refusal or
-something sent twice leaves nothing. No page shows it yet.
+something sent twice leaves nothing. What an agent read is [shown](oiksys-agent-reads-v1.md) to its person and to whoever administers. The rest, on no page yet.
 
 - **Time deletes nothing.** A question stays until it is deleted, and its log always.
 - **A draft lasts until** it is replaced or thrown away, the request is answered, or it is deleted.

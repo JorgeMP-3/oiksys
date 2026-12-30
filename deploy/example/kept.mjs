@@ -3,10 +3,13 @@
 // again as new.
 import { mkdir, open, readFile, rename } from "node:fs/promises";
 import { join } from "node:path";
+import { INVENTED_QUESTION } from "./agents.mjs";
 
 // In the order in which they can be written back.
 const TABLES = { oiksys_clients: "id", oiksys_context: "created_at, id", oiksys_context_versions: "context_id, version", oiksys_context_confirmations: "id", oiksys_context_deletions: "at, id",
   oiksys_requests: "asked_at, id", oiksys_request_log: "id" };
+// What the example invents of them is there again at each start, and is not what somebody wrote.
+const INVENTED = { oiksys_requests: "id", oiksys_request_log: "request_id" };
 // These have their number from the database.
 const NUMBERED = ["oiksys_context_confirmations", "oiksys_request_log"];
 const AGAIN = {
@@ -41,7 +44,7 @@ export async function keepWritten(db, folder) {
   const now = async () => {
     const tables = await db.tx(async (tx) => {
       const all = {};
-      for (const [table, order] of Object.entries(TABLES)) [{ rows: all[table] }] = await tx.query(`SELECT coalesce(json_agg(t ORDER BY ${order}), '[]') AS rows FROM ${table} t`);
+      for (const [table, order] of Object.entries(TABLES)) [{ rows: all[table] }] = await tx.query(`SELECT coalesce(json_agg(t ORDER BY ${order}), '[]') AS rows FROM ${table} t${INVENTED[table] ? ` WHERE ${INVENTED[table]} IS DISTINCT FROM '${INVENTED_QUESTION}'` : ""}`);
       return all;
     });
     return JSON.stringify({ schema: SCHEMA, tables });

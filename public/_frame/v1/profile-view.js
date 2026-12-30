@@ -6,10 +6,11 @@ import { keyed } from "./lib/directives/keyed.js";
 import W from "./es-work.js";
 import T from "./es-profile.js";
 import { LINES, mayDo, serverName, when } from "./agents-model.js";
+import { twins } from "./agent-reads.js";
 import { DEPARTMENT_OPTIONS, ROLE_OPTIONS, roleState, storedOf } from "./profile-model.js";
 import { connectHref, planeProjectCount } from "./plane-link.js";
 import { addressOf, IN_BAR, IN_MENU, keysOf, orderOf, placesOf, postOf, roleMenu, untilOf } from "./profile-rows.js";
-import { shortMoment } from "./work-dates.js";
+import { longMoment, shortMoment } from "./work-dates.js";
 import { ask, askEnd, button, detailPanel, detailRow, doneLine, empty, focusRow, icon, linkButton, loading, menu as list, onNarrow, problemLine, walk } from "./work-controls.js";
 
 const m = T.menu, c = T.can, k = T.keys, g = T.agent, d = g.door, r = T.post;
@@ -187,11 +188,23 @@ export function mountProfile(place, { profile, about, data, who, inMenu, role, s
       ${keys.log.length ? html`<details class="ok-more-of"><summary>${k.log}</summary><ul class="ok-panel-list">${keys.log.map((one) => html`<li>${k.actions[one.action] ?? one.action}${one.capability ? ` · ${one.capability}` : ""}${one.status >= 400 ? ` · ${k.refused}` : ""} <span class="ok-quiet">${one.prefix}… · ${shortMoment(one.at)}</span></li>`)}</ul>${keys.logNext ? html`<button class="ok-older is-flush" type="button" @click=${() => profile.more("audit")}>${k.more}</button>` : nothing}</details>` : nothing}`);
   }
 
+  /** What their agents have read of a client. Somebody who has never connected one is not told that nothing was read. */
+  function readsPart({ agentReads: { kind, lines, total }, agents }) {
+    const l = T.reads, any = lines?.length > 0;
+    if (kind === "down") return block(l.title, problemLine(l.down, retry(() => profile.readAgentReads())));
+    if (kind !== "ready" || !any && !(agents.connected?.length || agents.ended?.length)) return nothing;
+    const alike = twins(lines.map((one) => one.agent), (one) => one.program), known = [...(agents.connected ?? []), ...(agents.ended ?? [])];
+    const nameOf = (agent) => { const own = alike(agent) && known.find((one) => one.id === agent.id); return own ? l.twin(agent.program, when(own.since)) : agent.program; };
+    const line = (one) => { const at = longMoment(one.last); return html`<li><span><b>${one.client.name}</b><small>${one.known ? html`<span>${l.known(one.known)}</span>` : nothing}${one.questions ? html`<span>${l.questions(one.questions)}</span>` : nothing}</small><small><span>${nameOf(one.agent)}</span><span>${one.known + one.questions > 1 ? l.last(at) : at}</span></small></span></li>`; };
+    const first = lines.slice(0, 5), rest = lines.slice(5);
+    return block(l.title, !any ? quiet(l.none) : html`<ul class="ok-todos is-agents">${first.map(line)}</ul>${rest.length ? html`<details class="ok-more-of"><summary>${d.more(rest.length)}</summary><ul class="ok-todos is-agents">${rest.map(line)}</ul>${total > lines.length ? quiet(l.older(total - lines.length)) : nothing}</details>` : nothing}${quiet(l.note)}`);
+  }
+
   /** Connecting an agent, the ones there are and how each one is disconnected. It is said that one has ended only when the server has. */
-  function doorPart({ agents, busy, problem }) {
+  function doorPart({ agents, agentReads, busy, problem }) {
     if (agents.kind === "loading") return waits;
     const look = () => profile.readAgents(), wrong = ["allowRead", "stopRead"].includes(problem?.action) ? problemLine(d.readFailed, retry(look)) : problem?.action === "end" ? problemLine(d[problem.kind](problem.title), problem.kind === "unknown" ? retry(look) : nothing) : nothing;
-    if (agents.kind === "down") return wrong === nothing ? problemLine(d.down, retry(look)) : wrong;
+    if (agents.kind === "down") return html`${wrong === nothing ? problemLine(d.down, retry(look)) : wrong}${readsPart({ agentReads, agents })}`;
     const { connected, ended, may, address } = agents, end = (one) => ask({ title: d.ask(one.program), text: d.askText, body: (close) => askEnd(close, button({ label: d.end, variant: "primary", click: () => { close(); profile.endAgent(one); } })) });
     const reads = (one) => !one.reads ? nothing : html`
       ${one.reads.map(read => {
@@ -207,6 +220,7 @@ export function mountProfile(place, { profile, about, data, who, inMenu, role, s
     const first = connected.slice(0, 5), rest = connected.slice(5);
     return html`${wrong}
       ${connected.length ? block(d.list, html`<ul class="ok-todos is-agents">${repeat(first, (one) => one.id, line)}</ul>${rest.length ? html`<details class="ok-more-of"><summary>${d.more(rest.length)}</summary><ul class="ok-todos is-agents">${repeat(rest, (one) => one.id, line)}</ul></details>` : nothing}${connected.some((one) => !one.verified) ? quiet(d.unverifiedNote) : nothing}`) : nothing}
+      ${readsPart({ agentReads, agents })}
       ${!may ? html`<p class="ok-note">${owner && desk ? html`${d.deniedYou} <a href=${desk.href}>${desk.label}</a>.` : asked(d.denied)}</p>` : connected.length ? html`<details class="ok-more-of"><summary>${d.another}</summary>${connectPart(address, problem)}</details>` : block(d.connect, connectPart(address, problem))}
       ${ended.length ? html`<details class="ok-more-of"><summary>${d.ended} <span>${ended.length}</span></summary><ul class="ok-panel-list">${ended.map((one) => html`<li>${one.program} <span class="ok-quiet">${[d.endedBy[one.by] ?? d.endedOther, one.ended !== null && when(one.ended)].filter(Boolean).join(", ")}</span></li>`)}</ul></details>` : nothing}`;
   }
@@ -221,7 +235,7 @@ export function mountProfile(place, { profile, about, data, who, inMenu, role, s
   function agentPart(state) {
     const { whatsapp, busy } = state, own = about.plugins?.roles[user()?.role] ?? { install: [], pending: [] };
     return panel({ sign: "agent", title: g.title }, html`<p class="ok-panel-text">${state.agents.kind === "off" ? `${g.about}. ${g.text}` : d.text}</p>
-      ${state.agents.kind === "off" ? nothing : doorPart(state)}
+      ${state.agents.kind === "off" ? readsPart(state) : doorPart(state)}
       ${wrong(state, ["opt_in", "revoke"], g)}
       ${!whatsapp ? nothing : block(g.whatsapp, html`<ul class="ok-todos"><li><span><b>${g.number(whatsapp.lastFour)}</b><small>${g.reads}</small></span>${button({ label: whatsapp.action === "opt_in" ? g.accept : g.revoke, variant: whatsapp.action === "opt_in" ? "primary" : undefined, disabled: busy === whatsapp.action, click: () => profile.whatsapp(whatsapp) })}</li></ul>`)}
       ${!about.guides ? nothing : block(g.connect, html`<ul class="ok-todos is-places">${about.guides.map((one) => html`<li><span><b><a href=${one.href}>${one.title}</a></b><small>${one.text}</small></span></li>`)}</ul>`)}

@@ -151,6 +151,17 @@ export default catalogue({
 
   // ── Log ──
   record: {
+    // What the agents of the people have read of a client (oiksys.agent-reads.v1), apart from what people change.
+    which: "Qué se ve del registro", modes: { changes: "Cambios", reads: "Lo que leen los agentes" },
+    reads: {
+      note: "Los últimos 30 días, una línea por día, agente y cliente, con la hora de la última vez. Un cliente solo sale si en su página puedes leer «Lo que sabemos».", named: "El nombre de un agente lo pone su programa.",
+      agent: "Agente", client: "Cliente", anyAgent: "Cualquier agente", anyClient: "Cualquier cliente",
+      whose: (program, name) => `${program}, de ${name || "alguien sin nombre"}`, twin: (label, when) => `${label} (leyó por última vez ${when})`,
+      known: (client, n) => `leyó lo que sabemos de ${client}${n > 1 ? `, ${n} veces` : ""}`, asked: (client, n) => (n > 1 ? `leyó preguntas sobre ${client}, ${n} veces` : `leyó una pregunta sobre ${client}`),
+      both: (client, n, m) => `leyó lo que sabemos de ${client}${n > 1 ? `, ${n} veces,` : ""} y ${m > 1 ? `preguntas, ${m} veces` : "una pregunta"}`,
+      none: ["Ningún agente ha leído nada", "En los últimos 30 días. Un cliente solo sale si en su página puedes leer «Lo que sabemos»."], noMatch: "Nada de eso en los últimos 30 días.",
+      some: (shown, total) => phrase`Aquí salen las ${shown} últimas líneas, de ${total}. Elige un agente y un cliente para ver las demás.`, down: "No se ha podido leer qué han leído los agentes.",
+    },
     install: "La instalación del portal",
     none: ["Todavía no hay nada", "Aquí queda quién cambia qué, y no se puede borrar."], down: "No se ha podido leer el registro.", more: "Ver más antiguas", someone: "Alguien", system: "El servidor", host: "Quien administra el servidor", update: "La actualización del portal", agents: { agent_ended: (who, program, name) => `${who} desconectó ${program}, el agente de ${name}`, agent_end_requested: (who, program, name) => `${who} pidió desconectar ${program}, el agente de ${name}, y no hubo respuesta` }, github: { connect_requested: (who, name) => `${who} pidió conectar GitHub con ${name}, y no consta que terminara`, disconnect_requested: (who, name) => `${who} pidió desconectar ${name} de GitHub, y no consta que terminara` }, nothing: "nada", noRole: "sin puesto", noRoles: "ningún puesto", asRole: "lo de su puesto",
     role: (who, whom, before, after) => `${who} cambió el puesto de ${whom}: de ${before} a ${after}`, firstRole: (who, whom, after) => `${who} dio a ${whom} el puesto ${after}`,
