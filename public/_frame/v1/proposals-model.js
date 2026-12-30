@@ -13,13 +13,16 @@ const words = (value) => typeof value === "string" && value.trim() !== "";
 const clean = (value) => value.replace(/[\p{Cc}\p{Cf}]/gu, " ").trim(), lines = (value) => value.replace(/[^\P{Cc}\n]|\p{Cf}/gu, " ");
 const invalid = () => { throw Object.assign(new Error("proposals_invalid"), { status: 502 }); };
 
-function partOf(part, waits) {
+function partOf(part, waits, mail) {
+  const reply = mail ? part?.reply : null;
+  if (mail && (!words(reply?.from) || !words(reply.to) || !words(part.text) || part.client !== null
+    || !["passed", "failed", "unknown"].includes(reply.check) || typeof reply.ready !== "boolean")) invalid();
   const { client, things, items, text, without, state, made, outcome, reason } = part ?? {};
   if (client !== null && !(words(client?.id) && words(client.name)) || !whole(things) || !things
     || items !== null && !(Array.isArray(items) && items.length === things && items.every((one) => words(one?.title) && Array.isArray(one.who) && Array.isArray(one.labels) && (one.due === null || words(one.due))))
     || without !== null && !Array.isArray(without) || text !== null && typeof text !== "string"
-    || (waits ? !client || !items : !PARTS.includes(state) || !whole(made) || outcome !== null && !(Array.isArray(outcome) && outcome.length === things && outcome.every((one) => OUTCOMES.includes(one))))) invalid();
-  return { client, things, state: waits ? null : state, made: made ?? 0, outcome: outcome ?? null, reason: reason ?? null, text: text && lines(text),
+    || (waits ? !client && !mail || !items : !PARTS.includes(state) || !whole(made) || outcome !== null && !(Array.isArray(outcome) && outcome.length === things && outcome.every((one) => OUTCOMES.includes(one))))) invalid();
+  return { ...(reply ? { reply } : {}), client, things, state: waits ? null : state, made: made ?? 0, outcome: outcome ?? null, reason: reason ?? null, text: text && lines(text),
     items: items?.map((one) => ({ title: clean(one.title), who: one.who.map(clean), labels: one.labels.map(clean), due: one.due })) ?? null,
     without: without?.map((one) => ({ ...one, ...(one.name ? { name: clean(one.name) } : {}) })) ?? [] };
 }
@@ -30,13 +33,14 @@ export function changeRows(body) {
   return body.proposals.map((one) => {
     const waits = one?.state === "prepared";
     if (!words(one?.id) || !words(one.operation) || !words(one.program) || !STATES.includes(one.state) || !moment(one.at) || waits && !words(one.seen) || !Array.isArray(one.parts) || !one.parts.length) invalid();
-    const parts = one.parts.map((part) => partOf(part, waits)), kind = kindOf(one.operation), all = parts.reduce((n, part) => n + part.things, 0), made = parts.reduce((n, part) => n + part.made, 0);
+    const parts = one.parts.map((part) => partOf(part, waits, one.operation === "mail.reply@1")), kind = kindOf(one.operation), all = parts.reduce((n, part) => n + part.things, 0), made = parts.reduce((n, part) => n + part.made, 0);
     const over = one.state === "ended", good = over && parts.every((part) => part.state === "done" && part.outcome?.every((what) => what === "done")), running = one.state === "approved";
     const names = [...new Set(parts.map(({ client }) => client?.name).filter(Boolean))], ids = new Set(parts.map(({ client }) => client?.id ?? null));
+    if (one.operation === "mail.reply@1" && (all !== 1 || !words(one.subject))) invalid();
     const leaves = one.leaves ? clean(one.leaves) : null, disabled = waits && one.disabled === true;
     return row("changes", one.id, good ? "notice" : "decision", { title: kind.title(one.subject && clean(one.subject), ids.size), at: one.at, icon: kind.icon ?? "task", label: disabled ? T.off.label(leaves ?? kind.app) : waits ? kind.label : running ? T.running : good ? T.over : T.half,
       ...(good ? { unread: true } : { waits: true }), client: ids.size === 1 ? parts[0].client : null, actions: [waits ? "review" : "see"],
-      context: [waits ? kind.things(all) : kind.made(made, all), T.list(names)].filter(Boolean).join(" · "),
+      context: parts[0].reply?.to ?? [waits ? kind.things(all) : kind.made(made, all), T.list(names)].filter(Boolean).join(" · "),
       proposal: { program: W.proposal.agent(programName(one.program, 60), one.verified === true) },
       list: { state: one.state, seen: one.seen ?? null, operation: one.operation, leaves, disabled, parts, all, made, good } });
   });

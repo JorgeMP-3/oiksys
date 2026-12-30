@@ -22,7 +22,7 @@ import { apiOf } from "./work-browser.mjs";
 const PEOPLE = { agency: ["admin", "paid", "client", "sin"], workshop: ["admin", "carpentry", "client", "pendiente"], "new-company": ["admin", "member", "client", "pendiente"] };
 // A person of the example has that name; and in «registro del cliente (DCR)» it is what ChatGPT calls itself, not somebody.
 // And what the company writes: its walks call it «El Cliente Azul», at «portal.cliente.example».
-const OWN = /Cliente invitado|registro del cliente, elige el automático \(DCR\)|clientes? azul|[\w.@/:-]*cliente\.example/gi;
+const OWN = /Cliente invitado|registro del cliente, elige el automático \(DCR\)|clientes?[ -]azul|[\w.@/:-]*cliente\.example/gi;
 // Who makes a tool writes its texts too: the one of `example/` is in the menu of the agency where it has been built (`pnpm start`).
 const TOOL = JSON.parse(await readFile(new URL("../example/oiksys-modulo.json", import.meta.url), "utf8")).descripcion.replace(/\.$/, "");
 const [company] = process.argv.slice(2), closers = [], t = { after: (fn) => closers.push(fn) }, built = process.env.OIKSYS_WALK_BUILT;

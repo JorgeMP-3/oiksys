@@ -25,7 +25,7 @@ for (const { name, launch, context } of browsers(["computer"])) {
         for (const path of PAGES) {
           await page.goto(origin + path, { waitUntil: "load" });
           seen.push(await page.evaluate(() => {
-            const box = (node) => { const { x, y } = node.getBoundingClientRect(); return [Math.round(x), Math.round(y)]; }, shown = [...document.querySelectorAll("[data-ok-search-input], [data-ok-search-open]")].find((one) => one.offsetParent);
+            const box = (node) => { const { x, y } = node.getBoundingClientRect(); return [Math.round(x), Math.round(y)]; }, shown = document.querySelector("[data-ok-search-open]");
             return { title: box(document.querySelector(".ok-band-title")), search: Math.round(shown.getBoundingClientRect().y), wide: document.documentElement.scrollWidth - innerWidth };
           }));
         }
@@ -52,7 +52,7 @@ for (const { name, launch, context } of browsers(["computer"])) {
       const found = page.getByRole("listbox");
       await found.getByRole("option", { name: /Mi perfil/ }).waitFor();
       await page.locator("[data-ok-search-input]").fill("calamiga");
-      await found.getByRole("option", { name: /Panadería Calamiga/ }).click();
+      await found.getByRole("option", { name: /^Panadería Calamiga/ }).first().click();
       await page.waitForFunction(() => document.querySelector("#ok-client-title")?.textContent === "Panadería Calamiga");
       // A page found by the name it had before says the one of today, and opens.
       await page.keyboard.press("/");
@@ -203,8 +203,10 @@ for (const { name, launch, context } of browsers(["computer"])) {
       const gone = () => page.locator(".ok-side").getByRole("link", { name: "Inicio", exact: true, includeHidden: true }).waitFor({ state: "detached" });
       await page.locator(".ok-row-main", { hasText: "Panadería Calamiga" }).click();
       await page.locator("#ok-client-title").waitFor();
+      await page.locator("[data-ok-search-open]").click();
       await page.locator("[data-ok-search-input]").fill("nortelia");
-      await page.getByRole("option", { name: "Óptica Nortelia", exact: true }).waitFor();
+      await page.getByRole("option", { name: /^Óptica Nortelia/ }).first().waitFor();
+      await page.keyboard.press("Escape");
       await write("Taller");
       page.on("load", () => loads.push(page.url()));
       await page.route(own, taken);

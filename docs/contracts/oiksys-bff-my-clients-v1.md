@@ -7,7 +7,7 @@ whatever the reason. The list «Clientes» and the page of a client use it. For 
 ```json
 {"schema_version": "oiksys.bff-my-clients.v1",
  "plane_membership_known": true,
- "clients": [{"id": "cl_…", "name": "Nombre comercial", "plane_project_id": "0f8e…-uuid",
+ "clients": [{"id": "cl_…", "name": "Nombre comercial", "plane_project_id": "0f8e…-uuid", "line": "Panadería con tres tiendas",
               "logo": {"src": "/api/bff/v1/clients/cl_…/logo/<uuid>.png", "width": 320, "height": 320, "on": "any"},
               "colour": {"value": "#b23c14", "ink": "#ffffff", "on_light": "#b23c14", "on_dark": "#ce8269"}},
              {"id": "cl_…", "name": "Otro cliente", "plane_project_id": null, "directory_only": true}]}
@@ -29,6 +29,7 @@ administration alone confer no access. Taking the client out of the list
 |---|---|
 | `plane_project_id` | The linked project, only if the person is a member of it (3). Otherwise `null`: nobody learns here of a project that is not theirs |
 | `directory_only` | `true` when only 4 lists the client. Absent otherwise. A page can then show its name without asking any application |
+| `line` | What it is, in the words of [its card](oiksys-client-card-v1.md). Absent when nobody has written it |
 | `logo`, `colour` | What the client looks like, with the fields of [its card](oiksys-client-card-v1.md#in-the-portal). Each one is absent when it has none. The page then writes its initials, and uses the colour of OikSys. A `src` opens only in a page of the portal, with the session, and asks for the permission again |
 | `plane_membership_known` | Whether 3 could be looked at. `false` if the session has no Plane, if Plane did not answer, or if the installation has none. The list is still exact for 1, 2 and 4 |
 

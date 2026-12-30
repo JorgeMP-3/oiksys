@@ -10,6 +10,7 @@ import { menuWithView, toolPathsOf, toolsNeeded } from "./views-model.js";
 import { forget, keepPlace, openSession } from "./session.js";
 import { sessionProblem, signedOut } from "./session-model.js";
 import { el, icon, read } from "./dom.js";
+import { opensSearch } from "./search-open.js";
 
 const t = T.frame, root = document.documentElement, $ = (selector) => document.querySelector(selector);
 const HOME = PAGES.home;
@@ -32,35 +33,13 @@ function markTheme() {
   for (const b of document.querySelectorAll("[data-ok-mode-set]")) b.setAttribute("aria-pressed", String(b.dataset.okModeSet === root.dataset.okMode));
 }
 
-// The search box of the top bar (search.js). It stays hidden until the session says search is on, and nothing of
-// it is requested until the person uses it: the first focus (a click, the button of narrow screens or the
-// shortcut all end there) asks for its script.
-let search = null;
-const searchInput = () => search.querySelector("[data-ok-search-input]");
-function openSearch() {
-  // On a narrow screen the input is over the bar only while the box is open.
-  search.setAttribute("data-open", "");
-  searchInput().focus();
-}
-// «/» and Ctrl or ⌘+K go to the box: not while the person types in another field, nor when the bar is not on
-// screen (the box is off, or the page hides the bar).
-const typing = (node) => Boolean(node?.isContentEditable) || /^(INPUT|TEXTAREA|SELECT)$/.test(node?.tagName ?? "");
-function asksSearch(event) {
-  if (!search || event.defaultPrevented || event.altKey || !search.getClientRects().length) return false;
-  if (typing(event.target) && event.target !== searchInput()) return false;
-  return event.key === "/" ? !event.ctrlKey && !event.metaKey && !typing(event.target) : event.key.toLowerCase() === "k" && (event.ctrlKey || event.metaKey);
-}
+// The search of the top bar (search-open.js). It stays hidden until the session says search is on.
+let searchKey = null;
 function showSearch(session) {
   const box = $("[data-ok-search]");
   if (!box) return;
-  search = box;
   box.hidden = false;
-  if (/Mac|iPhone|iPad/.test(navigator.platform)) box.querySelector("[data-ok-search-keys]").textContent = "⌘K";
-  box.querySelector("[data-ok-search-open]").addEventListener("click", openSearch);
-  const input = searchInput();
-  // A script that did not arrive is asked again the next time the person comes to the box.
-  const start = (event) => import("./search.js").then((module) => module.startSearch(box, { from: event.relatedTarget, menu: menuReady, groups: t.groups, sheets: !Object.values(session.installed ?? {}).includes(false) }), () => input.addEventListener("focus", start, { once: true }));
-  input.addEventListener("focus", start, { once: true });
+  searchKey = opensSearch(box, () => ({ menu: menuReady, groups: t.groups, sheets: !Object.values(session.installed ?? {}).includes(false) }));
 }
 
 // Runs once the frame's markup is in the document: the build put it there, or bridge.js just did.
@@ -86,7 +65,7 @@ function wire(signal) {
   });
   addEventListener("keydown", (event) => {
     if (rail.hasAttribute("data-open")) return void (event.key === "Escape" && drawer(false));
-    if (asksSearch(event)) { event.preventDefault(); openSearch(); }
+    searchKey?.(event);
   }, { signal });
 
   document.addEventListener("click", (event) => {

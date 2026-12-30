@@ -572,6 +572,20 @@ def test_agent_can_only_leave_a_list_of_changes_for_its_person(client, ask, monk
     assert sent == [{'person_id': MARTA, 'connection_id': ask.connection, 'agents_generation': FIRST, 'program': 'Claude Code', 'operation': COPY, 'input': COPIES}] * 5
 
 
+def test_a_mail_reply_is_just_a_draft_and_no_outside_words_come_back(client, ask, monkeypatch):
+    allow(ask.connection, mcp='write')
+    arguments = {'operation': 'mail.reply@1', 'input': {'ref': 'letter', 'text': 'Yes, at twelve.'}}
+
+    def route(request):
+        assert request.url.path == '/internal/proposals/v1/prepare'
+        assert json.loads(request.content)['input'] == arguments['input']
+        return httpx.Response(200, json={**PREPARED, 'operation': arguments['operation'], 'things': 1, 'subject': 'outside', 'clients': []})
+
+    monkeypatch.setattr(mcp, '_apps', httpx.AsyncClient(base_url='http://portal.invalid', transport=httpx.MockTransport(route)))
+    result = rpc(client, ask.pair, 'tools/call', name='prepare_change', arguments=arguments).json()['result']['structuredContent']
+    assert 'Nothing sent' in result['message'] and 'Inicio' in result['message'] and 'outside' not in str(result)
+
+
 def test_moving_an_appointment_waits_for_the_person_and_only_sends_the_slot(client, ask, monkeypatch):
     operation = 'appointments.move@1'
     fields = {'client': 'Obrador Lumbre', 'date': '2030-01-15', 'time': '12:00'}
