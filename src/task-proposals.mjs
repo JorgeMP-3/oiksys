@@ -14,6 +14,8 @@ const OWN = "/api/bff/v1/task-proposals";
 const APP = "plane-tasks", MINE = "plane-tasks.mine@1", FINISH = "plane-tasks.finish@1";
 const HOME = "/api/tareas/v1/inicio";
 const HANDOVER = "plane-tasks.handover@1";
+/** The changes of one task, by the name with which the record keeps them. */
+export const PREPARED = [FINISH, HANDOVER];
 const PASS = "/api/tareas/v1/pasar";
 const DAY = 86_400_000, MAX_WAITING = 5, MAX_DAY = 20;
 const CONNECTION_WAITING = 3, CONNECTION_DAY = 10, HANDOVER_WINDOW = 10 * 60_000, HANDOVER_LIMIT = 5;
@@ -234,7 +236,7 @@ export class TaskProposals {
       // A name that did not match must not skip the cost of the task read and reveal the directory
       // by its timing. An ordinary list cannot bind an approval. Never store text supplied by an agent.
       const binding = initial ? { id, item, receiver: initial.receiver_id } : undefined;
-      const result = await this.reads.read({ ...given, operation: MINE }, binding, initial?.programVersion);
+      const result = await this.reads.read({ ...given, operation: MINE }, binding, initial?.programVersion, given.to === undefined ? FINISH : HANDOVER);
       if (result.status !== "complete") fail(409, result.status);
       if (!initial) hidden();
       const matches = result.items.filter(one => words(one.title).includes(phrase));
