@@ -14729,7 +14729,9 @@
                       "more_to_answer",
                       "next_to_answer",
                       "to_send",
-                      "more_to_send"
+                      "more_to_send",
+                      "to_reply",
+                      "more_to_reply"
                     ],
                     "properties": {
                       "schema_version": {
@@ -14788,6 +14790,18 @@
                             "type": "null"
                           }
                         ]
+                      },
+                      "to_reply": {
+                        "description": "Of what this person asked, what waits for them: they were asked back, or an agent of theirs prepared what to say. The oldest first. They are in `mine` too.",
+                        "type": "array",
+                        "maxItems": 100,
+                        "items": {
+                          "$ref": "#/components/schemas/RequestListed"
+                        }
+                      },
+                      "more_to_reply": {
+                        "type": "integer",
+                        "minimum": 0
                       }
                     }
                   }
@@ -15424,6 +15438,312 @@
           }
         }
       },
+      "/api/bff/v1/requests/{id}/messages/{message}": {
+        "put": {
+          "operationId": "request.say",
+          "summary": "Say something after the question, or send what an agent of this person prepared",
+          "parameters": [
+            {
+              "name": "id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "name": "message",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "text",
+                    "last"
+                  ],
+                  "properties": {
+                    "text": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 1000
+                    },
+                    "last": {
+                      "description": "The last message that the person had in front, or null when there was only the question.",
+                      "oneOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "security": [
+            {
+              "sesion": []
+            }
+          ],
+          "x-oiksys-sin-capacidad": "Each request is decided by the permission of the person on that client and by their area; it is for the pages of the portal, not a catalogue capability.",
+          "responses": {
+            "200": {
+              "description": "The request as it is now",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "schema_version",
+                      "request"
+                    ],
+                    "properties": {
+                      "schema_version": {
+                        "const": "oiksys.requests.v1"
+                      },
+                      "request": {
+                        "$ref": "#/components/schemas/Request"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Invalid request"
+            },
+            "401": {
+              "description": "Authentication required"
+            },
+            "403": {
+              "description": "A guest, or without the permission for it"
+            },
+            "404": {
+              "description": "The request or the client does not exist or is not for this person, without saying which"
+            },
+            "405": {
+              "description": "Method not allowed"
+            },
+            "409": {
+              "description": "Something was said since, it is answered or not sent, the conversation is full, or that identifier has other words"
+            },
+            "413": {
+              "description": "The body is too large"
+            },
+            "415": {
+              "description": "The body is not JSON"
+            },
+            "503": {
+              "description": "It cannot be read or kept: never an empty answer"
+            }
+          }
+        },
+        "delete": {
+          "operationId": "request.unsay",
+          "summary": "Throw away what an agent of this person prepared to say",
+          "parameters": [
+            {
+              "name": "id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "name": "message",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "security": [
+            {
+              "sesion": []
+            }
+          ],
+          "x-oiksys-sin-capacidad": "Each request is decided by the permission of the person on that client and by their area; it is for the pages of the portal, not a catalogue capability.",
+          "responses": {
+            "200": {
+              "description": "The request as it is now",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "schema_version",
+                      "request"
+                    ],
+                    "properties": {
+                      "schema_version": {
+                        "const": "oiksys.requests.v1"
+                      },
+                      "request": {
+                        "$ref": "#/components/schemas/Request"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Invalid request"
+            },
+            "401": {
+              "description": "Authentication required"
+            },
+            "403": {
+              "description": "A guest, or without the permission for it"
+            },
+            "404": {
+              "description": "The request or the client does not exist or is not for this person, without saying which"
+            },
+            "405": {
+              "description": "Method not allowed"
+            },
+            "409": {
+              "description": "It was sent already"
+            },
+            "413": {
+              "description": "The body is too large"
+            },
+            "415": {
+              "description": "The body is not JSON"
+            },
+            "503": {
+              "description": "It cannot be read or kept: never an empty answer"
+            }
+          }
+        }
+      },
+      "/api/bff/v1/requests/{id}/seen": {
+        "post": {
+          "operationId": "request.seen",
+          "summary": "Say that the last message was read, without writing",
+          "parameters": [
+            {
+              "name": "id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "last"
+                  ],
+                  "properties": {
+                    "last": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "security": [
+            {
+              "sesion": []
+            }
+          ],
+          "x-oiksys-sin-capacidad": "Each request is decided by the permission of the person on that client and by their area; it is for the pages of the portal, not a catalogue capability.",
+          "responses": {
+            "200": {
+              "description": "The request as it is now",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "schema_version",
+                      "request"
+                    ],
+                    "properties": {
+                      "schema_version": {
+                        "const": "oiksys.requests.v1"
+                      },
+                      "request": {
+                        "$ref": "#/components/schemas/Request"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Invalid request"
+            },
+            "401": {
+              "description": "Authentication required"
+            },
+            "403": {
+              "description": "A guest, or without the permission for it"
+            },
+            "404": {
+              "description": "The request or the client does not exist or is not for this person, without saying which"
+            },
+            "405": {
+              "description": "Method not allowed"
+            },
+            "409": {
+              "description": "Something was said since, or it is answered"
+            },
+            "413": {
+              "description": "The body is too large"
+            },
+            "415": {
+              "description": "The body is not JSON"
+            },
+            "503": {
+              "description": "It cannot be read or kept: never an empty answer"
+            }
+          }
+        }
+      },
       "/internal/requests/v1/areas": {
         "post": {
           "operationId": "requestAgent.areas",
@@ -15729,7 +16049,9 @@
                       "to_answer",
                       "more_to_answer",
                       "to_send",
-                      "more_to_send"
+                      "more_to_send",
+                      "to_reply",
+                      "more_to_reply"
                     ],
                     "properties": {
                       "schema_version": {
@@ -15766,6 +16088,18 @@
                         }
                       },
                       "more_to_send": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "to_reply": {
+                        "description": "Of what this person asked, what waits for them: they were asked back, or an agent of theirs prepared what to say. The oldest first. They are in `mine` too.",
+                        "type": "array",
+                        "maxItems": 100,
+                        "items": {
+                          "$ref": "#/components/schemas/RequestWithoutWords"
+                        }
+                      },
+                      "more_to_reply": {
                         "type": "integer",
                         "minimum": 0
                       }
@@ -16040,6 +16374,147 @@
             },
             "409": {
               "description": "There is another draft, or it is already answered"
+            },
+            "413": {
+              "description": "The body is too large"
+            },
+            "503": {
+              "description": "It cannot be read or recorded"
+            }
+          }
+        }
+      },
+      "/internal/requests/v1/message": {
+        "post": {
+          "operationId": "requestAgent.message",
+          "summary": "The agent of a person prepares a message, which that person sends",
+          "security": [
+            {
+              "servicioBearer": []
+            }
+          ],
+          "x-oiksys-sin-capacidad": "Only the connector asks, with its own scope, for the person of a connection, who decides on each request.",
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "person_id",
+                    "agents_generation",
+                    "connection_id",
+                    "program",
+                    "id",
+                    "message_id",
+                    "text"
+                  ],
+                  "properties": {
+                    "person_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "agents_generation": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "connection_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "program": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 300
+                    },
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "message_id": {
+                      "description": "The prepared message whose place this one takes, or null.",
+                      "oneOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "text": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 1000
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "The request as it is now",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "schema_version",
+                      "request",
+                      "replaced"
+                    ],
+                    "properties": {
+                      "schema_version": {
+                        "const": "oiksys.requests.v1"
+                      },
+                      "request": {
+                        "$ref": "#/components/schemas/RequestForAgent"
+                      },
+                      "replaced": {
+                        "oneOf": [
+                          {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "text"
+                            ],
+                            "properties": {
+                              "text": {
+                                "type": "string"
+                              }
+                            }
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Invalid request"
+            },
+            "401": {
+              "description": "No valid credential"
+            },
+            "403": {
+              "description": "Without the scope or the permission, or the connection is over"
+            },
+            "404": {
+              "description": "The request or the client is not for this person, without saying more; or it is not the internal listener"
+            },
+            "405": {
+              "description": "Method not allowed"
+            },
+            "409": {
+              "description": "Another message waits for that person, the question is answered or not sent, or the conversation is full"
             },
             "413": {
               "description": "The body is too large"
@@ -18554,7 +19029,12 @@
             "answer",
             "can_be_answered",
             "may_draft",
-            "about_text"
+            "about_text",
+            "turn",
+            "messages",
+            "seen_at",
+            "prepared_message",
+            "may_message"
           ],
           "properties": {
             "id": {
@@ -18846,6 +19326,129 @@
                   "type": "null"
                 }
               ]
+            },
+            "turn": {
+              "description": "Whose turn it is: of who asked, of the area, or null when it is answered or was not sent.",
+              "enum": [
+                "asker",
+                "area",
+                null
+              ]
+            },
+            "messages": {
+              "description": "What was said after the question, in order.",
+              "type": "array",
+              "maxItems": 40,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "by",
+                  "at",
+                  "text",
+                  "program"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "by": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "id",
+                      "display_name"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "display_name": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  },
+                  "program": {
+                    "description": "The agent that wrote it for that person, by the name it gives itself, or null when it was by hand or its words were changed.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            },
+            "seen_at": {
+              "description": "When who asked said «Visto» of the last message, or null.",
+              "oneOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "prepared_message": {
+              "description": "What an agent of this person prepared to say. Nobody else gets it, nor that it exists.",
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "id",
+                    "text",
+                    "program",
+                    "at",
+                    "behind"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "text": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 1000
+                    },
+                    "program": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "behind": {
+                      "description": "Something was said since it was prepared.",
+                      "type": "boolean"
+                    }
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "may_message": {
+              "description": "Whether their agent may prepare a message now.",
+              "type": "boolean"
             }
           }
         },
@@ -18861,7 +19464,10 @@
             "asked_by",
             "asked_at",
             "drafted_by",
-            "drafted_at"
+            "drafted_at",
+            "turn",
+            "prepared_message",
+            "last"
           ],
           "properties": {
             "id": {
@@ -18968,6 +19574,57 @@
                   "type": "null"
                 }
               ]
+            },
+            "turn": {
+              "description": "Whose turn it is: of who asked, of the area, or null when it is answered or was not sent.",
+              "enum": [
+                "asker",
+                "area",
+                null
+              ]
+            },
+            "prepared_message": {
+              "description": "Whether an agent of this person prepared something to say that they have not sent.",
+              "type": "boolean"
+            },
+            "last": {
+              "description": "Who said the last thing and when, without the words.",
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "by",
+                    "at"
+                  ],
+                  "properties": {
+                    "by": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "id",
+                        "display_name"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "display_name": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "at": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
             }
           }
         },
@@ -18989,7 +19646,10 @@
             "asked_program",
             "drafted_program",
             "your_turn",
-            "answered"
+            "answered",
+            "turn",
+            "prepared_message",
+            "last"
           ],
           "properties": {
             "id": {
@@ -19209,6 +19869,63 @@
                   }
                 }
               }
+            },
+            "turn": {
+              "description": "Whose turn it is: of who asked, of the area, or null when it is answered or was not sent.",
+              "enum": [
+                "asker",
+                "area",
+                null
+              ]
+            },
+            "prepared_message": {
+              "description": "Whether an agent of this person prepared something to say that they have not sent.",
+              "type": "boolean"
+            },
+            "last": {
+              "description": "The last message, or null when there is only the question.",
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "by",
+                    "at",
+                    "text"
+                  ],
+                  "properties": {
+                    "by": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "id",
+                        "display_name"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "display_name": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "text": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 1000
+                    }
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
             }
           }
         },
@@ -19232,7 +19949,11 @@
             "draft",
             "answer",
             "can_be_answered",
-            "may"
+            "may",
+            "turn",
+            "messages",
+            "seen_at",
+            "prepared_message"
           ],
           "properties": {
             "id": {
@@ -19566,7 +20287,9 @@
                 "draft",
                 "discard",
                 "approve",
-                "delete"
+                "delete",
+                "write",
+                "seen"
               ],
               "properties": {
                 "draft": {
@@ -19597,6 +20320,14 @@
                 },
                 "delete": {
                   "type": "boolean"
+                },
+                "write": {
+                  "description": "Whether they may say something now.",
+                  "type": "boolean"
+                },
+                "seen": {
+                  "description": "Whether they may say «Visto» now.",
+                  "type": "boolean"
                 }
               }
             },
@@ -19625,6 +20356,125 @@
                 }
               },
               "description": "Only for whoever has one of the three choices now"
+            },
+            "turn": {
+              "description": "Whose turn it is: of who asked, of the area, or null when it is answered or was not sent.",
+              "enum": [
+                "asker",
+                "area",
+                null
+              ]
+            },
+            "messages": {
+              "description": "What was said after the question, in order.",
+              "type": "array",
+              "maxItems": 40,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "by",
+                  "at",
+                  "text",
+                  "program"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "by": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "id",
+                      "display_name"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "display_name": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  },
+                  "program": {
+                    "description": "The agent that wrote it for that person, by the name it gives itself, or null when it was by hand or its words were changed.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            },
+            "seen_at": {
+              "description": "When who asked said «Visto» of the last message, or null.",
+              "oneOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "prepared_message": {
+              "description": "What an agent of this person prepared to say. Nobody else gets it, nor that it exists.",
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "id",
+                    "text",
+                    "program",
+                    "at",
+                    "behind"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "text": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 1000
+                    },
+                    "program": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "behind": {
+                      "description": "Something was said since it was prepared.",
+                      "type": "boolean"
+                    }
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
             }
           }
         },
