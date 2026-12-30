@@ -13,10 +13,14 @@ export function retryDelay(header) {
   const seconds = typeof header === "string" && /^\s*\d+(\.\d+)?\s*$/.test(header) ? Number(header) : NaN;
   return seconds > 0 ? Math.min(Math.round(seconds * 1000), RETRY_MAX) : RETRY_DEFAULT;
 }
-// The sources of oiksys-busqueda.v1, in the order their groups are shown.
-export const SOURCES = ["clientes", "herramientas", "respuestas"];
-// Of each group, how many are shown: the same that the BFF gives of each source.
-export const MOST = 10;
+// The sources of oiksys-busqueda.v1, in the order they are shown. An older server has only the two of `ALWAYS`.
+export const SOURCES = ["clientes", "contactos", "respuestas", "herramientas", "personas"];
+const ALWAYS = ["clientes", "herramientas"];
+// Of each group, how many are shown: they are drawn large, and with more of them the rest would be out of sight.
+export const MOST = 6;
+/** A text of es.js with its names in place. */
+export const fill = (text, values) => text.replace(/\{(\w+)\}/g, (mark, name) => values[name] ?? mark);
+const sentences = (...parts) => parts.filter(Boolean).join(". ");
 
 // What is asked for the text in the box: trimmed, and nothing with fewer than MIN characters.
 export function queryOf(text) {
@@ -29,49 +33,64 @@ export const searchUrl = (query) => `/api/bff/v1/buscar?q=${encodeURIComponent(q
 // A result goes where the contract says, and only inside the portal: a path of this origin.
 const inside = (url) => typeof url === "string" && /^\/(?![/\\])/.test(url);
 
+// What each result says of itself, in the words of es.js (`search.said`): its name, one line with what it is and of whom, and what it looks like.
+const written = (value) => (typeof value === "string" ? value.trim() : "");
+const SAID = {
+  clientes: (one, t) => ({ title: written(one.titulo), context: sentences(t.said.client, written(one.contexto)), look: { client: one.cliente ?? { nombre: written(one.titulo) } } }),
+  contactos: (one, t) => { const client = written(one.cliente?.nombre), role = written(one.contexto);
+    return { title: written(one.titulo), context: sentences(written(one.telefono), fill(role ? t.said.role : t.said.contact, { role, client })), look: { client: one.cliente } }; },
+  respuestas: (one, t) => ({ title: one.cliente ? sentences(written(one.asunto).replace(/\.$/, ""), written(one.contexto)) : written(one.titulo),
+    context: one.cliente ? fill(one.anterior === true ? t.said.confirmed : t.said.known, { client: written(one.cliente.nombre) }) : written(one.contexto), look: one.cliente ? { client: one.cliente } : { icon: "source" } }),
+  herramientas: (one, t) => ({ title: written(one.titulo), context: t.said.tool, look: { icon: "tool" } }),
+  personas: (one, t) => ({ title: written(one.titulo), context: one.administra === true ? t.said.admin : written(one.contexto), look: { person: { name: written(one.titulo), photo: inside(one.foto) ? one.foto : null } } }),
+};
+
 /**
- * The answer of the BFF as the box shows it. A source that failed, or that the answer does not bring, is named
+ * The answer of the BFF as the search shows it. A source that failed, or that the answer does not bring, is named
  * as failed: it is never an empty group that would read as «nothing exists». `sin_permiso` shows nothing.
- * In the frame a client goes to its own page (`clients`: the address of Clients in pages.js) when its ID is an
+ * A client goes to its own page (`clients`: the address of Clients in pages.js) when its ID is an
  * OikSys client ID; any other result keeps the address the BFF gives.
- * @param {{ clients?: string }} [o]
- * @returns {{ groups: { id: string, items: { title: string, url: string, context: string, previous?: boolean }[] }[], failed: string[],
+ * @param {{ clients?: string }} o
+ * @param {object} t  the `search` words of es.js
+ * @returns {{ groups: { id: string, items: { title: string, url: string, context: string, look: object }[] }[], failed: string[],
  *   more: string[], total: number, down: boolean, mark?: string }}  down: no source answered; mark: what this person may do now, as the BFF writes it.
  */
-export function resultsOf(body, { clients } = {}) {
+export function resultsOf(body, { clients } = {}, t) {
   if (!Array.isArray(body?.fuentes)) throw new Error("search_answer");
-  const groups = [], failed = [], more = [];
-  // The two original sources are required. On an older server the third one does not exist.
-  const sources = SOURCES.filter(id => id !== "respuestas" || body.fuentes.some(entry => entry?.fuente === id));
+  const groups = [], failed = [], more = [], sources = SOURCES.filter((id) => ALWAYS.includes(id) || body.fuentes.some((entry) => entry?.fuente === id));
   for (const id of sources) {
     const section = body.fuentes.find((entry) => entry?.fuente === id);
     if (section?.estado === "sin_permiso") continue;
     if (!section || !["ok", "parcial"].includes(section.estado) || !Array.isArray(section.resultados)) { failed.push(id); continue; }
-    const items = section.resultados.map((result) => ({ result, url: (id === "clientes" && clientPageOf(result?.id, clients)) || result?.url }))
-      .filter(({ result, url }) => typeof result?.titulo === "string" && result.titulo.trim() && inside(url))
-      .map(({ result, url }) => ({ title: result.titulo.trim(), url, context: typeof result.contexto === "string" ? result.contexto.trim() : "",
-        ...(id === "respuestas" && result.anterior === true ? { previous: true } : {}) }));
-    if (items.length) groups.push({ id, items });
-    if (section.estado === "parcial") more.push(id);
+    const items = section.resultados.filter((result) => written(result?.titulo)).map((result) => ({ ...SAID[id](result, t), url: (id === "clientes" && clientPageOf(result.id, clients)) || result.url })).filter(({ url }) => inside(url));
+    if (items.length) groups.push({ id, items: items.slice(0, MOST) });
+    if (section.estado === "parcial" || items.length > MOST) more.push(id);
   }
   return { groups, failed, more, total: count(groups), down: failed.length === sources.length, ...(typeof body.permisos === "string" ? { mark: body.permisos } : {}) };
 }
+/** The clients of `bff.my-clients.v1` as the search says them, for whoever has not written anything yet. */
+export const clientsOf = (body, page, t) => (Array.isArray(body?.clients) ? body.clients : []).map(({ id, name, logo, colour }) => ({ ...SAID.clientes({ titulo: name, cliente: { nombre: name, logo, colour } }, t), url: clientPageOf(id, page) })).filter(({ title, url }) => title && url);
 const count = (groups) => groups.reduce((sum, group) => sum + group.items.length, 0);
 
 /**
- * The answer of the BFF with what waits for this person (search-waiting.js), which goes after the clients: whoever writes the
- * name of a client wants the client first, and then what there is of it.
+ * The answer of the BFF with what waits for this person (search-waiting.js) and with the answers of Ayuda (search-help.js). Whoever
+ * writes the name of a client wants the client first and who to call there, then what there is of it, and the help at the end.
+ * @param {object} own  what search-waiting.js finds; @param {{ found: object[], pending: boolean, failed: boolean }} [help]
  */
-export function together(found, own) {
-  const at = found.groups[0]?.id === "clientes" ? 1 : 0, groups = [...found.groups.slice(0, at), ...own.groups, ...found.groups.slice(at)];
-  return { ...found, groups, total: count(groups), failed: [...found.failed, ...own.failed], more: [...found.more, ...own.more], partial: own.partial, pending: own.pending,
-    down: found.down && !own.groups.length && !own.pending.length };
+export function together(found, own, help = { found: [], pending: false, failed: false }, { page = "", t } = {}) {
+  const first = found.groups.filter(({ id }) => ["clientes", "contactos"].includes(id));
+  const helps = help.found.map(({ id, title, about }) => ({ title, context: sentences(t.said.help, about), url: `${page}?abrir=${encodeURIComponent(id)}`, look: { icon: "help" } }));
+  const groups = [...first, ...own.groups, ...found.groups.filter((group) => !first.includes(group)), ...(helps.length ? [{ id: "ayuda", items: helps }] : [])];
+  return { ...found, groups, total: count(groups), failed: [...found.failed, ...own.failed, ...(help.failed ? ["ayuda"] : [])], more: [...found.more, ...own.more], partial: own.partial, pending: [...own.pending, ...(help.pending ? ["ayuda"] : [])],
+    down: found.down && !groups.length && !own.pending.length && !help.pending };
 }
+/** When everything has answered and there is nothing: the same words, asked in Ayuda. */
+export const inHelp = (found, text, page, t) => (found.total || found.pending?.length ? null : { title: fill(t.inHelp, { text }), context: t.said.help, url: `${page}?buscar=${encodeURIComponent(text.slice(0, 80))}`, look: { icon: "help" } });
 /** The groups in the order they already have on screen (`placed`, their ids), and after them the ones that come later: nothing moves under whoever is about to press. */
 export const inPlace = (groups, placed) => [...placed.flatMap((id) => groups.filter((group) => group.id === id)), ...groups.filter((group) => !placed.includes(group.id))];
 
 /**
- * The line above the results, in the words of es.js (`search`). `quiet`: it only counts the results, which the
+ * The line under the results, in the words of es.js (`search`). `quiet`: it only counts the results, which the
  * list already shows, so it is for who cannot see the list.
  */
 export function noteOf(found, t) {
@@ -104,33 +123,34 @@ const wordsOf = (text) => fold(text).split(/[^a-z0-9]+/).filter(Boolean);
  * @param {Record<string, string>} pages  pages.js
  * @param {object} t  the `search` words of es.js; @param {object} [groups]  the menu's group titles
  * @param {Record<string, { title: string, video: boolean }> | null} [guides]  /guias/titles.json, or null while it is not known
- * @returns {{ title: string, url: string, context: string }[]}  one per address, inside the portal only
+ * @returns {{ title: string, url: string, context: string, look: object }[]}  one per address: of the portal, or of another program that the installation has in its menu (`out`)
  */
 export function pagesOf(menu, pages, t, groups = {}, guides = null) {
   const all = [], seen = new Set();
-  const add = (title, url, context = "", also = "") => {
-    if (typeof title !== "string" || !title.trim() || !inside(url) || seen.has(url)) return;
+  const add = (title, url, context = "", also = "", icon = "all", out = false) => {
+    if (typeof title !== "string" || !title.trim() || !(inside(url) || (out && /^https:\/\//.test(url))) || seen.has(url)) return;
     seen.add(url);
-    all.push({ title: title.trim(), url, context, ...(also ? { also } : {}) });
+    all.push({ title: title.trim(), url, context, look: { icon }, ...(also ? { also } : {}), ...(out ? { out } : {}) });
   };
-  for (const group of menu?.catalogue ?? []) for (const item of group.items) add(item.label, item.href, group.id === "pages" ? "" : groups[group.id] ?? "", t.also?.[item.id]);
+  const said = { applications: t.said.app, tools: t.said.tool };
+  for (const group of menu?.catalogue ?? []) for (const item of group.items) add(item.label, item.href, sentences(said[group.id], written(item.about)), t.also?.[item.id], item.icon, item.out === true);
   // The views of Ayuda with an address of their own, for who has them, and the list of everything they may open.
   const listed = new Map((menu?.catalogue ?? []).flatMap((group) => group.items.map((item) => [item.id, item]))), help = listed.get("guias");
-  if (help) for (const [id, title, view, also] of t.views ?? []) if (id === "news" ? menu.news === true : listed.has(id)) add(title, `${help.href}?ver=${view}`, help.label, also);
-  if (listed.size) { add(t.all, pages?.all, "", t.also?.all); if (help && pages?.conexiones) add(t.connections, `${help.href}?abrir=conexiones`, help.label); }
-  for (const item of menu?.top ?? []) add(item.label, item.href);
-  for (const area of menu?.areas ?? []) for (const item of area.items) add(item.label, item.href, groups[area.id] ?? "");
-  for (const item of menu?.tools ?? []) add(item.label, item.href, groups.tools ?? "");
-  for (const item of menu?.foot ?? []) add(item.label, item.href);
+  if (help) for (const [id, title, view, also] of t.views ?? []) if (id === "news" ? menu.news === true : listed.has(id)) add(title, `${help.href}?ver=${view}`, help.label, also, "help");
+  if (listed.size) { add(t.all, pages?.all, "", t.also?.all); if (help && pages?.conexiones) add(t.connections, `${help.href}?abrir=conexiones`, help.label, "", "help"); }
+  for (const item of menu?.top ?? []) add(item.label, item.href, "", "", item.icon);
+  for (const area of menu?.areas ?? []) for (const item of area.items) add(item.label, item.href, groups[area.id] ?? "", "", item.icon);
+  for (const item of menu?.tools ?? []) add(item.label, item.href, groups.tools ?? "", "", "tool");
+  for (const item of menu?.foot ?? []) add(item.label, item.href, "", "", item.icon);
   // My profile is not an entry of the menu (it is the link under it) and every person has it.
-  add(t.profile, pages?.perfil);
-  for (const item of menu?.help ?? []) add(item.label, item.href, groups.help ?? "");
+  add(t.profile, pages?.perfil, "", "", "profile");
+  for (const item of menu?.help ?? []) add(item.label, item.href, groups.help ?? "", "", "help");
   for (const [key, url] of Object.entries(pages ?? {})) {
     const kind = /^(app|guia|conectar)-/.exec(key)?.[1];
-    if (kind) add(t.pages?.[key], url, kind === "app" ? t.sheet : t.guide);
+    if (kind) add(t.pages?.[key], url, kind === "app" ? t.sheet : t.guide, "", "help");
   }
   // Each one is a place of Guías (render-frame.mjs gives its card this anchor): a video, or its steps in writing.
-  if (pages?.guias) for (const [id, guide] of Object.entries(guides ?? {})) add(guide?.title, `${pages.guias}#v-${id}`, guide?.video === true ? t.video : t.guide);
+  if (pages?.guias) for (const [id, guide] of Object.entries(guides ?? {})) add(guide?.title, `${pages.guias}#v-${id}`, guide?.video === true ? t.video : t.guide, "", "help");
   return all;
 }
 

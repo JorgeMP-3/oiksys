@@ -10726,7 +10726,7 @@
     "/api/bff/v1/buscar": {
       "get": {
         "operationId": "search.find",
-        "summary": "Search accessible clients, tools and answers",
+        "summary": "Search accessible clients, contacts, tools, answers and people",
         "x-oiksys-estado": "borrador",
         "x-oiksys-sin-capacidad": "Search aggregation over source adapters (oiksys-busqueda.v1). Each source checks its own permissions.",
         "security": [
@@ -10752,7 +10752,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "Unique comma-separated source names from clientes, herramientas and respuestas. Defaults to all."
+            "description": "Unique comma-separated source names from clientes, contactos, herramientas, respuestas and personas. Defaults to all."
           }
         ],
         "responses": {
@@ -10817,8 +10817,10 @@
                             "type": "string",
                             "enum": [
                               "clientes",
+                              "contactos",
                               "herramientas",
-                              "respuestas"
+                              "respuestas",
+                              "personas"
                             ]
                           },
                           "estado": {
@@ -10846,8 +10848,10 @@
                                   "type": "string",
                                   "enum": [
                                     "cliente",
+                                    "contacto",
                                     "herramienta",
-                                    "respuesta"
+                                    "respuesta",
+                                    "persona"
                                   ]
                                 },
                                 "id": {
@@ -10861,7 +10865,105 @@
                                 },
                                 "contexto": {
                                   "type": "string",
-                                  "description": "Plain text excerpt of an answer."
+                                  "description": "Plain text: the line of a client, the role of a contact or of a person, or the excerpt of an answer."
+                                },
+                                "asunto": {
+                                  "type": "string",
+                                  "description": "Only of an answer: its own title."
+                                },
+                                "telefono": {
+                                  "type": "string",
+                                  "description": "Only of a contact that has one."
+                                },
+                                "cliente": {
+                                  "type": "object",
+                                  "required": [
+                                    "id",
+                                    "nombre"
+                                  ],
+                                  "properties": {
+                                    "id": {
+                                      "type": "string"
+                                    },
+                                    "nombre": {
+                                      "type": "string"
+                                    },
+                                    "logo": {
+                                      "type": "object",
+                                      "description": "Absent when it has none. The picture is a PNG that only a session of the portal opens, while its person sees the client",
+                                      "additionalProperties": false,
+                                      "required": [
+                                        "src",
+                                        "width",
+                                        "height",
+                                        "on"
+                                      ],
+                                      "properties": {
+                                        "src": {
+                                          "type": "string"
+                                        },
+                                        "width": {
+                                          "type": "integer",
+                                          "minimum": 1,
+                                          "maximum": 640
+                                        },
+                                        "height": {
+                                          "type": "integer",
+                                          "minimum": 1,
+                                          "maximum": 320
+                                        },
+                                        "on": {
+                                          "enum": [
+                                            "any",
+                                            "light",
+                                            "dark"
+                                          ],
+                                          "description": "The ground over which it is seen"
+                                        }
+                                      }
+                                    },
+                                    "colour": {
+                                      "type": "object",
+                                      "description": "Absent when it has none",
+                                      "additionalProperties": false,
+                                      "required": [
+                                        "value",
+                                        "ink",
+                                        "on_light",
+                                        "on_dark"
+                                      ],
+                                      "properties": {
+                                        "value": {
+                                          "type": "string",
+                                          "pattern": "^#[0-9a-f]{6}$"
+                                        },
+                                        "ink": {
+                                          "type": "string",
+                                          "pattern": "^#[0-9a-f]{6}$",
+                                          "description": "What is read over it"
+                                        },
+                                        "on_light": {
+                                          "type": "string",
+                                          "pattern": "^#[0-9a-f]{6}$",
+                                          "description": "The same one, as a text or a line over a light ground of the portal"
+                                        },
+                                        "on_dark": {
+                                          "type": "string",
+                                          "pattern": "^#[0-9a-f]{6}$",
+                                          "description": "The same, over a dark one"
+                                        }
+                                      }
+                                    }
+                                  },
+                                  "description": "Of which client it is, and what it looks like."
+                                },
+                                "foto": {
+                                  "type": "string",
+                                  "description": "Only of a person with a photo: its address."
+                                },
+                                "administra": {
+                                  "const": true,
+                                  "description": "Only of a person, for whoever does not administer: this is somebody who does."
                                 },
                                 "anterior": {
                                   "const": true,

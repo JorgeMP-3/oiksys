@@ -14,6 +14,8 @@ export const SEARCH_SOURCES = ['clientes', 'contactos', 'herramientas', 'respues
 const fold = text => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const wordsOf = query => fold(query).split(/\s+/).filter(Boolean);
 const matches = (words, text) => words.length > 0 && words.every(word => text.includes(word));
+// What is called so goes before what only says it: of many, those are the ones that are left.
+const byName = (words, found, name) => found.map(one => ({one, named:matches(words, fold(name(one)))})).sort((a, b) => b.named - a.named).map(({one}) => one);
 const sentences = new Intl.Segmenter('es', {granularity:'sentence'});
 const letters = new Intl.Segmenter('es', {granularity:'grapheme'});
 
@@ -105,7 +107,7 @@ export function searchAdapters({permissions, context, tools, toolPermission: too
     { fuente: 'clientes', capability: SERVICES.plane ? 'bff.clientes@1' : 'bff.my-clients@1', search: ({identity, query}) => permissions.snapshot(async tx => {
       const words = wordsOf(query), clients = await directory(identity, tx), cards = await cardsOf(tx, clients);
       const said = client => cards.get(client.id)?.line ?? '';
-      return clients.filter(c => matches(words, fold(c.name + ' ' + said(c)))).map(c =>
+      return byName(words, clients.filter(c => matches(words, fold(c.name + ' ' + said(c)))), c => c.name).map(c =>
         ({tipo:'cliente', id:c.id, titulo:c.name, ...(said(c) ? {contexto:said(c)} : {}), cliente:ofClient(c.id, c.name, cards.get(c.id)),
           url:`${c.ads ? '/anuncios/' : '/next/clientes/'}?cliente=${encodeURIComponent(c.id)}`}));
     })},
@@ -114,8 +116,8 @@ export function searchAdapters({permissions, context, tools, toolPermission: too
       const {identity, session, query} = asking, words = wordsOf(query);
       const clients = new Map((await seenClients(permissions, identity, session?.planeIdentity === true, tx)).map(client => [client.id, client]));
       const rows = await tx.query('SELECT id, client_id, name, role, phone, email FROM oiksys_client_contacts WHERE client_id = ANY($1) ORDER BY lower(name), id', [[...clients.keys()]]);
-      const found = rows.filter(({client_id, name, role, phone, email}) =>
-        matches(words, fold([name, role, clients.get(client_id).name, phone, phone?.replace(/[^0-9]/g, ''), email].filter(Boolean).join(' ')))).slice(0, SEARCH_LIMIT + 1);
+      const found = byName(words, rows.filter(({client_id, name, role, phone, email}) =>
+        matches(words, fold([name, role, clients.get(client_id).name, phone, phone?.replace(/[^0-9]/g, ''), email].filter(Boolean).join(' ')))), row => row.name).slice(0, SEARCH_LIMIT + 1);
       const cards = await cardsOf(tx, found.map(({client_id}) => ({id:client_id})));
       return found.map(({id, client_id, name, role, phone}) => ({tipo:'contacto', id, titulo:name, ...(role ? {contexto:role} : {}), ...(phone ? {telefono:phone} : {}),
         cliente:ofClient(client_id, clients.get(client_id).name, cards.get(client_id)), url:`${PAGES.clients}?cliente=${encodeURIComponent(client_id)}&contacto=${id}`}));
