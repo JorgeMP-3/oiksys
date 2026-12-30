@@ -1948,10 +1948,11 @@ class Installation(unittest.TestCase):
             ("cliente", "/api/cortes/ficha", ("ficha de cada cliente", "«Leer»", "(leer)")),
             ("descripcion", "El trabajo del día.", ("Los cortes del taller.",)),
             ("titulo", "El taller", ("Cortes",)),
+            ("que", "Cortes y quién", ("Lo que guarda", "«Número de cortes por cliente»")),
         ):
             original = installed.read_bytes()
             candidate = json.loads(original)
-            target = candidate["interfaz"] if field in ("inicio", "cliente") else candidate
+            target = candidate["interfaz"] if field in ("inicio", "cliente") else candidate["datos_propios"] if field == "que" else candidate
             target[field] = value
             file.write_text(json.dumps(candidate))
             args.digest = module.digest(file.read_bytes(), args.directory / "server")
@@ -1989,7 +1990,10 @@ class Installation(unittest.TestCase):
                        lambda m: m["interfaz"].update(busqueda=["leer"]),
                        lambda m: m["acceso"].update(por_cliente=False),
                        lambda m: m["dueno"].update(nombre="Otro"),
-                       lambda m: m["datos_propios"].update(que="El tiempo de cada corte"),
+                       lambda m: m["datos_propios"].update(base="PostgreSQL"),
+                       lambda m: m["datos_propios"].update(datos_personales=True),
+                       lambda m: m["datos_propios"].update(que="Quién hizo cada corte", datos_personales=True),
+                       lambda m: m["datos_propios"].update(retencion_dias=31),
                        lambda m: m.update(datos_propios=None)):
             candidate = json.loads(json.dumps(old))
             candidate["descripcion"] = "Una descripción nueva."
