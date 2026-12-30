@@ -28,12 +28,14 @@ async function start(t) {
   const program = await serve({ dir: incoming, address: host.address, key: KEY, app, socket });
   t.after(() => program.close());
   // Everything that goes through the socket, to look for what should not be in it, and a way to cut it.
-  const passed = [], cut = { next: null };
+  const passed = [], cut = { next: null, after: null };
   const ask = (path, body = {}) => new Promise((done, fail) => {
     if (cut.next === path) { cut.next = null; return fail(new Error("socket hang up")); }
     request({ socketPath: socket, path, method: "POST" }, async (res) => {
       let text = ""; for await (const part of res.setEncoding("utf8")) text += part;
       passed.push(text); const value = JSON.parse(text);
+      // It was done, and its answer does not arrive.
+      if (cut.after === path) { cut.after = null; return fail(new Error("socket hang up")); }
       if (res.statusCode === 200) done(value); else fail(new Error(value.error));
     }).on("error", fail).end(JSON.stringify(body));
   });
@@ -183,6 +185,45 @@ test("what fails or is cut leaves the connection there was, and it can be done a
   assert.deepEqual(await now(), ["app", next.slug, null]); assert.equal(await look(olga), "ok");
   cut.next = "/connection";
   assert.deepEqual((await olga.get(API)).body, { error: "collector_down" });
+});
+
+test("whoever connects or disconnects is always written down, once, also if the record or the answer fails at that moment", { timeout: 60_000 }, async (t) => {
+  const { env, host, as, press, cut } = await start(t), db = env.server.db, olga = await as(OWNER), admin = await as(ADMIN), GITHUB = "herramientas.github";
+  const ready = async (name) => { const one = await press(olga, { name }); await olga.get(one.path); await installApp(host, one.slug); };
+  const record = async () => (await olga.get("/api/admin/audit")).body.entries.filter((one) => one.key === GITHUB || one.kind === "github").map((one) => [one.action, one.actor.display_name, one.organisation ?? one.after]);
+  // As if that table could not be written at that moment.
+  const without = async (table, condition, run) => { await db.run(`ALTER TABLE ${table} ADD CONSTRAINT broken CHECK (${condition}) NOT VALID`); const value = await run(); return [value, () => db.run(`ALTER TABLE ${table} DROP CONSTRAINT broken`)]; };
+  const finish = () => olga.post(API + "/finish"), disconnect = () => olga.post(API + "/disconnect", { organisation: ORGANISATION });
+  const connected = ["setting_changed", "Olga Ejemplo", ORGANISATION], off = ["setting_changed", "Olga Ejemplo", null];
+
+  // Without the name nothing is done.
+  await ready("OikSys one");
+  const [refused, again] = await without("tool_connection_audit", "action <> 'connect'", finish); await again();
+  assert.equal(refused.status, 503); assert.equal((await olga.get(API)).body.by, "server"); assert.deepEqual(await record(), []);
+  // Done, and it cannot be said that it was: her name is there, and whoever looks finishes it.
+  const [done, mend] = await without("settings_audit", `key <> '${GITHUB}'`, finish);
+  assert.deepEqual([done.status, done.body.by], [200, "app"]); assert.deepEqual(await record(), [["connect_requested", "Olga Ejemplo", ORGANISATION]]);
+  await mend(); await admin.get(API); await admin.get(API);
+  assert.deepEqual(await record(), [connected]);
+  assert.deepEqual((await finish()).body, { error: "nothing_pending" }); assert.deepEqual(await record(), [connected]);
+  const [away, mended] = await without("settings_audit", `key <> '${GITHUB}'`, disconnect); await mended();
+  assert.equal(away.status, 200); assert.deepEqual((await disconnect()).body, { error: "not_connected" }); assert.deepEqual(await record(), [off, connected]);
+  // Its answer is lost, and what there is now says that it was done.
+  await ready("OikSys two"); cut.after = "/finish";
+  assert.equal((await finish()).status, 200); assert.deepEqual(await record(), [connected, off, connected]);
+  // Lost before it was done: it says who asked, and somebody else who does it later has it in their own name.
+  cut.next = "/disconnect";
+  assert.deepEqual((await disconnect()).body, { error: "collector_down" }); await olga.get(API);
+  assert.deepEqual((await record())[0], ["disconnect_requested", "Olga Ejemplo", ORGANISATION]);
+  env.server.roleStore.owners.add(ADMIN); const other = await as(ADMIN);
+  assert.equal((await other.post(API + "/disconnect", { organisation: ORGANISATION })).status, 200); await olga.get(API);
+  const { entries } = (await olga.get("/api/admin/audit")).body;
+  assert.deepEqual(entries.filter((one) => one.key === GITHUB || one.kind === "github").slice(0, 2).map((one) => [one.action, one.actor.id]), [["setting_changed", ADMIN], ["disconnect_requested", OWNER]]);
+  // Two at once are one after the other, and what GitHub refuses is nobody's change.
+  await ready("OikSys three"); const before = (await record()).length;
+  assert.deepEqual((await Promise.all([finish(), other.post(API + "/finish"), olga.get(API)])).map((one) => one.status).sort(), [200, 200, 409]);
+  assert.equal((await record()).length, before + 1);
+  await assert.rejects(db.run("UPDATE tool_connection_audit SET actor_id='x'")); await assert.rejects(db.run("DELETE FROM tool_connection_audit"));
 });
 
 test("only the page of an owner may send its form to GitHub", { timeout: 60_000 }, async (t) => {

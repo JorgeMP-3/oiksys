@@ -1,6 +1,7 @@
 // What is given back to whoever made a tool (oiksys-handed-in.v1, «Returning it»): the reason, who reads it, and what each person
 // finds in Inicio of the tools that have been handed in. Whoever made a tool is only what its manifest says, which proves
 // nothing: it chooses one reader of the company, whose name is shown before anything is sent, and it gives no permission.
+import { createHash } from "node:crypto";
 import { textProblem, written } from "../public/_frame/v1/problems-model.js";
 
 export const REASON = 1000;
@@ -9,6 +10,10 @@ export const later = (a, b) => { const [x, y] = [a, b].map((v) => v.split(".").m
 export const currentVersion = ({ versions }) => Object.keys(versions).sort((a, b) => (later(a, b) ? -1 : 1))[0] ?? null;
 // A name with @ is an address, and does not come out.
 export const named = (name) => (typeof name === "string" && name.trim() && !name.includes("@") ? name.trim() : null);
+
+// The name of a note. Whoever reads it may not be who made the tool, and the digest is all that is needed to get its files:
+// this one says which note it is and leads to nothing.
+const noteId = (repository, digest) => createHash("sha256").update(`note ${repository} ${digest}`).digest("hex");
 
 export class ToolReturns {
   constructor({ db, permissions, now }) { Object.assign(this, { db, permissions, now }); }
@@ -39,7 +44,7 @@ export class ToolReturns {
       ORDER BY t.returned_at DESC`, [person]);
     const last = new Map(repositories.filter((one) => !one.gone).map((one) => [String(one.id), currentVersion(one)]));
     return rows.filter((row) => last.get(row.repository) === row.version)
-      .map(({ digest, version, title, reason, at, by }) => ({ id: digest, version, title, reason, at: Number(at), by: named(by) }));
+      .map(({ repository, digest, version, title, reason, at, by }) => ({ id: noteId(repository, digest), version, title, reason, at: Number(at), by: named(by) }));
   }
 
   async save(tx, actor, tool, reason, reader) {

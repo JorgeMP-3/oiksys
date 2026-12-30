@@ -29,6 +29,7 @@ test("a role says what it was, and an act nobody has named keeps its own name", 
 
 test("a change says what it was before and what it is now", () => {
   assert.equal(tell({ kind: "ajuste", key: "administran.roles", actor: ana, before: [], after: ["studio"] }), "Ana cambió «Quién administra»: antes, ningún puesto; ahora, Estudio");
+  assert.equal(tell({ kind: "github", action: "disconnect_requested", organisation: "empresa-ejemplo", actor: ana }), "Ana pidió desconectar empresa-ejemplo de GitHub, y no consta que terminara");
   assert.equal(tell({ kind: "ajuste", key: "clientes.pueden_entrar", actor: ana, before: true, after: false }), "Ana cambió «Pueden entrar»: antes, sí; ahora, no");
   assert.equal(tell({ kind: "acceso", role: "studio", section: "plan", actor: ana, before: "full", after: "none" }), "Ana cambió la página plan para Estudio: antes, todo; ahora, nada");
   assert.equal(tell({ kind: "membresia", actor: ana, target: bea, before: "client", after: "team" }), "Ana dijo que Bea es del equipo; antes, de fuera del equipo");
