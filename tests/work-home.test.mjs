@@ -326,8 +326,8 @@ for (const { name, wide, launch, context } of browsers()) {
       await nothingBut(page, { plan: () => ({ day: on(0), timezone: "Europe/Madrid", items: [["c", "Tranquila", 0], ["b", "Hoy mismo", 0], ["a", "Tarde", -1]].map(([id, title, days]) => ({ id, title, date: on(days), client, href: "/demo/browse/" + id, urgent: id === "b", source: { section: "hoy" } })) }) });
       await page.reload();
       await page.waitForSelector(row("tasks:c"));
-      const said = (id) => page.locator(`${row("tasks:" + id)} .ok-row-context`).innerText();
-      assert.deepEqual([await said("a"), await said("b"), await said("c")], ["Venció ayer", "Urgente · Para hoy · Hotel Cala Surna", "Para hoy · Hotel Cala Surna"]);
+      const said = (id) => page.locator(`${row("tasks:" + id)} .ok-row-context > span`).first().innerText();
+      assert.deepEqual([await said("a"), await said("b"), await said("c")], ["Venció ayer", "Urgente · Para hoy", "Para hoy"]);
       assert.deepEqual(await page.locator(".ok-turn b").allInnerTexts(), ["Tarde", "Hoy mismo", "Tranquila"]);
       assert.equal(await title(page).innerText(), "Tarde, era para ayer");
       const colours = await page.locator(`${row("tasks:b")} .ok-row-context`).evaluate((one) => [one.querySelector("em"), one].map((part) => getComputedStyle(part).color));
@@ -340,7 +340,7 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.reload();
       await page.waitForSelector(row("tasks:d"));
       const said = (id) => page.locator(`${row("tasks:" + id)} .ok-row-context`).textContent().then((text) => text.replace(/\s+/g, " ").trim());
-      assert.deepEqual([await said("a"), await said("b"), await said("c"), await said("d")], [`${client.name} · Del equipo`, client.name, " · Del equipo".trim(), `${client.name} · Del equipo`].map((one) => one));
+      assert.deepEqual([await said("a"), await said("b"), await said("c"), await said("d")], [`Del equipo · ${client.name}`, client.name, "Del equipo", `Del equipo · ${client.name}`]);
       const who = async (id) => { await choose(page, "tasks:" + id); await title(page, "Tarea " + id).waitFor(); const said = await page.locator(".ok-lead .ok-about > div", { hasText: "Lleva" }).locator("dd").textContent(); await back(page); return said; };
       assert.deepEqual([await who("a"), await who("d")], ["El equipo", "Marta Gil"]);
     });
@@ -352,6 +352,7 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.route("**/api/reception/v1/summary", async (route) => { await slow; await route.fulfill({ json: { schema_version: "oiksys.reception.summary.v1", next_cursor: null, items: [talk("uno")] } }); });
       await page.reload();
       await page.waitForSelector(".ok-row");
+      await page.mouse.move(5, 5); await page.mouse.move(9, 9);
       const first = () => page.locator(".ok-row").first().boundingBox(), before = await first();
       arrive();
       await page.waitForSelector(".is-late");
@@ -399,6 +400,7 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.route("**/api/sections/paid", async (route) => { await new Promise((done) => { arrive = done; }); await route.fulfill({ json: { schema_version: "nexo-paid.v1", alerts: [], offer_alerts: [{ state: "vencida", since: day, active_ads: 2, href: offer, work_item: { id: "o1", name: "Oferta de otoño" } }], ready_to_publish: [{ work_item: { name: "Cartel" } }] } }); });
       await page.reload();
       await page.waitForSelector(".ok-row");
+      await page.mouse.move(5, 5); await page.mouse.move(9, 9);
       arrive();
       const line = page.locator(".is-late span");
       await line.waitFor();
