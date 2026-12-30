@@ -27,8 +27,6 @@
   .ok-work:has(.ok-cl) .ok-topbar-main > .ok-brand .ok-brand-company { color: inherit; }
   .ok-work:has(.ok-cl) .ok-topnav { margin-left: calc(var(--ok-topbar-pad) - 0.875rem); }
   .ok-work:has(.ok-cl) .ok-band-action { display: none; }
-  /* There is no menu at the side of these pages. */
-  .is-clients > .ok-done-place, .ok-work[data-ok-current="clients"] .ok-covered { left: 0; }
   /* The list starts where the bar does. */
   .ok-work .is-clients > .ok-list-area { --ok-gutter: var(--ok-topbar-pad); min-height: calc(100dvh - var(--ok-topbar-h) - var(--ok-strip, 0px)); background: var(--ok-surface); }
   /* How many clients there are goes with the name of the page, which the bar does not write. */
