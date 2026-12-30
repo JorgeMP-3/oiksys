@@ -24,7 +24,7 @@ test('bounded queries and effective role parity for mixed memberships', async ()
       count++;
       if (sql.startsWith('SET TRANSACTION')) return [];
       if (sql.includes('FROM local_membership_mode')) return [{ mode: '1' }];
-      if (sql.includes('FROM oiksys_users')) return data.filter(p => !p.disabled);
+      if (sql.includes('FROM oiksys_users')) return data.map(p => ({ ...p, status: p.disabled ? 'disabled' : 'active' })).filter(p => params[0].includes(p.status));
       if (sql === 'SELECT user_id, member_type FROM local_membership') return data.map(p => ({ user_id: p.id, member_type: p.member_type }));
       if (sql === 'SELECT key, value FROM settings') return [];
       if (sql.startsWith('SELECT role FROM role_assignments')) return data.filter(p => p.id === params[0] && p.role).map(p => ({ role: p.role }));

@@ -52,9 +52,9 @@ export const lookOf = (client, row) => ({
 export async function myClients(permissions, identity, planeKnown) {
   return permissions.snapshot(async tx => {
     const clients = await seenClients(permissions, identity, planeKnown, tx);
-    const cards = new Map((await tx.query(`SELECT client_id, ${LOOK} FROM oiksys_client_cards WHERE client_id = ANY($1)`, [clients.map(client => client.id)]))
+    const cards = new Map((await tx.query(`SELECT client_id, line, ${LOOK} FROM oiksys_client_cards WHERE client_id = ANY($1)`, [clients.map(client => client.id)]))
       .map(row => [row.client_id, row]));
-    const looks = client => Object.fromEntries(Object.entries(lookOf(client.id, cards.get(client.id))).filter(([, value]) => value));
+    const looks = client => Object.fromEntries(Object.entries({ line: cards.get(client.id)?.line, ...lookOf(client.id, cards.get(client.id)) }).filter(([, value]) => value));
     return { schema_version: MY_CLIENTS_SCHEMA, plane_membership_known: planeUsed(planeKnown),
       clients: clients.map(client => ({ ...client, ...looks(client) })).sort(byName) };
   });
