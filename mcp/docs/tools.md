@@ -6,7 +6,8 @@ there are and what is not obvious from it.
 ## The person's tools
 
 - `whoami` reads the OikSys profile. `get_client_context` answers from what the team has recorded.
-- `ask_area`, `my_requests` and `draft_answer` prepare and follow requests for the person.
+- `ask_area`, `my_requests`, `prepare_message` and `draft_answer` prepare and follow requests for the person. None of them sends or approves:
+  what each one prepares waits for its person in «Te toca». `prepare_message` is for what is missing before a question can be answered, never for thanks.
 - Call `list_app_reads` and then `read_app` on each live question. A refusal ends the lookup. A person grants
   Tareas and Citas separately on the connection. See [the read contract](../../docs/contracts/oiksys-app-reads-v1.md).
 - `prepare_task_finish(item, revision, task)` prepares one task for its person's decision in «Te toca».

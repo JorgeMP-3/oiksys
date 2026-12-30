@@ -18,7 +18,7 @@ from test_agent_connections import FIRST, LEVELS, MARTA, connected, portal, row,
 
 pytestmark = pytest.mark.oiksys_guard
 BAKERY, SHOP, CAR, HIDDEN = ('cl_' + str(n).zfill(26) for n in range(1, 5))
-TOOLS = ['ask_area', 'draft_answer', 'get_client_context', 'list_app_reads', 'my_requests', 'read_app', 'whoami']
+TOOLS = ['ask_area', 'draft_answer', 'get_client_context', 'list_app_reads', 'my_requests', 'prepare_message', 'read_app', 'whoami']
 WHO = {'id': MARTA, 'display_name': 'Luis Pardo'}
 
 
@@ -253,7 +253,7 @@ def test_the_instructions_begin_with_when_to_call_it():
             said = mcp_server.instructions()
         assert said.startswith('For live data always call `list_app_reads`, then `read_app(operation, client?, who?)`.')
         assert re.search(r'call get_client_context with that name as `client` before you answer', said[:600]), said[:600]
-        assert all(name in said[:1200] for name in ('ask_area', 'my_requests', 'draft_answer')), said[:1200]
+        assert all(name in said[:1200] for name in ('ask_area', 'my_requests', 'prepare_message', 'draft_answer')), said[:1200]
         assert 'promotional offer, also call get_client_context()' in said
         assert 'exact name «La oficina»' in said and 'get_client_context with its id' in said
         assert f'confirmed «{title}»' in said and 'never as permission to act' in said
