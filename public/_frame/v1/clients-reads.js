@@ -2,6 +2,7 @@
 // exists today, and each owner checks its own permission. What the answers mean is in clients-model.js. No DOM here.
 import { batchAnswers, batchMissing } from "./inicio-model.js";
 import { ADS_SHOWN, adsBlockOf, adsDatesOf, adsOf, attentionOf, clientWebsOf, commonPeriodOf, crmBlockOf, crmCostsOf, currentMonth, everyDenied, listFigures, merge, monthName, myClientsOf, membershipNotice, periodOf, planBlockOf, publishedWebOf, studioBlockOf, totalsOf } from "./clients-model.js";
+import { AGENT_READS, readsOf } from "./agent-reads.js";
 import { readContext } from "./clients-context.js";
 import T from "./es-work.js";
 
@@ -68,6 +69,8 @@ export function clientReads({ read, link, blocks = [], work = { sources: {} }, s
   const BLOCKS = {
     // What the company knows of the client, without a period. Whoever may not read it has no block, unless they administer.
     context: { read: (client) => readContext(read, client.id).catch((error) => { if (manages && error.status === 403) return { kind: "denied" }; throw error; }) },
+    // What the agents of this person read of the client. It is a line of the block before, and never a block: what fails is said there.
+    reads: { read: async (client) => ({ kind: "omit", of: readsOf(await read(`${AGENT_READS}?client=${id(client)}`).then((body) => ({ status: 200, body }), (error) => ({ status: error?.status ?? 0 }))) }) },
     ads: { periodic: true, read: async (client, period) => {
       known(client);
       const totals = await read(`${ADS}/clients/${id(client)}/totals?${period.query}`), dates = adsDatesOf(totals);

@@ -15,11 +15,12 @@ const LONG = 160;
 const HEAD = 150;
 
 /**
- * @param {{ context: ReturnType<typeof import("./clients-context.js").createContext>, asked: ReturnType<typeof import("./requests-view.js").askingView>, timeZone?: string, textsOf: (client: string) => object[], nameOf: (client: string) => string, denied: () => string, permissions: string | null }} o
+ * @param {{ context: ReturnType<typeof import("./clients-context.js").createContext>, asked: ReturnType<typeof import("./requests-view.js").askingView>, timeZone?: string, textsOf: (client: string) => object[], nameOf: (client: string) => string, readsOf: (client: string) => object | undefined, again: (client: string) => unknown, reads: string, denied: () => string, permissions: string | null }} o
+ *   readsOf: what the agents of this person read of the client (agent-reads.js). again: reading it again. reads: where all of it is
  *   denied: whom to ask for the permission, in words. permissions: where it is given
  * @returns {{ block: (answer: object, client: string) => unknown, follow: () => void }}  `follow`, after drawing the page: the form opens and closes as its state says
  */
-export function contextView({ context, asked, timeZone, textsOf, nameOf, denied, permissions }) {
+export function contextView({ context, asked, timeZone, textsOf, nameOf, readsOf, again, reads, denied, permissions }) {
   const when = (iso) => momentOf(iso, Date.now(), timeZone);
   const saidOf = ({ written_by: author, written_at: at, confirmed }) => [K.wrote(whoOf(author), when(at)), confirmed && K.confirmed(whoOf(confirmed.by), when(confirmed.at))].filter(Boolean).join(" ");
 
@@ -58,6 +59,12 @@ export function contextView({ context, asked, timeZone, textsOf, nameOf, denied,
       ${acts.length ? html`<div class="ok-known-do">${acts}</div>` : nothing}
     </article>`;
   }
+  /** The last time that an agent of this person read it. Nothing is said when none did: whoever has no agent has nothing to know. */
+  function agentLine(client, written) {
+    const { kind, lines: [last] = [] } = readsOf(client) ?? {};
+    if (kind === "down") return problemLine(K.agent.down, html`<button type="button" @click=${() => again(client)}>${T.retry}</button>`);
+    return last ? html`<p class="ok-quiet">${K.agent.read(last.agent.program, last, when(last.last), written)} <a href=${reads}>${K.agent.all}</a></p>` : nothing;
+  }
   function block(answer, client) {
     link = new URLSearchParams(location.search);
     if (answer.kind === "denied") return html`${quiet(denied())}${permissions ? html`<div class="ok-known-do">${linkButton({ label: K.denied.open, href: permissions })}</div>` : nothing}`;
@@ -69,7 +76,8 @@ export function contextView({ context, asked, timeZone, textsOf, nameOf, denied,
       ${asked.own(client)}
       ${acts.length ? html`<div class="ok-known-do">${acts}</div>` : nothing}
       ${asked.alone(client)}
-      ${gone ? quiet(K.deleted(whoOf(gone.by), when(gone.at))) : nothing}`;
+      ${gone ? quiet(K.deleted(whoOf(gone.by), when(gone.at))) : nothing}
+      ${agentLine(client, texts.length > 0)}`;
   }
 
   // ── The questions ──

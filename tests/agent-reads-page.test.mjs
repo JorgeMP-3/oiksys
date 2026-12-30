@@ -1,5 +1,5 @@
-// What the agents have read of a client, in the example company (docs/contracts/oiksys-agent-reads-v1.md): Bea, of Cuentas, finds it in Mi perfil,
-// and Olga, who administers, in the record of Administración, by agent and by client. On a phone and on a computer. Who has which lines is
+// What the agents have read of a client, in the example company (docs/contracts/oiksys-agent-reads-v1.md): Bea, of Cuentas, finds it in Mi perfil
+// and in the page of the client, and Olga, who administers, in the record of Administración, by agent and by client. On a phone and on a computer. Who has which lines is
 // in tests/agent-reads.test.mjs. AGENTS_SCREENSHOTS=<dir> saves how it looks.
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import { startExample } from "../deploy/example/server.mjs";
 import { readSentence } from "../public/_frame/v1/admin-record.js";
+import K from "../public/_frame/v1/es-context.js";
 import { everybodysAt, readsOf, twins } from "../public/_frame/v1/agent-reads.js";
 import { measureOverflow } from "../test-support/phone-overflow.mjs";
 import { OWNER } from "../test-support/tools.mjs";
@@ -52,6 +53,33 @@ for (const { name, launch, context } of browsers().filter((one) => ["webkit, pho
     await page.goto(origin + "/next/perfil/?ver=agente&rol=studio");
     await page.locator(".ok-panel .ok-note").first().waitFor();
     assert.equal(await part.count(), 0);
+  });
+
+  open("in the page of the bakery, under what is known of it, Bea sees that her agent read it today and at what time", "/next/clientes/?rol=accounts", ".ok-client", async ({ page, origin }) => {
+    const known = page.locator('[data-block="context"]'), line = known.getByText(/Tu agente, /), client = (name) => page.locator(".ok-client a", { hasText: name }).click();
+    await client("Panadería Calamiga");
+    await line.waitFor();
+    // Nobody has written of it in this company yet.
+    assert.match(flat(await line.innerText()), /^Tu agente, Claude Code, miró aquí hoy a las \d{2}:\d{2}\. Todo lo que ha leído$/);
+    assert.equal(await known.locator(":scope > *").last().innerText(), await line.innerText(), "it goes under what is known");
+    const address = page.url();
+    await look(page, "bakery");
+    // What fails is said in its own line, and what is known stays.
+    await page.route("**/api/bff/v1/agent-reads?*", (route) => route.fulfill({ status: 503, json: { error: "request_failed" } }));
+    await page.reload();
+    await known.getByText("No se ha podido leer si tu agente ha leído esto.").waitFor();
+    assert.equal(await known.getByText("Aún no hay nada escrito").count(), 1);
+    assert.equal(await page.locator(".ok-now.is-lacking").count(), 0, "nothing of the client is missing");
+    await page.unrouteAll();
+    await known.getByRole("button", { name: "Reintentar" }).click();
+    await line.waitFor();
+    await known.getByRole("link", { name: "Todo lo que ha leído" }).click();
+    await page.getByRole("region", { name: "Lo último que ha leído" }).locator("li").first().waitFor();
+    // Olga reads the same page, and her agents have read nothing: whose agent it was is only in the record.
+    await page.goto(origin + "/next/clientes/" + new URL(address).search + "&rol=admin");
+    await known.locator(".ok-known-first").waitFor();
+    await page.waitForLoadState("networkidle");
+    assert.equal(await line.count(), 0);
   });
 
   open("Olga finds everybody's apart from the changes, chooses an agent and a client, and comes back", "/equipo/?ver=registro&rol=admin", ".adm-entry", async ({ page }) => {
@@ -104,6 +132,16 @@ test("a line says which of the two things was read, how many times, and whose ag
   assert.equal(says({ known: 0, questions: 1 }), "Claude Code, de Bea, leyó una pregunta sobre La oficina");
   assert.equal(says({ known: 0, questions: 4, person: { id: "p", display_name: "" } }), "Claude Code, de alguien sin nombre, leyó preguntas sobre La oficina, 4 veces");
   assert.equal(says({ agent: { id: "a", program: "\u200b" } }), "Programa sin nombre, de Bea, leyó lo que sabemos de La oficina");
+});
+
+test("under what is known of a client it says what the agent read last, and never that it read a text that is not there", () => {
+  const says = (own, written = true) => K.agent.read("Codex", line(own), "hoy a las 09:26", written);
+  assert.equal(says({ known: 3 }), "Tu agente, Codex, leyó lo que había aquí hoy a las 09:26.");
+  assert.equal(says({}, false), "Tu agente, Codex, miró aquí hoy a las 09:26.");
+  assert.equal(says({ questions: 1 }), "Tu agente, Codex, leyó lo que había aquí y una pregunta. La última vez, hoy a las 09:26.");
+  assert.equal(says({ questions: 2 }, false), "Tu agente, Codex, miró aquí y leyó preguntas. La última vez, hoy a las 09:26.");
+  assert.equal(says({ known: 0, questions: 1 }), "Tu agente, Codex, leyó una pregunta de este cliente hoy a las 09:26.");
+  assert.equal(says({ known: 0, questions: 2 }, false), "Tu agente, Codex, leyó preguntas de este cliente. La última vez, hoy a las 09:26.");
 });
 
 test("two agents with the same name are told apart, and the address has only what was chosen", () => {

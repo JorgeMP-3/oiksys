@@ -68,6 +68,9 @@ They are two different things to have read, and one call may be both: a request 
 
 - **Mi perfil → «Tu agente»:** the last five, and the rest folded. It says that whoever administers sees it too. It does not need the
   connector to answer.
+- **The page of a client, under «Lo que sabemos»:** the last time that an agent of whoever looks read it, with the first route and `?client=`,
+  and a link to all of it. It says «lo que había aquí», because the text may have changed since, and «miró aquí» when there is none now.
+  With nothing read, or for whoever may not read the texts, it says nothing. When it cannot be read, it says so.
 - **Administración → «Registro» → «Lo que leen los agentes»:** apart from what people change, by days, with an agent and a client to choose.
   With the door for the agents closed, it is there while there is something to show.
 
