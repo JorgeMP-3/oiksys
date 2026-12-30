@@ -185,14 +185,13 @@ Each one is plain HTML with these classes. `node test-support/frame-preview.mjs 
 
 ## The bar at the top
 
-On a computer, from 60 rem, a page can have the menu in a bar at the top instead of at the side: Inicio, the applications and the tools have it. The rest
-keep the side menu until each one has it, and **both open the same**: what is not in the bar is one press away, in «Aplicaciones», which ends in «Menú completo»,
-or under the face of the person. On a phone nothing changes.
+On a computer, from 60 rem, every page has the menu in a bar at the top. What is not in it is one press away: in «Aplicaciones», which ends in «Menú completo»,
+or under the face of the person, with Mi perfil, Ayuda and, for who administers, Administración. On a phone the menu is at the foot.
 
-`workDocument({ bar: true, ground, sheet })` of `src/render-layout.mjs` writes it, and `writeFrame` fills it for each person: Inicio and Clientes,
+`workDocument({ ground, sheet })` of `src/render-layout.mjs` writes it, and `writeFrame` fills it for each person: Inicio and Clientes,
 «Aplicaciones» with each application and tool of theirs in their order, the search, the day of the company, their notices, their agent and their menu.
-A page that is neither Inicio nor Clientes has its own name after «Aplicaciones», lit. `sheet` is for a page that has no columns of its own: one sheet
-under the bar, with its margins.
+**The page that is open has its own name lit.** One that is neither Inicio nor Clientes has it after «Aplicaciones». A page has one sheet under the bar,
+with its margins, and what moves is that sheet; with `sheet: false` it has columns of its own, up to the edges of the window, and the window moves.
 
 | What a page may set, on its `.ok-work` | What for |
 |---|---|
