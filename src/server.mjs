@@ -60,7 +60,7 @@ import { TaskProposals, createProposalService, handleProposal, proposalRoute, pr
 import { holdsAddress } from "./characters.mjs";
 import { ContextError, ContextStore, contextRoute, createContextService, handleContext } from "./context.mjs";
 import { CARD_BODY, ClientCards, cardRoute, handleCard } from "./client-card.mjs";
-import { PHOTO_BODY, handlePhoto, photoRoute } from "./photos.mjs";
+import { PHOTO_BODY, handlePhoto, photoRoute, photosOf } from "./photos.mjs";
 import { RequestStore, handleRequests, requestsRoute } from "./requests.mjs";
 import { AgentReads, agentReadsRoute, handleAgentReads } from "./agent-reads.mjs";
 import { AgentRequests, createRequestsService } from "./requests-agent.mjs";
@@ -809,7 +809,8 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     const own = await preferences(
       () => publishedTools ? usableTools(user, { tokens: {} }, true) : [],
       () => useViews ? views.menuOrder(user) : undefined,
-      () => teamLinks(db));
+      () => teamLinks(db), undefined,
+      async () => (await photosOf(db, [user.id])).get(user.id) ?? null);
     return personMenu({ matrix, user, see: id => roles.canSee(user, id, levels), readable, applications,
       connected: plane_connected, workspace: config.workspace, search,
       events: config.events, gallery: Boolean(publishedTools), proposals: Boolean(proposals), changes: Boolean(changes), handedIn: Boolean(handedIn), noun: company.live().noun, ...own });

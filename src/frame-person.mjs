@@ -57,7 +57,7 @@ export function aroundModule(html, { data }, { current = "", at = "" }) {
 /**
  * @typedef {{ id: string, label: string, href: string, icon: string, out?: boolean, health?: string }} Entry
  * @param {string} html  a document of the build, with its marks
- * @param {{ person: { name: string, role: string }, menu: Entry[], foot: Entry[], search: boolean, data: object }} o
+ * @param {{ person: { name: string, role: string, photo?: { src: string, width: number, height: number } | null }, menu: Entry[], foot: Entry[], search: boolean, data: object }} o
  *   menu: the entries of this person in their order (the first six are the menu and the first four, the bar of the
  *   phone); foot: Todo, Ayuda and, for who administers, Administración; data: what the scripts of the page read.
  */
@@ -79,7 +79,7 @@ export function writeFrame(html, { person, menu, foot, search = false, data = {}
     pages: pagesOf(catalogue, all, current), own: ownOf(catalogue), day: `<time class="ok-topbar-day" datetime="${date}" data-ok-day><b>${esc(weekday)}</b> <span>${esc(day)}</span></time>`,
     catalogue: catalogue.filter((group) => group.items.length || notes[group.id] || (group.id === "tools" && make)).map(groupOf(make, notes)).join(""),
     menu: entries(side, current), foot: entries(foot, underAll ? "all" : current), tabs: entries(tabs, tab, inLines),
-    name: esc(person.name), role: esc(person.role), initials: esc(initialsOf(person.name)),
+    name: esc(person.name), role: esc(person.role), initials: person.photo ? `<img src="${esc(person.photo.src)}" width="${Number(person.photo.width)}" height="${Number(person.photo.height)}" alt="">` : esc(initialsOf(person.name)),
     // Data, not a script: the browser never runs this type, and «<» cannot close it.
     data: `<script type="application/json" id="ok-data">${JSON.stringify({ ...data, search }).replaceAll("<", "\\u003c")}</script>`,
   };

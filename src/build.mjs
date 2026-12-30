@@ -218,7 +218,7 @@ export async function build(outDir = join(root, "dist/oiksys"), { pluginsFile = 
   // Without a theme of the company there is only one to choose, also for a browser that kept the other.
   const pre = await readFile(join(frameDir, "pre.js"), "utf8");
   await writeFile(join(frameDir, "pre.js"), `document.documentElement.dataset.okThemeDefault ||= ${JSON.stringify(installation(site).theme)};\n${COMPANY_THEME ? pre : pre.replace('["oiksys", "company"]', '["oiksys"]')}`);
-  for (const css of ["tokens.css", "frame.css", "entry.css", "guest.css", "bridge.css", "work.css", "admin.css", "company.css", "help.css", "profile.css"]) assertCspSafeCss(await readFile(join(frameDir, css), "utf8"), `_frame/v1/${css}`);
+  for (const css of ["tokens.css", "frame.css", "entry.css", "guest.css", "bridge.css", "work.css", "pieces.css", "client.css", "admin.css", "company.css", "help.css", "profile.css"]) assertCspSafeCss(await readFile(join(frameDir, css), "utf8"), `_frame/v1/${css}`);
   // The frame's own fonts are linked with the hash of their bytes, like its scripts and stylesheets, so the BFF
   // serves them as immutable (src/serve.mjs). Done before anything else reads tokens.css: the one stylesheet of the
   // bridge and the first paint of the v1 shell are made from it and carry the same addresses.
