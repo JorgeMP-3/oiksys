@@ -62,14 +62,14 @@ test("one letter for a poster and a question, and only for the approver who has 
     ON CONFLICT (user_id,app,action) DO UPDATE SET clients=excluded.clients`, [person, action, JSON.stringify([scope]), sender]);
   for (const id of [sender, reader, visitor]) {
     await db.run("UPDATE oiksys_identities SET email=$2,email_verified_at=$3,last_seen=$3 WHERE user_id=$1", [id, email(id), clock.now]);
-    await f.give(id, client, "clientes.leer", "context.leer", ...(id === visitor ? [] : ["context.editar"]));
+    await f.give(id, client, "clientes.leer", "context.leer", ...(id === visitor ? [] : ["context.editar", "context.confirmar"]));
     await allow(id, "leer", client);
     if (id !== visitor) await allow(id, "aprobar", client);
   }
   const drain = async (minutes = 0) => { clock.now += minutes * 60_000; await notices.drain(); };
   const ask = async () => {
     const reply = await f.as(sender, "PUT", "/api/bff/v1/requests/" + randomUUID(), { client_id: client, area: "carpentry", question: "¿Lo revisas?", about: null });
-    assert.equal(reply.status, 200);
+    assert.equal(reply.status, 200, JSON.stringify(reply.body));
   };
   const { id, picture } = add();
   const [row] = await notices.posters();
