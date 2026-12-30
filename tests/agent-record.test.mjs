@@ -142,6 +142,17 @@ test("a read of before has the name that the same agent has in another line, or 
   assert.deepEqual([one.state, Date.parse(one.prepared_at)], ["expired", Math.trunc(now - 31.9 * DAY)]);
 });
 
+test("the name of an agent is never taken from a line that is out of sight", async t => {
+  const f = await office(t), now = Date.now(), asks = randomUUID(), proposes = randomUUID(), names = async () => Object.fromEntries((await f.all()).asked.lines.map(one => [one.agent.id, one.agent.program]));
+  await f.read(now - 5000, [f.cafe], { connection: asks, program: "Of the café" }); await f.read(now - 4000, [f.books], { connection: asks, program: null });
+  await f.logged(randomUUID(), "prepared", now - 3000, { client: f.cafe, connection: proposes, program: "Of the café" }); await f.read(now - 2000, [f.books], { connection: proposes, program: null });
+  assert.deepEqual(await names(), { [asks]: "Of the café", [proposes]: "Of the café" });
+  await f.set([grant(f.adminId, [f.books], "leer", "clientes")]);
+  assert.deepEqual(await names(), { [asks]: "", [proposes]: "" });
+  assert.ok(!JSON.stringify(await f.all()).includes("Of the café"));
+  assert.deepEqual((await f.own()).asked.lines.map(one => one.agent.program), Array(3).fill("Of the café"), "its person has both clients");
+});
+
 test("a task handed over says to whom, and never an address", async t => {
   const f = await office(t), now = Date.now(), logged = () => f.logged(randomUUID(), "prepared", now, { action: HANDED, receiver: f.adminId });
   await logged();
