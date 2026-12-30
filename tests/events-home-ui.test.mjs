@@ -106,7 +106,7 @@ test("Inicio with notices of Eventos: Ana sees her client with its link to the C
   await block.first().waitFor({ state: "visible" });
   assert.equal(await block.count(), 1, "grouped: one client and one kind");
   await block.locator(".ok-row-main").click();
-  assert.equal(await anaView.page.locator('.ok-lead a[href="/crm/"]').count(), 1);
+  await anaView.page.locator('.ok-lead a[href="/crm/"]').waitFor();
   const text = await block.innerText();
   assert.match(text, /Resultados del CRM actualizados \(2\)/);
   assert.match(text, /Óptica Nortelia/);
