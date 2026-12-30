@@ -332,12 +332,12 @@ async function slowly(first, held, { calm = () => false, view = "" } = {}) {
 }
 const task = (id, due, more) => ({ id, key: "first:" + id, source: "first", kind: "work", title: "Tarea " + id, people: [], actions: [], due, client: null, ...more });
 
-test("what cannot wait and comes late goes to its place by itself while nobody has touched the page, and what can wait does not", async () => {
+test("what comes late goes to its place by itself while nobody has touched the page, and once somebody has, nothing moves", async () => {
   const calm = () => true, keys = (home) => flat(home.lists(), "mine").map((row) => row.id), here = [task("a", "2026-12-25")];
   const [late, urgent, quiet, touched] = await Promise.all([slowly(here, [task("b", "2026-12-20"), task("c", "2026-12-30")], { calm }), slowly(here, [task("b", "2027-02-01", { urgent: true })], { calm }), slowly(here, [task("b", "2026-12-30")], { calm }), slowly(here, [task("b", "2026-12-20"), task("c", "2027-02-01", { urgent: true }), task("d", "2026-12-30")])]);
   assert.deepEqual([keys(late), late.late(), late.state().came], [["b", "a", "c"], 0, 1]);
   assert.deepEqual([keys(urgent), urgent.late()], [["b", "a"], 0]);
-  assert.deepEqual([keys(quiet), quiet.late(), quiet.state().came], [["a"], 1, 0]);
+  assert.deepEqual([keys(quiet), quiet.late(), quiet.state().came], [["a", "b"], 0, 1]);
   assert.deepEqual([keys(touched), touched.late(), touched.overdue(), touched.urgent()], [["a"], 3, 1, 1], "under a finger nothing moves, and the line says why to press it");
 });
 

@@ -1,7 +1,9 @@
 /* OikSys frame v1 · Inicio (home-view.js, home-beside.js): the one that leads on the ground of the brand, the list of what waits
    beside it, and around them the day, the clients, what was done and the applications. Only tokens. Three layouts: one column on a
    phone, two on a computer, and from 2200 px all of it at once, without going down. */
-.ok-work[data-ok-current="home"] { --lead: var(--ok-hero); --on-lead: var(--ok-on-hero); --beside: 23.25rem; --stage: clamp(26.875rem, calc(100dvh - 16.375rem), 45rem); }
+.ok-work[data-ok-current="home"] { --lead: var(--ok-hero); --on-lead: var(--ok-on-hero); --beside: 23.25rem; --late: var(--ok-bad); --on-late: var(--ok-surface); --stage: clamp(26.875rem, calc(100dvh - 16.375rem), 45rem); }
+/* What is late has the same strong red in both modes: the one of the words in dark is too light for a ground. */
+[data-ok-mode="dark"] .ok-work[data-ok-current="home"] { --late: oklch(from var(--ok-bad) 0.55 0.18 h); --on-late: var(--ok-fg); }
 /* What an agent has prepared is on the night, in both modes. */
 :root:not([data-ok-mode="dark"]) .ok-work[data-ok-night] { --lead: var(--ok-fg); --on-lead: var(--ok-surface); }
 .ok-home { flex: 1; min-width: 0; }
@@ -54,8 +56,7 @@
 .ok-lead-leaf strong { align-self: center; font-size: 50cqh; font-weight: 840; font-stretch: 104%; letter-spacing: -0.07em; line-height: 0.8; }
 .ok-lead-leaf strong[data-hour] { font-size: 25cqh; font-variant-numeric: tabular-nums; letter-spacing: -0.05em; }
 .ok-lead-leaf span { padding-bottom: 0.9em; font-size: 5.6cqh; font-weight: 650; }
-.ok-work .ok-lead-leaf[data-late] b { background: var(--ok-bad); color: var(--ok-surface); }
-.ok-lead-leaf[data-late] strong { color: var(--ok-bad); }
+.ok-work .ok-lead-leaf[data-late] b { background: var(--late); color: var(--on-late); }
 .ok-lead-sign .ok-ic { width: min(16rem, 24cqi); height: min(16rem, 24cqi); stroke-width: 0.9; opacity: 0.9; }
 .ok-lead-paper { --ok-around: var(--ok-raised); width: min(38rem, 46cqi); max-height: var(--ph); overflow: auto; background: var(--ok-raised); color: var(--ok-fg); box-shadow: 0 22px 60px rgb(0 0 0 / 0.42); }
 .ok-lead-paper .ok-panel { padding: 1.5rem 1.625rem 1.625rem; font-size: 1rem; }
@@ -64,6 +65,10 @@
 .ok-lead-paper .ok-panel-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .ok-lead-paper .ok-panel-text { font-size: 1rem; }
 .ok-lead-paper .ok-btn { min-height: 2.75rem; }
+/* One that has the whole place, up to its edges (`whole`, home-view.js). */
+.ok-lead.is-whole { display: block; height: 100%; padding: 0; overflow: auto; background: var(--ok-raised); color: var(--ok-fg); scrollbar-width: thin; }
+.ok-lead.is-whole > .ok-panel { max-width: 60rem; padding: 2rem var(--pad, 1.25rem) 2.5rem; }
+.ok-lead.is-whole .ok-panel-top > button { display: none; }
 
 /* ── What waits ─────────────────────────────────────────────────────────── */
 .ok-home .ok-turns { --ok-around: var(--ok-surface); display: flex; flex-direction: column; min-width: 0; background: var(--ok-surface); }
@@ -72,17 +77,20 @@
 .ok-turns-top a { color: var(--ok-fg-2); text-underline-offset: 0.25em; }
 .ok-turns { --side: 1.75rem; }
 .ok-turns > :is(.ok-own-note, .ok-problem.is-list, .ok-list-note) { margin-inline: var(--side); }
+/* What came late waits at the foot of the list: over it, it would cover the first one. */
+.ok-work .ok-turns > .ok-own-note.is-late { margin-top: auto; }
 .ok-turns .ok-rows { display: block; }
 .ok-work .ok-turn { display: grid; grid-template-columns: 3.75rem minmax(0, 1fr) auto; column-gap: 1rem; align-items: center; min-height: 5.375rem; margin: 0; padding: 0.6875rem var(--side); border: 0; background: none; opacity: 1; }
 .ok-turn::after { content: ""; position: absolute; inset: auto var(--side) 0; height: 1px; background: var(--ok-line); }
 @media (hover: hover) { .ok-work .ok-turn:not([data-open]):hover { background: var(--ok-surface-2); } }
 .ok-turn-see { position: relative; display: grid; place-items: center; width: 3.75rem; height: 4rem; background: var(--ok-surface-2); }
-.ok-work .ok-turn-see .ok-shot { width: auto; max-width: 100%; height: auto; max-height: 100%; background: none; }
+.ok-work .ok-turn-see .ok-shot { position: absolute; inset: 0; width: 100%; height: 100%; background: none; }
 .ok-turn-see > .ok-shot + .ok-face { position: absolute; right: -0.5rem; bottom: -0.375rem; box-shadow: 0 0 0 2px var(--ok-around); }
+.ok-turn-see.is-many { grid-template-columns: auto auto; place-content: center; gap: 0.25rem; }
 .ok-turn-see > .ok-ic { width: 1.75rem; height: 1.75rem; color: var(--ok-fg-2); }
 .ok-date { display: grid; grid-template-rows: auto 1fr; width: 3.25rem; height: 3.75rem; background: var(--ok-raised); color: var(--ok-fg); text-align: center; box-shadow: 0 0 0 1px var(--ok-line); }
 .ok-date i { padding: 0.25rem 0; background: var(--ok-accent); color: var(--ok-on-accent); font: 700 0.6875rem / 1 var(--ok-font); }
-.ok-date[data-late] i { background: var(--ok-bad); color: var(--ok-surface); }
+.ok-date[data-late] i { background: var(--late); color: var(--on-late); }
 .ok-date strong { align-self: center; font-size: 1.8125rem; font-weight: 820; letter-spacing: -0.05em; line-height: 1; }
 .ok-work .ok-turn .ok-row-main { padding: 0; }
 .ok-work .ok-turn .ok-row-main b { font-size: 1.0625rem; font-weight: 660; line-height: 1.22; letter-spacing: -0.008em; -webkit-line-clamp: 2; }
@@ -98,7 +106,8 @@
 .ok-turn[data-open]::after { display: none; }
 .ok-work .ok-turn[data-open] :is(.ok-row-main, .ok-row-context, em) { color: inherit; }
 .ok-turn[data-open] .ok-turn-see { background: none; }
-.ok-turn[data-open] .ok-turn-see > .ok-ic { color: inherit; }
+.ok-turn[data-open] .ok-turn-see.is-many { grid-template-columns: auto auto; place-content: center; gap: 0.25rem; }
+.ok-turn-see > .ok-ic { color: inherit; }
 .ok-turn[data-open] .ok-client-mark { background: color-mix(in srgb, var(--on-lead) 18%, transparent); color: inherit; }
 .ok-work .ok-turn .ok-row-main:focus-visible::after { outline-color: var(--ok-focus); }
 .ok-work .ok-turn[data-open] .ok-row-main:focus-visible::after { outline-color: currentColor; outline-offset: -4px; }
@@ -120,22 +129,26 @@
 .ok-ruler-line { position: absolute; top: 1.375rem; left: 0; right: 0; height: 2px; background: var(--ok-line); }
 .ok-ruler-past { position: absolute; top: 1.3125rem; left: 0; width: var(--at); height: 4px; background: var(--ok-accent); }
 .ok-ruler-hour { position: absolute; top: 0; left: var(--at); translate: -50% 0; color: var(--ok-fg-3); font: 500 0.84375rem / 1.3 var(--ok-font-num); }
-.ok-ruler-now { position: absolute; z-index: 1; top: 0.8125rem; left: var(--at); width: 1.25rem; height: 1.25rem; translate: -50% 0; border-radius: 50%; background: var(--ok-accent); box-shadow: 0 0 0 4px var(--ok-bg); overflow: hidden; text-indent: 3rem; white-space: nowrap; }
+.ok-ruler-now { position: absolute; z-index: 1; top: 0.8125rem; left: var(--at); width: 1.25rem; height: 1.25rem; translate: -50% 0; border-radius: 50%; background: var(--ok-accent); box-shadow: 0 0 0 4px var(--ok-bg); font: 600 0.9375rem / 1.2 var(--ok-font-num); }
+.ok-ruler-now > span { position: absolute; top: 1.5625rem; left: 50%; translate: -50% 0; }
+.ok-ruler-now:not([data-says]) > span { width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .ok-ruler li { position: absolute; top: calc(2.25rem + var(--lane) * 4.25rem); left: var(--left); width: 24%; }
 .ok-ruler li::before { content: ""; position: absolute; top: -1.375rem; left: calc((var(--at) - var(--left)) / 24 * 100); width: 4px; height: 1.125rem; background: var(--ok-fg); }
 
-.ok-ruler a { display: block; color: var(--ok-fg); line-height: 1.25; text-decoration: none; }
+.ok-ruler a { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 0.75rem; color: var(--ok-fg); line-height: 1.25; text-decoration: none; }
 .ok-ruler b { display: block; font: 700 1.15625rem / 1.25 var(--ok-font-num); letter-spacing: -0.03em; }
-.ok-ruler a > span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; color: var(--ok-fg-2); font-size: 1rem; }
-.ok-ruler small { display: none; }
+.ok-ruler a > span:not(.ok-client-mark) { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; color: var(--ok-fg-2); font-size: 1rem; }
+.ok-ruler .ok-client-mark { grid-row: 1 / 3; margin-top: 0.25rem; }
+.ok-ruler a > :not(.ok-client-mark) { grid-column: 2; }
+.ok-ruler a:not(:has(.ok-client-mark)) { display: block; }
 .ok-ruler a:hover > span { text-decoration: underline; text-underline-offset: 0.2em; }
 
 /* ── The clients, what was done and the applications ────────────────────── */
 .ok-theirs ul { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1.25rem 0.875rem; }
 .ok-theirs a { display: block; color: var(--ok-fg); text-decoration: none; }
-.ok-theirs-see { display: grid; place-items: center; height: clamp(12.25rem, 21cqi, 19.375rem); overflow: hidden; background: var(--ok-surface-2); }
+.ok-theirs-see { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; height: clamp(12.25rem, 21cqi, 19.375rem); overflow: hidden; background: var(--ok-surface-2); }
 .ok-home-under { container: ok-under / inline-size; }
-.ok-work .ok-theirs-see .ok-shot { width: auto; max-width: 86%; height: auto; max-height: 78%; box-shadow: 0 12px 30px rgb(0 0 0 / 0.24); transition: scale var(--ok-dur) var(--ok-ease); }
+.ok-work .ok-theirs-see .ok-shot { width: auto; max-width: 80%; height: auto; max-height: 78%; box-shadow: 0 12px 30px rgb(0 0 0 / 0.24); transition: scale var(--ok-dur) var(--ok-ease); }
 .ok-work .ok-theirs-see[data-wide] .ok-shot { justify-self: start; width: auto; max-width: none; height: 72%; margin-left: 13%; }
 .ok-theirs a:hover .ok-shot { scale: 1.03; }
 .ok-theirs-see i { font: 840 clamp(5rem, 11cqi, 10rem) / 1 var(--ok-font-head); font-stretch: 112%; letter-spacing: -0.05em; }
@@ -158,7 +171,7 @@
   .ok-work[data-ok-current="home"] .ok-topbar-main { color: var(--on-lead); }
   .ok-home { display: grid; grid-template-columns: minmax(0, 1fr) var(--beside); grid-template-rows: auto 1fr; align-items: start; }
   .ok-home-lead { grid-area: 1 / 1; height: var(--stage); --ph: calc(var(--stage) - 4rem); overflow: hidden; }
-  .ok-lead { height: 100%; padding: 0.5rem var(--pad) 2.75rem; }
+  .ok-lead:not(.is-whole) { height: 100%; padding: 0.5rem var(--pad) 2.75rem; }
   .ok-lead[data-kind="panel"] { align-items: stretch; }
   .ok-lead[data-kind="panel"] > * { align-self: center; }
   .ok-home .ok-turns { grid-area: 1 / 2 / 3 / 3; position: sticky; top: var(--ok-topbar-h); height: calc(100dvh - var(--ok-topbar-h) - var(--ok-strip, 0px)); padding: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
@@ -168,7 +181,7 @@
 }
 @media (min-width: 60rem) and (max-height: 51.875rem) {
   .ok-work .ok-lead-title { margin-top: 0.5rem; }
-  .ok-lead { padding-bottom: 2rem; }
+  .ok-lead:not(.is-whole) { padding-bottom: 2rem; }
   .ok-lead-talk { gap: 0.625rem; margin-top: 1.25rem; }
   .ok-lead-do { margin-top: 1.375rem; }
   .ok-work .ok-turn { min-height: 4.75rem; padding-block: 0.4375rem; }
@@ -206,7 +219,7 @@
   .ok-home-under > section { padding-top: 2.875rem; }
   .ok-home-under > .ok-day { padding-top: 2.125rem; }
   .ok-topbar { position: relative; }
-  .ok-lead { gap: min(4.5rem, 4cqi); padding: 0 var(--pad) 3.5rem; }
+  .ok-lead:not(.is-whole) { gap: min(4.5rem, 4cqi); padding: 0 var(--pad) 3.5rem; }
   .ok-work .ok-lead-title { font-size: clamp(3.5rem, 6.5cqi, 7.75rem); }
   .ok-work .ok-lead[data-long] .ok-lead-title { font-size: clamp(3rem, 4.8cqi, 5.75rem); }
   .ok-work .ok-lead[data-long="very"] .ok-lead-title { font-size: clamp(2.5rem, 3.4cqi, 4rem); }
@@ -226,7 +239,8 @@
   .ok-turn-see { width: 5.5rem; height: 5.875rem; }
   .ok-turn-see > :is(.ok-face, .ok-agent).is-l { --s: 5rem; }
   .ok-turn-see > .ok-shot + .ok-face { --s: 2.25rem; }
-  .ok-turn-see > .ok-ic { width: 2.5rem; height: 2.5rem; }
+  .ok-turn-see.is-many { grid-template-columns: auto auto; place-content: center; gap: 0.25rem; }
+.ok-turn-see > .ok-ic { width: 2.5rem; height: 2.5rem; }
   .ok-work .ok-turn .ok-row-main b { font-size: 1.25rem; }
   .ok-work .ok-turn .ok-row-context, .ok-home-under small { font-size: 1.0625rem; }
   .ok-client-mark { width: 2.125rem; height: 2.125rem; font-size: 1.125rem; }
@@ -236,7 +250,7 @@
   .ok-turns-foot { font-size: 1rem; }
   .ok-home-under h2 { font-size: 2rem; }
   .ok-ruler b { font-size: 1.3125rem; }
-  .ok-ruler a > span { font-size: 1.0625rem; }
+  .ok-ruler a > span:not(.ok-client-mark) { font-size: 1.0625rem; }
   .ok-theirs ul { gap: 1rem; }
   .ok-theirs b { font-size: 1.125rem; }
   .ok-programs b { font-size: 1.125rem; }
@@ -248,7 +262,7 @@
   .ok-home { display: flex; flex-direction: column; }
   .ok-home kbd, .ok-turns-foot { display: none !important; }
   .ok-home-lead { --ph: 14.75rem; }
-  .ok-lead { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; padding: 1.25rem 1.25rem 1.75rem; }
+  .ok-lead:not(.is-whole) { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; padding: 1.25rem 1.25rem 1.75rem; }
   .ok-work .ok-lead-title { margin-top: 0.25rem; font-size: min(10.4vw, 2.75rem); }
   .ok-work .ok-lead[data-long] .ok-lead-title { font-size: min(8vw, 2.125rem); }
   .ok-work .ok-lead[data-long="very"] .ok-lead-title { font-size: min(6.6vw, 1.75rem); }
@@ -280,7 +294,7 @@
   .ok-work[data-ok-open] .ok-home-lead { flex: 1; }
 }
 @media (max-width: 59.99rem) and (min-width: 45rem) {
-  .ok-lead { grid-template-columns: minmax(0, 1fr) auto; }
+  .ok-lead:not(.is-whole) { grid-template-columns: minmax(0, 1fr) auto; }
   .ok-lead[data-kind="picture"] .ok-lead-sheets { --h: min(24rem, calc(44cqi / var(--r))); }
 }
 @media (prefers-reduced-motion: no-preference) {

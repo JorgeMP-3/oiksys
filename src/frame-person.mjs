@@ -37,10 +37,12 @@ function pagesOf(catalogue, all, current) {
   const link = ({ id, label, href }) => `<li><a href="${esc(href)}"${id === current ? ' aria-current="page"' : ""}>${esc(label)}</a></li>`;
   return `<ul>${pages.map(link).join("")}<li><details class="ok-topnav-more" data-ok-drop><summary${pages.some(({ id }) => id === current) ? "" : ' data-current'}>${esc(t.applications)}</summary><div class="ok-topnav-list"><ul>${[...apps, ...(all ? [{ ...all, icon: "apps" }] : [])].map(entry(current)).join("")}</ul></div></details></li></ul>`;
 }
-/** What is of this person in the bar: the notices, which are in Inicio, and their agent, which is in Mi perfil. */
-function ownOf(catalogue) {
+// The agents' piece of the mark (brand/oiksys-mark-small.svg): with the small face of a person, it is their agent.
+const PIECE = '<svg viewBox="22 -3 72 106" aria-hidden="true"><path d="M63.14,3.82c9.59,2.72 17.95,8.35 24.08,15.87c-1,0.18 -2,0.37 -3,0.56c-5.59,1.08 -11.04,0.84 -15.83,4.52c-6.26,4.82 -8.61,13.98 -9.99,21.38c-1.76,9.4 -1.95,19.14 -4.65,28.35c-1.17,3.97 -3.16,7.53 -5.07,11.17c-1.95,3.74 -4.35,7.48 -8.24,9.45c-1.01,0.51 -2.14,0.87 -3.32,1.13c-9.7,-2.69 -18.16,-8.36 -24.35,-15.95c1,-0.18 2,-0.36 3,-0.56c5.4,-1.05 10.52,-0.86 15.28,-4.12c5.16,-3.54 7.69,-10.34 9.26,-16.14c3.5,-12.9 2.04,-27.62 8.15,-39.74c2.71,-5.37 5.42,-12 11.09,-14.87c1.06,-0.54 2.35,-0.82 3.58,-1.06z"/></svg>';
+/** What is of this person in the bar: the notices, which are in Inicio, and their agent, which is in Mi perfil. `face`: their photo or their initials. */
+function ownOf(catalogue, face) {
   const has = (id) => catalogue.some((group) => group.items.some((item) => item.id === id));
-  return `${has("home") ? `<a class="ok-topbar-own" href="${PAGES.home}?ver=llegado" data-ok-view="arrived" title="${esc(T.home.views.arrived)}">${glyph("notice")}<span class="ok-sr">${esc(T.home.views.arrived)}</span><span class="ok-views-n" data-ok-view-count></span></a>` : ""}<a class="ok-topbar-own is-agent" href="${PAGES.perfil}?ver=agente" title="${esc(t.agent)}">${glyph("agent")}<span class="ok-sr">${esc(t.agent)}</span></a>`;
+  return `${has("home") ? `<a class="ok-topbar-own" href="${PAGES.home}?ver=llegado" data-ok-view="arrived" title="${esc(T.home.views.arrived)}">${glyph("notice")}<span class="ok-sr">${esc(T.home.views.arrived)}</span><span class="ok-views-n" data-ok-view-count></span></a>` : ""}<a class="ok-topbar-own is-agent" href="${PAGES.perfil}?ver=agente" title="${esc(t.agent)}">${PIECE}<span class="ok-topbar-face" aria-hidden="true">${face}</span><span class="ok-sr">${esc(t.agent)}</span></a>`;
 }
 
 /**
@@ -75,11 +77,12 @@ export function writeFrame(html, { person, menu, foot, search = false, data = {}
   const notes = { tools: paragraph(note), applications: data.partial?.includes("links")
     ? paragraph(`${esc(T.all.linksDown)} <a href="${esc(all?.href ?? "")}">${esc(T.all.toolsAgain)}</a>`) : "" };
   const { date, name: weekday, day } = todayParts(now, data.time_zone);
+  const face = person.photo ? `<img src="${esc(person.photo.src)}" width="${Number(person.photo.width)}" height="${Number(person.photo.height)}" alt="">` : esc(initialsOf(person.name));
   const marks = {
-    pages: pagesOf(catalogue, all, current), own: ownOf(catalogue), day: `<time class="ok-topbar-day" datetime="${date}" data-ok-day><b>${esc(weekday)}</b> <span>${esc(day)}</span></time>`,
+    pages: pagesOf(catalogue, all, current), own: ownOf(catalogue, face), day: `<time class="ok-topbar-day" datetime="${date}" data-ok-day><b>${esc(weekday)}</b> <span>${esc(day)}</span></time>`,
     catalogue: catalogue.filter((group) => group.items.length || notes[group.id] || (group.id === "tools" && make)).map(groupOf(make, notes)).join(""),
     menu: entries(side, current), foot: entries(foot, underAll ? "all" : current), tabs: entries(tabs, tab, inLines),
-    name: esc(person.name), role: esc(person.role), initials: person.photo ? `<img src="${esc(person.photo.src)}" width="${Number(person.photo.width)}" height="${Number(person.photo.height)}" alt="">` : esc(initialsOf(person.name)),
+    name: esc(person.name), role: esc(person.role), initials: face,
     // Data, not a script: the browser never runs this type, and «<» cannot close it.
     data: `<script type="application/json" id="ok-data">${JSON.stringify({ ...data, search }).replaceAll("<", "\\u003c")}</script>`,
   };

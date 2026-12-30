@@ -103,11 +103,12 @@ test("what cannot wait goes first: the oldest of what is late, and then what is 
 const CL = (n) => "cl_" + String(n).padStart(26, "0"), SOL = { id: CL(1), name: "Hotel Sol" }, OTHER = { id: CL(2), name: "Hotel Sol" };
 
 test("the order of what waits: first what somebody waits for, then what is only theirs", () => {
-  const on = (key, more) => ({ key, source: "app:pieces", kind: "decision", today: "2026-12-30", due: null, ...more }), own = (key, due, more) => on(key, { source: "tasks", kind: "work", due, ...more });
+  const on = (key, more) => ({ key, source: "app:pieces", kind: "decision", today: "2026-12-30", due: null, ...more }), own = (key, due, more) => on(key, { source: "tasks", kind: "work", due, ...more }), piece = (key, due) => on(key, { due, shows: { person: { name: "Nora" }, asks: "ha subido la versión 2" } });
   const rows = [own("undated", null), own("next week", "2027-01-05"), own("today", "2026-12-30"), own("late", "2026-12-29"), own("urgent", "2027-01-08", { urgent: true }), on("unconfirmed", { source: "unconfirmed" }), on("signal", { kind: "signal" }),
-    on("question, newer", { waits: true, at: "2026-12-30T09:00:00Z" }), on("question, older", { waits: true, at: "2026-12-29T09:00:00Z" }), on("piece for tomorrow", { due: "2026-12-31" }), on("piece for today", { due: "2026-12-30" }), on("piece that is late", { due: "2026-12-28" }), on("piece for later", { due: "2027-01-04" })];
+    on("question, newer", { source: "requests", waits: true, at: "2026-12-30T09:00:00Z" }), on("question, older", { source: "requests", waits: true, at: "2026-12-29T09:00:00Z" }), piece("piece for tomorrow", "2026-12-31"), piece("piece for today", "2026-12-30"), piece("piece that is late", "2026-12-28"), piece("piece for later", "2027-01-04"),
+    on("task of an application, late", { due: "2026-12-27" }), on("task of an application, no day", {})];
   assert.deepEqual(flat(listsOf(rows, { now: new Date("2026-12-30T10:00:00Z"), timeZone: "Europe/Madrid" }), "mine").map(({ key }) => key),
-    ["piece that is late", "piece for today", "piece for tomorrow", "question, older", "question, newer", "late", "urgent", "today", "signal", "piece for later", "next week", "unconfirmed", "undated"]);
+    ["piece that is late", "piece for today", "piece for tomorrow", "question, older", "question, newer", "task of an application, late", "late", "urgent", "today", "signal", "piece for later", "next week", "unconfirmed", "undated", "task of an application, no day"]);
 });
 test("an appointment whose hour has not come waits for nobody: it is what comes next", () => {
   const visit = (key, due, hour) => ({ key, source: "app:appointments", kind: "decision", due, shows: { hour } }), lists = listsOf([visit("tomorrow", "2026-12-31", "10:00"), visit("17:15", "2026-12-30", "17:15"), visit("9:30", "2026-12-30", "09:30")], { now: new Date("2026-12-30T10:20:00+01:00"), timeZone: "Europe/Madrid" });

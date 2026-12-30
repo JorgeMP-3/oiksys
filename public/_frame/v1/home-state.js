@@ -102,8 +102,8 @@ export function createHome({ sources, send, address, timeZone, writing = () => f
     const answer = await (more ? sources[id](from).then((found) => ({ ...answered(found, before), pages: (state.sources[id].pages ?? 1) + 1 })) : whole(id)).catch((error) => (more ? { ...state.sources[id], failed: true } : failed(error, unkept(state.sources[id].rows)))).then((found) => holding(id, found));
     // It began before something of it was finished, and would put it back: it is asked for again.
     if (finishedOf.get(id) !== finished) return load(id, more, first);
-    // What cannot wait does not stay behind a line that somebody may not press: while nobody has touched anything, it goes to its place.
-    const late = first && pushes(answer), enters = late && state.view === "mine" && calm() && pressing(answer.rows).length > 0;
+    // While nobody has touched anything there is no finger to surprise: what comes late goes to its place, and may be the one that leads.
+    const late = first && pushes(answer), enters = late && state.view === "mine" && calm();
     set({ sources: { ...(enters ? letIn().sources : null) ?? state.sources, [id]: late && !enters ? { kind: "held", rows: [], held: answer } : answer }, ...(answer.kind === "ready" ? { read: now() } : {}), ...(enters ? { came: state.came + 1 } : {}) });
     stillThere();
   }
@@ -261,7 +261,7 @@ export function createHome({ sources, send, address, timeZone, writing = () => f
   }
 
   return {
-    finished: track(finished), press, front, row: dressed,
+    finished: track(finished), press, front, row: dressed, lost: leftBy,
     /** The rows that this person has left for later: they are not counted, and they can be brought back. */
     later: () => rows().filter((row) => row.kind !== "notice" && !state.aside.has(row.key) && later(row)),
     /** What has been answered is not in the list while it can still be undone; `again`, what was left for later has changed. */

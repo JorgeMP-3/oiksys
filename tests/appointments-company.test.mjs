@@ -532,9 +532,7 @@ for (const { name, wide, launch, context } of browsers()) {
       await enter("empleado", "/next/");
       const row = page.locator(".ok-row", { hasText: "Primera clase" });
       await row.waitFor();
-      assert.equal(await page.locator("#ok-g-today + ul", { has: row }).count(), 1);
-      // On a phone the name of the group already says it, and the row, the day only when it is another one.
-      assert.deepEqual(await row.locator(".ok-row-when").allInnerTexts(), wide ? ["hoy"] : []);
+      assert.match(await row.innerText(), /Hoy, a las 9:15|Hoy, a las 09:15/);
       assert.equal(await row.locator("[data-late]").count(), 0);
       await enter("empleado", "/next/clientes/");
       const beside = page.locator(".ok-client-next", { hasText: "Primera clase" });

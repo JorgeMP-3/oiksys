@@ -8,7 +8,7 @@ import T from "./es-work.js";
 import I from "./es-home.js";
 import { asking } from "./admins-model.js";
 import { activeIn, countOf, flat, addressOf, pageOf } from "./home-model.js";
-import { clientPageOf } from "./client-id.js";
+import { clientPageOf, refsOf } from "./client-id.js";
 import PAGES from "./pages.js";
 import { problemText, wayOut } from "./work-actions.js";
 import { agoMoment, forDay, longDay, longMoment, namedDay, shortMoment } from "./work-dates.js";
@@ -26,6 +26,8 @@ const SOURCE_ICON = { tasks: "task", reception: "chat", ads: "ads", offers: "sig
 const FEW = 5;
 // After a decision the buttons do nothing for a moment: the second of two quick presses is not for what has come under it.
 const CALM = 600;
+// How many logos are where another row has its picture.
+const MARKS = 4;
 const names = (people) => people.map((person) => person.name).join(", ");
 const daysTo = (row) => Math.round((Date.parse(row.due + "T12:00:00Z") - Date.parse(row.today + "T12:00:00Z")) / 86_400_000);
 const monthOf = new Intl.DateTimeFormat("es-ES", { month: "short", timeZone: "UTC" }), wholeMonth = new Intl.DateTimeFormat("es-ES", { month: "long", timeZone: "UTC" }), weekday = new Intl.DateTimeFormat("es-ES", { weekday: "long", timeZone: "UTC" });
@@ -33,9 +35,9 @@ const nameOf = (row) => row.shows?.name || row.title;
 
 /**
  * @param {Element} place
- * @param {{ home: object, data: object, read: (url: string) => Promise<any>, notes?: { id: string, href?: string, what?: string, close?: () => void }[], panels?: Record<string, { panel: (row: object) => unknown, follow: () => void }>,
+ * @param {{ home: object, data: object, read: (url: string) => Promise<any>, notes?: { id: string, href?: string, what?: string, close?: () => void }[], panels?: Record<string, { panel: (row: object) => unknown, follow: () => void, whole?: boolean }>,
  *   decisions: ReturnType<typeof import("./decisions.js").createDecisions>, later: ReturnType<typeof import("./later.js").createLater>, open: (series: object[], key: string) => unknown }} o
- *   panels: the sources whose rows have a panel of their own; `open`: a piece in large
+ *   panels: the sources whose rows have a panel of their own, on a sheet beside the name or, with `whole`, in all the place of the lead; `open`: a piece in large
  */
 export function mountHome(place, { home, data, read, notes = [], panels = {}, administrators = async () => null, decisions, later, open: openPieces }) {
   const left = settling(place), at = heights();
@@ -82,20 +84,25 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
   function lineOf(row) {
     const { person, asks, hour } = row.shows ?? {}, day = dayOf(row), days = row.due ? daysTo(row) : 0, late = row.urgency === "late", app = row.out ? T.home.sources.notifications : "";
     if (hour && day) return I.at(I.for(namedDay(row.due, row.today) || day), hour);
-    if (person?.name && asks) return row.due ? I.needs(person.name, days, day) : I.asks(person.name, asks);
+    if (person?.name && asks) return row.due ? I.needs(I.given(person.name), days, day) : I.asks(I.given(person.name), asks);
     if (late) return html`<em data-late>${I.expired(day)}</em>${app ? `, en ${app}` : ""}`;
-    const said = [row.urgent ? I.urgent : "", day && row.source !== "handed" ? I.for(day) : "", row.kind === "work" ? row.client?.name ?? "" : row.context].filter(Boolean);
+    const said = [row.urgent ? I.urgent : "", day && row.source !== "handed" ? I.for(day) : "", row.kind === "work" ? "" : besides(row), row.kind === "notice" ? agoMoment(row.at) : ""].filter(Boolean);
     return html`${said.map((one, i) => html`${i ? " · " : ""}${i || !row.urgent ? one : html`<em data-warn>${one}</em>`}`)}${row.shared ? ` · ${t.team}` : ""}`;
   }
+  // Its client is beside it already, with its logo and its name in words.
+  const besides = ({ context, client }) => (client?.name ? context.split(" · ").filter((part) => part !== client.name).join(" · ") : context);
   const leaf = (row) => { const date = new Date(row.due + "T12:00:00Z"); return html`<span class="ok-date" ?data-late=${row.urgency === "late"} aria-hidden="true"><i>${monthOf.format(date)}</i><strong>${date.getUTCDate()}</strong></span>`; };
-  /** What is seen of it in the list: the work itself, the face of who waits, or its day. */
+  /** What is seen of it in the list: the work itself, the face of who waits, its day or, of a list of changes, whose they are. */
   function thumb(row) {
-    const { picture, person } = row.shows ?? {};
+    const { picture, person } = row.shows ?? {}, whose = [...new Map((row.list?.parts ?? []).filter(({ client }) => client).map(({ client }) => [client.id, client])).values()];
+    if (whose.length > 1) return html`<span class="ok-turn-see is-many">${whose.slice(0, whose.length > MARKS ? MARKS - 1 : MARKS).map(mark)}${whose.length > MARKS ? html`<span class="ok-client-mark">+${whose.length - MARKS + 1}</span>` : nothing}</span>`;
     if (picture) return html`<span class="ok-turn-see">${shot({ ...picture, alt: "" })}${person?.name ? face(person, "s") : nothing}</span>`;
     if (row.proposal) return html`<span class="ok-turn-see">${agentFace(data.person, "l")}</span>`;
     if (row.due) return html`<span class="ok-turn-see">${leaf(row)}</span>`;
     return html`<span class="ok-turn-see">${person?.name ? face(person, "l") : row.author || row.sender ? face({ name: row.author || row.sender }, "l") : iconOf(row)}</span>`;
   }
+  // Two clients with the same name are told apart by the end of their reference.
+  const refOf = ({ id }) => { const ref = refsOf(ui.clients ?? []).get(id); return ref ? html` <small class="ok-ref">${t.which.ref(ref)}</small>` : nothing; };
   // Its logo, when it has one, is with the clients of this person: until they are read, its first letter.
   const mark = (client) => (client?.name ? clientMark({ ...client, logo: ui.clients?.find(({ id }) => id === client.id)?.logo }) : nothing);
 
@@ -115,7 +122,7 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
       ${thumb(row)}
       <a class="ok-row-main" href=${addressOf(location.search, { view, open: row.key }) || location.pathname} aria-current=${on ? "true" : nothing} @click=${(event) => { if (plain(event)) { event.preventDefault(); choose(row, view); } }}>
         <b>${together(nameOf(row))}</b>
-        <span class="ok-row-context"><span>${until ? comesBack(until) : lineOf(row)}</span></span>
+        <span class="ok-row-context"><span>${until ? comesBack(until) : lineOf(row)}</span>${row.client?.name ? html`<span class="ok-sr"> · ${row.client.name}${refOf(row.client)}</span>` : nothing}</span>
       </a>
       ${mark(row.client)}
       ${problem && !on ? problemOfRow(row, problem) : nothing}
@@ -143,7 +150,7 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
     ui.pending ||= pending.slice(FEW).some((row) => row.key === front);
     const hidden = new Set(ui.pending || pending.length <= FEW + 1 ? [] : pending.slice(FEW).map((row) => row.key)), shown = all.filter((row) => !hidden.has(row.key)), rest = hidden.size + (mine ? far : 0);
     const rows = (items, isLater) => html`<ul class="ok-rows">${repeat(items, (row) => row.key, (row) => rowOf(row, view, front, isLater))}</ul>`;
-    const held = late ? html`<p class="ok-own-note is-late" ?data-foot=${!mine} role="status"><span ?data-late=${home.overdue() > 0}>${t.held[view](late, home.overdue(), home.urgent())}</span><button type="button" @click=${home.show}>${a.see}</button></p>` : nothing;
+    const held = late ? html`<p class="ok-own-note is-late" data-foot role="status"><span ?data-late=${home.overdue() > 0}>${t.held[view](late, home.overdue(), home.urgent())}</span><button type="button" @click=${home.show}>${a.see}</button></p>` : nothing;
     // What this person can put right about their own account: one line above the list, with where it is done.
     // Without the link with Plane an empty list is not that there is nothing: that line is said then in «Avisos» too.
     const own = mine || (none && !waiting && unlinked) ? notes.filter((one) => !ui.closed.has(one.id) && (mine || ofPlane(one))).map(({ id, href, what, close }) => {
@@ -159,7 +166,6 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
       ${heading}${own}
       ${!navigator.onLine && state.read ? html`<p class="ok-problem is-list" role="status"><span>${t.offline(shortMoment(state.read))}</span></p>` : again.length ? listProblem([missing.length && t.missing(named(missing)), parts.length && t.partial(named(parts)), apps.length && t.incomplete(named(apps))].filter(Boolean).join(" "), () => again.forEach((id) => home.load(id))) : nothing}
       ${mine && above.length ? html`<p class="ok-own-note" role="status"><span>${above.length > 1 ? t.moreOfAll(new Intl.ListFormat("es").format(above.map(({ id }) => t.moreNames[id]))) : t.moreIn[above[0].id][0]}</span>${above.map(({ id, href }) => (href ? html`<a href=${href} target=${/^https?:/.test(href) ? "_blank" : nothing} rel=${/^https?:/.test(href) ? "noopener" : nothing}>${t.moreIn[id][1]}</a>` : nothing))}</p>` : nothing}
-      ${mine ? held : nothing}
       ${none ? nothing : rows(shown)}
       ${hidden.size ? html`<button class="ok-older" type="button" @click=${() => { set({ pending: true }); focusRow(pending[FEW].key, true); }}>${t.unconfirmed.more} <span>${t.unconfirmed.left(rest)}</span></button>` : rest ? html`<p class="ok-list-note">${t.unconfirmed.rest(rest)}</p>` : nothing}
       ${!none ? nothing : waiting ? loading() : again.length || (mine && (further.length || sources.some(([, source]) => source.next))) ? nothing : unread ? listProblem(t.noClients, () => readClients()) : html`${unlinked || away.length || (mine && lists.coming.length) ? nothing : empty(mine && home.lacking().length ? t.unseen(named(home.lacking())) : t.empty[view])}${mine ? start() : nothing}`}
@@ -167,8 +173,8 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
       ${view !== "arrived" || !lists.seen.length ? nothing : ui.older ? html`<section aria-labelledby="ok-g-seen"><h3 class="ok-turns-later" id="ok-g-seen">${t.seen}</h3>${rows(lists.seen)}</section>` : html`<button class="ok-older" type="button" @click=${() => set({ older: true })}>${t.seen} <span>${lists.seen.length}</span></button>`}
       ${mine ? sources.map(([id, source]) => (!source.next ? nothing : source.failed ? listProblem(t.olderDown, () => home.load(id, true)) : html`<button class="ok-older" type="button" @click=${() => home.load(id, true)}>${t.older(source.beyond)}</button>`)) : nothing}
       ${view === "arrived" ? sources.map(([, { all: link, beyond }]) => (link ? html`<a class="ok-older" href=${link} target="_blank" rel="noopener">${t.allInPlane(beyond)}</a>` : nothing)) : nothing}
-      ${mine ? nothing : held}
-      ${all.length > 1 ? html`<p class="ok-turns-foot">${key("↑")}${key("↓")}<span>${I.walk}</span></p>` : nothing}
+      ${held}
+      ${all.length > 1 && !late ? html`<p class="ok-turns-foot">${key("↑")}${key("↓")}<span>${I.walk}</span></p>` : nothing}
     </section>`;
   }
 
@@ -254,8 +260,10 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
     return html`<div class="ok-lead-do">${out}</div>`;
   }
   function lead(row) {
+    // One that has the whole place draws it up to its edges, with its own name and its own buttons.
+    if (panels[row.source]?.whole) return html`<div class="ok-lead is-whole">${panels[row.source].panel(row, home.state().view)}</div>`;
     const state = home.state(), problem = state.problems.get(row.key), page = pageOfClient(row.client), { hour } = row.shows ?? {}, day_ = row.due ? (hour ? I.at(namedDay(row.due, row.today) || dayOf(row), hour).replace(/^, /, "") : dayOf(row)) : "", name = nameOf(row), said = I.lead(name, row.kind === "notice" ? "" : day_);
-    const kicker = row.client?.name && !row.proposed ? html`${mark(row.client)}${page ? html`<a href=${page}>${row.client.name}</a>` : html`<span>${row.client.name}</span>`}` : html`<span class="ok-lead-kind">${iconOf(row)}${labelOf(row)}</span>`;
+    const kicker = row.client?.name && !row.proposed ? html`${mark(row.client)}${page ? html`<a href=${page}>${row.client.name}</a>` : html`<span>${row.client.name}</span>`}${refOf(row.client)}` : html`<span class="ok-lead-kind">${iconOf(row)}${labelOf(row)}</span>`;
     return html`<article class="ok-lead" data-long=${said.length > 90 ? "very" : said.length > 42 ? "" : nothing} data-kind=${row.shows?.picture ? "picture" : panels[row.source] ? "panel" : "day"} aria-labelledby="ok-lead-title">
       <div class="ok-lead-say">
         <p class="ok-lead-of">${kicker}</p>
@@ -313,7 +321,7 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
     Object.assign(seen, { rows, view, came: state.came, lacking });
     // The focus: on a phone, to what has just opened, that takes the place of the list; after an action, to the next row, or to the title when none is left.
     if (opened) open ? at.opened() : at.closed();
-    if (opened && open && isNarrow()) place.querySelector(".ok-lead-title")?.focus({ preventScroll: true });
+    if (opened && open && isNarrow()) place.querySelector(".ok-lead-title, .ok-lead.is-whole .ok-panel-title")?.focus({ preventScroll: true });
     if (focus !== seen.focus && focus && (!state.open || !isNarrow()) && (document.activeElement === document.body || !document.activeElement?.closest("dialog"))) focusRow(focus.key, true);
     if (front !== seen.front && front && !isNarrow()) place.querySelector(`[data-key="${CSS.escape(front)}"]`)?.scrollIntoView({ block: "nearest" });
     Object.assign(seen, { open, focus, front });

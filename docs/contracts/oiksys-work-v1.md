@@ -136,7 +136,7 @@ again.** Nothing it sends is taken for HTML, nor for a link.
   | `incomplete` | When the application sends it | What is said |
   |---|---|---|
   | Missing, `false` or an empty list | The answer is whole | Nothing |
-  | `true` | It could not read everything **now**, and «Reintentar» may solve it | Inicio, over the list, «Puede faltar algo de Tareas» and «Reintentar», also with one client chosen and when the answer comes late. The page of each client, on its first line, «Falta por leer: Tareas», and not that nothing is pending. The list of Clientes, over the names |
+  | `true` | It could not read everything **now**, and «Reintentar» may solve it | Inicio, over the list, «Puede faltar algo de Tareas» and «Reintentar», also when the answer comes late. The page of each client, on its first line, «Falta por leer: Tareas», and not that nothing is pending. The list of Clientes, over the names |
   | A list of clients, `["cl_…"]` | Asking again would bring the same: this person is not in that project outside, or has something to do first | **Only the page of those clients:** the same line, with «Abrir», to the application, instead of «Reintentar». Inicio adds no line over its rows and the list of Clientes says nothing: a line that is there every day is not believed on the day that it is true |
 
   With anything else the answer is not believed. A client of the list that this person does not see is passed over, and the list still counts as one that is not empty: Inicio does not look for whose it is. The name is the one of the
@@ -357,7 +357,7 @@ The older conversations are asked for with `cursor` (or `cursor_items` in the in
 These fields are used when they come, and nothing is said without them: `client` (`{ id, name }`, the one of the registry), `text`,
 `format`, `note`, `author`, `since`. A link that is not of the person's Plane, or of the application, is not shown.
 
-**Where nothing sends rows**, because the company has none of those applications, Inicio lists the clients of the person. While
+**Where nothing sends rows**, because the company has none of those applications, Inicio shows the clients of the person. While
 they could not be read it says so, with «Reintentar», and not that there is nothing. Whoever may register clients and sees none is
 offered to add the first one **only when the registry has no active client**. When it has some, Inicio says the same as Clientes
 ([below](#4-clientes)): how many there are, that this person sees none, and who gives the permission and where. While the registry
@@ -366,21 +366,16 @@ this is said only with nothing in it.
 
 **The order is one rule, in one place** (`inOrder`, `home-model.js`). First what somebody waits for from this person: what is past its day, today, tomorrow, and
 what has no day. Then what is only theirs: late or urgent, today and what goes wrong, the rest by day, «Sin confirmar» and what has no day. With the same turn, the
-nearest day first, then what is marked as urgent, and then whoever has waited longest. The first one leads the page, large, until another one is chosen: it does not
-change by itself in front of somebody. What is late says «Venció ayer», in words and not only in red.
+nearest day first, then what is marked as urgent, and then whoever has waited longest. A row of an application is of the first kind when it names
+who asks or takes an answer: any other one is their own work. The first one leads the page, large, until another one is chosen. Once somebody has moved or pressed
+anything, it does not change by itself: what comes late waits behind a line at the foot of the list, with how many there are. What is late says «Venció ayer», in words and not only in red.
 **«Sin confirmar» shows five,** so that some old answers do not bury what has a day, nor are they lost under the tasks that have none. Its
 number is of all of them. «Ver más» says how many are left and shows them; when more than 50 wait, the rest come as the first ones are
 confirmed, and it is said there. With six, the six are shown.
 
-**The list can be only of one client**, once every source has answered, when it has more than six things of two clients or more.
-What is also of other clients goes apart, «Con otros clientes». The number of «Te toca» is then of what is seen. A client is its
-identifier: two with the same name are two, and each says the end of its reference («ref. 2081»), here, in the list of Clientes and
-on its page. What a source sends with only that name is of neither, and says that nobody knows of which. For that Inicio reads
-[their clients](oiksys-bff-my-clients-v1.md), whoever they are; while it does not have them, what comes with only a name is not given to a client with that name.
-The client is in the address, `?cliente=cl_…`: Back, from its page too, a refresh and a copied link lead to the same list. One that is known only by
-its name is chosen all the same and is not in the address. With nothing left of that client the whole list comes back, but not while
-something could not be read: the list stays of that client, without rows if it has none, and says what is missing. While a source has not answered, the same
-place says «Leyendo el resto…».
+**A client is its identifier.** Two with the same name are two, and each says the end of its reference («ref. 2081») in Inicio, in the list of Clientes and on its
+page. What a source sends with only that name is of neither, and says that nobody knows of which. Inicio reads [their clients](oiksys-bff-my-clients-v1.md) for its
+logos and for «Tus clientes», after the rows are in sight.
 
 **A row is its picture, its face or its day, its name and one line**, and the whole row opens: the one that is open leads the page. On a phone it takes the place of the list.
 

@@ -300,13 +300,15 @@ export function listsOf(all, { now = new Date(), timeZone } = {}) {
 export const cannotWait = (one) => one.urgency === "late" || one.urgent;
 
 const DAY_MS = 86_400_000, daysTo = ({ due, today }) => (due ? Math.round((Date.parse(due + "T12:00:00Z") - Date.parse(today + "T12:00:00Z")) / DAY_MS) : null);
+/** Whether somebody waits for this person: a question, a proposal, or a piece that they have to answer. A row of an application that names nobody and asks for no answer is their own work. */
+export const asksOf = (row) => row.kind === "decision" && row.source !== "unconfirmed" && (!row.source.startsWith("app:") || Boolean(row.answering || row.shows?.person || row.shows?.asks));
 /**
  * **The order of what waits, and the only place where it is.** First, what somebody cannot go on with until this person answers:
  * what is late, for today or for tomorrow, by its day, and then what has no day. After it, their own work: what cannot wait, what
  * is for today or goes wrong, and the rest by its day. Between two that are equal, the one that has waited longer.
  */
 function turnOf(row) {
-  const days = daysTo(row), asked = row.kind === "decision" && row.source !== "unconfirmed";
+  const days = daysTo(row), asked = asksOf(row);
   if (asked && days !== null && days <= 1) return days < 0 ? 0 : 1 + days;
   if (asked && days === null) return 3;
   if (cannotWait(row)) return 4;

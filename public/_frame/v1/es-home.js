@@ -11,6 +11,7 @@ export default catalogue({
   walk: "para pasar de una a otra",
   // The line under each thing.
   needs: (name, days, day) => `${name} lo ${days < 0 ? "necesitaba" : "necesita"} ${day.replace(/^(era )?para /, "")}`,
+  given: (name) => name.trim().split(/\s+/)[0],
   asks: (name, asks) => `${name} ${asks}`, expired: (day) => `Venció ${day.replace(/^era para /, "")}`, for: (day) => day[0].toUpperCase() + day.slice(1), at: (day, hour) => `${day}, a las ${hour}`,
   lateIn: (said, app) => (app ? `${said}, en ${app}` : said), urgent: "Urgente",
   // The one that leads: its name as it was written, and the day. One that ends its own sentence keeps it.
@@ -27,5 +28,5 @@ export default catalogue({
   // What there is of a client, the first that is true.
   has: { date: (day, hour) => `Cita ${day}, a las ${hour}`, late: (day) => `Una tarea venció ${day.replace(/^era para /, "")}`, piece: (n) => (n === 1 ? "Una pieza te espera" : `${first(some(n))} piezas te esperan`), other: (n) => (n === 1 ? "Una cosa te espera" : `${first(some(n))} cosas te esperan`), nothing: "Aún no tiene piezas" },
   recent: (states) => (states.length && states.every((one) => /^aprobad/i.test(one)) ? "Aprobado desde ayer" : "Hecho desde ayer"), was: (state, day) => `${state} ${day}`,
-  applications: "Aplicaciones", waiting: (n) => (n === 1 ? "Una cosa te espera" : `${first(some(n))} cosas te esperan`), all: "Menú completo", allAbout: "Todo lo que puedes abrir",
+  applications: "Aplicaciones", waiting: (n) => (n === 1 ? "Una te espera" : `${first(some(n))} te esperan`), all: "Menú completo", allAbout: "Todo lo que puedes abrir",
 });

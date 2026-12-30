@@ -41,7 +41,7 @@ for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ?
     const hers = async () => { const { body } = await apiOf(olga)("/api/bff/v1/requests"); return [body.to_answer.map(({ question, asked_program }) => [question, asked_program]), body.to_send]; };
     const opens = async (question) => { await calm(page); await row(page, question).locator(".ok-row-main").click(); await button(panel(page), "Descartar").waitFor(); await calm(page); };
     assert.deepEqual(await hers(), [[], []]);
-    assert.match(await row(page, "Lo piden").or(row(page, "45 días")).first().innerText(), /Hotel Cala Surna · La preparó tu agente/);
+    assert.match(await row(page, "Lo piden").or(row(page, "45 días")).first().innerText(), /La preparó tu agente[^]*Hotel Cala Surna/);
 
     // The exact words, all of them, the client, who would read them and from where they come.
     await opens("45 días");
@@ -51,7 +51,7 @@ for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ?
     assert.deepEqual([writes, await hers()], [[], [[], []]], "reading it sends nothing");
     await button(panel(page), "Enviar").click();
     await page.locator(".ok-done", { hasText: "Pregunta enviada" }).waitFor();
-    assert.deepEqual([await row(page, "45 días").count(), await panel(page).count(), await hers()], [0, 0, [[[LONG, "Claude Code"]], []]]);
+    assert.deepEqual([await row(page, "45 días").count(), await panel(page).filter({ hasText: "45 días" }).count(), await hers()], [0, 0, [[[LONG, "Claude Code"]], []]]);
 
     // Half corrected and closed, it goes on in this tab. In the panel is still the one of the agent.
     await opens("deside");
