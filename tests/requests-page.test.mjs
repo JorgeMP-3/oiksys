@@ -117,7 +117,7 @@ for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ?
     await nothing(id);
 
     await olga.page.goto(demo.address + HOME);
-    assert.match(await row(olga.page, QUESTION).innerText(), new RegExp(`${EMPTY}.*Pregunta Bea Ejemplo`, "s"));
+    assert.match(await row(olga.page, QUESTION).innerText(), new RegExp(`Pregunta Bea Ejemplo.*${EMPTY}`, "s"));
     await opens(olga.page, QUESTION);
     await writes(olga.page, ANSWER);
     const kept = panel(olga.page).locator(".ok-kept-text"), approve = button(panel(olga.page), "Aprobar");
@@ -136,7 +136,7 @@ for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ?
 
     await approve.click();
     await olga.page.locator(".ok-done", { hasText: "Contestado" }).waitFor();
-    assert.deepEqual([await row(olga.page, QUESTION).count(), await panel(olga.page).count()], [0, 0]);
+    assert.deepEqual([await row(olga.page, QUESTION).count(), await panel(olga.page).filter({ hasText: QUESTION }).count()], [0, 0]);
 
     await page.goto(`${demo.address}${HOME}?ver=llegado`);
     const told = row(page, QUESTION);
@@ -151,7 +151,7 @@ for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ?
     await row(page, QUESTION).waitFor({ state: "detached" });
     await client(page, EMPTY);
     await block(page).getByText(`Contesta a tu pregunta: «${QUESTION}»`).waitFor();
-    assert.match(await block(page).locator(".ok-known").innerText(), /Confirmado\s+No\. A 30 días, por transferencia\.\nA 45 ya lo pidieron\.\s+Lo escribió Olga Ejemplo, .+ Lo confirmó Olga Ejemplo, /);
+    assert.match(await block(page).locator(".ok-known").innerText(), /No\. A 30 días, por transferencia\.\nA 45 ya lo pidieron\.\s+[^]*Lo confirmó Olga hoy/);
     await nothing(id);
   });
 

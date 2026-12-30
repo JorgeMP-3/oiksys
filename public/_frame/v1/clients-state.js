@@ -345,7 +345,8 @@ export function createClients({ reads, blocks, send, address, manages = false, f
   return {
     start: track(start), fresh, open, choosePeriod, filter, ask, again: seeNow, save: track(save), client, recover: track(recover),
     archived: track(async (on) => (on ? readArchived() : set({ archived: null }))),
-    type: (name) => say({ name, problem: null }), closeForm: () => set({ form: null }), dismiss: () => set({ done: null }), tell: (action, title, of = client()?.id) => set({ done: { of, action, title } }),
+    type: (name) => say({ name, problem: null }), closeForm: () => set({ form: null }), dismiss: () => set({ done: null }), /** `past`: how it is said, when it is an application that says it. */
+    tell: (action, title, of = client()?.id, past = null) => set({ done: { of, action, title, ...(past ? { past } : {}) } }),
     undo: track(undo),
     state: () => state, shown: () => matching(state.list.clients, state.filter),
     answer: (id) => { const one = client(); return one ? answers.get(keyOf(one, id)) ?? null : null; },
@@ -355,6 +356,8 @@ export function createClients({ reads, blocks, send, address, manages = false, f
     retry: (id) => readBlock(client(), id), readFigures: () => readBeside(["figures"]),
     /** What Inicio has for this person about a client, in its order. */
     workOf: (id) => (state.together ? beside.get(id) ?? [] : []),
+    /** The same, each one with its whole row: what the page of the client draws of it. */
+    rowsOf: (id) => { const rows = new Map(Object.values(state.work).flatMap((source) => source.rows).map((row) => [row.key, row])); return (state.together ? beside.get(id) ?? [] : []).filter(({ key }) => rows.has(key)).map((one) => ({ ...one, row: rows.get(one.key) })); },
     /** Whether something waits that is of this client or of another one with the same name: the source says only the name. */
     workUnclear: ({ name }) => state.together && same.has(name),
     /** The end of the reference of a client, when another one has the same name. */

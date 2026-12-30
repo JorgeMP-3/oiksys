@@ -7,7 +7,7 @@ import { catalogue, agree, phrase } from "./client-words.js";
 export default catalogue({
   frame: {
     nav: "Principal", more: "Más", tabs: "Secciones", crown: "OikSys y tu cuenta", skip: "Saltar al contenido", home: (name) => (name ? `OikSys, ${name}. Ir a Inicio` : "OikSys. Ir a Inicio"),
-    all: "Menú completo", allShort: "Menú", search: "Buscar", help: "Ayuda", profile: "Mi perfil", logout: "Salir", logoutFailed: "No se pudo salir. Reintenta", light: "Claro", dark: "Oscuro", mode: "Aspecto", person: "Tu cuenta",
+    all: "Menú completo", allShort: "Menú", applications: "Aplicaciones", agent: "Tu agente", search: "Buscar", help: "Ayuda", profile: "Mi perfil", logout: "Salir", logoutFailed: "No se pudo salir. Reintenta", light: "Claro", dark: "Oscuro", mode: "Aspecto", person: "Tu cuenta",
     offline: "Necesitas conexión para abrir esta página.",
     unread: "No se ha podido volver a leer esta pantalla.", back: (page) => `Volver a ${page}`, views: "Vistas", entryDown: "No disponible",
   },
@@ -19,16 +19,15 @@ export default catalogue({
     handover: "Traspaso preparado", to: (person) => `De tu cuenta a la de ${person}`,
     handoverNote: "Si apruebas, la tarea pasará a esa persona en Plane y saldrá de tu lista. Seguirá abierta. El agente solo ha preparado el cambio.",
     agent: (name, verified) => `Agente · ${verified ? "" : "Nombre sin comprobar · "}«${name}»`,
-    assign: "Pasar la tarea", label: "Cierre preparado", by: "Lo preparó", revision: "Última modificación", change: "Cambio en Plane",
+    assign: "Pasar la tarea", label: "Terminar la tarea", by: "Lo preparó", revision: "Última modificación", change: "Cambio en Plane",
     from: (state) => `De «${state}» a terminada`, program: (who, when) => `${who} · ${when}`,
     note: "Si apruebas, la tarea quedará terminada en Plane para todo el equipo, con tu nombre. El agente solo ha preparado el cambio.",
     approve: "Terminar la tarea", discard: "Descartar", busy: "Un momento…",
   },
   home: {
     views: { mine: "Te toca", arrived: "Avisos" },
-    groups: { first: "Lo primero", today: "Hoy", week: "Esta semana", later: "Más adelante", unconfirmed: "Sin confirmar", undated: "Sin fecha", shared: "Con otros clientes" },
-    // Whose things are seen. Two with the same name are told apart by the end of their reference.
-    reading: "Leyendo el resto…", which: { one: "Lo de un cliente", unread: phrase`El cliente ${agree("elegido", "elegida")}`, all: "Todos los clientes", label: "Ver lo de un cliente", ref: (end) => ` · ref. ${end}`, unsure: agree(" · no se sabe cuál de ellos", " · no se sabe cuál de ellas") },
+    // Two clients with the same name are told apart by the end of their reference.
+    which: { ref: (end) => ` · ref. ${end}`, unsure: agree(" · no se sabe cuál de ellos", " · no se sabe cuál de ellas") },
     sources: { tasks: "Tarea", reception: "Recepción", ads: "Anuncios", offers: "Ofertas", notifications: "Plane", agents: "Agente", clients: "Cliente", ready: "Para publicar", requests: "Pregunta", problems: "Problema", handed: "Herramienta" }, aTool: "Herramienta",
     told: { told: (who) => `Lo cuenta ${who}`, asked: (who) => `La pide ${who}`, answered: (who) => `${who} te ha contestado`, solved: (who) => `${who} lo da por resuelto`, reopened: (who) => `${who} lo ha abierto otra vez` },
     facts: { client: "Cliente", due: "Para", who: "Lleva", from: "Escribe", channel: "Canal", format: "Formato", author: "Autoría", since: "Espera desde", from_: "Desde", received: "Llegó", code: "En Plane" },
@@ -80,14 +79,15 @@ export default catalogue({
     access: { integrated: "OikSys decide quién entra.", connected: "El otro programa decide quién entra y comparte datos con OikSys.", link: "OikSys solo abre el programa." },
     linksDown: "No se han podido leer los enlaces del equipo.",
     noTools: "Todavía no tienes ninguna. Quien administra da el permiso de usar cada una.", toolsDown: "Tus herramientas no se han podido leer ahora.", toolsAgain: "Reintentar" },
+  // A piece of work, wherever it is seen (wall.js).
+  piece: { none: "Sin vista previa" },
   clients: {
     new: "Nuevo cliente", rename: "Cambiar nombre", archive: "Archivar", kind: "Cliente", list: "Todos los clientes", untitled: "Pieza sin nombre",
     filter: "Filtrar clientes", noMatch: "Ningún cliente se llama así.",
     places: { mine: "Te toca", arrived: "Aviso" }, andMore: (n) => `y ${n} más`, workDown: (names) => `Falta por leer: ${names}. Puede faltar algo junto a cada nombre.`, workMore: "Hay más de lo que sale junto a cada nombre.", workWhere: "Verlo en Inicio",
     // The first line of the page of a client. `lacks`: what could not be read, whole or in part, by its name.
-    reading: "Leyendo el resto…", lacks: (names) => `Falta por leer: ${names}.`, unread: ", falta por leer", nothingWaits: "No tienes nada pendiente de este cliente.", nothingRead: "Puede que haya algo pendiente que no sale aquí.", workMoreOf: "Puede haber más de este cliente.", workReading: "Leyendo el resto… Puede faltar algo junto a cada nombre.",
+    reading: "Leyendo el resto…", lacks: (names) => `Falta por leer: ${names}.`, workMoreOf: "Puede haber más de este cliente.", workReading: "Leyendo el resto… Puede faltar algo junto a cada nombre.",
     workUnclear: agree("Hay algo de uno de los que se llaman igual, y no se sabe de cuál.", "Hay algo de una de las que se llaman igual, y no se sabe de cuál."),
-    jump: "Ir a una parte", rest: (n) => `Ver ${n} más`,
     archived: { show: agree("Ver archivados", "Ver archivadas"), name: agree("Archivados", "Archivadas"), none: "No hay nada archivado.", back: "Recuperar", down: agree("No se han podido leer los archivados.", "No se han podido leer las archivadas.") },
     cols: { client: "Cliente", spend: "Gasto", leads: "Leads", cpl: "Coste por lead", change: "Leads, frente a antes" }, better: "mejor", worse: "peor",
     figures: "Anuncios, últimos 30 días.", synthetic: "Datos de ejemplo",

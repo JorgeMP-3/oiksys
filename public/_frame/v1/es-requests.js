@@ -27,6 +27,8 @@ export default catalogue({
   // What is approved, word by word.
   kept: {
     name: "Esto es lo que se guardará", wrote: (who, when, program) => `Lo escribió ${program ? `el agente de ${who} (${program})` : who}, ${when}.`, yours: (when, program) => (program ? `Lo escribió tu agente (${program}), ${when}.` : `Lo escribiste tú, ${when}.`),
+    // The note that the answer comes from, when whoever wrote it said which.
+    from: "Sale de", sure: (who, when) => `Lo confirmó ${who}, ${when}.`, yourself: (when) => `Lo confirmaste tú, ${when}.`, unsure: "Nadie ha confirmado este texto.", moved: "Ha cambiado desde que se escribió esta respuesta. Léelo antes de aprobar.",
     where: (client, n) => `Quedará en «Lo que sabemos» de ${client}, confirmado con tu nombre. Hoy lo pueden leer ${people(n)}.`,
     place: "¿Dónde va?", another: "Como un texto más", instead: (title) => `En lugar de «${title}»`, now: "Ahora dice:",
     stuck: phrase`Esta respuesta no se puede aprobar: quien la escribió ya no puede escribir de este cliente, y tú tampoco. Descártala.`,
@@ -75,10 +77,11 @@ export default catalogue({
       gone: "Esta pregunta ya se envió o se descartó. Lo que has escrito sigue aquí: cópialo antes de cerrar.",
     },
   },
-  // Nobody else can answer: the owner reads how it is solved, and the others, whom to ask.
+  // Nobody else can answer. How it is solved is one press away: the owner reads what to do, and the others, whom to ask.
   alone: {
-    own: phrase`Ahora no puedes preguntar: nadie más puede contestar sobre este cliente. Da permiso a otra persona del equipo para ver este cliente y para leer, escribir y confirmar «Lo que sabemos». Si aún no está, invítala antes.`,
-    other: phrase`Ahora no puedes preguntar: nadie más puede contestar sobre este cliente. Pide a {who} que otra persona del equipo pueda contestar.`, open: "Abrir Administración",
+    name: "Ahora no puedes preguntar a nadie",
+    own: phrase`Nadie más puede contestar sobre este cliente. Da permiso a otra persona del equipo para ver este cliente y para leer, escribir y confirmar «Lo que sabemos». Si aún no está, invítala antes.`,
+    other: phrase`Nadie más puede contestar sobre este cliente. Pide a {who} que otra persona del equipo pueda contestar.`, open: "Abrir Administración",
   },
   // One's own questions, in the page of the client.
   own: {

@@ -70,6 +70,13 @@ export function answersView({ answers, me, timeZone, close }) {
       ${texts.map((one) => box("", one, may.approve.still_right ? html`<span class="ok-known-do">${button({ label: doing === one.id ? Q.kept.approving : Q.known.answers, about: one.title, disabled: busy, click: () => answers.approve({ choice: "still_right", text_id: one.id }, front) })}</span>` : nothing))}
       ${may.draft ? nothing : quiet(Q.known.only)}</section>`;
   }
+  /** The note that the answer comes from, as it is now, and who confirmed it. Without one nothing is said. */
+  function from(client, source) {
+    const text = source?.text;
+    if (!text?.id) return nothing;
+    const { by, at } = text.confirmed ?? {};
+    return html`<p class="ok-kept-from">${Q.kept.from} <a href=${clientPageOf(client.id, PAGES.clients, text)}>${text.title}</a>. ${!at ? Q.kept.unsure : by?.id === me ? Q.kept.yourself(when(at)) : Q.kept.sure(whoOf(by), when(at))}${source.changed ? html` <b>${Q.kept.moved}</b>` : nothing}</p>`;
+  }
   /** What will be kept, word by word, whose it is, who will read it and what is already there: all of it before the button. */
   function drafted({ client, draft, drafted_by: author, drafted_at: at, drafted_program: program, may: could, review }, state) {
     const { busy, place, front, changed } = state, may = changed ? NOTHING : could, texts = review?.texts ?? [], several = texts.length > 0 && may.approve.replaces, on = (choice, id = null) => place?.choice === choice && place.text_id === id;
@@ -82,6 +89,7 @@ export function answersView({ answers, me, timeZone, close }) {
     return html`<section class="ok-kept" aria-labelledby="ok-kept"><h3 id="ok-kept" tabindex="-1">${Q.kept.name}</h3>
         <div class="ok-kept-text"><b>${draft.title}</b><p class="ok-known-text">${draft.text}</p></div>
         ${quiet(author?.id === me ? Q.kept.yours(when(at), program) : Q.kept.wrote(whoOf(author), when(at), program))}
+        ${from(client, draft.source)}
         ${review ? html`<p>${Q.kept.where(client.name, review.readers)}</p>` : nothing}</section>
       ${several ? html`<div class="ok-fill"><fieldset><legend>${Q.kept.place}</legend>${may.approve.new ? pick("new", null, Q.kept.another) : nothing}${texts.map((one) => pick("replaces", one, Q.kept.instead(one.title)))}</fieldset></div>` : known({ review, may: { ...may, draft: true } }, state)}
       ${could.approve.new || could.approve.replaces ? nothing : quiet(Q.kept.stuck)}
@@ -182,5 +190,5 @@ export function askingView({ asking, timeZone, nameOf, alone, administration = n
     /** `first`: there is nothing else to do there. With nobody else to answer there is no button, but for what was already half written. */
     button: (client, first = false) => asking.alone(client) && !asking.half(client) ? null : button({ label: asking.half(client) ? Q.resume : asking.of(client).waiting.length ? Q.ask.more : Q.ask.open, variant: first ? "primary" : undefined, click: () => asking.ask(client) }),
     /** Said where they would press, before they write: that nobody else can answer, and how it is solved. */
-    alone: (client) => !asking.alone(client) ? nothing : html`<div class="ok-known-alone">${quiet(alone())}${administration ? linkButton({ label: Q.alone.open, href: administration }) : nothing}</div>` };
+    alone: (client) => !asking.alone(client) ? nothing : html`<details class="ok-known-alone"><summary>${Q.alone.name}</summary>${quiet(alone())}${administration ? linkButton({ label: Q.alone.open, href: administration }) : nothing}</details>` };
 }

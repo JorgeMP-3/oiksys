@@ -60,7 +60,7 @@ import { TaskProposals, createProposalService, handleProposal, proposalRoute, pr
 import { holdsAddress } from "./characters.mjs";
 import { ContextError, ContextStore, contextRoute, createContextService, handleContext } from "./context.mjs";
 import { CARD_BODY, ClientCards, cardRoute, handleCard } from "./client-card.mjs";
-import { PHOTO_BODY, handlePhoto, photoRoute } from "./photos.mjs";
+import { PHOTO_BODY, handlePhoto, photoRoute, photosOf } from "./photos.mjs";
 import { RequestStore, handleRequests, requestsRoute } from "./requests.mjs";
 import { WorkNotices } from "./work-notices.mjs";
 import { posterSource } from "./poster-notices.mjs";
@@ -818,7 +818,8 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     const own = await preferences(
       () => publishedTools ? usableTools(user, { tokens: {} }, true) : [],
       () => useViews ? views.menuOrder(user) : undefined,
-      () => teamLinks(db));
+      () => teamLinks(db), undefined,
+      async () => (await photosOf(db, [user.id])).get(user.id) ?? null);
     return personMenu({ matrix, user, see: id => roles.canSee(user, id, levels), readable, applications,
       connected: plane_connected, workspace: config.workspace, search,
       events: config.events, gallery: Boolean(publishedTools), proposals: Boolean(proposals), changes: Boolean(changes), handedIn: Boolean(handedIn), noun: company.live().noun, ...own });
@@ -845,7 +846,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       // A restart can change the set of installed modules since the static build, and the company the menu of a role.
       const dynamicRoles = path === "/roles.json" && (CONFIGURED.length || company.live().id > 1);
       const data = dynamicRoles ? Buffer.from(publicRoles(matrix)) : asset?.data ?? await readFile(file);
-      if (session && extname(file) === ".html" && data.includes("<!--ok:menu-->")) {
+      if (session && extname(file) === ".html" && data.includes("<!--ok:data-->")) {
         if (data.includes("<!--ok:box-->")) return errorPage(req, res, 404); // half a page: the server fills it in
         if (session.tokens.provider === "sonda") return res.writeHead(403).end();
         const page = await pageOf(session);
@@ -1837,7 +1838,9 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
             }
           };
           const afterChange = async (tx, userId, before, after) => {
-            if (before === 'team' && after === 'client') await forgetPerson(tx, [userId]);
+            if (before !== 'team' || after !== 'client') return;
+            const [user] = await tx.query("SELECT plane_user_id FROM oiksys_users WHERE id=$1", [userId]);
+            await forgetPerson(tx, [userId, user?.plane_user_id]);
           };
           const result = await membership.change(identity, body?.user_id, body?.member_type, authorized, now, beforeChange, afterChange);
           return json(res, result.status, result.body);

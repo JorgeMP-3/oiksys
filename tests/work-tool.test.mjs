@@ -28,8 +28,8 @@ for (const { name, launch, context } of browsers()) {
     let browser;
     before(async () => { browser = await launch(); });
     after(() => browser?.close());
-    test("it is used inside the frame, in the mode of the portal, and Back returns", (t) => openOn(t, { browser, context: { ...context, colorScheme: "dark" }, origin: demo.address, path: "/next/", ready: ".ok-client" }, async ({ page }) => {
-      await page.locator('a[href="/m/cortes/"]:visible').first().click();
+    test("it is used inside the frame, in the mode of the portal, and Back returns", (t) => openOn(t, { browser, context: { ...context, colorScheme: "dark" }, origin: demo.address, path: "/next/", ready: ".ok-theirs" }, async ({ page }) => {
+      await page.locator('.ok-programs a[href="/m/cortes/"]').click();
       const tool = page.frameLocator("main iframe");
       await tool.getByLabel("Número de piezas").fill("5");
       assert.match(await tool.locator("output").innerText(), /^4\s*m$/);
@@ -41,7 +41,7 @@ for (const { name, launch, context } of browsers()) {
       assert.match(seen.tab, /^Lista de cortes/);
       assert.deepEqual({ ...seen, tab: 0 }, { title: "Lista de cortes", tab: 0, wide: 0, gap: 0, more: 0 });
       await page.goBack();
-      await page.waitForSelector(".ok-client");
+      await page.waitForSelector(".ok-theirs");
       await page.goForward();
       await tool.getByLabel("Número de piezas").waitFor();
     }));

@@ -41,7 +41,7 @@ for (const { name, launch, context, wide } of browsers().filter(({ name }) => ["
           await boss.getByRole("button", { name: "Está resuelto" }).click();
           await boss.locator(".ok-state-word", { hasText: "Resuelto" }).waitFor();
           await boss.goto(company.address + "/next/");
-          await boss.waitForSelector(".ok-split");
+          await boss.waitForSelector(".ok-home");
           assert.equal(await row(boss).count(), 0, "it has left their Inicio");
         });
 

@@ -7,10 +7,13 @@ import { displayDate } from "../../display-dates.js";
 const DAY = /^\d{4}-\d{2}-\d{2}$/, INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?(?:Z|[+-]\d{2}:\d{2})$/, HOUR = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 const PERSON = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const LONG = { title: 200, alt: 200, asks: 80, state: 40, text: 200, words: 2000 }, SIDE = 20_000, MOST = 60, LATE = 2_000, ANSWERS = 3, RECENT = 20;
-// What does not show, or changes how the rest is read, is not taken for words.
+// What does not show, or changes how the rest is read, is not taken for words. What joins two drawings into one, as in a family
+// of a phone, stays between them. With nothing to see in it there is nothing said, and of the marks over a letter, the first ones.
+const HIDDEN = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, DRAWN = /\p{Extended_Pictographic}/u, SEEN = /[^\p{Cc}\p{Cf}\p{Z}\p{M}\p{Default_Ignorable_Code_Point}\u2800]/u;
+const joins = (text, at) => text[at] === "\u200d" && /\p{Extended_Pictographic}[\ufe0f\p{Emoji_Modifier}]*$/u.test(text.slice(Math.max(0, at - 8), at)) && DRAWN.test(String.fromCodePoint(text.codePointAt(at + 1) ?? 32));
 const line = (value, most) => {
-  const said = typeof value === "string" ? value.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, " ").trim() : "";
-  return Array.from(said).length > most ? Array.from(said).slice(0, most - 1).join("").trimEnd() + "…" : said;
+  const said = typeof value === "string" ? value.replace(HIDDEN, (one, at) => (joins(value, at) ? one : " ")).replace(/(\p{M}{4})\p{M}+/gu, "$1").trim() : "";
+  return !SEEN.test(said) ? "" : Array.from(said).length > most ? Array.from(said).slice(0, most - 1).join("").trimEnd() + "…" : said;
 };
 // After the folder, only names and a query: nothing that a server on the way could read as the way out of it, nor a place that
 // is not of the application itself (`_key`, `_shell`).
@@ -78,27 +81,28 @@ export function recentOf(body, { id: app, label, home, href }) {
 }
 
 /**
- * The pieces of a client, in the block of an application: what each one shows and how it is. Empty when one of them is not right,
- * and then the lines of the block say it, as before.
+ * The pieces of a client, in the block of an application: what each one shows and how it is. One that is not right is left out,
+ * and the rest stay.
  * @param {{ endpoint: string, href: string }} block
  */
 export function worksOf(body, { endpoint, href }) {
   const all = Array.isArray(body.work) ? body.work : [], seen = new Set();
-  const right = (item) => typeof item?.id === "string" && item.id.trim() && !seen.has(item.id) && seen.add(item.id) && line(item.title, LONG.title) && line(item.state, LONG.state);
-  if (!all.every(right)) return { work: [], more: 0 };
-  return { more: Number.isSafeInteger(body.more) && body.more > 0 ? body.more : 0, work: all.map((item) => ({ id: item.id, ...shownOf(item, endpoint), state: line(item.state, LONG.state), done: item.done === true,
+  const right = (item) => typeof item?.id === "string" && item.id.trim() && !seen.has(item.id) && line(item.title, LONG.title) && line(item.state, LONG.state) && seen.add(item.id);
+  return { more: Number.isSafeInteger(body.more) && body.more > 0 ? body.more : 0, work: all.filter(right).map((item) => ({ id: item.id, ...shownOf(item, endpoint), state: line(item.state, LONG.state), done: item.done === true,
     due: DAY.test(item.due ?? "") && displayDate(item.due) ? item.due : null, text: line(item.text, LONG.text), href: `${href}?item=${encodeURIComponent(item.id)}` })) };
 }
 
 /**
- * Writes the name of each person in what is shown (docs/contracts/oiksys-bff-people-v1.md). What waits for it does not wait long:
+ * Writes the name and the photo of each person in what is shown (docs/contracts/oiksys-bff-people-v1.md). What waits for it does not wait long:
  * without the names it says what is asked, and not who.
  * @param {(url: string, o?: object) => Promise<any>} read
- * @param {{ person: { id: string, name: string } | null, before?: { person: { id: string, name: string } | null } | null }[]} shown
+ * @param {{ person: { id: string, name: string, photo?: object | null } | null, before?: { person: { id: string, name: string } | null } | null }[]} shown
  */
 export async function namePeople(read, shown) {
   const people = shown.flatMap(({ person, before }) => [person ?? [], before?.person ?? []].flat()), ids = [...new Set(people.map(({ id }) => id))].sort(), asked = [];
   for (let from = 0; from < ids.length; from += MOST) asked.push(read("/api/bff/v1/people?ids=" + ids.slice(from, from + MOST).join(), { timeout: LATE }).then((body) => (Array.isArray(body?.people) ? body.people : []), () => []));
-  const names = new Map((await Promise.all(asked)).flat().map((one) => [one?.id, line(one?.name, LONG.title)]));
-  for (const person of people) person.name = names.get(person.id) ?? "";
+  const known = new Map((await Promise.all(asked)).flat().map((one) => [one?.id, one]));
+  for (const person of people) { const one = known.get(person.id); person.name = line(one?.name, LONG.title); person.photo = photoOf(one?.photo, person.id); }
 }
+/** The photo that a read of the portal gives beside a name, or null: only its own address (oiksys-photos-v1.md). */
+export const photoOf = (photo, id) => (typeof photo?.src === "string" && photo.src.startsWith(`/api/bff/v1/people/${id}/photo/`) && side(photo.width) && side(photo.height) ? { src: photo.src, width: photo.width, height: photo.height } : null);

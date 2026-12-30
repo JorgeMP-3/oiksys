@@ -114,9 +114,8 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.getByText("La has subido tú: la aprueba otra persona.").waitFor();
 
       await enter("marta", "/next/");
-      // In Inicio a row is read there, and opens from there.
-      const fromHome = async () => { await page.getByRole("link", { name: /Cartel de Reyes/ }).first().click(); await page.locator(".ok-panel").getByRole("link", { name: "Abrir", exact: true }).click(); };
-      await page.getByText("Por aprobar, versión 1").first().waitFor();
+      // In Inicio a piece is seen in large, and it is answered there. Its application is one press away too.
+      const fromHome = async () => { await page.locator(".ok-turn", { hasText: "Cartel de Reyes" }).first().waitFor(); await page.getByRole("button", { name: "Verlo en grande" }).click(); await page.locator(".ok-layer").getByRole("link", { name: "Abrir en Campañas" }).click(); };
       await fromHome();
       await page.waitForURL(/\/campanas\/\?item=/);
       await shot(page).waitFor();
@@ -128,7 +127,6 @@ for (const { name, wide, launch, context } of browsers()) {
       assert.equal(await press(page, "Aprobar").count(), 0);
 
       await enter("nora", "/next/");
-      await page.getByText("Cambios pedidos en la versión 1").first().waitFor();
       await fromHome();
       await piece(page).locator(".cam-said").getByText("El precio es 12 €, no 21 €").waitFor();
       await press(page, "Subir la versión 2").click();

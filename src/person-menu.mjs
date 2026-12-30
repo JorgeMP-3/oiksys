@@ -9,21 +9,21 @@ import K from "../public/_frame/v1/es-context.js";
 import H from "../public/_frame/v1/es-help.js";
 import words from "./person-menu.es.mjs";
 
-// A slow directory or a broken view must not hold up the rest of the page. All three reads start together and share a deadline.
-export async function preferences(tools, order, links = () => [], ms = 1000) {
+// A slow directory or a broken view must not hold up the rest of the page. All the reads start together and share a deadline.
+export async function preferences(tools, order, links = () => [], ms = 1000, face = () => null) {
   let timer;
   const deadline = new Promise(resolve => { timer = setTimeout(resolve, ms); });
   // What fails or comes late is named: that page is not to be taken for another one of this person (`renew`, work-frame.js).
   const LATE = Symbol(), read = fn => Promise.race([Promise.resolve().then(fn).catch(() => LATE), deadline.then(() => LATE)]);
   try {
-    const [published, menu, outside] = await Promise.all([read(tools), read(order), read(links)]);
-    const partial = [["tools", published], ["order", menu], ["links", outside]].filter(([, answer]) => answer === LATE).map(([name]) => name);
-    return { tools: published === LATE ? [] : published ?? [], order: menu === LATE ? undefined : menu, links: outside === LATE ? [] : outside, partial };
+    const [published, menu, outside, photo] = await Promise.all([read(tools), read(order), read(links), read(face)]);
+    const partial = [["tools", published], ["order", menu], ["links", outside], ["photo", photo]].filter(([, answer]) => answer === LATE).map(([name]) => name);
+    return { tools: published === LATE ? [] : published ?? [], order: menu === LATE ? undefined : menu, links: outside === LATE ? [] : outside, partial, ...(photo && photo !== LATE ? { photo } : {}) };
   } finally { clearTimeout(timer); }
 }
 
 // OikSys owns the pages. A module comes from its installed path and the shared catalogue, never from a saved view.
-export function personMenu({ matrix, user, see, readable, applications: granted = new Set(), connected, workspace, search, events, gallery, proposals, changes, handedIn, tools, order, links = [], partial = [], noun = CLIENT_NOUN }) {
+export function personMenu({ matrix, user, see, readable, applications: granted = new Set(), connected, workspace, search, events, gallery, proposals, changes, handedIn, tools, order, photo = null, links = [], partial = [], noun = CLIENT_NOUN }) {
   if (user?.is_guest !== false || user.role === "client") return null;
   const role = matrix.roles.find(r => r.id === user.role);
   const pages = [], applications = [], published = [], daily = [], stable = new Map(), about = words(noun);
@@ -118,7 +118,7 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
     if (cliente) blocks.push({ id, label: item.label, href: item.href, endpoint: cliente });
   }
   const name = user.display_name ?? "";
-  return { person: { name, role: role?.label ?? "" }, menu, foot, search: search === true,
-    data: { schema_version: "oiksys-page.v1", person: { id: user.id, name }, plane, workspace: plane ? workspace : null, time_zone: TIME_ZONE,
+  return { person: { name, role: role?.label ?? "", photo }, menu, foot, search: search === true,
+    data: { schema_version: "oiksys-page.v1", person: { id: user.id, name, ...(photo ? { photo } : {}) }, plane, workspace: plane ? workspace : null, time_zone: TIME_ZONE,
       sources, can, notes, blocks, ...(SERVICES.plane && SERVICES.correo && SERVICES.vault ? { guides: true } : {}), ...(NEWS ? { news: true } : {}), catalogue: [{ id: "pages", items: pages }, { id: "applications", items: applications }, { id: "tools", items: published }], ...(partial.length ? { partial } : {}) } };
 }

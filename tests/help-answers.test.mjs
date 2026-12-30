@@ -62,6 +62,8 @@ const FOLLOW = {
     await s.go(HOME);
     // The name the answer gives is the one of the menu on this screen.
     if (s.wide) assert.match(s.said, /Menú completo/); else assert.match(s.said, /«Menú»/);
+    // In the bar of Inicio it is at the end of «Aplicaciones».
+    if (s.wide) await s.page.locator(".ok-topnav-more > summary").click();
     await s.see(s.wide ? "Menú completo" : "Menú", s.page.locator("nav:visible").getByRole("link", { name: s.wide ? "Menú completo" : "Menú", exact: true }), true);
     await s.page.getByRole("heading", { level: 1, name: "Menú completo" }).waitFor();
     if (/Dátelo en Administración/.test(s.said)) { await s.page.locator("main").getByRole("link", { name: /^Administración/ }).click(); await s.person(); }
@@ -95,8 +97,10 @@ const FOLLOW = {
   android: (s) => FOLLOW.iphone(s),
   inicio: async (s) => {
     await s.go(HOME);
-    await s.see("Te toca", s.page.locator(".ok-views:visible").getByRole("link", { name: /^Te toca/ }));
-    await s.see("Avisos", s.page.locator(".ok-views:visible").getByRole("link", { name: /^Avisos/ }), true);
+    // Whoever has nothing waiting has nothing to leave for later.
+    if (await s.page.locator(".ok-turn").count()) await s.see("Más tarde", s.page.locator(".ok-lead-do").getByRole("button", { name: /^Más tarde/ })); else s.found.add("Más tarde");
+    // On a computer, the bell of the bar.
+    await s.see("Avisos", s.page.locator('[data-ok-view="arrived"]:visible'), true);
     if (/«Visto»/.test(s.said)) await s.see("Visto", s.page.getByRole("button", { name: /^Visto/ }).first());
   },
   herramienta: async (s) => {
@@ -116,7 +120,7 @@ const FOLLOW = {
     await s.also("falta");
   },
   aspecto: async (s) => {
-    await s.go(HOME);
+    await s.go(PROFILE);
     const who = s.page.locator("[data-ok-who]:visible summary");
     // A phone shows the initials, and not the name.
     assert.equal(await who.locator(".ok-who-name").isVisible(), s.wide);
