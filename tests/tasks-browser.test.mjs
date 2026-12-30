@@ -123,7 +123,9 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       assert.equal(await wide(page), 0);
 
       await go("/next/");
-      await page.locator(".ok-row", { hasText: "Factura de noviembre" }).locator(".ok-row-main").click();
+      // On a computer it leads already, and a press on its row would open it at once.
+      if (!computer) await page.locator(".ok-row", { hasText: "Factura de noviembre" }).locator(".ok-row-main").click();
+      await page.locator(".ok-lead").getByRole("heading", { name: "Factura de noviembre" }).waitFor();
       await page.locator(".ok-lead").getByRole("link", { name: "Abrir", exact: true }).click();
       await page.locator(".tar-one").waitFor();
       assert.match(await said(page.locator(".tar-one")), /Factura de noviembre Cliente Librería Papel de Río Fecha Venció el .* Estado Por hacer Prioridad Urgente/);
@@ -135,7 +137,7 @@ for (const { name, wide: computer, launch, context } of browsers()) {
     open("each person reads only what is theirs, and whoever has no permission, nothing", async ({ page, company, member, name, go, enter, connect }) => {
       await name(member, "mateo@example.test");
       await enter("empleado");
-      await page.locator("[data-ok-home]").getByText("Conecta tu cuenta de Plane").waitFor();
+      await page.locator(".ok-row").getByText("Conecta tu cuenta de Plane").waitFor();
       await go(KEY);
       assert.equal(await page.getByText("Quién es quién").count(), 0);
       await connect("plane_api_member");
@@ -227,6 +229,8 @@ for (const { name, wide: computer, launch, context } of browsers()) {
     const moment = (page) => page.waitForTimeout(600);
     // The list takes no touch for a quarter of a second after a row has left it (`settling`, work-controls.js).
     const rowOf = (page, title) => page.locator(".ok-row", { hasText: title }), panel = (page) => page.locator(".ok-lead"), openRow = async (page, title) => { await page.waitForTimeout(300); await rowOf(page, title).locator(".ok-row-main").click(); await panel(page).getByRole("heading", { name: title }).first().waitFor(); };
+    /** What was refused comes back to the list with its reason. What leads by then does not change under anybody's hand, so on a computer it may be in either. */
+    const back = (page, title) => page.locator(".ok-lead, .ok-row", { hasText: title });
     /** It waits six seconds, with «Deshacer». Closing that line sends it at once. */
     const finish = async (page) => { await panel(page).getByRole("button", { name: "Terminar", exact: true }).click(); await page.locator(".ok-done").getByRole("button", { name: "Deshacer" }).waitFor(); await page.locator(".ok-done-close").click(); };
 
@@ -377,7 +381,7 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       await go("/next/");
       await openRow(page, task.name);
       await finish(page);
-      await panel(page).getByText("No se ha guardado.").waitFor();
+      await back(page, task.name).getByText("No se ha guardado.").first().waitFor();
       assert.ok(company.plane.asked.every(({ method }) => method === "GET"));
       assert.equal(task.state, "En curso");
     // A folder where its record should be: it cannot be opened.
@@ -397,7 +401,8 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       assert.deepEqual([await rowOf(page, title).count(), sent()], [0, 0], "it leaves the list at once, and nothing has been sent");
       assert.equal(await page.getByText("Terminada").count(), 0, "nobody is told that it is done");
       await page.locator(".ok-done").getByRole("button", { name: "Deshacer" }).click();
-      await rowOf(page, title).waitFor();
+      // On a phone the one that leads is not in the list as well.
+      if (computer) await rowOf(page, title).waitFor();
       await panel(page).getByRole("heading", { name: title }).first().waitFor();
       assert.equal(await wide(page), 0);
       await moment(page);
@@ -475,9 +480,9 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       await openRow(page, "Pedir las fotos nuevas");
       company.plane.fault = ({ method }) => (method === "PATCH" ? "lost" : sent() ? 500 : null);
       await finish(page);
-      await panel(page).getByText("No se sabe si se ha guardado.").waitFor({ timeout: 15_000 });
+      await back(page, "Pedir las fotos nuevas").getByText("No se sabe si se ha guardado.").first().waitFor({ timeout: 15_000 });
       company.plane.fault = () => null;
-      await panel(page).getByRole("button", { name: "Comprobar" }).click();
+      await back(page, "Pedir las fotos nuevas").getByRole("button", { name: "Comprobar" }).first().click();
       await page.locator(".ok-done", { hasText: "Ya no está en tu lista" }).waitFor();
       assert.deepEqual([sent(), tasks[1].state], [1, "Hecha"]);
       // The permission goes between seeing it and pressing.
@@ -485,7 +490,8 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       const { version } = (await api("/api/admin/permisos")).body;
       assert.equal((await api("/api/admin/permisos", "PUT", { version, changes: [{ ...grant(owner, null), action: "terminar" }] })).status, 200);
       await finish(page);
-      await panel(page).getByText("Ya no tienes permiso para esto.").waitFor();
+      await back(page, "Revisar el presupuesto de la estantería").getByText("Ya no tienes permiso para esto.").first().waitFor();
+      if (!(await panel(page).getByRole("heading", { name: "Revisar el presupuesto de la estantería" }).count())) await openRow(page, "Revisar el presupuesto de la estantería");
       assert.deepEqual([await panel(page).getByRole("button", { name: "Terminar" }).count(), sent(), tasks[0].state], [0, 1, "En curso"]);
     });
 

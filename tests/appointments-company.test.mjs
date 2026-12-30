@@ -530,10 +530,11 @@ for (const { name, wide, launch, context } of browsers()) {
       // In Madrid it is already the 28th; in Los Angeles, still the afternoon of the 27th.
       await page.clock.setFixedTime(new Date("2026-12-27T23:30:00Z"));
       await enter("empleado", "/next/");
-      const row = page.locator(".ok-row", { hasText: "Primera clase" });
-      await row.waitFor();
-      assert.match(await row.innerText(), /Hoy, a las 9:15|Hoy, a las 09:15/);
-      assert.equal(await row.locator("[data-late]").count(), 0);
+      // Its hour has not come: with nothing else waiting it leads by itself, and it is not in the list.
+      const lead = page.locator(".ok-lead", { hasText: "Primera clase" });
+      await lead.waitFor();
+      assert.match(await lead.innerText(), /hoy, a las 0?9:15/);
+      assert.equal(await page.locator(".ok-row", { hasText: "Primera clase" }).count(), 0);
       await enter("empleado", "/next/clientes/");
       const beside = page.locator(".ok-client-next", { hasText: "Primera clase" });
       await beside.waitFor();
