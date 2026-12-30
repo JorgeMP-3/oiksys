@@ -15,7 +15,7 @@ import { inventedMail, ORDERS } from "../test-support/invented-mailbox.mjs";
 import { listening, uuid } from "../test-support/invented-plane.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
 
-const [marta, luis, ada, guest] = [1, 2, 3, 4].map((n) => uuid(1, n)), ORIGIN = "https://portal.example.test", CREDENTIAL = "5".repeat(80);
+const [owner, luis, ada, guest] = [1, 2, 3, 4].map((n) => uuid(1, n)), ORIGIN = "https://portal.example.test", CREDENTIAL = "5".repeat(80);
 const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 }), other = generateKeyPairSync("rsa", { modulusLength: 2048 }), jwk = { ...publicKey.export({ format: "jwk" }), kid: "test" };
 const API = "/api/buzon/_key/";
 
@@ -28,7 +28,7 @@ const byAgent = { canal: "agent", operation: READS, connection_id: uuid(7, 1) };
 
 /** The way out of the mail of an invented company. `world.who` is the one asked about: it is the portal who says it. */
 async function installed(t, { look, times } = {}) {
-  const mail = await inventedMail(), world = { mail, clock: Date.now(), who: "Luis", asked: [], team: new Map([marta, luis, ada].map((id, n) => [id, { member_type: "team", role: id === ada ? "admin" : "member", permisos: { mail: { leer: "*" } }, agents_generation: uuid(8, n + 1) }])) };
+  const mail = await inventedMail(), world = { mail, clock: Date.now(), who: "Luis", asked: [], team: new Map([owner, luis, ada].map((id, n) => [id, { member_type: "team", role: id === ada ? "admin" : "member", permisos: { mail: { leer: "*" } }, agents_generation: uuid(8, n + 1) }])) };
   t.after(() => mail.stop());
   world.team.set(guest, { member_type: "client", role: null, permisos: {}, agents_generation: uuid(8, 9) });
   const portal = await listening(t, createServer(async (req, res) => {
@@ -52,13 +52,13 @@ async function installed(t, { look, times } = {}) {
     world.own = await listening(t, createServer(world.way));
   };
   await world.start();
-  world.ask = async (path, { person = marta, method = "GET", body, pass = passFor(person, world.clock, path.includes("/_key/") ? { aud: "clave:mail", email: "marta@tejado.test", email_verified: true } : byAgent), signal } = {}) => {
+  world.ask = async (path, { person = owner, method = "GET", body, pass = passFor(person, world.clock, path.includes("/_key/") ? { aud: "clave:mail", email: "marta@tejado.test", email_verified: true } : byAgent), signal } = {}) => {
     const response = await fetch(world.own + path, { method, redirect: "manual", signal, headers: { "x-oiksys-identity": pass }, ...(body === undefined ? {} : { body: typeof body === "string" ? body : JSON.stringify(body) }) }), text = await response.text();
     return { status: response.status, headers: response.headers, text, body: response.headers.get("content-type")?.includes("json") ? JSON.parse(text) : null };
   };
   world.connect = (person, address, key = mail.keys[address]) => world.ask(API + "me", { person, method: "PUT", body: { address, key } });
-  world.ready = async () => { const done = await world.connect(marta, mail.mail.marta); assert.equal(done.status, 200, done.text); return done.body; };
-  world.read = async (who = "Luis", person = marta, more = {}) => { world.who = who; const { status, body, text } = await world.ask("/letters", { person, ...more }); assert.equal(status, 200, text); return body; };
+  world.ready = async () => { const done = await world.connect(owner, mail.mail.marta); assert.equal(done.status, 200, done.text); return done.body; };
+  world.read = async (who = "Luis", person = owner, more = {}) => { world.who = who; const { status, body, text } = await world.ask("/letters", { person, ...more }); assert.equal(status, 200, text); return body; };
   world.share = async (address = mail.mail.info, readers = []) => {
     const done = await world.ask(API + "shared", { person: ada, method: "PUT", body: { address, key: mail.keys[address] } }), box = done.body?.mailboxes?.find((one) => one.address === address);
     assert.equal(done.status, 200, done.text);
@@ -106,11 +106,11 @@ test("nobody else reads it, and one mailbox is of one person", async (t) => {
   assert.deepEqual(code(await world.connect(luis, mail.mail.marta)), [409, "account_taken"], "also with its true key");
   assert.equal((await world.connect(luis, mail.mail.luis)).status, 200);
   assert.deepEqual(subjects(await world.read("Luis", luis)), ["Solo para Luis Mora"]);
-  assert.equal((await world.read("Luis", marta)).letters.length, 3);
+  assert.equal((await world.read("Luis", owner)).letters.length, 3);
   // The reference of a letter is of the person who got it, and says nothing.
-  const [{ ref }] = (await world.read("Luis", marta)).letters;
-  assert.equal(world.way.refersTo(marta, ref).ref.folder, "INBOX");
-  for (const [who, what] of [[luis, ref], [marta, ref.slice(0, -4) + "AAAA"], [marta, "x"]]) assert.throws(() => world.way.refersTo(who, what), { code: "gone" });
+  const [{ ref }] = (await world.read("Luis", owner)).letters;
+  assert.equal(world.way.refersTo(owner, ref).ref.folder, "INBOX");
+  for (const [who, what] of [[luis, ref], [owner, ref.slice(0, -4) + "AAAA"], [owner, "x"]]) assert.throws(() => world.way.refersTo(who, what), { code: "gone" });
 });
 
 test("a mailbox of the company is read by whoever was given it, and by nobody else", async (t) => {
@@ -119,10 +119,10 @@ test("a mailbox of the company is read by whoever was given it, and by nobody el
   const box = await world.share(mail.mail.info, [luis]);
   assert.deepEqual(subjects(await world.read("Luis", luis)), ["Pregunta desde la web"]);
   assert.equal((await world.read("Luis", luis)).letters[0].mailbox, "info@tejado.test");
-  assert.equal((await world.read("Luis", marta)).letters.length, 3, "nothing of it for Marta");
+  assert.equal((await world.read("Luis", owner)).letters.length, 3, "nothing of it for Marta");
   assert.deepEqual((await world.ask(API + "me", { person: luis })).body.shared, [{ address: "info@tejado.test", state: "connected" }]);
-  assert.deepEqual((await world.ask(API + "me", { person: marta })).body.shared, []);
-  for (const [path, method, body] of [["", "GET"], ["", "PUT", { address: mail.mail.luis, key: mail.keys[mail.mail.luis] }], [`/${box.id}`, "DELETE"], [`/${box.id}/readers/${marta}`, "PUT"]]) assert.deepEqual(code(await world.ask(shared + path, { person: marta, method, body })), [403, "forbidden"], "only whoever administers");
+  assert.deepEqual((await world.ask(API + "me", { person: owner })).body.shared, []);
+  for (const [path, method, body] of [["", "GET"], ["", "PUT", { address: mail.mail.luis, key: mail.keys[mail.mail.luis] }], [`/${box.id}`, "DELETE"], [`/${box.id}/readers/${owner}`, "PUT"]]) assert.deepEqual(code(await world.ask(shared + path, { person: owner, method, body })), [403, "forbidden"], "only whoever administers");
   // The one of a person is not put in the list of the company, and the one of the company is not taken by a person.
   assert.deepEqual(code(await world.ask(shared, { person: ada, method: "PUT", body: { address: mail.mail.marta, key: mail.keys[mail.mail.marta] } })), [409, "account_taken"]);
   assert.deepEqual(code(await world.connect(luis, mail.mail.info)), [409, "account_taken"]);
@@ -149,9 +149,9 @@ test("the agent never sees the key, and nothing that is kept says it", async (t)
   const files = readdirSync(world.folder), kept = JSON.stringify([world.keep.connections(), world.keep.record(), (await world.ask(API + "me")).body]);
   assert.equal(files.length, 1);
   for (const what of [kept, readFileSync(join(world.folder, files[0]), "latin1")]) assert.ok(!what.includes(key));
-  assert.equal(world.keep.keyOf(world.keep.own(marta)), key);
+  assert.equal(world.keep.keyOf(world.keep.own(owner)), key);
   // With another credential, for another server or moved to another connection, the file is of no use.
-  const one = world.keep.own(marta);
+  const one = world.keep.own(owner);
   for (const change of [{ credential: "6".repeat(80) }, { address: "imaps://other.example.test" }]) { await world.start(change); assert.equal(world.keep.keyOf(one), null); assert.equal((await world.read()).status, "reconnect"); }
   await world.start();
   assert.equal(world.keep.keyOf({ ...one, person: luis }), null);
@@ -162,16 +162,16 @@ test("the agent never sees the key, and nothing that is kept says it", async (t)
 test("only the live call of an agent reads, once for each pass, and it is the portal who says of whom", async (t) => {
   const world = await installed(t);
   await world.ready();
-  const now = () => world.clock, bad = [[401, "", "none"], [401, "a.b.c", "nonsense"], [401, passFor(marta, now(), byAgent, other.privateKey), "signed by somebody else"], [401, passFor(marta, now(), { ...byAgent, aud: "plane-tasks" }), "of another application"],
-    [401, passFor(marta, now(), { ...byAgent, aud: "clave:mail" }), "of the page"], [401, passFor(marta, now() - 16_000, byAgent), "old"], [401, passFor(marta, now(), { ...byAgent, exp: Math.floor(now() / 1000) + 3600 }), "too long"], [403, passFor(marta, now()), "of a browser"],
-    [403, passFor(marta, now(), { ...byAgent, operation: "mail.other@1" }), "for something else"], [403, passFor(marta, now(), { ...byAgent, connection_id: null }), "of no connection"], [403, passFor(marta, now(), { ...byAgent, herramienta: randomUUID() }), "of a tool"], [403, passFor(marta, now(), { ...byAgent, member_type: "client" }), "of a guest"]];
+  const now = () => world.clock, bad = [[401, "", "none"], [401, "a.b.c", "nonsense"], [401, passFor(owner, now(), byAgent, other.privateKey), "signed by somebody else"], [401, passFor(owner, now(), { ...byAgent, aud: "plane-tasks" }), "of another application"],
+    [401, passFor(owner, now(), { ...byAgent, aud: "clave:mail" }), "of the page"], [401, passFor(owner, now() - 16_000, byAgent), "old"], [401, passFor(owner, now(), { ...byAgent, exp: Math.floor(now() / 1000) + 3600 }), "too long"], [403, passFor(owner, now()), "of a browser"],
+    [403, passFor(owner, now(), { ...byAgent, operation: "mail.other@1" }), "for something else"], [403, passFor(owner, now(), { ...byAgent, connection_id: null }), "of no connection"], [403, passFor(owner, now(), { ...byAgent, herramienta: randomUUID() }), "of a tool"], [403, passFor(owner, now(), { ...byAgent, member_type: "client" }), "of a guest"]];
   for (const [status, pass, why] of bad) assert.equal((await world.ask("/letters", { pass })).status, status, why);
-  const pass = passFor(marta, now(), byAgent);
+  const pass = passFor(owner, now(), byAgent);
   assert.equal((await world.ask("/letters", { pass })).status, 200);
   assert.equal((await world.ask("/letters", { pass })).status, 403, "the same one again");
   for (const [path, method] of [["/letters?who=Carmen", "GET"], ["/letters", "POST"], ["/out/api", "GET"], ["/", "GET"]]) assert.equal((await world.ask(path, { method })).status, 404, method + path);
   // The page does not open for an agent, a tool, a guest or without the permission.
-  for (const more of [byAgent, { herramienta: randomUUID() }, { canal: "token_personal" }, { member_type: "client" }]) assert.equal((await world.ask(API + "me", { pass: passFor(marta, now(), { ...more, aud: "clave:mail" }) })).status, 403);
+  for (const more of [byAgent, { herramienta: randomUUID() }, { canal: "token_personal" }, { member_type: "client" }]) assert.equal((await world.ask(API + "me", { pass: passFor(owner, now(), { ...more, aud: "clave:mail" }) })).status, 403);
   world.team.get(luis).permisos = {};
   assert.equal((await world.ask(API + "me", { person: luis })).status, 403);
   world.who = " ";
@@ -196,13 +196,13 @@ test("taking the key out, cutting the agents or leaving ends it at once, also in
   assert.deepEqual([during.status, during.letters], ["reconnect", []]);
   await world.ready();
   // The agents are cut while it reads: what was read is given to nobody.
-  world.before("UID FETCH", () => { world.team.get(marta).agents_generation = randomUUID(); });
+  world.before("UID FETCH", () => { world.team.get(owner).agents_generation = randomUUID(); });
   assert.deepEqual((await world.read()).letters, []);
-  assert.equal(world.keep.own(marta), null, "and the connection of before ends");
+  assert.equal(world.keep.own(owner), null, "and the connection of before ends");
   await world.ready();
-  world.team.get(marta).permisos = {};
+  world.team.get(owner).permisos = {};
   await world.way.round();
-  assert.equal(world.keep.own(marta), null, "whoever may not any more has no key here");
+  assert.equal(world.keep.own(owner), null, "whoever may not any more has no key here");
   assert.deepEqual(world.keep.left().map(({ reason }) => reason), ["disconnected", "disconnected", "access_ended", "no_permission"]);
 });
 
@@ -212,21 +212,21 @@ test("a round ends what is of nobody and what is a year old, and with a portal t
   writeFileSync(join(world.folder, "half.new"), "x");
   world.portal = () => 503;
   await world.way.round();
-  assert.ok(world.keep.own(marta), "nobody could be asked");
+  assert.ok(world.keep.own(owner), "nobody could be asked");
   assert.equal(readdirSync(world.folder).length, 1, "a file that a cut left is taken away");
   world.portal = null;
   world.clock += YEAR + 1000;
   assert.equal((await world.read()).status, "reconnect");
   await world.way.round();
-  assert.equal(world.keep.own(marta), null);
+  assert.equal(world.keep.own(owner), null);
 });
 
 test("a wrong key is tried once and nothing is kept, and a refused one is not tried again", async (t) => {
   const world = await installed(t), { mail } = world, tries = [];
   mail.rule({ on: "command", command: ["LOGIN", "AUTHENTICATE"], when: () => { tries.push(1); return false; }, delay: 0 });
-  assert.deepEqual(code(await world.connect(marta, mail.mail.marta, "wrong")), [422, "key_refused"]);
+  assert.deepEqual(code(await world.connect(owner, mail.mail.marta, "wrong")), [422, "key_refused"]);
   assert.deepEqual([tries.length, readdirSync(world.folder), world.keep.connections()], [1, [], []]);
-  for (const [address, key, said] of [["marta", "x", "invalid_address"], ['"a b"@tejado.test', "x", "invalid_address"], [mail.mail.marta, "", "key_refused"], [mail.mail.marta, "a\r\nb", "key_refused"], [mail.mail.marta, "x".repeat(300), "key_refused"]]) assert.deepEqual(code(await world.connect(marta, address, key)), [422, said]);
+  for (const [address, key, said] of [["marta", "x", "invalid_address"], ['"a b"@tejado.test', "x", "invalid_address"], [mail.mail.marta, "", "key_refused"], [mail.mail.marta, "a\r\nb", "key_refused"], [mail.mail.marta, "x".repeat(300), "key_refused"]]) assert.deepEqual(code(await world.connect(owner, address, key)), [422, said]);
   assert.equal(tries.length, 1, "what cannot be a key does not go out");
   await world.ready();
   tries.length = 0;
@@ -236,7 +236,7 @@ test("a wrong key is tried once and nothing is kept, and a refused one is not tr
   assert.equal((await world.read()).status, "reconnect");
   assert.equal(tries.length, 1, "one refusal, and no more tries");
   assert.equal((await world.ask(API + "me")).body.state, "reconnect");
-  const again = await world.connect(marta, mail.mail.marta, "another");
+  const again = await world.connect(owner, mail.mail.marta, "another");
   assert.deepEqual([again.body.state, again.body.still_works], ["connected", false]);
   assert.equal((await world.read()).letters.length, 3);
 });

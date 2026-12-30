@@ -576,6 +576,7 @@ Then, in this order:
 What nobody can promise from here: a key of IMAP opens the whole mailbox. That OikSys only reads is a limit of OikSys, and the page says so. Taken away here, the key still works in the mail until it is deleted there.
 
 The keys are in `/var/lib/oiksys-keys/mail`, outside the installation, and **no copy has them**: after restoring on another server everybody connects again.
+A release from before Buzón does not open with it installed: `rollback` says so and changes nothing, and `remove-app mail` comes first.
 Google and Microsoft accounts that no longer take a key by IMAP cannot be connected yet. [The contract](contracts/oiksys-mail-v1.md) says the rest.
 
 ### Campañas, what somebody has to approve
