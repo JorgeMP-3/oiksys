@@ -81,7 +81,7 @@ const besides = ({ source, context, client }) => (["ads", "ready"].includes(sour
 export function leadOf({ row, title, due, late }, today) {
   const shows = row.shows ?? null, name = shows?.name || title, person = shows?.person?.name ? shows.person : null, day = due && displayDate(due) ? (late ? onDay(due, today) : namedDay(due, today)) : "";
   return { name, title: !day ? name : late ? T.lead.late(name, day) : T.lead.due(name, day), picture: shows?.picture ?? null, person, since: shows?.since ?? row.at ?? null,
-    asks: person && shows.asks ? T.lead.asks(callsOf([person.name])(person.name), shows.asks) : row.source === "requests" ? row.context : (!shows && besides(row)) || (row.label ?? "") };
+    asks: person && shows.asks ? T.lead.asks(callsOf([person.name])(person.name), shows.asks) : ((row.source === "requests" || !shows) && besides(row)) || (row.label ?? "") };
 }
 
 const fold = (letter) => letter.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase() || letter;
