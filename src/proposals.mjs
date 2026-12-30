@@ -6,7 +6,7 @@ import { programState, requireProgram } from "./agent-programs.mjs";
 import { answerOf, clientCalled, exact, realDay } from "./app-read-schema.mjs";
 import { ordered, version } from "./app-reads.mjs";
 import { agentDoor, connected, ContextError, exactly, fail, invalid, iso, plain } from "./context.mjs";
-import { LETTERS, REPLY, replyInput, replyOf } from "./mail-reply.mjs";
+import { LETTERS, REPLY, replyInput, replyOf, replyText } from "./mail-reply.mjs";
 import { UUID } from "./roles.mjs";
 import { LIMITS, mayPropose } from "./task-proposals.mjs";
 
@@ -288,7 +288,8 @@ export class Proposals {
   }
   async decide(person, input) {
     const approve = input?.decision === "approve";
-    exactly(input, approve ? ["id", "decision", "seen"] : ["id", "decision"]);
+    const editing = approve && Object.hasOwn(input, "text");
+    exactly(input, approve ? ["id", "decision", "seen", ...editing ? ["text"] : []] : ["id", "decision"]);
     if (typeof input.id !== "string" || !UUID.test(input.id) || !["approve", "discard", "read"].includes(input.decision)) invalid();
     const [found] = await this.db.query("SELECT * FROM oiksys_proposals WHERE id=$1 AND person_id=$2", [input.id, person]);
     if (!found) hidden();
@@ -310,8 +311,16 @@ export class Proposals {
       }
       // Their yes is for what was on the screen, and only for that.
       const shown = await this.view(tx, active, row) ?? hidden();
-      if (row.operation === REPLY) fail(409, "send_not_connected");
       if (shown.seen !== input.seen) fail(409, "changed");
+      if (row.operation === REPLY) {
+        if (this.reads.actions.get(REPLY)?.smtp !== 465 || !shown.parts[0].reply?.ready) fail(409, "send_not_connected");
+        const text = replyText(input.text);
+        const [part] = await tx.query("SELECT shown, seals FROM oiksys_proposal_parts WHERE proposal_id=$1", [row.id]);
+        const [seal] = JSON.parse(part.seals);
+        // The text and the yes commit together. Undo leaves this exact text on the screen.
+        await tx.run("UPDATE oiksys_proposal_parts SET shown=$2, seals=$3 WHERE proposal_id=$1",
+          [row.id, JSON.stringify({ ...JSON.parse(part.shown), text }), JSON.stringify([{ ...seal, text }])]);
+      } else if (editing) invalid();
       await requireProgram(tx, this.reads.actions.get(row.operation).dueno);
       this.reads.check({ given: identity(row) });
       await tx.run("UPDATE oiksys_proposals SET result='approved', decided=$2 WHERE id=$1", [row.id, this.now()]);
@@ -379,22 +388,27 @@ export class Proposals {
     const again = (reason, wait, tries = part.tries) => this.db.run("UPDATE oiksys_proposal_parts SET next=$2, reason=$3, tries=$4 WHERE id=$1", [part.id, this.now() + wait, reason, tries]);
     const later = reason => again(reason, Math.min(60_000, 1000 * 2 ** Math.min(part.tries, 6)));
     if (this.now() - row.decided >= DAY) return this.#stop(row, part, part.reason ?? "late");
+    // A mail submission is never repeated, including after a portal restart with a leased part.
+    const mail = row.operation === REPLY;
+    if (mail && part.tries > 1) return this.#stop(row, part, "interrupted");
     let may;
-    try { may = await this.#may(row, part); } catch { return later("unavailable"); }
+    try { may = await this.#may(row, part); } catch { return mail ? this.#stop(row, part, "unavailable") : later("unavailable"); }
     if (may.why) return this.#stop(row, part, may.why, may.all);
-    if (may.off) return again("program_off", OFF, 0);
+    if (may.off) return mail ? this.#stop(row, part, "program_off") : again("program_off", OFF, 0);
     let status, body;
     try {
       ({ status, body } = await this.#ask(row, part, may, "do", { id: part.id, do: JSON.parse(part.body) }));
-    } catch { return later("unavailable"); }
+    } catch { return mail ? this.#stop(row, part, "interrupted") : later("unavailable"); }
     const outcome = status === 200 ? outcomeOf(body, part.things) : null, made = outcome && madeOf(outcome);
     if (outcome && body.done === true && made === part.things) return this.#end(row, { ...part, outcome: JSON.stringify(outcome) }, "done", null);
+    const code = REASON.test(body?.error?.code ?? "") ? body.error.code : null;
+    if (mail && outcome?.[0] === "unknown") return this.#end(row, { ...part, outcome: JSON.stringify(outcome) }, "stopped", "interrupted");
+    if (mail) return this.#stop(row, part, code ?? "interrupted");
     if (outcome && body.done === false) {
       const before = part.outcome ? madeOf(JSON.parse(part.outcome)) : 0, wait = Number.isFinite(body.wait) && body.wait >= 0 ? Math.min(body.wait, 60) * 1000 : 3000;
       await this.db.run("UPDATE oiksys_proposal_parts SET outcome=$2, reason=NULL, tries=$3, next=$4 WHERE id=$1", [part.id, JSON.stringify(outcome), made > before ? 0 : part.tries, this.now() + wait]);
       return;
     }
-    const code = REASON.test(body?.error?.code) ? body.error.code : null;
     // Its person can mend a key, and then it goes on by itself.
     if (status === 409 && code === "no_key") return later("no_key");
     if ([409, 422].includes(status)) return this.#stop(row, part, code ?? "refused");
@@ -427,7 +441,7 @@ export class Proposals {
     return { schema_version: "oiksys.identity.v1", user: { id: claims.sub, member_type: "team" }, authorization_version: claims.authorization_version,
       valid_until: iso(claims.exp * 1000), agents_generation: given.agents_generation, clientes: clients.map(({ id }) => ({ id, nivel: "read" })),
       proyectos: Object.fromEntries(clients.filter(one => one.project).map(one => [one.id, one.project])),
-      approval: { id: row.id, part: part.id, operation: op.id, client: part.client_id, project: clients.find(({ id }) => id === part.client_id).project, seal: call.seal } };
+      approval: { id: row.id, part: part.id, operation: op.id, client: part.client_id, project: clients.find(({ id }) => id === part.client_id)?.project ?? null, seal: call.seal } };
   }
 
   // ---- How a part ends
@@ -445,7 +459,12 @@ export class Proposals {
       const { status, body } = op ? await this.#ask(row, part, { op, needs }, "check") : {};
       outcome = status === 200 ? outcomeOf(body, part.things) : null;
     } catch { /* it is asked again */ }
-    // After a day without an answer, that nobody knows is what there is to say.
+    if (row.operation === REPLY) {
+      // A late final identity response can race a lost POST. Absence of a receipt alone cannot disprove submission then.
+      if (part.reason === "interrupted" && outcome?.[0] === "none") outcome = null;
+      const accepted = outcome?.[0] === "done";
+      return this.#end(row, { ...part, outcome: JSON.stringify(outcome ?? ["unknown"]) }, accepted ? "done" : "stopped", accepted ? null : part.reason);
+    }
     if (!outcome && op && this.now() - row.decided < 2 * DAY) return this.db.run("UPDATE oiksys_proposal_parts SET next=$2 WHERE id=$1", [part.id, this.now() + Math.min(60_000, 1000 * 2 ** Math.min(part.tries, 6))]);
     return this.#end(row, { ...part, outcome: JSON.stringify(outcome ?? Array(part.things).fill("unknown")) }, "stopped", part.reason);
   }

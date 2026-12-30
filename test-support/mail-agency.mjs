@@ -47,5 +47,15 @@ export async function mailAgency(t, start) {
   const mine = await agentOf(member, true), read = async (who = "Luis", agent = mine) => (await ask(agent, { operation: READ, who })).body.items;
   const [letter] = await read(), prepare = (input = {}, agent = mine) => ask(agent, { operation: REPLY, input: { ref: letter.id, text: ANSWER, ...input } });
   const list = async (who = member) => (await who.api(LIST)).body.proposals;
-  return { ...company, permissions, mine, read, prepare, list };
+  const send = (method = "PUT") => member.api("/api/buzon/_key/send", method);
+  const approve = (one, text = ANSWER, person = member, extra = {}) => person.api(LIST, "POST", { id: one.id, decision: "approve", seen: one.seen, text, ...extra });
+  const result = async id => {
+    for (let n = 0; n < 120; n++) {
+      const row = (await list()).find(one => one.id === id);
+      if (row?.state === "ended") return row.parts[0];
+      await new Promise(resolve => setTimeout(resolve, 150));
+    }
+    throw Error("The reply did not end");
+  };
+  return { ...company, permissions, mine, read, prepare, list, send, approve, result };
 }
