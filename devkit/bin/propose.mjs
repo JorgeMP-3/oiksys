@@ -34,12 +34,12 @@ export async function upload(dir, manifest, tree, forwarded) {
   console.log(es.uploading);
   try {
     const { url, again } = await handIn(dir, manifest, tree, { address: REPOSITORIES, forwarded });
-    console.log(again ? es.handedInAlready(manifest, url, PAGE) : es.handedIn(manifest, url, ADMINISTRATOR, PAGE));
+    console.log(again ? es.handedInAlready(manifest, url, PAGE, forwarded) : es.handedIn(manifest, url, ADMINISTRATOR, PAGE, forwarded));
     return 0;
   } catch (error) {
-    const messages = forwarded && Object.hasOwn(es.forwardingFailed, error.code) ? es.forwardingFailed : es.handInFailed;
-    if (!Object.hasOwn(messages, error.code)) throw error;
-    console.error(`${messages[error.code](error.detail)}\n${es.notHandedIn}`);
+    if (forwarded && Object.hasOwn(es.forwardingFailed, error.code)) console.error(es.forwardingFailed[error.code](error.detail));
+    else if (Object.hasOwn(es.handInFailed, error.code)) console.error(`${es.handInFailed[error.code](error.detail)}\n${es.notHandedIn}`);
+    else throw error;
     return 1;
   }
 }
