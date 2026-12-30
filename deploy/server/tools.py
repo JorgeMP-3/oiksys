@@ -91,9 +91,13 @@ def registered(state):
 def left(state):
     """What goes on in GitHub with the tools off. Nothing here can take it away, nor see whether somebody did."""
     lines = [TEXT["leftApp"].format(organization=one[0], app=one[1]) if one else TEXT["leftUnknown"] for one in registered(state)]
-    name = organization(state)
-    if name != NOBODY:
-        lines.append(TEXT["leftKey"].format(organization=name))
+    try:
+        name = organization(state)
+        if name != NOBODY:
+            lines.append(TEXT["leftKey"].format(organization=name))
+    except (OSError, ValueError):
+        # What cannot be read is not «nothing».
+        lines.append(TEXT["leftUnknownKey"])
     return [TEXT["left"], *("- " + line for line in lines), TEXT["leftOthers"], TEXT["leftAgain"]] if lines else [TEXT["leftNothing"]]
 
 

@@ -370,6 +370,13 @@ class TurningThemOff(unittest.TestCase):
         said = self.order("disable_tools", False)
         self.assertIn(tools.TEXT["leftNothing"], said)
         self.assertNotIn(tools.TEXT["left"], said)
+        for bad in ("../x\\u001b[2J", ""):
+            (self.state / "tools-closed/organization").write_text(bad)
+            said = self.order("disable_tools", False)
+            self.assertIn(tools.TEXT["leftUnknownKey"], said)
+            self.assertNotIn(tools.TEXT["leftNothing"], said)
+        (self.state / "tools-closed/organization").unlink()
+        self.assertIn(tools.TEXT["leftUnknownKey"], self.order("disable_tools", False))
 
 
 if __name__ == "__main__":

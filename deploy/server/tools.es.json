@@ -27,6 +27,7 @@
   "leftApp": "La aplicación «{app}», de {organization}, con el permiso para leer que tenga allí. Un propietario de esa organización la borra en https://github.com/organizations/{organization}/settings/apps/{app}, en «Advanced», «Delete GitHub App».",
   "leftKey": "La clave que se puso en este servidor para leer {organization}, que vale hasta que caduque. Un propietario de esa organización la quita antes en sus ajustes de GitHub, en «Personal access tokens», «Active tokens».",
   "leftUnknown": "Una aplicación que no se ha podido leer cuál es. Un propietario de la organización la busca en sus ajustes de GitHub, en «Developer settings», «GitHub Apps».",
+  "leftUnknownKey": "Quizá una clave que se puso en este servidor. No se ha podido leer de qué organización era.",
   "leftOthers": "Si allí ves otra aplicación que empieza por «OikSys» y que nadie usa, es de un intento de antes y también se puede borrar.",
   "leftAgain": "Quítalo solo si no las vas a encender otra vez. Si lo quitas, para volver habrá que conectar GitHub de nuevo.",
   "leftNothing": "Aquí no consta ningún permiso dado en GitHub.",
