@@ -1,0 +1,3 @@
+default_transport = error:5.7.1 Nothing leaves this invented mail server
+sender_bcc_maps = pcre:/tmp/docker-mailserver/sent.pcre
+maillog_file = /var/log/mail/postfix.log

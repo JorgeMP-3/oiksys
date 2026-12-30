@@ -1,0 +1,2 @@
+# The server keeps the copy of what each person sends, as the large ones do. Whoever sends writes nothing by IMAP.
+/^([a-z]+)@tejado\.test$/ $1+sent@tejado.test

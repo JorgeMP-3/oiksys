@@ -260,7 +260,7 @@ These can be linked and shared. Nothing in an address gives access: the page ask
 | `/next/noticias/?tipo=<application>` | The news of that application |
 | `/next/guias/?tipo=<application>` | The guides of that application |
 | `/next/conexiones/#app-<application>` | Its place in the map |
-| `/next/perfil/?ver=<part>` | A part of Mi perfil: `menu`, `puesto`, `permisos`, `plane`, `claves`, `agente`, `puestos` or `guardado`. The older `#mi-vista` leads to `menu` and `#mi-agente` to `agente` |
+| `/next/perfil/?ver=<part>` | A part of Mi perfil: `menu`, `puesto`, `permisos`, `plane`, `claves`, `agente`, `registro`, `puestos` or `guardado`. The older `#mi-vista` leads to `menu` and `#mi-agente` to `agente` |
 | `/equipo/?ver=<view>` | Administración: `puestos`, `registro` or `ajustes`, and without it, the people. `abre=<id>` opens one of its list. The tabs of the page before (`#permisos`, `#altas`…) lead to the same place |
 
 A filter that is not one of these is ignored.
