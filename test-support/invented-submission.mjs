@@ -21,6 +21,9 @@ export async function submission(mail) {
           if (line !== ".") { lines.push(line); continue; }
           const [headers, text] = lines.join("\r\n").split("\r\n\r\n");
           state.received.push({ from, to, headers, text: Buffer.from(text, "base64").toString().replaceAll("\r\n", "\n") });
+          if (Object.hasOwn(mail.keys, to)) {
+            mail.box(to).addMessage("INBOX", { internaldate: new Date(), raw: lines.join("\r\n") + "\r\n" });
+          }
           if (state.cut) return;
           say("250 accepted");
           return;

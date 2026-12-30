@@ -134,3 +134,27 @@ test("shared mail is readable but never the source of a reply", async t => {
   const shared = (await read()).find(letter => letter.mailbox === address);
   assert.equal((await prepare({ ref: shared.id })).status, 404);
 });
+
+test("Luis reads Marta's answer in his inbox under the original message id", async t => {
+  const { owner, mail, agentOf, connect, smtp, send, prepare, list, approve, result, read } = await mailAgency(t, start);
+  const { marta, luis } = mail.mail, id = "<visit@tejado.test>";
+  mail.box(marta).addMessage("INBOX", { internaldate: new Date(), raw: [
+    "From: Luis <" + luis + ">", "To: " + marta, "Subject: Re: Visita", "Message-ID: " + id,
+    "References: <first@tejado.test>", "Reply-To: other@example.test", "", "Tuesday at noon?",
+  ].join("\r\n") });
+  await connect(owner, luis);
+  const other = await agentOf(owner);
+  assert.deepEqual(await read(marta, other), []);
+  await send();
+  assert.equal((await prepare({ ref: (await read(luis))[0].id })).status, 200);
+  const [one] = await list();
+  const text = "Sí, nos vemos el martes a las doce.";
+  assert.equal((await approve(one, text)).status, 200);
+  assert.deepEqual((await result(one.id)).outcome, ["done"]);
+  assert.ok(smtp.received[0].headers.includes("In-Reply-To: " + id + "\r\nReferences: <first@tejado.test>\r\n " + id));
+  const [letter, ...rest] = await read(marta, other);
+  assert.deepEqual(rest, []);
+  assert.equal(letter.written_outside.subject, "Re: Visita");
+  assert.equal(letter.written_outside.text, text);
+  assert.deepEqual(await list(owner), [], "receiving a reply gives no access to the proposal");
+});
