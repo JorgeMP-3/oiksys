@@ -14,6 +14,8 @@ let { item, client } = placeOf(), approved = STEP;
 let list = null, names = new Map(), piece, csrf = null, turn = 0, reload = null;
 // What could not be read the last time: anything at all, the names of the clients, or the open piece.
 let old = false, nameless = false, lost = false;
+// Whether this person gives permissions. It is asked only when there is nobody else to approve; `null`, it is not known.
+let administers = null;
 // The names of the people of the open piece, by their identifier. Empty, nobody may say it: a guest, or a portal of before.
 const who = new Map();
 // What this person is looking at: `shown`, the version in front; `last`, the one that was the last when they opened it.
@@ -161,6 +163,9 @@ const nameOf = (id) => names.get(id) ?? t.hidden;
 function drawTop() {
   top.replaceChildren(el("div", { class: "ok-ph-main" }, el("h1", { class: "ok-h1" }, t.title)), ...(list && !list.waiting && uploadable().length ? [button(t.upload, () => uploading(), "is-primary")] : []));
 }
+const alone = (id) => list.alone?.includes(id) === true;
+/** What can be done when nobody else approves: whoever gives permissions has the way there, and the rest know who does. */
+const giving = () => (administers ? el("a", { href: "/equipo/" }, t.give) : t.given);
 /** What could not be read, over the list and over the piece: what is on screen may no longer be so. */
 function drawSays() { says.textContent = [old || (lost && piece) ? t.old : "", nameless ? t.nameless : ""].filter(Boolean).join(" "); says.hidden = !says.textContent; }
 function rowOf(one) {
@@ -172,7 +177,7 @@ function drawList() {
   const everyone = [...names].sort(([, a], [, b]) => a.localeCompare(b, "es")), groups = ["review", "changes", "approved"].map((state) => [state, list.items.filter((one) => one.state === state)]).filter(([, rows]) => rows.length);
   const filter = names.size > 1 || client ? el("label", { class: "cam-filter" }, el("span", { class: "ok-sr" }, t.client), el("span", { class: "ok-select" }, el("select", { onchange: (event) => go({ client: event.target.value, item: null }) },
     el("option", { value: "" }, t.everybody), ...everyone.map(([id, name]) => el("option", { value: id, selected: id === client }, name))))) : null;
-  const empty = groups.length ? null : el("div", { class: "ok-state" }, el("b", {}, client ? t.none.filtered : t.none.title), client ? null : el("p", {}, uploadable().length ? t.none.upload : t.none.look));
+  const empty = groups.length ? null : el("div", { class: "ok-state" }, el("b", {}, client ? t.none.filtered : t.none.title), client ? null : !uploadable().length ? el("p", {}, t.none.look) : uploadable().every(alone) ? el("p", {}, t.none.alone, " ", giving()) : el("p", {}, t.none.upload));
   listArea.replaceChildren(...[filter, empty, ...groups.map(([state, rows]) => el("section", {}, el("h2", {}, t.groups[state], " ", el("span", {}, String(rows.length + (state === "approved" ? list.more : 0)))), el("ul", {}, ...rows.map(rowOf)))),
     list.more ? button(t.more, () => { approved += STEP; load(); }, "is-quiet") : null].filter(Boolean));
   fillThumbs();
@@ -184,7 +189,7 @@ function stateOf() {
   if (state === "approved") return el("div", { class: "ok-alert is-good" }, el("div", {}, el("b", {}, t.good(n)), file(piece.file), el("p", {}, t.approvedBy(decision.own, who.get(decision.by), moment(decision.at)))));
   const still = (text) => el("div", { class: "ok-alert" }, el("div", {}, el("b", {}, text), file(good.file)));
   if (state === "changes") return [el("blockquote", { class: "cam-said" }, el("footer", {}, t.askedBy(n, decision.own, who.get(decision.by), moment(decision.at))), el("p", {}, decision.text)), good ? still(t.stillChanges(n, good.n)) : null];
-  return [good ? still(t.still(n, good.n)) : null, own || !can.decide ? el("p", { class: "cam-quiet" }, own ? t.notMine : t.waits) : null];
+  return [good ? still(t.still(n, good.n)) : null, own && alone(piece.client) ? el("p", { class: "cam-quiet" }, t.alone, " ", giving()) : own || !can.decide ? el("p", { class: "cam-quiet" }, own ? t.notMine : t.waits) : null];
 }
 /** `newer`: it arrived while this person was looking at the one before, which does not change under their eyes. */
 function noticeOf(version) {
@@ -339,7 +344,7 @@ function uploading(of = null) {
       const { status, code } = await sendTwice(of ? "version" : "pieza", body);
       busy = "";
       if (status === 410 && again) { arrived = false; continue; }
-      if (status === 201) return finish(good(f.kept(n)));
+      if (status === 201) return finish(() => good(f.kept(n, alone(of?.client ?? body.client))));
       if (status === 409 && of) return finish(null);
       unsure = status === null;
       return draw(status === null ? t.unsure : status === 422 && code !== "invalid_picture" ? f.wrong : [403, 404].includes(status) ? f.refused : t.failed);
@@ -364,7 +369,7 @@ function uploading(of = null) {
     box.close();
     if (item !== id) { history.pushState(null, "", address({ item: id })); ({ item } = placeOf()); }
     clear();
-    load(() => { opened(); return said ?? bad(f.ahead(piece?.n ?? n)); });
+    load(() => { opened(); return said?.() ?? bad(f.ahead(piece?.n ?? n)); });
   }
   const box = dialog(title, el("form", { id: "cam-new", class: "ok-dialog-b", onsubmit: submit }, fields, wrong), el("div", { class: "ok-dialog-f" }, leave, save), { look: "is-form", leave: () => !busy });
   box.addEventListener("close", () => { URL.revokeObjectURL(preview); if (unsure) load(); });
@@ -400,6 +405,7 @@ async function readAll() {
   const asking = new URLSearchParams({ ...(client && { client }), aprobadas: approved }), here = item;
   const [everything, mine, open] = await Promise.all([read(API + "lista?" + asking), read("/api/bff/v1/my-clients").then(({ clients }) => new Map(clients.map(({ id, name }) => [id, name])), () => null),
     here ? read(API + "pieza?item=" + encodeURIComponent(here)).then(withNames).then((piece) => ({ piece }), ({ status }) => (status === 404 ? { piece: null } : { failed: true })) : {}]);
+  if (everything.alone?.length) administers ??= (await read("/auth/session").catch(() => null))?.user?.can_manage_roles ?? null;
   return { list: everything, names: mine, ...open, here };
 }
 function adopt(answer) {

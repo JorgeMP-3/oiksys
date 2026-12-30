@@ -26,6 +26,7 @@ export function agentOf(value) {
     && areas && typeof areas === "object" && Object.values(areas).every((level) => LEVELS.includes(level)) && typeof deletes === "boolean"
     && Number.isSafeInteger(since) && moment(used) && typeof connected === "boolean" && moment(ended) && (connected ? ended === null : by === null || typeof by === "string");
   const choices = (rows, proposal) => Array.isArray(rows) ? rows.filter(r => Boolean(r?.proposal) === proposal && typeof r?.purpose === "string"
+    && (r.disabled === undefined || typeof r.disabled === "string" && r.disabled.length > 0)
     && typeof r.allowed === "boolean" && typeof r.stamp === "string" && /^[a-f0-9]{64}$/.test(r.stamp)) : [];
   const reads = [...choices(value?.reads, false), ...choices(value?.proposals, true)];
   return good ? { ...(reads.length ? { reads } : {}), id, program: programName(program), verified, goesTo, areas, deletes, since, used, connected, ended, by } : null;

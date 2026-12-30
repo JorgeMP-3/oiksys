@@ -3,15 +3,16 @@ from datetime import timedelta
 from email.message import EmailMessage
 from html import escape
 import hmac
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 from pathlib import Path
 import re
 import sys
+from threading import Lock
 import uuid
 
-from django.db import close_old_connections, transaction
+from django.db import connections, transaction
 from django.db.models import Q
 from django.utils.timezone import now
 from authentik.brands.models import Brand
@@ -23,7 +24,8 @@ from authentik.stages.authenticator_totp.models import TOTPDevice
 from authentik.stages.authenticator_webauthn.models import WebAuthnDevice
 
 sys.path.insert(0, "/app")
-from configure import company, configure, rename, TEXT
+from configure import company, configure, rename, TEXT, PORTAL
+from work_mail import deliver
 from relay import relay
 
 CREDENTIAL = "Bearer " + Path("/run/secrets/door").read_text()
@@ -196,6 +198,24 @@ def handle(path, data):
     return {"ok": True}
 
 
+# Keep the existing serial order of account commands. A slow relay for a work notice must never
+# hold up signing out or suspending an account, or hold a database lock.
+accounts = Lock()
+delivery = Lock()
+
+
+def notice(data):
+    check(isinstance(data, dict) and set(data) == {"subject", "email"})
+    user = User.objects.filter(uuid=identifier(data["subject"]), is_active=True).first()
+    check(user and user.email == data["email"])
+    if not delivery.acquire(blocking=False):
+        return {"retry": True}
+    try:
+        return deliver(user, PORTAL, TEXT["workWaiting"])
+    finally:
+        delivery.release()
+
+
 class Door(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
@@ -207,14 +227,19 @@ class Door(BaseHTTPRequestHandler):
             if hmac.compare_digest(self.headers.get("Authorization", ""), CREDENTIAL):
                 size = int(self.headers.get("Content-Length", "0"))
                 check(0 < size <= 4096 and self.headers.get_content_type() == "application/json")
-                status, body = 200, handle(self.path, json.loads(self.rfile.read(size)))
+                data = json.loads(self.rfile.read(size))
+                if self.path == "/notice":
+                    status, body = 200, notice(data)
+                else:
+                    with accounts:
+                        status, body = 200, handle(self.path, data)
         except (Rejected, json.JSONDecodeError):
             status, body = 409, {}
         except Exception as error:
             print("Invitation unavailable:", type(error).__name__, flush=True)
             status, body = 503, {}
         finally:
-            close_old_connections()
+            connections.close_all()
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
         self.end_headers()
@@ -222,4 +247,4 @@ class Door(BaseHTTPRequestHandler):
 
 
 configure()
-HTTPServer(("0.0.0.0", 8082), Door).serve_forever()
+ThreadingHTTPServer(("0.0.0.0", 8082), Door).serve_forever()

@@ -8,6 +8,7 @@ const list = (names) => (names.length < 2 ? names.join("") : `${names.slice(0, -
 export default catalogue({
   title: "Mi perfil", anyone: "quien administra", unread: "No se ha podido leer", unreadLong: "No se ha podido leer ahora.", list, many,
   groups: { look: "Cómo lo ves", can: "Tu acceso", connected: "Conexiones", more: "Tu cuenta" },
+  notices: { name: "Avisos por correo", on: "Sí", off: "No", saving: "Guardando…", failed: "No se sabe si se ha guardado.", check: "Comprobar" },
   unknown: ["Eso no está en tu perfil", "Elige otra cosa de la lista."],
   look: { title: "Aspecto", mode: "Claro u oscuro", light: "Claro", dark: "Oscuro", theme: "Colores", opens: (name) => `Se abre en ${name}`, themes: { oiksys: "{marca}", company: "Tu empresa" } },
   menu: {
@@ -43,6 +44,7 @@ export default catalogue({
     door: {
       finishProposal: "Preparar el cierre de una tarea para que yo lo apruebe",
       handoverProposal: "Preparar el traspaso de una tarea para que yo lo apruebe",
+      programOff: name => `La empresa ha desactivado ${name} para agentes.`,
       proposalNote: "Para preparar un cambio también necesita ver tus tareas. Solo tú puedes aprobarlo en «Te toca».",
       allowRead: "Permitir", stopRead: "Quitar permiso", readNote: "Salir del portal no detiene al agente. Para impedir que siga leyendo, quita el permiso o desconecta el agente. Lo que lea puede quedar en el chat.",
       readFailed: "No se pudo confirmar el permiso. Vuelve a mirar la lista.",

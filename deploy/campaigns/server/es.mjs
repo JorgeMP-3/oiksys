@@ -19,7 +19,7 @@ export default {
   good: (n) => `La buena es la versión ${n}`, still: (n, good) => `La versión ${n} está por aprobar. Mientras tanto, la buena es la ${good}`, stillChanges: (n, good) => `La versión ${n} tiene cambios pedidos. La buena sigue siendo la ${good}`,
   // `name`, the one of whoever did it, when the portal says it.
   approvedBy: (own, name, when) => `Aprobada por ${by(own, name)}, ${when}.`, askedBy: (n, own, name, when) => `Cambios pedidos por ${by(own, name)} en la versión ${n}, ${when}`, sentBy: (own, name, when) => `Subida por ${by(own, name)}, ${when}`,
-  notMine: "La has subido tú: la aprueba otra persona.", waits: "Espera a que alguien la apruebe.", original: "Archivo original",
+  notMine: "La has subido tú: la aprueba otra persona.", alone: "La has subido tú, y la tiene que aprobar otra persona. Todavía no hay nadie más con ese permiso.", give: "Dar ese permiso en Administración", given: "Lo da quien administra, en Administración.", waits: "Espera a que alguien la apruebe.", original: "Archivo original",
   versions: "Versiones", see: (n) => `Ver la versión ${n}`, seeing: (n, last) => `Estás viendo la versión ${n}. La última es la ${last}.`, noDecision: "Sin decidir: llegó otra versión antes.",
   picture: (name, n) => `${name}, versión ${n}`, pictureLoading: "Cargando la imagen…", pictureFailed: "No se ha podido cargar la imagen. Sin verla no se puede aprobar.", pictureLost: "No se ha podido cargar la imagen.",
   larger: "Ver a tamaño real", newer: (n) => `Ha llegado la versión ${n}. Lo que ves es la anterior.`,
@@ -41,9 +41,9 @@ export default {
     unreadable: (name) => `Aquí no se puede abrir «${name}». Guárdala como JPG o PNG y elígela otra vez.`, heavy: "Esa imagen pesa demasiado. Guárdala más pequeña y elígela otra vez.",
     cut: "La imagen no ha llegado entera. No se ha guardado nada: prueba otra vez.", slow: "La imagen no ha llegado a tiempo. No se ha guardado nada: prueba otra vez, si puedes con mejor conexión.",
     noRoom: "No se ha guardado: queda poco sitio en el servidor. Díselo a quien administra.", wrong: "No se ha guardado. Revisa el nombre, el día y el archivo original.", invalid: "El servidor no ha aceptado esa imagen. Guárdala como JPG y elígela otra vez.",
-    refused, ahead: (n) => `No se ha guardado: otra persona ha subido antes la versión ${n}.`, kept: (n) => `Versión ${n} subida. Quien la aprueba la ve en su Inicio.`,
+    refused, ahead: (n) => `No se ha guardado: otra persona ha subido antes la versión ${n}.`, kept: (n, alone) => `Versión ${n} subida.${alone ? "" : " Quien la aprueba la ve en su Inicio."}`,
   },
-  none: { title: "Aún no hay piezas", upload: "Sube la primera. Quien la aprueba la verá en su Inicio.", look: "Cuando alguien suba una, saldrá aquí.", filtered: clientText("No hay piezas de ese cliente") },
+  none: { title: "Aún no hay piezas", upload: "Sube la primera. Quien la aprueba la verá en su Inicio.", alone: "Sube la primera. La tiene que aprobar otra persona, y todavía no hay nadie más con ese permiso.", look: "Cuando alguien suba una, saldrá aquí.", filtered: clientText("No hay piezas de ese cliente") },
 
   // Inicio and the page of a client.
   home: { review: (n) => `Por aprobar, versión ${n}`, look: "Ábrela para ver la imagen y aprobarla, o para pedir un cambio.", changes: (n) => `Cambios pedidos en la versión ${n}`,
