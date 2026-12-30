@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, test } from "node:test";
+import { agency, COPY, grant as inTasks, PIECE } from "../test-support/agency.mjs";
 import { bookshop, companyWithTasks, firstTasks, memberThere, ownerThere, someTasks } from "../test-support/company-with-tasks.mjs";
 import { connector } from "../test-support/connected-agents.mjs";
 import { task } from "../test-support/invented-plane.mjs";
@@ -89,18 +90,14 @@ test("an agent asks for the tasks, finishes one and has another refused: its per
 });
 
 test("a yes whose answer was lost says that it is not known, and one that Plane refused, that it was not done", async t => {
-  const f = await office(t), [first, second] = await f.tasks(), { fetch: real } = globalThis;
-  t.after(() => { globalThis.fetch = real; });
-  const lost = await f.ok(f.prepare(first));
-  f.plane.fault = ({ method }) => method === "PATCH" ? "hang" : null;
-  const said = await f.ok(f.decide(lost.id));
-  f.plane.fault = () => null;
-  const changed = await f.ok(f.prepare(second));
+  const f = await office(t), [first] = await f.tasks(), now = Date.now(), lost = randomUUID();
+  // How the portal comes to write `unknown` is in tests/tasks-company.test.mjs.
+  for (const [event, ago] of [["prepared", 5000], ["approved", 4000], ["unknown", 3000]]) await f.logged(lost, event, now - ago);
+  const changed = await f.ok(f.prepare(first));
   for (const { tasks } of Object.values(f.plane.projects)) for (const one of tasks) one.updated_at = "2026-12-29T10:00:00.000000Z";
   assert.equal((await f.ok(f.decide(changed.id))).result, "refused");
-  const lines = (await f.own()).changes.lines;
-  assert.deepEqual(lines.map(one => one.state), ["refused", said.result]);
-  assert.notEqual(said.result, "done");
+  const { lines } = (await f.own()).changes;
+  assert.deepEqual(lines.map(one => [one.state, one.clients[0].made, one.clients[0].unknown]), [["refused", 0, 0], ["unknown", 0, 1]]);
   assert.ok(lines.every(one => one.yes_at !== null), "the yes is there all the same");
 });
 
@@ -182,4 +179,35 @@ test("a task handed over says to whom, and never an address", async t => {
   assert.deepEqual([one.change, one.to], [HANDOVER, { id: f.lucia, display_name: "Lucía Roble" }]);
   await f.db.run("UPDATE identities SET name='lucia@example.test' WHERE user_id=$1", [f.lucia]);
   assert.equal((await f.own()).changes.lines[0].to.display_name, "");
+});
+
+test("a list with one yes is one line, with how many things of each client are there, and of a client taken away nothing is said", { timeout: 90_000 }, async t => {
+  const { company, member, a, b, c, agent, set, lists, decide, until } = await agency(t, start), names = ["Cubiertas Benimar", "Canalones Cierzo"];
+  assert.equal((await company.prepare(agent, { item: PIECE, copies: names.map(client => ({ client })) })).status, 200);
+  const only = async () => { const { status, body } = await member.api(OWN); assert.equal(status, 200); assert.equal(body.changes.total, 1); return body.changes.lines[0]; };
+  const counts = one => one.clients.map(({ name, things, made, unknown }) => [name, things, made, unknown]);
+  const waiting = await only();
+  assert.deepEqual([waiting.change, waiting.purpose, waiting.href, waiting.state, waiting.yes_at], [COPY, "Preparar copias de una pieza para otros clientes", null, "waiting", null]);
+  assert.deepEqual(counts(waiting), names.map(name => [name, 4, 0, 0]));
+  assert.equal((await decide(member, (await lists())[0], "approve")).status, 200);
+  await until(({ state }) => state === "ended");
+  const done = await only();
+  assert.deepEqual([done.id, done.state, counts(done)], [waiting.id, "done", names.map(name => [name, 4, 4, 0])]);
+  assert.ok(Date.parse(done.prepared_at) <= Date.parse(done.yes_at) && Date.parse(done.yes_at) <= Date.parse(done.at));
+  // As if the second one had stopped half way, without an answer about one of its tasks.
+  const became = (client, outcome, state = "stopped") => company.db.run("UPDATE oiksys_proposal_parts SET state=$3, outcome=$2 WHERE client_id=$1", [client, JSON.stringify(outcome), state]);
+  await became(c, ["done", "differs", "unknown", "none"]);
+  const partly = await only();
+  assert.deepEqual([partly.state, counts(partly)], ["partly", [[names[0], 4, 4, 0], [names[1], 4, 2, 1]]]);
+  await set([inTasks(member.id, [a, b])]);
+  const left = await only();
+  assert.deepEqual([left.state, counts(left)], ["done", [[names[0], 4, 4, 0]]], "how it ended comes from what is in sight");
+  assert.ok(!JSON.stringify(left).includes("Cierzo") && !JSON.stringify(left).includes(c));
+  assert.equal((await member.api(OWN + "?client=" + c)).body.changes.total, 0);
+  await set([inTasks(member.id, "*")]);
+  for (const [outcome, state] of [[["unknown", "none", "none", "none"], "unknown"], [Array(4).fill("none"), "refused"]]) {
+    await became(b, outcome); await became(c, outcome);
+    assert.equal((await only()).state, state);
+  }
+  assert.doesNotMatch(JSON.stringify(await only()), /otoño|Guion|Mateo/, "never a word of what was made");
 });
