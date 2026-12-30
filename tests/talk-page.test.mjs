@@ -71,7 +71,7 @@ for (const [name, ASKERS, ANSWERERS] of [["Lucía on a phone and Marta on a comp
 
     // Lucía finds her question, with who has answered, and it says that it is her turn.
     await asker.home();
-    assert.match(await row(asker.page, ASKED).evaluate((one) => one.textContent), /Hotel Cala Surna.*Marta te ha contestado/s);
+    assert.match(await row(asker.page, ASKED).evaluate((one) => one.textContent), /Marta te ha contestado.*Hotel Cala Surna/s);
     await asker.opens(ASKED);
     assert.deepEqual([await turn(asker.page).innerText(), await said(panel(asker.page)).allTextContents(), await button(panel(asker.page), "Visto").count(), await button(panel(asker.page), "Escribir la respuesta").count()], ["Te toca a ti", [WHICH], 1, 0]);
     assert.equal(await panel(asker.page).evaluate((one) => one.scrollWidth <= one.clientWidth), true, "nothing is cut");
@@ -158,7 +158,8 @@ for (const [name, ASKERS, ANSWERERS] of [["Lucía on a phone and Marta on a comp
     await done(asker.page, "Visto");
     await answerer.home();
     await answerer.opens(MOVED);
-    await panel(answerer.page).getByText("Lucía lo ha visto").waitFor();
+    // Whose turn it is goes with the name of what leads.
+    await answerer.page.locator(".ok-lead-talk").getByText("Lucía lo ha visto").waitFor();
     assert.deepEqual([(await theirs())[0].length, asker.errors, answerer.errors], [3, [], []]);
   });
 });

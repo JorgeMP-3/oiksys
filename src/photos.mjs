@@ -2,7 +2,7 @@
 // neither is it given once its person has left. Whoever leaves loses it for good (`forgetPerson`, views.mjs).
 import { randomUUID } from "node:crypto";
 import { exactly, fail, invalid } from "./context.mjs";
-import { pixelPng } from "./pixel-png.mjs";
+import { drawInTurn, pixelPng } from "./pixel-png.mjs";
 import { UUID } from "./roles.mjs";
 import { PHOTO } from "../public/_frame/v1/client-card-model.js";
 
@@ -39,13 +39,15 @@ export async function handlePhoto({ db, permissions, now }, { path, search, meth
   if (method === "PUT") {
     const given = await body();
     exactly(given, ["png"]);
-    drawn = (typeof given.png === "string" ? pixelPng(given.png, PHOTO) : null) ?? fail(400, "picture_invalid");
+    drawn = (typeof given.png === "string" ? await drawInTurn(identity.id, () => pixelPng(given.png, PHOTO)) : null) ?? fail(400, "picture_invalid");
   }
   return db.tx(async tx => {
     // The lock of whoever takes somebody out of the team: a photo is put before that, and goes with them, or not at all.
     await permissions.lock(tx);
     if (!await authorized(tx)) fail(403, "forbidden");
-    if (!drawn) await tx.run("DELETE FROM oiksys_photos WHERE user_id = $1", [identity.id]);
+    // Who enters in two ways, with their account and with Plane, may have put one with each: they are one person, and take away both.
+    if (!drawn) await tx.run(`DELETE FROM oiksys_photos WHERE user_id = $1 OR user_id IN (SELECT plane_user_id FROM oiksys_users WHERE id = $1)
+      OR user_id IN (SELECT id FROM oiksys_users WHERE plane_user_id = $1 AND plane_link_generation IS NOT NULL)`, [identity.id]);
     else await tx.run(`INSERT INTO oiksys_photos VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (user_id) DO UPDATE SET id = excluded.id, png = excluded.png, width = excluded.width,
       height = excluded.height, at = excluded.at WHERE oiksys_photos.png <> excluded.png`, [identity.id, randomUUID(), drawn.bytes, drawn.width, drawn.height, now()]);
     return mine(tx);

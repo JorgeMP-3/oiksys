@@ -57,7 +57,7 @@ for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ?
     await button(page, "Tirarlo: Cómo hablarle").click();
     const known = page.locator(".ok-known");
     await known.waitFor();
-    assert.match(await known.innerText(), /Quién aprueba[\s\S]+Las piezas las aprueba Irene Salas\.\s+Lo dijo Irene Salas, el 14 de diciembre\. Lo escribió Olga Ejemplo, .+ Lo confirmó Olga Ejemplo, /);
+    assert.match(await known.innerText(), /Quién aprueba[\s\S]+Las piezas las aprueba Irene Salas\.[\s\S]+Lo confirmaste hoy\s+Lo dijo Irene Salas, el 14 de diciembre\./);
     // The one with a private reason is looked at twice, and corrected.
     await open(page).getByText("Puede ser algo privado. Léelo dos veces.").waitFor(); await calm(page);
     await button(page, "Corregirlo: Los viernes").click();
@@ -91,9 +91,11 @@ for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ?
 
     // What is missing is the way to write it.
     await button(lacks(page), "Cómo paga").click();
-    assert.equal(await page.locator(".ok-ask input").inputValue(), "Cómo paga");
-    await page.locator(".ok-ask textarea").fill("A 30 días.");
-    await button(page.locator(".ok-ask"), "Guardar").click();
+    const fresh = page.locator(".ok-known-new");
+    assert.equal(await fresh.locator("input").inputValue(), "Cómo paga");
+    assert.equal(await page.evaluate(() => document.activeElement.matches(".ok-known-new textarea")), true, "and they are already where it is written");
+    await fresh.locator("textarea").fill("A 30 días.");
+    await button(fresh, "Guardar").click();
     await lacks(page).getByRole("button", { name: "Cómo paga" }).waitFor({ state: "detached" });
 
     // Bea has the client and reads what was kept, and nothing of what still waits.

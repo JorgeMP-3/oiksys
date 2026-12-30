@@ -99,7 +99,7 @@ test("the story: a version is uploaded, a change is asked for, another one comes
   }
   const { work, more, ...words } = app.record("cl_bakery");
   assert.deepEqual(words, { schema_version: "oiksys-work.v1", client_id: "cl_bakery", items: [{ label: "Última aprobada", text: "Cartel de Reyes: cartel-reyes-v2.psd" }] });
-  assert.deepEqual([more, work.map(({ picture, ...one }) => [picture.src.slice(-36), one])], [0, [[id(102), { id: id(1), title: "Cartel de Reyes", due: "2027-01-03", person: { id: uploader }, state: "Aprobada", since: "1970-01-01T00:00:01.007Z", done: true, text: "cartel-reyes-v2.psd" }]]]);
+  assert.deepEqual([more, work.map(({ picture, ...one }) => [picture.src.slice(-36), one])], [0, [[id(102), { id: id(1), title: "Cartel de Reyes", due: "2027-01-03", person: { id: approver }, state: "Aprobada", since: "1970-01-01T00:00:01.007Z", done: true, text: "cartel-reyes-v2.psd" }]]]);
   // Another one waits: the good one is still the one that was approved, also if what is asked of the new one is a change.
   waiting(app, 103);
   app.add({ id: id(1), after: 2, picture: id(103), file: "cartel-reyes-v3.psd" }, uploader);
