@@ -63,6 +63,10 @@ write an address in its database or its log.
 
 ## When an address is valid
 
+The standalone installer replaces Authentik's default email scope (always unverified) for this provider.
+Only a completed activation through the emailed link, with a sign-in and the original address still equal
+to the account username, proves that address. Existing users need one more sign-in after the update.
+
 The portal keeps the address with the link between the person and their account of the company's own sign-in, not with the
 person.
 

@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bff, publishTool, toolManifest, ANA, GUEST } from '../test-support/tools.mjs';
+import { bff, publishTool, toolManifest, ANA, BEA, GUEST } from '../test-support/tools.mjs';
 import { ClientRegistry } from '../src/clients.mjs';
-import { search, searchAdapters } from '../src/search.mjs';
+import { APPS } from '../src/permissions.mjs';
+import { search, searchAdapters, SEARCH_SOURCES } from '../src/search.mjs';
 import { searchRateLimit } from '../src/search-rate-limit.mjs';
 
 const OWNER='00000000-0000-4000-8000-000000000001';
@@ -51,7 +52,7 @@ test('search isolates adapter failures, timeouts and limits', async () => {
   assert.deepEqual(result.fuentes.map(x=>x.estado), ['error','error','parcial']);
   assert.equal(result.fuentes[2].resultados.length,10);
   assert.doesNotMatch(JSON.stringify(result),/private detail/);
-  assert.deepEqual(searchAdapters({}).map(a=>a.capability),['bff.clientes@1',null,null]);
+  assert.deepEqual(searchAdapters({}).map(a=>[a.fuente,a.capability]),SEARCH_SOURCES.map((id,i)=>[id,i ? null : 'bff.clientes@1']));
 });
 
 test('inaccessible clients and tools cannot affect results, ordering or partial status', async () => {
@@ -74,8 +75,8 @@ test('inaccessible clients and tools cannot affect results, ordering or partial 
   };
   const baseline = await run(false), withHidden = await run(true);
   assert.deepEqual(withHidden, baseline);
-  assert.deepEqual(withHidden[0].fuentes.map(s => [s.estado, s.resultados.length]), [['ok',1],['ok',1],['ok',0]]);
-  assert.deepEqual(withHidden[1].fuentes.map(s => s.resultados), [[],[],[]]);
+  const counted = one => Object.fromEntries(one.fuentes.map(s => [s.fuente, s.resultados.length]));
+  assert.deepEqual([counted(withHidden[0]), counted(withHidden[1])], [{clientes:1, contactos:0, herramientas:1, respuestas:0, personas:0}, {clientes:0, contactos:0, herramientas:0, respuestas:0, personas:0}]);
 });
 
 test('HTTP search checks current permissions and publication', async t => {
@@ -100,7 +101,8 @@ test('HTTP search checks current permissions and publication', async t => {
   assert.match((await f.request(PATH)).headers.get('server-timing'),/^total;dur=\d+\.\d{2}(?:, oiksys-db;dur=\d+\.\d{2})*$/);
   const body=await res.json();
   assert.deepEqual(body.fuentes[0].resultados,[]);
-  assert.deepEqual(body.fuentes[1].resultados.map(x=>x.url),['/m/allowed/']);
+  const from=(answer,id)=>answer.fuentes.find(one=>one.fuente===id);
+  assert.deepEqual(from(body,'herramientas').resultados.map(x=>x.url),['/m/allowed/']);
   // What this person may do, as one text: the same while it is the same, whatever others are given or whatever client there is.
   const markOf=async (who=cookie)=>(await (await f.request(PATH,who)).json()).permisos;
   assert.match(body.permisos,/^[\w-]{43}$/);
@@ -123,23 +125,23 @@ test('HTTP search checks current permissions and publication', async t => {
   assert.deepEqual(found.fuentes[0].resultados.map(item => item.url), [`/next/clientes/?cliente=${client.id}`]);
   assert.notEqual(found.permisos, visible.permisos, 'the same client with less to do in it is another');
   assert.equal(await markOf(), found.permisos);
-  // Whoever has every client in some application sees a new one there. Without any of those, not even that it exists.
-  const every = Object.entries((await permissions.person(ANA)).permisos).flatMap(([app, actions]) =>
-    Object.entries(actions).filter(([, clients]) => clients === '*').map(([action]) => ({...scope, app, action, clients:[]})));
-  const narrow = await permissions.update(owner, {version:direct.body.version, changes:every}, role);
-  assert.equal(narrow.status, 200);
+  // Of what is by client, that one and no other; what is not by client stays as the role gives it. Of a client they do not see, not even that it exists.
+  const every = Object.entries((await permissions.person(ANA)).permisos).filter(([, actions]) => Object.values(actions).includes('*')).map(([app]) => APPS.find(({id}) => id === app).por_cliente);
+  assert.ok(every.length > 0 && !every.includes(true), 'something of the role, and nothing with every client');
   const before = await markOf(), unseen = await registry.create(OWNER, {name:'Somebody else, unseen'}, async () => true);
-  const others = await permissions.update(owner, {version:narrow.body.version, changes:[{...scope, user_id:OWNER, app:'clientes', clients:[unseen.id]}]}, role);
+  const others = await permissions.update(owner, {version:direct.body.version, changes:[{...scope, user_id:OWNER, app:'clientes', clients:[unseen.id]}]}, role);
   assert.equal(others.status, 200);
   assert.equal(await markOf(), before, 'what others are given, or a client they do not see, does not show in it');
+  assert.equal((await registry.update(OWNER, unseen.id, {version:unseen.version, state:'archived'}, async () => true)).state, 'archived');
+  assert.equal(await markOf(), before, 'nor that it has been archived');
   for (const path of ['/api/bff/v1/buscar?q=x','/api/bff/v1/buscar?q='+ 'a'.repeat(101),PATH+'&fuentes=clientes,clientes',PATH+'&bad=1'])
     assert.equal((await f.request(path,cookie)).status,400);
   f.server.permisosStore.clients=async()=>{throw Error('private');};
   const partial=await (await f.request(PATH,cookie)).json();
-  assert.equal(partial.fuentes[0].estado,'error'); assert.equal(partial.fuentes[1].estado,'ok');
+  assert.deepEqual(partial.fuentes.map(one=>[one.fuente,one.estado]),[['clientes','error'],['contactos','error'],['herramientas','ok'],['respuestas','error'],['personas','ok']]);
   f.server.permisosStore.mark=async()=>{throw Error('private');};
   const unmarked=await (await f.request(PATH,cookie)).json();
-  assert.ok(!('permisos' in unmarked),'if it cannot be read, it is not said'); assert.equal(unmarked.fuentes[1].estado,'ok');
+  assert.ok(!('permisos' in unmarked),'if it cannot be read, it is not said'); assert.equal(from(unmarked,'herramientas').estado,'ok');
 });
 
 test('the session says whether search is on: true for the team while the flag is on, absent otherwise', async t => {
@@ -151,4 +153,72 @@ test('the session says whether search is on: true for the team while the flag is
   assert.ok(!('search' in await session(off, GUEST)));
   const {search, ...rest} = await session(on, ANA), plain = await session(off, ANA);
   assert.deepEqual(Object.keys(rest).sort(), Object.keys(plain).sort());
+});
+
+test('who to call at a client is found only by who sees that client now, with its telephone and its look', async t => {
+  const f = await bff(t, {search:true}), {db, permisosStore:permissions, roleStore} = f.server, registry = new ClientRegistry(db);
+  const owner = {id:OWNER, is_owner:true, role:'admin', can_manage_roles:true}, role = tx => roleStore.effective({id:OWNER, is_guest:false}, tx);
+  const bakery = await registry.create(OWNER, {name:'Obrador Lumbre'}, async () => true), other = await registry.create(OWNER, {name:'Cocinas Brizal'}, async () => true);
+  await db.run("INSERT INTO oiksys_client_cards (client_id, version, line, colour, person, at) VALUES ($1, 1, 'Panadería con tres tiendas', '#b23c14', $2, 0)", [bakery.id, OWNER]);
+  const contact = (n, client, name, role, phone) => db.run('INSERT INTO oiksys_client_contacts (id, client_id, version, name, role, phone, created_at, person, at) VALUES ($1, $2, 1, $3, $4, $5, 0, $6, 0)',
+    [`a9e0c1a0-0000-4000-8000-00000000000${n}`, client, name, role, phone, OWNER]);
+  await contact(1, bakery.id, 'Inés Prado', 'Dueña', '600 000 000'); await contact(2, other.id, 'Inés Mora', null, null);
+  const people = {[OWNER]:await f.signIn(OWNER), [ANA]:await f.signIn(ANA), [GUEST]:await f.signIn(GUEST)};
+  const found = async (who, words, source = 'contactos') => { const answer = await f.request('/api/bff/v1/buscar?q=' + encodeURIComponent(words), people[who]); return answer.status === 200 ? (await answer.json()).fuentes.find(one => one.fuente === source) : answer.status; };
+  const names = async (...asked) => { const {estado, resultados} = await found(...asked); assert.equal(estado, 'ok'); return resultados.map(one => one.titulo); };
+  const read = async () => (await permissions.read(owner)).body.version, give = async (clients) => assert.equal((await permissions.update(owner, {version:await read(), changes:['anuncios', 'clientes', 'crm'].map(app => ({kind:'persona', user_id:ANA, app, action:'leer', clients}))}, role)).status, 200);
+  await give([bakery.id]);
+  // By the name, by what they are, by the client or by the telephone, however it is written.
+  for (const words of ['ines', 'DUEÑA lumbre', '600000000', '600 000']) assert.deepEqual(await names(ANA, words), ['Inés Prado'], words);
+  const look = {id:bakery.id, nombre:'Obrador Lumbre', colour:{value:'#b23c14', ink:'#ffffff', on_light:'#b23c14', on_dark:'#ce8269'}};
+  assert.deepEqual((await found(ANA, 'prado')).resultados, [{tipo:'contacto', id:'a9e0c1a0-0000-4000-8000-000000000001', titulo:'Inés Prado', contexto:'Dueña', telefono:'600 000 000', cliente:look,
+    url:`/next/clientes/?cliente=${bakery.id}&contacto=a9e0c1a0-0000-4000-8000-000000000001`}]);
+  // The client is found by what it is as well, and says it.
+  assert.deepEqual((await found(ANA, 'panaderia', 'clientes')).resultados.map(({titulo, contexto, cliente}) => [titulo, contexto, cliente]), [['Obrador Lumbre', 'Panadería con tres tiendas', look]]);
+  // Without the client, nobody of it: neither its name nor that there is somebody.
+  await give([]);
+  assert.deepEqual([await found(ANA, 'ines'), await found(ANA, 'lumbre', 'clientes')], [{fuente:'contactos', estado:'ok', resultados:[]}, {fuente:'clientes', estado:'ok', resultados:[]}]);
+  await give([other.id, bakery.id]);
+  assert.deepEqual(await names(ANA, 'ines'), ['Inés Mora', 'Inés Prado']);
+  assert.notEqual(await found(GUEST, 'ines'), 200);
+});
+
+test('a telephone is found however it is pasted, and a whole one finds only whose it is', async t => {
+  const f = await bff(t, {search:true}), {db, permisosStore:permissions, roleStore} = f.server, client = await new ClientRegistry(db).create(OWNER, {name:'Bar 23'}, async () => true), cookie = await f.signIn(ANA);
+  const owner = {id:OWNER, is_owner:true, role:'admin', can_manage_roles:true}, {version} = (await permissions.read(owner)).body;
+  assert.equal((await permissions.update(owner, {version, changes:['anuncios', 'clientes', 'crm'].map(app => ({kind:'persona', user_id:ANA, app, action:'leer', clients:[client.id]}))}, tx => roleStore.effective({id:OWNER, is_guest:false}, tx))).status, 200);
+  const phones = [['Inés Lumbre', '600 000 000'], ['Luis Prado', '600 123 000'], ['Nora Mora', '677 123 987'], ['Pau Roble', '+34 688 000 600']];
+  for (const [n, [name, phone]] of phones.entries()) await db.run('INSERT INTO oiksys_client_contacts (id, client_id, version, name, role, phone, created_at, person, at) VALUES ($1, $2, 1, $3, NULL, $4, 0, $5, 0)',
+    [`a9e0c1a0-0000-4000-8000-00000000000${n}`, client.id, name, phone, OWNER]);
+  const found = {};
+  for (const [asked, names] of [
+    ...['677 123 987', '677 12 39 87', '\u202a677 123 987\u202c', '\u200e+34\u00a0677\u00a0123\u00a0987', '0034677123987', '677-123-987', '(677) 123.987', '677\u2011123\u2011987'].map(way => [way, ['Nora Mora']]),
+    ['688000600', ['Pau Roble']], ['600 000 000', ['Inés Lumbre']], ['600 1', ['Luis Prado']], ['+44 12 677 123 987', []], ['23', phones.map(([name]) => name)], ['prado 600123000', ['Luis Prado']],
+  ]) {
+    let answer; // The session has ten searches at once, and then five a second.
+    while ((answer = await f.request('/api/bff/v1/buscar?fuentes=contactos&q=' + encodeURIComponent(asked), cookie)).status === 429) await new Promise(done => setTimeout(done, 250));
+    assert.equal(answer.status, 200, asked);
+    found[asked] = (await answer.json()).fuentes[0].resultados.map(one => one.titulo); assert.deepEqual(found[asked], names, JSON.stringify(asked));
+  }
+});
+
+test('of the team, whoever administers finds everybody; the rest, only who administers, and a guest nobody', async t => {
+  const names = {[OWNER]:'Marta Roble', [ANA]:'Ana Vidal', [BEA]:'Bea Vidal', [GUEST]:'Quim Vidal'}, f = await bff(t, {search:true, names});
+  const found = async (who, words) => { const answer = await f.request('/api/bff/v1/buscar?q=' + encodeURIComponent(words), await f.signIn(who)); const {estado, resultados} = (await answer.json()).fuentes.find(one => one.fuente === 'personas'); assert.equal(estado, 'ok'); return resultados; };
+  for (const who of Object.keys(names)) await f.server.db.run("INSERT INTO oiksys_users (id, status, created) VALUES ($1, 'active', 0)", [who]);
+  const {matrix} = f.server.roleStore, label = id => matrix.roles.find(role => role.id === id).label;
+  assert.deepEqual((await found(OWNER, 'vidal')).map(({titulo, contexto, url}) => [titulo, contexto, url]), [['Ana Vidal', label('paid'), `/equipo/?abre=${ANA}`], ['Bea Vidal', label('paid'), `/equipo/?abre=${BEA}`]]);
+  assert.deepEqual((await found(OWNER, label('paid'))).map(one => one.titulo), ['Ana Vidal', 'Bea Vidal'], 'also by what they do');
+  assert.deepEqual(await found(ANA, 'vidal'), []);
+  assert.deepEqual(await found(ANA, 'roble'), [{tipo:'persona', id:OWNER, titulo:'Marta Roble', administra:true, url:'/next/guias/?abrir=falta'}]);
+  // The address of a photo, for whoever has one.
+  await f.server.db.run("INSERT INTO oiksys_photos (user_id, id, png, width, height, at) VALUES ($1, 'b0000000-0000-4000-8000-000000000001', $2, 1, 1, 0)", [ANA, Buffer.from('png')]);
+  assert.deepEqual((await found(OWNER, 'vidal')).map(one => one.foto), [`/api/bff/v1/people/${ANA}/photo/b0000000-0000-4000-8000-000000000001.png`, undefined]);
+  // Whoever has no access any more is still found by who administers, that has them in Administración, and by nobody else.
+  await f.server.db.run("UPDATE oiksys_users SET status='disabled' WHERE id=$1", [BEA]);
+  assert.deepEqual((await found(OWNER, 'bea')), [{tipo:'persona', id:BEA, titulo:'Bea Vidal', fuera:true, url:`/equipo/?abre=${BEA}`}]);
+  assert.deepEqual((await found(OWNER, 'vidal')).map(one => one.titulo), ['Ana Vidal', 'Bea Vidal']);
+  assert.deepEqual((await found(OWNER, label('paid'))).map(one => one.titulo), ['Ana Vidal'], 'without access there is no role');
+  await f.server.db.run("UPDATE role_assignments SET role='admin' WHERE user_id=$1", [BEA]);
+  assert.deepEqual([await found(ANA, 'vidal'), (await found(OWNER, 'bea'))[0].fuera], [[], true], 'one who administered neither');
 });

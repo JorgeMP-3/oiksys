@@ -38,8 +38,3 @@ export function sentenceOf(entry, { config, access, permits, who, roleName, scop
   if (entry.action === "problem_deleted" && entry.actor?.id && entry.actor.id === entry.target?.id) return `${actor} ${r.verbs.problem_deleted}`;
   return r.verbs[entry.action] ? `${actor} ${r.verbs[entry.action]} ${target}` : r.other(actor, entry.action, entry.target ? target : "");
 }
-/** What an agent read of a client in a day, with whose it is. The name of the agent is not in the sentence: it could be another one. */
-export function readSentence({ person, client, known, questions }) {
-  const k = r.reads, did = !questions ? k.known(client.name, known) : !known ? k.asked(client.name, questions) : k.both(client.name, known, questions);
-  return `${k.whose(person?.name)} ${did}`;
-}

@@ -22,7 +22,7 @@ import { apiOf } from "./work-browser.mjs";
 const PEOPLE = { agency: ["admin", "paid", "client", "sin"], workshop: ["admin", "carpentry", "client", "pendiente"], "new-company": ["admin", "member", "client", "pendiente"] };
 // A person of the example has that name; and in «registro del cliente (DCR)» it is what ChatGPT calls itself, not somebody.
 // And what the company writes: its walks call it «El Cliente Azul», at «portal.cliente.example».
-const OWN = /Cliente invitado|registro del cliente, elige el automático \(DCR\)|clientes? azul|[\w.@/:-]*cliente\.example/gi;
+const OWN = /Cliente invitado|registro del cliente, elige el automático \(DCR\)|clientes?[ -]azul|[\w.@/:-]*cliente\.example/gi;
 // Who makes a tool writes its texts too: the one of `example/` is in the menu of the agency where it has been built (`pnpm start`).
 const TOOL = JSON.parse(await readFile(new URL("../example/oiksys-modulo.json", import.meta.url), "utf8")).descripcion.replace(/\.$/, "");
 const [company] = process.argv.slice(2), closers = [], t = { after: (fn) => closers.push(fn) }, built = process.env.OIKSYS_WALK_BUILT;
@@ -123,7 +123,7 @@ async function walk(browser, origin, role) {
   async function behind(page, at, read) {
     const dialog = page.locator("dialog[open]"), items = page.locator("[role=menu]:visible [role=menuitem]");
     const openers = page.locator(":is([aria-haspopup=menu], [aria-haspopup=dialog], [data-ok-action]):visible"), deny = (route) => (route.request().method() === "GET" ? route.fallback() : route.abort());
-    const look = async (name) => { const title = (await dialog.last().locator("h2").first().innerText({ timeout: 2_000 })).trim(); opened.add(title); await read(`${at} ${name}: ${title}`); await fits(page, `${at} ${title}`); };
+    const look = async (name) => { const title = (await dialog.last().locator("h2").first().innerText({ timeout: 2_000 }).catch(() => dialog.last().getAttribute("aria-label"))).trim(); opened.add(title); await read(`${at} ${name}: ${title}`); await fits(page, `${at} ${title}`); };
     const shut = async () => { for (let left = 5; left && await dialog.count(); left--) await page.keyboard.press("Escape"); };
     await page.route("**/*", deny);
     for (let i = 0; i < await openers.count(); i++) {

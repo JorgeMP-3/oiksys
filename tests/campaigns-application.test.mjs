@@ -99,7 +99,7 @@ test("the story: a version is uploaded, a change is asked for, another one comes
   }
   const { work, more, ...words } = app.record("cl_bakery");
   assert.deepEqual(words, { schema_version: "oiksys-work.v1", client_id: "cl_bakery", items: [{ label: "Última aprobada", text: "Cartel de Reyes: cartel-reyes-v2.psd" }] });
-  assert.deepEqual([more, work.map(({ picture, ...one }) => [picture.src.slice(-36), one])], [0, [[id(102), { id: id(1), title: "Cartel de Reyes", due: "2027-01-03", person: { id: uploader }, state: "Aprobada", since: "1970-01-01T00:00:01.007Z", done: true, text: "cartel-reyes-v2.psd" }]]]);
+  assert.deepEqual([more, work.map(({ picture, ...one }) => [picture.src.slice(-36), one])], [0, [[id(102), { id: id(1), title: "Cartel de Reyes", due: "2027-01-03", person: { id: approver }, state: "Aprobada", since: "1970-01-01T00:00:01.007Z", done: true, text: "cartel-reyes-v2.psd" }]]]);
   // Another one waits: the good one is still the one that was approved, also if what is asked of the new one is a change.
   waiting(app, 103);
   app.add({ id: id(1), after: 2, picture: id(103), file: "cartel-reyes-v3.psd" }, uploader);
@@ -264,8 +264,10 @@ async function serverWith(t, may, { times, free, size, late = 0 } = {}) {
   const app = store(), portal = await listen((req, res) => {
     const { pathname, searchParams: ask } = new URL(req.url, "http://portal"), mine = may[ask.get("persona") ?? pathname.split("/").at(-1)] ?? {}, theirs = mine[ask.get("accion")] ?? [], archived = may.archived ?? [];
     const answer = pathname === "/identity/v1/me" ? { user: { id: JSON.parse(Buffer.from(req.headers["x-oiksys-identity"].split(".")[1], "base64url")).sub, member_type: "team" }, authorization_version: 1 }
-      : pathname === "/permisos/v1/clientes" ? { clientes: theirs.filter((client) => !archived.includes(client)) } : pathname === "/permisos/v1/comprobar" ? { permitido: theirs.includes(ask.get("cliente")) } : { permisos: { campaigns: { leer: mine.given } } };
+      : pathname === "/permisos/v1/clientes" ? { clientes: theirs.filter((client) => !archived.includes(client)), ...(ask.has("con") && may.others) } : pathname === "/permisos/v1/comprobar" ? { permitido: theirs.includes(ask.get("cliente")) } : { permisos: { campaigns: { leer: mine.given } } };
     if (!mine.given && !theirs.length && pathname === "/permisos/v1/personas/" + outsider) answer.permisos = {};
+    // One of before does not know the question, and one that is in trouble does not answer it.
+    if (ask.has("con") && may.refuses) res.writeHead(may.refuses);
     if (late !== null) setTimeout(() => res.end(JSON.stringify(answer)), late);
   });
   const own = await listen(campaigns({ app: "campaigns", issuer: "test", jwk, authorization: "Bearer test", pieces: app, base: portal + "/", free, size, ...(times && { times }) }));
@@ -277,6 +279,43 @@ async function serverWith(t, may, { times, free, size, late = 0 } = {}) {
   return { app, own, call, up, mini };
 }
 const story = () => ({ [uploader]: { leer: ["cl_bakery"], editar: ["cl_bakery"] }, [approver]: { leer: ["cl_bakery"], aprobar: ["cl_bakery"] }, [outsider]: { leer: ["cl_choir"], editar: ["cl_choir"], aprobar: ["cl_choir"] } });
+
+test("an opening survives closing the application. After a week the mark leaves before the picture", async t => {
+  const file = join(await tempDir(t, "poster-"), "campaigns.db");
+  let now = Date.now();
+  const options = { retention: 730, now: () => now, day: () => TODAY };
+  const db = new DatabaseSync(file), app = pieces(db, options);
+  first(app);
+  app.opened(id(101), approver);
+  db.close();
+  const again = new DatabaseSync(file), reopened = pieces(again, options);
+  t.after(() => again.close());
+  assert.deepEqual(reopened.waiting()[0].opened, [approver]);
+  now += 2 * 3600_000;
+  assert.equal(reopened.waiting().length, 0);
+  assert.deepEqual(reopened.waiting(true)[0].opened, [approver]);
+  now += 7 * 86400_000;
+  reopened.forget();
+  assert.equal(again.prepare("SELECT count(*) AS n FROM work_opened").get().n, 0);
+  assert.ok(reopened.find(id(1)));
+});
+
+test("only opening the detail counts: a picture, also the large one, is drawn by Inicio. A session is no pass to the work list", async t => {
+  const { app, call } = await serverWith(t, story());
+  first(app);
+  assert.equal((await call(approver, "work-notices", undefined, { at: "/internal/" })).status, 401);
+  for (const address of ["lista", "inicio", "miniatura?v=" + id(101), "imagen?v=" + id(101)]) assert.equal((await call(approver, address)).status, 200);
+  assert.deepEqual(app.waiting()[0].opened, []);
+  assert.equal((await call(approver, "pieza?item=" + id(1))).status, 200);
+  assert.deepEqual(app.waiting()[0].opened, [approver]);
+  waiting(app, 102);
+  app.add({ ...poster, after: 1, picture: id(102) }, uploader);
+  assert.deepEqual(app.waiting()[0].opened, []);
+  assert.equal((await call(approver, "pieza?item=" + id(1))).status, 200);
+  assert.deepEqual(app.waiting()[0].opened, [approver]);
+  say(app, 2, 201);
+  assert.deepEqual(app.waiting(), []);
+});
 
 test("the story by its addresses, and whoever does not have that client finds nothing at any of them", async (t) => {
   const { call, up } = await serverWith(t, story()), statusOf = async (...asked) => (await call(...asked)).status;
@@ -366,7 +405,7 @@ test("what is answered in Inicio is the same decision as in Campañas, once, abo
   may[approver].leer = may[approver].aprobar = ["cl_bakery"];
   // Asked for directly, with something that is not an answer.
   const good = { id: id(1), revision: 4, answer: "approve", key: id(210) };
-  for (const wrong of [{ answer: "delete" }, { answer: undefined }, { key: "x" }, { key: undefined }, { revision: "4" }, { revision: undefined }, { words: "No hacen falta" }, { answer: "changes" }, { answer: "changes", words: " " }, { answer: "changes", words: "a".repeat(2001) }, { answer: "changes", words: ["x"] }, { done: true, answer: undefined }]) assert.equal((await call(approver, "inicio", { ...good, ...wrong })).status, 422, JSON.stringify(wrong));
+  for (const wrong of [{ answer: "delete" }, { answer: undefined }, { key: "x" }, { key: undefined }, { revision: "4" }, { revision: undefined }, { words: "No hacen falta" }, { answer: "changes" }, { answer: "changes", words: " " }, { answer: "changes", words: "\u3164" }, { answer: "changes", words: "\u200d" }, { answer: "changes", words: "a".repeat(2001) }, { answer: "changes", words: ["x"] }, { done: true, answer: undefined }]) assert.equal((await call(approver, "inicio", { ...good, ...wrong })).status, 422, JSON.stringify(wrong));
   for (const claims of [{ canal: "mcp" }, { member_type: "client" }]) assert.equal((await call(approver, "inicio", good, { claims })).status, 403);
   assert.equal((await call(outsider, "inicio", good)).status, 404);
   assert.equal(versions()[0], null);
@@ -465,6 +504,18 @@ test("whoever begins uploads and stops keeps out nobody but themselves", { timeo
   assert.deepEqual([(await up(approver, 101)).status, (await up(uploader, 102)).status], [201, 503]);
   assert.deepEqual((await Promise.all(held)).sort(), [408, 408, 408, ...Array(9).fill(503)]);
   assert.equal((await up(uploader, 102)).status, 201, "and their places come back");
+});
+
+test("whoever uploads is told where nobody else can approve, and not when the portal does not know", async (t) => {
+  const may = story(), { call } = await serverWith(t, may), alone = async (person = uploader) => (await call(person, "lista")).body.alone;
+  may[uploader] = { leer: ["cl_bakery", "cl_choir"], editar: ["cl_bakery", "cl_choir"], aprobar: ["cl_bakery"] };
+  assert.deepEqual(await alone(), [], "a portal of before says nothing of it");
+  may.others = { otros: ["cl_choir"] };
+  assert.deepEqual([await alone(), await alone(approver)], [["cl_bakery"], []], "their own permission does not count, and it is only for whoever uploads");
+  may.others = { otros: "cl_bakery" };
+  assert.deepEqual(await alone(), []);
+  may.others = { otros: [] };
+  for (may.refuses of [400, 403, 503]) { const { status, body } = await call(uploader, "lista"); assert.deepEqual([status, body.alone, body.uploads], [200, [], ["cl_bakery", "cl_choir"]], `${may.refuses}: the rest of the page is there`); }
 });
 
 test("whoever loses the client loses the picture too, with the address from before", async (t) => {

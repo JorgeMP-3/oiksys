@@ -150,6 +150,7 @@ What an installation puts between the portal and its accounts service. `OIKSYS_B
 | `logout` | `{"subject", "sid"}`. Only without Plane, each time somebody signs out, and when an account that is nobody's tries to come in. `sid` is the one of their sign-in, or `null` if the portal does not have it | `{"ok": true}` |
 | `suspend` | `{"solicitud"}`, the original invitation ID. Without Plane, sign out all sessions and invalidate any unfinished enrolment, including an open browser flow. Preserve completed credentials | `{"ok": true}` |
 | `company` | `{"name"}`, that of the company, of 1 to 60 characters | `{"ok": true}` |
+| `notice` | `{"subject", "email"}`, only with `OIKSYS_BFF_IAM_NOTICES=1`. The current account must match both | [Work mail](oiksys-work-notices-v1.md), `{"retry": boolean}` |
 
 - `subject` is the account, the `sub` of its sign-ins. `expires_at` is in milliseconds.
 - **`invita` is the name of who sends it,** of 1 to 150 characters, for the mail to say it. It goes only with
@@ -163,7 +164,7 @@ What an installation puts between the portal and its accounts service. `OIKSYS_B
 - **The same order with the same `solicitud` is the same operation:** the gateway repeats its answer and does not send
   again. Both count: `anular` carries the `solicitud` of `invitar`, and is another operation.
 - Two mails are still possible: if the mail server took the first and the gateway failed before noting it.
-- It has 15 seconds, and must not redirect. 401, 403, 404, 429, 5xx or an answer that is not understood is «try later».
+- Except for `notice`, it has 15 seconds, and must not redirect. 401, 403, 404, 429, 5xx or an answer that is not understood is «try later».
   Any other error is a refusal, and is not repeated.
 - `logout` ends that session of the accounts service, or all those of the person when `sid` is `null`. **The portal does
   not say that somebody has signed out until the gateway confirms it:** any other answer is 503 `iam_unavailable`, and the

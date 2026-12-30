@@ -38,32 +38,33 @@ for (const { name, launch, context } of browsers().filter((one) => ["webkit, pho
         assert.deepEqual([pageWidth <= context.viewport.width, outside], [true, []], shot + ": nothing goes out on the right");
         if (captures) await page.screenshot({ path: join(captures, `${name.replace(", ", "-")}-names-${shot}.png`), fullPage: true });
       };
-      await use({ ...tools, origin, names, read, look, client: () => page.goto(`${origin}/next/clientes/?cliente=${made.body.id}`), mine: page.getByRole("region", { name: "Lo último que ha leído" }).locator("li") });
+      await use({ ...tools, origin, names, read, look, client: () => page.goto(`${origin}/next/clientes/?cliente=${made.body.id}`), mine: page.locator(".ok-panel .ok-rec-read td button"), whose: page.locator(".ok-rec-read tbody th .ok-rec-who > span:last-child") });
     });
   });
 
   open("with the door closed, «Todo lo que ha leído» leads to it, and who has nothing has no such place", { door: false }, async ({ page, origin, read, look, client, mine }) => {
-    await page.goto(origin + "/next/perfil/?ver=agente");
+    await page.goto(origin + "/next/perfil/?ver=registro");
     await page.getByText("Eso no está en tu perfil").waitFor();
-    assert.equal(await page.locator(".ok-row-main", { hasText: "Tu agente" }).count(), 0);
+    assert.equal(await page.locator(".ok-row-main", { hasText: "tu agente" }).count(), 0);
     await read(OWNER, "Claude Code");
     await client();
     await page.getByRole("link", { name: "Todo lo que ha leído" }).click();
     await mine.first().waitFor();
-    assert.match(flat(await mine.first().innerText()), /^Papelería Invento Lo que sabemos «Claude Code» hoy, \d\d:\d\d$/);
+    assert.match(await mine.first().getAttribute("aria-label"), /^Papelería Invento, (hoy|ayer, .+), la última vez a las \d\d:\d\d$/);
     assert.equal(await page.getByText("Eso no está en tu perfil").count(), 0);
     assert.doesNotMatch(await page.locator(".ok-panel").innerText(), /Conectar tu agente|Claude o ChatGPT/, "nothing says that one can be connected");
     await look("closed");
     await page.goto(origin + "/next/perfil/");
-    await page.locator(".ok-row-main", { hasText: "Tu agente" }).click();
+    await page.locator(".ok-row-main", { hasText: "Lo que ha hecho tu agente" }).click();
+    assert.equal(await page.locator(".ok-row-main", { hasText: /^Tu agente/ }).count(), 0, "with the door closed there is none to connect");
     await mine.first().waitFor();
     // When it cannot be read, that is what it says, and not that there is no such place.
     await page.route("**/api/bff/v1/agent-reads", (route) => route.fulfill({ status: 503, json: { error: "request_failed" } }));
     await page.reload();
-    await page.getByText("No se ha podido leer qué ha leído tu agente.").waitFor();
+    await page.getByText("No se ha podido leer qué ha hecho tu agente.").waitFor();
   });
 
-  open("a name that is a sentence of the record is seen whole as a name, on the three pages", { door: true }, async ({ page, origin, names, read, look, client, mine }) => {
+  open("a name that is a sentence of the record is seen whole as a name, on the three pages", { door: true }, async ({ page, origin, names, read, look, client, mine, whose }) => {
     const sentence = `Claude Code», de ${names[ANA]}, leyó lo que sabemos de Taller sin nada. «Agente`, drawn = sentence.replace(/[«»]/g, "'");
     await read(OWNER, sentence, { since: Date.now() - 60 * MINUTE });
     await client();
@@ -72,41 +73,41 @@ for (const { name, launch, context } of browsers().filter((one) => ["webkit, pho
     assert.match(flat(await line.innerText()), /^Tu agente «[^«»]+» miró aquí hoy a las \d\d:\d\d\. /);
     assert.ok((await line.innerText()).includes(`«${drawn}»`));
     await look("client");
-    await page.goto(origin + "/next/perfil/?ver=agente");
+    await page.goto(origin + "/next/perfil/?ver=registro");
     await mine.first().waitFor();
-    assert.ok((await mine.first().innerText()).includes(`«${drawn}»`));
+    // With one agent its name is not needed there, and it is where it is connected.
+    assert.equal(flat(await whose.innerText()), "Tu agente");
     await page.goto(origin + "/equipo/?ver=registro&abre=agentes");
-    const entry = page.locator(".adm-entry > span");
-    await entry.first().waitFor();
-    assert.equal(await entry.locator("small").innerText(), `«${drawn}»`);
-    assert.equal(flat((await entry.innerText()).replace(await entry.locator("small").innerText(), "")), `Un agente de ${names[OWNER]} leyó lo que sabemos de Papelería Invento`, "the sentence is of the portal, and names whose it is");
-    assert.deepEqual(await page.getByRole("combobox", { name: "Agente", exact: true }).locator("option").allInnerTexts(), ["Cualquier agente", `${names[OWNER]}: «${drawn}»`]);
+    await whose.first().waitFor();
+    assert.equal(flat(await whose.innerText()), `El agente de ${names[OWNER]}`, "whose it is, said by the portal");
+    await whose.getByRole("button").click();
+    const name_ = page.locator(".ok-rec-lead.is-one dd").first();
+    await name_.waitFor();
+    assert.equal(await name_.innerText(), `«${drawn}»`, "and apart, the name that it gives itself");
     await look("sentence");
   });
 
-  open("two agents of one person with the same name are told apart in the record, to choose one and in each line", { door: true }, async ({ page, origin, names, read, look, mine }) => {
+  open("two agents of one person with the same name are told apart in the record, to choose one and in each line", { door: true }, async ({ page, origin, names, read, look, whose }) => {
     const minute = Math.floor(Date.now() / MINUTE) * MINUTE - 50 * MINUTE;
     await read(OWNER, "Claude Code", { since: minute }); await read(OWNER, "Claude Code", { since: minute - 3 * 86_400_000 });
     // These two were connected in the same minute, and nobody knows since when the other two are.
     await read(ANA, "Codex", { since: minute }); await read(ANA, "Codex", { since: minute + 5000 }); await read(ANA, "ChatGPT"); await read(ANA, "ChatGPT");
     await read(ANA, "Claude Code", { since: minute });
     await page.goto(origin + "/equipo/?ver=registro&abre=agentes");
-    await page.locator(".adm-entry", { hasText: "conectado hoy" }).nth(2).waitFor();
-    const options = (await page.getByRole("combobox", { name: "Agente", exact: true }).locator("option").allInnerTexts()).slice(1), lines = (await page.locator(".adm-entry > span").allInnerTexts()).map(flat);
-    assert.deepEqual([options.length, new Set(options).size, lines.length, new Set(lines).size], [7, 7, 7, 7], JSON.stringify([options, lines]));
-    assert.match(options[0], new RegExp(`^${names[OWNER]}: «Claude Code», conectado (hoy|ayer), \\d\\d:\\d\\d$`));
-    assert.match(options[1], new RegExp(`^${names[OWNER]}: «Claude Code», conectado el .+, \\d\\d:\\d\\d$`));
-    for (const [i, one] of [options[2], options[3]].entries()) assert.match(one, new RegExp(`^${names[ANA]}: «Codex», conectado .+ \\(n\\.º [12]\\)$`), String(i));
-    assert.deepEqual(options.slice(4, 6).map((one) => one.replace(/^.+: /, "")).sort(), ["«ChatGPT» (n.º 1)", "«ChatGPT» (n.º 2)"]);
-    assert.equal(options[6], `${names[ANA]}: «Claude Code»`, "of somebody else, the name of the person is enough");
-    options.forEach((one, i) => assert.ok(lines[i].endsWith(one.slice(one.indexOf("«"))), "the line and the choice say the same: " + lines[i]));
+    await whose.filter({ hasText: /conectado (hoy|ayer)/ }).nth(2).waitFor();
+    const lines = (await whose.allInnerTexts()).map(flat), of = (who) => `El agente de ${names[who]} `;
+    assert.deepEqual([lines.length, new Set(lines).size], [7, 7], JSON.stringify(lines));
+    assert.match(lines[0], new RegExp(`^${of(OWNER)}«Claude Code», conectado (hoy|ayer), \\d\\d:\\d\\d$`));
+    assert.match(lines[1], new RegExp(`^${of(OWNER)}«Claude Code», conectado el .+, \\d\\d:\\d\\d$`));
+    for (const one of lines.slice(2, 4)) assert.match(one, new RegExp(`^${of(ANA)}«Codex», conectado .+ \\(n\\.º [12]\\)$`));
+    assert.deepEqual(lines.slice(4, 6).map((one) => one.replace(of(ANA), "")).sort(), ["«ChatGPT» (n.º 1)", "«ChatGPT» (n.º 2)"]);
+    assert.equal(lines[6], `${of(ANA)}«Claude Code»`, "of somebody else, the name of the person is enough");
     await look("twins");
-    const second = options[1];
-    await page.getByRole("combobox", { name: "Agente", exact: true }).selectOption({ label: second });
-    await page.locator(".adm-entry").nth(1).waitFor({ state: "detached" });
-    assert.ok(flat(await page.locator(".adm-entry > span").innerText()).endsWith(second.slice(second.indexOf("«"))));
-    await page.goto(origin + "/next/perfil/?ver=agente");
-    await mine.nth(1).waitFor();
-    assert.equal(new Set((await mine.allInnerTexts()).map((one) => one.match(/«.+/)[0])).size, 2);
+    await whose.getByRole("button").nth(1).click();
+    await whose.nth(1).waitFor({ state: "detached" });
+    assert.equal(flat(await whose.innerText()), lines[1], "alone it is called the same");
+    await page.goto(origin + "/next/perfil/?ver=registro");
+    await whose.nth(1).waitFor();
+    assert.deepEqual((await whose.allInnerTexts()).map(flat), lines.slice(0, 2).map((one) => one.replace(of(OWNER), "Tu agente ")));
   });
 });

@@ -9,7 +9,7 @@ const READ = 11_500;
 const part = (text) => JSON.parse(Buffer.from(text, "base64url")), refuse = (status, code) => { throw Object.assign(Error(code), { status, code }); };
 /** The day and the hour in the time zone of the company, which the installer gives to each container. */
 const when = (iso) => { const at = new Date(iso), two = (n) => String(n).padStart(2, "0"); return { date: `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}`, time: `${two(at.getHours())}:${two(at.getMinutes())}` }; };
-const joined = (names, most) => { const text = names.join(", "); return !text ? null : text.length <= most ? text : text.slice(0, most - 1) + "…"; };
+const joined = (names, most) => { const text = names.join(", "); return !text ? null : text.length <= most ? text : text.slice(0, most - 1).replace(/[\uD800-\uDBFF]$/, "") + "…"; };
 
 /** A letter as the agent gets it. What somebody from outside wrote says so in the manifest, and the portal puts it apart. */
 export const itemOf = ({ ref, mailbox, at, secret, from, sender_check, signed_by, subject, text, attachments }) => ({
@@ -37,6 +37,15 @@ export function mailbox({ app, issuer, jwk, authorization, base = "http://proxy:
     const { status, letters } = await response.json();
     return { operation: OPERATION, status, items: letters.map(itemOf) };
   }
+  // The program never supplies the recipient, the letter or the text to the way out.
+  async function reply(req, pass, path) {
+    const prepare = pass.canal === "agent" && req.method === "POST" && path === "/api/buzon/v1/propuesta";
+    const submit = pass.canal === "approved" && req.method === "POST" && path === "/api/buzon/v1/aprobada";
+    const check = pass.canal === "approved" && req.method === "GET" && req.url === "/api/buzon/v1/hecha?id=" + pass.approved_part;
+    if (!prepare && !submit && !check) refuse(403, "forbidden");
+    const response = await fetch(new URL("/reply", mail), { method: req.method, headers: { "X-Oiksys-Identity": req.headers["x-oiksys-identity"] }, redirect: "error", signal: AbortSignal.timeout(READ) });
+    return [response.status, await response.json()];
+  }
   return async (req, res) => {
     const [path] = req.url.split("?"), json = (status, body) => res.writeHead(status, { "content-type": "application/json", "cache-control": "private, no-store" }).end(JSON.stringify(body));
     try {
@@ -46,6 +55,7 @@ export function mailbox({ app, issuer, jwk, authorization, base = "http://proxy:
         return json(portal ? 200 : 503, { ok: portal });
       }
       const pass = passOf(req.headers["x-oiksys-identity"]);
+      if (pass.operation === "mail.reply@1") return json(...await reply(req, pass, path));
       if (!["GET", "HEAD"].includes(req.method)) refuse(405, "method_not_allowed");
       if (path === LETTERS && req.method === "GET") return json(200, await letters(req, pass));
       if (pass.canal !== undefined || pass.herramienta !== undefined) refuse(403, "forbidden");

@@ -46,15 +46,19 @@ async function open(t) {
     assert.equal(result.status, 200, JSON.stringify(result.body));
     return (await lists())[0];
   };
+  const turn = async enabled => {
+    const path = "/api/admin/config", { version } = (await owner(path)).body;
+    assert.equal((await owner(path, "PUT", { version, values: { "agent_program.appointments": enabled } })).status, 200);
+  };
   const ended = async () => {
     for (const limit = Date.now() + 15_000; ; ) {
       const [one] = await lists();
-      if (one.state === "ended") return one.parts[0];
+      if (one.state === "ended" || one.parts[0].reason === "program_off") return one.parts[0];
       if (Date.now() > limit) assert.fail(JSON.stringify(one));
       await new Promise(resolve => setTimeout(resolve, 50));
     }
   };
-  return { company, wire, agent, visits, db, id, a, b, owner, member, put, consent, prepare, lists, yes, ready, ended };
+  return { company, wire, agent, visits, db, id, a, b, owner, member, put, consent, prepare, lists, yes, ready, ended, turn };
 }
 
 test("Citas prepares only the current slot, the reason is for the person, and two devices move once", async t => {
@@ -99,13 +103,9 @@ test("Citas prepares only the current slot, the reason is for the person, and tw
 });
 
 test("no other client, no action without current edit access and consent, no agent when the company turns Citas off", async t => {
-  const { wire, agent, visits, id, a, b, owner, member, put, consent, prepare, lists, yes, ready } = await open(t);
+  const { wire, agent, visits, id, a, b, member, put, consent, prepare, lists, yes, ready, turn } = await open(t);
   for (const client of [b, "Cocinas Brizal", "Nobody"]) assert.deepEqual(await prepare({ client }), hidden);
   const one = await ready();
-  const turn = async enabled => {
-    const path = "/api/admin/config", { version } = (await owner(path)).body;
-    assert.equal((await owner(path, "PUT", { version, values: { "agent_program.appointments": enabled } })).status, 200);
-  };
   await turn(false);
   assert.deepEqual((await wire.ask(agent, "app-reads/v1/list")).body.disabled, ["Citas"]);
   assert.deepEqual(await prepare({ client: b }), hidden);
@@ -131,6 +131,39 @@ test("no other client, no action without current edit access and consent, no age
   assert.equal(visits.find(id).revision, 0);
 });
 
+for (const [lost, reason, revoke] of [
+  ["the consent", "access", async ({ consent }) => assert.equal((await consent("DELETE")).status, 200)],
+  ["the company switch", "program_off", ({ turn }) => turn(false)],
+  ["the agent's write access", "access", ({ agent }) => { agent.areas.mcp = "read"; }],
+  // This is the only client the person has in Citas. Losing it also removes the last effective grant.
+  ["edit permission", "access", ({ put, b }) => put([grant("editar", [b])])],
+  ["the client", "access", ({ put, b }) => put([grant("leer", [b], "clientes")])],
+]) test("losing " + lost + " while the client lists are in flight prevents the approved move", async t => {
+  const session = await open(t), { visits, id, ready, yes, ended } = session;
+  const one = await ready(), before = visits.find(id), ask = globalThis.fetch;
+  let identity, lists = 0, revoked = false;
+  // Hold back the last list until any concurrent /me has answered and access has been withdrawn.
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    const answer = ask(url, options);
+    if (String(url).endsWith("/identity/v1/me")) identity = answer;
+    if (String(url).includes("/permisos/v1/clientes?")) {
+      await answer;
+      if (++lists === 2) {
+        await identity;
+        await revoke(session);
+        revoked = true;
+      }
+    }
+    return answer;
+  });
+  assert.equal((await yes(one)).status, 200);
+  const part = await ended();
+  assert.equal(revoked, true);
+  assert.deepEqual(visits.find(id), before);
+  assert.deepEqual([part.state, part.reason, part.outcome], reason === "program_off"
+    ? ["waiting", reason, null] : ["stopped", reason, ["none"]]);
+});
+
 test("moving even to the same target, cancelling or recording arrival stops the change and says why", async t => {
   const { visits, id, a, member, ready, yes, ended } = await open(t);
   for (const [n, reason] of ["appointment_moved", "appointment_arrived", "appointment_cancelled"].entries()) {
@@ -148,6 +181,27 @@ test("moving even to the same target, cancelling or recording arrival stops the 
     if (n === 1) visits.arrive({ id, revision: 3, done: false }, OWNER);
   }
   assert.equal(visits.next(a), null);
+});
+
+test("a newly occupied time stops the move, and only the person sees the clash on a new proposal", async t => {
+  const { visits, id, b, member, prepare, lists, ready, yes, ended } = await open(t);
+  const one = await ready(), other = randomUUID();
+  visits.make({ id: other, client: b, date: NEXT, time: "12:00", reason: "Privada" }, OWNER);
+  assert.equal((await yes(one)).status, 200);
+  const part = await ended();
+  assert.deepEqual([part.state, part.reason, part.outcome], ["stopped", "slot_taken", ["none"]]);
+  assert.equal(visits.find(id).revision, 0);
+  assert.equal((await member(LIST, "POST", { id: one.id, decision: "read" })).status, 200);
+
+  const result = await prepare(), [another] = await lists();
+  assert.equal(result.body.subject, one.subject);
+  assert.doesNotMatch(JSON.stringify(result), /otra cita|Privada|Brizal/);
+  assert.match(another.parts[0].items[0].title, /otra cita a las 12:00/);
+  assert.doesNotMatch(JSON.stringify(another), /Privada|Brizal/);
+  for (const hidden of [other, b]) assert.equal(JSON.stringify(another).includes(hidden), false);
+  assert.equal((await yes(another)).status, 200);
+  assert.deepEqual((await ended()).outcome, ["done"]);
+  assert.deepEqual([visits.find(id).revision, visits.find(other).revision], [1, 0]);
 });
 
 test("an agent pass cannot write and a live approval binds both the original and new appointment", async t => {
@@ -199,7 +253,8 @@ test("a lost answer followed by another move never writes again, even if the per
 
 for (const { name, launch, context, wide } of browsers()) test(name + " · the appointment as its person sees it in Inicio and in Citas",
   { skip: launch ? false : "the engine is not installed", timeout: 90_000 }, async t => {
-    const { company, visits, id, ready } = await open(t), shots = process.env.OIKSYS_SHOTS;
+    const { company, visits, id, b, ready } = await open(t), shots = process.env.OIKSYS_SHOTS;
+    visits.make({ id: randomUUID(), client: b, date: NEXT, time: "12:00", reason: "Privada" }, OWNER);
     await ready();
     const browser = await launch();
     t.after(() => browser.close());
@@ -220,7 +275,8 @@ for (const { name, launch, context, wide } of browsers()) test(name + " · the a
       await press(row);
       const text = await panel.innerText();
       for (const what of [NAME, REASON, "10:00", "12:00", "a tu nombre"]) assert.ok(text.includes(what), text);
-      assert.doesNotMatch(text, /Sin nadie|Sin fecha|Plane/);
+      assert.match(text, /otra cita a las 12:00/);
+      assert.doesNotMatch(text, /Sin nadie|Sin fecha|Plane|Privada|Brizal/);
       assert.equal(visits.find(id).revision, 0);
       await shot("review");
       await press(panel.getByRole("button", { name: "Mover la cita", exact: true }));
@@ -235,6 +291,17 @@ for (const { name, launch, context, wide } of browsers()) test(name + " · the a
       await page.locator(".cit-day li[aria-current]").getByText("12:00").waitFor();
       assert.equal(visits.find(id).revision, 1);
       await ready({ time: "15:00" });
+      await page.goto(company.address + "/");
+      await press(row);
+      visits.make({ id: randomUUID(), client: b, date: NEXT, time: "15:00", reason: "Privada" }, OWNER);
+      await press(panel.getByRole("button", { name: "Mover la cita", exact: true }));
+      await panel.getByText(/Alguien ha apuntado otra cita a esa hora/).waitFor();
+      assert.doesNotMatch(await panel.innerText(), /Privada|Brizal/);
+      assert.equal(visits.find(id).revision, 1);
+      await shot("taken");
+      await press(panel.getByRole("button", { name: "Entendido" }));
+      await panel.waitFor({ state: "detached" });
+      await ready({ time: "16:00" });
       await page.goto(company.address + "/");
       await press(row);
       visits.cancel({ id, revision: 1 });

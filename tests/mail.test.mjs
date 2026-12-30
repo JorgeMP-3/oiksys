@@ -9,7 +9,7 @@ import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { imap } from "../deploy/server/mail-out/imap.mjs";
 import { openKeep, YEAR } from "../deploy/server/mail-out/keep.mjs";
-import { isFrom, readable, senderCheck } from "../deploy/server/mail-out/letter.mjs";
+import { holds, isFrom, readable, senderCheck } from "../deploy/server/mail-out/letter.mjs";
 import { mailOut, READS } from "../deploy/server/mail-out/mail-out.mjs";
 import { inventedMail, ORDERS } from "../test-support/invented-mailbox.mjs";
 import { listening, uuid } from "../test-support/invented-plane.mjs";
@@ -27,8 +27,8 @@ function passFor(person, at, more = {}, key = privateKey) {
 const byAgent = { canal: "agent", operation: READS, connection_id: uuid(7, 1) };
 
 /** The way out of the mail of an invented company. `world.who` is the one asked about: it is the portal who says it. */
-async function installed(t, { look, times } = {}) {
-  const mail = await inventedMail(), world = { mail, clock: Date.now(), who: "Luis", asked: [], team: new Map([owner, luis, ada].map((id, n) => [id, { member_type: "team", role: id === ada ? "admin" : "member", permisos: { mail: { leer: "*" } }, agents_generation: uuid(8, n + 1) }])) };
+async function installed(t, { look, times, keys } = {}) {
+  const mail = await inventedMail({ keys }), world = { mail, clock: Date.now(), who: "Luis", asked: [], team: new Map([owner, luis, ada].map((id, n) => [id, { member_type: "team", role: id === ada ? "admin" : "member", permisos: { mail: { leer: "*" } }, agents_generation: uuid(8, n + 1) }])) };
   t.after(() => mail.stop());
   world.team.set(guest, { member_type: "client", role: null, permisos: {}, agents_generation: uuid(8, 9) });
   const portal = await listening(t, createServer(async (req, res) => {
@@ -160,6 +160,45 @@ test("the agent never sees the key, and nothing that is kept says it", async (t)
   writeFileSync(join(world.folder, files[0]), "x");
   assert.equal((await world.ask(API + "me")).body.state, "reconnect");
 });
+
+/** The ways in which a letter has the key of its owner inside, by name: `[type, encoding, body, subject, the name of what is attached]`. */
+const inside = (key) => {
+  const b64 = (text) => Buffer.from(text).toString("base64"), page = (text) => ["text/html; charset=utf-8", "8bit", `<html><body><p>Te damos la bienvenida.</p><p>Contraseña: ${text}</p></body></html>`];
+  const plain = (text) => ["text/plain; charset=utf-8", "8bit", "Contraseña: " + text], escaped = key.replaceAll("&", "&amp;"), [start, end] = [key.slice(0, 4), key.slice(4)], rest = end.replaceAll("&", "&amp;"), utf8 = (text) => `=?utf-8?B?${b64(text)}?=`;
+  return {
+    plain: plain(key), "in base64": ["text/plain; charset=utf-8", "base64", b64("Contraseña: " + key)], "in the letters of Windows": ["text/plain; charset=windows-1252", "8bit", Buffer.from("Contraseña: " + key.replace("€", "\x80"), "latin1")],
+    "a character that is not seen": plain(start + "\u200b" + end), "another, that no list of controls has": plain(start + "\ufe0f" + end), "in two lines": plain(start + "\r\n" + end), "with its accents apart": plain(key.normalize("NFD")),
+    "a page inside a text": plain("<b>" + escaped.replace("-", "&#45;") + "</b>"), "a page": page(`<b>${escaped}</b>`), "a mark inside": page(`${start}<span>${rest}</span>`), "a place to cut": page(`${start}<wbr>${rest}`),
+    "letters by number": page([...key].map((one) => `&#${one.codePointAt(0)};`).join("")), "something hidden inside": page(`${start}<i style="display:none">x</i>${rest}`), "in two cells": page(`<table><tr><td>${start}</td><td>${rest}</td></tr></table>`),
+    "a page written twice": page(escaped.replaceAll("&", "&amp;")), "after what is given": page("Hola. ".repeat(900) + `${start}<wbr>${rest}`),
+    subject: [...plain("Nada."), utf8("Tu clave " + key)], "a subject with what is not seen": [...plain("Nada."), utf8("Tu clave " + start + "\u200b" + end)], "what is attached": [...plain("Nada."), undefined, start + "\u200b" + end + ".pdf"],
+  };
+};
+for (const [what, key] of [["with an &", "Sol&Mar-2026-xk"], ["with an ñ and a €", "Peña-y-Sol-20€"], ["of plain letters", "clave-inventada-marta-1234"], ["as long as a program makes them", "A7".repeat(9) + "-ñ&" + "q3Z".repeat(9)]])
+  test(`a key ${what} is not given, however a letter has it inside`, async (t) => {
+    const cases = Object.entries(inside(key)), world = await installed(t, { keys: { marta: key }, times: { read: 60_000 } }), box = world.mail.box(world.mail.mail.marta);
+    cases.forEach(([, [type, encoding, body, subject, name]], n) => {
+      const part = ["Content-Type: " + type, "Content-Transfer-Encoding: " + encoding, "", ""].join("\r\n"), file = name && `--x\r\nContent-Type: application/pdf\r\nContent-Disposition: attachment; filename="=?utf-8?B?${Buffer.from(name).toString("base64")}?="\r\n\r\nx\r\n--x--\r\n`;
+      box.addMessage("INBOX", { internaldate: new Date(Date.now() - n * 1000), raw: Buffer.concat([Buffer.from(`From: Avisos <avisos${n}@tejado.test>\r\nMessage-ID: <k${n}@tejado.test>\r\nSubject: ${subject ?? "Bienvenida"}\r\nMIME-Version: 1.0\r\n${file ? "Content-Type: multipart/mixed; boundary=x\r\n\r\n--x\r\n" : ""}${part}`), Buffer.from(body), Buffer.from("\r\n" + (file ?? ""))]) });
+      // Another letter after each one, with almost the key: that one is given.
+      box.addMessage("INBOX", { internaldate: new Date(Date.now() - n * 1000 - 500), raw: `From: Rosa <rosa${n}@tejado.test>\r\nMessage-ID: <r${n}@tejado.test>\r\nSubject: Pedido\r\nContent-Type: text/html; charset=utf-8\r\n\r\n<p>Sol &amp; Mar abre en 2026. La clave es otra: ${key.slice(0, 12).replaceAll("&", "&amp;")}</p>` });
+    });
+    await world.ready();
+    const provider = imap({ address: world.mail.address, tls: { ca: world.mail.ca } }), said = {}, expected = {};
+    await Promise.all(cases.map(([name], n) => provider.open({ account: world.mail.mail.marta, key, time: 60_000, has: holds(key) }, async ({ search, read }) => {
+      for (const [who, held] of [["avisos", true], ["rosa", false]]) {
+        const { refs: [ref] } = await search({ who: `${who}${n}@tejado.test`, days: 90, most: 10 });
+        const [one, answered] = [await read(ref), await read(ref, true)];
+        said[`${name}, ${who}`] = [one.secret === true, answered.secret === true, Object.keys(one).length, one.subject ?? null];
+        expected[`${name}, ${who}`] = held ? [true, true, 4, null] : [false, false, 9, "Pedido"];
+      }
+    })));
+    assert.deepEqual(said, expected);
+    // And as an agent asks for it, by the whole way out.
+    const { letters } = await world.read("avisos");
+    assert.equal(letters.length, 10);
+    for (const letter of letters) assert.deepEqual([letter.secret, letter.text, letter.subject, letter.from], [true, undefined, undefined, undefined]);
+  });
 
 test("only the live call of an agent reads, once for each pass, and it is the portal who says of whom", async (t) => {
   const world = await installed(t);
@@ -307,4 +346,22 @@ test("whose name is it, and what a signature says", () => {
   assert.equal(check(good.replace("pass", "fail")).sender_check, "failed");
   // Nothing invisible, and nothing that makes a text look like another one.
   assert.equal(readable(Buffer.from("ho\u200bla\u202e \u0007mundo"), { type: "text/plain", charset: "utf-8" }).body, "hola mundo");
+});
+
+test("a submission receipt survives process loss, without the body and without allowing a second claim", async t => {
+  const folder = await tempDir(t, "submission-"), file = join(folder, "receipts.db"), part = randomUUID();
+  const open = () => openKeep({ folder, db: new DatabaseSync(file), credential: CREDENTIAL, address: "imaps://mail.example.test" });
+  let keep = open();
+  assert.ok(keep.claim(part, owner, "<first@example.test>"));
+  keep.db.close();
+  keep = open();
+  assert.equal(keep.outcome(part, owner), "unknown");
+  assert.equal(keep.outcome(part, luis), null);
+  assert.equal(keep.claim(part, owner, "<other@example.test>"), false);
+  keep.accepted(part);
+  keep.db.close();
+  keep = open();
+  assert.equal(keep.outcome(part, owner), "accepted");
+  assert.equal(keep.claim(part, owner, "<again@example.test>"), false);
+  keep.db.close();
 });

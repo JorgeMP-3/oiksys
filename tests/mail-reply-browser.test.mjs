@@ -1,0 +1,95 @@
+// The person reads the full draft inside Inicio, including a recipient different from Reply-To.
+import assert from "node:assert/strict";
+import { after, test } from "node:test";
+import { companyWithMail } from "../test-support/company-with-mail.mjs";
+import { ANSWER, mailAgency, twoQuotes } from "../test-support/mail-agency.mjs";
+import { browsers, openOn } from "../test-support/work-browser.mjs";
+
+const start = await companyWithMail({ after }), shots = process.env.OIKSYS_SHOTS;
+for (const { name, launch, context, wide } of browsers().filter(one => one.name.startsWith("chromium"))) {
+  test("Marta reads the whole answer on " + name, { skip: !launch, timeout: 100_000 }, async t => {
+    const agency = await mailAgency(t, start), { address, prepare, list, smtp } = agency;
+    assert.equal((await prepare()).status, 200);
+    const browser = await launch();
+    t.after(() => browser.close());
+    await openOn(t, { browser, context: { ...context, timezoneId: "America/New_York" }, origin: address, path: "/__entrar?quien=empleado", ready: "[data-ok-home]" }, async ({ page }) => {
+      const row = page.locator('[data-key^="changes:"] .ok-row-main'), panel = page.locator(".ok-panel.is-changes");
+      await row.press("Enter");
+      const reply = panel.locator(".ok-mail-reply");
+      await reply.waitFor();
+      assert.deepEqual(await reply.locator("bdi").allTextContents(), ["luis@panaderia-sol.example", "marta@tejado.test"]);
+      assert.equal(await reply.locator(".ok-panel-text").textContent(), ANSWER);
+      assert.match(await panel.innerText(), /Remitente sin comprobar/);
+      assert.equal(await panel.getByRole("button", { name: /Enviar/ }).count(), 0);
+      if (shots) for (const [width, height] of wide ? [[3440, 1409], [1280, 720], [1440, 900]] : [[390, 844]]) {
+        await page.setViewportSize({ width, height });
+        for (const mode of ["dark", "light"]) {
+          await page.evaluate(to => { document.documentElement.dataset.theme = to; document.documentElement.dataset.okMode = to; }, mode);
+          await page.emulateMedia({ colorScheme: mode });
+          await page.screenshot({ path: `${shots}/draft-${width}-${mode}.png` });
+        }
+        assert.ok(await reply.evaluate(element => element.scrollWidth <= element.clientWidth));
+      }
+      await panel.getByRole("button", { name: "Descartar" }).press("Enter");
+      await panel.waitFor({ state: "detached" });
+      assert.deepEqual(await list(), []);
+      await page.goto(address + "/buzon/");
+      await page.getByText("Tu buzón solo permite leer", { exact: true }).waitFor();
+      if (shots) for (const mode of ["dark", "light"]) {
+        await page.evaluate(to => { document.documentElement.dataset.theme = to; document.documentElement.dataset.okMode = to; }, mode);
+        await page.emulateMedia({ colorScheme: mode });
+        await page.screenshot({ path: `${shots}/mail-${wide ? 1440 : 390}-${mode}.png`, fullPage: true });
+      }
+      const connect = page.getByRole("button", { name: "Conectar el envío" });
+      assert.ok((await connect.boundingBox()).height >= 44);
+      await connect.press("Enter");
+      await page.getByText("Puedes responder desde este buzón").waitFor();
+      const [low, high] = await twoQuotes(agency);
+      await page.goto(address + "/");
+      const field = reply.getByRole("textbox"), corrected = "Hola, Luis.\n\nSí, adelante.\nGracias, Marta.";
+      // The company clock, even when Marta is abroad. Open both, then approve only the earlier quote.
+      for (const { at, proposal } of [high, low]) {
+        const entry = page.locator(`[data-key="changes:${proposal.id}"] .ok-row-main`);
+        const when = dateStyle => new Intl.DateTimeFormat("es-ES", { timeZone: "Europe/Madrid", dateStyle, timeStyle: "short" }).format(at);
+        assert.ok((await entry.textContent()).includes(when("short")));
+        await entry.press("Enter");
+        const time = reply.locator(`time[datetime="${at.toISOString()}"]`);
+        await time.waitFor();
+        assert.equal(await time.innerText(), when("long"));
+        assert.equal(await field.inputValue(), "Sí, adelante.");
+        if (proposal.id === high.proposal.id) {
+          await field.press("Escape");
+          // Inicio always has one in front: with this one closed, it is the first of the list.
+          await page.waitForFunction(() => !new URLSearchParams(location.search).has("abre"));
+        }
+      }
+      await field.fill("Una línea larga con el texto entero. ".repeat(55));
+      assert.ok(await field.evaluate(node => node.scrollHeight <= node.clientHeight + 1), "the whole draft is in the page");
+      await field.fill(corrected);
+      const send = panel.getByRole("button", { name: "Enviar respuesta" });
+      assert.ok((await send.boundingBox()).height >= 44);
+      assert.deepEqual(smtp.received, []);
+      if (shots) for (const [width, height] of wide ? [[3440, 1409], [1280, 720], [1440, 900]] : [[390, 844]]) {
+        await page.setViewportSize({ width, height });
+        for (const mode of ["dark", "light"]) {
+          await page.evaluate(to => { document.documentElement.dataset.theme = to; document.documentElement.dataset.okMode = to; }, mode);
+          await page.emulateMedia({ colorScheme: mode });
+          await page.screenshot({ path: `${shots}/reply-${width}-${mode}.png` });
+        }
+        assert.ok(await reply.evaluate(element => element.scrollWidth <= element.clientWidth));
+      }
+      smtp.cut = !wide;
+      await send.press("Enter");
+      if (wide) {
+        await panel.getByRole("button", { name: "Deshacer" }).press("Enter");
+        assert.equal(await field.inputValue(), corrected);
+        assert.equal(await reply.locator("time").getAttribute("datetime"), low.at.toISOString());
+        assert.deepEqual(smtp.received, []);
+        await send.press("Enter");
+      }
+      await panel.getByText(wide ? /ha aceptado la respuesta/ : /No sabemos si salió/).waitFor();
+      assert.deepEqual(smtp.received.map(one => one.text), [corrected]);
+      assert.match(smtp.received[0].headers, /In-Reply-To: <low@post\.example>/);
+    });
+  });
+}

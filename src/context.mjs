@@ -4,6 +4,7 @@
 import { AgentCuts } from "./agent-cuts.mjs";
 import { UNSEEN, holdsAddress, legible } from "./characters.mjs";
 import { CLIENT_ID } from "./clients.mjs";
+import { LOOK } from "./my-clients.mjs";
 import { TIME_ZONE } from "./installation.mjs";
 import { authenticatedService } from "./permissions.mjs";
 import { UUID } from "./roles.mjs";
@@ -57,14 +58,17 @@ export class ContextStore {
     this.day = at => new Intl.DateTimeFormat("en-CA", { timeZone }).format(Number(at));
   }
 
-  /** The client and what this person may do with its texts. A client that is hidden, archived or unknown is the same refusal. */
-  async access(tx, person, clientId) {
-    const may = async (app, action) => (await this.permissions.check(person, app, action, clientId, tx)).permitido === true;
+  /** The client, for whoever sees it. One that is hidden, archived or unknown is the same refusal. */
+  async client(tx, person, clientId) {
     const [client] = typeof clientId === "string" && CLIENT_ID.test(clientId)
       ? await tx.query("SELECT id, name FROM oiksys_clients WHERE id=$1 AND state='active'", [clientId]) : [];
-    if (!client || !await may("clientes", "leer")) fail(404, "not_found");
-    if (!await may("context", "leer")) fail(403, "forbidden");
-    return { client, edit: await may("context", "editar"), confirm: await may("context", "confirmar") };
+    return client && (await this.permissions.check(person, "clientes", "leer", clientId, tx)).permitido === true ? client : fail(404, "not_found");
+  }
+  /** That client and what this person may do with its texts. */
+  async access(tx, person, clientId) {
+    const client = await this.client(tx, person, clientId), may = async action => (await this.permissions.check(person, "context", action, clientId, tx)).permitido === true;
+    if (!await may("leer")) fail(403, "forbidden");
+    return { client, edit: await may("editar"), confirm: await may("confirmar") };
   }
 
   /** Read candidates in small batches in one snapshot. Stop as soon as the box knows it has more.
@@ -84,8 +88,8 @@ export class ContextStore {
       if (!clients.length) return;
       await limit();
       await tx.query(`DECLARE answers NO SCROLL CURSOR FOR SELECT c.id, c.client_id, o.name, v.version, v.title, v.body,
-          k.version AS k_version, k.title AS k_title, CASE WHEN k.version <> v.version THEN k.body END AS k_body
-        ${VERSIONS} JOIN oiksys_clients o ON o.id = c.client_id
+          k.version AS k_version, k.title AS k_title, CASE WHEN k.version <> v.version THEN k.body END AS k_body, ${LOOK.replace(/\w+/g, "l.$&")}
+        ${VERSIONS} JOIN oiksys_clients o ON o.id = c.client_id LEFT JOIN oiksys_client_cards l ON l.client_id = c.client_id
         WHERE c.client_id = ANY($1) AND (
           (v.title || ' ' || v.body) COLLATE "C" ~* ALL($2::text[]) OR
           (k.version <> v.version AND (k.title || ' ' || k.body) COLLATE "C" ~* ALL($2::text[])))

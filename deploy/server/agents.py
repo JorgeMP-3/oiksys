@@ -90,8 +90,10 @@ def folder(state):
 
 def scopes(release):
     """What the portal lets the connector ask. A release refuses a list with something that it does not know, and then its
-    portal does not start: going back to one from before a scope writes the list without it. Each one goes by a file that came with it."""
-    return ["identidad:person"] + [scope for scope, file in (("context:read", "src/context.mjs"), ("context:propose", "src/proposed-texts.mjs"), ("requests:agent", "src/requests-agent.mjs"), ("apps:read", "src/app-reads.mjs"), ("apps:propose", "src/task-proposals.mjs")) if (release / file).is_file()]
+    portal does not start: going back to one from before a scope writes the list without it. Each one goes by a file that came with it,
+    in that release or in one from before."""
+    return ["identidad:person"] + [scope for scope, *files in (("context:read", "src/context.mjs"), ("context:propose", "src/proposed-texts.mjs"), ("requests:agent", "src/requests-agent.mjs"), ("apps:read", "src/app-reads.mjs"), ("apps:propose", "src/proposals.mjs", "src/task-proposals.mjs"))
+                                   if any((release / file).is_file() for file in files)]
 
 
 def configure(state, identity):

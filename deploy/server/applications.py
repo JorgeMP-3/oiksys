@@ -332,7 +332,9 @@ def describe_change(key, op, manifest):
     for name, said in input_help(op["input"]):
         way_out.package_line(text["changeHelp"].format(name=name, help=visible(said)))
     way_out.package_line(text["changeShows"].format(shows=", ".join(text["shows"][what] for what in op["shows"]), count=op["maxItems"]))
-    if op["leaves"]:
+    if key == "mail.reply@1":
+        way_out.package_line(text["mailReply" if op.get("smtp") == 465 else "mailDraft"])
+    elif op["leaves"]:
         way_out.package_line(text["changeLeaves"].format(program=visible(manifest["servidor"]["salida"]["programa"])))
         for when, title in (("prepare", "changePrepare"), ("do", "changeDo")):
             way_out.package_line(text[title])
@@ -403,6 +405,12 @@ def presentation_changes(previous, kept):
         if previous[field] != kept[field]:
             lines.append(text[field].format(before=visible(previous[field]), after=kept[field]))
             kept[field] = previous[field]
+
+    # The words of what it keeps. Where, whether it is of people and for how long stay in the comparison.
+    keeps, now = previous["datos_propios"], kept["datos_propios"]
+    if keeps and now and keeps["que"] != now["que"]:
+        lines.append(text["que"].format(before=visible(keeps["que"]), after=now["que"]))
+        now["que"] = keeps["que"]
 
     before, after = way_out.key(previous), way_out.key(kept)
     steps_changed = "pasos" in before and "pasos" in after and before["pasos"] != after["pasos"]

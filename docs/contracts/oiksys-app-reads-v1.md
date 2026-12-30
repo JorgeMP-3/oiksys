@@ -2,10 +2,18 @@
 
 Tareas offers `plane-tasks.mine@1`, Citas `appointments.next@1` and Buzón [`mail.written-by@1`](oiksys-mail-v1.md). The [connector](oiksys-mcp-connect-v1.md) offers two read-only tools.
 Call `list_app_reads()` each time. It returns `operations`, each with only `id`, `purpose` and the names of its required
-`inputs`, and `changes`, what [can be prepared](oiksys-proposals-v1.md) for a yes of the person: `id`, `purpose`, `app` and its `input` or, for the two of a task, the `tool` that prepares it. No grant gives two empty lists. Then use `read_app(operation, client?, who?)` with exactly those inputs.
+`inputs`, and `changes`, what [can be prepared](oiksys-proposals-v1.md) for a yes of the person: `id`, `purpose`, `app` and its `input`. No grant gives two empty lists. Then use `read_app(operation, client?, who?)` with exactly those inputs.
 The open task read accepts no client, person, project, route or other argument. The model must ask again each time, treat task words as data
 and stop on refusal. A chat may remember earlier answers.
-A [task proposal](oiksys-task-proposals-v1.md) needs separate consent. No change travels on a read pass.
+[Preparing a change](oiksys-proposals-v1.md) needs separate consent. No change travels on a read pass.
+
+When a person lacks an application permission for a change, discovery may add `missing_permissions`.
+Each entry contains only the application's display name `app`, the change's `purpose` and the exact
+`permission` label from Administración. The program must be enabled and already listed by this connection.
+For a client-scoped program it must also be readable for an active client. No client, person, operation ID, input or tool is disclosed
+by the hint. Only `changes` lists callable changes. The connector asks the agent to explain that an
+administrator grants the named permission. Missing consent or a read-only connection alone never
+implies the person lacks an application permission.
 
 ## Company switches
 
@@ -55,6 +63,9 @@ A missing identifier leaves the read off.
 In Mi perfil → Tu agente the person can allow each read separately on each connection. The own connection list
 includes `reads` with `id`, `purpose`, `stamp` and `allowed` for each choice. A stamp identifies that installed
 declaration. It is public and grants no access. A stale page cannot allow a different declaration.
+While a company switch is off, the displayed choices for a program the person can read include its name in
+`disabled`. Client-scoped programs also require a readable active client. This is independent of `allowed`. Turning the program on again
+preserves the person's last choice, including a withdrawal made while it was off.
 `PUT /api/bff/v1/agents/<id>/reads/<stamp>` and `DELETE` there take the person's session, Origin and CSRF.
 They return `{allowed}`. Old and new connections start off. No ten-minute grant carries over.
 Signing out of the portal does not disconnect the agent. Withdraw the read or disconnect the agent to stop it.
@@ -126,8 +137,9 @@ the client's name. The response has `operation`, `status` and `items`. Each item
 unreadable response gives 503. Hidden and absent operations give the same 404. Extra inputs give 400.
 
 Before delivery the portal checks access again. A changed client set or link discards the entire response.
-It records time, person, connection, operation and the selected client IDs in the append-only `oiksys_app_reads`,
-without any task words. Failure to record stops delivery.
+It records time, person, connection, the name of the program, operation and the selected client IDs in the append-only `oiksys_app_reads`,
+without any task words. Failure to record stops delivery. Until 30 December 2026 the portal also read the tasks to prepare a change of one of them, and that
+read has the operation of the change, because the agent did not get it. Its person and whoever administers [see the rest](oiksys-agent-reads-v1.md#what-it-asked-an-application-for).
 
 ## The way out
 

@@ -142,7 +142,7 @@ fields shown.
 |---|---|---|
 | `GET /api/bff/v1/clients/<client>/request-areas` | | The areas that can answer this person about that client: `{"schema_version", "areas": [{"id", "name", "people"}]}`. `people` are those of the area who would see the question: `{"id", "display_name"}`, by name |
 | `GET /api/bff/v1/requests` | | `mine`, the ones they asked, the newest first; and `to_answer`, the ones that others asked their area and have no answer, the oldest first. And `to_send`, [what their agents prepared](#a-question-that-waits-for-its-person). [100 of each](#the-lists). With `?client=<client>`, only those about that client |
-| `GET /api/bff/v1/requests/<id>` | | One of them |
+| `GET /api/bff/v1/requests/<id>` | | One of them. A successful read by a person counts as opening that turn for [mail notices](oiksys-work-notices-v1.md). It never says «Visto» for them |
 | `PUT /api/bff/v1/requests/<id>` | `{"client_id", "area", "question", "about"}` | Asks. With the `<id>` of a question that their agent prepared, sends that one, with these words |
 | `PUT /api/bff/v1/requests/<id>/draft` | `{"draft_id", "title", "text"}`, optionally [`source`](#the-source-of-a-draft) | Writes the draft, or replaces the one with that `draft_id`. `null` if there is none |
 | `DELETE /api/bff/v1/requests/<id>/draft` | `{"draft_id"}` | Throws that draft away. The request is `waiting` again |
@@ -365,14 +365,18 @@ something sent twice leaves nothing. What an agent read is [shown](oiksys-agent-
   with the tab out of sight nor with a form open. When it could not be read, what is on the screen stays.
 - **It is answered in «Te toca»** of [Inicio](oiksys-work-v1.md), by whoever has `your_turn`. The question opens in a panel of its own, which
   first shows what was said and what is already written. Writing the answer and approving it are two steps, also for the same person: the button
-  «Aprobar» comes after the exact text, the client, how many people may read it and what is already written. When there is more than one way to
+  «Aprobar», or «Guardarla y terminar» once there was a conversation, comes after the exact text, the client, how many people may read it and what is already written. When there is more than one way to
   approve, none is chosen beforehand. The title that the form suggests is the question, and it loses its marks only when it names
   what is asked («Cómo pagan»): in any other case it could say the opposite of the answer.
-- **What their agent prepared is sent from «Te toca» too,** in a panel of its own with «Enviar», «Cambiar» and «Descartar». What is half corrected stays in that tab, and what «Enviar» sends from the panel
+- **A question that their agent prepared is sent from «Te toca» too,** in a panel of its own with «Enviar», «Cambiar» and «Descartar». What is half corrected stays in that tab, and what «Enviar» sends from the panel
   is what the panel says. If it was sent or thrown away from another place, the page says that it does not wait any more.
-- **The conversation has no page of its own.** It is read and written where its question is: in that panel, for the two sides, and in the page of the client, where each question of theirs has what was said under it. The
-  area sees there also the ones that wait for who asked. What an agent prepared comes written in the box where its person would write, with which agent it was, to send it as it is or changed.
-- **Whoever asked finds in «Te toca» what they are asked back,** and it leaves when they write or press «Visto». The area has it again.
+- **The conversation has no page of its own.** It is read and written where its question is: in that panel, for the two sides, and in the page of the client, before what is known, because what is agreed ends there. The
+  area sees there also the ones that wait for who asked. The first one that waits for them is open, and of the others there is the last thing said.
+- **It says whose turn it is, in words:** «Te toca a ti» or «Le toca a …». People are called by their first name, unless two of that conversation have the same one.
+- **What an agent prepared is read as it will go,** with «Solo la ves tú», and its button says to whom it is sent. To change its words, the box opens with them.
+- **Whoever asked finds in «Te toca» what they are asked back,** under their own question, and it leaves when they write or press «Visto». The area has it again. «Visto» is the first button when nothing is asked of them.
+- **It ends from the reply that answers it.** Under the last thing that the area said is «Esto lo contesta: guardarlo y terminar», which opens the answer with those words, to be corrected and approved as always.
+- **What was said is folded under the text that was kept,** in the page of the client, for whoever asked and for seven days, which is when they are told of the answer. For whoever answered it is not there: no list says which text came from which question to them.
 - **Whoever asked is told in «Avisos»,** for seven days since it was answered. That it has been read is noted in that browser only, so
   another one says it again. In the page of the client, the text says which question of theirs it answers, those same days.
 - **Nothing is sent again by itself.** What is half written stays in that tab, and when no answer came the page says that it is not known
@@ -407,7 +411,8 @@ moment,** and has less:
 
 It is the level `write` of the area [`context`](oiksys-mcp-connect-v1.md#areas), which did not exist before. **It is accepted once, when the agent is
 connected,** and the page says what it does: prepare questions for another area, tell it that something is missing, and draft answers, without sending a question, approving,
-changing or deleting anything. Telling it that something is missing is [preparing a message](#the-conversation), and it was in those words before it existed, so nobody is asked again. The page also says
+changing or deleting anything. Telling it that something is missing is [preparing a message](#the-conversation), and it was in those words before it existed, so nobody is asked again. Since 30 December 2026 it also covers
+[proposing what is worth knowing of a client](oiksys-proposed-texts-v1.md#what-the-agent-gets), which keeps nothing without the yes of its person, and the page says so. The page also says
 what leaves: **no question goes out by itself. It waits in «Te toca», and the person sends it, in their name, to the people of that area who may answer about that client.** With these words
 `consent_version` is `3`. With `2`, the agent sent them itself, as it wrote them. **Whoever accepted `2` does not accept again:** the same connection can do less than they allowed.
 

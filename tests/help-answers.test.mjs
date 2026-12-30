@@ -3,6 +3,7 @@
 // who administers and for who does not; on a computer and on a phone. An answer with nobody to follow it here fails.
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { after, before, describe, test } from "node:test";
 import { chromium } from "playwright-core";
 import T from "../public/_frame/v1/es-help.js";
@@ -42,7 +43,15 @@ const FOLLOW = {
     // The box is in the bar of every page. In Inicio what comes late takes the focus from it here, because openOn() presses it.
     await s.go(HELP);
     const box = s.page.locator("[data-ok-search-input]");
-    if (s.wide) { await s.see("Buscar", s.page.getByPlaceholder("Buscar", { exact: true })); await s.page.keyboard.press("Control+k"); }
+    if (s.wide) {
+      await s.see("Buscar", s.page.locator(".ok-search-open"));
+      await s.page.keyboard.press("/");
+      await box.waitFor();
+      s.found.add("/");
+      await s.page.keyboard.press("Escape");
+      await box.waitFor({ state: "hidden" });
+      await s.page.keyboard.press("Control+k");
+    }
     else await s.page.locator(".ok-search-open:visible").click();
     await s.page.waitForFunction(() => document.activeElement?.getAttribute("role") === "combobox");
     await box.fill("perf");
@@ -53,6 +62,8 @@ const FOLLOW = {
     await s.go(HOME);
     // The name the answer gives is the one of the menu on this screen.
     if (s.wide) assert.match(s.said, /Menú completo/); else assert.match(s.said, /«Menú»/);
+    // In the bar of Inicio it is at the end of «Aplicaciones».
+    if (s.wide) await s.page.locator(".ok-topnav-more > summary").click();
     await s.see(s.wide ? "Menú completo" : "Menú", s.page.locator("nav:visible").getByRole("link", { name: s.wide ? "Menú completo" : "Menú", exact: true }), true);
     await s.page.getByRole("heading", { level: 1, name: "Menú completo" }).waitFor();
     if (/Dátelo en Administración/.test(s.said)) { await s.page.locator("main").getByRole("link", { name: /^Administración/ }).click(); await s.person(); }
@@ -86,8 +97,11 @@ const FOLLOW = {
   android: (s) => FOLLOW.iphone(s),
   inicio: async (s) => {
     await s.go(HOME);
-    await s.see("Te toca", s.page.locator(".ok-views:visible").getByRole("link", { name: /^Te toca/ }));
-    await s.see("Avisos", s.page.locator(".ok-views:visible").getByRole("link", { name: /^Avisos/ }), true);
+    // Whoever has nothing waiting has nothing to leave for later.
+    if (await s.page.locator(".ok-turn").count()) await s.see("Más tarde", s.page.locator(".ok-lead-do").getByRole("button", { name: /^Más tarde/ })); else s.found.add("Más tarde");
+    // On a computer, the bell of the bar.
+    await s.see("Avisos", s.page.locator('[data-ok-view="arrived"]:visible'), true);
+    if (/«Visto»/.test(s.said)) await s.page.locator('.ok-turn[data-key^="agents:"] .ok-row-main').first().click();
     if (/«Visto»/.test(s.said)) await s.see("Visto", s.page.getByRole("button", { name: /^Visto/ }).first());
   },
   herramienta: async (s) => {
@@ -107,7 +121,7 @@ const FOLLOW = {
     await s.also("falta");
   },
   aspecto: async (s) => {
-    await s.go(HOME);
+    await s.go(PROFILE);
     const who = s.page.locator("[data-ok-who]:visible summary");
     // A phone shows the initials, and not the name.
     assert.equal(await who.locator(".ok-who-name").isVisible(), s.wide);
@@ -135,6 +149,11 @@ const FOLLOW = {
     await s.page.route("**/api/bff/v1/personal-tokens", (route) => route.request().method() === "POST" ? route.fulfill({ status: 403, json: { error: { code: "reauth_required" } } }) : route.fallback());
     await s.see("Crear clave", s.page.locator(".ok-panel").getByRole("button", { name: "Crear clave" }), true);
     await s.see("Volver a entrar", s.page.getByRole("link", { name: "Volver a entrar" }));
+  },
+  // The link is sent from the server, and nothing here does it: it is said as the installer does it (docs/install.md).
+  entrar: async (s) => {
+    assert.match(await readFile(new URL("../docs/install.md", import.meta.url), "utf8"), /recovery links expire in 24 hours and work once/);
+    assert.match(s.said, /Sirve una vez, durante 24 horas/);
   },
   alta: async (s) => {
     await s.go(CLIENTS);

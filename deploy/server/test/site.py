@@ -1482,7 +1482,7 @@ class Installation(unittest.TestCase):
         with redirect_stdout(StringIO()) as output:
             module.prepare(self.state, "test", args)
         said = " ".join(output.getvalue().replace("| ", "").split())
-        for line in (text["mailGoes"].format(program="Correo", address=args.outside), text["mailKey"], text["ofPerson"], text["outsideFields"].format(fields="name, address, subject, text, attachments").strip(), text["optIn"]):
+        for line in (text["mailGoes"].format(program="Correo", address=args.outside), text["mailKey"], text["mailReply"], text["ofPerson"], text["outsideFields"].format(fields="name, address, subject, text, attachments").strip(), text["optIn"]):
             self.assertIn(" ".join(line.split()), said)
         module.apply(self.state, MagicMock())
         module.configure(self.state, "test")
@@ -1875,7 +1875,7 @@ class Installation(unittest.TestCase):
         shutil.copytree(args.directory, directory)
         file = directory / module.MANIFEST
         previous, manifest = module.read(file), module.read(file)
-        self.assertEqual(manifest["agent_operations"][1:], [card], "the contract shows the card of Tareas")
+        self.assertEqual(manifest["agent_operations"][1], card, "the contract shows the card of Tareas")
         del previous["agent_operations"][1:]
         file.write_text(json.dumps(manifest))
         with redirect_stdout(StringIO()) as review:
@@ -1884,14 +1884,15 @@ class Installation(unittest.TestCase):
         for expected in (card["purpose"], "plane-tasks.copy@1", "«Crear y copiar tareas» (crear)", "la persona dice que sí en Inicio",
                          "item, copies (client, title, due, replace (text, with))", card["input"]["copies"]["fields"]["replace"]["fields"]["text"]["help"], "título, de quién, para cuándo, etiquetas, texto. Como máximo, 40",
                          "Sale a Plane", "no lo puede deshacer", "/api/tareas/v1/hecha", "description_html, target_date", "autorizar en Mi perfil que su agente prepare",
-                         "PATCH /api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/*/ assignees"):
+                         "PATCH /api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/*/ assignees",
+                         "plane-tasks.finish@2", "plane-tasks.handover@2", "tasks (item, to)", "The name of who receives it", "PATCH /api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/*/ state"):
             self.assertIn(expected, said)
-        prepared, done = said.split("Con el sí, lee y escribe:")
+        prepared, done = said.split("Con el sí, lee y escribe:")[:2]
         self.assertNotIn("POST", prepared[prepared.index("Al prepararlo solo lee:"):])
         self.assertIn("POST", done)
         policies = {"read_instances": {"plane-tasks.mine@1": "a" * 32}}
         changed = module.prepare_reads(policies, manifest, previous)
-        self.assertEqual(list(changed), ["plane-tasks.copy@1"])
+        self.assertEqual(list(changed), ["plane-tasks.copy@1", "plane-tasks.finish@2", "plane-tasks.handover@2"])
         self.assertEqual(policies["read_instances"]["plane-tasks.mine@1"], "a" * 32)
         first = policies["read_instances"]["plane-tasks.copy@1"]
         # A card that asks for something else starts again without anybody's consent, and the old one is read beside it.
@@ -1948,10 +1949,11 @@ class Installation(unittest.TestCase):
             ("cliente", "/api/cortes/ficha", ("ficha de cada cliente", "«Leer»", "(leer)")),
             ("descripcion", "El trabajo del día.", ("Los cortes del taller.",)),
             ("titulo", "El taller", ("Cortes",)),
+            ("que", "Cortes y quién", ("Lo que guarda", "«Número de cortes por cliente»")),
         ):
             original = installed.read_bytes()
             candidate = json.loads(original)
-            target = candidate["interfaz"] if field in ("inicio", "cliente") else candidate
+            target = candidate["interfaz"] if field in ("inicio", "cliente") else candidate["datos_propios"] if field == "que" else candidate
             target[field] = value
             file.write_text(json.dumps(candidate))
             args.digest = module.digest(file.read_bytes(), args.directory / "server")
@@ -1989,7 +1991,10 @@ class Installation(unittest.TestCase):
                        lambda m: m["interfaz"].update(busqueda=["leer"]),
                        lambda m: m["acceso"].update(por_cliente=False),
                        lambda m: m["dueno"].update(nombre="Otro"),
-                       lambda m: m["datos_propios"].update(que="El tiempo de cada corte"),
+                       lambda m: m["datos_propios"].update(base="PostgreSQL"),
+                       lambda m: m["datos_propios"].update(datos_personales=True),
+                       lambda m: m["datos_propios"].update(que="Quién hizo cada corte", datos_personales=True),
+                       lambda m: m["datos_propios"].update(retencion_dias=31),
                        lambda m: m.update(datos_propios=None)):
             candidate = json.loads(json.dumps(old))
             candidate["descripcion"] = "Una descripción nueva."
@@ -3010,7 +3015,7 @@ class Installation(unittest.TestCase):
         source.mkdir(exist_ok=True)
         known = ["identidad:person"]
         # A release with the requests of people and not yet those of their agents has `requests.mjs` and not the scope.
-        for file, scope in (("context.mjs", "context:read"), ("proposed-texts.mjs", "context:propose"), ("requests.mjs", None), ("requests-agent.mjs", "requests:agent"), ("app-reads.mjs", "apps:read"), ("task-proposals.mjs", "apps:propose")):
+        for file, scope in (("context.mjs", "context:read"), ("proposed-texts.mjs", "context:propose"), ("requests.mjs", None), ("requests-agent.mjs", "requests:agent"), ("app-reads.mjs", "apps:read"), ("task-proposals.mjs", "apps:propose"), ("proposals.mjs", None)):
             (source / file).touch()
             known += [scope] * bool(scope)
             module.configure(self.state, "test", self.ops["door"]())

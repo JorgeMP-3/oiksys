@@ -126,6 +126,7 @@ services:
       OIKSYS_BFF_IAM_ORIGIN: http://invitations:8082
       OIKSYS_BFF_IAM_INVITER: "1"
       OIKSYS_BFF_IAM_COMPANY: "1"
+      OIKSYS_BFF_IAM_NOTICES: "1"
     secrets: [bff, sessions, owners, oidc, door]
     volumes:
       - ${STATE}/site:/site:ro

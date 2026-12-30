@@ -46,7 +46,7 @@ test("the pages of the build: what each one promises is in the file that is serv
     for (const [from] of served) for (const [address, script, place] of [[PAGES.home, "home.js", "data-ok-home"], [PAGES.clients, "clients.js", "data-ok-clients"], [PAGES.all, "all.js", "data-ok-all-filter"]]) {
       const html = await page(address, from);
       assert.deepEqual(scripts(html), [FRAME + "pre.js", FRAME + script], address);
-      for (const mark of [place, "<!--ok:menu-->", "<!--ok:foot-->", "<!--ok:tabs-->", "<!--ok:data-->", "data-ok-search", 'href="#ok-main"']) assert.ok(html.includes(mark), `${address}: ${mark}`);
+      for (const mark of [place, address === PAGES.all ? "<!--ok:menu-->" : "<!--ok:pages-->", "<!--ok:foot-->", "<!--ok:tabs-->", "<!--ok:data-->", "data-ok-search", 'href="#ok-main"']) assert.ok(html.includes(mark), `${address}: ${mark}`);
       assert.equal(html.split("<h1").length, 2, `${address}: one heading`);
     }
   });

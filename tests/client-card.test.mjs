@@ -66,7 +66,7 @@ test("Marta writes the card of the bakery, whoever sees the bakery sees all of i
   // Ana only has the client in her list.
   const page = await f.card(READER, bakery), logo = await f.look(READER, src);
   assert.deepEqual([page.body.may_write, page.body.card, page.body.contacts.map(({ name, phone }) => [name, phone]), page.stored], [false, card, [[BAKER.name, BAKER.phone]], "private, no-store"]);
-  assert.deepEqual(await f.mine(READER), [{ id: bakery, name: "Panadería Calamiga", plane_project_id: null, directory_only: true, logo: card.logo, colour: card.colour }]);
+  assert.deepEqual(await f.mine(READER), [{ id: bakery, name: "Panadería Calamiga", plane_project_id: null, directory_only: true, line: card.line, logo: card.logo, colour: card.colour }]);
   assert.deepEqual([logo.status, ...["content-type", "cache-control", "x-content-type-options", "cross-origin-resource-policy"].map(name => logo.headers.get(name))], [200, "image/png", "private, no-store", "nosniff", "same-origin"]);
   assert.deepEqual([...PNG.sync.read(logo.bytes).data.subarray(0, 4)], [178, 60, 20, 255]);
   assert.deepEqual([(await f.look(null, src)).status, (await f.look(GUEST, src)).status, (await f.card(GUEST, bakery)).status], [401, 403, 403]);
@@ -168,6 +168,17 @@ test("what is refused: a colour, a telephone or an address that is none, what ca
   // A contact needs no more than a name.
   assert.deepEqual((await f.contact(WRITER, bakery, id, 0, { name: "Rosa", role: "", phone: null, email: " " })).body.contact, { id, version: 1, name: "Rosa", role: null, phone: null, email: null,
     changed: { by: { id: WRITER, display_name: "Marta Gil" }, at: new Date(f.clock.now).toISOString() } });
+});
+
+test("a logo is drawn only for whoever may write it, and one at a time for each person, so that the others do not wait", async t => {
+  const f = await company(t), bakery = await f.client("Panadería Calamiga"), { drawInTurn } = await import("../src/pixel-png.mjs");
+  await f.give(READER, bakery, "clientes.leer");
+  // A picture that is none would be 400 if it were looked at first.
+  for (const [who, status] of [[OTHER, 404], [READER, 403]]) assert.equal((await f.write(who, bakery, 0, { logo: { png: "no" } })).status, status);
+  const order = [], one = (person, name) => drawInTurn(person, () => { order.push(name); if (name === "bad") throw new Error("bad"); return name; });
+  const all = await Promise.allSettled([one(WRITER, "a"), one(WRITER, "bad"), one(WRITER, "c"), one(OTHER, "other")]);
+  assert.deepEqual(all.map(({ value, reason }) => value ?? reason.message), ["a", "bad", "c", "other"]);
+  assert.ok(order.indexOf("other") < order.indexOf("c"), "one person with many does not hold the next one: " + order);
 });
 
 test("the agent of a person reads who to talk to as its page has it, and the record never keeps the words", async t => {
