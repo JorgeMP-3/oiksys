@@ -538,7 +538,7 @@ test("on the phone a button with long text wraps inside the button instead of wi
 test("narrow bar: it is drawn in the order of the document, with what fills it in a row of its own", () => {
   // Tab walks the document's order (menu, brand, search, the person, what fills the bar): nothing reorders it.
   const [, narrow] = css.match(/@media \(max-width: 60rem\) \{([\s\S]*?\n)\}/);
-  assert.match(narrow, /\n  \.ok \.ok-search-box \{ position: static; flex: none; margin-left: auto; \}\n/);
+  assert.match(narrow, /\n  \.ok \.ok-search-box \{ flex: none; margin-left: auto; \}\n/);
   assert.match(narrow, /\n  \.ok \.ok-top > \.ok-top-grow \{ flex-basis: 100%;/);
   assert.doesNotMatch(narrow, /[\s;{]order:/);
 });

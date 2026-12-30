@@ -252,7 +252,7 @@ for (const { name, wide, launch, context } of browsers()) {
       await field.fill("Ritmara Centro");
       await page.getByRole("button", { name: "Guardar nombre" }).click();
       await page.waitForFunction(() => document.querySelector("#ok-client-title").textContent === "Ritmara Centro");
-      await page.waitForSelector("dialog", { state: "detached" });
+      await page.waitForSelector("dialog[open]", { state: "detached" });
       await page.reload();
       await page.waitForFunction(() => document.querySelector("#ok-client-title")?.textContent === "Ritmara Centro");
       await page.getByRole("button", { name: "Más acciones" }).click();
@@ -269,7 +269,7 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.getByRole(wide ? "menuitem" : "button", { name: "Cambiar nombre" }).click();
       const field = page.getByLabel("Nombre del cliente");
       await field.fill("Horno Calamiga");
-      await page.waitForFunction(() => !document.querySelector("dialog [type=submit]").disabled);
+      await page.waitForFunction(() => !document.querySelector("dialog[open] [type=submit]").disabled);
       const own = (await api("/api/admin/client-registry")).body.clients.find((one) => one.name === "Panadería Calamiga");
       assert.equal((await api("/api/admin/client-registry/" + own.id, "PATCH", { version: own.version, name: "Pan de Calamiga" })).status, 200);
       await page.getByRole("button", { name: "Guardar nombre" }).click();
