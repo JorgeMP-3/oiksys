@@ -2030,10 +2030,26 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
           if (!publishedTools) throw new OAuthError(404, "not_found");
           if (req.method !== "GET") throw new OAuthError(405, "method_not_allowed");
           if (url.search) throw new OAuthError(400, "invalid_request");
-          const body = JSON.stringify({ schema_version: "oiksys-herramientas.menu.v1", herramientas: await usableTools(identity, session) });
+          const allowed = await usableTools(identity, session, true);
+          const editable = new Set(handedIn && identity.is_guest === false && session.tokens.provider !== "sonda" && allowed.length
+            ? (await db.query("SELECT DISTINCT tool_id FROM tool_bundles WHERE tool_id = ANY($1) AND source_commit IS NOT NULL", [allowed.map(tool => tool.id)])).map(row => row.tool_id) : []);
+          const body = JSON.stringify({ schema_version: "oiksys-herramientas.menu.v1", herramientas: allowed.map(({ id, ...tool }) =>
+            editable.has(id) ? { ...tool, edicion: true } : tool) });
           res.setHeader("Content-Type", "application/json; charset=utf-8");
           if (conditionalEtag(req, res, body)) return;
           return res.writeHead(200, { "content-type": "application/json; charset=utf-8" }).end(body);
+        }
+        const editTool = path.match(/^\/api\/herramientas\/v1\/([a-z][a-z0-9-]{1,30}[a-z0-9])\/edicion$/)?.[1];
+        if (editTool !== undefined) {
+          if (!handedIn || session.tokens.provider === "sonda") throw new OAuthError(404, "not_found");
+          if (req.method !== "GET") throw new OAuthError(405, "method_not_allowed");
+          const version = url.searchParams.get("version");
+          if (url.search && (url.searchParams.size !== 1 || !/^\d{1,6}\.\d{1,6}\.\d{1,6}$/.test(version))) throw new OAuthError(400, "invalid_request");
+          const plan = await handedIn.edit(editTool, identity, version, manifest => mayUse(identity, manifest, toolPermission));
+          if (!plan) throw new OAuthError(404, "not_found");
+          res.setHeader("Cache-Control", "private, no-store");
+          res.setHeader("Content-Disposition", `attachment; filename="${editTool}-${version ?? plan.published.version}.json"`);
+          return json(res, 200, plan);
         }
         // May whoever is looking use this tool now, and in which version? The relay asks before each read, so that
         // withdrawing the permission or publishing another version also cuts off a box already open. What they may not:

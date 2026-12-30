@@ -66,7 +66,7 @@ test("in a page of a module: its entry is the open one, and a module that does n
   const dist = await tempDir(t, "frame-health-dist-");
   await build(dist);
   t.after(() => { for (const name of ["document", "matchMedia", "addEventListener", "localStorage", "location", "fetch"]) delete globalThis[name]; });
-  const sections = [["home", "ready"], ["ads", "module"], ["boards", "module"], ["crm", "module"], ["help", "module"], ["results", "module"], ["administration", "module"]].map(([id, status]) => ({ id, label: id, group: "general", status,
+  const sections = [["home", "ready"], ["ads", "module"], ["boards", "module"], ["citas", "module"], ["crm", "module"], ["help", "module"], ["results", "module"], ["administration", "module"]].map(([id, status]) => ({ id, label: id, group: "general", status,
     ...(status === "module" ? { href: `/${id}/`, ...(id === "help" ? {} : { health: `/api/${id}/salud` }) } : {}) }));
   const matrix = { version: 1, roles: [{ id: "paid", label: "Paid", access: Object.fromEntries(sections.map(({ id }) => [id, "full"])) }], sections };
   const copy = await tempDir(t, "frame-health-");
@@ -80,14 +80,14 @@ test("in a page of a module: its entry is the open one, and a module that does n
   await shell.menuReady; await settled();
   const entries = () => ["[data-ok-menu]", "[data-ok-menu-foot]"].flatMap((selector) => all(page.parts.get(selector), (node) => node.tagName === "A"));
   assert.deepEqual(entries().filter((a) => a.getAttribute("aria-current") === "page").map((a) => a.getAttribute("href")), ["/crm/"]);
-  // Each module with a health is asked once, with the person's session, and never one that gives none.
+  // Only current modules with a health address are asked, once each, with the person's session.
   const asked = page.asked.filter(({ url }) => url.endsWith("/salud"));
-  assert.deepEqual(asked.map(({ url }) => url).sort(), ["administration", "ads", "boards", "crm", "results"].map((id) => `/api/${id}/salud`));
+  assert.deepEqual(asked.map(({ url }) => url).sort(), ["administration", "ads", "boards", "citas", "crm"].map((id) => `/api/${id}/salud`));
   const of = (id) => asked.find(({ url }) => url === `/api/${id}/salud`);
-  of("ads").answer(503, {}); of("boards").fail(); of("crm").answer(403, {}); of("results").answer(404, {}); of("administration").answer(200, {});
+  of("ads").answer(503, {}); of("boards").fail(); of("crm").answer(403, {}); of("citas").answer(404, {}); of("administration").answer(200, {});
   await settled();
   // A refusal is not being down, and neither is a module that opens and has nothing at that address.
   const said = () => Object.fromEntries(entries().filter((a) => sections.some(({ id }) => a.getAttribute("href") === `/${id}/`)).map((a) => [a.getAttribute("href"), a.children.filter((child) => child.tagName === "SMALL").map((child) => child.textContent)]));
-  const expected = { "/ads/": [ES.frame.entryDown], "/boards/": [ES.frame.entryDown], "/crm/": [], "/help/": [], "/results/": [], "/administration/": [] };
+  const expected = { "/ads/": [ES.frame.entryDown], "/boards/": [ES.frame.entryDown], "/crm/": [], "/help/": [], "/citas/": [], "/administration/": [] };
   assert.deepEqual(said(), expected);
 });
