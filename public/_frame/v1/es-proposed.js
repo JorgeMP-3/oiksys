@@ -9,7 +9,7 @@ export default catalogue({
   from: (program, when, n) => (n === 1 ? `Lo dejó «${program}» ${when}. Solo lo ves tú` : `Los dejó «${program}» ${when}. Solo los ves tú`),
   later: "Seguir luego", reading: "Leyendo lo que propone tu agente…",
   all: (n) => (n === 1 ? "El dato" : `Los ${n_(n)}`),
-  is: { kept: "Sí", corrected: "Corregido", thrown: "Tirado" },
+  is: { kept: "Sí", corrected: "Corregido", thrown: "Tirado", stays: "Como estaba" },
   keys: { enter: "Intro" },
   // One client in «Te toca» of Inicio.
   row: { title: (n, client) => `Tu agente propone ${many(n)} de ${client}`, label: "Lo que sabemos", alone: "Solo lo ves tú" },

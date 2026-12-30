@@ -33,7 +33,7 @@ export function dayOf(on, now = new Date()) {
  */
 export function proposedView({ proposed, me, people = { of: (one) => one }, nameOf, textOf, timeZone, draw, note }) {
   const dayIn = (iso) => new Intl.DateTimeFormat("sv-SE", { timeZone }).format(new Date(iso));
-  let drawn = null, over = false;
+  let drawn = null, over = false, seen = null;
 
   // ── Where they are decided ──
   const asked = () => new URLSearchParams(location.search).has(DECIDING);
@@ -120,11 +120,11 @@ export function proposedView({ proposed, me, people = { of: (one) => one }, name
   }
 
   // ── The places ──
-  const mark = ({ is, act }) => (is === "going" ? P.acts.undo : is ? P.is[is] : act);
+  const mark = ({ is, over }) => (is === "going" ? P.acts.undo : P.is[is === "thrown" && over ? "stays" : is]);
   /** Every one of this visit in its place, with what became of it. `whole`: with its words, where there is room for them. */
   function list(client, whole = false) {
     const open = proposed.open(client), all = proposed.all(client);
-    return !all.length ? nothing : html`<ol class="ok-pt-list ${whole ? "is-whole" : ""}" aria-label=${P.all(all.length)}>${repeat(all, ({ id }) => id, (each, n) => html`<li><button type="button" aria-current=${each.id === open ? "true" : nothing} data-is=${each.is ?? nothing} ?disabled=${each.is && each.is !== "going"} @click=${() => (each.is === "going" ? proposed.undo() : proposed.choose(client, each.id))}>
+    return !all.length ? nothing : html`<ol class="ok-pt-list ${whole ? "is-whole" : ""}" aria-label=${P.all(all.length)}>${repeat(all, ({ id }) => id, (each, n) => html`<li><button type="button" aria-current=${each.id === open ? "true" : nothing} data-is=${each.is ?? nothing} ?data-over=${each.over} ?disabled=${each.is && each.is !== "going"} @click=${() => (each.is === "going" ? proposed.undo() : proposed.choose(client, each.id))}>
       <i aria-hidden="true">${n + 1}</i><b>${each.title}</b>${each.is ? html`<span>${mark(each)}</span>` : nothing}${whole ? html`<p>${each.text}</p>` : nothing}</button></li>`)}</ol>`;
   }
   /** In the place of the work of the client. */
@@ -166,8 +166,11 @@ export function proposedView({ proposed, me, people = { of: (one) => one }, name
   /** What opens by itself is read from its name, and never lands on its yes: a second press is not one. What is corrected, in what is wrong or in the text. */
   function follow() {
     const id = proposed.eyes(), place = document.querySelector(".ok-pt"), large = place?.querySelector(".ok-pt-large"), ended = Boolean(large) && !large.dataset.proposed, now = place?.querySelector("#ok-pt-now");
-    const closes = ended && !over && document.activeElement === document.body;
+    const closes = ended && !over && document.activeElement === document.body, opens = Boolean(place) && seen !== drawn;
     over = ended;
+    seen = place ? drawn : null;
+    // On a phone who the client is goes before it: whoever comes to decide begins at what they decide.
+    if (opens && place.getBoundingClientRect().top > innerHeight / 4) return scrollBy({ top: place.getBoundingClientRect().top - 56 });
     if (!now || !(closes || (id && large.dataset.proposed === id))) return;
     (large.querySelector("[aria-invalid]") ?? large.querySelector("textarea") ?? now).focus({ preventScroll: true });
     const { top } = place.getBoundingClientRect(), { bottom } = large.getBoundingClientRect();
