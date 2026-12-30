@@ -1,6 +1,6 @@
 # Tools from GitHub
 
-A plan of 29 December 2026. **The first slice, part 2, the whole story, and part 5, connecting GitHub, are built, against a stand-in for GitHub:** [what it promises](contracts/oiksys-handed-in-v1.md) and [how to try it](../deploy/example/README.md#hand-in-a-tool). [Parts 3 and 4](install.md#tools-handed-in-by-the-team) run on an installed company with invented data. The owner asked for it that day: what people make with their agent goes to the company's organisation in GitHub, and OikSys takes it from there. It is only for **tools that read**.
+A plan of 29 December 2026. **All six parts are built, against a stand-in for GitHub:** [what it promises](contracts/oiksys-handed-in-v1.md), [what the kit does](../devkit/publishing.md) and [how to try it](../deploy/example/README.md#hand-in-a-tool). Nobody has tried them with the real one. [Parts 3 and 4](install.md#tools-handed-in-by-the-team) run on an installed company with invented data. The owner asked for it that day: what people make with their agent goes to the company's organisation in GitHub, and OikSys takes it from there. It is only for **tools that read**.
 
 **Each tool is a private repository. The person never sees Git: their agent saves and hands in. In the portal, whoever administers tries, publishes and withdraws.**
 
@@ -17,8 +17,8 @@ A plan of 29 December 2026. **The first slice, part 2, the whole story, and part
 ## What the person's agent needs
 
 - **An account of GitHub in the organisation.** Once, the person makes it, accepts [the invitation](https://docs.github.com/en/organizations/managing-membership-in-your-organization/inviting-users-to-join-your-organization) within seven days, and signs in from the browser. Members [can create repositories](https://docs.github.com/en/organizations/managing-peoples-access-to-your-organization-with-roles/roles-in-an-organization) unless the owner forbids it.
-- **The kit does the rest:** `guardar` keeps a copy at any time, and `proponer` hands in a version. Both create the private repository if there is none.
-- **Without an account,** they send the file that `proponer` already leaves to a colleague who has one, whose agent uploads it. So that file stays.
+- **The kit does the rest:** `guardar` keeps a copy at any time, on a branch of its own that no version descends from, and `proponer` hands in a version. Both create the private repository if there is none.
+- **Without an account,** they send the file that `proponer` leaves to a colleague who has one. The colleague's agent asks them who sent it, runs nothing of it, and hands it in with the name of whoever made it.
 
 ## How OikSys reads it
 
@@ -67,7 +67,7 @@ It comes after «Four faults of the kit», which touches the same files. Left ou
 | 3 | **[The collector on an installed server](install.md#tools-handed-in-by-the-team)** with its secret and its way out | A restored copy and an update keep the tools and their permissions |
 | 4 | **Building again and comparing** | A page changed by hand is refused |
 | 5, built on 30 December | **[Connecting GitHub from Administración](contracts/oiksys-handed-in-v1.md#connecting-github),** [with a link that has the permissions already filled in](https://docs.github.com/en/apps/sharing-github-apps/registering-a-github-app-from-a-manifest) | An owner does it without a terminal |
-| 6 | **The person's first day:** account, `guardar`, and handing in without an account | Somebody who has never used GitHub hands in a tool |
+| 6, built on 30 December | **[The person's first day](../devkit/publishing.md#save-work-in-progress):** account, `guardar`, and handing in without an account | Somebody who has never used GitHub hands in a tool |
 
 **28 hours in all.** Parts 3 and 4 come before any real client data.
 
