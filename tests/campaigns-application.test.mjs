@@ -264,7 +264,7 @@ async function serverWith(t, may, { times, free, size, late = 0 } = {}) {
   const app = store(), portal = await listen((req, res) => {
     const { pathname, searchParams: ask } = new URL(req.url, "http://portal"), mine = may[ask.get("persona") ?? pathname.split("/").at(-1)] ?? {}, theirs = mine[ask.get("accion")] ?? [], archived = may.archived ?? [];
     const answer = pathname === "/identity/v1/me" ? { user: { id: JSON.parse(Buffer.from(req.headers["x-oiksys-identity"].split(".")[1], "base64url")).sub, member_type: "team" }, authorization_version: 1 }
-      : pathname === "/permisos/v1/clientes" ? { clientes: theirs.filter((client) => !archived.includes(client)) } : pathname === "/permisos/v1/comprobar" ? { permitido: theirs.includes(ask.get("cliente")) } : { permisos: { campaigns: { leer: mine.given } } };
+      : pathname === "/permisos/v1/clientes" ? { clientes: theirs.filter((client) => !archived.includes(client)), ...(ask.has("con") && may.others) } : pathname === "/permisos/v1/comprobar" ? { permitido: theirs.includes(ask.get("cliente")) } : { permisos: { campaigns: { leer: mine.given } } };
     if (!mine.given && !theirs.length && pathname === "/permisos/v1/personas/" + outsider) answer.permisos = {};
     if (late !== null) setTimeout(() => res.end(JSON.stringify(answer)), late);
   });
@@ -465,6 +465,16 @@ test("whoever begins uploads and stops keeps out nobody but themselves", { timeo
   assert.deepEqual([(await up(approver, 101)).status, (await up(uploader, 102)).status], [201, 503]);
   assert.deepEqual((await Promise.all(held)).sort(), [408, 408, 408, ...Array(9).fill(503)]);
   assert.equal((await up(uploader, 102)).status, 201, "and their places come back");
+});
+
+test("whoever uploads is told where nobody else can approve, and not when the portal does not know", async (t) => {
+  const may = story(), { call } = await serverWith(t, may), alone = async (person = uploader) => (await call(person, "lista")).body.alone;
+  may[uploader] = { leer: ["cl_bakery", "cl_choir"], editar: ["cl_bakery", "cl_choir"], aprobar: ["cl_bakery"] };
+  assert.deepEqual(await alone(), [], "a portal of before says nothing of it");
+  may.others = { otros: ["cl_choir"] };
+  assert.deepEqual([await alone(), await alone(approver)], [["cl_bakery"], []], "their own permission does not count, and it is only for whoever uploads");
+  may.others = { otros: "cl_bakery" };
+  assert.deepEqual(await alone(), []);
 });
 
 test("whoever loses the client loses the picture too, with the address from before", async (t) => {

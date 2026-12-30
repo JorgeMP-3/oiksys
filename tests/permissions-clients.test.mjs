@@ -288,3 +288,19 @@ test("with con=proyectos, the current project of each client that this person ma
   const twice = new URLSearchParams([["persona", PAID], ["app", "anuncios"], ["accion", "leer"], ["con", "proyectos"], ["con", "proyectos"]]);
   assert.equal((await get(twice)).status, 400);
 });
+
+test("with con=otros, the clients where somebody else of the team can do the same, without saying who, and only to an installed application", async t => {
+  const { get, put, store, db, A, B, SIN } = await setup(t), others = (who, action = "editar") => store.others(who, "anuncios", action);
+  const mine = (user_id, action, clients) => ({ kind: "persona", user_id, app: "anuncios", action, clients });
+  await put([...["leer", "editar"].map(action => ({ kind: "rol", role: "paid", app: "anuncios", action, clients: "*" })), mine(OWNER, "leer", [A]), mine(OWNER, "editar", [A, B])]);
+  // Somebody else of the same area can do it in all of them, until they are not of the team any more.
+  assert.deepEqual(await others(PAID), sorted([A, B, SIN]));
+  await db.run("INSERT INTO oiksys_users (id, status, created) VALUES ($1, 'disabled', 0)", [DEACTIVATED]);
+  assert.deepEqual(await others(PAID), [A], "whoever edits B does not read it");
+  // Only of what the one it is asked about reads.
+  assert.deepEqual([await others(OWNER), await others(GUEST), await others(NO_PERSON)], [[A], [], []]);
+  await put([mine(PAID, "editar", null), { kind: "rol", role: "paid", app: "anuncios", action: "editar", clients: null }]);
+  assert.deepEqual([await others(OWNER), await others(PAID)], [[], [A]], "without having it, they are told that somebody else has");
+  const refused = await get({ persona: PAID, app: "anuncios", accion: "leer", con: "otros" });
+  assert.deepEqual([refused.status, await refused.json()], [403, { error: { code: "app_forbidden" } }]);
+});
