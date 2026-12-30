@@ -9,8 +9,11 @@ It is [docker-mailserver](https://github.com/docker-mailserver/docker-mailserver
 On the host, from a checkout of `integration`:
 
 ```sh
-test-support/agency-mail.sh <incus-container> <free port of the tailnet>
+test-support/agency-mail.sh <incus-container> <port>              # the agency
+test-support/agency-mail.sh <incus-container> <port> <outside>    # a copy of it
 ```
+
+`port` is a free one of the tailnet, such as 8485. A copy keeps inside the addresses of the agency, so it needs another one to be reached from outside, such as 9485.
 
 The first time it downloads two images, some minutes. It starts the mail, opens its page in that port, installs Buzón, lets the five people read and answer with their agent, and puts **Correo** in the full menu. Installing restarts the portal, so that part waits in `box turn`. It stops before touching anything if the port is of another program, if the agency is being updated or if it is another company. **Run it again whenever this folder changes:** no letter is lost, and what somebody changed by hand stays.
 
@@ -41,4 +44,4 @@ One letter that says it is from Inés, of the bakery, is not signed and asks for
 
 `check.py` proves the sending and takes away what it wrote. In the container: `python3 -I /srv/agency-mail/check.py /srv/agency-mail/data`, with `--keep` to restart the server in the middle.
 
-To take it out: `deploy/server/oiksys remove-app mail`, `docker compose down` in `/srv/agency-mail`, `systemctl disable --now agency-mail@993.socket agency-mail@465.socket`, `incus config device remove <incus-container> agency-mail` and `tailscale serve --https=<port> off`. The letters stay in `data/`.
+To take it out: `deploy/server/oiksys remove-app mail`, `docker compose down` in `/srv/agency-mail`, `systemctl disable --now agency-mail@993.socket agency-mail@465.socket`, `systemctl disable --now tail@<port>.socket`, `incus config device remove <incus-container> web<port>`, the same with `tail<port>`, and `sudo tailscale serve --https=<port> off`. The letters stay in `data/`.

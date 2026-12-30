@@ -16,4 +16,4 @@ For a fresh company, run `node test-support/company-with-applications.mjs`. Open
 
 ## Its mail
 
-[`mail/`](mail/README.md) is a mail server for its people, so that Buzón has something to read. One command puts it in the agency or in a copy: `test-support/agency-mail.sh <incus-container> <port>`.
+[`mail/`](mail/README.md) is a mail server for its people, so that Buzón has something to read. One command puts it in the agency or in a copy: `test-support/agency-mail.sh`.
