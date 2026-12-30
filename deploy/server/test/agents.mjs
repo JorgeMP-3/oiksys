@@ -480,12 +480,24 @@ async function rehearse() {
       assert.match(await says(second, "ask_area", asks), /"result":\s*"asked"/, "And once it is sent, it is that one");
       const { to_answer: [found], ...rest } = await tool("my_requests"), id = found.id;
       assert.deepEqual([rest.asked, (await tool("whoami")).questions_waiting, (await tool("my_requests", { id })).request.question], [[], 1, question]);
+      // What the agents of both sides prepare to say reaches nobody, however many times they try, until its person sends it.
+      const whole = async page => (await send(page, "GET", "/api/bff/v1/requests/" + id)).body.request;
+      assert.equal((await tool("prepare_message", { id, text: "¿Desde qué mes?" })).result, "message_prepared");
+      assert.match(await says(first, "prepare_message", { id, text: "¿Hay respuesta?" }), /"result":\s*"message_prepared"/);
+      for (let turns = 0; turns < 3; turns++) {
+        assert.match(await says(second, "prepare_message", { id, text: `¿Y ahora? ${turns}` }), /"result":\s*"message_waiting"/);
+        assert.equal((await tool("prepare_message", { id, text: `Sigo aquí. ${turns}` })).result, "message_waiting");
+      }
+      const [mineThere, hersThere] = await Promise.all([whole(owner), whole(answerer)]);
+      assert.deepEqual([mineThere.messages, hersThere.messages, mineThere.prepared_message.text, hersThere.prepared_message.text], [[], [], "¿Hay respuesta?", "¿Desde qué mes?"], "Each one has only theirs, and nothing was sent");
+      assert.equal((await send(answerer, "PUT", `/api/bff/v1/requests/${id}/messages/${hersThere.prepared_message.id}`, { text: "¿Desde qué mes?", last: null })).status, 200);
+      assert.match(await says(first, "my_requests", { id }), /¿Desde qué mes\?.*"turn":\s*"who_asked"|"turn":\s*"who_asked".*¿Desde qué mes\?/);
       assert.equal((await tool("draft_answer", { id, title: "Cómo paga", text: "A 30 días. A 45 no." })).result, "drafted");
       assert.match(await says(second, "get_client_context", { client: asks.client }), /nothing_written/, "A draft is not an answer");
       const { body: { request } } = await send(answerer, "GET", "/api/bff/v1/requests/" + id);
       assert.equal((await send(answerer, "POST", "/api/bff/v1/requests/" + id + "/approve", { draft_id: request.draft.id, known: request.review.known, choice: "new", text_id: null })).status, 200);
       for (const program of [first, second]) assert.match(await says(program, "get_client_context", { client: asks.client }), /A 30 días\. A 45 no\..*"confirmed_by":\s*"Marta Gil"/);
-      console.log("Both programs prepared a question, the owner sent it, the agent of Marta drafted, she approved it, and both read the answer");
+      console.log("Both programs prepared a question, the owner sent it, the agents of both sides prepared messages that only their person sent, the one of Marta drafted, she approved it, and both read the answer");
       console.log(sql("SELECT program || ', ' || action || ' ' || count(*) FROM oiksys_request_log GROUP BY program, action ORDER BY 1"));
     }
 

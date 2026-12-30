@@ -12,7 +12,8 @@ SCHEMA = 'oiksys.requests.v1'
 PATH = '/internal/requests/v1/'
 # What the portal says instead of doing it, which the tools put in words. Anything else is that nobody knows.
 REFUSALS = {403: {'forbidden', 'agent_only_reads'}, 404: {'not_found', 'source_not_found'}, 400: {'invalid_request'},
-            409: {'already_waiting', 'cannot_be_answered', 'draft_changed', 'drafted_by_another', 'already_answered', 'daily_limit'}}
+            409: {'already_waiting', 'cannot_be_answered', 'draft_changed', 'drafted_by_another', 'already_answered', 'daily_limit',
+                  'message_waiting', 'not_sent', 'conversation_full'}}
 
 
 class Refused(Exception):
