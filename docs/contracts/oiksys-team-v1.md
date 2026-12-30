@@ -144,7 +144,9 @@ so the page reminds administrators to check these agents separately when they ex
 * GET returns `{schema_version, version, programs, departures, projects}`. Each departure has `event` (audit ID as text),
   `user_id`, `at` (Unix milliseconds) and its own `programs`. A program has `id`, `kind` (integrated, connected or link),
   a name or the installation's mail/password identifier and, for outside services, `url`, `manage` and an optional
-  `responsible` (defaults to Administration). `checked` and `failed` are milliseconds of the last attempt and first
+  `responsible` (defaults to Administration). When Plane is connected, `application: {id, name}` identifies the installed
+  Tareas application. The [team menu](oiksys-work-v1.md#who-controls-access) receives only the current custom links,
+  projected to the name and public destination by ID. `checked` and `failed` are milliseconds of the last attempt and first
   consecutive failure. A successful closure has `finished: {id, name}` of the administrator. For automatic closure
   the page credits Plane. The list shows open work first and keeps closed rows in the person's detail.
 * POST `{action:"save",version,name,url,manage,responsible,id?}` adds or edits one link. HTTPS only, no credentials,
