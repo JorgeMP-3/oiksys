@@ -9,7 +9,7 @@ const READ = 11_500;
 const part = (text) => JSON.parse(Buffer.from(text, "base64url")), refuse = (status, code) => { throw Object.assign(Error(code), { status, code }); };
 /** The day and the hour in the time zone of the company, which the installer gives to each container. */
 const when = (iso) => { const at = new Date(iso), two = (n) => String(n).padStart(2, "0"); return { date: `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}`, time: `${two(at.getHours())}:${two(at.getMinutes())}` }; };
-const joined = (names, most) => { const text = names.join(", "); return !text ? null : text.length <= most ? text : text.slice(0, most - 1) + "…"; };
+const joined = (names, most) => { const text = names.join(", "); return !text ? null : text.length <= most ? text : text.slice(0, most - 1).replace(/[\uD800-\uDBFF]$/, "") + "…"; };
 
 /** A letter as the agent gets it. What somebody from outside wrote says so in the manifest, and the portal puts it apart. */
 export const itemOf = ({ ref, mailbox, at, secret, from, sender_check, signed_by, subject, text, attachments }) => ({

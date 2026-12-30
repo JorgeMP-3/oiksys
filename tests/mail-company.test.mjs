@@ -42,6 +42,23 @@ test("Marta connects her mailbox herself, and her agent tells what Luis has writ
   for (const input of [{ operation: READ }, { operation: READ, client: "Luis" }, { ...luis, client: "x" }, { ...luis, who: "" }, { ...luis, who: "x".repeat(201) }, { ...luis, who: "Lu\u200bis" }, { ...luis, who: ["Luis"] }, { ...luis, person: owner.id }]) assert.equal((await ask(mine, input)).status, 400, JSON.stringify(input));
 });
 
+test("one letter with many emoji, or too long, does not keep the others from being read", async (t) => {
+  const { owner, member, connect, agentOf, ask, mail } = await opened(t, start), word = (text) => `=?utf-8?B?${Buffer.from(text).toString("base64")}?=`;
+  await allowMail(owner.api, member.id, owner.id);
+  await connect(member, mail.mail.marta);
+  const mine = await agentOf(member), first = (await ask(mine, luis)).body, files = Array.from({ length: 20 }, (_, n) => `${n}${"📎".repeat(100)}.pdf`);
+  const put = (n, from, subject, text, more = "") => mail.box(mail.mail.marta).addMessage("INBOX", { internaldate: new Date(Date.now() - n * 1000), raw: `From: ${from}\r\nSubject: ${subject}\r\nMIME-Version: 1.0\r\n${more ? 'Content-Type: multipart/mixed; boundary="x"\r\n\r\n--x\r\n' : ""}Content-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: base64\r\n\r\n${Buffer.from(text).toString("base64")}\r\n${more}` });
+  put(1, word("Luis " + "👍".repeat(190)) + " <uno@b.example>", "Hola", "Hola.");
+  put(2, "Luis <dos@b.example>", "Rebajas", ("👍" + "x".repeat(38)).repeat(200));
+  put(3, "Luis <tres@b.example>", word("a" + "👍".repeat(290)), "👍".repeat(7900));
+  put(4, "Luis <cuatro@b.example>", "Fotos", "Van.", files.map((name) => `--x\r\nContent-Type: application/pdf\r\nContent-Disposition: attachment; filename="${word(name)}"\r\n\r\nx\r\n`).join("") + "--x--\r\n");
+  const { status, body } = await ask(mine, luis), { fields } = manifest.agent_operations[0].output;
+  assert.deepEqual([status, body.status, body.items.length], [200, "complete", 7], JSON.stringify(body).slice(0, 300));
+  assert.deepEqual(body.items.slice(4).map(({ id, ...one }) => one), first.items.map(({ id, ...one }) => one), "the three of Luis, as they were");
+  for (const { written_outside: one } of body.items) for (const [name, value] of Object.entries(one)) if (value) assert.ok(value.isWellFormed() && value.length <= fields[name].maxLength, name);
+  assert.deepEqual(body.items.slice(0, 4).map(({ note, written_outside: one }) => [note !== null, one.name.length, one.subject.length, one.text.length]), [[false, 200, 4, 5], [true, 4, 7, 4000], [true, 4, 300, 4000], [false, 4, 5, 4]]);
+});
+
 test("the agent of nobody else reaches it, and taking anything away ends it at once", async (t) => {
   const { db, owner, member, connect, agentOf, ask, mail, wire, keys } = await opened(t, start);
   await allowMail(owner.api, member.id, owner.id);
