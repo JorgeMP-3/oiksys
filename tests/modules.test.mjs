@@ -34,5 +34,5 @@ test("the example retains the identity audiences, paths, report pages, reserved 
   const access = { matrix: async () => Object.fromEntries(MATRIX.roles.map(r => [r.id, r.access])) };
   const views = new ViewsStore({ matrix: MATRIX, access });
   const { entries } = await views.catalogue({ role: "admin", is_guest: false }, []);
-  assert.deepEqual(entries.map(e => e.id), ["home", "webs", "ads", "boards", "crm", "clients"]);
+  assert.deepEqual(entries.map(e => e.id), ["home", "ads", "boards", "crm", "clients"]);
 });

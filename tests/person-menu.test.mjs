@@ -221,13 +221,10 @@ test("the first document uses this session and the current panel, even with a ch
   failLevels.mock.restore();
   const own = await open(bea);
   assert.equal(data(own).person.id, BEA);
-  assert.deepEqual(links(own), ["/next/", "/crm/", "/next/webs/", "/next/clientes/"]);
+  assert.deepEqual(links(own), ["/next/", "/crm/", "/next/clientes/"]);
   assert.doesNotMatch(own, /Ana|propia|administration|"ads"|"boards"/);
-  const { permissions } = await f.server.websStore.settings();
-  permissions.read = { all_internal: false, roles: [], user_ids: [] };
-  await db.run("UPDATE webs_settings SET permissions=$1 WHERE id=1", [JSON.stringify(permissions)]);
   assert.ok(!ids(await open(bea)).includes("webs"));
-  assert.ok(ids(await open(admin)).includes("webs"));
+  assert.ok(!ids(await open(admin)).includes("webs"));
   assert.match(await open(admin), /Olga/);
   assert.ok(ids(await open(admin)).includes("administration"));
   assert.equal(await open(guest), "public");

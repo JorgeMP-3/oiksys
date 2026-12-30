@@ -294,31 +294,5 @@ export function crmCostsOf(body, totals) {
   return rows.some((row) => row.some((value) => value !== null)) ? { currency: figures.currency, rows } : null;
 }
 
-const WEB_SLUG = /^[a-z0-9][a-z0-9-]{0,62}$/;
-/** Catalog entries linked by the registry's explicit Plane project; never match a client by its name. */
-export function clientWebsOf(body, client) {
-  if (!Array.isArray(body?.webs)) throw Object.assign(new Error("webs_invalid"), { status: 502 });
-  if (body.capabilities?.can_read === false) return [];
-  return client.plane ? body.webs.filter((web) => web?.project_id === client.plane && WEB_SLUG.test(web.slug ?? "") && typeof web.name === "string" && web.name.trim()) : [];
-}
-
-/** The catalog alone does not prove publication: at least one immutable ingested version must exist. */
-export function publishedWebOf(body) {
-  if (!Array.isArray(body?.versions)) throw Object.assign(new Error("web_versions_invalid"), { status: 502 });
-  return body.versions.length > 0;
-}
-
-const SHORT = ["webs", "reception"];
 /** Whether a block says something also of a client that this person only has in the list: what is written of it, and the applications. */
 export const ofAnyClient = (id) => ["context", "reads"].includes(id) || id.startsWith("app:");
-
-/**
- * On a computer two short blocks share a row. The ones left without a pair take it whole, so that their line is as long
- * as the others.
- * @param {string[]} ids  the blocks that are shown, in order
- */
-export function aloneOf(ids) {
-  const alone = new Set();
-  for (let i = 0; i < ids.length; i++) if (SHORT.includes(ids[i])) SHORT.includes(ids[i + 1]) ? i++ : alone.add(ids[i]);
-  return alone;
-}

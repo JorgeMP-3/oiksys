@@ -6,8 +6,7 @@
   "correo": "Correo",
   "incidencias": "Incidencias",
   "conectores": "Conectores de IA",
-  "github": "GitHub",
-  "webs": "Webs"
+  "github": "GitHub"
  },
  "guides": [
   {
@@ -531,129 +530,14 @@
     {
      "at": 37.019,
      "title": "Pedir revisión"
-    },
-    {
-     "at": 49.029,
-     "title": "Preparar una versión para Webs"
     }
    ],
    "script": [
     "En GitHub, abre una pull request de tu rama hacia la rama principal.",
     "Comprueba que la propuesta contiene exactamente los cambios que quieres revisar.",
     "Explica qué cambia, por qué y cómo lo has comprobado.",
-    "La PR reúne los cambios y la conversación para que otra persona los revise.",
-    "Cuando tengas una propuesta para enseñar, publica su versión en Webs siguiendo el flujo del equipo. Lo tienes en {marca}, Guías."
+    "La PR reúne los cambios y la conversación para que otra persona los revise."
    ]
-  },
-  {
-   "id": "webs-publicar",
-   "old_interface": true,
-   "tool": "webs",
-   "icon": "webs",
-   "title": "Publica una propuesta en Webs",
-   "text": "Envía una propuesta desde el proyecto y encuéntrala en Webs.",
-   "video": "webs-publicar",
-   "duration": 55.033333,
-   "script": [
-    "Comprueba qué cambio vas a presentar y a qué web pertenece.",
-    "Usa el comando de publicación del proyecto para enviar una nueva propuesta a Webs.",
-    "Espera la confirmación y conserva el identificador de la versión creada.",
-    "En {marca}, abre Webs y entra en la web para encontrar tu propuesta.",
-    "Abre la versión para comprobar lo que verá la persona que la revise. Lo tienes en {marca}, Guías."
-   ],
-   "chapters": [
-    {
-     "at": 0,
-     "title": "Identificar la propuesta"
-    },
-    {
-     "at": 10.007,
-     "title": "Publicar desde el proyecto"
-    },
-    {
-     "at": 23.011,
-     "title": "Conservar la versión"
-    },
-    {
-     "at": 35.019,
-     "title": "Encontrarla en Webs"
-    },
-    {
-     "at": 45.026,
-     "title": "Revisar la portada"
-    }
-   ],
-   "captions_burned": true
-  },
-  {
-   "id": "webs-comparar",
-   "old_interface": true,
-   "tool": "webs",
-   "icon": "webs",
-   "title": "Compara dos versiones de una web",
-   "text": "Compara la portada, la vista móvil y una página interior antes de decidir.",
-   "video": "webs-comparar",
-   "duration": 55.033333,
-   "script": [
-    "Entra en la web que vas a revisar para ver sus versiones.",
-    "Comprueba qué versiones vas a comparar y de qué cambio procede cada una.",
-    "Compara la misma página en ambas versiones para ver qué ha cambiado.",
-    "Revisa la propuesta con el tamaño y el detalle que necesitas antes de decidir. Lo tienes en {marca}, Guías."
-   ],
-   "chapters": [
-    {
-     "at": 0,
-     "title": "Elegir la web"
-    },
-    {
-     "at": 10.003,
-     "title": "Identificar versiones"
-    },
-    {
-     "at": 23.009,
-     "title": "Comparar la portada"
-    },
-    {
-     "at": 39.022,
-     "title": "Revisar móvil y contacto"
-    }
-   ],
-   "captions_burned": true
-  },
-  {
-   "id": "webs-aprobar",
-   "old_interface": true,
-   "tool": "webs",
-   "icon": "webs",
-   "title": "Aprueba una versión de una web",
-   "text": "Añade un comentario, aprueba la versión y comprueba su historial.",
-   "video": "webs-aprobar",
-   "duration": 45.033333,
-   "script": [
-    "Comprueba que estás decidiendo sobre la versión que acabas de revisar.",
-    "Si tienes permiso para aprobar, añade un comentario que explique tu decisión.",
-    "Revisa la versión y confirma la aprobación.",
-    "La decisión queda registrada para esa versión. Aprobarla en Webs no publica la web final. Lo tienes en {marca}, Guías."
-   ],
-   "chapters": [
-    {
-     "at": 0,
-     "title": "Comprobar la versión"
-    },
-    {
-     "at": 10.005,
-     "title": "Explicar la decisión"
-    },
-    {
-     "at": 22.008,
-     "title": "Confirmar aprobación"
-    },
-    {
-     "at": 34.015,
-     "title": "Consultar el registro"
-    }
-   ],
-   "captions_burned": true
   }
  ]
 }

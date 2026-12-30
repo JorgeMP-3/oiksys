@@ -1,7 +1,7 @@
 // OikSys frame v1 · what Clientes asks each application for, and the shape in which it is drawn. Every read is one that
 // exists today, and each owner checks its own permission. What the answers mean is in clients-model.js. No DOM here.
 import { batchAnswers, batchMissing } from "./inicio-model.js";
-import { ADS_SHOWN, adsBlockOf, adsDatesOf, adsOf, attentionOf, clientWebsOf, commonPeriodOf, crmBlockOf, crmCostsOf, everyDenied, listFigures, myClientsOf, membershipNotice, periodOf, publishedWebOf, totalsOf } from "./clients-model.js";
+import { ADS_SHOWN, adsBlockOf, adsDatesOf, adsOf, attentionOf, commonPeriodOf, crmBlockOf, crmCostsOf, everyDenied, listFigures, myClientsOf, membershipNotice, periodOf, totalsOf } from "./clients-model.js";
 import { namePeople, worksOf } from "./application-work.js";
 import { AGENT_READS, readsOf } from "./agent-reads.js";
 import { readContext } from "./clients-context.js";
@@ -35,13 +35,7 @@ export function clientReads({ read, blocks = [], work = { sources: {} }, session
     if (everyDenied(settled)) throw failed(403, "ads_denied");
     return listed(matched, settled);
   }
-  async function webs(client) {
-    const own = clientWebsOf(await read("/api/webs"), client);
-    const published = await Promise.all(own.map((web) => read(`/api/webs/${encodeURIComponent(web.slug)}/versions`).then((body) => (publishedWebOf(body) ? web : null), (error) => { if ([403, 404].includes(error.status)) return null; throw error; })));
-    const found = published.filter(Boolean).map(({ slug, name }) => ({ slug, name }));
-    return { kind: found.length ? "ready" : "empty", webs: found };
-  }
-  /** Each block: its read for one client and one period. `plane`: only for a client whose project the person is in. */
+  /** Each block: its read for one client and one period. */
   const BLOCKS = {
     // What the company knows of the client, without a period. Whoever may not read it has no block, unless they administer.
     context: { read: (client) => readContext(read, client.id).catch((error) => { if (manages && error.status === 403) return { kind: "denied" }; throw error; }) },
@@ -59,7 +53,6 @@ export function clientReads({ read, blocks = [], work = { sources: {} }, session
       return { ...attentionOf(body), dates: dates && periodOf(dates.from, dates.to) };
     } },
     crm: { periodic: true, read: async (client, period) => { const body = await read(`${ADS}/clients/${id(client)}/crm?${period.query}`); return { ...crmBlockOf(body), body, dates: periodOf(body?.from, body?.to) }; } },
-    webs: { plane: true, read: webs },
   };
   for (const { id: key, endpoint, href } of blocks) {
     if (!key.startsWith("app:") || !endpoint) continue;

@@ -150,12 +150,6 @@ const FOLLOW = {
     await s.page.getByRole("button", { name: "Cambiar puesto" }).waitFor();
   },
   // Of the applications, the one whose steps name a button of its own page here.
-  "app-webs": async (s) => {
-    await s.go("/next/webs/");
-    await s.page.locator(".ok-row", { hasText: "Escapada Salina" }).locator(".ok-row-main").click();
-    await s.see("Comparar", s.page.locator(".ok-web-controls").getByRole("button", { name: "Comparar", exact: true }), true);
-    await s.page.locator(".ok-web-preview[data-compare] iframe").nth(1).waitFor();
-  },
 };
 /** The guides and the applications of the installation: what they name of Inicio is there too. */
 const guide = async (s) => { if (/«(?:Te toca|Avisos)»/.test(s.said)) await s.also("inicio"); };
