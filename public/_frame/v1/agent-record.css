@@ -1,0 +1,56 @@
+/* What each agent has done (agent-record-view.js), in the record of Administración and in Mi perfil. A change is large, and its steps go along a line:
+   a full mark is what happened, an empty one what did not, and a broken one what nobody knows. What was read is smaller, under it. */
+.ok-acts { container: ok-acts / inline-size; }
+.ok-acts :is(ul, ol) { margin: 0; padding: 0; list-style: none; }
+.ok-acts-day { padding: 1.5rem var(--ok-acts-side, 0px) 0.5rem; }
+.ok-acts-day + .ok-acts-day { border-top: 1px solid var(--ok-hair, var(--ok-line)); }
+.ok-work .ok-acts-day > h3 { margin: 0 0 1rem; color: var(--ok-fg); font: var(--ok-strong, 650) 1rem / 1.3 var(--ok-font); }
+.ok-acts-of { display: grid; gap: 0.75rem 2rem; padding-bottom: 1.5rem; }
+.ok-acts-of > div { display: grid; gap: 1rem; min-width: 0; }
+
+/* The agent is a square, with the face of its person on the corner. */
+.ok-acts-who { display: flex; align-items: center; gap: 0.875rem; min-width: 0; margin: 0; }
+.ok-acts-who > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.ok-acts-who b { display: block; font-size: var(--ok-t-body); font-weight: 600; line-height: 1.3; }
+.ok-acts-who small { display: block; color: var(--ok-fg-2); font-size: var(--ok-t-small); line-height: 1.35; }
+.ok-act-sign { position: relative; flex: none; display: grid; place-items: center; width: 2.25rem; height: 2.25rem; background: var(--ok-accent); color: var(--ok-on-accent); }
+.ok-act-sign > svg { width: 1.5rem; height: 1.5rem; fill: currentColor; }
+.ok-act-sign > span { position: absolute; right: -0.4375rem; bottom: -0.4375rem; display: grid; place-items: center; width: 1.25rem; height: 1.25rem; border-radius: 50%; background: var(--ok-surface-2); color: var(--ok-fg); box-shadow: 0 0 0 2px var(--ok-surface); font: 650 0.625rem / 1 var(--ok-font); }
+
+.ok-acts-changes { display: grid; gap: 1.25rem; }
+.ok-act { min-width: 0; }
+.ok-work .ok-act > h4 { margin: 0 0 0.625rem; color: var(--ok-fg); font: 500 1rem / 1.35 var(--ok-font); overflow-wrap: anywhere; }
+.ok-act > h4 > a { color: inherit; text-decoration-line: underline; text-decoration-color: var(--ok-link-line); text-underline-offset: 0.2em; }
+.ok-act > h4 > a:hover { color: var(--ok-link); }
+.ok-act > ol { display: grid; }
+.ok-act > ol > li { position: relative; display: flex; flex-wrap: wrap; gap: 0 0.5rem; padding: 0 0 0.625rem 1.375rem; font-size: var(--ok-t-body); line-height: 1.35; overflow-wrap: anywhere; }
+.ok-act > ol > li:last-child { padding-bottom: 0; font-weight: 600; }
+.ok-act > ol > li::before { content: ""; position: absolute; z-index: 1; left: 0; top: 0.25rem; box-sizing: border-box; width: 0.6875rem; height: 0.6875rem; border: 2px solid var(--ok-act-mark, var(--ok-fg-3)); border-radius: 50%; background: var(--ok-surface); }
+.ok-act > ol > li:not(:last-child)::after { content: ""; position: absolute; left: 0.28125rem; top: 0.9375rem; bottom: -0.25rem; width: 2px; background: var(--ok-line-strong); }
+.ok-act li[data-mark="yes"]::before { background: var(--ok-act-mark, var(--ok-fg-3)); }
+.ok-act li[data-mark="yes"]:last-child { --ok-act-mark: var(--ok-good); }
+.ok-act li:is([data-mark="doubt"], [data-mark="wait"])::before { border-style: dashed; }
+.ok-act li[data-mark="doubt"] { --ok-act-mark: var(--ok-warn); color: var(--ok-warn); }
+.ok-act time, .ok-acts-reads time { color: var(--ok-fg-2); font-weight: 400; font-variant-numeric: tabular-nums; }
+.ok-act > ul { margin-top: 0.5rem; color: var(--ok-fg-2); font-size: var(--ok-t-body); line-height: 1.5; }
+
+.ok-acts-reads { display: grid; gap: 0.375rem; font-size: var(--ok-t-body); line-height: 1.4; }
+.ok-acts-reads > li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; color: var(--ok-fg-2); }
+.ok-acts-reads > li > span { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; }
+.ok-acts-reads .ok-more-of p { margin: 0.25rem 0; }
+.ok-acts-changes + .ok-acts-reads { padding-top: 0.875rem; border-top: 1px solid var(--ok-line); }
+
+/* With room, whose it is stays beside, and the steps go along. */
+@container ok-acts (min-width: 40rem) {
+  .ok-act > ol { grid-auto-flow: column; grid-auto-columns: minmax(0, 13rem); }
+  .ok-act > ol > li { flex-direction: column; padding: 1.125rem 1rem 0 0; }
+  .ok-act > ol > li::before { top: 0; }
+  .ok-act > ol > li:not(:last-child)::after { left: 0.6875rem; right: 0; top: 0.28125rem; bottom: auto; width: auto; height: 2px; }
+}
+@container ok-acts (min-width: 58rem) {
+  .ok-acts-of { grid-template-columns: 15rem minmax(0, 1fr); }
+  .ok-acts-who { align-self: start; }
+  .ok-acts-of > div { max-width: 60rem; }
+}
+.is-admin .ok-acts, .ok-list-area > .ok-acts { --ok-acts-side: var(--ok-gutter); }
+.adm-only.is-first { padding-top: 0.75rem; }

@@ -1,6 +1,6 @@
-// OikSys frame v1 · what the agents have read of a client, without the DOM (oiksys.agent-reads.v1): a line for each day, agent and
-// client, in Mi perfil, those of one's own (GET /api/bff/v1/agent-reads), and in the record of Administración, everybody's (GET
-// /api/admin/agent-reads). An answer that is not understood is "down", never «nobody has read anything».
+// OikSys frame v1 · what the agents have read of a client, asked the applications for and proposed, without the DOM (oiksys.agent-reads.v1): in
+// Mi perfil, those of one's own (GET /api/bff/v1/agent-reads), and in the record of Administración, everybody's (GET /api/admin/agent-reads). An
+// answer that is not understood is "down", never «nobody has done anything». How it is told is in agent-record.js.
 import { programName } from "./agents-model.js";
 
 export const AGENT_READS = "/api/bff/v1/agent-reads", EVERYBODYS = "/api/admin/agent-reads";
@@ -13,16 +13,36 @@ const agentOf = (one) => (typeof one?.id === "string" && typeof one.program === 
 function lineOf(one) {
   const agent = agentOf(one?.agent), client = clientOf(one?.client);
   return agent && client && DAY.test(one.day) && count(one.known) && count(one.questions) && one.known + one.questions > 0 && moment(one.last_at)
-    ? { day: one.day, agent, client, known: one.known, questions: one.questions, last: one.last_at, person: personOf(one.person) } : null;
+    ? { day: one.day, agent, client, known: one.known, questions: one.questions, last: one.last_at, at: one.last_at, person: personOf(one.person) } : null;
 }
+const STATES = new Set(["waiting", "doing", "discarded", "expired", "withdrawn", "done", "partly", "refused", "unknown"]);
+const appOf = (one) => (typeof one?.id === "string" && typeof one.name === "string" ? { id: one.id, name: one.name } : null);
+/** What was asked of an application in a day, always of the same clients. */
+function askedOf(one) {
+  const agent = agentOf(one?.agent), app = appOf(one?.app), clients = Array.isArray(one?.clients) ? one.clients.map(clientOf) : [];
+  return agent && app && DAY.test(one.day) && clients.length && !clients.includes(null) && count(one.times) && one.times > 0 && moment(one.last_at)
+    ? { day: one.day, agent, app, clients, times: one.times, at: one.last_at, person: personOf(one.person) } : null;
+}
+/** A change that an agent proposed. One whose state this page does not know is not understood: it would look as if it had been done, or not. */
+function changeOf(one) {
+  const agent = agentOf(one?.agent), app = appOf(one?.app), counts = ({ things, made, unknown }) => [things, made, unknown].every(count) && made + unknown <= things;
+  const clients = Array.isArray(one?.clients) ? one.clients.map((client) => (clientOf(client) && counts(client) ? { ...clientOf(client), things: client.things, made: client.made, unknown: client.unknown } : null)) : [];
+  if (!agent || !app || !clients.length || clients.includes(null) || !DAY.test(one.day) || !STATES.has(one.state) || typeof one.id !== "string" || typeof one.change !== "string" || ![one.prepared_at, one.at].every(moment) || one.yes_at !== null && !moment(one.yes_at)) return null;
+  return { id: one.id, day: one.day, agent, app, clients, change: one.change, purpose: typeof one.purpose === "string" ? one.purpose : null, href: typeof one.href === "string" && /^https?:\/\//.test(one.href) ? one.href : null,
+    to: personOf(one.to), prepared: one.prepared_at, yes: one.yes_at, state: one.state, at: one.at, person: personOf(one.person) };
+}
+/** One of the two lists that came after the first one. A server of before does not send them. */
+const listOf = (list, each) => (list === undefined ? { lines: [], total: 0 } : Array.isArray(list?.lines) && count(list.total) ? { lines: list.lines.map(each), total: list.total } : { lines: [null], total: 0 });
+const none = () => ({ lines: [], total: 0, asked: { lines: [], total: 0 }, changes: { lines: [], total: 0 }, agents: [], clients: [] });
 /** What the page shows for a read, { status, body } with status 0 when there was no answer: "hidden" (not for this person, or a server
  * from before), "down" or "ready". `total`: how many lines there are, when not all of them come. */
 export function readsOf(read) {
-  if ([403, 404].includes(read?.status)) return { kind: "hidden", lines: [], total: 0, agents: [], clients: [] };
-  const { schema_version: schema, lines, total, agents = [], clients = [] } = read?.status === 200 ? read.body ?? {} : {}, down = { kind: "down", lines: [], total: 0, agents: [], clients: [] };
+  if ([403, 404].includes(read?.status)) return { kind: "hidden", ...none() };
+  const { schema_version: schema, lines, total, agents = [], clients = [], ...rest } = read?.status === 200 ? read.body ?? {} : {}, down = { kind: "down", ...none() };
   if (schema !== "oiksys.agent-reads.v1" || !Array.isArray(lines) || !count(total) || !Array.isArray(agents) || !Array.isArray(clients)) return down;
   const all = { lines: lines.map(lineOf), agents: agents.map((one) => { const agent = agentOf(one); return agent && moment(one.last_at) ? { ...agent, person: personOf(one.person), last: one.last_at } : null; }), clients: clients.map(clientOf) };
-  return Object.values(all).some((list) => list.includes(null)) ? down : { kind: "ready", total, ...all };
+  const asked = listOf(rest.asked, askedOf), changes = listOf(rest.changes, changeOf);
+  return [...Object.values(all), asked.lines, changes.lines].some((list) => list.includes(null)) ? down : { kind: "ready", total, ...all, asked, changes };
 }
 /** The name of an agent, as every page draws it. Any program can say any name, a whole sentence too: between quotes that it cannot close, it reads as a name. */
 export const quoted = (program) => `«${program.replace(/[«»≪≫⟪⟫《》]/gu, "'")}»`;

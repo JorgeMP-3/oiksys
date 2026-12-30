@@ -4,59 +4,12 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, test } from "node:test";
 import { agency, COPY, grant as inTasks, PIECE } from "../test-support/agency.mjs";
-import { bookshop, companyWithTasks, firstTasks, memberThere, ownerThere, someTasks } from "../test-support/company-with-tasks.mjs";
-import { connector } from "../test-support/connected-agents.mjs";
-import { task } from "../test-support/invented-plane.mjs";
+import { agentsOffice, ALL, APP, BOOKS, CAFE, FINISH, grant, HANDOVER, NEXT, OWN } from "../test-support/agents-office.mjs";
+import { companyWithTasks } from "../test-support/company-with-tasks.mjs";
 
-const start = await companyWithTasks({ after }, { beside: "appointments" }), APP = "plane-tasks", VISITS = "appointments";
+const start = await companyWithTasks({ after }, { beside: "appointments" }), office = t => agentsOffice(t, start);
 const { folded } = await import("../src/agent-record.mjs");
-const OWN = "/api/bff/v1/agent-reads", ALL = "/api/admin/agent-reads", FINISH = "plane-tasks.finish@1", HANDOVER = "plane-tasks.handover@1", MINE = "plane-tasks.mine@1", NEXT = "appointments.next@1";
-const HOUR = 3_600_000, DAY = 24 * HOUR, BOOKS = "Librería Papel de Río", CAFE = "Café de la Plazuela";
-const people = [{ id: ownerThere, name: "Lucía", email: "lucia@example.test", key: "plane_api_lucia" }, { id: memberThere, name: "Mateo", email: "mateo@example.test", key: "plane_api_marked" }];
-const grant = (user_id, clients, action = "leer", app = APP) => ({ kind: "persona", user_id, app, action, clients });
-
-/** Lucía administers, and Mateo has an agent that may read both applications and prepare the end of a task. Both see the two clients. */
-async function office(t) {
-  const wire = connector(), projects = someTasks();
-  projects[bookshop].tasks.push(task(31, { name: "Reponer los moldes", assignees: [memberThere] }));
-  const company = await start({ wire, projects, people }), { db, plane, readApp, propose } = company;
-  t.after(company.close);
-  const as = async who => {
-    const enter = await fetch(`${company.address}/__entrar?quien=${who}`, { redirect: "manual" }), cookie = enter.headers.getSetCookie().map(one => one.split(";")[0]).join("; ");
-    const session = await (await fetch(company.address + "/auth/session", { headers: { cookie } })).json();
-    return async (url, method = "GET", body) => {
-      const answer = await fetch(company.address + url, { method, headers: { cookie, "content-type": "application/json", "x-csrf-token": session.csrf_token }, ...(body ? { body: JSON.stringify(body) } : {}) });
-      const text = await answer.text();
-      return { status: answer.status, body: text ? JSON.parse(text) : null };
-    };
-  };
-  const owner = await as("dueno"), member = await as("empleado"), users = (await owner("/api/admin/people")).body.users;
-  const [lucia, mateo] = ["Lucía Roble", "Mateo Lino"].map(name => users.find(one => one.display_name === name).id);
-  const ok = async sent => { const got = await sent; assert.equal(got.status, 200, JSON.stringify(got.body)); return got.body; };
-  const set = async changes => { const { version } = await ok(owner("/api/admin/permisos")); await ok(owner("/api/admin/permisos", "PUT", { version, changes })); };
-  const [books, cafe] = await firstTasks(owner, () => [grant(lucia, "*"), grant(mateo, "*")]);
-  await set([grant(lucia, "*", "leer", VISITS), grant(mateo, "*", "leer", VISITS), grant(mateo, "*", "terminar"), grant(mateo, "*", "editar", "mcp")]);
-  await owner(`/api/tareas/_key/people/${mateo}`, "PUT", { account: people[1].email });
-  await ok(member("/api/tareas/_key/me", "PUT", { key: people[1].key }));
-  const mine = await wire.connect(db, mateo, { program: "Claude Code" });
-  mine.areas.mcp = "write";
-  const { reads, proposals } = (await ok(member("/api/bff/v1/agents"))).agents.find(one => one.id === mine.id);
-  const at = (kind, one) => `/api/bff/v1/agents/${mine.id}/${kind}/${one.stamp}`, finish = proposals.find(one => one.id === FINISH);
-  for (const one of reads) await ok(member(at("reads", one), "PUT"));
-  await ok(member(at("proposals", finish), "PUT"));
-  /** A line of the log, as the portal writes it. */
-  const logged = async (id, event, moment, own = {}) => {
-    const row = { person: mateo, connection: mine.id, program: "Claude Code", action: FINISH, client: books, item: bookshop + "." + task(3).id, receiver: null, ...own };
-    await db.run(`INSERT INTO oiksys_task_proposal_log (proposal_id, person_id, connection_id, program, action, client_id, item, revision, event, at, receiver_id) VALUES ($1,$2,$3,$4,$5,$6,$7,'r',$8,$9,$10)`,
-      [id, row.person, row.connection, row.program, row.action, row.client, row.item, event, Math.trunc(moment), row.receiver]);
-  };
-  const read = (moment, clients, own = {}) => { const row = { person: mateo, connection: mine.id, program: "Claude Code", operation: MINE, ...own };
-    return db.run("INSERT INTO oiksys_app_reads (person_id, connection_id, program, operation, clients, at) VALUES ($1,$2,$3,$4,$5,$6)", [row.person, row.connection, row.program, row.operation, JSON.stringify(clients), moment]); };
-  const tasks = async () => (await ok(readApp(mine))).items, prepare = one => propose(mine, { item: one.id, revision: one.revision, task: one.title });
-  const own = (search = "") => ok(member(OWN + search)), all = (search = "") => ok(owner(ALL + search));
-  return { db, plane, wire, owner, member, lucia, mateo, books, cafe, mine, set, ok, at, finish, logged, read, tasks, prepare, own, all, readApp,
-    decide: (id, decision = "approve") => member("/api/bff/v1/task-proposals", "POST", { id, decision }) };
-}
+const HOUR = 3_600_000, DAY = 24 * HOUR;
 const askedOf = body => body.asked.lines.map(one => [one.app.name, one.clients.map(client => client.name), one.times]);
 const statesOf = body => body.changes.lines.map(one => one.state);
 
