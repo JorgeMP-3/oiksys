@@ -11,6 +11,8 @@ export const same = (a, b) => JSON.stringify(Array.isArray(a) ? [...a].sort() : 
 // ── Where the page is ──
 export const VIEWS = ["people", "roles", "record", "settings", "company"];
 const ASKED = { people: null, roles: "puestos", record: "registro", settings: "ajustes", company: "empresa" };
+/** The part of the record with what the agents read, as `open`: it is a list of its own, and no panel. */
+export const READS = "agentes";
 export function placeOf(search) {
   const params = new URLSearchParams(search);
   return { view: VIEWS.find((id) => ASKED[id] === params.get("ver")) ?? "people", open: params.get("abre") };

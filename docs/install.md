@@ -684,8 +684,9 @@ warns that nobody has verified the name. Then ask the agent who it is in the com
 
 **What the company knows of a client** is the first thing worth asking: «¿cómo paga la panadería?». The agent answers with
 [the text of the portal](contracts/oiksys-context-v1.md), who confirmed it and when, or says that nobody has. The person needs that
-client in **Clientes → Ver** and in **Lo que sabemos → Leer**. Nothing but the portal's database keeps who read what, through which
-agent and when: no page shows it yet.
+client in **Clientes → Ver** and in **Lo que sabemos → Leer**. Afterwards the person sees in **Mi perfil → Tu agente** of which client it
+read and when, and whoever administers, in **Administración → Registro**, [everybody's](contracts/oiksys-agent-reads-v1.md). Which text it was, only
+the portal's database keeps:
 
 ```sh
 sudo docker exec oiksys-postgres-1 psql -U postgres -d bff -c \

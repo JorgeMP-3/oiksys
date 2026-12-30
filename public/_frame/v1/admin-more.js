@@ -4,8 +4,9 @@ import { html, nothing } from "./lib/lit-html.js";
 import { repeat } from "./lib/directives/repeat.js";
 import T from "./es-work.js";
 import A from "./es-admin.js";
-import { adoptionOf, nameOf, settingChanges } from "./admin-model.js";
-import { sentenceOf } from "./admin-record.js";
+import { READS, adoptionOf, nameOf, settingChanges } from "./admin-model.js";
+import { readSentence, sentenceOf } from "./admin-record.js";
+import { twins } from "./agent-reads.js";
 import { whyNot } from "./admin-actions.js";
 import { problemText } from "./work-actions.js";
 import { longDay, longMoment } from "./work-dates.js";
@@ -25,12 +26,33 @@ export function moreOf({ admin, name, roleName, scope, verb, leads }) {
 
   // ── The record ──
   const sentence = (entry) => sentenceOf(entry, { ...state(), who, roleName, scope, verb });
+  const dayTitle = (day) => longDay(day).replace(/^el /, "").replace(/^./, (letter) => letter.toUpperCase());
+  /** The record has two lists. What people change is what whoever administers comes for, so it is the first one. */
   function record() {
+    const { reads: own, open } = state(), mode = (id, text) => html`<button type="button" aria-pressed=${String((open === READS) === (id === READS))} @click=${() => admin.go({ view: "record", open: id })}>${text}</button>`;
+    return html`${admin.agentsDoor || own.agents.length || open === READS ? html`<div class="ok-modes adm-lists" role="group" aria-label=${r.which}>${mode(null, r.modes.changes)}${mode(READS, r.modes.reads)}</div>` : nothing}${open === READS ? reads() : changes()}`;
+  }
+  /** What the agents read: a line for each day, agent and client, by agent and by client. */
+  function reads() {
+    const { kind, lines, total, agents, clients, agent, client } = state().reads, k = r.reads, days = new Map(), again = () => admin.readReads();
+    for (const line of lines) days.set(line.day, [...(days.get(line.day) ?? []), line]);
+    if (kind === "loading") return loading();
+    if (["down", "hidden"].includes(kind)) return empty([k.down, ""], button({ label: T.retry, click: again }));
+    if (!agents.length) return empty(k.none);
+    const whose = (one) => k.whose(one.program, one.person?.name), alike = twins(agents, whose);
+    const choose = (name, any, now, options, set) => html`<label><span>${name}</span><span class="ok-select"><select @change=${(event) => set(event.target.value)}><option value="" .selected=${!now}>${any}</option>${options.map(([id, text]) => html`<option value=${id} .selected=${id === now}>${text}</option>`)}</select></span></label>`;
+    return html`<p class="ok-list-note">${k.note} ${k.named}</p>
+      <div class="ok-fill adm-only">${choose(k.agent, k.anyAgent, agent, agents.map((one) => [one.id, alike(one) ? k.twin(whose(one), longMoment(one.last)) : whose(one)]), (id) => admin.readReads({ agent: id }))}
+        ${choose(k.client, k.anyClient, client, clients.map((one) => [one.id, one.name]), (id) => admin.readReads({ client: id }))}</div>
+      ${lines.length ? repeat(days, ([day]) => day, ([day, own]) => html`<h2 class="ok-group">${dayTitle(day)}</h2><ul class="ok-rows">${own.map((line) => html`<li class="adm-entry"><span>${readSentence(line)}</span><time datetime=${line.last}>${hour(line.last)}</time></li>`)}</ul>`) : html`<p class="ok-list-note" role="status">${k.noMatch}</p>`}
+      ${total > lines.length ? html`<p class="ok-list-note">${k.some(lines.length, total)}</p>` : nothing}`;
+  }
+  function changes() {
     const { kind, rows, next } = state().record, days = new Map();
     for (const entry of rows) days.set(dayOf(entry.at), [...(days.get(dayOf(entry.at)) ?? []), entry]);
     if (kind === "loading") return loading();
     if (!rows.length) return kind === "down" ? empty([r.down, ""], button({ label: T.retry, click: () => admin.readRecord() })) : empty(r.none);
-    return html`${repeat(days, ([day]) => day, ([day, entries]) => html`<h2 class="ok-group">${longDay(day).replace(/^el /, "").replace(/^./, (letter) => letter.toUpperCase())}</h2><ul class="ok-rows">${entries.map((entry) => html`<li class="adm-entry"><span>${sentence(entry)}</span><time datetime=${new Date(entry.at).toISOString()}>${hour(entry.at)}</time></li>`)}</ul>`)}
+    return html`${repeat(days, ([day]) => day, ([day, entries]) => html`<h2 class="ok-group">${dayTitle(day)}</h2><ul class="ok-rows">${entries.map((entry) => html`<li class="adm-entry"><span>${sentence(entry)}</span><time datetime=${new Date(entry.at).toISOString()}>${hour(entry.at)}</time></li>`)}</ul>`)}
       ${kind === "down" ? problemLine(r.down, html`<button type="button" @click=${() => admin.readRecord({ more: true })}>${T.retry}</button>`) : nothing}
       ${next ? html`<button type="button" class="ok-older" ?disabled=${kind === "more"} @click=${() => admin.readRecord({ more: true })}>${r.more}</button>` : nothing}`;
   }
