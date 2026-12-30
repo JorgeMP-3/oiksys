@@ -15,7 +15,9 @@ refuse() { case "$2" in *"$3"*) echo "FAIL $1: it contains $3"; failed=1 ;; *) e
 behind() { # what the three of behind answer, or nothing if they are stopped
 	docker rm -f "$net-echo" >/dev/null 2>&1 || true
 	[ -n "$1" ] || return 0
-	printf ':8080, :9000, :8000 {\n\trespond "behind the door" %s\n}\n' "$1" > "$folder/echo"
+	if [ "$1" = cut ]; then echo ":8080, :9000, :8000 {
+		abort
+	}" > "$folder/echo"; else printf ':8080, :9000, :8000 {\n\trespond "behind the door" %s\n}\n' "$1" > "$folder/echo"; fi
 	docker run -d --name "$net-echo" --network "$net" --network-alias portal --network-alias login --network-alias connector -v "$folder/echo:/etc/caddy/Caddyfile:ro" "$image" >/dev/null
 	for _ in 1 2 3 4 5 6 7 8 9 10; do docker exec "$net-echo" nc -z 127.0.0.1 8080 2>/dev/null && return; sleep 0.3; done
 }
@@ -26,7 +28,7 @@ for _ in 1 2 3 4 5 6 7 8 9 10; do docker exec "$net-proxy" nc -z 127.0.0.1 8083 
 docker exec "$net-proxy" nc -z 127.0.0.1 8083 || { docker logs "$net-proxy" 2>&1 | grep '"error"\|Error' | tail -3; echo "Caddy does not start"; exit 1; }
 ask() { # port, path, method, what it accepts
 	# Whoever hangs up before the answer gets none, so it waits a moment.
-	{ printf '%s %s HTTP/1.1\r\nHost: lab.test\r\nAccept: %s\r\nContent-Length: 0\r\nConnection: close\r\n\r\n' "${3:-GET}" "$2" "${4:-text/html,application/xhtml+xml,*/*;q=0.8}"; sleep 0.5; } | docker exec -i "$net-proxy" nc 127.0.0.1 "$1" | tr -d '\r'
+	{ printf '%s %s HTTP/1.1\r\nHost: lab.test\r\nAccept: %s\r\nContent-Length: 0\r\nConnection: close\r\n\r\n' "${3:-GET}" "$2" "${4:-text/html,application/xhtml+xml,*/*;q=0.8}"; sleep 0.3; } | docker exec -i "$net-proxy" nc 127.0.0.1 "$1" | tr -d '\r'
 }
 portal=8083 login=8084 agents=8085 page="OikSys se está actualizando" flow=/if/flow/company-login/
 
@@ -55,6 +57,14 @@ for door in $portal $login; do
 	expect "$door says that it goes on" "$(ask $door /_updating)" "HTTP/1.1 503"
 done
 refuse "nothing else is read from there" "$(ask $portal /static/fonts/../../data/updating)" "HTTP/1.1 200"
+
+behind cut
+for door in "$portal /api/bff/v1/agents POST" "$login $flow POST" "$agents /mcp POST"; do
+	answer=$(ask $door)
+	expect "what $door was saving when it closed is not known" "$answer" "HTTP/1.1 502"
+	refuse "and nobody is told to repeat it" "$answer" "Retry-After"
+done
+expect "and whoever was reading is told when to ask again" "$(ask $portal /api/bff/v1/agents)" "Retry-After: 30"
 
 behind 503
 expect "accounts that are starting are the page too" "$(ask $login $flow)" "$page"

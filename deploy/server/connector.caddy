@@ -15,8 +15,15 @@
 	}
 	respond 404
 	handle_errors 502 503 504 {
-		header @updating Retry-After 30
-		respond @updating 503
-		respond {err.status_code}
+		handle @halfway {
+			respond {err.status_code}
+		}
+		handle @updating {
+			header Retry-After 30
+			respond 503
+		}
+		handle {
+			respond {err.status_code}
+		}
 	}
 }
