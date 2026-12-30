@@ -256,10 +256,11 @@ export function applicationRows(value, app) {
   const rows = value.items.map((item) => {
     if (!item || !right(item) || !finishes(item)) invalid(source);
     seen.add(item.id);
-    const client = item.client ? { id: text(item.client.id) || null, name: cut(item.client.name, LONG.client) } : null, { completion } = item, answers = answersOf(item);
+    const client = item.client ? { id: text(item.client.id) || null, name: cut(item.client.name, LONG.client) } : null, { completion } = item, shows = shownOf(item, app.home ?? "");
+    // Nobody decides about a picture that they cannot see: with one that was left out, it is answered in its application.
+    const answers = item.picture != null && !shows.picture ? [] : answersOf(item);
     return row(source, item.id, "decision", { title: cut(item.title, LONG.title), label: app.label, icon: app.icon, client, context: cut(item.context, LONG.context), due: day(item.due), body: cut(item.text, LONG.text),
-      // What the page of each day will draw of it (application-work.js). The list of today does not.
-      shows: shownOf(item, app.home ?? ""), href: app.href + "?item=" + encodeURIComponent(item.id), actions: completion ? ["finish", "open"] : ["open"],
+      shows, href: app.href + "?item=" + encodeURIComponent(item.id), actions: completion ? ["finish", "open"] : ["open"],
       ...(completion ? { finish: { url: app.home, revision: item.revision, label: text(completion.label), past: text(completion.past), about: text(completion.about) } } : {}),
       ...(answers.length ? { answering: { url: app.home, revision: item.revision, answers } } : {}) });
   });

@@ -261,7 +261,7 @@ The block of `interfaz.cliente` can bring, beside `items`, the pieces of that cl
 - **`done: true`**: nothing waits in it, and its day is never late.
 - They come in the order in which they are shown. `more` is how many there are besides.
 - **`items` says the same in words,** for a portal of before, and never comes empty when there is `work`. A page that draws `work` does not draw `items` too.
-- With one that has no `id`, `title` or `state`, or two with the same `id`, none of `work` counts, and the block is `items`.
+- One that has no `id`, `title` or `state`, or that repeats an `id`, is left out, and the others stay. With none left, the block is `items`.
 - What waits for this person in one of them is in its row of Inicio, with the same `id`.
 
 [Campañas](../../deploy/campaigns) sends all of it. [Citas](../../deploy/appointments), the hour and who noted it.
@@ -520,7 +520,7 @@ application of before may have sent something with this name. With `answers`, th
 answer is a `200` with `"done": true`.
 
 - **Nobody answers about what they have not seen.** If the item has a `picture`, its answers wait until that one, whole, has loaded in front of the person. `revision` is the one that came
-  with it. If the list is read again meanwhile and it is another one, it has to be seen too.
+  with it. If the list is read again meanwhile and it is another one, it has to be seen too. A `picture` that is not right takes the answers with it: nobody could see what they are about.
 - **`key` is the press.** The same answer, about the same revision and with the same words, has the same `key`, also when it is sent again because nobody knows
   whether it arrived. The application keeps it with what it writes, and answers the second one as the first: the same press twice is one decision.
 - **What is recorded is what would be recorded in the application,** by the same write: with the same author, the same version and the same words.
