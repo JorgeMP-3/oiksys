@@ -8,6 +8,7 @@ import { check } from "../check/check.mjs";
 import { start } from "../simulator/server.mjs";
 import { environment } from "./environment.mjs";
 import { propose } from "./propose.mjs";
+import { save } from "./save.mjs";
 import { DEVKIT, prepare } from "./prepare.mjs";
 import es from "./es.mjs";
 
@@ -99,6 +100,13 @@ const [command, ...args] = process.argv.slice(2);
 let code;
 switch (command) {
   case "entorno": code = environment() ? 0 : 1; break;
+  case "guardar": {
+    const [dir, flag, approved] = args;
+    if (![1, 3].includes(args.length) || (args.length === 3 && (flag !== "--confirmar" || !approved)) ||
+        !statSync(dir, { throwIfNoEntry: false })?.isDirectory()) { console.error(es.usageSave); code = 2; break; }
+    code = await save(path.resolve(dir), approved);
+    break;
+  }
   case "proponer": {
     const asked = args.includes("--entregar"), shown = option(args, "--entregar");
     const dirs = args.filter((arg) => !arg.startsWith("--"));

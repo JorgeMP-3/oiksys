@@ -4,13 +4,22 @@ The kit hands the tool in to a private repository of the company. An administrat
 The example agency supports the full publication cycle locally. For a full module, the installation
 also supplies the API server, database and proxy configuration.
 
+## Save work in progress
+
+For «guárdala», run `../../devkit guardar .` in the tool's folder. A light tool that only reads can be saved before it builds, even with no description, owner or tests yet. The initial `personal` setting still prevents hand-in. Say where the private copy goes before the first save.
+
+- Show the list when the kit prints one. Ask whether it is safe to save, after checking for real client names or data. With their yes repeat the command with `--confirmar <code>`. A change to the files or the destination invalidates that code.
+- The kit remembers the paths successfully uploaded from this folder to this repository in `.oiksys-repository.json`. On the next «guárdala» it checks the contents again and saves straight away unless there are new paths. Tell them in one sentence that the company keeps a private copy and it has not been handed in.
+- Only source files go on the separate branch `draft`. No version is created. The collector reads versions and all their ancestors, so a version descends only from the last version. Never merge drafts into `main`.
+- On another computer use a fresh copy of the company's kit. As the agent, clone the requested copy into an empty folder with `git clone --branch draft <repositories>/<name>.git herramientas/<name>` from the kit. For a handed-in version use `--branch main` instead. Keep the remote named `origin` and use the kit to save or hand in again. Never overwrite local work.
+
 ## 1. Check it and propose it
 
 In `oiksys-modulo.json`, write the description, who answers for the tool (`dueno`) and who it is for:
 
 | `publicacion` | Who it is for |
 |---|---|
-| `{ "nivel": "personal" }` | Only you, on your computer. It cannot be proposed |
+| `{ "nivel": "personal" }` | Only for your own use. It can be saved privately but cannot be proposed |
 | `{ "nivel": "grupo", "roles": ["studio"] }` | The people with one of those roles |
 | `{ "nivel": "general" }` | The whole team |
 

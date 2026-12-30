@@ -34,15 +34,14 @@ export const withHome = (dir, files, home = os.homedir()) => files.filter((file)
 
 // Telephones and e-mail addresses, which are of somebody. The invented ones end in .example, and the ones of whoever
 // answers for the tool are in its manifest on purpose. It cannot know the name of a client: the person reads the list.
-const MAIL = /[\w.+-]+@(?:[\w-]+\.)+(?!(?:png|jpe?g|svg|webp|avif|gif|ico|css|[cm]?[jt]sx?)\b)[a-z]{2,}/gi, INVENTED = /@(?:[\w-]+\.)*(?:example|invalid|test)(?:\.(?:com|org|net))?$/i;
+const MAIL = /(?<![\w.+-])[\w.+-]+@(?:[\w-]+\.)+(?!(?:png|jpe?g|svg|webp|avif|gif|ico|css|[cm]?[jt]sx?)\b)[a-z]{2,}/gi, INVENTED = /@(?:[\w-]+\.)*(?:example|invalid|test)(?:\.(?:com|org|net))?$/i;
 const PHONE = /(?<![\w.,-])(?:\+\d{1,3}[ .-]?)?(?:[6789]\d{2}[ .-]\d{3}[ .-]\d{3}|[6789]\d{2}(?:[ .-]\d{2}){3})(?![\w-])|\+\d{10,14}\b/;
-const WRITTEN = /\.(?:[cm]?[jt]sx?|html|json|md|sql|txt)$/i, NOT_THEIRS = /^(?:oiksys\/|pnpm-lock\.yaml$|oiksys-modulo\.json$)/;
 
 /** The files that have somebody's telephone or e-mail address, with the first one of each. */
 export function withPeople(dir, files, known = []) {
-  return files.filter((file) => WRITTEN.test(file) && !NOT_THEIRS.test(file)).flatMap((file) => {
-    const text = readFileSync(path.join(dir, file), "utf8"), mail = [...text.matchAll(MAIL)].map(([one]) => one).find((one) => !INVENTED.test(one) && !known.includes(one));
-    const found = mail ?? text.match(PHONE)?.[0];
+  return files.flatMap((file) => {
+    const text = readFileSync(path.join(dir, file), "utf8"), mail = text.includes("@") && [...text.matchAll(MAIL)].map(([one]) => one).find((one) => !INVENTED.test(one) && !known.includes(one));
+    const found = mail || text.match(PHONE)?.[0];
     return found ? [`${file}: ${found}`] : [];
   });
 }

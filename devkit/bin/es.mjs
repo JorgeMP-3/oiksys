@@ -10,6 +10,8 @@ export default {
   simular [carpeta …] [--puerto 4810]   Sirve el simulador y el build de cada carpeta; para probar lecturas, pnpm dev
   comprobar <carpeta> [--rapido] [--renombrar]
                                         Lo que se mira antes de proponerla (--rapido: sin instalar ni pruebas)
+  guardar <carpeta> [--confirmar <código>]
+                                        Guarda una copia privada, aunque esté a medias, sin entregarla
   proponer <carpeta> [--seco] [--entregar <código>]
                                         La comprueba, enseña lo que subiría y, con un sí, la entrega
   catalogo                              Lo que una herramienta puede leer de OikSys o proponerle
@@ -17,6 +19,7 @@ export default {
 Más en README.md y AGENTS.md.`,
   usageCreate: "Uso: ./devkit crear <nombre> [--completo [--alcance persona|herramienta|cliente]] [--titulo título]",
   usagePropose: "Uso: ./devkit proponer <carpeta> [--seco | --entregar <código>]",
+  usageSave: "Uso: ./devkit guardar <carpeta> [--confirmar <código>]",
   usagePrepare: "Uso: ./devkit preparar <carpeta> [--no-publicadas]",
   usageCheck: "Uso: ./devkit comprobar <carpeta> [--rapido] [--renombrar]",
   // `crear`
@@ -60,6 +63,18 @@ Rellena oiksys-modulo.json (descripción y dueño) antes de proponerla.`,
   installed: "instalado",
   ghSession: "  Para comprobar si tienes sesión, ejecuta gh auth status (requiere conexión).",
   installGh: "  Si quieres usarlo: instala GitHub CLI desde https://cli.github.com/ y ejecuta gh auth login.",
+  // `guardar`
+  draftManifest: "Para guardar la copia, hace falta el nombre de la herramienta en oiksys-modulo.json.",
+  draftOnlyReads: "Solo se guardan así herramientas que leen, sin servidor propio ni cambios en otras aplicaciones.",
+  draftChanged: "La copia ha cambiado. Vuelve a pedir la lista con guardar antes de confirmar.",
+  draftList: (url, files, left, code) => `Se guardará una copia privada en ${url}, sin entregarla.
+Estos son los archivos que se guardarán, además de la carpeta oiksys/ del kit:
+${files.map((file) => "  " + file).join("\n")}
+${left.length ? "Se quedan en tu ordenador:\n" + left.map((file) => "  " + file).join("\n") + "\n" : ""}
+Comprueba que no haya nombres ni datos de clientes reales. ¿Guardo la copia?
+Todavía no se ha subido nada. Con tu sí, repite la orden con --confirmar ${code}`,
+  saved: "He guardado una copia privada en la empresa para que puedas seguir en otro ordenador, sin entregarla.",
+  notSaved: "No se ha guardado la copia.",
   // `proponer`
   fillIn: "Completa la descripción y el dueño en oiksys-modulo.json; sustituye los textos de ejemplo.",
   personalOnly: "Una herramienta personal es solo para uso local. Para proponerla, elige grupo con roles o general.",
