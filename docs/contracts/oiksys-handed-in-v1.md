@@ -3,7 +3,7 @@
 How a tool goes from its private repository to the portal: what the collector leaves, what whoever administers sees, and
 what publishing does. The kit's side is in [`publishing.md`](../../devkit/publishing.md), and the plan it belongs to in
 [Tools from GitHub](../tools-from-github.md). **Only for tools that read.** The example company uses a local stand-in. An installed portal
-answers 404 at these addresses until the operator enables [handed-in tools](../install.md#tools-handed-in-by-the-team).
+answers 404 at these addresses until the operator enables [handed-in tools](../install.md#tools-handed-in-by-the-team), and again when they [turn them off](#turned-off).
 
 ## Who has what
 
@@ -328,6 +328,25 @@ its code and asking for a pass. On a regular installation it negotiates
 TLS itself through a fixed byte relay to `api.github.com:443`. In a lab the socket goes to the stand-in and there is
 no relay. The portal can still serve what was published if the host becomes unavailable. On startup and every five
 minutes the installed collector also looks by itself. Concurrent looks share a single pass.
+
+### Turned off
+
+`oiksys tools-off` takes away the collector, the rebuilder, the publisher and the relay. The folder of the installation keeps
+everything and changes its name, and that name is the decision:
+
+| Folder | The addresses of this contract | The published tools |
+|---|---|---|
+| `tools` | Answer | Are served |
+| `tools-kept`, with `--keep-pages` | 404, and `/auth/session` carries no `handed_in` | Are served, from the same folder and with the same permissions |
+| `tools-closed`, with `--close-pages` | 404 | 404, as in an installation that never enabled them |
+
+- **One rename is the whole change.** The mark of maintenance carries the name that was ordered, so `start` finishes it after a cut.
+  The containers that mount the folder are removed before it: Docker would make the old one again, empty.
+- **The database is not touched:** registrations, withdrawals and permissions are the ones of before. With the pages closed,
+  the panel of permissions does not show them, and saving another permission leaves them alone.
+- **A release from before this looks only for `tools`,** and so do the timers that it leaves on the server. It finds nothing, so it serves neither.
+- **The key and the application stay in the folder,** for `oiksys tools` to use them again. GitHub is not told. The order names
+  each application that `connection.json` and `pending.json` know of, and the organisation of the token. It never shows what else is in those files.
 
 Backup, restore, update and rollback keep the same files, database grants and key. A release without the necessary
 services cannot replace one using them. [Rehearse the full path](../install.md#rehearse-tools-on-a-disposable-host).

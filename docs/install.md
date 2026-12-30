@@ -185,7 +185,7 @@ Replace the placeholder with the administrator's ID. Keep the link private. The 
 **Use invented data only.** The server builds each new version from its source and compares the entire page.
 The code itself can still do harm. Only light tools that read can be published. Actions and tools with a server stay off.
 
-The setting is off on every installation. It adds no service, key or network until the operator enables it, once:
+The setting is off on every installation. It adds no service, key or network until the operator enables it. [It can be turned off again](#turn-them-off-and-on-again):
 
 ```sh
 sudo deploy/server/oiksys tools
@@ -246,6 +246,36 @@ Protect the archive as carefully as the live keys. Restoring an old copy can res
 Replace it with the command above, or connect GitHub again. A release from before that page does not know what an owner
 connected or disconnected: after going back to one, it reads with the token of the server if there is one, and with nothing if not. Updates and rollback retain the installation folder. With tools enabled, a
 release without support is refused before shutdown. See the [contract](contracts/oiksys-handed-in-v1.md).
+
+### Turn them off, and on again
+
+One order stops what comes in. It asks you to choose what happens with the pages that are already published:
+
+```sh
+sudo deploy/server/oiksys tools-off --keep-pages
+sudo deploy/server/oiksys tools-off --close-pages
+```
+
+| | What the team makes | The published pages |
+|---|---|---|
+| `--keep-pages` | Nothing new arrives, and nobody can try, publish, return or withdraw | The same people open them. Take one away in **Administración → Puestos** |
+| `--close-pages` | The same | Nobody opens them, by the menu or by their address |
+
+- **Nothing is deleted.** The pages, what was waiting, the permissions and the key stay on the server and in its copies. You can go from one choice to the other with the same order.
+- **It takes some seconds,** in which the portal does not answer. If it is cut, `sudo deploy/server/oiksys start` finishes what was ordered.
+- **It stays off** after a restart, an update, a rollback and a restored copy. A copy made *before* you turned them off brings them back on: the restore says so, and you give the order again.
+- **After a rollback to a release from before this order,** they are off and the published pages are closed too, whatever you chose. They open again with the next update.
+- **`sudo deploy/server/oiksys status`** says whether they are on or off.
+
+`sudo deploy/server/oiksys tools` turns them on again, with the pages, the deliveries, the permissions and the connection
+that there were. With the name of the organisation it also asks for a new token. What the team handed in meanwhile arrives then.
+
+**GitHub does not know that they are off.** The application or the token that you gave goes on being able to read the
+organisation until somebody takes it away there. The order says which ones it knows of and where an owner of the
+organisation [deletes the application](https://docs.github.com/en/apps/maintaining-github-apps/deleting-a-github-app) or
+[revokes the token](https://docs.github.com/en/organizations/managing-programmatic-access-to-your-organization/reviewing-and-revoking-personal-access-tokens-in-your-organization).
+Do it only if you are not going to turn them on again: afterwards GitHub has to be connected from the beginning. Whoever makes
+tools can still hand them in, and they stay in GitHub.
 
 ### Rehearse tools on a disposable host
 
@@ -872,6 +902,8 @@ The image builds before the outage. A startup failure after the switch triggers 
 **The list «Clientes» is the limit of every application** from the release that brings database migration 40. The first start writes in each list the clients that each role and person already reached, so nobody loses or gains one in an application, nor what is known of one. The log of **Administración** shows those changes as «La actualización del portal». **A rollback to a release before it gives back what was only taken from the list,** because that release does not look at it. Before you roll back, take those clients from each application too, and shorten any list of more than 500 clients: that release cannot read it, and closes «Clientes» to whoever has it. **The lists are not written again when you update a second time.** What is given in an application meanwhile, also after an update that fails and returns by itself, needs its client in the list: the command says so when it goes back, and afterwards **Administración** says, under the people, which roles and people have a client in an application that is not in their list. Whoever was given **Todos los clientes** in an application has then those of their list, and **Administración** names them only if that list is empty.
 
 **The door for agents** stays as it was, and an update disconnects nobody. The images of the connector are kept like those of the portal. An update does not open the door, and a company installed before it existed goes on with it closed until you run [`open-agents`](#the-door-for-agents). A rollback to a release without the door closes it and says so. When you return to one that has it, the door opens again at its name and everybody connects their agents again. A rollback to one with the door and without what is known of a client, or without the questions between areas, keeps every agent connected: they stop finding those tools, and have them back with the next update.
+
+**[The tools of the team](#turn-them-off-and-on-again)** stay on or off, as they were. With them off, a rollback to a release without `tools-off` closes the published pages as well, and says so. They open again when you return to one that has it.
 
 If a migration differs from the recorded database history, setup names the changed SQL file and stops. Restore the original file in the release and put the intended change in a new migration. Leave the database fingerprints intact.
 
