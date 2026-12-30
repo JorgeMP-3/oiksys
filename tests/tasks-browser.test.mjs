@@ -123,7 +123,9 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       assert.equal(await wide(page), 0);
 
       await go("/next/");
-      await page.locator(".ok-row", { hasText: "Factura de noviembre" }).locator(".ok-row-main").click();
+      // On a computer it leads already, and a press on its row would open it at once.
+      if (!computer) await page.locator(".ok-row", { hasText: "Factura de noviembre" }).locator(".ok-row-main").click();
+      await page.locator(".ok-lead").getByRole("heading", { name: "Factura de noviembre" }).waitFor();
       await page.locator(".ok-lead").getByRole("link", { name: "Abrir", exact: true }).click();
       await page.locator(".tar-one").waitFor();
       assert.match(await said(page.locator(".tar-one")), /Factura de noviembre Cliente Librería Papel de Río Fecha Venció el .* Estado Por hacer Prioridad Urgente/);
@@ -135,7 +137,7 @@ for (const { name, wide: computer, launch, context } of browsers()) {
     open("each person reads only what is theirs, and whoever has no permission, nothing", async ({ page, company, member, name, go, enter, connect }) => {
       await name(member, "mateo@example.test");
       await enter("empleado");
-      await page.locator("[data-ok-home]").getByText("Conecta tu cuenta de Plane").waitFor();
+      await page.locator(".ok-row").getByText("Conecta tu cuenta de Plane").waitFor();
       await go(KEY);
       assert.equal(await page.getByText("Quién es quién").count(), 0);
       await connect("plane_api_member");
