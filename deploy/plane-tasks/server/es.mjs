@@ -18,6 +18,8 @@ const and = (names) => new Intl.ListFormat("es").format(names);
 
 export default {
   day,
+  permissions: { crear: "crear tareas", terminar: "terminar tus tareas", open: "Abrir Administración",
+    own: (actions) => `Te falta permiso para ${and(actions)}.`, other: (actions, name) => `Para ${and(actions)}, pide permiso a ${name || "quien administra OikSys"}.` },
   readOnly: "Puedes consultar tus tareas. Ahora no se pueden guardar cambios ni ver las piezas a medias. Avisa a quien administra OikSys.",
   // A step whose turn has come, in Inicio: where its piece goes out, since when it waits, and its day. A phone shows one line, so what matters most goes first. With `most`, only the places that fit, and it is said that there are more.
   ready({ since, where }, due, today, most = Infinity) {

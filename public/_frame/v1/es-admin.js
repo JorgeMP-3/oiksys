@@ -31,6 +31,7 @@ export default catalogue({
   status: { in: "Entra", waiting: "Sin entrar todavía", invited: "Invitación enviada", failed: "Invitación sin enviar", out: "Sin acceso", plane: "Entra con Plane", none: "Sin cuenta", unknown: "Sin dato" },
   asks: { failed: "Repite la invitación", unknown: "Di si es del equipo o de fuera", departure: "Falta cerrar su acceso en Plane", role: "Dale un puesto", invalid: "Tiene un permiso que no se entiende" },
   you: "Tú",
+  usual: { title: "Permisos habituales que faltan", give: "Dar estos permisos", scope: "Se aplican a los clientes que cada persona tiene o reciba. Se mantienen los permisos personales y las listas de clientes.", pending: "Hay permisos habituales sin dar en estos puestos" },
   facts: { role: "Puesto", status: "Acceso", mail: "Correo", factor: "Segundo factor", plane: "Plane", whatsapp: "WhatsApp", people: "Personas", admins: "Administra" },
   statusAbout: {
     in: "Entra con su cuenta de OikSys", waiting: "Tiene su cuenta de OikSys, pero no ha entrado nunca con ella", plane: "Entra con su cuenta de Plane", none: "No tiene cuenta para entrar", out: "Se le quitó: no puede entrar", unknown: "No se sabe: el servicio de cuentas no responde", unsure: "No se sabe si ha entrado: faltan las invitaciones",
@@ -78,6 +79,7 @@ export default catalogue({
 
   // ── Questions and forms. Each one says to whom and what ──
   forms: {
+    usual: { title: "Dar los permisos habituales", text: "Si algo ha cambiado, cierra esta ventana y revisa la lista del puesto.", yes: "Dar estos permisos" },
     invite: { title: "Invitar a alguien", text: "Le llega un correo para crear su cuenta.", yes: "Enviar invitación", name: "Nombre", email: "Correo", role: "Puesto", pick: "Elige un puesto", guest: "De fuera del equipo. Solo ve lo suyo." },
     denied: "sin acceso",
     opens: (sees, pages) => (sees.length || pages.length ? `Con este puesto ve ${list([...new Set([...pages, ...sees])])}.` : "Este puesto todavía no da nada."),
@@ -113,6 +115,7 @@ export default catalogue({
   },
   enterAgain: "Entrar otra vez", check: "Comprobar",
   did: {
+    usual: (form) => ["Permisos habituales dados", form.target.name],
     invite: (f) => ["Invitación enviada", f.name], resend: (f) => ["Invitación reenviada", f.person.name], retry: (f) => ["Invitación enviada", f.person.name], cancelInvite: (f) => ["Invitación anulada", f.person.name], role: (f, name) => ["Puesto cambiado", `${f.person.name}: ${name(f.role)}`], permit: (f, name, thing) => [f.taking ? "Permiso quitado" : f.giving ? "Permiso devuelto" : f.give ? "Permiso dado" : "Permiso cambiado", `${thing}, ${f.target.name}`],
     level: (f, name) => ["Página cambiada", `${f.label}, ${name(f.role)}`], config: () => ["Ajuste guardado", ""], factor: (f) => [f.required ? "Segundo factor exigido" : "Segundo factor según su puesto", f.person.name], type: (f) => ["Guardado", f.person.name], off: (f) => ["Acceso quitado", f.person.name], on: (f) => ["Acceso devuelto", f.person.name], departure: (f) => ["Comprobado con Plane", f.person.name], link: (f) => ["Cuenta unida", f.person.name], unlink: (f) => ["Cuenta separada", f.person.name],
     whatsapp: (f) => ["WhatsApp vinculado", f.person.name], whatsappOk: (f) => ["WhatsApp confirmado", f.person.name], whatsappOff: (f) => ["WhatsApp quitado", f.person.name], adopted: (f) => ["Reenvío pedido", f.person.name], token: (f) => ["Acceso retirado", f.name], githubOff: (f) => [G.did, f.organisation], disconnect: (f) => ["Agente desconectado", `${f.agent.program}, de ${f.name}`],

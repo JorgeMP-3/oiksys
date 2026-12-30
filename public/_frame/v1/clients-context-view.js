@@ -16,7 +16,7 @@ const LONG = 160;
 const HEAD = 150;
 
 /**
- * @param {{ context: ReturnType<typeof import("./clients-context.js").createContext>, asked: ReturnType<typeof import("./requests-view.js").askingView>, timeZone?: string, textsOf: (client: string) => object[], nameOf: (client: string) => string, readsOf: (client: string) => object | undefined, again: (client: string) => unknown, reads: string, denied: () => string, permissions: string | null }} o
+ * @param {{ context: ReturnType<typeof import("./clients-context.js").createContext>, asked: ReturnType<typeof import("./requests-view.js").askingView>, timeZone?: string, textsOf: (client: string) => object[], nameOf: (client: string) => string, readsOf: (client: string) => object | undefined, again: (client: string) => unknown, reads: string, denied: (writing?: boolean) => string, permissions: string | null }} o
  *   readsOf: what the agents of this person read of the client (agent-reads.js). again: reading it again. reads: where all of it is
  *   denied: whom to ask for the permission, in words. permissions: where it is given
  * @returns {{ block: (answer: object, client: string) => unknown, follow: () => void }}  `follow`, after drawing the page: the form opens and closes as its state says
@@ -71,7 +71,8 @@ export function contextView({ context, asked, timeZone, textsOf, nameOf, readsOf
     if (answer.kind === "denied") return html`${quiet(denied())}${permissions ? html`<div class="ok-known-do">${linkButton({ label: K.denied.open, href: permissions })}</div>` : nothing}`;
     const { texts, writes, deleted: [gone] } = answer, halves = context.halves(client), loose = [...halves].filter(([id]) => !texts.some((one) => one.id === id)), first = !texts.length && !loose.length && !asked.waits(client), begins = first && !writes;
     const acts = [writes && !loose.some(([, own]) => !own.version) && button({ label: first ? K.acts.first : K.acts.more, variant: first ? "primary" : undefined, click: () => context.write(client) }), asked.button(client, begins)].filter(Boolean);
-    return html`${repeat(texts, ({ id }) => id, (text) => textOf(text, client, halves.get(text.id)))}
+    return html`${writes ? nothing : quiet(html`${denied(true)} ${permissions ? html`<a href=${permissions}>${K.denied.open}</a>` : nothing}`)}
+      ${repeat(texts, ({ id }) => id, (text) => textOf(text, client, halves.get(text.id)))}
       ${first ? html`<div class="ok-known-first"><h4>${K.empty.title}</h4><p>${writes ? K.empty.write : K.empty.read}</p></div>` : nothing}
       ${loose.map(([id, own]) => half(client, id, K.half.new(own.title.trim()), own))}
       ${asked.own(client)}

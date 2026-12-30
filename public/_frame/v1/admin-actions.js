@@ -60,6 +60,9 @@ const sameChange = (a, b) => same(a.clients, b.clients) && same(a.permitido, b.p
  * was lost. `needs`: the source that says it, when it is not one of those without which there is no list.
  */
 export const ACTIONS = {
+  // Keep the version of the list that was shown, even if a conflict refreshes the panel.
+  usual: { ask: ({ version, changes }) => [URLS.permits, { version, changes }, "PUT"],
+    left: ({ changes }) => ({ permits }) => changes.every(({ role, app, action }) => permits.templates[role]?.[app]?.[action] === "*") },
   invite: { ask: ({ name, email, role }) => [URLS.invites, { nombre: name.trim(), correo: email.trim().toLowerCase(), role }],
     missing: ({ name, email, role }) => (!name?.trim() ? "name" : !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email?.trim() ?? "") ? "email" : !role ? "role" : null) },
   resend: { ask: invite("resend") }, retry: { ask: invite("retry") }, cancelInvite: { ask: invite("cancel") },

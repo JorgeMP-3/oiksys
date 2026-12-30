@@ -1,6 +1,7 @@
 // Tareas in the browser: the open tasks of this person, or the one that was opened. The names of the clients come from the
 // portal, for the ones this person sees there; the server of this application only has their identifiers.
 import { ask } from "/_frame/v1/session.js";
+import { readAdministrators } from "/_frame/v1/admins-model.js";
 import { finishPiece, openPiece } from "/tareas/piece.js";
 import t from "/tareas/es.mjs";
 
@@ -137,6 +138,25 @@ function drawOne({ one, names }, ...notes) {
 }
 
 const clientNames = () => read("/api/bff/v1/my-clients").then(({ clients }) => new Map(clients.map(({ id, name }) => [id, name])), () => new Map());
+// A missing button can also mean no connection, no project, or a read-only server. Ask about grants themselves.
+async function permissionNote({ one, list }, mine) {
+  if (list && (list.readOnly || list.waiting || list.state !== "connected")) return;
+  const { apps } = await read("/api/bff/v1/my-permissions", false);
+  const actions = apps.find(app => app.id === "plane-tasks")?.actions, clients = one ? [one.client] : actions?.leer?.clients;
+  if (!clients?.length) return;
+  const missing = ["crear", "terminar"].filter(id => actions?.[id]?.all === false && Array.isArray(actions[id].clients)
+    && !clients.some(client => actions[id].clients.includes(client))).map(id => t.permissions[id]);
+  let note;
+  if (missing.length) {
+    const { user } = await read("/auth/session", false);
+    note = user.is_owner ? el("p", {}, t.permissions.own(missing), " ", el("a", { class: "ok-link", href: "/equipo/?ver=puestos&abre=" + encodeURIComponent(user.role) }, t.permissions.open))
+      : el("p", {}, t.permissions.other(missing, (await readAdministrators())[0]));
+    note.setAttribute("data-permissions", "");
+  }
+  if (mine !== turn) return;
+  host.querySelector("[data-permissions]")?.remove();
+  if (note) host.querySelector(".ok-ph")?.after(note);
+}
 /** What the page shows now: one task or, if it is no longer there or there is no key, the list, which says why. */
 async function look() {
   const names = clientNames();
@@ -152,7 +172,9 @@ async function load(quiet = false, note = null) {
   if (!quiet) host.setAttribute("aria-busy", "true");
   try {
     const now = await look(), text = JSON.stringify([now, [...now.names]]);
-    if (mine !== turn || (quiet && text === shown)) return;
+    if (mine !== turn) return;
+    permissionNote(now, mine).catch(() => {});
+    if (quiet && text === shown) return;
     shown = text;
     now.one ? drawOne(now, note) : drawList(now, now.gone ? alert(now.gone) : note);
   } catch (error) {

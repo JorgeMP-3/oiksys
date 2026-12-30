@@ -57,6 +57,24 @@ const keyOwner = appId => {
 };
 // An application of the installation only counts for the roles it admits.
 const admits = (appId, role) => !INSTALLED.has(appId) || INSTALLED.get(appId).roles.includes(role);
+// A suggestion is never a default. Only these positions have one, and only inside each person's client list.
+const USUAL = {
+  context: { admin: ["leer", "editar", "confirmar"], member: ["leer", "editar"], accounts: ["leer", "editar"], management: ["leer", "editar", "confirmar"] },
+  "plane-tasks": { admin: ["leer", "terminar", "pasar", "crear"], member: ["leer", "terminar", "pasar", "crear"] },
+  appointments: { admin: ["leer", "editar", "llegada"], member: ["leer", "editar", "llegada"] },
+  campaigns: { admin: ["leer", "editar", "aprobar"], member: ["leer", "editar"] },
+  adverts: { admin: ["leer"], member: ["leer"] },
+};
+async function usualPermissions(tx, roles) {
+  // A deleted grant is a decision too. Include unreadable rows and older installations with no audit for a row.
+  const decided = await tx.query(`SELECT role, app, action FROM permisos_rol
+    UNION SELECT role, app, action FROM permisos_audit WHERE scope='rol'`);
+  const taken = new Set(decided.map(({ role, app, action }) => [role, app, action].join("|")));
+  return Object.fromEntries(roles.map(({ id }) => [id, Object.entries(USUAL).flatMap(([name, byRole]) =>
+    app(name)?.por_cliente && admits(name, id) && Object.hasOwn(byRole, id) ? byRole[id]
+      .filter(action => actionsFor(name).includes(action) && !taken.has([id, name, action].join("|")))
+      .map(action => ({ app: name, action })) : [])]));
+}
 const projectOwners = async handle => new Map((await handle.query("SELECT project_id::text AS project, client_id FROM oiksys_plane_owners")).map(row => [row.project, row.client_id]));
 // Who signs in the log the lists that the update wrote.
 export const LIST_WRITER = "bff:clients-list";
@@ -126,7 +144,7 @@ export class PermissionsStore {
     return this.db.tx(async tx => {
       await tx.query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY");
       const body = { schema_version: PERMISSIONS_SCHEMA, version: await this.version(tx), apps: this.apps.map(admitted), actions: ACTIONS, app_actions: APP_ACTIONS,
-        agent_apps: AGENT_APPS, action_labels: ACTION_LABELS,
+        agent_apps: AGENT_APPS, action_labels: ACTION_LABELS, usual: await usualPermissions(tx, this.editable),
         roles: this.editable, team_default: TEAM_DEFAULT, templates: await this.templates(tx), ...await this.exceptionRows(tx).then(({ tree, invalid }) => ({ exceptions: tree, invalid })) };
       body.agents = await tx.query("SELECT agent_id, name, state FROM agent_subjects WHERE state <> 'deleted' ORDER BY name, agent_id");
       body.agent_grants = await this.agentGrants(tx);

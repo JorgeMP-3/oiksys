@@ -7,7 +7,7 @@ import { keyed } from "./lib/directives/keyed.js";
 import T from "./es-work.js";
 import A from "./es-admin.js";
 import { departureOf } from "./admin-actions.js";
-import { LEVELS, LIST, GROUPS, admits, clientNamed, levelOf, limitOf, ownsList, permitChange, reasons, roleScopes, seen, thingOf, union, valueOf } from "./admin-model.js";
+import { LEVELS, LIST, GROUPS, admits, clientNamed, levelOf, limitOf, ownsList, permitChange, reasons, roleScopes, seen, thingOf, union, usualOf, valueOf } from "./admin-model.js";
 import { wayOut } from "./work-actions.js";
 import { longMoment } from "./work-dates.js";
 import { ask, askEnd, button, detailPanel, doneLine, empty, facts, focusRow, icon, linkButton, loading, menu, onNarrow, plain, problemLine, walk } from "./work-controls.js";
@@ -75,10 +75,14 @@ export function mountAdmin(place, { admin, company, data }) {
     return !rows.length ? nothing : html`<details class="ok-more-of adm-outside"><summary>${A.limit.see(roles, rows.length - roles)}</summary><p>${A.limit.given(listLabel())}</p>
       <ul class="ok-todos">${rows.map(({ one, clients, apps }) => html`<li><span><b>${one.kind === "role" ? leads(one, "roles", `${A.kinds.role} ${one.label}`) : leads(one, "people")}</b><small><span>${A.limit.where(clients.map((id) => (id === "*" ? A.limit.every : clientName(id))), apps)}</span></small></span></li>`)}</ul></details>`;
   }
+  function pending() {
+    const roles = admin.roles().filter(one => !admin.locked(one) && usualOf(state().permits, one).length);
+    return roles.length ? html`<p class="ok-list-note">${A.usual.pending} · <span class="adm-people">${roles.map(one => leads(one, "roles"))}</span></p>` : nothing;
+  }
   function people() {
     const { filter, people: all } = state(), groups = admin.groups();
     return html`${all.length > 4 ? html`<p class="ok-filter"><label><span class="ok-sr">${A.filter}</span><input type="search" .value=${filter} maxlength="80" placeholder=${A.filter} autocomplete="off" spellcheck="false" @input=${(event) => admin.filter(event.target.value)}></label></p>` : nothing}
-      ${lacks()}
+      ${lacks()}${filter ? nothing : pending()}
       ${groups.size ? head([A.cols.name, A.cols.role, A.cols.sees, A.cols.apart, A.cols.status]) : filter ? html`<p class="ok-list-note" role="status">${A.noMatch}</p>` : empty(A.nobody)}
       ${repeat(GROUPS.filter((id) => groups.has(id)), (id) => id, (id) => html`<h2 class="ok-group">${A.groups[id]} <span>${groups.get(id).length}</span></h2><ul class="ok-rows">${repeat(groups.get(id), (one) => one.id, personRow)}</ul>`)}
       ${inPlane()}${outside()}`;
@@ -178,12 +182,26 @@ export function mountAdmin(place, { admin, company, data }) {
       ${apart ? nothing : permits(one)}` });
   }
   const agent = (one) => panel({ kind: A.kinds.agent, sign: "agent", title: one.name, actions: button({ label: p.give, variant: "primary", click: () => admin.pick(null, { target: one, give: true }) }), body: permits(one) });
+  function usual(target) {
+    const { permits, stale, form } = state(), lines = usualOf(permits, target);
+    if (!lines.length) return nothing;
+    const give = () => {
+      if (state().form?.saving || state().stale || admin.locked(target)) return;
+      const changes = lines.map(({ thing, action, value }) => permitChange(permits, target, thing, action, value));
+      admin.ask("usual", { target, version: permits.version, changes, giving: true });
+      admin.save();
+    };
+    return html`<section class="ok-block-of" aria-labelledby="ok-usual"><header><h3 id="ok-usual">${A.usual.title}</h3></header>
+      <ul class="ok-todos">${bundles(lines).map(({ thing, actions }) => html`<li><span><b>${thing.label}</b><small>${A.list(actions.map(action => verb(thing, action)))}</small></span></li>`)}</ul>
+      ${quiet(A.usual.scope)}
+      ${admin.locked(target) || stale ? nothing : html`<button class="ok-btn is-primary" type="button" ?disabled=${form?.saving} @click=${give}>${A.usual.give}</button>`}</section>`;
+  }
   function role(one) {
     const own = admin.locked(one), level = (section) => levelOf(state().access, one.id, section.id);
     return panel({ kind: A.kinds.role, sign: "administration", title: one.label, actions: own ? nothing : button({ label: p.give, variant: "primary", click: () => admin.pick(null, { target: one, give: true }) }), body: html`
       ${onlyOwner(one)}
       ${facts([[A.facts.people, one.people.length ? html`<span class="adm-people">${one.people.map((who) => leads(who, "people"))}</span>` : A.roles.people(0)], [A.facts.admins, admins().includes(one.id) ? A.roles.adminsYes : A.roles.adminsNo]])}
-      ${permits(one)}
+      ${usual(one)}${permits(one)}
       ${sections().length ? html`<section class="ok-block-of" aria-labelledby="ok-pages"><header><h3 id="ok-pages">${A.roles.pages}</h3></header><ul class="ok-todos">${sections().map((section) => html`<li><span><b>${section.label}</b><small><span>${A.levels[level(section)]}</span></small></span>${own ? nothing : html`<span class="adm-do">${button({ label: p.change, click: () => admin.ask("level", { role: one.id, section: section.id, label: section.label, level: level(section), before: level(section), people: one.people }) })}</span>`}</li>`)}${fixedPages(one.id)}</ul></section>` : nothing}` });
   }
 

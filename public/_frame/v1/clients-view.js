@@ -94,7 +94,7 @@ export function mountClients(place, { clients, context, asks, blocks, data, cost
     // It is given to somebody else: `permissions` is about one's own.
     alone: () => named(owns ? Q.alone.own : Q.alone.other), administration: owns ? admin : null });
   const known = contextView({ context, asked, timeZone: data.time_zone, textsOf: (id) => clients.said(id, "context")?.texts ?? [], nameOf, readsOf: (id) => clients.said(id, "reads")?.of, again: () => clients.retry("reads"), reads: PAGES.perfil + "?ver=agente",
-    denied: () => named(owns ? K.denied.own : K.denied.other), permissions: pageOf(data, "permissions") });
+    denied: (writing) => named(writing ? owns ? K.denied.writeOwn : K.denied.writeOther : owns ? K.denied.own : K.denied.other), permissions: pageOf(data, "permissions") });
 
   /** Two clients with the same name are told apart wherever their name is. */
   const refOf = (id) => { const ref = clients.refOf(id); return ref ? html`<small class="ok-ref">${T.home.which.ref(ref)}</small>` : nothing; };
