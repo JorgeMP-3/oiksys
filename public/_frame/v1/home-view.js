@@ -113,15 +113,17 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
     return problemLine(problemText(problem), way === "retry" ? html`<button type="button" @click=${() => (problem.action === "answer" || problem.action === "finish" ? decisions.again(row.key) : home.act(problem.action, row.key))}>${T.retry}</button>`
       : way === "check" ? html`<button type="button" @click=${() => home.check(row.key)}>${a.check}</button>` : nothing);
   }
-  function choose(row, view) {
-    if (home.front() === row.key && !isNarrow()) return place.querySelector("[data-ok-main]")?.click();
+  /** The one that already leads does what its large button does. With the mouse only when that opens something: the second press of a double click ends no work. */
+  function choose(row, view, mouse = false) {
+    const main = place.querySelector("[data-ok-main]");
+    if (home.front() === row.key && !isNarrow()) return mouse && main?.dataset.okMain === "does" ? undefined : main?.click();
     home.go({ view, open: row.key }, { replace: !isNarrow() });
   }
   function rowOf(row, view, front, isLater = false) {
     const state = home.state(), problem = state.problems.get(row.key), on = row.key === front, until = isLater ? later.until(row.key) : null, line = until ? comesBack(until) : lineOf(row), whose = row.client?.name && !row.proposed ? html`${row.client.name}${refOf(row.client)}` : null;
     return html`<li class="ok-row ok-turn" data-key=${row.key} ?data-open=${on} ?data-busy=${state.busy.has(row.key)} ?data-new=${row.unread} ?data-later=${isLater}>
       ${thumb(row)}
-      <a class="ok-row-main" href=${addressOf(location.search, { view, open: row.key }) || location.pathname} aria-current=${on ? "true" : nothing} @click=${(event) => { if (plain(event)) { event.preventDefault(); choose(row, view); } }}>
+      <a class="ok-row-main" href=${addressOf(location.search, { view, open: row.key }) || location.pathname} aria-current=${on ? "true" : nothing} @click=${(event) => { if (plain(event)) { event.preventDefault(); choose(row, view, event.detail > 0); } }}>
         <b>${together(nameOf(row))}</b>
         <span class="ok-row-context"><span>${line ?? whose}</span>${line && whose ? html`<span class="ok-sr"> · ${whose}</span>` : nothing}</span>
       </a>
@@ -246,14 +248,14 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
     const { any, all } = known(row);
     return any && !(row.due && !row.body && !row.ads?.length) ? html`<div class="ok-lead-paper"><div class="ok-panel">${all}</div></div>` : row.due ? day(row) : html`<div class="ok-lead-sign">${iconOf(row)}</div>`;
   }
-  const mainButton = (label, click, disabled = false, about = "") => html`<button type="button" class="ok-btn is-primary" data-ok-main title=${about || nothing} ?disabled=${disabled} @click=${(event) => { if (!resting(event)) click(event); }}>${label}${key(I.enter)}</button>`;
+  const mainButton = (label, click, does = false, disabled = false, about = "") => html`<button type="button" class="ok-btn is-primary" data-ok-main=${does ? "does" : ""} title=${about || nothing} ?disabled=${disabled} @click=${(event) => { if (!resting(event)) click(event); }}>${label}${key(I.enter)}</button>`;
   const mainLink = (label, href, out = false) => html`<a class="ok-btn is-primary" data-ok-main href=${href} target=${out ? "_blank" : nothing} rel=${out ? "noopener" : nothing}>${label}${key(I.enter)}</a>`;
   function does(row) {
     const state = home.state(), busy = state.busy.has(row.key), has = (id) => row.actions.includes(id), page = pageOfClient(row.client), picture = row.shows?.picture, out = [];
     if (picture) out.push(mainButton(I.big, () => openPieces(series(), row.key)));
     else if (row.answering) out.push(mainButton(I.answer, () => openPieces([row], row.key)));
-    if (has("finish")) out.push(out.length ? button({ label: row.finish.label, disabled: busy, click: (event) => { if (!resting(event)) finish(row); } }) : mainButton(row.finish.label, () => finish(row), busy, row.finish.about));
-    if (has("seen")) out.push(mainButton(a.seen, () => home.act("seen", row.key), busy));
+    if (has("finish")) out.push(out.length ? button({ label: row.finish.label, disabled: busy, click: (event) => { if (!resting(event)) finish(row); } }) : mainButton(row.finish.label, () => finish(row), true, busy, row.finish.about));
+    if (has("seen")) out.push(mainButton(a.seen, () => home.act("seen", row.key), true, busy));
     if (!panels[row.source]) {
       if (has("see") && page) out.push(mainLink(a.openClient, page));
       // What opens in another program says so.
@@ -286,7 +288,7 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
   /** Nothing waits, or nothing has been chosen: what comes next, and otherwise one quiet sentence. */
   function calmLead(view, state) {
     const [next] = home.lists().coming;
-    if (!state.together) return html`<div class="ok-lead is-quiet" aria-hidden="true"></div>`;
+    if (!state.together) return html`<div class="ok-lead is-quiet is-coming"><p class="ok-lead-text">${I.reading}</p></div>`;
     if (view === "mine" && next) return lead(home.row(next.key));
     // The list says the rest: here is only the first line of it.
     const lists = home.lists(), { reading, unsure } = doubt();

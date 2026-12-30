@@ -261,6 +261,7 @@
   .ok-recent .ok-wall { --rh: calc((var(--around-w) - 2 * var(--ok-topbar-pad) - 4rem) / 4.8); }
 }
 
+@media (min-width: 60rem) { .ok-lead.is-coming > * { display: none; } }
 /* ── A phone: the one that leads, then the list and the rest. What opens takes the page ──────── */
 @media (max-width: 59.99rem) {
   .ok-home { display: flex; flex-direction: column; }
@@ -294,6 +295,9 @@
   .ok-ruler li::before { inset: 0 auto 0 0; height: 100%; background: var(--ok-accent); }
   .ok-theirs ul, .ok-programs ul { grid-template-columns: 1fr 1fr; }
   .ok-theirs-see { height: 11.25rem; }
+  /* While it is read, the one that leads holds the page: the list comes under it with everything else, and nothing is pushed. */
+  .ok-lead.is-coming { align-content: start; min-height: calc(100svh - 11rem); }
+  .ok-home:has(.is-coming) .ok-turns { display: none; }
   .ok-work[data-ok-open] :is(.ok-turns, .ok-home-under) { display: none; }
   .ok-work[data-ok-open] .ok-home-lead { flex: 1; }
   /* The bar of the phone is not there, and neither is its place. */
