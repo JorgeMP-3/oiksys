@@ -37,7 +37,7 @@ const outcome = ({ date, time, revision }, saved = false) => (found) => {
   return !saved && found.revision === revision ? t.unmoved(when(found)) : changed(found);
 };
 const LATE = 10_000, AGAIN = 1000, EVERY = 60_000, NAMES = 3000, MANY = 60;
-// The second of two quick presses is not for the button that has come under it.
+// The second of two quick presses is not for the «Deshacer» that has come under it.
 const CALM = 600;
 // The hours of a day, when nobody comes before or after them: the same ones as in Inicio.
 const FROM = 9, TO = 20;
@@ -194,7 +194,7 @@ function uncancel() {
   if (one) { going.delete(one.key); mark(one.key, true); }
 }
 function arrive(visit) {
-  if (Date.now() < calm) return;
+  if (visit.arrived && Date.now() < calm) return;
   calm = Date.now() + CALM;
   change("inicio", { id: visit.id, revision: visit.revision, done: !visit.arrived });
 }

@@ -443,7 +443,7 @@ for (const { name, wide, launch, context } of browsers()) {
       // Asked for again, now of what there is, it goes by itself.
       await press("Anular", "11:30").click();
       await page.clock.runFor(6_100);
-      await week(page).getByText("11:30").waitFor({ state: "detached" });
+      await week(page).getByText("11:30", { exact: true }).waitFor({ state: "detached" });
       assert.deepEqual([sends.length, kept(company)], [3, ["12:00"]]);
       // Two quick presses on «Ha llegado» are one arrival.
       const arrived = week(page).filter({ hasText: "12:00" });
