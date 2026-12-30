@@ -64,7 +64,7 @@ steps, to other clients:
 | `prepare`, `do`, `check` | Three different addresses of the program: it says what would be done, it does one piece, and it says what became of it |
 | `leaves` | Whether it goes to a program outside the company. With `true` the program needs a [way out](oiksys-way-out-v1.md) with personal keys, and `salida` |
 | `undo` | `false`: OikSys cannot undo it, and the person reads that before the yes. No other value is accepted yet |
-| `shows` | What the person sees of each thing before the yes: `title`, always, and `who`, `due`, `labels` and `text` |
+| `shows` | What the person sees of each thing before the yes: `title`, always, and `who`, `due`, `labels` and `text`. They are all that is going to be written: in `text`, where each link leads and who each mention is, and no character that a screen does not draw |
 | `maxItems` | The most things that one yes can do, up to 40 |
 | `salida` | Everything that can leave. `prepare` only has GETs. `do` also has the changes, with the fields that each one may carry. Each route is one of `servidor.salida`, with its action or some of its fields. `query` is the whole query: only `{n}`, a page, and `{id}`, the identifier of something OikSys created, are filled in |
 
@@ -197,6 +197,12 @@ write access, edit permission or the client while those lists arrive stops the m
 leaves the move waiting with `program_off` (T, `tests/appointment-proposals.test.mjs`). A move, a cancellation
 or a recorded arrival since preparation stops the part with `appointment_moved`, `appointment_cancelled` or
 `appointment_arrived`. Even a move to the proposed destination by someone else is a conflict.
+
+Since 1.4.2, if the proposed time is already occupied, the title warns the person that the appointments
+will coincide. The seal records only whether the time was occupied. No details of another appointment are
+copied and the agent gets no indication of a clash. If the time becomes occupied after preparation,
+Citas stops with `slot_taken` before writing. A fresh proposal lets the person choose whether to overlap,
+as they can by hand (T, `tests/appointment-proposals.test.mjs`).
 
 Citas saves the move and its receipt (part, person, appointment and time of writing) in one SQLite transaction.
 It keeps the receipt for 730 days, independently of later edits or cancellation. Repeating the approved request

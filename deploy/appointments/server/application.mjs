@@ -151,10 +151,11 @@ export function appointments({ app, issuer, jwk, authorization, visits, base = "
       if (who.check) return json(200, { items: visits.moved(who.check, who.person) ? ["done"] : [] });
       if (who.prepare) {
         const seal = visits.prepareMove(who.prepare);
-        // The agent gets the hours. Only the person sees what the appointment is for.
+        // Only the person sees the reason and any clash. Never copy another appointment's details.
+        const title = seal.busy ? t.overlap(seal.from.reason, seal.change.time) : seal.from.reason;
         return json(200, { operation: MOVE, subject: t.reschedule(seal.from, seal.change), parts: [{
           client: { id: who.prepare.client }, do: seal.change, text: null, without: [],
-          items: [{ title: seal.from.reason, who: [], due: null, labels: [], seal }],
+          items: [{ title, who: [], due: null, labels: [], seal }],
         }] });
       }
       if (who.approval) {
