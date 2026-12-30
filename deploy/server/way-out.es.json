@@ -94,6 +94,7 @@
   "mailDoor": "Al abrir la puerta de los agentes termina también la conexión de cada persona con su {program}, que usa {name}, y nadie lee los buzones de la empresa. Después cada persona conecta el suyo otra vez y quien administra vuelve a decir quién lee los de la empresa. Las claves de antes siguen valiendo hasta que su dueño las cambia o las borra en el correo.",
   "restored": "{name}: nadie está conectado, y hay que volver a decir qué cuenta es la de cada persona. Las claves conectadas después de {at} no salen en ninguna lista. Cada persona busca en el otro programa las que se llaman «OikSys» y las borra.",
   "neverLooked": "la copia",
+  "togetherStops": "{name}: {problem} No se ha cerrado ni cambiado nada. Puedes actualizar el portal sin --applications y luego esa aplicación sola, con update-app.",
   "door": "Al abrir la puerta de los agentes termina también la conexión de cada persona con {program}, que usa {name}. Después hay que volver a decir qué cuenta es la de cada una, y cada una conecta otra vez. Las claves de antes siguen valiendo en {program} hasta que su dueño las borra allí: la página de la conexión dice cuáles son.",
   "forget": "Cuando estén borradas, quita esta lista: {file}",
   "status": "  Salida: {phase}.",
