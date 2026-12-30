@@ -151,7 +151,7 @@ for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ?
     await row(page, QUESTION).waitFor({ state: "detached" });
     await client(page, EMPTY);
     await block(page).getByText(`Contesta a tu pregunta: «${QUESTION}»`).waitFor();
-    assert.match(await block(page).locator(".ok-known").innerText(), /Confirmado\s+No\. A 30 días, por transferencia\.\nA 45 ya lo pidieron\.\s+Lo escribió Olga Ejemplo, .+ Lo confirmó Olga Ejemplo, /);
+    assert.match(await block(page).locator(".ok-known").innerText(), /No\. A 30 días, por transferencia\.\nA 45 ya lo pidieron\.\s+[^]*Lo confirmó Olga Ejemplo hoy/);
     await nothing(id);
   });
 

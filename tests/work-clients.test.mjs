@@ -197,8 +197,7 @@ for (const { name, wide, launch, context } of browsers()) {
     });
 
     open("a press that begins on a client opens it, whatever arrives before the finger is up", "/next/clientes/", async ({ page }) => {
-      if (wide) return; // There all of them are in one line, and nothing goes down.
-      // What waits for each client makes the ones above it taller: the last one moves down.
+      // What waits for each client makes the rows above it taller: the last one moves down.
       let arrive;
       const slow = new Promise((done) => { arrive = done; }), row = client(page, "Panadería Calamiga").getByRole("link"), top = async () => (await row.boundingBox()).y;
       await page.route("**/api/**", async (route) => { if (!/my-clients|client-registry/.test(route.request().url())) await slow; await route.continue(); });
@@ -222,7 +221,6 @@ for (const { name, wide, launch, context } of browsers()) {
     });
 
     open("a press that does not end holds the page back for a moment, and no longer", "/next/clientes/", async ({ page }) => {
-      if (wide) return;
       let arrive;
       const slow = new Promise((done) => { arrive = done; }), row = client(page, "Panadería Calamiga").getByRole("link");
       await page.route("**/api/**", async (route) => { if (!/my-clients|client-registry/.test(route.request().url())) await slow; await route.continue(); });
@@ -408,7 +406,7 @@ for (const { name, wide, launch, context } of browsers()) {
       for (const part of ["Total", "Anuncios de 3 clientes", "10.171 €", "+4,9 %", "746", "+3,9 %", "13,63 €", "+0,9 %"]) assert.ok((await text(total)).includes(part), `${part} in ${await text(total)}`);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
       const high = async (one) => (await one.boundingBox()).height;
-      await client(page, "Hotel Cala Surna").locator("[data-waits]").waitFor();
+      await client(page, "Hotel Cala Surna").locator(".is-work").waitFor();
       assert.ok(await high(total) <= await high(client(page, "Hotel Cala Surna")) + 1, `${await high(total)} and ${await high(client(page, "Hotel Cala Surna"))}`);
       await page.getByLabel("Filtrar clientes").fill("cal");
       assert.equal(await total.count(), 0, "what is filtered is not all of them");
@@ -426,7 +424,7 @@ for (const { name, wide, launch, context } of browsers()) {
       let arrive; const held = new Promise((done) => { arrive = done; });
       await page.route("**/api/anuncios/v1/clients/totals?*", async (route) => { await held; await route.continue(); });
       await page.reload();
-      await client(page, "Hotel Cala Surna").locator("[data-waits]").waitFor();
+      await client(page, "Academia Trazal").locator(".is-work").waitFor();
       const top = async () => (await client(page, "Academia Trazal").boundingBox()).y, before = await top();
       arrive();
       await page.locator(".ok-client-total:not([data-waits])").waitFor();
@@ -548,7 +546,7 @@ for (const { name, wide, launch, context } of browsers()) {
       arrive();
       await note.waitFor({ state: "detached" });
       assert.ok(Math.abs(await top() - before) <= 1, "the names do not move when it goes");
-      await page.locator(".ok-client [data-waits]").first().waitFor();
+      await page.locator(".ok-client .is-work").first().waitFor();
     });
 
     open("a client says how many adverts go badly and how many are to be watched, also the ones it does not name", "/next/clientes/", async ({ page }) => {
