@@ -36,7 +36,9 @@ does not answer. With a 404 the installation has no such service, and nothing is
 
 ## 2. Removing somebody from OikSys and from Plane
 
-The two are separate systems, so the service keeps an **intention** that survives a failure in the middle:
+**Previous service only.** The portal now sends only step 2 on a new departure. It no longer creates or confirms a Plane removal.
+It can still read older intentions. A standalone installation reads [membership through the way out](oiksys-way-out-v1.md#membership-checks)
+and leaves the actual removal to the administrator. The following describes the previous service's protocol for existing records.
 
 | Step | Request | What happens |
 |---|---|---|
@@ -123,3 +125,36 @@ It never gives an email address or the identifier of the sign-in. The page names
 without `actor` as whoever administers the server, and shows an `action` it does not know as it is.
 
 What the agents of the people read of a client is not here: it is [apart](oiksys-agent-reads-v1.md), in the same page.
+
+
+## Following a departure · `oiksys.departures.v1`
+
+Only a live team administrator may read or write `/api/admin/departures`, with the usual Origin and CSRF checks
+for POST. The portal checks the session and role again inside the transaction. No personal token, tool or agent route.
+No client name, project, outside account or key in either direction.
+
+A successful `desactivar` already writes one `user_disabled` audit event and ends the person's sessions and
+[agents](oiksys-agent-connections-v1.md). That event now also keeps the previous generation and the installation's
+programs. A missing list, an outside failure or an interrupted browser cannot prevent the cut. The administrator's
+link list is versioned separately under the same lock. At read time the portal uses the last list saved before the event.
+A retry does not create an event. Reactivation hides the old departure. A later departure, even of that person, starts
+again. A company agent retains its own grants. The company agent directory has no field for its human supervisor,
+so the page reminds administrators to check these agents separately when they exist.
+
+* GET returns `{schema_version, version, programs, departures}`. Each departure has `event` (audit ID as text),
+  `user_id`, `at` (Unix milliseconds) and its own `programs`. A program has `id`, `kind` (integrated, connected or link),
+  a name or the installation's mail/password identifier and, for outside services, `url`, `manage` and an optional
+  `responsible` (defaults to Administration). `checked` and `failed` are milliseconds of the last attempt and first
+  consecutive failure. A successful closure has `finished: {id, name}` of the administrator. For automatic closure
+  the page credits Plane. The list shows open work first and keeps closed rows in the person's detail.
+* POST `{action:"save",version,name,url,manage,responsible,id?}` adds or edits one link. HTTPS only, no credentials,
+  query or fragment. The installation's own links only allow changing the responsible person and the manual management
+  address. `{action:"remove",version,id}` drops a custom link for future departures. Limits are 50 entries, 60 characters
+  per label and 512 per address. A stale version gets 409.
+* POST `{action:"done",event,program}` for a manual reminder, or `"check"` for Plane. The server alone can close the
+  latter. The person who submitted it and the time remain recorded. A repeated close leaves the first untouched.
+  Unknown or superseded work gets 409. Successful writes return `{saved:true}`, including a recorded inability to check.
+  Read again for the outcome. The page checks automatically on opening Administration, after a departure and on
+  returning from the outside program. The button retries one check. No background use of personal keys.
+
+Proved by `tests/departures.test.mjs` with the four installed applications and an invented Plane.

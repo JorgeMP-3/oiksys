@@ -356,3 +356,19 @@ public CA. Personal keys are still outside the copy. The directory survives app 
 an identifier, check it against the new destination. The archive and catalogue are tested in
 `deploy/server/test/site.py` with a simulated Docker lifecycle. The certificate checks are in
 `tests/way-out.test.mjs`.
+
+## Membership checks
+
+For [departure follow-up](oiksys-team-v1.md#following-a-departure--oiksysdeparturesv1) the portal itself sends an empty
+`POST /api/tareas/_key/membership` through the gateway with a short-lived `clave:plane-tasks` pass.
+Only the portal can sign `membership_check: {person, generation}` for a specific audit event. The normal key page pass
+does not work here and this one cannot operate the key page. No route is added to the application or to `/out`.
+
+The way out checks `manage_people`, the team and live permission of the requesting administrator, their own connected key
+and generation, and its owner at Plane's `/me`. It only looks up the other person's **mapping** at the signed generation,
+including if the key has already been erased. It never uses the other person's key for this read. With the administrator's
+key it makes a fixed GET to `/api/v1/workspaces/{espacio}/members-lite/?per_page=1000` on the accepted origin.
+Plane enforces its workspace permissions. Only `{member: boolean}` returns. An inactive account or absence from a complete,
+valid list means out. An account ID, when known, and the named email must agree. The checking account must be present
+and active. Truncation (including more than 1000 entries), duplicate IDs, reassignment, missing mapping, wrong generation,
+a refused key, timeout or other failure means unknown. The portal keeps the line with the first failure time.

@@ -1,3 +1,4 @@
+import { programs, handleDepartures } from "./departures.mjs";
 import { personCache } from "./person-cache.mjs";
 import { homeTiming, homeTimingRoute } from "./home-timing.mjs";
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -62,6 +63,7 @@ import { AgentRequests, createRequestsService } from "./requests-agent.mjs";
 import { problemError, problemStore } from "./problems.mjs";
 import { API as PROBLEMS, LIMITS as PROBLEM_LIMITS } from "../public/_frame/v1/problems-model.js";
 import { administrators } from "./administrators.mjs";
+import { askedPeople, peopleOf } from "./people.mjs";
 import { createPlaneIdentityService } from "./identity/resolve-plane.mjs";
 import { ConsentBindings, createBindingResolver } from "./mcp-consent-binding.mjs";
 import { consentHandoffAssertion } from "./mcp-consent-handoff.mjs";
@@ -1514,6 +1516,17 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
           res.setHeader("Cache-Control", "private, no-store");
           return json(res, 200, result);
         }
+        // The names of the people whose identifier an application gives (docs/contracts/oiksys-bff-people-v1.md).
+        if (path === "/api/bff/v1/people") {
+          if (req.method !== "GET") throw new OAuthError(405, "method_not_allowed");
+          if (identity.is_guest !== false || session.tokens.provider === "sonda") throw new OAuthError(403, "forbidden");
+          const ids = askedPeople(url.searchParams);
+          if (!ids) throw new OAuthError(400, "invalid_request");
+          let result;
+          try { result = await peopleOf(db, membership, ids); } catch { throw new OAuthError(503, "unavailable"); }
+          res.setHeader("Cache-Control", "private, no-store");
+          return json(res, 200, result);
+        }
         if (path === "/api/bff/v1/my-permissions") {
           if (req.method !== "GET") throw new OAuthError(405, "method_not_allowed");
           if (url.search) throw new OAuthError(400, "invalid_request");
@@ -1561,6 +1574,16 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
           const value = await profileHandler({ method: req.method, body, userId: identity.id, db, csrfToken: session.csrf, identity });
           return json(res, value.status, value.body);
         }
+        if (path === "/api/admin/departures") {
+          if (identity.is_guest !== false || !identity.can_manage_roles) throw new OAuthError(403, "forbidden");
+          if (!["GET", "POST"].includes(req.method)) throw new OAuthError(405, "method_not_allowed");
+          if (url.search) throw new OAuthError(400, "invalid_request");
+          const result = await handleDepartures({ db, actor: identity.id, now, fetchImpl,
+            input: req.method === "GET" ? undefined : await requestBody(req, 4096),
+            authorized: tx => currentActor(tx, roles, identity, session.id, now(), () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now }))),
+            issue: target => identityHandler.issueForMembership(req, res, session, target) });
+          return json(res, result.status, result.body);
+        }
         // Links of the own login: only whoever administers roles, and the actor kept in the audit is the
         // person of this session (Origin and CSRF already checked above), never a UUID that comes in the body.
         if (path === "/api/admin/identities") {
@@ -1576,6 +1599,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
             () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now }))));
           let suspension;
           const sync = {
+            programs,
             before: async (tx, order, data, people) => {
               // Check before touching either the accounts service or the local directory.
               if (!await roles.mayManage(tx, identity.id, { people, roles: order === "enlazar" ? [data.role] : [] }))
