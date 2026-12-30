@@ -2,8 +2,9 @@
 // The only file of the kit that knows how a repository is made. Its address is `repositories` in installation.json:
 // without one, nothing here runs.
 // What goes up is kept first, on this computer, and is told by a code: what the person saw is what is uploaded.
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import path from "node:path";
 import { run } from "./environment.mjs";
 import { DEVKIT } from "./prepare.mjs";
@@ -126,12 +127,23 @@ export async function handIn(dir, manifest, tree, { address, login = personLogin
   }
   if (found.body.private !== true) fail("publicRepository", url);
 
+  // The colleague has no tool folder. After a confirmed creation, remember only this pairing locally, outside
+  // the temporary copy. An empty file is enough. Its name binds it to the private repository's actual number.
+  const pending = forwarded && path.join(homedir(), ".config", "oiksys", "pending",
+    createHash("sha256").update(JSON.stringify([address, found.body.id, name, tool, manifest.dueno.correo])).digest("hex"));
+  if (created && pending) {
+    mkdirSync(path.dirname(pending), { recursive: true, mode: 0o700 });
+    writeFileSync(pending, "", { flag: "wx", mode: 0o600 });
+  }
+
   const secret = login ? { GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: `http.${origin}/.extraHeader`, GIT_CONFIG_VALUE_0: `Authorization: Basic ${Buffer.from(`x-access-token:${login}`).toString("base64")}` } : {};
   git(own, ["fetch", "--quiet", "--no-tags", "--prune", remote, "+refs/heads/*:refs/there/*", "+refs/tags/*:refs/tags/*"], { env: secret });
   const refs = new Map(git(own, ["for-each-ref", "--format=%(refname) %(objectname)"]).split("\n").filter(Boolean).map((line) => line.split(" ")));
   // The maker may have had no account when a colleague first handed it in. Never trust a repository number
   // from an archive or use an unrelated folder of the colleague. Compare with the last actual upload.
-  if (!created && record?.repositories !== address && (forwarded || !cameFrom(dir, remote))) {
+  if (forwarded && refs.size === 0) {
+    if (!existsSync(pending)) fail("emptyRepository", name);
+  } else if (forwarded || (!created && record?.repositories !== address && !cameFrom(dir, remote))) {
     const tip = refs.get("refs/there/main") ?? refs.get("refs/there/draft");
     if (!tip || reference(git(own, ["show", "-s", "--format=%B", tip])) !== tool) fail("nameTaken", url);
     if (forwarded && refs.has("refs/there/main")) {
@@ -140,7 +152,9 @@ export async function handIn(dir, manifest, tree, { address, login = personLogin
     }
   }
   const done = (again) => {
-    if (!forwarded) {
+    if (pending) {
+      rmSync(pending, { force: true });
+    } else {
       const files = savedFiles(dir, name, address);
       for (const file of git(own, ["ls-tree", "-r", "--name-only", "-z", tree]).split("\0")) if (file && !file.startsWith("dist/")) files.add(file);
       remember([...files]);

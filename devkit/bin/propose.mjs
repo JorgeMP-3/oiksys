@@ -37,8 +37,9 @@ export async function upload(dir, manifest, tree, forwarded) {
     console.log(again ? es.handedInAlready(manifest, url, PAGE) : es.handedIn(manifest, url, ADMINISTRATOR, PAGE));
     return 0;
   } catch (error) {
-    if (!Object.hasOwn(es.handInFailed, error.code)) throw error;
-    console.error(`${es.handInFailed[error.code](error.detail)}\n${es.notHandedIn}`);
+    const messages = forwarded && Object.hasOwn(es.forwardingFailed, error.code) ? es.forwardingFailed : es.handInFailed;
+    if (!Object.hasOwn(messages, error.code)) throw error;
+    console.error(`${messages[error.code](error.detail)}\n${es.notHandedIn}`);
     return 1;
   }
 }

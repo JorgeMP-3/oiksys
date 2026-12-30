@@ -161,6 +161,11 @@ Está guardada en ${url}`,
   handedInAlready: (m, url, page) => `La versión ${m.version} ya estaba entregada, igual que esta. Quien administra la tiene en su Inicio, en «Te toca», y si ya la publicó o la devolvió, en Herramientas: ${page}
 Está guardada en ${url}`,
   notHandedIn: "No se ha entregado.",
+  forwardingFailed: {
+    nameTaken: () => "Ya hay otra herramienta con ese nombre. Pide a quien hizo la herramienta que le ponga otro nombre y te envíe el archivo nuevo.",
+    emptyRepository: (name) => `El espacio de «${name}» está vacío. Avisa a quien administra vuestro OikSys para que compruebe si puede borrarlo y así puedas volver a intentarlo.`,
+    git: () => "Se ha interrumpido la entrega. Vuelve a intentarlo en este ordenador con el mismo archivo.",
+  },
   handInFailed: {
     unreachable: (address) => `No responde ${address}.`,
     noSession: (host) => `No hay sesión en ${host}. Si aún no tienes cuenta, consulta ./devkit cuenta. También puedes enviar el archivo a un compañero.`,
