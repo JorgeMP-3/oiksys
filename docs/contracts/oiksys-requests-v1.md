@@ -539,7 +539,8 @@ Four tools of the connector. Each answer has a `result` and a `message` in Engli
 ## What proves it
 
 What the pages do is in `tests/requests-page.test.mjs` and `tests/requests-send-page.test.mjs`, in a browser and with the real store, and in `tests/requests-state.test.mjs` and
-`tests/requests-send.test.mjs`, one answer lost at a time. The rest, in `tests/requests.test.mjs`, over HTTP, on the real portal and a real PostgreSQL. The invented people are Lucía, who asks;
+`tests/requests-send.test.mjs`, one answer lost at a time. The rest, in `tests/requests.test.mjs` and, what goes back and forth, `tests/requests-talk.test.mjs`,
+over HTTP, on the real portal and a real PostgreSQL. The invented people are Lucía, who asks;
 Marta, who answers; Pedro, of her area, who writes and does not confirm; Inés, who reads that client; and Hugo, without it.
 
 | Rule | Test |
