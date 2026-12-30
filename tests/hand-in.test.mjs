@@ -10,6 +10,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { gitHost } from "../test-support/git-host.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
 import { installation } from "../devkit/installation.mjs";
+import { readZip, zip } from "../devkit/bin/zip.mjs";
+import { LIMITS } from "../deploy/herramientas/repositories.mjs";
 
 // A copy of the kit, as a team has it: what it writes in its own folders does not cross with the tests that read the repository.
 const place = await tempDir({ after }, "devkit-copy-"), kit = path.join(place, "devkit"), cli = path.join(kit, "bin/devkit.mjs");
@@ -30,12 +32,23 @@ async function trial(t) {
   point({ repositories: host.address });
   const env = { ...process.env, HOME: path.join(dir, "home"), PATH: `${bin}:${process.env.PATH}`, OIKSYS_KIT_INSTALLATION: settings };
   // Not spawnSync: the stand-in lives in this same process and has to answer meanwhile.
-  const devkit = (...args) => new Promise((done) => {
-    const child = spawn(process.execPath, [cli, ...args], { env, stdio: ["ignore", "pipe", "pipe"] }), out = [];
+  const command = (program, environment) => (...args) => new Promise((done) => {
+    const child = spawn(process.execPath, [program, ...args], { env: environment, stdio: ["ignore", "pipe", "pipe"] }), out = [];
     for (const stream of [child.stdout, child.stderr]) stream.setEncoding("utf8").on("data", (text) => out.push(text));
     child.on("close", (status) => done({ status, said: out.join("") }));
   });
-  const remains = [`${name}-0.1.0`, `${name}-0.2.0`, `${name}-0.0.9`].flatMap((one) => [`${one}.zip`, `${one}.git`]).map((one) => path.join(kit, "propuestas", one));
+  const devkit = command(cli, env);
+  const colleague = (person) => {
+    const folder = path.join(dir, person);
+    cpSync(kit, folder, { recursive: true, filter: (file) => !/[\\/](?:herramientas|propuestas)$/.test(file) });
+    const bin = path.join(folder, "bin");
+    for (const program of ["pnpm", "npm", "npx"]) {
+      writeFileSync(path.join(bin, program), `#!/bin/sh\ntouch '${dir}/ran-tool'\nexit 1\n`, { mode: 0o755 });
+    }
+    return command(path.join(bin, "devkit.mjs"), { ...env, HOME: folder, PATH: `${bin}:${env.PATH}` });
+  };
+  const remains = ["0.0.9", "0.1.0", "0.2.0", "0.3.0", "0.4.0", "0.5.0"].flatMap((one) =>
+    [`${name}-${one}.zip`, `${name}-${one}.git`]).map((one) => path.join(kit, "propuestas", one));
   t.after(async () => { await host.close(); for (const one of [tool, ...remains]) rmSync(one, { recursive: true, force: true }); });
   assert.equal((await devkit("crear", name)).status, 0);
   rmSync(log, { force: true }); // `crear` looks at whether gh is installed
@@ -46,7 +59,7 @@ async function trial(t) {
   manifest({ descripcion: "Una herramienta de prueba.", dueno: { nombre: "Persona de prueba", correo: "persona@empresa.example" }, publicacion: { nivel: "grupo", roles: ["paid"] } });
   const inside = (...args) => { const r = spawnSync("git", ["--git-dir", host.folder(name), ...args], { encoding: "utf8" }); assert.equal(r.status, 0, r.stderr); return r.stdout.trim(); };
   const show = async () => { const r = await devkit("proponer", tool); assert.equal(r.status, 0, r.said); return { ...r, code: r.said.match(/--entregar ([0-9a-f]{12})/)?.[1] }; };
-  return { host, point, devkit, manifest, inside, show, dir, stub, asksForLogin: () => existsSync(log) };
+  return { host, point, devkit, manifest, inside, show, dir, stub, colleague, asksForLogin: () => existsSync(log) };
 }
 
 test("a tool is shown, handed in with a yes, and handed in again as another version", async (t) => {
@@ -213,7 +226,7 @@ test("even automatic saves check the folder, the organisation and the private re
   assert.equal((await devkit("guardar", tool, "--confirmar", code)).status, 0);
   const before = inside("rev-parse", "draft"), asked = host.asked.length;
   for (const [file, text] of [[".env", "A=1"], ["src/index.css", "/* somebody@client.com */"], ["README.md", path.join(dir, "home", "private")],
-    ["src/es.ts", "ghp_" + "a1B2".repeat(9)], ["src/es.ts", "612 345 678"]]) {
+    ["src/es.ts", "ghp_" + "a1B2".repeat(9)], ["src/es.ts", "612 345 678"], ["README.md", "cd /Users/example/kit"], ["README.md", "C:\\Users\\example\\kit"]]) {
     const target = path.join(tool, file), old = existsSync(target) && readFileSync(target);
     writeFileSync(target, text);
     const r = await devkit("guardar", tool);
@@ -249,4 +262,114 @@ test("a failed first push can be retried but gives no consent for the next save"
   assert.equal((await devkit("guardar", tool, "--confirmar", code)).status, 0);
   assert.equal(host.repositories.size, 1);
   assert.equal(inside("rev-list", "--count", "draft"), "1");
+});
+
+test("two colleagues and then the maker continue the same tool without running the received code", async (t) => {
+  const { host, devkit, manifest, inside, dir, colleague, asksForLogin, show } = await trial(t);
+  const first = colleague("first"), second = colleague("second");
+  const file = path.join(dir, "from a colleague.zip");
+  const make = async (version, ordinary = false) => {
+    manifest({ version, dueno: { nombre: "Nora Ejemplo", correo: "nora@empresa.example" } });
+    const made = await devkit("proponer", tool, ...(ordinary ? [] : ["--archivo"]));
+    assert.equal(made.status, 0, made.said);
+    if (!ordinary) {
+      assert.match(made.said, /zip sin subirla[^]*Olga Ejemplo/);
+      assert.doesNotMatch(made.said, /--entregar/);
+    }
+    cpSync(path.join(kit, "propuestas", name + "-" + version + ".zip"), file);
+  };
+  const submit = async (sender) => {
+    const preview = await sender("entregar", file);
+    const r = await sender("entregar", file, "--confirmar", confirmation(preview));
+    assert.equal(r.status, 0, r.said);
+  };
+  await make("0.1.0");
+  assert.equal(asksForLogin(), false);
+  const preview = await first("entregar", file);
+  assert.match(preview.said, /Nora Ejemplo \(nora@empresa.example\)[^]*no puede comprobarlo[^]*te lo envió/i);
+  const code = confirmation(preview);
+  assert.equal((await first("entregar", file, "--confirmar", "0123456789ab")).status, 1);
+  assert.deepEqual(host.asked, []);
+  const sent = await first("entregar", file, "--confirmar", code);
+  assert.equal(sent.status, 0, sent.said);
+  assert.equal(inside("log", "-1", "--format=%an <%ae>", "main"), "Nora Ejemplo <nora@empresa.example>");
+  const entries = readZip(file).filter(([filename]) => !filename.endsWith("/PROPUESTA.md"));
+  assert.equal(inside("ls-tree", "-r", "--name-only", "main").split("\n").length, entries.length);
+  assert.ok(entries.some(([filename]) => filename.endsWith("/dist/assets/app.js")));
+  for (const [filename, body] of entries.filter(([filename]) => filename.includes("/dist/"))) {
+    const rel = filename.slice(name.length + 1);
+    const bytes = spawnSync("git", ["--git-dir", host.folder(name), "show", "main:" + rel]).stdout;
+    assert.deepEqual(bytes, body, rel);
+  }
+  await make("0.2.0");
+  assert.equal((await first("entregar", file, "--confirmar", code)).status, 1, "another file invalidates the consent");
+  await submit(first);
+  await make("0.3.0", true);
+  await submit(second);
+  assert.equal(inside("rev-parse", "v0.3.0^^"), inside("rev-parse", "v0.1.0"));
+  manifest({ version: "0.4.0" });
+  const own = await devkit("proponer", tool, "--entregar", (await show()).code);
+  assert.equal(own.status, 0, own.said);
+  assert.equal(inside("rev-parse", "v0.4.0^"), inside("rev-parse", "v0.3.0"));
+  // A fresh tool can have both the same owner and the same name.
+  rmSync(path.join(tool, ".oiksys-repository.json"));
+  await make("0.5.0");
+  const refused = await first("entregar", file, "--confirmar", confirmation(await first("entregar", file)));
+  assert.equal(refused.status, 1); assert.match(refused.said, /no es el de esta carpeta/);
+  assert.equal(inside("rev-list", "--count", "main"), "4");
+  assert.equal(existsSync(path.join(dir, "ran-tool")), false);
+  for (const person of ["first", "second"]) {
+    assert.equal(existsSync(path.join(dir, person, "propuestas")), false);
+    assert.equal(existsSync(path.join(dir, person, "herramientas")), false);
+  }
+  assert.equal(asksForLogin(), false);
+});
+
+test("only the unmodified kit file can be forwarded, with safe paths and no links", async (t) => {
+  const { host, dir, show, colleague, point } = await trial(t);
+  const recipient = colleague("recipient"), file = path.join(dir, "from.zip");
+  await show();
+  const original = readFileSync(path.join(kit, "propuestas", name + "-0.1.0.zip"));
+  const reject = async (contents) => {
+    writeFileSync(file, contents);
+    const r = await recipient("entregar", file);
+    assert.equal(r.status, 1, r.said);
+    assert.match(r.said, /No puedo entregar este archivo/);
+    assert.doesNotMatch(r.said, /--confirmar/);
+  };
+  writeFileSync(file, original);
+  const entries = readZip(file);
+  const link = Buffer.from(original), central = link.readUInt32LE(link.length - 6);
+  link.writeUInt16LE(0xa1ff, central + 40);
+  await reject(link);
+  const badCrc = Buffer.from(original); badCrc[14] ^= 1;
+  await reject(badCrc);
+  await reject(original.subarray(0, original.length - 1));
+  for (const bad of ["../outside", "src/../../../outside.js", "/absolute", "src/..\\outside.ts", "src/CON.ts", ".git/config",
+    ".env", "src/.env", "dist/.gitignore", "dist/archive.zip", ".oiksys-repository.json", "src/App.tsx", "src/APP.tsx", "clients.xlsx"]) {
+    await reject(zip([[name + "/" + bad, Buffer.from("no")], ...entries]));
+  }
+  await reject(zip(entries.filter(([path]) => !path.includes("/dist/"))));
+  await reject(zip(entries.map(([path, body]) => [path, path.endsWith("/dist/index.html") ? Buffer.from("<!doctype html>changed") : body])));
+  await reject(zip(entries.map(([path, body]) => [path, path.endsWith("/src/App.tsx") ? Buffer.from("612 345 678") : body])));
+  await reject(zip(entries.map(([path, body]) => [path, path.endsWith("/dist/assets/app.js") ? Buffer.from("ghp_" + "a1B2".repeat(9)) : body])));
+  point({ repositories: null });
+  writeFileSync(file, original);
+  assert.equal((await recipient("entregar", file)).status, 1);
+  assert.deepEqual(host.asked, []);
+  assert.equal(existsSync(path.join(dir, "ran-tool")), false);
+});
+
+test("the archive is bounded before expansion, per file, in all, and by count", async (t) => {
+  const dir = await tempDir(t, "kit-limits-"), file = path.join(dir, "test.zip");
+  const reject = (bytes) => {
+    writeFileSync(file, bytes);
+    assert.throws(() => readZip(file));
+  };
+  const large = zip([["large", Buffer.alloc(LIMITS.file + 1)]]);
+  reject(large);
+  large.writeUInt32LE(1, 22);
+  reject(large);
+  reject(zip(Array.from({ length: LIMITS.files + 1 }, (_, i) => [String(i), Buffer.alloc(0)])));
+  reject(zip(Array.from({ length: LIMITS.all / LIMITS.file + 1 }, (_, i) => [String(i), Buffer.alloc(LIMITS.file)])));
 });

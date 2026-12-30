@@ -9,6 +9,7 @@ import { start } from "../simulator/server.mjs";
 import { environment } from "./environment.mjs";
 import { propose } from "./propose.mjs";
 import { save } from "./save.mjs";
+import { forward } from "./forward.mjs";
 import { DEVKIT, prepare } from "./prepare.mjs";
 import es from "./es.mjs";
 
@@ -100,18 +101,20 @@ const [command, ...args] = process.argv.slice(2);
 let code;
 switch (command) {
   case "entorno": code = environment() ? 0 : 1; break;
+  case "entregar":
   case "guardar": {
-    const [dir, flag, approved] = args;
+    const [input, flag, approved] = args, archive = command === "entregar";
     if (![1, 3].includes(args.length) || (args.length === 3 && (flag !== "--confirmar" || !approved)) ||
-        !statSync(dir, { throwIfNoEntry: false })?.isDirectory()) { console.error(es.usageSave); code = 2; break; }
-    code = await save(path.resolve(dir), approved);
+        (!archive && !statSync(input, { throwIfNoEntry: false })?.isDirectory())) { console.error(archive ? es.usageForward : es.usageSave); code = 2; break; }
+    code = await (archive ? forward : save)(path.resolve(input), approved);
     break;
   }
   case "proponer": {
     const asked = args.includes("--entregar"), shown = option(args, "--entregar");
-    const dirs = args.filter((arg) => !arg.startsWith("--"));
-    if (dirs.length !== 1 || args.some((arg) => arg.startsWith("--") && arg !== "--seco") || (asked && (!shown || args.includes("--seco"))) || !statSync(dirs[0], { throwIfNoEntry: false })?.isDirectory()) { console.error(es.usagePropose); code = 2; break; }
-    code = await propose(path.resolve(dirs[0]), { dry: args.includes("--seco"), approved: shown });
+    const dirs = args.filter((arg) => !arg.startsWith("--")), fileOnly = args.includes("--archivo"), dry = args.includes("--seco");
+    if (dirs.length !== 1 || args.length !== 1 + Number(fileOnly || dry) || (asked && (!shown || fileOnly || dry))
+      || !statSync(dirs[0], { throwIfNoEntry: false })?.isDirectory()) { console.error(es.usagePropose); code = 2; break; }
+    code = await propose(path.resolve(dirs[0]), { dry, fileOnly, approved: shown });
     break;
   }
   case "crear": code = create(args); break;

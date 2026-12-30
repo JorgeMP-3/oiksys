@@ -13,6 +13,14 @@ const REBUILT = new Set(["node_modules", "dist"]); // nobody needs to be told: t
 /** Which repository is the one of this tool: written by hand-in.mjs in the person's folder, and only there. */
 export const RECORD = ".oiksys-repository.json";
 
+// Shared by the packer and the reader of a colleague's file. The latter also validates each path component.
+export function sourceFile(file) {
+  const parts = file.split("/"), name = parts.at(-1);
+  if (parts.length === 1) return ROOT_FILES.has(file);
+  return FOLDERS.has(parts[0]) && parts.every((part) => !part.startsWith(".") && !REBUILT.has(part))
+    && (FILES.test(name) || (parts[0] === "oiksys" && OWN_FILES.has(name)));
+}
+
 /** @returns {{ files: string[], left: string[] }} paths inside the folder, with `/`; `left`, what stays out */
 export function packed(dir) {
   const files = [], left = [];
@@ -21,7 +29,7 @@ export function packed(dir) {
       const rel = at + entry.name, hidden = entry.name.startsWith(".");
       if (entry.isDirectory() && REBUILT.has(entry.name)) continue;
       if (entry.isDirectory() && !hidden && (at || FOLDERS.has(entry.name))) walk(rel + "/");
-      else if (entry.isFile() && (at ? !hidden && (FILES.test(entry.name) || (at.startsWith("oiksys/") && OWN_FILES.has(entry.name))) : ROOT_FILES.has(entry.name))) files.push(rel);
+      else if (entry.isFile() && sourceFile(rel)) files.push(rel);
       else if (rel !== RECORD) left.push(entry.isDirectory() ? rel + "/" : rel);
     }
   };
@@ -29,8 +37,11 @@ export function packed(dir) {
   return { files, left };
 }
 
-/** The files that have written in them the address of this person's folder, which says their name. */
-export const withHome = (dir, files, home = os.homedir()) => files.filter((file) => [home, home.replaceAll("\\", "/")].some((text) => readFileSync(path.join(dir, file)).includes(text + (text.includes("\\") ? "\\" : "/"))));
+// An archive can come from somebody else's computer, with a different home directory.
+export const withHome = (dir, files, home = os.homedir()) => files.filter((file) => {
+  const text = readFileSync(path.join(dir, file), "utf8").replace(/\\+/g, "/");
+  return text.includes(home.replaceAll("\\", "/") + "/") || /(?:^|[\s:("'=])(?:[a-z]:)?\/(?:home|Users)\/[^/\s]+\/|(?:^|[\s("'=])\/root\//i.test(text);
+});
 
 // Telephones and e-mail addresses, which are of somebody. The invented ones end in .example, and the ones of whoever
 // answers for the tool are in its manifest on purpose. It cannot know the name of a client: the person reads the list.
