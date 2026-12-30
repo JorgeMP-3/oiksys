@@ -139,11 +139,16 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
     return html`<section aria-labelledby="ok-g-start"><h3 class="ok-group" id="ok-g-start">${t.start.name}</h3><ul class="ok-rows"><li class="ok-client"><a class="ok-row-main" href=${href}><b>${name}</b><span class="ok-row-context"><span>${text}</span></span></a></li></ul></section>`;
   }
   const listProblem = (said, retry) => html`<p class="ok-problem is-list" role="alert"><span>${said}</span><button type="button" @click=${retry}>${T.retry}</button></p>`;
+  /** With an empty list: whether it is still being read, and whether it is known that nothing waits. Nobody is told so with something missing. */
+  function doubt() {
+    const lacks = home.lacks(), sources = Object.values(home.state().sources), unread = bare() && (!ui.clients || ["loading", "down"].includes(ui.registered));
+    return { unread, reading: sources.some(({ kind }) => kind === "loading") || (unread && (!ui.tried || ui.registered === "loading")), unsure: unread || unlinked || Boolean(lacks.again.length || lacks.more.length || sources.some(({ next }) => next)) };
+  }
   function list(view, front) {
     const state = home.state(), lists = home.lists(), sources = Object.entries(state.sources), of = (kind) => sources.filter(([, source]) => source.kind === kind).map(([id]) => id);
     const { missing, partial, more: further, again } = home.lacks(), isApp = (id) => id.startsWith("app:"), parts = partial.filter((id) => !isApp(id)), apps = partial.filter(isApp), mine = view === "mine", late = home.late();
     const all = flat(lists, view), away = mine ? home.later() : [], none = !all.length;
-    const instead = mine && bare(), unread = instead && (!ui.clients || ["loading", "down"].includes(ui.registered)), waiting = of("loading").length > 0 || (unread && (!ui.tried || ui.registered === "loading"));
+    const quiet = doubt(), unread = mine && quiet.unread, waiting = mine ? quiet.reading : of("loading").length > 0;
     // How many are left without confirming is said below, with what becomes of them.
     const far = state.sources.unconfirmed?.beyond ?? 0, above = further.filter(({ id }) => id !== "unconfirmed");
     // What nobody has confirmed is never many: the rest comes when somebody asks for it.
@@ -161,7 +166,7 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
       return html`<p class="ok-own-note"><span>${said}</span>${href ? html`<a href=${href}>${way}</a>` : nothing}</p>`;
     }) : nothing;
     const count = countOf(lists) + (mine ? home.beyond().mine : 0), unseen = lists.arrived.length + home.beyond().arrived;
-    const heading = html`<header class="ok-turns-top"><h2 id="ok-turns">${!state.together ? I.reading : mine ? (waiting && none ? I.reading : I.waits(count)) : I.arrived(unseen)}</h2>${mine ? nothing : html`<a href=${addressOf(location.search, { view: "mine" }) || location.pathname} @click=${(event) => { if (plain(event)) { event.preventDefault(); home.go({ view: "mine" }); } }}>${I.back}</a>`}</header>`;
+    const heading = html`<header class="ok-turns-top"><h2 id="ok-turns">${!state.together ? I.reading : mine ? (none && waiting ? I.reading : none && !count && quiet.unsure ? I.waitsName : I.waits(count)) : I.arrived(unseen)}</h2>${mine ? nothing : html`<a href=${addressOf(location.search, { view: "mine" }) || location.pathname} @click=${(event) => { if (plain(event)) { event.preventDefault(); home.go({ view: "mine" }); } }}>${I.back}</a>`}</header>`;
     if (!state.together) return html`<section class="ok-list-area ok-turns" aria-labelledby="ok-turns" aria-busy="true">${heading}${own}${loading()}</section>`;
     return html`<section class="ok-list-area ok-turns" aria-labelledby="ok-turns" aria-busy=${String(waiting)}>
       ${heading}${own}
@@ -169,7 +174,7 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
       ${mine && above.length ? html`<p class="ok-own-note" role="status"><span>${above.length > 1 ? t.moreOfAll(new Intl.ListFormat("es").format(above.map(({ id }) => t.moreNames[id]))) : t.moreIn[above[0].id][0]}</span>${above.map(({ id, href }) => (href ? html`<a href=${href} target=${/^https?:/.test(href) ? "_blank" : nothing} rel=${/^https?:/.test(href) ? "noopener" : nothing}>${t.moreIn[id][1]}</a>` : nothing))}</p>` : nothing}
       ${none ? nothing : rows(shown)}
       ${hidden.size ? html`<button class="ok-older" type="button" @click=${() => { set({ pending: true }); focusRow(pending[FEW].key, true); }}>${t.unconfirmed.more} <span>${t.unconfirmed.left(rest)}</span></button>` : rest ? html`<p class="ok-list-note">${t.unconfirmed.rest(rest)}</p>` : nothing}
-      ${!none ? nothing : waiting ? loading() : again.length || (mine && (further.length || sources.some(([, source]) => source.next))) ? nothing : unread ? listProblem(t.noClients, () => readClients()) : html`${unlinked || away.length || (mine && lists.coming.length) ? nothing : empty(mine && home.lacking().length ? t.unseen(named(home.lacking())) : t.empty[view])}${mine ? start() : nothing}`}
+      ${!none ? nothing : waiting ? loading() : again.length || (mine && (further.length || sources.some(([, source]) => source.next))) ? nothing : unread ? listProblem(t.noClients, () => readClients()) : html`${unlinked || away.length || (mine && lists.coming.length) ? nothing : empty(mine ? ["", (home.lacking().length ? t.unseen(named(home.lacking())) : t.empty.mine)[1]] : t.empty[view])}${mine ? start() : nothing}`}
       ${away.length ? html`<h3 class="ok-turns-later">${I.laterName}</h3>${rows(away, true)}` : nothing}
       ${view !== "arrived" || !lists.seen.length ? nothing : ui.older ? html`<section aria-labelledby="ok-g-seen"><h3 class="ok-turns-later" id="ok-g-seen">${t.seen}</h3>${rows(lists.seen)}</section>` : html`<button class="ok-older" type="button" @click=${() => set({ older: true })}>${t.seen} <span>${lists.seen.length}</span></button>`}
       ${mine ? sources.map(([id, source]) => (!source.next ? nothing : source.failed ? listProblem(t.olderDown, () => home.load(id, true)) : html`<button class="ok-older" type="button" @click=${() => home.load(id, true)}>${t.older(source.beyond)}</button>`)) : nothing}
@@ -283,8 +288,9 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
     const [next] = home.lists().coming;
     if (!state.together) return html`<div class="ok-lead is-quiet" aria-hidden="true"></div>`;
     if (view === "mine" && next) return lead(home.row(next.key));
-    const lists = home.lists(), none = view === "mine" ? !home.waits() && !home.lacks().again.length && !home.lacking().length : true;
-    const [title, text] = view === "mine" ? (none ? [t.empty.mine[0], ""] : [I.reading, ""]) : [I.arrived(lists.arrived.length + home.beyond().arrived), lists.arrived.length ? I.choose : ""];
+    // The list says the rest: here is only the first line of it.
+    const lists = home.lists(), { reading, unsure } = doubt();
+    const [title, text] = view === "mine" ? [reading ? I.reading : unsure ? I.unsure : home.later().length ? I.apart : (home.lacking().length ? t.unseen("") : t.empty.mine)[0], ""] : [I.arrived(lists.arrived.length + home.beyond().arrived), lists.arrived.length ? I.choose : ""];
     return html`<div class="ok-lead is-quiet"><div class="ok-lead-say"><h2 class="ok-lead-title" id="ok-lead-title" tabindex="-1">${title}</h2>${text ? html`<p class="ok-lead-text">${text}</p>` : nothing}</div></div>`;
   }
 
