@@ -3,7 +3,7 @@
 import { createPublicKey, verify } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
-import { Refused } from "./book.mjs";
+import { Refused, plain } from "./book.mjs";
 import t from "./es.mjs";
 
 const TYPES = { html: "text/html; charset=utf-8", js: "text/javascript", mjs: "text/javascript", css: "text/css" };
@@ -103,6 +103,12 @@ export function appointments({ app, issuer, jwk, authorization, visits, base = "
     if (!clientes.includes(client)) throw new Refused(404, "not_found");
     if (permitido !== true) throw new Refused(403, "forbidden");
   }
+  /** What is looked for: each word with the clients that are called so, which only the portal knows (docs/contracts/oiksys-work-v1.md, «What an application finds»). */
+  function wordsOf(ask) {
+    const words = ask.getAll("word").map((one) => { const [word, ...clients] = one.split(" "); return { word: plain(word), clients: new Set(clients) }; });
+    if (!words.length || words.length > 50 || words.some(({ word, clients }) => !word || word.length > 100 || clients.size > 100)) throw new Refused(422, "invalid_request");
+    return words;
+  }
   async function bodyOf(req) {
     const chunks = [];
     let size = 0;
@@ -113,12 +119,13 @@ export function appointments({ app, issuer, jwk, authorization, visits, base = "
 
   async function answer(req, url, { person, reads, waiting }, signal) {
     const path = url.pathname.slice("/api/citas/v1/".length), reading = req.method === "GET", ask = url.searchParams;
-    if (!["lista", "inicio", "cliente", "anular", "mover"].includes(path) || !url.pathname.startsWith("/api/citas/v1/")) throw new Refused(404, "not_found");
+    if (!["lista", "inicio", "cliente", "buscar", "anular", "mover"].includes(path) || !url.pathname.startsWith("/api/citas/v1/")) throw new Refused(404, "not_found");
     if (reading) {
       if (path === "cliente") {
         if (!reads.has(ask.get("client"))) throw new Refused(404, "not_found");
         return [200, visits.record(ask.get("client"))];
       }
+      if (path === "buscar") return [200, visits.found({ reads, words: wordsOf(ask) })];
       // Whoever may note the appointments of a client and not see them is not offered that client: saving would be refused.
       const can = await drawn(person, signal);
       if (path === "inicio") return [200, visits.home({ reads, can })];
@@ -126,7 +133,7 @@ export function appointments({ app, issuer, jwk, authorization, visits, base = "
       const item = ask.has("item") ? visits.find(ask.get("item")) : ask.has("client") ? visits.ofClient(ask.get("client")) : null, seen = item && reads.has(item.client) ? item : null;
       return [200, { ...visits.list({ from: seen?.date ?? ask.get("desde") ?? visits.today(), days: Number(ask.get("dias") ?? 7), reads, can, person }), item: seen?.id ?? null, editable: [...can.edit].filter((id) => reads.has(id)), waiting }];
     }
-    if (req.method !== "POST" || path === "cliente") throw new Refused(405, "method_not_allowed");
+    if (req.method !== "POST" || ["cliente", "buscar"].includes(path)) throw new Refused(405, "method_not_allowed");
     const body = await bodyOf(req);
     if (path === "lista") {
       if (!reads.has(body.client)) throw new Refused(404, "not_found");

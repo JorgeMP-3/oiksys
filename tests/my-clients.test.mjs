@@ -16,11 +16,11 @@ const P = n => `${String(n).repeat(8)}-${String(n).repeat(4)}-4${String(n).repea
 const matrix = JSON.parse(await readFile(new URL('../content/roles.json', import.meta.url), 'utf8'));
 
 // Clients: ads (linked to P1), crm (P2), plane (P3), none (P4), archived (P5), moved (P6 earlier, P7 now), bare (no link).
-async function bff(t) {
+async function bff(t, more = {}) {
   const db = await testDb(t), tokens = new Map(), projects = new Map(), now = Date.parse('2026-11-12T10:00:00Z');
   const plane = { calls: 0 };
   const server = createBffServer({ key: randomBytes(32), secret: 's'.repeat(40), ownerIds: [OWNER], matrix, workspace: 'demo',
-    dist: await tempDir(t, 'my-clients-bff-') },
+    dist: await tempDir(t, 'my-clients-bff-'), ...more },
   { db, now: () => now, fetchImpl: async (_url, options) => {
     plane.calls++;
     const id = tokens.get(options.headers.authorization.slice(7));
@@ -54,6 +54,20 @@ async function bff(t) {
   const list = async id => { const r = await as(id); assert.equal(r.status, 200, await r.clone().text()); return (await r.json()).clients; };
   return { db, server, base, as, list, grant, projects, plane, tokens, c, now };
 }
+
+test('the search finds the clients of the list and no other, with who to call there, also by the project of Plane alone', async t => {
+  const f = await bff(t, { search: true }), { c } = f;
+  for (const [n, client] of [c.plane, c.none].entries()) await f.db.run("INSERT INTO oiksys_client_contacts (id, client_id, version, name, role, phone, created_at, person, at) VALUES ($1, $2, 1, 'Inés Prado', NULL, NULL, 0, $3, 0)",
+    [`a9e0c1a0-0000-4000-8000-00000000000${n}`, client, OWNER]);
+  const found = async (words) => (await (await f.as(ANA, '/api/bff/v1/buscar?fuentes=clientes,contactos&q=' + encodeURIComponent(words))).json()).fuentes.map(one => [one.estado, one.resultados.map(({ url }) => url)]);
+  const page = '/next/clientes/?cliente=';
+  await f.grant(ANA, 'clientes', []); f.projects.set(ANA, [P(3)]);
+  assert.deepEqual([await found('plane'), await found('ines')], [[['ok', [page + c.plane]], ['ok', [`${page}${c.plane}&contacto=a9e0c1a0-0000-4000-8000-000000000000`]]], [['ok', []], ['ok', [`${page}${c.plane}&contacto=a9e0c1a0-0000-4000-8000-000000000000`]]]]);
+  f.projects.set(ANA, []);
+  assert.deepEqual([await found('plane'), await found('ines')], [[['ok', []], ['ok', []]], [['ok', []], ['ok', []]]], 'out of the project, neither');
+  await f.grant(ANA, 'clientes', [c.crm, c.ads]); await f.grant(ANA, 'anuncios', [c.ads]);
+  assert.deepEqual([(await found('crm'))[0], (await found('ads'))[0]], [['ok', [page + c.crm]], ['ok', ['/anuncios/?cliente=' + c.ads]]], 'with Ads on it, it opens there');
+});
 
 test('my clients: each rule alone lists a client, nothing else does, and two people get different lists', async t => {
   const f = await bff(t), { c } = f;

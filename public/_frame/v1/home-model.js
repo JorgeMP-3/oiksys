@@ -247,7 +247,7 @@ export function applicationRows(value, app) {
   return Object.assign(rows, about({ partial: value.incomplete === true ? [source] : [], lacking: some ?? [], recent: recentOf(value, app) }));
 }
 
-const localDay = (now, timeZone) => inZone(timeZone, { year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+export const localDay = (now, timeZone) => inZone(timeZone, { year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
 const newest = (rows) => rows.sort((a, b) => time(b.at) - time(a.at));
 const time = (value) => { const at = Date.parse(value ?? ""); return Number.isFinite(at) ? at : -Infinity; };
 
@@ -288,13 +288,16 @@ const DAY_MS = 86_400_000, daysTo = ({ due, today }) => (due ? Math.round((Date.
  * names nobody and asks for no answer is their own work, and so is an appointment, whoever comes.
  */
 export const asksOf = (row) => row.kind === "decision" && row.source !== "unconfirmed" && (!row.source.startsWith("app:") || (!row.shows?.hour && Boolean(row.answering || row.shows?.person || row.shows?.asks)));
+/** What an application needs before it can work, as an account that is not connected: it says so in the `id` of the item (oiksys-work-v1). It is nobody's work. */
+export const asksToRepair = (row) => row.source.startsWith("app:") && Boolean(row.id?.startsWith("aviso."));
 /**
  * **The order of what waits, and the only place where it is.** First, what somebody cannot go on with until this person answers:
  * what is late, for today or for tomorrow, by its day, and then what has no day. After it, their own work: what cannot wait, what
- * is for today or goes wrong, and the rest by its day. Between two that are equal, first what comes back with a change that somebody asked for, and
+ * is for today or goes wrong, and the rest by its day. Last, whatever day it has, what an application asks to repair. Between two that are equal, first what comes back with a change that somebody asked for, and
  * then the one that has waited longer.
  */
 function turnOf(row) {
+  if (asksToRepair(row)) return 9;
   const days = daysTo(row), asked = asksOf(row);
   if (asked && days !== null && days <= 1) return days < 0 ? 0 : 1 + days;
   if (asked && days === null) return 3;

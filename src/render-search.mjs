@@ -4,8 +4,9 @@ import { esc } from "./render.mjs";
 const drawn = (shapes) => `<svg class="ok-ic" viewBox="0 0 24 24" aria-hidden="true">${shapes}</svg>`;
 const LENS = drawn('<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>'), CLOSE = drawn('<path d="m6 6 12 12M18 6 6 18"/>');
 
-/** @param {object} t  the `search` words of es.js. `hidden`: until the page knows that the search is on. */
-export const searchBox = (t, { hidden = false } = {}) => `<div class="ok-search-box" data-ok-search${hidden ? " hidden" : ""}>
+/** @param {object} t  the `search` words of es.js. `hidden`: until the page knows that the search is on.
+ * `data-ok-piece`: what opens a piece in large. The document says it, with its version: search.js cannot name it, because it stands on the frame that brings the search. */
+export const searchBox = (t, { hidden = false } = {}) => `<div class="ok-search-box" data-ok-search data-ok-piece="/_frame/v1/layer.js"${hidden ? " hidden" : ""}>
 <button class="ok-search-open" type="button" aria-haspopup="dialog" aria-expanded="false" aria-keyshortcuts="/ Control+K Meta+K" data-ok-search-open>${LENS}<span>${esc(t.open)}</span><kbd aria-hidden="true">/</kbd></button>
 <dialog class="ok-search-layer" aria-label="${esc(t.open)}" data-ok-search-layer>
 <div class="ok-search">

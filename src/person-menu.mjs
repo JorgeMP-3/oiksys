@@ -109,7 +109,8 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
   for (const item of applications) {
     const app = INSTALLED.get(item.id);
     if (!app || !readable.has(item.id)) continue;
-    const { inicio, cliente } = app.manifest.interfaz, id = "app:" + item.id;
+    const { inicio, cliente, busqueda } = app.manifest.interfaz, id = "app:" + item.id;
+    if (busqueda?.includes("leer")) item.search = `/api/${app.path}/v1/buscar`;
     if (home && inicio) {
       item.home = inicio;
       sources.push(id);

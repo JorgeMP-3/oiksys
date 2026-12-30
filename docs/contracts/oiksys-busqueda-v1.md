@@ -34,12 +34,11 @@ sabemos», among those the person may read now. It is on by default. `OIKSYS_BFF
 
 | Source | What it looks in | Where it leads |
 |---|---|---|
-| `clientes`, with Plane | Active clients with `anuncios · leer` or `clientes · leer` | `/anuncios/?cliente=<id>` with the first, `/next/clientes/?cliente=<id>` with only the second |
-| `clientes`, without Plane | Those of [`bff.my-clients@1`](oiksys-bff-my-clients-v1.md) | `/next/clientes/?cliente=<id>` |
+| `clientes` | Those of [`bff.my-clients@1`](oiksys-bff-my-clients-v1.md), also the ones that somebody sees only by their project of Plane | `/next/clientes/?cliente=<id>`; with Plane and `anuncios · leer` on that client, `/anuncios/?cliente=<id>` |
 | `contactos` | [Who to call](oiksys-client-card-v1.md) at a client of [`bff.my-clients@1`](oiksys-bff-my-clients-v1.md): name, role, client, telephone, and email. What is written only with digits and the signs of a telephone is one number: spaces, hyphens, dots, the prefix of the country and the marks nobody sees do not count, and a part of it is enough. Never for a guest nor for the trial session of a tool | `/next/clientes/?cliente=<id>&contacto=<uuid>` |
 | `herramientas` | The published tools that the person [may use](oiksys-permisos-herramientas-v1.md). None if tools are off | `/m/<nombre>/` |
 | `respuestas` | [The texts of active clients](oiksys-context-v1.md) with both `clientes · leer` and `context · leer` on that client | `/next/clientes/?cliente=<client>&texto=<id>&version=<version>` |
-| `personas` | For whoever administers, the team now, by name and role, and after them who has no access any more, with `fuera: true` and no role. For the rest, only who administers, that [they already read](oiksys-bff-administrators-v1.md) wherever something is missing: `administra: true` and no role. Never a guest, nor for one; nor for the trial session of a tool | `/equipo/?abre=<id>`; for the rest, `/next/guias/?abrir=falta` |
+| `personas` | For whoever administers, the team now, by name and role, and after them who has no access any more, with `fuera: true` and no role. For the rest, only who administers, the same ten names at most that [they already read](oiksys-bff-administrators-v1.md) wherever something is missing: `administra: true`, without `id`, role or photo. Never a guest, nor for one; nor for the trial session of a tool | `/equipo/?abre=<id>`; for the rest, `/next/guias/?abrir=falta` |
 
 There is no index. The answers are read in the same snapshot as the permissions, before applying the limit.
 The client page checks again when opened.
@@ -74,22 +73,32 @@ face or an icon), its name, and a line with what it is and of whom. A telephone 
 - The order is: pages, clients, contacts, what waits, answers, tools, people and help. Six of each at most, and the line under them
   says where there are more.
 - The first one is in hand, and Enter opens it. ↓ and ↑ choose another. Nothing found offers the same words to Ayuda.
+- A piece of an application, one with its picture, opens in large over the same page, and is answered there if it waits for this person.
+  The document says where that comes from (`data-ok-piece`). Without it, or in another tab, its link opens it in its application.
 - Closing it empties it. Opening it again asks again.
+
+## The work of the applications
+
+An application that declares it is asked [what it finds](oiksys-work-v1.md#what-an-application-finds): it answers also with what waits for
+nobody, and checks the person and the client in that same request. `search-waiting.js` asks all of them at the same time as the portal, 200 ms after the last key.
+What it says is not kept: another text, or the same one later, asks again.
 
 ## What waits for the person
 
-The same search finds what [Inicio](oiksys-work-v1.md) has for this person: their tasks, appointments and pieces to approve, and
-the notices of the portal. `search-waiting.js` reads it in the browser from the same sources, so each one is found only by whom
-its application gives it to, and it does not find what does not wait for them: a task without a date, an appointment of next month.
+Of the rest, and of the portal itself, the search finds what [Inicio](oiksys-work-v1.md) has for this person: their tasks and
+the notices. `search-waiting.js` reads it in the browser from the same sources, so each one is found only by whom
+its application gives it to, and it does not find what does not wait for them: a task of another day of somebody else.
 
 - A row is found by all the words, in any order, in what is read of it: its name, its client, its state and its day. Those that
   have every word in the name go first. Six per application, and it says when there were more. Those of an application open in
   it; those of the portal, in Inicio.
-- **A key does not ask an application.** The sources are read with the first search of a page, and again when somebody searches
-  after 30 seconds. Until they answer again, what they had said counts.
+- **A key does not ask for these rows.** The sources are read with the first search of a page, and again when somebody searches
+  after 30 seconds. Until they answer again, what they had said counts, for five minutes at most since it was asked for. After that
+  nothing of it is found, and the line says where it is still looking.
 - **Each source by itself.** What has answered is shown, the line names those still being looked in («Buscando todavía en
   Tareas») and what comes late goes at the end, so nothing moves under a finger. If one fails, the line says where it could
-  not look and that there is nothing in the rest, never «Nada con ese nombre».
+  not look and that there is nothing in the rest, never «Nada con ese nombre». If an application says that something of some client
+  will not come (`incomplete`, as `true` or as a list), the line says that something of it may be missing.
 - **What was read with other permissions is dropped before it is looked through.** `permisos` of the answer to that same text is
   what says so. Without `permisos` nothing that waits is shown, and it says that it could not look there.
 

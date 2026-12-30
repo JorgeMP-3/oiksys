@@ -2,7 +2,8 @@
 // (src/characters.mjs), and here each character there is goes through both. The installer has the third one: deploy/server/test/site.py.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { clean, visible } from "../public/_frame/v1/typed.js";
+import { clean, JOINED as shown, visible } from "../public/_frame/v1/typed.js";
+import { JOINED } from "../src/characters.mjs";
 import { LINES, plain, written } from "../src/context.mjs";
 
 const passes = (run) => { try { run(); return true; } catch { return false; } };
@@ -23,6 +24,13 @@ test("a page takes out exactly the characters that the portal refuses because no
   assert.deepEqual(out, ["U+00AD", "U+180E", "U+200B", "U+2060", "U+2061", "U+2062", "U+2063", "U+2064", "U+206A", "U+206B", "U+206C", "U+206D", "U+206E", "U+206F", "U+3164", "U+FEFF", "U+FFA0"]);
   const ranges = refused.reduce((all, point) => { const last = all.at(-1); if (last?.[1] === point - 1) last[1] = point; else all.push([point, point]); return all; }, []);
   assert.deepEqual(ranges.map((range) => range.map(code).join("-")), ["U+0000-U+001F", "U+007F-U+009F", "U+2028-U+202E", "U+2066-U+2069", "U+D800-U+DFFF", "U+E0000-U+E0FFF"]);
+});
+
+test("what joins several emojis is the same for the page and for the portal, and it joins nothing else", () => {
+  assert.equal(String(shown), String(JOINED));
+  const joins = (one) => (one.match(JOINED) ?? []).length;
+  assert.deepEqual(["👩‍👩‍👧", "👩🏽‍💻", "🏳️‍🌈", "❤️‍🔥"].map(joins), [2, 1, 1, 1]);
+  assert.deepEqual(["a\u200db", "👩\u200d", "\u200d👩", "👩\u200d\u200d👧", "1\u200d👧", "می\u200cخواهم"].map(joins), [0, 0, 0, 0, 0, 0]);
 });
 
 test("what people write goes on passing: accents, emojis of several pieces and other alphabets", () => {

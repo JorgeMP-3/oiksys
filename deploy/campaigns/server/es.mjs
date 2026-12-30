@@ -8,6 +8,8 @@ export default {
   title: "Campañas", loading: "Cargando las piezas…", retry: "Reintentar", back: "Volver a Campañas", close: "Cerrar", hidden: "Sin nombre",
   groups: { review: "Por aprobar", changes: "Cambios pedidos", approved: "Aprobadas" }, more: "Ver más aprobadas",
   client: clientText("Cliente"), everybody: clientText("Todos los clientes"),
+  // Any of them is found by it in the search of the portal.
+  kind: "pieza",
   state: { review: "Por aprobar", changes: "Cambios pedidos", approved: "Aprobada" }, version: (n) => `Versión ${n}`,
   // When it is needed.
   due: { today: "Para hoy", tomorrow: "Para mañana", day: (day) => `Para el ${day}`, late: (day) => `Era para el ${day}` },

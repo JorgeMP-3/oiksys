@@ -12,6 +12,8 @@ export const UNSEEN = /[\u202a-\u202e\u2066-\u2069\u{e0000}-\u{e0fff}]/gu;
 const EMPTY = /[\u00ad\u180e\u200b\u2060-\u2064\u206a-\u206f\ufeff]/g, GAP = /[\u3164\uffa0]/g;
 /** The same words, as they are read, without what is not there for anybody. */
 export const bare = (text) => text.replace(EMPTY, "").replace(GAP, " ");
+// What joins several emojis in one, 👩‍👩‍👧. It draws nothing, and it hides nothing between two of them.
+export const JOINED = /(?<=\p{Extended_Pictographic}[\ufe0f\u{1f3fb}-\u{1f3ff}]?)\u200d(?=\p{Extended_Pictographic})/gu;
 // With something that can be seen.
 const SEEN = /[^\p{Cc}\p{Cf}\p{Z}\p{Default_Ignorable_Code_Point}\u2800]/u;
 

@@ -90,7 +90,7 @@ async function load(note) {
   try {
     const me = await read(API + "me");
     const others = me.administers && await Promise.all([read(API + "shared"), read("/api/admin/people")]).then(([list, { users }]) => company(list, users), () => alert(t.company.unread));
-    host.replaceChildren(el("div", { class: "ok-ph" }, el("div", { class: "ok-ph-main" }, el("h1", { class: "ok-h1" }, t.title))), ...[note, el("div", { class: "mail-two" }, mine(me), side(me)), others].filter(Boolean));
+    host.replaceChildren(el("div", { class: "ok-ph" }, el("div", { class: "ok-ph-main" }, el("h1", { class: "ok-h1" }, t.title))), ...[note, me.taken && alert(t.taken(me.taken)), el("div", { class: "mail-two" }, mine(me), side(me)), others].filter(Boolean));
   } catch (error) {
     host.replaceChildren(el("div", { class: "ok-state", role: "alert" }, el("p", {}, error.status === 403 ? t.forbidden : t.unread), button(t.retry, () => load())));
   } finally { host.removeAttribute("aria-busy"); }
