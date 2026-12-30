@@ -147,6 +147,26 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       assert.doesNotMatch((await page.goto(company.address + "/tareas/")).url(), /\/tareas\//);
     });
 
+    open("the page of a client says calmly that Plane is not connected, with the way to it, until it is", async ({ page, member, first, name, go, enter, connect }) => {
+      const client = async (link) => {
+        await go(`/next/clientes/?cliente=${first}`);
+        const calm = page.locator(".ok-quiet.is-away");
+        if (link) await calm.getByRole("link", { name: link, exact: true }).waitFor();
+        else await page.locator(".ok-cl-lead, .ok-cl-tasks").getByText("Llamar al transportista").first().waitFor();
+        assert.deepEqual([await calm.count(), await page.locator(".is-lacking").count(), await wide(page)], [link ? 1 : 0, 0, 0]);
+      };
+      await enter("empleado");
+      await client("Tus tareas de Plane aún no están conectadas");
+      await enter("dueno");
+      await name(member, "mateo@example.test");
+      await enter("empleado");
+      await client("Conecta tu cuenta de Plane");
+      await page.locator(".ok-quiet.is-away a").click();
+      await page.locator(".tar").getByText("Conecta tu cuenta de Plane").first().waitFor();
+      await connect("plane_api_member");
+      await client(null);
+    });
+
     open("whoever disconnects reads what is left to do in Plane, and that nothing is seen meanwhile", async ({ page, company, owner, name, connect, go }) => {
       await name(owner, "lucia@example.test");
       await connect("plane_api_owner");

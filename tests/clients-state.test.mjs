@@ -820,6 +820,24 @@ test("the page of a client does not say that nothing waits when an application s
   assert.deepEqual([clients.workLacks(), clients.workDown(), clients.workUnseen(ID(1)), clients.workUnseen(ID(2))], [[], false, ["app:tasks"], []]);
 });
 
+test("an account that is not connected with Plane is no failure in the page of a client, and what Plane does not give still is", async () => {
+  let says = [{ id: "aviso.conectar", title: "Conecta tu cuenta de Plane" }], incomplete = [ID(1)];
+  const { clients } = setup({ search: "?cliente=" + ID(1), blocks: [], work: { "app:plane-tasks": async () => applicationRows({ schema_version: "oiksys-work.v1", items: says, incomplete }, { id: "plane-tasks", label: "Tareas", href: "/tareas/" }) } });
+  const said = () => [clients.workLacks(), clients.workUnseen(ID(1)), clients.workUnconnected(ID(1))?.title, clients.workUnconnected(ID(2))];
+  await clients.start();
+  assert.deepEqual(said(), [[], [], "Conecta tu cuenta de Plane", null]);
+  assert.equal(clients.workUnconnected(ID(1)).href, "/tareas/?item=aviso.conectar");
+  says = [{ id: "aviso.nombrar", title: "Aún no están conectadas" }];
+  await clients.fresh();
+  assert.deepEqual(said(), [[], [], "Aún no están conectadas", null]);
+  // Connected, and Plane closes that project to them.
+  for (says of [[{ id: "aviso.fuera", title: "Plane no te deja" }], []]) { await clients.fresh(); assert.deepEqual(said(), [[], ["app:plane-tasks"], undefined, null]); }
+  // Read by halves: it can be asked for again, and that is what is said.
+  [says, incomplete] = [[{ id: "aviso.conectar", title: "Conecta tu cuenta de Plane" }], true];
+  await clients.fresh();
+  assert.deepEqual(said(), [["app:plane-tasks"], [], undefined, null]);
+});
+
 test("somebody without any source has nothing that waits, and it is not said that they are up to date", async () => {
   for (const work of [{}, { tasks: async () => { throw Object.assign(new Error(), { status: 403 }); } }]) {
     const { clients } = setup({ search: "?cliente=" + ID(1), work });
