@@ -89,6 +89,7 @@ already has. It never looks for a key where the JWT says.
 | `member_type` | `team` or `client`, a guest. The module checks it too |
 | `email`, `email_verified`, `language` | Always `null`, `false` and `"es"` |
 | `authorization_version` | A SHA-256 that names what the portal knew of the person when it signed the pass. It gives no permission |
+| `membership_check` | On a fresh, uncached `clave:plane-tasks` pass only, the portal binds the other person and their generation for [one read-only check](oiksys-way-out-v1.md#membership-checks). No tool, agent, or browser-supplied target |
 | `iat`, `nbf`, `exp` | Seconds. `nbf` is `iat`, and `exp` is 15 seconds later at most. No margin is added |
 | `jti` | A UUID of this pass |
 | `canal`, `herramienta` | `canal: "herramienta"` with the UUID of the [tool that proposed the action](oiksys-caja-v1.md). `canal: "token_personal"`, without `herramienta`, in a read with a [personal key](oiksys-token-personal-v1.md). They give no permission |

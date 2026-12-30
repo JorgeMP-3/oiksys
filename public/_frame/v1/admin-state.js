@@ -9,7 +9,7 @@ import { RETIRED } from "./pages.js";
 import { longMoment } from "./work-dates.js";
 
 // Without these there is no list. The others fill it in, and when one does not answer the page says what is missing: also of a
-// company with Plane that has no `departures`, because there nobody can take the access away, and no button would say why.
+// company with Plane that has no `departures`, because older departures might still need attention.
 const NEEDED = ["roles", "permits", "matrix"], REST = ["access", "config", "clients", "accounts", "factor", "invites", "membership", "guests"], WITH_PLANE = ["whatsapp", "adopted", "departures", "tokens"];
 
 /** What each view needs of what is read: only what it lacks is said there. */
