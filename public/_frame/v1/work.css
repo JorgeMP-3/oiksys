@@ -544,6 +544,7 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .ok-known-text[data-long], .ok-known-before .ok-known-text { font-size: 1rem; }
 .ok-known-before { display: grid; gap: 0.25rem; min-width: 0; padding: 0.625rem 0.75rem; border-left: 3px solid var(--ok-line-strong); background: var(--ok-surface-2); overflow-wrap: anywhere; }
 .ok-mail-reply { display: grid; gap: 0.5rem; overflow-wrap: anywhere; min-width: 0; }
+.ok-panel:has(.ok-mail-reply) .ok-known-do .ok-btn { min-height: 2.75rem; }
 .ok-mail-reply .ok-field { margin-block-start: 1rem; }
 .ok-mail-reply textarea.ok-input { field-sizing: content; min-height: 7rem; width: 100%; max-height: none; }
 .ok-mail-reply .ok-panel-text { white-space: pre-wrap; margin-block-start: 1rem; }

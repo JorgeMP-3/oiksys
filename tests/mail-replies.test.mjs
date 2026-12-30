@@ -117,12 +117,28 @@ test("a reply cannot leave after the letter, connection or permission changes, e
   await stopped(access);
   await reply("*");
 
+  const unplugged = await draft("Fourth");
+  smtp.beforeData = () => send("DELETE");
+  await stopped(unplugged);
+  assert.equal((await send()).body.send, "connected");
+
   smtp.beforeData = null;
-  const last = await draft("Fourth");
+  const last = await draft("Fifth");
   mail.box(mail.mail.marta).resetUidValidity("INBOX");
   await stopped(last);
   await member.api("/api/buzon/_key/me", "DELETE");
   assert.deepEqual(keys(), []);
+});
+
+test("an agent disconnected after the yes and before the words leave cannot submit them", async t => {
+  const { mine, prepare, smtp, send, list, approve, result } = await mailAgency(t, start);
+  await send();
+  await prepare();
+  const [one] = await list();
+  smtp.beforeData = () => Object.assign(mine, { ended_at: 1_800_000_500, ended_by: "person" });
+  assert.equal((await approve(one)).status, 200);
+  assert.deepEqual((await result(one.id)).outcome, ["none"]);
+  assert.deepEqual(smtp.received, []);
 });
 
 test("shared mail is readable but never the source of a reply", async t => {

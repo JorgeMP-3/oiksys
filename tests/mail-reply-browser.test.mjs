@@ -40,7 +40,9 @@ for (const { name, launch, context, wide } of browsers().filter(one => one.name.
         await page.emulateMedia({ colorScheme: mode });
         await page.screenshot({ path: `${shots}/mail-${wide ? 1440 : 390}-${mode}.png`, fullPage: true });
       }
-      await page.getByRole("button", { name: "Conectar el envío" }).press("Enter");
+      const connect = page.getByRole("button", { name: "Conectar el envío" });
+      assert.ok((await connect.boundingBox()).height >= 44);
+      await connect.press("Enter");
       await page.getByText("Puedes responder desde este buzón").waitFor();
       assert.equal((await prepare()).status, 200);
       await page.goto(address + "/");
@@ -51,6 +53,7 @@ for (const { name, launch, context, wide } of browsers().filter(one => one.name.
       assert.ok(await field.evaluate(node => node.scrollHeight <= node.clientHeight + 1), "the whole draft is in the page");
       await field.fill(corrected);
       const send = panel.getByRole("button", { name: "Enviar respuesta" });
+      assert.ok((await send.boundingBox()).height >= 44);
       assert.deepEqual(smtp.received, []);
       if (shots) for (const [width, height] of wide ? [[3440, 1409], [1280, 720], [1440, 900]] : [[390, 844]]) {
         await page.setViewportSize({ width, height });
