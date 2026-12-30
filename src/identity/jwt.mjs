@@ -40,23 +40,16 @@ function claimsValid(claims, now, audiences) {
   if (claims.membership_check !== undefined) {
     const target = claims.membership_check;
     check(claims.aud === 'clave:plane-tasks' && claims.member_type === 'team' && claims.canal === undefined
-      && claims.approval === undefined && UUID.test(target?.person) && target.person !== claims.sub && UUID.test(target.generation)
+      && UUID.test(target?.person) && target.person !== claims.sub && UUID.test(target.generation)
       && (target.project === undefined || UUID.test(target.project)));
   }
+  if (claims.canal !== 'approved') check(claims.approval === undefined && claims.approved_part === undefined);
   // One piece of a list that its person approved (oiksys.proposals.v1). The portal asks for it by itself, without a session.
   if (claims.canal === 'approved') {
     check(claims.member_type === 'team' && UUID.test(claims.approval) && UUID.test(claims.approved_part) && UUID.test(claims.connection_id)
-      && claims.approved_item === undefined && claims.approved_receiver === undefined && claims.herramienta === undefined && claims.intento === undefined
+      && claims.herramienta === undefined && claims.intento === undefined
       && INSTALLED.get(claims.aud)?.manifest.agent_operations?.some(op => op.tipo === 'accion' && op.id + '@' + op.version === claims.operation));
-  } else if (claims.approved_part !== undefined) check(false);
-  else if (claims.approval !== undefined || claims.approved_item !== undefined || claims.approved_receiver !== undefined) {
-    check(claims.canal === undefined && claims.aud === 'plane-tasks' && claims.member_type === 'team'
-      && (claims.approved_receiver === undefined || UUID.test(claims.approved_receiver) && claims.approved_receiver !== claims.sub)
-      && UUID.test(claims.approval) && typeof claims.approved_item === 'string'
-      && claims.approved_item.split('.').length === 2 && claims.approved_item.split('.').every(id => UUID.test(id)));
-  }
-  if (claims.canal === 'approved') { /* above */ }
-  else if (claims.canal === 'agent') {
+  } else if (claims.canal === 'agent') {
     check(claims.member_type === 'team' && INSTALLED.get(claims.aud)?.manifest.agent_operations?.some(op => op.id + '@' + op.version === claims.operation)
       && UUID.test(claims.connection_id) && claims.herramienta === undefined && claims.intento === undefined);
   } else if (claims.canal === 'token_personal') {
@@ -126,8 +119,6 @@ export function createIdentitySigner({ privateKey, kid, modules = IDENTITY_MODUL
       if (canal === 'agent' || canal === 'approved') Object.assign(claims, { connection_id, operation });
       if (canal === 'approved') Object.assign(claims, { approval, approved_part: part });
       if (membershipCheck) claims.membership_check = membershipCheck;
-      if (approval && canal === undefined) Object.assign(claims, { approval: approval.id, approved_item: approval.item, program_version: approval.program_version });
-      if (canal === undefined && approval?.receiver_id) claims.approved_receiver = approval.receiver_id;
       if (intento !== undefined) claims.intento = intento;
       if (personalTokenExpires !== undefined) {
         check(canal === undefined && tool === undefined && intento === undefined);

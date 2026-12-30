@@ -970,134 +970,6 @@ test("two agents of one person share the remaining Plane requests and cannot exh
   assert.equal((await (await agent(olga))()).status, 200);
 });
 
-async function prepareForApproval(world, { approval: id, approved_item: item, approved_receiver: receiver }) {
-  const pass = passFor(olga, world.clock, { canal: "agent", connection_id: randomUUID(), operation: "plane-tasks.mine@1" });
-  world.portal = url => url.pathname === "/identity/v1/me" ? {
-    user: { id: olga, member_type: "team" }, authorization_version: "v1", agents_generation: generation(1),
-    clientes: [{ id: "cl_mill" }], proyectos: { cl_mill: mill }, preparing: { id, item, receiver }
-  } : null;
-  assert.equal((await world.ask("/_account", { pass })).status, 200);
-  assert.equal((await world.ask("/_accounts", { pass })).status, 403);
-  const target = "/out" + LIST(mill) + "?" + READS[0].salida.query;
-  assert.equal((await world.ask(target, { pass })).status, 200);
-  return () => world.ask(target, { pass });
-}
-
-test("a task read binds one state and account across restarts without permitting a rebind", async t => {
-  const world = await installed(t);
-  await world.ready();
-  await world.ready(hugo, "hugo@example.test", "key-hugo");
-  const task = world.plane.projects[mill].tasks[0];
-  task.assignees = [olgaThere];
-  const approval = randomUUID(), item = mill + "." + task.id;
-  const again = await prepareForApproval(world, { approval, approved_item: item, approved_receiver: hugo });
-  const saved = world.keep.prepared(approval);
-  assert.equal(saved.destination, hugoThere);
-  assert.equal(saved.state, stateId(task.state));
-  assert.equal((await again()).status, 200);
-  task.state = "En curso";
-  assert.equal((await again()).status, 403);
-  await world.start();
-  assert.deepEqual(world.keep.prepared(approval), saved);
-  world.clock += DAY;
-  assert.equal(world.keep.prepared(approval), undefined);
-  world.keep.rounded();
-  assert.equal(world.db.prepare("SELECT COUNT(*) AS n FROM prepared").get().n, 0);
-});
-
-test("a session approval can spend exactly one finish on the checked task in the checked state", async t => {
-  const world = await installed(t);
-  world.may.terminar = world.may.pasar = { cl_mill: mill };
-  await world.ready();
-  const task = world.plane.projects[mill].tasks[0];
-  task.assignees = [olgaThere];
-  const approval = randomUUID(), item = mill + "." + task.id;
-  const claims = { approval, approved_item: item };
-  await prepareForApproval(world, claims);
-  const pass = passFor(olga, world.clock, claims), path = "/out" + LIST(mill) + task.id + "/";
-  const me = { user: { id: olga, member_type: "team" }, authorization_version: "v1",
-    approval: { id: approval, item, action: "plane-tasks.finish@1", revision: task.updated_at, generation: generation(1) } };
-  world.portal = url => url.pathname === "/identity/v1/me" ? me : null;
-  const read = url => world.ask(url, { pass });
-  const patch = (body, url = path) => world.ask(url, { pass, method: "PATCH", body });
-  const done = { state: stateId("Hecha") };
-  assert.equal((await read("/_account")).body.account, olgaThere);
-  assert.equal((await patch(done)).status, 403);
-  for (const url of ["/_accounts", "/out" + LIST(mill), path, path + "?fields=name", path.replace(mill, bakery) + "?fields=state,assignees"])
-    assert.equal((await read(url)).status, 403);
-  for (const extra of [{ canal: "agent" }, { approved_item: null }, { approval: null }])
-    assert.equal((await world.ask("/_account", { pass: passFor(olga, world.clock, { ...claims, ...extra }) })).status, 403);
-  assert.equal((await read(path + "?expand=state&fields=id,name,target_date,priority,state,assignees,updated_at,parent")).status, 200);
-  assert.equal((await read("/out" + LIST(mill).replace("work-items", "states"))).status, 200);
-  for (const body of [{ state: stateId("Cancelada") }, { ...done, assignees: [hugoThere] }, { assignees: [hugoThere] }])
-    assert.equal((await patch(body)).status, 403);
-  for (const url of [path.replace(task.id, uuid(7, 2)), path + "?expand=state", path.replace(mill, bakery)])
-    assert.equal((await patch(done, url)).status, 403);
-  me.approval.revision = "changed";
-  assert.equal((await patch(done)).status, 403);
-  me.approval.revision = task.updated_at;
-  // A proposal prepared on an older release has no stored binding. An otherwise
-  // valid approval with that id must stop, even after every current read.
-  const older = randomUUID(), unbound = passFor(olga, world.clock, { approval: older, approved_item: item });
-  me.approval.id = older;
-  await world.ask("/_account", { pass: unbound });
-  await world.ask(path + "?expand=state&fields=id,name,target_date,priority,state,assignees,updated_at,parent", { pass: unbound });
-  await world.ask("/out" + LIST(mill).replace("work-items", "states"), { pass: unbound });
-  assert.equal((await world.ask(path, { pass: unbound, method: "PATCH", body: done })).status, 403);
-  me.approval.id = approval;
-  assert.equal(changes(world).length, 0);
-  assert.deepEqual((await Promise.all([patch(done), patch(done)])).map(r => r.status).sort(), [200, 403]);
-  assert.equal(changes(world).length, 1);
-  assert.equal(world.keep.consume(approval, world.clock + 1000), false);
-});
-
-test("a session approval for handover can only send a sole assignment to the chosen active member", async t => {
-  const members = { metodo: "GET", ruta: "/api/v1/workspaces/{espacio}/projects/{proyecto}/project-members-lite/", accion: "leer" };
-  const world = await installed(t, { salida: { ...DECLARED, rutas: [...DECLARED.rutas, members] } });
-  world.may.terminar = world.may.pasar = { cl_mill: mill };
-  await world.ready();
-  await world.ready(hugo, "hugo@example.test", "key-hugo");
-  await world.ready(ada, "ada@example.test", "key-ada");
-  const project = world.plane.projects[mill], task = project.tasks[0];
-  const approval = randomUUID(), item = mill + "." + task.id;
-  const claims = { approval, approved_item: item, approved_receiver: hugo };
-  task.assignees = [olgaThere];
-  await prepareForApproval(world, claims);
-  const pass = passFor(olga, world.clock, claims), path = "/out" + LIST(mill) + task.id + "/";
-  const me = { user: { id: olga, member_type: "team" }, authorization_version: "v1",
-    approval: { id: approval, item, action: "plane-tasks.handover@1", receiver: hugo, revision: task.updated_at, generation: generation(1) } };
-  world.portal = url => url.pathname === "/identity/v1/me" ? me : null;
-  const read = url => world.ask(url, { pass });
-  const patch = body => world.ask(path, { pass, method: "PATCH", body });
-  const body = { assignees: [hugoThere] };
-  await read("/_account");
-  assert.deepEqual((await read("/_accounts")).body.accounts.map(one => one.user_id), [hugo]);
-  const list = "/out" + LIST(mill).replace("work-items", "project-members-lite") + "?per_page=1000";
-  const one = path + "?expand=state&fields=id,name,target_date,priority,state,assignees,updated_at,parent";
-  for (const url of [list.replace(mill, bakery), list.replace("1000", "100"), "/out" + LIST(mill).replace("work-items", "states")])
-    assert.equal((await read(url)).status, 403);
-  task.assignees = [olgaThere, adaThere];
-  await read(list);
-  await read(one);
-  assert.equal((await patch(body)).status, 403);
-  task.assignees = [olgaThere];
-  await read(one);
-  project.left = [hugoThere];
-  await read(list);
-  assert.equal((await patch(body)).status, 403);
-  project.left = [];
-  await read(list);
-  for (const wrong of [{ state: stateId("Hecha") }, { ...body, state: stateId("Hecha") }, { assignees: [] },
-    { assignees: [adaThere] }, { assignees: [hugoThere, adaThere] }]) assert.equal((await patch(wrong)).status, 403);
-  me.approval.receiver = ada;
-  assert.equal((await patch(body)).status, 403);
-  me.approval.receiver = hugo;
-  assert.equal(changes(world).length, 0);
-  assert.equal((await patch(body)).status, 200);
-  assert.equal((await patch(body)).status, 403);
-  assert.equal(changes(world).length, 1);
-});
-
 // docs/contracts/oiksys-proposals-v1.md, section 4. The program is ours, but it is the way out that has the key: whatever the program asks for,
 // what leaves is what its person saw.
 test("of a part that its person approved nothing leaves that they did not see", async (t) => {
@@ -1144,4 +1016,61 @@ test("of a part that its person approved nothing leaves that they did not see", 
   // It reads what the card says, with its whole query, and nothing else.
   const read = (path) => world.ask("/out" + LIST(bakery) + path, { pass }).then(({ status }) => status);
   assert.deepEqual([await read(`?external_source=oiksys&external_id=${external}:0&fields=id`), await read(`?external_source=oiksys&external_id=${"0".repeat(32)}:0&fields=id`), await read("?per_page=1000"), await read(id + "/"), await read(id + "/?fields=id,assignees")], [200, 403, 403, 403, 200]);
+});
+
+test("a task that was already there changes only in what its person saw, and only while it is as they saw it", async (t) => {
+  const world = await installed(t, JSON.parse(readFileSync(new URL("../deploy/plane-tasks/oiksys-modulo.json", import.meta.url))).servidor);
+  world.may.terminar = world.may.pasar = { cl_mill: mill };
+  await world.ready();
+  await world.ready(hugo, "hugo@example.test", "key-hugo");
+  await world.ready(ada, "ada@example.test", "key-ada");
+  const project = world.plane.projects[mill], [one] = project.tasks, READ = "?expand=state&fields=id,name,target_date,priority,state,assignees,updated_at,parent", ended = { state: stateId("Hecha") }, theirs = { assignees: [hugoThere] };
+  project.tasks.push(task(8, { assignees: [olgaThere] }));
+  one.assignees = [olgaThere];
+  /** One part of an approved list, whose person saw the task as it is now. */
+  const approved = async (operation, change, more = {}, people) => {
+    const [approval, part] = [randomUUID(), randomUUID()], seal = [{ task: one.id, revision: one.updated_at, state: stateId(one.state), people: [...one.assignees].sort(), change, ...more }];
+    const me = { user: { id: olga, member_type: "team" }, authorization_version: "v1", agents_generation: generation(1), clientes: [{ id: "cl_mill" }], proyectos: { cl_mill: mill }, approval: { id: approval, part, operation, client: "cl_mill", project: mill, seal, ...(people ? { people } : {}) } };
+    world.portal = (url) => (url.pathname === "/identity/v1/me" ? me : null);
+    const pass = passFor(olga, world.clock, { canal: "approved", operation, approval, approved_part: part, connection_id: randomUUID() });
+    assert.equal((await world.ask("/_account", { pass })).body.account, olgaThere);
+    const send = (body, { at = one.id, method = "PATCH" } = {}) => world.ask("/out" + LIST(mill) + at + "/", { pass, method, body }).then(({ status }) => status);
+    return { me, send, look: () => world.ask("/out" + LIST(mill) + one.id + "/" + READ, { pass }).then(({ status }) => status), ask: (path) => world.ask(path, { pass }) };
+  };
+  const refused = async (send, wrong) => { for (const [what, body, more] of wrong) assert.ok([400, 403, 404].includes(await send(body, more)), what); };
+
+  const finish = await approved("plane-tasks.finish@2", ended);
+  assert.equal(await finish.send(ended), 403, "nobody has looked at it");
+  assert.equal(await finish.look(), 200);
+  await refused(finish.send, [["another state", { state: stateId("Cancelada") }], ["somebody else's", theirs], ["both things", { ...ended, ...theirs }], ["its name", { name: "x" }], ["another task", ended, { at: uuid(7, 8) }], ["a new one", { name: "x" }, { at: "", method: "POST" }], ["erasing it", undefined, { method: "DELETE" }]]);
+  // It moves between what was seen and what leaves: its words, its state or who has it. The way out looks at how it was when the program asked, in this same part.
+  for (const moved of [{ updated_at: "2026-12-28T11:00:00.000000Z" }, { state: "En curso" }, { assignees: [olgaThere, hugoThere] }]) {
+    const was = { ...one };
+    Object.assign(one, moved);
+    assert.equal(await finish.look(), 200);
+    assert.equal(await finish.send(ended), 403, JSON.stringify(moved));
+    Object.assign(one, was);
+  }
+  assert.deepEqual([await finish.look(), changes(world).length], [200, 0]);
+  assert.equal(await finish.send(ended), 200);
+  assert.deepEqual([one.state, changes(world).map(({ key, text }) => [key, text])], ["Hecha", [[MARKED, JSON.stringify(ended)]]]);
+  Object.assign(one, { state: "Por hacer" });
+
+  const hand = await approved("plane-tasks.handover@2", theirs, { to: hugo }, [hugo]);
+  assert.deepEqual((await hand.ask("/_accounts")).body.accounts.map(({ user_id }) => user_id).sort(), [olga, hugo, ada].sort());
+  assert.equal(await hand.look(), 200);
+  await refused(hand.send, [["to somebody else", { assignees: [adaThere] }], ["to two", { assignees: [hugoThere, adaThere] }], ["to nobody", { assignees: [] }], ["its state", ended], ["another task", theirs, { at: uuid(7, 8) }]]);
+  // Whoever receives it is the one that the portal says now, with the account that they have now.
+  for (const people of [undefined, [], [ada]]) { hand.me.approval.people = people; assert.equal(await hand.send(theirs), 403); }
+  hand.me.approval.people = [hugo];
+  world.db.prepare("UPDATE people SET account=? WHERE person=?").run(uuid(2, 9), hugo);
+  assert.equal(await hand.send(theirs), 403, "another account of the same person");
+  world.db.prepare("UPDATE people SET account=? WHERE person=?").run(hugoThere, hugo);
+  assert.equal(changes(world).length, 1);
+  assert.equal(await hand.send(theirs), 200);
+  assert.deepEqual([one.assignees, changes(world).length], [[hugoThere], 2]);
+  // One that is shared is not taken from the others, whatever the program says that was seen.
+  Object.assign(one, { assignees: [olgaThere, adaThere], updated_at: "2026-12-28T12:00:00.000000Z" });
+  const shared = await approved("plane-tasks.handover@2", theirs, { to: hugo }, [hugo]);
+  assert.deepEqual([await shared.look(), await shared.send(theirs), changes(world).length], [200, 403, 2]);
 });
