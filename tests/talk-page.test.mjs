@@ -143,8 +143,15 @@ for (const [name, ASKERS, ANSWERERS] of [["Lucía on a phone and Marta on a comp
     const [asker, answerer] = await Promise.all([as(t, [0, "accounts"]), as(t, [1, "admin"])]);
     const theirs = async () => { const { body } = await answerer.api(`/api/bff/v1/requests/${id(2)}`); return [body.request.messages.map(({ text, program }) => [text, program]), body.request.prepared_message]; };
     assert.match(await row(asker.page, MOVED).evaluate((one) => one.textContent), /Marta te ha contestado/);
+    // With a photo, it is their photo: of whoever has answered, and of Lucía beside her agent.
+    const photo = (person) => `/api/bff/v1/people/${person}/photo/1`, dot = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+    await asker.page.route("**/api/bff/v1/people?*", (route) => route.fulfill({ json: { people: [OWNER, BEA].map((id) => ({ id, photo: { src: photo(id), width: 1, height: 1 } })) } }));
+    await asker.page.route("**/api/bff/v1/people/*/photo/*", (route) => route.fulfill({ contentType: "image/png", body: dot }));
+    await asker.home();
+    await row(asker.page, MOVED).locator(`.ok-turn-see img[src="${photo(OWNER)}"]`).waitFor({ state: "attached" });
     await asker.opens(MOVED);
     await panel(asker.page).getByText(/^Tu agente ha escrito tu respuesta\. Solo la ves tú$/).waitFor();
+    await panel(asker.page).locator(`.ok-talk-agent img[src="${photo(BEA)}"]`).waitFor({ state: "attached" });
     assert.deepEqual([await panel(asker.page).locator(".is-ready .ok-talk-answer").innerText(), await theirs()], [READY, [[[WHEN, null]], null]]);
     await button(panel(asker.page), "Cambiarla").click();
     assert.equal(await box(panel(asker.page)).inputValue(), READY, "its words, to be changed before they go");
