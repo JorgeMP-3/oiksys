@@ -28,10 +28,10 @@ const dial = (phone) => "tel:" + phone.replace(/[^+0-9]/g, "");
  * @param {{ clients: object, data: object, blocks: object[], known: object, card: object, people: ReturnType<typeof import("./people.js").createPeople>, manages: boolean,
  *   blockOf: (block: object, one: object) => unknown, period: () => unknown, away: () => unknown, refOf: (id: string) => unknown, notRead: (said: string, again: () => void) => unknown,
  *   names: (ids: string[], more?: string[]) => string, fits: (block: object, one: object) => boolean, acts: (one: object) => object[], draw: () => void,
- *   decided: (key: string) => boolean, open: (series: object[], key: string, find: (key: string) => object | null, back?: object) => unknown }} o  `open`: a piece, large, over the page. `find`: that piece as it waits now.
- *   `decided`: whether this person has just answered about it
+ *   decided: (key: string) => boolean, asked: (texts: object[], client: string) => Set<string>, open: (series: object[], key: string, find: (key: string) => object | null, back?: object) => unknown }} o  `open`: a piece, large, over the page. `find`: that piece as it waits now.
+ *   `decided`: whether this person has just answered about it. `asked`: the questions of a client that are said under a note of it
  */
-export function clientView({ clients, data, blocks, known, card, people, decided, blockOf, period, away, refOf, notRead, names, fits, acts, draw, open }) {
+export function clientView({ clients, data, blocks, known, card, people, decided, asked, blockOf, period, away, refOf, notRead, names, fits, acts, draw, open }) {
   const ui = { shows: "all", all: new Set() }, moment = (iso) => momentOf(iso, Date.now(), data.time_zone), today = () => dayOf(new Date(), data.time_zone);
   const app = (id) => data.catalogue?.flatMap((group) => group.items).find((item) => item.id === id);
   const more = (id) => { ui.all.add(id); draw(); };
@@ -86,7 +86,7 @@ export function clientView({ clients, data, blocks, known, card, people, decided
           : linkButton({ label: row.source === "requests" ? T.lead.answer : row.shows ? T.lead.open(row.label) : T.lead.see, href, variant: "primary", out: row.out })}</p>
       </div></section>`;
   }
-  const line = (one) => html`<li data-key=${one.key}><a href=${inHome(one)}>${one.row.shows?.picture ? shot(one.row.shows.picture) : nothing}<b>${one.title}</b><small>${one.late ? html`<span data-late>${W.home.lateMark}</span>` : one.urgent ? html`<span data-warn>${W.home.urgent}</span>` : nothing}<span>${one.label}</span>${one.due ? html`<span ?data-late=${one.late}>${shortDay(one.due, one.today)}</span>` : nothing}</small></a></li>`;
+  const line = (one) => html`<li data-key=${one.key} ?data-beside=${one.beside}><a href=${inHome(one)}>${one.row.shows?.picture ? shot(one.row.shows.picture) : nothing}<b>${one.title}</b><small>${one.late ? html`<span data-late>${W.home.lateMark}</span>` : one.urgent ? html`<span data-warn>${W.home.urgent}</span>` : nothing}<span>${one.label}</span>${one.due ? html`<span ?data-late=${one.late}>${shortDay(one.due, one.today)}</span>` : nothing}</small></a></li>`;
   const lines = (id, name, list) => (!list.length ? nothing : html`<section class="ok-cl-part" aria-labelledby="ok-p-${id}"><h3 class="ok-cl-h" id="ok-p-${id}">${name}</h3><ul class="ok-cl-lines is-own">${repeat(some(id, list, FEW), ({ key }) => key, line)}</ul>${rest(id, list, FEW, T.lead.rest)}</section>`);
   function work(one, page) {
     const { pieces, lead } = page, campaigns = app("campaigns"), both = pieces.some(SHOWN.going) && pieces.some(SHOWN.done), shows = both ? ui.shows : "all", now = pieces.filter(SHOWN[shows]);
@@ -121,7 +121,9 @@ export function clientView({ clients, data, blocks, known, card, people, decided
   /** What there is now. A piece that has just been decided is still in the work, and says that it is on its way. */
   function nowOf(one) {
     const now = clientPage({ rows: clients.rowsOf(one.id).filter(({ key }) => !decided(key)), today: today(), timeZone: data.time_zone, blocks: ownOf(one).filter(({ id }) => id.startsWith("app:")).map((block) => ({ ...block, answer: clients.answer(block.id) })) });
-    return { ...now, pieces: now.pieces.map((piece) => (decided(piece.key) ? { ...piece, line: T.decided.sending } : piece)) };
+    // A question whose answer comes from a note is said under it too: where that column is in sight, only there (client.css).
+    const said = asked(clients.answer("context")?.texts ?? [], one.id), others = now.others.map((other) => ({ ...other, beside: other.row.source === "requests" && said.has(other.row.id) }));
+    return { ...now, others: [...others.filter(({ beside }) => !beside), ...others.filter(({ beside }) => beside)], pieces: now.pieces.map((piece) => (decided(piece.key) ? { ...piece, line: T.decided.sending } : piece)) };
   }
   /** @param {boolean} whole  whether what there is can be seen already: until then each part keeps its place */
   function page(one, whole) {

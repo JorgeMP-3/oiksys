@@ -39,5 +39,5 @@
 .ok-work .ok-wall a:hover b { text-decoration: underline; text-underline-offset: 0.2em; }
 .ok-work .ok-wall a:hover .ok-shot { outline: 2px solid var(--ok-accent); outline-offset: 2px; }
 @media (min-width: 105rem) { .ok-work .ok-wall { --rh: 14.6875rem; } .ok-work .ok-wall small { font-size: var(--ok-t-lead); } }
-@media (min-width: 137.5rem) and (min-height: 56.25rem) { .ok-work .ok-wall { --rh: 14.0625rem; } .ok-work .ok-wall.is-large { --rh: 20rem; } .ok-work .ok-wall b { font-size: 1.125rem; } }
+@media (min-width: 137.5rem) and (min-height: 56.25rem) { .ok-work .ok-wall { --rh: 14.0625rem; } .ok-work .ok-wall.is-large { --rh: 20rem; } .ok-work .ok-wall.is-large:not(:has(> :nth-child(4))) { --rh: 28rem; } .ok-work .ok-wall b { font-size: 1.125rem; } }
 @media (max-width: 51.24rem) { .ok-work .ok-wall { --rh: 8.75rem; gap: 1.25rem 0.75rem; } }

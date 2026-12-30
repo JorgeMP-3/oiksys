@@ -66,6 +66,8 @@ function crm(answer, { costs }) {
 const BLOCKS = {
   ads, attention, crm,
 };
+// What an application says in more letters than this is a sentence, and not a figure.
+const SENTENCE = 28;
 const formProblem = (problem) => (problem.kind === "repeated" ? t.form[problem.archived ? "repeatedArchived" : "repeated"](problem.name) : ["changed", "renamed"].includes(problem.kind) && problem.name ? t.form[problem.kind](problem.name) : typeof t.form[problem.kind] === "string" ? t.form[problem.kind] : problemText(problem));
 
 /**
@@ -193,7 +195,7 @@ export function mountClients(place, { clients, context, proposed, card, people, 
     const href = block.href && (app ? `${block.href}?client=${encodeURIComponent(one.id)}` : ["ads", "crm"].includes(id) ? `${block.href}?cliente=${encodeURIComponent(one.id)}` : block.href), part = id === "attention", name = part ? t.attention.name : block.label;
     const said = () => kind === "loading" ? html`<div class="ok-block-wait" aria-hidden="true"><i></i><i></i></div>`
       : kind === "down" ? problemLine(t.blockDown(block.label), html`<button type="button" @click=${() => clients.retry(id)}>${T.retry}</button>`)
-      : app ? html`<dl class="ok-about">${answer.items.map((item) => html`<div><dt>${item.label}</dt><dd>${item.text}</dd></div>`)}</dl>`
+      : app ? html`<dl class="ok-about">${answer.items.map((item) => html`<div><dt>${item.label}</dt><dd ?data-long=${item.text.length > SENTENCE}>${item.text}</dd></div>`)}</dl>`
       : kind === "why" ? quiet(t.crm.why[answer.status]) : kind === "empty" ? quiet(t[id].empty)
       : BLOCKS[id](answer, { retry: () => clients.retry(id), href: block.href, costs: (own) => costs(own, clients.answer("ads")) });
     return html`<section class="ok-block-of" data-block=${id} aria-labelledby="ok-b-${id}" aria-busy=${kind === "loading" ? "true" : nothing}>
@@ -206,7 +208,7 @@ export function mountClients(place, { clients, context, proposed, card, people, 
     const link = location.origin + location.pathname + clients.link(one.id), copy = (what, did) => navigator.clipboard.writeText(what).then(() => clients.tell(did, one.name), () => clients.tell(did === "link" ? "notCopied" : "notCopiedReference", what));
     return [...(manages ? ["rename", "archive"] : []).map((id) => ({ id, label: t[id], run: () => clients.ask(id) })), { id: "link", label: t.link_, run: () => copy(link, "link") }, { id: "reference", label: t.reference, hint: one.id, run: () => copy(one.id, "reference") }];
   }
-  const client = clientView({ clients, data, blocks, known, card, people, decided, blockOf, period, away, refOf, notRead, names: namesOf, fits, acts, open, draw: () => draw() });
+  const client = clientView({ clients, data, blocks, known, card, people, decided, asked: under.asked, blockOf, period, away, refOf, notRead, names: namesOf, fits, acts, open, draw: () => draw() });
   /** What there is, all at once, so that nothing pushes anything: what takes longer than `TOGETHER` holds its place. */
   function page(one) {
     ui.whole ||= !clients.workReading() && !blocks.some((block) => fits(block, one) && (clients.answer(block.id)?.kind ?? "loading") === "loading");

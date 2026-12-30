@@ -27,5 +27,7 @@ export function noteAnswersView({ me, people, notes, decisions, rowsOf, homeOf, 
           ${linkButton({ label: words ? a.see : a.other, href: homeOf(id), variant: words ? "primary" : "quiet" })}</p>`}
     </div>`;
   }
-  return { under: (text, client) => notes.of(rowsOf(client), text).map((asked) => one(asked, text)) };
+  return { under: (text, client) => notes.of(rowsOf(client), text).map((asked) => one(asked, text)),
+    /** The questions that are said under one of these notes. */
+    asked: (texts, client) => new Set(texts.flatMap((text) => notes.of(rowsOf(client), text)).map(({ id }) => id)) };
 }
