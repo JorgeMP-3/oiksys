@@ -365,8 +365,8 @@ this is said only with nothing in it.
 
 **The order is one rule, in one place** (`inOrder`, `home-model.js`). First what somebody waits for from this person: what is past its day, today, tomorrow, and
 what has no day. Then what is only theirs: late or urgent, today and what goes wrong, the rest by day, «Sin confirmar» and what has no day. With the same turn, the
-nearest day first, then what is marked as urgent, and then whoever has waited longest. A row of an application is of the first kind when it names
-who asks or takes an answer: any other one is their own work. The first one leads the page, large, until another one is chosen. Once somebody has moved or pressed
+nearest day first, then what is marked as urgent, then what comes back with a change that was asked for (`before`), and then whoever has waited longest. A row of an
+application is of the first kind when it names who asks or takes an answer: any other one, and an appointment, is their own work. The first one leads the page, large, until another one is chosen. Once somebody has moved or pressed
 anything, it does not change by itself: what comes late waits behind a line at the foot of the list, with how many there are. What is late says «Venció ayer», in words and not only in red.
 **«Sin confirmar» shows five,** so that some old answers do not bury what has a day, nor are they lost under the tasks that have none. Its
 number is of all of them. «Ver más» says how many are left and shows them; when more than 50 wait, the rest come as the first ones are

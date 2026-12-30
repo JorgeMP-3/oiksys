@@ -300,12 +300,16 @@ export function listsOf(all, { now = new Date(), timeZone } = {}) {
 export const cannotWait = (one) => one.urgency === "late" || one.urgent;
 
 const DAY_MS = 86_400_000, daysTo = ({ due, today }) => (due ? Math.round((Date.parse(due + "T12:00:00Z") - Date.parse(today + "T12:00:00Z")) / DAY_MS) : null);
-/** Whether somebody waits for this person: a question, a proposal, or a piece that they have to answer. A row of an application that names nobody and asks for no answer is their own work. */
-export const asksOf = (row) => row.kind === "decision" && row.source !== "unconfirmed" && (!row.source.startsWith("app:") || Boolean(row.answering || row.shows?.person || row.shows?.asks));
+/**
+ * Whether somebody waits for this person: a question, a proposal, or a piece that they have to answer. A row of an application that
+ * names nobody and asks for no answer is their own work, and so is an appointment, whoever comes.
+ */
+export const asksOf = (row) => row.kind === "decision" && row.source !== "unconfirmed" && (!row.source.startsWith("app:") || (!row.shows?.hour && Boolean(row.answering || row.shows?.person || row.shows?.asks)));
 /**
  * **The order of what waits, and the only place where it is.** First, what somebody cannot go on with until this person answers:
  * what is late, for today or for tomorrow, by its day, and then what has no day. After it, their own work: what cannot wait, what
- * is for today or goes wrong, and the rest by its day. Between two that are equal, the one that has waited longer.
+ * is for today or goes wrong, and the rest by its day. Between two that are equal, first what comes back with a change that somebody asked for, and
+ * then the one that has waited longer.
  */
 function turnOf(row) {
   const days = daysTo(row), asked = asksOf(row);
@@ -316,8 +320,8 @@ function turnOf(row) {
   return days !== null ? 6 : row.source === "unconfirmed" ? 7 : 8;
 }
 const waitsSince = (row) => { const at = Date.parse(row.shows?.since ?? row.since ?? row.at ?? ""); return Number.isFinite(at) ? at : Infinity; };
-export const inOrder = (rows) => rows.map((row, i) => ({ row, i, turn: turnOf(row), due: row.due ?? "9", urgent: row.urgent ? 0 : 1, since: waitsSince(row) }))
-  .sort((a, b) => a.turn - b.turn || (a.due < b.due ? -1 : a.due > b.due ? 1 : 0) || a.urgent - b.urgent || (a.since === b.since ? 0 : a.since - b.since) || a.i - b.i).map(({ row }) => row);
+export const inOrder = (rows) => rows.map((row, i) => ({ row, i, turn: turnOf(row), due: row.due ?? "9", urgent: row.urgent ? 0 : 1, back: row.shows?.before ? 0 : 1, since: waitsSince(row) }))
+  .sort((a, b) => a.turn - b.turn || (a.due < b.due ? -1 : a.due > b.due ? 1 : 0) || a.urgent - b.urgent || a.back - b.back || (a.since === b.since ? 0 : a.since - b.since) || a.i - b.i).map(({ row }) => row);
 
 // Whose a row is: its client, or the ones of everything it brings together.
 const ownersOf = (row) => (row.client ? [row.client] : (row.ads ?? []).map((ad) => ad.client)).filter((one) => one?.id || one?.name);
