@@ -10797,6 +10797,10 @@
                     "schema_version": {
                       "const": "oiksys-busqueda.v1"
                     },
+                    "permisos": {
+                      "type": "string",
+                      "description": "What this person may do at this moment, as one opaque text. Absent when it could not be read in time."
+                    },
                     "fuentes": {
                       "type": "array",
                       "items": {

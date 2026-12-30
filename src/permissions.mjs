@@ -618,6 +618,22 @@ export class PermissionsStore {
     };
     return tx ? read(tx) : this.snapshot(read);
   }
+  /**
+   * What this person may do now, and of which active clients, as one short text: with the same permissions it is the same text. Whoever
+   * keeps something of theirs that was read with another one lets it go (docs/contracts/oiksys-busqueda-v1.md). It comes only from what
+   * they have, so nothing in it says that somebody else, or a client that they do not see, has changed.
+   */
+  async mark(userId) {
+    return this.snapshot(async tx => {
+      const registry = await tx.query(REGISTRY), person = await this.person(userId, tx);
+      if (person?.member_type !== "team") throw new Error("permisos_no_disponibles");
+      const may = Object.entries(person.permisos).flatMap(([appId, actions]) => Object.entries(actions).map(([action, granted]) => {
+        const { todos, clientes } = allowedClients(granted, registry);
+        return [appId + ":" + action, todos, clientes];
+      })).sort(([a], [b]) => (a < b ? -1 : 1));
+      return createHash("sha256").update(JSON.stringify([userId.toLowerCase(), person.role, may])).digest("base64url");
+    });
+  }
   /** The clients that a person reaches with each of these pairs, `[app, action]`, reading them once, in the transaction of whoever calls. */
   async reaches(userId, pairs, tx) {
     const registry = await tx.query(REGISTRY), found = await this.person(userId, tx);

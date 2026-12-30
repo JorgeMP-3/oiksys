@@ -15,6 +15,8 @@ export function retryDelay(header) {
 }
 // The sources of oiksys-busqueda.v1, in the order their groups are shown.
 export const SOURCES = ["clientes", "herramientas", "respuestas"];
+// Of each group, how many are shown: the same that the BFF gives of each source.
+export const MOST = 10;
 
 // What is asked for the text in the box: trimmed, and nothing with fewer than MIN characters.
 export function queryOf(text) {
@@ -34,7 +36,7 @@ const inside = (url) => typeof url === "string" && /^\/(?![/\\])/.test(url);
  * OikSys client ID; any other result keeps the address the BFF gives.
  * @param {{ clients?: string }} [o]
  * @returns {{ groups: { id: string, items: { title: string, url: string, context: string, previous?: boolean }[] }[], failed: string[],
- *   more: string[], total: number, down: boolean }}  down: no source answered.
+ *   more: string[], total: number, down: boolean, mark?: string }}  down: no source answered; mark: what this person may do now, as the BFF writes it.
  */
 export function resultsOf(body, { clients } = {}) {
   if (!Array.isArray(body?.fuentes)) throw new Error("search_answer");
@@ -52,8 +54,21 @@ export function resultsOf(body, { clients } = {}) {
     if (items.length) groups.push({ id, items });
     if (section.estado === "parcial") more.push(id);
   }
-  return { groups, failed, more, total: groups.reduce((sum, group) => sum + group.items.length, 0), down: failed.length === sources.length };
+  return { groups, failed, more, total: count(groups), down: failed.length === sources.length, ...(typeof body.permisos === "string" ? { mark: body.permisos } : {}) };
 }
+const count = (groups) => groups.reduce((sum, group) => sum + group.items.length, 0);
+
+/**
+ * The answer of the BFF with what waits for this person (search-waiting.js), which goes after the clients: whoever writes the
+ * name of a client wants the client first, and then what there is of it.
+ */
+export function together(found, own) {
+  const at = found.groups[0]?.id === "clientes" ? 1 : 0, groups = [...found.groups.slice(0, at), ...own.groups, ...found.groups.slice(at)];
+  return { ...found, groups, total: count(groups), failed: [...found.failed, ...own.failed], more: [...found.more, ...own.more], partial: own.partial, pending: own.pending,
+    down: found.down && !own.groups.length && !own.pending.length };
+}
+/** The groups in the order they already have on screen (`placed`, their ids), and after them the ones that come later: nothing moves under whoever is about to press. */
+export const inPlace = (groups, placed) => [...placed.flatMap((id) => groups.filter((group) => group.id === id)), ...groups.filter((group) => !placed.includes(group.id))];
 
 /**
  * The line above the results, in the words of es.js (`search`). `quiet`: it only counts the results, which the
@@ -61,9 +76,15 @@ export function resultsOf(body, { clients } = {}) {
  */
 export function noteOf(found, t) {
   if (found.down) return { text: t.failed, quiet: false };
-  const names = (ids) => ids.map((id) => t.groups[id]).join(", ");
-  const parts = [found.total === 0 ? t.empty : found.total === 1 ? t.one : `${found.total} ${t.many}`];
+  // The BFF says its sources by their id. The rest come with their name.
+  const { partial = [], pending = [] } = found, names = (ids) => ids.map((id) => (Object.hasOwn(t.groups, id) ? t.groups[id] : id)).join(", ");
+  // While somebody has not answered, or could not, nobody knows that there is nothing: only that there is nothing in the rest.
+  const none = found.total === 0, unknown = pending.length || found.failed.length;
+  const parts = none && unknown ? [] : [none ? t.empty : found.total === 1 ? t.one : `${found.total} ${t.many}`];
+  if (pending.length) parts.push(`${t.still} ${names(pending)}`);
   if (found.failed.length) parts.push(`${t.failedIn} ${names(found.failed)}`);
+  if (none && found.failed.length && !pending.length) parts.push(t.rest);
+  if (partial.length) parts.push(`${t.partial} ${names(partial)}`);
   if (found.more.length) parts.push(`${t.more} ${names(found.more)}`);
   return { text: parts.join(". ") + (parts.length > 1 ? "." : ""), quiet: found.total > 0 && parts.length === 1 };
 }
@@ -127,7 +148,7 @@ export function pagesFor(all, text) {
 export function withoutPages(found, shown) {
   const urls = new Set(shown.map((page) => page.url));
   const groups = found.groups.map((group) => ({ ...group, items: group.items.filter((item) => !urls.has(item.url)) })).filter((group) => group.items.length);
-  return { ...found, groups, total: groups.reduce((sum, group) => sum + group.items.length, 0) + shown.length };
+  return { ...found, groups, total: count(groups) + shown.length };
 }
 
 // ↓ and ↑ over `count` results, going round; -1 is «none».

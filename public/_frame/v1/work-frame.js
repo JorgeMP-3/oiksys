@@ -120,13 +120,13 @@ function person() {
 
 // «/» and Ctrl or ⌘+K open the search, never while the person writes somewhere else.
 const typing = (node) => Boolean(node?.isContentEditable) || /^(INPUT|TEXTAREA|SELECT)$/.test(node?.tagName ?? "");
-function search(own) {
+function search() {
   const box = $("[data-ok-search]"), input = box && $("[data-ok-search-input]", box);
   if (!box || data.search === false) return box?.remove();
   if (/Mac|iPhone|iPad/.test(navigator.platform)) $("[data-ok-search-keys]", box).textContent = "⌘K";
   const open = () => { box.setAttribute("data-open", ""); input.focus(); };
   $("[data-ok-search-open]", box).addEventListener("click", open);
-  const start = (event) => import("./search.js").then((module) => module.startSearch(box, { from: event.relatedTarget, own, sheets: data.guides === true, menu: Promise.resolve({ catalogue: data.catalogue ?? [], news: data.news === true }), groups: T.all.groups }), () => input.addEventListener("focus", start, { once: true }));
+  const start = (event) => import("./search.js").then((module) => module.startSearch(box, { from: event.relatedTarget, work: { data, read }, sheets: data.guides === true, menu: Promise.resolve({ catalogue: data.catalogue ?? [], news: data.news === true }), groups: T.all.groups }), () => input.addEventListener("focus", start, { once: true }));
   input.addEventListener("focus", start, { once: true });
   addEventListener("keydown", (event) => {
     if (event.defaultPrevented || event.altKey || (typing(event.target) && event.target !== input)) return;
@@ -382,12 +382,11 @@ function health() {
 }
 
 /**
- * @param {{ own?: () => { title: string, url: string, context: string }[], back?: () => Promise<unknown> | void }} [o]  `own`: what
- *   this page has in its own list, for the search box; `back`: what is done when somebody comes back to it, where the portal has
+ * @param {{ back?: () => Promise<unknown> | void }} [o]  `back`: what is done when somebody comes back to it, where the portal has
  *   not written the page (mount.js)
  */
-export function startFrame({ own, back = renew } = {}) {
-  openSession(over); person(); search(own); guard(); menuConnection(); health(); returned(back); keyboard(); onePress();
+export function startFrame({ back = renew } = {}) {
+  openSession(over); person(); search(); guard(); menuConnection(); health(); returned(back); keyboard(); onePress();
   if (location.pathname !== PAGES.all && !location.pathname.startsWith(PAGES.guias)) drafts.set(LAST, location.pathname);
 }
 export { PAGES, T };
