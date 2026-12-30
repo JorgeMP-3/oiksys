@@ -58,7 +58,7 @@ export default catalogue({
   /** One agent alone, for whoever administers. */
   card: {
     read: "Lo que ha consultado", asked: "Lo que ha pedido cambiar",
-    back: "Todos los agentes", program: "Programa", may: "Puede", since: "Conectado", from: (when) => `Desde ${when}`, last: "Entró", never: "Todavía no ha entrado", ended: "Ya no está conectado. Lo que hizo sigue aquí.", unknown: "Ahora no se puede saber si sigue conectado.",
+    back: "Todos los agentes", program: "Programa", may: "Permiso", since: "Conectado", from: (when) => `Desde ${when}`, last: "Entró", never: "Todavía no ha entrado", ended: "Ya no está conectado. Lo que hizo sigue aquí.", unknown: "Ahora no se puede saber si sigue conectado.",
     end: "Desconectarlo", after: (name) => `Deja de leer y de proponer, y lo que hizo sigue aquí. Para que vuelva, ${name || "su persona"} tiene que conectarlo otra vez.`,
   },
 });

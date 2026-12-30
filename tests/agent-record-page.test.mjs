@@ -110,7 +110,7 @@ for (const { name, launch, context, wide } of browsers().filter((one) => ["webki
       const card = list.locator(".ok-rec-lead.is-one");
       await card.getByRole("button", { name: "Desconectarlo" }).waitFor();
       assert.equal(await focused(), "Todos los agentes");
-      assert.match(flat(await card.innerText()), /^.*Todos los agentes El agente de Mateo Lino Programa «Claude Code» Puede .+ Conectado Desde .+ Entró .+ Desconectarlo Deja de leer y de proponer/);
+      assert.match(flat(await card.innerText()), /^.*Todos los agentes El agente de Mateo Lino Programa «Claude Code» Permiso .+ Conectado Desde .+ Entró .+ Desconectarlo Deja de leer y de proponer/);
       assert.equal(await whose.count(), 1);
       await shoot(page, "agent");
       const alone = page.url();
