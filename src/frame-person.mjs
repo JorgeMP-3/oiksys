@@ -60,7 +60,7 @@ export function aroundModule(html, { data }, { current = "", at = "" }) {
 /**
  * @typedef {{ id: string, label: string, href: string, icon: string, out?: boolean, health?: string }} Entry
  * @param {string} html  a document of the build, with its marks
- * @param {{ person: { name: string, role: string }, menu: Entry[], foot: Entry[], search: boolean, data: object }} o
+ * @param {{ person: { name: string, role: string, photo?: { src: string, width: number, height: number } | null }, menu: Entry[], foot: Entry[], search: boolean, data: object }} o
  *   menu: the entries of this person in their order (the first six are the menu and the first four, the bar of the
  *   phone); foot: Todo, Ayuda and, for who administers, Administración; data: what the scripts of the page read.
  */

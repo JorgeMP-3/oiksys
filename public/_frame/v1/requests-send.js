@@ -3,7 +3,7 @@
 //
 // While it waits it never changes, so what they have in front is what there is. Sending it is asking it by hand with its
 // identifier: the words that go are the ones that this page sends, and the same thing sent twice is sent once.
-import { SCHEMA, addressOf, halfOf, heard, lacksOf, problemOf, readAreasOf, unread, yes } from "./requests.js";
+import { SCHEMA, addressOf, halfOf, heard, lacksOf, lineOf, problemOf, readAreasOf, unread, yes } from "./requests.js";
 import { clean, visible } from "./typed.js";
 
 /**
@@ -11,7 +11,7 @@ import { clean, visible } from "./typed.js";
  * @param {(url: string) => Promise<any>} o.read  rejects with `status`
  * @param {(url: string, body: object, method: string) => Promise<{ status: number, body: any }>} o.send  rejects when no answer came
  * @param {{ get: (key: string) => string | null, set: (key: string, value: string | null) => void }} o.drafts
- * @param {(id: string, what: "sent" | "thrown" | "already") => unknown} o.finished  it leaves the list, because of what they have just done. `already`: it had been sent, and was not thrown away
+ * @param {(id: string, what: "sent" | "thrown" | "already", title?: string) => unknown} o.finished  it leaves the list, because of what they have just done. `title`: what was sent, that may not be what the list said. `already`: it had been sent, and was not thrown away
  * @param {(id: string) => unknown} o.left  it does not wait for them any more: the list is read again
  */
 export function createSending({ read, send, drafts, finished, left }) {
@@ -52,7 +52,7 @@ export function createSending({ read, send, drafts, finished, left }) {
     if (!yes(answer)) return problemOf(answer);
     drafts.set(key(id), null);
     if (isOpen(id)) amend({ busy: null, form: null });
-    finished(id, "sent");
+    finished(id, "sent", lineOf(question));
     return null;
   }
   /** As it is. What was half changed is not what they have in front, and does not go. */

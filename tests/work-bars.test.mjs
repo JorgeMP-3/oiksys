@@ -21,12 +21,13 @@ const under = (page, title) => page.evaluate(async (title) => {
   render(doneLine({ done: { title }, name: "Preguntado", undo: () => {}, dismiss: () => {} }), own);
   document.querySelector(":is(.ok-split, .ok-home) > .ok-done-place").append(own.querySelector(".ok-done"));
   const line = document.querySelector(".ok-done"), over = [];
-  for (const area of document.querySelectorAll(".ok-split > :is(.ok-list-area, .ok-panel), .ok-home > :is(.ok-list-area, .ok-home-lead, .ok-home-under)")) {
+  for (const area of document.querySelectorAll(".ok-split > :is(.ok-list-area, .ok-panel), .ok-home > :is(.ok-list-area, .ok-home-lead, .ok-home-under), .ok-cl > :is(.ok-cl-who, .ok-cl-main), .ok-cl > .ok-cl-known > *")) {
     if (!area.checkVisibility()) continue;
     for (let box = area; box; box = box.parentElement) box.scrollTop = box.scrollHeight;
     await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
     const said = [...area.querySelectorAll("*")].filter((one) => !one.closest(".ok-panel-do") && one.checkVisibility() && one.getClientRects().length && (one.matches("a, button, input, select, textarea") || [...one.childNodes].some((node) => node.nodeType === 3 && node.data.trim())));
-    const { top } = line.getBoundingClientRect(), by = Math.max(...said.map((one) => one.getBoundingClientRect().bottom)) - top;
+    // What is beside it is not under it.
+    const { top, left, right } = line.getBoundingClientRect(), by = Math.max(...said.map((one) => one.getBoundingClientRect()).filter((one) => one.left < right && one.right > left).map((one) => one.bottom)) - top;
     if (by > 0) over.push(`${area.className}: ${Math.round(by)} px`);
   }
   const acts = document.querySelector(".ok-panel .ok-panel-do")?.getBoundingClientRect(), { top, bottom } = line.getBoundingClientRect();
@@ -66,7 +67,7 @@ for (const { name, launch, context } of browsers(["computer"])) {
       for (const [path, item, acts] of SAY) {
         await page.goto(origin + path);
         if (item) await page.locator(item).first().click();
-        await page.locator(item ? ".ok-panel, .ok-lead" : ".ok-row, .ok-client").first().waitFor();
+        await page.locator(item ? ".ok-panel, .ok-lead, .ok-cl-do" : ".ok-row, .ok-client").first().waitFor();
         await page.waitForLoadState("networkidle");
         assert.deepEqual(await under(page, LONG), { over: [], acts: Boolean(acts) }, `${path} ${item ?? ""}`);
       }
