@@ -7,6 +7,7 @@ import { answersRead, readRequests } from "./requests.js";
 import { changesSeen, readChanges } from "./context-changes.js";
 import { readUnconfirmed } from "./context-unconfirmed.js";
 import { handedRows } from "./handed-in-home.js";
+import { changeRows, PROPOSALS } from "./proposals-model.js";
 
 /**
  * @param {{ data: object, read: (url: string, options?: { timeout?: number }) => Promise<any>, pages: Record<string, string> }} o
@@ -24,6 +25,7 @@ export function homeReads({ data, read, pages }) {
     clients: async () => clientRows(await read("/api/inicio/avisos")),
     problems: async () => problemRows(await read("/api/problems/v1/home"), { page: pages.guias }),
     proposals: async () => proposalRows(await read("/api/bff/v1/task-proposals")),
+    changes: async () => changeRows(await read(PROPOSALS)),
     requests: () => readRequests(read, { me: data.person?.id ?? "", read: answersRead(data.person?.id ?? "").has }),
     context: () => readChanges(read, { seen: changesSeen(data.person?.id ?? "").has }),
     unconfirmed: () => readUnconfirmed(read, { me: data.person?.id ?? "", page: pages.clients }),

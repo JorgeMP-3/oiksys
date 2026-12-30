@@ -73,7 +73,7 @@ test("an agent asks for the tasks, finishes one and has another refused: its per
   assert.deepEqual([body.asked.total, body.changes.total, body.lines], [2, 2, []]);
   const [refused, finished] = body.changes.lines;
   assert.deepEqual([refused.state, refused.yes_at, clientsOf(refused)], ["discarded", null, [second.client.name]]);
-  assert.deepEqual(Object.keys(finished), ["id", "day", "agent", "app", "clients", "change", "href", "prepared_at", "yes_at", "state", "at"]);
+  assert.deepEqual(Object.keys(finished), ["id", "day", "agent", "app", "clients", "change", "purpose", "href", "prepared_at", "yes_at", "state", "at"]);
   assert.deepEqual([finished.id, finished.agent, finished.app, finished.change, finished.state], [done.id, { id: f.mine.id, program: "Claude Code" }, { id: APP, name: "Tareas" }, FINISH, "done"]);
   assert.equal(finished.href, `https://plane.example.test/demo/projects/${first.id.replace(".", "/issues/")}`);
   const moments = [finished.prepared_at, finished.yes_at, finished.at].map(Date.parse);

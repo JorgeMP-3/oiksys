@@ -24,9 +24,19 @@ export const askedRows = (tx, { since, person, timeZone }) => tx.query(`SELECT t
     (array_agg(program ORDER BY at DESC) FILTER (WHERE program IS NOT NULL))[1] AS program, operation, clients, count(*)::int AS times, max(at) AS at
   FROM oiksys_app_reads WHERE at >= $1 AND ($2::text IS NULL OR person_id = $2) AND operation <> ALL($4) GROUP BY 1, 2, 3, operation, clients`, [since, person, timeZone, PREPARED]);
 
-/** The log of every change of one task of which something happened in these days, whole: the yes may be of the day before. */
-export const changeRows = (tx, { since, person }) => tx.query(`SELECT proposal_id, person_id AS person, connection_id AS agent, program, action, client_id, item, receiver_id, event, at
-  FROM oiksys_task_proposal_log WHERE proposal_id IN (SELECT proposal_id FROM oiksys_task_proposal_log WHERE at >= $1 AND ($2::text IS NULL OR person_id = $2)) ORDER BY id`, [since, person]);
+/** Everything that is written down of the changes of which something happened in these days, whole: the yes may be of the day before. There are two
+ * places: the ones of one task (oiksys.task-proposals.v1), and the lists with one yes (oiksys.proposals.v1), which have a part for each client. */
+export async function changeRows(tx, { since, person }) {
+  const of = log => `proposal_id IN (SELECT proposal_id FROM ${log} WHERE at >= $1 AND ($2::text IS NULL OR person_id = $2))`;
+  const tasks = await tx.query(`SELECT proposal_id, person_id AS person, connection_id AS agent, program, action, client_id, item, receiver_id, event, at
+    FROM oiksys_task_proposal_log WHERE ${of("oiksys_task_proposal_log")} ORDER BY id`, [since, person]);
+  const lists = await tx.query(`SELECT proposal_id, person_id AS person, connection_id AS agent, program, operation AS action, event, at
+    FROM oiksys_proposal_log WHERE part_id IS NULL AND event <> 'ended' AND ${of("oiksys_proposal_log")} ORDER BY id`, [since, person]);
+  const parts = Map.groupBy(await tx.query(`SELECT p.proposal_id, p.client_id, p.things, p.state IN ('done', 'stopped') AS over, p.outcome, (SELECT max(g.at) FROM oiksys_proposal_log g WHERE g.part_id = p.id) AS at
+    FROM oiksys_proposal_parts p WHERE p.proposal_id = ANY($1) ORDER BY p.proposal_id, p.n`, [[...new Set(lists.map(row => row.proposal_id))]]), row => row.proposal_id);
+  return [...tasks, ...lists.map(row => ({ ...row, parts: (parts.get(row.proposal_id) ?? []).map(({ outcome, ...part }) => ({ ...part, ...counted(outcome ? JSON.parse(outcome) : []) })) }))];
+}
+const counted = outcome => ({ made: outcome.filter(one => one === "done" || one === "differs").length, unknown: outcome.filter(one => one === "unknown").length });
 
 const STATES = { prepared: "waiting", paused: "waiting", approved: "doing", discarded: "discarded", expired: "expired", done: "done", refused: "refused", unknown: "unknown" };
 /** Each change with its last yes and what is known of it now. What the portal has not written down yet, because it was off, is said as it will be. */
@@ -42,7 +52,8 @@ export function folded(rows, now) {
     if (one.state === "waiting" && now >= ends) Object.assign(one, { state: "expired", at: ends });
     // Before its day was over it stopped being valid: the permission to prepare it was taken away, or another one took its place.
     else if (one.state === "expired" && one.at < ends) one.state = "withdrawn";
-    else if (one.state === "doing" && now - one.at > MINUTE) one.state = "unknown";
+    // A task is done in seconds. A list goes on for a day if it has to, and each part says how it is.
+    else if (one.state === "doing" && !one.parts && now - one.at > MINUTE) one.state = "unknown";
   }
   return [...all.values()];
 }
@@ -59,20 +70,34 @@ export function askedLines(rows, sees, client = null) {
   }
   return [...lines.values()].sort((a, b) => b.at - a.at);
 }
+/** The same of the changes. How a list ended comes only from the parts in sight, so that nothing says that there are more. */
 export function changeLines(changes, sees, client = null) {
   return changes.flatMap(one => {
-    const app = appOf(one.action), name = sees(app).get(one.client_id);
-    return name === undefined || client !== null && one.client_id !== client ? [] : [{ ...one, app, clients: [{ id: one.client_id, name }] }];
+    const app = appOf(one.action), names = sees(app), whole = one.parts ?? [{ client_id: one.client_id, things: 1, made: one.state === "done" ? 1 : 0, unknown: one.state === "unknown" ? 1 : 0 }];
+    const parts = whole.filter(part => names.has(part.client_id) && (client === null || part.client_id === client)), clients = new Map();
+    if (!parts.length) return [];
+    for (const { client_id: id, things, made, unknown } of parts) {
+      const own = clients.get(id) ?? { id, name: names.get(id), things: 0, made: 0, unknown: 0 };
+      clients.set(id, Object.assign(own, { things: own.things + things, made: own.made + made, unknown: own.unknown + unknown }));
+    }
+    return [{ ...one, app, clients: [...clients.values()], ...(one.parts && one.state === "doing" ? { state: endOf(parts), at: Math.max(one.at, ...parts.map(part => part.at ?? 0)) } : {}) }];
   }).sort((a, b) => b.at - a.at);
+}
+function endOf(parts) {
+  const sum = key => parts.reduce((all, part) => all + part[key], 0), made = sum("made");
+  return parts.some(part => !part.over) ? "doing" : made === sum("things") ? "done" : made ? "partly" : sum("unknown") ? "unknown" : "refused";
 }
 
 /** Where the task is, in the program outside. Its name is not kept, so this is how somebody knows which one it was. */
 function taskAt({ app, item }) {
+  if (!item) return null;
   const [project, id] = item.split("."), { outside } = INSTALLED.get(app) ?? {};
   return outside ? `${outside}/projects/${project}/issues/${id}` : null;
 }
+/** What the card of the program calls it, for a page that has no words of its own for that change. */
+const purposeOf = ({ app, action }) => INSTALLED.get(app)?.manifest.agent_operations?.find(op => op.id + "@" + op.version === action)?.purpose ?? null;
 const head = row => ({ agent: { id: row.agent, program: row.program ?? "" }, app: { id: row.app, name: NAMES.get(row.app) }, clients: row.clients });
 export const askedLine = row => ({ day: row.day, ...head(row), times: row.times, last_at: iso(row.at) });
-export const changeLine = (row, day, who) => ({ id: row.id, day: day(row.at), ...head(row), change: row.action, href: taskAt(row), ...(row.receiver_id ? { to: who(row.receiver_id) } : {}),
+export const changeLine = (row, day, who) => ({ id: row.id, day: day(row.at), ...head(row), change: row.action, purpose: purposeOf(row), href: taskAt(row), ...(row.receiver_id ? { to: who(row.receiver_id) } : {}),
   prepared_at: iso(row.prepared), yes_at: row.yes === null ? null : iso(row.yes), state: row.state, at: iso(row.at) });
 export const appsIn = (asked, changes) => [...new Set([...asked.map(row => appOf(row.operation)), ...changes.map(row => appOf(row.action))])];

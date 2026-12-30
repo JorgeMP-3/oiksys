@@ -75,7 +75,7 @@ test("schema 20 grants become visible orphans until a verified link moves them",
   }
   await db.run("INSERT INTO permisos_herramientas_rol VALUES ('paid',$1,true,'admin',0)", [bundle.name]);
   await db.run("INSERT INTO permisos_herramientas_persona VALUES ('person',$1,false,'admin',0)", [bundle.name]);
-  assert.deepEqual(await migrate(db), [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57]);
+  assert.deepEqual(await migrate(db), [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59]);
   assert.equal((await db.query("SELECT count(*)::int AS n FROM permisos_herramientas_rol"))[0].n, 0);
   assert.equal((await db.query("SELECT count(*)::int AS n FROM legacy_tool_role_grants"))[0].n, 1);
   assert.equal((await db.query("SELECT count(*)::int AS n FROM legacy_tool_person_grants"))[0].n, 1);

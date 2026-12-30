@@ -3758,7 +3758,7 @@
   },
   {
     "name": "list_app_reads",
-    "description": "Find the operations I allow now. Call again for each live question.",
+    "description": "Find what I allow now: `operations` to read, and `changes` to prepare for my approval. Call again for each live question.",
     "inputSchema": {
       "properties": {},
       "title": "list_app_readsArguments",
@@ -4023,8 +4023,33 @@
   },
   {
     "name": "draft_answer",
-    "description": "Draft the answer to a question that others asked the area of this person. It approves nothing: a person does, in the portal, with the exact words in front. Read the request first with my_requests. Write only what the person told you or what is known of this client, and nothing about another one. If it is approved, everybody who may read this client reads it: `title` is a few words, as «Cómo paga», and `text` stands by itself. To replace a draft of this person, give its `draft_id`.",
+    "description": "Draft the answer to a question for this person's area. It approves nothing. A person approves the exact words in the portal. Read my_requests first. Write only what the person told you or what is known of this client. When a text from get_client_context supports the answer, give its `id` and `version` in `source`. Otherwise omit `source`. Never invent a source. Everyone who can read this client can read an approved answer. Keep `title` short and make `text` stand by itself. To replace this person's draft, give its `draft_id` and cite the source again if used.",
     "inputSchema": {
+      "$defs": {
+        "DraftSource": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "maxLength": 36,
+              "pattern": "^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
+              "title": "Id",
+              "type": "string"
+            },
+            "version": {
+              "exclusiveMaximum": 2147483648,
+              "minimum": 1,
+              "title": "Version",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "id",
+            "version"
+          ],
+          "title": "DraftSource",
+          "type": "object"
+        }
+      },
       "properties": {
         "id": {
           "maxLength": 36,
@@ -4057,6 +4082,17 @@
           ],
           "default": null,
           "title": "Draft Id"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DraftSource"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [

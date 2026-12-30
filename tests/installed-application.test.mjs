@@ -57,7 +57,8 @@ test("only the installation admits applications, with isolated diagnostics for b
 
 test("an application only goes out by what it declares, to an address that somebody accepted", async t => {
   const tasks = JSON.parse(await readFile("deploy/plane-tasks/oiksys-modulo.json")), out = tasks.servidor.salida, whole = [], [list] = out.rutas;
-  const read = change => application({ ...tasks, servidor: { ...tasks.servidor, salida: { ...out, ...change } } });
+  // Without the change that an agent prepares, which needs every route: each case here is of the way out alone.
+  const reads = tasks.agent_operations.filter(({ tipo }) => tipo === "lectura"), read = change => application({ ...tasks, agent_operations: reads, servidor: { ...tasks.servidor, salida: { ...out, ...change } } });
   assert.deepEqual([application(tasks).wayOut, application(manifest).wayOut], [out, null]);
   const route = more => ({ rutas: [{ ...list, ...more }] }), key = more => ({ clave: { ...out.clave, ...more } }), who = more => key({ quien: { ...out.clave.quien, ...more } });
   const alternate = { ...list, ruta: "/api/v1.2/{proyecto}/*" };
