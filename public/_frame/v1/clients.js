@@ -4,6 +4,8 @@ import { data, session, read, send, drafts, band, returned, said, startFrame, PA
 import { createClients } from "./clients-state.js";
 import { clientReads } from "./clients-reads.js";
 import { createContext } from "./clients-context.js";
+import { createCard } from "./client-card.js";
+import { createPeople } from "./people.js";
 import { answersRead, createAsking } from "./requests.js";
 import { homeReads } from "./home-reads.js";
 import { connectHref } from "./plane-link.js";
@@ -11,7 +13,7 @@ import { namedSentence, readAdministrators } from "./admins-model.js";
 import { mountClients } from "./clients-view.js";
 
 startFrame();
-const manages = (data.can ?? []).includes("clients"), blocks = (data.blocks ?? []).flatMap((block) => (block.id === "ads" ? [block, { ...block, id: "attention" }] : block.id === "context" ? [block, { ...block, id: "reads" }] : [block])), has = (id) => blocks.some((block) => block.id === id);
+const manages = (data.can ?? []).includes("clients"), blocks = [{ id: "card" }, ...data.blocks ?? []].flatMap((block) => (block.id === "ads" ? [block, { ...block, id: "attention" }] : block.id === "context" ? [block, { ...block, id: "reads" }] : [block])), has = (id) => blocks.some((block) => block.id === id);
 const at = (query) => location.pathname + (query === "?" ? "" : query);
 const address = { search: () => location.search, push: (query) => history.pushState(null, "", at(query)), replace: (query) => history.replaceState(null, "", at(query)) };
 // The notices of the agents and the problems people tell are of no client.
@@ -22,6 +24,11 @@ const reads = clientReads({ read, blocks, work, manages, session: { installed: {
 const clients = createClients({ reads, blocks, send, address, manages, figures: has("ads"), timeZone: data.time_zone, done: said(() => clients.state().done) });
 const context = createContext({ read, send, drafts, me: data.person?.id ?? "", tell: (...did) => { clients.tell(...did); clients.ended("context", "unconfirmed"); },
   block: { get: (id) => clients.said(id, "context"), put: (id, answer) => clients.say(id, "context", answer), again: async (id) => clients.client()?.id === id && clients.retry("context"), gone: () => clients.fresh() } });
+// Its logo, its colour, what it is and who to talk to there. The list has the first two: it is read again with them.
+const card = createCard({ read, send, drafts, ready: () => session().catch(() => {}), tell: (what, title, id) => { clients.tell(what, title, id); if (what === "card") clients.fresh(); },
+  block: { get: (id) => clients.said(id, "card"), put: (id, answer) => clients.say(id, "card", answer), gone: () => clients.fresh() } });
+addEventListener("pagehide", card.leave);
+const people = createPeople({ read });
 // What this person asks about a client, from its page.
 const asking = createAsking({ read, send, drafts, done: (...did) => clients.tell(...did), told: (id) => answersRead(data.person?.id ?? "").add(id), known: (id) => clients.client()?.id === id && clients.retry("context") });
 
@@ -49,7 +56,7 @@ returned(clients.fresh);
 clients.start();
 // With the page left open, whether somebody has answered what this person asked: as Ayuda and Inicio, from time to time, and not in front of something that is being written.
 setInterval(() => { const one = clients.client(); if (one && !document.hidden && !document.querySelector(".ok-ask")) asking.again(one.id); }, 30_000);
-mountClients(document.querySelector("[data-ok-clients]"), { clients, context, asks: asking, data, blocks, costs: reads.costs, manages,
+mountClients(document.querySelector("[data-ok-clients]"), { clients, context, card, people, asks: asking, data, blocks, costs: reads.costs, manages,
   // Nobody asks themselves.
   administrators: async () => namedSentence("{who}", (await readAdministrators()).filter((name) => name !== data.person?.name), T.clients.admins),
   // Whether they can connect their account by themselves, only the session knows.

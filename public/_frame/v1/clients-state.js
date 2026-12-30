@@ -2,6 +2,7 @@
 // went wrong. No DOM and no React: whoever draws it subscribes (tests/clients-state.test.mjs). The open client, the
 // filter and the period live in the address, so Back, a refresh and a copied link lead to the same place.
 import { blockFailure, chosenOf, clientOf, clientPeriodOf, clientsAddress, listFailure, listFilterOf, matching, ofAnyClient } from "./clients-model.js";
+import { TASKS } from "./client-model.js";
 import { about, activeIn, byClient, isAbsent, listsOf, unclear } from "./home-model.js";
 import { refsOf } from "./client-id.js";
 import { changeProblem, onTheWay, TOGETHER } from "./work-actions.js";
@@ -355,6 +356,10 @@ export function createClients({ reads, blocks, send, address, manages = false, f
     retry: (id) => readBlock(client(), id), readFigures: () => readBeside(["figures"]),
     /** What Inicio has for this person about a client, in its order. */
     workOf: (id) => (state.together ? beside.get(id) ?? [] : []),
+    /** The same, each one with its whole row: what the page of the client draws of it. */
+    rowsOf: (id) => { const rows = new Map(Object.values(state.work).flatMap((source) => source.rows).map((row) => [row.key, row])); return (state.together ? beside.get(id) ?? [] : []).filter(({ key }) => rows.has(key)).map((one) => ({ ...one, row: rows.get(one.key) })); },
+    /** Whether this person has tasks somewhere: without them, that there is none is not said. */
+    hasTasks: () => WORK.some((id) => TASKS.has(id) && state.work[id].kind === "ready"),
     /** Whether something waits that is of this client or of another one with the same name: the source says only the name. */
     workUnclear: ({ name }) => state.together && same.has(name),
     /** The end of the reference of a client, when another one has the same name. */

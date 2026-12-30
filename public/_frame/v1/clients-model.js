@@ -28,7 +28,7 @@ export function chosenOf(search) {
 export function myClientsOf(body) {
   if (body?.schema_version !== "oiksys.bff-my-clients.v1" || !Array.isArray(body.clients)) throw Object.assign(new Error("my_clients_invalid"), { status: 502 });
   return body.clients.filter((client) => typeof client?.id === "string" && CLIENT_ID.test(client.id) && typeof client.name === "string" && client.name.trim())
-    .map((client) => ({ id: client.id, name: client.name.trim(), ...(client.directory_only === true ? { directoryOnly: true } : {}),
+    .map((client) => ({ id: client.id, name: client.name.trim(), ...(client.directory_only === true ? { directoryOnly: true } : {}), ...(client.logo?.src ? { logo: client.logo } : {}), ...(client.colour?.value ? { colour: client.colour } : {}),
       plane: typeof client.plane_project_id === "string" && UUID.test(client.plane_project_id) ? client.plane_project_id : null }))
     .sort((a, b) => a.name.localeCompare(b.name, "es", { sensitivity: "base" }) || (a.id < b.id ? -1 : 1));
 }
@@ -295,4 +295,4 @@ export function crmCostsOf(body, totals) {
 }
 
 /** Whether a block says something also of a client that this person only has in the list: what is written of it, and the applications. */
-export const ofAnyClient = (id) => ["context", "reads"].includes(id) || id.startsWith("app:");
+export const ofAnyClient = (id) => ["context", "reads", "card"].includes(id) || id.startsWith("app:");

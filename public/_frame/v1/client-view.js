@@ -1,0 +1,152 @@
+// OikSys frame v1 · the page of a client, drawn: who they are and whom to call, what waits for whoever looks, the work, what is left
+// to do and what is known. What each thing is, is decided before (client-model.js, clients-state.js, clients-context.js, client-card.js).
+import { html, nothing } from "./lib/lit-html.js";
+import { repeat } from "./lib/directives/repeat.js";
+import T from "./es-client.js";
+import W from "./es-work.js";
+import K from "./es-context.js";
+import { ago, clientPage, dayOf, leadOf } from "./client-model.js";
+import { momentOf } from "./clients-context.js";
+import { agentFace, face, given, glow, logo } from "./faces.js";
+import { addressOf } from "./home-model.js";
+import PAGES from "./pages.js";
+import { shot, wall } from "./wall.js";
+import { button, icon, linkButton, loading, menu, plain, problemLine } from "./work-controls.js";
+import { datedDay, shortDay } from "./work-dates.js";
+
+const t = W.clients;
+// How much is seen at once of what is a list: the rest is one press away, and what comes after is in sight.
+const FEW = 3, WALL = 24, TASKS = 6, PEOPLE = 3;
+const SHOWN = { all: () => true, going: ({ done }) => !done, done: ({ done }) => done };
+const quiet = (text) => html`<p class="ok-quiet">${text}</p>`;
+/** The longest word of a name is what fits in the column, and the name is as large as it lets. */
+const longest = (name) => Math.max(...name.split(/\s+/).map((word) => [...word].length));
+const dial = (phone) => "tel:" + phone.replace(/[^+0-9]/g, "");
+
+/**
+ * @param {{ clients: object, data: object, blocks: object[], known: object, card: object, people: ReturnType<typeof import("./people.js").createPeople>, manages: boolean,
+ *   blockOf: (block: object, one: object) => unknown, period: () => unknown, away: () => unknown, refOf: (id: string) => unknown, notRead: (said: string, again: () => void) => unknown,
+ *   names: (ids: string[], more?: string[]) => string, fits: (block: object, one: object) => boolean, acts: (one: object) => object[], draw: () => void,
+ *   open?: (series: object[], key: string) => void }} o  `open`: a piece, large, over the page
+ */
+export function clientView({ clients, data, blocks, known, card, people, blockOf, period, away, refOf, notRead, names, fits, acts, draw, open = null }) {
+  const ui = { shows: "all", all: new Set() }, moment = (iso) => momentOf(iso, Date.now(), data.time_zone), today = () => dayOf(new Date(), data.time_zone);
+  const app = (id) => data.catalogue?.flatMap((group) => group.items).find((item) => item.id === id);
+  const more = (id) => { ui.all.add(id); draw(); };
+  const some = (id, list, most) => (ui.all.has(id) || list.length <= most + 1 ? list : list.slice(0, most));
+  const rest = (id, list, most, words) => (some(id, list, most).length === list.length ? nothing : html`<button class="ok-cl-rest" type="button" @click=${() => more(id)}>${words(list.length - most)}</button>`);
+  const inHome = (one) => one.href ?? one.row.href ?? PAGES.home + addressOf("", { view: one.place, open: one.key });
+
+  // ── Who they are ──
+  function person(one, first, writes) {
+    const edit = writes ? html`<span class="ok-cl-edit">${button({ label: T.acts.edit(one.name), icon: "edit", only: true, variant: "quiet", click: () => card.open(clients.client().id, "contact", one.id) })}</span>` : nothing;
+    return html`<li class="ok-cl-person ${first ? "is-first" : ""}" id="ok-c-${one.id}" tabindex="-1">${face(one, "l")}
+      <span class="ok-cl-about"><b>${one.name}</b>${one.role ? html`<small>${one.role}</small>` : nothing}</span>${edit}
+      ${one.phone ? html`<a class="ok-cl-phone" href=${dial(one.phone)} aria-label=${T.call(one.name)}>${one.phone}</a>` : nothing}
+      ${!one.email ? nothing : first ? html`<a class="ok-btn ok-cl-mail" href="mailto:${one.email}" aria-label=${T.mail(one.name)}>${icon("mail")}${T.write}</a>` : html`<a class="ok-cl-email" href="mailto:${one.email}" aria-label=${T.mail(one.name)}>${one.email}</a>`}</li>`;
+  }
+  function who(one, page) {
+    const answer = clients.answer("card"), ready = answer?.kind === "ready" ? answer : null, writes = Boolean(ready?.writes), own = ready?.card, contacts = ready ? card.contacts(one.id) : [];
+    const looks = own ? { name: one.name, logo: own.logo, colour: own.colour } : one, few = some("people", contacts, PEOPLE), line = own?.line;
+    const doing = [...(writes ? [{ id: "card", label: T.acts.card, run: () => card.open(one.id, "card") }, { id: "contact", label: T.acts.contact, run: () => card.open(one.id, "contact") }] : []), ...acts(one)];
+    return html`<aside class="ok-cl-who" aria-label=${T.who}>
+      <div class="ok-cl-top">${logo(looks, "l")}${menu({ title: T.acts.more, items: doing, trigger: { label: T.acts.more, icon: "dots", only: true, variant: "quiet" } })}</div>
+      <h2 class="ok-cl-name" id="ok-client-title" tabindex="-1" ${given({ "--n": String(longest(one.name)) })}>${one.name}${refOf(one.id)}</h2>
+      ${line ? html`<p class="ok-cl-line">${line}</p>` : nothing}
+      ${answer?.kind === "down" ? problemLine(T.down, html`<button type="button" @click=${() => clients.retry("card")}>${W.retry}</button>`) : nothing}
+      ${contacts.length ? html`<ul class="ok-cl-people">${repeat(few, ({ id }) => id, (each, n) => person(each, !n, writes))}</ul>${rest("people", contacts, PEOPLE, T.lead.rest)}`
+        : ready ? html`<div class="ok-cl-none"><p>${T.empty.contacts}</p>${writes ? button({ label: T.empty.contact, click: () => card.open(one.id, "contact") }) : nothing}</div>` : nothing}
+      ${page.next.length || page.last.length ? html`<ul class="ok-cl-next" aria-label=${T.next.name}>${page.next.slice(0, FEW).map((next) => html`<li><a href=${next.href}><b ?data-late=${next.late}>${next.when}</b><span>${next.said}</span></a></li>`)}
+        ${page.last.slice(0, 1).map((last) => html`<li class="is-last"><a href=${last.href}><span>${last.state}</span><span>${last.said}</span></a></li>`)}</ul>` : nothing}
+    </aside>`;
+  }
+
+  // ── What waits, the work and what is left to do ──
+  /** The pieces that can be seen large, one after the other: what leads, and the rest. */
+  const seriesOf = (page) => [...(page.lead?.row.shows?.picture ? [{ ...page.lead.row.shows, key: page.lead.key, href: page.lead.row.href, due: page.lead.due, label: page.lead.label, answering: page.lead.row.answering, state: page.lead.row.context }] : []), ...page.pieces.filter(({ picture }) => picture).map((one) => ({ ...one, label: one.app }))];
+  const large = (page, key) => open && ((event) => { if (plain(event)) { event.preventDefault(); open(seriesOf(page), key); } });
+  function waiting(page) {
+    const { lead } = page;
+    if (!lead) return nothing;
+    const { title, picture, person: by, since, asks } = leadOf(lead, today()), { row } = lead, href = inHome(lead), agent = row.proposal?.program;
+    return html`<section class="ok-cl-lead ${picture ? "" : "is-words"}" aria-labelledby="ok-lead">
+      ${picture ? html`<a class="ok-cl-sheet" href=${href} tabindex="-1" aria-hidden="true" @click=${large(page, lead.key) ?? nothing}>${shot(picture, { whole: true })}</a>` : nothing}
+      <div class="ok-cl-say"><h3 id="ok-lead" ?data-late=${lead.late}>${title}</h3>
+        ${asks || since ? html`<p class="ok-cl-ask">${agent ? agentFace(people.of(data.person), "l") : by ? face(by, "l") : nothing}<span>${asks}${since ? html`<small>${ago(since, moment)}</small>` : nothing}</span></p>` : nothing}
+        <p class="ok-cl-do">${open && picture ? button({ label: T.lead.large, variant: "primary", click: () => open(seriesOf(page), lead.key) })
+          : linkButton({ label: picture ? T.lead.large : row.source === "requests" ? T.lead.answer : row.shows ? T.lead.open(row.label) : T.lead.see, href, variant: "primary", out: row.out })}</p>
+      </div></section>`;
+  }
+  const line = (one) => html`<li data-key=${one.key}><a href=${inHome(one)}><b>${one.title}</b><small>${one.late ? html`<span data-late>${W.home.lateMark}</span>` : one.urgent ? html`<span data-warn>${W.home.urgent}</span>` : nothing}<span>${one.label}</span>${one.due ? html`<span ?data-late=${one.late}>${shortDay(one.due, one.today)}</span>` : nothing}</small></a></li>`;
+  const lines = (id, name, list) => (!list.length ? nothing : html`<section class="ok-cl-part" aria-labelledby="ok-p-${id}"><h3 class="ok-cl-h" id="ok-p-${id}">${name}</h3><ul class="ok-cl-lines is-own">${repeat(some(id, list, FEW), ({ key }) => key, line)}</ul>${rest(id, list, FEW, T.lead.rest)}</section>`);
+  function work(page) {
+    const { pieces, lead } = page, campaigns = app("campaigns"), both = pieces.some(SHOWN.going) && pieces.some(SHOWN.done), shows = both ? ui.shows : "all", now = pieces.filter(SHOWN[shows]);
+    if (!pieces.length) return lead || !campaigns ? nothing : html`<section class="ok-cl-part" aria-labelledby="ok-p-work"><h3 class="ok-cl-h" id="ok-p-work">${T.work.name}</h3><div class="ok-cl-none"><p>${T.work.empty}</p>${linkButton({ label: T.work.first(campaigns.label), href: campaigns.href })}</div></section>`;
+    return html`<section class="ok-cl-part" aria-labelledby="ok-p-work"><header class="ok-cl-head"><h3 class="ok-cl-h" id="ok-p-work">${T.work.name}</h3>
+        ${both ? html`<div class="ok-cl-filter" role="group" aria-label=${T.work.show}>${Object.keys(SHOWN).map((id) => html`<button type="button" aria-pressed=${String(id === shows)} @click=${() => { ui.shows = id; draw(); }}>${T.work[id]}</button>`)}</div>` : nothing}</header>
+      ${wall(some("work", now, WALL), { large: !lead, ...(open ? { open: (key) => (pieces.find((one) => one.key === key).picture ? open(seriesOf(page), key) : location.assign(pieces.find((one) => one.key === key).href)) } : {}) })}
+      ${rest("work", now, WALL, T.work.rest)}
+      ${page.more.map((one) => html`<a class="ok-cl-rest" href=${one.href}>${T.work.more(one.n, one.app)}</a>`)}</section>`;
+  }
+  function task(one) {
+    const { row } = one, [by] = row.people ?? [], out = Boolean(row.out);
+    return html`<li data-key=${one.key}><a href=${row.href ?? inHome(one)} target=${out ? "_blank" : nothing} rel=${out ? "noopener" : nothing}><time datetime=${one.due ?? nothing} ?data-late=${one.late}>${one.due ? datedDay(one.due) : T.tasks.noDay}</time><span>${one.title}</span>${face(people.of(by ?? data.person), "m")}</a></li>`;
+  }
+  function tasks({ tasks: list }) {
+    const tools = app("plane-tasks") ?? null, sure = !clients.workReading() && !clients.workLacks().length;
+    if (!list.length && !(clients.hasTasks() && sure)) return away();
+    return html`<section class="ok-cl-part" aria-labelledby="ok-p-tasks"><header class="ok-cl-head"><h3 class="ok-cl-h" id="ok-p-tasks">${T.tasks.name}</h3>${tools ? html`<a href=${tools.href}>${T.tasks.open(tools.label)}</a>` : nothing}</header>
+      ${list.length ? html`<ul class="ok-cl-tasks is-own">${repeat(some("tasks", list, TASKS), ({ key }) => key, task)}</ul>${rest("tasks", list, TASKS, T.lead.rest)}` : quiet(T.tasks.none)}${away()}</section>`;
+  }
+  /** What could not be read, or has not come: once, and with one button for all of it. */
+  function lacking(one, own) {
+    const kindOf = ({ id }) => clients.answer(id)?.kind ?? "loading", down = own.filter((block) => block.id !== "card" && kindOf(block) === "down"), lacks = clients.workLacks(), unseen = clients.workUnseen(one.id), said = names(lacks, down.map(({ label }) => label));
+    if (said) return html`<p class="ok-now is-lacking" role="alert"><span>${t.lacks(said)}</span><button type="button" @click=${() => { clients.readWork(); for (const { id } of down) clients.retry(id); }}>${W.retry}</button></p>`;
+    if (clients.workReading() || own.some((block) => kindOf(block) === "loading")) return html`<p class="ok-now" role="status">${t.reading}</p>`;
+    // Asking again would bring the same: the application says why, and who can solve it.
+    return unseen.length ? html`<p class="ok-now is-lacking"><span>${t.lacks(names(unseen))}</span><a href=${app(unseen[0].slice(4))?.href}>${W.actions.open}</a></p>` : nothing;
+  }
+
+  /** @param {boolean} whole  whether what there is can be seen already: until then each part keeps its place */
+  function page(one, whole) {
+    const own = blocks.filter((block) => fits(block, one)), context = own.find(({ id }) => id === "context"), said = context && clients.answer("context");
+    const now = clientPage({ rows: clients.rowsOf(one.id), today: today(), timeZone: data.time_zone, blocks: own.filter(({ id }) => id.startsWith("app:")).map((block) => ({ ...block, answer: clients.answer(block.id) })) });
+    // What an application says only in words, and the figures of some days.
+    const others = own.filter(({ id }) => { const answer = clients.answer(id); return !["context", "reads", "card"].includes(id) && !["omit", "link"].includes(answer?.kind) && !answer?.work && answer; }), dated = others.filter(({ id }) => ["ads", "attention", "crm"].includes(id));
+    const sees = context && !["omit", "link"].includes(said?.kind), unclear = clients.workUnclear(one), tell = clients.workMore();
+    return html`<article class="ok-cl" aria-labelledby="ok-client-title" ?data-lead=${whole && now.lead} ?data-known=${sees}>
+      ${who(one, now)}
+      <div class="ok-cl-main">
+        ${clients.state().list.old ? notRead(t.old, () => clients.fresh()) : nothing}
+        ${!whole ? html`<div class="ok-cl-do">${loading()}</div>` : html`${waiting(now)}
+        <div class="ok-cl-do">${lacking(one, own)}
+          ${lines("others", T.lead.others, now.others)}
+          ${work(now)}
+          ${tasks(now)}
+          ${lines("arrived", T.lead.arrived, now.arrived)}
+          ${unclear || tell ? html`<p class="ok-quiet">${unclear ? t.workUnclear : t.workMoreOf} <a href=${PAGES.home}>${t.workWhere}</a></p>` : nothing}
+          ${dated.length ? html`<div class="ok-blocks">${period()}${repeat(dated, ({ id }) => id, (block) => blockOf(block, one))}</div>` : nothing}
+          ${others.length > dated.length ? html`<div class="ok-blocks">${repeat(others.filter((block) => !dated.includes(block)), ({ id }) => id, (block) => blockOf(block, one))}</div>` : nothing}
+          ${one.directoryOnly && blocks.some(({ id }) => ["ads", "crm"].includes(id)) ? quiet(t.directoryOnly) : nothing}
+        </div>`}
+      </div>
+      ${!sees ? nothing : html`<aside class="ok-cl-known" aria-labelledby="ok-b-context">${!whole || !said || said.kind === "loading" ? html`<div class="ok-cl-scroll"><h3 class="ok-cl-h" id="ok-b-context" tabindex="-1">${K.name}</h3>${loading()}</div>`
+        : said.kind === "down" ? html`<div class="ok-cl-scroll"><h3 class="ok-cl-h" id="ok-b-context" tabindex="-1">${K.name}</h3>${problemLine(K.down, html`<button type="button" @click=${() => clients.retry("context")}>${W.retry}</button>`)}</div>`
+        : known.column(said, one.id)}</aside>`}
+    </article>`;
+  }
+
+  // ── Whoever comes to call somebody ──
+  let followed = null;
+  /** The person of the address, in sight and marked once. One that is not there says nothing. */
+  function follow() {
+    const link = new URLSearchParams(location.search), id = link.get("contacto"), place = id && document.getElementById("ok-c-" + id), key = `${link.get("cliente")} ${id}`;
+    if (id && !place && clients.answer("card")?.contacts?.some((one) => one.id === id) && !ui.all.has("people")) return more("people");
+    if (!place || followed === key) return;
+    followed = key;
+    place.focus({ preventScroll: true });
+    place.scrollIntoView({ block: "center" });
+    glow(place);
+  }
+  return { page, follow, opened: () => { ui.shows = "all"; ui.all.clear(); } };
+}

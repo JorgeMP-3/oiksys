@@ -1,0 +1,36 @@
+// OikSys frame v1 · the Spanish text of the page of a client (client-view.js) and of the form of its card (client-card-view.js).
+// What it shares with the other screens is in es-work.js.
+import { agree, catalogue, phrase } from "./client-words.js";
+
+export default catalogue({
+  who: "Quiénes son", write: "Escribirle", call: (name) => `Llamar a ${name}`, mail: (name) => `Escribir a ${name}`,
+  lead: { due: (name, day) => `${name}, para ${day}`, late: (name, day) => `${name}, era para ${day}`, asks: (who, what) => `${who} ${what}`, large: "Verlo en grande", answer: "Contestar", see: "Verlo", open: (app) => `Verlo en ${app}`, others: "También te espera", arrived: "Lo último que ha pasado", rest: (n) => `Ver ${n} más` },
+  work: { name: "El trabajo", all: "Todo", going: "En marcha", done: "Terminado", show: "Qué trabajo se ve", none: { going: "No hay nada en marcha.", done: "Todavía no hay nada terminado." },
+    empty: phrase`Todavía no hay piezas de ${agree("este", "esta")} cliente.`, first: (app) => `Subir la primera en ${app}`, rest: (n) => (n === 1 ? "Ver la que falta" : `Ver las ${n} que faltan`), more: (n, app) => `${n} más en ${app}` },
+  piece: { on: (state, day) => `${state} ${day}`, due: (state, day) => `${state}, para ${day}`, late: (state, day) => `${state}. Era para ${day}` },
+  tasks: { name: "Lo que falta por hacer", open: (place) => `Abrir en ${place}`, none: phrase`No te toca nada de ${agree("este", "esta")} cliente.`, noDay: "sin día" },
+  next: { name: "Lo próximo", at: (what, hour) => `${what}, a las ${hour}`, last: (what, day) => `${what}, ${day}` },
+  known: { find: "Buscar en lo que sabemos", example: "Fotos, horario, a quién avisar…", none: (words) => `Nadie ha apuntado nada sobre «${words}».`, write: "Si lo sabes, apúntalo aquí abajo.",
+    new: "Apunta algo nuevo", title: "Cómo se llama, en dos o tres palabras", save: "Guardar", you: (day) => `Lo confirmaste ${day}`, confirmed: (who, day) => `Lo confirmó ${who} ${day}`, wrote: (who, day) => `Lo escribió ${who} ${day}`, yours: (day) => `Lo escribiste ${day}`, waits: "falta confirmarlo" },
+  acts: { card: "Cambiar logo, color y qué es", contact: "Añadir a alguien", more: phrase`Más de ${agree("este", "esta")} cliente`, edit: (name) => `Cambiar los datos de ${name}` },
+  empty: { contacts: phrase`Nadie ha apuntado aún con quién hablar en ${agree("este", "esta")} cliente.`, contact: "Apuntar a alguien", looks: "Poner su logo" },
+  card: {
+    title: (name) => `Logo, color y qué es ${name}`, line: "Qué es, en una línea", lineExample: "Por ejemplo: panadería con tres tiendas",
+    logo: "Logo", choose: "Elegir un archivo", another: "Elegir otro", takeLogo: "Quitar el logo", colour: "Su color", noColour: "Sin color", chooseColour: "Elegir color", takeColour: "Quitar el color", without: "Sin logo se ve su inicial sobre su color.", save: "Guardar", saving: "Guardando…", mine: "Guardar lo mío",
+    problems: { type: "Ese archivo no es una imagen que se pueda leer.", empty: "Esa imagen está vacía.", heavy: "Esa imagen no se puede hacer más pequeña. Prueba con otra.", line: "Esa línea no vale: 100 letras como máximo, sin saltos.", colour: "Ese color no vale.", logo: "Ese logo no se ha podido guardar. Prueba con otro archivo." },
+  },
+  contact: {
+    new: (client) => `Con quién hablar en ${client}`, edit: (name) => `Los datos de ${name}`, name: "Nombre", role: "Qué hace allí", roleExample: "Por ejemplo: la dueña", phone: "Teléfono", email: "Correo", save: "Guardar", saving: "Guardando…", remove: "Quitar", mine: "Guardar lo mío",
+    outside: "Son datos de una persona de fuera: apunta solo los que hagan falta para trabajar. Los verá quien vea este cliente.",
+    problems: { name: "Escribe su nombre: 80 letras como máximo.", role: "Eso es muy largo: 80 letras como máximo.", phone: "Ese teléfono no vale. Escríbelo solo con números, espacios y «+».", email: "Ese correo no vale." },
+  },
+  // What went wrong when saving either of them.
+  problems: {
+    invalid: "Algo de lo escrito no se puede guardar. Escríbelo sin copiar y pegar.", unknown: "No ha llegado la respuesta y no se sabe si se ha guardado. Pulsa «Guardar» otra vez: no saldrá repetido.",
+    down: "No se ha guardado. Lo que has escrito sigue aquí.", denied: phrase`Ya no puedes cambiar los datos de ${agree("este", "esta")} cliente.`, gone: "Ya no está. Alguien lo ha quitado antes.",
+    changed: (who) => `${who || "Alguien"} lo ha cambiado mientras escribías. Lo tuyo sigue aquí: si lo guardas, queda en su lugar.`, unread: "Alguien lo ha cambiado antes y no se ha podido leer qué pone. Prueba otra vez.",
+  },
+  down: phrase`No se han podido leer los datos de ${agree("este", "esta")} cliente.`,
+  removed: (name) => `Has quitado a ${name}`, did: { card: "Guardado", contact: "Guardado", removed: "Quitado", kept: "No se ha quitado" },
+  ago: { now: "Ahora mismo", minutes: (n) => (n === 1 ? "Hace un minuto" : `Hace ${n} minutos`) },
+});

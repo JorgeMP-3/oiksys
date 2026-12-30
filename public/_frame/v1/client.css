@@ -1,1 +1,209 @@
-/* OikSys frame v1 · the page of a client (client-view.js). */
+/* OikSys frame v1 · the page of a client (client-view.js): who they are on the left, still; the work in the middle; what is known on
+   the right, still. Colours, type and shape come from tokens.css; faces, logos and the wall of pieces, from pieces.css.
+   --top is what the frame has over the page, and --pad, the margin of its three columns. */
+
+.ok-work .ok-split.is-clients[data-side] { display: block; height: auto; }
+.ok-work .is-clients[data-side] > .ok-list-area { display: none; }
+
+.ok-cl { --c1: 20rem; --c3: 23.25rem; --pad: 2.25rem; --top: var(--ok-topbar-h, var(--ok-head)); --full: calc(100dvh - var(--top) - var(--ok-strip, 0px));
+  display: grid; grid-template-columns: var(--c1) minmax(0, 1fr); align-items: start; min-width: 0; color: var(--ok-fg); font: 400 1.0625rem / 1.42 var(--ok-font); word-spacing: 0; }
+.ok-cl[data-known] { grid-template-columns: var(--c1) minmax(0, 1fr) var(--c3); }
+.ok-work .ok-cl-h { font: var(--ok-head-weight) 1.5625rem / 1.1 var(--ok-font-head); font-stretch: var(--ok-head-stretch); letter-spacing: var(--ok-head-tracking); outline: none; }
+.ok-cl .ok-quiet { color: var(--ok-fg-2); font-size: 0.9375rem; }
+.ok-cl [data-late] { color: var(--ok-bad); }
+.ok-cl [data-warn] { color: var(--ok-warn); }
+.ok-work .ok-cl .ok-btn { font-size: var(--ok-t-lead); }
+
+/* ── Who they are: on the ground of the brand ───────────────────────────── */
+.ok-cl-who { position: sticky; top: 0; display: flex; flex-direction: column; min-height: var(--full); max-height: var(--full); overflow: auto; scrollbar-width: none; padding: 1rem var(--pad) 1.75rem; background: var(--ok-hero); color: var(--ok-on-hero); }
+.ok-cl-top { display: flex; align-items: start; justify-content: space-between; }
+.ok-work .ok-cl-who .ok-btn { border-color: currentColor; background: none; color: inherit; }
+.ok-work .ok-cl-who .ok-btn:hover { background: color-mix(in srgb, currentColor 14%, transparent); }
+.ok-work .ok-cl-who .ok-btn.is-quiet { border-color: transparent; }
+.ok-work .ok-cl-who :is(a, button, li, h2):focus-visible { outline-color: currentColor; }
+/* As large as its longest word lets it: --n is how many letters that has. */
+.ok-work .ok-cl-name { margin-top: 1.375rem; font: 860 clamp(1.5rem, calc((var(--c1) - 2 * var(--pad)) / (var(--n) * 0.665)), calc(var(--c1) * 0.166)) / 0.99 var(--ok-font-head); font-stretch: 117%; letter-spacing: -0.04em; overflow-wrap: anywhere; text-wrap: balance; outline: none; }
+.ok-cl-name .ok-ref { display: block; margin-top: 0.5rem; color: inherit; font: 500 0.875rem / 1.2 var(--ok-font); letter-spacing: 0; }
+.ok-cl-line { margin-top: 0.75rem !important; font-size: 1.125rem; line-height: 1.35; overflow-wrap: anywhere; }
+.ok-cl-people { display: grid; gap: 1.5rem; margin-top: 1.625rem; }
+.ok-cl-person { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0 0.875rem; align-items: center; outline: none; }
+.ok-cl-person b { display: block; font-weight: 680; line-height: 1.3; overflow-wrap: anywhere; }
+.ok-cl-person small { display: block; font-size: 0.9375rem; line-height: 1.35; overflow-wrap: anywhere; }
+.ok-work .ok-cl-who .ok-face { background: var(--ok-on-hero); color: var(--ok-hero); }
+.ok-work .ok-cl-who a { color: inherit; }
+.ok-work .ok-cl-who a:not(.ok-btn) { text-decoration: none; }
+.ok-work .ok-cl-who a:not(.ok-btn):hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.2em; }
+.ok-work .ok-cl-person > a { grid-column: 2 / -1; }
+.ok-cl-phone { margin-top: 0.1875rem; font-size: 1.1875rem; font-weight: 680; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; line-height: 1.3; overflow-wrap: anywhere; }
+.ok-cl-email { font-size: 0.9375rem; overflow-wrap: anywhere; }
+.ok-work .ok-cl-person.is-first > a { grid-column: 1 / -1; }
+.ok-cl-person.is-first > .ok-cl-phone { margin-top: 0.75rem; font-size: 1.75rem; font-weight: 780; letter-spacing: -0.03em; line-height: 1.1; }
+.ok-work .ok-cl-mail { min-height: 2.875rem; margin-top: 0.875rem; font-weight: 650; }
+.ok-cl-edit { margin-right: -0.5rem; opacity: 0; transition: opacity var(--ok-dur); }
+.ok-cl-person:is(:hover, :focus-within) .ok-cl-edit { opacity: 1; }
+@media (hover: none) { .ok-cl-edit { opacity: 1; } }
+.ok-cl-none { display: grid; justify-items: start; gap: 0.875rem; margin-top: 1.625rem; }
+.ok-cl-next { display: grid; gap: 0.875rem; margin-top: auto; padding-top: 1.625rem; }
+.ok-cl-next a { display: grid; grid-template-columns: 5.125rem minmax(0, 1fr); gap: 0.75rem; align-items: baseline; line-height: 1.3; }
+.ok-cl-next b { font: 700 1.25rem / 1.3 var(--ok-font-num); letter-spacing: -0.04em; }
+.ok-cl-next span { text-wrap: balance; overflow-wrap: anywhere; }
+.ok-cl-next .is-last { font-size: 0.875rem; opacity: 0.86; }
+.ok-cl-who [data-found], .ok-cl-person[data-found] { box-shadow: 0 0 0 0.625rem color-mix(in srgb, currentColor 16%, transparent), -0.875rem 0 0 0 currentColor; }
+
+/* ── What waits: the largest thing of the page ──────────────────────────── */
+.ok-cl-main { container: ok-cl / inline-size; min-width: 0; }
+.ok-cl-lead { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2.5rem; align-items: center; padding: 1.75rem var(--pad); background: color-mix(in srgb, var(--ok-bg) 82%, var(--ok-line)); }
+[data-ok-mode="dark"] .ok-cl-lead { background: var(--ok-surface); }
+.ok-cl-lead.is-words { grid-template-columns: minmax(0, 1fr); padding-block: 2.5rem; }
+.ok-cl-sheet { display: block; }
+.ok-work .ok-cl-sheet .ok-shot { width: auto; height: clamp(15.625rem, calc(100dvh - 36.875rem), 28.75rem); max-width: 46cqi; box-shadow: var(--ok-shadow); }
+.ok-work .ok-cl-say h3 { font: 860 clamp(1.875rem, 5cqi, 3.75rem) / 0.99 var(--ok-font-head); font-stretch: 117%; letter-spacing: -0.04em; overflow-wrap: anywhere; text-wrap: balance; }
+.ok-cl-ask { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.875rem; align-items: center; margin: 1.375rem 0 1.625rem !important; line-height: 1.3; }
+.ok-cl-ask > span:only-child { grid-column: 1 / -1; }
+.ok-cl-ask small { display: block; margin-top: 0.125rem; color: var(--ok-fg-2); font-size: 0.9375rem; }
+.ok-cl-ask .ok-agent { --ok-around: var(--ok-bg); margin: 0 0.375rem 0.375rem 0; }
+.ok-cl-do > .ok-cl-part:first-child, .ok-cl-do > .ok-now + .ok-cl-part { padding-top: 2.25rem; }
+.ok-work .ok-cl-say .ok-btn { min-height: 3.125rem; padding-inline: 1.25rem; font-weight: 650; }
+
+/* ── The work, what is left to do and the rest ──────────────────────────── */
+.ok-cl-part { padding: 2.75rem var(--pad) 0; }
+.ok-cl-do { min-width: 0; padding-bottom: 4rem; }
+.ok-cl-do > :is(.ok-now, .ok-quiet, .ok-wait) { margin-inline: var(--pad); }
+.ok-cl-do > .ok-now { min-height: 2.75rem; margin-top: 0.75rem; font-size: 0.9375rem; }
+.ok-cl-do > .ok-quiet { margin-top: 1.5rem; }
+.ok-cl-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.75rem 1.625rem; margin-bottom: 1.375rem; }
+.ok-cl-head > :nth-child(2) { margin-left: auto; }
+.ok-cl-part > .ok-cl-h { margin-bottom: 1rem; }
+.ok-cl-filter { display: flex; gap: 0.25rem; }
+.ok-work .ok-cl-filter button { min-height: 2.5rem; padding: 0 0.75rem; border: 0; border-radius: var(--ok-r-ctl); background: none; color: var(--ok-fg-2); font: 620 var(--ok-t-lead) / 1 var(--ok-font); cursor: pointer; }
+.ok-work .ok-cl-filter button:hover { background: var(--ok-surface-2); }
+.ok-work .ok-cl-filter button[aria-pressed="true"] { background: var(--ok-fg); color: var(--ok-bg); }
+.ok-work .ok-cl-rest { display: inline-flex; align-items: center; min-height: 2.75rem; margin: 0.75rem 1.25rem 0 0; padding: 0; border: 0; background: none; color: inherit; font: 620 var(--ok-t-lead) / 1.2 var(--ok-font); text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }
+.ok-cl-tasks > li { border-top: 1px solid var(--ok-line); }
+.ok-cl-tasks > li:last-child { border-bottom: 1px solid var(--ok-line); }
+.ok-work .ok-cl-tasks a { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr) auto; gap: 1rem; align-items: center; min-height: 3.75rem; padding: 0.625rem 0; color: inherit; line-height: 1.35; text-decoration: none; }
+.ok-cl-tasks time { font: 600 0.94em / 1.4 var(--ok-font-num); letter-spacing: -0.03em; }
+.ok-cl-tasks span { overflow-wrap: anywhere; }
+.ok-cl-tasks a:hover > span:not(.ok-face), .ok-cl-lines a:hover b { text-decoration: underline; text-underline-offset: 0.2em; }
+.ok-work .ok-cl-lines a { display: grid; gap: 0.125rem; min-height: 2.75rem; padding: 0.625rem 0; color: inherit; text-decoration: none; }
+.ok-cl-lines b { font-weight: 660; line-height: 1.3; overflow-wrap: anywhere; }
+.ok-cl-lines small { display: flex; flex-wrap: wrap; gap: 0 0.75rem; color: var(--ok-fg-2); font-size: 0.9375rem; }
+.ok-cl-do > .ok-blocks { margin: 2.75rem var(--pad) 0; }
+
+/* ── What is known ──────────────────────────────────────────────────────── */
+.ok-cl-known { position: sticky; top: 0; display: flex; flex-direction: column; min-width: 0; height: var(--full); --ok-around: var(--ok-surface-2); background: var(--ok-surface-2); }
+[data-ok-mode="dark"] .ok-cl-known { --ok-around: var(--ok-surface); background: var(--ok-surface); }
+.ok-cl-scroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 1.25rem 1.75rem 1.25rem; }
+.ok-cl-scroll > :is(.ok-quiet, .ok-known-do, .ok-known-half, .ok-known-alone, .ok-problem) { margin-top: 1rem; }
+.ok-cl-find { display: flex; align-items: center; gap: 0.75rem; height: 3.125rem; margin: 1rem 0 0.5rem; padding: 0 0.875rem; border-radius: var(--ok-r-ctl); background: var(--ok-surface); }
+[data-ok-mode="dark"] .ok-cl-find { background: var(--ok-bg); }
+.ok-cl-find:focus-within, .ok-known-new textarea:focus-visible, .ok-known-new input:focus-visible { outline: 2px solid var(--ok-focus); outline-offset: 0; }
+.ok-work :is(.ok-cl-find input, .ok-known-new textarea, .ok-known-new input) { flex: 1; min-width: 0; padding: 0; border: 0; background: none; color: var(--ok-fg); font: 400 1.0625rem / 1.4 var(--ok-font); color-scheme: var(--ok-scheme); }
+.ok-work .ok-cl-find input { height: 100%; outline: none; }
+.ok-work :is(.ok-cl-find input, .ok-known-new textarea, .ok-known-new input)::placeholder { color: var(--ok-fg-3); opacity: 1; }
+.ok-cl-nothing { padding: 0.875rem 0; overflow-wrap: anywhere; }
+.ok-work .ok-cl-known .ok-known { gap: 0.1875rem; margin: 0; padding: 1.125rem 0; border-top: 0; border-bottom: 1px solid var(--ok-line); transition: background 300ms, box-shadow 300ms; }
+.ok-work .ok-cl-known .ok-knowns > .ok-known:last-child { border-bottom: 0; }
+.ok-cl-known .ok-known > header { flex-wrap: nowrap; align-items: start; justify-content: space-between; }
+.ok-work .ok-cl-known .ok-known h4 { font: 720 1.15625rem / 1.25 var(--ok-font); letter-spacing: -0.012em; }
+.ok-work .ok-cl-known .ok-known > header .ok-btn { min-height: 1.75rem; height: 1.75rem; margin: -0.125rem -0.5rem 0 0; color: var(--ok-fg-3); }
+.ok-cl-known .ok-known-text { font-size: 1.0625rem; line-height: 1.36; }
+.ok-cl-known .ok-known-by { display: flex; align-items: center; gap: 0.5625rem; margin-top: 0.5625rem; color: var(--ok-fg-2); font-size: 0.9375rem; line-height: 1.3; }
+.ok-work .ok-cl-known .ok-known-by .ok-face { --s: 1.875rem; }
+.ok-cl-known .ok-known > :is(.ok-known-do, .ok-known-before, .ok-known-half, .ok-problem, .ok-quiet) { margin-top: 0.75rem; }
+.ok-cl-known .ok-known-before { background: var(--ok-surface); }
+.ok-work .ok-cl-known mark { padding: 0; background: var(--ok-marker); color: var(--ok-fg); outline: none; }
+.ok-cl-known .ok-known[data-found] { background: var(--ok-accent-soft); box-shadow: 0 0 0 0.75rem var(--ok-accent-soft), -0.9375rem 0 0 0 var(--ok-accent); }
+.ok-known-new { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.5rem; align-items: center; padding: 0.625rem 0.875rem 0.625rem 1.75rem; border-top: 1px solid var(--ok-line); background: var(--ok-surface); }
+[data-ok-mode="dark"] .ok-known-new { background: var(--ok-surface-2); }
+.ok-work .ok-known-new textarea { min-height: 2.875rem; max-height: 12rem; padding-block: 0.6875rem; resize: none; field-sizing: content; }
+.ok-work .ok-known-new input { min-height: 2.875rem; padding-inline: 0.75rem; border-radius: var(--ok-r-ctl); background: var(--ok-surface-2); }
+[data-ok-mode="dark"] .ok-work .ok-known-new input { background: var(--ok-bg); }
+.ok-work .ok-known-new > .ok-btn { min-height: 2.875rem; padding-inline: 1.25rem; font-weight: 650; }
+.ok-known-new[data-open] { padding-inline: 1.75rem; }
+.ok-known-new[data-open] > :is(textarea, input, .ok-problem, .ok-known-before) { grid-column: 1 / -1; }
+.ok-known-new[data-open] > .ok-btn.is-quiet { justify-self: start; margin-left: -0.75rem; }
+
+/* ── The forms of the card ──────────────────────────────────────────────── */
+.ok-card-logo { display: flex; align-items: center; gap: 1rem; }
+.ok-card-logo > div { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; min-width: 0; }
+.ok-work .ok-card-form .ok-file { display: inline-flex; position: relative; cursor: pointer; }
+.ok-work .ok-card-form .ok-file:focus-within { outline: 2px solid var(--ok-focus); outline-offset: 1px; }
+.ok-card-colour { display: flex; align-items: end; gap: 0.75rem; }
+.ok-card-colour > .ok-quiet { padding-bottom: 0.75rem; }
+.ok-work .ok-card-form input[type="color"] { width: 5.25rem; padding: 0.25rem; cursor: pointer; }
+.ok-work .ok-card-form input[data-none] { opacity: 0.45; }
+.ok-ask-far { margin-right: auto; }
+
+/* ── The widths: a laptop, the usual one, a large screen ────────────────── */
+@media (max-width: 85rem) {
+  .ok-cl { --c1: 17.75rem; --c3: 21rem; --pad: 1.75rem; }
+  .ok-cl-lead { gap: 1.875rem; }
+  .ok-cl-person.is-first > .ok-cl-phone { font-size: 1.5625rem; }
+  .ok-cl-scroll { padding-inline: 1.375rem; }
+  .ok-known-new { padding-left: 1.375rem; }
+}
+@media (min-width: 105rem) {
+  .ok-cl { --c1: 24.5rem; --c3: 27.5rem; --pad: 3rem; font-size: 1.125rem; }
+  .ok-work .ok-cl-h { font-size: 1.875rem; }
+  .ok-work .ok-cl-known .ok-known h4 { font-size: 1.25rem; }
+  .ok-cl .ok-known-text, .ok-work :is(.ok-cl-find input, .ok-known-new textarea, .ok-known-new input) { font-size: 1.125rem; }
+  .ok-cl :is(small, .ok-quiet, .ok-known-by), .ok-cl-lines small { font-size: 1rem; }
+  .ok-cl-person.is-first > .ok-cl-phone { font-size: 2rem; }
+  .ok-cl-next b { font-size: 1.375rem; }
+}
+/* A very wide screen: all of it at once, without going down. What waits goes on the left, as high as the window. */
+@media (min-width: 137.5rem) and (min-height: 56.25rem) {
+  .ok-cl { --c1: clamp(25rem, 13vw, 28.75rem); --c3: clamp(28.75rem, 15.2vw, 33.75rem); --pad: clamp(2.75rem, 1.65vw, 3.75rem); height: var(--full); align-items: stretch; font-size: 1.1875rem; }
+  .ok-work .ok-cl-h { font-size: 2rem; }
+  .ok-cl-who, .ok-cl-known { position: static; height: auto; min-height: 0; max-height: none; }
+  .ok-cl-main { min-height: 0; }
+  .ok-cl[data-lead] > .ok-cl-main { display: grid; grid-template-columns: minmax(0, 0.62fr) minmax(0, 1fr); }
+  .ok-cl-do { height: 100%; min-height: 0; overflow: auto; scrollbar-width: thin; padding-bottom: 2.25rem; }
+  .ok-cl-lead, .ok-cl-lead.is-words { grid-template-columns: minmax(0, 1fr); align-content: center; justify-items: center; gap: 2.75rem; min-height: 0; padding: 2.5rem var(--pad); overflow: auto; }
+  .ok-cl-lead .ok-cl-say { width: 100%; max-width: calc((var(--full) - 32.5rem) * 0.707); }
+  .ok-work .ok-cl-sheet .ok-shot { height: calc(var(--full) - 32.5rem); max-width: 100%; }
+  .ok-cl-lead.is-words .ok-cl-say { max-width: 40rem; }
+  .ok-work .ok-cl-say h3 { font-size: clamp(2.5rem, 1.7vw, 3.75rem); }
+  .ok-cl-ask { margin: 1.5rem 0 1.875rem !important; }
+  .ok-work .ok-cl-say .ok-btn { min-height: 3.625rem; padding-inline: 1.625rem; font-size: 1.1875rem; }
+  .ok-work .ok-cl-tasks a { grid-template-columns: 7.75rem minmax(0, auto) minmax(2rem, 1fr); min-height: 4rem; }
+  .ok-work .ok-cl-tasks .ok-face { justify-self: start; }
+  .ok-cl-line { font-size: 1.3125rem; }
+  .ok-work .ok-cl-name { font-size: clamp(1.5rem, calc((var(--c1) - 2 * var(--pad)) / (var(--n) * 0.665)), calc(var(--c1) * 0.172)); }
+  .ok-cl-people { gap: 2.25rem; margin-top: 2.5rem; }
+  .ok-cl-person.is-first > .ok-cl-phone { font-size: 2.375rem; }
+  .ok-cl-phone { font-size: 1.5rem; }
+  .ok-cl-next b { font-size: 1.5625rem; }
+  .ok-cl-next a { grid-template-columns: 6.5rem minmax(0, 1fr); }
+  .ok-cl-scroll { padding: 1.25rem 2.125rem; }
+  .ok-known-new { padding-left: 2.125rem; min-height: 4.875rem; }
+  .ok-work .ok-cl-known .ok-known { padding: 1.375rem 0; }
+  .ok-work .ok-cl-known .ok-known h4 { font-size: 1.3125rem; }
+  .ok-cl .ok-known-text { font-size: 1.1875rem; }
+  .ok-cl :is(small, .ok-quiet, .ok-known-by) { font-size: 1.0625rem; }
+}
+/* A tablet: what is known goes under the work. */
+@media (min-width: 51.25rem) and (max-width: 63.99rem) {
+  .ok-cl[data-known] { grid-template-columns: var(--c1) minmax(0, 1fr); }
+  .ok-cl-who { grid-row: 1 / 3; }
+  .ok-cl-known { grid-column: 2; position: static; height: auto; }
+}
+/* A phone, in one column: who, what waits, the work, what is left to do and what is known. */
+@media (max-width: 51.24rem) {
+  .ok-cl, .ok-cl[data-known] { --pad: 1.25rem; display: block; }
+  .ok-cl-who { --c1: 22.5rem; position: static; min-height: 0; max-height: none; }
+  .ok-work .ok-cl-top .ok-logo { --s: 4rem; }
+  .ok-work .ok-cl-name { margin-top: 0.875rem; }
+  .ok-cl-lead { grid-template-columns: minmax(0, 1fr); gap: 1.375rem; padding: 1.75rem 1.25rem; }
+  .ok-work .ok-cl-sheet .ok-shot { width: auto; height: auto; max-width: 100%; max-height: 15.625rem; }
+  .ok-work .ok-cl-say h3 { font-size: 2.25rem; }
+  .ok-cl-head > :nth-child(2) { margin-left: 0; }
+  .ok-cl-filter { margin-left: -0.75rem; }
+  .ok-work .ok-cl-filter button { min-height: 2.75rem; }
+  .ok-work .ok-cl-tasks a { grid-template-columns: 5.5rem minmax(0, 1fr) auto; gap: 0.625rem; }
+  .ok-cl-do { padding-bottom: 2.5rem; }
+  .ok-cl-known { position: static; height: auto; }
+  .ok-cl-scroll { overflow: visible; padding: 1.625rem 1.25rem 0.875rem; }
+  .ok-known-new { padding-left: 1.25rem; }
+}
