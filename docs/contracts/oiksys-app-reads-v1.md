@@ -90,11 +90,12 @@ with `singular`, `plural` and `gender` from the live portal settings. Use it for
 
 ### Next appointment
 
-`appointments.next@1` requires `client`. Citas accepts the agent pass only on `GET /api/citas/v1/proxima`
+`appointments.next@1` requires `client`. Citas accepts this read's pass only on `GET /api/citas/v1/proxima`
 without a query. It checks the single client supplied by the live `/me` against its own current read permission.
 The read skips marked arrivals and slots at or before the current minute in the company's time zone.
 The client page still allows recording late arrivals. The response gives `status: "complete"` and either one item
 with `client`, `date` and `time`, or an empty array for no upcoming appointment. The private reason never leaves Citas through this read.
+[Preparing a move](oiksys-proposals-v1.md#moving-an-appointment) has a separate consent and pass.
 
 ### Open tasks
 
