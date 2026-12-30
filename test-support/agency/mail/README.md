@@ -15,7 +15,7 @@ test-support/agency-mail.sh <incus-container> <port> <outside>    # a copy of it
 
 `port` is a free one of the tailnet, such as 8485. A copy keeps inside the addresses of the agency, so it needs another one to be reached from outside, such as 9485.
 
-The first time it downloads two images, some minutes. It starts the mail, opens its page in that port, installs Buzón, lets the five people read and answer with their agent, and puts **Correo** in the full menu. Installing restarts the portal, so that part waits in `box turn`. It stops before touching anything if the port is of another program, if the agency is being updated or if it is another company. **Run it again whenever this folder changes:** no letter is lost, and what somebody changed by hand stays.
+The first time it takes about three minutes: one to download two images, one to install Buzón and the rest to start the mail. It starts the mail, opens its page in that port, installs Buzón, lets the five people read and answer with their agent, and puts **Correo** in the full menu. Installing closes the portal for about half a minute, so that part waits in `box turn`. It stops before touching anything if the port is of another program, if the agency is being updated or if it is another company. **Run it again whenever this folder changes:** no letter is lost, and what somebody changed by hand stays.
 
 It is outside OikSys, in `/srv/agency-mail`, with what it keeps in `data/`. It starts by itself with the machine, and an update of the portal does not touch it. Buzón itself is updated as any other application: `deploy/server/oiksys update-app mail deploy/mail`.
 
