@@ -78,7 +78,7 @@ A contract says what one piece promises to another: the address, the fields, the
 | [`oiksys-proposals-v1`](oiksys-proposals-v1.md) | An agent prepares a change in any program that declares it, and one yes of its person does all of it | Being built: only the declaration is checked |
 | [`oiksys-agent-connections-v1`](oiksys-agent-connections-v1.md) | Which agents are connected, and how they are cut off | Off: `OIKSYS_AGENTS_ORIGIN` |
 | [`oiksys-agents-v2`](oiksys-agents-v2.md) | An agent with an identity of its own | Off: `PLANE_MCP_AGENTS_V2_ENABLED` |
-| [`nexo-oauth-v1`](../../mcp/docs/contracts/nexo-oauth-v1.md) | The portal's sign-in through the connector | In force |
+| [`nexo-oauth-v2`](../../mcp/docs/contracts/nexo-oauth-v2.md) | The portal's sign-in through the connector | In force. [v1](../../mcp/docs/contracts/nexo-oauth-v1.md) retained for older installations |
 | [`nexo-issues-oauth-v1`](../../mcp/docs/contracts/nexo-issues-oauth-v1.md) | The same, for Incidencias | Its module is not here |
 | [nexo-sections-v2](../../mcp/docs/contracts/nexo-sections-v2.md) | What the portal reads through the connector | Needs Plane. [v1](../../mcp/docs/contracts/nexo-sections-v1.md) retained for older installations |
 | [`oiksys-bff-event-outbox-v1`](oiksys-bff-event-outbox-v1.md) | The events the portal has still to deliver | Off: `OIKSYS_BFF_EVENTOS_SALIDA` |

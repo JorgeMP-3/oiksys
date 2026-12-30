@@ -28,7 +28,7 @@ test("an exit survives a lost answer, a changed list and an unavailable Plane, n
   assert.notEqual((await guest()).status, 200);
   assert.equal((await owner("/api/tareas/_key/membership", {})).status, 403);
   const link = { action: "save", name: "Library", version: 3, url: "https://library.example.test/", manage: "https://library.example.test/people", responsible: "Marta" };
-  for (const bad of [{ name: "Sla\u200bck" }, { name: "sLack" }, { url: "javascript:void(0)" }, { manage: "https://someone@other.example.test" }])
+  for (const bad of [{ name: "Sla\u200bck" }, { name: "sLack" }, { name: "Tareas" }, { name: "C i t a s" }, { url: "javascript:void(0)" }, { manage: "https://someone@other.example.test" }])
     assert.equal((await owner(path, { ...link, ...bad })).status, 400);
 
   const count = plane.asked.length;

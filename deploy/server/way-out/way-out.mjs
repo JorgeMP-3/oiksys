@@ -638,7 +638,8 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
           || !rows.some(one => one.id === row.account && one.is_active && one.email.toLowerCase() === row.email)
           || !same(subject, keep.row(subject.person))) no(503, "unavailable");
       const matches = rows.filter(one => one.id === subject.account || one.email.toLowerCase() === subject.email);
-      if (matches.length > 1 || matches.some(one => one.email.toLowerCase() !== subject.email
+      // A name supplied by an administrator can have the wrong email. Without a verified ID, absence proves nothing.
+      if ((!subject.account && !matches.length) || matches.length > 1 || matches.some(one => one.email.toLowerCase() !== subject.email
           || subject.account && one.id !== subject.account)) no(503, "unavailable");
       return { member: matches.some(one => one.is_active) };
     });

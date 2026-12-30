@@ -6,7 +6,6 @@ import { clientReads } from "./clients-reads.js";
 import { createContext } from "./clients-context.js";
 import { answersRead, createAsking } from "./requests.js";
 import { homeReads } from "./home-reads.js";
-import { planeLink } from "./work-model.js";
 import { connectHref } from "./plane-link.js";
 import { namedSentence, readAdministrators } from "./admins-model.js";
 import { mountClients } from "./clients-view.js";
@@ -19,7 +18,7 @@ const address = { search: () => location.search, push: (query) => history.pushSt
 const work = homeReads({ data, read, pages: PAGES });
 delete work.sources.agents;
 delete work.sources.problems;
-const reads = clientReads({ read, blocks, work, manages, link: (href) => planeLink(href, { plane: data.plane, workspace: data.workspace }), session: { installed: { plane: Boolean(data.plane) }, plane_connected: !(data.notes ?? []).includes("connect_plane") } });
+const reads = clientReads({ read, blocks, work, manages, session: { installed: { plane: Boolean(data.plane) }, plane_connected: !(data.notes ?? []).includes("connect_plane") } });
 const clients = createClients({ reads, blocks, send, address, manages, figures: has("ads"), timeZone: data.time_zone, done: said(() => clients.state().done) });
 const context = createContext({ read, send, drafts, me: data.person?.id ?? "", tell: (...did) => { clients.tell(...did); clients.ended("context", "unconfirmed"); },
   block: { get: (id) => clients.said(id, "context"), put: (id, answer) => clients.say(id, "context", answer), again: async (id) => clients.client()?.id === id && clients.retry("context"), gone: () => clients.fresh() } });

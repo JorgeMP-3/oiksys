@@ -67,7 +67,7 @@ From an allowed device check `https://school.music.ts.net:8471/auth/metodos` and
 
 **Each device has its own sign-in limit** of ten password submissions per minute, including successes, so the mistakes of one person keep nobody else out. It counts by address, so a device with an IPv4 and an IPv6 address has two counters and gets up to twenty. Serve writes the Tailscale address of the device in each request and removes any that the browser wrote. The proxy believes it only when the request comes from the server's side of the port and it is one Tailscale address. Without one, as with Funnel, those requests share a single limit. All the devices together have a ceiling of sixty per minute, because **a program that runs on the server itself could write any address**: it gets sixty attempts per minute instead of ten, and can still use up everybody's. **Six addresses also reach that ceiling, which is three devices with both**: for the rest of that minute nobody else signs in with a password, and open sessions go on. `sudo deploy/server/oiksys status` says so and for how long, and the event `company_login_limit` says which counter it was. The accounts service keeps that address in its events and sessions, as a public installation does. Signing in with the face types no password.
 
-Keep [agents](#the-door-for-agents) closed at first. To open them later, use `sudo deploy/server/oiksys open-agents school.music.ts.net:8473` (or `--agents school.music.ts.net:8473` at install). Check for the extra `8085/tcp -> 127.0.0.1:8473`, restrict access and run `sudo tailscale serve --bg --https=8473 http://127.0.0.1:8473`. Remove that route with `sudo tailscale serve --https=8473 off` before `close-agents`.
+Keep [agents](#the-door-for-agents) closed at first. To open them later, use `sudo deploy/server/oiksys open-agents school.music.ts.net:8473` (or `--agents school.music.ts.net:8473` at install). Check for the extra `8085/tcp -> 127.0.0.1:8473`, restrict access and run `sudo tailscale serve --bg --https=8473 http://127.0.0.1:8473`. Remove that route with `sudo tailscale serve --https=8473 off` before `close-agents`. If Serve runs outside the container, [take the port away](#when-serve-runs-outside-the-container) after it.
 
 **For every maintenance command** use a checkout containing `deploy/server/tailnet.yaml`. Running `start` from the last checkout before private support removes the private listeners and takes the company offline. To bring it back, run `sudo deploy/server/oiksys start` from the compatible checkout. This took about a minute in testing.
 
@@ -77,6 +77,24 @@ The installer refuses a release without private support before switching or rest
 
 OikSys can live in a container of a server whose Tailscale is outside, for example one of Incus. The installer leaves the two ports on the loopback of the container, and a restricted Incus project refuses a `proxy` device. `deploy/server/forward` takes them out with units of systemd, on both sides. They come back after a restart of either. Here the container is `10.80.10.2` and the server is `10.80.10.1`.
 
+**First, a network of its own for OikSys, with nobody else on it.** A neighbour that takes the address of OikSys reads the password that is typed in the sign-in, and one that takes the address of the server is taken for Serve. The container sees neither.
+
+```sh
+# On the server. Nothing comes in from its other networks: Incus would hand it over with the address of the server.
+incus network create oiksys0 ipv4.address=10.80.10.1/24 ipv4.nat=true ipv6.address=none
+incus network acl create only-the-server
+incus network acl rule add only-the-server ingress action=allow source=10.80.10.1/32
+incus network set oiksys0 security.acls=only-the-server security.acls.default.ingress.action=reject security.acls.default.egress.action=allow
+```
+
+A firewall of the server that already refuses what goes from one network to another does the work of the list. If other containers have to be on that network, **every one of them** needs the two filters of Incus, which keep it to its own address:
+
+```sh
+incus config device set NEIGHBOUR eth0 security.mac_filtering=true security.ipv4_filtering=true
+```
+
+If its card comes from a profile, set them there with `incus profile device set`. `incus config show -e NEIGHBOUR` has to show both. Then take the ports out:
+
 ```sh
 # Inside the container, from the checkout. It needs socat.
 sudo deploy/server/forward 10.80.10.2 127.0.0.1 8471 8472
@@ -84,26 +102,22 @@ sudo deploy/server/forward 10.80.10.2 127.0.0.1 8471 8472
 sudo bash forward 127.0.0.1 10.80.10.2 8471 8472
 ```
 
-**Inside, only one address may enter: the server.** The order says which one. It is the way out of the container, as Incus makes it. If the server has another, say so with `--from 10.80.10.129` before the addresses. Whoever gets in is taken for Serve, and could write the Tailscale address of anybody. The program that carries the port looks at who calls, so a firewall that is changed, emptied or missing opens nothing. To open the door for agents later, repeat both orders with `8473` alone: the others stay as they were.
+Inside, only one address may enter: the server. The order says which one. It is the way out of the container, as Incus makes it. If the server has another, say so with `--from 10.80.10.129` before the addresses. The program that carries the port looks at who calls, so a firewall that is changed, emptied or missing opens nothing. On the server the ports stay on its loopback, where Serve finds them. To open the door for agents later, repeat both orders with `8473` alone: the others stay as they were.
 
-**What the container cannot see is who is behind that address.** Until the server forbids two things, these ports are not safe from the other containers: that one of them takes the address of the server, or the one of OikSys, and that one of another network comes in, because Incus hands it over with the address of the server. In Incus, before opening the ports:
+**Take a port away** on both sides when nothing of OikSys is behind it any more: `8473` after [closing the door for agents](#the-door-for-agents), and all of them before OikSys leaves that container. Otherwise whoever comes to have that port, or that address, receives what Serve sends.
 
 ```sh
-# On the server. Each container keeps to its own address. The second line is for those that do not follow the profile.
-incus profile device set default eth0 security.ipv4_filtering=true
-for c in $(incus list -f csv -c n); do incus config device set "$c" eth0 security.ipv4_filtering=true 2>/dev/null; done
-# From the other networks of the server nothing comes in.
-incus network acl create only-the-server
-incus network acl rule add only-the-server ingress action=allow source=10.80.10.1/32
-incus network set incusbr0 security.acls=only-the-server security.acls.default.ingress.action=reject security.acls.default.egress.action=allow
-# This has to say only-the-server, and every container 1.
-incus network get incusbr0 security.acls
-for c in $(incus list -f csv -c n); do echo "$c $(incus config show -e "$c" | grep -c 'security.ipv4_filtering: "true"')"; done
+sudo bash forward --remove 8473                 # on the server
+sudo deploy/server/forward --remove 8473        # inside the container
 ```
 
-Here the network is `incusbr0`, the profile `default` and the card `eth0`. If the containers are in a project, add `--project` to the orders of the profile and of the containers. A firewall of the server that already refuses what goes from one network to another does the work of the list.
+**Look at a restored copy** at the same addresses, for example from another container of that network. Whoever is working at that moment would go on in the copy without noticing: it knows their session, and what they write is lost when you go back. So close the way in for everybody else first:
 
-On the server the ports stay on its loopback, where Serve finds them. To send the same addresses to another container, for example to look at a restored copy, repeat the second order with its address.
+1. In Tailscale leave only your own device in the permission of these ports.
+2. On the server run `sudo systemctl restart tailscaled`. A connection that is already open does not ask for permission again, and this ends it. Your terminal may stop for a moment.
+3. Inside the copy, the first order with its address: `sudo deploy/server/forward 10.80.10.3 127.0.0.1 8471 8472`. On the server, the second one: `sudo bash forward 127.0.0.1 10.80.10.3 8471 8472`. The ports all close before any opens. If the order is cut, give it again.
+4. Look, with your device.
+5. Go back on the server with `sudo bash forward 127.0.0.1 10.80.10.2 8471 8472`, see that the portal is the good one, and only then give the others their permission again.
 
 ## First account and invitations
 
@@ -754,6 +768,8 @@ company as it was. Opening it again starts from nothing.
 ```sh
 sudo deploy/server/oiksys close-agents
 ```
+
+If [Serve runs outside the container](#when-serve-runs-outside-the-container), then take its port away on both sides with `forward --remove 8473`: until then, any program of the container could take it and answer in its place.
 
 If a command is interrupted, run `sudo deploy/server/oiksys start`. If the door does not answer, or the connector is
 missing and cannot be built, the portal opens all the same and the command says so. Check the network, the DNS name,

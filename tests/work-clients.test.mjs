@@ -376,7 +376,7 @@ for (const { name, wide, launch, context } of browsers()) {
     });
 
     open("an open client asks once for what waits for this person, and the list for its figures when it is back", "/next/clientes/", async ({ page, origin }) => {
-      const asked = [], figures = /^\/api\/anuncios\/v1\/clients(\/totals\?.*)?$/, besideNames = /^\/api\/(sections\/(plan|paid|notifications)$|sections\/studio(\?mine=1)?$|inicio\/avisos|work\/v1\/later|anuncios\/v1\/clients(\/totals\?.*)?$)/;
+      const asked = [], figures = /^\/api\/anuncios\/v1\/clients(\/totals\?.*)?$/, besideNames = /^\/api\/(sections\/(plan|paid|notifications)$|inicio\/avisos|work\/v1\/later|anuncios\/v1\/clients(\/totals\?.*)?$)/;
       page.on("request", (one) => { const { pathname, search } = new URL(one.url()); if (pathname.startsWith("/api/")) asked.push(pathname + search); });
       const href = await client(page, "Panadería Calamiga").getByRole("link").getAttribute("href");
       await page.goto("about:blank");
@@ -384,9 +384,8 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.goto(new URL(href, origin + "/next/clientes/").href);
       await page.waitForSelector('[data-block="ads"] .ok-figures');
       await page.waitForLoadState("networkidle");
-      // What waits is what Inicio reads, each source once: also the pieces, that the block of Piezas needs too.
       const waits = asked.filter((one) => besideNames.test(one));
-      assert.ok(waits.includes("/api/sections/studio") && waits.includes("/api/sections/plan"), waits.join(" "));
+      assert.ok(!waits.includes("/api/sections/studio") && waits.includes("/api/sections/plan"), waits.join(" "));
       assert.equal(new Set(waits).size, waits.length, waits.join(" "));
       assert.deepEqual(waits.filter((one) => figures.test(one)), [], "the figures of the list are not on screen");
       assert.ok(asked.length <= 21, `an open client asks ${asked.length} times: ${asked.join(" ")}`);
@@ -461,21 +460,6 @@ for (const { name, wide, launch, context } of browsers()) {
       await line.getByRole("button", { name: "Reintentar" }).click();
       await page.waitForSelector(".ok-client-n");
       assert.deepEqual([await line.count(), await other.count()], [0, 1]);
-    });
-
-    open("in a client, a list of pieces with another page says so, and one that could not be read says it in its place", "/next/clientes/", async ({ page }) => {
-      let half = false;
-      await page.route("**/api/sections/studio?project_id=*", (route) => route.fulfill({ json: { schema_version: "nexo-estudio.v1", pending: [{ work_item: { name: "Cartel" } }], to_review: half ? { state: "unavailable" } : [], next_cursor: { pending: "c" } } }));
-      await client(page, "Hotel Cala Surna").getByRole("link").click();
-      const block = page.locator('[data-block="studio"]');
-      await block.getByText("Y más en Piezas.").waitFor();
-      half = true;
-      await page.reload();
-      await block.getByText("No se han podido leer.").waitFor();
-      assert.match(await block.innerText(), /Cartel/);
-      half = false;
-      await block.getByRole("button", { name: "Reintentar" }).click();
-      await block.getByText("Ninguna").waitFor();
     });
 
     /** The first line of the page is in sight without scrolling, over what waits. */
@@ -583,7 +567,7 @@ for (const { name, wide, launch, context } of browsers()) {
       await index.waitFor();
       await page.waitForLoadState("networkidle");
       const address = page.url();
-      for (const part of ["Piezas", "Te toca"]) {
+      for (const part of ["Anuncios", "Te toca"]) {
         await index.getByRole("link", { name: part }).click();
         const title = page.locator(".ok-block-of h3", { hasText: part }).first();
         assert.ok(await title.evaluate((node) => node === document.activeElement), `the focus is in ${part}`);

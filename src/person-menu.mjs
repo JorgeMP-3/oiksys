@@ -1,6 +1,6 @@
 // The order is a preference, never a permission. Only entries in this request's catalogue can be drawn.
 import { CLIENT_NOUN, INSTALLATION, NEWS, SERVICES, SITE, TIME_ZONE } from "./installation.mjs";
-import { CLIENT_MODULES, INSTALLED, MODULE_PAGES } from "./modules.mjs";
+import { applicationKind, CLIENT_MODULES, INSTALLED, MODULE_PAGES } from "./modules.mjs";
 import { sectionName } from "../public/_frame/v1/menu-model.js";
 import PAGES from "../public/_frame/v1/pages.js";
 import T from "../public/_frame/v1/es.js";
@@ -9,21 +9,21 @@ import K from "../public/_frame/v1/es-context.js";
 import H from "../public/_frame/v1/es-help.js";
 import words from "./person-menu.es.mjs";
 
-// A slow directory or a broken view must not hold up the rest of the page. Both start together and share a deadline.
-export async function preferences(tools, order, ms = 1000) {
+// A slow directory or a broken view must not hold up the rest of the page. All three reads start together and share a deadline.
+export async function preferences(tools, order, links = () => [], ms = 1000) {
   let timer;
   const deadline = new Promise(resolve => { timer = setTimeout(resolve, ms); });
   // What fails or comes late is named: that page is not to be taken for another one of this person (`renew`, work-frame.js).
   const LATE = Symbol(), read = fn => Promise.race([Promise.resolve().then(fn).catch(() => LATE), deadline.then(() => LATE)]);
   try {
-    const [published, menu] = await Promise.all([read(tools), read(order)]);
-    const partial = [["tools", published], ["order", menu]].filter(([, answer]) => answer === LATE).map(([name]) => name);
-    return { tools: published === LATE ? [] : published ?? [], order: menu === LATE ? undefined : menu, partial };
+    const [published, menu, outside] = await Promise.all([read(tools), read(order), read(links)]);
+    const partial = [["tools", published], ["order", menu], ["links", outside]].filter(([, answer]) => answer === LATE).map(([name]) => name);
+    return { tools: published === LATE ? [] : published ?? [], order: menu === LATE ? undefined : menu, links: outside === LATE ? [] : outside, partial };
   } finally { clearTimeout(timer); }
 }
 
 // OikSys owns the pages. A module comes from its installed path and the shared catalogue, never from a saved view.
-export function personMenu({ matrix, user, see, readable, applications: granted = new Set(), connected, workspace, search, approve, events, gallery, proposals, changes, handedIn, tools, order, partial = [], noun = CLIENT_NOUN }) {
+export function personMenu({ matrix, user, see, readable, applications: granted = new Set(), connected, workspace, search, events, gallery, proposals, changes, handedIn, tools, order, links = [], partial = [], noun = CLIENT_NOUN }) {
   if (user?.is_guest !== false || user.role === "client") return null;
   const role = matrix.roles.find(r => r.id === user.role);
   const pages = [], applications = [], published = [], daily = [], stable = new Map(), about = words(noun);
@@ -64,6 +64,11 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
   // Other applications, each with its own account: also for whoever has not connected theirs of Plane here.
   if (plane && workspace) applications.push(entry("plane", T.frame.entries.plane, plane + "/" + encodeURIComponent(workspace) + "/", "plane", "", true));
   for (const [id, icon] of [["correo", "mail"], ["vault", "vault"]]) if (SERVICES[id]) applications.push(entry(id, T.search.pages["app-" + id], INSTALLATION[id] + "/", icon, "", true));
+  for (const { id, name, url } of links) applications.push(entry("link:" + id, name, url, "apps", new URL(url).host, true));
+  for (const item of applications) {
+    item.kind = item.out ? item.id === "plane" && INSTALLED.get("plane-tasks")?.outside ? "connected" : "link"
+      : applicationKind(INSTALLED.get(item.id));
+  }
   for (const tool of tools) {
     const item = entry("tool:" + tool.nombre, tool.titulo, tool.ruta, "tool", tool.descripcion);
     published.push(item);
@@ -83,10 +88,9 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
 
   // Their agents and Recepción do not need the account of Plane: where one is not installed it answers 404, and nothing is
   // said about it. Without Recepción, the intake of Plane, which checks its own permission (home-model.js).
-  const sources = [["tasks", linked && home], ["handed", handedIn && home], ["pieces", linked && index.has("studio") && approve], ["reception", plane && home], ["changes", changes && home], ["requests", home], ["context", home], ["unconfirmed", home], ["signals", linked && see("paid")],
+  const sources = [["tasks", linked && home], ["handed", handedIn && home], ["reception", plane && home], ["changes", changes && home], ["requests", home], ["context", home], ["unconfirmed", home], ["signals", linked && see("paid")],
     ["notifications", linked && home], ["agents", plane && home], ["clients", events && home], ["problems", problems && home]].filter(([, on]) => on).map(([id]) => id);
   const can = [], notes = [], blocks = [];
-  if (linked && index.has("studio") && approve) can.push("approve");
   if (problems) can.push("problems");
   if (plane && !linked) notes.push("connect_plane");
   if (!user.role) notes.push("choose_role");
@@ -96,8 +100,8 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
   if (user.is_owner === true) can.push("own_permissions");
   // What the company knows of a client. The store checks it on every read, client by client, so nothing here remembers a yes.
   blocks.push({ id: "context", label: K.name });
-  for (const id of ["ads", "crm", "studio", "plan", "webs"]) {
-    if (!index.has(id) || (!linked && ["studio", "plan"].includes(id))) continue;
+  for (const id of ["ads", "crm", "webs"]) {
+    if (!index.has(id)) continue;
     const { label, href } = index.get(id);
     blocks.push({ id, label, href });
   }

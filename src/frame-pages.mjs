@@ -4,7 +4,7 @@
 // known fragment to its page (pageOfFragment in menu-model.js).
 // No imports: tests/frame-pages.test.mjs fails if a key of pages.js is missing here, or the reverse.
 export const CANONICAL = {
-  home: "/", plan: "/#plan", results: "/#results", studio: "/#studio", webs: "/#webs", perfil: "/#perfil",
+  home: "/", webs: "/#webs", perfil: "/#perfil",
   noticias: "/noticias/", guias: "/guias/", aplicaciones: "/aplicaciones/", conexiones: "/conexiones/",
   "app-plane": "/apps/plane/", "app-anuncios": "/apps/anuncios/", "app-crm": "/apps/crm/", "app-tableros": "/apps/tableros/",
   "app-administracion": "/apps/administracion/", "app-mcp": "/apps/mcp/", "app-correo": "/apps/correo/", "app-vault": "/apps/vault/", "app-webs": "/apps/webs/",

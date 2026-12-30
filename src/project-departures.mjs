@@ -40,11 +40,12 @@ async function visible(tx, permissions, actor) {
 
 export async function projectDepartures(tx, permissions, actor, id = null) {
   if (!workspace) return [];
-  const pending = await tx.query(`SELECT d.*,c.name FROM project_departures d
+  const pending = await tx.query(`SELECT d.*,c.name,m.actor AS confirmed_by,m.name AS confirmed_name,m.at AS confirmed_at
+    FROM project_departures d LEFT JOIN plane_confirmations m ON m.withdrawal=d.id::text
     JOIN oiksys_users u ON u.id=d.person AND u.status='active' AND u.agents_generation=d.generation
     JOIN oiksys_clients c ON c.id=d.client AND c.state='active'
     JOIN oiksys_client_plane_links l ON l.client_id=d.client AND l.link_version=d.link_version AND l.project_id=d.project AND l.valid_to IS NULL
-    WHERE d.finished_at IS NULL AND d.workspace=$1 AND ($2::uuid IS NULL OR d.id=$2) ORDER BY d.removed_at DESC`, [workspace, id]);
+    WHERE d.finished_at IS NULL AND d.workspace=$1 AND ($2::uuid IS NULL OR (d.id=$2 AND m.actor IS NULL)) ORDER BY d.removed_at DESC`, [workspace, id]);
   if (!pending.length) return [];
   const projects = await visible(tx, permissions, actor), list = [], grants = new Map();
   for (const row of pending) {
@@ -56,7 +57,8 @@ export async function projectDepartures(tx, permissions, actor, id = null) {
 }
 
 export const publicProject = row => ({ id: row.id, person: row.person, client: row.client, name: row.name, manage: url(row.project),
-  checked: row.checked_at === null ? null : Number(row.checked_at), failed: row.failed_since === null ? null : Number(row.failed_since) });
+  checked: row.checked_at === null ? null : Number(row.checked_at), failed: row.failed_since === null ? null : Number(row.failed_since),
+  ...(row.confirmed_by ? { finished: { id: row.confirmed_by, name: row.confirmed_name, at: Number(row.confirmed_at) } } : {}) });
 
 // A preview is scoped to a current grant. A follow-up instead requires the recorded loss of that exact grant.
 export async function checkProject({ input, transact, permissions, actor, now, issue, fetchImpl }) {
