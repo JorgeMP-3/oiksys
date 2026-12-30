@@ -136,7 +136,7 @@ export class Proposals {
   /** Every client that this person reaches in the program now. `does`: whether they may do this change there. */
   async clients(tx, person, op) {
     const of = (app, action, projects) => this.permissions.clients(person, app, action, tx, projects);
-    const listed = new Set((await of("clientes", "leer")).clientes), reads = await of(op.dueno, "leer", true), does = new Set((await of(op.dueno, op.permission)).clientes);
+    const listed = new Set((await of("clientes", "leer")).clientes), reads = await of(op.dueno, "leer", op.leaves), does = new Set((await of(op.dueno, op.permission)).clientes);
     const rows = await tx.query("SELECT id, name FROM oiksys_clients WHERE state='active' AND id = ANY($1) ORDER BY id", [reads.clientes.filter(id => listed.has(id))]);
     return rows.map(row => ({ ...row, project: reads.proyectos?.[row.id] ?? null, does: does.has(row.id) }));
   }
@@ -323,7 +323,7 @@ export class Proposals {
     const faces = await this.#faces(tx, [...texts.values()].flatMap(words => words?.items.flatMap(item => item.people ?? []) ?? []));
     const itemOf = ({ people, who, ...item }) => ({ ...item, who: who.map((name, n) => ({ name, ...faces.get(people?.[n]) ?? { id: null, photo: null } })) });
     const shown = { id: row.id, operation: row.operation, purpose: op?.purpose ?? null, program: row.program, verified: Boolean(one?.verified) && one.program === row.program,
-      at: iso(row.made), state: row.result, leaves: op?.program ?? null, undo: op?.undo ?? false,
+      at: iso(row.made), state: row.result, leaves: op?.leaves ? op.program : null, undo: op?.undo ?? false,
       ...(waits ? {} : { yes_at: iso(row.decided), begins_at: iso(row.decided + this.hold) }),
       parts: parts.map(part => {
         const client = clients.get(part.client_id), words = texts.get(part.id), outcome = part.outcome ? JSON.parse(part.outcome) : null;

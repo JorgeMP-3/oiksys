@@ -45,6 +45,37 @@ test("an appointment is written once, is seen only with its client and leaves In
   assert.throws(() => app.cancel({ id: id(3), revision: 0 }), refused(404));
 });
 
+test("the approved move and its receipt survive together or neither does, even across a restart", async t => {
+  const file = join(await tempDir(t, "appointments-"), "book.db");
+  let db = new DatabaseSync(file), clock = new Date(2026, 11, 28, 8);
+  const options = { retention: 30, day: () => localDay(clock), now: () => clock.getTime() };
+  let app = book(db, options);
+  const visit = { id: id(1), client: "cl_a", date: TODAY, time: "09:15", reason: "Clase" };
+  app.make(visit, ana);
+  const seal = app.prepareMove({ client: "cl_a", date: TODAY, time: "11:00" });
+  const move = () => app.approvedMove(id(2), bea, "cl_a", seal);
+  db.exec("CREATE TEMP TRIGGER cut BEFORE INSERT ON approved_moves BEGIN SELECT RAISE(ABORT, 'cut'); END");
+  assert.throws(move, /cut/);
+  db.close();
+  db = new DatabaseSync(file);
+  app = book(db, options);
+  assert.deepEqual([app.find(visit.id).revision, app.moved(id(2), bea)], [0, false]);
+  move();
+  db.close();
+  db = new DatabaseSync(file);
+  app = book(db, options);
+  move();
+  assert.deepEqual([app.find(visit.id).revision, app.moved(id(2), bea), app.moved(id(2), ana)], [1, true, false]);
+  app.cancel({ id: visit.id, revision: 1 });
+  move();
+  assert.equal(app.find(visit.id), null);
+  assert.equal(app.moved(id(2), bea), true);
+  clock = new Date(2027, 0, 29);
+  app.forget();
+  assert.equal(app.moved(id(2), bea), false);
+  db.close();
+});
+
 test("an appointment that was cancelled does not come back when somebody asks for it again", () => {
   let day = TODAY;
   const app = visits(() => day), one = { id: id(1), client: "cl_a", date: TODAY, time: "09:15", reason: "Clase" };

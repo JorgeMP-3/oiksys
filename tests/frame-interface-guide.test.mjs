@@ -14,6 +14,7 @@ import { WRITTEN_GUIDES } from "../src/guides.mjs";
 import { personMenu } from "../src/person-menu.mjs";
 import PAGES from "../public/_frame/v1/pages.js";
 import H from "../public/_frame/v1/es-help.js";
+import { NOW } from "../public/_frame/v1/help-model.js";
 import { PARTS } from "../public/_frame/v1/profile-rows.js";
 import P from "../public/_frame/v1/es-profile.js";
 import T from "../public/_frame/v1/es.js";
@@ -51,11 +52,11 @@ test("the guide asks for a session and is not in pages.js", async (t) => {
   assert.deepEqual([...html.matchAll(/<script[^>]*src="([^"?]+)/g)].map((m) => m[1]), ["/_frame/v1/pre.js", "/_frame/v1/page.js"]);
   assert.doesNotMatch(html, /data-oiksys-shell|\/styles\.css|\/_shell\/v1\/|\sstyle=|<style|\son[a-z]+=|\{[a-zA-Z]+\}/, "no bridge, no inline styles and no marker without a value");
 
-  // Ayuda answers it in a few lines, and leads from there to this page (tests/frame-first-day-guide.test.mjs says the same of its own).
+  // Ayuda has no answer of its own for it any more: «Qué hay en cada sitio» says where each thing is, and the address of the
+  // answer that is gone opens that one (NOW, help-model.js). Inicio leads here while the installation says the interface is new.
   const guides = await (await on.request("/next/guias/", cookie)).text();
   const { guides: written, whole } = JSON.parse(/data-ok-help="([^"]*)"/.exec(guides)[1].replaceAll("&quot;", '"').replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&#39;", "'").replaceAll("&amp;", "&"));
-  assert.equal(whole.interfaz, INTERFACE_GUIDE);
-  assert.equal(H.answers.interfaz[1], "La interfaz nueva");
+  assert.deepEqual([whole.interfaz, Object.hasOwn(H.answers, "interfaz"), NOW.interfaz, Object.hasOwn(H.answers, NOW.interfaz)], [undefined, false, "sitios", true]);
   assert.deepEqual(written.filter((one) => one.href && !one.href.startsWith("/next/")), [], "no written guide leads to the earlier frame");
   // A video recorded with the interface of before (content/guides.json, old_interface) says so, and so do the two whose
   // steps are told again (es-help.js, `retold`). The two that only showed that interface are not here: an answer took the

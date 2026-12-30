@@ -22,12 +22,13 @@ export function changesView({ changes, timeZone, close }) {
   function part(one, { state, leaves, operation }, first) {
     const kind = kindOf(operation), { client, items, text, without, things, made, outcome, reason } = one, waits = state === "prepared", whole = one.state === "done" && outcome?.every((what) => what === "done");
     const stands = waits ? kind.things(things) : whole ? T.states.done : one.state === "waiting" && !first ? T.states.next : [T.states[one.state], T.progress(made, things)].join(" · ");
-    const why = one.state === "stopped" || one.state === "stopping" ? said(T.stops[reason] ?? T.stops.other, leaves) : one.state === "waiting" && reason ? said(T.waits[reason] ?? T.waits.unavailable, leaves) : null;
+    const app = leaves ?? kind.app;
+    const why = one.state === "stopped" || one.state === "stopping" ? said(T.stops[reason] ?? T.stops.other, app) : one.state === "waiting" && reason ? said(T.waits[reason] ?? T.waits.unavailable, app) : null;
     return html`<section class="ok-block-of ok-change" data-state=${one.state ?? "prepared"}>
       <header><h3>${client ? html`<bdi>${client.name}</bdi>` : T.hidden}</h3><span>${stands}</span></header>
       ${why ? html`<p class="ok-note">${why}</p>` : nothing}
       ${items ? html`<ul class="ok-panel-list">${items.map(({ title, who, due, labels }, n) => html`<li><b><bdi>${title}</bdi></b>
-        <small><span>${who.length ? T.list(who.map(({ name }) => name)) : T.nobody}</span><span>${due ? T.until(dayOf(due)) : T.noDay}</span>${labels.map((label) => html`<span><bdi>${label}</bdi></span>`)}</small>
+        ${kind.app && !who.length && !due && !labels.length ? nothing : html`<small><span>${who.length ? T.list(who.map(({ name }) => name)) : T.nobody}</span><span>${due ? T.until(dayOf(due)) : T.noDay}</span>${labels.map((label) => html`<span><bdi>${label}</bdi></span>`)}</small>`}
         ${!waits && outcome && !whole ? html`<small ?data-warn=${one.state !== "waiting" && outcome[n] !== "done"}>${one.state === "waiting" && outcome[n] !== "done" ? T.states.next : kind.outcomes[outcome[n]]}</small>` : nothing}</li>`)}</ul>` : nothing}
       ${waits && text ? html`<div class="ok-change-text">${text.length > LONG ? html`<details><summary>${T.words}</summary><p class="ok-panel-text">${text}</p></details>` : html`<h4>${T.words}</h4><p class="ok-panel-text">${text}</p>`}</div>` : nothing}
       ${waits && without.length ? html`<div class="ok-change-left"><h4>${T.without.name}</h4><ul>${without.map((what) => html`<li>${left(what, items)}</li>`)}</ul></div>` : nothing}
@@ -56,10 +57,10 @@ export function changesView({ changes, timeZone, close }) {
       <header class="ok-panel-top"><p class="ok-panel-kind">${icon(row.icon)}${row.label}</p>${closeButton(close)}</header>
       <h2 class="ok-panel-title" id="ok-panel-title" tabindex="-1"><bdi>${row.title}</bdi></h2>
       ${waits ? facts([[T.by, T.when(row.proposal.program, momentOf(row.at, Date.now(), timeZone))]]) : nothing}
-      <div role="status">${waits ? nothing : html`<p class="ok-panel-text">${held ? T.held : state === "approved" ? `${kind.doing(made, all)} ${T.alone}` : good ? kind.done(all, where) : `${kind.part(made, all)} ${made < all ? T.again : ""}`}</p>`}</div>
+      <div role="status">${waits ? nothing : html`<p class="ok-panel-text">${held ? T.held : state === "approved" ? `${kind.doing(made, all)} ${T.alone}` : good ? kind.done(all, where) : `${kind.part(made, all)} ${made < all ? kind.again ?? T.again : ""}`}</p>`}</div>
       ${kind.each ? byClient(parts).map((those) => together(those, list, going)) : parts.map((one) => part(one, list, one === going))}
       ${problem ? problemLine(T.problems[problem]) : nothing}
-      ${waits ? html`<p class="ok-panel-text">${off ? T.off.note(leaves) : kind.will(all, where)}</p>` : nothing}
+      ${waits ? html`<p class="ok-panel-text">${off ? T.off.note(leaves ?? kind.app) : kind.will(all, where)}</p>` : nothing}
       ${state === "approved" && !held ? nothing : html`<div class="ok-known-do">${held ? does("undo", T.undo, "quiet") : waits ? html`${does("approve", kind.yes(all), "primary")}${does("discard", T.discard, "quiet")}` : does("read", T.understood, "primary")}</div>`}
     </article>`;
   }
