@@ -2,8 +2,8 @@
 // with the agents' piece of the mark and the small face of its person. The name goes beside it, in words: here nothing is said aloud.
 // Its styles are in pieces.css.
 import { html, nothing, svg } from "./lib/lit-html.js";
-import { Directive, directive } from "./lib/directive.js";
 import { keyed } from "./lib/directives/keyed.js";
+import { vars } from "./set-vars.js";
 
 /** The first letter of the first two words, as the server writes them in the frame (src/frame-person.mjs). */
 export const initialsOf = (name) => String(name ?? "").split(/\s+/).filter(Boolean).slice(0, 2).map((part) => [...part][0].toUpperCase()).join("");
@@ -22,11 +22,6 @@ export const face = (person, size = "m") => html`<span class="ok-face is-${size}
 /** The agent of `person`. */
 export const agentFace = (person, size = "m") => html`<span class="ok-agent is-${size}" aria-hidden="true"><svg viewBox="22 -3 72 106">${PIECE}</svg>${face(person, "s")}</span>`;
 
-/** Properties that the styles read, one for each name: the content policy takes no `style=`. */
-export const given = directive(class extends Directive {
-  render() { return nothing; }
-  update({ element }, [values]) { for (const [name, value] of Object.entries(values)) value == null ? element.style.removeProperty(name) : element.style.setProperty(name, value); return nothing; }
-});
 /**
  * The logo of a client, whole in a square. Without one, its initial over its colour, or over the one of OikSys.
  * @param {{ name: string, logo?: { src: string, width: number, height: number, on: "light" | "dark" | "any" } | null, colour?: { value: string, ink: string } | null }} client
@@ -34,7 +29,7 @@ export const given = directive(class extends Directive {
  */
 export const logo = ({ name, logo: own, colour }, size = "m") => (own
   ? html`<span class="ok-logo is-${size}" data-on=${own.on} aria-hidden="true"><img src=${own.src} width=${own.width} height=${own.height} alt="" decoding="async"></span>`
-  : html`<span class="ok-logo is-${size} is-none" aria-hidden="true" ${given({ "--c": colour?.value, "--i": colour?.ink })}>${initialsOf(name).slice(0, 1)}</span>`);
+  : html`<span class="ok-logo is-${size} is-none" aria-hidden="true" ${vars({ "--c": colour?.value, "--i": colour?.ink })}>${initialsOf(name).slice(0, 1)}</span>`);
 
 const GLOW = 6_000;
 /** Marks for a moment what somebody has come to see. */

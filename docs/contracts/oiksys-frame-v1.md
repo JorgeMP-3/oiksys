@@ -4,7 +4,7 @@ The look and the menu of OikSys, as the portal publishes them under `/_frame/v1/
 
 This is the promise to modules, tools and whoever installs OikSys. How each page of the portal is made inside is not promised: it is in the code and its tests. A company can call its clients by another word: the [vocabulary of the installation](installation-vocabulary.md).
 
-[What a page links](#what-a-page-links) · [A page of a module](#a-page-of-a-module) · [The bridge](#the-bridge) · [The end of the session](#the-end-of-the-session) · [Themes and modes](#themes-and-modes) · [Tokens](#tokens) · [Components](#components) · [On paper](#on-paper) · [Addresses](#addresses) · [What the server says](#what-the-server-says) · [Versions](#versions)
+[What a page links](#what-a-page-links) · [A page of a module](#a-page-of-a-module) · [The bridge](#the-bridge) · [The end of the session](#the-end-of-the-session) · [Themes and modes](#themes-and-modes) · [Tokens](#tokens) · [Components](#components) · [The bar at the top](#the-bar-at-the-top) · [A piece in large](#a-piece-in-large) · [On paper](#on-paper) · [Addresses](#addresses) · [What the server says](#what-the-server-says) · [Versions](#versions)
 
 ## What a page links
 
@@ -166,11 +166,54 @@ Each one is plain HTML with these classes. `node test-support/frame-preview.mjs 
 | Where | Classes |
 |---|---|
 | The menu and the bar | `.ok-app`, `.ok-main`, `.ok-sheet` (`.is-bare`), `.ok-top`, `.ok-top-grow`, `.ok-top-brand`, `.ok-top-me`, `.ok-rail`, `.ok-rail-foot`, `.ok-nav`, `.ok-nav-group`, `.ok-nav-more`, `.ok-me`, `.ok-menu-btn`, `.ok-scrim`, `.ok-skip` |
+| The bar at the top | `.ok-topbar`, `.ok-topbar-main`, `.ok-topbar-me`, `.ok-topnav`, `.ok-topbar-own`, `.ok-topbar-day` |
+| A person, an agent and the work, seen | `.ok-face` and `.ok-agent` (`.is-s`, `.is-m`, `.is-l`), `.ok-shot`, `.ok-wall` (`.is-large`), of `pieces.css`; `faces.js` and `wall.js` draw them |
 | The mark and the company | `.ok-brand`, `.ok-brandset` (`.is-beside`, `.is-above`), `.ok-brand-mark`, `.ok-brand-name`, `.ok-brand-company`, `.ok-company-logo`, `.ok-inst`, `.ok-inst-mark`, `.ok-lockup`, `.ok-wordmark`, `.ok-piece-people`, `.ok-piece-agents`, `.ok-piece-apps` |
 | The search | `.ok-search-box`, `.ok-search`, `.ok-search-input`, `.ok-search-open`, `.ok-search-close`, `.ok-search-panel`, `.ok-search-note`, `.ok-search-list`, `.ok-search-group`, `.ok-search-lines` (each result has whose it is under it), `.ok-search-option`. On a touch screen, closing the keyboard leaves the results where they are; a press outside the box closes them |
 | One page | `.ok-org`, `.ok-area`, `.ok-new`, `.ok-approval`, `.ok-approval-actions`, `.ok-player`, `.ok-plan-heading`, `.ok-plan-chain`, `.ok-plan-area`, `.ok-tray-mine`, `.ok-tray-body`, `.ok-tray-row`, `.ok-tray-mark`, `.ok-tray-what`, `.ok-tray-line`, `.ok-tray-when`, `.ok-tray-actions` |
 | The map of connections | `.ok-map`, `.ok-dg`, `.ok-dg-wide`, `.ok-dg-tall`, `.ok-dg-node`, `.ok-dg-center`, `.ok-dg-core`, `.ok-dg-core-label`, `.ok-dg-label`, `.ok-dg-sub`, `.ok-dg-start`, `.ok-dg-edge`, `.ok-dg-dashed`, `.ok-dg-head`, `.ok-dg-flow-number`, `.ok-dg-legend`, `.ok-dg-n` |
 | Pages without a menu | `.ok-outside`, `.ok-outside-title`, `.ok-standin-actions` |
+
+## The bar at the top
+
+On a computer, from 60 rem, a page of the portal can have the menu in a bar at the top instead of at the side: Inicio has it. The rest keep the side menu
+until each one is laid out for it, and **both open the same**: what is not in the bar is one press away, in «Aplicaciones», which ends in «Menú completo»,
+or under the face of the person. On a phone nothing changes.
+
+`workDocument({ bar: true, ground })` of `src/render-layout.mjs` writes it, and `writeFrame` fills it for each person: Inicio and Clientes,
+«Aplicaciones» with each application and tool of theirs in their order, the search, the day of the company, their notices, their agent and their menu.
+
+| What a page may set, on its `.ok-work` | What for |
+|---|---|
+| `--ok-topbar-cols` | The columns of the bar, the same as the ones of the page: the first is the bar, and the last holds the day and the person |
+| `--ok-topbar-ground`, `--ok-topbar-me-ground` | The ground of each half. `ground: "hero"` gives the first one `--ok-hero`, with its text in `--ok-on-hero` |
+| `--ok-topbar-pad` | The space at its sides |
+
+`--ok-topbar-h`, its height, is only read: what stays in sight goes under it. A `<details data-ok-drop>` in the bar closes with Escape, with a press outside
+and when another one opens.
+
+## A piece in large
+
+`/_frame/v1/layer.js` opens a piece over the page, nearly as large as the window: the version before and the one of now, who made it, what was asked for and the
+answers that its application takes ([`oiksys-work.v1`](oiksys-work-v1.md#answering-a-row-of-an-application)). It is for the pages of the portal, and **it does not
+know which page it is in**. It brings its own styles.
+
+```js
+import { openLayer, openWork } from "/_frame/v1/layer.js";
+await openLayer({ series, at, changed });   // a series, in the order of the page, and the key of the one that opens
+await openWork(row, { changed });           // one alone, also one that waits for nobody
+```
+
+- **Each one** is what `application-work.js` gives, with `key`, its client, `label` (the application) and `href`: a row of Inicio, or a work of a client.
+  Its client may bring its `logo`, as `GET /api/bff/v1/my-clients` gives it; without one it is the first letter of its name. Its words are not said beside its
+  picture and its answers: in a list they say how to get here.
+- **`changed(key)`** is called when the application has said yes, and never before. The promise ends when the layer closes, with the focus where it was.
+- **Six seconds.** An answer is held for six seconds with «Deshacer», and then it is sent. The next answer, closing the page or signing out send it at once.
+  Until its application says yes, nobody is told «Aprobada»: what was pressed is there, with «Enviando…». When it says no, the piece takes answers again and the reason is beside them.
+- **Once decided, it stays in front** and the next one that waits is a button: it does not come by itself, so a double click decides once.
+- **Nobody answers about what they have not seen:** the buttons wait until the whole picture has loaded. If another version comes meanwhile, it is said, and it has to be seen too.
+- **A text half written** stays with its piece when somebody passes to another one, closes the layer or loads the page again, as [every draft](oiksys-work-v1.md#the-frame-around-it).
+- **Keys:** ← and → pass through the series, the space bar shows the version before while it is held, Intro sends what is written, Ctrl Z takes back, and Esc leaves the words first and then the layer.
 
 ## On paper
 

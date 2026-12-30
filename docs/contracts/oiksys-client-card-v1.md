@@ -58,8 +58,8 @@ fields shown.
 
 **What is sent as `logo`:** `null`, for none; `{"id": "<uuid>"}`, the one it has, to keep it; or `{"png": "<base64>"}`, a new one. The
 browser draws it first (`readLogo`, `/_frame/v1/company-logo.js`): 640 × 320 at most and 300,000 bytes. **The file is never served
-as it came:** the server decodes it and writes another from its pixels. Each new logo has another address, and the one before stops
-existing. A `src` opens only in a page of the portal, with the session.
+as it came:** the server decodes it and writes another from its pixels, only for whoever may write in that client, and one at a time for each
+person. Each new logo has another address, and the one before stops existing. A `src` opens only in a page of the portal, with the session.
 
 **What is written:** `line` has up to 100 characters, `name` and `role` up to 80, in one line, and what cannot be seen is refused, as
 [in a text](oiksys-context-v1.md#in-the-portal). An empty one is `null`, and `name` cannot be. `colour` is `#rrggbb`. `phone` has from 3 to

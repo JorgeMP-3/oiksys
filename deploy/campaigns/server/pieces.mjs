@@ -13,11 +13,12 @@ const real = (day) => DAY.test(day) && addDays(day, 0) === day;
 /** Today where the company is: the installer sets TZ to its zone. */
 export const localDay = (now = new Date()) => [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
 // Without what does not show and changes how the rest is read: a name that says «cartel.psd» is the one that was written. What
-// joins two drawings into one, as in many of a phone, stays.
+// joins two drawings into one, as in many of a phone, stays. With nothing to see in it, nothing has been written.
+const SEEN = /[^\p{Cc}\p{Cf}\p{Z}\p{M}\p{Default_Ignorable_Code_Point}\u2800]/u;
 const clean = (text, most, lines = false) => {
   if (typeof text !== "string") return "";
   const said = text.normalize("NFC").replace(/\r\n?/g, "\n").replace(/[^\P{Cf}\u200d]/gu, "").replace(lines ? /[^\P{Cc}\n]/gu : /\p{Cc}/gu, " ").replace(/[\p{Zl}\p{Zp}]/gu, " ").trim();
-  return said.length <= most ? said : "";
+  return said.length <= most && SEEN.test(said) ? said : "";
 };
 
 /** What somebody asked for is not right (422), is not theirs (404), has changed meanwhile (409) or has to be uploaded again (410). */
@@ -215,7 +216,7 @@ export function pieces(db, { retention, day = localDay, now = Date.now }) {
       const line = (label, list) => (list.length ? [{ label, text: t.several(list.map(({ name }) => name)) }] : []), done = of("approved").sort((a, b) => b.decided_at - a.decided_at), [last] = done;
       const pieces = [...of("review"), ...of("changes"), ...done], seen = pieces.slice(0, SHOWN).map((piece) => {
         const state = stateOf(piece);
-        return { id: piece.id, title: piece.name, due: piece.due, picture: pictureOf(piece), person: { id: piece.made_by }, state: t.state[state], since: iso(piece.decided_at ?? piece.made_at), ...(state === "approved" && { done: true, text: piece.good_file }) };
+        return { id: piece.id, title: piece.name, due: piece.due, picture: pictureOf(piece), person: { id: piece.person ?? piece.made_by }, state: t.state[state], since: iso(piece.decided_at ?? piece.made_at), ...(state === "approved" && { done: true, text: piece.good_file }) };
       });
       return { ...work([...line(t.groups.review, of("review")), ...line(t.groups.changes, of("changes")), ...(last ? [{ label: t.lastGood, text: t.goodOf(last.name, last.good_file) }] : [])]), work: seen, more: pieces.length - seen.length, client_id: client };
     },

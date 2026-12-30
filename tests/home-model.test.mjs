@@ -1,11 +1,11 @@
 // The rows of Inicio, from what each source answers: which button each one may have, and in which list it is.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { addressOf, agentRows, applicationRows, byClient, clientsIn, countOf, flat, inboxRows, incomingReader, listsOf, nextTo, notificationRows, placeOf, proposalRows, receptionRows, signalRows, taskRows, onlyOf, unclear } from "../public/_frame/v1/home-model.js";
+import { addressOf, agentRows, applicationRows, byClient, countOf, flat, inboxRows, incomingReader, listsOf, nextTo, notificationRows, placeOf, proposalRows, receptionRows, signalRows, taskRows, unclear } from "../public/_frame/v1/home-model.js";
 import { refsOf } from "../public/_frame/v1/client-id.js";
 import { homeReads } from "../public/_frame/v1/home-reads.js";
 import PAGES from "../public/_frame/v1/pages.js";
-import { longDay, shortDay } from "../public/_frame/v1/work-dates.js";
+import { agoMoment, forDay, longDay, shortDay, todayParts } from "../public/_frame/v1/work-dates.js";
 import { workDemo } from "../deploy/work-demo.mjs";
 
 const link = (href) => (typeof href === "string" ? "https://plane.example" + href : null), now = new Date("2026-12-25T11:00:00Z");
@@ -100,26 +100,20 @@ test("what cannot wait goes first: the oldest of what is late, and then what is 
   assert.equal(countOf({ mine }), 5, "each thing is once");
 });
 
-const CL = (n) => "cl_" + String(n).padStart(26, "0"), of = (key, ...clients) => (clients.length === 1 ? { key, client: clients[0] } : { key, client: null, ads: clients.map((client) => ({ client })) });
-const SOL = { id: CL(1), name: "Hotel Sol" }, OTHER = { id: CL(2), name: "Hotel Sol" }, MAR = { id: null, name: "Mar" };
+const CL = (n) => "cl_" + String(n).padStart(26, "0"), SOL = { id: CL(1), name: "Hotel Sol" }, OTHER = { id: CL(2), name: "Hotel Sol" };
 
-test("two clients with the same name come apart, with what tells them apart, and what may be of either is of neither", () => {
-  const groups = [{ id: "today", rows: [of("a", SOL), of("b", OTHER), of("c", { id: null, name: "Hotel Sol" }), of("d", MAR), of("e", { id: CL(3), name: "" }), of("f", SOL, MAR)] }];
-  assert.deepEqual(clientsIn(groups).map(({ name, ref, n, unsure }) => [name, ref, n, unsure]), [["Hotel Sol", "0001", 2, false], ["Hotel Sol", "0002", 1, false], ["Hotel Sol", "", 1, true], ["Mar", "", 2, false]]);
-  const keys = (id) => onlyOf(groups, id).map((group) => [group.id, group.rows.map((row) => row.key)]);
-  assert.deepEqual([keys(CL(1)), keys(CL(2)), keys("Hotel Sol"), keys("Mar")], [[["today", ["a"]], ["shared", ["f"]]], [["today", ["b"]]], [["today", ["c"]]], [["today", ["d"]], ["shared", ["f"]]]]);
-  // The other one may have nothing here: with the clients of this person at hand, it is told apart all the same.
-  assert.deepEqual(clientsIn([{ id: "today", rows: [of("a", SOL), of("c", { id: null, name: "Hotel Sol" })] }], [SOL, OTHER]).map(({ ref, n, unsure }) => [ref, n, unsure]), [["0001", 1, false], ["", 1, true]]);
-  assert.deepEqual(onlyOf([{ id: "today", rows: [of("a", SOL), of("c", { id: null, name: "Hotel Sol" })] }], CL(1), [SOL, OTHER])[0].rows.map(({ key }) => key), ["a"]);
-  // With one client of that name, a source that knows only the name is of that one.
-  assert.deepEqual(clientsIn([{ id: "today", rows: [of("a", SOL), of("c", { id: null, name: "Hotel Sol" })] }]).map(({ name, ref, n }) => [name, ref, n]), [["Hotel Sol", "", 2]]);
-  // Without the list of their clients nobody knows whether another one has that name.
-  assert.deepEqual(clientsIn([{ id: "today", rows: [of("a", SOL), of("c", { id: null, name: "Hotel Sol" }), of("d", { id: null, name: "Mar" })] }], null).map(({ name, n, unsure }) => [name, n, unsure]), [["Hotel Sol", 1, false], ["Hotel Sol", 1, true], ["Mar", 1, false]]);
+test("the order of what waits: first what somebody waits for, then what is only theirs", () => {
+  const on = (key, more) => ({ key, source: "app:pieces", kind: "decision", today: "2026-12-30", due: null, ...more }), own = (key, due, more) => on(key, { source: "tasks", kind: "work", due, ...more }), piece = (key, due) => on(key, { due, shows: { person: { name: "Nora" }, asks: "ha subido la versión 2" } });
+  const rows = [own("undated", null), own("next week", "2027-01-05"), own("today", "2026-12-30"), own("late", "2026-12-29"), own("urgent", "2027-01-08", { urgent: true }), on("unconfirmed", { source: "unconfirmed" }), on("signal", { kind: "signal" }),
+    on("question, newer", { source: "requests", waits: true, at: "2026-12-30T09:00:00Z" }), on("question, older", { source: "requests", waits: true, at: "2026-12-29T09:00:00Z" }), piece("piece for tomorrow", "2026-12-31"), piece("piece for today", "2026-12-30"), piece("piece that is late", "2026-12-28"), piece("piece for later", "2027-01-04"),
+    on("piece for tomorrow, with what was asked for", { due: "2026-12-31", shows: { person: { name: "Nora" }, asks: "ha subido la versión 2", before: { version: 1, text: "Más grande" } } }), on("appointment of this morning", { due: "2026-12-30", shows: { hour: "09:30", person: { name: "Inés" } } }),
+    on("task of an application, late", { due: "2026-12-27" }), on("task of an application, no day", {})];
+  assert.deepEqual(flat(listsOf(rows, { now: new Date("2026-12-30T10:00:00Z"), timeZone: "Europe/Madrid" }), "mine").map(({ key }) => key),
+    ["piece that is late", "piece for today", "piece for tomorrow, with what was asked for", "piece for tomorrow", "question, older", "question, newer", "task of an application, late", "late", "urgent", "today", "appointment of this morning", "signal", "piece for later", "next week", "unconfirmed", "undated", "task of an application, no day"]);
 });
-
-test("what is also of other clients is said apart, and before the rest when it cannot wait", () => {
-  const groups = [{ id: "first", rows: [{ ...of("a", SOL), urgent: true }, { ...of("b", SOL, MAR), urgency: "late" }] }, { id: "today", rows: [of("c", SOL)] }];
-  assert.deepEqual(onlyOf(groups, CL(1)).map((group) => [group.id, group.rows.map((row) => row.key)]), [["first", ["a"]], ["shared", ["b"]], ["today", ["c"]]]);
+test("an appointment whose hour has not come waits for nobody: it is what comes next", () => {
+  const visit = (key, due, hour) => ({ key, source: "app:appointments", kind: "decision", due, shows: { hour } }), lists = listsOf([visit("tomorrow", "2026-12-31", "10:00"), visit("17:15", "2026-12-30", "17:15"), visit("9:30", "2026-12-30", "09:30")], { now: new Date("2026-12-30T10:20:00+01:00"), timeZone: "Europe/Madrid" });
+  assert.deepEqual([flat(lists, "mine").map(({ key }) => key), lists.coming.map(({ key }) => key), countOf(lists)], [["9:30"], ["17:15", "tomorrow"], 1]);
 });
 
 test("the end of a reference is as long as it takes to be different", () => {
@@ -128,7 +122,7 @@ test("the end of a reference is as long as it takes to be different", () => {
 });
 
 test("a name that two clients have, with nothing else, is said to be unclear", () => {
-  const lists = { mine: [{ id: "today", rows: [of("a", { id: null, name: "Hotel Sol" }), of("b", MAR)] }], arrived: [] };
+  const lists = { mine: [{ id: "today", rows: [{ key: "a", client: { id: null, name: "Hotel Sol" } }, { key: "b", client: { id: null, name: "Mar" } }] }], arrived: [] };
   assert.deepEqual([...unclear(lists, [SOL, OTHER, { id: CL(4), name: "Mar" }])], ["Hotel Sol"]);
 });
 
@@ -147,13 +141,10 @@ test("signals are still readable in Inicio without linking to a retired page", a
   assert.ok(signals.every(row => !row.href));
 });
 
-test("the address says the view, the open row and the client, and keeps what it does not know", () => {
-  assert.deepEqual(placeOf(addressOf("?otra=1", { view: "arrived", open: "tasks:t1", only: "cl_1" })), { view: "arrived", open: "tasks:t1", only: "cl_1" });
-  assert.equal(addressOf("?cliente=cl_1", { view: "mine", open: "tasks:t1" }), "?cliente=cl_1&abre=tasks%3At1", "a row that opens takes the client with it");
-  assert.equal(addressOf("?cliente=cl_1", { view: "mine", only: "" }), "");
-  assert.equal(addressOf("", { view: "mine", only: "Hotel Sol" }), "", "no name goes in the address");
+test("the address says the view and the open row, and keeps what it does not know", () => {
+  assert.deepEqual(placeOf(addressOf("?otra=1", { view: "arrived", open: "tasks:t1" })), { view: "arrived", open: "tasks:t1" });
   assert.equal(addressOf("?otra=1&abre=x&ver=llegado", { view: "mine" }), "?otra=1");
-  assert.deepEqual(placeOf("?ver=tarde&cliente=Hotel"), { view: "mine", open: null, only: "" });
+  assert.deepEqual(placeOf("?ver=tarde"), { view: "mine", open: null });
 });
 
 test("the example agency answers rows that can be drawn, and the workshop has none of its applications", () => {
@@ -286,4 +277,15 @@ test("a row is finished in Inicio only when the application says how", () => {
   assert.deepEqual(sentBy({ ...good, revision: 0, completion: { label: "Ha llegado", past: "Apuntada" } })[0].finish, { url: VISITS.home, revision: 0, label: "Ha llegado", past: "Apuntada", about: "" });
   for (const wrong of [{ revision: undefined }, { revision: "" }, { revision: 1.5 }, { revision: "x".repeat(201) }, { completion: true }, { completion: {} }, { completion: { ...completion, label: " " } }, { completion: { ...completion, label: "x".repeat(41) } },
     { completion: { ...completion, past: 7 } }, { completion: { ...completion, past: "x".repeat(61) } }, { completion: { ...completion, about: "x".repeat(161) } }, { completion: { ...completion, about: "" } }]) assert.throws(() => sentBy({ ...good, ...wrong }), { status: 502 }, JSON.stringify(wrong));
+});
+
+test("what a thing is for, and since when somebody waits, as a person would say it", () => {
+  const now = new Date(2026, 11, 30, 10, 20), ago = (...at) => agoMoment(new Date(...at).toISOString(), now);
+  assert.deepEqual(["2026-12-31", "2026-12-30", "2026-12-29", "2026-12-27", "2026-11-12", "mañana"].map((day) => forDay(day, now)), ["para mañana", "para hoy", "era para ayer", "era para el domingo 27", "era para el 12 de noviembre", ""]);
+  assert.deepEqual([ago(2026, 11, 30, 10, 20), ago(2026, 11, 30, 10, 19), ago(2026, 11, 30, 10, 0), ago(2026, 11, 30, 9, 5), ago(2026, 11, 29, 16, 20), ago(2026, 11, 28, 16, 20), ago(2026, 10, 12, 9), ago(2025, 10, 12, 9), agoMoment(null, now)],
+    ["ahora mismo", "hace un minuto", "hace 20 minutos", "hoy a las 9:05", "ayer a las 16:20", "el lunes a las 16:20", "el 12 de noviembre", "el 12 de noviembre de 2025", ""]);
+});
+test("the day of the bar is the one of the company", () => {
+  const now = new Date("2026-12-30T23:30:00Z");
+  assert.deepEqual([todayParts(now, "Europe/Madrid"), todayParts(now, "America/Bogota").date, todayParts(now, "Nowhere/None").name.length > 4], [{ date: "2026-12-31", name: "Jueves", day: "31 de diciembre" }, "2026-12-30", true]);
 });

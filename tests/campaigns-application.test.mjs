@@ -99,7 +99,7 @@ test("the story: a version is uploaded, a change is asked for, another one comes
   }
   const { work, more, ...words } = app.record("cl_bakery");
   assert.deepEqual(words, { schema_version: "oiksys-work.v1", client_id: "cl_bakery", items: [{ label: "Última aprobada", text: "Cartel de Reyes: cartel-reyes-v2.psd" }] });
-  assert.deepEqual([more, work.map(({ picture, ...one }) => [picture.src.slice(-36), one])], [0, [[id(102), { id: id(1), title: "Cartel de Reyes", due: "2027-01-03", person: { id: uploader }, state: "Aprobada", since: "1970-01-01T00:00:01.007Z", done: true, text: "cartel-reyes-v2.psd" }]]]);
+  assert.deepEqual([more, work.map(({ picture, ...one }) => [picture.src.slice(-36), one])], [0, [[id(102), { id: id(1), title: "Cartel de Reyes", due: "2027-01-03", person: { id: approver }, state: "Aprobada", since: "1970-01-01T00:00:01.007Z", done: true, text: "cartel-reyes-v2.psd" }]]]);
   // Another one waits: the good one is still the one that was approved, also if what is asked of the new one is a change.
   waiting(app, 103);
   app.add({ id: id(1), after: 2, picture: id(103), file: "cartel-reyes-v3.psd" }, uploader);
@@ -366,7 +366,7 @@ test("what is answered in Inicio is the same decision as in Campañas, once, abo
   may[approver].leer = may[approver].aprobar = ["cl_bakery"];
   // Asked for directly, with something that is not an answer.
   const good = { id: id(1), revision: 4, answer: "approve", key: id(210) };
-  for (const wrong of [{ answer: "delete" }, { answer: undefined }, { key: "x" }, { key: undefined }, { revision: "4" }, { revision: undefined }, { words: "No hacen falta" }, { answer: "changes" }, { answer: "changes", words: " " }, { answer: "changes", words: "a".repeat(2001) }, { answer: "changes", words: ["x"] }, { done: true, answer: undefined }]) assert.equal((await call(approver, "inicio", { ...good, ...wrong })).status, 422, JSON.stringify(wrong));
+  for (const wrong of [{ answer: "delete" }, { answer: undefined }, { key: "x" }, { key: undefined }, { revision: "4" }, { revision: undefined }, { words: "No hacen falta" }, { answer: "changes" }, { answer: "changes", words: " " }, { answer: "changes", words: "\u3164" }, { answer: "changes", words: "\u200d" }, { answer: "changes", words: "a".repeat(2001) }, { answer: "changes", words: ["x"] }, { done: true, answer: undefined }]) assert.equal((await call(approver, "inicio", { ...good, ...wrong })).status, 422, JSON.stringify(wrong));
   for (const claims of [{ canal: "mcp" }, { member_type: "client" }]) assert.equal((await call(approver, "inicio", good, { claims })).status, 403);
   assert.equal((await call(outsider, "inicio", good)).status, 404);
   assert.equal(versions()[0], null);
