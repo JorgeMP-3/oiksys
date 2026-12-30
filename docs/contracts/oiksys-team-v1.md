@@ -124,7 +124,7 @@ The codes of `identidad` do not change:
 It never gives an email address or the identifier of the sign-in. The page names the author of an entry of `identidad`
 without `actor` as whoever administers the server, and shows an `action` it does not know as it is.
 
-What the agents of the people read of a client is not here: it is [apart](oiksys-agent-reads-v1.md), in the same page.
+What the agents of the people did is not here: it is [apart](oiksys-agent-reads-v1.md), in the same page.
 
 
 ## Following a departure · `oiksys.departures.v1`
