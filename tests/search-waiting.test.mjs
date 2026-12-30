@@ -2,7 +2,7 @@
 // and what it says of a source that is slow, that fails or that has too much.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createWaiting, FRESH } from "../public/_frame/v1/search-waiting.js";
+import { askedOf, createWaiting, FRESH } from "../public/_frame/v1/search-waiting.js";
 import { MOST, inPlace, noteOf, resultsOf, together, withoutPages } from "../public/_frame/v1/search-model.js";
 import ES from "../public/_frame/v1/es.js";
 import PAGES from "../public/_frame/v1/pages.js";
@@ -173,4 +173,59 @@ test("the box puts what waits after the clients, keeps what is on screen in its 
   // The portal could not look anywhere, and Tareas did: what was found is not hidden behind the failure.
   const down = resultsOf({ fuentes: [source("clientes", [], "error"), source("herramientas", [], "error")], permisos: "m1" }, {}, S);
   assert.deepEqual([noteOf(together(down, none), S).text, noteOf(together(down, { ...none, groups: own.groups }), S).text], [S.failed, `1 resultado. ${S.failedIn} Clientes, Herramientas.`]);
+});
+
+const pieces = { ...app("tasks", "Campañas"), search: "/api/tasks/v1/buscar" }, visits = { ...app("visits", "Citas"), search: "/api/visits/v1/buscar" };
+const looking = { catalogue: [{ id: "applications", items: [pieces, visits] }] }, foundBy = (found, more = {}) => ({ schema_version: "oiksys-work.v1", found, ...more });
+const poster = { id: "7", title: "Cartel de otoño", client: { id: "cl_b" }, state: "Aprobada", done: true, due: "2026-10-01", picture: { src: "/api/tasks/v1/imagen?v=1", small: "/api/tasks/v1/miniatura?v=1", width: 400, height: 500, alt: "Cartel de otoño" } };
+
+test("an application that looks by itself is told each word with the clients called so, and finds also what waits for nobody", async () => {
+  const visit = (id, due, more) => ({ id, title: "09:30 · Fotos del local", time: "09:30", client: { id: "cl_b" }, due, ...more });
+  const own = page({ "/api/tasks/v1/buscar?word=lumbre+cl_b": foundBy([poster, { ...poster, id: "8", title: "Vídeo", state: "Por aprobar", done: false, picture: undefined, due: "2026-12-31" }]),
+    "/api/visits/v1/buscar?word=lumbre+cl_b": foundBy([visit("1", "2027-01-20"), visit("2", "2025-11-03", { state: "Vino", done: true })], { more: true }) }, looking);
+  own.waiting.ask("Lumbre");
+  await settled();
+  const { groups, ...rest } = own.find("Lumbre", "m1");
+  assert.deepEqual(groups, [
+    { id: "app:tasks", items: [{ title: "Cartel de otoño", context: "Campañas. Obrador Lumbre. Aprobada", url: "/tasks/?item=7", look: { picture: "/api/tasks/v1/miniatura?v=1" } }, { title: "Vídeo", context: "Campañas. Obrador Lumbre. Por aprobar. Vence mañana", url: "/tasks/?item=8", look: { icon: "tasks" } }] },
+    { id: "app:visits", items: [{ title: "Fotos del local", context: "Citas. Obrador Lumbre. El 20 de enero, a las 09:30", url: "/visits/?item=1", look: { icon: "visits" } }, { title: "Fotos del local", context: "Citas. Obrador Lumbre. Vino. El 3 de noviembre de 2025, a las 09:30", url: "/visits/?item=2", look: { icon: "visits" } }] }]);
+  assert.deepEqual([rest.more, rest.failed, rest.partial], [["Citas"], [], []]);
+  // Their rows of Inicio are not read, and nobody is asked twice for the same text.
+  assert.ok(!own.asked.some((url) => url.endsWith("/inicio")));
+  own.find("Lumbre", "m1");
+  assert.equal(own.asked.filter((url) => url.includes("/buscar?")).length, 2);
+  // The next text, and the same one later, are asked again.
+  own.waiting.refresh();
+  own.find("Lumbre", "m1");
+  await settled();
+  assert.equal(own.asked.filter((url) => url.includes("/buscar?")).length, 4);
+});
+
+test("a slow application does not hold the others back, what it says of another text is not shown, and a failure is not «nothing»", async () => {
+  let arrive;
+  const own = page({ "/api/tasks/v1/buscar?word=cartel": new Promise((done) => { arrive = done; }), "/api/visits/v1/buscar?word=cartel": failure(403), "/api/tasks/v1/buscar?word=vale": foundBy([{ ...poster, title: "" }]), "/api/visits/v1/buscar?word=vale": failure(503) }, looking);
+  own.find("cartel", "m1");
+  await settled();
+  // Without the permission of Citas nothing is said of it.
+  assert.deepEqual([own.find("cartel", "m1").pending, own.find("cartel", "m1").failed], [["Campañas"], []]);
+  own.find("vale", "m1");
+  arrive(foundBy([poster]));
+  await settled();
+  assert.deepEqual(own.find("vale", "m1"), { groups: [], failed: ["Campañas", "Citas"], partial: [], more: [], pending: [] });
+  // Without the clients nobody knows whose the names are, and it says so. The next text asks for them again.
+  const blind = page({ "/api/bff/v1/my-clients": failure(503), "/api/tasks/v1/buscar?word=cartel": foundBy([poster]), "/api/visits/v1/buscar?word=cartel": foundBy([]) }, looking);
+  blind.find("carte", "m1");
+  await settled();
+  assert.deepEqual(blind.find("carte", "m1").failed, ["Campañas", "Citas"]);
+  blind.all["/api/bff/v1/my-clients"] = clients;
+  blind.find("cartel", "m1");
+  await settled();
+  assert.deepEqual(titles(blind.find("cartel", "m1")), [["tasks", ["Cartel de otoño"]]]);
+});
+
+test("the clients of a word go beside it, and when they do not fit it says that it was read by halves", () => {
+  const names = new Map([["cl_a", "Cocinas Brizal"], ["cl_b", "Óptica Brizal"]]);
+  assert.deepEqual(askedOf("/api/x/v1/buscar", " OPTICA  brizal & ", names), { url: "/api/x/v1/buscar?word=optica+cl_b&word=brizal+cl_a+cl_b&word=%26", cut: false });
+  const many = askedOf("/x", "a b", new Map(Array.from({ length: 80 }, (_, i) => ["cl_" + i, "Ab " + i])));
+  assert.deepEqual([many.cut, many.url.match(/cl_/g).length], [true, 100]);
 });

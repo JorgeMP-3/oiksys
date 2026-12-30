@@ -76,16 +76,22 @@ face or an icon), its name, and a line with what it is and of whom. A telephone 
 - The first one is in hand, and Enter opens it. ↓ and ↑ choose another. Nothing found offers the same words to Ayuda.
 - Closing it empties it. Opening it again asks again.
 
+## The work of the applications
+
+An application that declares it is asked [what it finds](oiksys-work-v1.md#what-an-application-finds): it answers also with what waits for
+nobody, and checks the person and the client in that same request. `search-waiting.js` asks all of them at the same time as the portal, 200 ms after the last key.
+What it says is not kept: another text, or the same one later, asks again.
+
 ## What waits for the person
 
-The same search finds what [Inicio](oiksys-work-v1.md) has for this person: their tasks, appointments and pieces to approve, and
-the notices of the portal. `search-waiting.js` reads it in the browser from the same sources, so each one is found only by whom
-its application gives it to, and it does not find what does not wait for them: a task without a date, an appointment of next month.
+Of the rest, and of the portal itself, the search finds what [Inicio](oiksys-work-v1.md) has for this person: their tasks and
+the notices. `search-waiting.js` reads it in the browser from the same sources, so each one is found only by whom
+its application gives it to, and it does not find what does not wait for them: a task of another day of somebody else.
 
 - A row is found by all the words, in any order, in what is read of it: its name, its client, its state and its day. Those that
   have every word in the name go first. Six per application, and it says when there were more. Those of an application open in
   it; those of the portal, in Inicio.
-- **A key does not ask an application.** The sources are read with the first search of a page, and again when somebody searches
+- **A key does not ask for these rows.** The sources are read with the first search of a page, and again when somebody searches
   after 30 seconds. Until they answer again, what they had said counts.
 - **Each source by itself.** What has answered is shown, the line names those still being looked in («Buscando todavía en
   Tareas») and what comes late goes at the end, so nothing moves under a finger. If one fails, the line says where it could

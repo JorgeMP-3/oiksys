@@ -1891,12 +1891,13 @@ class Installation(unittest.TestCase):
         for field, value, words in (
             ("inicio", "/api/cortes/hoy", ("Inicio", "«Leer»", "(leer)")),
             ("cliente", "/api/cortes/ficha", ("ficha de cada cliente", "«Leer»", "(leer)")),
+            ("busqueda", ["leer"], ("El buscador", "/api/cortes/v1/buscar", "«Leer»", "(leer)")),
             ("descripcion", "El trabajo del día.", ("Los cortes del taller.",)),
             ("titulo", "El taller", ("Cortes",)),
         ):
             original = installed.read_bytes()
             candidate = json.loads(original)
-            target = candidate["interfaz"] if field in ("inicio", "cliente") else candidate
+            target = candidate["interfaz"] if field in ("inicio", "cliente", "busqueda") else candidate
             target[field] = value
             file.write_text(json.dumps(candidate))
             args.digest = module.digest(file.read_bytes(), args.directory / "server")
@@ -1906,7 +1907,7 @@ class Installation(unittest.TestCase):
                     patch("sys.stdout.isatty", return_value=True):
                 with self.assertRaisesRegex(ValueError, "Sin confirmación"):
                     self.ops["change_application"](args)
-                for word in (*words, value):
+                for word in words if isinstance(value, list) else (*words, value):
                     self.assertIn(word, output.getvalue())
                 compose.assert_not_called()
                 self.assertEqual(installed.read_bytes(), original)
@@ -1931,7 +1932,7 @@ class Installation(unittest.TestCase):
         for change in (lambda m: m["interfaz"].pop("inicio"),
                        lambda m: m["interfaz"].update(cliente="/api/cortes/otra"),
                        lambda m: m["interfaz"].update(menu=False),
-                       lambda m: m["interfaz"].update(busqueda=["leer"]),
+                       lambda m: m["interfaz"].update(busqueda=["escribir"]),
                        lambda m: m["acceso"].update(por_cliente=False),
                        lambda m: m["dueno"].update(nombre="Otro"),
                        lambda m: m["datos_propios"].update(que="El tiempo de cada corte"),

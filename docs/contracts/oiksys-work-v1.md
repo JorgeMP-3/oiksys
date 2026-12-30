@@ -153,6 +153,8 @@ again.** Nothing it sends is taken for HTML, nor for a link.
   With another client than the one asked for it is an error. Without items, or with a 403 or a 404, there is no block. Its link opens the page of the
   application with the same `?client=`, and there the application shows what the block says of that client. Beside `items` it can
   bring [the pieces themselves](#the-pieces-of-a-client).
+- **`interfaz.busqueda`** with `leer` becomes `search` on the entry of the application in the catalogue: `/api/<path>/v1/buscar`, where the search of
+  the portal asks [what it finds](#what-an-application-finds). It does not need Inicio.
 - **Whoever opens its page without permission gets a page.** The menu has the application for anybody with one of its permissions, also without
   `leer`. It sends whoever may not read to [«Sin acceso»](oiksys-shell-v1.md#sin-acceso), `/_shell/sin-acceso/<nombre>/`, with a 302. Any other
   request gets the 403 in JSON.
@@ -268,6 +270,34 @@ The block of `interfaz.cliente` can bring, beside `items`, the pieces of that cl
 
 **What is drawn today:** Inicio and the page of a client read all of this, and their pages still show the words. The ones that draw it come with
 the new Inicio.
+
+##### What an application finds
+
+The search of the portal asks each application with `interfaz.busqueda` for what somebody looks for, whether it waits for them or not:
+an appointment of next month, a piece that was approved in autumn. A GET with the words, in any order:
+
+`/api/campanas/v1/buscar?word=cartel&word=lumbre+cl_a…+cl_b…`
+
+```json
+{ "schema_version": "oiksys-work.v1", "more": true,
+  "found": [{ "id": "…", "title": "Cartel de Reyes", "client": { "id": "cl_…" }, "state": "Por aprobar", "due": "2026-12-31", "picture": { "…": "…" } }] }
+```
+
+- **Each `word` is what to look for and, after it, separated by spaces, the clients that are called so.** An application does not know the names, so
+  the page says them, from the clients that this person sees. A row is found when each word is in it or it is of one of the clients of that word.
+  They come in small letters and without accents, and the application compares without them. 100 clients at most in one request: with more, the page says that
+  it was read by halves.
+- **The application checks the person and each client again,** and only a client that they read now counts, also among the ones of the address.
+  Nothing says that there is something else.
+- `id` and `title` are asked for, and `id` only once. The rest is optional: `client`, only with its `id`; `state`, 1 to 40 characters; `due`; `done`, as in
+  [the pieces of a client](#the-pieces-of-a-client), and what [an item can show](#what-an-item-can-show). With one that is not right the answer is not believed, and
+  the search says that it could not look there. It opens with `?item=<id>`.
+- They come in the order in which they are shown, 10 at most. The page puts first the ones that have every word in the title, and draws 6. `more`: there are others.
+- **It answers at once, or it is left out.** The page asks 200 ms after the last key, and gives five seconds. A slow one does not hold the others back. An application whose data is
+  in another program does not ask that program for each search: it looks through what it already has, or does not declare this.
+- Without the permission, 403 or 404, and nothing is said. An application without `busqueda` is found by its rows of Inicio, as before.
+
+[Citas](../../deploy/appointments) and [Campañas](../../deploy/campaigns) do it.
 
 The link with Plane comes from the same session signal as `/auth/session`. If Plane is down, a linked account
 keeps its sources. Each failed read reports an error. Project membership remains unknown during the outage.
