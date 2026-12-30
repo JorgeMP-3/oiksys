@@ -45,16 +45,20 @@ export function campaigns({ app, issuer, jwk, authorization, pieces, base = "htt
     if (!response.ok) throw Error();
     return response.json();
   }
-  async function whoAsks(token = "") {
+  function verified(token = "", type) {
     const [header, claims, signature, ...rest] = token.split(".");
     if (!signature || rest.length) throw new Refused(401, "authentication_required");
     let head, pass;
     try { head = part(header); pass = part(claims); } catch { throw new Refused(401, "authentication_required"); }
     const { alg, kid, typ } = head, now = Math.floor(Date.now() / 1000);
-    if (alg !== "RS256" || kid !== jwk.kid || typ !== "oiksys.identity.v1+jwt" || !verify("RSA-SHA256", Buffer.from(header + "." + claims), key, Buffer.from(signature, "base64url"))
+    if (alg !== "RS256" || kid !== jwk.kid || typ !== type || !verify("RSA-SHA256", Buffer.from(header + "." + claims), key, Buffer.from(signature, "base64url"))
       || pass.aud !== app || pass.iss !== issuer || pass.iat !== pass.nbf || pass.nbf > now || pass.exp - pass.iat > 15) throw new Refused(401, "authentication_required");
     // The portal gives the same one for some seconds, and it may arrive with three left (REUSE_MARGIN, src/identity/routes.mjs).
     if (now >= pass.exp) throw new Refused(401, "expired");
+    return pass;
+  }
+  async function whoAsks(token) {
+    const pass = verified(token, "oiksys.identity.v1+jwt");
     // With `canal` it is a tool or a program with a key of the person, and not the person looking at the picture.
     if (pass.member_type !== "team" || ["canal", "herramienta", "intento"].some((name) => pass[name] !== undefined)) throw new Refused(403, "forbidden");
     // The clients are the ones of now: the pass may have been made some seconds before the last one was registered.
@@ -127,7 +131,14 @@ export function campaigns({ app, issuer, jwk, authorization, pieces, base = "htt
     /** What is not of their clients does not exist, whether it does or not. */
     const theirs = (client) => { if (!client || !reads.has(client)) throw new Refused(404, "not_found"); return client; };
     if (path === "cliente") return pieces.record(theirs(ask.get("client")));
-    if (path === "imagen" || path === "miniatura") { theirs(pieces.clientOf(ask.get("v"))); return pieces[path === "imagen" ? "picture" : "small"](ask.get("v")); }
+    if (path === "imagen" || path === "miniatura") {
+      const picture = ask.get("v");
+      theirs(pieces.clientOf(picture));
+      if (path === "miniatura") return pieces.small(picture);
+      const bytes = pieces.picture(picture);
+      pieces.opened(picture, person);
+      return bytes;
+    }
     if (path === "miniaturas") {
       const asked = [...new Set((ask.get("v") ?? "").split(","))];
       if (asked.length > 60) throw new Refused(422, "invalid_request");
@@ -137,7 +148,11 @@ export function campaigns({ app, issuer, jwk, authorization, pieces, base = "htt
     if (path === "pieza") theirs(piece?.client);
     // Whoever may upload or decide and not see is not offered that client: it would be refused.
     const can = await drawn(person);
-    if (path === "pieza") return pieces.detail(piece.id, person, can);
+    if (path === "pieza") {
+      const detail = pieces.detail(piece.id, person, can);
+      pieces.opened(detail.picture, person);
+      return detail;
+    }
     if (path === "inicio") return pieces.home({ reads, can, person });
     const uploads = [...can.edit].filter((id) => reads.has(id));
     return { ...pieces.list({ reads, can, person, client: ask.get("client"), approved: Number(ask.get("aprobadas") ?? 30) }), uploads, alone: await aloneIn(person, uploads), waiting };
@@ -157,6 +172,10 @@ export function campaigns({ app, issuer, jwk, authorization, pieces, base = "htt
     const began = Date.now(), url = new URL(req.url, "http://application"), file = files.get(url.pathname);
     try {
       if (req.url === "/api/campanas/salud" && req.method === "GET") return json(200, { ok: true });
+      if (req.url === "/internal/work-notices" && req.method === "GET") {
+        const pass = verified(req.headers["x-oiksys-identity"], "oiksys.work-notices.v1+jwt");
+        return json(200, pieces.waiting(pass.history === true), { "cache-control": "no-store" });
+      }
       // Whoever opens the page without permission gets a page (docs/contracts/oiksys-work-v1.md).
       const opens = url.pathname === "/campanas/" && ["GET", "HEAD"].includes(req.method);
       const who = await whoAsks(req.headers["x-oiksys-identity"]).catch((error) => { if (opens && error.status === 403) return null; throw error; });
