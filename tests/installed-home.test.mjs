@@ -14,7 +14,7 @@ test("holidays that belong to no client reach Inicio with their own grant, and l
   await writeFile(join(dir, "roles.json"), JSON.stringify(roles));
   await put(dir, "cita", manifest);
   await put(dir, "vacaciones", { ...manifest, nombre: "vacaciones", titulo: "Vacaciones", ruta: "/vacaciones/", servidor: { salud: "/api/vacaciones/salud", protegida: "/api/vacaciones/v1/lista", timeout_s: 5 },
-    acceso: { por_cliente: false, acciones: { leer: "Ver vacaciones", aprobar: "Aprobar vacaciones" } }, interfaz: { menu: true, inicio: "/api/vacaciones/v1/inicio" } });
+    acceso: { por_cliente: false, acciones: { leer: "Ver vacaciones", aprobar: "Aprobar vacaciones" } }, interfaz: { menu: true, inicio: "/api/vacaciones/v1/inicio", busqueda: ["leer"] } });
   process.env.OIKSYS_INSTALLATION_DIR = dir;
   t.after(() => { delete process.env.OIKSYS_INSTALLATION_DIR; });
   const { bff, OWNER, ANA, BEA } = await import("../test-support/tools.mjs"), { PUBLIC_ORIGIN } = await import("../src/oauth-client.mjs");
@@ -31,18 +31,19 @@ test("holidays that belong to no client reach Inicio with their own grant, and l
   };
   const home = async cookie => {
     const { sources, catalogue } = JSON.parse(/id="ok-data">([^<]+)</.exec(await (await f.request("/next/", cookie)).text())[1]);
-    return { sources: sources.filter(id => id.startsWith("app:")), menu: catalogue.flatMap(group => group.items).filter(item => INSTALLED.has(item.id)).map(item => [item.id, item.home ?? null]) };
+    return { sources: sources.filter(id => id.startsWith("app:")), menu: catalogue.flatMap(group => group.items).filter(item => INSTALLED.has(item.id)).map(item => [item.id, item.home ?? null, item.search ?? null]) };
   };
   assert.deepEqual(await home(ana), { sources: [], menu: [] });
   // Approving without reading opens the page and gives no rows: the portal asks for whoever may read.
   await grant("vacaciones", "aprobar", "*");
-  assert.deepEqual(await home(ana), { sources: [], menu: [["vacaciones", null]] });
+  assert.deepEqual(await home(ana), { sources: [], menu: [["vacaciones", null, null]] });
   await grant("vacaciones", "leer", "*");
-  assert.deepEqual(await home(ana), { sources: ["app:vacaciones"], menu: [["vacaciones", "/api/vacaciones/v1/inicio"]] });
+  assert.deepEqual(await home(ana), { sources: ["app:vacaciones"], menu: [["vacaciones", "/api/vacaciones/v1/inicio", "/api/vacaciones/v1/buscar"]] });
   await grant("cita", "leer", [client]);
   assert.deepEqual((await home(ana)).sources, ["app:vacaciones"], "without the list «Clientes», an application by client reaches nobody");
   await grant("clientes", "leer", [client]);
-  assert.deepEqual((await home(ana)).sources.sort(), ["app:cita", "app:vacaciones"]);
+  const both = await home(ana);
+  assert.deepEqual([both.sources.sort(), both.menu.find(([id]) => id === "cita")], [["app:cita", "app:vacaciones"], ["cita", "/api/citas/v1/inicio", null]], "any other action in busqueda is not asked for");
   assert.deepEqual(await home(bea), { sources: [], menu: [] });
   await grant("vacaciones", "leer", null);
   assert.deepEqual((await home(ana)).sources, ["app:cita"]);
