@@ -55,7 +55,7 @@ sudo deploy/server/oiksys install school.music.ts.net:8471 school.music.ts.net:8
 sudo docker port oiksys-proxy-1
 ```
 
-Check for exactly `8083/tcp -> 127.0.0.1:8471` and `8084/tcp -> 127.0.0.1:8472`. The installer probes those HTTP listeners locally. If Serve runs elsewhere, arrange private loopback forwarding first. On the machine running Serve:
+Check for exactly `8083/tcp -> 127.0.0.1:8471` and `8084/tcp -> 127.0.0.1:8472`. The installer probes those HTTP listeners locally. If Serve runs outside, first [take the ports there](#when-serve-runs-outside-the-container). On the machine running Serve:
 
 ```sh
 sudo tailscale serve --bg --https=8471 http://127.0.0.1:8471
@@ -72,6 +72,19 @@ Keep [agents](#the-door-for-agents) closed at first. To open them later, use `su
 **For every maintenance command** use a checkout containing `deploy/server/tailnet.yaml`. Running `start` from the last checkout before private support removes the private listeners and takes the company offline. To bring it back, run `sudo deploy/server/oiksys start` from the compatible checkout. This took about a minute in testing.
 
 The installer refuses a release without private support before switching or restoring it. Keep the same name and ports when restoring. Serve routes and network permissions live outside the backup. Repeat the binding and HTTPS checks after maintenance.
+
+### When Serve runs outside the container
+
+OikSys can live in a container of a server whose Tailscale is outside, for example one of Incus. The installer leaves the two ports on the loopback of the container, and a restricted Incus project refuses a `proxy` device. `deploy/server/forward` takes them out with sockets of systemd, on both sides. They come back after a restart of either. Here the container is `10.80.10.2` and the server is `10.80.10.1`, the first address of that network.
+
+```sh
+# Inside the container, from the checkout. It needs nftables.
+sudo deploy/server/forward 10.80.10.2 127.0.0.1 8471 8472
+# On the server, with a copy of the same file.
+sudo bash forward 127.0.0.1 10.80.10.2 8471 8472
+```
+
+Inside, only the server may use them: the other containers of that network are refused. On the server they stay on its loopback, where Serve finds them. To send the same addresses to another container, for example to look at a restored copy, repeat the second order with its address.
 
 ## First account and invitations
 
