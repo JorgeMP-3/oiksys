@@ -73,10 +73,10 @@ export function proposedView({ proposed, me, people = { of: (one) => one }, name
         ${field("by", html`<input type="text" maxlength="80" autocomplete="off" .value=${own.by} aria-invalid=${bad("longBy")} @input=${type("by")}>`)}
         ${field("on", html`<input type="date" .value=${own.on} @input=${type("on")}>`)}</div>
       ${own.problem ? problemLine(P.problems[own.problem]) : nothing}
-      <p class="ok-pt-do">${button({ label: html`${P.acts.mine}<kbd aria-hidden="true">${P.keys.enter}</kbd>`, type: "submit", variant: "primary" })}${button({ label: html`${P.acts.leave}<kbd aria-hidden="true">Esc</kbd>`, click: () => proposed.leave(client) })}</p>
+      <p class="ok-pt-do">${button({ label: html`${P.acts.mine}<kbd aria-hidden="true">${P.keys.enter}</kbd>`, type: "submit", variant: "primary", disabled: !proposed.decisions.can() })}${button({ label: html`${P.acts.leave}<kbd aria-hidden="true">Esc</kbd>`, click: () => proposed.leave(client) })}</p>
     </form>`;
   }
-  const answer = (client, one, act, name, first) => button({ label: html`${name}<kbd aria-hidden="true">${keyOf(act)}</kbd>`, name, about: one.title, keys: keyOf(act), variant: first ? "primary" : undefined, click: () => proposed[act](client, one.id) });
+  const answer = (client, one, act, name, first) => button({ label: html`${name}<kbd aria-hidden="true">${keyOf(act)}</kbd>`, name, about: one.title, keys: keyOf(act), variant: first ? "primary" : undefined, disabled: act !== "correct" && !proposed.decisions.can(), click: () => proposed[act](client, one.id) });
 
   // ── One at a time ──
   function one(client, now, state) {

@@ -190,7 +190,7 @@ export function createClients({ reads, blocks, send, address, manages = false, f
     const key = keyOf(one, id), run = (runs.get(key) ?? 0) + 1;
     runs.set(key, run);
     if (!answers.has(key) || answers.get(key).kind === "down") { answers.set(key, { kind: "loading" }); set({}); }
-    const answer = await block.read(one, state.period).catch((error) => ({ kind: blockFailure(error, block) }));
+    const answer = await block.read(one, state.period).catch((error) => ({ kind: blockFailure(error, block), refused: [403, 404].includes(error?.status) }));
     if (runs.get(key) !== run) return;
     answers.set(key, answer);
     set({});

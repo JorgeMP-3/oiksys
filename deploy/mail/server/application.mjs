@@ -50,8 +50,9 @@ export function mailbox({ app, issuer, jwk, authorization, base = "http://proxy:
     const [path] = req.url.split("?"), json = (status, body) => res.writeHead(status, { "content-type": "application/json", "cache-control": "private, no-store" }).end(JSON.stringify(body));
     try {
       if (path === "/api/buzon/salud") {
-        // Good only if it can also ask who is who.
-        const portal = await fetch(base + "permisos/v1/personas/00000000-0000-4000-8000-000000000000", { headers: { authorization }, signal: AbortSignal.timeout(3000) }).then(async (one) => { await one.body?.cancel(); return one.ok; }, () => false);
+        // The installer tries a new version from this network, by the name of its container and with the gateway away: there it only says that it is up.
+        // From anywhere else the question comes through the gateway, and it is good only if it can also ask who is who.
+        const portal = req.headers.host === `app-${app}:8080` || await fetch(base + "permisos/v1/personas/00000000-0000-4000-8000-000000000000", { headers: { authorization }, signal: AbortSignal.timeout(3000) }).then(async (one) => { await one.body?.cancel(); return one.ok; }, () => false);
         return json(portal ? 200 : 503, { ok: portal });
       }
       const pass = passOf(req.headers["x-oiksys-identity"]);

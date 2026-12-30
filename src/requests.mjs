@@ -2,7 +2,7 @@
 // of that area drafts the answer and approves it, and it is one more text of what is known of that client (oiksys.context.v1). It has no
 // answers and no permissions of its own: who may do what is asked to the context, on every request, in the same transaction that reads or writes.
 import { createHash, randomUUID } from "node:crypto";
-import { ContextError, LINES, MAX_TEXT, MAX_TITLE, exactly, fail, invalid, iso, mayConfirm, plain } from "./context.mjs";
+import { ContextError, LINES, MAX_TEXT, MAX_TITLE, exactly, fail, invalid, iso, mayConfirm, written } from "./context.mjs";
 import { CLIENT_ID } from "./clients.mjs";
 import { UUID } from "./roles.mjs";
 
@@ -392,7 +392,7 @@ export const READS = {
   ask(body) {
     exactly(body, ["client_id", "area", "question", "about"]);
     if (typeof body.client_id !== "string" || typeof body.area !== "string" || body.area.length > 128 || /\p{Cc}/u.test(body.area)) invalid();
-    return { client_id: body.client_id, area: body.area, question: plain(body.question, MAX_QUESTION, LINES), about: orNull(body.about) };
+    return { client_id: body.client_id, area: body.area, question: written(body.question, MAX_QUESTION, LINES), about: orNull(body.about) };
   },
   draft(body) {
     const source = body?.source;
@@ -401,7 +401,7 @@ export const READS = {
       exactly(source, ["id", "version"]);
       if (!Number.isInteger(source.version) || source.version < 1 || source.version >= 2 ** 31) invalid();
     }
-    return { draft_id: orNull(body.draft_id), title: plain(body.title, MAX_TITLE, ""), text: plain(body.text, MAX_TEXT, LINES),
+    return { draft_id: orNull(body.draft_id), title: written(body.title, MAX_TITLE, ""), text: written(body.text, MAX_TEXT, LINES),
       source: source && { id: uuid(source.id), version: source.version } };
   },
   discard(body) {
@@ -410,7 +410,7 @@ export const READS = {
   },
   say(body) {
     exactly(body, ["text", "last"]);
-    return { text: plain(body.text, MAX_MESSAGE, LINES), last: orNull(body.last) };
+    return { text: written(body.text, MAX_MESSAGE, LINES), last: orNull(body.last) };
   },
   unsay(body) {
     exactly(body, []);
