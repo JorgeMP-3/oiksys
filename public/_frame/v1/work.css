@@ -629,7 +629,7 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .ok-panel:has(> .ok-change-foot) { padding-bottom: 0; }
 .ok-change-foot > .ok-known-do { position: sticky; z-index: 3; bottom: 0; margin-inline: calc(-1 * var(--ok-gutter)); padding: 0.75rem var(--ok-gutter) calc(0.75rem + env(safe-area-inset-bottom)); border-top: 1px solid var(--ok-line); background: var(--ok-surface); }
 @media (min-width: 45rem) {
-  .ok-change-foot { position: sticky; z-index: 3; bottom: 0; display: grid; gap: 0.75rem; margin-inline: calc(1px - 1.5rem) -1.5rem; padding: 0.875rem 1.5rem 1.25rem; border-top: 1px solid var(--ok-line); background: var(--ok-surface-2); }
+  .ok-change-foot { position: sticky; z-index: 3; bottom: 0; display: grid; gap: 0.75rem; margin-inline: calc(1px - 1.5rem) -1.5rem; padding: 0.875rem 1.5rem 1.25rem calc(1.5rem - 1px); border-top: 1px solid var(--ok-line); background: var(--ok-surface-2); }
   .ok-change-foot > .ok-known-do { position: static; margin: 0; padding: 0; border: 0; background: none; }
 }
 .ok-panel:has(.ok-mail-reply) .ok-known-do .ok-btn { min-height: 2.75rem; }
