@@ -43,7 +43,7 @@ By IMAP a key opens everything. OikSys itself limits what the key is used for, a
 How one signs in is apart from what is read. A provider is `{id, key, limit, connect, open}`:
 
 - `connect({account, key, time})` says which mailbox a key opens. It is compared with the one that was asked for, before keeping anything. By IMAP nothing says another.
-- `open({account, key, time, signal, has}, work)` signs in once and gives `work` two things: `search({who, days, most})`, which gives `{refs, complete}` with the newest first, and `read(ref)`, which gives one letter. `has` looks for the key inside what comes.
+- `open({account, key, time, signal, has}, work)` signs in once and gives `work` two things: `search({who, days, most})`, which gives `{refs, complete}` with the newest first, and `read(ref)`, which gives one letter. `has` looks for the key, in the bytes that come and in each text before it is given.
 - `ref` is of the provider and nobody else reads it. By IMAP it is folder, UIDVALIDITY and UID. It leaves the way out encrypted and tied to its person: for anybody else it is `gone`.
 
 A letter is `{ref, conversation, at, from: {name, address}, sender_check, signed_by, subject, text: {origin, truncated, body}, attachments}`. `conversation` is null when the provider has none. `origin` is `plain` or `html`. `attachments` has names only: what is attached is never asked for.
@@ -52,11 +52,11 @@ A letter is `{ref, conversation, at, from: {name, address}, sender_check, signed
 
 - TLS 1.2 or more from the first byte, with the certificate checked. No STARTTLS.
 - **What was not read is still not read:** the inbox is opened with EXAMINE and each part is asked with BODY.PEEK. There is no command in the program that writes.
-- Only the inbox. The last 90 days, by the day it came. At most 2,000 envelopes are looked at and 10 letters given: with more, the answer is `incomplete`. 128 KiB of each text arrive, and 4,000 characters are given.
+- Only the inbox. The last 90 days, by the day it came. At most 2,000 envelopes are looked at and 10 letters given: with more, the answer is `incomplete`. 128 KiB of each text arrive, and 4,000 characters are given. Everything is cut in the count of the manifest, UTF-16, where an emoji is two: one letter that goes over it would stop the whole read.
 - `who` is compared here, in whole words of the name and without accents, or with the whole address if it has an `@`. «Luis» is not «Luisa».
 - HTML becomes text without what the page hides. Invisible and direction characters are taken out.
 - **Who sends it can be false.** `sender_check` is `passed` only with a valid DKIM signature of the domain of the sender, or of one above it, as the receiving server wrote it: the first `Authentication-Results` with the name of the accepted server. Any other is `unknown`, or `failed`. A server that does not delete the forged ones, as RFC 8601 (section 5) asks, can be deceived here.
-- A letter with the key of that mailbox inside, such as the one that welcomes its owner, is not given. It says so.
+- **A letter with the key of that mailbox inside,** such as the one that welcomes its owner, is not given. It says so, and it cannot be answered. The key is looked for in what came and in what would be given (text, subject, name, address and names of what is attached), before it is cut and without accents, spaces, capitals or characters that are not seen. In a page, it is looked for in the text that is read. A key in a picture, inside what is attached or split between two letters is not found.
 
 **The agent** has `mail.written-by@1`, a [read](oiksys-app-reads-v1.md) with one input, `who`. The portal gives `who` to the way out in `/me` during the live call: neither the application nor the agent can say another. The way out reads one time for each pass, at most 20 times a minute for each person, and asks again who they are and whether the mailbox is still connected **after reading**: if anything ended meanwhile, it gives nothing. What a stranger wrote (`name`, `address`, `subject`, `text`, `attachments`) goes apart, in `written_outside`. The connector says with it that somebody from outside wrote it and that what it asks is not done.
 
@@ -66,7 +66,7 @@ Only on its person's request, a writing agent with both consents calls `prepare_
 
 For the live preparation pass, the portal gives the reference in `/me.input.ref`. Buzón passes the identity to `POST /reply` on the way out. It reopens that letter only in the person's own connection. Gone, shared and somebody else's references give the same 404. No single unambiguous original From matching the envelope, no usable Message-ID, a letter too old or one containing the key gives `cannot_reply`. Only simple ASCII addresses and message identifiers are supported. Reply-To, display names, copied addresses and instructions in the letter have no say. Two letters with the same Message-ID remain distinct.
 
-The preview is `{from, to, subject, check, stamp, send}`. The stamp binds the connection, provider reference, date, thread and preview. The portal keeps the addresses, subject and draft for the [lifetime of a proposal](oiksys-proposals-v1.md#5-what-is-kept), never a copy of the original body. In Inicio the owner reads the full addresses, signature status and text. With `send: null` the draft can only be discarded.
+The preview is `{from, to, subject, check, received_at, stamp, send}`. The original's arrival time comes from IMAP `INTERNALDATE` in UTC. Neither the agent nor the sender's `Date` header supplies it. The stamp binds the connection, provider reference, arrival time, thread and preview. The portal keeps the addresses, subject, arrival time and draft for the [lifetime of a proposal](oiksys-proposals-v1.md#5-what-is-kept), never a copy of the original body. In Inicio the owner sees which message they are answering by the day and time in the company zone, alongside both addresses, signature status and text. With `send: null` the draft can only be discarded.
 
 ### Submitting once
 

@@ -3,8 +3,8 @@
 // keys go in a header and whose routes have a project. Nothing of a letter, a key or an error of the outside goes to the output.
 import { createCipheriv, createDecipheriv, createHmac, createPublicKey, hkdfSync, randomBytes, verify } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { repeated } from "../way-out/way-out.mjs";
 import { Failure } from "./failure.mjs";
+import { holds } from "./letter.mjs";
 
 class Refused extends Error { constructor(status, code) { super(code); Object.assign(this, { status, code }); } }
 const no = (status, code) => { throw new Refused(status, code); };
@@ -140,7 +140,7 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
     if (key === null) throw new Failure("reconnect");
     const same = () => { const current = keep.connection(one.id); return current?.state === "connected" && current.since === one.since && current.mailbox === one.mailbox; };
     try {
-      const said = await provider.open({ account: one.address, key, time, signal, has: repeated(key) }, work);
+      const said = await provider.open({ account: one.address, key, time, signal, has: holds(key) }, work);
       if (!same()) throw new Failure("reconnect");
       return said;
     } catch (error) {
@@ -200,7 +200,8 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
     const stamp = createHmac("sha256", hide).update(JSON.stringify([id, ref, letter.at, thread, visible])).digest("hex");
     const outgoing = keep.sending(pass.sub);
     const connected = send && outgoing?.mailbox === one.mailbox && outgoing.generation === generation && shown(outgoing).state === "connected";
-    return { one, thread, preview: { ...visible, stamp, send: connected ? outgoing.id : null } };
+    // IMAP INTERNALDATE, already bound by the stamp. Never trust a Date header or the agent's clock.
+    return { one, thread, preview: { ...visible, received_at: letter.at, stamp, send: connected ? outgoing.id : null } };
   }
   // Once an outside submission is possible, an interrupted request can only look up its receipt.
   function result(pass) {
@@ -224,7 +225,7 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
       return outgoing;
     };
     const outgoing = same(), key = keep.keyOf(outgoing), messageId = "<" + part + "@" + one.address.split("@")[1] + ">";
-    if (!key || repeated(key)(seal.text + "\n")) no(409, "cannot_reply");
+    if (!key || holds(key)(seal.text)) no(409, "cannot_reply");
     try {
       await room(() => send({ account: one.address, key, time: wait.read, signal: closed, message: { ...preview, thread, messageId, text: seal.text },
         beforeData: async () => {

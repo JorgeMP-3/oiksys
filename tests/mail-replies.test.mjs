@@ -2,15 +2,17 @@
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { companyWithMail } from "../test-support/company-with-mail.mjs";
-import { ANSWER, LIST, mailAgency, REPLY } from "../test-support/mail-agency.mjs";
+import { ANSWER, LIST, mailAgency, REPLY, twoQuotes } from "../test-support/mail-agency.mjs";
 
 const start = await companyWithMail({ after });
 
 test("only the holder of both consents prepares one personal reply, and only its person sees it", async t => {
   const { ask, mine, agentOf, member, owner, read, prepare, list, connect, mail } = await mailAgency(t, start);
   assert.deepEqual((await ask(mine)).body.changes.map(one => one.id), [REPLY]);
+  const key = mail.keys[mail.mail.marta];
+  mail.box(mail.mail.marta).addMessage("INBOX", { internaldate: new Date(), raw: `From: Avisos <avisos@correo.example>\r\nMessage-ID: <w1@correo.example>\r\nSubject: Bienvenida\r\nContent-Type: text/html; charset=utf-8\r\n\r\n<p>Tu clave es ${key.slice(0, 5)}<wbr>${key.slice(5)}</p>` });
   const before = mail.look();
-  for (const extra of [{ to: "other@example.test" }, { cc: [] }, { files: [] }, { text: "OK\u202e" }, { text: "\u2067" }, { text: " " }, { text: "a".repeat(2049) }])
+  for (const extra of [{ to: "other@example.test" }, { received_at: new Date().toISOString() }, { cc: [] }, { files: [] }, { text: "OK\u202e" }, { text: "\u2067" }, { text: " " }, { text: "a".repeat(2049) }])
     assert.equal((await prepare(extra)).status, 400);
   assert.deepEqual(await list(), []);
   const answer = await prepare();
@@ -19,7 +21,9 @@ test("only the holder of both consents prepares one personal reply, and only its
   assert.doesNotMatch(JSON.stringify(answer.body), /martes|@panaderia|contactos/);
   const [one] = await list(), [part] = one.parts;
   assert.equal(one.subject, "Re: Reunión del martes");
-  assert.deepEqual(part.reply, { from: mail.mail.marta, to: "luis@panaderia-sol.example", check: "unknown", ready: false });
+  const { received_at, ...reply } = part.reply;
+  assert.equal(new Date(received_at).toISOString(), received_at);
+  assert.deepEqual(reply, { from: mail.mail.marta, to: "luis@panaderia-sol.example", check: "unknown", ready: false });
   assert.equal(part.text, ANSWER);
   assert.equal(part.client, null);
   assert.deepEqual(mail.look(), before);
@@ -27,6 +31,8 @@ test("only the holder of both consents prepares one personal reply, and only its
   assert.equal((await member.api(LIST, "POST", approval)).status, 409);
   assert.equal((await prepare({ ref: (await read())[0].id })).body.error.code, "already_proposed");
   assert.equal((await prepare({ ref: (await read("Iñigo"))[0].id })).body.reason, "cannot_reply");
+  // One that has the key of the mailbox inside, as a page writes it, is not read and is not answered.
+  assert.equal((await prepare({ ref: (await read("Avisos"))[0].id })).body.reason, "cannot_reply");
   assert.deepEqual(await list(owner), []);
   assert.equal((await owner.api(LIST, "POST", approval)).status, 404);
   await connect(owner, mail.mail.luis);
@@ -36,6 +42,30 @@ test("only the holder of both consents prepares one personal reply, and only its
   assert.deepEqual(await list(), []);
   assert.equal((await member.api(mine.consent, "PUT")).status, 200);
   assert.deepEqual(await list(), [], "a new consent cannot restore a reply");
+});
+
+test("which quote is answered is visible, bound to approval and checked against the mailbox", async t => {
+  const agency = await mailAgency(t, start), { send, approve, list, result, smtp, db } = agency;
+  await send();
+  const [{ proposal: low }, { proposal: high }] = await twoQuotes(agency);
+  const text = "Sí, adelante.";
+  assert.doesNotMatch(JSON.stringify([low, high]), /euros|Hacemos/i);
+  assert.equal((await approve(low, text, agency.member, { seen: high.seen })).status, 409);
+  assert.equal((await approve(low, text, agency.member, { received_at: high.parts[0].reply.received_at })).status, 400);
+  // An older portal had no arrival time in its drafts. They must not be approved even with a fresh view.
+  const [{ shown, seals }] = await db.query("SELECT shown, seals FROM oiksys_proposal_parts WHERE proposal_id=$1", [high.id]);
+  const old = JSON.parse(shown), [seal] = JSON.parse(seals);
+  delete old.reply.received_at;
+  delete seal.received_at;
+  await db.run("UPDATE oiksys_proposal_parts SET shown=$2, seals=$3 WHERE proposal_id=$1", [high.id, JSON.stringify(old), JSON.stringify([seal])]);
+  const legacy = (await list()).find(row => row.id === high.id);
+  assert.equal(legacy.parts[0].reply.ready, false);
+  assert.equal((await approve(legacy, text)).status, 409);
+  assert.deepEqual(smtp.received, []);
+  assert.equal((await approve(low, text)).status, 200);
+  assert.deepEqual((await result(low.id)).outcome, ["done"]);
+  assert.equal(smtp.received.length, 1);
+  assert.match(smtp.received[0].headers, /In-Reply-To: <low@post\.example>/);
 });
 
 test("one approval sends the corrected message to the author alone, in the same conversation", async t => {

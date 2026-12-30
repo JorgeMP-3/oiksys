@@ -5,26 +5,26 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import { after, before, describe, test } from "node:test";
-import { agentsOffice, BOOKS, CAFE, grant, HANDOVER, NEXT } from "../test-support/agents-office.mjs";
+import { agentsOffice, BOOKS, CAFE, grant, HANDED, NEXT } from "../test-support/agents-office.mjs";
 import { companyWithTasks } from "../test-support/company-with-tasks.mjs";
 import { measureOverflow } from "../test-support/phone-overflow.mjs";
 import { browsers, openOn } from "../test-support/work-browser.mjs";
 
 const start = await companyWithTasks({ after }, { beside: "appointments" }), shots = process.env.OIKSYS_SHOTS;
 if (shots) await mkdir(shots, { recursive: true });
-const { stepsOf, daysOf, firstDays } = await import("../public/_frame/v1/agent-record.js"), { readsOf } = await import("../public/_frame/v1/agent-reads.js"), { default: D } = await import("../public/_frame/v1/es-agent-record.js");
+const { chosenOf, consulted, counted, doubtOf, marksOf, named, shownDays, told } = await import("../public/_frame/v1/agent-record.js"), { readsOf } = await import("../public/_frame/v1/agent-reads.js"), { default: D } = await import("../public/_frame/v1/es-agent-record.js");
 const HOUR = 3_600_000, WINDOWS = [[3440, 1409], [1440, 900], [1280, 720]], flat = (text) => text.replace(/\s+/g, " ").trim();
 
 /** What Jorge would find: tasks asked for, one finished, one that nobody said yes to, one that nobody knows about and a copy that stopped half way. */
 async function day(t) {
   const f = await agentsOffice(t, start), now = Date.now(), codex = randomUUID();
-  const [first] = await f.tasks(), done = await f.ok(f.prepare(first));
+  const [first] = await f.tasks(), done = await f.prepare(first);
   await f.ok(f.readApp(f.mine, { operation: NEXT, client: BOOKS }));
-  assert.deepEqual(await f.ok(f.decide(done.id)), { result: "done" });
+  assert.deepEqual((await f.decide(done)).parts.map(({ outcome }) => outcome), [["done"]]);
   const old = async (id, moments, own) => { for (const [event, ago] of moments) await f.logged(id, event, now - ago * HOUR, own); };
   await old(randomUUID(), [["prepared", 26], ["expired", 2]]);
   await old(randomUUID(), [["prepared", 29], ["approved", 28.9], ["unknown", 28.8]], { client: f.cafe });
-  await old(randomUUID(), [["prepared", 53], ["discarded", 52]], { action: HANDOVER, receiver: f.adminId, client: f.cafe });
+  await old(randomUUID(), [["prepared", 53], ["discarded", 52]], { action: HANDED, receiver: f.adminId, client: f.cafe });
   await f.list(randomUUID(), [["prepared", now - 54 * HOUR], ["approved", now - 53.5 * HOUR]], [[f.books, "done", Array(4).fill("done")], [f.cafe, "stopped", ["done", "done", "unknown", "none"]]]);
   await f.read(now - 28 * HOUR, [f.books, f.cafe]); await f.read(now - 27.5 * HOUR, [f.books, f.cafe]);
   await f.db.run("INSERT INTO oiksys_context_reads (person_id, connection_id, program, client_id, versions, at) VALUES ($1, $2, 'Claude Code', $3, '[]', $4)", [f.memberId, f.mine.id, f.cafe, now - 27 * HOUR]);
@@ -50,47 +50,86 @@ for (const { name, launch, context, wide } of browsers().filter((one) => ["webki
     await page.setViewportSize(context.viewport);
   };
 
-  test("Mateo finds what his agent read and each change as it was, and a client that he loses is not there any more", { timeout: 90_000 }, async (t) => {
+  /** What a row says: what it is, of whom, who answered and what became of it. */
+  const rowsOf = (place) => place.locator(".ok-rec-asked li").evaluateAll((all) => all.map((one) => [".ok-rec-what b", ".ok-rec-of > span:last-child", ".ok-rec-yes b", ".ok-rec-yes small", ".ok-rec-end b"].map((part) => one.querySelector(part).innerText.replace(/\s+/g, " ").trim())));
+
+  test("Mateo finds first what nobody knows, then what his agent consulted and each change as it was, and a client that he loses is not there any more", { timeout: 90_000 }, async (t) => {
     const f = await day(t);
     await openOn(t, { browser, context, origin: f.address, path: "/__entrar?quien=empleado", ready: "[data-ok-home]" }, async ({ page, origin }) => {
-      await page.goto(origin + "/next/perfil/?ver=agente");
-      const part = page.getByRole("region", { name: "Lo que ha hecho" }), changes = async () => (await part.locator(".ok-act").allInnerTexts()).map(flat);
-      await part.locator(".ok-act").first().waitFor();
-      await shoot(page, "profile-top");
-      if (await part.locator("details > summary", { hasText: /día/ }).count()) await part.locator("details > summary", { hasText: /día/ }).click();
-      const [finished, expired, unknown, refused, copied] = await changes();
-      assert.match(finished, new RegExp(`^Terminar una tarea de (${BOOKS}|${CAFE}) Lo preparó \\d{2}:\\d{2} Dijiste que sí \\d{2}:\\d{2} Hecho \\d{2}:\\d{2}$`));
-      assert.match(expired, new RegExp(`^Terminar una tarea de ${BOOKS} Lo preparó .+ Nadie dijo que sí Caducó a las 24 horas .*\\d{2}:\\d{2}$`));
-      assert.match(unknown, new RegExp(`^Terminar una tarea de ${CAFE} Lo preparó .+ Dijiste que sí .+ No se sabe si se hizo$`));
-      assert.match(refused, new RegExp(`^Pasar a Lucía Roble una tarea de ${CAFE} Lo preparó .+ Dijiste que no .+$`));
-      assert.match(copied, new RegExp(`^Copiar una pieza a ${BOOKS} y ${CAFE} .+ A medias: 6 de 8 tareas creadas, y de 1 no se sabe .+ ${BOOKS}: 4 de 4 ${CAFE}: 2 de 4, y de 1 no se sabe$`));
-      const text = flat(await part.innerText());
-      for (const what of [`Preguntó en Citas por ${BOOKS}`, `Preguntó en Tareas por ${CAFE} y ${BOOKS}, 2 veces`, `Leyó lo que sabemos de ${CAFE}`, "no qué encontró"]) assert.ok(text.includes(what), `${what}\n${text}`);
-      assert.doesNotMatch(text, /moldes|Cartel|Codex/, "neither a word of a task nor the agent of somebody else");
-      assert.match(await part.locator(".ok-act a").first().getAttribute("href"), /^https:\/\/plane\.example\.test\/demo\/projects\/[0-9a-f-]+\/issues\/[0-9a-f-]+$/);
+      await page.goto(origin + "/next/perfil/?ver=registro");
+      const part = page.locator(".ok-panel .ok-rec"), lead = part.locator(".ok-rec-lead");
+      await part.locator(".ok-rec-asked li").nth(4).waitFor();
+      assert.equal(flat(await lead.locator(".ok-rec-say").innerText()), `De una tarea de ${CAFE} no se sabe si se ha dado por hecha`);
+      assert.match(flat(await lead.innerText()), /La propuso tu agente Dijiste que sí .+ Buscarla en Plane$/);
+      const look = await lead.getByRole("link", { name: "Buscarla en Plane" }).getAttribute("href");
+      assert.match(look, /^https:\/\/plane\.example\.test\/demo\/projects\/[0-9a-f-]+\/issues\/[0-9a-f-]+$/);
+      const [finished, expired, unknown, refused, copied] = await rowsOf(part);
+      assert.deepEqual([finished[0], finished[2], finished[4]], ["Dar una tarea por hecha", "Dijiste que sí", "Hecho"]);
+      assert.deepEqual([expired[1], expired[2], expired[3].slice(0, 7), expired[4]], [BOOKS, "Nadie contestó", "Caducó ", "No se hizo"]);
+      assert.deepEqual([unknown[1], unknown[2], unknown[4]], [CAFE, "Dijiste que sí", "No se sabe si se hizo"]);
+      assert.deepEqual([refused[0], refused[2], refused[4]], ["Pasar una tarea a Lucía Roble", "Dijiste que no", "No se hizo"]);
+      assert.deepEqual([copied[0], copied[1], copied[4]], ["Crear 8 tareas", `${BOOKS} y ${CAFE}`, "6 están. 1 no está. De 1 no se sabe"]);
+      assert.deepEqual(await part.locator(".ok-rec-asked li").nth(4).locator("i").evaluateAll((all) => all.map((one) => one.dataset.mark)), [...Array(6).fill("done"), "doubt", "none"]);
       await shoot(page, "profile");
+      const read = part.locator(".ok-rec-read"), said = read.getByRole("status"), logo = (name) => read.getByRole("button", { name });
+      assert.match(flat(await read.innerText()), /Cada logo es un cliente\. Quien administra ve esto mismo\./);
+      await logo(new RegExp(`^${CAFE}, (ayer|el ).*la última vez a las \\d\\d:\\d\\d$`)).click();
+      assert.match(flat(await said.innerText()), new RegExp(`^Tu agente, en ${CAFE}, .+\\. Lo que sabemos, a las \\d\\d:\\d\\d\\. Tareas, 2 veces, la última a las \\d\\d:\\d\\d\\. Se sabe que preguntó por las tareas de este cliente, no cuáles vio\\.$`));
+      assert.doesNotMatch(await part.innerText(), /moldes|Cartel|Codex/, "neither a word of a task nor the agent of somebody else");
       await f.set([grant(f.memberId, [f.books], "leer", "clientes")]);
       await page.reload();
-      await part.locator(".ok-act").first().waitFor();
+      await part.locator(".ok-rec-asked li").first().waitFor();
       assert.doesNotMatch(await part.innerText(), /Plazuela/);
+      assert.equal(await lead.count(), 0, "of a client that they lost nobody asks them anything");
     });
   });
 
-  test("Lucía finds everybody's by days and by agents, chooses an agent and a client, and a failure does not say that nothing was done", { timeout: 90_000 }, async (t) => {
+  test("Lucía finds everybody's, looks for a change, opens one agent alone and disconnects it, and a failure does not say that nothing was done", { timeout: 90_000 }, async (t) => {
     const f = await day(t);
     await openOn(t, { browser, context, origin: f.address, path: "/__entrar?quien=dueno", ready: "[data-ok-home]" }, async ({ page, origin }) => {
       await page.goto(origin + "/equipo/?ver=registro");
-      const list = page.locator(".ok-list-area"), agents = async () => (await list.locator(".ok-acts-who").allInnerTexts()).map(flat);
+      const list = page.locator(".ok-list-area"), rows = list.locator(".ok-rec-asked li"), whose = list.locator(".ok-rec-read tbody th .ok-rec-who > span:last-child");
       await list.getByRole("button", { name: "Lo que hacen los agentes" }).click();
-      await list.locator(".ok-act").nth(4).waitFor();
-      assert.ok((await agents()).some((one) => /El agente de Lucía Roble «Codex»$/.test(one)) && (await agents()).some((one) => /El agente de Mateo Lino «Claude Code»$/.test(one)), JSON.stringify(await agents()));
-      assert.match(flat(await list.locator(".ok-act").first().innerText()), /Mateo Lino dijo que sí \d{2}:\d{2} Hecho/);
+      await rows.nth(4).waitFor();
+      assert.match(flat(await list.locator(".ok-rec-lead").innerText()), /La propuso el agente de Mateo Lino Mateo Lino dijo que sí/);
+      assert.deepEqual((await whose.locator("button").allInnerTexts()).map(flat), ["El agente de Mateo Lino", "El agente de Lucía Roble"]);
+      assert.deepEqual((await rowsOf(list))[0].slice(2, 3), ["Mateo Lino dijo que sí"]);
       await shoot(page, "record");
-      await list.getByRole("combobox", { name: "Agente", exact: true }).selectOption({ label: "Lucía Roble: «Codex»" });
-      await list.locator(".ok-act").first().waitFor({ state: "detached" });
-      assert.deepEqual([(await agents()).length, flat(await list.locator(".ok-acts-reads").innerText()).replace(/ \S+$/, "")], [1, `Preguntó en Tareas por ${CAFE}`]);
-      await list.getByRole("combobox", { name: "Cliente", exact: true }).selectOption({ label: BOOKS });
-      await list.getByText("Nada de eso en los últimos 30 días.").waitFor();
+      await list.getByRole("button", { name: "Sin terminar" }).click();
+      assert.deepEqual((await rowsOf(list)).map((one) => one[4]), ["No se sabe si se hizo", "6 están. 1 no está. De 1 no se sabe"]);
+      await list.getByRole("button", { name: "Todo", exact: true }).click();
+      await list.getByRole("searchbox").fill("lucia plazuela");
+      assert.deepEqual((await rowsOf(list)).map((one) => one[0]), ["Pasar una tarea a Lucía Roble"]);
+      await list.getByRole("searchbox").fill("nada de esto");
+      await list.getByText("Nada con eso.").waitFor();
+      await list.getByRole("searchbox").fill("");
+      // One alone, with the keyboard: the focus goes with it, and comes back to where it was.
+      const theirs = whose.getByRole("button", { name: "El agente de Mateo Lino" }), focused = () => page.evaluate(() => document.activeElement.textContent.trim());
+      await theirs.focus();
+      await page.keyboard.press("Enter");
+      const card = list.locator(".ok-rec-lead.is-one");
+      await card.getByRole("button", { name: "Desconectarlo" }).waitFor();
+      assert.equal(await focused(), "Todos los agentes");
+      assert.match(flat(await card.innerText()), /^.*Todos los agentes El agente de Mateo Lino Programa «Claude Code» Permiso .+ Conectado Desde .+ Entró .+ Desconectarlo Deja de leer y de proponer/);
+      assert.equal(await whose.count(), 1);
+      await shoot(page, "agent");
+      const alone = page.url();
+      await page.keyboard.press("Enter");
+      await whose.nth(1).waitFor();
+      assert.equal(await focused(), "El agente de Mateo Lino");
+      await page.goto(alone);
+      await card.getByRole("button", { name: "Desconectarlo" }).click();
+      await page.getByRole("dialog").getByRole("button", { name: "Desconectar" }).click();
+      await card.getByText("Ya no está conectado. Lo que hizo sigue aquí.").waitFor();
+      assert.equal(await rows.count(), 5);
+      // Somebody else's is only theirs, and one that is not there says so, with the way back.
+      await page.goto(`${origin}/equipo/?ver=registro&abre=agentes:${f.codex}`);
+      await list.getByText("Ahora no se puede saber si sigue conectado.").waitFor();
+      assert.deepEqual([await rows.count(), await list.locator(".ok-rec-read td button").count()], [0, 1]);
+      await page.goto(`${origin}/equipo/?ver=registro&abre=agentes:${randomUUID()}`);
+      await list.getByText("Nada de este agente").waitFor();
+      await list.getByRole("button", { name: "Todos los agentes" }).click();
+      await rows.nth(4).waitFor();
       await page.route("**/api/admin/agent-reads*", (route) => route.fulfill({ status: 503, json: { error: "request_failed" } }));
       await page.reload();
       await list.getByText("No se ha podido leer qué han hecho los agentes.").waitFor();
@@ -113,33 +152,67 @@ test("an answer that is not understood is not that nobody has done anything, and
   assert.equal(answer({ changes: { total: 1, lines: [proposed({ href: "javascript:alert(1)" })] } }).changes.lines[0].href, null);
 });
 
-test("the yes, the doing and the result are said one by one, and what is not known is said", () => {
-  const says = (state, yes = null, who = null) => stepsOf({ state, prepared: AT, yes, at: AT }).slice(1).map(({ what, mark }) => `${mark}: ${D.steps[what]({ who, app: "Tareas", change: "x", things: 1, made: 0, unknown: 0 })}`);
-  assert.deepEqual(says("waiting"), ["wait: Falta tu sí"]);
-  assert.deepEqual(says("waiting", null, "Bea"), ["wait: Nadie ha dicho que sí todavía"]);
-  assert.deepEqual(says("waiting", AT, "Bea"), ["yes: Bea dijo que sí", "no: No se hizo: Tareas no estaba activado para los agentes", "wait: Falta otro sí"]);
-  assert.deepEqual(says("expired"), ["no: Nadie dijo que sí", "no: Caducó a las 24 horas"]);
-  assert.deepEqual(says("expired", AT), ["yes: Dijiste que sí", "no: No se hizo: Tareas no estaba activado para los agentes", "no: Caducó a las 24 horas"]);
-  assert.deepEqual(says("withdrawn"), ["no: Nadie dijo que sí", "no: Dejó de valer"]);
-  assert.deepEqual(says("discarded", null, ""), ["no: Alguien sin nombre dijo que no"]);
-  assert.deepEqual(says("doing", AT), ["yes: Dijiste que sí", "wait: Aún no consta si se ha hecho"]);
-  assert.deepEqual(says("refused", AT), ["yes: Dijiste que sí", "no: No se hizo"]);
-  assert.deepEqual(says("unknown", AT), ["yes: Dijiste que sí", "doubt: No se sabe si se hizo"]);
-  assert.deepEqual(says("done", AT), ["yes: Dijiste que sí", "yes: Hecho"]);
+test("who answered and what became of it are said apart, and what is not known is said", () => {
+  const says = (state, yes = null, who = null, own = {}) => { const one = told({ state, prepared: AT, yes, at: AT }); return [D.yes[one.yes.what](who), D.result[one.result.what]({ app: "Tareas", change: "x", things: 1, made: 0, unknown: 0, ...own })]; };
+  assert.deepEqual(says("waiting"), ["Falta tu sí", "Aún no se ha hecho"]);
+  assert.deepEqual(says("waiting", null, "Bea"), ["Falta el sí de Bea", "Aún no se ha hecho"]);
+  assert.deepEqual(says("waiting", AT, "Bea"), ["Falta otro sí de Bea", "No se hizo: Tareas no estaba activado para los agentes"]);
+  assert.deepEqual(says("expired"), ["Nadie contestó", "No se hizo"]);
+  assert.deepEqual(says("expired", AT), ["Dijiste que sí", "No se hizo: Tareas no estaba activado para los agentes"]);
+  assert.deepEqual(says("withdrawn"), ["Nadie contestó", "No se hizo"]);
+  assert.deepEqual(says("discarded", null, ""), ["Alguien sin nombre dijo que no", "No se hizo"]);
+  assert.deepEqual(says("doing", AT), ["Dijiste que sí", "Aún no consta si se ha hecho"]);
+  assert.deepEqual(says("doing", AT, null, { things: 8, made: 3 }), ["Dijiste que sí", "En marcha: 3 de 8"]);
+  assert.deepEqual(says("refused", AT), ["Dijiste que sí", "No se hizo"]);
+  assert.deepEqual(says("unknown", AT), ["Dijiste que sí", "No se sabe si se hizo"]);
+  assert.deepEqual(says("partly", AT, null, { things: 5, made: 1, unknown: 1 }), ["Dijiste que sí", "1 hecho. 3 sin hacer. De 1 no se sabe"]);
+  assert.deepEqual(says("done", AT), ["Dijiste que sí", "Hecho"]);
+  assert.equal(told({ state: "waiting", prepared: AT, yes: null, at: AT }).yes.at, "2026-12-31T08:00:00.000Z", "the moment when it will be too late");
+  assert.deepEqual(marksOf({ things: 4, made: 2, unknown: 1 }), ["done", "done", "doubt", "none"]);
 });
 
 test("a change that this page has no words for has those of its program", () => {
-  const [one] = answer().changes.lines, title = (own) => D.title({ ...one, app: one.app.name, clients: ["La oficina", "Isla Norte"], ...own });
-  assert.equal(title({}), "Mover una cita: La oficina e Isla Norte");
-  assert.equal(title({ purpose: null }), "Un cambio en Citas: La oficina e Isla Norte");
-  assert.equal(title({ change: "appointments.move@1", clients: ["La oficina"] }), "Mover una cita de La oficina");
-  assert.equal(title({ change: "plane-tasks.handover@1", to: "" }), "Pasar a otra persona una tarea de La oficina e Isla Norte");
+  const [one] = answer().changes.lines, what = (own) => D.what({ ...one, app: one.app.name, things: 1, ...own }), clients = ["La oficina", "Isla Norte"], doubt = (change, count) => D.doubt({ change, clients, count });
+  assert.deepEqual([what({}), what({ purpose: null }), what({ change: "appointments.move@1" }), what({ change: "plane-tasks.handover@1", to: "" }), what({ change: "plane-tasks.copy@1", things: 3 })], ["Mover una cita", "Un cambio en Citas", "Mover una cita", "Pasar una tarea a otra persona", "Crear 3 tareas"]);
+  assert.deepEqual([what({ change: "plane-tasks.finish@2", things: 2 }), what({ change: "plane-tasks.handover@2", to: "Lucía", things: 3 }), doubt("plane-tasks.finish@2", 2)], ["Dar 2 tareas por hechas", "Pasar 3 tareas a Lucía", "De 2 tareas de La oficina e Isla Norte no se sabe si se han dado por hechas"]);
+  assert.equal(doubt("x.move@1", 1), "De un cambio de La oficina e Isla Norte no se sabe si se ha hecho");
+  assert.equal(doubt("plane-tasks.copy@1", 2), "De 2 tareas de La oficina e Isla Norte no se sabe si están en Plane");
 });
 
-test("where one list is cut the others are cut too, so that no day looks empty when it is not", () => {
-  const at = (n) => new Date(Date.UTC(2026, 11, n, 8)).toISOString(), on = (n, make) => make({ day: at(n).slice(0, 10), last_at: at(n), at: at(n), prepared_at: at(n) });
-  const some = (total) => daysOf(answer({ asked: { total, lines: [30, 29, 28].map((n) => on(n, asked)) }, changes: { total: 3, lines: [30, 28, 20].map((n) => on(n, proposed)) } }));
-  assert.deepEqual([some(3).cut, some(3).days.map((one) => one.day.slice(8))], [false, ["30", "29", "28", "20"]]);
-  assert.deepEqual([some(9).cut, some(9).days.map((one) => one.day.slice(8))], [true, ["30", "29", "28"]]);
-  assert.deepEqual([[1, 0], [2, 1], [3, 1], [99, 4]].map(([enough]) => firstDays(some(3).days, enough).map((part) => part.length)), [[1, 3], [1, 3], [2, 2], [4, 0]]);
+test("what nobody knows leads for a week, only of the clients where it is", () => {
+  const two = [client({ things: 4, made: 4 }), client({ id: "cl_2", name: "Isla Norte", things: 4, made: 2, unknown: 1 })], of = (own) => answer({ changes: { total: 1, lines: [proposed({ state: "partly", yes_at: AT, clients: two, ...own })] } }).changes.lines, DAY = 24 * HOUR;
+  const lead = doubtOf(of({}), Date.parse(AT) + 6 * DAY);
+  assert.deepEqual([lead.clients.map((one) => one.name), lead.count], [["Isla Norte"], 1]);
+  assert.equal(doubtOf(of({}), Date.parse(AT) + 8 * DAY), null, "it is no longer news");
+  assert.equal(doubtOf(of({ clients: [client({ things: 4, made: 2 })] }), Date.parse(AT)), null, "what was not done is known");
+  assert.equal(doubtOf(of({ state: "done", clients: [client({ made: 1 })] }), Date.parse(AT)), null);
+});
+
+const at = (n) => new Date(Date.UTC(2026, 11, n, 8)).toISOString(), on = (n, make, own = {}) => make({ day: at(n).slice(0, 10), last_at: at(n), at: at(n), prepared_at: at(n), ...own });
+test("a client is one logo for each day and agent, with the last time, and where one list is cut the other is cut too", () => {
+  const all = (total, lines = [30, 29, 28].map((n) => on(n, asked))) => consulted(answer({ asked: { total, lines } }, { total: 1, lines: [{ day: at(20).slice(0, 10), agent: { id: "a", program: "Codex" }, client: client(), known: 1, questions: 0, last_at: at(20) }] }));
+  assert.deepEqual([all(3).cut, all(3).days.map((one) => one.slice(8))], [false, ["20", "28", "29", "30"]]);
+  assert.deepEqual([all(9).cut, all(9).days.map((one) => one.slice(8))], [true, ["28", "29", "30"]]);
+  const other = { id: "cl_2", name: "Isla Norte" }, later = "2026-12-30T09:00:00.000Z", [row] = all(2, [on(30, asked, { clients: [client(), other], last_at: later }), on(30, asked, { times: 2 })]).rows, day30 = row.days.get("2026-12-30");
+  assert.deepEqual(day30.map((one) => [one.client.name, one.at, one.parts.map((part) => part.times)]), [["La oficina", later, [3]], ["Isla Norte", later, [1]]]);
+});
+
+test("the days go by fives and today is always the last one, also when nothing was read", () => {
+  const days = ["20", "21", "22", "25", "26", "28", "29"].map((n) => "2026-12-" + n), shown = (back, own = days) => { const one = shownDays(own, "2026-12-30", 5, back); return [one.days.map((day) => day.slice(8)).join(" "), one.before, one.after]; };
+  assert.deepEqual([shown(0), shown(1)], [["25 26 28 29 30", true, false], ["20 21 22 25 26", false, true]]);
+  assert.deepEqual([shown(0, []), shown(0, ["2026-12-30"])], [["30", false, false], ["30", false, false]]);
+});
+
+test("a search goes by words, without accents, and a filter by what became of it", () => {
+  const lines = answer({ changes: { total: 3, lines: [proposed({ id: "a" }), proposed({ id: "b", state: "done", yes_at: AT, clients: [client({ name: "Óptica Nortelia", made: 1 })] }), proposed({ id: "c", state: "expired" })] } }).changes.lines;
+  const ids = (tone, text) => chosenOf(lines, { tone, text }, (one) => `${one.purpose} ${one.clients[0].name}`).map((one) => one.id).join("");
+  assert.deepEqual([ids("all", ""), ids("open", ""), ids("done", ""), ids("no", ""), ids("all", " nortelia  OPTICA "), ids("no", "optica")], ["abc", "a", "b", "c", "b", ""]);
+  assert.deepEqual(counted(lines[1]), { things: 1, made: 1, unknown: 0 });
+});
+
+test("only the agents of somebody who has more than one need their own name", () => {
+  const of = (id, person) => ({ id, program: "Codex", person: person && { id: person, name: person } });
+  assert.deepEqual([...named([of("a", "bea"), of("b", "luis"), of("c", "bea"), of("a", "bea")])], ["a", "c"]);
+  assert.deepEqual([...named([of("a", "bea"), of("a", "bea")])], []);
+  assert.deepEqual([...named([of("a", null), of("b", null)])], ["a", "b"]);
 });

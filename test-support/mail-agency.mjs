@@ -5,6 +5,34 @@ import { connector } from "./connected-agents.mjs";
 
 export const REPLY = "mail.reply@1", LIST = "/api/bff/v1/proposals", ANSWER = "Hola, Luis:\n\nSí, el martes a las doce.";
 
+/** Two questions with the same sender, subject and Date header. Only their arrival times distinguish the previews. */
+export async function twoQuotes({ mail, read, prepare, list }) {
+  const now = new Date();
+  now.setUTCSeconds(0, 0);
+  const before = new Date(now.getTime() - 40 * 86400_000);
+  before.setUTCHours(9, 15);
+  const quotes = [
+    { at: before, id: "low", text: "Son 100 euros. ¿Lo hacemos?" },
+    { at: now, id: "high", text: "Al final son 10.000 euros. ¿Lo hacemos?" },
+  ];
+  for (const { at, id, text } of quotes) mail.box(mail.mail.marta).addMessage("INBOX", { internaldate: at, raw: [
+    "From: Luis Ferrer <luis@panaderia-sol.example>", "To: " + mail.mail.marta, "Reply-To: otro@otro-correo.example",
+    "Date: " + now.toUTCString(), "Subject: Presupuesto", "Message-ID: <" + id + "@post.example>", "Content-Type: text/plain; charset=UTF-8", "", text,
+  ].join("\r\n") });
+  const letters = await read();
+  for (const { text } of quotes) {
+    const letter = letters.find(one => one.written_outside.text.includes(text));
+    assert.equal((await prepare({ ref: letter.id, text: "Sí, adelante." })).status, 200);
+  }
+  const rows = await list();
+  assert.equal(rows.length, 2);
+  return quotes.map(({ at, id }) => {
+    const proposal = rows.find(row => row.parts[0].reply.received_at === at.toISOString());
+    assert.equal(proposal?.subject, "Re: Presupuesto", "the preview gives the mailbox time of " + id);
+    return { at, id, proposal };
+  });
+}
+
 export async function opened(t, start) {
   const wire = connector(), company = await start({ wire });
   t.after(company.close);

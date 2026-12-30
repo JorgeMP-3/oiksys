@@ -12392,7 +12392,7 @@
                                   "string",
                                   "null"
                                 ],
-                                "description": "Where the task is, in the program outside"
+                                "description": "Where it can be looked for in the program outside: the task, or the tasks of the client of a list where nobody knows something"
                               },
                               "to": {
                                 "type": "object",
@@ -12705,53 +12705,6 @@
         }
       }
     },
-    "/api/bff/v1/task-proposals": {
-      "get": {
-        "operationId": "agent.myProposals",
-        "summary": "Prepared changes still awaiting my decision",
-        "security": [{ "sesion": [] }],
-        "x-oiksys-sin-capacidad": "Only the person can see the queue for their own connections.",
-        "responses": {
-          "200": { "description": "Pending proposals", "content": { "application/json": { "schema": {
-            "type": "object", "required": ["proposals"], "properties": {
-              "proposals": { "type": "array", "maxItems": 5, "items": { "$ref": "#/components/schemas/TaskProposal" } }
-            }
-          } } } },
-          "401": { "description": "Authentication required" },
-          "403": { "description": "Forbidden" },
-          "404": { "description": "Not found" },
-          "405": { "description": "Method not allowed" },
-          "503": { "description": "Unavailable" }
-        }
-      },
-      "post": {
-        "operationId": "agent.decideProposal",
-        "summary": "Approve or discard a prepared change once",
-        "security": [{ "sesion": [] }],
-        "x-oiksys-sin-capacidad": "Only the person with their session and CSRF protection.",
-        "requestBody": { "required": true, "content": { "application/json": { "schema": {
-          "type": "object", "additionalProperties": false, "required": ["id", "decision"],
-          "properties": { "id": { "type": "string", "format": "uuid" }, "decision": { "enum": ["approve", "discard"] } }
-        } } } },
-        "responses": {
-          "200": { "description": "Result of the decision", "content": { "application/json": { "schema": {
-            "type": "object", "required": ["result"], "properties": {
-              "result": { "enum": ["done", "discarded", "refused", "unknown"] },
-              "reason": { "enum": ["changed", "only_inside", "no_key", "shared", "cannot_receive", "unavailable"] }
-            }
-          } } } },
-          "400": { "description": "Invalid decision" },
-          "413": { "description": "Body too large" },
-          "415": { "description": "JSON required" },
-          "401": { "description": "Authentication required" },
-          "403": { "description": "Forbidden" },
-          "404": { "description": "Proposal unavailable or already decided" },
-          "409": { "description": "program_off, proposal remains pending" },
-          "405": { "description": "Method not allowed" },
-          "503": { "description": "Unavailable" }
-        }
-      }
-    },
     "/api/bff/v1/proposals": {
       "get": {
         "operationId": "agent.myLists",
@@ -12774,7 +12727,7 @@
       },
       "post": {
         "operationId": "agent.decideList",
-        "summary": "Say yes once to everything in a list, discard it, or say that its result has been read",
+        "summary": "Say yes once to everything in a list, take it back before it begins, discard it, or say that its result has been read",
         "security": [{ "sesion": [] }],
         "x-oiksys-sin-capacidad": "Only the person with their session and CSRF protection.",
         "requestBody": { "required": true, "content": { "application/json": { "schema": { "oneOf": [
@@ -12782,18 +12735,18 @@
             "properties": { "id": { "type": "string", "format": "uuid" }, "decision": { "const": "approve" }, "seen": { "type": "string", "description": "The one of the list that was on the screen" },
               "text": { "type": "string", "minLength": 1, "maxLength": 2048, "description": "Required only for mail.reply. The full final answer as the person left it" } } },
           { "type": "object", "additionalProperties": false, "required": ["id", "decision"],
-            "properties": { "id": { "type": "string", "format": "uuid" }, "decision": { "enum": ["discard", "read"] } } }
+            "properties": { "id": { "type": "string", "format": "uuid" }, "decision": { "enum": ["undo", "discard", "read"] } } }
         ] } } } },
         "responses": {
           "200": { "description": "It was written down. After a yes, the list says how it goes", "content": { "application/json": { "schema": {
-            "type": "object", "required": ["result"], "properties": { "result": { "enum": ["approved", "discarded", "read"] } }
+            "type": "object", "required": ["result"], "properties": { "result": { "enum": ["approved", "undone", "discarded", "read"] } }
           } } } },
           "400": { "description": "Invalid decision" },
           "401": { "description": "Authentication required" },
           "403": { "description": "Forbidden" },
           "404": { "description": "Not of this person, already decided, or of something they no longer have" },
           "405": { "description": "Method not allowed" },
-          "409": { "description": "changed: it is no longer what was on the screen. program_off: the company has the program turned off for agents. Nothing was done" },
+          "409": { "description": "changed: it is no longer what was on the screen. program_off: the company has the program turned off for agents. Nothing was done. begun: it is too late to take the yes back" },
           "413": { "description": "Body too large" },
           "415": { "description": "JSON required" },
           "503": { "description": "Unavailable" }
@@ -12830,68 +12783,7 @@
           "405": { "description": "Method not allowed" },
           "409": { "description": "already_proposed, program_off, or refused with its reason" },
           "413": { "description": "Body too large" },
-          "429": { "description": "proposal_limit, or try_later when the program outside is busy" },
-          "503": { "description": "Unavailable" }
-        }
-      }
-    },
-    "/internal/task-proposals/v1/finish": {
-      "post": {
-        "operationId": "agent.prepareFinish",
-        "summary": "Prepare a finish without changing Plane",
-        "security": [{ "servicioBearer": [] }],
-        "x-oiksys-sin-capacidad": "Only the connector with apps:propose and both consents.",
-        "requestBody": { "required": true, "content": { "application/json": { "schema": {
-          "type": "object", "additionalProperties": false,
-          "required": ["person_id", "agents_generation", "connection_id", "program", "item", "revision", "task"],
-          "properties": {
-            "person_id": { "type": "string", "format": "uuid" }, "agents_generation": { "type": "string", "format": "uuid" },
-            "connection_id": { "type": "string", "format": "uuid" }, "program": { "type": "string", "minLength": 1, "maxLength": 300 },
-            "item": { "type": "string", "maxLength": 73 }, "revision": { "type": "string", "minLength": 1, "maxLength": 100 },
-            "task": { "type": "string", "minLength": 1, "maxLength": 255 }
-          }
-        } } } },
-        "responses": {
-          "200": { "description": "Waiting for review in Inicio", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TaskProposal" } } } },
-          "400": { "description": "Invalid request" },
-          "401": { "description": "Authentication required" },
-          "403": { "description": "Forbidden" },
-          "404": { "description": "Not found" },
-          "409": { "description": "already_proposed for a pending decision, revision_used for a completed or uncertain change, program_off or fresh read unavailable" },
-          "413": { "description": "Body too large" },
-          "429": { "description": "Limit reached" },
-          "405": { "description": "Method not allowed" },
-          "503": { "description": "Unavailable" }
-        }
-      }
-    },
-    "/internal/task-proposals/v1/handover": {
-      "post": {
-        "operationId": "agent.prepareHandover",
-        "summary": "Prepare a handover to one named person without changing Plane",
-        "security": [{ "servicioBearer": [] }],
-        "x-oiksys-sin-capacidad": "Only the connector with apps:propose and both consents.",
-        "requestBody": { "required": true, "content": { "application/json": { "schema": {
-          "type": "object", "additionalProperties": false,
-          "required": ["person_id", "agents_generation", "connection_id", "program", "item", "revision", "task", "to"],
-          "properties": {
-            "person_id": { "type": "string", "format": "uuid" }, "agents_generation": { "type": "string", "format": "uuid" },
-            "connection_id": { "type": "string", "format": "uuid" }, "program": { "type": "string", "minLength": 1, "maxLength": 300 },
-            "item": { "type": "string", "maxLength": 73 }, "revision": { "type": "string", "minLength": 1, "maxLength": 100 },
-            "task": { "type": "string", "minLength": 1, "maxLength": 255 },
-            "to": { "type": "string", "minLength": 1, "maxLength": 200 }
-          }
-        } } } },
-        "responses": {
-          "200": { "description": "Waiting for review in Inicio", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TaskProposal" } } } },
-          "400": { "description": "Invalid request" },
-          "401": { "description": "Authentication required" },
-          "403": { "description": "Forbidden" },
-          "404": { "description": "Not found" },
-          "409": { "description": "already_proposed for a pending decision, revision_used for a completed or uncertain change, program_off or fresh read unavailable" },
-          "413": { "description": "Body too large" },
-          "429": { "description": "Limit reached" },
-          "405": { "description": "Method not allowed" },
+          "429": { "description": "proposal_limit, too_many_names, or try_later when the program outside is busy" },
           "503": { "description": "Unavailable" }
         }
       }
@@ -13443,7 +13335,7 @@
                                   "string",
                                   "null"
                                 ],
-                                "description": "Where the task is, in the program outside"
+                                "description": "Where it can be looked for in the program outside: the task, or the tasks of the client of a list where nobody knows something"
                               },
                               "to": {
                                 "type": "object",
@@ -19703,16 +19595,22 @@
           "leaves": { "type": ["string", "null"], "description": "The program outside the company where it goes" }, "undo": { "type": "boolean" },
           "subject": { "type": ["string", "null"], "description": "null when the person no longer has one of its clients" },
           "seen": { "type": "string", "description": "Only while it waits for a yes. It goes back with it" },
+          "yes_at": { "type": "string", "format": "date-time", "description": "After the yes: when it was. What is missing is tried until 24 hours later" },
+          "begins_at": { "type": "string", "format": "date-time", "description": "After the yes: until then nothing has been asked for, and undo takes the yes back" },
           "disabled": { "const": true, "description": "Only while it waits for a yes and the company has its program turned off for agents" },
           "parts": { "type": "array", "minItems": 1, "items": {
             "type": "object", "required": ["client", "things", "items", "text", "without"], "properties": {
-              "reply": { "type": "object", "description": "Only for mail.reply, a personal part without a client", "required": ["from", "to", "check", "ready"], "properties": {
+              "reply": { "type": "object", "description": "Only for mail.reply, a personal part without a client", "required": ["from", "to", "check", "received_at", "ready"], "properties": {
+                "received_at": { "type": ["string", "null"], "format": "date-time", "description": "Arrival of the original in the mailbox. Null only on older proposals, which cannot be approved" },
                 "from": { "type": "string" }, "to": { "type": "string" }, "check": { "enum": ["passed", "failed", "unknown"] }, "ready": { "type": "boolean" }
               } },
               "client": { "type": ["object", "null"], "description": "null for a personal reply, or when the person no longer has it, and then nothing else of it is said than how many things and what became of them", "properties": { "id": { "type": "string" }, "name": { "type": "string" } } },
               "things": { "type": "integer", "minimum": 1 },
               "items": { "type": ["array", "null"], "items": { "type": "object", "required": ["title", "who", "due", "labels"], "properties": {
-                "title": { "type": "string" }, "who": { "type": "array", "items": { "type": "string" } }, "due": { "type": ["string", "null"], "format": "date" }, "labels": { "type": "array", "items": { "type": "string" } } } } },
+                "title": { "type": "string" }, "who": { "type": "array", "items": { "type": "object", "required": ["name", "id", "photo"], "properties": {
+                  "name": { "type": "string", "description": "As the program calls them" }, "id": { "type": ["string", "null"], "format": "uuid", "description": "Who they are here, if they are of the team" },
+                  "photo": { "type": ["object", "null"], "properties": { "src": { "type": "string" }, "width": { "type": "integer" }, "height": { "type": "integer" } } } } } },
+                "due": { "type": ["string", "null"], "format": "date" }, "labels": { "type": "array", "items": { "type": "string" } } } } },
               "text": { "type": ["string", "null"] },
               "without": { "type": ["array", "null"], "items": { "type": "object", "required": ["kind"], "properties": {
                 "kind": { "enum": ["person", "label", "pictures", "mentions", "links"] }, "name": { "type": "string" }, "count": { "type": "integer" }, "item": { "type": "integer" } } } },
@@ -19721,21 +19619,6 @@
               "reason": { "type": ["string", "null"], "description": "Why it waits, or why it stopped" }
             }
           } }
-        }
-      },
-      "TaskProposal": {
-        "type": "object", "additionalProperties": false,
-        "required": ["id", "action", "program", "verified", "at", "client", "item", "revision", "title", "state", "result"],
-        "if": { "properties": { "action": { "const": "plane-tasks.handover@1" } } },
-        "then": { "required": ["receiver"] }, "else": { "not": { "required": ["receiver"] } },
-        "properties": {
-          "id": { "type": "string", "format": "uuid" }, "action": { "enum": ["plane-tasks.finish@1", "plane-tasks.handover@1"] },
-          "receiver": { "type": "string", "minLength": 1, "maxLength": 200 },
-          "program": { "type": "string" }, "verified": { "type": "boolean" }, "at": { "type": "string", "format": "date-time" },
-          "client": { "type": "object", "required": ["id", "name"], "properties": { "id": { "type": "string" }, "name": { "type": "string" } } },
-          "item": { "type": "string" }, "revision": { "type": "string" }, "title": { "type": "string" },
-          "disabled": { "const": true },
-          "state": { "type": "string" }, "result": { "const": "prepared" }
         }
       },
       "Company": {

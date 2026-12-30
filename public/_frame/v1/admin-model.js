@@ -13,6 +13,8 @@ export const VIEWS = ["people", "roles", "record", "settings", "company"];
 const ASKED = { people: null, roles: "puestos", record: "registro", settings: "ajustes", company: "empresa" };
 /** The part of the record with what the agents read, as `open`: it is a list of its own, and no panel. */
 export const READS = "agentes";
+/** Of the open thing of the record: null, it is not the list of the agents; "", it is of every one; or the identifier of the one that is alone. */
+export const agentIn = (open) => { const [list, id = ""] = String(open ?? "").split(":"); return list === READS && (!id || isUuid(id)) ? id : null; };
 export function placeOf(search) {
   const params = new URLSearchParams(search);
   return { view: VIEWS.find((id) => ASKED[id] === params.get("ver")) ?? "people", open: params.get("abre") };

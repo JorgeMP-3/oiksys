@@ -1,9 +1,12 @@
 // What a letter says, for whoever has to read it (docs/contracts/oiksys-mail-v1.md, section 4). A stranger wrote all of it: here it only becomes
 // text, without what is not seen, and nothing of it is a reason to do anything.
 import { parse } from "parse5";
+import { repeated } from "../way-out/way-out.mjs";
 
-/** What is given of the text of a letter, in characters. */
+/** What is given of the text of a letter, in characters as the portal counts them (UTF-16, where an emoji is two). */
 export const TEXT = 4000;
+/** The start of a text, without half an emoji at the end. */
+const start = (text, most) => (text.length <= most ? text : text.slice(0, most).replace(/[\uD800-\uDBFF]$/, ""));
 // What a person says of somebody and is not their name: «Luis, el de la imprenta».
 const SMALL = new Set(["de", "del", "la", "el", "los", "las", "y", "e", "of", "the", "and"]);
 
@@ -21,8 +24,8 @@ export function isFrom(who, { name, address }) {
 
 /** One line without what is not seen or changes the order of what is read, or null. */
 export function lineOf(text, most) {
-  const line = String(text ?? "").replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, " ").replace(/[\p{Cf}\p{Co}\p{Cn}\p{Cs}]/gu, "").replace(/\s+/gu, " ").trim(), letters = [...line];
-  return line ? (letters.length > most ? letters.slice(0, most - 1).join("") + "…" : line) : null;
+  const line = String(text ?? "").replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, " ").replace(/[\p{Cf}\p{Co}\p{Cn}\p{Cs}]/gu, "").replace(/\s+/gu, " ").trim();
+  return line ? (line.length > most ? start(line, most - 1) + "…" : line) : null;
 }
 
 /** The bytes of a part, as they were before the post packed them. */
@@ -60,11 +63,28 @@ export function textOf(html) {
   return out.join("");
 }
 
-/** The text of a letter: where it comes from (`plain`, or `html` when it was a page), and whether there is more in the mailbox. */
-export function readable(bytes, { type, charset, truncated }) {
-  const raw = decoded(bytes, charset), text = (type === "text/html" ? textOf(raw) : raw).replace(/\r\n?/g, "\n").replace(/[^\P{Cc}\n\t]/gu, "").replace(/[\p{Cf}\p{Co}\p{Cn}]/gu, "")
-    .replace(/[^\S\n]+/gu, " ").replace(/ ?\n ?/g, "\n").replace(/\n{3,}/g, "\n\n").replace(truncated ? /\uFFFD+$/u : /$^/, "").trim(), letters = [...text];
-  return { origin: type === "text/html" ? "html" : "plain", truncated: truncated || letters.length > TEXT, body: letters.slice(0, TEXT).join("") };
+/**
+ * Looks for the key of a mailbox in a letter, in bytes as they came or in a text that is going to be given. In a text it is found as whoever reads it
+ * would copy it: without accents, spaces, capitals or what is not seen in the middle, and also when the text still has something of a page in it.
+ */
+export function holds(key) {
+  const bare = (text) => text.normalize("NFKD").replace(/[\p{M}\p{C}\p{Z}\s\p{Default_Ignorable_Code_Point}]+/gu, "").toLowerCase();
+  // `repeated` remembers the end of what it was given before. Here each thing is looked at alone: a letter does not hold back the next one.
+  const same = (one) => repeated(key)(one), copied = (text) => repeated(bare(key))(bare(text));
+  return (one) => same(one) || typeof one === "string" && (copied(one) || /[&<]/.test(one) && copied(textOf(one)));
+}
+
+/**
+ * The text of a letter: where it comes from (`plain`, or `html` when it was a page), and whether there is more in the mailbox.
+ * Null when `has` finds the key in it, looking before it is cut to what is given.
+ */
+export function readable(bytes, { type, charset, truncated, has }) {
+  // Where the mail was cut, the last word is only half of one, and it could be half a key.
+  const raw = decoded(bytes, charset), all = (type === "text/html" ? textOf(raw) : raw).replace(/\r\n?/g, "\n").replace(/[^\P{Cc}\n\t]/gu, "").replace(/[\p{Cf}\p{Co}\p{Cn}]/gu, "")
+    .replace(/[^\S\n]+/gu, " ").replace(/ ?\n ?/g, "\n").replace(/\n{3,}/g, "\n\n"), end = all.slice(-256);
+  const text = (all.slice(0, -256) + (truncated ? end.replace(/\S*$/, "") : end)).trim();
+  if (has?.(text)) return null;
+  return { origin: type === "text/html" ? "html" : "plain", truncated: truncated || text.length > TEXT, body: start(text, TEXT) };
 }
 
 /** One header `Authentication-Results` (RFC 8601): who writes it and each result, `{ method, result, props }`. What is between quotes or in a comment is not a result. */

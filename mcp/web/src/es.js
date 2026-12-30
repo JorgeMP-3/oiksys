@@ -12,6 +12,7 @@ export default {
   can: 'Podrá leer lo mismo que puedes ver tú.',
   asks: 'Podrá preparar preguntas a otras áreas sobre un cliente, pedir que completen una respuesta y preparar respuestas a lo que pregunten a la tuya.',
   sends: 'Ninguna pregunta sale sola: te espera en «Te toca», y la envías tú, en tu nombre, a las personas de esa área que pueden responder sobre ese cliente.',
+  proposes: 'También podrá proponerte qué conviene saber de un cliente. Solo lo ves tú, y no se guarda nada hasta que dices que sí a cada cosa.',
   cannot: 'No podrá enviar preguntas ni aprobar respuestas, ni cambiar ni borrar nada de lo que hay escrito.',
   choosing: '«Leer y preguntar»:',
   neverApproves: 'Nunca podrá enviar una pregunta ni aprobar una respuesta.',

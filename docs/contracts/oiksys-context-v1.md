@@ -215,7 +215,7 @@ Every answer has a `result` and a `message` in English that tells the agent what
 
 | `result` | What it is |
 |---|---|
-| `texts` | `client`, `texts` and `time_zone`, that of the company, to say the dates. Each text has `id` and `version` to [cite it in a draft](oiksys-requests-v1.md#the-source-of-a-draft), `title`, `text`, `written_by`, `written_at`, `confirmed` (`true` or `false`), `confirmed_by` and `confirmed_at`, with the names of people and never their id. One that is not confirmed has `last_confirmed_version` beside it, with its own `version`, if there is one |
+| `texts` | `client`, `texts` and `time_zone`, that of the company, to say the dates. Each text has `id` and `version` to [cite it in a draft](oiksys-requests-v1.md#the-source-of-a-draft), `title`, `text`, `written_by`, `written_at`, `confirmed` (`true` or `false`), `confirmed_by` and `confirmed_at`, with the names of people and never their id, and `said_by` and `said_on` when it is known who said it. One that is not confirmed has `last_confirmed_version` beside it, with its own `version`, if there is one |
 | `only_card` | The client is theirs and has no text, but there is something in its [card](oiksys-client-card-v1.md) |
 | `nothing_written` | The client is theirs and has neither. `message` says that another area can be [asked](oiksys-requests-v1.md#for-the-agent-of-a-person), if the agent may |
 | `which_client` | The name fits several, or none and some are like it: `clients` has them, and `message` says to ask the person. Nothing was read |
@@ -236,7 +236,7 @@ Every answer has a `result` and a `message` in English that tells the agent what
 - The connection needs the [area `context`](oiksys-mcp-connect-v1.md#areas), with `read` or `write`. Whoever connected before it existed connects the
   agent again to allow it. Until then nothing else changes for that agent.
 - Nothing is remembered between two questions: each one is asked to the portal, which decides and records it.
-- The connector's instructions tell agents when to call it. Codex shows these to its model even when it omits tool descriptions.
+- The connector's instructions tell agents when to call it. Codex 0.180.0 shows its model only their first 247 characters, and no tool descriptions.
   For a client's promotional offer the instructions also suggest listing the
   clients and reading «La oficina» by id if that exact name appears. Its confirmed [«Cómo hacemos una oferta»](../offer.txt)
   is a reference for the draft, subject to the client's terms. It grants no permission to act. «La oficina» is an ordinary

@@ -9,16 +9,16 @@ const DAY = 86400_000, FOLDER = "INBOX";
 /** How many envelopes are looked at, how many at a time, and how much of the text of each letter comes. */
 const LOOK = { envelopes: 2000, batch: 250, bytes: 128 * 1024 };
 
-/** The part of a letter with its text, and the names of what is attached, which is never asked for. */
+/** The part of a letter with its text, and the names of what is attached, which is never asked for. `names`, as they came. */
 export function partsOf(structure) {
-  const attachments = [], texts = [], left = [structure];
+  const attachments = [], names = [], texts = [], left = [structure];
   while (left.length) {
     const node = left.shift(), name = node.dispositionParameters?.filename ?? node.parameters?.name;
     if (node.childNodes?.length && node.type !== "message/rfc822") left.unshift(...node.childNodes);
-    else if (node.disposition === "attachment" || name || !["text/plain", "text/html"].includes(node.type)) attachments.push(lineOf(name, 120) ?? "sin nombre");
+    else if (node.disposition === "attachment" || name || !["text/plain", "text/html"].includes(node.type)) { attachments.push(lineOf(name, 120) ?? "sin nombre"); names.push(name); }
     else texts.push({ part: node.part ?? "1", type: node.type, charset: node.parameters?.charset, encoding: (node.encoding ?? "").toLowerCase() });
   }
-  return { text: texts.find(({ type }) => type === "text/plain") ?? texts[0] ?? null, attachments };
+  return { text: texts.find(({ type }) => type === "text/plain") ?? texts[0] ?? null, attachments, names };
 }
 
 /**
@@ -54,11 +54,13 @@ export function imap({ address, tls, now = Date.now, look = {} }) {
           const one = folder === FOLDER && then === validity && box.exists
             && await client.fetchOne(String(uid), { uid: true, envelope: true, internalDate: true, bodyStructure: true, headers: ["authentication-results", ...reply ? ["from", "message-id", "references"] : []] }, { uid: true });
           if (!one) throw new Failure("gone");
-          const { envelope, internalDate } = one, { text, attachments } = partsOf(one.bodyStructure ?? { type: "text/plain" }), [from = {}, ...more] = envelope?.from ?? [];
+          const { envelope, internalDate } = one, { text, attachments, names } = partsOf(one.bodyStructure ?? { type: "text/plain" }), [from = {}, ...more] = envelope?.from ?? [];
           const got = text && (await client.fetchOne(String(uid), { bodyParts: [{ key: text.part, start: 0, maxLength: bytes }] }, { uid: true }))?.bodyParts?.get(text.part);
           const body = got && unpacked(got, text.encoding), letter = { ref: { folder, validity, uid }, conversation: null, at: new Date(internalDate).toISOString() };
-          // A letter with the key of this mailbox inside, such as the one that welcomes its owner, is not given to anybody.
-          if (has?.(JSON.stringify([envelope, attachments]) + "\n") || body && has?.(Buffer.concat([body, Buffer.from("\n")]))) return { ...letter, secret: true };
+          const words = body ? readable(body, { ...text, truncated: got.length >= bytes, has }) : null;
+          // A letter with the key of this mailbox inside, such as the one that welcomes its owner, is not given to anybody. It is looked for in what came
+          // and in each thing that is given, before it is cut: a page writes a key in many ways, and only its text says what is read.
+          if (body && !words || has && (has(JSON.stringify([envelope, attachments])) || body && has(body) || [envelope?.subject, from.name, from.address, ...names].some((one) => typeof one === "string" && has(one)))) return { ...letter, secret: true };
           if (reply && !more.length && from.address === lineOf(from.address, 254)) {
             // An envelope may have been shortened or repaired. Only accept one unambiguous original From.
             const headers = one.headers.toString().replace(/\r?\n[ \t]+/g, " ").split(/\r?\n/);
@@ -70,7 +72,7 @@ export function imap({ address, tls, now = Date.now, look = {} }) {
             }
           }
           return { ...letter, from: { name: lineOf(from.name, 200), address: lineOf(from.address, 254) }, ...senderCheck(more.length ? null : from.address, one.headers, receiver),
-            subject: lineOf(envelope?.subject, 300), text: body ? readable(body, { ...text, truncated: got.length >= bytes }) : null, attachments };
+            subject: lineOf(envelope?.subject, 300), text: words, attachments };
         },
       });
     }),

@@ -1,6 +1,7 @@
 // OikSys frame v1 · the decisions of the search box, kept apart from the DOM so tests/ can run them
 // (docs/contracts/oiksys-busqueda-v1.md is what the BFF answers; search.js is the box).
 import { clientPageOf } from "./client-id.js";
+import { clean } from "./typed.js";
 
 // The BFF takes 2 to 100 characters; the box asks WAIT ms after the last key and gives a request TIMEOUT ms.
 export const MIN = 2, MAX = 100, WAIT = 200, TIMEOUT = 10_000;
@@ -24,7 +25,8 @@ const sentences = (...parts) => parts.filter(Boolean).join(". ");
 
 // What is asked for the text in the box: trimmed, and nothing with fewer than MIN characters.
 export function queryOf(text) {
-  const query = String(text ?? "").trim().slice(0, MAX);
+  // A telephone copied from a list of contacts brings marks that nobody sees.
+  const query = clean(String(text ?? "")).slice(0, MAX);
   return query.length >= MIN ? query : "";
 }
 // Each server knows its sources. An older one rejects an explicit request for `respuestas`.

@@ -11,38 +11,74 @@ const whole = (value) => Number.isSafeInteger(value) && value >= 0, moment = (va
 const words = (value) => typeof value === "string" && value.trim() !== "";
 // A character that is not seen, or that turns the line round, could make a text say something else.
 const clean = (value) => value.replace(/[\p{Cc}\p{Cf}]/gu, " ").trim(), lines = (value) => value.replace(/[^\P{Cc}\n]|\p{Cf}/gu, " ");
+/** A name of the program, and who it is here, for their face: `{ name, id, photo }`. */
+const whoOf = (one) => ({ name: clean(one.name), id: words(one.id) ? one.id : null, photo: words(one.photo?.src) ? one.photo : null });
 const invalid = () => { throw Object.assign(new Error("proposals_invalid"), { status: 502 }); };
 
-function partOf(part, waits, mail) {
+const arrival = (iso, timeZone, dateStyle) => iso && new Intl.DateTimeFormat("es-ES", { timeZone, dateStyle, timeStyle: "short" }).format(new Date(iso));
+function partOf(part, waits, mail, timeZone) {
   const reply = mail ? part?.reply : null;
   if (mail && (!words(reply?.from) || !words(reply.to) || !words(part.text) || part.client !== null
+    || reply.received_at != null && !moment(reply.received_at)
     || !["passed", "failed", "unknown"].includes(reply.check) || typeof reply.ready !== "boolean")) invalid();
+  const received = arrival(reply?.received_at, timeZone, "long");
   const { client, things, items, text, without, state, made, outcome, reason } = part ?? {};
   if (client !== null && !(words(client?.id) && words(client.name)) || !whole(things) || !things
-    || items !== null && !(Array.isArray(items) && items.length === things && items.every((one) => words(one?.title) && Array.isArray(one.who) && Array.isArray(one.labels) && (one.due === null || words(one.due))))
+    || items !== null && !(Array.isArray(items) && items.length === things && items.every((one) => words(one?.title) && Array.isArray(one.who) && one.who.every((who) => words(who?.name)) && Array.isArray(one.labels) && (one.due === null || words(one.due))))
     || without !== null && !Array.isArray(without) || text !== null && typeof text !== "string"
     || (waits ? !client && !mail || !items : !PARTS.includes(state) || !whole(made) || outcome !== null && !(Array.isArray(outcome) && outcome.length === things && outcome.every((one) => OUTCOMES.includes(one))))) invalid();
-  return { ...(reply ? { reply } : {}), client, things, state: waits ? null : state, made: made ?? 0, outcome: outcome ?? null, reason: reason ?? null, text: text && lines(text),
-    items: items?.map((one) => ({ title: clean(one.title), who: one.who.map(clean), labels: one.labels.map(clean), due: one.due })) ?? null,
+  return { ...(reply ? { reply: { ...reply, received, ready: Boolean(received && reply.ready) } } : {}), client, things, state: waits ? null : state, made: made ?? 0, outcome: outcome ?? null, reason: reason ?? null, text: text && lines(text),
+    items: items?.map((one) => ({ title: clean(one.title), who: one.who.map(whoOf), labels: one.labels.map(clean), due: one.due })) ?? null,
     without: without?.map((one) => ({ ...one, ...(one.name ? { name: clean(one.name) } : {}) })) ?? [] };
 }
 
+// A number with its euros is one word: what changes is the price, and not only its figure.
+const WORD = /\d+(?:[.,]\d+)*(?:\s?€)?|[\p{L}\p{N}]+|\s+|[^\p{L}\p{N}\s]/gu, MOST = 1_000_000, blank = (word) => !word.trim();
+/** Which words of the first are not in the second, in their order: true or false for each one. */
+function missing(mine, other) {
+  const marks = mine.map(() => false);
+  let from = 0, to = mine.length, end = other.length;
+  while (from < to && from < end && mine[from] === other[from]) from++;
+  while (to > from && end > from && mine[to - 1] === other[end - 1]) { to--; end--; }
+  const rows = to - from, columns = end - from;
+  // Two long texts that share nearly nothing are not compared word by word: all of what is between is another text.
+  if (rows * columns > MOST) return marks.fill(true, from, to);
+  const best = Array.from({ length: rows + 1 }, () => new Uint32Array(columns + 1));
+  for (let i = rows - 1; i >= 0; i--) for (let j = columns - 1; j >= 0; j--) best[i][j] = mine[from + i] === other[from + j] ? best[i + 1][j + 1] + 1 : Math.max(best[i + 1][j], best[i][j + 1]);
+  for (let i = 0, j = 0; i < rows;) {
+    if (j < columns && mine[from + i] === other[from + j]) { i++; j++; } else if (j < columns && best[i][j + 1] >= best[i + 1][j]) j++; else marks[from + i++] = true;
+  }
+  return marks;
+}
+/** A text in pieces, `{ text, apart }`: `apart`, the words that are not the same in one of the others. */
+export function apartIn(text, others) {
+  const words_ = text.match(WORD) ?? [], marks = words_.map(() => false);
+  for (const other of others) missing(words_, other.match(WORD) ?? []).forEach((is, n) => { if (is) marks[n] = true; });
+  const pieces = [];
+  words_.forEach((word, n) => {
+    // The space between two words that change goes with them, and the one at an edge does not.
+    const apart = blank(word) ? Boolean(marks[n - 1] && marks[n + 1]) : marks[n];
+    if (pieces.length && pieces.at(-1).apart === apart) pieces.at(-1).text += word; else pieces.push({ text: word, apart });
+  });
+  return pieces;
+}
+
 /** One row for each list. What has been done whole is a notice; what waits for a yes, what is being done and what was left half done are for this person. */
-export function changeRows(body) {
+export function changeRows(body, timeZone) {
   if (!Array.isArray(body?.proposals)) invalid();
   return body.proposals.map((one) => {
     const waits = one?.state === "prepared";
-    if (!words(one?.id) || !words(one.operation) || !words(one.program) || !STATES.includes(one.state) || !moment(one.at) || waits && !words(one.seen) || !Array.isArray(one.parts) || !one.parts.length) invalid();
-    const parts = one.parts.map((part) => partOf(part, waits, one.operation === "mail.reply@1")), kind = kindOf(one.operation), all = parts.reduce((n, part) => n + part.things, 0), made = parts.reduce((n, part) => n + part.made, 0);
+    if (!words(one?.id) || !words(one.operation) || !words(one.program) || !STATES.includes(one.state) || !moment(one.at) || waits && !words(one.seen) || !Array.isArray(one.parts) || !one.parts.length || !waits && !(moment(one.yes_at) && moment(one.begins_at))) invalid();
+    const parts = one.parts.map((part, n) => ({ n, ...partOf(part, waits, one.operation === "mail.reply@1", timeZone) })), kind = kindOf(one.operation), all = parts.reduce((n, part) => n + part.things, 0), made = parts.reduce((n, part) => n + part.made, 0);
     const over = one.state === "ended", good = over && parts.every((part) => part.state === "done" && part.outcome?.every((what) => what === "done")), running = one.state === "approved";
     const names = [...new Set(parts.map(({ client }) => client?.name).filter(Boolean))], ids = new Set(parts.map(({ client }) => client?.id ?? null));
     if (one.operation === "mail.reply@1" && (all !== 1 || !words(one.subject))) invalid();
-    const leaves = one.leaves ? clean(one.leaves) : null, disabled = waits && one.disabled === true;
-    return row("changes", one.id, good ? "notice" : "decision", { title: kind.title(one.subject && clean(one.subject), ids.size), at: one.at, icon: kind.icon ?? "task", label: disabled ? T.off.label(leaves ?? kind.app) : waits ? kind.label : running ? T.running : good ? T.over : T.half,
+    const leaves = one.leaves ? clean(one.leaves) : null, disabled = waits && one.disabled === true, reply = parts[0].reply;
+    return row("changes", one.id, good ? "notice" : "decision", { title: kind.title(one.subject && clean(one.subject), ids.size, all), at: one.at, icon: kind.icon ?? "task", label: disabled ? T.off.label(leaves ?? kind.app) : waits ? kind.label : running ? T.running : good ? T.over : T.half,
       ...(good ? { unread: true } : { waits: true }), client: ids.size === 1 ? parts[0].client : null, actions: [waits ? "review" : "see"],
-      context: parts[0].reply?.to ?? [waits ? kind.things(all) : kind.made(made, all), T.list(names)].filter(Boolean).join(" · "),
+      context: (reply ? [arrival(reply.received_at, timeZone, "short"), reply.to] : [waits ? kind.things(all) : kind.made(made, all), T.list(names)]).filter(Boolean).join(" · "),
       proposal: { program: W.proposal.agent(programName(one.program, 60), one.verified === true) },
-      list: { state: one.state, seen: one.seen ?? null, operation: one.operation, leaves, disabled, parts, all, made, good } });
+      list: { state: one.state, seen: one.seen ?? null, yes: one.yes_at ?? null, begins: running ? one.begins_at : null, operation: one.operation, leaves, disabled, parts, all, made, good } });
   });
 }
 
@@ -61,6 +97,8 @@ export function createChanges({ send, home, away = () => false, wait = setTimeou
   const edit = (list, text) => drafts.set(list.seen, text);
   let timer = null, since = 0, pending = new Set();
   const load = () => home.load("changes"), stateOf = (key) => home.find(key)?.list.state;
+  /** Until it begins, its person can take the yes back. The page only shows it: who decides is the server. */
+  const holds = ({ list }) => list.state === "approved" && Date.parse(list.begins) > now();
   /** The yes is for what is on the screen (`seen`). Whatever is answered, or nothing, the list is read again, and that is what is shown. */
   async function decide({ key, id, list }, decision) {
     if (busy.has(key)) return;
@@ -74,6 +112,9 @@ export function createChanges({ send, home, away = () => false, wait = setTimeou
         await load();
         // If the company has turned the program off, the list that has just been read says it.
         if (!good && stateOf(key) === "prepared" && !home.find(key).list.disabled) problems.set(key, reply && answer?.status === 400 ? "reply" : answer?.status === 409 ? "changed" : "unsent");
+      } else if (decision === "undo") {
+        await load();
+        if (!good && stateOf(key) === "approved") problems.set(key, answer?.status === 409 ? "begun" : "unsent");
       } else if (good || answer?.status === 404) await home.finished(key, decision === "read" ? "seen" : good ? "proposalDiscarded" : "proposalGone");
       else problems.set(key, "unsent");
     } finally { busy.delete(key); tell(); }
@@ -88,5 +129,5 @@ export function createChanges({ send, home, away = () => false, wait = setTimeou
     since ||= now();
     timer = wait(async () => { if (!away()) await Promise.resolve(load()).catch(() => {}); timer = null; follow(); }, now() - since < FIRST ? SOON : CALM);
   }
-  return { draft, edit, decide, follow, busy: (key) => busy.has(key), problem: (key) => problems.get(key) ?? null, subscribe(one) { listeners.add(one); return () => listeners.delete(one); } };
+  return { draft, edit, decide, follow, holds, busy: (key) => busy.has(key), problem: (key) => problems.get(key) ?? null, subscribe(one) { listeners.add(one); return () => listeners.delete(one); } };
 }

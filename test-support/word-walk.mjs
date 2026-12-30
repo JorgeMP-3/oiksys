@@ -123,7 +123,7 @@ async function walk(browser, origin, role) {
   async function behind(page, at, read) {
     const dialog = page.locator("dialog[open]"), items = page.locator("[role=menu]:visible [role=menuitem]");
     const openers = page.locator(":is([aria-haspopup=menu], [aria-haspopup=dialog], [data-ok-action]):visible"), deny = (route) => (route.request().method() === "GET" ? route.fallback() : route.abort());
-    const look = async (name) => { const title = (await dialog.last().locator("h2").first().innerText({ timeout: 2_000 })).trim(); opened.add(title); await read(`${at} ${name}: ${title}`); await fits(page, `${at} ${title}`); };
+    const look = async (name) => { const title = (await dialog.last().locator("h2").first().innerText({ timeout: 2_000 }).catch(() => dialog.last().getAttribute("aria-label"))).trim(); opened.add(title); await read(`${at} ${name}: ${title}`); await fits(page, `${at} ${title}`); };
     const shut = async () => { for (let left = 5; left && await dialog.count(); left--) await page.keyboard.press("Escape"); };
     await page.route("**/*", deny);
     for (let i = 0; i < await openers.count(); i++) {
