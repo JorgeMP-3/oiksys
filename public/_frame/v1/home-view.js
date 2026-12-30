@@ -50,7 +50,7 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
 
   // Where nothing sends rows yet: this company has none of the applications that would.
   // Their agents only bring notices, and what people ask or tell each other comes from no application.
-  const bare = () => Object.entries(home.state().sources).every(([id, { kind }]) => ["agents", "proposals", "changes", "requests", "context", "unconfirmed", "problems", "handed"].includes(id) || kind === "absent");
+  const bare = () => Object.entries(home.state().sources).every(([id, { kind }]) => ["agents", "proposals", "changes", "requests", "context", "unconfirmed", "proposed", "problems", "handed"].includes(id) || kind === "absent");
   const whom = asking({ names: administrators, anyone: T.clients.another, tell: () => draw() });
   let reading = 0;
   /**
