@@ -1,0 +1,47 @@
+{
+  "schema": "oiksys-modulo.v1",
+  "nombre": "mail",
+  "tipo": "aplicacion",
+  "version": "1.0.0",
+  "titulo": "Buzón",
+  "descripcion": "Conecta tu correo y tu agente te dirá qué te han escrito. Solo lee.",
+  "ruta": "/buzon/",
+  "dueno": { "nombre": "OikSys", "correo": "correo@oiksys.example" },
+  "capacidades": [],
+  "permisos": [],
+  "agent_operations": [{
+    "id": "mail.written-by", "version": "1", "dueno": "mail", "tipo": "lectura",
+    "purpose": "Leer en tu correo lo que te ha escrito alguien en los últimos 90 días",
+    "permisos": ["mail:leer"], "por_cliente": false, "datos_personales": true,
+    "method": "GET", "path": "/api/buzon/v1/cartas", "input": { "who": { "type": "string", "maxLength": 200 } },
+    "output": {
+      "maxItems": 10,
+      "statuses": ["complete", "incomplete", "not_connected", "reconnect", "not_allowed", "registration_expired", "try_later", "needs_confirmation", "unreachable"],
+      "fields": {
+        "id": { "type": "string", "maxLength": 1000 },
+        "mailbox": { "type": "string", "maxLength": 254 },
+        "date": { "type": "date" }, "time": { "type": "time" },
+        "sender_check": { "type": "string", "maxLength": 300 },
+        "note": { "type": "string", "maxLength": 200, "nullable": true },
+        "name": { "type": "string", "maxLength": 200, "nullable": true, "outside": true },
+        "address": { "type": "string", "maxLength": 254, "nullable": true, "outside": true },
+        "subject": { "type": "string", "maxLength": 300, "nullable": true, "outside": true },
+        "text": { "type": "string", "maxLength": 4096, "nullable": true, "outside": true },
+        "attachments": { "type": "string", "maxLength": 2048, "nullable": true, "outside": true }
+      }
+    }
+  }],
+  "datos_propios": null,
+  "publicacion": { "nivel": "general" },
+  "servidor": { "salud": "/api/buzon/salud", "protegida": "/api/buzon/v1/buzon", "timeout_s": 12, "correo": {
+    "programa": "Correo",
+    "pasos": [
+      "Abre tu correo en otra pestaña y entra en los ajustes de seguridad de tu cuenta.",
+      "Si hay «Contraseñas de aplicación», crea una con el nombre «OikSys» y cópiala. Se puede borrar sin cambiar la tuya.",
+      "Si no la hay, sirve la contraseña de tu correo.",
+      "Vuelve aquí, pégala y pulsa «Conectar»."
+    ]
+  } },
+  "acceso": { "por_cliente": false, "acciones": { "leer": "Conectar mi correo y leerlo con mi agente" } },
+  "interfaz": { "menu": true }
+}

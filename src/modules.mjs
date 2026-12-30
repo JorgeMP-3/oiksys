@@ -18,7 +18,7 @@ const BUILT_INS = SHARED.map(m => ({ ...m, ...portal[m.id] }));
 export const BUILT_IN_IDS = new Set(BUILT_INS.map(m => m.id));
 export const INSTALLED = new Map(APPLICATIONS.map(app => [app.id, app]));
 // A company key does not give a person a second way in. A personal outside account does.
-export const applicationKind = app => app?.wayOut?.clave.de === "persona" ? "connected" : "integrated";
+export const applicationKind = app => app?.keyOf === "persona" ? "connected" : "integrated";
 const modules = [...BUILT_INS, ...APPLICATIONS];
 export const RESERVED_NAMES = new Set([...RESERVED, ...APPLICATIONS.flatMap(m => [m.id, m.path])]);
 export const APPS = modules.filter(m => m.label).map(m => ({ id: m.id, label: m.label, por_cliente: !!m.perClient }));
