@@ -6,7 +6,7 @@ import { after, before, describe, test } from "node:test";
 import { companyWithApplications, firstWeek } from "../test-support/company-with-applications.mjs";
 import { browsers, openOn } from "../test-support/work-browser.mjs";
 
-const start = await companyWithApplications({ after }), HOME = "/next/", REYES = "Cartel de Reyes", ENGINES = browsers().filter(({ name }) => ["chromium, computer", "webkit, phone"].includes(name));
+const start = await companyWithApplications({ after }), HOME = "/next/", POSTER = "Cartel de Reyes", ENGINES = browsers().filter(({ name }) => ["chromium, computer", "webkit, phone"].includes(name));
 
 for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: launch ? false : "the engine is not installed" }, () => {
   let browser, company;
@@ -36,7 +36,7 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
 
   open("a change half written is still there after closing and after loading the page again, and once sent it can be taken back", "dueno", async ({ page, go, large, layer, press, calm, decided }) => {
     await go();
-    await large(REYES);
+    await large(POSTER);
     await press("Pedir un cambio").click();
     await layer.locator("textarea").fill("El precio, más grande");
     await calm();
@@ -45,7 +45,7 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     await press(/^Cerrar/).click();
     await layer.waitFor({ state: "detached" });
     await page.reload();
-    await large(REYES);
+    await large(POSTER);
     await press("Seguir con tu cambio").click();
     assert.equal(await layer.locator("textarea").inputValue(), "El precio, más grande");
     await calm();
@@ -53,7 +53,7 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     await press("Deshacer").click();
     assert.equal(await layer.locator("textarea").inputValue(), "El precio, más grande", "the words come back too");
     await page.waitForTimeout(6_500);
-    assert.deepEqual([decided(), stateOf(REYES)], [[], true], "nothing was sent");
+    assert.deepEqual([decided(), stateOf(POSTER)], [[], true], "nothing was sent");
   });
 
   open("«Más tarde» asks for when, is still so after loading again, and brings it back", "dueno", async ({ page, go, lead, row, press, read }) => {
@@ -62,32 +62,36 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     await press(/^Más tarde/, lead).click();
     await page.getByRole("menuitem", { name: /^Mañana/ }).click();
     await page.locator(".ok-done", { hasText: "Te lo vuelvo a enseñar mañana, a las 9:00" }).waitFor();
-    assert.equal(await row(REYES).count(), 0);
+    assert.equal(await row(POSTER).count(), 0);
     assert.notEqual(await read(page.locator("#ok-turns")), count);
     await go();
-    const away = page.locator(".ok-turn[data-later]", { hasText: REYES });
+    const away = page.locator(".ok-turn[data-later]", { hasText: POSTER });
     assert.match(await read(away), /Vuelve mañana, a las 9:00/);
     await away.locator(".ok-row-main").click();
     await press("Traerlo de vuelta", lead).click();
-    await row(REYES).waitFor();
+    await row(POSTER).waitFor();
     assert.equal(await read(page.locator("#ok-turns")), count);
   });
 
   open("two quick presses approve it once, it stays in front with the next one offered, and it is done when the page opens again", "dueno", async ({ page, go, large, layer, press, row, decided, read, calm }) => {
     await go();
-    await large(REYES);
+    await large(POSTER);
     await press("Aprobar").dblclick();
-    await layer.locator(".ok-layer-hist [data-now]", { hasText: "Aprobada" }).waitFor();
-    assert.deepEqual([await layer.getByRole("heading", { name: REYES }).count(), decided()], [1, []], "in front, and not sent yet");
+    const mine = layer.locator(".ok-layer-hist [data-now]");
+    await mine.waitFor();
+    assert.match(await read(mine), /Aprobar Enviando…$/, "nobody is told that it is approved before Campañas has said so");
+    assert.doesNotMatch(await read(layer), /Aprobada|Ábrela/);
+    assert.deepEqual([await layer.getByRole("heading", { name: POSTER }).count(), decided()], [1, []], "in front, and not sent yet");
     const next = layer.locator(".ok-layer-next");
     assert.match(await read(next), /^Siguiente \S/);
     await layer.locator(".ok-layer-said b", { hasText: "Aprobada" }).waitFor({ timeout: 12_000 });
+    assert.match(await read(mine), /Aprobada Ahora mismo$/);
     assert.equal(decided().length, 1);
     await calm();
     await press(/^Cerrar/).click();
     await go();
-    assert.deepEqual([await row(REYES).count(), stateOf(REYES)], [0, false]);
-    await page.locator(".ok-recent li", { hasText: REYES }).getByText("Aprobada hoy").waitFor();
+    assert.deepEqual([await row(POSTER).count(), stateOf(POSTER)], [0, false]);
+    await page.locator(".ok-recent li", { hasText: POSTER }).getByText("Aprobada hoy").waitFor();
   });
 
   open("what Campañas refuses comes back to the list with the reason, and nothing is said to be done", "dueno", async ({ page, go, large, layer, press, row, lead }) => {

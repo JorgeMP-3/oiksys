@@ -7,7 +7,7 @@ export default {
   was: "Antes", is: "Ahora", versions: "Versiones", space: "espacio",
   for: (day) => `Es ${day}`, wasFor: (day) => day[0].toUpperCase() + day.slice(1),
   yours: "Pediste un cambio", theirs: (name) => `${name} pidió un cambio`, someone: "Pidieron un cambio",
-  you: "Tú", now: "Ahora mismo",
+  you: "Tú", now: "Ahora mismo", onItsWay: "Enviando…",
   send: (name) => (name ? `Enviar a ${name}` : "Enviar"), back: "Volver", resume: "Seguir con tu cambio",
   lacks: "Escribe antes qué cambiarías.", long: (over) => `Sobran ${over} caracteres.`,
   open: (app) => `Abrir en ${list(app)}`,

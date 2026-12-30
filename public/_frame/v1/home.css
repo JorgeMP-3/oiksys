@@ -47,7 +47,9 @@
 .ok-lead-sheets { --h: min(var(--ph), calc(46cqi / var(--r))); position: relative; display: block; height: var(--h); padding-left: var(--behind, 0px); outline-offset: 6px; }
 .ok-lead-sheets:focus-visible { outline: var(--ok-focus-w) solid var(--on-lead); }
 .ok-lead-sheets img { display: block; width: auto; background: var(--ok-surface-2); }
-.ok-lead-sheets .is-new { position: relative; height: 100%; aspect-ratio: var(--r); box-shadow: 0 22px 60px rgb(0 0 0 / 0.42); }
+.ok-lead-sheets .is-new { position: relative; height: 100%; aspect-ratio: var(--r); background: none; box-shadow: 0 22px 60px rgb(0 0 0 / 0.42); }
+/* The small one, that the list has already, until the large one has come. */
+.ok-lead-sheets .is-first { position: absolute; top: 0; left: var(--behind, 0px); height: 100%; aspect-ratio: var(--r); }
 .ok-lead-sheets .is-old { position: absolute; left: 0; top: 13%; height: 74%; opacity: 0.46; }
 .ok-lead-sheets[data-two] { --behind: min(8.125rem, 8cqi); --h: min(var(--ph), calc(42cqi / var(--r))); }
 .ok-lead-leaf { display: grid; grid-template-rows: auto 1fr auto; height: min(var(--ph), 48cqi); aspect-ratio: 0.8; background: var(--ok-raised); color: var(--ok-fg); text-align: center; box-shadow: 0 22px 60px rgb(0 0 0 / 0.4); container-type: size; }
@@ -164,7 +166,7 @@
 .ok-work .ok-programs-sign .ok-ic { width: 1.625rem; height: 1.625rem; }
 .ok-work .ok-programs-sign.is-all { background: var(--ok-surface-2); color: var(--ok-fg); }
 .ok-programs b { display: block; font-size: 1rem; font-weight: 660; }
-.ok-programs small { display: -webkit-box; margin-top: 0.125rem; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.ok-programs small { display: -webkit-box; overflow-wrap: anywhere; margin-top: 0.125rem; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 
 /* ── A computer ─────────────────────────────────────────────────────────── */
 @media (min-width: 60rem) {
@@ -294,6 +296,8 @@
   .ok-theirs-see { height: 11.25rem; }
   .ok-work[data-ok-open] :is(.ok-turns, .ok-home-under) { display: none; }
   .ok-work[data-ok-open] .ok-home-lead { flex: 1; }
+  /* The bar of the phone is not there, and neither is its place. */
+  .ok-work[data-ok-open] .ok-page { padding-bottom: 0; }
 }
 @media (max-width: 59.99rem) and (min-width: 45rem) {
   .ok-lead:not(.is-whole) { grid-template-columns: minmax(0, 1fr) auto; }
