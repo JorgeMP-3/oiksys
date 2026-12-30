@@ -19,6 +19,7 @@ const show = (...args) => new Promise((resolve) => {
 });
 const forget = () => new Promise((resolve) => request({ socketPath: SOCKET, path: "/forget", method: "POST" }, (r) => r.resume().on("end", resolve)).end(JSON.stringify({ name: NAME })));
 
+let refused;
 const browser = await chromium.launch({ args: [`--host-resolver-rules=MAP ${new URL(ADDRESS).hostname} ${process.env.PLACE_WAY ?? "127.0.0.2"}`] });
 try {
   const context = await browser.newContext({ locale: "es-ES", viewport: { width: 1280, height: 800 } });
@@ -84,11 +85,17 @@ try {
   await luis.getByText("De Luis").waitFor();
   step(`broken in its tables: ${result.output.split("\n")[0]}`);
 
+  writeFileSync(path.join(folder, "extra.txt"), "not shown yet");
   result = await show("--back");
   assert.equal(result.code, 0, result.output);
   await luis.getByRole("heading", { name: "Ensayo", exact: true }).waitFor({ timeout: 8000 });
   await luis.getByText("De Luis").waitFor();
-  step("back to the version before, with what was written");
+  refused = path.join(WORK, result.output.match(/herramientas\/(\.[\w-]+)/)[1]);
+  assert.match(readFileSync(path.join(folder, "src/es.ts"), "utf8"), /title: "Ensayo"/);
+  assert.equal(existsSync(path.join(folder, "extra.txt")), false);
+  assert.match(readFileSync(path.join(refused, "src/es.ts"), "utf8"), /title: "Ensayo dos"/);
+  assert.equal(readFileSync(path.join(refused, "extra.txt"), "utf8"), "not shown yet");
+  step("back in the tab and the folder, with what was written and a copy of the changes");
 
   await luis.getByRole("link", { name: "Bea" }).click();
   await luis.getByText("La ves como Bea Soto, de Clientes").waitFor();
@@ -106,5 +113,6 @@ try {
 } finally {
   await browser.close();
   await forget();
+  if (refused) rmSync(refused, { recursive: true, force: true });
   for (const left of [folder, path.join(path.dirname(WORK), "pictures", NAME), `${path.join(path.dirname(WORK), "pictures", NAME)}-steps.png`, path.join(PAGES, NAME), dataOf(NAME), `${dataOf(NAME)}.before`]) if (existsSync(left)) rmSync(left, { recursive: true, force: true });
 }

@@ -7,6 +7,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { KIT, NAME, SOCKET, dataOf, folderOf, pagesShown, stateOf, writeState } from "./paths.mjs";
 import { dress } from "./routes.mjs";
+import { exchange, stage } from "./work.mjs";
 
 const { start } = await import(pathToFileURL(path.join(KIT, "simulator/server.mjs")).href);
 const KEEP = 12; // versions of each page
@@ -50,9 +51,17 @@ const actions = {
     const { shown = [] } = stateOf(name) ?? {};
     if (shown.length < 2) return { none: true };
     const version = shown.at(-2);
-    await put(name, version);
+    const saved = await stage(name, folderOf(name, version));
+    exchange(name, saved); // keeps even changes made since the last ./show
+    try {
+      await put(name, version);
+    } catch (error) {
+      exchange(name, saved);
+      rmSync(saved, { recursive: true, force: true });
+      throw error;
+    }
     writeState(name, { shown: shown.slice(0, -1), when: new Date().toISOString() });
-    return { version, title: manifestOf(name, version).titulo };
+    return { version, title: manifestOf(name, version).titulo, saved: path.basename(saved) };
   },
   /** A copy of the data as it is now, to try a new version with it before anybody sees it. */
   async copy({ name, to }) {

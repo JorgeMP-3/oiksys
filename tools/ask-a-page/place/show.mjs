@@ -8,6 +8,7 @@ import { setTimeout as wait } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 import { chromium } from "playwright-core";
 import { ADDRESS, BROWSER, BUILDING, CACHE, KIT, NAME, SOCKET, WORK, folderOf, keepVersion, stateOf } from "./paths.mjs";
+import { lock } from "./work.mjs";
 import { dress } from "./routes.mjs";
 import { SERVER_TESTS, passedOf } from "./server-tests.mjs";
 import { cardOf } from "./list.mjs";
@@ -37,18 +38,23 @@ const links = () => {
   for (const p of PEOPLE) console.log(`  ${es.person(p.name, p.from, p.clients.length)}\n    ${ADDRESS}/m/${name}/?persona=${p.alias}`);
 };
 
+const PICTURES = path.join(KIT, "pictures", name); // the folder of the agent has them, the last ones only
+const folder = path.join(BUILDING, name);
+mkdirSync(BUILDING, { recursive: true });
+await lock(`${folder}.lock`); // including --back: read the version and folder only after the previous ./show
+
 if (back) {
-  const { none, version, title } = await place("back", {});
+  const { none, version, title, saved } = await place("back", {}).catch((error) => { console.error(error.message); process.exit(1); });
   if (none) { console.error(es.noBack(name)); process.exit(1); }
-  console.log(es.backTo(title, version));
+  console.log(es.backTo(title, version, name, saved));
   links();
+  savePictures(folderOf(name, version));
   process.exit(0);
 }
 
 const now = stateOf(name)?.shown.at(-1);
 if (again && !now) { console.error(es.missing.title); process.exit(2); }
 const work = again ? folderOf(name, now) : path.join(WORK, name);
-const PICTURES = path.join(KIT, "pictures", name); // the folder of the agent has them, the last ones only
 if (!existsSync(path.join(work, "oiksys-modulo.json"))) { console.error(es.noFolder(name)); process.exit(2); }
 
 class Failed extends Error { constructor(step, output) { super(step); this.output = output; } }
@@ -70,22 +76,13 @@ function tryAndBuild(folder, full) {
   const bin = (tool) => path.join(folder, "node_modules/.bin", tool);
   return [
     run("types", folder, bin("tsc"), ["-p", ".", "--incremental", "--tsBuildInfoFile", path.join(CACHE, `${name}.tsbuildinfo`)]),
-    run("tests", folder, bin("vitest"), ["run", "--reporter=dot"]),
+    // The light page's tests now start a database in beforeAll when storage has been added.
+    run("tests", folder, bin("vitest"), ["run", "--reporter=dot", ...(full ? ["--hookTimeout=30000"] : [])]),
     ...(full && !existsSync(passed) ? [run("server", folder, "sh", ["-c", SERVER_TESTS]).then(() => writeFileSync(passed, ""))] : []),
     run("build", folder, process.execPath, [path.join(import.meta.dirname, "build.mjs"), folder]),
   ];
 }
 
-/** Whoever asks first goes first. If the one that has it is gone, it is free. */
-async function lock(file) {
-  for (;;) {
-    try { writeFileSync(file, String(process.pid), { flag: "wx" }); break; } catch (error) { if (error.code !== "EEXIST") throw error; }
-    try { process.kill(Number(readFileSync(file, "utf8")), 0); await wait(200); } catch { rmSync(file, { force: true }); }
-  }
-  const free = () => rmSync(file, { force: true });
-  process.once("exit", free);
-  return () => { process.off("exit", free); free(); };
-}
 /** The browser of the place, that is always open. If it has just fallen, there is another one in a moment. */
 async function browserOf() {
   for (const end = Date.now() + 20000; ; await wait(200)) {
@@ -191,14 +188,12 @@ async function look(folder, full, again) {
 
 const manifest = JSON.parse(readFileSync(path.join(work, "oiksys-modulo.json"), "utf8"));
 const full = manifest.tipo === "modulo-completo";
-const folder = path.join(BUILDING, name); // always the same one: the types that were already looked at are not looked at again
 let code = 0;
 function savePictures(from) {
   for (const old of [PICTURES, `${PICTURES}-steps.png`]) rmSync(old, { recursive: true, force: true });
   cpSync(path.join(from, "pictures"), PICTURES, { recursive: true, filter: (file) => path.basename(file) !== "list.png" });
   console.log(`${es.pictures}\n  pictures/${name}/{${[...PEOPLE.map((p) => p.alias), "phone"].join(",")}}.png`);
 }
-mkdirSync(BUILDING, { recursive: true });
 mkdirSync(CACHE, { recursive: true });
 
 async function show() {
@@ -227,7 +222,6 @@ async function show() {
 }
 
 try {
-  await lock(`${folder}.lock`); // two at once for the same page would step on each other
   if (!again) await show();
   else { await look(work, full); savePictures(work); }
 } catch (error) {

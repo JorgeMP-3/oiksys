@@ -1,6 +1,6 @@
 // Who has the things that the agency lends, since when and until when. Everybody writes and everybody sees the same.
 import { useState, type ReactNode } from "react";
-import { Avatar, AvatarFallback, Button, EmptyState, Input, Label, Skeleton, cn, focusRing } from "@oiksys/ui";
+import { Avatar, AvatarFallback, Button, EmptyState, Input, Label, Lead, Skeleton, cn, focusRing } from "@oiksys/ui";
 import es from "./es";
 import { addDays, dayOf, inPlace, out, same, type Lent, type Loan } from "./logic";
 import { useRecords } from "./records";
@@ -32,7 +32,7 @@ type Actions = { today: string; change: (id: string, values: Partial<Loan>) => P
 /** What is out. The first one leads: it is late, or the next to come back. */
 export function Outside({ loans, ...actions }: { loans: Lent[] } & Actions) {
   const [first, ...others] = loans;
-  if (!first) return <div className="grid content-center gap-2 bg-accent-soft p-10"><p className="text-h1 leading-tight font-bold [font-stretch:115%]">{es.allIn.title}</p><p className="text-base text-fg-2">{es.allIn.description}</p></div>;
+  if (!first) return <Lead className="grid content-center gap-2 p-10"><p className="text-h1 leading-tight font-bold [font-stretch:115%]">{es.allIn.title}</p><p className="text-base text-fg-2">{es.allIn.description}</p></Lead>;
   return (
     <div className={cn("grid items-start gap-12", others.length > 0 && "min-[1600px]:grid-cols-2")}>
       <One loan={first} lead {...actions} />
@@ -50,12 +50,13 @@ function One({ loan, lead = false, today, change, remove }: { loan: Lent; lead?:
   const [open, setOpen] = useState(false);
   const [asking, setAsking] = useState(false);
   const { failed, busy, keep } = useSaving();
+  const Item = lead ? Lead : "article";
   const late = loan.until !== null && loan.until < today;
   const due = <time dateTime={loan.until ?? undefined} title={loan.until ? es.exact(loan.until) : undefined} className={cn("font-medium", late ? "text-bad" : "text-fg")}>{es.due(loan.until, today)}</time>;
   const back = <Button variant={lead ? "primary" : "secondary"} className={lead ? "h-12 px-6 text-base" : "h-11 px-4 text-b"} disabled={busy} aria-label={es.returnedOf(loan.what)} onClick={() => keep(change(loan.id, { back: today }))}>{es.returned}</Button>;
   const more = <Button variant="ghost" className="h-11 text-b" aria-expanded={open} aria-label={es.changeOf(loan.what)} onClick={() => { setOpen(!open); setAsking(false); }}>{open ? es.done : es.change}</Button>;
   return (
-    <article className={lead ? "grid gap-6 bg-accent-soft p-8 sm:p-10 min-[1600px]:gap-10 min-[1600px]:p-14" : "grid gap-3"}>
+    <Item className={lead ? "grid gap-6 p-8 sm:p-10 min-[1600px]:gap-10 min-[1600px]:p-14" : "grid gap-3"}>
       {lead ? (
         <>
           <div className="grid gap-3">
@@ -83,7 +84,7 @@ function One({ loan, lead = false, today, change, remove }: { loan: Lent; lead?:
         </div>
       )}
       {failed && <Failed />}
-    </article>
+    </Item>
   );
 }
 

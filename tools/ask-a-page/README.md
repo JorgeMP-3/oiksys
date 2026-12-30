@@ -4,7 +4,7 @@ A trial, not part of the product. The owner asks an agent for a page in a chat, 
 
 ```sh
 tools/ask-a-page/make.sh    # makes the folder, the container and the address, or brings them up to date. It keeps what the pages have
-tools/ask-a-page/try.sh     # tries it whole in a browser at the real address, in about a minute
+tools/ask-a-page/try.sh     # tries it whole in a browser at the real address, in two to three minutes
 ```
 
 It needs `box`, Incus and Tailscale, and the address is only for the tailnet, on port 8475.
@@ -14,15 +14,16 @@ It needs `box`, Incus and Tailscale, and the address is only for the tailnet, on
 | Command | What it takes | Seconds |
 |---|---|---|
 | `./devkit crear NAME --titulo "…" [--completo --alcance persona\|herramienta\|cliente]` | Makes a page, ready to show, without the network | 4 to 9 |
+| `./devkit crear NAME --completo --alcance persona\|herramienta\|cliente` | On an existing light page, adds storage and keeps the screen and its tests. Connect the screen to `src/records.ts` when needed. A second conversion is refused | 4 to 9 |
 | `./show NAME` | On a copy: the types, the page's own tests, its `steps.mjs` and how it looks as each person. If all is well, puts it in the address, prints one link for each person and leaves the pictures in `pictures/NAME/`. If not, it says why and what is seen stays | 5 to 14 |
-| `./show --back NAME` | Puts the version before. What people wrote stays | 2 |
+| `./show --back NAME` | Restores the previous version in the browser and the working folder. Keeps what people wrote and prints how to recover the discarded folder | 5 to 20 |
 | `./show --look NAME` | Only the pictures, of the version that is seen | 4 |
 | `./inside COMMAND…` | Any other command, in the container | |
 | `./reset` | Leaves only the two first pages. What there was goes to a copy | 11 |
 
 They work from any folder with their whole path, `~/oiksys/notes/ask-a-page/show NAME`.
 
-**`steps.mjs`**, in the folder of a page, does what somebody would do with it, in five or ten lines of Playwright: `export default async function (page, as) { … }`. `./show` runs it with a copy of the data, before the pictures, so nobody sees what it writes. If a step fails, it prints the line, what was on the screen and where its picture is. Without the file, the page is only opened. `./devkit crear --completo` leaves one to change.
+**`steps.mjs`**, in the folder of a page, does what somebody would do with it, in five or ten lines of Playwright: `export default async function (page, as) { … }`. `./show` runs it with a copy of the data, before the pictures, so nobody sees what it writes. If a step fails, it prints the line, what was on the screen and where its picture is. Without the file, the page is only opened. `./devkit crear --completo` leaves one to change only for a new page.
 
 **The browser** is one Chromium, always open in the container, for one `./show` at a time and with 1.3 GB at most. It does not wait for `box turn`. `try.sh` opens another one, and does.
 

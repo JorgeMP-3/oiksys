@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Printer } from "lucide-react";
 import { useCapability, type CapabilityAnswers, type ReadState } from "@oiksys/client";
-import { Button, Checkbox, EmptyState, Input, Label, Segmented, Skeleton, cn } from "@oiksys/ui";
+import { Button, Checkbox, EmptyState, Input, Label, Lead, Segmented, Skeleton, cn } from "@oiksys/ui";
 import { clientsOf, sheetsOf, type Client, type Kind } from "./data";
 import es from "./es";
 
@@ -44,9 +44,9 @@ function Labels({ clients }: { clients: Client[] }) {
 
   return (
     <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_300px] print:block">
-      <section aria-label={es.sheet} className="overflow-x-auto bg-accent-soft p-6 sm:p-8 min-[1600px]:flex min-[1600px]:flex-wrap min-[1600px]:justify-center min-[1600px]:gap-8 print:block print:overflow-visible print:bg-transparent print:p-0">
+      <Lead aria-label={es.sheet} className="overflow-x-auto p-6 sm:p-8 min-[1600px]:flex min-[1600px]:flex-wrap min-[1600px]:justify-center min-[1600px]:gap-8 print:block print:overflow-visible print:bg-transparent print:p-0">
         {sheets.length === 0 ? <p className="py-24 text-center text-lead text-fg-2">{es.empty}</p> : sheets.map((sheet, i) => <Sheet key={i} clients={sheet} kind={kind} year={year} large={sheets.length === 1} />)}
-      </section>
+      </Lead>
 
       <div className="grid gap-10 max-lg:order-first print:hidden">
         <div className="grid gap-4">
