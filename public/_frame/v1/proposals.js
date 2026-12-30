@@ -2,6 +2,7 @@
 // one yes for all of it, how it goes and what became of each thing.
 import { html, nothing } from "./lib/lit-html.js";
 import { button, closeButton, facts, icon, problemLine } from "./work-controls.js";
+import { mailReply } from "./mail-reply.js";
 import { momentOf } from "./clients-context.js";
 import { longDay } from "./work-dates.js";
 import T, { kindOf } from "./es-proposals.js";
@@ -58,10 +59,10 @@ export function changesView({ changes, timeZone, close }) {
       <h2 class="ok-panel-title" id="ok-panel-title" tabindex="-1"><bdi>${row.title}</bdi></h2>
       ${waits ? facts([[T.by, T.when(row.proposal.program, momentOf(row.at, Date.now(), timeZone))]]) : nothing}
       <div role="status">${waits ? nothing : html`<p class="ok-panel-text">${held ? T.held : state === "approved" ? `${kind.doing(made, all)} ${T.alone}` : good ? kind.done(all, where) : `${kind.part(made, all)} ${made < all ? kind.again ?? T.again : ""}`}</p>`}</div>
-      ${kind.each ? byClient(parts).map((those) => together(those, list, going)) : parts.map((one) => part(one, list, one === going))}
+      ${parts[0].reply ? mailReply(parts[0], kind) : kind.each ? byClient(parts).map((those) => together(those, list, going)) : parts.map((one) => part(one, list, one === going))}
       ${problem ? problemLine(T.problems[problem]) : nothing}
       ${waits ? html`<p class="ok-panel-text">${off ? T.off.note(leaves ?? kind.app) : kind.will(all, where)}</p>` : nothing}
-      ${state === "approved" && !held ? nothing : html`<div class="ok-known-do">${held ? does("undo", T.undo, "quiet") : waits ? html`${does("approve", kind.yes(all), "primary")}${does("discard", T.discard, "quiet")}` : does("read", T.understood, "primary")}</div>`}
+      ${state === "approved" && !held ? nothing : html`<div class="ok-known-do">${held ? does("undo", T.undo, "quiet") : waits ? html`${parts[0].reply ? nothing : does("approve", kind.yes(all), "primary")}${does("discard", T.discard, "quiet")}` : does("read", T.understood, "primary")}</div>`}
     </article>`;
   }
   // What becomes of it is said at the top, and the button they have just pressed is at the bottom.

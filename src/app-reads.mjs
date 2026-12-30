@@ -1,4 +1,5 @@
 // Reads by the agent of a person. Neither end of the call takes an address from the agent.
+import { LETTERS, REPLY } from "./mail-reply.mjs";
 import { createHash } from "node:crypto";
 import { agentDoor, connected, ContextError, fail } from "./context.mjs";
 import { programs, programState, requireProgram } from "./agent-programs.mjs";
@@ -191,6 +192,7 @@ export class AppReads {
     if (this.#calls.get(claims.jti) !== call) hidden();
     return { schema_version: "oiksys.identity.v1", user: { id: claims.sub, member_type: "team" },
       authorization_version: claims.authorization_version, valid_until: new Date(claims.exp * 1000).toISOString(),
+      ...(call.replyRef ? { input: { ref: call.replyRef } } : {}),
       // Of whom the person asks. The program hears it from here, and neither from the agent nor in an address.
       ...(call.given.who === undefined ? {} : { input: { who: call.given.who } }),
       agents_generation: call.given.agents_generation, clientes: clients.map(({ id }) => ({ id, nivel: "read" })),
@@ -209,6 +211,7 @@ export class AppReads {
         const available = async all => {
           const listed = [];
           for (const op of all) {
+            if (op.id === REPLY && !grants.some(g => g.operation === LETTERS && g.stamp === this.reads.get(LETTERS)?.stamp)) continue;
             if (!permitted(who, op) || !mayPropose(who, op, one) || !grants.some(g => g.operation === op.id && g.stamp === op.stamp)) continue;
             if ((await programState(tx, op.dueno)).enabled) listed.push(op.listed);
             else if (op.por_cliente === false) disabled.add(programs.get(op.dueno).label);

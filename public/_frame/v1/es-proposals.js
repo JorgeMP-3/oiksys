@@ -30,6 +30,11 @@ const KINDS = {
     part: (made, all) => (made ? `${made === 1 ? "Se ha pasado 1 tarea" : `Se han pasado ${made} tareas`} de ${all}. Aquí ves cuáles.` : "No se ha pasado ninguna tarea."),
     outcomes: { done: "Pasada", differs: "Pasada", unknown: "No se sabe si se pasó. Míralo antes de repetirla", none: "Sigue siendo tuya" },
   },
+  "mail.reply": {
+    app: "Buzón", icon: "mail", label: "Respuesta preparada", title: subject => subject,
+    to: "Para", from: "Desde", words: "Tu respuesta", check: { passed: "Firma válida del dominio", failed: "La firma no es válida", unknown: "Remitente sin comprobar" },
+    will: () => "Tu buzón solo permite leer. Esta respuesta no se enviará.",
+  },
   "appointments.move": {
     app: "Citas", icon: "calendar", label: "Cambio de cita propuesto", title: (when) => when ? `Mover la cita ${when}` : "Mover una cita",
     things: () => "Citas", made: (n) => n ? "Cita movida" : "Cambio de cita", yes: () => "Mover la cita",
