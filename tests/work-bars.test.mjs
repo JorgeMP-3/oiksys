@@ -68,6 +68,7 @@ for (const { name, launch, context } of browsers(["computer"])) {
         if (item) await page.locator(item).first().click();
         await page.locator(item ? ".ok-panel, .ok-lead" : ".ok-row, .ok-client").first().waitFor();
         await page.waitForLoadState("networkidle");
+        await page.waitForTimeout(800); // What was opened without leaving the page brings its blocks later, and the end moves.
         assert.deepEqual(await under(page, LONG), { over: [], acts: Boolean(acts) }, `${path} ${item ?? ""}`);
       }
     });
