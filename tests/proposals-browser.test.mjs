@@ -36,8 +36,13 @@ for (const { name, launch, context } of browsers()) {
         await row.locator(".ok-row-main").click();
         const text = await said(panel);
         for (const what of ["Cubiertas Benimar 4 tareas", "Canalones Cierzo 4 tareas", "Guion · Cartel de otoño Mateo Sin fecha", "Diseño · Cartel de otoño Lucía Para el lunes 1 de febrero de 2027", "Revisión · Cartel de otoño Sin nadie", "Tejados desde 39 € el metro.", "Tejados desde 45 € el metro.",
-          "Iria no está en ese proyecto: «Revisión · Cartel de otoño» queda sin nadie.", "La etiqueta «Urgente» no existe allí.", "La imagen del texto.", `Está aquí (${folder}).`, "No puede deshacerlo"]) assert.ok(text.includes(what), `${what}\n${text}`);
+          "Iria no está en ese proyecto: «Revisión · Cartel de otoño» queda sin nadie.", "La etiqueta «Urgente» no existe allí.", "La imagen del texto.", "Las copias empiezan de cero: no llevan la fecha del original", "Lo subrayado cambia de un cliente a otro.", `Está aquí (${folder}).`, "No puede deshacerlo"]) assert.ok(text.includes(what), `${what}\n${text}`);
+        const marked = await panel.locator(".ok-apart").allInnerTexts();
+        assert.deepEqual([...new Set(marked)], ["Sin fecha", "39 €", "Para el lunes 1 de febrero de 2027", "45 €"], "what is not the same for both");
+        const inSight = (what) => what.evaluate((one) => { const { top, bottom } = one.getBoundingClientRect(), at = document.elementFromPoint(one.getBoundingClientRect().x + 4, (top + bottom) / 2); return top >= 0 && bottom <= innerHeight && one.contains(at); });
+        for (const label of ["Crear las 8 tareas", "Descartar"]) assert.equal(await inSight(panel.getByRole("button", { name: label, exact: true })), true, label + " is in sight without going down");
         await shot("2-read");
+        if (shots) await page.screenshot({ path: `${shots}/2-sight-${name.replace(/\W+/g, "-")}.png` });
         // Taking a picture in WebKit puts a style in the page, and the browser says that its policy forbids it.
         const sent = () => writes.filter((path) => !shots || path !== "/api/bff/v1/csp-informes");
         assert.deepEqual(sent(), [], "reading writes nothing");

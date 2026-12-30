@@ -145,7 +145,8 @@ While the company has the program turned off for agents, the list is shown with 
 
 `GET` gives the lists that wait, the ones that are being done and the ones whose result has not been read. `POST` takes
 `{"id", "decision": "approve", "seen"}`, and `undo`, `discard` or `read` without `seen`. Whoever administers is nobody here: the list of another
-person is 404 (T). In Inicio everything is above the button: a list has one yes, after its last line.
+person is 404 (T). In Inicio everything comes before the button, that is always in sight:
+a list has one yes. When the same is done for several clients, what is not the same for all of them is marked.
 
 In `items`, each one of `who` has `name`, as it was read, and `id` and `photo` when they are of the team now, for their face. Without them
 the page draws the initials. Whoever sees the list is of the team, which already sees those photos.
