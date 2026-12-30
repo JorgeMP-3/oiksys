@@ -512,13 +512,14 @@ class Installation(unittest.TestCase):
             self.assertTrue((self.state / "secrets/smtp").read_text() == (second if commit else first))
             self.assertEqual(len(list(self.state.glob(".mail-*"))), 1)
 
-    def installation(self):
-        with patch("os.chown"):
-            self.setup(self.args)
+    def installation(self, existing=False):
+        if not existing:
+            with patch("os.chown"):
+                self.setup(self.args)
         self.setup.__globals__.update(compose=lambda *args, **options: None, start=lambda: None)
         release = self.state / "release"
         server = release / "deploy/server"
-        server.mkdir(parents=True)
+        server.mkdir(parents=True, exist_ok=existing)
         for name in ("compose.yaml", "Caddyfile", "init.sql", "Dockerfile", "bootstrap.mjs", "iam/configure.py",
                      "iam/invitations.py", "iam/theme.css", "iam/es.json", "test/lab.yaml", "tailnet.yaml",
                      "tailnet-portal.caddy", "public.yaml", "connector.yaml", "connector-tailnet.yaml",
@@ -1005,8 +1006,8 @@ class Installation(unittest.TestCase):
                 target = next(part for part in command if part.endswith(":/identity"))
                 (Path(target.split(":")[0]) / "signing").write_text("key")
                 return json.dumps({"kty": "RSA", "kid": "installation", "n": secrets.token_hex(8)}).encode()
-            self.assertEqual(command[-1], "routes")
-            return original(["node", SERVER / "application.mjs", "routes"],
+            self.assertEqual(command[-2], "routes")
+            return original(["node", SERVER / "application.mjs", *command[-2:]],
                             env={**os.environ, "OIKSYS_INSTALLATION_DIR": directory}, stderr=subprocess.PIPE)
 
         docker = patch("subprocess.check_output", side_effect=node)
@@ -2109,6 +2110,129 @@ class Installation(unittest.TestCase):
 
     @patch("os.fchown")
     @patch("os.chown")
+    def test_private_way_out_never_falls_back_to_public_dns(self, *_):
+        module, args = self.going_out()
+        state = self.state
+        folder = state / "private-outside/plane-tasks"
+        folder.mkdir(parents=True)
+        host = "plane.example.test 10.10.30.12"
+        ca = Path("/etc/ssl/certs/ca-certificates.crt").read_bytes()
+        (folder / "root.crt").write_bytes(ca)
+        for wrong in ("another.test 10.1.1.1", "plane.example.test 127.0.0.1", "plane.example.test 198.51.100.1"):
+            (folder / "host").write_text(wrong)
+            with self.assertRaisesRegex(ValueError, "salida privada"):
+                module.prepare(state, "test", args)
+        (folder / "host").write_text(host)
+        with patch.object(args, "outside", "http://plane.example.test/demo"), self.assertRaisesRegex(ValueError, "salida privada"):
+            module.prepare(state, "test", args)
+        with redirect_stdout(StringIO()):
+            module.prepare(state, "test", args)
+        module.apply(state, lambda *cmd: None)
+        identity = state / "identity"
+        identity.mkdir()
+        for file in ("signing", "public.jwk"):
+            (identity / file).write_text("placeholder")
+        module.configure(state, "test")
+        self.assertIs(module.policy(self.site)["plane-tasks"]["private_outside"], True)
+        overlay = state / module.OVERLAY
+        before = overlay.read_bytes()
+        service = module.read(overlay)["services"]["way-out-plane-tasks"]
+        self.assertEqual(service["extra_hosts"], {"plane.example.test": "10.10.30.12"})
+        self.assertEqual(service["dns"], ["127.0.0.1"])
+        self.assertEqual(service["environment"]["TZ"], module.time_zone(self.site))
+        self.assertEqual(service["environment"]["NODE_EXTRA_CA_CERTS"], "/run/outside.crt")
+        self.assertNotIn("extra_hosts", module.read(overlay)["services"]["app-plane-tasks"])
+        # The catalogue also refuses a call from an old installer on the current release.
+        result = subprocess.run(["node", SERVER / "application.mjs", "routes"], capture_output=True,
+                                env={**os.environ, "OIKSYS_INSTALLATION_DIR": str(self.site)})
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(b"private HTTPS", result.stderr)
+        # The destination reader must omit a route whose private policy it does not understand.
+        roles = self.site / "roles.json"
+        saved = roles.read_bytes()
+        bad = module.read(roles)
+        bad["applications"]["plane-tasks"]["private_outside"] = False
+        roles.write_text(json.dumps(bad))
+        with self.assertRaisesRegex(ValueError, "plane-tasks.*compatible"):
+            module.catalogue(self.site, "test", ["plane-tasks"], switching=True)
+        self.assertEqual(overlay.read_bytes(), before)
+        roles.write_bytes(saved)
+        target = self.installation(existing=True)
+        with redirect_stdout(StringIO()):
+            self.ops["backup"](target)
+        state.rename(state.parent / "original")
+        self.ops["restore"](target)
+        self.assertEqual((folder / "host").read_text(), host)
+        self.assertEqual((folder / "root.crt").read_bytes(), ca)
+        module.configure(state, "test")
+        self.assertEqual(module.read(overlay)["services"]["way-out-plane-tasks"]["extra_hosts"], service["extra_hosts"])
+        shutil.rmtree(folder)
+        with self.assertRaisesRegex(ValueError, "salida privada"):
+            module.configure(state, "test")
+        with self.assertRaisesRegex(ValueError, "salida privada"):
+            self.ops["cold"].check_applications(state)
+        self.assertEqual(module.read(overlay)["services"]["way-out-plane-tasks"]["extra_hosts"], service["extra_hosts"])
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_private_plane_and_the_company_reader_keep_separate_destinations(self, *_):
+        module, args = self.going_out()
+        state = self.state
+        private = state / "private-outside/plane-tasks"
+        private.mkdir(parents=True)
+        (private / "host").write_text("plane.example.test 10.10.30.12")
+        shutil.copyfile("/etc/ssl/certs/ca-certificates.crt", private / "root.crt")
+        with redirect_stdout(StringIO()):
+            module.prepare(state, "test", args)
+            module.apply(state, lambda *cmd: None)
+            args.directory = REPO / "deploy/adverts"
+            args.digest = module.digest(module.manifest_bytes(args.directory), args.directory / "server")
+            args.outside = "https://graph.example.invalid"
+            with redirect_stderr(StringIO()), self.assertRaisesRegex(ValueError, "allowed roles"):
+                module.prepare(state, "test", args)
+            args.outside = "https://graph.example.test"
+            module.prepare(state, "test", args)
+            module.apply(state, lambda *cmd: None)
+        identity = state / "identity"
+        identity.mkdir()
+        for file in ("signing", "public.jwk"):
+            (identity / file).write_text("placeholder")
+        module.configure(state, "test")
+        services = module.read(state / module.OVERLAY)["services"]
+        plane, reader = services["way-out-plane-tasks"], services["way-out-adverts"]
+        for service in (plane, reader):
+            self.assertEqual(service["environment"]["TZ"], module.time_zone(self.site))
+        self.assertEqual(plane["extra_hosts"], {"plane.example.test": "10.10.30.12"})
+        self.assertEqual(plane["environment"]["NODE_EXTRA_CA_CERTS"], "/run/outside.crt")
+        self.assertEqual(reader["environment"]["OIKSYS_OUTSIDE"], args.outside)
+        self.assertNotIn("extra_hosts", reader)
+        self.assertNotIn("dns", reader)
+        self.assertNotIn("NODE_EXTRA_CA_CERTS", reader["environment"])
+        self.assertFalse(any("private-outside" in mount for mount in reader["volumes"]))
+
+        # An update that needs a yes writes the policies and every service again.
+        self.setup.__globals__.update(compose=MagicMock(), revision=lambda: "test", detach=lambda: None,
+                                      write_pages=lambda site, output: (output / "dist").mkdir())
+        (state / "dist").mkdir()
+        roles = (self.site / "roles.json").read_bytes()
+        self.confirm.return_value = "sí"
+        args.action, args.outside = "update-app", None
+        for name in ("plane-tasks", "adverts"):
+            args.id, args.directory = name, state.parent / name
+            shutil.copytree(REPO / "deploy" / name, args.directory)
+            file = args.directory / module.MANIFEST
+            candidate = {**module.read(file), "descripcion": "Otras palabras."}
+            file.write_text(json.dumps(candidate))
+            args.digest = module.digest(file.read_bytes(), args.directory / "server")
+            with redirect_stdout(StringIO()), patch("sys.stdin.isatty", return_value=True), \
+                    patch("sys.stdout.isatty", return_value=True), patch.object(module, "probe_service"):
+                self.ops["change_application"](args)
+            self.assertEqual(module.read(self.site / "modules" / name / module.MANIFEST), candidate)
+            self.assertEqual((self.site / "roles.json").read_bytes(), roles)
+            self.assertEqual(module.read(state / module.OVERLAY)["services"], services)
+
+    @patch("os.fchown")
+    @patch("os.chown")
     def test_company_reader_is_off_during_an_update_even_when_only_the_code_changes(self, *_):
         module, args = self.going_out()
         state, name = self.state, "adverts"
@@ -2259,6 +2383,8 @@ class Installation(unittest.TestCase):
         for folder in (keys, keys / "plane-tasks", state / "way-out", state / "way-out/plane-tasks"):
             self.assertEqual(folder.stat().st_mode & 0o777, 0o700, folder)
         self.assertEqual(module.read(identity / "services")["plane-tasks"].keys(), {"token_sha256", "apps"})
+        self.assertNotIn("extra_hosts", out)
+        self.assertNotIn("NODE_EXTRA_CA_CERTS", out["environment"])
         self.assertNotIn("way-out", services["portal"]["environment"]["OIKSYS_IDENTITY_PEERS"])
         lines = (state / "routes/routes.caddy").read_text().splitlines()
         self.assertEqual(lines[0], "import key plane-tasks tareas")

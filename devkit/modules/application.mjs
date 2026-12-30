@@ -206,7 +206,7 @@ export function application(m) {
 
 function readApplication(dir, name, policy, matrix) {
   const field = "roles.json applications." + name;
-  fields(policy, field, ["roles"], ["agents", "outside", "read_instances"]);
+  fields(policy, field, ["roles"], ["agents", "outside", "private_outside", "read_instances"]);
   check(unique(policy.roles, r => r !== "client" && matrix.roles.some(role => role.id === r)), field + ".roles");
   check(!("agents" in policy) || typeof policy.agents === "boolean", field + ".agents");
   const folder = join(dir, "modules", name), file = join(folder, "oiksys-modulo.json");
@@ -223,11 +223,15 @@ function readApplication(dir, name, policy, matrix) {
   check(!policy.agents || (app.perClient && app.actions.includes("leer")), field + ".agents");
   // It goes out with an address that somebody accepted, or it is not installed. Without anything declared, there is no address to accept.
   check(app.wayOut ? outsideAddress(policy.outside, app.wayOut) : !("outside" in policy), field + ".outside");
+  if ("private_outside" in policy) {
+    check(policy.private_outside === true && policy.outside?.startsWith("https://"), field + ".private_outside");
+  }
   const instances = policy.read_instances ?? {};
   check(object(instances) && Object.entries(instances).every(([key, value]) =>
     app.manifest.agent_operations?.some(op => op.id + "@" + op.version === key)
     && typeof value === "string" && /^[a-f0-9]{32}$/.test(value)), field + ".read_instances");
-  return { ...app, readInstances: instances, roles: policy.roles, agent: policy.agents === true, outside: policy.outside ?? null };
+  return { ...app, readInstances: instances, roles: policy.roles, agent: policy.agents === true,
+    outside: policy.outside ?? null, ...(policy.private_outside ? { privateOutside: true } : {}) };
 }
 
 // The installation is an allowlist. Only open a file after validating its directory

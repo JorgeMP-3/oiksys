@@ -4,13 +4,16 @@ The keys of the people and the company are outside the folder of the installatio
 """
 from contextlib import closing
 import datetime
+import ipaddress
 import json
 import os
 from pathlib import Path
 import shutil
 import sqlite3
+import ssl
 import subprocess
 import textwrap
+from urllib.parse import urlsplit
 from durable import flush_directory, store
 
 KEYS = Path("/var/lib/oiksys-keys")
@@ -83,6 +86,28 @@ def accept(manifest, address, lab, release):
         raise ValueError(TEXT["onlyHttps"])
     if address and not supported(release):
         raise ValueError(TEXT["updateFirst"])
+    name = manifest["nombre"]
+    if address and (release.parent / "private-outside" / name).exists():
+        private_target(release.parent, name, address)
+        return {"outside": address, "private_outside": True}
+    return {"outside": address} if address else {}
+
+
+def private_target(state, name, address):
+    """Only operator-supplied settings. Never fall back to public DNS on an unreadable private route."""
+    folder = state / "private-outside" / name
+    try:
+        url = urlsplit(address)
+        host, ip = (folder / "host").read_text().split()
+        target = ipaddress.IPv4Address(ip)
+        networks = ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")
+        if url.scheme != "https" or host != url.hostname or not any(target in ipaddress.ip_network(net) for net in networks):
+            raise ValueError()
+        ca = folder / "root.crt"
+        ssl.create_default_context(cafile=str(ca))
+        return host, str(target), ca
+    except (ValueError, OSError, TypeError) as error:
+        raise ValueError(TEXT["privateHost"].format(name=name)) from error
 
 
 def private(folder):
@@ -102,10 +127,10 @@ def folders(state, name):
     return keys, keep
 
 
-def configure(state, name, address, network, keys):
+def configure(state, name, address, network, keys, *, private_host=False):
     """The service of one way out. It is on the network of its application and on one of its own, the only one with exit."""
     own, keep = folders(state, name)
-    return {
+    config = {
         "extends": {"file": "application.yaml", "service": "way-out"},
         "environment": {"OIKSYS_APPLICATION": name, "OIKSYS_ORIGIN": "https://${PORTAL}", "OIKSYS_OUTSIDE": address},
         "networks": {network: {"aliases": ["way-out"]}, "out-" + name: {}},
@@ -113,6 +138,14 @@ def configure(state, name, address, network, keys):
                     f"{state}/applications/{name}/credential:/run/secrets/service:ro",
                     f"{keys}/public.jwk:/run/identity.jwk:ro", f"{own}:/keys", f"{keep}:/keep"],
     }
+    if private_host:
+        host, target, ca = private_target(state, name, address)
+        # Docker still resolves the internal proxy. Never forward an external lookup.
+        config["dns"] = ["127.0.0.1"]
+        config["extra_hosts"] = {host: target}
+        config["volumes"].append(f"{ca}:/run/outside.crt:ro")
+        config["environment"]["NODE_EXTRA_CA_CERTS"] = "/run/outside.crt"
+    return config
 
 
 def read(state, name, query):
