@@ -64,13 +64,6 @@ const ROUTER_LINES = {
   "changes": {
     'const PREPARE = "/internal/proposals/v1/prepare", OWN = "/api/bff/v1/proposals";': "Lists of changes with one yes, extracted by bffRoutes."
   },
-  "proposals": {
-    'const OWN = "/api/bff/v1/task-proposals";': "Prepared decisions of the person, extracted by bffRoutes.",
-    'const PREPARE = "/internal/task-proposals/v1/finish";': "Propose finishing one task, extracted by bffRoutes.",
-    'const PREPARE_HANDOVER = "/internal/task-proposals/v1/handover";': "Propose handing over one task, extracted by bffRoutes.",
-    'const HOME = "/api/tareas/v1/inicio";': "The installed application is the upstream.",
-    'const PASS = "/api/tareas/v1/pasar";': "The installed application is the upstream."
-  },
   "appReads": {
     'const LIST = "/internal/app-reads/v1/list";': "Permitted application reads: extracted by bffRoutes.",
     'const READ = "/internal/app-reads/v1/read";': "Application read by a person’s agent: extracted by bffRoutes.",
@@ -179,12 +172,6 @@ function bffRoutes(routers) {
   const prepareRoute = new RegExp(capture(routers.agents, /const proposal = \/(.*)\/\.exec\(path\)/, 'proposal consent'));
   assert.ok(prepareRoute.test('/api/bff/v1/agents/{id}/proposals/{stamp}'));
   for (const method of ['PUT', 'DELETE']) add(method, '/api/bff/v1/agents/{id}/proposals/{stamp}');
-  assert.ok(server.includes('if (proposalRoute(path) || listRoute(path))'));
-  assert.ok(routers.proposals.includes('path === OWN') && routers.proposals.includes('path === PREPARE ?') && routers.proposals.includes('path === PREPARE_HANDOVER &&'));
-  add('POST', capture(routers.proposals, /const PREPARE = "([^"]+)"/, 'prepare a task'));
-  add('POST', capture(routers.proposals, /const PREPARE_HANDOVER = "([^"]+)"/, 'prepare a handover'));
-  const proposalPath = capture(routers.proposals, /const OWN = "([^"]+)"/, 'task proposal');
-  for (const [,method] of routers.proposals.matchAll(/if \(method === "([A-Z]+)"\)/g)) add(method, proposalPath);
   assert.ok(server.includes('if (listRoute(path))') && routers.changes.includes('path === PREPARE &&'));
   add('POST', capture(routers.changes, /const PREPARE = "([^"]+)"/, 'prepare a list of changes'));
   for (const [,method] of routers.changes.matchAll(/if \(method === "([A-Z]+)"\)/g)) add(method, capture(routers.changes, /, OWN = "([^"]+)"/, 'lists of changes'));
@@ -357,7 +344,7 @@ function bffRoutes(routers) {
   return found;
 }
 const readRouters = async () => Object.fromEntries(await Promise.all([
-  ['server', 'src/server.mjs'], ['problems', 'src/problems.mjs'], ['profile', 'src/profile.mjs'], ['permisos', 'src/permissions.mjs'], ['agents', 'src/agents.mjs'], ['appReads', 'src/app-reads.mjs'], ['proposals', 'src/task-proposals.mjs'], ['changes', 'src/proposals.mjs'], ['handedIn', 'src/handed-in.mjs'], ['toolConnection', 'src/tool-connection.mjs'], ['invented', 'src/invented.mjs'], ['context', 'src/context.mjs'], ['clientCard', 'src/client-card.mjs'], ['myClients', 'src/my-clients.mjs'], ['photos', 'src/photos.mjs'], ['agentReads', 'src/agent-reads.mjs'], ['requests', 'src/requests.mjs'], ['requestsAgent', 'src/requests-agent.mjs'], ['proposedTexts', 'src/proposed-texts.mjs'], ['directorio', 'src/directory.mjs'],
+  ['server', 'src/server.mjs'], ['problems', 'src/problems.mjs'], ['profile', 'src/profile.mjs'], ['permisos', 'src/permissions.mjs'], ['agents', 'src/agents.mjs'], ['appReads', 'src/app-reads.mjs'], ['changes', 'src/proposals.mjs'], ['handedIn', 'src/handed-in.mjs'], ['toolConnection', 'src/tool-connection.mjs'], ['invented', 'src/invented.mjs'], ['context', 'src/context.mjs'], ['clientCard', 'src/client-card.mjs'], ['myClients', 'src/my-clients.mjs'], ['photos', 'src/photos.mjs'], ['agentReads', 'src/agent-reads.mjs'], ['requests', 'src/requests.mjs'], ['requestsAgent', 'src/requests-agent.mjs'], ['proposedTexts', 'src/proposed-texts.mjs'], ['directorio', 'src/directory.mjs'],
   ['identity', 'src/identity/resolve-plane.mjs'], ['jev', 'src/jev.mjs'],
   ['identityRoutes', 'src/identity/routes.mjs'], ['eventos', 'src/events.mjs'], ['eventsOutbox', 'src/events-outbox.mjs'],
 ].map(async ([name, file]) => [name, await read(file)])));
@@ -367,9 +354,6 @@ test('an installed application cannot claim an API prefix from the BFF routers o
   const spec = JSON.parse(await read('openapi/bff.v1.json'));
   // Include routes outside OpenAPI and regex-based guards in the same inventory as bffRoutes.
   const routers = await readRouters();
-  // The target sent to the installed application belongs to that application.
-  routers.proposals = routers.proposals.replace('const HOME = "/api/tareas/v1/inicio";', '');
-  routers.proposals = routers.proposals.replace('const PASS = "/api/tareas/v1/pasar";', '');
   const sources = [...Object.keys(spec.paths), ...Object.values(routers)];
   const prefixes = new Set(sources.flatMap(source => [...source.replaceAll('\\/', '/').matchAll(/\/api\/([a-z][a-z0-9-]*)/g)].map(m => m[1])));
   for (const prefix of prefixes) assert.equal(availableName(prefix), false, '/api/' + prefix + ' must be reserved');
@@ -389,9 +373,6 @@ test('mutations of routes, methods and unknown routing are detected', async () =
     ['another address of the photos', r => r.photos = r.photos.replace('\\/people\\/', '\\/persons\\/')],
     ['consent route', r => r.agents = r.agents.replace('\\/reads\\/', '\\/other\\/')],
     ['action consent', r => r.agents = r.agents.replace('\\/proposals\\/', '\\/other\\/')],
-    ['handover path', r => r.proposals = r.proposals.replace('v1/handover', 'v1/other')],
-    ['task decision method', r => r.proposals = r.proposals.replace('method === "POST"', 'method === "PUT"')],
-    ['task proposal path', r => r.proposals = r.proposals.replace('/task-proposals/v1/', '/task-proposals/v2/')],
     ['list of changes path', r => r.changes = r.changes.replace('/proposals/v1/prepare', '/proposals/v2/prepare')],
     ['list of changes method', r => r.changes = r.changes.replace('method === "POST"', 'method === "PUT"')],
     ['consent dispatch', r => r.server = r.server.replace('readConsent(path)', 'readConsent(url.href)')],

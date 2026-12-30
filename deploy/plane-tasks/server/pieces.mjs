@@ -108,7 +108,7 @@ export function pieces({ reader, record, outside, kinds, now, times }) {
     const { all } = bodiesOf(what, { said, labels, people, source, from, account, external: "0".repeat(32) }), called_ = new Map([...labels].map(([name, id]) => [id, name])), who = new Map(called(people).map(({ id, name }) => [id, name]));
     const absent = steps.flatMap((one, n) => one.people.filter((id) => !people.has(id)).map((id) => ({ id, item: n + 1 }))), here = absent.length ? await reader.members(from) : null;
     return { what, subject: nameFor(source.name, { outside }) || t.untitled, text: told(html, (id) => who.get(id) || t.nameless) || null,
-      parts: all.map((one) => ({ title: one.name, who: one.assignees.map((id) => who.get(id) || t.nameless), due: one.target_date ?? null, labels: (one.labels ?? []).map((id) => called_.get(id)).sort((a, b) => a.localeCompare(b, "es")), seal: sealOf(one) })),
+      parts: all.map((one) => ({ title: one.name, who: one.assignees.map((id) => ({ name: who.get(id) || t.nameless, account: id })), due: one.target_date ?? null, labels: (one.labels ?? []).map((id) => called_.get(id)).sort((a, b) => a.localeCompare(b, "es")), seal: sealOf(one) })),
       without: [...absent.map(({ id, item: n }) => ({ kind: "person", ...(here.get(id)?.name ? { name: here.get(id).name } : {}), item: n })), ...left.map((name) => ({ kind: "label", name })), ...["pictures", "mentions", "links"].filter((kind) => tally[kind]).map((kind) => ({ kind, count: tally[kind] }))] };
   }
   function onlyPrice(source, steps) {

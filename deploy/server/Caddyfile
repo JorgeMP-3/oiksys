@@ -262,7 +262,7 @@ import /etc/caddy/agents/*.caddy
 	# They write down who read, asked or drafted, so none is a GET.
 	@agent {
 		method POST
-		path /internal/proposals/v1/prepare /internal/task-proposals/v1/finish /internal/task-proposals/v1/handover /internal/app-reads/v1/list /internal/app-reads/v1/read /internal/context/v1/read /internal/proposed-texts/v1/look /internal/proposed-texts/v1/propose /internal/requests/v1/areas /internal/requests/v1/ask /internal/requests/v1/draft /internal/requests/v1/list /internal/requests/v1/message /internal/requests/v1/read /internal/requests/v1/waiting
+		path /internal/proposals/v1/prepare /internal/app-reads/v1/list /internal/app-reads/v1/read /internal/context/v1/read /internal/proposed-texts/v1/look /internal/proposed-texts/v1/propose /internal/requests/v1/areas /internal/requests/v1/ask /internal/requests/v1/draft /internal/requests/v1/list /internal/requests/v1/message /internal/requests/v1/read /internal/requests/v1/waiting
 	}
 	handle @lookup {
 		import inside
