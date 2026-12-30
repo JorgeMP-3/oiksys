@@ -132,13 +132,25 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       await page.locator(".tar-list").waitFor();
     });
 
-    open("each person reads only what is theirs, and whoever has no permission, nothing", async ({ page, company, member, first, name, go, enter, connect }) => {
-      // In the page of a client, not being connected is said once, calmly and with the way to it: nothing has failed.
+    open("each person reads only what is theirs, and whoever has no permission, nothing", async ({ page, company, member, name, go, enter, connect }) => {
+      await name(member, "mateo@example.test");
+      await enter("empleado");
+      await page.locator("[data-ok-home]").getByText("Conecta tu cuenta de Plane").waitFor();
+      await go(KEY);
+      assert.equal(await page.getByText("Quién es quién").count(), 0);
+      await connect("plane_api_member");
+      await go("/tareas/");
+      assert.deepEqual(await page.locator(".tar-list b").allInnerTexts(), ["Llamar al transportista"]);
+      await enter("invitado");
+      assert.doesNotMatch((await page.goto(company.address + "/tareas/")).url(), /\/tareas\//);
+    });
+
+    open("the page of a client says calmly that Plane is not connected, with the way to it, until it is", async ({ page, member, first, name, go, enter, connect }) => {
       const client = async (link) => {
         await go(`/next/clientes/?cliente=${first}`);
         const calm = page.locator(".ok-quiet.is-away");
         if (link) await calm.getByRole("link", { name: link, exact: true }).waitFor();
-        else await page.locator(".ok-cl-tasks").getByText("Llamar al transportista").waitFor();
+        else await page.locator(".ok-cl-lead, .ok-cl-tasks").getByText("Llamar al transportista").first().waitFor();
         assert.deepEqual([await calm.count(), await page.locator(".is-lacking").count(), await wide(page)], [link ? 1 : 0, 0, 0]);
       };
       await enter("empleado");
@@ -146,18 +158,11 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       await enter("dueno");
       await name(member, "mateo@example.test");
       await enter("empleado");
-      await page.locator("[data-ok-home]").getByText("Conecta tu cuenta de Plane").waitFor();
       await client("Conecta tu cuenta de Plane");
       await page.locator(".ok-quiet.is-away a").click();
       await page.locator(".tar").getByText("Conecta tu cuenta de Plane").first().waitFor();
-      await go(KEY);
-      assert.equal(await page.getByText("Quién es quién").count(), 0);
       await connect("plane_api_member");
-      await go("/tareas/");
-      assert.deepEqual(await page.locator(".tar-list b").allInnerTexts(), ["Llamar al transportista"]);
       await client(null);
-      await enter("invitado");
-      assert.doesNotMatch((await page.goto(company.address + "/tareas/")).url(), /\/tareas\//);
     });
 
     open("whoever disconnects reads what is left to do in Plane, and that nothing is seen meanwhile", async ({ page, company, owner, name, connect, go }) => {
