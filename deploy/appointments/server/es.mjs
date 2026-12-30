@@ -14,6 +14,8 @@ export default {
     : `del ${dayOf(from.date, to.date)} a las ${from.time} al ${dayOf(to.date)} a las ${to.time}`,
   overlap: (reason, time) => `«${reason}» coincidirá con otra cita a las ${time}.`,
   last: "Última cita", unmarked: "Última sin marcar", coming: "Próxima cita", hidden: "Sin nombre",
+  // What the search of the portal says of one. `kind`: any of them is found by it.
+  found: { kind: "cita", came: "Vino", unmarked: "Sin marcar si vino" },
   arrived: "Ha llegado", registered: "Llegada apuntada", undo: "Deshacer", cancel: "Anular", move: "Mover", moving: (name) => `Mover la cita de ${name}`, keep: "No anular",
   sure: (time, name) => `¿Anular la cita de las ${time} con ${name}?`, sureAbout: "Deja de salir en la agenda y en Inicio.",
   form: { who: "Quién viene", pick: "Elige a alguien", day: "Día", time: "Hora", reason: "Para qué", save: "Guardar cita", move: "Guardar cambio", saving: "Guardando…", close: "Cancelar", leave: "Cerrar" },
