@@ -106,6 +106,16 @@ for (const { name, launch, context, wide } of browsers().filter(one => one.name.
         await page.emulateMedia({ colorScheme: mode });
         await page.screenshot({ path: `${shots}/again-${wide ? 1440 : 390}-${mode}.png` });
       }
+      // What she reads when a colleague connected her address. The way out says it (tests/mail.test.mjs), here only how it looks.
+      await page.route("**/api/buzon/_key/me", async route => {
+        const response = await route.fetch();
+        await route.fulfill({ response, json: { ...await response.json(), state: "not_connected", taken: { address: "marta@tejado.test", by: "person" } } });
+      });
+      await page.goto(address + "/buzon/");
+      const warned = page.getByText(/^Otra persona de la empresa ha conectado marta@tejado\.test en OikSys/);
+      await warned.waitFor();
+      assert.ok((await warned.boundingBox()).y < (await page.getByText("No está conectado.").boundingBox()).y);
+      if (shots) await page.screenshot({ path: `${shots}/taken-${wide ? 1440 : 390}.png` });
     });
   });
 }
