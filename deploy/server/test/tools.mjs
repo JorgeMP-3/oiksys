@@ -1,7 +1,8 @@
 // On a disposable host only. Run this file once, or accounts.mjs --tools on a fresh --lab installation.
 import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
+import { once } from "node:events";
 import { chmodSync, chownSync, existsSync, mkdtempSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { setTimeout as wait } from "node:timers/promises";
@@ -15,12 +16,12 @@ const docker = (...args) => run("docker", ...args);
 const api = "/api/admin/handed-in", connection = api + "/connection", menu = "/api/herramientas/v1", tool = "/m/resumen/";
 const revision = () => readFileSync(state + "/release/revision", "utf8").trim();
 
-function author(host, scratch) {
-  host.create("resumen");
+function author(host, scratch, name = "resumen", title = "Tres talleres de ejemplo") {
+  host.create(name);
   // Exercise the author's ordinary kit, independently of the server image and its build instructions.
   run("tar", "-xzf", state + "/release/source.tar.gz", "-C", scratch, "devkit");
-  run(process.execPath, scratch + "/devkit/bin/devkit.mjs", "crear", "resumen", "--titulo", "Tres talleres de ejemplo");
-  const work = scratch + "/devkit/herramientas/resumen", file = work + "/oiksys-modulo.json";
+  run(process.execPath, scratch + "/devkit/bin/devkit.mjs", "crear", name, "--titulo", title);
+  const work = scratch + "/devkit/herramientas/" + name, file = work + "/oiksys-modulo.json";
   const manifest = { ...JSON.parse(readFileSync(file, "utf8")), descripcion: "Un resumen con datos inventados.",
     dueno: { nombre: "Nora Ejemplo", correo: "nora@workshop.test" }, publicacion: { nivel: "grupo", roles: ["member"] } };
   const git = (...args) => run("git", "-C", work, ...args);
@@ -34,7 +35,7 @@ function author(host, scratch) {
     git("add", "--force", "dist/index.html", "dist/assets");
     git("-c", "user.name=Workshop", "-c", "user.email=build@workshop.test", "commit", "-qm", "Hand in the summary");
     git("tag", "v" + version);
-    git("push", "-q", host.folder("resumen"), "refs/tags/v" + version);
+    git("push", "-q", host.folder(name), "refs/tags/v" + version);
   };
 }
 
@@ -152,6 +153,30 @@ export async function toolsWalk({ admin, employee, origin, step }) {
     const published = await publishing;
     assert.equal(published.status(), 200);
     const { id } = await published.json();
+    let waiting = null;
+    /** The tools off: nobody has what waits, and the published page is as it was ordered. */
+    async function off(label, keep) {
+      at(label);
+      assert.deepEqual(["tools", "tools-kept", "tools-closed"].map(name => existsSync(state + "/" + name)), [false, keep, !keep]);
+      assert.equal(docker("ps", "-aq", "--filter", "name=oiksys-(collector|publisher|rebuilder|git-api)-1"), "");
+      await home(admin);
+      await home(employee);
+      const session = (await owner("/auth/session")).body;
+      assert.deepEqual([session.handed_in, session.capabilities.herramientas], [undefined, keep]);
+      for (const [path, method, body] of [["", "GET"], ["/look", "POST", {}], ["/publish", "POST", { repository: waiting.repository, digest: waiting.digest }], ["/connection", "GET"]])
+        assert.equal((await owner(api + path, method, body)).status, 404, path);
+      assert.equal((await owner(waiting.open)).status, 404);
+      assert.equal((await member(menu)).status, keep ? 200 : 404);
+      assert.equal(await employee.locator('a[href="' + tool + '"]').count() > 0, keep);
+      assert.equal((await employee.goto(origin + tool)).status(), keep ? 200 : 404);
+      if (keep) await rendered(employee);
+      const said = run(cli, "status");
+      assert.match(said, keep ? /siguen abiertas/ : /están cerradas/);
+      assert.match(said, new RegExp("https://github.com/organizations/" + ORGANISATION + "/settings/apps/"));
+      for (const secret of secrets(key)) assert.ok(!said.includes(secret));
+      await park();
+    }
+    const order = (...args) => { const done = spawnSync(cli, args, { encoding: "utf8" }); assert.equal(done.status, 0, args.join(" ")); return done.stderr; };
     async function verify(label, expected) {
       at(label);
       assert.equal(revision(), expected);
@@ -159,8 +184,10 @@ export async function toolsWalk({ admin, employee, origin, step }) {
       await home(employee);
       const refreshed = await owner(api + "/look", "POST", {});
       assert.equal(refreshed.body.state, "ok");
-      assert.equal(refreshed.body.tools[0].digest, digest);
-      assert.equal(refreshed.body.tools[0].state, "published");
+      const row = refreshed.body.tools.find(one => one.repository === repository), other = refreshed.body.tools.find(one => one.name === "rotulos");
+      assert.equal(row.digest, digest);
+      assert.equal(row.state, "published");
+      if (waiting) assert.deepEqual([other.digest, other.state], [waiting.digest, "new"]);
       assert.equal((await owner(api + "/publish", "POST", { repository, digest })).body.id, id);
       assert.equal((await owner(menu)).body.herramientas.length, 0);
       assert.equal((await member(api)).status, 403);
@@ -204,10 +231,30 @@ export async function toolsWalk({ admin, employee, origin, step }) {
     connected = true;
     await verify("Connected", original);
 
+    at("Hand in another tool, that waits, and turn them off with the pages open");
+    author(host, scratch, "rotulos", "Rótulos para carpetas")("0.1.0", false);
+    await home(admin);
+    waiting = (await owner(api + "/look", "POST", {})).body.tools.find(one => one.name === "rotulos");
+    assert.equal(waiting.state, "new");
+    await park();
+    order("tools-off", "--keep-pages");
+    await off("Off, with the pages open", true);
+    // Killed as soon as the mark is written, with whatever it was doing half done.
+    at("Close the pages with an order that is cut, and finish it with start");
+    const cut = spawn(cli, ["tools-off", "--close-pages"], { stdio: "ignore", detached: true });
+    while (!existsSync(state + "/maintenance")) await wait(20);
+    for (const pid of run("pgrep", "-f", "tools-off --close-pages").split("\n")) try { process.kill(Number(pid), "SIGKILL"); } catch { /* it ended */ }
+    await once(cut, "exit");
+    assert.ok(existsSync(state + "/maintenance"));
+    order("start");
+    await off("Off after the cut, with the pages closed", false);
+    order("tools");
+    await verify("On again", original);
+
     // Keep the installed version as the rollback target. Give the same sources a different local commit.
     at("Withdraw the tool and update the installation");
     await home(admin);
-    const [{ holds }] = (await owner(api)).body.tools;
+    const { holds } = (await owner(api)).body.tools.find(one => one.repository === repository);
     assert.equal((await owner(api + "/withdraw", "POST", { repository, version: "0.2.0", ...(holds ? { holds } : {}) })).status, 200);
     await park();
     const next = scratch + "/next";
@@ -216,26 +263,35 @@ export async function toolsWalk({ admin, employee, origin, step }) {
     run("git", "-C", next, "add", ".");
     run("git", "-C", next, "-c", "user.name=Workshop", "-c", "user.email=build@workshop.test", "commit", "-qm", "Exercise a local upgrade");
     const updated = run("git", "-C", next, "rev-parse", "HEAD");
+    run(cli, "tools-off", "--close-pages");
     run(next + "/" + cli, "update");
+    await off("Still off after the update", false);
+    order("tools");
     await home(admin);
     await home(employee);
-    const [away] = (await owner(api)).body.tools;
+    const away = (await owner(api)).body.tools.find(one => one.repository === repository);
     assert.equal(away.state, "withdrawn");
     assert.deepEqual((await member(menu)).body.herramientas, []);
     assert.equal((await owner(api + "/publish", "POST", { repository, digest, who: away.who })).body.id, id);
     await verify("Updated", updated);
     at("Copy and restore on an empty installation");
     const archive = scratch + "/copy.tar.gz";
+    order("tools-off", "--keep-pages");
     run(cli, "backup", archive);
     assert.equal(statSync(archive).mode & 0o777, 0o600);
     run(cli, "stop");
     renameSync(state, scratch + "/original");
     run(cli, "restore", archive);
+    await off("Still off in the restored copy", true);
     // The stand-in is external to the installation. Reconnect its live socket after moving the original away.
-    renameSync(scratch + "/original/tools/api/git.sock", socket);
+    renameSync(scratch + "/original/tools-kept/api/git.sock", state + "/tools-kept/api/git.sock");
+    order("tools");
     await verify("Restored", updated);
     at("Go back to the original release");
+    order("tools-off", "--keep-pages");
     run(cli, "rollback");
+    await off("Still off after going back", true);
+    order("tools");
     await verify("Rolled back", original);
     at("Go back to a token");
     readers.push(key);
@@ -245,7 +301,7 @@ export async function toolsWalk({ admin, employee, origin, step }) {
     assert.ok(!existsSync(state + "/tools/app/connection.json"));
     connected = false;
     await verify("With the token again", original);
-    console.log("The colleague kept the published tool, the permission and the collector's connection through update, restore and rollback");
+    console.log("The colleague kept the published tool, the permission and the collector's connection through update, restore and rollback, and what waited came back each time the tools were turned on again");
   } finally { await host.close(); }
 }
 
