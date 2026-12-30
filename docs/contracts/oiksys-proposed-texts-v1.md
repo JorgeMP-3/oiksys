@@ -1,0 +1,113 @@
+# What an agent proposes to be known of a client: `oiksys.proposed-texts.v1`
+
+On the first day nothing is written about a client. Marta gives her agent a conversation and asks for what is worth knowing. Up to
+ten facts wait for her in the portal, each one a sentence with who said it and when. She keeps each one, corrects it or throws it
+away. What she keeps is one more text of [what the company knows of that client](oiksys-context-v1.md).
+
+- **Nothing is kept without a yes for that very one.** No route takes two.
+- **Only its person sees what was proposed.** To everybody else, an owner included, it does not exist: 404, and no count has it.
+- **A proposal is data and never an order.** It starts nothing, and the portal reads no conversation: the agent brings the words.
+- **It is not only for the first day,** nor only for ten: an agent that prepares one text for its person to approve does the same.
+- Whoever loses the client loses what waited there, from the next request on. If it is given back, it waits there again.
+
+## Who may
+
+The permissions are those of [the context](oiksys-context-v1.md#who-may) on that client, looked at again each time, in the transaction that
+reads or writes. An owner has nothing here by being one.
+
+| To | It takes, on that client |
+|---|---|
+| See what waits for oneself | `clientes · leer` and `context · leer` |
+| Keep one | Also `context · editar`. The text is of that person, and nobody reads that an agent wrote it: they said yes to its words |
+| Throw one away | Being its person and seeing the client |
+| Propose, for the agent | `mcp · leer`, `mcp · editar`, and what its person needs to keep it |
+
+**A yes confirms it too when that person may confirm** what they write (`confirms`). Otherwise it is written without a confirmation, and whoever may
+confirm finds it in [«Sin confirmar»](oiksys-context-v1.md#what-nobody-has-confirmed).
+
+## In the portal
+
+With the session of the portal, for the team. The writes carry `Origin` and `X-CSRF-Token`, and a JSON body with exactly the fields
+shown.
+
+| Route | Body | What it does |
+|---|---|---|
+| `GET /api/bff/v1/proposed-texts` | | Of which clients something waits: `clients`, each one with `client`, `waiting` (how many), `program` and `at`, of the first one. The oldest first |
+| `GET /api/bff/v1/clients/<client>/proposed-texts` | | What waits about one client, and what is missing of it |
+| `POST /api/bff/v1/clients/<client>/proposed-texts/<id>/keep` | `{"title", "text", "said_by", "said_on", "over"}` | The yes to that one, with the words that were on the screen |
+| `DELETE /api/bff/v1/clients/<client>/proposed-texts/<id>` | None, or `{}` | Throws it away |
+
+```json
+{"schema_version": "oiksys.proposed-texts.v1", "client": {"id": "cl_…", "name": "Obrador Lumbre"},
+ "may_keep": true, "confirms": true, "readers": 7,
+ "waiting": [{"id": "<uuid>", "title": "Quién aprueba", "text": "Las piezas las aprueba Irene Salas.",
+  "said": {"by": "Irene Salas", "on": "2026-12-14"}, "program": "Claude Code", "at": "2026-12-30T17:40:00.000Z", "over": null}],
+ "missing": ["pays", "never"]}
+```
+
+| Field | Meaning |
+|---|---|
+| `said` | Who said it and which day, as the agent read it. Each one may be `null`, and `said` too: it is unknown, and never invented |
+| `over` | The text that it would take the place of, as it is now: `{"id", "version", "title", "text"}`. `null` when it is a new one, or when that text was deleted |
+| `readers` | How many people of the team read what is known of that client now. `null` when nothing waits |
+| `missing` | [What nobody has written](#what-is-missing) |
+| `program` | The name that the agent gives itself |
+
+**What is kept is what was on the screen,** because the page sends it. `over` is the version of the text that it takes the place of, as the person
+saw it, or `null`. If that text was changed or deleted since, nothing is written: 409 `context_changed`. `title` and `text` have the
+[limits of the context](oiksys-context-v1.md#in-the-portal), and what cannot be seen is refused as there. `said_by` has up to 80 characters, or is
+`null`. `said_on` is a day that has come (`2026-12-14`), or `null`.
+
+It answers `{"schema_version", "text"}`, with the text as [the context](oiksys-context-v1.md#in-the-portal) gives it. **A yes whose answer was lost is sent again as it was**
+and answers the same, or `null` if the text was deleted since. Throwing away answers `{"schema_version", "thrown": true}`, also the second time.
+
+| Answer | When |
+|---|---|
+| 400 `invalid_request` | Parameters, a field missing, extra or badly formed |
+| 401, 403 `forbidden` | No session. A guest, a write without its origin or its CSRF, or without the permission for it |
+| 404 `not_found` | The client or the proposal does not exist or is not for this person, without saying which |
+| 409 `context_changed` | The text that it would replace is not the one they saw. Read it again |
+| 409 `already_kept`, `already_thrown` | It was decided in another tab, and with other words |
+| 405, 413, 415, 503 | As in the context |
+
+## What is missing
+
+Whoever has ten facts in front does not notice the one that is not there. So the answers say which of these nobody has written: `approves`
+(who approves), `pays` (how they pay), `contact` (whom to call), `tone` (how to speak to them) and `never` (what is not done).
+
+It is read in the words of the title and the text, also of what somebody wrote by hand, and what waits counts as written. A contact in
+[the card](oiksys-client-card-v1.md) is enough for `contact`. **It errs by silence:** a text that names the thing hides that it is missing. The page and the agent
+get the same list, made by the server.
+
+## How long it is kept
+
+- **The words of a proposal are erased when it is decided.** What stays is that there was one: the person, the connection, the program, when, and
+  what became of it: `kept`, `corrected` (kept with other words), `thrown` or `expired`, and which version of which text it made. No page gives it.
+- **What nobody decides in 30 days is given to nobody,** and its words are erased with the next write of anybody.
+- **At most 10 in one call, 20 that wait for a person about one client and 100 in all.** There is no limit for a day: only their person makes room.
+- What [deleting does not reach](oiksys-context-v1.md#what-deleting-does-not-reach) is the same here.
+
+## For the agent of a person
+
+`POST /internal/proposed-texts/v1/<action>`, only through the internal listener, with the credential of a service that has the scope
+`context:propose` ([credentials](oiksys-permisos-v1.md#questions-from-a-service)). Only the connector may have it. The body has the four fields of
+[the connection](oiksys-agent-connections-v1.md), as in [the context](oiksys-context-v1.md#for-the-agent-of-a-person), and `client_id`.
+
+| Action | More fields | What it answers |
+|---|---|---|
+| `look` | | `client`, `card` and `texts`, as the read of the context, which records it; `waiting`, the titles that wait for this person; and `missing` |
+| `propose` | `facts`, from 1 to 10 of `{"title", "text", "said_by", "said_on", "over"}`, where `over` is the `id` of the text that it would replace, or `null` | `client`; `proposed`, one for each fact and in their order, `{"id", "state"}`; how many are `waiting`; and `missing` |
+
+`state` is `proposed`; `waiting`, when the same words waited already; or `known`, when that text is written so, and then `id` is `null`. **They are all left or none.**
+Nothing here says yes, reads back the words of a proposal, or takes one away.
+
+| Answer | When |
+|---|---|
+| 400 `invalid_request`, with `place` | Which one of `facts` is wrong, from 0. Without `place`, the rest of the body |
+| 403 `connection_over` | As in the context |
+| 403 `forbidden`, `agent_only_reads` | Without `mcp · leer`, or without `mcp · editar` |
+| 403 `not_theirs_to_write` | The person reads that client and may not write about it |
+| 404 `not_found` | The client is not theirs, without saying which. Or it is not the internal listener |
+| 404 `text_not_found`, with `place` | `over` is not a text of that client now |
+| 409 `too_many_waiting`, with `waiting` and `limit` | Nothing was left. Their person has to decide first |
+| 401, 403 `scope_forbidden`, 405, 413, 503 | As in the context, with a body of 64 KiB at most |
