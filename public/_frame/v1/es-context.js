@@ -50,5 +50,5 @@ export default catalogue({
   // In «Te toca», to whoever may confirm: what nobody has confirmed as it is now.
   unconfirmed: { label: "Sin confirmar", by: (who) => `Lo escribió ${who}`, you: "Lo escribiste tú", yours: (when) => `Lo escribiste tú, ${when}.`, edit: "Corregir", open: (client) => `Abrir ${client}`,
     ask: { edit: "Si está bien, confírmalo. Si no, corrígelo.", read: "Si está bien, confírmalo." }, down: "No se ha podido leer qué dice.", gone: "Este texto ya no está, o ya no lo puedes confirmar." },
-  did: { written: "Guardado", confirmed: "Confirmado", deleted: "Borrado", asked: "Preguntado", withdrawn: "Pregunta retirada", answered: "Ya tiene respuesta" },
+  did: { written: "Guardado", confirmed: "Confirmado", deleted: "Borrado", asked: "Preguntado", withdrawn: "Pregunta retirada", answered: "Ya tiene respuesta", said: "Mensaje enviado", seen: "Visto", drafted: "Enviado. Falta que alguien lo apruebe", approved: "Contestado" },
 });
