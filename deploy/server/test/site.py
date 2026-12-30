@@ -471,12 +471,16 @@ class Installation(unittest.TestCase):
         for args in (("127.0.0.1", "10.80.10.2"), ("0.0.0.0", "10.80.10.2", "8471"), ("10.80.10.2", "10.80.10.2", "8471"),
                      ("127.0.0.1", "portal", "8471"), ("127.0.0.1", "10.80.10.2", "80"), ("127.0.0.1", "10.80.10.2", "84711")):
             self.assertNotEqual(forward(*args).returncode, 0, args)
+        # Numbers that cannot be an address or a port of theirs.
+        for args in (("999.1.1.1", "10.80.10.2", "8471"), ("000.0.0.0", "10.80.10.2", "8471"), ("127.0.0.1", "10.80.010.2", "8471"),
+                     ("127.0.0.1", "10.80.10.2", "1023"), ("127.0.0.1", "10.80.10.2", "65536"), ("--remove",), ("--remove", "80")):
+            self.assertNotEqual(forward(*args).returncode, 0, args)
         self.assertEqual(list(units.iterdir()), [])
         self.assertEqual(forward("127.0.0.1", "10.80.10.2", "8471", "8472").returncode, 0)
         self.assertEqual(sorted(one.name for one in units.iterdir()), [
             f"oiksys-forward-{port}.{kind}" for port in (8471, 8472) for kind in ("service", "socket")])
         self.assertIn("\nListenStream=127.0.0.1:8471\n", (units / "oiksys-forward-8471.socket").read_text())
-        self.assertIn("systemd-socket-proxyd 10.80.10.2:8471\n", (units / "oiksys-forward-8471.service").read_text())
+        self.assertRegex((units / "oiksys-forward-8471.service").read_text(), "systemd-socket-proxyd .* 10\\.80\\.10\\.2:8471\n")
         # The other half, inside the container, where its neighbours could also knock. Each port says who enters.
         for args in (("--from",), ("--from", "server", "10.80.10.2", "127.0.0.1", "8471"),
                      ("--from", "10.80.10.2", "10.80.10.2", "127.0.0.1", "8471"),
@@ -491,6 +495,9 @@ class Installation(unittest.TestCase):
         for port in (8471, 8472, 8473):
             order = re.search("^ExecStart=(.*)$", (units / f"oiksys-forward-{port}.service").read_text(), re.M)[1]
             self.assertIn(f"TCP4-LISTEN:{port},bind=10.80.10.2,range=10.80.10.129/32,", order)
+        # A port is taken away alone, and one that is not there is no error.
+        self.assertEqual(forward("--remove", "8473", "8474").returncode, 0)
+        self.assertEqual(sorted(one.name for one in units.iterdir()), ["oiksys-forward-8471.service", "oiksys-forward-8472.service"])
         if not shutil.which("socat"):
             self.skipTest("without socat nobody can knock: the laboratory of the pull request does it with systemd")
         answers = type("Answers", (BaseHTTPRequestHandler,), {"log_message": lambda *_: None})
