@@ -48,6 +48,8 @@ export default {
     "bff.clientes": "la lista de clientes", "bff.my-clients": "los clientes de cada persona", "bff.my-tools": "sus herramientas", "bff.my-permissions": "sus permisos", "bff.my-pieces": "sus piezas",
   },
   open: "Abrir",
+  // The two invented people a version is tried as (src/invented.mjs), by alias.
+  invented: { vera: "Vera", leo: "Leo" },
   back: "Devolver",
   returned: ({ reader, when }) => `Devuelta ${when}. ${reader ? `${reader} lee el motivo en su Inicio` : "Nadie lo lee en su Inicio: pásale tú el motivo a quien la hizo"}.`,
   why: (reason) => `Motivo: ${reason}`,
@@ -59,7 +61,8 @@ export default {
     everybody: "todo el equipo", facts: { owner: "La entrega", version: "Versión", reads: "Lee", whom: "Es para" },
     version: (version, before) => (before ? `${version}. Ahora se usa la ${before}` : version),
     nothing: "Nada de OikSys", proves: "según la propia herramienta",
-    try: "Pruébala antes", tryAs: "Abrir",
+    try: "Pruébala antes", tryAs: (name) => `Como ${name}`, tryMine: "Con tus permisos",
+    invented: (names) => `${list(names)} son personas inventadas. Cada una tiene otros clientes, y sus datos también son inventados.`,
     returning: {
       title: (title) => `¿Devolver «${title}»?`, label: "Qué tiene que cambiar", send: "Devolver", sending: "Devolviendo…",
       one: (name) => `Lo leerá ${name}, en su Inicio.`,

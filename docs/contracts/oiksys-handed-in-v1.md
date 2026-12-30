@@ -84,7 +84,8 @@ With the session of whoever administers (`can_manage_roles`): 403 for anybody el
 | `POST /api/admin/handed-in/return` | `{"repository": 123, "digest": "<64 hex>", "reason": "…", "reader": "<id>" or null}`: [returning it](#returning-it). Answers `{version, reader}`, with the name |
 | `GET /api/bff/v1/handed-in` | [What waits in Inicio](#in-inicio), for each person of the team |
 | `GET /api/admin/handed-in/<digest>` | `{"schema_version": "oiksys-herramientas.acceso.v1", id, nombre, version}`, with the digest as `id`: the page of a trial asks before each read |
-| `GET /m/<name>/~<digest>/` | That version, open in [the box](oiksys-caja-v1.md) before it is published |
+| `GET /m/<name>/~<digest>/` | That version, open in [the box](oiksys-caja-v1.md) before it is published. `?como=vera` or `?como=leo`: [as an invented person](#as-an-invented-person) |
+| `GET /api/bff/v1/handed-in/<digest>/<person>/<capability>` | What that version reads there: the invented answer |
 
 ```json
 {
@@ -131,6 +132,20 @@ The box, its policies and its guard are the ones of a published tool. What chang
   answers them with the address of the trial in its place, and the policy lets it load nothing else. So a trial never
   mixes with the files of the version in use. The copy is not changed.
 - Code, styles and images answer without a session, as those of a published tool do, to whoever knows the digest.
+
+### As an invented person
+
+Whoever administers tries a version as **Vera** or as **Leo**, who are invented and have no client in common, and as themselves.
+It is not a way to look as a real person of the company.
+
+- **The page of an invented person has no address of a real read.** Its box is given, for each capability that the manifest declares,
+  the address of its invented answer, with the parameters of the capability in the query. A `como` that is not one of the two opens
+  nothing, so that real data is never taken for invented.
+- **The answers are those of the kit** (`devkit/simulator/`), also in a company with real clients: the portal carries only the files
+  that write them. What answers receives neither the database, nor the session, nor a way out (`src/invented.mjs`).
+- **What has no invented answer** answers 503 `no_invented_answer`, and the page says above the box what is missing, before anything
+  is opened. So does a read of an installed application, whose answers only that application knows.
+- Only whoever administers, on each read, and only while that version is kept.
 
 ## Publishing it
 
