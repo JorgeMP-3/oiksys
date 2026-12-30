@@ -46,7 +46,7 @@ async function trial(t) {
   manifest({ descripcion: "Una herramienta de prueba.", dueno: { nombre: "Persona de prueba", correo: "persona@empresa.example" }, publicacion: { nivel: "grupo", roles: ["paid"] } });
   const inside = (...args) => { const r = spawnSync("git", ["--git-dir", host.folder(name), ...args], { encoding: "utf8" }); assert.equal(r.status, 0, r.stderr); return r.stdout.trim(); };
   const show = async () => { const r = await devkit("proponer", tool); assert.equal(r.status, 0, r.said); return { ...r, code: r.said.match(/--entregar ([0-9a-f]{12})/)?.[1] }; };
-  return { host, point, devkit, manifest, inside, show, dir, asksForLogin: () => existsSync(log) };
+  return { host, point, devkit, manifest, inside, show, dir, stub, asksForLogin: () => existsSync(log) };
 }
 
 test("a tool is shown, handed in with a yes, and handed in again as another version", async (t) => {
@@ -151,4 +151,102 @@ test("the login of the person goes only to the organisation, and stays out of th
   assert.equal(await call(null), "mayNotCreate");
   assert.equal(await call("the-login"), JSON.stringify({ url: `${host.address}/${manifest.nombre}`, again: false }));
   for (const file of [path.join(own, ".oiksys-repository.json"), path.join(host.folder(manifest.nombre), "config")]) assert.equal(readFileSync(file, "utf8").includes("the-login"), false);
+});
+
+const confirmation = (r) => {
+  assert.equal(r.status, 0, r.said);
+  const code = r.said.match(/--confirmar ([0-9a-f]{12})/)?.[1];
+  assert.ok(code, r.said);
+  return code;
+};
+
+test("a private draft can be resumed elsewhere and is never part of a version", async (t) => {
+  const { host, devkit, manifest, inside, dir, asksForLogin } = await trial(t);
+  const source = path.join(tool, "src/App.tsx"), spec = path.join(tool, "src/App.spec.tsx");
+  const original = readFileSync(source), tests = readFileSync(spec);
+  rmSync(spec); writeFileSync(source, "half written");
+  manifest({ descripcion: "", publicacion: { nivel: "personal" }, dueno: null, version: null });
+  writeFileSync(path.join(tool, "clients.csv"), "local only");
+  const preview = await devkit("guardar", tool), code = confirmation(preview);
+  assert.match(preview.said, /src\/App\.tsx[^]*Se quedan[^]*clients\.csv/);
+  writeFileSync(source, "changed");
+  assert.equal((await devkit("guardar", tool, "--confirmar", code)).status, 1);
+  assert.deepEqual(host.asked, []);
+  writeFileSync(source, "half written");
+  const saved = await devkit("guardar", tool, "--confirmar", code);
+  assert.equal(saved.status, 0, saved.said); assert.match(saved.said, /^He guardado [^.\n]+\.\n$/);
+  assert.equal(host.repositories.get(name).private, true);
+  assert.equal(inside("for-each-ref", "--format=%(refname)"), "refs/heads/draft");
+  assert.doesNotMatch(inside("ls-tree", "-r", "--name-only", "draft"), /clients\.csv|\.oiksys-repository|dist\//);
+  assert.equal(inside("show", "draft:src/App.tsx"), "half written");
+  const first = inside("rev-parse", "draft");
+  writeFileSync(source, original);
+  assert.match((await devkit("guardar", tool)).said, /^He guardado/);
+  assert.equal(inside("rev-parse", "draft^"), first);
+  const next = inside("rev-parse", "draft");
+  assert.match((await devkit("guardar", tool)).said, /^He guardado/);
+  assert.equal(inside("rev-parse", "draft"), next, "no empty commit");
+  writeFileSync(spec, tests);
+  const asked = host.asked.length, more = confirmation(await devkit("guardar", tool));
+  assert.equal(host.asked.length, asked);
+  assert.equal((await devkit("guardar", tool, "--confirmar", more)).status, 0);
+  manifest({ descripcion: "Prueba", dueno: { nombre: "Nora", correo: "nora@empresa.example" }, publicacion: { nivel: "general" }, version: "0.1.0" });
+  assert.match((await devkit("guardar", tool)).said, /^He guardado/);
+
+  const other = path.join(dir, "another");
+  // The host runs in this process, so clone over HTTP asynchronously too.
+  const cloned = spawn("git", ["clone", "-q", "--branch", "draft", host.address + "/" + name + ".git", other]);
+  assert.equal(await new Promise(resolve => cloned.on("close", resolve)), 0);
+  assert.deepEqual(readFileSync(path.join(other, "src/App.tsx")), original);
+  const show = await devkit("proponer", other);
+  const sent = await devkit("proponer", other, "--entregar", show.said.match(/--entregar ([0-9a-f]{12})/)?.[1]);
+  assert.equal(sent.status, 0, sent.said);
+  assert.equal(inside("rev-list", "--count", "v0.1.0"), "1");
+  assert.equal(inside("rev-list", "v0.1.0", "--not", "draft"), inside("rev-parse", "main"));
+  assert.match((await devkit("guardar", other)).said, /^He guardado/);
+  assert.equal(asksForLogin(), false);
+});
+
+test("even automatic saves check the folder, the organisation and the private repository", async (t) => {
+  const { host, devkit, inside, dir, point, manifest } = await trial(t);
+  const code = confirmation(await devkit("guardar", tool));
+  assert.equal((await devkit("guardar", tool, "--confirmar", code)).status, 0);
+  const before = inside("rev-parse", "draft"), asked = host.asked.length;
+  for (const [file, text] of [[".env", "A=1"], ["src/index.css", "/* somebody@client.com */"], ["README.md", path.join(dir, "home", "private")],
+    ["src/es.ts", "ghp_" + "a1B2".repeat(9)], ["src/es.ts", "612 345 678"]]) {
+    const target = path.join(tool, file), old = existsSync(target) && readFileSync(target);
+    writeFileSync(target, text);
+    const r = await devkit("guardar", tool);
+    assert.equal(r.status, 1, r.said); assert.ok(r.said.includes(file), r.said);
+    if (old) writeFileSync(target, old); else rmSync(target);
+  }
+  point({ repositories: null });
+  assert.equal((await devkit("guardar", tool)).status, 1);
+  point({ repositories: host.address });
+  manifest({ tipo: "modulo-completo" });
+  assert.equal((await devkit("guardar", tool)).status, 1);
+  manifest({ tipo: "herramienta-ligera", capacidades: [{ id: "anuncios.comentar", version: "1" }] });
+  assert.equal((await devkit("guardar", tool)).status, 1);
+  assert.equal(host.asked.length, asked);
+  manifest({ capacidades: [] });
+  host.repositories.get(name).private = false;
+  assert.match((await devkit("guardar", tool)).said, /es público/);
+  assert.equal(inside("rev-parse", "draft"), before);
+  host.create(name);
+  assert.match((await devkit("guardar", tool)).said, /no es el de esta carpeta/);
+  assert.equal(inside("for-each-ref"), "");
+});
+
+test("a failed first push can be retried but gives no consent for the next save", async (t) => {
+  const { host, devkit, inside, stub, dir } = await trial(t);
+  const code = confirmation(await devkit("guardar", tool));
+  stub("git", 'for arg in "$@"; do if [ "$arg" = push ]; then exit 1; fi; done\nPATH="${PATH#*:}" exec git "$@"');
+  const failed = await devkit("guardar", tool, "--confirmar", code);
+  assert.equal(failed.status, 1, failed.said);
+  assert.equal(inside("for-each-ref"), "");
+  rmSync(path.join(dir, "bin/git"));
+  assert.equal(confirmation(await devkit("guardar", tool)), code);
+  assert.equal((await devkit("guardar", tool, "--confirmar", code)).status, 0);
+  assert.equal(host.repositories.size, 1);
+  assert.equal(inside("rev-list", "--count", "draft"), "1");
 });

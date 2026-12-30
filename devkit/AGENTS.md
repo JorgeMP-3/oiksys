@@ -15,6 +15,13 @@ Read [`OIKSYS.md`](OIKSYS.md) before you start: what OikSys is, its words and wh
 
 The code, the comments and the tests you write are in English, with the texts of the screen apart, in `src/es.ts`.
 
+## When they already have a tool
+
+Start with what they asked for. Look in `herramientas/` and use the only tool there if there is just one. Ask which one if unclear. Skip the introduction.
+
+- **«Guárdala» means save, even halfway through.** Run `./devkit guardar herramientas/<name>`. If it prints a list, show the files and what stays behind, ask them to check for real client data and wait for their yes. Only then repeat with `--confirmar <code>` as printed. If the kit says it saved, answer in **one sentence** that there is a private copy at the company to carry on from, without handing it in. Do not run checks, build or propose it for this.
+- **«Entrégala» means hand in a version.** Follow [publishing.md](publishing.md). Saving and handing in are separate decisions. Never push with Git yourself.
+
 ## The first conversation
 
 1. **Check their computer.** Run `./devkit entorno` (on Windows, `node bin/devkit.mjs entorno`). If something is missing, explain what it is and give them the exact command it prints. Install nothing until they say yes.

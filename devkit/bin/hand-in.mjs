@@ -1,4 +1,4 @@
-// `./devkit proponer`, the part that uploads: each tool is a private repository of the company, and each version a tag.
+// Each tool is a private repository of the company. Versions are tags on main. Work in progress lives on draft alone.
 // The only file of the kit that knows how a repository is made. Its address is `repositories` in installation.json:
 // without one, nothing here runs.
 // What goes up is kept first, on this computer, and is told by a code: what the person saw is what is uploaded.
@@ -28,8 +28,7 @@ function git(dir, args, { env = {}, input } = {}) {
 }
 
 /** Keeps the checked files, with the built page, as they will go up. @returns {string} the code that names them */
-export function keep(manifest, copy, files) {
-  const dir = folder(manifest);
+export function keep(manifest, copy, files, dir = folder(manifest)) {
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
   git(dir, ["init", "--quiet", "--bare", "--object-format=sha1", dir]);
@@ -38,8 +37,7 @@ export function keep(manifest, copy, files) {
 }
 
 /** The whole name of what was kept with that code, or null: another code, or another version of the tool. */
-export function kept(manifest, code) {
-  const dir = folder(manifest);
+export function kept(manifest, code, dir = folder(manifest)) {
   if (!/^[0-9a-f]{12}$/.test(code ?? "") || !existsSync(path.join(dir, "index"))) return null;
   const tree = git(dir, ["write-tree"]).trim();
   return tree.startsWith(code) ? tree : null;
@@ -56,6 +54,14 @@ function personLogin(address) {
 function readRecord(dir) {
   try { return JSON.parse(readFileSync(path.join(dir, RECORD), "utf8")); } catch { return null; }
 }
+
+// Consent belongs to this tool at this organisation, and only covers paths that actually went up.
+export function savedFiles(dir, name, address) {
+  const record = readRecord(dir);
+  return new Set(record?.repositories === address && record.name === name && Number.isSafeInteger(record.id)
+    && Array.isArray(record.files) ? record.files : []);
+}
+
 // Whoever goes on with a tool on another computer has it from its repository.
 function cameFrom(dir, remote) {
   const shown = run("git", ["-C", dir, "rev-parse", "--show-prefix"]);
@@ -68,9 +74,9 @@ function cameFrom(dir, remote) {
  * Uploads what was kept as a version of its repository, which is created the first time.
  * @returns {Promise<{ url: string, again: boolean }>} `again`: that same version was already there
  */
-export async function handIn(dir, manifest, tree, { address, login = personLogin(address) }) {
+export async function handIn(dir, manifest, tree, { address, login = personLogin(address), draft }) {
   const { origin, hostname, pathname } = new URL(address), owner = pathname.slice(1), name = manifest.nombre;
-  const url = `${address}/${name}`, remote = `${url}.git`, own = folder(manifest);
+  const url = `${address}/${name}`, remote = `${url}.git`, own = draft ?? folder(manifest);
   const api = async (method, route, body) => {
     let response;
     try {
@@ -83,36 +89,55 @@ export async function handIn(dir, manifest, tree, { address, login = personLogin
     return { status: response.status, body: await response.json().catch(() => null) };
   };
 
+  const record = readRecord(dir);
   let found = await api("GET", `/repos/${owner}/${name}`);
+  const remember = (files = []) => writeFileSync(path.join(dir, RECORD), JSON.stringify({ repositories: address, id: found.body.id, name, files }, null, 2) + "\n");
   if (found.status === 404) {
+    if (record?.repositories === address && record.name === name) fail("nameTaken", url);
     found = await api("POST", `/orgs/${owner}/repos`, { name, private: true, description: manifest.titulo, has_issues: false, has_wiki: false, has_projects: false });
     // The name is taken by one this person cannot see.
     if (found.status === 422) fail("nameTaken", url);
     if (found.status !== 201 || !Number.isSafeInteger(found.body?.id)) fail("mayNotCreate", owner);
-    writeFileSync(path.join(dir, RECORD), JSON.stringify({ repositories: address, id: found.body.id }, null, 2) + "\n");
+    if (found.body.private !== true) fail("publicRepository", url);
+    remember(); // If the connection breaks during the push, this folder can still try again.
   } else {
     // A repository with this name is only the one of this tool if this folder made it, or came from it.
-    const record = readRecord(dir), mine = found.status === 200 && record?.repositories === address && record.id === found.body?.id;
     if (found.status !== 200) fail(found.status < 400 ? "nameTaken" : "unreachable", url);
-    if (!mine && !cameFrom(dir, remote)) fail("nameTaken", url);
+    if (!Number.isSafeInteger(found.body?.id) || (record?.repositories === address ? record.id !== found.body.id : !cameFrom(dir, remote))) fail("nameTaken", url);
   }
   if (found.body.private !== true) fail("publicRepository", url);
 
   const secret = login ? { GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: `http.${origin}/.extraHeader`, GIT_CONFIG_VALUE_0: `Authorization: Basic ${Buffer.from(`x-access-token:${login}`).toString("base64")}` } : {};
   git(own, ["fetch", "--quiet", "--no-tags", "--prune", remote, "+refs/heads/*:refs/there/*", "+refs/tags/*:refs/tags/*"], { env: secret });
   const refs = new Map(git(own, ["for-each-ref", "--format=%(refname) %(objectname)"]).split("\n").filter(Boolean).map((line) => line.split(" ")));
+  const done = (again) => {
+    const files = savedFiles(dir, name, address);
+    for (const file of git(own, ["ls-tree", "-r", "--name-only", "-z", tree]).split("\0")) if (file && !file.startsWith("dist/")) files.add(file);
+    remember([...files]);
+    rmSync(own, { recursive: true, force: true });
+    return { url, again };
+  };
+  if (draft) {
+    const before = refs.get("refs/there/draft");
+    if (before && git(own, ["rev-parse", `${before}^{tree}`]).trim() === tree) return done(true);
+    // The owner may not even be filled in yet.
+    const commit = git(own, ["-c", "user.name=OikSys", "-c", "user.email=kit@oiksys.invalid", "commit-tree", tree,
+      ...(before ? ["-p", before] : []), "-m", "Save work in progress"]).trim();
+    git(own, ["push", "--quiet", remote, `${commit}:refs/heads/draft`], { env: secret });
+    return done(false);
+  }
   const tag = `v${manifest.version}`, mine = tag.match(VERSION);
   if (refs.has(`refs/tags/${tag}`)) {
     if (git(own, ["rev-parse", `refs/tags/${tag}^{tree}`]).trim() !== tree) fail("versionTaken", manifest.version);
-    return { url, again: true };
+    return done(true);
   }
   const last = [...refs.keys()].map((ref) => ref.replace("refs/tags/", "").match(VERSION)).filter(Boolean).reduce((a, b) => (a && later(a, b) ? a : b), null);
   if (last && !later(mine, last)) fail("versionBehind", last[0].slice(1));
-  const before = refs.get("refs/there/main"), who = manifest.dueno;
+  // Never inherit a default branch or a draft. Only the previous version can be a parent.
+  const before = last && `refs/tags/${last[0]}^{commit}`, who = manifest.dueno;
   const commit = git(own, ["commit-tree", tree, ...(before ? ["-p", before] : []), "-m", `Version ${manifest.version}`],
     { env: { GIT_AUTHOR_NAME: who.nombre, GIT_AUTHOR_EMAIL: who.correo, GIT_COMMITTER_NAME: who.nombre, GIT_COMMITTER_EMAIL: who.correo } }).trim();
   // Both or neither: a version is never half there.
   git(own, ["push", "--quiet", "--atomic", remote, `${commit}:refs/heads/main`, `${commit}:refs/tags/${tag}`], { env: secret });
-  rmSync(own, { recursive: true, force: true });
-  return { url, again: false };
+  return done(false);
 }

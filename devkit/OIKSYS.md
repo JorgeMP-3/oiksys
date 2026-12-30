@@ -59,6 +59,7 @@ If what the person wants needs something that is not here, propose the version t
 ## The way of a tool
 
 1. **Create:** `./devkit crear <name>` makes it from a template.
+   **Save at any time:** for «guárdala», `./devkit guardar herramientas/<name>` keeps a private copy at the company to continue on another computer. This does not hand it in.
 2. **Try:** `pnpm dev` opens it inside the simulator. Change the test person and make something fail.
 3. **Check:** `devkit comprobar` looks for secrets, for anything from outside, for reads it does not declare, and runs its tests.
 4. **Hand it in:** the person says «entrégala», and `devkit proponer` shows what goes up and, with their yes, uploads it as a private repository of the company, in GitHub. The person never uses Git. Whoever has no account sends the file it also leaves.
