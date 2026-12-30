@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { READING, addressOf, createProposed, doubtOf } from "../public/_frame/v1/proposed-texts.js";
+import { sender } from "../public/_frame/v1/work-actions.js";
 
 const CLIENT = "cl_0123456789abcdefghjkmnpqrs", OTHER = "cl_1123456789abcdefghjkmnpqrs";
 const fact = (n, more = {}) => ({ id: "f" + n, title: "Title " + n, text: "Text " + n, said: { by: "Irene Salas", on: "2026-12-14" }, program: "Claude Code", at: "2026-12-30T10:00:00.000Z", over: null, ...more });
@@ -14,7 +15,9 @@ async function page(waiting = [fact(1), fact(2), fact(3)]) {
   const server = { waiting, answers: [], sent: [], stale: [], reads: 0, down: null }, store = new Map(), kept = [], timers = [], clock = { now: 10_000 };
   const proposed = createProposed({
     read: async (url) => { server.reads++; if (server.down) throw Object.assign(new Error("down"), { status: server.down }); return says(url.includes(OTHER) ? OTHER : CLIENT, url.includes(OTHER) ? [] : server.waiting); },
-    send: async (url, body, method) => {
+    send: async (url, body, method, { keepalive = false } = {}) => {
+      // The one that was decided last goes as the page is left, and only then does the browser end it.
+      if (!keepalive) throw new Error("cut");
       server.sent.push([method, url, body]);
       const answer = server.answers.shift() ?? { status: 200, body: { text: { title: body.title } } };
       if (answer.status === 200) server.waiting = server.waiting.filter(({ id }) => !url.includes(id));
@@ -42,6 +45,14 @@ test("each one has its own yes, with the words in front, and the next one opens 
   proposed.discard(CLIENT, "f2"); proposed.discard(CLIENT, "f2");
   await rest();
   assert.deepEqual([server.sent.slice(1), kept.length, ids()], [[["DELETE", addressOf(CLIENT, "f2"), {}]], 1, ["f3"]]);
+});
+
+test("the browser is told to end a sending whose page is left, and only the ones that ask for it", async (t) => {
+  const asked = [];
+  t.mock.method(globalThis, "fetch", async (url, { method, keepalive }) => { asked.push([method, keepalive]); return new Response("{}"); });
+  const send = sender(async () => "token");
+  await send("/a", {}, "DELETE", { keepalive: true }); await send("/a", {});
+  assert.deepEqual(asked, [["DELETE", true], ["POST", false]]);
 });
 
 test("nothing decides about what has just opened, nor about one that is not in front: ten presses are not ten yes", async () => {
