@@ -292,7 +292,7 @@ test("with con=proyectos, the current project of each client that this person ma
 test("with con=otros, the clients where somebody else of the team can do the same, without saying who, and only to an installed application", async t => {
   const { get, put, store, db, A, B, SIN } = await setup(t), others = (who, action = "editar") => store.others(who, "anuncios", action);
   const mine = (user_id, action, clients) => ({ kind: "persona", user_id, app: "anuncios", action, clients });
-  await put([...["leer", "editar"].map(action => ({ kind: "rol", role: "paid", app: "anuncios", action, clients: "*" })), mine(OWNER, "leer", [A]), mine(OWNER, "editar", [A, B])]);
+  await put([...["leer", "editar"].map(action => ({ kind: "rol", role: "paid", app: "anuncios", action, clients: "*" })), { ...mine(OWNER, "leer", "*"), app: "clientes" }, mine(OWNER, "leer", [A]), mine(OWNER, "editar", [A, B])]);
   // Somebody else of the same area can do it in all of them, until they are not of the team any more.
   assert.deepEqual(await others(PAID), sorted([A, B, SIN]));
   await db.run("INSERT INTO oiksys_users (id, status, created) VALUES ($1, 'disabled', 0)", [DEACTIVATED]);
