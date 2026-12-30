@@ -12,6 +12,27 @@ export const lastId = (request) => lastOf(request)?.id ?? null;
 /** What was in front where they pressed: the last message, and what their agent had prepared in the box. */
 export const drawnOf = (now) => ({ last: lastId(now?.request), id: now?.box?.id ?? null });
 
+/** How somebody is called there: by their first name, or by all of it when somebody else in it has the same one. */
+export function callOf(person, others, nobody) {
+  const name = person?.display_name?.trim(), first = (whole) => whole?.trim().split(/\s+/)[0] ?? "";
+  if (!name) return nobody;
+  return others.some((one) => one?.display_name && one.id !== person.id && first(one.display_name) === first(name)) ? name : first(name);
+}
+/**
+ * Where a question is for this person, from what the server says of it (`turn`) and from who they are. It is one that has been read
+ * whole, or a line of a list, that only has the last message.
+ * @returns {{ asks: boolean, mine: boolean, keep: boolean, other: object | null, last: object | null, theirs: boolean }}
+ *   `asks`: they asked it. `mine`: it is their turn. `keep`: what is left is to keep what was agreed. `other`: with whom they speak,
+ *   or null when nobody of the area has said anything. `theirs`: the last thing was said by the other side
+ */
+export function whereOf(request, me) {
+  const { asked_by: by, turn, messages, draft, may, can_answer: people } = request, asks = by?.id === me, said = messages ?? [request.last].filter(Boolean), last = said.at(-1) ?? null;
+  const area = said.filter((one) => one.by.id !== by?.id).at(-1)?.by ?? (people?.length === 1 ? people[0] : null);
+  // In a list there is no draft nor what may be done with it: it says that there is one, and whether they can take it further.
+  const keep = !asks && (messages ? Boolean(draft) && Object.values(may?.approve ?? {}).includes(true) && (turn === "area" || !last || Date.parse(request.drafted_at) > Date.parse(last.at)) : request.state === "drafted" && Boolean(request.your_turn) && !request.prepared_message);
+  return { asks, keep, mine: keep || (turn === "asker" ? asks : turn === "area" && !asks), other: asks ? area : by ?? null, last, theirs: Boolean(last) && (last.by.id === by?.id) !== asks };
+}
+
 /**
  * The box of the question that is open. The state is of whoever opens it.
  * @param {object} o
@@ -39,15 +60,17 @@ export function createTalk({ now, amend, send, addressOf, problemOf, drafts, sho
     // What was in the box is not what their agent has prepared now: it is said, because it changed under their eyes.
     if (before && !before.typed && ready && before.id !== ready.id && before.id) problem = { kind: "another" };
     const text = own?.text ?? visible(ready?.text ?? "");
-    return { id: own ? own.id : ready?.id ?? null, text, typed: Boolean(own), open: Boolean(before?.open || own || ready), problem, ready, beside: Boolean(own && ready && own.id !== ready.id) };
+    return { id: own ? own.id : ready?.id ?? null, text, typed: Boolean(own), open: Boolean(before?.open || own || ready), edit: Boolean(own || (before?.edit && before.id === ready?.id)), problem, ready, beside: Boolean(own && ready && own.id !== ready.id) };
   }
   const keep = ({ id, text, ready }) => drafts.set(key(now().id), !text.trim() || (ready && id === ready.id && text === visible(ready.text)) ? null : JSON.stringify({ id, text }));
   const ready = () => Boolean(now()?.request && now().box) && !now().busy && !now().form;
 
   function open() { if (ready()) inBox({ open: true }); }
+  /** What their agent prepared is read as it will go. To change its words, the box where they are written opens. */
+  function edit() { if (ready() && now().box.ready) inBox({ edit: true }); }
   function type(text) {
     if (!ready()) return;
-    const { box } = now(), problem = ["noMessage", "longMessage", "invalid"].includes(box.problem?.kind) ? null : box.problem, next = { ...box, id: box.id ?? uuid(), text, typed: true, problem };
+    const { box } = now(), problem = ["noMessage", "longMessage", "invalid"].includes(box.problem?.kind) ? null : box.problem, next = { ...box, id: box.id ?? uuid(), text, typed: true, edit: true, problem };
     keep(next);
     amend({ box: next }, problem === box.problem);
   }
@@ -56,9 +79,10 @@ export function createTalk({ now, amend, send, addressOf, problemOf, drafts, sho
     if (!ready() || !now().box.ready) return;
     const { box } = now();
     drafts.set(key(now().id), null);
-    inBox({ id: box.ready.id, text: visible(box.ready.text), typed: false, beside: false, problem: null });
+    inBox({ id: box.ready.id, text: visible(box.ready.text), typed: false, edit: false, beside: false, problem: null });
   }
-  const drawnNow = ({ last, id }) => last === lastId(now().request) && id === now().box.id;
+  // What they are writing is theirs, and it is drawn once: only what their agent prepared can be another one under their eyes.
+  const drawnNow = ({ last, id }) => last === lastId(now().request) && (now().box.typed || id === now().box.id);
 
   /** `drawn`: what they had in front where they pressed. If it is not what is there now, nothing goes: the page has just changed. */
   async function say(drawn = drawnOf(now())) {
@@ -125,5 +149,5 @@ export function createTalk({ now, amend, send, addressOf, problemOf, drafts, sho
   }
   /** The question is answered or out of reach: what they were writing does not go anywhere. */
   function forget() { const { id, box } = now() ?? {}; if (!box) return; drafts.set(key(id), null); inBox({ id: null, text: "", typed: false, open: false, problem: null }); }
-  return { boxOf, open, type, use, say, seen, drop, forget, half: (id) => Boolean(half(id)) };
+  return { boxOf, open, edit, type, use, say, seen, drop, forget, half: (id) => Boolean(half(id)) };
 }
