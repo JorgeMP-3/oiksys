@@ -9,25 +9,27 @@ const ok = body => ({ status: 200, body });
 const url = project => workspace + "/settings/projects/" + project + "/members";
 
 // Snapshot only the effective client list, including grants inherited from a role. No request leaves the portal.
-export async function beforeRemoval(tx, permissions, changes) {
+export async function beforeRemoval(assigned, changes) {
   const people = new Map();
   if (workspace) for (const change of changes) {
     if (change.kind !== "persona" || change.app !== "clientes" || change.action !== "leer") continue;
-    const { proyectos } = await permissions.clients(change.subject, "clientes", "leer", tx, true);
-    people.set(change.subject, Object.keys(proyectos));
+    people.set(change.subject, await assigned(change.subject));
   }
   return people;
 }
 
-export async function rememberRemoval(tx, permissions, people, at) {
+export async function rememberRemoval(tx, assigned, people, at) {
   for (const [person, had] of people) {
-    const { clientes } = await permissions.clients(person, "clientes", "leer", tx);
-    const removed = had.filter(client => !clientes.includes(client));
-    if (clientes.length) await tx.run("DELETE FROM project_departures WHERE person=$1 AND client=ANY($2::text[])", [person, clientes]);
+    const clients = await assigned(person), kept = new Set(clients);
+    const removed = had.filter(client => !kept.has(client));
+    if (clients.length) await tx.run("DELETE FROM project_departures WHERE person=$1 AND client=ANY($2::text[])", [person, clients]);
     if (removed.length) await tx.run(`INSERT INTO project_departures (person,generation,client,project,link_version,workspace,removed_at)
       SELECT u.id,u.agents_generation,l.client_id,l.project_id,l.link_version,$3,$4
-      FROM oiksys_users u CROSS JOIN oiksys_client_plane_links l
-      WHERE u.id=$1 AND u.status='active' AND l.client_id=ANY($2::text[]) AND l.valid_to IS NULL AND l.project_id IS NOT NULL
+      FROM oiksys_users u CROSS JOIN (
+        SELECT DISTINCT ON (client_id) client_id,project_id,link_version FROM oiksys_client_plane_links
+        WHERE client_id=ANY($2::text[]) AND project_id IS NOT NULL
+        ORDER BY client_id,link_version DESC
+      ) l WHERE u.id=$1
       ON CONFLICT(person,client) DO UPDATE SET id=excluded.id,generation=excluded.generation,project=excluded.project,
         link_version=excluded.link_version,workspace=excluded.workspace,removed_at=excluded.removed_at,
         checked_at=NULL,failed_since=NULL,finished_at=NULL`, [person, removed, workspace, at]);
@@ -40,24 +42,33 @@ async function visible(tx, permissions, actor) {
 
 export async function projectDepartures(tx, permissions, actor, id = null) {
   if (!workspace) return [];
-  const pending = await tx.query(`SELECT d.*,c.name,m.actor AS confirmed_by,m.name AS confirmed_name,m.at AS confirmed_at
+  // A withdrawal belongs to the original project and account. The current link and generation can
+  // rule out an automatic check, but neither proves that the original access has ended.
+  const pending = await tx.query(`SELECT d.*,c.name,u.agents_generation AS live_generation,
+      l.project_id AS live_project,l.link_version AS live_link,m.actor AS confirmed_by,m.name AS confirmed_name,m.at AS confirmed_at
     FROM project_departures d LEFT JOIN plane_confirmations m ON m.withdrawal=d.id::text
-    JOIN oiksys_users u ON u.id=d.person AND u.status='active' AND u.agents_generation=d.generation
+    JOIN oiksys_users u ON u.id=d.person AND u.status='active'
     JOIN oiksys_clients c ON c.id=d.client AND c.state='active'
-    JOIN oiksys_client_plane_links l ON l.client_id=d.client AND l.link_version=d.link_version AND l.project_id=d.project AND l.valid_to IS NULL
+    LEFT JOIN oiksys_client_plane_links l ON l.client_id=d.client AND l.valid_to IS NULL
     WHERE d.finished_at IS NULL AND d.workspace=$1 AND ($2::uuid IS NULL OR (d.id=$2 AND m.actor IS NULL)) ORDER BY d.removed_at DESC`, [workspace, id]);
   if (!pending.length) return [];
-  const projects = await visible(tx, permissions, actor), list = [], grants = new Map();
+  const [clients, tasks] = await permissions.reaches(actor, [["clientes", "leer"], ["plane-tasks", "leer"]], tx);
+  const list = [], grants = new Map();
   for (const row of pending) {
-    if (projects[row.client] !== row.project || row.person === actor) continue;
+    if (!clients.has(row.client) || row.person === actor) continue;
+    row.can_check = tasks.has(row.client);
+    if (!row.can_check && (id || row.confirmed_by)) continue;
     if (!grants.has(row.person)) grants.set(row.person, (await permissions.clients(row.person, "clientes", "leer", tx)).clientes);
     if (!grants.get(row.person).includes(row.client)) list.push(row);
   }
   return list;
 }
 
-export const publicProject = row => ({ id: row.id, person: row.person, client: row.client, name: row.name, manage: url(row.project),
-  checked: row.checked_at === null ? null : Number(row.checked_at), failed: row.failed_since === null ? null : Number(row.failed_since),
+export const publicProject = row => ({ id: row.id, person: row.person, client: row.client, name: row.name,
+  manage: row.can_check ? url(row.project) : null,
+  ...(row.can_check && row.project !== row.live_project ? { previous: true } : {}),
+  checked: !row.can_check || row.checked_at === null ? null : Number(row.checked_at),
+  failed: !row.can_check || row.failed_since === null ? null : Number(row.failed_since),
   ...(row.confirmed_by ? { finished: { id: row.confirmed_by, name: row.confirmed_name, at: Number(row.confirmed_at) } } : {}) });
 
 // A preview is scoped to a current grant. A follow-up instead requires the recorded loss of that exact grant.
@@ -78,10 +89,12 @@ export async function checkProject({ input, transact, permissions, actor, now, i
   const lookup = await transact(async tx => (await find(tx)) ?? changed);
   if (lookup.status) return lookup;
   const { person, generation, project } = lookup;
-  const member = await planeMembership(issue, fetchImpl, { person, generation, project });
+  const sameTarget = preview || (generation === lookup.live_generation && project === lookup.live_project);
+  const member = sameTarget ? await planeMembership(issue, fetchImpl, { person, generation, project }) : null;
   return transact(async tx => {
     const current = await find(tx);
-    if (current?.generation !== generation || current.project !== project || current.link_version !== lookup.link_version) return changed;
+    if (current?.generation !== generation || current.project !== project || current.link_version !== lookup.link_version
+        || current.live_generation !== lookup.live_generation || current.live_link !== lookup.live_link) return changed;
     if (preview) return ok({ member, ...(member === true ? { manage: url(project) } : {}) });
     const at = now();
     if (current.checked_at === lookup.checked_at) await tx.run(`UPDATE project_departures SET checked_at=$2,failed_since=$3,finished_at=$4 WHERE id=$1`,

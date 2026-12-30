@@ -26,7 +26,7 @@ export function departurePanel({ admin, read, send, redraw, leads }) {
     if (!look || !data) return;
     const jobs = data.departures.filter(exit => exit.programs.some(one => pending(one) && one.kind === "connected"))
       .map(exit => ({ action: "check", event: exit.event, program: "plane" }));
-    jobs.push(...data.projects.map(row => ({ action: "project", id: row.id })));
+    jobs.push(...data.projects.filter(row => row.manage).map(row => ({ action: "project", id: row.id })));
     for (const job of jobs) {
       if (round !== reading) break;
       await check(job, false);
@@ -135,7 +135,7 @@ export function departurePanel({ admin, read, send, redraw, leads }) {
         <ul class="ok-todos">${data.programs.map(app => html`<li><span>
           <b>${app.manage ? open(app, app.application ? app.application.name + " · " + label(app) : label(app)) : label(app)}</b>
           <small>${T.all.kinds[app.kind]} · ${T.all.access[app.kind]}</small>
-          ${app.manage ? html`<small>${app.responsible || D.admin} · ${new URL(app.manage).host}</small>` : nothing}</span>
+          ${app.manage ? html`<small>${D.remover(app.responsible || D.admin)} · ${new URL(app.manage).host}</small>` : nothing}</span>
           ${app.manage ? button({ label: D.edit, click: () => edit(app), disabled: writing }) : nothing}</li>`)}</ul>
         ${editing ? form() : button({ label: D.add, click: () => edit({}) })}
         ${problem ? warning() : nothing}
@@ -155,9 +155,11 @@ export function departurePanel({ admin, read, send, redraw, leads }) {
       if (!rows?.length && !closed.length) return nothing;
       return html`<section class="ok-block-of adm-exit">
         ${rows.length ? html`<h3>${D.projects}</h3><ul class="ok-todos">${rows.map(row => {
+          if (!row.manage) return html`<li><span><b>${row.name}</b><small>${D.needsTasks}</small></span></li>`;
           const busy = checking.has(row.id);
           return html`<li><span><b>${row.name}</b>
             <small role="status">${busy ? D.reading : row.failed ? D.failure(longMoment(row.failed)) : row.checked ? D.after(longMoment(row.checked)) : D.later}</small>
+            ${row.previous ? html`<small>${D.previousProject}</small>` : nothing}
             ${manage(row)}${confirmOutside(row, { id: row.id })}</span>${button({ label: D.check, disabled: busy || writing, click: () => check({ action: "project", id: row.id }) })}</li>`;
         })}</ul>` : nothing}
         ${closed.length ? html`<details class="ok-more-of"><summary>${D.confirmedProjects}</summary><ul class="ok-todos">
@@ -176,7 +178,7 @@ export function departurePanel({ admin, read, send, redraw, leads }) {
       <ul class="ok-todos">${left.map(app => {
         const automatic = app.kind === "connected", busy = automatic && checking.has(exit.event);
         const status = !automatic ? D.manual : busy ? D.reading : app.failed ? D.failure(longMoment(app.failed)) : app.checked ? D.still(longMoment(app.checked)) : D.later;
-        return html`<li><span><b>${open(app)}</b><small>${app.responsible || D.admin}</small><small role="status">${status}</small>
+        return html`<li><span><b>${open(app)}</b><small>${D.remover(app.responsible || D.admin)}</small><small role="status">${status}</small>
           ${automatic ? confirmOutside(app, { event: exit.event }) : nothing}</span>
           ${button({ label: automatic ? D.check : D.done, disabled: busy || writing, click: () => automatic ? check({ action: "check", event: exit.event, program: app.id }) : write({ action: "done", event: exit.event, program: app.id }) })}</li>`;
       })}</ul>

@@ -233,8 +233,11 @@ Every answer has a `result` and a `message` in English that tells the agent what
 - The connection needs the [area `context`](oiksys-mcp-connect-v1.md#areas), with `read` or `write`. Whoever connected before it existed connects the
   agent again to allow it. Until then nothing else changes for that agent.
 - Nothing is remembered between two questions: each one is asked to the portal, which decides and records it.
-- The first sentence of the connector's instructions says when to call it. Codex shows its model those, and not what each tool
-  is for.
+- The connector's instructions tell agents when to call it. Codex shows these to its model even when it omits tool descriptions.
+  For a client's promotional offer the instructions also suggest listing the
+  clients and reading «La oficina» by id if that exact name appears. Its confirmed [«Cómo hacemos una oferta»](../offer.txt)
+  is a reference for the draft, subject to the client's terms. It grants no permission to act. «La oficina» is an ordinary
+  client, so the same permissions and read record apply, and the agent gets all its texts. Only the first 100 names are listed.
 
 ## What deleting does not reach
 

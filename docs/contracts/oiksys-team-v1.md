@@ -177,11 +177,16 @@ The upgrade rechecks earlier automatic closures, including those since step 55. 
   project members URL, `{member:false}` for confirmed absence, or `{member:null}` for an inconclusive read. No work is
   saved by a preview. Neither a slow answer nor a failed check delays saving the permission.
 * GET includes `projects`, the pending [client withdrawals](oiksys-permisos-v1.md#taking-one-client-away).
-  Each has `id`, `person`, `client`, client `name`, project members URL `manage`, and nullable `checked` and `failed`
+  Each has `id`, `person`, `client`, client `name`, nullable project members URL `manage`, and nullable `checked` and `failed`
   in Unix milliseconds. POST `{action:"project",id}` checks only that recorded loss. It returns `{saved:true}` as
   for a workspace check. A complete negative read clears it. An inconclusive read keeps it with the first failure time.
-* Only an administrator who can read that client in Tareas sees or checks its project. No self-checks. The
-  administrator, person, grant, generation and link must still match after the read. A hidden or stale request gets 409.
-  Restoring access or leaving the company hides that work. A new withdrawal gets a fresh ID.
+* Only an administrator who can read that client sees the reminder. Without Tareas read access they get
+  `manage`, `checked` and `failed` set to null and cannot check or confirm it. No self-checks. Hidden or stale
+  requests get 409. The administrator, person, grant, generation and link must still match after a read.
+* The reminder belongs to the project recorded when the client was withdrawn. It is hidden while the person
+  is disabled or the client is archived and returns if the loss still applies. If the link changed or was removed,
+  `previous: true` marks the original project URL. The portal cannot check another account generation or a
+  detached project. The attempt stays inconclusive and can be confirmed by hand. Restoring the client clears
+  the reminder. A new withdrawal gets a fresh ID.
 
 Proved by `tests/departures.test.mjs` and `tests/project-departures.test.mjs` with an invented Plane.

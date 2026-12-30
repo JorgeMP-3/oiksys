@@ -1,6 +1,6 @@
 # Install one company's OikSys
 
-Use a dedicated **Linux x86-64** server with root access, Docker Engine, Compose v2 with `--wait`, BuildKit, Git, GNU tar, `sync -f` (coreutils) and Python 3.10 or later. Allow 4 GB of RAM and 10 GB of free space to start, plus room for data and backups. On Ubuntu with Docker already installed, the extra packages are `docker-compose-v2 docker-buildx git python3`. Run the commands below from the repository root.
+Use a dedicated **Linux x86-64** server with root access, Docker Engine, Compose v2 with `--wait`, BuildKit, Git, GNU tar, `sync -f` (coreutils) and Python 3.10 or later. Allow 4 GB of RAM and 10 GB of free space to start, plus room for data and backups. Reserve that RAM even while the server is idle. If the host moves the sign-in processes to swap, the first person back waits for disk reads. On Ubuntu with Docker already installed, the extra packages are `docker-compose-v2 docker-buildx git python3`. Run the commands below from the repository root.
 
 ## Install
 
@@ -1047,6 +1047,17 @@ machine: its limit is a time.
 For unattended checks on a shared machine, `cancel.py --night` reports the number of people who waited more than
 five seconds and the slowest answer. The check fails if anyone does not get the sign-in page or the login service
 logs a `WORKER TIMEOUT` or `SIGABRT` during the check.
+
+To check the first requests after an idle spell, run this on a **disposable lab** with disk swap and writable
+cgroup v2 memory and I/O controls.
+
+```sh
+sudo python3 deploy/server/test/cold-login.py
+```
+
+It restarts `login`, pages out its memory and slows reads from the swap disk for that container while it runs
+`cancel.py --night`. The first full Python garbage collection used to read the preloaded application back into
+memory and stop the process from reporting that it was alive. The same processes must now keep serving people.
 
 For a quick check without starting services, run `python3 deploy/server/test/site.py` after installing the repository's Node.js dependencies. It generates an isolated installation, checks file permissions and builds the standalone pages.
 

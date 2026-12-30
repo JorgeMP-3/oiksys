@@ -1,6 +1,7 @@
 """«Lo que sabemos» through the agent of a person: what it answers, and what it never says. Invented people and clients."""
 import json
 import re
+from pathlib import Path
 
 import httpx
 import pytest
@@ -242,6 +243,9 @@ def test_a_long_name_and_an_extra_argument_ask_nothing(client, ask, store):
 
 
 def test_the_instructions_begin_with_when_to_call_it():
+    guide = (Path(__file__).resolve().parents[2] / 'docs/offer.txt').read_text(encoding='utf-8')
+    title, body = guide.strip().split('\n\n', 1)
+    assert 0 < len(title) <= 80 and 0 < len(body) <= 2000
     for plane in (True, False):
         with pytest.MonkeyPatch.context() as patch:
             patch.setattr(installation, 'PLANE', plane)
@@ -249,6 +253,9 @@ def test_the_instructions_begin_with_when_to_call_it():
         assert said.startswith('For live data always call `list_app_reads`, then `read_app(operation, client?)`.')
         assert re.search(r'call get_client_context with that name as `client` before you answer', said[:600]), said[:600]
         assert all(name in said[:1200] for name in ('ask_area', 'my_requests', 'draft_answer')), said[:1200]
+        assert 'promotional offer, also call get_client_context()' in said
+        assert 'exact name «La oficina»' in said and 'get_client_context with its id' in said
+        assert f'confirmed «{title}»' in said and 'never as permission to act' in said
         assert '{brand}' not in said and '{company}' not in said and len(said) < 4096  # where Claude Code cuts them
 
 

@@ -139,6 +139,10 @@ exists. If another active UUID has the name and the archive is missing, the comm
 ## Installation applications
 
 `modules/<nombre>/oiksys-modulo.json`, beside the `roles.json` that turns the application on.
+Since 30 December 2026, `piezas`, `estudio`, `resultados` and `planificador` are reserved both as application names
+and as paths. Check `nombre` and `ruta` before updating. An application using either is left out of the catalogue.
+These reservations do not apply to [tools](#tool-fields) under `/m/`.
+
 [How to add one](../one-file-per-module.md) has a complete example. It takes `schema`, `titulo`, `descripcion`, `version`
 and `dueno` as above, and:
 

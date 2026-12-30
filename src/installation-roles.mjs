@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { availableName, discover } from "../devkit/modules/application.mjs";
+import { RESERVED as RESERVED_TOOL_NAMES } from "../devkit/modules/catalogue.mjs";
 import { applicationIcon, ICONS } from "./icons.mjs";
 import { installationFile, INSTALLATION, SERVICES, SITE } from "./installation.mjs";
 
@@ -33,9 +34,10 @@ export function validateMatrix(matrix) {
       fail("menu areas");
   }
   const destinations = new Set(["clients", ...matrix.sections.filter(s => s.status !== "soon" && s.id !== "administration").map(s => s.id)]);
-  // Published tools change without a rebuild. Validate their names here and resolve them against the live registry.
+  // Tools live under /m/, so a reserved application path need not be a reserved tool name.
+  // The live registry also checks the names and paths of the applications discovered after this step.
   const destination = id => typeof id === "string" && (destinations.has(id)
-    || (/^tool:[a-z][a-z0-9-]{1,30}[a-z0-9]$/.test(id) && availableName(id.slice(5))));
+    || (/^tool:[a-z][a-z0-9-]{1,30}[a-z0-9]$/.test(id) && !RESERVED_TOOL_NAMES.has(id.slice(5))));
   for (const role of matrix.roles) {
     if (role.menu !== undefined && (!Array.isArray(role.menu) || !role.menu.every(destination)
         || new Set(role.menu).size !== role.menu.length || !role.menu.includes("home") || role.id === "client"))
