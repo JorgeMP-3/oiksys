@@ -7182,13 +7182,58 @@
                       "items": {
                         "type": "object"
                       }
+                    },
+                    "projects": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "person",
+                          "client",
+                          "name",
+                          "manage",
+                          "checked",
+                          "failed"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "person": {
+                            "type": "string"
+                          },
+                          "client": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "manage": {
+                            "type": "string"
+                          },
+                          "checked": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          },
+                          "failed": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          }
+                        }
+                      }
                     }
                   },
                   "required": [
                     "schema_version",
                     "version",
                     "programs",
-                    "departures"
+                    "departures",
+                    "projects"
                   ]
                 }
               }
@@ -7230,10 +7275,28 @@
                   "properties": {
                     "saved": {
                       "type": "boolean"
+                    },
+                    "member": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "manage": {
+                      "type": "string"
                     }
                   },
-                  "required": [
-                    "saved"
+                  "oneOf": [
+                    {
+                      "required": [
+                        "saved"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "member"
+                      ]
+                    }
                   ]
                 }
               }
@@ -7279,7 +7342,9 @@
                       "save",
                       "remove",
                       "done",
-                      "check"
+                      "check",
+                      "preview",
+                      "project"
                     ]
                   },
                   "version": {
@@ -7304,6 +7369,12 @@
                     "type": "string"
                   },
                   "responsible": {
+                    "type": "string"
+                  },
+                  "person": {
+                    "type": "string"
+                  },
+                  "client": {
                     "type": "string"
                   }
                 }
@@ -9558,6 +9629,95 @@
           },
           "503": {
             "description": "Administrator list unavailable"
+          }
+        }
+      }
+    },
+    "/api/bff/v1/people": {
+      "get": {
+        "operationId": "bff.people",
+        "summary": "Names of the people an application knows by their identifier",
+        "description": "Whoever has left the company keeps their name. A guest, or an identifier that is not known, is absent.",
+        "x-oiksys-sin-capacidad": "Contains personal data (names); not published as a catalogue capability.",
+        "security": [
+          {
+            "sesion": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "ids",
+            "in": "query",
+            "required": true,
+            "description": "1 to 60 identifiers, separated by commas",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The ones that are, or were, of the team and have a name to show",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "private, no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "schema_version",
+                    "people"
+                  ],
+                  "properties": {
+                    "schema_version": {
+                      "const": "oiksys.bff-people.v1"
+                    },
+                    "people": {
+                      "type": "array",
+                      "maxItems": 60,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "id",
+                          "name"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameters"
+          },
+          "401": {
+            "description": "Session required"
+          },
+          "403": {
+            "description": "Team session required"
+          },
+          "405": {
+            "description": "Method not allowed"
+          },
+          "503": {
+            "description": "Names unavailable"
           }
         }
       }

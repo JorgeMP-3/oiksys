@@ -51,7 +51,7 @@ accounts, invitations, roles or grants. This includes an administrator changing 
 | `GET /api/admin/membership`, `PUT /api/admin/membership` | An owner cannot become a guest | scope, `membership` |
 | `GET /api/admin/people`, `GET /api/admin/clients` | Names, never addresses | scope, `bff-oauth` |
 | `GET /api/admin/audit`, `GET /api/admin/csp-informes`, `GET /api/admin/jev` | Read only | scope, `bff-oauth`, `jev` |
-| `GET /api/admin/departures`, `POST /api/admin/departures` | Live administrator session. Plane also requires the administrator’s current account and a signed check for this departure | `departures` |
+| `GET /api/admin/departures`, `POST /api/admin/departures` | Live administrator session. Plane also requires the administrator’s current account and a signed check. A project requires current Tareas read access to that client | `departures`, `project-departures` |
 | `GET /api/admin/identities`, `POST /api/admin/identities` | Nobody can disable or unlink themselves or an owner. Only an owner links the account of an owner. Only host recovery can reclaim a missing first owner link | scope, `bff-oidc`, `without-plane`, `account-recovery` |
 | `GET /api/admin/mfa`, `PUT /api/admin/mfa` | | scope, `mfa-sync` |
 | `GET /api/company/v1`, `PUT /api/company/v1`, `POST /api/company/v1/back` | Whoever administers, checked again under the settings lock | `bff-oidc`, `company-store` |
@@ -69,6 +69,7 @@ accounts, invitations, roles or grants. This includes an administrator changing 
 | `GET /api/bff/v1/my-clients` | **Own data**: the active clients the person reaches through `clientes · leer`, `anuncios · leer`, `crm · leer` or the project of the client in Plane. It grants nothing: each module checks again | scope, `my-clients`, `without-plane` |
 | `GET /api/bff/v1/clientes` | **Team**, and only the clients of `anuncios · leer` | scope |
 | `GET /api/bff/v1/administrators` | **Team**. Ten names at most, nothing else | `administrators` |
+| `GET /api/bff/v1/people` | **Team**, and not the probe of a tool. Only the names of the identifiers that are asked for, 60 at most. A guest is absent | `peopleOf` |
 | `GET /api/bff/v1/buscar` | **Team**. Clients as above (with Plane, `clientes`, otherwise `my-clients`), tools the person may use, and answers only with both `clientes · leer` and `context · leer` for the same active client | `search`, `search-answers`, `without-plane` |
 | `GET /api/capacidades/v1` | **Team**, and only what their permissions let them read | `capabilities` |
 | `GET /api/herramientas/v1`, `GET /api/herramientas/v1/{nombre}` | **Tool**. One the person may not use is 404 | `tools`, `permissions-tools` |

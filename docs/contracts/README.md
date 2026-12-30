@@ -47,6 +47,7 @@ A contract says what one piece promises to another: the address, the fields, the
 | [`oiksys-bff-my-pieces-v1`](oiksys-bff-my-pieces-v1.md) | My pieces of design work | Needs Plane |
 | [`oiksys-bff-my-tools-v1`](oiksys-bff-my-tools-v1.md) | The tools I may open | In force |
 | [`oiksys-bff-administrators-v1`](oiksys-bff-administrators-v1.md) | Whom to ask for access | In force |
+| [`oiksys-bff-people-v1`](oiksys-bff-people-v1.md) | The name of a person that an application knows only by their identifier | In force |
 | [`oiksys-capacidades-v1`](oiksys-capacidades-v1.md) | The catalogue of what can be read or done | Off: `OIKSYS_BFF_CAPACIDADES` |
 | [`oiksys-busqueda-v1`](oiksys-busqueda-v1.md) | The search | On; `OIKSYS_BFF_BUSCADOR=0` turns it off |
 | [`oiksys-views-v1`](oiksys-views-v1.md) | The view each person arranges for themselves | On with Plane; `OIKSYS_BFF_VIEWS=0` turns it off |
