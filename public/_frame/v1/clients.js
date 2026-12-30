@@ -33,7 +33,8 @@ const context = createContext({ read, send, drafts, me: data.person?.id ?? "", t
 const known = (id) => clients.client()?.id === id && clients.retry("context");
 const proposed = createProposed({ read, send, drafts, ready: () => session().catch(() => {}), stale: known, kept: (id, text) => { clients.tell("written", text.title, id); known(id); clients.ended("context", "unconfirmed"); } });
 sentOnLeaving(proposed.decisions);
-proposed.decisions.subscribe(() => { if (proposed.decisions.last()?.kind === "done") clients.ended("proposed"); });
+let proposedDone = null;
+proposed.decisions.subscribe(() => { const last = proposed.decisions.last(); if (last?.kind === "done" && last.key !== proposedDone) { proposedDone = last.key; clients.ended("proposed"); } });
 // Its logo, its colour, what it is and who to talk to there. The list has the first two: it is read again with them.
 const card = createCard({ read, send, drafts, ready: () => { decisions.flush(); session().catch(() => {}); }, tell: (what, title, id) => { clients.tell(what, title, id); if (what === "card") clients.fresh(); },
   block: { get: (id) => clients.said(id, "card"), put: (id, answer) => clients.say(id, "card", answer), gone: () => clients.fresh() } });
