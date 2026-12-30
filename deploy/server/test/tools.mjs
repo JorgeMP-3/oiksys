@@ -219,9 +219,10 @@ export async function toolsWalk({ admin, employee, origin, step }) {
     run(next + "/" + cli, "update");
     await home(admin);
     await home(employee);
-    assert.equal((await owner(api)).body.tools[0].state, "withdrawn");
+    const [away] = (await owner(api)).body.tools;
+    assert.equal(away.state, "withdrawn");
     assert.deepEqual((await member(menu)).body.herramientas, []);
-    assert.equal((await owner(api + "/publish", "POST", { repository, digest })).body.id, id);
+    assert.equal((await owner(api + "/publish", "POST", { repository, digest, who: away.who })).body.id, id);
     await verify("Updated", updated);
     at("Copy and restore on an empty installation");
     const archive = scratch + "/copy.tar.gz";
