@@ -16707,6 +16707,1026 @@
         }
       }
     },
+      "/api/bff/v1/proposed-texts": {
+        "get": {
+          "operationId": "proposedText.list",
+          "summary": "Of which clients something that an agent proposed waits for this person",
+          "security": [
+            {
+              "sesion": []
+            }
+          ],
+          "x-oiksys-sin-capacidad": "Only its person sees what was proposed, and each request is decided by their permission on that client; it is a page of the portal, not a catalogue capability.",
+          "responses": {
+            "200": {
+              "description": "The one that waits for longest first",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "schema_version",
+                      "clients"
+                    ],
+                    "properties": {
+                      "schema_version": {
+                        "const": "oiksys.proposed-texts.v1"
+                      },
+                      "clients": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "client",
+                            "waiting",
+                            "program",
+                            "at"
+                          ],
+                          "properties": {
+                            "client": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": [
+                                "id",
+                                "name"
+                              ],
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "pattern": "^cl_[0-9a-hjkmnp-tv-z]{26}$"
+                                },
+                                "name": {
+                                  "type": "string"
+                                }
+                              }
+                            },
+                            "waiting": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 20
+                            },
+                            "program": {
+                              "type": "string"
+                            },
+                            "at": {
+                              "type": "string",
+                              "format": "date-time"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Invalid request"
+            },
+            "401": {
+              "description": "Authentication required"
+            },
+            "403": {
+              "description": "A guest"
+            },
+            "405": {
+              "description": "Method not allowed"
+            },
+            "503": {
+              "description": "It cannot be read or kept: never an empty answer"
+            }
+          }
+        }
+      },
+      "/api/bff/v1/clients/{client}/proposed-texts": {
+        "get": {
+          "operationId": "proposedText.read",
+          "summary": "What an agent of this person proposed to be known of a client, and what is missing of it",
+          "parameters": [
+            {
+              "name": "client",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^cl_[0-9a-hjkmnp-tv-z]{26}$"
+              }
+            }
+          ],
+          "security": [
+            {
+              "sesion": []
+            }
+          ],
+          "x-oiksys-sin-capacidad": "Only its person sees what was proposed, and each request is decided by their permission on that client; it is a page of the portal, not a catalogue capability.",
+          "responses": {
+            "200": {
+              "description": "Only what waits for this person, in the order in which it was proposed",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "schema_version",
+                      "client",
+                      "may_keep",
+                      "confirms",
+                      "readers",
+                      "waiting",
+                      "missing"
+                    ],
+                    "properties": {
+                      "schema_version": {
+                        "const": "oiksys.proposed-texts.v1"
+                      },
+                      "client": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "id",
+                          "name"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^cl_[0-9a-hjkmnp-tv-z]{26}$"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "may_keep": {
+                        "type": "boolean"
+                      },
+                      "confirms": {
+                        "type": "boolean",
+                        "description": "Whether their yes also confirms it"
+                      },
+                      "readers": {
+                        "oneOf": [
+                          {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "waiting": {
+                        "type": "array",
+                        "maxItems": 20,
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "id",
+                            "title",
+                            "text",
+                            "said",
+                            "program",
+                            "at",
+                            "over"
+                          ],
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "title": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 80
+                            },
+                            "text": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 2000
+                            },
+                            "said": {
+                              "oneOf": [
+                                {
+                                  "$ref": "#/components/schemas/SaidOfText"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "program": {
+                              "type": "string"
+                            },
+                            "at": {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            "over": {
+                              "oneOf": [
+                                {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "required": [
+                                    "id",
+                                    "version",
+                                    "title",
+                                    "text"
+                                  ],
+                                  "properties": {
+                                    "id": {
+                                      "type": "string",
+                                      "format": "uuid"
+                                    },
+                                    "version": {
+                                      "type": "integer",
+                                      "minimum": 1
+                                    },
+                                    "title": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 80
+                                    },
+                                    "text": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 2000
+                                    }
+                                  }
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      },
+                      "missing": {
+                        "type": "array",
+                        "items": {
+                          "enum": [
+                            "approves",
+                            "pays",
+                            "contact",
+                            "tone",
+                            "never"
+                          ]
+                        },
+                        "description": "What nobody has written yet, among the few things that are worth knowing of any client, with what waits as if it was written"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Invalid request"
+            },
+            "401": {
+              "description": "Authentication required"
+            },
+            "403": {
+              "description": "A guest, or without the permission for it"
+            },
+            "404": {
+              "description": "The client or the proposal does not exist or is not for this person, without saying which"
+            },
+            "405": {
+              "description": "Method not allowed"
+            },
+            "503": {
+              "description": "It cannot be read or kept: never an empty answer"
+            }
+          }
+        }
+      },
+      "/api/bff/v1/clients/{client}/proposed-texts/{id}": {
+        "delete": {
+          "operationId": "proposedText.discard",
+          "summary": "Throw away one that an agent proposed",
+          "parameters": [
+            {
+              "name": "client",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^cl_[0-9a-hjkmnp-tv-z]{26}$"
+              }
+            },
+            {
+              "name": "id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": false,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "security": [
+            {
+              "sesion": []
+            }
+          ],
+          "x-oiksys-sin-capacidad": "Only its person sees what was proposed, and each request is decided by their permission on that client; it is a page of the portal, not a catalogue capability.",
+          "responses": {
+            "200": {
+              "description": "Its words are gone, also when it is asked again",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "schema_version",
+                      "thrown"
+                    ],
+                    "properties": {
+                      "schema_version": {
+                        "const": "oiksys.proposed-texts.v1"
+                      },
+                      "thrown": {
+                        "const": true
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Invalid request"
+            },
+            "401": {
+              "description": "Authentication required"
+            },
+            "403": {
+              "description": "A guest, or without the permission for it"
+            },
+            "404": {
+              "description": "The client or the proposal does not exist or is not for this person, without saying which"
+            },
+            "405": {
+              "description": "Method not allowed"
+            },
+            "409": {
+              "description": "It was kept meanwhile"
+            },
+            "413": {
+              "description": "The body is too large"
+            },
+            "415": {
+              "description": "The body is not JSON"
+            },
+            "503": {
+              "description": "It cannot be read or kept: never an empty answer"
+            }
+          }
+        }
+      },
+      "/api/bff/v1/clients/{client}/proposed-texts/{id}/keep": {
+        "post": {
+          "operationId": "proposedText.keep",
+          "summary": "The yes to one, with the words that were in front",
+          "parameters": [
+            {
+              "name": "client",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^cl_[0-9a-hjkmnp-tv-z]{26}$"
+              }
+            },
+            {
+              "name": "id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "title",
+                    "text",
+                    "said_by",
+                    "said_on",
+                    "over"
+                  ],
+                  "properties": {
+                    "title": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80
+                    },
+                    "text": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 2000
+                    },
+                    "said_by": {
+                      "oneOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 80
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "said_on": {
+                      "oneOf": [
+                        {
+                          "type": "string",
+                          "format": "date"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "over": {
+                      "oneOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The version of the text that it takes the place of, as the person saw it"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "security": [
+            {
+              "sesion": []
+            }
+          ],
+          "x-oiksys-sin-capacidad": "Only its person sees what was proposed, and each request is decided by their permission on that client; it is a page of the portal, not a catalogue capability.",
+          "responses": {
+            "200": {
+              "description": "The text as it is now, or null if it was deleted since",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "schema_version",
+                      "text"
+                    ],
+                    "properties": {
+                      "schema_version": {
+                        "const": "oiksys.proposed-texts.v1"
+                      },
+                      "text": {
+                        "oneOf": [
+                          {
+                            "$ref": "#/components/schemas/ContextTextMay"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Invalid request"
+            },
+            "401": {
+              "description": "Authentication required"
+            },
+            "403": {
+              "description": "A guest, or without the permission for it"
+            },
+            "404": {
+              "description": "The client or the proposal does not exist or is not for this person, without saying which"
+            },
+            "405": {
+              "description": "Method not allowed"
+            },
+            "409": {
+              "description": "What it would replace changed, or it was already kept with other words or thrown away"
+            },
+            "413": {
+              "description": "The body is too large"
+            },
+            "415": {
+              "description": "The body is not JSON"
+            },
+            "503": {
+              "description": "It cannot be read or kept: never an empty answer"
+            }
+          }
+        }
+      },
+      "/internal/proposed-texts/v1/look": {
+        "post": {
+          "operationId": "proposedTextAgent.look",
+          "summary": "What there is of a client before an agent proposes",
+          "security": [
+            {
+              "servicioBearer": []
+            }
+          ],
+          "x-oiksys-sin-capacidad": "Only the connector asks, with its own scope, for the person of a connection, who decides on each one.",
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "person_id",
+                    "agents_generation",
+                    "connection_id",
+                    "program",
+                    "client_id"
+                  ],
+                  "properties": {
+                    "person_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "agents_generation": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "connection_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "program": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 300
+                    },
+                    "client_id": {
+                      "type": "string",
+                      "pattern": "^cl_[0-9a-hjkmnp-tv-z]{26}$"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "As the read of the context, with the titles that wait and what is missing",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "schema_version",
+                      "client",
+                      "card",
+                      "texts",
+                      "waiting",
+                      "missing"
+                    ],
+                    "properties": {
+                      "schema_version": {
+                        "const": "oiksys.proposed-texts.v1"
+                      },
+                      "client": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "id",
+                          "name"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^cl_[0-9a-hjkmnp-tv-z]{26}$"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "card": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "line",
+                          "contacts"
+                        ],
+                        "description": "What the client is and who to talk to there, as the page of the client has it",
+                        "properties": {
+                          "line": {
+                            "oneOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "contacts": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": [
+                                "id",
+                                "version",
+                                "name",
+                                "role",
+                                "phone",
+                                "email"
+                              ],
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "version": {
+                                  "type": "integer",
+                                  "minimum": 1
+                                },
+                                "name": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 80
+                                },
+                                "role": {
+                                  "oneOf": [
+                                    {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 80
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "phone": {
+                                  "oneOf": [
+                                    {
+                                      "type": "string",
+                                      "minLength": 3,
+                                      "maxLength": 40
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "email": {
+                                  "oneOf": [
+                                    {
+                                      "type": "string",
+                                      "maxLength": 254
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "texts": {
+                        "type": "array",
+                        "items": {
+                          "$ref": "#/components/schemas/ContextText"
+                        }
+                      },
+                      "waiting": {
+                        "type": "array",
+                        "maxItems": 20,
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "title"
+                          ],
+                          "properties": {
+                            "title": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 80
+                            }
+                          }
+                        }
+                      },
+                      "missing": {
+                        "type": "array",
+                        "items": {
+                          "enum": [
+                            "approves",
+                            "pays",
+                            "contact",
+                            "tone",
+                            "never"
+                          ]
+                        },
+                        "description": "What nobody has written yet, among the few things that are worth knowing of any client, with what waits as if it was written"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Invalid request"
+            },
+            "401": {
+              "description": "No valid credential"
+            },
+            "403": {
+              "description": "Without the scope or the permission, or the connection is over"
+            },
+            "404": {
+              "description": "The client or the text that it would replace is not for this person, without saying more; or it is not the internal listener"
+            },
+            "405": {
+              "description": "Method not allowed"
+            },
+            "413": {
+              "description": "The body is too large"
+            },
+            "503": {
+              "description": "It cannot be read, kept or recorded"
+            }
+          }
+        }
+      },
+      "/internal/proposed-texts/v1/propose": {
+        "post": {
+          "operationId": "proposedTextAgent.propose",
+          "summary": "The agent of a person leaves up to ten waiting for that person, who decides on each one",
+          "security": [
+            {
+              "servicioBearer": []
+            }
+          ],
+          "x-oiksys-sin-capacidad": "Only the connector asks, with its own scope, for the person of a connection, who decides on each one.",
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "person_id",
+                    "agents_generation",
+                    "connection_id",
+                    "program",
+                    "client_id",
+                    "facts"
+                  ],
+                  "properties": {
+                    "person_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "agents_generation": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "connection_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "program": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 300
+                    },
+                    "client_id": {
+                      "type": "string",
+                      "pattern": "^cl_[0-9a-hjkmnp-tv-z]{26}$"
+                    },
+                    "facts": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 10,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "title",
+                          "text",
+                          "said_by",
+                          "said_on",
+                          "over"
+                        ],
+                        "properties": {
+                          "title": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 80
+                          },
+                          "text": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 2000
+                          },
+                          "said_by": {
+                            "oneOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 80
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "said_on": {
+                            "oneOf": [
+                              {
+                                "type": "string",
+                                "format": "date"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "over": {
+                            "oneOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "What happened with each one, in the same order. Nothing is kept as known",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "schema_version",
+                      "client",
+                      "proposed",
+                      "waiting",
+                      "missing"
+                    ],
+                    "properties": {
+                      "schema_version": {
+                        "const": "oiksys.proposed-texts.v1"
+                      },
+                      "client": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "id",
+                          "name"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^cl_[0-9a-hjkmnp-tv-z]{26}$"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "proposed": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 10,
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "id",
+                            "state"
+                          ],
+                          "properties": {
+                            "id": {
+                              "oneOf": [
+                                {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "state": {
+                              "enum": [
+                                "proposed",
+                                "waiting",
+                                "known"
+                              ]
+                            }
+                          }
+                        }
+                      },
+                      "waiting": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 20
+                      },
+                      "missing": {
+                        "type": "array",
+                        "items": {
+                          "enum": [
+                            "approves",
+                            "pays",
+                            "contact",
+                            "tone",
+                            "never"
+                          ]
+                        },
+                        "description": "What nobody has written yet, among the few things that are worth knowing of any client, with what waits as if it was written"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Invalid request, and `place` says which one is wrong"
+            },
+            "401": {
+              "description": "No valid credential"
+            },
+            "403": {
+              "description": "Without the scope or the permission, or the connection is over"
+            },
+            "404": {
+              "description": "The client or the text that it would replace is not for this person, without saying more; or it is not the internal listener"
+            },
+            "405": {
+              "description": "Method not allowed"
+            },
+            "409": {
+              "description": "Too many wait for this person already: `waiting` and `limit`"
+            },
+            "413": {
+              "description": "The body is too large"
+            },
+            "503": {
+              "description": "It cannot be read, kept or recorded"
+            }
+          }
+        }
+      },
       "/internal/context/v1/read": {
         "post": {
           "operationId": "context.readForAgent",
@@ -18777,6 +19797,40 @@
             }
           }
         },
+        "SaidOfText": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "by",
+            "on"
+          ],
+          "properties": {
+            "by": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "on": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "description": "Who said it and which day, as whoever wrote the text knew it. Each one or neither"
+        },
         "ContextText": {
           "type": "object",
           "additionalProperties": false,
@@ -18809,6 +19863,9 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 2000
+            },
+            "said": {
+              "$ref": "#/components/schemas/SaidOfText"
             },
             "written_by": {
               "type": "object",
@@ -18902,6 +19959,9 @@
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 2000
+                    },
+                    "said": {
+                      "$ref": "#/components/schemas/SaidOfText"
                     },
                     "written_by": {
                       "type": "object",
@@ -20512,6 +21572,9 @@
               "minLength": 1,
               "maxLength": 2000
             },
+            "said": {
+              "$ref": "#/components/schemas/SaidOfText"
+            },
             "written_by": {
               "type": "object",
               "additionalProperties": false,
@@ -20604,6 +21667,9 @@
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 2000
+                    },
+                    "said": {
+                      "$ref": "#/components/schemas/SaidOfText"
                     },
                     "written_by": {
                       "type": "object",

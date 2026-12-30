@@ -317,7 +317,7 @@ it looks at the request.
 
 ## What is kept
 
-Three tables: two that migration 41 adds, and the messages, of migration 60. A question that waits for its person is a row with `prepared` as its `kind`, and `question` once it is sent.
+Three tables: two that migration 41 adds, and the messages, of migration 61. A question that waits for its person is a row with `prepared` as its `kind`, and `question` once it is sent.
 
 **`oiksys_requests`,** one row for each question: `id`, `kind`, `client_id`, `area`, `question`, `about`; who asked and when; the
 draft there is now, with its `draft_id`, author and moment; who approved, when, with which `choice` and which `draft_id`, and
@@ -333,7 +333,7 @@ the program of the agent that wrote it. One that was thrown away stays without i
 the release before, which does not know that there are messages, leaves none behind.
 
 **`oiksys_request_log`:** who did what, when, and with which agent: `asked`, `drafted`, `discarded` (a draft thrown away), `approved` or
-`deleted`. Since migration 60, `prepared_message`, by an agent, and `sent_message`, `discarded_message` and `seen`, by a person. Since migration 44, `prepared`, by an agent, and then `asked` is the person who sends it, without an agent. An `asked` with an agent is of before. Since migration 42, also [what an agent read](#what-is-recorded): `read` and `listed`. It only grows, and has no words of a question or a draft. It is written in the same transaction, and a refusal or
+`deleted`. Since migration 61, `prepared_message`, by an agent, and `sent_message`, `discarded_message` and `seen`, by a person. Since migration 44, `prepared`, by an agent, and then `asked` is the person who sends it, without an agent. An `asked` with an agent is of before. Since migration 42, also [what an agent read](#what-is-recorded): `read` and `listed`. It only grows, and has no words of a question or a draft. It is written in the same transaction, and a refusal or
 something sent twice leaves nothing. What an agent read is [shown](oiksys-agent-reads-v1.md) to its person and to whoever administers. The rest, on no page yet.
 
 - **Time deletes nothing.** A question stays until it is deleted, and its log always.
