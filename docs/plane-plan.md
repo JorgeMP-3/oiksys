@@ -1,6 +1,6 @@
 # Plane in Inicio · decision for 28 December 2026
 
-**The owner accepted steps 1, 2 and 3 on 28 December 2026,** with invented tasks and one personal key per person. Step 4, hosting and live use are asked apart.
+**The owner accepted steps 1, 2 and 3 on 28 December 2026,** with invented tasks and one personal key per person. Step 4 was built by 30 December, with invented tasks too: [an agent proposes, and its person says yes](agents-read-applications.md#version-2--16-more-hours). Hosting and live use are asked apart.
 
 Use Plane Community as published. Keep the task connection in an optional
 application so a company without Plane can still sign in, use Inicio and
@@ -93,6 +93,6 @@ encrypted off-host, retain 14 days and test recovery before use and monthly.
 Allow up to one day of loss.
 
 **Still for the owner:** the team and project of the pilot, the hosting cost, the
-recovery target, step 4, and when to enable live use. Defer other actions, shared
+recovery target, and when to enable live use. Defer other actions, shared
 assignments, approval previews and single sign-on into Plane. Plane is the intended
 replacement. Keep ClickUp available. Moving its tasks and 50 GB of attachments comes later.
