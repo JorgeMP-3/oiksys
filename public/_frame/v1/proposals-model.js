@@ -33,11 +33,12 @@ export function changeRows(body) {
     const parts = one.parts.map((part) => partOf(part, waits)), kind = kindOf(one.operation), all = parts.reduce((n, part) => n + part.things, 0), made = parts.reduce((n, part) => n + part.made, 0);
     const over = one.state === "ended", good = over && parts.every((part) => part.state === "done" && part.outcome?.every((what) => what === "done")), running = one.state === "approved";
     const names = [...new Set(parts.map(({ client }) => client?.name).filter(Boolean))], ids = new Set(parts.map(({ client }) => client?.id ?? null));
-    return row("changes", one.id, good ? "notice" : "decision", { title: kind.title(one.subject && clean(one.subject), ids.size), at: one.at, icon: "task", label: waits ? kind.label : running ? T.running : good ? T.over : T.half,
+    const leaves = one.leaves ? clean(one.leaves) : null, disabled = waits && one.disabled === true;
+    return row("changes", one.id, good ? "notice" : "decision", { title: kind.title(one.subject && clean(one.subject), ids.size), at: one.at, icon: "task", label: disabled ? T.off.label(leaves) : waits ? kind.label : running ? T.running : good ? T.over : T.half,
       ...(good ? { unread: true } : { waits: true }), client: ids.size === 1 ? parts[0].client : null, actions: [waits ? "review" : "see"],
       context: [waits ? kind.things(all) : kind.made(made, all), T.list(names)].filter(Boolean).join(" · "),
       proposal: { program: W.proposal.agent(programName(one.program, 60), one.verified === true) },
-      list: { state: one.state, seen: one.seen ?? null, operation: one.operation, leaves: one.leaves ? clean(one.leaves) : null, parts, all, made, good } });
+      list: { state: one.state, seen: one.seen ?? null, operation: one.operation, leaves, disabled, parts, all, made, good } });
   });
 }
 
@@ -62,7 +63,8 @@ export function createChanges({ send, home, away = () => false, wait = setTimeou
       if (decision === "approve") {
         since = now();
         await load();
-        if (!good && stateOf(key) === "prepared") problems.set(key, answer?.status === 409 ? "changed" : "unsent");
+        // If the company has turned the program off, the list that has just been read says it.
+        if (!good && stateOf(key) === "prepared" && !home.find(key).list.disabled) problems.set(key, answer?.status === 409 ? "changed" : "unsent");
       } else if (good || answer?.status === 404) await home.finished(key, decision === "read" ? "seen" : good ? "proposalDiscarded" : "proposalGone");
       else problems.set(key, "unsent");
     } finally { busy.delete(key); tell(); }

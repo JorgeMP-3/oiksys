@@ -7,6 +7,19 @@ The open task read accepts no client, person, project, route or other argument. 
 and stop on refusal. A chat may remember earlier answers.
 A [task proposal](oiksys-task-proposals-v1.md) needs separate consent. No change travels on a read pass.
 
+## Company switches
+
+[Administration](oiksys-config-v1.md#company-switches-for-agents) can disable a program for all agents.
+Discovery omits its operations and its changes. Only an otherwise authorized connection can receive its display name in the
+optional `disabled` string array. A direct read or preparation checks the person, connection, grant and requested
+client before returning 409 `program_off`. Existing refusals reveal no switch. The connector reports this
+as an answer that the company has disabled the program for agents. It gives no items and requests no retry.
+
+The portal captures the program's settings audit ID at the start of the call and requires the same enabled
+version at each identity callback and before releasing the result. Even a quick off and on invalidates that
+call. The settings lock orders the final decision against a concurrent cut. A failed check releases no data.
+A subsequent question starts from the live permissions again.
+
 ## Declarations
 
 An installation application's optional `agent_operations` contains at most 16 closed declarations.

@@ -357,6 +357,26 @@ def test_a_refused_proposal_gives_possibilities_without_naming_a_cause(action, c
     assert ('full name' in text) == (action == 'handover')
 
 
+def test_company_switch_is_an_answer_for_discovery_reads_and_proposals(client, ask, monkeypatch):
+    allow(ask.connection, mcp='write')
+
+    def route(request):
+        if request.url.path.endswith('/list'):
+            return httpx.Response(200, json={'operations': [], 'disabled': ['Plane']})
+        return httpx.Response(409, json={'error': {'code': 'program_off'}})
+
+    monkeypatch.setattr(mcp, '_apps', httpx.AsyncClient(base_url='http://portal.invalid', transport=httpx.MockTransport(route)))
+    task = {'item': FIRST + '.' + FIRST, 'revision': 'one', 'task': 'cambiar las cuerdas'}
+    for name, args in [('list_app_reads', {}), ('read_app', {'operation': 'plane-tasks.mine@1'}),
+                       ('prepare_task_finish', task), ('prepare_task_handover', {**task, 'to': 'Mateo Lino'}),
+                       ('prepare_change', {'operation': 'plane-tasks.copy@1', 'input': {}})]:
+        answer = rpc(client, ask.pair, 'tools/call', name=name, arguments=args).json()['result']
+        assert not answer['isError']
+        data = answer['structuredContent']
+        assert 'company has disabled' in data['message'] and 'items' not in data
+        assert data['disabled'] == ['Plane'] if name == 'list_app_reads' else data['status'] == 'program_off'
+
+
 def test_agent_reports_a_paused_handover_without_guessing_names(client, ask, monkeypatch):
     allow(ask.connection, mcp='write')
     answers = iter(['handover_limit', 'proposal_limit', 'try_later'])

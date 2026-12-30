@@ -114,6 +114,7 @@ The agent gets `{"result": "prepared", "operation", "subject", "things", "until"
 | 404 `not_found` | The permission, the consent, a client or a task is not there for this person. It never says which |
 | 409 `refused`, with `reason` | It cannot be done like that. `no_project`, with the `client`, and `too_many` are of the portal. Tareas has `same_client`, `repeated`, `is_a_step`, `outside`, `text_missing`, `text_split`, `no_key` and those of [creating](oiksys-plane-tasks-v1.md#how-to-ask-for-it) |
 | 409 `already_proposed` | The same change waits for a yes, or is being done |
+| 409 `program_off` | The company has the program [turned off for agents](oiksys-app-reads-v1.md#company-switches). Only for whoever could do it: the permission, the client and the consent are looked at first (T) |
 | 429 `proposal_limit` | A list waits for 24 hours. There are five waiting for each person, three for each connection, and twenty and ten prepared in a day, counted together with [the ones of a task](oiksys-task-proposals-v1.md#preparation) |
 | 429 `try_later` | The program outside, or its way out, admits no more from an agent in this minute |
 
@@ -124,6 +125,7 @@ Only in the browser, with the session, the origin and the CSRF check: `GET` and 
 that is no longer so, it is 409 `changed`, nothing is done and it is shown again. Two devices cannot say yes twice.
 
 If the person loses a client of the list, the permission or the agent, the list is not shown and cannot be approved.
+While the company has the program turned off for agents, the list is shown with `disabled: true`, a yes is 409 `program_off` and it can be discarded (T).
 
 `GET` gives the lists that wait, the ones that are being done and the ones whose result has not been read. `POST` takes
 `{"id", "decision": "approve", "seen"}`, and `discard` or `read` without `seen`. Whoever administers is nobody here: the list of another
@@ -146,6 +148,8 @@ A part ends as `done`, or as `stopped` with a reason:
 
 - What does not depend on the change is asked again, further and further apart up to a minute, until 24 hours after the yes: Plane or the portal are
   down, an answer was lost, or a key has to be connected again. Meanwhile the part says `unavailable` or `no_key` (T).
+- If the company turns the program off for agents, nothing more leaves, not even in the middle of a part. It says `program_off`, and it goes on by itself when
+  the program is on again, within the same 24 hours. The yes was for what was seen, and that has not changed (T).
 - If what would be done is no longer what was seen, that part stops with `changed` and nothing of it is created: another title, another text, a new step, somebody
   who left the project. The others go on (T).
 - If the person loses a client that a part needs, that part stops with `client`. If they lose the permission, the consent or the agent, all that is left stops with

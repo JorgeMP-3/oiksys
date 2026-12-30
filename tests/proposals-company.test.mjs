@@ -2,7 +2,7 @@
 // tasks in Inicio and says yes once. The portal, Tareas, its way out and an invented Plane are the real ones of an installation.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { agency, COPY, grant, people, PIECE, workshop } from "../test-support/agency.mjs";
+import { agency, APP, COPY, grant, people, PIECE, workshop } from "../test-support/agency.mjs";
 import { bookshop, cafe, companyWithTasks, memberThere, ownerThere } from "../test-support/company-with-tasks.mjs";
 import { uuid } from "../test-support/invented-plane.mjs";
 
@@ -138,6 +138,36 @@ test("whoever loses the client or the agent half way creates nothing more, and w
   assert.deepEqual([made(cafe).length, made(workshop).length], [5, 2]);
   assert.equal((await company.prepare(agent, { item: PIECE, copies: BOTH })).status, 404);
   assert.deepEqual(await lists(owner), []);
+});
+
+test("while the company has the program off for agents nothing is prepared, approved or gone on with, and then it goes on by itself", { timeout: 120_000 }, async (t) => {
+  const { company, owner, member, a, b, agent, set, lists, decide, made, until } = await agency(t, start), { plane } = company, url = "/api/admin/config", off = [409, "program_off"];
+  const turn = async (enabled) => { const { version } = (await owner.api(url)).body; assert.equal((await owner.api(url, "PUT", { version, values: { ["agent_program." + APP]: enabled } })).status, 200); };
+  const prepare = async (copies = BOTH) => { const { status, body } = await company.prepare(agent, { item: PIECE, copies }); return [status, body.error?.code ?? body.result]; }, answer = ({ status, body }) => [status, body.error?.code ?? body.result];
+  assert.deepEqual(await prepare(), [200, "prepared"]);
+  const [ready] = await lists();
+  await turn(false);
+  assert.deepEqual((await company.listReads(agent)).body, { operations: [], changes: [], disabled: ["Plane"] });
+  // That it is off is only for whoever could do it.
+  assert.deepEqual([await prepare([{ client: b }]), await prepare([{ client: "Nadie" }])], [off, [404, "not_found"]]);
+  const [seen] = await lists();
+  assert.deepEqual([seen.disabled, seen.seen === ready.seen, answer(await decide(member, seen, "approve"))], [true, true, off]);
+  // Off when Plane has received two of the tasks. What was read is still what the yes was for.
+  await turn(true);
+  let posts = 0;
+  plane.after = async ({ method }) => { if (method === "POST" && ++posts === 2) await turn(false); };
+  assert.deepEqual(answer(await decide(member, ready, "approve")), [200, "approved"]);
+  const waits = await until(({ parts: [one] }) => one.reason === "program_off");
+  assert.deepEqual([waits.state, waits.disabled, posts, made(cafe).length + made(workshop).length], ["approved", undefined, 2, 2]);
+  await turn(true);
+  assert.deepEqual(outcomes(await until(ended, member, 60_000)), Array(2).fill(["done", null, 4, Array(4).fill("done")]));
+  assert.deepEqual([posts, made(cafe).length, made(workshop).length], [8, 4, 4]);
+  // Whoever loses it while it is off is told that, and not that it waits.
+  await decide(member, (await lists())[0], "read");
+  assert.deepEqual(await prepare([{ client: b, title: "Otra vez" }]), [200, "prepared"]);
+  await turn(false);
+  await set([grant(member.id, [a], "crear")]);
+  assert.deepEqual([await lists(), answer(await decide(member, ready, "approve"))], [[], [404, "not_found"]]);
 });
 
 test("a client that they do not have, one that is not there and a name of two are the same answer, and nobody else says yes", { timeout: 90_000 }, async (t) => {

@@ -1,6 +1,8 @@
 // Settings of the platform through oiksys.config.v1. The Administration panel gathers these and those of each
 // module, but each owner keeps its own: only the BFF's live here. The fixed owners are not a setting: they stay in
 // their file and are not changed from the panel, so that there is always somebody to administer.
+import A from "../public/_frame/v1/es-admin.js";
+import { programs, programState } from "./agent-programs.mjs";
 import T from "../public/_frame/v1/es.js";
 import { invited } from "../public/_frame/v1/client-words.js";
 import { CLIENT_NOUN, SERVICES } from "./installation.mjs";
@@ -21,6 +23,8 @@ export function descriptor(matrix, noun = CLIENT_NOUN) {
     // Clients apart. With false, a guest does not see their data in OikSys; Plane does not change.
     { key: "clientes.pueden_entrar", type: "boolean", label: person("Los clientes pueden entrar", "Las personas invitadas pueden entrar"), default: true, group: "clientes",
       help: SERVICES.plane ? person("Si los clientes invitados ven sus proyectos en OikSys. Con «no», ven «Tu acceso no está activo»; su cuenta de Plane no cambia.", "Si las personas invitadas ven sus proyectos en OikSys. Con «no», ven «Tu acceso no está activo»; su cuenta de Plane no cambia.") : T.local.guestSetting },
+    ...[...programs.values()].map(({ key, label }) => ({ key, label, type: "boolean", default: false,
+      group: "agent_programs", help: A.settings.programs[1] })),
     ...(!SERVICES.plane ? [] : [
     // A single button: it is switched on in the release that opens the own sign-in and switched off from
     // here without deploying. With the own sign-in closed it does nothing: the front page goes on with «Entrar con
@@ -51,7 +55,7 @@ export class SettingsStore {
   call(noun) { this.settings = descriptor(this.matrix, noun); }
   async values(handle = this.db) {
     const rows = await handle.query("SELECT key, value FROM settings WHERE key NOT LIKE 'company.%'");
-    const stored = new Map(rows.map(row => [row.key, JSON.parse(row.value)]));
+    const stored = new Map(rows.map(row => [row.key, row.key.startsWith("agent_program.") ? row.value === "true" : JSON.parse(row.value)]));
     // Removing one role cannot restore administrator defaults that the company already withdrew.
     return Object.fromEntries(this.settings.map(s => {
       if (!stored.has(s.key)) return [s.key, s.default];
@@ -68,6 +72,7 @@ export class SettingsStore {
       // The values and their version belong to the same snapshot, even if another administrator writes.
       await tx.query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY");
       const values = await this.values(tx);
+      for (const [id, { key }] of programs) values[key] = (await programState(tx, id)).enabled;
       return { status: 200, body: { schema_version: SCHEMA, owner: "bff", version: await this.version(tx), can_edit: true,
         settings: this.settings.map(s => ({ ...s, value: values[s.key] })) } };
     });

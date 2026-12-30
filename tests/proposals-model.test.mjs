@@ -20,6 +20,7 @@ test("a list waits in «Te toca» while there is something to say or to do, and 
   assert.deepEqual(said(over(done, done)), ["arrived", ["Terminado", title, "4 tareas creadas · Benimar y Cierzo", "see"]]);
   // With other people than the ones that were read, or nobody knows: it is not a notice that can be missed.
   for (const what of ["differs", "unknown"]) assert.equal(said(over(done, { ...done, outcome: ["done", what] }))[0], "today");
+  assert.deepEqual(said(waiting({ disabled: true }))[1].slice(0, 2), ["Plane desactivado para agentes", title]);
   // A client that they no longer have, and a change that no word here knows.
   assert.deepEqual(said({ ...over(done, { client: null, items: null, state: "stopped", made: 1, outcome: ["done", "none"], reason: "client" }), subject: null })[1].slice(1, 3), ["Copiar una pieza a 2 clientes", "3 de 4 tareas creadas · Benimar"]);
   assert.deepEqual(said(waiting({ operation: "otra.cosa@1", parts: [part("a", "Benimar")] }))[1].slice(0, 3), ["Cambios preparados", "«Cartel» en 1 cliente", "2 cambios · Benimar"]);

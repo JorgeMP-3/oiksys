@@ -2,6 +2,7 @@
 // (oiksys.proposals.v1). The program says what would be done and does it, one part at a time. Here is what was seen, the yes,
 // and going on until each part is done or it is known why not.
 import { randomUUID } from "node:crypto";
+import { programState, requireProgram } from "./agent-programs.mjs";
 import { answerOf, clientCalled, exact, realDay } from "./app-read-schema.mjs";
 import { ordered, version } from "./app-reads.mjs";
 import { agentDoor, connected, ContextError, exactly, fail, invalid, iso, plain } from "./context.mjs";
@@ -12,6 +13,8 @@ const PREPARE = "/internal/proposals/v1/prepare", OWN = "/api/bff/v1/proposals";
 const DAY = 86_400_000, WEEK = 7 * DAY;
 // How long a part belongs to the request that is asking for it, and how long the answer is waited for.
 const LEASE = 30_000, ANSWER = 13_000;
+// How often it is looked at whether the company has turned the program on again.
+const OFF = 10_000;
 // A program that says no this many times in a row, with every permission in place, is not asked again.
 const REFUSALS = 3;
 const KINDS = ["person", "label", "pictures", "mentions", "links"], OUTCOMES = ["done", "differs", "unknown", "none"];
@@ -178,11 +181,12 @@ export class Proposals {
     this.#preparing.add(person);
     try {
       const { active } = await this.connection(given), named = new Map();
-      let input, digest, grant;
+      let input, digest, grant, programVersion;
       await this.db.tx(async tx => {
         await this.permissions.lock(tx);
         grant = await this.allowed(tx, given, op);
         input = resolve(op.input, given.input, await this.clients(tx, person, op), named);
+        programVersion = await requireProgram(tx, op.dueno);
         // It is one that this person sees, so saying what it lacks tells them nothing new.
         for (const one of named.values()) if (op.leaves && !one.project) fail(409, "refused", { reason: "no_project", client: one.name });
         digest = version([op.id, ordered(input)]);
@@ -190,7 +194,7 @@ export class Proposals {
         await this.withinLimit(tx, given, active, digest);
       });
       const kept = [...named.values()].map(({ id, project, does }) => ({ id, project, does })).sort((a, b) => a.id.localeCompare(b.id));
-      const call = { given, op, access: async tx => {
+      const call = { given, op, programVersion, access: async tx => {
         await this.allowed(tx, given, op, grant);
         const now = await this.still(tx, person, op, kept);
         return now.size === kept.length ? kept.map(({ id, project }) => ({ id, project })) : hidden();
@@ -207,7 +211,7 @@ export class Proposals {
       const { one, active: current } = await this.connection(given);
       return await this.db.tx(async tx => {
         await this.permissions.lock(tx);
-        await call.access(tx);
+        await this.reads.current(tx, call);
         await this.withinLimit(tx, given, current, digest);
         // A part needs its own client, and the ones where nothing is done and something is read: without them there is nothing to compare with.
         const does = new Set(answer.parts.map(part => part.client.id)), needs = client => JSON.stringify(kept.filter(one => one.id === client || !does.has(one.id)));
@@ -254,7 +258,8 @@ export class Proposals {
       }) };
     // The name of the piece was read in one client. Without that one, it is not said.
     shown.subject = JSON.parse(row.named).every(({ id }) => clients.has(id)) ? row.subject : null;
-    return waits ? { ...shown, seen: version([row.id, shown]) } : shown;
+    // While the company has the program turned off for agents it is seen, and nobody can say yes to it.
+    return waits ? { ...shown, seen: version([row.id, shown]), ...((await programState(tx, open.op.dueno)).enabled ? {} : { disabled: true }) } : shown;
   }
   async list(person) {
     const rows = await this.db.query("SELECT * FROM oiksys_proposals WHERE person_id=$1 AND (result IN ('prepared','approved') OR result='ended' AND subject IS NOT NULL) ORDER BY made", [person]);
@@ -293,6 +298,7 @@ export class Proposals {
       // Their yes is for what was on the screen, and only for that.
       const shown = await this.view(tx, active, row) ?? hidden();
       if (shown.seen !== input.seen) fail(409, "changed");
+      await requireProgram(tx, this.reads.actions.get(row.operation).dueno);
       this.reads.check({ given: identity(row) });
       await tx.run("UPDATE oiksys_proposals SET result='approved', decided=$2 WHERE id=$1", [row.id, this.now()]);
       await tx.run("UPDATE oiksys_proposal_parts SET next=$2 WHERE proposal_id=$1", [row.id, this.now()]);
@@ -338,7 +344,7 @@ export class Proposals {
       await (part.state === "stopping" ? this.#leftOf(row, part) : this.#do(row, part));
     }
   }
-  /** Whether this part may still be done: `{ op, clients }`, or `{ why }`, for which the part stops, and with `all` everything that is left. */
+  /** Whether this part may still be done: what is needed to ask for it, or `{ why }`, for which the part stops, and with `all` everything that is left. With `off` it waits. */
   async #may(row, part) {
     const op = this.reads.actions.get(row.operation), given = identity(row), needs = JSON.parse(part.needs);
     try {
@@ -346,18 +352,21 @@ export class Proposals {
       return await this.permissions.snapshot(async tx => {
         await this.allowed(tx, given, op, row.grant_id);
         const clients = await this.still(tx, row.person_id, op, needs);
-        return needs.every(({ id }) => clients.has(id)) ? { op, needs } : { why: "client" };
+        if (!needs.every(({ id }) => clients.has(id))) return { why: "client" };
+        const { enabled, version: programVersion } = await programState(tx, op.dueno);
+        return { op, needs, programVersion, off: !enabled };
       });
     } catch (error) { if (isHidden(error)) return { why: "access", all: true }; throw error; }
   }
 
   async #do(row, part) {
-    const again = (reason, wait) => this.db.run("UPDATE oiksys_proposal_parts SET next=$2, reason=$3 WHERE id=$1", [part.id, this.now() + wait, reason]);
+    const again = (reason, wait, tries = part.tries) => this.db.run("UPDATE oiksys_proposal_parts SET next=$2, reason=$3, tries=$4 WHERE id=$1", [part.id, this.now() + wait, reason, tries]);
     const later = reason => again(reason, Math.min(60_000, 1000 * 2 ** Math.min(part.tries, 6)));
     if (this.now() - row.decided >= DAY) return this.#stop(row, part, part.reason ?? "late");
     let may;
     try { may = await this.#may(row, part); } catch { return later("unavailable"); }
     if (may.why) return this.#stop(row, part, may.why, may.all);
+    if (may.off) return again("program_off", OFF, 0);
     let status, body;
     try {
       ({ status, body } = await this.#ask(row, part, may, "do", { id: part.id, do: JSON.parse(part.body) }));
@@ -378,11 +387,11 @@ export class Proposals {
     return later("unavailable");
   }
   /** Asks the program with a pass that is only good for this part and until its answer has been read. */
-  async #ask(row, part, { op, needs }, what, body) {
+  async #ask(row, part, { op, needs, programVersion }, what, body) {
     const given = identity(row), now = this.now(), seal = JSON.parse(part.seals ?? "[]"), clients = needs.map(({ id, project }) => ({ id, project }));
     const { token, claims } = this.reads.signer.issue({ user: { id: row.person_id, member_type: "team", email: null, email_verified: false, language: "es" },
       authorization_version: version(clients), audience: op.dueno, canal: "approved", connection_id: given.connection_id, operation: op.id, approval: row.id, part: part.id, startedAt: now, now });
-    this.#calls.set(claims.jti, { claims, row, part, given, op, clients, seal });
+    this.#calls.set(claims.jti, { claims, row, part, given, op, clients, seal, programVersion });
     try {
       const response = await this.reads.fetchImpl(op.gateway + op[what] + (body ? "" : "?id=" + part.id), { method: body ? "POST" : "GET", redirect: "manual", signal: AbortSignal.timeout(ANSWER),
         headers: { "X-Oiksys-Identity": token, accept: "application/json", ...(body ? { "content-type": "application/json" } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
@@ -394,7 +403,7 @@ export class Proposals {
     const call = this.#calls.get(claims.jti);
     if (!call || ["sub", "aud", "operation", "connection_id", "approval", "approved_part", "authorization_version"].some(key => claims[key] !== call.claims[key])) hidden();
     const { row, part, given, op, clients } = call, may = await this.#may(row, part);
-    if (may.why || version(may.needs.map(({ id, project }) => ({ id, project }))) !== claims.authorization_version) hidden();
+    if (may.why || may.off || may.programVersion !== call.programVersion || version(may.needs.map(({ id, project }) => ({ id, project }))) !== claims.authorization_version) hidden();
     const [live] = await this.db.query(`SELECT 1 FROM oiksys_proposal_parts p JOIN oiksys_proposals l ON l.id=p.proposal_id
       WHERE p.id=$1 AND l.id=$2 AND l.result='approved' AND p.state='waiting'`, [part.id, row.id]);
     this.reads.check({ given, claims });

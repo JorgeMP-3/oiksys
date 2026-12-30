@@ -34,9 +34,9 @@ export function changesView({ changes, timeZone, close }) {
     </section>`;
   }
   function panel(row) {
-    const { list } = row, { state, all, made, good, leaves, parts } = list, kind = kindOf(list.operation), doing = changes.busy(row.key), problem = changes.problem(row.key), waits = state === "prepared", where = T.where(leaves);
+    const { list } = row, { state, all, made, good, leaves, parts, disabled: off } = list, kind = kindOf(list.operation), doing = changes.busy(row.key), problem = changes.problem(row.key), waits = state === "prepared", where = T.where(leaves);
     const going = parts.find((one) => ["waiting", "stopping"].includes(one.state));
-    const does = (decision, label, variant) => button({ label: doing && variant === "primary" ? T.busy : label, variant, disabled: doing, click: () => changes.decide(row, decision) });
+    const does = (decision, label, variant) => button({ label: doing && variant === "primary" ? T.busy : label, variant, disabled: doing || off && decision === "approve", click: () => changes.decide(row, decision) });
     return html`<article class="ok-panel is-changes" data-state=${state} aria-labelledby="ok-panel-title" @keydown=${(event) => { if (event.key === "Escape" && !event.defaultPrevented) close(); }}>
       <header class="ok-panel-top"><p class="ok-panel-kind">${icon(row.icon)}${row.label}</p>${closeButton(close)}</header>
       <h2 class="ok-panel-title" id="ok-panel-title" tabindex="-1"><bdi>${row.title}</bdi></h2>
@@ -44,7 +44,7 @@ export function changesView({ changes, timeZone, close }) {
       <div role="status">${waits ? nothing : html`<p class="ok-panel-text">${state === "approved" ? `${kind.doing(made, all)} ${T.alone}` : good ? kind.done(all, where) : `${kind.part(made, all)} ${made < all ? T.again : ""}`}</p>`}</div>
       ${parts.map((one) => part(one, list, one === going))}
       ${problem ? problemLine(T.problems[problem]) : nothing}
-      ${waits ? html`<p class="ok-panel-text">${kind.will(all, where)}</p>` : nothing}
+      ${waits ? html`<p class="ok-panel-text">${off ? T.off.note(leaves) : kind.will(all, where)}</p>` : nothing}
       ${state === "approved" ? nothing : html`<div class="ok-known-do">${waits ? html`${does("approve", kind.yes(all), "primary")}${does("discard", T.discard, "quiet")}` : does("read", T.understood, "primary")}</div>`}
     </article>`;
   }

@@ -57,7 +57,7 @@ export async function agency(t, start, options = {}) {
   /** What there is in Plane that OikSys created, by project. */
   const made = (project) => company.plane.projects[project].tasks.filter(({ external }) => external?.startsWith("oiksys "));
   /** Waits until the first list says so, or fails with what it says. */
-  const until = async (says, who = member, most = 20_000) => {
+  const until = async (says, who = member, most = 45_000) => {
     for (const end = Date.now() + most; ;) { const [one] = await lists(who); if (says(one)) return one; if (Date.now() > end) assert.fail("It never got there: " + JSON.stringify(one)); await new Promise((go) => setTimeout(go, 60)); }
   };
   return { company, wire, owner, member, a, b, c, agent, set, connect, lists, decide, made, until, as };

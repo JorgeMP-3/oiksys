@@ -5,6 +5,7 @@ import { momentOf } from "./clients-context.js";
 import T from "./es-work.js";
 
 function outcome(answer, decision, receiver) {
+  if (answer?.status === 409 && answer.body?.error?.code === "program_off") return "proposalOff";
   if (answer?.status === 404) return "proposalGone";
   const { result, reason } = answer?.status === 200 && answer.body || {};
   if (decision === "discard") return result === "discarded" ? "proposalDiscarded" : "discardUnknown";
@@ -34,9 +35,9 @@ export function proposalView({ home, send, draw, timeZone, close }) {
       <h2 class="ok-panel-title" id="ok-panel-title" tabindex="-1"><bdi>${row.title}</bdi></h2>
       ${facts([[T.home.facts.client, row.client.name], [t.by, t.program(program, momentOf(row.at, Date.now(), timeZone))],
         [t.revision, momentOf(revision, Date.now(), timeZone)], [t.change, receiver ? t.to(receiver) : t.from(state)]])}
-      <p class="ok-panel-text">${receiver ? t.handoverNote : t.note}</p>
+      <p class="ok-panel-text">${row.proposal.disabled ? t.disabled : receiver ? t.handoverNote : t.note}</p>
       <div class="ok-known-do">
-        ${button({ label: disabled ? t.busy : receiver ? t.assign : t.approve, variant: "primary", disabled, click: () => decide(row, "approve") })}
+        ${button({ label: disabled ? t.busy : receiver ? t.assign : t.approve, variant: "primary", disabled: disabled || row.proposal.disabled, click: () => decide(row, "approve") })}
         ${button({ label: t.discard, variant: "quiet", disabled, click: () => decide(row, "discard") })}
       </div>
     </article>`;

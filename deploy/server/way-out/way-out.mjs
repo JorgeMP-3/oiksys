@@ -303,6 +303,11 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
     if (pass.account !== row.account) no(403, "forbidden");
     return { user_id: id, state: row.state, account: row.account, until: new Date(row.until).toISOString() };
   }
+  async function liveApproval(pass) {
+    const me = await portal("identity/v1/me", { "X-Oiksys-Identity": pass.token });
+    if (me?.approval?.id !== pass.claims.approval) no(403, "forbidden");
+    return me;
+  }
   async function account(pass, check = true) {
     if (pass.claims.canal !== undefined) return agentAccount(pass);
     const id = pass.claims.sub, { may, generation } = await once(pass, "person", () => person(id));
@@ -311,6 +316,7 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
     if (check && row?.state === "connected") {
       // Each request starts here, including a list that Tareas can serve from memory with a reused pass.
       await room(async () => {
+        if (pass.claims.approval) await liveApproval(pass);
         if (!same(row, keep.row(id))) no(409, "no_key");
         const key = keep.keyOf(row);
         if (key === null) erase(row, "unreadable");
@@ -321,7 +327,7 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
     const state = row?.state ?? "not_named";
     if (pass.claims.approval && state === "connected") pass.account ??= row.account;
     // One that was refused is tried again, for the next request: a fault outside mends itself.
-    if (state === "refused") { const key = keep.keyOf(row); if (key !== null) looked(row, key); }
+    if (state === "refused" && !pass.claims.approval) { const key = keep.keyOf(row); if (key !== null) looked(row, key); }
     return { user_id: id, account: row?.account ?? null, state, until: row?.until ? new Date(row.until).toISOString() : null };
   }
   /** Everybody who has connected their account and whose access goes on, each with it and with their name here: who may be given something of this program. */
@@ -386,7 +392,7 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
       no(403, "forbidden");
   }
   async function approved(pass, change) {
-    const me = await portal("identity/v1/me", { "X-Oiksys-Identity": pass.token });
+    const me = await liveApproval(pass);
     const row = keep.row(pass.claims.sub), approval = me.approval, body = JSON.parse(change.text);
     const id = pass.claims.approved_receiver, prepared = keep.prepared(pass.claims.approval);
     if (!prepared || prepared.item !== pass.claims.approved_item || prepared.state !== pass.state
@@ -466,7 +472,7 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
     if (!change && !agent) {
       await allowed([found.action], (name, work) => once(pass, name, work));
       [row, key] = usable("connected", "refused");
-      if (row.state === "refused" && await looked(row, key) !== "connected") no(409, "no_key");
+      if (row.state === "refused" && (step || await looked(row, key) !== "connected")) no(409, "no_key");
     }
     const answer = await room(async () => {
       // The last thing before a change leaves is the question about it, and its yes is for nothing else.
@@ -474,11 +480,13 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
       if (!agent) {
         [row, key] = usable("connected");
         if (change || !same(pass.owner, row)) {
+          if (step) await liveApproval(pass);
           if (await owner(row, key) !== "connected") no(409, "no_key");
           if (change) await allowed(change.actions, (name, work) => work());
         }
       }
       if (step === "change") await approved(pass, change);
+      else if (step) await liveApproval(pass);
       if (agent) {
         let me = await live(pass);
         if (!pass.owner) {

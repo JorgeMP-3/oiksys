@@ -5709,6 +5709,7 @@
                           "help": {
                             "type": "string"
                           },
+                          "group": { "type": "string", "description": "agent_programs for company switches" },
                           "value": {}
                         },
                         "required": [
@@ -12254,6 +12255,7 @@
           "401": { "description": "Authentication required" },
           "403": { "description": "Forbidden" },
           "404": { "description": "Proposal unavailable or already decided" },
+          "409": { "description": "program_off, proposal remains pending" },
           "405": { "description": "Method not allowed" },
           "503": { "description": "Unavailable" }
         }
@@ -12299,7 +12301,7 @@
           "403": { "description": "Forbidden" },
           "404": { "description": "Not of this person, already decided, or of something they no longer have" },
           "405": { "description": "Method not allowed" },
-          "409": { "description": "changed: it is no longer what was on the screen, and nothing was done" },
+          "409": { "description": "changed: it is no longer what was on the screen. program_off: the company has the program turned off for agents. Nothing was done" },
           "413": { "description": "Body too large" },
           "415": { "description": "JSON required" },
           "503": { "description": "Unavailable" }
@@ -12334,7 +12336,7 @@
           "403": { "description": "Forbidden" },
           "404": { "description": "No such change, client or task for this person and connection. It never says which" },
           "405": { "description": "Method not allowed" },
-          "409": { "description": "already_proposed, or refused with its reason" },
+          "409": { "description": "already_proposed, program_off, or refused with its reason" },
           "413": { "description": "Body too large" },
           "429": { "description": "proposal_limit, or try_later when the program outside is busy" },
           "503": { "description": "Unavailable" }
@@ -12363,7 +12365,7 @@
           "401": { "description": "Authentication required" },
           "403": { "description": "Forbidden" },
           "404": { "description": "Not found" },
-          "409": { "description": "already_proposed for a pending decision, revision_used for a completed or uncertain change, or fresh read unavailable" },
+          "409": { "description": "already_proposed for a pending decision, revision_used for a completed or uncertain change, program_off or fresh read unavailable" },
           "413": { "description": "Body too large" },
           "429": { "description": "Limit reached" },
           "405": { "description": "Method not allowed" },
@@ -12394,7 +12396,7 @@
           "401": { "description": "Authentication required" },
           "403": { "description": "Forbidden" },
           "404": { "description": "Not found" },
-          "409": { "description": "already_proposed for a pending decision, revision_used for a completed or uncertain change, or fresh read unavailable" },
+          "409": { "description": "already_proposed for a pending decision, revision_used for a completed or uncertain change, program_off or fresh read unavailable" },
           "413": { "description": "Body too large" },
           "429": { "description": "Limit reached" },
           "405": { "description": "Method not allowed" },
@@ -16154,6 +16156,7 @@
         "responses": {
           "200": { "description": "Permitted operations only", "content": { "application/json": { "schema": {
             "type": "object", "required": ["operations"], "properties": {
+              "disabled": { "type": "array", "uniqueItems": true, "items": { "type": "string" } },
               "operations": { "type": "array", "items": {
                 "type": "object", "additionalProperties": false, "required": ["id", "purpose", "inputs"],
                 "properties": {
@@ -16215,6 +16218,7 @@
           "403": { "description": "Forbidden" },
           "404": { "description": "Not found" },
           "405": { "description": "Method not allowed" },
+          "409": { "description": "program_off, company disabled this program for agents" },
           "429": { "description": "Read limit reached, ask again in a minute" },
           "503": { "description": "Unavailable" }
         }
@@ -17343,6 +17347,7 @@
           "leaves": { "type": ["string", "null"], "description": "The program outside the company where it goes" }, "undo": { "type": "boolean" },
           "subject": { "type": ["string", "null"], "description": "null when the person no longer has one of its clients" },
           "seen": { "type": "string", "description": "Only while it waits for a yes. It goes back with it" },
+          "disabled": { "const": true, "description": "Only while it waits for a yes and the company has its program turned off for agents" },
           "parts": { "type": "array", "minItems": 1, "items": {
             "type": "object", "required": ["client", "things", "items", "text", "without"], "properties": {
               "client": { "type": ["object", "null"], "description": "null when the person no longer has it, and then nothing else of it is said than how many things and what became of them", "properties": { "id": { "type": "string" }, "name": { "type": "string" } } },
@@ -17370,6 +17375,7 @@
           "program": { "type": "string" }, "verified": { "type": "boolean" }, "at": { "type": "string", "format": "date-time" },
           "client": { "type": "object", "required": ["id", "name"], "properties": { "id": { "type": "string" }, "name": { "type": "string" } } },
           "item": { "type": "string" }, "revision": { "type": "string" }, "title": { "type": "string" },
+          "disabled": { "const": true },
           "state": { "type": "string" }, "result": { "const": "prepared" }
         }
       },

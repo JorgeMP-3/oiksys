@@ -120,7 +120,7 @@ export function createIdentitySigner({ privateKey, kid, modules = IDENTITY_MODUL
       if (canal === 'agent' || canal === 'approved') Object.assign(claims, { connection_id, operation });
       if (canal === 'approved') Object.assign(claims, { approval, approved_part: part });
       if (membershipCheck) claims.membership_check = membershipCheck;
-      if (approval && canal === undefined) Object.assign(claims, { approval: approval.id, approved_item: approval.item });
+      if (approval && canal === undefined) Object.assign(claims, { approval: approval.id, approved_item: approval.item, program_version: approval.program_version });
       if (canal === undefined && approval?.receiver_id) claims.approved_receiver = approval.receiver_id;
       if (intento !== undefined) claims.intento = intento;
       if (personalTokenExpires !== undefined) {

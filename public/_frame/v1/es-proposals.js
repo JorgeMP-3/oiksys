@@ -49,14 +49,16 @@ export default catalogue({
     mentions: (n) => (n === 1 ? "Una mención a alguien que no está allí." : `${n} menciones a personas que no están allí.`),
     links: (n) => (n === 1 ? "Un enlace que solo sirve en el proyecto de origen." : `${n} enlaces que solo sirven en el proyecto de origen.`),
   },
+  // The company can turn a program off for every agent. What was prepared is seen, and nobody can say yes to it.
+  off: { label: (program) => `${program ?? "Programa"} desactivado para agentes`, note: (program) => `La empresa ha desactivado ${program ?? "este programa"} para los agentes. La lista queda pendiente hasta que caduque.` },
   alone: "Puedes cerrar esta página: sigue sin ti.",
   states: { done: "Hecho", stopped: "Parado", stopping: "Comprobando", waiting: "En marcha", next: "En espera" },
   // Why it waits, and it goes on by itself.
-  waits: { program_off: "Quien administra ha apagado este programa. Seguirá sin que hagas nada cuando lo encienda.", no_key: (program) => `Falta tu cuenta${program ? ` de ${program}` : ""}. Conéctala en «Tareas» y seguirá sin que digas nada más.`, unavailable: (program) => `${program ?? "El programa"} no responde. Se vuelve a intentar sin que hagas nada.` },
+  waits: { program_off: (program) => `La empresa ha desactivado ${program ?? "este programa"} para los agentes. Seguirá sin que hagas nada cuando lo active.`, no_key: (program) => `Falta tu cuenta${program ? ` de ${program}` : ""}. Conéctala en «Tareas» y seguirá sin que digas nada más.`, unavailable: (program) => `${program ?? "El programa"} no responde. Se vuelve a intentar sin que hagas nada.` },
   // Why it stopped.
   stops: {
     client: phrase`Ya no tienes permiso para esto en ${agree("este", "esta")} cliente, así que no se ha seguido.`, access: "Ya no tienes el permiso, o el agente ya no está conectado, así que no se ha seguido.",
-    program_off: "Quien administra apagó este programa y no se ha podido terminar en un día.", late: "No se ha podido terminar en un día.", unavailable: (program) => `${program ?? "El programa"} no ha respondido en un día.`, no_key: (program) => `Tu cuenta${program ? ` de ${program}` : ""} ha estado un día sin conectar.`,
+    program_off: (program) => `La empresa desactivó ${program ?? "este programa"} para los agentes y no se ha podido terminar en un día.`, late: "No se ha podido terminar en un día.", unavailable: (program) => `${program ?? "El programa"} no ha respondido en un día.`, no_key: (program) => `Tu cuenta${program ? ` de ${program}` : ""} ha estado un día sin conectar.`,
     changed: "Algo ha cambiado después de prepararlo. No se ha hecho lo que no habías visto.", other: (program) => `${program ?? "El programa"} no lo ha aceptado.`,
   },
   again: "Para lo que falta, pide a tu agente que lo prepare otra vez solo con eso.",
