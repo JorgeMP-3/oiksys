@@ -32,30 +32,31 @@ describe("webkit, phone", { skip: launch ? false : "the engine is not installed"
     for (const n of [1, 2, 3, 4, 5]) await write(n % 2 ? office : store, "Nota " + n, "Lo que se sabe hoy.");
 
     await openOn(t, { browser, context, origin: company.address, path: "/__entrar?quien=empleado", ready: ".ok-list-area" }, async ({ page, api }) => {
-      const group = page.locator("section[aria-labelledby=ok-g-unconfirmed]"), rows = group.locator(".ok-row"), panel = page.locator(".ok-panel"), done = page.locator(".ok-done");
+      const rows = page.locator('.ok-turn[data-key^="unconfirmed:"]'), waits = page.locator("#ok-turns"), panel = page.locator(".ok-panel"), done = page.locator(".ok-done");
       // The list takes no press for a quarter of a second after a row has left it (`settling`, work-controls.js).
       const calm = () => page.waitForTimeout(600);
       const read = async (what) => (await what.innerText()).replace(/\s+/g, " ").trim(), opens = async (row) => { await calm(); await row.locator(".ok-row-main").click(); await panel.locator(".ok-kept-text").waitFor(); return read(panel); };
       const home = async () => { await page.goto(company.address + HOME); await page.locator('.ok-list-area[aria-busy="false"]').waitFor(); };
       const who = await whoIs(api);
       await home();
-      assert.equal(await group.count(), 0, "without the permission there is nothing");
+      assert.equal(await rows.count(), 0, "without the permission there is nothing");
       await may(who, [office, store]);
       await home();
-      assert.match(await read(group.locator(".ok-group")), /^sin confirmar 7$/i);
+      assert.equal(await read(waits), "Te esperan siete cosas");
       assert.equal(await rows.count(), 5);
-      assert.match(await read(rows.first()), /^Cómo se piden las vacaciones La oficina · Lo escribió Lucía Roble/);
+      assert.match(await read(rows.first()), /Cómo se piden las vacaciones Lo escribió Lucía Roble.* · La oficina$/);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
 
       // Read, and confirmed there. The next one comes in its place.
-      assert.match(await opens(rows.first()), /Sin confirmar.*Cómo se piden las vacaciones.*La oficina.*Por correo, a Lucía\. Lo escribió Lucía Roble, hoy a las [\d:]+\. Si está bien, confírmalo\. Si no, corrígelo\. Confirmar Corregir$/);
+      assert.match(await opens(rows.first()), /Cómo se piden las vacaciones.*La oficina.*Por correo, a Lucía\. Lo escribió Lucía Roble, hoy a las [\d:]+\. Si está bien, confírmalo\. Si no, corrígelo\. Confirmar Corregir$/);
       await panel.getByRole("button", { name: /^Confirmar/ }).click();
-      await panel.waitFor({ state: "detached" });
+      // The next one leads in its place.
+      await panel.getByText("Por correo, a Lucía.").waitFor({ state: "detached" });
       assert.match(await read(done), /^Confirmado Cómo se piden las vacaciones/);
       await rows.filter({ hasText: "Quién abre" }).waitFor();
       assert.equal(await theirs(), 6, "nor does anybody else have it");
       assert.equal(await rows.count(), 6, "six are shown, and not a button for one");
-      assert.match(await read(group.locator(".ok-group")), /^sin confirmar 6$/i);
+      assert.equal(await read(waits), "Te esperan seis cosas");
 
       // The next one is wrong: its form opens where it is, and what is saved is confirmed there.
       await opens(rows.first());

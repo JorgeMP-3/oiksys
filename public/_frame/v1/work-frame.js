@@ -8,6 +8,7 @@ import { ask, draftsOf, forget, keepPlace, openSession } from "./session.js";
 import { signedOut } from "./session-model.js";
 import { sender } from "./work-actions.js";
 import { opensSearch } from "./search-open.js";
+import { todayParts } from "./work-dates.js";
 import T from "./es-work.js";
 
 const $ = (selector, from = document) => from.querySelector(selector), $$ = (selector) => [...document.querySelectorAll(selector)];
@@ -88,8 +89,11 @@ export const drafts = {
 const WHO = "ok:person", ENDED = "ended";
 const whose = () => { try { return localStorage.getItem(WHO) ?? ""; } catch { return null; } };
 const sign = (id) => { try { localStorage.setItem(WHO, id); } catch { /* private mode: it is asked on coming back */ } };
+/** What has to end before somebody signs out: a decision that could still be undone is sent with their session, or never. */
+export const leaving = new Set();
 async function leave(button) {
   button.disabled = true;
+  await Promise.allSettled([...leaving].map((end) => end()));
   const token = await csrf().catch(() => null);
   const response = await fetch("/auth/logout", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json", "x-csrf-token": token ?? "" } }).catch(() => null);
   // The session may still be open: it says so, and the button is there to try again.
@@ -100,7 +104,7 @@ async function leave(button) {
 }
 
 function person() {
-  const menus = $$("[data-ok-who]");
+  const menus = $$("[data-ok-who], [data-ok-drop]");
   // The one of Mi perfil comes off from the server: here it already works.
   for (const button of $$("[data-ok-logout]")) button.disabled = false;
   const look = document.documentElement.dataset, LOOK = "[data-ok-mode-set], [data-ok-theme-set]", chosen = ({ dataset: { okModeSet: mode, okThemeSet: theme } }) => (theme ? { theme } : { mode });
@@ -281,7 +285,7 @@ export function band({ onAction, onView, onBack } = {}) {
   back?.addEventListener("click", (event) => { if (plain(event) && onBack) { event.preventDefault(); onBack(); } });
   return {
     // The page may have been emptied meanwhile, because the session ended: what is still being read finds no band.
-    count: (n) => { number.textContent = n == null ? "" : n; },
+    count: (n) => { if (number) number.textContent = n == null ? "" : n; },
     view: (id, counts = {}) => { for (const view of views) { view.dataset.okView === id ? view.setAttribute("aria-current", "true") : view.removeAttribute("aria-current"); $("[data-ok-view-count]", view).textContent = counts[view.dataset.okView] || ""; } shown($(".ok-views [aria-current]")); },
     offer: (on) => { if (action) action.hidden = !on; },
     /** A page is open over the list: where there is no room for both, the band shows the way back (work.css). */
@@ -354,7 +358,7 @@ function menuConnection() {
   const clear = () => { clearTimeout(timer); notice?.remove(); };
   document.addEventListener("click", event => {
     if (navigator.onLine !== false || event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    if (!event.target.closest(".ok-menu a[href], .ok-bar a[href], .ok-all-group a[href], a.ok-brand[href], .ok-who a[href]")) return;
+    if (!event.target.closest(".ok-menu a[href], .ok-topbar a[href], .ok-bar a[href], .ok-all-group a[href], a.ok-brand[href], .ok-who a[href]")) return;
     event.preventDefault();
     clear();
     notice = Object.assign(document.createElement("div"), { className: "ok-done-place", role: "alert" });
@@ -373,12 +377,18 @@ function health() {
   });
 }
 
+/** The day that the bar at the top says, in a page that stays open until the next one. */
+function day() {
+  const place = $("[data-ok-day]");
+  if (place) setInterval(() => { const { date, name, day: of } = todayParts(new Date(), data.time_zone); if (place.dateTime !== date) { place.dateTime = date; $("b", place).textContent = name; $("span", place).textContent = of; } }, 60_000);
+}
+
 /**
  * @param {{ back?: () => Promise<unknown> | void }} [o]  `back`: what is done when somebody comes back to it, where the portal has
  *   not written the page (mount.js)
  */
 export function startFrame({ back = renew } = {}) {
-  openSession(over); person(); search(); guard(); menuConnection(); health(); returned(back); keyboard(); onePress();
+  openSession(over); person(); search(); guard(); menuConnection(); health(); returned(back); keyboard(); onePress(); day();
   if (location.pathname !== PAGES.all && !location.pathname.startsWith(PAGES.guias)) drafts.set(LAST, location.pathname);
 }
 export { PAGES, T };
