@@ -2,7 +2,7 @@
 // rules of requests.mjs, with less than its person has: what it asks or says waits until they send it, and nothing here sends, approves,
 // throws a draft away or deletes, nor is there a way to say it. So two agents that answer each other for ever send nothing.
 import { randomUUID } from "node:crypto";
-import { LINES, agentDoor, connected, fail, invalid, iso, plain } from "./context.mjs";
+import { LINES, agentDoor, connected, fail, invalid, iso, written } from "./context.mjs";
 import { ASKED_BACK, KIND, LAST, MAX_MESSAGE, MESSAGES, PREPARED, READS, REQUESTS_SCHEMA, orNull, sameWords, uuid } from "./requests.mjs";
 
 const SHOWN_WAITING = 20;
@@ -151,7 +151,7 @@ const ACTIONS = {
   list: [[], (store, given) => store.list(given)],
   read: [["id"], (store, given) => store.read(given, uuid(given.id))],
   draft: [["id", "draft_id", "title", "text"], (store, given, { id, draft_id, title, text, source = null }) => store.draft(given, uuid(id), READS.draft({ draft_id, title, text, source }))],
-  message: [["id", "message_id", "text"], (store, given, { id, message_id, text }) => store.message(given, uuid(id), { message_id: orNull(message_id), text: plain(text, MAX_MESSAGE, LINES) })],
+  message: [["id", "message_id", "text"], (store, given, { id, message_id, text }) => store.message(given, uuid(id), { message_id: orNull(message_id), text: written(text, MAX_MESSAGE, LINES) })],
   waiting: [[], (store, given) => store.waiting(given)],
 };
 const ROUTE = /^\/internal\/requests\/v1\/([a-z]+)$/;

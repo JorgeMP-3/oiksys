@@ -140,7 +140,7 @@ test("two things with the same name say of which client each one is, and what dr
   own.find("factura", "m1");
   await settled();
   const [{ items }] = own.find("factura", "m1").groups;
-  assert.deepEqual(items.map(({ title, context }) => [title, context.split(". ")[1]]), [["Factura de noviembre", "Cocinas Brizal"], ["Factura de noviembre", "Obrador Lumbre"], ["Fac\u200btura oculta", "Cocinas Brizal"]]);
+  assert.deepEqual(items.map(({ title, context }) => [title, context.split(". ")[1]]), [["Factura de noviembre", "Cocinas Brizal"], ["Factura de noviembre", "Obrador Lumbre"], ["Factura oculta", "Cocinas Brizal"]]);
 });
 
 test("what the portal itself has for them opens in Inicio, and says what it is", async () => {

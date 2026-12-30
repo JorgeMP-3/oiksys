@@ -69,6 +69,12 @@ written too. Any other emoji passes, and so do accents and the characters that j
 what somebody types or pastes, because they could not find them. **What was written before with some of them is still read as it is,**
 and changing it in the page takes them out.
 
+**What draws nothing and hides nothing goes out by itself,** by hand and by an agent, and nothing is refused for it. It comes with what is copied
+from a web or a chat, and cuts in two a word that somebody looks for later: U+00AD, U+180E, U+200B, U+2060 to U+2064, U+206A to U+206F and U+FEFF.
+U+3164 and U+FFA0 draw a gap, and stay as a space. The text is counted, compared and answered without them. The ones that join or separate
+letters and emojis stay (U+200C, U+200D, U+200E, U+200F and U+FE0F). It is so in every text that a person writes or says yes to: also a proposal, a question,
+its answer, a message about it and the card of a client.
+
 **Nothing limits how many texts a client has.** Every answer carries all of them, so thousands of long ones make it slow, for
 the page and for the agent.
 
