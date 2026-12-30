@@ -12,7 +12,7 @@ export default {
   ask: "Pregúntale a tu agente", example: "«¿Qué me ha escrito Luis?»",
   allow: "La primera vez, dale permiso en Mi perfil → Tu agente.", agent: "Ir a Tu agente",
   steps: "Consigue una clave para OikSys", address: "Tu dirección de correo", key: "Pega aquí la clave", connect: "Conectar", change: "Cambiar la clave", disconnect: "Desconectar", cancel: "Cancelar",
-  done: "Conectado.", gone: "Desconectado. OikSys ya no tiene tu clave.", still: "La clave de antes sigue valiendo en tu correo. Bórrala también allí.",
+  done: "Clave guardada.", gone: "Desconectado. OikSys ya no tiene tu clave.", still: "La clave de antes sigue valiendo en tu correo. Bórrala también allí.",
   reads: { title: "Qué puede ver tu agente", lines: (days) => [`Lo que ha llegado a tu bandeja de entrada en los últimos ${days} días.`, "De los adjuntos, solo el nombre.", "Nadie más puede leer tu correo con su agente.", "Tu clave se guarda cifrada. Tu agente nunca la ve."] },
   limit: "La clave que pegas abre todo tu correo. Que aquí solo se lea lo cumple OikSys, no tu correo. Si puedes, crea una clave aparte, no uses tu contraseña.",
   shared: { title: "También puedes leer", state: { connected: "", reconnect: " (desconectado: díselo a quien administra)", not_connected: " (sin conectar)" } },

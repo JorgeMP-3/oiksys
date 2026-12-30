@@ -2,6 +2,7 @@
 .mail-two { display: grid; grid-template-columns: minmax(0, 38rem) minmax(0, 26rem); gap: var(--ok-sp-6) 4rem; align-items: start; }
 .mail p, .mail li { overflow-wrap: anywhere; }
 .mail h2 { margin: 0 0 var(--ok-sp-3); }
+.mail p + h2, .mail ul + h2 { margin-top: var(--ok-sp-6); }
 .mail .ok-alert { max-width: 38rem; margin: 0 0 var(--ok-sp-4); }
 .mail ol { margin: 0 0 var(--ok-sp-5); padding-inline-start: 1.25rem; }
 .mail li { margin: var(--ok-sp-2) 0; }
@@ -17,7 +18,7 @@
 .mail-box { padding: var(--ok-sp-5) 0; border-top: 1px solid var(--ok-line); }
 .mail-box > p { margin: 0 0 var(--ok-sp-3); }
 .mail-readers { display: flex; flex-wrap: wrap; gap: var(--ok-sp-2) var(--ok-sp-5); margin: 0 0 var(--ok-sp-4); padding: 0; border: 0; }
-.mail-readers legend { margin-bottom: var(--ok-sp-2); }
+.mail-readers legend { padding: 0; margin-bottom: var(--ok-sp-2); }
 .mail-readers label { display: inline-flex; align-items: center; gap: var(--ok-sp-2); min-height: 2.75rem; }
 .mail-add { max-width: 38rem; margin-top: var(--ok-sp-4); }
 @media (max-width: 60rem) { .mail-two { grid-template-columns: minmax(0, 1fr); } }
