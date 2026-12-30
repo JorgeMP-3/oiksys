@@ -16,7 +16,7 @@ export default {
   moment: { today: (time) => `hoy a las ${time}`, yesterday: (time) => `ayer a las ${time}`, day: (day, time) => `el ${day} a las ${time}` },
 
   // One piece: which one is good, what was said and what can be done.
-  good: (n) => `La buena es la versión ${n}`, still: (n, good) => `La versión ${n} espera el visto bueno. Mientras tanto, la buena es la ${good}`, stillChanges: (n, good) => `La versión ${n} no vale. La buena sigue siendo la ${good}`,
+  good: (n) => `La buena es la versión ${n}`, still: (n, good) => `La versión ${n} está por aprobar. Mientras tanto, la buena es la ${good}`, stillChanges: (n, good) => `La versión ${n} tiene cambios pedidos. La buena sigue siendo la ${good}`,
   // `name`, the one of whoever did it, when the portal says it.
   approvedBy: (own, name, when) => `Aprobada por ${by(own, name)}, ${when}.`, askedBy: (n, own, name, when) => `Cambios pedidos por ${by(own, name)} en la versión ${n}, ${when}`, sentBy: (own, name, when) => `Subida por ${by(own, name)}, ${when}`,
   notMine: "La has subido tú: la aprueba otra persona.", waits: "Espera a que alguien la apruebe.", original: "Archivo original",
@@ -57,8 +57,8 @@ export default {
   // Who may see pieces and has no client yet: the company has none, or none of this person's is active.
   anyone: "quien administra", another_: "otra persona que administra",
   waiting: {
-    company: { title: clientText("Primero hace falta un cliente"), own: clientText(agree("Cada pieza es de un cliente de la empresa, y no hay ninguno en activo. Regístralo en Clientes y vuelve a Campañas.", "Cada pieza es de un cliente de la empresa, y no hay ninguna en activo. Regístrala en Clientes y vuelve a Campañas.")),
-      others: (who) => `${clientText("Cada pieza es de un cliente de la empresa")}, y no hay ${agree("ninguno", "ninguna")} en activo. Pide a ${who} que ${agree("lo registre", "la registre")}: después, las piezas salen aquí.`, go: clientText("Ir a Clientes"), href: "/next/clientes/" },
+    company: { title: clientText("Primero hace falta un cliente"), own: clientText(agree("Cada pieza es de un cliente de la empresa, y no hay ninguno en activo. Créalo en Clientes y vuelve a Campañas.", "Cada pieza es de un cliente de la empresa, y no hay ninguna en activo. Créala en Clientes y vuelve a Campañas.")),
+      others: (who) => `${clientText("Cada pieza es de un cliente de la empresa")}, y no hay ${agree("ninguno", "ninguna")} en activo. Pide a ${who} que ${agree("lo cree", "la cree")}: después, las piezas salen aquí.`, go: clientText("Ir a Clientes"), href: "/next/clientes/" },
     person: { title: clientText("No tienes ningún cliente en activo"), own: clientText(agree("Los clientes que tienes en Campañas ya no están en activo. Puedes darte otros en Administración.", "Los clientes que tienes en Campañas ya no están en activo. Puedes darte otras en Administración.")),
       others: (who) => `${clientText("Los clientes que tienes en Campañas ya no están en activo")}. Si necesitas ${agree("otros, pídeselos", "otras, pídeselas")} a ${who}.`, go: "Ir a Administración", href: "/equipo/" },
   },

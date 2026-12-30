@@ -92,7 +92,7 @@ test("the table «Antes → Ahora» has every entry of the menu of the frame, wi
   assert.match(html, /<div class="ok-table-wrap" tabindex="0" role="group" aria-labelledby="ok-s-where">\n<table class="ok-table" aria-labelledby="ok-s-where">\n<thead><tr><th scope="col">Antes<\/th><th scope="col">Ahora<\/th><\/tr><\/thead>/);
   // Mi perfil, the look and signing out: not entries of the menu, three more rows that lead to Mi perfil.
   assert.equal(html.split(`<a class="ok-link" href="${PAGES.perfil}">Mi perfil</a>`).length - 1, 3);
-  assert.ok(html.includes("› «Aspecto», y en tu nombre</td>") && html.includes("› «Cerrar sesión», y en tu nombre</td>"));
+  assert.ok(html.includes("› «Aspecto», y en tu nombre</td>") && html.includes("› «Salir», y en tu nombre</td>"));
 });
 
 test("the guide says what there is: sections, names of the menu and of Mi perfil, the search box and who to tell", async () => {
@@ -126,7 +126,7 @@ test("the guide says what there is: sections, names of the menu and of Mi perfil
   assert.ok(at.every((where, i) => where > 0 && (i === 0 || where > at[i - 1])), "the order of the parts of Mi perfil");
   const section = html.slice(html.indexOf('id="ok-s-profile"'), html.indexOf('id="ok-s-where"')), titles = [...section.matchAll(/<b class="ok-item-title">([^<]+)<\/b>/g)].map((m) => m[1]);
   assert.deepEqual(titles, [P.post.title, P.out, P.look.title, P.menu.title, P.can.title, P.posts.title, P.plane.title, P.agent.title, P.keys.title, P.second.title, P.stored.title]);
-  assert.deepEqual(titles, ["Tu puesto", "Cerrar sesión", "Aspecto", "Tu menú", "Qué puedes ver", "Qué ve cada puesto", "Plane", "Tu agente", "Claves de acceso", "Segundo factor", "Lo que se guarda de ti"]);
+  assert.deepEqual(titles, ["Tu puesto", "Salir", "Aspecto", "Tu menú", "Qué puedes ver", "Qué ve cada puesto", "Plane", "Tu agente", "Claves de acceso", "Segundo factor", "Lo que se guarda de ti"]);
   // Every part of the page is in the guide: a new one there fails here.
   assert.deepEqual(PARTS.filter((part) => !titles.includes(PART_OF[part])), []);
   // Tu menú is said only where Views are on (OIKSYS_BFF_VIEWS), by the signal of the session.
