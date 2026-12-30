@@ -99,7 +99,7 @@ for (const { name, wide, launch, context } of browsers()) {
         await row.waitFor();
         has(await said(row), "Terminar dos tareas 2 tareas");
         await row.locator(".ok-row-main").click();
-        has(await said(panel), "Tu agente propone terminar dos tareas en Plane", "Tejados Alameda Dos tareas", "Medir el alero Para el viernes 8 de enero Pasos sin terminar: Subir la escalera", "Pedir la chapa Sin fecha", "Quedan terminadas en Plane para todo el equipo, con tu nombre.");
+        has(await said(panel), "Tu agente propone terminar dos tareas en Plane", "Tejados Alameda Dos tareas", "Medir el alero Para el viernes 8 de enero de 2027 Pasos sin terminar: Subir la escalera", "Pedir la chapa Sin fecha", "Quedan terminadas en Plane para todo el equipo, con tu nombre.");
         await shot("5-finish");
         // The second press of a double click is not for «Deshacer», which comes to the same place.
         await panel.getByRole("button", { name: "Terminar las dos tareas", exact: true }).dblclick();

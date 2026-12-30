@@ -171,7 +171,8 @@ Only for `mail.reply@1` the approval also requires `text`, the complete reviewed
 
 **Exception for mail.** The portal asks for submission once. A stopped or interrupted attempt asks only for the [receipt](oiksys-mail-v1.md#submitting-once), even across a restart. The part outcome is `done` for SMTP acceptance, `none` if no message was submitted and `unknown` when acceptance cannot be established. There is no automatic resubmission.
 
-The portal posts `{"id", "do"}` to `do` of the program for each part, one after another for each person. `id` is the one of the part and never
+The portal posts `{"id", "do"}` to `do` of the program for each part, one after another for each person. Two portals at once may do two parts of the same
+person at a time, and each part is still done once. `id` is the one of the part and never
 changes, so asking again is how it goes on after a cut. The program creates each thing once. It answers
 `{"done", "wait", "items"}`: with `done: false`, ask again after `wait` seconds. `items` says what became of each thing, in order:
 
