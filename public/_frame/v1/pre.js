@@ -2,7 +2,7 @@
 // Classic script in <head>, before the stylesheets. The person's choice lives in this browser; without one,
 // the theme is the installation's default (<html data-ok-theme-default>) and the mode follows the system.
 // And the rest of the address a session ended at (session.js): the sign-in only brings back its path.
-// On a page of a module, its frame is asked for from here (mount.js).
+// On a page of a module, its frame is asked for from here (mount.js), and a page whose script does not arrive says so.
 (() => {
   const THEMES = ["oiksys", "company"];
   const MODES = ["light", "dark"];
@@ -43,5 +43,40 @@
   // when mount.js arrives, so that it is there when something is first painted.
   if (document.currentScript?.getAttribute("src") === "/_frame/v1/pre.js") {
     globalThis.oiksysFrame = fetch(`/_frame/v1/module.html?${new URLSearchParams({ at: location.pathname })}`, { credentials: "same-origin", cache: "no-store" }).catch(() => null);
+    // The script of the module, or one that it imports, did not arrive: nobody fills the page. The browser says it on its tag, and
+    // never of one that is only slow. Without mount.js or frame-link.js the module does open, and they have their own way back.
+    const WORDS = { lost: "No se ha podido cargar esta página.", still: "Todavía no se puede cargar. Prueba otra vez dentro de un momento.", retry: "Reintentar" };
+    let over = false, frameless = false;
+    document.addEventListener("oiksys:session-ended", () => { over = true; });
+    const lost = ({ target }) => {
+      if (target?.localName !== "script" || target.type !== "module") return;
+      const file = new URL(target.src).pathname;
+      if (file === "/_frame/v1/mount.js") frameless = true;
+      const host = document.querySelector("[data-ok-frame]"), ours = (node) => node.matches?.("[data-ok-lost], a.ok-link");
+      if (over || !host || /^\/_frame\/|\/frame-link\.js$/.test(file) || [...host.children].some((node) => !node.matches("a.ok-link")) || host.querySelector("[data-ok-lost]")) return;
+      const make = (tag, more, ...children) => { const node = Object.assign(document.createElement(tag), more); node.append(...children); return node; };
+      const line = make("p", {}, WORDS.lost), button = make("button", { type: "button", className: "ok-btn is-primary" }, WORDS.retry), box = make("div", { className: "ok-state" }, line, button);
+      box.dataset.okLost = "";
+      box.setAttribute("role", "alert");
+      button.addEventListener("click", async () => {
+        button.disabled = true;
+        // Without network, loading the page again would leave the person with the one of the browser: first it is seen whether it arrives.
+        // Any other refusal, as that of a session that ended, is said by whoever serves the page.
+        const answer = await fetch(target.src, { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(15_000) }).catch(() => null);
+        if (answer && answer.status < 500) return location.reload();
+        line.textContent = WORDS.still;
+        button.disabled = false;
+        button.focus();
+      });
+      // What the module paints, if it arrives after all, takes its place.
+      new MutationObserver((changes, watch) => { if (changes.some(({ addedNodes }) => [...addedNodes].some((node) => !ours(node)))) { box.remove(); watch.disconnect(); } }).observe(host, { childList: true });
+      host.removeAttribute("aria-busy");
+      host.append(box);
+      const home = document.querySelector("[data-frame-home]");
+      if (frameless && home) home.hidden = false;
+    };
+    // What was lost before this file came, when mount.js had to ask for it again.
+    (globalThis.oiksysLost ?? []).forEach(lost);
+    addEventListener("error", lost, true);
   }
 })();
