@@ -2,16 +2,18 @@
 // throws it away. Kept, it is one more text of that client (oiksys.context.v1), written by that person. It has no permissions of its own: who may
 // do what is asked to the context, on every request, in the same transaction that reads or writes. No route takes more than one yes.
 import { randomUUID } from "node:crypto";
-import { LINES, MAX_TEXT, MAX_TITLE, agentDoor, connected, exactly, fail, invalid, iso, mayConfirm, plain } from "./context.mjs";
+import { LINES, MAX_TEXT, MAX_TITLE, agentDoor, connected, exactly, fail, invalid, iso, mayConfirm, written } from "./context.mjs";
+import { bare } from "./characters.mjs";
 import { UUID } from "./roles.mjs";
-import { missingOf } from "../public/_frame/v1/known-topics.js";
+import { isCompany, missingOf } from "../public/_frame/v1/known-topics.js";
 
 export const PROPOSED_SCHEMA = "oiksys.proposed-texts.v1", MAX_SAID_BY = 80;
 // How many go in one call, how many wait at most for one person, of one client and of all, and for how long. There is no limit for a day: only
 // their person makes room.
 export const AT_ONCE = 10, WAITING_HERE = 20, WAITING_MOST = 100, WAITS_FOR = 30 * 86_400_000;
 
-const sameWords = (one, two) => one.title === two.title && one.text === two.text;
+// One that was written or left waiting before may have characters that draw nothing: it says the same without them.
+const sameText = (one, two) => bare(one.text) === bare(two.text), sameWords = (one, two) => bare(one.title) === bare(two.title) && sameText(one, two);
 const asSaid = ({ said_by: by, said_on: on }) => by || on ? { by, on } : null;
 const sameSaid = (one, two) => (one?.by ?? null) === (two?.by ?? null) && (one?.on ?? null) === (two?.on ?? null);
 
@@ -27,8 +29,8 @@ export class ProposedTexts {
     return tx.query(`SELECT * FROM oiksys_proposed_texts WHERE person=$1 AND client_id = ANY($2) AND decided_at IS NULL AND at > $3 ORDER BY at, place, id`,
       [person, clients, this.now() - WAITS_FOR]);
   }
-  /** What is still missing of a client, with what waits as if it was written: whoever has it in front does not have to be told to look for it. */
-  missing(texts, contacts, rows) { return missingOf([...texts.map(({ view }) => view), ...rows.map(row => ({ title: row.title, text: row.body }))], contacts); }
+  /** What is still missing of a client, with what waits as if it was written: whoever has it in front does not have to be told to look for it. Of the company itself, nothing. */
+  missing(client, texts, contacts, rows) { return isCompany(client.name) ? [] : missingOf([...texts.map(({ view }) => view), ...rows.map(row => ({ title: row.title, text: row.body }))], contacts); }
   async hasContacts(tx, clientId) { return (await tx.query("SELECT 1 FROM oiksys_client_contacts WHERE client_id=$1 LIMIT 1", [clientId])).length > 0; }
 
   // ── For its person, in the portal ──
@@ -42,7 +44,7 @@ export class ProposedTexts {
         readers: rows.length ? (await this.requests.crowd(tx, clientId)).length : null,
         waiting: rows.map(row => { const over = now.get(row.over_id); return { id: row.id, title: row.title, text: row.body, said: asSaid(row), program: row.program, at: iso(row.at),
           over: over ? { id: over.id, version: over.version, title: over.title, text: over.text } : null }; }),
-        missing: this.missing(texts, await this.hasContacts(tx, clientId), rows) };
+        missing: this.missing(access.client, texts, await this.hasContacts(tx, clientId), rows) };
     });
   }
   /** Of which clients something waits, for Inicio: how many, and since when. */
@@ -122,7 +124,7 @@ export class ProposedTexts {
       const { person, access: { client } } = await this.holder(tx, given), texts = await this.context.texts(tx, client.id), rows = await this.waiting(tx, person, [client.id]);
       const card = await this.cards.forAgent(tx, client.id), views = texts.map(one => one.view);
       await this.context.record(tx, person, given, client.id, [...views, ...card.contacts]);
-      return { schema_version: PROPOSED_SCHEMA, client, card, texts: views, waiting: rows.map(({ title }) => ({ title })), missing: this.missing(texts, card.contacts.length > 0, rows) };
+      return { schema_version: PROPOSED_SCHEMA, client, card, texts: views, waiting: rows.map(({ title }) => ({ title })), missing: this.missing(client, texts, card.contacts.length > 0, rows) };
     });
   }
   /** Leaves them waiting, all or none. One that waits already with the same words, or that is written so, is not made again. */
@@ -131,14 +133,14 @@ export class ProposedTexts {
       await this.permissions.lock(tx);
       const { person, access: { client } } = await this.holder(tx, given), at = this.now();
       await this.forget(tx);
-      const texts = await this.context.texts(tx, client.id), written = texts.map(({ view }) => view), everywhere = await tx.query("SELECT client_id, title, body, id FROM oiksys_proposed_texts WHERE person=$1 AND decided_at IS NULL ORDER BY at, place, id", [person]);
+      const texts = await this.context.texts(tx, client.id), there = texts.map(({ view }) => view), everywhere = await tx.query("SELECT client_id, title, body, id FROM oiksys_proposed_texts WHERE person=$1 AND decided_at IS NULL ORDER BY at, place, id", [person]);
       const here = everywhere.filter(row => row.client_id === client.id), proposed = [];
       let place = 0;
       for (const { over, said, ...words } of facts) {
-        if (over !== null && !written.some(one => one.id === over)) fail(404, "text_not_found", { place });
+        if (over !== null && !there.some(one => one.id === over)) fail(404, "text_not_found", { place });
         const waits = here.find(row => sameWords({ title: row.title, text: row.body }, words));
         if (waits) proposed.push({ id: waits.id, state: "waiting" });
-        else if (written.some(one => one.text === words.text && (over === null || one.id === over))) proposed.push({ id: null, state: "known" });
+        else if (there.some(one => sameText(one, words) && (over === null || one.id === over))) proposed.push({ id: null, state: "known" });
         else {
           const row = { id: randomUUID(), client_id: client.id, title: words.title, body: words.text };
           here.push(row); everywhere.push(row);
@@ -150,18 +152,18 @@ export class ProposedTexts {
       }
       const made = proposed.some(one => one.state === "proposed");
       if (made && (here.length > WAITING_HERE || everywhere.length > WAITING_MOST)) fail(409, "too_many_waiting", { waiting: here.length - proposed.filter(one => one.state === "proposed").length, limit: WAITING_HERE });
-      return { schema_version: PROPOSED_SCHEMA, client, proposed, waiting: here.length, missing: this.missing(texts, await this.hasContacts(tx, client.id), here) };
+      return { schema_version: PROPOSED_SCHEMA, client, proposed, waiting: here.length, missing: this.missing(client, texts, await this.hasContacts(tx, client.id), here) };
     });
   }
 }
 
 /** Who said it and which day, each one or neither. A day that does not exist, or that has not come, was not said by anybody. */
 function saidIn(by, on, today) {
-  const who = by === null ? null : plain(by, MAX_SAID_BY, "");
+  const who = by === null ? null : written(by, MAX_SAID_BY, "");
   if (on !== null && !(typeof on === "string" && /^\d{4}-\d{2}-\d{2}$/.test(on) && on >= "2000-01-01" && on <= today && new Date(on + "T12:00:00Z").toISOString().startsWith(on))) invalid();
   return who === null && on === null ? null : { by: who, on };
 }
-const wordsOf = ({ title, text }) => ({ title: plain(title, MAX_TITLE, ""), text: plain(text, MAX_TEXT, LINES) });
+const wordsOf = ({ title, text }) => ({ title: written(title, MAX_TITLE, ""), text: written(text, MAX_TEXT, LINES) });
 const uuid = value => typeof value === "string" && UUID.test(value) ? value.toLowerCase() : invalid();
 const versionOf = value => value === null || Number.isInteger(value) && value > 0 && value < 2 ** 31 ? value : invalid();
 

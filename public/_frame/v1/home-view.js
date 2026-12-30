@@ -39,7 +39,7 @@ const nameOf = (row) => row.shows?.name || row.title;
  *   decisions: ReturnType<typeof import("./decisions.js").createDecisions>, later: ReturnType<typeof import("./later.js").createLater>, open: (series: object[], key: string) => unknown }} o
  *   panels: the sources whose rows have a panel of their own, on a sheet beside the name or, with `whole`, in all the place of the lead; `open`: a piece in large
  */
-export function mountHome(place, { home, data, read, notes = [], panels = {}, administrators = async () => null, decisions, later, open }) {
+export function mountHome(place, { home, data, read, notes = [], panels = {}, administrators = async () => null, decisions, later, open, people = null }) {
   const left = settling(place), at = heights(isStacked);
   // What is only of this screen: their clients, where nothing sends rows yet or none is registered.
   const ofPlane = ({ id }) => ["connect_plane", "connect_ask"].includes(id), unlinked = notes.some(ofPlane);
@@ -92,14 +92,16 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
   // Its client is beside it already, with its logo and its name in words.
   const besides = ({ context, client }) => (client?.name ? context.split(" · ").filter((part) => part !== client.name).join(" · ") : context);
   const leaf = (row) => { const date = new Date(row.due + "T12:00:00Z"); return html`<span class="ok-date" ?data-late=${row.urgency === "late"} aria-hidden="true"><i>${monthOf.format(date)}</i><strong>${date.getUTCDate()}</strong></span>`; };
+  /** Who asks or answers, with their photo where the row says who it is (`face`). Of the rest there is only a name. */
+  const signOf = (row, name = row.author || row.sender) => face(row.face?.id && people ? people.of(row.face) : { name: row.face?.display_name || name }, "l");
   /** What is seen of it in the list: the work itself, the face of who waits, its day or, of a list of changes, whose they are. */
   function thumb(row) {
     const { picture, person } = row.shows ?? {}, whose = [...new Map((row.list?.parts ?? []).filter(({ client }) => client).map(({ client }) => [client.id, client])).values()];
     if (whose.length > 1) return html`<span class="ok-turn-see is-many">${whose.slice(0, whose.length > MARKS ? MARKS - 1 : MARKS).map(mark)}${whose.length > MARKS ? html`<span class="ok-client-mark">+${whose.length - MARKS + 1}</span>` : nothing}</span>`;
     if (picture) return html`<span class="ok-turn-see">${shot({ ...picture, alt: "" })}${person?.name ? face(person, "s") : nothing}</span>`;
-    if (row.proposal) return html`<span class="ok-turn-see">${agentFace(data.person, "l")}</span>`;
+    if (row.proposal || row.prepared) return html`<span class="ok-turn-see">${agentFace(data.person, "l")}</span>`;
     if (row.due) return html`<span class="ok-turn-see">${leaf(row)}</span>`;
-    return html`<span class="ok-turn-see">${person?.name ? face(person, "l") : row.author || row.sender ? face({ name: row.author || row.sender }, "l") : iconOf(row)}</span>`;
+    return html`<span class="ok-turn-see">${person?.name ? face(person, "l") : row.face || row.author || row.sender ? signOf(row) : iconOf(row)}</span>`;
   }
   // Two clients with the same name are told apart by the end of their reference. What comes with only that name is of neither.
   const refOf = ({ id, name }) => { if (!id) return ui.clients?.filter((one) => one.name === name).length > 1 ? t.which.unsure : nothing; const ref = refsOf(ui.clients ?? []).get(id); return ref ? html` <small class="ok-ref">${t.which.ref(ref)}</small>` : nothing; };
@@ -113,10 +115,10 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
     return problemLine(problemText(problem), way === "retry" ? html`<button type="button" @click=${() => (problem.action === "answer" || problem.action === "finish" ? decisions.again(row.key) : home.act(problem.action, row.key))}>${T.retry}</button>`
       : way === "check" ? html`<button type="button" @click=${() => home.check(row.key)}>${a.check}</button>` : nothing);
   }
-  /** The one that already leads does what its large button does. With the mouse only when that opens something: the second press of a double click ends no work. */
+  /** The one that already leads does what its large button does. With the mouse only when that opens something: the second press of a double click ends no work, and keeps it in front. */
   function choose(row, view, mouse = false) {
     const main = place.querySelector("[data-ok-main]");
-    if (home.front() === row.key && !isStacked()) return mouse && main?.dataset.okMain === "does" ? undefined : main?.click();
+    if (home.front() === row.key && !isStacked()) return mouse && main?.dataset.okMain === "does" ? keep(row) : main?.click();
     home.go({ view, open: row.key }, { replace: !isStacked() });
   }
   function rowOf(row, view, front, isLater = false) {
@@ -187,9 +189,14 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
   }
 
   // ── The one that leads ────────────────────────────────────────────────────
+  /**
+   * The one that led by itself, once somebody has done something with it, is as if they had opened it: when it goes by itself, it is said.
+   */
+  function keep(row) { const { view, open } = home.state(); if (!isStacked() && open !== row.key) home.go({ view, open: row.key }, { replace: true }); }
   /** What is answered here can be taken back for six seconds (decisions.js). It leaves the list at once, and the next one comes. */
   function finish(row) {
     const { finish: how } = row;
+    keep(row);
     if (!decisions.hold({ key: row.key, action: "finish", title: nameOf(row), past: how.past, press: how })) return;
     calm = performance.now() + CALM;
   }
@@ -220,7 +227,7 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
     if (row.proposal) out.push(line(agentFace(me, "l"), row.proposal.program, row.at ? I.since(agoMoment(row.at)) : ""));
     // Whose turn it is in a question that is being talked about.
     else if (panels[row.source]?.turn?.(row)) { const [sign, whose, more] = panels[row.source].turn(row); out.push(line(sign, html`<strong>${whose}</strong>`, more)); }
-    else if (panels[row.source] && row.context) out.push(line(face({ name: row.author || row.context.split(" · ").at(-1) }, "l"), row.context.split(" · ").slice(row.client ? 1 : 0).join(" · ") || row.context, row.at ? I.since(agoMoment(row.at)) : ""));
+    else if (panels[row.source] && row.context) out.push(line(row.prepared ? agentFace(me, "l") : signOf(row, row.author || row.context.split(" · ").at(-1)), row.context.split(" · ").slice(row.client ? 1 : 0).join(" · ") || row.context, row.at ? I.since(agoMoment(row.at)) : ""));
     return out.length ? html`<ul class="ok-lead-talk">${out}</ul>` : nothing;
   }
   /** The leaf of a calendar, or the hour: what a thing without a picture has to be seen. */

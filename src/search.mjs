@@ -2,7 +2,7 @@
 import { mayUse } from './tools.mjs';
 import { SERVICES } from './installation.mjs';
 import { LOOK, lookOf, seenClients } from './my-clients.mjs';
-import { teamNow } from './administrators.mjs';
+import { teamNow, toAsk } from './administrators.mjs';
 import { photosOf } from './photos.mjs';
 import { UNSEEN } from './characters.mjs';
 import { clientPageOf } from '../public/_frame/v1/client-id.js';
@@ -87,35 +87,31 @@ async function cardsOf(tx, clients) {
   return new Map(rows.map(row => [row.client_id, row]));
 }
 
-// The older bff.clientes capability is specific to Ads. Search can also open a directory entry on its own.
-async function clientRows(permissions, personId, includeDirectory, tx) {
-  await permissions.checkCatalogue(personId, tx);
-  const read = async app => {
-    const { clientes: clients } = await permissions.clients(personId, app, 'leer', tx);
-    if (!Array.isArray(clients)) throw new Error('permisos_invalidos');
-    return new Set(clients);
-  };
-  const ads = await read('anuncios'), directory = includeDirectory ? await read('clientes') : null;
-  const rows = await tx.query("SELECT id, name FROM oiksys_clients WHERE state = 'active' ORDER BY id");
-  return rows.filter(row => ads.has(row.id) || directory?.has(row.id))
-    .map(({id, name}) => ({id, name, ads: ads.has(id)}));
+async function withAds(permissions, personId, tx) {
+  const { clientes: clients } = await permissions.clients(personId, 'anuncios', 'leer', tx);
+  if (!Array.isArray(clients)) throw new Error('permisos_invalidos');
+  return new Set(clients);
 }
-
+/** The older capability `bff.clientes` is only of Ads. */
 export async function visibleClients(permissions, personId) {
-  return permissions.snapshot(async tx => (await clientRows(permissions, personId, false, tx)).map(({id, name}) => ({id, name})));
+  return permissions.snapshot(async tx => {
+    await permissions.checkCatalogue(personId, tx);
+    const ads = await withAds(permissions, personId, tx);
+    return (await tx.query("SELECT id, name FROM oiksys_clients WHERE state = 'active' ORDER BY id")).filter(({id}) => ads.has(id)).map(({id, name}) => ({id, name}));
+  });
 }
 
 export function searchAdapters({permissions, context, tools, toolPermission: toolPermissionOverride}) {
-  const directory = (identity, tx) => SERVICES.plane ? clientRows(permissions, identity.id, true, tx) : seenClients(permissions, identity, false, tx);
   // A tool's trial session has nobody behind it: no contact of a client, and nobody of the team.
   const ofSomebody = ({identity, session}) => identity.is_guest === false && session?.tokens?.provider !== 'sonda';
   return [
-    { fuente: 'clientes', capability: SERVICES.plane ? 'bff.clientes@1' : 'bff.my-clients@1', search: ({identity, query}) => permissions.snapshot(async tx => {
-      const words = wordsOf(query), clients = await directory(identity, tx), cards = await cardsOf(tx, clients);
+    { fuente: 'clientes', capability: 'bff.my-clients@1', search: ({identity, session, query}) => permissions.snapshot(async tx => {
+      const words = wordsOf(query), clients = await seenClients(permissions, identity, session?.planeIdentity === true, tx), cards = await cardsOf(tx, clients);
+      const ads = SERVICES.plane ? await withAds(permissions, identity.id, tx) : new Set();
       const said = client => cards.get(client.id)?.line ?? '';
       return byName(words, clients.filter(c => matches(words, fold(c.name + ' ' + said(c)))), c => c.name).map(c =>
         ({tipo:'cliente', id:c.id, titulo:c.name, ...(said(c) ? {contexto:said(c)} : {}), cliente:ofClient(c.id, c.name, cards.get(c.id)),
-          url:`${c.ads ? '/anuncios/' : '/next/clientes/'}?cliente=${encodeURIComponent(c.id)}`}));
+          url:`${ads.has(c.id) ? '/anuncios/' : '/next/clientes/'}?cliente=${encodeURIComponent(c.id)}`}));
     })},
     // Who to call at a client. Whoever sees the client sees its card, by the same rule (docs/contracts/oiksys-client-card-v1.md).
     { fuente: 'contactos', capability: null, search: async asking => ofSomebody(asking) ? permissions.snapshot(async tx => {
@@ -143,12 +139,13 @@ export function searchAdapters({permissions, context, tools, toolPermission: too
     // Whoever administers has the whole team in Administración, also who has no access any more. The rest already read who administers, wherever they lack a permission, and nobody else.
     { fuente: 'personas', capability: null, search: async asking => ofSomebody(asking) ? permissions.snapshot(async tx => {
       const {roles} = permissions, words = wordsOf(asking.query), all = asking.identity.can_manage_roles === true;
+      const team = await teamNow(tx, roles.membership, roles, {out:all});
+      // The same names that they read there, and neither an identifier nor a photo, whose address has it.
+      if (!all) return toAsk(team, roles, asking.identity).filter(({name}) => matches(words, fold(name))).map(({name}) => ({tipo:'persona', titulo:name, administra:true, url:`${PAGES.guias}?abrir=falta`}));
       const label = id => roles.matrix.roles.find(role => role.id === id)?.label ?? '';
-      const found = (await teamNow(tx, roles.membership, roles, {out:all})).filter(person => (all || person.can_manage_roles)
-        && matches(words, fold(person.name + ' ' + (all ? label(person.role) : '')))).slice(0, SEARCH_LIMIT + 1);
+      const found = team.filter(person => matches(words, fold(person.name + ' ' + label(person.role)))).slice(0, SEARCH_LIMIT + 1);
       const photos = await photosOf(tx, found.map(({id}) => id));
-      return found.map(({id, name, role, out}) => ({tipo:'persona', id, titulo:name, ...(out ? {fuera:true} : all ? {contexto:label(role)} : {administra:true}), ...(photos.has(id) ? {foto:photos.get(id).src} : {}),
-        url:all ? `/equipo/?abre=${id}` : `${PAGES.guias}?abrir=falta`}));
+      return found.map(({id, name, role, out}) => ({tipo:'persona', id, titulo:name, ...(out ? {fuera:true} : {contexto:label(role)}), ...(photos.has(id) ? {foto:photos.get(id).src} : {}), url:`/equipo/?abre=${id}`}));
     }) : [] }
   ];
 }

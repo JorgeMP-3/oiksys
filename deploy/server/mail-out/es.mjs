@@ -17,6 +17,8 @@ export default {
   },
   connected: (address) => `${address} está conectado.`,
   until: (at, now = Date.now()) => (new Date(at) - now < MONTH ? `La conexión se acaba el ${day(at)}. Pega antes una clave nueva.` : `La conexión dura hasta el ${day(at)}.`),
+  taken: ({ address, by }) => (by === "company" ? `Tu dirección, ${address}, está conectada como buzón de la empresa. Quien administra elige quién la lee.`
+    : `Otra persona de la empresa ha conectado ${address} en OikSys y puede leerlo con su agente. Si no lo sabías, cambia la contraseña de tu correo y díselo a quien administra.`),
   lost: "Tu correo se ha desconectado. Conéctalo otra vez.",
   ask: "Pregúntale a tu agente", example: "«¿Qué me ha escrito Luis?»",
   allow: "La primera vez, dale permiso en Mi perfil → Tu agente.", agent: "Ir a Tu agente",

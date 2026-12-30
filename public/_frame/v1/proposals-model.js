@@ -3,6 +3,7 @@
 import { programName } from "./agents-model.js";
 import { row } from "./home-model.js";
 import W from "./es-work.js";
+import { JOINED } from "./typed.js";
 import T, { kindOf } from "./es-proposals.js";
 
 export const PROPOSALS = "/api/bff/v1/proposals";
@@ -10,7 +11,7 @@ const STATES = ["prepared", "approved", "ended"], PARTS = ["waiting", "stopping"
 const whole = (value) => Number.isSafeInteger(value) && value >= 0, moment = (value) => typeof value === "string" && !Number.isNaN(Date.parse(value));
 const words = (value) => typeof value === "string" && value.trim() !== "";
 // A character that is not seen, or that turns the line round, could make a text say something else.
-const clean = (value) => value.replace(/[\p{Cc}\p{Cf}]/gu, " ").trim(), lines = (value) => value.replace(/[^\P{Cc}\n]|\p{Cf}/gu, " ");
+const clean = (value) => value.replace(/[\p{Cc}\p{Cf}]/gu, " ").trim(), HIDES = new RegExp(`(${JOINED.source})|[^\\P{Cc}\\n]|\\p{Cf}`, "gu"), lines = (value) => value.replace(HIDES, (_, joined) => joined ?? " ");
 /** A name of the program, and who it is here, for their face: `{ name, id, photo }`. */
 const whoOf = (one) => ({ name: clean(one.name), id: words(one.id) ? one.id : null, photo: words(one.photo?.src) ? one.photo : null });
 const invalid = () => { throw Object.assign(new Error("proposals_invalid"), { status: 502 }); };
@@ -20,15 +21,16 @@ function partOf(part, waits, mail, timeZone) {
   const reply = mail ? part?.reply : null;
   if (mail && (!words(reply?.from) || !words(reply.to) || !words(part.text) || part.client !== null
     || reply.received_at != null && !moment(reply.received_at)
+    || ![undefined, null, "outside"].includes(reply.answered) && !(["sent", "maybe"].includes(reply.answered) && moment(reply.answered_at))
     || !["passed", "failed", "unknown"].includes(reply.check) || typeof reply.ready !== "boolean")) invalid();
   const received = arrival(reply?.received_at, timeZone, "long");
   const { client, things, items, text, without, state, made, outcome, reason } = part ?? {};
   if (client !== null && !(words(client?.id) && words(client.name)) || !whole(things) || !things
-    || items !== null && !(Array.isArray(items) && items.length === things && items.every((one) => words(one?.title) && Array.isArray(one.who) && one.who.every((who) => words(who?.name)) && Array.isArray(one.labels) && (one.due === null || words(one.due))))
+    || items !== null && !(Array.isArray(items) && items.length === things && items.every((one) => words(one?.title) && Array.isArray(one.who) && one.who.every((who) => words(who?.name)) && Array.isArray(one.labels) && (one.due === null || words(one.due)) && (one.notes === undefined || Array.isArray(one.notes) && one.notes.every(words))))
     || without !== null && !Array.isArray(without) || text !== null && typeof text !== "string"
     || (waits ? !client && !mail || !items : !PARTS.includes(state) || !whole(made) || outcome !== null && !(Array.isArray(outcome) && outcome.length === things && outcome.every((one) => OUTCOMES.includes(one))))) invalid();
-  return { ...(reply ? { reply: { ...reply, received, ready: Boolean(received && reply.ready) } } : {}), client, things, state: waits ? null : state, made: made ?? 0, outcome: outcome ?? null, reason: reason ?? null, text: text && lines(text),
-    items: items?.map((one) => ({ title: clean(one.title), who: one.who.map(whoOf), labels: one.labels.map(clean), due: one.due })) ?? null,
+  return { ...(reply ? { reply: { ...reply, received, answered: reply.answered ?? null, answered_on: arrival(reply.answered_at, timeZone, "long"), ready: Boolean(received && reply.ready) } } : {}), client, things, state: waits ? null : state, made: made ?? 0, outcome: outcome ?? null, reason: reason ?? null, text: text && lines(text),
+    items: items?.map((one) => ({ title: clean(one.title), who: one.who.map(whoOf), labels: one.labels.map(clean), due: one.due, notes: one.notes?.map(clean) ?? [] })) ?? null,
     without: without?.map((one) => ({ ...one, ...(one.name ? { name: clean(one.name) } : {}) })) ?? [] };
 }
 

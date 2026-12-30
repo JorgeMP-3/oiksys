@@ -105,8 +105,11 @@ test("Inicio with notices of Eventos: Ana sees her client with its link to the C
   const anaView = await home(ana), block = anaView.page.locator('[data-key^="clients:"]');
   await block.first().waitFor({ state: "visible" });
   assert.equal(await block.count(), 1, "grouped: one client and one kind");
+  // What could not be read is said over the rows and moves them: the list takes no press for a quarter of a second (`settling`, work-controls.js).
+  await anaView.page.locator(".ok-problem.is-list").waitFor();
+  await anaView.page.waitForTimeout(300);
   await block.locator(".ok-row-main").click();
-  assert.equal(await anaView.page.locator('.ok-lead a[href="/crm/"]').count(), 1);
+  await anaView.page.locator('.ok-lead a[href="/crm/"]').waitFor();
   const text = await block.innerText();
   assert.match(text, /Resultados del CRM actualizados \(2\)/);
   assert.match(text, /Óptica Nortelia/);

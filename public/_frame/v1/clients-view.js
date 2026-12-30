@@ -190,7 +190,8 @@ export function mountClients(place, { clients, context, proposed, card, people, 
   const namesOf = (ids, more = []) => new Intl.ListFormat("es").format([...new Set([...ids.map(sourceName), ...more])]);
   const period = () => html`<p class="ok-period"><label><span class="ok-sr">${t.choose}</span><span class="ok-select"><select @change=${(event) => clients.choosePeriod(event.target.value)}>${CLIENT_PERIODS.map((key) => html`<option value=${key} .selected=${key === clients.state().period.key}>${t.periods[key]}</option>`)}</select></span></label></p>`;
   /** Without the link of their account nobody asks Plane: it did not fail, and there is nothing to read again, but it is missing all the same. */
-  const away = () => (unlinked ? html`<p class="ok-quiet is-away">${t.link}${ui.connect === null ? " " + t.linkAsk : ui.connect ? html` <a href=${ui.connect}>${t.connect}</a>` : nothing}</p>` : nothing);
+  const notConnected = (row) => (row ? html`<p class="ok-quiet is-away"><a href=${row.href}>${row.title}</a></p>` : nothing);
+  const away = (one) => (unlinked ? html`<p class="ok-quiet is-away">${t.link}${ui.connect === null ? " " + t.linkAsk : ui.connect ? html` <a href=${ui.connect}>${t.connect}</a>` : nothing}</p>` : notConnected(clients.workUnconnected(one.id)));
   /** A block of the client: which application it comes from, what it says, and the way in. It loads alone and fails alone. */
   function blockOf(block, one) {
     const answer = clients.answer(block.id), { id } = block, app = id.startsWith("app:");

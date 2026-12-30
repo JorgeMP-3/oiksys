@@ -12,9 +12,9 @@ const when = (iso) => { const at = new Date(iso), two = (n) => String(n).padStar
 const joined = (names, most) => { const text = names.join(", "); return !text ? null : text.length <= most ? text : text.slice(0, most - 1).replace(/[\uD800-\uDBFF]$/, "") + "…"; };
 
 /** A letter as the agent gets it. What somebody from outside wrote says so in the manifest, and the portal puts it apart. */
-export const itemOf = ({ ref, mailbox, at, secret, from, sender_check, signed_by, subject, text, attachments }) => ({
+export const itemOf = ({ ref, mailbox, at, secret, from, sender_check, signed_by, subject, text, attachments, answered, answered_at }) => ({
   id: ref, mailbox, ...when(at), ...(secret ? { sender_check: t.unknown, note: t.secret, name: null, address: null, subject: null, text: null, attachments: null }
-    : { sender_check: sender_check === "passed" ? t.passed(signed_by) : t[sender_check], note: text?.truncated ? t.truncated : null, name: from.name || null, address: from.address || null,
+    : { sender_check: sender_check === "passed" ? t.passed(signed_by) : t[sender_check], note: [text?.truncated && t.truncated, answered && t.answered[answered](answered_at && when(answered_at))].filter(Boolean).join(" ") || null, name: from.name || null, address: from.address || null,
       subject: subject || null, text: text?.body || null, attachments: joined(attachments, 2048) }) });
 
 /** @param {{ app: string, issuer: string, jwk: object, authorization: string, base?: string, mail?: string, now?: () => number }} o `authorization`, the credential of this application; `mail`, where its way out listens */
@@ -50,8 +50,9 @@ export function mailbox({ app, issuer, jwk, authorization, base = "http://proxy:
     const [path] = req.url.split("?"), json = (status, body) => res.writeHead(status, { "content-type": "application/json", "cache-control": "private, no-store" }).end(JSON.stringify(body));
     try {
       if (path === "/api/buzon/salud") {
-        // Good only if it can also ask who is who.
-        const portal = await fetch(base + "permisos/v1/personas/00000000-0000-4000-8000-000000000000", { headers: { authorization }, signal: AbortSignal.timeout(3000) }).then(async (one) => { await one.body?.cancel(); return one.ok; }, () => false);
+        // The installer tries a new version from this network, by the name of its container and with the gateway away: there it only says that it is up.
+        // From anywhere else the question comes through the gateway, and it is good only if it can also ask who is who.
+        const portal = req.headers.host === `app-${app}:8080` || await fetch(base + "permisos/v1/personas/00000000-0000-4000-8000-000000000000", { headers: { authorization }, signal: AbortSignal.timeout(3000) }).then(async (one) => { await one.body?.cancel(); return one.ok; }, () => false);
         return json(portal ? 200 : 503, { ok: portal });
       }
       const pass = passOf(req.headers["x-oiksys-identity"]);

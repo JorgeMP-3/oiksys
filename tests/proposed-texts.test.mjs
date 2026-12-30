@@ -242,3 +242,36 @@ test("what is missing is read in the words, by hand or by an agent, and not in a
   assert.deepEqual(of(["Carteles", "Inés da el visto bueno."], ["Trato", "Siempre de usted."], ["Avisos", "Llamar a Pau por la mañana."], ["Fotos", "Nunca de archivo."]), ["pays"]);
   assert.deepEqual(missingOf([], true), ["approves", "pays", "tone", "never"]);
 });
+
+test("what draws nothing goes out of what is proposed, said yes to or written by hand, and what was written before says the same without it", async t => {
+  const f = await agency(t), dirty = { ...PAYS, title: "Cómo pa\u00adga", text: "\ufeffPa\u200bga por reci\u2060bo,\u3164el día 5.\u200b", said_by: "Inés\u200b Lumbre" }, clean = { title: "Cómo paga", text: "Paga por recibo, el día 5." };
+  const first = (await f.propose(KEEPER, [dirty])).body;
+  assert.ok(!first.missing.includes("pays"), "a word cut in two is read whole");
+  assert.deepEqual((await f.propose(KEEPER, [{ ...dirty, ...clean }])).body.proposed, [{ id: first.proposed[0].id, state: "waiting" }]);
+  const [waits] = await f.waiting(KEEPER);
+  assert.deepEqual([waits.title, waits.text, waits.said.by], [clean.title, clean.text, "Inés Lumbre"]);
+  // The yes of a page that sends them too, twice: its answer was lost.
+  for (let i = 0; i < 2; i++) assert.equal((await f.keep(KEEPER, waits.id, yes(dirty))).status, 200);
+  assert.deepEqual([(await f.known(WRITER)).map(one => [one.title, one.text]), (await f.rows()).map(row => row.outcome)], [[[clean.title, clean.text]], ["kept"]]);
+  // By hand, and saved again as it was: one version.
+  const id = randomUUID();
+  for (let i = 0; i < 2; i++) assert.equal((await f.write(KEEPER, f.bakery, id, 0, { title: "Fo\u200btos", text: "Siempre\u00ad suyas." })).status, 200);
+  assert.deepEqual((await f.known(WRITER)).filter(one => one.id === id).map(one => [one.title, one.text, one.version]), [["Fotos", "Siempre suyas.", 1]]);
+  // One from before is read as it is, and nobody is asked to change it for the same words.
+  await f.db.run("INSERT INTO oiksys_context_versions (context_id, version, title, body, author, at) SELECT context_id, 2, title, $2, author, at FROM oiksys_context_versions WHERE context_id=$1", [id, "Siempre\u200b suyas."]);
+  assert.equal((await f.known(WRITER)).find(one => one.id === id).text, "Siempre\u200b suyas.");
+  assert.deepEqual((await f.propose(KEEPER, [{ ...PHOTOS, title: "Fotos", text: "Siempre suyas.", over: id }])).body.proposed, [{ id: null, state: "known" }]);
+});
+
+test("of the company itself nothing is missing, for its page and for an agent, and only its exact name says that it is the company", async t => {
+  const f = await agency(t), office = await f.client("La oficina"), bar = await f.client("La Oficina");
+  const said = async client => {
+    await f.give(KEEPER, client, ...ALL);
+    return [(await f.look(KEEPER, client)).body.missing, (await f.propose(KEEPER, [PHOTOS], client)).body.missing, (await f.onPage(KEEPER, client)).body.missing];
+  };
+  assert.deepEqual(await said(office), [[], [], []]);
+  assert.deepEqual(await said(bar), [TOPICS, TOPICS, TOPICS], "a bar with that name is a client");
+  // With another name it is one more client from then on, and nothing of what was written changes.
+  await f.db.run("UPDATE oiksys_clients SET name='Obrador Lumbre 2' WHERE id=$1", [office]);
+  assert.deepEqual(await said(office), [TOPICS, TOPICS, TOPICS]);
+});

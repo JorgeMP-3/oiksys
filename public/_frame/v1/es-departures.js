@@ -15,7 +15,7 @@ export default {
   add: "Añadir programa", edit: "Editar", save: "Guardar", cancel: "Cancelar", remove: "Quitar de la lista",
   unavailable: "No se han podido leer las bajas pendientes.", retry: "Volver a leer", reading: "Consultando Plane…",
   later: "Pendiente de comprobar", still: when => "Sigue en Plane · " + when,
-  failure: when => "No se ha podido comprobar desde " + when + ".", check: "Comprobar", done: "Marcar hecho",
+  failure: when => "Puede que siga dentro. No se ha podido comprobar desde " + when + ".", check: "Comprobar", done: "Marcar hecho",
   confirmPlane: "Confirmar a mano", confirmedOutside: "Ya no tiene acceso",
   verifyOutside: "Comprueba su cuenta en Plane antes de cerrar este aviso. Se guardarán tu nombre y la fecha.",
   confirmedProjects: "Proyectos revisados a mano",

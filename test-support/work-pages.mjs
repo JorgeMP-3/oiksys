@@ -22,7 +22,7 @@ export async function account(address, role) {
   csrf = session.csrf_token;
   async function checkLinks({ html, data }) {
     const addresses = new Set(data.catalogue.flatMap(group => group.items.map(item => item.href)));
-    for (const [nav] of html.matchAll(/<nav class="ok-menu[^"]*"[^>]*>.*?<\/nav>/gs)) {
+    for (const [nav] of html.matchAll(/<nav class="ok-(?:menu|topnav)[^"]*"[^>]*>.*?<\/nav>/gs)) {
       for (const [, href] of nav.matchAll(/href="([^"]+)"/g)) addresses.add(href);
     }
     assert.ok(addresses.has("/next/todo/"));

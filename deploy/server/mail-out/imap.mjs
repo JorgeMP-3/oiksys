@@ -52,7 +52,7 @@ export function imap({ address, tls, now = Date.now, look = {} }) {
         /** One letter, whole but for what is attached. It is `gone` if somebody moved or deleted it, or if the server counts again. */
         async read({ folder, validity: then, uid }, reply = false) {
           const one = folder === FOLDER && then === validity && box.exists
-            && await client.fetchOne(String(uid), { uid: true, envelope: true, internalDate: true, bodyStructure: true, headers: ["authentication-results", ...reply ? ["from", "message-id", "references"] : []] }, { uid: true });
+            && await client.fetchOne(String(uid), { uid: true, envelope: true, internalDate: true, flags: true, bodyStructure: true, headers: ["authentication-results", ...reply ? ["from", "message-id", "references"] : []] }, { uid: true });
           if (!one) throw new Failure("gone");
           const { envelope, internalDate } = one, { text, attachments, names } = partsOf(one.bodyStructure ?? { type: "text/plain" }), [from = {}, ...more] = envelope?.from ?? [];
           const got = text && (await client.fetchOne(String(uid), { bodyParts: [{ key: text.part, start: 0, maxLength: bytes }] }, { uid: true }))?.bodyParts?.get(text.part);
@@ -72,7 +72,7 @@ export function imap({ address, tls, now = Date.now, look = {} }) {
             }
           }
           return { ...letter, from: { name: lineOf(from.name, 200), address: lineOf(from.address, 254) }, ...senderCheck(more.length ? null : from.address, one.headers, receiver),
-            subject: lineOf(envelope?.subject, 300), text: words, attachments };
+            subject: lineOf(envelope?.subject, 300), text: words, attachments, message: envelope?.messageId ?? null, answered: one.flags?.has("\\Answered") === true };
         },
       });
     }),
