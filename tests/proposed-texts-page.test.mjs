@@ -16,8 +16,8 @@ const HOTEL = newClientId(Buffer.alloc(16, 1)), id = (n) => `30000000-0000-4000-
 const FACTS = [["Quién aprueba", "Las piezas las aprueba Irene Salas.", "Irene Salas", "2026-12-14"], ["Cómo hablarle", "Prefieren que se les hable de tú.", "Irene Salas", null],
   ["Los viernes", "Los viernes no se le llama porque tiene médico.", null, null], ["Las fotos", "Las fotos son siempre suyas.", null, "2026-12-09"]];
 const block = (page) => page.locator(".ok-pt"), open = (page) => page.locator(".ok-pt-one.is-open"), lacks = (page) => page.locator(".ok-pt-lacks"), button = (at, name) => at.getByRole("button", { name, exact: true });
-// Two presses that come together are one, and a person does not press so soon.
-const calm = (page) => page.waitForTimeout(700);
+// Nothing decides about what has just opened, and a person does not press so soon.
+const calm = (page) => page.waitForTimeout(1000);
 
 for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ? false : "the engine is not installed" }, () => {
   let browser, demo;
@@ -37,14 +37,14 @@ for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ?
     await enter(page);
     // One is open, with who said it and which day, and the others in their words.
     assert.match(await block(page).innerText(), /Tu agente propone 4 cosas\s+Solo lo ves tú\. Lo que guardes lo leerán \d+ personas y sus agentes\./);
-    assert.match(await open(page).innerText(), /^Quién aprueba\s+Propuesta\s+Las piezas las aprueba Irene Salas\.\s+IS\s+Irene Salas, el 14 de diciembre\s+Guardarlo\s+Corregir\s+Descartar$/);
+    assert.match(await open(page).innerText(), /^Quién aprueba\s+Propuesta\s+Las piezas las aprueba Irene Salas\.\s+IS\s+Lo dijo Irene Salas, el 14 de diciembre\s+Sí, guardarlo\s*S?\s+Corregirlo\s*C?\s+Tirarlo\s*T?$/);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, "nothing goes out at the side");
     // What nobody has written, of the things that are worth knowing of anybody. Who approves waits already.
     assert.deepEqual(await lacks(page).getByRole("button").allInnerTexts(), ["Cómo paga", "A quién llamar"]);
     assert.deepEqual([(await api(`/api/bff/v1/clients/${HOTEL}/context`)).body.texts, writes], [[], []], "nothing is known yet");
 
     // The first one is taken back in time, and nothing has gone.
-    await button(page, "Guardarlo: Quién aprueba").click();
+    await button(page, "Sí, guardarlo: Quién aprueba").click();
     await block(page).getByText("Se guarda «Quién aprueba»").waitFor();
     assert.deepEqual([await open(page).locator("h5").innerText(), await page.evaluate(() => document.activeElement.textContent)], ["Cómo hablarle", "Cómo hablarle"], "the next one opens, and the focus is on its name and not on its yes");
     await button(page, "Deshacer: Quién aprueba").click();
@@ -52,14 +52,14 @@ for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ?
     await calm(page);
     assert.deepEqual(writes, []);
     // Kept, it is one more text of the client, with who said it.
-    await button(page, "Guardarlo: Quién aprueba").click(); await calm(page);
-    await button(page, "Descartar: Cómo hablarle").click();
+    await button(page, "Sí, guardarlo: Quién aprueba").click(); await calm(page);
+    await button(page, "Tirarlo: Cómo hablarle").click();
     const known = page.locator(".ok-known");
     await known.waitFor();
     assert.match(await known.innerText(), /Quién aprueba[\s\S]+Las piezas las aprueba Irene Salas\.\s+Lo dijo Irene Salas, el 14 de diciembre\. Lo escribió Olga Ejemplo, .+ Lo confirmó Olga Ejemplo, /);
     // The one with a private reason is looked at twice, and corrected.
     await open(page).getByText("Puede ser algo privado. Léelo dos veces.").waitFor(); await calm(page);
-    await button(page, "Corregir: Los viernes").click();
+    await button(page, "Corregirlo: Los viernes").click();
     await page.getByLabel("Qué hay que saber").fill("Los viernes no se le llama.");
     await page.getByLabel("Quién lo dijo").fill("Irene Salas");
     assert.equal(await open(page).getByText("Puede ser algo privado").count(), 0);

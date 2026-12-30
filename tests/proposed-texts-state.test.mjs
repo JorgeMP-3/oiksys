@@ -2,7 +2,7 @@
 // it is refused. In a browser, with the real store: tests/proposed-texts-page.test.mjs. What the server decides: tests/proposed-texts.test.mjs.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { TOGETHER, addressOf, createProposed, doubtOf } from "../public/_frame/v1/proposed-texts.js";
+import { READING, addressOf, createProposed, doubtOf } from "../public/_frame/v1/proposed-texts.js";
 
 const CLIENT = "cl_0123456789abcdefghjkmnpqrs", OTHER = "cl_1123456789abcdefghjkmnpqrs";
 const fact = (n, more = {}) => ({ id: "f" + n, title: "Title " + n, text: "Text " + n, said: { by: "Irene Salas", on: "2026-12-14" }, program: "Claude Code", at: "2026-12-30T10:00:00.000Z", over: null, ...more });
@@ -25,8 +25,9 @@ async function page(waiting = [fact(1), fact(2), fact(3)]) {
     now: () => clock.now, later: (run) => timers.push(run) - 1, stop: (n) => { timers[n] = null; },
   });
   proposed.seen(CLIENT); await calm();
+  clock.now += READING;
   /** Time goes by: the presses are apart and what waited its six seconds is sent. */
-  const rest = async () => { clock.now += TOGETHER; for (const run of timers.splice(0)) run?.(); await calm(); };
+  const rest = async () => { for (const run of timers.splice(0)) run?.(); await calm(); clock.now += READING; };
   return { proposed, server, store, kept, clock, rest, ids: () => proposed.of(CLIENT).waiting.map(({ id }) => id) };
 }
 
@@ -43,10 +44,11 @@ test("each one has its own yes, with the words in front, and the next one opens 
   assert.deepEqual([server.sent.slice(1), kept.length, ids()], [[["DELETE", addressOf(CLIENT, "f2"), {}]], 1, ["f3"]]);
 });
 
-test("the second press of a quick pair is not a yes to the one that has just opened", async () => {
+test("nothing decides about what has just opened, nor about one that is not in front: ten presses are not ten yes", async () => {
   const { proposed, clock, server, rest } = await page();
+  assert.deepEqual([proposed.keep(CLIENT, "f2"), proposed.discard(CLIENT, "f3")], [false, false]);
   proposed.keep(CLIENT, "f1");
-  clock.now += TOGETHER - 1;
+  clock.now += READING - 1;
   assert.deepEqual([proposed.keep(CLIENT, "f2"), proposed.discard(CLIENT, "f2")], [false, false]);
   clock.now += 1;
   assert.equal(proposed.keep(CLIENT, "f2"), true, "a moment later it is");
@@ -63,13 +65,13 @@ test("it is taken back while it waits, also with what had been corrected, and th
   assert.deepEqual([proposed.open(CLIENT), proposed.edit(CLIENT).text, proposed.eyes()], ["f1", "  Other words ", "f1"]);
   await rest();
   assert.deepEqual(server.sent, []);
-  proposed.keep(CLIENT, "f1"); await rest();
+  assert.equal(proposed.keep(CLIENT, "f1"), true); await rest();
   assert.deepEqual([server.sent[0][2], proposed.edit(CLIENT), store.size], [{ title: "Title 1", text: "Other words", said_by: null, said_on: "2026-12-14", over: null }, null, 0]);
 });
 
 test("what cannot be kept says why and is not sent, and what is half corrected is still there after loading the page", async () => {
-  const { proposed, server, rest, store } = await page();
-  proposed.correct(CLIENT, "f2");
+  const { proposed, server, clock, rest, store } = await page();
+  proposed.correct(CLIENT, "f2"); clock.now += READING;
   for (const [change, problem] of [[{ title: " " }, "noTitle"], [{ title: "x".repeat(81) }, "longTitle"], [{ title: "Good", text: "" }, "noText"], [{ text: "x".repeat(2001) }, "longText"], [{ text: "Good", by: "x".repeat(81) }, "longBy"]]) {
     proposed.type(CLIENT, change);
     assert.equal(proposed.edit(CLIENT).problem, null);
@@ -83,12 +85,17 @@ test("what cannot be kept says why and is not sent, and what is half corrected i
 
 test("a refusal says what happened, with what there is now, and nothing is said to be kept", async () => {
   const over = (version) => ({ over: { id: "t1", version, title: "Now", text: "Now " + version } });
-  const { proposed, server, kept, rest } = await page([fact(1, over(1)), fact(2)]);
-  const refused = async (answer, kind) => { server.answers = [answer]; proposed.keep(CLIENT, "f1"); await rest(); assert.deepEqual([proposed.doing("f1").kind, proposed.doing("f1").problem.kind, kept.length], ["refused", kind, 0], kind); };
+  const { proposed, server, kept, clock, rest } = await page([fact(1, over(1)), fact(2)]);
+  const refused = async (answer, kind) => { server.answers = [answer]; proposed.choose(CLIENT, "f1"); clock.now += READING; proposed.keep(CLIENT, "f1"); await rest(); assert.equal(proposed.open(CLIENT), "f2", "the one that is being read stays in front"); assert.deepEqual([proposed.doing("f1").kind, proposed.doing("f1").problem.kind, kept.length], ["refused", kind, 0], kind); };
   server.waiting = [fact(1, over(2)), fact(2)];
   await refused({ status: 409, body: { error: { code: "context_changed" } } }, "changed");
   assert.equal(proposed.of(CLIENT).waiting[0].over.version, 2, "what it would replace is what there is now");
   for (const [answer, kind] of [[{ status: 0 }, "unknown"], [{ status: 503 }, "unknown"], [{ status: 403 }, "denied"], [{ status: 400 }, "invalid"], [{ status: 401 }, "session"], [{ status: 409, body: { error: { code: "already_thrown" } } }, "elsewhere"]]) await refused(answer, kind);
+  proposed.choose(CLIENT, "f1"); clock.now += READING;
+  // While it is read, somebody changes what it would replace: the yes is not for that.
+  server.waiting = [fact(1, over(3)), fact(2)]; proposed.again(CLIENT); await calm();
+  assert.equal(proposed.keep(CLIENT, "f1"), false, "it is another thing to read");
+  server.waiting = [fact(1, over(2)), fact(2)]; proposed.again(CLIENT); await calm(); clock.now += READING;
   proposed.keep(CLIENT, "f1"); await rest();
   assert.deepEqual([server.sent.at(-1)[2].over, kept.length], [2, 1], "and pressed again it goes with that version");
 });
@@ -104,6 +111,11 @@ test("a client that is not theirs says nothing, one that cannot be read says so,
   const { proposed: later, server: down } = await page(); down.down = 503;
   later.seen(OTHER); await calm();
   assert.equal(later.of(OTHER).kind, "down");
+});
+
+test("what contradicts something that is known goes first", async () => {
+  const { ids } = await page([fact(1), fact(2, { over: { id: "t1", version: 1, title: "Now", text: "Now" } }), fact(3)]);
+  assert.deepEqual(ids(), ["f2", "f1", "f3"]);
 });
 
 test("what somebody looks at twice: how to reach a person, and words about their own life", () => {
