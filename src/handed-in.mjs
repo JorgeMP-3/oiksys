@@ -34,6 +34,8 @@ export class HandedIn {
    */
   constructor({ dir, db, collector, permissions, published, now = Date.now }) { Object.assign(this, { dir: join(dir, FOLDER), db, collector, permissions, published, now, returns: new ToolReturns({ db, permissions, now }) }); }
 
+  /** What the collector left, for whoever has to say when it was read. */
+  index() { return this.#index(); }
   async #index() {
     try {
       const value = JSON.parse(await readFile(join(this.dir, "index.json"), "utf8"));

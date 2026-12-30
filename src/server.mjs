@@ -72,6 +72,7 @@ import { EventsStore, createEventsService } from "./events.mjs";
 import { PEOPLE, inventedAnswer, inventedBox, inventedPerson, inventedRoute, unanswered } from "./invented.mjs";
 import HANDED from "../public/_frame/v1/es-handed-in.js";
 import { HandedIn, TRIAL, TURN, accessOf, handedInRoute, handleHandedIn } from "./handed-in.mjs";
+import { PAGE as CONNECTION_PAGE, ToolConnection, connectionReturn, connectionRoute, handleConnection, pageAt } from "./tool-connection.mjs";
 import { FILE_CSP, NO_LOOKUPS, OPEN_FONT, PublishedTools, readBoxCatalogue, boxConfig, withGuard, admissibleDocument, toolCsp, toolPageCsp, toolPage, toolInFrame, trialNotice, mayUse } from "./tools.mjs";
 import { INSTALLATION, SERVICES, builtNoun } from "./installation.mjs";
 import { TeamActions } from "./team-actions.mjs";
@@ -278,6 +279,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   // What the team hands in through its repositories (oiksys-handed-in.v1). `collector` is what is beside the portal, has the
   // key of the Git host and writes the folder of tools: without it, none of this exists.
   const handedIn = publishedTools && collector ? new HandedIn({ dir: config.tools.dir, db, collector, permissions, published: publishedTools, now }) : null;
+  const toolConnection = handedIn && collector.connection ? new ToolConnection({ db, collector, index: () => handedIn.index(), flows: store, origin: PUBLIC_ORIGIN, now }) : null;
   // The published tools this person can use now (level and panel permission); a tool probe session sees only its tool.
   // The internal view order needs stable IDs. Public tools omit them. Shared by the shell menu and bff.my-tools@1.
   const usableTools = async (identity, session, includeId = false, tx) => {
@@ -831,6 +833,8 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
         if (!page || !await store.active(session.id)) return res.writeHead(403).end();
         // Always a fresh, complete document, including on a conditional, Range or HEAD request.
         const text = data.toString("utf8"), named = new URL(req.url, "http://localhost").searchParams;
+        // An owner sends from here a form to GitHub, to connect the tools: only from this page, and only there.
+        if (toolConnection?.formOrigin && session.user.is_owner === true && path === CONNECTION_PAGE) res.setHeader("Content-Security-Policy", CSP.replace("form-action 'self'", `form-action 'self' ${toolConnection.formOrigin}`));
         const html = Buffer.from(renderFrame(path === MODULE_FRAME ? aroundModule(text, page, { current: named.get("current") ?? "", at: named.get("at") ?? "" }) : text, page));
         res.writeHead(200, { "content-type": MIME[".html"], "content-length": html.length, "cache-control": "private, no-store" });
         return res.end(req.method === "HEAD" ? undefined : html);
@@ -1269,6 +1273,21 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
           } catch { /* The OIDC session remains available if starting the connection fails. */ }
         }
         return res.writeHead(303, { location: next }).end();
+      }
+      // Back from the pages of GitHub. The address may carry a code that is worth a key, so nothing is drawn at it: it always answers
+      // with another address, without anything of this one.
+      if (connectionReturn(path)) {
+        if (!toolConnection) throw new OAuthError(404, "not_found");
+        if (req.method !== "GET") throw new OAuthError(405, "method_not_allowed");
+        const away = location => res.writeHead(303, { location, "cache-control": "no-store", "referrer-policy": "no-referrer" }).end();
+        try {
+          const session = await authenticated(req, res), identity = session.user;
+          if (identity.is_guest !== false || !identity.is_owner || session.tokens.provider === "sonda") return away(pageAt("forbidden"));
+          // What it says of an installation is not read: GitHub is asked when the page finishes.
+          if (path.endsWith("/installed")) return away(pageAt("installed"));
+          return away(await toolConnection.created(session, url.searchParams, tx => currentActor(tx, roles, identity, session.id, now(),
+            () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now })))));
+        } catch (error) { return away(pageAt(error.status === 401 ? "session" : "down")); }
       }
       if (path === "/auth/logout" && req.method === "POST") {
         // Signing out does not depend on the MCP answering or on the access token still being valid.
@@ -1909,6 +1928,14 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
           res.setHeader("Cache-Control", "private, no-store");
           const answer = inventedAnswer({ ...invented, manifest: tried.manifest, catalogue: await currentBoxCatalogue(), search: url.search, now: new Date(now()) });
           return json(res, answer.status, answer.body);
+        }
+        // With which organisation of GitHub they arrive. Only an owner connects it or takes it away (oiksys-handed-in.v1).
+        if (connectionRoute(path)) {
+          if (url.search) throw new OAuthError(400, "invalid_request");
+          res.setHeader("Cache-Control", "no-store");
+          const result = await handleConnection(toolConnection, session, identity, { path, method: req.method, body: () => requestBody(req),
+            authorized: tx => currentActor(tx, roles, identity, session.id, now(), () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now }))) });
+          return json(res, result.status, result.body);
         }
         // The tools the team has handed in: seeing them, looking again, publishing one and returning it (oiksys-handed-in.v1).
         if (handedInRoute(path)) {

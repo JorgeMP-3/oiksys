@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // The collector: brings the versions of the tools that the team has handed in, and keeps one copy of each beside the
 // published ones. It is a program apart from the portal because it has the key of the Git host: the portal can only tell
-// it «look now», and reads what it left. It publishes nothing, knows nothing of the database and runs nothing it brings.
+// it «look now», pass on what an owner decides of the connection (connection.mjs), and read what it left. It publishes
+// nothing, knows nothing of the database and runs nothing it brings.
 //
 //   <tools>/.handed-in/index.json     what there is, and why something cannot be published
 //   <tools>/.handed-in/<digest>/      the built page and the manifest of a version: what is opened and what is published
@@ -12,12 +13,14 @@ import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { loadCatalogue } from "../../devkit/catalogue/catalogue.mjs";
 import { checkSecrets } from "../../devkit/check/check.mjs";
+import { connections } from "./connection.mjs";
 import { gitApi } from "./git-api.mjs";
+import { fault } from "./git-app.mjs";
 import { rebuild } from "./rebuild.mjs";
 import { listen } from "./socket.mjs";
 import { trials } from "./trials.mjs";
 import { stageBundle } from "./bundle.mjs";
-import { refuse, repositories } from "./repositories.mjs";
+import { refuse } from "./repositories.mjs";
 
 // A fault of this computer, and not of what was handed in: it is told as such, and that version is asked for again.
 const OURS = new Set(["ENOSPC", "EACCES", "EPERM", "EMFILE", "ENFILE", "EIO", "EROFS", "ENOMEM", "EDQUOT"]);
@@ -57,10 +60,11 @@ async function bring(dir, source, repository, { version, commit }, store, previo
 /**
  * Asks once, and leaves the index as it is now. A reclaimed trial can only come back at its original commit. A fault of one
  * repository stays in it, said in its `notices`: what it had is kept and the ones after it arrive. Only a host that does not
- * answer, a key that it does not accept or a fault of this computer stops the look.
+ * answer, a key that it does not accept or a fault of this computer stops the look. `organisation`: whose the repositories
+ * are, kept with the index: what was read of another one is not of this one.
  */
-export async function look({ dir, source, now = Date.now, storage, verify }) {
-  try { return await collect(dir, source, now, storage, verify); }
+export async function look({ dir, source, organisation = null, now = Date.now, storage, verify }) {
+  try { return await collect(dir, source, organisation, now, storage, verify); }
   catch (error) {
     // At critically low space even the small index replacement can fail. Keep the last complete one.
     if (!["ENOSPC", "EDQUOT"].includes(error.code)) throw error;
@@ -68,7 +72,7 @@ export async function look({ dir, source, now = Date.now, storage, verify }) {
   }
 }
 
-async function collect(dir, source, now, storage, verify) {
+async function collect(dir, source, organisation, now, storage, verify) {
   await mkdir(dir, { recursive: true });
   const before = await readIndex(dir), known = new Map(before.repositories.map((one) => [one.id, one])), found = [];
   const store = await trials(dir, before, storage);
@@ -122,27 +126,49 @@ async function collect(dir, source, now, storage, verify) {
     // One that is no longer there is remembered, so that its numbers never carry other files if it comes back. If there are
     // more than fit, it may be there.
     for (const [id, old] of known) if (!found.some((one) => one.id === id)) found.push(list.more ? old : { ...old, gone: true });
-    index = { looked: now(), state: "ok", more: list.more, after: limited ? first : undefined, repositories: found };
+    index = { looked: now(), organisation, state: "ok", more: list.more, after: limited ? first : undefined, repositories: found };
   } catch (error) {
     // What was brought before the fault stays, and the rest is as it was: a silence is not «there is nothing».
     const partial = [...new Map([...before.repositories, ...found].map((one) => [one.id, one])).values()];
-    index = { looked: before.looked, state: ["ENOSPC", "EDQUOT"].includes(error.code) ? "disk_low" : error.reason ?? "failed", more: before.more === true, after: current ?? before.after, repositories: partial };
+    index = { looked: [undefined, organisation].includes(before.organisation) ? before.looked : null, organisation, state: ["ENOSPC", "EDQUOT"].includes(error.code) ? "disk_low" : error.reason ?? "failed", more: before.more === true, after: current ?? before.after, repositories: partial };
   }
   await store.save(index);
   return index;
 }
 
-// Started by itself, it waits for «look now» in a private socket. It answers how it went, and never with what.
+// Started by itself, it waits in a private socket for «look now» and for what an owner decides of the connection. It answers
+// how it went or a word that says what went wrong, and never with a key, a code or an address.
 // `every`: how often it looks by itself, in milliseconds. A company asks its host every five minutes; the example has it in
 // this same computer, and does not make anybody wait.
-export async function serve({ dir, address, key, socket, api, lab = false, every = api ? 300_000 : 0 }) {
-  const source = repositories({ address, key, ...(api ? { fetchImpl: gitApi(api, lab) } : {}) });
+// `address`: the host, with the organisation when there is a key of the server for it. `app`: the private folder of the connection.
+export async function serve({ dir, address, key = "", app = null, socket, api, lab = false, every = api ? 300_000 : 0 }) {
+  const { origin, pathname } = new URL(address), organisation = pathname.slice(1);
+  if (!app && !(key && organisation)) throw new Error("missing_settings");
+  const connection = await connections({ dir: app, host: origin, standing: key && organisation ? { organisation, key } : null, ...(api ? { fetchImpl: gitApi(api, lab) } : {}) });
   let looking = null;
-  const refresh = () => looking ??= look({ dir, source, verify: api ? rebuild : undefined }).catch(() => ({ state: "failed" })).finally(() => { looking = null; });
+  async function once() {
+    const index = await look({ dir, ...await connection.source(), verify: api ? rebuild : undefined });
+    if (index.state === "key_refused") connection.forget();
+    return index;
+  }
+  function after(before) {
+    const mine = looking = before.then(once).catch(() => ({ state: "failed" })).finally(() => { if (looking === mine) looking = null; });
+    return mine;
+  }
+  const refresh = () => looking ?? after(Promise.resolve());
+  // The look of before may still be reading another organisation. The new one begins when it ends, and who asks meanwhile waits for it.
+  const anew = (value) => { void after(looking ?? Promise.resolve()); return value; };
+  const operations = { "/look": async () => ({ state: (await refresh()).state }), "/connection": () => connection.state(), "/connect": (body) => connection.connect(body),
+    "/finish": () => connection.finish().then(anew), "/disconnect": (body) => connection.disconnect(body).then(anew) };
   const server = createServer(async (req, res) => {
-    if (req.method !== "POST" || req.url !== "/look") return res.writeHead(404).end();
-    const { state } = await refresh();
-    res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ state }));
+    const operation = req.method === "POST" && Object.hasOwn(operations, req.url) ? operations[req.url] : null;
+    if (!operation) return res.writeHead(404).end();
+    const answer = (status, value) => res.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(value));
+    try {
+      let text = "";
+      for await (const part of req.setEncoding("utf8")) if ((text += part).length > 1000) throw fault("invalid_request");
+      answer(200, await operation(text ? JSON.parse(text) : {}));
+    } catch (error) { answer(409, { error: /^[a-z_]{1,40}$/.test(error.code ?? "") ? error.code : "failed" }); }
   });
   await listen(server, socket);
   if (every) {
@@ -154,14 +180,17 @@ export async function serve({ dir, address, key, socket, api, lab = false, every
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
-  const { OIKSYS_COLLECTOR_DIR: dir, OIKSYS_COLLECTOR_ADDRESS: address, OIKSYS_COLLECTOR_KEY_FILE: file, OIKSYS_COLLECTOR_SOCKET: socket } = process.env;
+  const { OIKSYS_COLLECTOR_DIR: dir, OIKSYS_COLLECTOR_ADDRESS: address, OIKSYS_COLLECTOR_KEY_FILE: file, OIKSYS_COLLECTOR_APP_DIR: app, OIKSYS_COLLECTOR_SOCKET: socket } = process.env;
   try {
-    if (!dir || !address || !file || !socket) throw new Error("missing_settings");
-    const info = await lstat(file);
-    if (!info.isFile() || (info.mode & 0o077)) throw new Error("private_key_file_required");
-    const key = (await readFile(file, "utf8")).trim();
-    if (!key) throw new Error("empty_key_file");
-    await serve({ dir, address, key, socket, api: process.env.OIKSYS_GIT_SOCKET, lab: process.env.LAB === "1",
+    if (!dir || !address || !(file || app) || !socket) throw new Error("missing_settings");
+    let key = "";
+    if (file) {
+      const info = await lstat(file);
+      if (!info.isFile() || (info.mode & 0o077)) throw new Error("private_key_file_required");
+      key = (await readFile(file, "utf8")).trim();
+      if (!key && !app) throw new Error("empty_key_file");
+    }
+    await serve({ dir, address, key, app, socket, api: process.env.OIKSYS_GIT_SOCKET, lab: process.env.LAB === "1",
       ...(process.env.OIKSYS_COLLECTOR_EVERY_SECONDS && !process.env.OIKSYS_GIT_SOCKET ? { every: 1000 * Number(process.env.OIKSYS_COLLECTOR_EVERY_SECONDS) } : {}) });
     console.log("collector ready");
   } catch (error) { console.error(/^[a-z_]+$/.test(error.message) ? error.message : "collector_failed"); process.exit(1); }

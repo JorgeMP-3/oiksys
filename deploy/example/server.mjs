@@ -31,7 +31,7 @@ import { ADVERTS, FIGURES, workDemo } from "../work-demo.mjs";
 import { MATRIX } from "../../src/installation-roles.mjs";
 import { appOf, appPage, guestPlanePage, withOwnAddresses } from "./app-pages.mjs";
 import { exampleAdmin } from "./tool-admin.mjs";
-import { exampleRepositories } from "./repositories.mjs";
+import { GIT_PAGES, exampleRepositories } from "./repositories.mjs";
 import { withNews } from "./news-preview.mjs";
 import { websDemo } from "./webs-data.mjs";
 import { JOINED, adminRoutes, adminServices, agencyAdmin, anchorOf, membersOf } from "./admin-data.mjs";
@@ -316,7 +316,7 @@ let newsMode = "vacio", viewsMode = "no", publishedMode = "ok";
 const options = { signIn: false, person: ANA, roles: { ...accounts, nora: makers.nora.id } };
 const PEOPLE = { ana: ANA, dueno: OWNER, invitado: GUEST };
 
-let transport, work, webs, admin, kept = null;
+let transport, work, webs, admin, kept = null, beside = null;
 // Where what is kept from one start to the next is read and written.
 const KEPT = /^\/api\/(admin\/client-registry|bff\/v1\/(clients|requests))(\/|$)/;
 function configure(page) {
@@ -503,6 +503,7 @@ async function answer(req, res) {
     if (app === "plane") return send(guestPlanePage(session.user.projects?.find(({ id }) => url.pathname.split("/")[3] === id)?.name));
     return res.writeHead(302, { location: "/next/", "cache-control": "no-store" }).end();
   }
+  if (url.pathname.startsWith(GIT_PAGES + "/") && beside) return beside.page(req, res, url);
   // The menu asks each module whether it is up. The modules are pretended here, so they all are.
   if (MATRIX.sections.some(section => section.health === url.pathname)) return res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end('{"ok":true}');
   if (url.pathname.startsWith("/api/equipo/v1/")) {
@@ -517,6 +518,8 @@ async function answer(req, res) {
     return res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(body));
   }
   const { upstream, headers } = await transport.forward(req, f.base);
+  // What goes to GitHub says where to come back: this address, as the browser wrote it.
+  if (url.pathname === "/api/admin/handed-in/connection/begin" && upstream.ok) return res.writeHead(200, headers).end((await upstream.text()).replaceAll(INSTALLATION.origin, demoOrigin(req)));
   // What the next start would not have is not told to anybody: neither that it is done, nor by reading it again.
   if (kept && KEPT.test(url.pathname)) await kept.save();
   if (await webs.after(req, res, url, upstream, headers)) return;
@@ -549,13 +552,15 @@ async function answer(req, res) {
  * @param {{ port?: number, host?: string, dist?: string, signIn?: boolean, person?: string, news?: string, views?: string, key?: Buffer, dataDir?: string | null, samples?: boolean }} [o]
  *   dist: a portal already built; without it, one is built with a synthetic recording for every guide video.
  *   repositoriesPort: where the stand-in for GitHub listens, for the tools that the kit hands in. Without it, there is none.
+ *   github: a private folder, to connect an organisation of the real GitHub instead of that stand-in. Its key is kept there.
+ *   gitPages: where the browser finds the pages of the stand-in, if not on this same address
  *   dataDir: a folder where the clients and what is written of them are kept from one start to the next.
  */
-export async function startExample({ port = 4393, host = "127.0.0.1", dist = null, signIn = false, person = ANA, news = "vacio", views = "si", names, adminDir, dataDir = null, samples = true, repositoriesPort = null } = {}) {
+export async function startExample({ port = 4393, host = "127.0.0.1", dist = null, signIn = false, person = ANA, news = "vacio", views = "si", names, adminDir, dataDir = null, samples = true, repositoriesPort = null, github = null, gitPages } = {}) {
   const examples = new Set();
   const closers = [], t = { after: (fn) => closers.push(fn) };
   const personProjects = id => projectsMode !== "ninguno" && linkMode === "ok" ? projects(id) : [];
-  const beside = repositoriesPort === null ? null : await exampleRepositories(repositoriesPort, () => f);
+  beside = repositoriesPort === null ? null : await exampleRepositories(repositoriesPort, () => f, { github, pages: gitPages });
   if (beside) closers.push(beside.close);
   f = await bff(t, { collector: beside?.collector, buildPages: !dist, dist, search: true, views: () => viewsMode === "si",
     members, names: { ...directoryNames, [GUEST]: "Cliente invitado", ...names }, approvals: true, clientsPanel: "1",
@@ -597,7 +602,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   }
   const port = Number(process.env.PORT ?? 4393), host = process.env.HOST ?? "127.0.0.1";
   const example = await startExample({ port, host, dist, adminDir: process.env.OIKSYS_EXAMPLE_ADMIN_DIR, dataDir: process.env.OIKSYS_EXAMPLE_DATA_DIR || null, signIn: true, person: OWNER, views: "si", samples: false,
-    repositoriesPort: Number(process.env.OIKSYS_EXAMPLE_REPOSITORIES_PORT ?? 4390),
+    repositoriesPort: Number(process.env.OIKSYS_EXAMPLE_REPOSITORIES_PORT ?? 4390), github: process.env.OIKSYS_EXAMPLE_GITHUB_DIR || null,
     names: { [OWNER]: "Olga Ejemplo", [ANA]: "Ana Ejemplo", [BEA]: "Bea Ejemplo", [GUEST]: "Cliente invitado" } });
   console.log(`OikSys is ready: ${example.address}/  (example company, invented data; stop with Ctrl+C)`);
   const stop = async () => { await example.close(); process.exit(0); };
