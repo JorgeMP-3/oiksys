@@ -25,6 +25,9 @@ test("«invitar», «permisos» and «contraseña» lead to an answer, each pers
   assert.deepEqual(ids(answersOf({ ...about, guides: [guide], tools: { plane: "Plane" } }, data(), session(true)), "contraseña"), []);
   // The session could not be read: what depends on it is not offered.
   assert.deepEqual(ids(answersOf(about, data([item("administration")]), null), "invitar"), []);
+  // How to connect an agent, only to whoever may: the same rule as in Ayuda.
+  const joins = (agents) => ids(answersOf(about, data(), { capabilities: { agents } }), "conectar claude");
+  assert.deepEqual([joins(true), joins(false), joins(undefined)], [["agente"], [], []]);
   // The one called so goes first, a word of a step is not enough, and there are never more than a few.
   assert.equal(ids(boss, "clientes")[0], boss.find(({ title }) => title.includes("Clientes")).id);
   assert.deepEqual(ids(boss, "relámpago"), []);
