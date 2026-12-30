@@ -10,11 +10,16 @@ const HIDDEN = new Set(["script", "style", "template", "iframe", "noscript", "te
 const PICTURES = new Set(["img", "image-component"]);
 const NAMED = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: "\u00a0", sol: "/", bsol: "\\", period: ".", colon: ":", num: "#", percnt: "%", lowbar: "_", hyphen: "-", dash: "-", shy: "\u00ad", iexcl: "¡", iquest: "¿", euro: "€", hellip: "…", ndash: "–", mdash: "—", laquo: "«", raquo: "»", middot: "·", ordf: "ª", ordm: "º", deg: "°",
   aacute: "á", eacute: "é", iacute: "í", oacute: "ó", uacute: "ú", ntilde: "ñ", uuml: "ü", ccedil: "ç", Aacute: "Á", Eacute: "É", Iacute: "Í", Oacute: "Ó", Uacute: "Ú", Ntilde: "Ñ", Uuml: "Ü", Ccedil: "Ç" };
-const read = (text) => text.replace(/&(?:#(\d{1,7})|#[xX]([0-9a-fA-F]{1,6})|([a-zA-Z]{2,8}));?/g, (all, ten, sixteen, name) => {
+// What nobody sees on a screen is not written again either: what draws nothing or turns the line round. An emoji keeps the one that gives it its colours.
+const UNSEEN = /[^\P{Cc}\n]|\p{Cf}|(?![\ufe0e\ufe0f])\p{Default_Ignorable_Code_Point}|\u2800|(?<!\p{Emoji})[\ufe0e\ufe0f]/gu;
+export const seen = (text) => text.toWellFormed().replace(/\r\n?/g, "\n").replace(/[\t\u2028\u2029]/g, " ").replace(UNSEEN, "");
+/** A name, in one line. */
+export const lineOf = (text) => seen(text).replace(/\s+/g, " ").trim();
+const read = (text) => seen(text.replace(/&(?:#(\d{1,7})|#[xX]([0-9a-fA-F]{1,6})|([a-zA-Z]{2,8}));?/g, (all, ten, sixteen, name) => {
   if (name) return Object.hasOwn(NAMED, name) ? NAMED[name] : all;
   const code = ten ? Number(ten) : Number.parseInt(sixteen, 16);
   return code && code <= 0x10ffff && (code < 0xd800 || code > 0xdfff) ? String.fromCodePoint(code) : "";
-});
+}));
 const written = (text) => text.replace(/[&<>"\u00a0]/g, (one) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "\u00a0": "&nbsp;" })[one]);
 
 const SPACE = /\s/, IDENTIFIER = /[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}/;
@@ -47,7 +52,7 @@ function words(text, is, tally = {}) {
     return /^[([{«"'“‘¿¡]*/.exec(word)[0] + "…" + (/[^\p{L}\p{N}/\\]*$/u.exec(word.slice(-8))?.[0].replace(/[^)\]}»"'”’.,;:?!]/g, "") ?? "");
   }).join("");
 }
-export const nameFor = (name, { outside }) => words(name, ours(outside)).trim();
+export const nameFor = (name, { outside }) => words(lineOf(name), ours(outside)).trim();
 
 /** What there is from `<` on: the name of a tag, whether it closes one, its attributes and where it ends. Null, it is only a sign. A tag that does not end takes the rest with it. */
 function tagAt(html, start) {
@@ -118,9 +123,21 @@ export function readable(html) {
   const lines = html.replace(/<li[^>]*>/g, "\n• ").replace(/<input[^>]*>/g, "☐ ").replace(/<mention-component[^>]*>/g, "@…").replace(/<(?:br|hr|p|div|h[1-6]|tr|blockquote|pre|ul|ol)(?: [^>]*)?>/g, "\n").replace(/<\/t[dh]>/g, "  ").replace(/<[^>]*>/g, "");
   return read(lines).replace(/\n• \n+/g, "\n• ").replace(/[^\S\n]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
 }
+// What a tag of here may say without being read: that a list has boxes, that they start again and the number of its first line.
+const QUIET = /^<\/?[a-z0-9-]+(?: (?:data-type="task(?:List|Item)"|data-checked="false"|start="\d{1,6}"|type="checkbox"))*>$/;
+/**
+ * The same text for whoever says yes to it: also where each link leads and who each mention is (`called`, the name of an account). It is made from
+ * what is going to be created, and if that says anything else, there is an error and nothing to say yes to.
+ */
+export function told(html, called) {
+  const whole = html.replace(/<a href="([^"]*)">(.*?)<\/a>/gs, (_, address, inner) => (readable(inner) === read(address) ? inner : `${inner} (${address})`))
+    .replace(/<mention-component entity_identifier="([^"]*)" entity_name="user_mention"><\/mention-component>/g, (_, id) => "@" + written(lineOf(called(read(id)))));
+  if ([...whole.matchAll(/<[^>]*>/g)].some(([tag]) => !QUIET.test(tag))) throw Error("text: something of it would not be read");
+  return readable(whole);
+}
 const AMOUNT = "(?:\\d{1,3}(?:[. \\u00a0\\u202f]\\d{3})+(?:,\\d{1,2})?|\\d+(?:[.,]\\d{1,2})?)", PRICE = new RegExp(`(?<![\\p{L}\\p{N}]|\\p{N}[.,])(?:€\\s?${AMOUNT}|${AMOUNT}\\s?(?:€|eur(?:os?)?(?!\\p{L})))`, "giu");
 /** The prices in euros of some texts, each one once, as they are written there. */
-export const pricesIn = (texts) => [...new Set(texts.flatMap((one) => [...one.matchAll(PRICE)].map(([price]) => price.replace(/\s+/g, " "))))];
+export const pricesIn = (texts) => [...new Set(texts.flatMap((one) => [...seen(one).matchAll(PRICE)].map(([price]) => price.replace(/\s+/g, " "))))];
 /** Another price in the place of one. A number alone keeps the euros as they were written. */
 export const priceLike = (price, other) => (/^\d[\d.,\s]*$/.test(other.trim()) ? price.replace(/\d[\d.,\s]*\d|\d/, () => other.trim()) : other);
 /** What changes some words for others, wherever they are whole: «39 €» is not in «139 €», and it is in «39&nbsp;€». `count`, how many times each one has been found. */
@@ -129,7 +146,7 @@ export function swapping(pairs) {
     const words_ = text.trim().split(/\s+/).map(RegExp.escape).join("\\s+");
     return new RegExp((/^[\p{L}\p{N}]/u.test(text.trim()) ? "(?<![\\p{L}\\p{N}]|\\p{N}[.,])" : "") + words_ + (/[\p{L}\p{N}]$/u.test(text.trim()) ? "(?![\\p{L}\\p{N}]|[.,]\\p{N})" : ""), "gu");
   });
-  return { count, swap: (one) => pairs.reduce((said, { with: other }, n) => said.replace(whole[n], () => { count[n]++; return other; }), one),
+  return { count, swap: (one) => pairs.reduce((said, { with: other }, n) => said.replace(whole[n], () => { count[n]++; return seen(other); }), one),
     /** How many times each one is in a text, without changing it. */
     found: (one) => whole.map((which) => [...one.matchAll(which)].length) };
 }

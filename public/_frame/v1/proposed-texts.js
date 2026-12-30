@@ -114,7 +114,8 @@ export function createProposed({ read, send, drafts, kept, stale = () => {}, rea
     return true;
   }
   async function run({ key: id, client, act, body, title, corrected }) {
-    const answer = await (act === "keep" ? send(addressOf(client, id, "/keep"), body, "POST") : send(addressOf(client, id), {}, "DELETE")).catch(() => null);
+    // Whoever has left the page meanwhile had decided it too: the browser ends the sending.
+    const answer = await (act === "keep" ? send(addressOf(client, id, "/keep"), body, "POST", { keepalive: true }) : send(addressOf(client, id), {}, "DELETE", { keepalive: true })).catch(() => null);
     if (answer?.status !== 200) {
       const kind = problemOf(answer);
       // What there is now says what became of it, and what the text that it would replace says.
