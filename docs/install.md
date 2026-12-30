@@ -397,6 +397,14 @@ sudo deploy/server/oiksys add-app deploy/plane-tasks --digest "$REVIEWED_SHA256"
 `--outside` is the address of Plane with its workspace, `https://` and without a final `/`. **It cannot be changed later:** the application is
 taken out and installed again, and everybody connects again. `review-app` writes everything that may go there.
 
+The command above uses public DNS. For a [private HTTPS destination](contracts/oiksys-way-out-v1.md#private-https-destinations),
+first create the root-owned directory `/var/lib/oiksys/private-outside/plane-tasks/`. Put the hostname and private
+IPv4 address on one line in `host`, for example `plane.example.test 10.10.30.12`, and the authority's public
+certificate in `root.crt`. Use regular files and directories without symlinks. Then use
+`--outside https://plane.example.test/demo --private-outside` in the same command. Check the printed private
+address. If the option and directory disagree, the installer stops. Move any leftover entry aside before
+choosing public DNS. Only applications with personal keys support a private destination.
+
 Then, in this order:
 
 1. In **Clientes**, each client needs its project of Plane.
@@ -577,7 +585,10 @@ version of Citas adds reminders through Agenda, use
 sudo deploy/server/oiksys update-app appointments /root/citas-v2 --digest "$REVIEWED_SHA256" --outside https://agenda.example.test
 ```
 
-For later updates omit the address. It stays the same. Read the new permissions and what may go outside.
+For a private destination, prepare the directory and include `--private-outside` with that first `--outside`,
+as for [Tareas](#tareas-the-tasks-of-plane). For later updates omit both options. The address and choice of
+DNS stay the same. To change either, retire the application and install it again. Check the private address
+or public DNS shown with new routes. Read the new permissions and what may go outside.
 Lines beginning with `|` include text supplied by the application. Check the totals just above the question,
 especially after long instructions for creating a personal key. Scroll back to read any changes you missed.
 For additions, changed reads or wording changes, check the details and type **sí** in the terminal to continue.

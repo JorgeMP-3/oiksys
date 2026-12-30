@@ -70,8 +70,9 @@ sudo deploy/server/oiksys add-app deploy/plane-tasks --digest "$REVIEWED_SHA256"
   --outside https://plane.example.test/demo
 ```
 
-[`update-app`](../install.md#update-an-application) requires `--outside` for the first `salida`. Once accepted, the same
-address is implicit. The program and key definition stay fixed. The instructions in `clave.pasos` can change.
+[`update-app`](../install.md#update-an-application) requires `--outside` for the first `salida`. For a
+[private destination](#private-https-destinations), include `--private-outside` on that same command.
+Later updates keep the address and the choice of DNS. The program and key definition stay fixed. The instructions in `clave.pasos` can change.
 The installer shows both sets of instructions for confirmation. People keep their accounts and keys.
 New routes may follow the old ones in order
 (the first match wins), and a write can name additional fields. Every existing field and route retains its action.
@@ -314,16 +315,26 @@ with its code, or erased with its reason, and a line closed. Never a key, a part
 
 ### Private HTTPS destinations
 
-An operator can supply a private DNS answer and an additional trust root **before** adding one application.
-Only the root-owned installation directory `/var/lib/oiksys/private-outside/<application>/` is read.
-If present, `host` contains the exact accepted hostname and one RFC 1918 IPv4 address separated by a space,
-and `root.crt` contains the public PEM certificate of the private authority. Invalid settings stop composition.
+For an application with a personal key, the operator selects private HTTPS by giving
+`--outside https://plane.example.test/demo --private-outside` on `add-app` or the first `update-app`
+that adds a way out. Both the installer and the catalogue reject private routing for a company key.
+
+Prepare the root-owned directory `/var/lib/oiksys/private-outside/<application>/` first.
+`host` contains the exact accepted hostname and one RFC 1918 IPv4 address separated by a space.
+`root.crt` contains the public PEM certificate of the private authority. Use real directories and
+regular files throughout. A symlink can outlive its target in a backup.
+The option requires valid settings. Without the option, any entry at that path, including a broken
+link, stops the first installation or first way out. The installer checks this before changing
+the running installation. It prints the private IP or the choice of public DNS before installing
+and whenever it presents new routes for approval.
+
 Only this way out gets the host mapping and read-only certificate (`NODE_EXTRA_CA_CERTS`). Docker
 still resolves services on its networks, with external DNS forwarding disabled for this way out. It checks
 the name, chain and validity of HTTPS, uses the accepted URL and refuses redirects. Treat this authority as
 trusted for **every** TLS connection in that process. Protect its private key separately on the destination.
 The installer records `private_outside: true` next to `outside` in the application policy when first
-accepting the address. It never silently adopts a new binding for an existing public destination.
+accepting the address. Later updates recheck the files and retain this choice without either option.
+An update to an application using public DNS refuses both the private option and a leftover folder.
 If the private folder or a required file disappears, configuration and backup fail. A switch to a release
 without private routing is refused before shutdown, with the current private route unchanged. Older
 catalogues reject the new field. The new catalogue refuses a private route when an older installer calls
