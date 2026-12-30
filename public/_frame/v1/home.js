@@ -66,8 +66,8 @@ const open = async (series, key, back) => {
 
 const top = band({ onView: (view) => home.go({ view }), onBack: () => home.go({ open: null }) });
 const show = () => {
-  const { view, open, only, together } = home.state(), lists = home.lists(), beyond = home.beyond(), mine = countOf(lists);
-  top.view(view, together ? { mine: only ? mine : mine + beyond.mine, arrived: lists.arrived.length + beyond.arrived } : {});
+  const { view, open, together } = home.state(), lists = home.lists(), beyond = home.beyond(), mine = countOf(lists);
+  top.view(view, together ? { mine: mine + beyond.mine, arrived: lists.arrived.length + beyond.arrived } : {});
   top.open(Boolean(open));
 };
 home.subscribe(show);

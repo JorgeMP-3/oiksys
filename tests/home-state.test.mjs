@@ -10,10 +10,10 @@ const CARD = { id: "e1", key: "cards:e1", source: "cards", kind: "decision", tit
 const cards = (...ids) => ids.map((id) => ({ ...CARD, id, key: "cards:" + id }));
 const notices = (...titles) => agentRows(titles.map((title, i) => ({ id: "n" + (i + 1), title, agent_name: "Informes", created_at: `2026-12-25T0${9 - i}:00:00Z`, read: false })));
 const completed = { status: 200, body: { done: true } }, failure = (status, code) => ({ status, body: { error: { code } } });
-async function setup({ answers = [], sources = {}, search = "" } = {}) {
+async function setup({ answers = [], sources = {}, search = "", later } = {}) {
   let query = search;
   const sent = [];
-  const home = createHome({ sources: { cards: async () => cards("e1", "e2"), agents: async () => notices("Uno", "Dos"), ...sources }, now: () => new Date("2026-12-25T11:00:00Z"),
+  const home = createHome({ sources: { cards: async () => cards("e1", "e2"), agents: async () => notices("Uno", "Dos"), ...sources }, later, now: () => new Date("2026-12-25T11:00:00Z"),
     send: async (url, body) => {
       sent.push([url, body]);
       const answer = answers.shift();
@@ -177,19 +177,16 @@ test("what could not be read, by halves or whole, is named, and nothing is said 
 });
 
 const TASKS = { id: "tasks", label: "Tareas", icon: "task", href: "/tareas/", home: "/api/tareas/v1/inicio" }, fromTasks = (incomplete, ...items) => applicationRows({ schema_version: "oiksys-work.v1", items, incomplete }, TASKS);
-test("what an application says is missing is said with one client chosen too, and nothing is said to be finished", async () => {
+test("what an application says is missing is said, and nothing is said to be finished", async () => {
   const a = { id: "a", title: "Tarea a", client: { id: "cl_1", name: "Uno" } }, b = { id: "b", title: "Tarea b", client: { id: "cl_2", name: "Dos" } }, first = { id: "why", title: "Faltan tareas", due: "2026-12-25" };
   let answer = fromTasks(false, a, b);
   const { home, rows } = await setup({ search: "?abre=app:tasks:b", sources: { cards: async () => [], agents: async () => [], "app:tasks": async () => answer } });
-  home.choose("cl_1");
-  assert.deepEqual([rows(), home.lacks().again, home.left()], [["a"], [], null]);
+  assert.deepEqual([rows(), home.lacks().again, home.left()], [["a", "b"], [], 2]);
   // It could not read everything: what was open is not here, and it is not said to be solved.
   answer = fromTasks(true, a, first);
   await home.fresh();
-  assert.deepEqual([rows(), home.state().only, home.state().open, home.state().gone], [["a"], "cl_1", null, null]);
+  assert.deepEqual([rows(), home.state().open, home.state().gone], [["why", "a"], null, null]);
   assert.deepEqual([home.lacks().partial, home.lacks().again, home.left()], [["app:tasks"], ["app:tasks"], null]);
-  home.choose("");
-  assert.equal(home.left(), null, "it is not said that nothing is left");
   // Asked again, it is whole.
   answer = fromTasks(false, a);
   await home.load("app:tasks");
@@ -232,21 +229,20 @@ test("each no of an application is said as it is, and what it no longer sends is
   }
 });
 
-test("a row of an application that goes by itself is only no longer in the list, also after a yes to its question", async () => {
+test("a row of an application that goes by itself is only no longer in the list", async () => {
   const world = await finishing(), { home, sent } = world, asked = home.find(KEY_A).finish;
   home.go({ open: KEY_A });
-  // With the question open, somebody hands it over and the list reads itself again.
+  // With it open, somebody hands it over and the list reads itself again.
   world.ids = ["b"];
   await home.fresh();
   assert.deepEqual([home.state().open, said(world)], [null, [null, ["left", "Tarea a"], null]]);
   await home.fresh();
-  assert.deepEqual([await home.reach(KEY_A), said(world), sent.length], ["gone", [null, ["left", "Tarea a"], null], 0]);
   // It cannot be read: nobody says that it has gone, and it can be tried again.
   world.fails = 503;
   await home.fresh(true);
-  assert.deepEqual([await home.reach(KEY_A), said(world), sent.length], ["unread", [null, null, null], 0]);
+  assert.deepEqual([said(world), sent.length], [[null, null, null], 0]);
   Object.assign(world, { fails: undefined, ids: ["a", "b"] });
-  assert.equal(await home.reach(KEY_A), "here");
+  await home.fresh();
   await home.act("finish", KEY_A, asked);
   assert.equal(sent.length, 1);
   // From an address, nobody has seen how it was called.
@@ -345,59 +341,6 @@ test("what cannot wait and comes late goes to its place by itself while nobody h
   assert.deepEqual([keys(touched), touched.late(), touched.overdue(), touched.urgent()], [["a"], 3, 1, 1], "under a finger nothing moves, and the line says why to press it");
 });
 
-test("the list can be only of one client, also what came late, and it is whole again when nothing is left of that one", async () => {
-  const one = { id: "cl_1", name: "Uno" }, other = { id: "cl_2", name: "Dos" }, home = await slowly([task("a", null, { client: one }), task("b", null, { client: other })], [task("c", null, { client: one })]);
-  const keys = () => flat(home.lists(), "mine").map((row) => row.id);
-  home.choose("cl_1");
-  assert.deepEqual([keys(), home.late(), home.left(), flat(home.lists(true), "mine").length], [["a", "c"], 0, null, 3], "how many are left of all of them is not said beside the ones of one");
-  // Whoever leads to a row of another client sees it.
-  home.point((row) => row.id === "b");
-  assert.deepEqual([home.state().only, home.state().focus.key], ["", "first:b"]);
-  home.choose("cl_2");
-  assert.deepEqual(keys(), ["b"]);
-  home.choose("cl_9");
-  assert.deepEqual([keys().length, home.state().only], [3, ""], "an empty list would say that there is nothing to do");
-});
-
-test("the client that was chosen is in the address, so that its page and Back lead to the same list", async () => {
-  const one = { id: "cl_1", name: "Uno" }, other = { id: "cl_2", name: "Dos" }, by = (...rows) => ({ cards: async () => rows.map(([id, client]) => task(id, null, { client })), agents: async () => [] });
-  const { home, rows, query } = await setup({ sources: by(["a", one], ["b", other], ["c", { id: null, name: "Tres" }]) });
-  home.choose("cl_1");
-  assert.equal(query(), "?cliente=cl_1");
-  home.go({ open: "first:a" });
-  assert.equal(query(), "?cliente=cl_1&abre=first%3Aa");
-  home.go({ open: null });
-  // Its page is another page: whoever comes back opens this one from the start.
-  const back = await setup({ search: query(), sources: by(["a", one], ["b", other]) });
-  assert.deepEqual([back.home.state().only, back.rows()], ["cl_1", ["a"]]);
-  home.choose("");
-  assert.deepEqual([query(), rows().length], ["", 3]);
-  // No name goes in the address. It stays chosen all the same when a row is closed with Back.
-  home.choose("Tres");
-  home.moved();
-  assert.deepEqual([query(), home.state().only, rows()], ["", "Tres", ["c"]]);
-  // One that has nothing here leaves the address too, and what is not a reference is not looked at.
-  const none = await setup({ search: "?cliente=cl_9&ver=llegado", sources: by(["a", one]) });
-  assert.deepEqual([none.home.state().only, none.query(), none.rows()], ["", "?ver=llegado", ["a"]]);
-  assert.equal((await setup({ search: "?cliente=Uno", sources: by(["a", one]) })).home.state().only, "");
-});
-
-test("the client stays chosen while its things cannot be read, and has them when they are back", async () => {
-  const one = { id: "cl_1", name: "Uno" }, other = { id: "cl_2", name: "Dos" };
-  let down = false, mine = [task("a", null, { client: one })];
-  const { home, rows, query } = await setup({ sources: { cards: async () => { if (down) throw Object.assign(new Error("down"), { status: 503 }); return mine; }, agents: async () => [task("b", null, { client: other })] } });
-  home.choose("cl_1");
-  down = true;
-  await home.fresh(true);
-  assert.deepEqual([home.state().only, rows(), home.lacks().missing, query(), home.left()], ["cl_1", [], ["cards"], "?cliente=cl_1", null], "nothing of it, and nobody else's in its place");
-  down = false;
-  await home.fresh();
-  assert.deepEqual([home.state().only, rows()], ["cl_1", ["a"]]);
-  mine = [];
-  await home.fresh();
-  assert.deepEqual([home.state().only, rows(), query()], ["", ["b"], ""], "everything was read, and there is nothing of it");
-});
-
 test("what waits behind the line is late one by one: a row on screen that changes its group is not among them", async () => {
   const link = (href) => (href ? "https://plane.example" + href : null), at = "2026-12-20T08:00:00Z";
   const plan = (...items) => taskRows({ schema_version: "nexo-plan.v1", state: "available", sources: {}, more: false, day: "2026-12-25", timezone: "Europe/Madrid", items }, { link });
@@ -413,4 +356,37 @@ test("what waits behind the line is late one by one: a row on screen that change
   };
   // The offer that is late in the plan is for today once Anuncios brings it too.
   assert.deepEqual(await Promise.all([said(plan(offer), signals()), said(plan(offer, work("a", "2026-12-26")), signals()), said(signals(), plan(offer, work("b", "2026-12-21"))), said(plan(offer), [...signals(), ...plan(work("c", "2026-12-21"))])]), [[1, 0], [1, 0], [1, 1], [2, 1]]);
+});
+
+test("the first one leads until somebody chooses another, and it does not change by itself in front of them", async () => {
+  let all = [task("a", "2026-12-26"), task("b", "2026-12-27")];
+  const { home } = await setup({ sources: { cards: async () => all } }), key = (id) => home.find(home.front())?.id === id;
+  assert.ok(key("a"), "nobody has chosen yet");
+  assert.equal(home.state().open, null, "and the address says nothing");
+  all = [task("late", "2026-12-20"), ...all];
+  await home.fresh();
+  assert.ok(key("a"), "what comes meanwhile goes to its place in the list");
+  home.go({ open: home.lists().mine.flatMap(({ rows }) => rows).find(({ id }) => id === "b").key });
+  assert.ok(key("b"));
+  home.go({ open: null });
+  assert.ok(key("a"));
+  all = all.filter(({ id }) => id !== "a");
+  await home.fresh();
+  assert.ok(key("b"), "when it goes, the next one takes its place");
+});
+
+test("what has been answered leaves the list at once, and comes back when it is taken back", async () => {
+  const { home, rows } = await setup({ sources: { cards: async () => [task("a", "2026-12-26"), task("b", "2026-12-27")] } }), first = home.front();
+  home.aside(first, true);
+  assert.deepEqual([rows(), home.find(home.front()).id, home.row(first).id], [["b"], "b", "a"], "whoever has it open still finds it");
+  home.aside(first, false);
+  assert.deepEqual([rows(), home.front() !== first], [["a", "b"], true]);
+});
+
+test("what is left for later is apart, is not counted and does not lead", async () => {
+  const left = new Set(["b"]), { home, rows } = await setup({ later: (row) => left.has(row.id), sources: { cards: async () => [task("a", "2026-12-26"), task("b", "2026-12-27")] } });
+  assert.deepEqual([rows(), home.later().map(({ id }) => id), home.left()], [["a"], ["b"], 1]);
+  left.clear();
+  home.again();
+  assert.deepEqual([rows(), home.later()], [["a", "b"], []]);
 });
