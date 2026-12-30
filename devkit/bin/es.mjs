@@ -4,6 +4,7 @@ export default {
   help: `Uso: ./devkit <orden> …
 
   entorno                               Comprueba lo necesario para empezar
+  cuenta                                Explica cómo empezar en GitHub sin iniciar sesión
   crear <nombre> [--titulo "Título"] [--completo [--alcance persona|herramienta|cliente]]
                                         Saca una herramienta nueva de la plantilla, en herramientas/<nombre>/
   preparar <carpeta> [--no-publicadas]  (Re)escribe su carpeta oiksys/: ui, client y tipos del catálogo
@@ -63,10 +64,11 @@ Rellena oiksys-modulo.json (descripción y dueño) antes de proponerla.`,
   installPnpm: (version) => `  Sin instalar nada global, usa npx -y pnpm@${version} en lugar de pnpm para cada comando.`,
   git: (ok, found) => `${ok} git: ${found}.`,
   installGit: "  Instala Git desde https://git-scm.com/downloads y abre otra terminal.",
-  gh: (ok, found) => `${ok} gh: ${found}; es opcional, solo sirve para entregar las herramientas por GitHub.`,
+  gh: (ok, found) => `${ok} gh: ${found}, es opcional para trabajar en tu ordenador o enviar un archivo a un compañero.`,
   installed: "instalado",
-  ghSession: "  Para comprobar si tienes sesión, ejecuta gh auth status (requiere conexión).",
-  installGh: "  Si quieres usarlo: instala GitHub CLI desde https://cli.github.com/ y ejecuta gh auth login.",
+  ghSession: "  Si necesitas una cuenta para guardar o entregar, consulta ./devkit cuenta.",
+  installGh: "  Para guardar o entregar en GitHub hace falta GitHub CLI. Tu agente puede ayudarte.",
+  account: (who, installed) => `Crea una cuenta en GitHub, verifica tu correo y acepta en siete días la invitación que puedes pedirle a ${who?.name ?? "quien administra vuestro OikSys"}. Con tu permiso ${installed ? "" : "instalaré la aplicación de GitHub que necesitas y "}abriré el navegador para que inicies sesión una sola vez.`,
   // `guardar`
   draftManifest: "Para guardar la copia, hace falta el nombre de la herramienta en oiksys-modulo.json.",
   draftOnlyReads: "Solo se guardan así herramientas que leen, sin servidor propio ni cambios en otras aplicaciones.",
@@ -161,8 +163,8 @@ Está guardada en ${url}`,
   notHandedIn: "No se ha entregado.",
   handInFailed: {
     unreachable: (address) => `No responde ${address}.`,
-    noSession: (host) => `No hay sesión en ${host}. Quien ha hecho la herramienta entra una vez, en su navegador: gh auth login --hostname ${host} --web\nSi no tiene cuenta, puede enviar el archivo.`,
-    mayNotCreate: (organisation) => `Esta cuenta no puede crear repositorios en ${organisation}. Pide a quien administra que te invite, y acepta la invitación.`,
+    noSession: (host) => `No hay sesión en ${host}. Si aún no tienes cuenta, consulta ./devkit cuenta. También puedes enviar el archivo a un compañero.`,
+    mayNotCreate: (organisation) => `Esta cuenta no puede crear repositorios en ${organisation}. Pide a quien administra que compruebe tu invitación y tus permisos.`,
     nameTaken: (url) => `Ya hay un repositorio con ese nombre y no es el de esta carpeta: ${url}\nSi es otra herramienta, ponle otro nombre a la tuya. Si es la misma, sigue desde una copia de su repositorio.`,
     publicRepository: (url) => `Ese repositorio es público, y ahí no se sube nada: ${url}\nPide a quien administra que lo haga privado.`,
     versionTaken: (version) => `La versión ${version} ya se entregó con otros ficheros. Sube el número de version en oiksys-modulo.json y vuelve a proponerla.`,
