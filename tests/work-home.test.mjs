@@ -167,6 +167,8 @@ for (const { name, wide, launch, context } of browsers()) {
       const own = page.locator(row(AGENT)), others = await page.locator(".ok-turn").count();
       let answer; const held = new Promise((done) => { answer = done; });
       await page.route("**/notices/*/read", async (route) => { await held; await route.continue(); }, { times: 1 });
+      // Two quick presses on its row open it, and are not its «Visto».
+      if (wide) { await own.locator(".ok-row-main").dblclick(); await act(page, "Visto").waitFor(); await page.waitForTimeout(300); assert.equal(await own.getAttribute("data-busy"), null); }
       await choose(page, AGENT);
       await act(page, "Visto").click();
       await page.waitForSelector(`${row(AGENT)}[data-busy]`, { state: "attached" });
@@ -175,6 +177,8 @@ for (const { name, wide, launch, context } of browsers()) {
       assert.equal(await page.locator(".ok-turn").count(), others - 1);
       assert.equal(writes.length, 1);
       await page.getByRole("button", { name: /^Vistos/ }).click();
+      // It comes where that button was, and a second press there in half a second would be for the button (`settling`).
+      await page.waitForTimeout(600);
       await choose(page, AGENT);
       assert.equal(await act(page, "Visto").count(), 0);
       await back(page);

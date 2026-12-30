@@ -50,7 +50,7 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
       await views.getByText("1").waitFor();
       await views.click();
       assert.equal(await line.count(), 1);
-      assert.match(await read(line), /Cómo se piden las vacaciones Lo cambió Lucía Roble.* · La oficina$/);
+      assert.match(await read(line), /Cómo se piden las vacaciones Lo cambió Lucía Roble.* · La oficina( L)?$/);
       const said = await opens();
       assert.match(said, /Cómo se piden las vacaciones.*La oficina.*En la hoja de la entrada\. Contesta el mismo día\. Lo cambió Lucía Roble, hoy a las [\d:]+\. Falta confirmarlo\. Lo último confirmado Por correo, a Lucía\. Lo confirmó Mateo Lino, hoy a las/);
       if (!wide) assert.equal(await page.evaluate(() => document.activeElement?.textContent), TITLE);
@@ -72,7 +72,7 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
 
       // It changes again, with another title: it is new again. Without the permission nothing of it stays, not even open.
       await change(3, "Con la aplicación de fichar.", "Pedir vacaciones"); await arrived();
-      assert.match(await read(line), /Cómo se piden las vacaciones Lo cambió Lucía Roble.* · La oficina$/);
+      assert.match(await read(line), /Cómo se piden las vacaciones Lo cambió Lucía Roble.* · La oficina( L)?$/);
       assert.match(await opens(), /Pedir vacaciones.*Antes Cómo se piden las vacaciones Con la aplicación de fichar\./);
       await may(writer, []);
       await page.reload();

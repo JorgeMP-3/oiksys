@@ -313,13 +313,18 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
     if (one.action === "answer") openPieces(series(), one.key, one);
     else say({ name: I.still, title: one.title });
   }
+  /** What is done in the panel of the one that leads has an end to be read there: from the first press it stays in front, as if it had been opened. */
+  const stays = { capture: true, handleEvent(event) {
+    const row = home.row(home.front());
+    if (row && !home.state().open && panels[row.source] && !isNarrow() && event.target.closest(".ok-panel button")) home.go({ view: home.state().view, open: row.key }, { replace: true });
+  } };
   // What comes by itself is not drawn under a finger.
   const draw = unmoved(place, () => {
     const state = home.state(), { view, focus } = state, lists = home.lists(), front = home.front(), row = home.row(front);
     const open = row && state.open === front ? front : null, opened = open !== seen.open, night = Boolean(row?.proposal);
     document.body.toggleAttribute("data-ok-night", night);
     render(html`<div class="ok-home" ?data-open=${Boolean(open)} ?data-night=${night}>
-      <div class="ok-home-lead">${keyed(row ? row.key : view, row ? lead(row) : calmLead(view, state))}</div>
+      <div class="ok-home-lead" @click=${stays}>${keyed(row ? row.key : view, row ? lead(row) : calmLead(view, state))}</div>
       ${list(view, front)}
       <div class="ok-home-under">${around.draw()}</div>
       ${/* What became of what they had in front is said in the same place, always in sight: the list may be scrolled far from its top. */ doneLine(last())}
