@@ -1,0 +1,438 @@
+{
+  "day": "2026-12-30",
+  "installed": {
+    "bea": "2f7fbad9-f4b2-4021-abfe-2cd6f760ca5f",
+    "nora": "d6e567bb-68f5-41c8-aa00-7e7929958e45",
+    "luis": "fe5c07a3-5c29-456f-a3a6-08183a5833d2",
+    "marta": "0b0dc296-4717-4c04-a8f3-ad197e22d78d",
+    "bakery": "cl_7mwhqr9a58k35we8f02rnw6nd1",
+    "kitchens": "cl_3bbahwq4cckn4qv6f3bgkqpjv1",
+    "bookshop": "cl_7jgn5rjqkd7k9qyht35ykbjmgt",
+    "driving": "cl_742y25r2w66j8dtkjy1nxrt8a7"
+  },
+  "people": {
+    "bea": "Bea Soto",
+    "nora": "Nora Vidal",
+    "luis": "Luis Pardo",
+    "marta": "Marta Roble"
+  },
+  "clients": {
+    "bakery": "Obrador Lumbre",
+    "kitchens": "Cocinas Brizal",
+    "bookshop": "Librería Papel de Río",
+    "driving": "Autoescuela Timón"
+  },
+  "pieces": [
+    {
+      "client": "bakery",
+      "name": "Cartel de Reyes",
+      "due": "2026-12-31",
+      "original": {
+        "id": "0ab2e0e7-d488-4afa-a3ec-58540fbfdc69",
+        "picture": "8daab437-e936-4bb9-a8a7-5c5f549c6f29",
+        "file": "kings-v1.psd"
+      },
+      "versions": [
+        {
+          "n": 1,
+          "by": "nora",
+          "at": "2026-12-28T11:05",
+          "file": "cartel-de-reyes-v1.jpg",
+          "image": "kings-v1.jpg",
+          "decision": {
+            "what": "changes",
+            "by": "bea",
+            "at": "2026-12-28T16:20",
+            "text": "El precio, a 18 €. Y el roscón, más grande."
+          }
+        },
+        {
+          "n": 2,
+          "by": "nora",
+          "at": "2026-12-30T10:00",
+          "file": "cartel-de-reyes-v2.jpg",
+          "image": "kings-v2.jpg"
+        }
+      ]
+    },
+    {
+      "client": "kitchens",
+      "name": "Historia de la inauguración",
+      "due": "2026-12-31",
+      "original": {
+        "id": "9e0ebfdc-3d51-4ffd-842b-b7753c7494d2",
+        "picture": "2de8f97f-82ab-4fa7-b4c4-0d6c4fe56bc2",
+        "file": "opening-v1.psd"
+      },
+      "versions": [
+        {
+          "n": 1,
+          "by": "nora",
+          "at": "2026-12-30T09:12",
+          "file": "historia-inauguracion-v1.jpg",
+          "image": "opening-story-v1.jpg"
+        }
+      ]
+    },
+    {
+      "client": "driving",
+      "name": "Horario de enero",
+      "due": "2026-12-31",
+      "original": {
+        "id": "3f2b6e68-ad51-4618-83b2-0379f52195f7",
+        "picture": "8d11ffbd-70ac-4d4c-b459-06c3cfd2fb40",
+        "file": "hours-v1.psd"
+      },
+      "versions": [
+        {
+          "n": 1,
+          "by": "nora",
+          "at": "2026-12-30T09:05",
+          "file": "horario-de-enero-v1.jpg",
+          "image": "january-hours-v1.jpg"
+        }
+      ]
+    },
+    {
+      "client": "bakery",
+      "name": "Historia del roscón",
+      "due": "2027-01-02",
+      "versions": [
+        {
+          "n": 1,
+          "by": "nora",
+          "at": "2026-12-30T09:20",
+          "file": "historia-roscon-v1.jpg",
+          "image": "cake-story-v1.jpg",
+          "decision": {
+            "what": "changes",
+            "by": "bea",
+            "at": "2026-12-30T09:48",
+            "text": "Que se lea la fecha: hasta el 4 de enero."
+          }
+        }
+      ]
+    },
+    {
+      "client": "bakery",
+      "name": "Portada de la web",
+      "due": "2027-01-07",
+      "versions": [
+        {
+          "n": 1,
+          "by": "nora",
+          "at": "2026-12-21T12:30",
+          "file": "portada-web-lumbre-v1.jpg",
+          "image": "bakery-cover-v1.jpg",
+          "decision": {
+            "what": "approve",
+            "by": "bea",
+            "at": "2026-12-22T10:10"
+          }
+        }
+      ]
+    },
+    {
+      "client": "bakery",
+      "name": "El horno, a las seis",
+      "due": "2027-01-02",
+      "versions": [
+        {
+          "n": 1,
+          "by": "nora",
+          "at": "2026-12-28T13:00",
+          "file": "el-horno-a-las-seis-v1.jpg",
+          "image": "oven-v1.jpg",
+          "decision": {
+            "what": "approve",
+            "by": "marta",
+            "at": "2026-12-28T17:40"
+          }
+        }
+      ]
+    },
+    {
+      "client": "bakery",
+      "name": "Desayunos de enero",
+      "due": "2027-01-08",
+      "versions": [
+        {
+          "n": 1,
+          "by": "nora",
+          "at": "2026-12-29T12:15",
+          "file": "desayunos-de-enero-v1.jpg",
+          "image": "breakfast-v1.jpg",
+          "decision": {
+            "what": "approve",
+            "by": "bea",
+            "at": "2026-12-29T18:05"
+          }
+        }
+      ]
+    },
+    {
+      "client": "bakery",
+      "name": "Vinilo del escaparate",
+      "due": "2026-12-19",
+      "versions": [
+        {
+          "n": 1,
+          "by": "nora",
+          "at": "2026-12-16T11:00",
+          "file": "vinilo-escaparate-v1.jpg",
+          "image": "window-v1.jpg",
+          "decision": {
+            "what": "approve",
+            "by": "marta",
+            "at": "2026-12-17T09:30"
+          }
+        }
+      ]
+    },
+    {
+      "client": "bakery",
+      "name": "Lista de precios",
+      "due": "2026-12-12",
+      "versions": [
+        {
+          "n": 1,
+          "by": "nora",
+          "at": "2026-12-10T16:45",
+          "file": "lista-de-precios-v1.jpg",
+          "image": "prices-v1.jpg",
+          "decision": {
+            "what": "approve",
+            "by": "bea",
+            "at": "2026-12-11T09:15"
+          }
+        }
+      ]
+    },
+    {
+      "client": "bakery",
+      "name": "Roscón sin azúcar",
+      "due": "2026-12-23",
+      "versions": [
+        {
+          "n": 1,
+          "by": "nora",
+          "at": "2026-12-21T17:00",
+          "file": "roscon-sin-azucar-v1.jpg",
+          "image": "sugar-free-v1.jpg",
+          "decision": {
+            "what": "approve",
+            "by": "bea",
+            "at": "2026-12-22T10:12"
+          }
+        }
+      ]
+    },
+    {
+      "client": "bakery",
+      "name": "Bolsa de papel",
+      "due": "2026-12-04",
+      "versions": [
+        {
+          "n": 1,
+          "by": "nora",
+          "at": "2026-12-02T10:30",
+          "file": "bolsa-de-papel-v1.jpg",
+          "image": "bag-v1.jpg",
+          "decision": {
+            "what": "approve",
+            "by": "bea",
+            "at": "2026-12-03T12:00"
+          }
+        }
+      ]
+    },
+    {
+      "client": "kitchens",
+      "name": "Portada de la web",
+      "due": "2027-01-09",
+      "versions": [
+        {
+          "n": 1,
+          "by": "nora",
+          "at": "2026-12-28T18:10",
+          "file": "portada-web-brizal-v1.jpg",
+          "image": "kitchens-cover-v1.jpg",
+          "decision": {
+            "what": "approve",
+            "by": "bea",
+            "at": "2026-12-29T17:20"
+          }
+        }
+      ]
+    },
+    {
+      "client": "kitchens",
+      "name": "Invitación a la inauguración",
+      "due": "2027-01-04",
+      "versions": [
+        {
+          "n": 1,
+          "by": "nora",
+          "at": "2026-12-28T18:20",
+          "file": "invitacion-a-la-inauguracion-v1.jpg",
+          "image": "invitation-v1.jpg",
+          "decision": {
+            "what": "approve",
+            "by": "bea",
+            "at": "2026-12-29T17:24"
+          }
+        }
+      ]
+    },
+    {
+      "client": "bookshop",
+      "name": "Cuentos a media tarde",
+      "due": "2027-01-05",
+      "versions": [
+        {
+          "n": 1,
+          "by": "nora",
+          "at": "2026-12-29T13:40",
+          "file": "cuentos-a-media-tarde-v1.jpg",
+          "image": "stories-v1.jpg",
+          "decision": {
+            "what": "approve",
+            "by": "marta",
+            "at": "2026-12-30T09:30"
+          }
+        }
+      ]
+    },
+    {
+      "client": "bookshop",
+      "name": "Un libro para cada lluvia",
+      "due": "2026-12-21",
+      "versions": [
+        {
+          "n": 1,
+          "by": "nora",
+          "at": "2026-12-18T10:00",
+          "file": "un-libro-para-cada-lluvia-v1.jpg",
+          "image": "rain-v1.jpg",
+          "decision": {
+            "what": "approve",
+            "by": "bea",
+            "at": "2026-12-18T13:10"
+          }
+        }
+      ]
+    },
+    {
+      "client": "driving",
+      "name": "Lateral del autobús",
+      "due": "2026-12-28",
+      "versions": [
+        {
+          "n": 1,
+          "by": "nora",
+          "at": "2026-12-20T10:00",
+          "file": "lateral-autobus-v1.jpg",
+          "image": "bus-v1.jpg",
+          "decision": {
+            "what": "approve",
+            "by": "marta",
+            "at": "2026-12-21T09:20"
+          }
+        }
+      ]
+    },
+    {
+      "client": "driving",
+      "name": "La L se quita",
+      "due": "2027-01-07",
+      "versions": [
+        {
+          "n": 1,
+          "by": "nora",
+          "at": "2026-12-29T11:30",
+          "file": "la-l-se-quita-v1.jpg",
+          "image": "learner-v1.jpg",
+          "decision": {
+            "what": "approve",
+            "by": "bea",
+            "at": "2026-12-29T16:40"
+          }
+        }
+      ]
+    }
+  ],
+  "visits": [
+    {
+      "client": "bakery",
+      "reason": "Enseñar a Inés los carteles de enero",
+      "date": "2026-12-30",
+      "time": "12:30",
+      "by": "bea",
+      "original": "4c2ef512-3c58-42dc-84a6-05325f7d02b4"
+    },
+    {
+      "client": "kitchens",
+      "reason": "Repasar el presupuesto",
+      "date": "2026-12-30",
+      "time": "17:15",
+      "by": "marta",
+      "original": "1305ca02-74c3-449f-9a02-34bfac6d09dd",
+      "alias": "Repasar el presupuesto de la inauguración"
+    },
+    {
+      "client": "bakery",
+      "reason": "Fotos del obrador",
+      "date": "2027-01-08",
+      "time": "07:00",
+      "by": "nora",
+      "original": "364602ea-028f-4e1a-b916-f015e32da2fd"
+    }
+  ],
+  "texts": [
+    {
+      "title": "Encargos de roscón",
+      "text": "Se cierran el 4 de enero a las 20:00. Nos lo dijo Inés.",
+      "by": "nora",
+      "confirmed": "bea",
+      "date": "2026-12-28"
+    },
+    {
+      "title": "Sin azúcar",
+      "text": "El roscón sin azúcar se hace por encargo, y solo en la calle Real.",
+      "by": "bea",
+      "confirmed": "marta",
+      "date": "2026-12-09",
+      "original": "7ad5c668-a048-4461-a206-3dbccfe2c16e",
+      "alias": "Roscón sin azúcar"
+    },
+    {
+      "title": "Fotos",
+      "text": "Solo hechas en el obrador, nunca de archivo.",
+      "by": "bea",
+      "confirmed": "nora",
+      "date": "2026-12-12",
+      "original": "8b25c985-4f1d-41aa-afc8-c667e7c060ba"
+    },
+    {
+      "title": "Cuándo llamar",
+      "text": "Después de las diez, cuando ya ha salido el pan.",
+      "by": "nora",
+      "confirmed": "bea",
+      "date": "2026-12-02"
+    },
+    {
+      "title": "Horario de fiestas",
+      "text": "Abren el 1 y el 6 de enero, de 8 a 14 h. Nos lo dijo Pau.",
+      "by": "luis",
+      "confirmed": "bea",
+      "date": "2026-12-21"
+    },
+    {
+      "title": "Colores",
+      "text": "En los carteles, fondo crema y letras en rojo oscuro.",
+      "by": "nora",
+      "confirmed": "marta",
+      "date": "2026-12-03"
+    }
+  ]
+}
