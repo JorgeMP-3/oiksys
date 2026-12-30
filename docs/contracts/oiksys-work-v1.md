@@ -137,7 +137,7 @@ again.** Nothing it sends is taken for HTML, nor for a link.
   |---|---|---|
   | Missing, `false` or an empty list | The answer is whole | Nothing |
   | `true` | It could not read everything **now**, and «Reintentar» may solve it | Inicio, over the list, «Puede faltar algo de Tareas» and «Reintentar», also when the answer comes late. The page of each client, on its first line, «Falta por leer: Tareas», and not that nothing is pending. The list of Clientes, over the names |
-  | A list of clients, `["cl_…"]` | Asking again would bring the same: this person is not in that project outside, or has something to do first | **Only the page of those clients:** the same line, with «Abrir», to the application, instead of «Reintentar». Inicio adds no line over its rows and the list of Clientes says nothing: a line that is there every day is not believed on the day that it is true |
+  | A list of clients, `["cl_…"]` | Asking again would bring the same: this person is not in that project outside, or has something to do first | **Only the page of those clients:** the same line, with «Abrir», to the application, instead of «Reintentar». Inicio adds no line over its rows and the list of Clientes says nothing: a line that is there every day is not believed on the day that it is true. An account that is not connected with Plane is not said in red either: [its row](oiksys-plane-tasks-v1.md), as a link |
 
   With anything else the answer is not believed. A client of the list that this person does not see is passed over, and the list still counts as one that is not empty: Inicio does not look for whose it is. The name is the one of the
   menu, and the rows stay. What this person can do about it is said by the application, in a row of its own. If one client could not be read now and another one will not come, `true` wins.
@@ -397,7 +397,8 @@ cannot be read, it says that their clients could not be read. Where something el
 this is said only with nothing in it.
 
 **The order is one rule, in one place** (`inOrder`, `home-model.js`). First what somebody waits for from this person: what is past its day, today, tomorrow, and
-what has no day. Then what is only theirs: late or urgent, today and what goes wrong, the rest by day, «Sin confirmar» and what has no day. With the same turn, the
+what has no day. Then what is only theirs: late or urgent, today and what goes wrong, the rest by day, «Sin confirmar» and what has no day. Last of all, whatever day it has,
+what an application asks to connect or to repair: an item whose `id` begins with `aviso.`, as «Conecta tu cuenta de Plane». It is nobody's work, and it leads only when there is nothing else. With the same turn, the
 nearest day first, then what is marked as urgent, then what comes back with a change that was asked for (`before`), and then whoever has waited longest. A row of an
 application is of the first kind when it names who asks or takes an answer: any other one, and an appointment, is their own work. The first one leads the page, large, until another one is chosen. Nothing leads until the list is shown: every source has answered, or two seconds have gone. Once somebody has moved or pressed
 anything, it does not change by itself: what comes late waits behind a line at the foot of the list, with how many there are. What is late says «Venció ayer», in words and not only in red.

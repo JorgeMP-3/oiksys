@@ -320,6 +320,7 @@ export class Proposals {
         this.reads.check({ given });
         // The agent learns how much is waiting and where. The names of the people of the other project are only for its person.
         return { result: "prepared", operation: op.id, subject: op.id === REPLY ? op.purpose : answer.subject, things, until: iso(this.now() + DAY),
+          ...(op.id === REPLY && answer.parts[0].reply.answered ? { answered: true } : {}),
           clients: op.id === REPLY ? [] : answer.parts.map(part => ({ name: named.get(part.client.id).name, things: part.items.length, without: part.without.length > 0 })) };
       });
     } finally { this.#preparing.delete(person); }

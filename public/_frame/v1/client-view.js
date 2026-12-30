@@ -28,7 +28,7 @@ const dial = (phone) => "tel:" + phone.replace(/[^+0-9]/g, "");
 
 /**
  * @param {{ clients: object, data: object, blocks: object[], known: object, card: object, people: ReturnType<typeof import("./people.js").createPeople>, manages: boolean,
- *   blockOf: (block: object, one: object) => unknown, period: () => unknown, away: () => unknown, refOf: (id: string) => unknown, notRead: (said: string, again: () => void) => unknown,
+ *   blockOf: (block: object, one: object) => unknown, period: () => unknown, away: (one: object) => unknown, refOf: (id: string) => unknown, notRead: (said: string, again: () => void) => unknown,
  *   offered: { deciding: (client: string) => boolean, stage: (client: string) => unknown, list: (client: string) => unknown },
  *   names: (ids: string[], more?: string[]) => string, fits: (block: object, one: object) => boolean, acts: (one: object) => object[], draw: () => void,
  *   decided: (key: string) => boolean, asked: (texts: object[], client: string) => Set<string>, open: (series: object[], key: string, find: (key: string) => object | null, back?: object) => unknown }} o  `open`: a piece, large, over the page. `find`: that piece as it waits now.
@@ -105,9 +105,9 @@ export function clientView({ clients, data, blocks, known, offered, card, people
   function tasks(one, { tasks: list }) {
     const own = app("plane-tasks"), root = data.plane && data.workspace && `${data.plane}/${encodeURIComponent(data.workspace)}/`;
     const all = root ? html`<a href=${root + (one.plane ? `projects/${encodeURIComponent(one.plane)}/issues/` : "")} target="_blank" rel="noopener">${T.tasks.all}</a>` : own ? html`<a href=${own.href}>${T.tasks.open(own.label)}</a>` : nothing;
-    if (!list.length) return html`${away()}${root ? html`<p class="ok-cl-part ok-cl-only">${all}</p>` : nothing}`;
+    if (!list.length) return html`${away(one)}${root ? html`<p class="ok-cl-part ok-cl-only">${all}</p>` : nothing}`;
     return html`<section class="ok-cl-part" aria-labelledby="ok-p-tasks"><header class="ok-cl-head"><h3 class="ok-cl-h" id="ok-p-tasks">${T.tasks.name}</h3>${all}</header>
-      <ul class="ok-cl-tasks is-own">${repeat(some("tasks", list, TASKS), ({ key }) => key, task)}</ul>${rest("tasks", list, TASKS, T.lead.rest)}${away()}</section>`;
+      <ul class="ok-cl-tasks is-own">${repeat(some("tasks", list, TASKS), ({ key }) => key, task)}</ul>${rest("tasks", list, TASKS, T.lead.rest)}${away(one)}</section>`;
   }
   const kindOf = ({ id }) => clients.answer(id)?.kind ?? "loading";
   /** At the foot of the window, over everything: in the page itself, it would move what waits when it goes. */

@@ -138,6 +138,9 @@ list of the clients that it is about, so that only their pages say it:
 
 It does not come when the key only has to be renewed, nor to whoever has no clients. Without it, the answer is whole.
 
+The rows of an account that is not connected are `aviso.nombrar` (nobody has said which one it is) and `aviso.conectar` (there is no key, or it no longer works). The portal knows them by that `id`: nothing has failed, so the page
+of a client says their title, calmly and with the way to open it, instead of «Falta por leer». With any other row, or none, what is in `incomplete` is said to be missing.
+
 `GET /api/tareas/v1/tarea?item=<project>.<task>` opens one. It reads it from Plane at that moment, never from memory, and it has to be of this person. Its page has the title, the client,
 the day, the state, the priority and «Abrir en Plane», which leads to its short name («NUBE-12») or, if Plane did not give it, to the address with its identifiers. Any other task is 404, also if it exists. Two weeks before the key is a year old, a row says that it has to be renewed.
 
