@@ -37,8 +37,8 @@ export function talkView({ answers, me, name, timeZone, people, end }) {
     if (mine) return asks ? (asksBack(last) ? [L.turn.you, L.turn.more(who, lately)] : [L.turn.replied(who), L.turn.yours(asked)]) : [L.turn.you, seen ? L.turn.saw_(who) : theirs ? (short ? L.turn.again(who, lately) : L.turn.back(who, asked, lately)) : L.turn.asked(who, asked)];
     return [!asks || other ? L.turn.them(who) : L.turn.area, asks && seen ? L.turn.youSaw(ago(seen)) : !last ? L.turn.yours(asked) : last.by.id === me ? L.turn.sent(lately) : L.turn.wrote(call(last.by, request), lately)];
   }
-  /** The other side of it: with whom they speak, or this person while nobody has said anything. */
-  const otherOf = (request) => whereOf(request, me).other;
+  /** Whose face goes beside it: with whom they speak, or whoever asked while it is not known who that is. */
+  const otherOf = (request) => whereOf(request, me).face;
   function turn(request) {
     if (!request.turn) return nothing;
     const [whose, more] = turnOf(request);
