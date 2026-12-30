@@ -235,7 +235,7 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
     if (picture) {
       const was = before?.picture, tall = picture.height > picture.width;
       return html`<a class="ok-lead-sheets" href=${row.href} ?data-two=${Boolean(was)} ?data-wide=${!tall} ${vars({ "--r": (picture.width / picture.height).toFixed(4) })} aria-label=${`${I.big}: ${nameOf(row)}`} @click=${(event) => { if (plain(event)) { event.preventDefault(); if (!resting(event)) openPieces(series(), row.key); } }}>
-        ${was ? html`<img class="is-old" src=${was.small} width=${was.width} height=${was.height} alt="" decoding="async">` : nothing}<img class="is-new" src=${picture.src} width=${picture.width} height=${picture.height} alt=${picture.alt} decoding="async"></a>`;
+        ${was ? html`<img class="is-old" src=${was.small} width=${was.width} height=${was.height} alt="" decoding="async">` : nothing}${keyed(picture.src, html`<img class="is-first" src=${picture.small} width=${picture.width} height=${picture.height} alt=""><img class="is-new" src=${picture.src} width=${picture.width} height=${picture.height} alt=${picture.alt} decoding="async">`)}</a>`;
     }
     if (own) return html`<div class="ok-lead-paper">${own(row, home.state().view)}</div>`;
     const { any, all } = known(row);
