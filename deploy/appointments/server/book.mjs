@@ -35,9 +35,11 @@ export function book(db, { retention, day = localDay, now = Date.now }) {
   function schedule(client) {
     const current = new Date(now()), today = day(current), time = current.toTimeString().slice(0, 5);
     const visits = ofClient.all(client), ahead = v => v.date > today || (v.date === today && v.time > time);
-    return { next: visits.find(v => !v.arrived_by && ahead(v)), last: visits.findLast(v => v.arrived_by),
+    return { today, next: visits.find(v => !v.arrived_by && ahead(v)), last: visits.findLast(v => v.arrived_by),
       unmarked: visits.findLast(v => !v.arrived_by && !ahead(v)), latest: visits.at(-1) };
   }
+  /** As the portal draws it (docs/contracts/oiksys-work-v1.md): its hour, and who noted it. The title says the hour too, for a portal of before. */
+  const seen = (visit) => ({ id: visit.id, title: t.row(visit.time, visit.reason), due: visit.date, time: visit.time, person: { id: visit.made_by } });
   return {
     today: day,
     next(client) {
@@ -101,12 +103,13 @@ export function book(db, { retention, day = localDay, now = Date.now }) {
     },
     /** The rows of Inicio: who is still to come today. The portal puts the name of each client. */
     home: ({ reads, can }) => work(between.all(day(), day()).filter((visit) => reads.has(visit.client) && !visit.arrived_by).map((visit) => ({
-      id: visit.id, title: t.row(visit.time, visit.reason), due: visit.date, client: { id: visit.client },
+      ...seen(visit), client: { id: visit.client },
       ...(can.arrive.has(visit.client) && { completion: { label: t.arrived, past: t.registered }, revision: visit.revision }) }))),
+    /** The block of a client's page: the last one they came to, the last one that passed without a mark and the next one, in words and, in `work`, as they are drawn. The next one goes first there. An arrival is marked on its day: after it, nothing waits in one without a mark. */
     record(client) {
-      const { last, unmarked, next } = schedule(client);
-      const said = (label, visit) => (visit ? [{ label, text: t.visit(short(visit.date), visit.time, visit.reason) }] : []);
-      return { ...work([...said(t.last, last), ...said(t.unmarked, unmarked), ...said(t.coming, next)]), client_id: client };
+      const { today, last, unmarked, next } = schedule(client);
+      const said = (label, visit) => (visit ? [{ label, text: t.visit(short(visit.date), visit.time, visit.reason) }] : []), drawn = (state, visit, more) => (visit ? [{ ...seen(visit), state, ...more }] : []);
+      return { ...work([...said(t.last, last), ...said(t.unmarked, unmarked), ...said(t.coming, next)]), work: [...drawn(t.coming, next), ...drawn(t.unmarked, unmarked, unmarked?.date < today && { done: true }), ...drawn(t.last, last, { done: true })], client_id: client };
     },
   };
 }

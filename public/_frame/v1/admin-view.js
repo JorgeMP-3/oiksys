@@ -109,7 +109,7 @@ export function mountAdmin(place, { admin, company, data }) {
   const limited = ({ kind, clients }) => ({ empty: () => A.limit.empty(listLabel()), all: () => A.limit.all(listLabel(), clients.length).replace(/^./, (letter) => letter.toUpperCase()) + ".", outside: () => A.limit.outside(listLabel(), names(clients)) }[kind]?.() ?? "");
   function lineOf(target, line, group, fixed) {
     const { thing } = line, gone = thing.tool && thing.state !== "published" ? p.gone[thing.state] ?? p.gone.unpublished : "", may = !fixed;
-    return html`<li data-key=${line.key}><span><b>${thing.label}</b><small>${line.invalid ? html`<span data-late>${p.invalid}</span>` : html`<span>${group === "taken" ? says(thing, line.actions, line.role) : says(thing, line.actions, line.value, covers(line))}</span>`}</small>
+    return html`<li data-key=${line.key}><span><b>${thing.label}</b>${thing.tool ? nothing : exits.kind(thing.id)}<small>${line.invalid ? html`<span data-late>${p.invalid}</span>` : html`<span>${group === "taken" ? says(thing, line.actions, line.role) : says(thing, line.actions, line.value, covers(line))}</span>`}</small>
         ${group !== "taken" && ["empty", "outside"].includes(line.limit.kind) ? html`<small><span>${limited(line.limit)}</span></small>` : nothing}
         ${group === "given" && target.kind === "person" && (line.role === "*" || line.role.length) ? html`<small><span>${p.instead(scope(thing, line.role) || p.actions[line.actions[0]].toLowerCase())}</span></small>` : nothing}${gone ? html`<small><span>${gone}</span></small>` : nothing}</span>
       ${!may ? nothing : html`<span class="adm-do">${group === "taken" && !line.invalid ? button({ label: p.back, click: () => take(target, line, group) }) : html`
