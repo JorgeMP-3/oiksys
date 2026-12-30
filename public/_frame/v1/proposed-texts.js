@@ -44,7 +44,7 @@ function problemOf(answer) {
  * @param {() => unknown} [o.ready]  what a sending needs
  */
 export function createProposed({ read, send, drafts, kept, stale = () => {}, ready, now = Date.now, ...timing }) {
-  const listeners = new Set(), all = new Map(), turns = new Map(), edits = new Map();
+  const listeners = new Set(), all = new Map(), turns = new Map(), edits = new Map(), visits = new Map();
   const tell = () => { for (const heard of listeners) heard(); };
   let chosen = null, front = {}, eyes = null;
   const decisions = createDecisions({ run, ready, ...timing });
@@ -59,8 +59,14 @@ export function createProposed({ read, send, drafts, kept, stale = () => {}, rea
     if (turns.get(client) !== turn) return;
     // What was in front stays there while it cannot be read again.
     if (answer.kind !== "down" || all.get(client).kind !== "ready") all.set(client, answer);
+    if (answer.kind === "ready") visit(client, answer.waiting);
     if (front.client === client) face(client);
     tell();
+  }
+  /** Every one of this visit, in the place where it was seen first. One that was decided somewhere else goes. */
+  function visit(client, waiting) {
+    const before = visits.get(client) ?? [], now = new Map(waiting.map((one) => [one.id, one]));
+    visits.set(client, [...before.filter(({ id, is }) => is || now.has(id)).map((one) => (one.is ? one : now.get(one.id))), ...waiting.filter(({ id }) => !before.some((one) => one.id === id))]);
   }
   const ofClient = (client) => all.get(client) ?? { kind: "loading" };
   const find = (client, id) => ofClient(client).waiting?.find((one) => one.id === id) ?? null;
@@ -107,7 +113,7 @@ export function createProposed({ read, send, drafts, kept, stale = () => {}, rea
     tell();
     return true;
   }
-  async function run({ key: id, client, act, body, title }) {
+  async function run({ key: id, client, act, body, title, corrected }) {
     const answer = await (act === "keep" ? send(addressOf(client, id, "/keep"), body, "POST") : send(addressOf(client, id), {}, "DELETE")).catch(() => null);
     if (answer?.status !== 200) {
       const kind = problemOf(answer);
@@ -117,6 +123,7 @@ export function createProposed({ read, send, drafts, kept, stale = () => {}, rea
       return { ok: false, problem: { kind } };
     }
     const state = ofClient(client);
+    visits.set(client, (visits.get(client) ?? []).map((one) => (one.id !== id ? one : act === "discard" ? { ...one, is: "thrown" } : { ...one, title: body.title, text: body.text, is: corrected ? "corrected" : "kept" })));
     if (editOf(client)?.id === id) setEdit(client, null);
     if (state.waiting) all.set(client, { ...state, waiting: state.waiting.filter((one) => one.id !== id) });
     if (act === "keep") kept(client, answer.body?.text ?? { title });
@@ -144,7 +151,7 @@ export function createProposed({ read, send, drafts, kept, stale = () => {}, rea
     leave(client) { const id = editOf(client)?.id; setEdit(client, null); eyes = id ?? null; tell(); },
     keep: (client, id) => decide(client, id, (one) => {
       const { problem, body } = wordsOf(client, one);
-      if (!problem) return { act: "keep", title: body.title, body };
+      if (!problem) return { act: "keep", title: body.title, body, corrected: body.title !== clean(one.title) || body.text !== clean(one.text) };
       setEdit(client, { ...shownOf(one), ...editOf(client), id, problem });
       eyes = id;
       tell();
@@ -152,6 +159,10 @@ export function createProposed({ read, send, drafts, kept, stale = () => {}, rea
     }),
     discard: (client, id) => decide(client, id, ({ title }) => ({ act: "discard", title })),
     undo() { const one = decisions.undo(); if (!one) return false; chosen = eyes = one.key; face(one.client); tell(); return true; },
+    /** Every one of this visit in its place, with what became of it: `going` (and `act`), `kept`, `corrected` or `thrown`. One that waits has none. */
+    all: (client) => (visits.get(client) ?? []).map((one) => (going(one.id) ? { ...one, is: "going", act: decisions.of(one.id).act } : one)),
+    /** One that was thrown away is written by hand again: the server has no words of it any more. */
+    back(client, id) { visits.set(client, (visits.get(client) ?? []).filter((one) => one.id !== id || one.is !== "thrown")); tell(); },
     flush: decisions.flush, decisions,
     /** The one that has just opened or changed its form, once: the eyes go there. */
     eyes: () => { const id = eyes; eyes = null; return id; },

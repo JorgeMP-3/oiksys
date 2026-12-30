@@ -8,6 +8,7 @@ import { changesSeen, readChanges } from "./context-changes.js";
 import { readUnconfirmed } from "./context-unconfirmed.js";
 import { handedRows } from "./handed-in-home.js";
 import { changeRows, PROPOSALS } from "./proposals-model.js";
+import { readProposed } from "./proposed-home.js";
 
 /**
  * @param {{ data: object, read: (url: string, options?: { timeout?: number }) => Promise<any>, pages: Record<string, string> }} o
@@ -29,6 +30,7 @@ export function homeReads({ data, read, pages }) {
     requests: () => readRequests(read, { me: data.person?.id ?? "", read: answersRead(data.person?.id ?? "").has }),
     context: () => readChanges(read, { seen: changesSeen(data.person?.id ?? "").has }),
     unconfirmed: () => readUnconfirmed(read, { me: data.person?.id ?? "", page: pages.clients }),
+    proposed: () => readProposed(read, { page: pages.clients }),
     handed: async () => handedRows(await read("/api/bff/v1/handed-in")),
   };
   // The applications of the installation that send rows: the server says which ones, and where each is asked (oiksys-work-v1.md).
