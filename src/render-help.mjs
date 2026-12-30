@@ -8,7 +8,7 @@ import W from "../public/_frame/v1/es-work.js";
 import PAGES from "../public/_frame/v1/pages.js";
 import { workDocument } from "./render-layout.mjs";
 import { framed } from "./render-frame.mjs";
-import { FIRST_DAY_GUIDE, INTERFACE_GUIDE } from "./frame-entry.mjs";
+import { FIRST_DAY_GUIDE } from "./frame-entry.mjs";
 import { hostOf, renderMarkdown, sortNews } from "./render.mjs";
 import { architectureText } from "./render-architecture.mjs";
 import { INSTALLATION, SERVICES } from "./installation.mjs";
@@ -24,7 +24,7 @@ export const guidesOf = ({ guides = [] } = {}) => guides.filter((g) => (g.video 
 /** The titles the search box finds (public/_frame/v1/search.js): the same guides, each one at `#v-<id>`. `video`: with a recording. */
 export const guideTitles = (guides) => Object.fromEntries(guidesOf(guides).map(({ id, title, video }) => [id, { title, video: Boolean(video) }]));
 // The long guides that have a page of their own (content of src/render-frame-connect.mjs and src/render-frame-sheets.mjs).
-// Those of the first day and of the interface are answers of es-help.js, and `whole` leads from each one to its page.
+// That of the first day is an answer of es-help.js, and `whole` leads from it to its page.
 const written = () => [["conectores", "conectar", "Conectar Claude o ChatGPT", "Con Plane, con tu correo y con ClickUp"]]
   .map(([group, page, title, about, href = PAGES[page]]) => ({ id: page, group, title, about, steps: [], href }));
 
@@ -77,7 +77,7 @@ export function helpPage({ site, lockup, guides = null, news = { items: [] }, ap
     id: "app-" + app.id, group: "aplicaciones", title: app.name, about: app.tagline.replace(/\.$/, ""), steps: app.steps, href: PAGES["app-" + app.id],
   }));
   const about = { guides: guides ? [...guidesOf(guides), ...written(), ...sheets] : [], tools: guides ? { ...guides.tools, aplicaciones: F.apps.title } : {}, projects: site.issueProjects ?? {}, issues: site.issuesEnabled === true,
-    tokens: SERVICES.plane, connections: Boolean(connections), whole: guides ? { "primer-dia": FIRST_DAY_GUIDE, interfaz: INTERFACE_GUIDE, iphone: PAGES["guia-movil"], android: PAGES["guia-movil"] } : {}, team: INSTALLATION.name };
+    tokens: SERVICES.plane, connections: Boolean(connections), whole: guides ? { "primer-dia": FIRST_DAY_GUIDE, iphone: PAGES["guia-movil"], android: PAGES["guia-movil"] } : {}, team: INSTALLATION.name };
   const kit = kitOf(site), views = [["guides", "?"], ["problems", "?ver=problemas"], ...(items.length ? [["news", "?ver=novedades"]] : [])];
   return workDocument({ site, lockup, current: "help", title: H.title, script: "/_frame/v1/help.js", styles: ["/_frame/v1/help.css"],
     views: views.map(([id, href]) => ({ id, label: H.views[id], href })), action: { id: "tell", label: H.tell },

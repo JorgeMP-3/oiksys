@@ -166,8 +166,13 @@ for (const { name, wide, launch, context } of browsers()) {
       assert.equal(await field.inputValue(), "Otro");
     });
 
-    open("the first day and what has changed are told in a few lines that lead to the whole guide", "/next/guias/", async ({ page, origin }) => {
-      for (const [name, address, title] of [["Tu primer día", "/next/guias/primer-dia/", "Tu primer día"], ["La interfaz nueva", "/next/guias/interfaz/", "La interfaz nueva"]]) {
+    open("the first day is told in a few lines that lead to the whole guide, and the address of an answer that is gone opens the one in its place", "/next/guias/", async ({ page, origin }) => {
+      for (const gone of ["interfaz", "cliente"]) {
+        await page.goto(`${origin}/next/guias/?abrir=${gone}`);
+        await page.locator(".ok-panel-title", { hasText: "Qué hay en cada sitio" }).waitFor();
+        assert.equal(await page.getByText("Esa guía ya no está").count(), 0);
+      }
+      for (const [name, address, title] of [["Tu primer día", "/next/guias/primer-dia/", "Tu primer día"]]) {
         await page.goto(origin + "/next/guias/");
         await row(page, name).locator(".ok-row-main").click();
         await page.locator(".ok-panel").getByRole("link", { name: "Guía completa" }).click();
