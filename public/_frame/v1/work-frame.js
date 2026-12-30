@@ -359,7 +359,7 @@ function menuConnection() {
   const clear = () => { clearTimeout(timer); notice?.remove(); };
   document.addEventListener("click", event => {
     if (navigator.onLine !== false || event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    if (!event.target.closest(".ok-menu a[href], .ok-topbar a[href], .ok-bar a[href], .ok-all-group a[href], a.ok-brand[href], .ok-who a[href]")) return;
+    if (!event.target.closest(".ok-topbar a[href], .ok-bar a[href], .ok-all-group a[href], a.ok-brand[href], .ok-who a[href]")) return;
     event.preventDefault();
     clear();
     notice = Object.assign(document.createElement("div"), { className: "ok-done-place", role: "alert" });

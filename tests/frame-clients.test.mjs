@@ -89,7 +89,7 @@ test("the addresses the contract lets a module link are pages of the portal, and
   const contract = await readFile(new URL("../docs/contracts/oiksys-frame-v1.md", import.meta.url), "utf8");
   const linked = [...contract.matchAll(/^\| `(\/next\/[^?#`]+)([?#][^`]+)` \|/gm)].map(([, page, rest]) => [page, rest]);
   assert.deepEqual(linked, [
-    [PAGES.clients, "?cliente=<cl_…>"], [PAGES.clients, "?cliente=<cl_…>&texto=<uuid>&version=<n>"], [PAGES.clients, "?buscar=<text>"],
+    [PAGES.clients, "?cliente=<cl_…>"], [PAGES.clients, "?cliente=<cl_…>&texto=<uuid>&version=<n>"], [PAGES.clients, "?cliente=<cl_…>&contacto=<uuid>"], [PAGES.clients, "?buscar=<text>"],
     [PAGES.incidencias, "#ver=<owner>/<repository>/<number>"],
     [PAGES.noticias, "?tipo=<application>"], [PAGES.guias, "?tipo=<application>"], [PAGES.conexiones, "#app-<application>"], [PAGES.perfil, "?ver=<part>"],
   ]);

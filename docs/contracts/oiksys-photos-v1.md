@@ -13,7 +13,7 @@ from the name. Nobody puts or removes the photo of another person.
 |---|---|
 | `GET /api/bff/v1/my-photo` | The own one |
 | `PUT /api/bff/v1/my-photo` | `{"png": "<base64>"}`: puts it, or another one. 256 × 256 at most, and 300,000 bytes |
-| `DELETE /api/bff/v1/my-photo` | Takes it away. Without a photo it answers the same |
+| `DELETE /api/bff/v1/my-photo` | Takes it away, also the one they put when they entered in their other way (their account, or Plane). Without a photo it answers the same |
 | `GET /api/bff/v1/people/<person>/photo/<id>.png` | The picture. Its address comes with the person: nobody builds it |
 
 The first three answer `{"schema_version": "oiksys.photos.v1", "photo": {"src": "/api/bff/v1/people/<uuid>/photo/<uuid>.png", "width": 256, "height": 256}}`,

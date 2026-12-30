@@ -4,7 +4,7 @@
 import { randomUUID } from "node:crypto";
 import { exactly, fail, invalid, iso, plain } from "./context.mjs";
 import { LOOK, lookOf, seenClients } from "./my-clients.mjs";
-import { pixelPng } from "./pixel-png.mjs";
+import { drawInTurn, pixelPng } from "./pixel-png.mjs";
 import { UUID } from "./roles.mjs";
 import { MOST, colourOf, goodEmail, goodPhone } from "../public/_frame/v1/client-card-model.js";
 import { groundOf } from "../public/_frame/v1/company-logo.js";
@@ -75,6 +75,14 @@ export class ClientCards {
     return { line: (await this.card(tx, clientId)).line, contacts: (await this.contacts(tx, clientId)).map(({ changed, ...contact }) => contact) };
   }
 
+  /** Asked before a picture is drawn, which costs: whoever may not write it is refused first. The write asks again under the lock. */
+  async allowed(viewer, clientId) {
+    return this.db.tx(async tx => {
+      await this.seen(tx, viewer, clientId);
+      if (!await this.mayWrite(tx, viewer.identity.id, clientId)) fail(403, "forbidden");
+    });
+  }
+
   // The writes take the lock of the permissions and ask again under it who the person is, so what was allowed when one began is still allowed when it is
   // written. Two of them on one client go one after the other, also when there is no row yet.
   async write(viewer, authorized, clientId, work) {
@@ -141,6 +149,8 @@ export async function handleCard(cards, { path, search, method, body, identity, 
     const words = { version: seen, name: line(given.name, "name") ?? wrong("name"), role: line(given.role, "role"), phone: line(given.phone, "phone", goodPhone), email: line(given.email, "email", goodEmail) };
     return cards.write(viewer, authorized, clientId, async (tx, person, at) => { await cards.keepContact(tx, person, at, clientId, id, words); return { contact: (await cards.contacts(tx, clientId, id))[0] }; });
   }
-  const card = { version: seen, line: line(given.line, "line"), colour: given.colour === null ? null : colourOf(given.colour) ?? wrong("colour"), logo: logoOf(given.logo) };
+  const card = { version: seen, line: line(given.line, "line"), colour: given.colour === null ? null : colourOf(given.colour) ?? wrong("colour") };
+  if (typeof given.logo?.png === "string") await cards.allowed(viewer, clientId);
+  card.logo = await drawInTurn(identity.id, () => logoOf(given.logo));
   return cards.write(viewer, authorized, clientId, async (tx, person, at) => { await cards.keepCard(tx, person, at, clientId, card); return { card: await cards.card(tx, clientId) }; });
 }

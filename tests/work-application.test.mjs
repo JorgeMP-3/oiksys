@@ -31,7 +31,7 @@ for (const { name, launch, context } of browsers()) describe(name, { skip: launc
     browser = await launch();
     if (granted) return;
     // Who administers gives themselves the permission to read it, as in Administración. The rest of the team has none.
-    await openOn({ after: () => {} }, { browser, context, origin: demo.address, path: "/next/?rol=admin", ready: ".ok-bar, .ok-side" }, async ({ api }) => {
+    await openOn({ after: () => {} }, { browser, context, origin: demo.address, path: "/next/?rol=admin", ready: ".ok-bar, .ok-topnav" }, async ({ api }) => {
       const { version } = (await api("/api/admin/permisos")).body, answer = await api("/api/admin/permisos", "PUT", { version, changes: [{ kind: "rol", role: "admin", app: "cita", action: "leer", clients: "*" }] });
       assert.equal(answer.status, 200, JSON.stringify(answer.body));
     });
@@ -39,7 +39,7 @@ for (const { name, launch, context } of browsers()) describe(name, { skip: launc
   });
   after(() => browser?.close());
   /** Opens the portal with the application behind: `app.items` are its rows, and `app.asked` what has reached it. */
-  const open = (t, use, { role = "admin" } = {}) => openOn(t, { browser, context, origin: demo.address, path: "/next/perfil/?rol=" + role, ready: ".ok-bar, .ok-side" }, async (tools) => {
+  const open = (t, use, { role = "admin" } = {}) => openOn(t, { browser, context, origin: demo.address, path: "/next/perfil/?rol=" + role, ready: ".ok-bar, .ok-topnav" }, async (tools) => {
     const { page, origin } = tools, app = { items: [], blocks: [], asked: [] }, reply = (route, json) => route.fulfill({ json: { schema_version, ...json } });
     await page.route("**/api/citas/**", (route) => {
       const url = new URL(route.request().url());
@@ -73,7 +73,7 @@ for (const { name, launch, context } of browsers()) describe(name, { skip: launc
     assert.ok(app.asked.includes(`${CLIENT}?client=${client.id}`));
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
     app.blocks = [];
-    await go(app.items, "/next/clientes/?cliente=" + client.id, '[data-block="todos"], .ok-client-page, h1');
+    await go(app.items, "/next/clientes/?cliente=" + client.id, "#ok-client-title");
     assert.equal(await block.count(), 0, "what it says nothing of is not there");
     await go(app.items, "/next/?abre=app:cita:luna", ".ok-lead");
     await page.locator(".ok-lead", { hasText: client.name }).waitFor();

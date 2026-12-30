@@ -72,15 +72,18 @@ and answers the same, unless the text was deleted since: then nobody can tell wh
 
 ### On the page
 
-In «Lo que sabemos» of a client, before what is known, `public/_frame/v1/proposed-texts-view.js` shows them:
+They are decided in the page of the client with `&propuestas=1` in its address, drawn by `public/_frame/v1/proposed-texts-view.js`. The agent gives that link, and a row in «Te toca»
+of [Inicio](oiksys-work-v1.md) and of the page of the client leads to it, one for each client.
 
-- **One is open at a time,** with its words, who said it and when. The others stay in sight below. What would replace something that is known goes first, beside what there is
-  now, who confirmed it and when. If that is later than `said.on`, the page says so.
+- **One leads, large,** with its words, who said it and when. The others are in sight beside it, each one with what became of it, and the open one is in «Lo que sabemos» too,
+  with a dashed edge. What would replace something that is known goes first, beside what there is now, who confirmed it and when. If that is later than `said.on`, the page says so.
 - **Each one has its own yes, and there is none for all.** S keeps it, C corrects it and T throws it away, only with the answers in sight and nobody writing. Nothing decides about one that
   has not been in front for 0.9 seconds, nor a key that is held down. What was read stays in front, whatever arrives meanwhile.
 - **A decision waits six seconds with «Deshacer», and nothing has left until then.** Nothing says that it is kept before the server does. Whoever leaves the page sends it.
 - A telephone, an address or a word that is often about somebody's own life gets a sentence that asks to read it twice. It is a list of words (`es-private-words.js`): it stops nothing, and misses some.
-- What is missing goes at the end, each thing with the way to write it, and the sentence to give one's agent.
+- **At the end,** the first thing that nobody has written, with the place to write it, and what was thrown away. That can come back while the page is open, from the words that the browser still
+  has: it is written as a text of that person, because the server has erased them.
+- In «Lo que sabemos», each thing that is missing has the way to write it, and with nothing that waits, the sentence to give one's agent.
 
 ## What is missing
 
@@ -90,6 +93,10 @@ Whoever has ten facts in front does not notice the one that is not there. So the
 It is read in the words of the title and the text, also of what somebody wrote by hand, and what waits counts as written. A contact in
 [the card](oiksys-client-card-v1.md) is enough for `contact`. **It errs by silence:** a text that names the thing hides that it is missing. The page and the agent
 get the same list, made by the server.
+
+**Of the company itself nothing is missing.** It keeps how it works in a client called exactly «La oficina»
+([the context](oiksys-context-v1.md)), where nobody approves, pays or is called: the list is empty, and its page does not ask for somebody to
+talk to. Only the name says it. With another name it is a client like any other.
 
 ## How long it is kept
 

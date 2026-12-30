@@ -2,7 +2,7 @@
   "schema": "oiksys-modulo.v1",
   "nombre": "appointments",
   "tipo": "aplicacion",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "titulo": "Citas",
   "descripcion": "Quién viene cada día, a qué hora y para qué.",
   "ruta": "/citas/",
@@ -36,5 +36,5 @@
   "publicacion": { "nivel": "general" },
   "servidor": { "salud": "/api/citas/salud", "protegida": "/api/citas/v1/lista", "timeout_s": 5 },
   "acceso": { "por_cliente": true, "acciones": { "leer": "Ver citas", "editar": "Apuntar y anular citas", "llegada": "Decir que ha llegado" } },
-  "interfaz": { "menu": true, "inicio": "/api/citas/v1/inicio", "cliente": "/api/citas/v1/cliente" }
+  "interfaz": { "menu": true, "inicio": "/api/citas/v1/inicio", "cliente": "/api/citas/v1/cliente", "busqueda": ["leer"] }
 }

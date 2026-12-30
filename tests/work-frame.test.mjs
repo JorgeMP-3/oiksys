@@ -26,7 +26,9 @@ for (const { name, launch, context } of browsers(["computer"])) {
           await page.goto(origin + path, { waitUntil: "load" });
           seen.push(await page.evaluate(() => {
             const box = (node) => { const { x, y } = node.getBoundingClientRect(); return [Math.round(x), Math.round(y)]; }, shown = document.querySelector("[data-ok-search-open]");
-            return { bar: Boolean(document.querySelector(".ok-topbar")) && innerWidth >= 960, title: box(document.querySelector(".ok-band-title")), search: Math.round(shown.getBoundingClientRect().y), wide: document.documentElement.scrollWidth - innerWidth };
+            const bar = Boolean(document.querySelector(".ok-topbar")) && innerWidth >= 960;
+            // The bar at the top does not write the title: its pages say which one it is.
+            return { bar, title: box(document.querySelector(bar ? ".ok-topnav a" : ".ok-band-title")), search: Math.round(shown.getBoundingClientRect().y), wide: document.documentElement.scrollWidth - innerWidth };
           }));
         }
         // The pages with the bar at the top are the same among them, and so are the ones with the menu at the side.
@@ -37,7 +39,7 @@ for (const { name, launch, context } of browsers(["computer"])) {
     open("where you are is marked once in the menu, and the title says the same", "/next/", async ({ page, origin }) => {
       for (const path of PAGES) {
         await page.goto(origin + path);
-        const [marked, title, h1] = await page.evaluate(() => [[...document.querySelectorAll(":is(.ok-side .ok-menu li, .ok-topnav > ul > li) > [aria-current]")].map((one) => one.textContent), document.querySelector(".ok-band-title").textContent, document.querySelectorAll("h1").length]);
+        const [marked, title, h1] = await page.evaluate(() => [[...document.querySelectorAll(".ok-topnav > ul > li > [aria-current]")].map((one) => one.textContent), document.querySelector(".ok-band-title").textContent, document.querySelectorAll("h1").length]);
         assert.deepEqual(marked, [title], `${path} has its own name lit in the bar`);
         assert.equal(h1, 1, `${path} has one title`);
       }
@@ -112,7 +114,7 @@ for (const { name, launch, context } of browsers(["computer"])) {
         await page.goBack();
         await page.waitForLoadState();
         await page.waitForFunction(() => !document.body.hidden);
-        assert.equal(await page.locator(":is(.ok-who.is-side, .ok-who.is-bar) .ok-who-name b").textContent(), "Bea Ejemplo", page.url());
+        assert.equal(await page.locator(".ok-who.is-bar .ok-who-name b").textContent(), "Bea Ejemplo", page.url());
         assert.equal(await page.locator("[data-key='tasks:t1']").count(), 0, "a row of the one before");
       }
       await page.goto(origin + "/next/?rol=admin");
@@ -129,7 +131,7 @@ for (const { name, launch, context } of browsers(["computer"])) {
       await other.goto(origin + "/next/todo/?rol=accounts");
       for (const [i, one] of mine.entries()) {
         if (!told) assert.equal(await one.evaluate(() => { dispatchEvent(new Event("focus")); return document.body.hidden; }), true, paths[i]);
-        await one.waitForFunction(() => document.querySelector(":is(.ok-who.is-side, .ok-who.is-bar) .ok-who-name b")?.textContent === "Bea Ejemplo", undefined, { timeout: 8000 }).catch(() => assert.fail(paths[i]));
+        await one.waitForFunction(() => document.querySelector(".ok-who.is-bar .ok-who-name b")?.textContent === "Bea Ejemplo", undefined, { timeout: 8000 }).catch(() => assert.fail(paths[i]));
       }
       await other.goto(origin + "/next/?rol=admin");
     });
@@ -199,9 +201,10 @@ for (const { name, launch, context } of browsers(["computer"])) {
       const client = "Taller en " + name, loads = [], back = () => page.evaluate(() => dispatchEvent(new Event("focus"))), field = page.getByLabel("Nombre del cliente"), own = (url) => url.pathname === "/next/clientes/";
       const taken = async (route) => { const answer = await route.fetch(); await route.fulfill({ response: answer, body: (await answer.text()).replace(/<li>(?:(?!<\/li>).)*Inicio(?:(?!<\/li>).)*<\/li>/gs, "").replace('"can":[', '"can":["x",') }); };
       const write = async (text) => { await page.locator(".ok-client").first().waitFor(); await page.getByRole("button", { name: "Nuevo cliente" }).click(); await field.fill(text); };
-      const gone = () => page.locator(".ok-side").getByRole("link", { name: "Inicio", exact: true, includeHidden: true }).waitFor({ state: "detached" });
+      const gone = () => page.locator(":is(.ok-side, .ok-topnav)").getByRole("link", { name: "Inicio", exact: true, includeHidden: true }).waitFor({ state: "detached" });
       await page.locator(".ok-row-main", { hasText: "Panadería Calamiga" }).click();
       await page.locator("#ok-client-title").waitFor();
+      await page.goBack();
       await page.locator("[data-ok-search-open]").click();
       await page.locator("[data-ok-search-input]").fill("nortelia");
       await page.getByRole("option", { name: /^Óptica Nortelia/ }).first().waitFor();
@@ -216,7 +219,7 @@ for (const { name, launch, context } of browsers(["computer"])) {
       assert.deepEqual([loads.length, await field.count()], [0, 1], "the page is not loaded again under what is being written");
       assert.deepEqual([await field.inputValue(), await field.evaluate((one) => document.activeElement === one)], ["Taller", true]);
       assert.doesNotMatch(await page.evaluate(() => document.title + document.body.textContent), /Calamiga|Nortelia/, "neither the rows, nor the open client, nor what the search had found");
-      assert.equal(await page.locator(".ok-side").getByRole("link", { name: "Clientes" }).count(), 1, "the menu they have now");
+      assert.equal(await page.locator(":is(.ok-side, .ok-topnav)").getByRole("link", { name: "Clientes" }).count(), 1, "the menu they have now");
       // It goes on being the same form, also when they come back once more.
       await back();
       await page.keyboard.type(" en " + name);

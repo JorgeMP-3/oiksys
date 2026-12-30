@@ -77,10 +77,11 @@ export default catalogue({
       gone: "Esta pregunta ya se envió o se descartó. Lo que has escrito sigue aquí: cópialo antes de cerrar.",
     },
   },
-  // Nobody else can answer: the owner reads how it is solved, and the others, whom to ask.
+  // Nobody else can answer. How it is solved is one press away: the owner reads what to do, and the others, whom to ask.
   alone: {
-    own: phrase`Ahora no puedes preguntar: nadie más puede contestar sobre este cliente. Da permiso a otra persona del equipo para ver este cliente y para leer, escribir y confirmar «Lo que sabemos». Si aún no está, invítala antes.`,
-    other: phrase`Ahora no puedes preguntar: nadie más puede contestar sobre este cliente. Pide a {who} que otra persona del equipo pueda contestar.`, open: "Abrir Administración",
+    name: "Ahora no puedes preguntar a nadie",
+    own: phrase`Nadie más puede contestar sobre este cliente. Da permiso a otra persona del equipo para ver este cliente y para leer, escribir y confirmar «Lo que sabemos». Si aún no está, invítala antes.`,
+    other: phrase`Nadie más puede contestar sobre este cliente. Pide a {who} que otra persona del equipo pueda contestar.`, open: "Abrir Administración",
   },
   // One's own questions, in the page of the client.
   own: {

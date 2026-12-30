@@ -13,17 +13,7 @@ export default catalogue({
   },
   titles: { home: "Inicio", clients: "Clientes", all: "Menú completo", help: "Ayuda" },
   retry: "Reintentar", close: "Cerrar", cancel: "Cancelar", undo: "Deshacer", leave: { lost: "Si cierras, pierdes lo que has escrito.", yes: "Cerrar de todos modos" }, loading: "Cargando…", more: "Más acciones",
-  proposal: {
-    paused: "Plane desactivado para agentes",
-    disabled: "La empresa ha desactivado Plane para los agentes. La propuesta queda pendiente hasta que caduque.",
-    handover: "Traspaso preparado", to: (person) => `De tu cuenta a la de ${person}`,
-    handoverNote: "Si apruebas, la tarea pasará a esa persona en Plane y saldrá de tu lista. Seguirá abierta. El agente solo ha preparado el cambio.",
-    agent: (name, verified) => `Agente · ${verified ? "" : "Nombre sin comprobar · "}«${name}»`,
-    assign: "Pasar la tarea", label: "Terminar la tarea", by: "Lo preparó", revision: "Última modificación", change: "Cambio en Plane",
-    from: (state) => `De «${state}» a terminada`, program: (who, when) => `${who} · ${when}`,
-    note: "Si apruebas, la tarea quedará terminada en Plane para todo el equipo, con tu nombre. El agente solo ha preparado el cambio.",
-    approve: "Terminar la tarea", discard: "Descartar", busy: "Un momento…",
-  },
+  proposal: { agent: (name, verified) => `Agente · ${verified ? "" : "Nombre sin comprobar · "}«${name}»` },
   home: {
     views: { mine: "Te toca", arrived: "Avisos" },
     // Two clients with the same name are told apart by the end of their reference.
@@ -59,7 +49,7 @@ export default catalogue({
     // Of what nobody has confirmed only the oldest are in sight: how many are left, and what becomes of the ones that do not come yet.
     unconfirmed: { more: "Ver más", left: (n) => (n === 1 ? "queda 1" : `quedan ${n}`), rest: (n) => `${n === 1 ? "Hay 1 más. Sale" : `Hay ${n} más. Salen`} aquí según confirmas estos textos.` },
     offline: (hour) => `Sin conexión. Lista de las ${hour}.`,
-    missingNames: { proposals: "las tareas que han preparado tus agentes", changes: "los cambios que han preparado tus agentes", tasks: "tus tareas", reception: "Recepción", ads: "Anuncios", offers: "las ofertas", ready: "las piezas listas para publicar", notifications: "los avisos de Plane", agents: "los avisos de tus agentes", clients: "los avisos de tus clientes", requests: "las preguntas del equipo", context: "los cambios de «Lo que sabemos»", unconfirmed: "lo que está sin confirmar", proposed: "lo que proponen tus agentes de tus clientes", handed: "las herramientas entregadas", problems: "los problemas que se cuentan en Ayuda" },
+    missingNames: { changes: "los cambios que han preparado tus agentes", tasks: "tus tareas", reception: "Recepción", ads: "Anuncios", offers: "las ofertas", ready: "las piezas listas para publicar", notifications: "los avisos de Plane", agents: "los avisos de tus agentes", clients: "los avisos de tus clientes", requests: "las preguntas del equipo", context: "los cambios de «Lo que sabemos»", unconfirmed: "lo que está sin confirmar", proposed: "lo que proponen tus agentes de tus clientes", handed: "las herramientas entregadas", problems: "los problemas que se cuentan en Ayuda" },
     left: (n) => (n === null ? "" : n === 0 ? "No queda nada." : n === 1 ? "Queda una." : `Quedan ${n}.`),
     older: (n) => (n ? `Ver ${plural(n, "conversación más antigua", "conversaciones más antiguas")}` : "Ver conversaciones más antiguas"), olderDown: "No se han podido traer las más antiguas.", allInPlane: (n) => (n ? `Ver todos en Plane: hay ${n} más sin leer` : "Ver todos en Plane"), seen: "Vistos",
     held: { mine: (n, late, urgent = 0) => {
@@ -86,9 +76,8 @@ export default catalogue({
     filter: "Filtrar clientes", noMatch: "Ningún cliente se llama así.",
     places: { mine: "Te toca", arrived: "Aviso" }, andMore: (n) => `y ${n} más`, workDown: (names) => `Falta por leer: ${names}. Puede faltar algo junto a cada nombre.`, workMore: "Hay más de lo que sale junto a cada nombre.", workWhere: "Verlo en Inicio",
     // The first line of the page of a client. `lacks`: what could not be read, whole or in part, by its name.
-    reading: "Leyendo el resto…", lacks: (names) => `Falta por leer: ${names}.`, unread: ", falta por leer", nothingWaits: "No tienes nada pendiente de este cliente.", nothingRead: "Puede que haya algo pendiente que no sale aquí.", workMoreOf: "Puede haber más de este cliente.", workReading: "Leyendo el resto… Puede faltar algo junto a cada nombre.",
+    reading: "Leyendo el resto…", lacks: (names) => `Falta por leer: ${names}.`, workMoreOf: "Puede haber más de este cliente.", workReading: "Leyendo el resto… Puede faltar algo junto a cada nombre.",
     workUnclear: agree("Hay algo de uno de los que se llaman igual, y no se sabe de cuál.", "Hay algo de una de las que se llaman igual, y no se sabe de cuál."),
-    jump: "Ir a una parte", rest: (n) => `Ver ${n} más`,
     archived: { show: agree("Ver archivados", "Ver archivadas"), name: agree("Archivados", "Archivadas"), none: "No hay nada archivado.", back: "Recuperar", down: agree("No se han podido leer los archivados.", "No se han podido leer las archivadas.") },
     cols: { client: "Cliente", spend: "Gasto", leads: "Leads", cpl: "Coste por lead", change: "Leads, frente a antes" }, better: "mejor", worse: "peor",
     figures: "Anuncios, últimos 30 días.", synthetic: "Datos de ejemplo",
@@ -124,13 +113,7 @@ export default catalogue({
   actions: {
     seen: "Visto", review: "Revisar", see: "Ver", open: "Abrir", openClient: "Abrir el cliente", openPlane: "Abrir en Plane", check: "Comprobar",
     did: {
-      proposalHanded: "Tarea traspasada en Plane", proposalShared: "La tarea está compartida y no se puede traspasar desde aquí",
-      proposalCannotReceive: "Esa persona ya no puede recibir la tarea. Revisa la asignación en Plane",
-      proposalDone: "Tarea terminada en Plane", proposalDiscarded: "Propuesta descartada",
-      proposalChanged: "La tarea cambió. Comprueba cómo está en Plane", proposalRefused: "No hemos cambiado la tarea. Puedes pedir al agente que vuelva a prepararla",
-      proposalUnknown: "Sin confirmar. Comprueba en Plane cómo está la tarea antes de hacer nada más",
-      proposalOff: "La empresa ha desactivado Plane para los agentes. La propuesta sigue pendiente",
-      proposalGone: "Esta propuesta ya no está disponible", discardUnknown: "No se pudo confirmar el descarte",
+      proposalDiscarded: "Propuesta descartada", proposalGone: "Esta propuesta ya no está disponible",
       seen: "Visto", checked: "Sí se guardó", left: "Ya no está en tu lista", answered: "Contestado", drafted: "Enviado. Falta que alguien lo apruebe", decided: "Ya estaba decidido antes de tu respuesta", sent: "Pregunta enviada", said: "Mensaje enviado", thrown: "Pregunta descartada", already: "Ya se había enviado, así que no se ha descartado", confirmed: "Confirmado",
       toolPublished: "Publicada", toolReturned: "Devuelta", toolAlready: "Ya estaba publicada" },
   },

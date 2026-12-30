@@ -3,7 +3,7 @@
 import { createPublicKey, verify } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { cleanJpeg } from "./jpeg.mjs";
-import { Refused } from "./pieces.mjs";
+import { Refused, plain } from "./pieces.mjs";
 
 const TYPES = { html: "text/html; charset=utf-8", js: "text/javascript", mjs: "text/javascript", css: "text/css" };
 const files = new Map([["/campanas/", "page.html"], ...["page.js", "gallery.js", "large.js", "page.css", "picture.js", "es.mjs", "frame-link.js"].map((name) => ["/campanas/" + name, name])]
@@ -127,6 +127,12 @@ export function campaigns({ app, issuer, jwk, authorization, pieces, base = "htt
       return [201, pieces.keep({ id: ask.get("id"), client, small: cleanJpeg(both.subarray(0, small), MOST.small), picture: cleanJpeg(both.subarray(small), MOST.picture) }, person)];
     } finally { arriving.splice(arriving.indexOf(person), 1); }
   }
+  /** What is looked for: each word with the clients that are called so, which only the portal knows (docs/contracts/oiksys-work-v1.md, «What an application finds»). */
+  function wordsOf(ask) {
+    const words = ask.getAll("word").map((one) => { const [word, ...clients] = one.split(" "); return { word: plain(word), clients: new Set(clients) }; });
+    if (!words.length || words.length > 50 || words.some(({ word, clients }) => !word || word.length > 100 || clients.size > 100)) throw new Refused(422, "invalid_request");
+    return words;
+  }
   async function read(path, ask, { person, reads, waiting }) {
     /** What is not of their clients does not exist, whether it does or not. */
     const theirs = (client) => { if (!client || !reads.has(client)) throw new Refused(404, "not_found"); return client; };
@@ -142,7 +148,7 @@ export function campaigns({ app, issuer, jwk, authorization, pieces, base = "htt
       if (asked.length > 60) throw new Refused(422, "invalid_request");
       return Object.fromEntries(asked.filter((id) => reads.has(pieces.clientOf(id))).map((id) => [id, Buffer.from(pieces.small(id)).toString("base64")]));
     }
-    const piece = path === "pieza" ? pieces.find(ask.get("item")) : null;
+    const words = path === "buscar" ? wordsOf(ask) : null, piece = path === "pieza" ? pieces.find(ask.get("item")) : null;
     if (path === "pieza") theirs(piece?.client);
     // Whoever may upload or decide and not see is not offered that client: it would be refused.
     const can = await drawn(person);
@@ -152,6 +158,7 @@ export function campaigns({ app, issuer, jwk, authorization, pieces, base = "htt
       return detail;
     }
     if (path === "inicio") return pieces.home({ reads, can, person });
+    if (words) return pieces.found({ reads, can, person, words });
     const uploads = [...can.edit].filter((id) => reads.has(id));
     return { ...pieces.list({ reads, can, person, client: ask.get("client"), approved: Number(ask.get("aprobadas") ?? 30) }), uploads, alone: await aloneIn(person, uploads), waiting };
   }
@@ -163,7 +170,7 @@ export function campaigns({ app, issuer, jwk, authorization, pieces, base = "htt
     if (path === "inicio") { pieces.decide({ id: body.id, n: body.revision, key: body.key, decision: body.answer, text: body.words }, person); return [200, { done: true }]; }
     return path === "pieza" ? [201, pieces.make(body, person)] : path === "version" ? [201, pieces.add(body, person)] : [200, pieces.decide(body, person)];
   }
-  const READS = new Set(["lista", "pieza", "imagen", "miniatura", "miniaturas", "inicio", "cliente"]), WRITES = new Set(["subida", "pieza", "version", "decision", "inicio"]);
+  const READS = new Set(["lista", "pieza", "imagen", "miniatura", "miniaturas", "inicio", "cliente", "buscar"]), WRITES = new Set(["subida", "pieza", "version", "decision", "inicio"]);
 
   return async (req, res) => {
     const json = (status, body, headers = {}) => res.writeHead(status, { "content-type": "application/json", ...headers }).end(JSON.stringify(body));

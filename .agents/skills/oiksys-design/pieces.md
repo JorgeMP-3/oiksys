@@ -13,7 +13,7 @@ The page links `/_frame/v1/tokens.css` and `/_frame/v1/frame.css`, and its root 
 | Use as they are | `.ok-btn` (`.is-primary`, `.is-quiet`), `.ok-h1` (one in each page), `.ok-badge`, `.ok-table`, `.ok-dialog`, `.ok-input`, `.ok-seg`, `.ok-spark`, `.ok-skel`, `.ok-sr` |
 | Avoid as the body of a page | `.ok-item`, `.ok-list`, `.ok-app-card`, `.ok-card`, `.ok-metrics` and `.ok-label`: they made every screen the same |
 
-## What Inicio left made
+## What Inicio and the page of a client left made
 
 Since 30 December 2026 these are in the frame. A page of the portal uses them as they are; [the contract](../../../docs/contracts/oiksys-frame-v1.md#the-bar-at-the-top) says how.
 
@@ -21,9 +21,11 @@ Since 30 December 2026 these are in the frame. A page of the portal uses them as
 |---|---|
 | The menu in a bar at the top, over the columns of the page | `workDocument({ bar: true, ground })`; the page gives `--ok-topbar-cols` |
 | A person, an agent with the face of its person | `face()` and `agentFace()` of `faces.js`: `.ok-face`, `.ok-agent` with `.is-s`, `.is-m`, `.is-l` |
+| The logo of a client, or its initial over its colour | `logo()` of `faces.js`: `.ok-logo` with `.is-s`, `.is-m`, `.is-l` |
 | One picture, and the work in rows of one height that fill the width | `shot()` and `wall()` of `wall.js`: `.ok-shot`, `.ok-wall` |
 | A piece nearly as large as the window, with its answers | `openLayer()` of `layer.js` |
 | The lead, what waits beside it, the day, the clients | `home.css` and `home-view.js`: copy its measures, not its classes |
+| Who somebody is, still, with the work between them and what is known | `client.css` and `client-view.js`: the same |
 
 The styles of the faces and of the work are in `pieces.css`, which the page links. For a percentage or a proportion there is `vars()` of `set-vars.js`: the content policy takes no `style=`.
 

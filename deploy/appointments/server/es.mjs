@@ -14,6 +14,8 @@ export default {
     : `del ${dayOf(from.date, to.date)} a las ${from.time} al ${dayOf(to.date)} a las ${to.time}`,
   overlap: (reason, time) => `«${reason}» coincidirá con otra cita a las ${time}.`,
   last: "Última cita", unmarked: "Última sin marcar", coming: "Próxima cita", hidden: "Sin nombre",
+  // What the search of the portal says of one. `kind`: any of them is found by it.
+  found: { kind: "cita", came: "Vino", unmarked: "Sin marcar si vino" },
   arrived: "Ha llegado", registered: "Llegada apuntada", undo: "Deshacer", cancel: "Anular", move: "Mover", moving: (name) => `Mover la cita de ${name}`, going: "Se anula la cita.", cancelling: "Anulando la cita…",
   // What leads the day: who comes next, or that nobody does.
   tomorrow: "Mañana", comes: (name, time) => (name ? `${name}, hoy a las ${time}` : `La próxima, hoy a las ${time}`), noMore: "Hoy no queda ninguna cita.", nextWeek: "La semana que viene", before: "Antes, esta semana", by: (name) => `La apuntó ${name}`,

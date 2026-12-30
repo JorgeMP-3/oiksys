@@ -68,7 +68,7 @@ describe("webkit, phone", { skip: launch ? false : "the engine is not installed"
       await form.getByRole("button", { name: "Guardar" }).click();
       await text.getByText("Pedro, a las diez.").waitFor();
       await text.getByRole("button", { name: /^Confirmar/ }).click();
-      await text.getByText("Confirmado", { exact: true }).waitFor();
+      await text.getByText("Lo confirmaste hoy", { exact: true }).waitFor();
       assert.equal(await theirs(), 5);
 
       // Clientes says the same beside each client, and there it opens in its own page.
@@ -77,11 +77,9 @@ describe("webkit, phone", { skip: launch ? false : "the engine is not installed"
       await beside.getByText("Nota 1").waitFor();
       assert.equal(await read(beside), "La oficina Te toca: Nota 1 y 2 más");
       await beside.locator("a").first().click();
-      await page.locator("[data-block=mine]").getByRole("link", { name: "Nota 3" }).click();
-      await page.locator("#ok-found", { hasText: "Nota 3" }).waitFor();
       const third = page.locator(".ok-known", { hasText: "Nota 3" });
       await third.getByRole("button", { name: /^Confirmar/ }).click();
-      await page.locator("[data-block=mine]").getByRole("link", { name: "Nota 3" }).waitFor({ state: "detached" });
+      await third.getByText("Lo confirmaste hoy", { exact: true }).waitFor();
 
       // Somebody else confirms the one that is open: it is not theirs to do any more.
       await home();

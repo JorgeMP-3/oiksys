@@ -8,7 +8,7 @@ import T from "../public/_frame/v1/es-work.js";
 import { todayParts } from "../public/_frame/v1/work-dates.js";
 import ICONS from "./work-icons.mjs";
 
-const t = T.frame, IN_MENU = 6, IN_TABS = 4;
+const t = T.frame, IN_TABS = 4;
 const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 export const glyph = (name) => `<svg class="ok-ic" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] ?? ICONS.apps}</svg>`;
 
@@ -62,15 +62,13 @@ export function aroundModule(html, { data }, { current = "", at = "" }) {
 /**
  * @typedef {{ id: string, label: string, href: string, icon: string, out?: boolean, health?: string }} Entry
  * @param {string} html  a document of the build, with its marks
- * @param {{ person: { name: string, role: string }, menu: Entry[], foot: Entry[], search: boolean, data: object }} o
- *   menu: the entries of this person in their order (the first six are the menu and the first four, the bar of the
+ * @param {{ person: { name: string, role: string, photo?: { src: string, width: number, height: number } | null }, menu: Entry[], foot: Entry[], search: boolean, data: object }} o
+ *   menu: the entries of this person in their order (the first four are the bar of the
  *   phone); foot: Todo, Ayuda and, for who administers, Administración; data: what the scripts of the page read.
  */
 export function writeFrame(html, { person, menu, foot, search = false, data = {}, now = new Date() }) {
   // The written guides, the sheets of the applications and their map are under Ayuda, which opens them.
   const named = /data-ok-current="([^"]*)"/.exec(html)?.[1] ?? "", current = ["guias", "aplicaciones", "conexiones"].includes(named) ? "help" : named, all = foot.find((item) => item.id === "all");
-  // A page that is in neither list of the menu is under «Menú», on a computer too.
-  const side = menu.slice(0, IN_MENU), underAll = ![...side, ...foot].some((item) => item.id === current);
   // On the phone, a page that has no place of its own in the bar is under «Menú».
   const tabs = [...menu.slice(0, IN_TABS), ...(all ? [{ ...all, label: t.allShort }] : [])], tab = tabs.some((item) => item.id === current) ? current : "all";
   // Its name leads to it, except the one of a page inside another, as a written guide of Ayuda.
@@ -86,7 +84,7 @@ export function writeFrame(html, { person, menu, foot, search = false, data = {}
   const marks = {
     pages: pagesOf(catalogue, all, here), own: ownOf(catalogue, face, current), day: `<time class="ok-topbar-day" datetime="${date}" data-ok-day><b>${esc(weekday)}</b> <span>${esc(day)}</span></time>`,
     catalogue: catalogue.filter((group) => group.items.length || notes[group.id] || (group.id === "tools" && make)).map(groupOf(make, notes)).join(""),
-    menu: entries(side, current), foot: entries(foot, current), tabs: entries(tabs, tab, inLines),
+    foot: entries(foot, current), tabs: entries(tabs, tab, inLines),
     name: esc(person.name), role: esc(person.role), initials: face,
     // Data, not a script: the browser never runs this type, and «<» cannot close it.
     data: `<script type="application/json" id="ok-data">${JSON.stringify({ ...data, search }).replaceAll("<", "\\u003c")}</script>`,

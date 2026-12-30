@@ -11,6 +11,8 @@ export default {
   title: "Campañas", loading: "Cargando las piezas…", retry: "Reintentar", close: "Cerrar", hidden: "Sin nombre",
   groups: { review: "Por aprobar", changes: "Cambios pedidos", approved: "Aprobadas" }, more: "Ver más aprobadas",
   client: clientText("Cliente"), everybody: clientText("Todos los clientes"),
+  // Any of them is found by it in the search of the portal.
+  kind: "pieza",
   state: { review: "Por aprobar", changes: "Cambios pedidos", approved: "Aprobada" }, version: (n) => `Versión ${n}`,
   // What waits for whoever is looking, over the rest.
   mine: (n) => (n === 1 ? "Te espera una pieza" : `Te esperan ${NUMBERS[n] ?? n} piezas`),

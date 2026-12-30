@@ -169,7 +169,7 @@ describe("in a browser, every page: nothing of the person stays, and the way bac
     await enter();
     const { clients } = await (await context.request.get(base + "/api/bff/v1/my-clients")).json(), client = `/next/clientes/?cliente=${clients.find(({ name }) => name === "Hotel Cala Surna").id}`;
     // A page is there when its menu is and nothing in sight is still being read.
-    const waiting = () => (document.querySelector("[data-ok-menu] a, .ok-work :is(.ok-menu, .ok-topnav) a") ? [...document.querySelectorAll("[aria-busy=true]")].find((node) => node.getClientRects().length)?.outerHTML.slice(0, 200) ?? "" : "no menu");
+    const waiting = () => (document.querySelector("[data-ok-menu] a, .ok-work .ok-topnav a") ? [...document.querySelectorAll("[aria-busy=true]")].find((node) => node.getClientRects().length)?.outerHTML.slice(0, 200) ?? "" : "no menu");
     const open = async (path, missing = waiting) => {
       const until = Date.now() + 30_000;
       let lacks;
@@ -202,7 +202,7 @@ describe("in a browser, every page: nothing of the person stays, and the way bac
       await entry.waitFor();
       // entry.js writes it once the page has loaded.
       await page.locator('[data-ok-notice="sesion-terminada"]').waitFor().catch(() => assert.fail(`${path}: it does not say why`));
-      assert.equal(await page.locator(".ok-menu, .ok-who, [data-ok-search], dialog, #ok-data").count(), 0, path);
+      assert.equal(await page.locator(".ok-topnav, .ok-who, [data-ok-search], dialog, #ok-data").count(), 0, path);
       assert.doesNotMatch(await page.title(), /Grupo|Inicio/, path);
     };
     return { now, base, context, page, errors, client, enter, leave, open, search, ended, signIn, written: () => page.evaluate(() => document.body.classList.contains("ok-work")) };
@@ -256,7 +256,7 @@ describe("in a browser, every page: nothing of the person stays, and the way bac
     now.fails = [/^\/api\/anuncios\//, 401];
     await open(client);
     assert.equal(await page.getByText(F.noSession).count(), 0);
-    assert.ok(await page.locator(":is(.ok-side .ok-menu, .ok-topnav) a").count() > 3);
+    assert.ok(await page.locator(".ok-topnav a").count() > 3);
     await page.getByText(WORK.clients.blockDown("Anuncios")).first().waitFor();
   });
 

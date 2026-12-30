@@ -1,0 +1,2 @@
+submissions/inet/smtpd_data_restrictions=check_sasl_access,pcre:/tmp/docker-mailserver/signed.pcre
+submissions/inet/smtpd_reject_unlisted_recipient=yes

@@ -49,10 +49,16 @@ test("two weeks of a company: what is written, read by an agent, asked and answe
   await question(dropped); ok(await request(ASKER, "DELETE", dropped));
   // Two readings with texts. The list of clients and a client without texts are not of any answer.
   ok(await f.agent(ANSWERER, cafe)); ok(await f.agent(ASKER, cafe)); ok(await f.agent(ASKER, null)); ok(await f.agent(ASKER, empty));
+  // Whom to call is no answer either: read with nothing written, and still not one when that contact is taken away.
+  const someone = `/api/bff/v1/clients/${empty}/contacts/${randomUUID()}`;
+  ok(await f.as(ASKER, "PUT", someone, { version: 0, name: "Ana Molino", role: null, phone: "600 000 001", email: null }));
+  assert.equal(ok(await f.agent(ASKER, empty)).card.contacts.length, 1);
 
   const used = (since, until) => ask(f.db, "USED", { since, until });
   assert.deepEqual(await used(start, start + week), { written: 1, read: 1, asked: 1, answered: 0 });
   assert.deepEqual(await used(start + week, start + 2 * week), { written: 3, read: 2, asked: 2, answered: 2 });
+  ok(await f.as(ASKER, "DELETE", someone, { version: 1 }));
+  assert.equal((await used(start + week, start + 2 * week)).read, 2);
   assert.deepEqual(await used(start + 2 * week, start + 3 * week), { written: 0, read: 0, asked: 0, answered: 0 });
 
   const people = await ask(f.db, "OWNERS", { owners: `'${OWNER}'` });

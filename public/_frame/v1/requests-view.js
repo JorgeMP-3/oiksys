@@ -242,5 +242,5 @@ export function askingView({ asking, me = "", name = "", timeZone, people, nameO
     /** `first`: there is nothing else to do there. With nobody else to answer there is no button, but for what was already half written. */
     button: (client, first = false) => asking.alone(client) && !asking.half(client) ? null : button({ label: asking.half(client) ? Q.resume : asking.of(client).waiting.length + asking.of(client).talks.length ? Q.ask.more : Q.ask.open, variant: first ? "primary" : undefined, click: () => asking.ask(client) }),
     /** Said where they would press, before they write: that nobody else can answer, and how it is solved. */
-    alone: (client) => !asking.alone(client) ? nothing : html`<div class="ok-known-alone">${quiet(alone())}${administration ? linkButton({ label: Q.alone.open, href: administration }) : nothing}</div>` };
+    alone: (client) => !asking.alone(client) ? nothing : html`<details class="ok-known-alone"><summary>${Q.alone.name}</summary>${quiet(alone())}${administration ? linkButton({ label: Q.alone.open, href: administration }) : nothing}</details>` };
 }
