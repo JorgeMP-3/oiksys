@@ -27,9 +27,9 @@ const dial = (phone) => "tel:" + phone.replace(/[^+0-9]/g, "");
  * @param {{ clients: object, data: object, blocks: object[], known: object, card: object, people: ReturnType<typeof import("./people.js").createPeople>, manages: boolean,
  *   blockOf: (block: object, one: object) => unknown, period: () => unknown, away: () => unknown, refOf: (id: string) => unknown, notRead: (said: string, again: () => void) => unknown,
  *   names: (ids: string[], more?: string[]) => string, fits: (block: object, one: object) => boolean, acts: (one: object) => object[], draw: () => void,
- *   open?: (series: object[], key: string) => void }} o  `open`: a piece, large, over the page
+ *   open: (series: object[], key: string, find: (key: string) => object | null) => unknown }} o  `open`: a piece, large, over the page. `find`: that piece as it waits now
  */
-export function clientView({ clients, data, blocks, known, card, people, blockOf, period, away, refOf, notRead, names, fits, acts, draw, open = null }) {
+export function clientView({ clients, data, blocks, known, card, people, blockOf, period, away, refOf, notRead, names, fits, acts, draw, open }) {
   const ui = { shows: "all", all: new Set() }, moment = (iso) => momentOf(iso, Date.now(), data.time_zone), today = () => dayOf(new Date(), data.time_zone);
   const app = (id) => data.catalogue?.flatMap((group) => group.items).find((item) => item.id === id);
   const more = (id) => { ui.all.add(id); draw(); };
@@ -62,29 +62,32 @@ export function clientView({ clients, data, blocks, known, card, people, blockOf
   }
 
   // ── What waits, the work and what is left to do ──
-  /** The pieces that can be seen large, one after the other: what leads, and the rest. */
-  const seriesOf = (page) => [...(page.lead?.row.shows?.picture ? [{ ...page.lead.row.shows, key: page.lead.key, href: page.lead.row.href, due: page.lead.due, label: page.lead.label, answering: page.lead.row.answering, state: page.lead.row.context }] : []), ...page.pieces.filter(({ picture }) => picture).map((one) => ({ ...one, label: one.app }))];
-  const large = (page, key) => open && ((event) => { if (plain(event)) { event.preventDefault(); open(seriesOf(page), key); } });
-  function waiting(page) {
+  /** What waits for whoever looks, as Inicio has it: with the answers that its application takes. */
+  const rowOf = (id, key) => clients.rowsOf(id).find((one) => one.key === key && one.place === "mine")?.row ?? null;
+  /** The pieces that can be seen large, one after the other: what leads, and the wall. */
+  const seriesOf = (one, page) => [...(page.lead?.row.shows?.picture ? [page.lead.row] : []), ...page.pieces.filter(({ picture }) => picture).map((piece) => rowOf(one.id, piece.key) ?? { ...piece, client: { id: one.id, name: one.name }, label: piece.app })];
+  const see = (one, page, key) => open(seriesOf(one, page), key, (which) => rowOf(one.id, which));
+  const large = (one, page, key) => (event) => { if (plain(event)) { event.preventDefault(); see(one, page, key); } };
+  function waiting(one, page) {
     const { lead } = page;
     if (!lead) return nothing;
     const { title, picture, person: by, since, asks } = leadOf(lead, today()), { row } = lead, href = inHome(lead), agent = row.proposal?.program;
     return html`<section class="ok-cl-lead ${picture ? "" : "is-words"}" aria-labelledby="ok-lead">
-      ${picture ? html`<a class="ok-cl-sheet" href=${href} tabindex="-1" aria-hidden="true" ${given({ "--r": (picture.width / picture.height).toFixed(4) })} @click=${large(page, lead.key) ?? nothing}>${shot(picture, { whole: true })}</a>` : nothing}
+      ${picture ? html`<a class="ok-cl-sheet" href=${href} tabindex="-1" aria-hidden="true" ${given({ "--r": (picture.width / picture.height).toFixed(4) })} @click=${large(one, page, lead.key)}>${shot(picture, { whole: true })}</a>` : nothing}
       <div class="ok-cl-say"><h3 id="ok-lead" ?data-late=${lead.late}>${title}</h3>
         ${asks || since ? html`<p class="ok-cl-ask">${agent ? agentFace(people.of(data.person), "l") : by ? face(by, "l") : nothing}<span>${asks}${since ? html`<small>${ago(since, moment)}</small>` : nothing}</span></p>` : nothing}
-        <p class="ok-cl-do">${open && picture ? button({ label: T.lead.large, variant: "primary", click: () => open(seriesOf(page), lead.key) })
-          : linkButton({ label: picture ? T.lead.large : row.source === "requests" ? T.lead.answer : row.shows ? T.lead.open(row.label) : T.lead.see, href, variant: "primary", out: row.out })}</p>
+        <p class="ok-cl-do">${picture ? button({ label: T.lead.large, variant: "primary", click: () => see(one, page, lead.key) })
+          : linkButton({ label: row.source === "requests" ? T.lead.answer : row.shows ? T.lead.open(row.label) : T.lead.see, href, variant: "primary", out: row.out })}</p>
       </div></section>`;
   }
   const line = (one) => html`<li data-key=${one.key}><a href=${inHome(one)}>${one.row.shows?.picture ? shot(one.row.shows.picture) : nothing}<b>${one.title}</b><small>${one.late ? html`<span data-late>${W.home.lateMark}</span>` : one.urgent ? html`<span data-warn>${W.home.urgent}</span>` : nothing}<span>${one.label}</span>${one.due ? html`<span ?data-late=${one.late}>${shortDay(one.due, one.today)}</span>` : nothing}</small></a></li>`;
   const lines = (id, name, list) => (!list.length ? nothing : html`<section class="ok-cl-part" aria-labelledby="ok-p-${id}"><h3 class="ok-cl-h" id="ok-p-${id}">${name}</h3><ul class="ok-cl-lines is-own">${repeat(some(id, list, FEW), ({ key }) => key, line)}</ul>${rest(id, list, FEW, T.lead.rest)}</section>`);
-  function work(page) {
+  function work(one, page) {
     const { pieces, lead } = page, campaigns = app("campaigns"), both = pieces.some(SHOWN.going) && pieces.some(SHOWN.done), shows = both ? ui.shows : "all", now = pieces.filter(SHOWN[shows]);
     if (!pieces.length) return lead || !campaigns ? nothing : html`<section class="ok-cl-part" aria-labelledby="ok-p-work"><h3 class="ok-cl-h" id="ok-p-work">${T.work.name}</h3><div class="ok-cl-none"><p>${T.work.empty}</p>${linkButton({ label: T.work.first(campaigns.label), href: campaigns.href })}</div></section>`;
     return html`<section class="ok-cl-part" aria-labelledby="ok-p-work"><header class="ok-cl-head"><h3 class="ok-cl-h" id="ok-p-work">${T.work.name}</h3>
         ${both ? html`<div class="ok-cl-filter" role="group" aria-label=${T.work.show}>${Object.keys(SHOWN).map((id) => html`<button type="button" aria-pressed=${String(id === shows)} @click=${() => { ui.shows = id; draw(); }}>${T.work[id]}</button>`)}</div>` : nothing}</header>
-      ${wall(some("work", now, WALL), { large: !lead, ...(open ? { open: (key) => (pieces.find((one) => one.key === key).picture ? open(seriesOf(page), key) : location.assign(pieces.find((one) => one.key === key).href)) } : {}) })}
+      ${wall(some("work", now, WALL), { large: !lead, open: (key) => { const piece = pieces.find((each) => each.key === key); if (piece.picture) see(one, page, key); else location.assign(piece.href); } })}
       ${rest("work", now, WALL, T.work.rest)}
       ${page.more.map((one) => html`<a class="ok-cl-rest" href=${one.href}>${T.work.more(one.n, one.app)}</a>`)}</section>`;
   }
@@ -118,10 +121,10 @@ export function clientView({ clients, data, blocks, known, card, people, blockOf
       ${who(one, now)}
       <div class="ok-cl-main">
         ${clients.state().list.old ? notRead(t.old, () => clients.fresh()) : nothing}
-        ${!whole ? html`<div class="ok-cl-do">${loading()}</div>` : html`${waiting(now)}
+        ${!whole ? html`<div class="ok-cl-do">${loading()}</div>` : html`${waiting(one, now)}
         <div class="ok-cl-do">${lacking(one, own)}
           ${lines("others", T.lead.others, now.others)}
-          ${work(now)}
+          ${work(one, now)}
           ${tasks(now)}
           ${lines("arrived", T.lead.arrived, now.arrived)}
           ${unclear || tell ? html`<p class="ok-quiet">${unclear ? t.workUnclear : t.workMoreOf} <a href=${PAGES.home}>${t.workWhere}</a></p>` : nothing}

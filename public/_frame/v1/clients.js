@@ -6,6 +6,8 @@ import { clientReads } from "./clients-reads.js";
 import { createContext } from "./clients-context.js";
 import { createCard } from "./client-card.js";
 import { createPeople } from "./people.js";
+import { createWorks } from "./client-works.js";
+import { plain } from "./work-controls.js";
 import { answersRead, createAsking } from "./requests.js";
 import { homeReads } from "./home-reads.js";
 import { connectHref } from "./plane-link.js";
@@ -32,6 +34,17 @@ const people = createPeople({ read });
 // What this person asks about a client, from its page.
 const asking = createAsking({ read, send, drafts, done: (...did) => clients.tell(...did), told: (id) => answersRead(data.person?.id ?? "").add(id), known: (id) => clients.client()?.id === id && clients.retry("context") });
 
+/** A piece in large, over the page. When its application takes an answer, what it says of the client and what waits are read again. */
+const openPiece = async (series, at, find) => (await import("./layer.js")).openLayer({ series, at, find, changed(key) {
+  const app = blocks.find(({ id }) => id.startsWith("app:") && key.startsWith(id + ":"))?.id;
+  if (app && clients.client()) clients.retry(app);
+  if (app) clients.ended(app);
+} });
+
+// The latest work of each client, for the list.
+let drawn = () => {};
+const place = document.querySelector("[data-ok-clients]"), works = createWorks({ read, blocks: data.blocks ?? [], tell: () => drawn() });
+
 const top = band({ onAction: () => clients.ask("create"), onBack: () => clients.open(null) });
 const show = () => {
   const { list, chosen, registered } = clients.state(), one = clients.client();
@@ -52,11 +65,13 @@ clients.subscribe(() => {
 show();
 top.offer(manages);
 addEventListener("popstate", clients.moved);
-returned(clients.fresh);
+// In the bar at the top, «Clientes» goes back to the list without loading the page again.
+document.querySelector('.ok-topnav [aria-current="page"]')?.addEventListener("click", (event) => { if (plain(event) && clients.state().chosen.kind !== "list") { event.preventDefault(); clients.open(null); } });
+returned((sure) => { if (clients.state().chosen.kind === "list") works.again(); return clients.fresh(sure); });
 clients.start();
 // With the page left open, whether somebody has answered what this person asked: as Ayuda and Inicio, from time to time, and not in front of something that is being written.
 setInterval(() => { const one = clients.client(); if (one && !document.hidden && !document.querySelector(".ok-ask")) asking.again(one.id); }, 30_000);
-mountClients(document.querySelector("[data-ok-clients]"), { clients, context, card, people, asks: asking, data, blocks, costs: reads.costs, manages,
+drawn = mountClients(place, { clients, works, context, card, people, asks: asking, open: openPiece, data, blocks, costs: reads.costs, manages,
   // Nobody asks themselves.
   administrators: async () => namedSentence("{who}", (await readAdministrators()).filter((name) => name !== data.person?.name), T.clients.admins),
   // Whether they can connect their account by themselves, only the session knows.

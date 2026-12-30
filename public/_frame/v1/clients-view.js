@@ -18,12 +18,16 @@ import { asking } from "./admins-model.js";
 import { addressOf, pageOf } from "./home-model.js";
 import PAGES from "./pages.js";
 import { problemText, TOGETHER } from "./work-actions.js";
-import { shortDay } from "./work-dates.js";
-import { ask, askEnd, button, closeButton, doneLine, empty, enter, focusRow, icon, linkButton, loading, menu, onNarrow, plain, problemLine, heights, settling, unmoved, walk } from "./work-controls.js";
+import { lineOf } from "./client-model.js";
+import { logo } from "./faces.js";
+import { lineOfClient } from "./home-beside.js";
+import { shot } from "./wall.js";
+import { ask, askEnd, button, doneLine, empty, enter, focusRow, icon, linkButton, loading, menu, onNarrow, plain, problemLine, heights, settling, unmoved, walk } from "./work-controls.js";
 import { together } from "./together.js";
 
 const t = T.clients, a = T.actions;
-const today = () => new Intl.DateTimeFormat("sv-SE").format(new Date());
+// With more than these, each one is smaller: what is looked for is found by going down less.
+const MANY = 14;
 
 /** More leads is good and a higher cost is bad: the word says it as well as the colour. */
 function changeOf(value, lowerIsBetter = false) {
@@ -71,7 +75,7 @@ const formProblem = (problem) => (problem.kind === "repeated" ? t.form[problem.a
  * @param {{ clients: object, context: ReturnType<typeof import("./clients-context.js").createContext>, blocks: object[], data: object, costs: Function, manages: boolean, connect?: () => Promise<string | null>, administrators?: () => Promise<string | null> }} o
  *   connect: where this person connects their account with Plane, or null when only who administers can. administrators: their names, in words
  */
-export function mountClients(place, { clients, context, card, people, asks, blocks, data, costs, manages, connect = async () => null, administrators = async () => null }) {
+export function mountClients(place, { clients, context, card, people, works, asks, open, blocks, data, costs, manages, connect = async () => null, administrators = async () => null }) {
   // What is only of this screen: whether the blocks of the open client are out, and the question that is open.
   const ui = { whole: false, filter: false, connect: undefined }, seen = { open: null, focus: null, problem: null, waits: "" }, at = heights(), left = settling(place, ".is-own");
   let question = null;
@@ -92,17 +96,29 @@ export function mountClients(place, { clients, context, card, people, asks, bloc
   const refOf = (id) => { const ref = clients.refOf(id); return ref ? html`<small class="ok-ref">${T.home.which.ref(ref)}</small>` : nothing; };
 
   // ── The list ──────────────────────────────────────────────────────────────
-  function clientRow(one, open, known) {
-    const own = known?.of.get(one.id), shown = own?.kind === "ready" ? own.figures : null, [next, ...rest] = clients.workOf(one.id);
-    return html`<li class="ok-client" data-key=${one.id} ?data-open=${open}>
+  // Each client is its latest work, with its logo and one sentence. They stay in their order, whatever arrives: among forty, whoever
+  // looks for one knows where it was.
+  const todayHere = () => new Intl.DateTimeFormat("sv-SE", { timeZone: data.time_zone }).format(new Date());
+  const inSight = new IntersectionObserver((entries) => { for (const { target, isIntersecting } of entries) if (isIntersecting) { inSight.unobserve(target); works.ask(target.dataset.key); } }, { rootMargin: "240px" }), watched = new WeakSet();
+  const watch = () => { for (const node of place.querySelectorAll(".ok-tiles > li")) if (!watched.has(node)) { watched.add(node); inSight.observe(node); } };
+  function figuresOf(one, known) {
+    const own = known?.of.get(one.id), shown = own?.kind === "ready" ? own.figures : null;
+    if (!known) return nothing;
+    return known.kind === "loading" ? html`<span class="ok-tile-n">${"\u00a0"}</span>` : !shown ? html`<span class="ok-tile-n is-none">${own ? t.figuresFailed : t.noFigures}</span>` : html`<span class="ok-tile-n">
+      <span class="ok-client-n"><i>${t.cols.spend} </i>${money(shown.spend, shown.currency)}</span>
+      <span class="ok-client-n is-leads"><i>${t.cols.leads} </i>${count(shown.leads)}<em aria-hidden="true"> ${t.units.leads}</em></span>
+      <span class="ok-client-n is-cpl"><i>${t.cols.cpl} </i>${valueOf(amount(shown.cpl, shown.currency))}<em aria-hidden="true"> ${t.units.cpl}</em></span>
+      <span class="ok-client-n is-change"><i>${t.cols.change} </i>${changeOf(shown.change.leads)}</span></span>`;
+  }
+  function clientTile(one, open, known) {
+    const rows = clients.rowsOf(one.id).filter((own) => own.place === "mine").map(({ row }) => row), last = works.of(one.id), waits = rows.find((row) => row.shows?.picture)?.shows ?? null, piece = waits ?? (last === "none" ? null : last), now = todayHere();
+    const line = lineOfClient({ rows, today: now, works: last }), was = !line && piece?.state ? lineOf(piece, now, data.time_zone) : "";
+    return html`<li class="ok-client ok-tile" data-key=${one.id} ?data-open=${open}>
       <a class="ok-row-main" href=${clients.href(one.id)} aria-current=${open ? "true" : nothing} @click=${(event) => { if (plain(event)) { event.preventDefault(); clients.open(one.id); } }}>
-        <b>${one.name}${refOf(one.id)}</b>
-        ${!known ? nothing : known.kind === "loading" ? html`<span class="ok-client-next">${"\u00a0"}</span>` : !shown ? html`<span class="ok-client-next">${own ? t.figuresFailed : t.noFigures}</span>` : html`
-          <span class="ok-client-n"><i>${t.cols.spend} </i>${money(shown.spend, shown.currency)}</span>
-          <span class="ok-client-n is-leads"><i>${t.cols.leads} </i>${count(shown.leads)}<em aria-hidden="true"> leads</em></span>
-          <span class="ok-client-n is-cpl"><i>${t.cols.cpl} </i>${valueOf(amount(shown.cpl, shown.currency))}</span>
-          <span class="ok-client-n is-change"><i>${t.cols.change} </i>${changeOf(shown.change.leads)}</span>`}
-        ${!next ? nothing : html`<span class="ok-client-next is-work"><i>${t.places[next.place]}: </i><span>${together(next.title)}</span>${next.due ? html`<small ?data-late=${next.late}>${shortDay(next.due, next.today)}</small>` : nothing}${rest.length ? html`<small>${t.andMore(rest.length)}</small>` : nothing}</span>`}
+        <span class="ok-tile-see" ?data-wide=${piece?.picture && piece.picture.width >= piece.picture.height * 1.2} aria-hidden="true">${piece?.picture ? shot({ ...piece.picture, alt: "" }) : logo(one, "l")}</span>
+        <span class="ok-tile-who">${piece?.picture ? logo(one, "s") : nothing}<b>${one.name}${refOf(one.id)}</b></span>
+        ${line ? html`<small class="ok-tile-line" data-waits>${line}</small>` : was ? html`<small class="ok-tile-line">${was}</small>` : nothing}
+        ${figuresOf(one, known)}
       </a>
     </li>`;
   }
@@ -141,16 +157,16 @@ export function mountClients(place, { clients, context, card, people, asks, bloc
     // Everything that could not be read is one notice, with one button that asks for all of it.
     const lacks = [all.old && t.old, all.missing === "down" && t.missing.down, known.kind === "down" && t.figuresDown, clients.workDown() && t.workDown(namesOf(clients.workLacks()))].filter(Boolean);
     const again = () => (all.old || all.missing === "down" ? clients.fresh() : Promise.all([known.kind === "down" && clients.readFigures(), clients.workDown() && clients.readWork()]));
-    return html`<section class="ok-list-area" aria-label=${T.titles.clients} ?data-figures=${columns} @keydown=${walk}>
-      ${/* With few clients too when something is filtered: what was looked for can be read and taken away. */ (ui.filter ||= all.clients.length > 4 || Boolean(state.filter)) ? html`<p class="ok-filter"><label><span class="ok-sr">${t.filter}</span><input type="search" .value=${state.filter} maxlength=${FILTER_MAX} placeholder=${t.filter} autocomplete="off" spellcheck="false" @input=${(event) => clients.filter(event.target.value)}></label></p>` : nothing}
+    return html`<section class="ok-list-area" aria-labelledby="ok-cs" ?data-figures=${columns} @keydown=${walk}>
+      <header class="ok-cs-head"><h2 id="ok-cs">${T.titles.clients}</h2>
+      ${/* With few clients too when something is filtered: what was looked for can be read and taken away. */ (ui.filter ||= all.clients.length > 4 || Boolean(state.filter)) ? html`<p class="ok-filter"><label>${icon("search")}<span class="ok-sr">${t.filter}</span><input type="search" .value=${state.filter} maxlength=${FILTER_MAX} placeholder=${t.filter} autocomplete="off" spellcheck="false" @input=${(event) => clients.filter(event.target.value)} @keydown=${(event) => { if (event.key === "Enter" && !event.isComposing && shown.length && state.filter) { event.preventDefault(); clients.open(shown[0].id); } }}></label></p>` : nothing}
+      ${columns ? totals(known, state) : nothing}</header>
       ${lacks.length ? notRead(lacks.join(" "), again) : nothing}
       ${unlinked ? note(t.missing.link(all.missing === "link"), ui.connect ? html`<a href=${ui.connect}>${t.connect}</a>` : nothing) : nothing}
       ${known.kind === "denied" && all.clients.length ? note(named(t.adsDenied)) : nothing}
       ${others.length ? note(t.otherGroups(new Intl.ListFormat("es").format(others.map((one) => one.name)), others.length)) : nothing}
       ${clients.workMore() ? note(t.workMore, html`<a href=${PAGES.home}>${t.workWhere}</a>`) : nothing}
-      ${columns && shown.length ? html`<div class="ok-client-head" aria-hidden="true">${["client", "spend", "leads", "cpl", "change"].map((id) => html`<span>${t.cols[id]}</span>`)}</div>` : nothing}
-      ${columns ? totals(known, state) : nothing}
-      <ul class="ok-rows">${repeat(shown, (one) => one.id, (one) => clientRow(one, one.id === state.chosen.id, columns ? known : null))}</ul>
+      <ul class="ok-tiles" ?data-many=${shown.length > MANY}>${repeat(shown, (one) => one.id, (one) => clientTile(one, one.id === state.chosen.id, columns ? known : null))}</ul>
       ${shown.length ? nothing : all.clients.length ? html`<p class="ok-list-note" role="status">${t.noMatch}</p>` : none(registered)}
       ${columns && shown.length ? html`<div class="ok-list-foot"><span>${t.figures}</span>${invented(shown, known) ? html`<span>${t.synthetic}</span>` : nothing}</div>` : nothing}
       ${manages ? archived(state) : nothing}
@@ -197,7 +213,7 @@ export function mountClients(place, { clients, context, card, people, asks, bloc
     const link = location.origin + location.pathname + clients.link(one.id), copy = (what, did) => navigator.clipboard.writeText(what).then(() => clients.tell(did, one.name), () => clients.tell(did === "link" ? "notCopied" : "notCopiedReference", what));
     return [...(manages ? ["rename", "archive"] : []).map((id) => ({ id, label: t[id], run: () => clients.ask(id) })), { id: "link", label: t.link_, run: () => copy(link, "link") }, { id: "reference", label: t.reference, hint: one.id, run: () => copy(one.id, "reference") }];
   }
-  const client = clientView({ clients, data, blocks, known, card, people, blockOf, period, away, refOf, notRead, names: namesOf, fits, acts, draw: () => draw() });
+  const client = clientView({ clients, data, blocks, known, card, people, blockOf, period, away, refOf, notRead, names: namesOf, fits, acts, open, draw: () => draw() });
   /** What there is, all at once, so that nothing pushes anything: what takes longer than `TOGETHER` holds its place. */
   function page(one) {
     ui.whole ||= !clients.workReading() && !blocks.some((block) => fits(block, one) && (clients.answer(block.id)?.kind ?? "loading") === "loading");
@@ -260,6 +276,7 @@ export function mountClients(place, { clients, context, card, people, asks, bloc
     asked.follow();
     written.follow();
     if (open && ui.whole) client.follow();
+    if (!open) watch();
   });
   clients.subscribe(draw);
   context.subscribe(draw);
@@ -270,4 +287,5 @@ export function mountClients(place, { clients, context, card, people, asks, bloc
   enter(place);
   onNarrow(draw);
   draw();
+  return draw;
 }

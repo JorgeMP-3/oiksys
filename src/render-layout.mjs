@@ -127,7 +127,7 @@ const VIEWS = [["mine", "?"], ["arrived", "?ver=llegado"]];
 export const homePage = ({ guide = INTERFACE_GUIDE, ...o }) => workDocument({ ...o, bar: true, ground: "hero", current: "home", title: T.titles.home, script: "/_frame/v1/home.js", styles: ["/_frame/v1/pieces.css", "/_frame/v1/home.css"],
   views: VIEWS.map(([id, href]) => ({ id, label: T.home.views[id], href })), main: `<div class="ok-app-root" data-ok-home${guide && installation(o.site).newInterfaceUntil ? ` data-ok-new-interface="${installation(o.site).newInterfaceUntil}" data-ok-new-guide="${esc(guide)}"` : ""}></div>` });
 /** Clientes: the list, and beside it the open one (clients-view.js). */
-export const clientsPage = (o) => workDocument({ ...o, current: "clients", title: T.titles.clients, script: "/_frame/v1/clients.js", styles: ["/_frame/v1/pieces.css", "/_frame/v1/client.css"],
+export const clientsPage = (o) => workDocument({ ...o, bar: true, current: "clients", title: T.titles.clients, script: "/_frame/v1/clients.js", styles: ["/_frame/v1/pieces.css", "/_frame/v1/client.css"],
   action: { id: "new-client", label: T.clients.new }, main: `<div class="ok-app-root" data-ok-clients></div>` });
 /**
  * A tool of the team inside the frame: the build leaves the name of the tool and its box to be filled when somebody opens
