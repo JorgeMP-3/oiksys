@@ -533,7 +533,7 @@ for (const { name, wide, launch, context } of browsers()) {
       await enter("empleado", "/next/");
       const other = page.locator(".ok-ruler li", { hasText: "Ensayo" }), front = page.locator("#ok-lead-title");
       await other.getByText("La apuntó Lucía", { exact: true }).waitFor();
-      assert.equal(await front.innerText(), "No te espera nada");
+      assert.equal(await front.innerText(), "No tienes nada pendiente");
       await other.locator("a").click();
       await page.locator(".ok-lead-talk", { hasText: "La apuntó Lucía Roble" }).waitFor();
       assert.match(await front.innerText(), /^Ensayo, hoy, a las 0?9:10$/);
