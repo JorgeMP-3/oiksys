@@ -6,10 +6,10 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { frameRoute } from "../src/frame-entry.mjs";
-import { appsPage, departmentPage, installation, frameChrome, plannerPage, resultsPage } from "../src/render-frame.mjs";
+import { appsPage, piecesPage, installation, frameChrome, plannerPage, resultsPage } from "../src/render-frame.mjs";
 import { profilePage } from "../src/render-profile.mjs";
 import { websPage } from "../src/render-webs-page.mjs";
-import { BLOCKS, blockOf, rowOf, sectionFailure } from "../public/_frame/v1/dept-model.js";
+import { blockOf, rowOf, sectionFailure } from "../public/_frame/v1/dept-model.js";
 import { COLUMNS } from "../public/_frame/v1/pieces-model.js";
 import ES from "../public/_frame/v1/es.js";
 import { reportFailure, reportRows } from "../public/_frame/v1/report-model.js";
@@ -19,9 +19,7 @@ import { menuFor, pageOfFragment, sectionVisible } from "../public/_frame/v1/men
 import { adsBlock, adsFailure } from "../public/_frame/v1/inicio-model.js";
 import { sessionProblem, signedOut } from "../public/_frame/v1/session-model.js";
 import { planeLink, workBlock } from "../public/_frame/v1/work-model.js";
-import { noticesBlock } from "../public/_frame/v1/notices-model.js";
 import { whatsappBlock } from "../public/_frame/v1/profile-model.js";
-import { inboxBlock, notificationsBlock, receptionBlock } from "../public/_frame/v1/day-model.js";
 import { bff, ANA, GUEST } from "../test-support/tools.mjs";
 import { CSP } from "../src/serve.mjs";
 
@@ -58,7 +56,7 @@ test("the menu follows the role matrix for each role, with no role and for a gue
     assert.deepEqual(menu.foot, [], `without the word of the BFF, ${user.role} does not see Administración`);
     assert.deepEqual(menu.top.filter((i) => i.id === "clients").map((i) => i.href), user.is_guest ? [] : ["/next/clientes/"], `«Clientes» of ${user.role}`);
     assert.ok(!matrix.sections.some((s) => s.id === "clients"));
-    assert.deepEqual(shown.map((i) => i.id).sort(), mine.sort(), `sections of ${user.role}`);
+    assert.deepEqual(shown.map((i) => i.id).sort(), mine.filter(id => id !== "paid").sort(), `sections of ${user.role}`);
     assert.deepEqual(menu.help.map((i) => i.id), ["aplicaciones", "guias", "noticias", "incidencias", "conexiones"], `help of ${user.role}`);
     for (const item of shown.filter((i) => i.id !== "home")) {
       const section = matrix.sections.find((s) => s.id === item.id);
@@ -80,12 +78,12 @@ test("the menu goes by areas: Inicio and Plan above, and each area with its appl
   const menu = menuFor({ matrix, user: { role: "admin", can_manage_roles: true }, labels, pages: PAGES, plane: "https://plane.ejemplo.invalid/demo/" });
   const names = (items) => items.map((item) => item.label);
   // Clientes goes right after Inicio and Plan, with its own icon; without its page (pages.js), it is not there.
-  assert.deepEqual(names(menu.top), ["Inicio", "Bandeja", "Plan", "Clientes"]);
+  assert.deepEqual(names(menu.top), ["Inicio", "Plan", "Clientes"]);
   assert.deepEqual(menu.top.at(-1), { id: "clients", label: "Clientes", href: "/next/clientes/", icon: "clients" });
   assert.deepEqual(menuFor({ matrix, user: { role: "admin" }, labels }).top.map((item) => item.id), ["home", "plan"]);
   assert.deepEqual(menu.areas.map((area) => [ES.frame.groups[area.id], names(area.items)]), [
     ["Estudio", ["Piezas", "Webs", "Plane"]],
-    ["Paid Media", ["Resumen", "Anuncios", "Tableros", "Resultados", "CRM"]],
+    ["Paid Media", ["Anuncios", "Tableros", "Resultados", "CRM"]],
   ]);
   assert.deepEqual(names(menu.foot), ["Administración"]);
   // Plane is outside the portal and is only offered if the installation has it; the ids are those of the matrix.
@@ -94,7 +92,7 @@ test("the menu goes by areas: Inicio and Plan above, and each area with its appl
   // A section that is in no area (a department that stops being «pronto») is not lost: it goes above.
   const later = { ...matrix, sections: matrix.sections.map((s) => (s.id === "accounts" ? { ...s, status: "ready" } : s)) };
   assert.deepEqual(menuFor({ matrix: later, user: { role: "admin" }, labels }).top.map((item) => item.id), ["home", "plan", "accounts"]);
-  assert.deepEqual(menuFor({ matrix: later, user: { role: "admin" }, labels, pages: PAGES }).top.map((item) => item.id), ["home", "tray", "plan", "clients", "accounts"]);
+  assert.deepEqual(menuFor({ matrix: later, user: { role: "admin" }, labels, pages: PAGES }).top.map((item) => item.id), ["home", "plan", "clients", "accounts"]);
   // An omitted Webs grant cannot expose an otherwise empty area or its Plane link.
   const none = { ...matrix, roles: [{ id: "solo", access: { home: "full", plan: "full" } }] };
   const plane = "https://plane.ejemplo.invalid/demo/";
@@ -200,80 +198,6 @@ test("the session only ends with a 401 of the BFF; signing out is only taken as 
   assert.match(frame, /sheet\.hasAttribute\("data-ok-frame"\) \? sheet\.prepend\(notice\) : sheet\.replaceChildren\(notice\)/);
 });
 
-test("Avisos: a counter for what waits in a department the person sees; nothing at zero or estimated", () => {
-  const value = { schema_version: "nexo-avisos.v1", inbox: { count: 2, more: false }, to_review: { count: 4, more: true }, alerts: { count: 3, more: false }, offer_alerts: { count: 0, more: false }, ready_to_publish: { count: 1 } };
-  const all = noticesBlock(value, () => true);
-  // By importance: the alerts first, what has come in last.
-  assert.deepEqual(all.tiles.map((t) => [t.key, t.count, t.more, t.hot, t.href]), [["alerts", 3, false, true, "/#paid"], ["to_review", 4, true, false, "/#studio"], ["ready_to_publish", 1, false, false, "/#paid"], ["inbox", 2, false, false, "#por-clasificar"]]);
-  // A counter leads to its page.
-  assert.deepEqual(noticesBlock(value, () => true, { paid: "/next/paid-media/" }).tiles.map((t) => t.href), ["/next/paid-media/", "/#studio", "/next/paid-media/", "#por-clasificar"]);
-  // Whoever does not see Paid Media does not receive its notices even if they arrive in the answer.
-  assert.deepEqual(noticesBlock(value, (section) => section !== "paid").tiles.map((t) => t.key), ["to_review", "inbox"]);
-  assert.deepEqual(noticesBlock({ schema_version: "nexo-avisos.v1" }, () => true), { kind: "ready", tiles: [] });
-  assert.deepEqual(noticesBlock({ schema_version: "nexo-avisos.v1", inbox: { count: "3" }, alerts: { count: 1.5 }, to_review: null }, () => true).tiles, []);
-  for (const bad of [null, {}, { schema_version: "otro", inbox: { count: 1 } }]) assert.deepEqual(noticesBlock(bad, () => true), { kind: "down" });
-});
-
-test("Notificaciones: by days, who did what and what it changed to; it only links inside the person's workspace", () => {
-  const now = new Date("2026-11-11T12:00:00+01:00"), link = (href) => planeLink(href, PLANE), labels = ES.inicio.notifications.labels;
-  const block = notificationsBlock({ schema_version: "nexo-notificaciones.v1", href: "/demo/notifications/", unread: { total: 2, mentions: 1 }, items: [
-    { created_at: "2026-11-11T09:00:00+01:00", read: false, kind: "mention", actor: { display_name: " Ana " }, work_item: { key: "DEMO-12", name: "Carrusel", href: "/demo/projects/p/issues/12/" }, project: { name: "Cliente" } },
-    { created_at: "2026-11-11T08:00:00+01:00", read: false, kind: "state", value: "En revisión", actor: { display_name: "Luis" }, work_item: { key: "DEMO-9", name: "Vídeo" }, project: { identifier: "CLI" } },
-    { created_at: "2026-11-10T08:00:00+01:00", read: true, kind: "priority", value: "urgent", actor: {}, work_item: { key: "X-1", name: "Otra", href: "/otro/projects/p/issues/1/" } },
-    { created_at: "2026-11-10T07:00:00+01:00", read: true, kind: "desconocido", actor: { display_name: "Marta" }, work_item: {} }] }, { link, labels, now });
-  assert.equal(block.kind, "ready");
-  assert.equal(block.unread, 3);
-  assert.equal(block.href, "https://plane.example/demo/notifications/");
-  assert.deepEqual(block.groups.map((g) => [g.title, g.items.length]), [["Hoy", 2], ["Ayer", 2]]);
-  const [mention, state] = block.groups[0].items, [priority, other] = block.groups[1].items;
-  assert.deepEqual([mention.who, mention.initial, mention.verb, mention.piece, mention.to, mention.where, mention.unread, mention.href],
-    ["Ana", "A", labels.changes.mention, "DEMO-12 Carrusel", "", "Cliente", true, "https://plane.example/demo/projects/p/issues/12/"]);
-  assert.deepEqual([state.to, state.where, state.href, state.type], [labels.toState("En revisión"), "CLI", null, labels.types.state ?? labels.activity]);
-  // With no author, the initial is Plane's; a link to another workspace is not painted; an unknown kind is «ha
-  // actualizado».
-  assert.deepEqual([priority.who, priority.initial, priority.to, priority.where, priority.href, priority.unread], ["", "P", labels.toPriority(labels.priority.urgent), "Plane", null, false]);
-  assert.deepEqual([other.verb, other.piece, other.type], [labels.changes.other, "", labels.activity]);
-  assert.match(mention.when.text, /^Hoy, /);
-  // Another shape of answer is not «sin novedades».
-  assert.deepEqual(notificationsBlock({ items: [] }, { link, labels, now }), { kind: "down" });
-  assert.deepEqual(notificationsBlock({ schema_version: "nexo-notificaciones.v1", items: [] }, { link, labels, now }), { kind: "ready", unread: 0, href: null, groups: [] });
-});
-
-test("Por clasificar: the channel, who from, where it is and the next page; with no invented total", () => {
-  const link = (href) => planeLink(href, PLANE), labels = ES.inicio.inbox.labels;
-  const block = inboxBlock({ schema_version: "nexo-recepcion.v1", total: 3, next_cursor: { items: "c2" }, items: [
-    { channel: "whatsapp", received_at: "2026-11-10T09:00:00+00:00", last_message_at: "2026-11-10T09:30:00+00:00", title: "Conversación", summary: "Quiero la oferta", sender: "Perfil · •••123", forwarded: true, project: { name: "Recepción" }, unassigned: true, href: "/demo/projects/p/intake/" },
-    { channel: "fax", received_at: "2026-11-09T09:00:00+00:00", title: "", project: { identifier: "CLI" }, unassigned: false, href: "/otro/projects/p/intake/" },
-    { channel: "email", title: "Sin fecha", project: {}, unassigned: false }] }, { link, labels });
-  assert.deepEqual([block.kind, block.total, block.next], ["ready", 3, "c2"]);
-  const [first, second, third] = block.items;
-  assert.deepEqual([first.channel, first.title, first.summary, first.from, first.place, first.unassigned, first.href, first.when.iso],
-    [labels.channels.whatsapp, "Conversación", "Quiero la oferta", `Perfil · •••123 · ${labels.forwarded}`, labels.noClient, true, "https://plane.example/demo/projects/p/intake/", "2026-11-10T09:30:00+00:00"]);
-  assert.deepEqual([second.channel, second.title, second.from, second.place, second.href], [labels.reception, labels.noSubject, "", labels.inTray("CLI"), null]);
-  assert.deepEqual([third.when, third.place], [null, labels.inTray(labels.itsProject)]);
-  assert.deepEqual(inboxBlock({ schema_version: "nexo-recepcion.v1", items: [] }, { link, labels }), { kind: "ready", total: null, next: null, items: [] });
-  assert.deepEqual(inboxBlock({ schema_version: "otra", items: [] }, { link, labels }), { kind: "down" });
-});
-
-test("Por clasificar from the module Recepción: proposal, link only to /reception/#rcp_… in the same tab", () => {
-  const labels = ES.inicio.inbox.labels, id = "rcp_" + "a".repeat(26);
-  const block = receptionBlock({ schema_version: "oiksys.reception.summary.v1", pending_total: 2, next_cursor: "c2", items: [
-    { id, channel: "mail", last_message_at: "2026-11-10T09:30:00+00:00", title: "Oferta", sender_display: "Ventas", forwarded: true, client_name: "Óptica Norte", unassigned: false, href: `/reception/#${id}` },
-    { id, channel: "whatsapp", title: "", sender_display: "", forwarded: false, client_name: null, unassigned: true, href: "https://evil.example/reception/#x" }] }, { labels });
-  assert.deepEqual([block.kind, block.total, block.next], ["ready", 2, "c2"]);
-  const [first, second] = block.items;
-  assert.deepEqual([first.channel, first.title, first.from, first.place, first.unassigned, first.href, first.local, first.when.iso],
-    [labels.channels.mail, "Oferta", `Ventas · ${labels.forwarded}`, labels.proposed("Óptica Norte"), false, `/reception/#${id}`, true, "2026-11-10T09:30:00+00:00"]);
-  assert.deepEqual([second.channel, second.title, second.from, second.place, second.unassigned, second.href, second.when], [labels.channels.whatsapp, labels.noSubject, "", labels.noClient, true, null, null]);
-  assert.deepEqual(receptionBlock({ schema_version: "oiksys.reception.summary.v1", items: [], next_cursor: null }, { labels }), { kind: "ready", total: null, next: null, items: [] });
-  assert.deepEqual(receptionBlock({ schema_version: "nexo-recepcion.v1", items: [] }, { labels }), { kind: "down" });
-  // A channel named like a property of every object is still an unknown channel, in both feeds.
-  for (const channel of ["constructor", "toString", "__proto__"]) {
-    assert.equal(receptionBlock({ schema_version: "oiksys.reception.summary.v1", items: [{ channel }] }, { labels }).items[0].channel, labels.reception, channel);
-    assert.equal(inboxBlock({ schema_version: "nexo-recepcion.v1", items: [{ channel }] }, { link: () => null, labels }).items[0].channel, labels.reception, channel);
-  }
-});
-
 test("the BFF: sign-in with no session, frame with a session, and nothing else under /next/", async (t) => {
   const f = await bff(t, { buildPages: true });
   const entry = await f.request("/next/");
@@ -283,17 +207,13 @@ test("the BFF: sign-in with no session, frame with a session, and nothing else u
   assert.doesNotMatch(entryHtml, /data-ok-menu|class="ok-menu|id="ok-data"|\sstyle=|<style/);
   assert.match(entryHtml, /data-ok-theme-default="oiksys"/);
   assert.equal((await f.request("/next")).headers.get("location"), "/next/");
-  const wholeTray = "/next/bandeja/?ver=todo";
-  const entryToWholeTray = "/next/?" + new URLSearchParams({ next: wholeTray });
-  for (const path of [wholeTray, "/next/bandeja/index.html?ver=todo", wholeTray + "&unrelated=value"]) {
-    assert.equal((await f.request(path)).headers.get("location"), entryToWholeTray, path);
-  }
   const viewer = await f.signIn(ANA);
-  for (const session of [undefined, viewer]) {
-    assert.equal((await f.request("/next/bandeja?ver=todo", session)).headers.get("location"), wholeTray);
+  for (const path of ["/next/bandeja/", "/next/paid-media/"]) {
+    for (const session of [undefined, viewer]) for (const address of [path, path.slice(0, -1), path + "index.html?ver=todo"]) {
+      const result = await f.request(address, session);
+      assert.deepEqual([result.status, result.headers.get("location")], [302, "/next/"], address);
+    }
   }
-  assert.equal((await f.request(wholeTray, viewer)).status, 200);
-  assert.equal((await f.request("/next/bandeja?ver=otro", viewer)).headers.get("location"), "/next/bandeja/");
   assert.equal((await f.request("/next/noticias?ver=todo", viewer)).headers.get("location"), "/next/guias/?ver=novedades");
   for (const path of ["/next/entrada/", "/next/entrada/index.html", "/next/otra/"]) assert.equal((await f.request(path)).status, 404, path);
   // What the entry links is served with no session.
@@ -342,9 +262,9 @@ test("the BFF: sign-in with no session, frame with a session, and nothing else u
 // --- The pages of the portal ---------------------------------------------------------------------------------
 
 test("frameRoute: a page asks for a session, and without it the sign-in returns the person to that page", () => {
-  assert.deepEqual(PAGES, { home: "/next/", all: "/next/todo/", plan: "/next/planificador/", results: "/next/resultados/", studio: "/next/estudio/", paid: "/next/paid-media/", webs: "/next/webs/", noticias: "/next/noticias/", guias: "/next/guias/", aplicaciones: "/next/aplicaciones/", perfil: "/next/perfil/",
+  assert.deepEqual(PAGES, { home: "/next/", all: "/next/todo/", plan: "/next/planificador/", results: "/next/resultados/", studio: "/next/estudio/", webs: "/next/webs/", noticias: "/next/noticias/", guias: "/next/guias/", aplicaciones: "/next/aplicaciones/", perfil: "/next/perfil/",
     conexiones: "/next/conexiones/", conectar: "/next/conectar/", "conectar-plane": "/next/conectar/plane/", "conectar-correo": "/next/conectar/correo/", "conectar-clickup": "/next/conectar/clickup/", incidencias: "/next/incidencias/",
-    clients: "/next/clientes/", tray: "/next/bandeja/", tools: "/next/herramientas/",
+    clients: "/next/clientes/", tools: "/next/herramientas/",
     // The sheet of each application and the two written guides (tests/frame-sheets.test.mjs).
     "app-plane": "/next/apps/plane/", "app-anuncios": "/next/apps/anuncios/", "app-crm": "/next/apps/crm/", "app-tableros": "/next/apps/tableros/", "app-administracion": "/next/apps/administracion/",
     "app-mcp": "/next/apps/mcp/", "app-correo": "/next/apps/correo/", "app-vault": "/next/apps/vault/", "app-webs": "/next/apps/webs/", "guia-webs": "/next/guias/webs/", "guia-movil": "/next/guias/movil/" });
@@ -563,20 +483,10 @@ test("the BFF serves the Planificador, with its script and its model", async (t)
   assert.doesNotMatch(await (await f.request("/next/planificador/", await f.signIn(GUEST))).text(), /data-ok-menu|id="ok-data"/);
 });
 
-test("Paid Media: its filters and one card per list", async () => {
+test("Estudio has a filter for the kind of piece", async () => {
   const site = JSON.parse(await readFile(join(root, "deploy/example/site.json"), "utf8"));
-  const html = departmentPage({ site, lockup: "<svg></svg>", section: "paid" });
-  assert.match(html, /data-ok-current="paid">/);
-  assert.match(html, /<div class="ok-grid is-pairs" data-ok-dept="paid" data-ok-plane="https:\/\/plane\.oiksys\.example">/);
-  // One card per list of the answer, with its gap and its «Siguiente página».
-  assert.deepEqual([...html.matchAll(/data-ok-block="([a-z_]+)"/g)].map((m) => m[1]), Object.keys(BLOCKS.paid));
-  assert.deepEqual([...html.matchAll(/data-ok-next="([a-z_]+)" hidden/g)].map((m) => m[1]), Object.keys(BLOCKS.paid));
-  // The fields admitted by GET /api/sections/paid; «Tipo» is only of Estudio.
   const fields = (page) => [...page.slice(page.indexOf("<form")).matchAll(/ name="([a-z_]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(fields(html), ["project_id", "mine", "from", "to"]);
-  assert.deepEqual(fields(departmentPage({ site, lockup: "", section: "studio" })), ["project_id", "mine", "kind", "from", "to"]);
-  assert.doesNotMatch(html, /\sstyle=|<style/);
-  assert.equal(menuFor({ matrix, user: { role: "paid" }, pages: PAGES }).areas.find((area) => area.id === "paid").items[0].href, "/next/paid-media/");
+  assert.deepEqual(fields(piecesPage({ site, lockup: "" })), ["project_id", "mine", "kind", "from", "to"]);
 });
 
 test("the lists of a department: what is missing is not empty, and each row says what it brings", () => {
@@ -625,15 +535,8 @@ test("the lists of a department: what is missing is not empty, and each row says
   assert.deepEqual([unknown.state, unknown.until, unknown.ads, unknown.links], ["Validez no disponible", null, "Anuncios activos: sin lectura", []]);
 });
 
-test("the BFF serves Paid Media and Estudio", async (t) => {
+test("the BFF serves Estudio", async (t) => {
   const f = await bff(t, { buildPages: true });
-  assert.equal((await f.request("/next/paid-media/")).headers.get("location"), "/next/?next=%2Fnext%2Fpaid-media%2F");
-  const html = await (await f.request("/next/paid-media/", await f.signIn(ANA))).text();
-  assert.match(html, /data-ok-current="paid"/);
-  const script = await (await f.request(html.match(/src="(\/_frame\/v1\/dept\.js\?v=[0-9a-f]{16})"/)[1])).text();
-  for (const path of ["./page.js", "./es.js", "./dom.js", "./work-model.js", "./dept-model.js"]) assert.ok(new RegExp(`from "${path.replaceAll(".", "\\.")}\\?v=[0-9a-f]{16}"`).test(script), path);
-  const model = await (await f.request(script.match(/from "\.(\/dept-model\.js\?v=[0-9a-f]{16})"/)[1].replace(/^/, "/_frame/v1"))).text();
-  for (const path of ["../../display-dates.js", "../../display-numbers.js"]) assert.ok(new RegExp(`from "${path.replaceAll(".", "\\.")}\\?v=[0-9a-f]{16}"`).test(model), path);
   const studio = await (await f.request("/next/estudio/", await f.signIn(ANA))).text();
   assert.match(studio, /data-ok-current="studio"/);
   assert.match(studio, /<div class="ok-grid" data-ok-dept="studio"/);
@@ -648,7 +551,6 @@ test("the BFF serves Paid Media and Estudio", async (t) => {
   // Approving formats does not change with the page: without the function on in the BFF the route does not exist, with
   // or without a session.
   for (const cookie of [null, await f.signIn(ANA)]) assert.equal((await f.request("/api/sections/studio/format-approvals", cookie, { method: "POST", body: "{}" })).status, 404);
-  assert.doesNotMatch(await (await f.request("/next/paid-media/", await f.signIn(GUEST))).text(), /data-ok-menu|id="ok-data"/);
 });
 
 // --- «Cómo se conecta» and the connector guides --------------------------------------------------------------

@@ -63,11 +63,9 @@ test("the pages of the build: what each one promises is in the file that is serv
   });
 
   await t.test("what the Inicio of before had, and is now in another page, is there", async () => {
-    const [studio, paid] = await Promise.all([page(PAGES.studio), page(PAGES.paid)]);
+    const studio = await page(PAGES.studio);
     assert.match(studio, /<a class="ok-btn is-sm" href="\?vista=equipo" data-ok-view="team">Mi organización<\/a>/);
     assert.match(studio, /data-ok-org-section hidden>/);
-    // The three signals of Inicio lead to these lists.
-    for (const list of ["ready", "alerts", "offer_alerts"]) assert.ok(paid.includes(`id="ok-b-${list}"`), list);
   });
 
   await t.test("every script and style that a page asks for is there, and there is none that nobody asks for", async () => {

@@ -341,11 +341,6 @@ test("«Ver N más»: the button does not stretch in the cell of the board and d
   }
 });
 
-test("on paper the action of each row does not come out: the scripts mark its paragraph", async () => {
-  const script = (name) => readFile(join(root, "public/_frame/v1", name), "utf8");
-  assert.match(await script("dept.js"), /el\("p", \{ "data-ok-row-action": "" \}, anchor\(t\.delivery, r\.delivery\)\)/);
-});
-
 // Print: one block, the last of the sheet, that leaves the page heading and its content on white.
 // Returns what is wrong, so the same check is run against mutations that must fail it.
 function printProblems(sheet, tokenSheet) {

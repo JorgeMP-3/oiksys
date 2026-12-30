@@ -11,7 +11,7 @@ import { appSheetPage, mobileGuidePage, websGuidePage } from "./render-frame-she
 import { interfaceGuidePage } from "./render-frame-guide.mjs";
 import { firstDayGuidePage } from "./render-frame-first-day.mjs";
 import PAGES from "../public/_frame/v1/pages.js";
-import { accessDeniedPage, appsPage, departmentPage, brandLockup, companyLogo, entryPage, frameManifest, installation, notFoundPage, plannerPage, toolsPage, trayPage, resultsPage } from "./render-frame.mjs";
+import { accessDeniedPage, appsPage, piecesPage, brandLockup, companyLogo, entryPage, frameManifest, installation, notFoundPage, plannerPage, toolsPage, resultsPage } from "./render-frame.mjs";
 import { websPage } from "./render-webs-page.mjs";
 import { IDENTITY_MODULES, MODULE_PATHS, INSTALLED } from "./modules.mjs";
 import { firstPaintCss, firstPaintPre } from "./frame-first-paint.mjs";
@@ -54,7 +54,7 @@ export function guidesWithVideos(guides, hasVideo) {
 
 // The files that the HTML links by a fixed name carry ?v=<hash of their content>: if they change, the browser and
 // Cloudflare ask for the new one instead of serving their cached one.
-export const VERSIONED = ["pre.js", "home.js", "all.js", "tool.js", "tokens.css", "frame.css", "work.css", "entry.css", "guest.css", "webs.css", "page.js", "connect.js", "report.js", "dept.js", "pieces.js", "webs.js", "plan.js", "clients.js", "admin.js", "admin.css", "company.css", "profile.js", "entry.js", "guest.js", "help.js", "help.css", "profile.css"].map((file) => `/_frame/v1/${file}`)
+export const VERSIONED = ["pre.js", "home.js", "all.js", "tool.js", "tokens.css", "frame.css", "work.css", "entry.css", "guest.css", "webs.css", "page.js", "connect.js", "report.js", "pieces.js", "webs.js", "plan.js", "clients.js", "admin.js", "admin.css", "company.css", "profile.js", "entry.js", "guest.js", "help.js", "help.css", "profile.css"].map((file) => `/_frame/v1/${file}`)
   .concat("/brand/favicon.svg", "/brand/favicon-32.png", "/brand/apple-touch-icon.png");
 
 // A poster that shows the name of the product: an installation made for the versions with two names has one for each.
@@ -173,9 +173,7 @@ export async function build(outDir = join(root, "dist/oiksys"), { pluginsFile = 
     ...(complete || matrix.sections.some((section) => section.id === "webs") ? { "next/webs/index.html": websPage(common) } : {}),
     ...(SERVICES.plane ? {
       "next/planificador/index.html": plannerPage(common),
-      "next/bandeja/index.html": trayPage(common),
-      "next/estudio/index.html": departmentPage({ ...common, section: "studio" }),
-      "next/paid-media/index.html": departmentPage({ ...common, section: "paid" }),
+      "next/estudio/index.html": piecesPage(common),
       "next/resultados/index.html": resultsPage(common),
       "next/conectar/plane/index.html": connectPlaneFramePage(common),
     } : {}),

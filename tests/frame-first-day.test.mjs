@@ -10,15 +10,9 @@ import { build } from "../test-support/build.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
 import { copyScripts, fakePage, settled } from "../test-support/frame-page.mjs";
 import ES from "../public/_frame/v1/es.js";
-import { filtersChosen } from "../public/_frame/v1/dept-model.js";
 
-const LINK = ES.planeLink, NEED = { error: { code: "plane_link_required", connect: "/auth/plane/connect" } };
+const LINK = ES.planeLink;
 const GLOBALS = ["document", "matchMedia", "addEventListener", "localStorage", "location", "fetch", "FormData"];
-
-test("filtersChosen: the filters as they start and the next page of a list are not chosen filters", () => {
-  for (const query of ["", "mine=0", "mine=0&kind=all", "kind=all&cursor_ready_to_publish=c2", "cursor_to_review=c2"]) assert.equal(filtersChosen(query), false, query);
-  for (const query of ["mine=1", "kind=video", "project_id=p1", "from=2026-11-01", "mine=0&to=2026-11-30", "mine=1&cursor_pending=c2"]) assert.equal(filtersChosen(query), true, query);
-});
 
 test("First day in a page: what is seen and what is removed", async (t) => {
   const dist = await tempDir(t, "frame-first-day-dist-");
@@ -38,40 +32,6 @@ test("First day in a page: what is seen and what is removed", async (t) => {
     return page;
   }
 
-  // Paid Media as the build renders it, as far as dept.js reaches.
-  const paid = (page) => {
-    page.host = document.querySelector("[data-ok-dept]");
-    page.host.dataset.okDept = "paid";
-    page.form = document.querySelector("[data-ok-dept-filters]");
-    page.form.elements = { project_id: document.createElement("select") };
-    page.scope = document.querySelector("[data-ok-dept-scope]");
-    page.content = (key) => page.host.querySelector(`[data-ok-block="${key}"] [data-ok-block-content]`).textContent;
-  };
-  const EMPTY_PAID = { schema_version: "nexo-paid.v1", ready_to_publish: { items: [] }, stats: { items: [] }, alerts: { items: [] }, offer_alerts: { items: [] }, next_cursor: {} };
-
-  await t.test("Paid Media with no Plane link: the state once, with no filters, no note of scope and no lists", async () => {
-    const page = await opened("dept.js", person(), paid);
-    await page.answer("/api/sections/paid", 409, NEED);
-    assert.deepEqual(page.before.map((node) => node.textContent), [LINK.title + LINK.self + LINK.connect]);
-    assert.deepEqual([page.form.hidden, page.scope.hidden, page.host.hidden], [true, true, true]);
-  });
-
-  await t.test("Paid Media empty: with no chosen filters the filters are not blamed; with one chosen, yes", async () => {
-    const page = await opened("dept.js", person(), paid);
-    await page.answer("/api/sections/paid", 200, EMPTY_PAID);
-    assert.deepEqual(["ready", "stats", "alerts", "offer_alerts"].map(page.content), Array(4).fill(ES.dept.blockNone));
-    assert.deepEqual([page.form.hidden, page.scope.hidden, page.host.hidden, page.before], [false, false, false, []]);
-    // The person chooses «Solo las mías»: what the form sends, read through a FormData of the fake form.
-    globalThis.FormData = class { constructor(form) { this.entries = form.entries; } [Symbol.iterator]() { return this.entries[Symbol.iterator](); } };
-    page.form.entries = [["project_id", ""], ["mine", "1"]];
-    page.form.fire("submit");
-    await settled();
-    assert.equal(page.pending("/api/sections/paid").url, "/api/sections/paid?mine=1");
-    await page.answer("/api/sections/paid", 200, EMPTY_PAID);
-    assert.deepEqual(["ready", "stats", "alerts", "offer_alerts"].map(page.content), Array(4).fill(ES.dept.blockEmpty));
-  });
-
-  // Plan has the same two cases in frame-plan.test.mjs.
   // Resultados as the build renders it, as far as report.js reaches.
   const results = (page) => {
     page.form = document.querySelector("[data-ok-report-form]");

@@ -197,7 +197,6 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
     const own = [
       main ? button({ label: main === "finish" ? row.finish.label : a[main], variant: "primary", disabled: busy, click: main === "approve" ? () => askApprove(row) : main === "finish" ? () => askFinish(row) : () => home.act(main, row.key) }) : nothing,
       has("see") && page ? linkButton({ label: a.openClient, href: page, variant: "primary" }) : nothing,
-      has("see") ? linkButton({ label: a.openSummary, href: row.href, variant: page ? undefined : "primary" }) : nothing,
       has("open") && row.href ? linkButton({ label: a.open, href: row.href }) : nothing,
     ];
     // «…» alone does not say what can be done: with no other button, the first of what it had is the button.

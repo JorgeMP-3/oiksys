@@ -78,7 +78,6 @@ export default catalogue({
       ["El menú ya no se agrupa por áreas", "Las áreas que tenía el menú se guardan, pero no se ven. Tu menú va en el orden de tu puesto, o en el tuyo si lo has cambiado."],
       ["{home} es una lista", "En «{mine}», lo que espera por ti, lo más urgente primero: tus tareas, las piezas por aprobar, las conversaciones sin cliente y lo que hay que mirar en los anuncios. En «{arrived}», lo que te dicen otras personas y tus agentes. Cada fila se abre al lado, sin salir de la lista."],
       ["En {home} ya no se eligen los bloques", "{home} es la misma lista para todo el equipo, y cada persona ve en ella lo suyo. Los bloques que había elegido cada una se guardan, pero no se ven."],
-      ["{tray}, en «{all}»", "Lo que ha entrado, los cambios en tus tareas y los avisos salen ya en {home}. {tray} sigue ahí, con todo separado por apartados."],
       ["{clients}, con lo que te toca", agree("La lista dice las cifras de cada cliente y lo primero que te toca de él. Abre uno y verás al lado lo que sabe de él cada aplicación.", "La lista dice las cifras de cada cliente y lo primero que te toca de ella. Abre una y verás al lado lo que sabe de ella cada aplicación.")],
       ["Hay un buscador arriba", "Encuentra {found}. Escribe al menos dos letras, muévete con las flechas y pulsa Intro para abrir. En el móvil se abre con la lupa.", "search"],
       ["Lo tuyo está en tu nombre", "Púlsalo, al pie del menú o arriba en el móvil: ahí están el modo claro u oscuro, {profile} y «{logout}». En {profile} tienes tu puesto, tus permisos y tu agente."],
@@ -256,7 +255,7 @@ export default catalogue({
     // The brand is a link to Inicio: what it shows (the product and the company), and where it goes.
     home: (company) => ["{marca}", company, "inicio"].filter(Boolean).join(", "),
     groups: { studio: "Estudio", paid: "Paid Media", tools: "Herramientas", help: "Ayuda" },
-    entries: { tray: "Bandeja", clients: "Clientes", plane: "Plane", tools: "Galería" },
+    entries: { clients: "Clientes", plane: "Plane", tools: "Galería" },
     help: { aplicaciones: "Aplicaciones", guias: "Guías", noticias: "Noticias", incidencias: "Incidencias", conexiones: "Cómo se conecta" },
     menu: "Menú",
     closeMenu: "Cerrar el menú",
@@ -674,18 +673,6 @@ export default catalogue({
     },
   },
   dept: {
-    paid: {
-      pageTitle: "Resumen de Paid Media · {marca}",
-      area: "Paid Media",
-      title: "Resumen",
-      lede: "Meta hoy. Google y TikTok, en camino.",
-      blocks: {
-        ready: ["Listas para publicar", "La aprobación de una pieza no significa que ya esté publicada."],
-        stats: ["Estadísticas", "Resultados de las campañas por proyecto."],
-        alerts: ["Alertas de los anuncios", "Los anuncios que necesitan una mirada."],
-        offer_alerts: ["Ofertas con anuncios activos", "Ofertas vencidas o sin fecha de validez. Revisa la validez antes de mantener los anuncios activos."],
-      },
-    },
     studio: {
       pageTitle: "Piezas de Estudio · {marca}",
       area: "Estudio",
@@ -776,45 +763,6 @@ export default catalogue({
   // Clients (/next/clientes/): the list of the person's clients and the page of one (?cliente=cl_…). Each block of a
   // client's page is said by its own source: [title, the source and the period it covers].
   // Tools, the gallery: the team tools the person may use, and how to make one.
-  // Inbox (/next/bandeja/): what is waiting for the person. The words of each source are Inicio's
-  // (inicio.inbox, inicio.notifications, inicio.notices, agentNotices); these are the page's own.
-  tray: {
-    pageTitle: "Bandeja · {marca}",
-    title: "Bandeja",
-    lede: "Lo que te espera: lo que ha entrado de los clientes, los cambios en tus tareas y los avisos.",
-    viewsLabel: "Vista de la bandeja",
-    views: { mine: "Para mí", all: "Todo" },
-    loading: "Cargando…",
-    retry: "Reintentar",
-    unread: "Sin leer",
-    waiting: (n) => (n === 0 ? "Al día" : n === 1 ? "1 te espera" : `${n} te esperan`),
-    sections: {
-      reception: { title: "Ha entrado", text: "Correo y WhatsApp de los clientes que esperan a que alguien los clasifique." },
-      pieces: { title: "En mis tareas", text: "Menciones, comentarios y cambios en tus tareas de Plane.", all: "Ver todas en Plane" },
-      notices: { title: "Avisos", text: "Lo que te dicen los agentes de {marca} y lo que espera en tus departamentos." },
-    },
-    parts: { agents: "De tus agentes", notices: "De tus departamentos" },
-    mine: {
-      listName: "Lo que te espera, lo más reciente primero",
-      count: (n, atLeast = false) => (n === 0 ? "No hay nada esperándote." : n === 1 ? `Te espera${atLeast ? " al menos" : ""} 1 cosa.` : `Te esperan${atLeast ? " al menos" : ""} ${n} cosas.`),
-      more: (n) => (n === true ? "Hay más conversaciones por clasificar." : n === 1 ? "Y 1 conversación más por clasificar." : `Y ${n} conversaciones más por clasificar.`),
-      moreLink: "Ver todas en «Ha entrado»",
-      notices: (n) => (n === 1 ? "Y 1 aviso más." : `Y ${n} avisos más.`),
-      noticesLink: "Ver todos en «Avisos»",
-    },
-    states: {
-      none: ["No hay nada esperándote", "Lo que entre por correo o WhatsApp, los cambios en tus tareas y los avisos aparecerán aquí."],
-      noneOfRead: ["No hay nada esperándote en lo que se ha podido leer", "Falta lo que se indica arriba."],
-    },
-    downSome: (names) => `No se ha podido leer ${names}.`,
-    down: {
-      reception: "Lo que ha entrado no está disponible ahora.",
-      pieces: "Las notificaciones de tus tareas no están disponibles ahora.",
-      agents: "Los avisos de tus agentes no están disponibles ahora.",
-      notices: "Los avisos de tus departamentos no están disponibles ahora.",
-    },
-    labels: { marks: { piece: "Tarea", notice: "Aviso" }, openPiece: "Abrir en Plane", open: "Abrir" },
-  },
   gallery: {
     pageTitle: "Herramientas · {marca}",
     area: "Herramientas",
@@ -998,7 +946,6 @@ export default catalogue({
       retry: "Reintentar",
     },
     // The way from each short block of Inicio to its section of Inbox.
-    tray: "Ver todo en Bandeja",
     notifications: {
       title: "Notificaciones",
       all: "Ver todas en Plane",
