@@ -25,8 +25,6 @@ const address = { search: () => location.search, push: (query) => history.pushSt
 const work = homeReads({ data, read, pages: PAGES });
 delete work.sources.agents;
 delete work.sources.problems;
-// What an agent proposes of a client is in the page of that client already, whole.
-delete work.sources.proposed;
 const reads = clientReads({ read, blocks, work, manages, session: { installed: { plane: Boolean(data.plane) }, plane_connected: !(data.notes ?? []).includes("connect_plane") } });
 const clients = createClients({ reads, blocks, send, address, manages, figures: has("ads"), timeZone: data.time_zone, done: said(() => clients.state().done) });
 const context = createContext({ read, send, drafts, me: data.person?.id ?? "", tell: (...did) => { clients.tell(...did); clients.ended("context", "unconfirmed"); proposed.again(did[2]); },
@@ -39,7 +37,9 @@ const people = createPeople({ read });
 // What their agent proposes to be known of it. Without the block of what is known, nothing of this is asked for.
 const known = (id) => clients.client()?.id === id && clients.retry("context");
 const proposed = createProposed({ read, send, drafts, ready: () => session().catch(() => {}), stale: known, kept: (id, text) => { clients.tell("written", text.title, id); known(id); clients.ended("context", "unconfirmed"); } });
-sentOnLeaving(proposed.decisions);
+sentOnLeaving(proposed.decisions, { out: leaving });
+let proposedDone = null;
+proposed.decisions.subscribe(() => { const last = proposed.decisions.last(); if (last?.kind === "done" && last.key !== proposedDone) { proposedDone = last.key; clients.ended("proposed"); } });
 // What this person asks about a client, from its page.
 const asking = createAsking({ read, send, drafts, done: (...did) => clients.tell(...did), told: (id) => answersRead(data.person?.id ?? "").add(id), known: (id) => clients.client()?.id === id && clients.retry("context") });
 

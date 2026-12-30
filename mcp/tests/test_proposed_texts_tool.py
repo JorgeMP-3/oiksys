@@ -84,7 +84,7 @@ def test_first_it_says_what_a_fact_has_to_be_what_is_known_and_what_is_missing(u
 def test_what_it_proposes_waits_for_the_person_and_the_answer_says_that_nothing_is_kept(use, board):
     done = use(facts=[FACT])
     assert board.sent == [('propose', {'client_id': BAKERY, 'facts': [{**FACT, 'over': None}]})]
-    page = f'{installation.PORTAL_ORIGIN}/next/clientes/?cliente={BAKERY}'
+    page = f'{installation.PORTAL_ORIGIN}/next/clientes/?cliente={BAKERY}&propuestas=1'
     assert (done['result'], done['page'], done['facts'], done['missing']) == ('proposed', page, [{'title': 'Quién aprueba', 'state': 'waits for the person'}], ['what must never be done'])
     for words in ('NOTHING is kept yet', f'2 wait for the person in the page of this client, {page}', 'a yes in this conversation keeps nothing', 'private, say only that you did', 'by their name', 'ask_area'):
         assert words in done['message'], words
