@@ -1,7 +1,7 @@
 // The page of a client, from what each application says of it and what waits for whoever looks: what leads, what is seen and in which words.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ago, clientPage, dayOf, leadOf, lineOf, marked, onDay, says, wordsOf } from "../public/_frame/v1/client-model.js";
+import { ago, callsOf, clientPage, dayOf, leadOf, lineOf, marked, onDay, says, wordsOf } from "../public/_frame/v1/client-model.js";
 
 const TODAY = "2026-12-30", ZONE = "Europe/Madrid", picture = { src: "/api/campanas/v1/imagen?v=1", small: "/api/campanas/v1/miniatura?v=1", width: 1080, height: 1350, alt: "Cartel" };
 const piece = (id, own = {}) => ({ id, name: "Pieza " + id, hour: "", picture, person: { id: "p", name: "Nora" }, state: "Aprobada", done: true, due: null, since: "2026-12-22T10:00:00Z", href: "/campanas/?item=" + id, ...own });
@@ -22,7 +22,7 @@ test("a visit has its hour today and its day after, a task its own list, and wha
   const visit = (id, due, hour, own = {}) => piece(id, { picture: null, hour, due, done: false, state: "Próxima cita", name: "Fotos", ...own });
   const now = page([row("t", { key: "tasks:t", row: { source: "app:plane-tasks" } }), row("k", { key: "context:k", href: "/clientes/?texto=k", row: { source: "unconfirmed" } })],
     [visit("later", "2027-01-08", "07:00"), visit("soon", TODAY, "12:30"), visit("was", "2026-12-20", "10:00", { done: true, state: "Última cita" })]);
-  assert.deepEqual(now.next.map(({ when, said }) => [when, said]), [["12:30", "Fotos"], ["8 ene", "Fotos, a las 07:00"]], "a day of the next weeks goes without its year");
+  assert.deepEqual(now.next.map(({ when, said }) => [when, said]), [["12:30", "Fotos"], ["8 ene", "Fotos, a las 7:00"]], "a day of the next weeks goes without its year");
   assert.equal(now.last.length, 1);
   assert.deepEqual([now.tasks.length, now.others.length, now.lead, now.pieces.length], [1, 0, null, 0]);
 });
@@ -45,6 +45,11 @@ test("the lead is its name with its day, and who asks for it only when their nam
   assert.doesNotMatch(leadOf(row("a", { row: { ...row("a").row, shows: { ...row("a").row.shows, person: null } } }), TODAY).asks, /null|undefined/);
   const at = Date.parse("2026-12-30T12:00:00Z"), since = (minutes) => ago(new Date(at - minutes * 60_000).toISOString(), () => "ayer a las 9:00", at);
   assert.deepEqual([since(0), since(20), since(300), ago(null, () => "", at)], ["Ahora mismo", "Hace 20 minutos", "Ayer a las 9:00", ""]);
+});
+
+test("people are called by their first name, and whole where two of them share it", () => {
+  const call = callsOf(["Marta Roble", "Marta Gil", "Nora Vidal", "Nora Vidal", "", null]);
+  assert.deepEqual(["Marta Roble", "Marta Gil", "Nora Vidal", "Otra Persona", ""].map(call), ["Marta Roble", "Marta Gil", "Nora", "Otra Persona", ""]);
 });
 
 test("what is known is found without accents or capitals, by all its words, and only those letters are marked", () => {

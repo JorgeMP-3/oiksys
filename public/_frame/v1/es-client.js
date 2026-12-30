@@ -10,7 +10,7 @@ export default catalogue({
   piece: { on: (state, day) => `${state} ${day}`, due: (state, day) => `${state}, para ${day}`, late: (state, day) => `${state}. Era para ${day}` },
   tasks: { name: "Lo que te falta por hacer", all: "Las de todos, en Plane", open: (place) => `Abrir ${place}`, noDay: "sin día" },
   next: { name: "Lo próximo", at: (what, hour) => `${what}, a las ${hour}`, last: (what, day) => `${what}, ${day}` },
-  known: { find: "Buscar en lo que sabemos", example: "Fotos, horario, a quién avisar…", none: (words) => `Nadie ha apuntado nada sobre «${words}».`, write: "Si lo sabes, apúntalo aquí abajo.",
+  known: { find: "Buscar en lo que sabemos", example: "Fotos, horario, precios…", none: (words) => `Nadie ha apuntado nada sobre «${words}».`, write: "Si lo sabes, apúntalo aquí abajo.",
     new: "Apunta algo nuevo", title: "Cómo se llama, en dos o tres palabras", save: "Guardar", you: (day) => `Lo confirmaste ${day}`, confirmed: (who, day) => `Lo confirmó ${who} ${day}`, wrote: (who, day) => `Lo escribió ${who} ${day}`, yours: (day) => `Lo escribiste ${day}`, waits: "falta confirmarlo" },
   acts: { card: "Cambiar logo, color y qué es", contact: "Añadir a alguien", more: phrase`Más de ${agree("este", "esta")} cliente`, edit: (name) => `Cambiar los datos de ${name}` },
   empty: { contacts: phrase`Nadie ha apuntado aún con quién hablar en ${agree("este", "esta")} cliente.`, contact: "Apuntar a alguien", looks: "Poner su logo" },

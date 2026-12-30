@@ -60,7 +60,7 @@ test("who enters in two ways and put a photo in each takes away both, and neithe
   // Ana's account is linked to her user of Plane, which has another identifier here.
   const [account, plane] = [ANA, OTHER], both = async () => [(await f.put(account)).body.photo.src, (await f.put(plane, face(200))).body.photo.src], seen = async all => Promise.all(all.map(src => f.look(OWNER, src)));
   await f.db.run("UPDATE oiksys_users SET plane_user_id=NULL, plane_link_generation=NULL WHERE id=$1", [plane]);
-  await f.db.run("UPDATE oiksys_users SET plane_user_id=$2, plane_link_generation=1 WHERE id=$1", [account, plane]);
+  await f.db.run("UPDATE oiksys_users SET plane_user_id=$2, plane_link_generation=$2 WHERE id=$1", [account, plane]);
   for (const from of [account, plane]) {
     const all = await both();
     assert.deepEqual(await seen(all), [200, 200]);

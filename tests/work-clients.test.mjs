@@ -476,7 +476,7 @@ for (const { name, wide, launch, context } of browsers()) {
       const first = own.locator("li a").first(), title = await first.locator("b").innerText();
       await first.click();
       await page.waitForURL(/\/next\/\?abre=/);
-      assert.equal(await page.locator("#ok-lead-title").innerText(), title);
+      await page.locator("#ok-lead-title", { hasText: title }).waitFor();
     });
 
     open("the page of a client says at its foot that a part is still coming, and what waits does not move when it comes", "/next/clientes/", async ({ page }) => {

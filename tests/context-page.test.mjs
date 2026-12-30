@@ -77,7 +77,7 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
 
   open("whoever may only read sees the text, who wrote it and who confirmed it, and can only ask", "accounts", async ({ page }) => {
     await client(page, BAKERY);
-    assert.match(await block(page).innerText(), /Cómo paga\s+A 30 días\.\nLa factura, a compras\.\s+[^]*Lo confirmó Olga Ejemplo hoy/);
+    assert.match(await block(page).innerText(), /Cómo paga\s+A 30 días\.\nLa factura, a compras\.\s+[^]*Lo confirmó Olga hoy/);
     assert.equal(await fresh(page).count(), 0);
     assert.deepEqual(await block(page).getByRole("button").allInnerTexts(), ["Preguntar"]);
   });

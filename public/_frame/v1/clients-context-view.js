@@ -5,7 +5,7 @@ import { repeat } from "./lib/directives/repeat.js";
 import T from "./es-work.js";
 import K from "./es-context.js";
 import C from "./es-client.js";
-import { marked, says, wordsOf } from "./client-model.js";
+import { callsOf, marked, says, wordsOf } from "./client-model.js";
 import { face, glow } from "./faces.js";
 import { ask, askEnd, button, icon, linkButton, menu, problemLine } from "./work-controls.js";
 import { quoted } from "./agent-reads.js";
@@ -44,10 +44,11 @@ export function contextView({ me, people, draw, context, asked, timeZone, answer
   const box = (name, one, said) => html`<div class="ok-known-before"><span class="ok-quiet">${name}</span>${one.title ? html`<b>${one.title}</b>` : nothing}<span class="ok-known-text">${one.text}</span>${said ? html`<span class="ok-quiet">${said}</span>` : nothing}</div>`;
   const half = (client, id, said, own) => html`<div class="ok-known-half"><p>${said}${own.problem?.kind === "unknown" ? " " + K.half.unknown : nothing}</p>
     ${own.saving ? html`<span class="ok-quiet" role="status">${K.busy.saving}</span>` : html`${button({ label: K.acts.go, about: own.title, click: () => context.resume(client, id) })}${button({ label: K.acts.drop, about: own.title, variant: "quiet", click: () => drop(client, own) })}`}</div>`;
-  /** Who said it last and which day, with their face. The hour is there for whoever stops on it. */
+  /** Who said it last and which day, with their face. Their whole name and the hour are there for whoever stops on it. */
+  let call = whoOf;
   function source({ written_by: author, written_at: at, confirmed, may = {} }) {
     const by = confirmed ? confirmed.by : author, moment = confirmed ? confirmed.at : at, day = dayIn(moment, Date.now(), timeZone), own = Boolean(me) && by?.id === me;
-    return html`<p class="ok-known-by">${face(people.of(by), "s")}<span><time datetime=${moment ?? nothing} title=${when(moment)}>${confirmed ? (own ? C.known.you(day) : C.known.confirmed(whoOf(by), day)) : own ? C.known.yours(day) : C.known.wrote(whoOf(by), day)}</time>${confirmed ? nothing : html`, <span data-warn>${C.known.waits}</span>`}</span></p>`;
+    return html`<p class="ok-known-by">${face(people.of(by), "s")}<span><time datetime=${moment ?? nothing} title=${`${whoOf(by)}, ${when(moment)}`}>${confirmed ? (own ? C.known.you(day) : C.known.confirmed(call(whoOf(by)), day)) : own ? C.known.yours(day) : C.known.wrote(call(whoOf(by)), day)}</time>${confirmed ? nothing : html`, <span data-warn>${C.known.waits}</span>`}</span></p>`;
   }
   function textOf(text, client, own, words, answers) {
     const now = found(text.id, text, words), { confirmed, last_confirmed: last, may = {} } = text, doing = context.busy(text.id), problem = context.problem(text.id);
@@ -74,18 +75,19 @@ export function contextView({ me, people, draw, context, asked, timeZone, answer
   /** Something new, written where it is read: its name is asked for once there is something to give a name to. */
   function writing(client, first) {
     const own = context.noted(client), { title = "", text = "", saving = false, problem = null } = own ?? {}, bad = (...kinds) => (kinds.includes(problem?.kind) ? "true" : nothing);
-    const send = (event) => { event.preventDefault(); context.noteSave(client)?.then?.(() => {}); };
+    const send = (event) => { event.preventDefault(); if (own) context.noteSave(client)?.then?.(() => {}); else event.target.closest("form").querySelector("textarea").focus(); };
     return html`<form class="ok-known-new" ?data-open=${own} novalidate @submit=${send} data-ok-kept>
       <textarea rows="1" aria-label=${C.known.new} placeholder=${first ? K.form.example : C.known.new} ?readonly=${saving} .value=${text} aria-invalid=${bad("noText", "longText")} @input=${(event) => context.note(client, { text: event.target.value })} @keydown=${(event) => { if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) send(event); }}></textarea>
       ${own ? html`<input type="text" autocomplete="off" aria-label=${K.form.title} placeholder=${C.known.title} ?readonly=${saving} .value=${title} aria-invalid=${bad("noTitle", "longTitle")} @input=${(event) => context.note(client, { title: event.target.value })}>` : nothing}
       ${own && problem ? why(own) : nothing}
-      ${own ? button({ label: K.acts.drop, variant: "quiet", disabled: saving, click: () => (text.trim().length > 40 ? drop(client, own) : context.drop(client, own.id)) }) : nothing}${button({ label: saving ? K.busy.saving : C.known.save, type: "submit", variant: "primary", disabled: saving || !own })}
+      ${own ? button({ label: K.acts.drop, variant: "quiet", disabled: saving, click: () => (text.trim().length > 40 ? drop(client, own) : context.drop(client, own.id)) }) : nothing}${button({ label: saving ? K.busy.saving : C.known.save, type: "submit", variant: "primary", disabled: saving })}
     </form>`;
   }
   function column(answer, client) {
     link = new URLSearchParams(location.search);
     const top = html`<h3 class="ok-cl-h" id="ok-b-context" tabindex="-1">${K.name}</h3>`;
     if (answer.kind === "denied") return html`<div class="ok-cl-scroll">${top}${quiet(denied())}${permissions ? html`<div class="ok-known-do">${linkButton({ label: K.denied.open, href: permissions })}</div>` : nothing}</div>`;
+    call = callsOf((answer.texts ?? []).flatMap((one) => [one.written_by, one.confirmed?.by]).map((one) => one?.display_name));
     if (find.client !== client) find = { client, words: "" };
     const { texts, writes, deleted: [gone] } = answer, noted = context.noted(client), halves = context.halves(client), loose = [...halves].filter(([id]) => !texts.some((one) => one.id === id) && id !== noted?.id), first = !texts.length && !loose.length && !asked.waits(client);
     const words = texts.length < MANY ? [] : wordsOf(find.words), answers = new Map(texts.map((one) => [one.id, answersUnder(one, client)])),

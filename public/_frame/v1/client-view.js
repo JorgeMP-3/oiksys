@@ -77,7 +77,7 @@ export function clientView({ clients, data, blocks, known, card, people, blockOf
       ${picture ? html`<a class="ok-cl-sheet" href=${href} tabindex="-1" aria-hidden="true" ${vars({ "--r": (picture.width / picture.height).toFixed(4) })} @click=${large(one, page, lead.key)}>${shot(picture, { whole: true })}</a>` : nothing}
       <div class="ok-cl-say"><h3 id="ok-lead" ?data-late=${lead.late}>${title}</h3>
         ${asks || since ? html`<p class="ok-cl-ask">${agent ? agentFace(people.of(data.person), "l") : by ? face(by, "l") : nothing}<span>${asks}${since ? html`<small>${ago(since, moment)}</small>` : nothing}</span></p>` : nothing}
-        <p class="ok-cl-do">${picture ? button({ label: T.lead.large, variant: "primary", click: () => see(one, page, lead.key) })
+        <p class="ok-cl-press">${picture ? button({ label: T.lead.large, variant: "primary", click: () => see(one, page, lead.key) })
           : linkButton({ label: row.source === "requests" ? T.lead.answer : row.shows ? T.lead.open(row.label) : T.lead.see, href, variant: "primary", out: row.out })}</p>
       </div></section>`;
   }
@@ -86,7 +86,7 @@ export function clientView({ clients, data, blocks, known, card, people, blockOf
   function work(one, page) {
     const { pieces, lead } = page, campaigns = app("campaigns"), both = pieces.some(SHOWN.going) && pieces.some(SHOWN.done), shows = both ? ui.shows : "all", now = pieces.filter(SHOWN[shows]);
     if (!pieces.length) return lead || !campaigns ? nothing : html`<section class="ok-cl-part" aria-labelledby="ok-p-work"><h3 class="ok-cl-h" id="ok-p-work">${T.work.name}</h3><div class="ok-cl-none"><p>${T.work.empty}</p>${linkButton({ label: T.work.first(campaigns.label), href: campaigns.href })}</div></section>`;
-    return html`<section class="ok-cl-part" aria-labelledby="ok-p-work"><header class="ok-cl-head"><h3 class="ok-cl-h" id="ok-p-work">${T.work.name}</h3>
+    return html`<section class="ok-cl-part is-work" aria-labelledby="ok-p-work"><header class="ok-cl-head"><h3 class="ok-cl-h" id="ok-p-work">${T.work.name}</h3>
         ${both ? html`<div class="ok-cl-filter" role="group" aria-label=${T.work.show}>${Object.keys(SHOWN).map((id) => html`<button type="button" aria-pressed=${String(id === shows)} @click=${() => { ui.shows = id; draw(); }}>${T.work[id]}</button>`)}</div>` : nothing}</header>
       ${wall(some("work", now, WALL), { large: !lead, open: (key) => { const piece = pieces.find((each) => each.key === key); if (piece.picture) see(one, page, key); else location.assign(piece.href); } })}
       ${rest("work", now, WALL, T.work.rest)}
@@ -102,7 +102,7 @@ export function clientView({ clients, data, blocks, known, card, people, blockOf
       <ul class="ok-cl-tasks is-own">${repeat(some("tasks", list, TASKS), ({ key }) => key, task)}</ul>${rest("tasks", list, TASKS, T.lead.rest)}${away()}</section>`;
   }
   const kindOf = ({ id }) => clients.answer(id)?.kind ?? "loading";
-  /** At the foot, always in sight: over what waits, it would move it when it goes. */
+  /** At the foot of the window, over everything: in the page itself, it would move what waits when it goes. */
   const reading = (own) => (clients.workLacks().length || !(clients.workReading() || own.some((block) => kindOf(block) === "loading")) ? nothing : html`<p class="ok-own-note is-late" data-foot role="status"><span>${t.reading}</span></p>`);
   /** What could not be read: once, and with one button for all of it. */
   function lacking(one, own) {
@@ -133,9 +133,8 @@ export function clientView({ clients, data, blocks, known, card, people, blockOf
           ${dated.length ? html`<div class="ok-blocks">${period()}${repeat(dated, ({ id }) => id, (block) => blockOf(block, one))}</div>` : nothing}
           ${others.length > dated.length ? html`<div class="ok-blocks">${repeat(others.filter((block) => !dated.includes(block)), ({ id }) => id, (block) => blockOf(block, one))}</div>` : nothing}
           ${one.directoryOnly && blocks.some(({ id }) => ["ads", "crm"].includes(id)) ? quiet(t.directoryOnly) : nothing}
-          ${reading(own)}
         </div>`}
-      </div>
+      </div>${reading(own)}
       ${!sees ? nothing : html`<aside class="ok-cl-known" data-block="context" aria-labelledby="ok-b-context" aria-busy=${!whole || !said || said.kind === "loading" ? "true" : nothing}>${!whole || !said || said.kind === "loading" ? html`<div class="ok-cl-scroll"><h3 class="ok-cl-h" id="ok-b-context" tabindex="-1">${K.name}</h3>${loading()}</div>`
         : said.kind === "down" ? html`<div class="ok-cl-scroll"><h3 class="ok-cl-h" id="ok-b-context" tabindex="-1">${K.name}</h3>${problemLine(K.down, html`<button type="button" @click=${() => clients.retry("context")}>${W.retry}</button>`)}</div>`
         : known.column(said, one.id)}</aside>`}

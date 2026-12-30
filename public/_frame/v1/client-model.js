@@ -12,6 +12,13 @@ export function dayOf(iso, timeZone) {
   const at = new Date(iso ?? NaN);
   return Number.isNaN(at.getTime()) ? "" : new Intl.DateTimeFormat("sv-SE", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(at);
 }
+const first = (name) => String(name ?? "").trim().split(/\s+/)[0];
+/** How each of these people is called in a sentence: by their first name, or whole where two of them share it. */
+export function callsOf(names) {
+  const whole = new Map();
+  for (const name of names) if (first(name)) whole.set(first(name), (whole.get(first(name)) ?? new Set()).add(name.trim()));
+  return (name) => (whole.get(first(name))?.size === 1 ? first(name) : String(name ?? "").trim());
+}
 /** Inside a sentence: «ayer», «el 22 dic». */
 export const onDay = (day, today) => { const said = shortDay(day, today); return !said || NEAR.has(said) ? said : "el " + shortDay(day, today).replace(/^\p{L}+$/u, () => namedDay(day, today).slice(3)); };
 /** «Hace 20 minutos», and after an hour the day and the hour. `moment`: momentOf(). */
@@ -64,7 +71,7 @@ export function clientPage({ rows, blocks, today, timeZone }) {
   return { lead, others: waits.filter((one) => one !== lead && !drawn.has(one.key)), arrived: rows.filter(({ place }) => place === "arrived"), tasks, more,
     // What leads is not said twice.
     pieces: order.filter(({ key }) => key !== lead?.key),
-    next: next.map((one) => ({ ...one, late: one.due < today, when: one.due === today ? one.hour : shortDay(one.due, today), said: one.due === today ? one.name : T.next.at(one.name, one.hour) })),
+    next: next.map((one) => ({ ...one, late: one.due < today, when: one.due === today ? one.hour : shortDay(one.due, today), said: one.due === today ? one.name : T.next.at(one.name, one.hour.replace(/^0/, "")) })),
     last: [...visits.values()].filter(({ done, due }) => done && due).sort((a, b) => (a.due + a.hour > b.due + b.hour ? -1 : 1)).map((one) => ({ ...one, said: T.next.last(one.name, onDay(one.due, today)) })) };
 }
 
@@ -72,7 +79,7 @@ export function clientPage({ rows, blocks, today, timeZone }) {
 export function leadOf({ row, title, due, late }, today) {
   const shows = row.shows ?? null, name = shows?.name || title, person = shows?.person?.name ? shows.person : null, day = due && displayDate(due) ? (late ? onDay(due, today) : namedDay(due, today)) : "";
   return { name, title: !day ? name : late ? T.lead.late(name, day) : T.lead.due(name, day), picture: shows?.picture ?? null, person, since: shows?.since ?? row.at ?? null,
-    asks: person && shows.asks ? T.lead.asks(person.name, shows.asks) : row.source === "requests" ? row.context : row.context && !shows ? row.context : row.label ?? "" };
+    asks: person && shows.asks ? T.lead.asks(callsOf([person.name])(person.name), shows.asks) : row.source === "requests" ? row.context : row.context && !shows ? row.context : row.label ?? "" };
 }
 
 const fold = (letter) => letter.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase() || letter;
