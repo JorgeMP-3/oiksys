@@ -254,11 +254,13 @@ test("that each part of a client says which application it comes from is told wh
   assert.deepEqual([{}, { blocks: [] }, { blocks: [{ id: "context" }] }, { blocks: [{ id: "context" }, { id: "plane" }] }].map((data) => /venga de la aplicación/.test(said(data))), [false, false, false, true]);
 });
 
-test("the first day is told with the menu of today, where the company has its guides", () => {
+test("the first day is told with the menu of today, in every company", () => {
   const names = { who: "Ana", clients: "Clientes", all: "Menú completo", mine: "Te toca", arrived: "Avisos" };
   const ids = (guides) => guidesFor({ guides, tools: {} }, hasOf({}, { guides }), names).flatMap((group) => group.items.map((one) => one.id));
-  assert.ok(["primer-dia"].every((id) => ids([{ id: "x", group: "first", title: "", about: "", steps: [] }]).includes(id) && !ids([]).includes(id)));
+  // Also where the company has recorded no guide of its own: whoever arrives begins there.
+  assert.ok(["primer-dia"].every((id) => ids([{ id: "x", group: "first", title: "", about: "", steps: [] }])[0] === id && ids([])[0] === id));
   assert.equal(Object.keys(T.answers)[0], "primer-dia", "who arrives finds it first");
+  assert.deepEqual(guidesFor({ guides: [], tools: {} }, hasOf({}, { guides: [] }), names)[0].items.filter((one) => one.href), [], "and without a whole guide, no link to one");
   // The few lines of the answer lead to the whole guide, where the company has it.
   const whole = { "primer-dia": "/next/guias/primer-dia/" }, given = guidesFor({ guides: [{ id: "x", group: "first", title: "", about: "", steps: [] }], tools: {}, whole }, new Set(["guides"]), names)[0].items;
   assert.deepEqual(given.filter((one) => one.href).map((one) => [one.id, one.href]), [["primer-dia", whole["primer-dia"]]]);

@@ -54,7 +54,7 @@ const byDay = (a, b) => (a.due ?? "9").localeCompare(b.due ?? "9") || a.title.lo
 export function planeTasks({ app, issuer, jwk, authorization, outside, base = "http://proxy:8081/internal/", wayOut = "http://way-out:8082/", now = Date.now, reader = planeReader({ now }), record, times = TIMES, parts = PARTS, kinds = () => null }) {
   const inTurn = turns(), key = createPublicKey({ format: "jwk", key: jwk }), projectsOf = `out/api/v1/workspaces/${outside.split("/").at(-1)}/projects/`;
   const flow = waits({ reader, record, kinds, now });
-  const passing = changes({ reader, record, may: (person, action, place, end) => onProject(person, action, place, end), endOf: (task, states) => endOf(task, states), times: { change: times.change, after: times.after } });
+  const passing = changes({ reader, record, may: (person, action, place, end) => onProject(person, action, place, end), endOf: (task, states) => endOf(task, states), times: { change: times.change, after: times.after }, now });
   const making = pieces({ reader, record, outside, kinds, now, times: parts });
 
   async function read(url, headers, signal) {

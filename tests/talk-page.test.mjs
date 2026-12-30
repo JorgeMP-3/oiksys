@@ -19,6 +19,8 @@ const button = (at, name) => at.getByRole("button", { name, exact: true }), form
 const said = (at) => at.locator(".ok-talk-one .ok-talk-text"), box = (at) => at.locator(".ok-talk-box textarea"), turn = (page) => panel(page).locator(".ok-talk-turn strong"), done = (page, words) => page.locator(".ok-done", { hasText: words }).waitFor();
 // A press in the same place as the one that opened something would be taken for its second one (twice.js).
 const calm = (page) => page.waitForTimeout(600);
+// What has changed has to be read: in the same place, a press waits longer.
+const reads = (page) => page.waitForTimeout(1100);
 
 for (const [name, ASKERS, ANSWERERS] of [["Lucía on a phone and Marta on a computer", PHONE, COMPUTER], ["Lucía on a computer and Marta on a phone", COMPUTER, PHONE]]) describe(name, { skip: PHONE?.launch && COMPUTER?.launch ? false : "one of the two engines is not installed" }, () => {
   let demo, browsersOpen = [];
@@ -117,9 +119,9 @@ for (const [name, ASKERS, ANSWERERS] of [["Lucía on a phone and Marta on a comp
     await panel(answerer.page).getByText("Lucía ha escrito mientras lo mirabas").waitFor();
     const { body: before } = await answerer.api(`/api/bff/v1/clients/${HOTEL}/context`);
     assert.deepEqual(before.texts, [], "nothing is kept yet");
-    await calm(answerer.page);
+    await reads(answerer.page);
     if (await button(panel(answerer.page), "He leído el cambio").count()) await button(panel(answerer.page), "He leído el cambio").click();
-    await calm(answerer.page);
+    await reads(answerer.page);
     await button(panel(answerer.page), "Guardarla y terminar").click();
     await done(answerer.page, "Contestado");
 
@@ -141,8 +143,15 @@ for (const [name, ASKERS, ANSWERERS] of [["Lucía on a phone and Marta on a comp
     const [asker, answerer] = await Promise.all([as(t, [0, "accounts"]), as(t, [1, "admin"])]);
     const theirs = async () => { const { body } = await answerer.api(`/api/bff/v1/requests/${id(2)}`); return [body.request.messages.map(({ text, program }) => [text, program]), body.request.prepared_message]; };
     assert.match(await row(asker.page, MOVED).evaluate((one) => one.textContent), /Marta te ha contestado/);
+    // With a photo, it is their photo: of whoever has answered, and of Lucía beside her agent.
+    const photo = (person) => `/api/bff/v1/people/${person}/photo/1`, dot = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+    await asker.page.route("**/api/bff/v1/people?*", (route) => route.fulfill({ json: { people: [OWNER, BEA].map((id) => ({ id, photo: { src: photo(id), width: 1, height: 1 } })) } }));
+    await asker.page.route("**/api/bff/v1/people/*/photo/*", (route) => route.fulfill({ contentType: "image/png", body: dot }));
+    await asker.home();
+    await row(asker.page, MOVED).locator(`.ok-turn-see img[src="${photo(OWNER)}"]`).waitFor({ state: "attached" });
     await asker.opens(MOVED);
     await panel(asker.page).getByText(/^Tu agente ha escrito tu respuesta\. Solo la ves tú$/).waitFor();
+    await panel(asker.page).locator(`.ok-talk-agent img[src="${photo(BEA)}"]`).waitFor({ state: "attached" });
     assert.deepEqual([await panel(asker.page).locator(".is-ready .ok-talk-answer").innerText(), await theirs()], [READY, [[[WHEN, null]], null]]);
     await button(panel(asker.page), "Cambiarla").click();
     assert.equal(await box(panel(asker.page)).inputValue(), READY, "its words, to be changed before they go");
@@ -161,5 +170,35 @@ for (const [name, ASKERS, ANSWERERS] of [["Lucía on a phone and Marta on a comp
     // Whose turn it is goes with the name of what leads.
     await answerer.page.locator(".ok-lead-talk").getByText("Lucía lo ha visto").waitFor();
     assert.deepEqual([(await theirs())[0].length, asker.errors, answerer.errors], [3, [], []]);
+  });
+
+  // What the server answers without the client is in tests/requests-talk.test.mjs: here it answers that, and then as before.
+  test("the client is taken away while they write: only their words stay, and it goes on when it is given back", { timeout: LIMIT }, async (t) => {
+    const [asker, answerer] = await Promise.all([as(t, [0, "accounts"]), as(t, [1, "admin"])]), mine = "¿Con la foto del escaparate?", { page } = answerer, last = "¿Y el cartel de enero?";
+    assert.equal((await asker.api(`/api/bff/v1/requests/${id(3)}`, "PUT", { client_id: HOTEL, area: "admin", question: last, about: null })).status, 200);
+    await answerer.home();
+    await answerer.opens(last);
+    await button(panel(page), "Preguntar a Lucía").click();
+    await box(panel(page)).fill(mine);
+    await calm(page);
+    const none = { status: 404, json: { error: { code: "not_found", message: "No existe." } } }, away = (url) => url.pathname.startsWith(`/api/bff/v1/requests/${id(3)}`) || url.pathname.includes(`/clients/${HOTEL}`), list = (url) => url.pathname === "/api/bff/v1/requests";
+    const without = async (route) => { const answer = await route.fetch(), body = await answer.json(); await route.fulfill({ response: answer, json: { ...body, to_answer: body.to_answer.filter((one) => one.id !== id(3)) } }); };
+    await page.route(away, (route) => route.fulfill(none));
+    await page.route(list, without);
+    const back = () => page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await back();
+    await panel(page).getByText("Lo que estabas escribiendo").waitFor();
+    await panel(page).getByText(mine).waitFor();
+    const seen = await panel(page).innerText() + await row(page, "Lo que estabas escribiendo").innerText();
+    assert.deepEqual([last, "Hotel Cala Surna", "Lucía"].filter((one) => seen.includes(one)), [], "nothing of what was read");
+    // One that is on its way has its answer already.
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+    await back();
+    await panel(page).getByText(last).first().waitFor();
+    assert.equal(await box(panel(page)).inputValue(), mine);
+    await calm(page);
+    await button(panel(page), "Enviar").click();
+    await said(panel(page)).getByText(mine).waitFor();
+    assert.deepEqual(answerer.errors, []);
   });
 });
