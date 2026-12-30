@@ -2,8 +2,8 @@ import { UUID } from "./roles.mjs";
 import { OAuthError } from "./oauth-client.mjs";
 const LISTS={studio:["pending","to_review","performance"],paid:["ready_to_publish","stats","alerts","offer_alerts"]};
 export function sectionParams(section, search) {
-  // Today, notifications and notices of Inicio: always the person's own, with no filters.
-  if(["today","notifications","notices","plan"].includes(section)){if([...search.keys()].length)throw new OAuthError(400,"invalid_filters");return {};}
+  // Daily tasks, notifications and notices of Inicio: always the person's own, with no filters.
+  if(["notifications","notices","plan"].includes(section)){if([...search.keys()].length)throw new OAuthError(400,"invalid_filters");return {};}
   if(section==="planner")return plannerParams(search);
   const results=section==="results", inbox=section==="inbox", studio=section==="studio", dates=results?["from","to","compare_from","compare_to"]:inbox?[]:["from","to"];
   // To classify (nexo-recepcion.v1): only projects and their cursor, with no team, dates or type.

@@ -8,7 +8,7 @@
 import T from "../public/_frame/v1/es.js";
 import W from "../public/_frame/v1/es-work.js";
 import P from "../public/_frame/v1/es-profile.js";
-import PAGES from "../public/_frame/v1/pages.js";
+import PAGES, { currentSection } from "../public/_frame/v1/pages.js";
 import { guideMenu, inHelp, PROBLEMS } from "./render-frame-menu.mjs";
 import { sectionName, FOOT, HELP } from "../public/_frame/v1/menu-model.js";
 import { ALIASES } from "./frame-pages.mjs";
@@ -31,10 +31,10 @@ const BEFORE = { general: "General", departments: "Departamentos", applications:
 export function interfaceRows({ matrix, site }) {
   const t = T.interfaceGuide, f = T.frame, all = W.frame.all, plane = installation(site).plane;
   const tools = [["correo", INSTALLATION.correo], ["vault", INSTALLATION.vault]].filter(([, address]) => address);
-  const sections = (matrix?.sections ?? []).filter((s) => s.status !== "soon");
+  const sections = (matrix?.sections ?? []).filter(currentSection);
   const entry = (place) => (s) => ({ id: s.id, before: [BEFORE[s.group], s.label].filter(Boolean), place, label: sectionName(matrix, s), href: s.status === "module" ? s.href : PAGES[s.id] });
   const own = (id) => ({ id, before: [t.fresh], place: all, label: f.entries[id], href: PAGES[id] }), of = (id) => sections.filter((s) => s.id === id);
-  return [...of("home").map(entry(t.own)), own("tray"), own("clients"),
+  return [...of("home").map(entry(t.own)), own("clients"),
     ...sections.filter(({ id }) => id !== "home" && !FOOT.includes(id)).map(entry(all)),
     ...(plane ? [{ id: "plane", before: [t.plane], place: all, label: f.entries.plane, href: plane, out: true }] : []),
     ...tools.map(([id, address]) => ({ id, before: [t.plane], place: all, label: T.search.pages["app-" + id], href: address + "/", out: true })),

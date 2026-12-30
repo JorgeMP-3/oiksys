@@ -33,7 +33,7 @@ test("pages: the menu of the person and the sheets and guides with a name, by th
   const titles = (pages) => pages.map((page) => page.title);
   // The menu in its order, each entry under the title of its group; then the sheets, then the guides.
   // Clientes is the frame's own entry, after Plan: the box finds it under «Ir a» like any entry of the menu.
-  assert.deepEqual(paid.slice(0, 5), [{ title: "Inicio", url: "/next/", context: "" }, { title: "Bandeja", url: "/next/bandeja/", context: "" }, { title: "Plan", url: "/next/planificador/", context: "" }, { title: "Clientes", url: "/next/clientes/", context: "" }, { title: "Piezas", url: "/next/estudio/", context: "Estudio" }]);
+  assert.deepEqual(paid.slice(0, 4), [{ title: "Inicio", url: "/next/", context: "" }, { title: "Plan", url: "/next/planificador/", context: "" }, { title: "Clientes", url: "/next/clientes/", context: "" }, { title: "Piezas", url: "/next/estudio/", context: "Estudio" }]);
   assert.deepEqual(pagesFor(paid, "client").map((page) => page.url), ["/next/clientes/"]);
   assert.deepEqual(paid.find((page) => page.url === "/m/cuotas/"), { title: "Motor de cuotas", url: "/m/cuotas/", context: "Herramientas" });
   assert.deepEqual(paid.find((page) => page.url === PAGES.guias), { title: "Guías", url: "/next/guias/", context: "Ayuda" });

@@ -37,7 +37,7 @@ export const namesOf = (row) => { const some = row.cells.filter((cell) => cell.s
 // The menu of a role comes from the build, and the list of clients has the name that the company gives it now.
 export const roleMenu = (menu, catalogue = [], clientsTitle) => menu.map((name) => (name === "clients" ? catalogue.flatMap((group) => group.items).find((item) => item.id === "clients")?.label ?? clientsTitle : name)).filter(Boolean);
 
-const OWN = ["home", "clients", "all", "guias", "incidencias", "perfil", "conexiones", "aplicaciones", "tools", "tray"];
+const OWN = ["home", "clients", "all", "guias", "incidencias", "perfil", "conexiones", "aplicaciones", "tools"];
 /**
  * What this person may open, with what they may do in it, and what they do not have.
  * @param {{ catalogue: object[], sections: [string, string][], view: object | null, partial?: string[] }} o  partial: what the page says it lacks; view: permissionsView, or null in a company whose applications do not say it; of: how many of its clients this person sees

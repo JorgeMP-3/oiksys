@@ -9,11 +9,10 @@ import ES from "../public/_frame/v1/es.js";
 import { meantBy as helpOf, placeOf as helpPlace } from "../public/_frame/v1/help-model.js";
 import { meantBy, PARTS } from "../public/_frame/v1/profile-rows.js";
 import { frameRoute } from "../src/frame-entry.mjs";
-import PAGES, { TRAY_ALL_QUERY } from "../public/_frame/v1/pages.js";
+import PAGES from "../public/_frame/v1/pages.js";
 import { filtersOf, opening } from "../public/_frame/v1/pieces-model.js";
 import { planAddress, planState } from "../public/_frame/v1/plan-model.js";
 import { placeOf as websPlace } from "../public/_frame/v1/webs-model.js";
-import { SECTIONS, trayView } from "../public/_frame/v1/tray-model.js";
 import { aloneOf, totalsOf, FILTER_MAX, ADS_SHOWN, CLIENT_PERIODS, attentionOf, commonPeriodOf, coverageOf, clientPeriodOf, clientsAddress, listFilterOf, adsDatesOf, crmCostsOf, clientWebsOf, publishedWebOf, planClientPageOf, figureColumns, periodOf, adsBlockOf, adsOf, blockFailure, chosenOf, clientOf, clientPageOf, crmBlockOf, everyDenied, listFailure, listFigures, matching, membershipNotice, myClientsOf, planBlockOf, studioBlockOf } from "../public/_frame/v1/clients-model.js";
 
 const T = ES.clients, API = "/api/anuncios/v1", MINE = "/api/bff/v1/my-clients", BATCH = `${API}/clients/totals?period=last_30_days`;
@@ -94,7 +93,7 @@ test("the addresses the contract lets a module link are pages of the portal, and
   const linked = [...contract.matchAll(/^\| `(\/next\/[^?#`]+)([?#][^`]+)` \|/gm)].map(([, page, rest]) => [page, rest]);
   assert.deepEqual(linked, [
     [PAGES.clients, "?cliente=<cl_…>"], [PAGES.clients, "?cliente=<cl_…>&texto=<uuid>&version=<n>"], [PAGES.clients, "?buscar=<text>"], [PAGES.studio, "?persona=<uuid>"], [PAGES.plan, "?vista=areas"],
-    [PAGES.tray, TRAY_ALL_QUERY], [PAGES.webs, "?web=<slug>"], [PAGES.incidencias, "#ver=<owner>/<repository>/<number>"],
+    [PAGES.webs, "?web=<slug>"], [PAGES.incidencias, "#ver=<owner>/<repository>/<number>"],
     [PAGES.noticias, "?tipo=<application>"], [PAGES.guias, "?tipo=<application>"], [PAGES.conexiones, "#app-<application>"], [PAGES.perfil, "?ver=<part>"],
   ]);
   // What each row says after its address, as the page reads it.
@@ -113,8 +112,6 @@ test("the addresses the contract lets a module link are pages of the portal, and
   assert.deepEqual(plan, { month: "2026-01", view: "areas", brand: "x", model: "y", filters: { type: "vo", dealer: "z", show: "undecided" } });
   assert.equal(planAddress(PAGES.plan, planState(PAGES.plan, "2026-01"), { campaign: P1 }), `${PAGES.plan}?month=2026-01#campaign-${P1}`);
   says(row(PAGES.plan, "?vista"), ["month=", "brand", "model", "dealer", "type=vn", "vo", "show=alerts", "live", "pending", "undecided", "#campaign-"]);
-  assert.equal(trayView(TRAY_ALL_QUERY), "all");
-  says(row(PAGES.tray, TRAY_ALL_QUERY), SECTIONS.map(({ anchor }) => `#${anchor}\``));
   const source = (file) => readFile(new URL(`../${file}`, import.meta.url), "utf8");
   assert.deepEqual([websPlace("?web=demo&version=v2&con=v1"), websPlace("?webs=admin").kind], [{ kind: "web", web: "demo", version: "v2", compare: "v1" }, "admin"]);
   says(row(PAGES.webs, "?web"), ["version=", "con=", "?webs=admin"]);

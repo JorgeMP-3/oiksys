@@ -8,6 +8,8 @@
 // grants let them read that app (`readable`, from readableApps). The v1 rail never gets those grants, so it does
 // not show them; with a role, or for a guest, `readable` changes nothing.
 
+import { currentSection } from "./pages.js";
+
 // The menu entry of each module and the app that names it in GET /api/bff/v1/my-permissions.
 export const APP_OF = Object.freeze({ ads: "anuncios", crm: "crm", boards: "tableros" });
 const NONE = new Set();
@@ -52,7 +54,7 @@ export function halves(name) {
 export const sectionName = (matrix, section) => Object.hasOwn(matrix?.menuLabels ?? {}, section.label)
   ? matrix.menuLabels[section.label] : section.label;
 export function menuAreas(matrix) {
-  const available = new Set((matrix?.sections ?? []).filter(s => s.status !== "soon").map(s => s.id));
+  const available = new Set((matrix?.sections ?? []).filter(currentSection).map(s => s.id));
   return (matrix?.areas ?? AREAS).filter(area => area.entries.some(id => available.has(id)));
 }
 export const planeArea = areas => areas.find(area => area.entries.includes("studio")) ?? areas[0];
@@ -84,7 +86,7 @@ const inOrder = (items, order) => order.map((id) => items.find((item) => item.id
  *   without a visible entry is not returned.
  */
 export function menuFor({ matrix, user, tools = [], issues = false, labels = {}, pages = { home: "/next/" }, plane = "", readable = NONE, gallery = false, installed = {} }) {
-  const seen = (matrix?.sections ?? []).filter((section) => sectionVisible(matrix, user, user?.role, section.id, readable))
+  const seen = (matrix?.sections ?? []).filter((section) => currentSection(section) && sectionVisible(matrix, user, user?.role, section.id, readable))
     .map((section) => ({ id: section.id, label: sectionName(matrix, section), href: hrefOf(section, pages), icon: section.icon ?? "", ...(section.status === "module" && section.health ? { health: section.health } : {}) }));
   const areas = menuAreas(matrix);
   const external = plane && !user?.is_guest
@@ -93,9 +95,6 @@ export function menuFor({ matrix, user, tools = [], issues = false, labels = {},
   // The Clients entry is fixed outside the role matrix and visible only to the team.
   const clients = !user?.is_guest && pages.clients ? [{ id: "clients", label: labels.clients ?? "Clientes", href: pages.clients, icon: matrix.clientIcon ?? "clients" }] : [];
   const top = inOrder(seen, TOP);
-  // Inbox is the frame's own too, and the second entry: right after Inicio, for whoever sees Inicio. It carries
-  // no number: that would cost its reads on every page.
-  if (installed.plane !== false && pages.tray && top[0]?.id === "home") top.splice(1, 0, { id: "tray", label: labels.tray ?? "Bandeja", href: pages.tray, icon: "tray" });
   const menu = { top: [...top, ...clients, ...seen.filter((item) => !placed.has(item.id))], areas: [], tools: [], foot: inOrder(seen, FOOT), help: [] };
   if (!areas.length && external && seen.length) menu.top.push(external);
   for (const area of areas) {

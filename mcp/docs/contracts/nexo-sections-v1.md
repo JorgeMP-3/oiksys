@@ -4,6 +4,10 @@ The portal reads its sections from Plane with the credential of [`nexo-oauth-v1`
 checks the request, passes it to Plane as that person and returns the answer untouched. **Plane decides who sees what
 and calculates every figure**; the connector adds, removes and translates nothing.
 
+## Transition to [v2](nexo-sections-v2.md)
+
+The only caller was the portal on the internal network. It no longer requests the separate today feed. The previous version and this record keep the original interface for installations going back. See v2 for the retired addresses and how a stale request is answered.
+
 ## Request
 
 - Internal origin only, `http://plane-mcp:8000`. `GET`, no final slash (an extra one is a 404, never a redirect).
@@ -151,6 +155,4 @@ The month's pieces and those of the previous one, as Plane gives them: `nexo-pla
 ## Between the connector and Plane
 
 `POST /auth/mcp/nexo/section/` with the connector's service principal and
-`{"token_id", "token", "section", "workspace", "params"}`. Plane checks the credential on every call. The `mi_dia` tool
-reads `hoy`, `paid` and `recepcion` another way, `GET /api/v1/workspaces/<slug>/nexo/<section>/` with the person's own
-key, and gets the same answers.
+`{"token_id", "token", "section", "workspace", "params"}`. Plane checks the credential on every call.

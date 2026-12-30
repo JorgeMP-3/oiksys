@@ -13,9 +13,6 @@ import { handedRows } from "./handed-in-home.js";
  */
 export function homeReads({ data, read, pages }) {
   const may = (what) => (data.can ?? []).includes(what), link = (href) => planeLink(href, { plane: data.plane, workspace: data.workspace });
-  // A signal opens its own list in Resumen, which whoever reads /api/sections/paid can open. It leads to Piezas and to
-  // Resultados once those pages open with that permission alone.
-  const inSummary = (id) => `${pages.paid}#ok-b-${id}`;
   const READS = {
     tasks: async () => taskRows(await read("/api/sections/plan"), { link, plane: data.workspace ? link(`/${encodeURIComponent(data.workspace)}/`) : null }),
     pieces: async () => {
@@ -24,7 +21,7 @@ export function homeReads({ data, read, pages }) {
       return Object.assign(pieceRows(all, { link, approves }), about({ more: approves && all.next_cursor?.to_review ? [{ id: "pieces", href: pages.studio }] : [] }));
     },
     reception: incomingReader({ read, link }),
-    signals: async () => signalRows(await read("/api/sections/paid"), { offers: inSummary("offer_alerts"), ads: inSummary("alerts"), ready: inSummary("ready"), link }),
+    signals: async () => signalRows(await read("/api/sections/paid"), { link }),
     notifications: async () => notificationRows(await read("/api/sections/notifications"), { link }),
     // With the `read` of the page, as the others: what is cut because they are leaving is not said to have failed.
     agents: async () => agentRows(parseAgentNotices(await read("/api/agentes/v2/notices?limit=20", { timeout: 10_000 }))),
