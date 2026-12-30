@@ -418,10 +418,17 @@ taken out and installed again, and everybody connects again. `review-app` writes
 The command above uses public DNS. For a [private HTTPS destination](contracts/oiksys-way-out-v1.md#private-https-destinations),
 first create the root-owned directory `/var/lib/oiksys/private-outside/plane-tasks/`. Put the hostname and private
 IPv4 address on one line in `host`, for example `plane.example.test 10.10.30.12`, and the authority's public
-certificate in `root.crt`. Use regular files and directories without symlinks. Then use
+certificate in `root.crt`. Use regular files and directories without symlinks. Set the certificate
+file to mode 0644 and include only public PEM certificates. Keep private keys off the portal. Then use
 `--outside https://plane.example.test/demo --private-outside` in the same command. Check the printed private
 address. If the option and directory disagree, the installer stops. Move any leftover entry aside before
 choosing public DNS. Only applications with personal keys support a private destination.
+
+After repairing the directory or replacing the certificate file, run `sudo deploy/server/oiksys start`
+and then `sudo deploy/server/oiksys status`. Check the private address and resolve any warning about
+the running container. Try a read in Tareas to check that Plane presents a trusted certificate.
+An invalid route stops changes to the agent door and both manual and nightly backups before the portal
+closes. Repair the named route and repeat the missed backup.
 
 Then, in this order:
 
@@ -638,6 +645,8 @@ sudo deploy/server/oiksys remove-app cuts --keep-data
 ```
 
 The command removes the page, API, server, gateway, network, active package and credential. The audit history remains.
+An application with a damaged private route can still be removed. Other installed routes must be valid.
+Its private directory stays in place. Check its contents before reusing the application name.
 For an application that goes out, it also deletes the keys of the people and first writes who had one, on the screen and in a private file
 under `/var/lib/oiksys/retired/`: those keys go on working in the other program until they are deleted there.
 Verify that both the page and health URL return 404. Restoring an older backup can reinstate the application and its

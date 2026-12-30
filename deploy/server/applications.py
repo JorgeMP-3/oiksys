@@ -60,6 +60,7 @@ def installed(state):
 
 def status(state):
     names = sorted(installed(state))
+    policies = policy(state / "site") if names else {}
     for name in names:
         package = state / "applications" / name
         version = read(state / "site/modules" / name / MANIFEST)["version"]
@@ -73,11 +74,11 @@ def status(state):
         result = subprocess.run(["docker", "inspect", "-f",
                                  "{{.State.Status}} {{.State.ExitCode}} {{.State.OOMKilled}}", container],
                                 capture_output=True, text=True)
+        if "outside" in policies.get(name, {}):
+            way_out.status(state, name, policies[name])
         if result.returncode:
             print("  No container found. Run oiksys start.")
             continue
-        if name in way_out.names(policy(state / "site")):
-            way_out.status(name)
         phase, code, oom = result.stdout.split()
         if phase != "running":
             print(f"  {phase}, exit {code}." + (" Memory limit exceeded." if oom == "true" else ""))
@@ -89,28 +90,38 @@ def status(state):
         print(f"Free on the installation filesystem: {shutil.disk_usage(state).free // 1024} KiB.")
 
 
+def application_label(site, name):
+    if re.fullmatch("[a-z][a-z0-9-]{1,30}[a-z0-9]", name):
+        try:
+            return f'{visible(read(site / "modules" / name / MANIFEST)["titulo"])} ({name})'
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+    return visible(name)
+
+
 def incompatible(site, names):
-    def label(name):
-        if re.fullmatch("[a-z][a-z0-9-]{1,30}[a-z0-9]", name):
+    labels = ", ".join(application_label(site, name) for name in sorted(names))
+    return ValueError(way_out.TEXT["incompatible"].format(names=labels))
+
+
+def check_private_routes(site, *, removing=None):
+    policies = policy(site)
+    for name, entry in policies.items():
+        if "private_outside" in entry and name != removing:
             try:
-                return f'{visible(read(site / "modules" / name / MANIFEST)["titulo"])} ({name})'
-            except (OSError, ValueError, KeyError, TypeError):
-                pass
-        return visible(name)
-
-    return ValueError(way_out.TEXT["incompatible"].format(names=", ".join(map(label, sorted(names)))))
+                way_out.private_target(site.parent, name, entry.get("outside"))
+            except ValueError as error:
+                raise ValueError(f"{application_label(site, name)}: {error}") from error
+    return policies
 
 
-def require_support(release, site=None):
+def require_support(release, site=None, *, removing=None):
     if not (release / OPERATOR).is_file():
         if site and policy(site):
             raise incompatible(site, policy(site))
         raise ValueError("This release cannot host applications. Use a compatible release or retire "
                          "the installed applications first with remove-app --keep-data.")
-    policies = policy(site) if site else {}
-    for name, entry in policies.items():
-        if "private_outside" in entry:
-            way_out.private_target(site.parent, name, entry.get("outside"))
+    policies = check_private_routes(site, removing=removing) if site else {}
     going = way_out.names(policies)
     if going and not way_out.supported(release):
         raise ValueError("This release has no way out for " + ", ".join(going) + ". Use a compatible release or retire "
@@ -450,7 +461,7 @@ def confirm_update(manifest, address, actions, routes, reads, changes, previous,
 
 def prepare(state, revision, args):
     """Check a complete candidate before interrupting any running service."""
-    require_support(state / "release", state / "site")
+    require_support(state / "release", state / "site", removing=args.id if args.action == "remove-app" else None)
     time_zone(state / "site")
     pending = state / ".application-change"
     if pending.exists():
