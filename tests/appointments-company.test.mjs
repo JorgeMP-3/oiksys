@@ -148,10 +148,10 @@ for (const { name, wide, launch, context } of browsers()) {
       await put([all("leer"), { ...all("leer"), role: "admin" }, all("leer", "clientes"), { ...all("leer", "clientes"), role: "admin" }]);
       await page.goto(origin + "/citas/");
       await waits.waitFor();
-      assert.match(await said(waits), /^Primero hace falta un cliente .* no hay ninguno en activo\. Regístralo en Clientes y vuelve a Citas\. Ir a Clientes$/);
+      assert.match(await said(waits), /^Primero hace falta un cliente .* no hay ninguno en activo\. Créalo en Clientes y vuelve a Citas\. Ir a Clientes$/);
       assert.equal(await waits.getByRole("link").getAttribute("href"), "/next/clientes/");
       await enter("empleado", "/citas/");
-      await waits.getByText("Pide a Lucía Roble que lo registre").waitFor();
+      await waits.getByText("Pide a Lucía Roble que lo cree").waitFor();
       assert.equal(await waits.getByRole("link").count(), 0);
       const { status, body } = await api("/api/citas/v1/inicio");
       assert.deepEqual([status, body], [200, { schema_version: "oiksys-work.v1", items: [] }]);
