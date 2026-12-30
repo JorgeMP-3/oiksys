@@ -123,9 +123,8 @@ const FOLLOW = {
   aspecto: async (s) => {
     await s.go(PROFILE);
     const who = s.page.locator("[data-ok-who]:visible summary");
-    // A phone shows the initials, and not the name.
-    assert.equal(await who.locator(".ok-who-name").isVisible(), s.wide);
-    assert.match(s.said, s.wide ? /tu nombre/ : /tus iniciales/);
+    assert.equal(await who.locator(".ok-who-name").isVisible(), false);
+    assert.match(s.said, /tu foto o tus iniciales/);
     await who.click();
     for (const name of ["Claro", "Oscuro"]) await s.see(name, s.page.locator(".ok-who-menu:visible").getByRole("button", { name }));
   },
