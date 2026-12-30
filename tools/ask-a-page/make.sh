@@ -7,6 +7,9 @@ set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd -P); repo=$(cd "$here/../.." && pwd -P)
 folder=${ASK_FOLDER:-/home/dev/oiksys/notes/ask-a-page}; state=${ASK_STATE:-$folder-place}
 port=8475; inner=18475; base=oiksys-ask-a-page
+# Only over Tailscale, at the name this machine has there.
+self() { tailscale status --json | node -p "const { DNSName, TailscaleIPs } = JSON.parse(require('fs').readFileSync(0)).Self; $1"; }
+address="https://$(self 'DNSName.replace(/\.$/, "")'):$port"
 say() { echo "· $*"; }
 
 box=$(incus list -c n -f csv | grep -E "^$base-[0-9]{8}$" | tail -1 || true)
@@ -17,7 +20,7 @@ if [ -z "$box" ]; then
   box keep "$box"
 fi
 [ "$(incus list "^$box$" -c s -f csv)" = RUNNING ] || incus start "$box"
-incus config set "$box" limits.memory=3GiB boot.autostart=true environment.OIKSYS_SIM_DATABASE=/srv/place/cache/empty-database
+incus config set "$box" limits.memory=3GiB boot.autostart=true environment.OIKSYS_SIM_DATABASE=/srv/place/cache/empty-database environment.PLACE_ADDRESS="$address"
 root() { incus exec "$box" -- "$@" < /dev/null; }
 as() { incus exec "$box" --user 1000 --group 1001 --env HOME=/home/ubuntu --cwd "${at:-/srv/app}" -- "$@" < /dev/null; }
 
@@ -54,6 +57,8 @@ device kit-pages disk source="$folder/herramientas" path=/srv/kit/herramientas s
 device kit-pictures disk source="$folder/pictures" path=/srv/kit/pictures shift=true
 device place disk source="$state" path=/srv/place shift=true
 device web proxy listen=tcp:127.0.0.1:$inner connect=tcp:127.0.0.1:4393
+# So that try.sh opens the real address from inside: its certificate and the way in are tried too.
+device link proxy bind=instance listen=tcp:127.0.0.2:$port connect=tcp:"$(self 'TailscaleIPs[0]')":$port
 as sh -c 'ln -sfn /srv/app/node_modules /srv/place/node_modules'
 
 say "the packages of the two kinds of page, for ./devkit crear without the network"
@@ -79,4 +84,4 @@ if [ -z "$(find "$folder/herramientas" -mindepth 1 -maxdepth 1 -not -name '.*')"
   say "the two pages that are there from the beginning"
   "$folder/reset" --first
 fi
-say "ready: https://development.tail225518.ts.net:$port/"
+say "ready: $address/"

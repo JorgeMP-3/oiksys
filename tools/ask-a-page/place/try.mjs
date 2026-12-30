@@ -22,7 +22,7 @@ const show = (...args) => new Promise((resolve) => {
 });
 const forget = () => new Promise((resolve) => request({ socketPath: SOCKET, path: "/forget", method: "POST" }, (r) => r.resume().on("end", resolve)).end(JSON.stringify({ name: NAME })));
 
-const browser = await chromium.launch({ args: ["--host-resolver-rules=MAP development.tail225518.ts.net 127.0.0.2"] });
+const browser = await chromium.launch({ args: [`--host-resolver-rules=MAP ${new URL(ADDRESS).hostname} 127.0.0.2`] });
 try {
   const context = await browser.newContext({ locale: "es-ES", viewport: { width: 1280, height: 800 } });
   const open = async (who) => { const page = await context.newPage(); await page.goto(`${ADDRESS}/m/${NAME}/?persona=${who}`); return page; };
@@ -38,17 +38,17 @@ try {
   await waiting.getByRole("heading", { name: "Ensayo" }).waitFor({ timeout: 8000 });
   step("a tab that was open before there was a page has it now");
 
-  const luis = waiting, nora = await open("nora");
+  const luis = waiting, designer = await open("nora");
   await luis.getByText("La ves como Luis Pardo, de Clientes").waitFor();
-  await nora.getByText("La ves como Nora Vidal, de Diseño").waitFor();
+  await designer.getByText("La ves como Nora Vidal, de Diseño").waitFor();
   const add = async (page, text) => { await page.getByLabel("Nueva nota").fill(text); await page.getByRole("button", { name: "Guardar" }).click(); };
   await add(luis, "De Luis");
-  await nora.getByText("De Luis").waitFor({ timeout: 6000 });
-  await nora.getByRole("checkbox", { name: /De Luis/ }).click();
+  await designer.getByText("De Luis").waitFor({ timeout: 6000 });
+  await designer.getByRole("checkbox", { name: /De Luis/ }).click();
   await luis.getByRole("checkbox", { name: /De Luis/, checked: true }).waitFor({ timeout: 6000 });
   step("what one writes and changes, the other sees, each tab with its own person");
 
-  await nora.getByLabel("Nueva nota").fill("A medias");
+  await designer.getByLabel("Nueva nota").fill("A medias");
   edit("src/es.ts", 'title: "Ensayo"', 'title: "Ensayo dos"');
   result = await show();
   assert.equal(result.code, 0, result.output);
@@ -56,10 +56,10 @@ try {
   await luis.getByRole("heading", { name: "Ensayo dos" }).waitFor({ timeout: 8000 });
   step(`a new version is in the open tab ${Math.round(performance.now() - changed)} ms after ./show`);
   await luis.getByText("De Luis").waitFor();
-  await nora.getByRole("button", { name: /versión nueva/ }).waitFor({ timeout: 8000 });
-  assert.equal(await nora.getByLabel("Nueva nota").inputValue(), "A medias");
-  await nora.getByRole("button", { name: /versión nueva/ }).click();
-  await nora.getByRole("heading", { name: "Ensayo dos" }).waitFor();
+  await designer.getByRole("button", { name: /versión nueva/ }).waitFor({ timeout: 8000 });
+  assert.equal(await designer.getByLabel("Nueva nota").inputValue(), "A medias");
+  await designer.getByRole("button", { name: /versión nueva/ }).click();
+  await designer.getByRole("heading", { name: "Ensayo dos" }).waitFor();
   step("over something half written it does not change by itself: the bar offers it");
 
   for (const [what, from, to] of [["its types", "useState(\"\");", "useState<number>(\"\");"], ["the screen of whoever opens it", "  const [text, setText]", "  if (typeof window !== \"undefined\" && records) throw new Error(\"broken\");\n  const [text, setText]"]]) {

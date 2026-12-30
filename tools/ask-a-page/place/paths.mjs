@@ -11,7 +11,7 @@ export const CACHE = path.join(STATE, "cache"); // only to be faster
 export const BUILDING = path.join(STATE, "building"); // where ./show tries a copy
 export const SOCKET = process.env.PLACE_SOCKET ?? "/run/ask-a-page/control.sock"; // where ./show asks for the change
 export const TICKETS = "/tmp/ask-a-page-turns";
-export const ADDRESS = process.env.PLACE_ADDRESS ?? "https://development.tail225518.ts.net:8475";
+export const ADDRESS = process.env.PLACE_ADDRESS ?? "http://localhost:4393"; // make.sh says the real one;
 export const NAME = /^[a-z][a-z0-9-]{1,30}[a-z0-9]$/;
 
 export const folderOf = (name, version) => path.join(PAGES, name, String(version));

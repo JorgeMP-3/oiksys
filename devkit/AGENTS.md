@@ -106,6 +106,8 @@ console.log(done.summary);
 - It works in light and dark by itself: never write a colour by hand.
 - Every screen has its states: loading, empty («No ves ningún cliente»), no access, not available and ready.
 - `ToolBoundary`, in `src/main.tsx`, stays round the whole tool: if a screen fails, whoever opened it reads «No se ha podido mostrar», with «Reintentar», instead of a blank page. The error is in the console of the browser. It does not replace the states above.
+- **No `<form>`, `print()` or clipboard.** Inside OikSys the page lives in a frame that lets none of them through, and they fail without a word. Use a `Button` with `onClick`, and Enter in the field with `onKeyDown`.
+- The page does not know the name of who is looking, nor who is in the team.
 - The texts go in `src/es.ts` and the title of the tab in `index.html`.
 
 ## Rules
@@ -140,6 +142,7 @@ Faults: `identidad` (503 in everything), `crm` (503 in `crm.resultados`), `servi
 ## Full modules
 
 - The page calls its own API with `callOwnApi("/notes", { method: "POST", body: { text: "…" } })` or `useOwnApi("/notes")`. It still reads OikSys with `readCapability()`.
+- What it keeps is one text in each row. For several fields, keep them as JSON in `text`, up to 4,000 characters: `useRecords()`, in `src/records.ts`, reads, adds, changes and takes away rows like that, and reads them again every few seconds.
 - The server is `server/index.ts`. It uses the library `oiksys/server`, which is not edited, and reaches only its database and, with scope `cliente`, the portal to ask which clients the person sees. It cannot call other services, use `fetch`, open connections or import other network modules.
 - `pnpm dev` starts the server once, with a new database in memory. After a change in `server/`, `migrations/` or the manifest, stop it and start it again.
 - **It checks the scope in each request.** With `cliente`, both when it reads and when it writes.
