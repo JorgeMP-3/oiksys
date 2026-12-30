@@ -4,7 +4,6 @@ import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { createHome } from "../public/_frame/v1/home-state.js";
 import { agentRows, applicationRows, flat, signalRows, taskRows, toClassify } from "../public/_frame/v1/home-model.js";
-import { INBOX_ANCHOR } from "../public/_frame/v1/notices-model.js";
 import { perform, TOGETHER } from "../public/_frame/v1/work-actions.js";
 
 const PIECE = { id: "e1", key: "pieces:e1", source: "pieces", kind: "decision", title: "Cartel", people: [], waits: true, approval: { execution_id: "e1" }, actions: ["review", "approve", "openPlane"] };
@@ -399,7 +398,7 @@ test("the old address of the conversations without a client leads to the first o
   other.point(toClassify);
   assert.deepEqual([home.state().focus?.key, home.state().open, other.state().focus], ["reception:r1", null, null]);
   assert.deepEqual([toClassify({ kind: "notice", source: "reception" }), toClassify({ kind: "decision", source: "tasks", from: "reception" })], [false, true]);
-  assert.ok((await readFile(new URL("../public/_frame/v1/home.js", import.meta.url), "utf8")).includes(`"#${INBOX_ANCHOR}"`), "it is the one the links have");
+  assert.ok((await readFile(new URL("../public/_frame/v1/home.js", import.meta.url), "utf8")).includes(`"#por-clasificar"`), "it is the one the links have");
 });
 
 /** One source at once and another one after the list is on screen. */

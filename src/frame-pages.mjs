@@ -4,7 +4,7 @@
 // known fragment to its page (pageOfFragment in menu-model.js).
 // No imports: tests/frame-pages.test.mjs fails if a key of pages.js is missing here, or the reverse.
 export const CANONICAL = {
-  home: "/", plan: "/#plan", results: "/#results", studio: "/#studio", paid: "/#paid", webs: "/#webs", perfil: "/#perfil",
+  home: "/", plan: "/#plan", results: "/#results", studio: "/#studio", webs: "/#webs", perfil: "/#perfil",
   noticias: "/noticias/", guias: "/guias/", aplicaciones: "/aplicaciones/", conexiones: "/conexiones/",
   "app-plane": "/apps/plane/", "app-anuncios": "/apps/anuncios/", "app-crm": "/apps/crm/", "app-tableros": "/apps/tableros/",
   "app-administracion": "/apps/administracion/", "app-mcp": "/apps/mcp/", "app-correo": "/apps/correo/", "app-vault": "/apps/vault/", "app-webs": "/apps/webs/",
@@ -13,8 +13,8 @@ export const CANONICAL = {
 };
 
 // Pages with no other address than their own: Clientes (the list and the page of one), Herramientas (the gallery of the
-// team tools), Bandeja (what is waiting for the person) and Todo (the list of everything they may open).
-export const FRAME_OWN = Object.freeze(["clients", "tools", "tray", "all"]);
+// team tools), and Todo (the list of everything they may open).
+export const FRAME_OWN = Object.freeze(["clients", "tools", "all"]);
 
 // Addresses that no page has any more and people still keep: path → the page of pages.js they lead to.
 //   /shell/        Inicio with a session; its fragments go on from there like those of «/».

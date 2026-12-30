@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { renderMarkdown, resolveUrl } from "../src/render.mjs";
-import { newsPage } from "../src/render-frame.mjs";
+import { newsAttribute, newsBodies, newsOf } from "../src/render-help.mjs";
 import { assertCspSafeHtml } from "../src/csp.mjs";
 import { toNewsItems } from "../src/news.mjs";
 
@@ -57,11 +57,7 @@ test("the releases become news, without drafts and with the most recent first", 
     ],
     { repo: "x/y", app: "plane" },
   );
-  assert.deepEqual(items.map((i) => i.title), ["v1", "Dos"]);
-  const page = news => newsPage({ apps, news, site, lockup: "" });
-  const html = page({ items });
-  assert.ok(html.indexOf(">Dos<") < html.indexOf(">v1<"), "the most recent goes first");
-  assert.match(page({ items: [] }), /Todavía no hay noticias publicadas/);
+  assert.deepEqual(newsOf(items, apps).map((i) => i.title), ["Dos", "v1"]);
 });
 
 test("a release keeps its markdown as text: its markup is escaped and an address that is not https is dropped", () => {
@@ -70,7 +66,7 @@ test("a release keeps its markdown as text: its markup is escaped and an address
     body: '<script>alert(document.cookie)</script>\n\n**Texto** [peligro](javascript:alert(1))',
   }], { repo: "synthetic/release" });
   assert.equal(item.url, "#");
-  const html = newsPage({ apps: [], news: { items: [item] }, site, lockup: "" });
+  const html = `<div ${newsAttribute([item])}></div>${newsBodies([item])}`;
   assertCspSafeHtml(html);
   assert.ok(html.includes("&lt;script&gt;alert(document.cookie)&lt;/script&gt;"));
   assert.ok(html.includes("&lt;img src=x onerror="));

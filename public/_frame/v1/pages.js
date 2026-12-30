@@ -1,17 +1,17 @@
 // OikSys frame v1 · Built page addresses by menu entry. The canonical addresses and redirects live in
 // src/frame-pages.mjs and src/frame-entry.mjs.
-export const TRAY_ALL_QUERY = "?ver=todo";
+// Retired pages still have bookmarks and stored access settings. Never offer them as destinations.
+export const RETIRED = Object.freeze({ tray: "/next/bandeja/", paid: "/next/paid-media/" });
+export const currentSection = (section) => section.status !== "soon" && !Object.hasOwn(RETIRED, section.id);
 
-export default { home: "/next/", plan: "/next/planificador/", results: "/next/resultados/", studio: "/next/estudio/", paid: "/next/paid-media/", webs: "/next/webs/", noticias: "/next/noticias/", guias: "/next/guias/", aplicaciones: "/next/aplicaciones/", perfil: "/next/perfil/",
+export default { home: "/next/", plan: "/next/planificador/", results: "/next/resultados/", studio: "/next/estudio/", webs: "/next/webs/", noticias: "/next/noticias/", guias: "/next/guias/", aplicaciones: "/next/aplicaciones/", perfil: "/next/perfil/",
   conexiones: "/next/conexiones/", conectar: "/next/conectar/", "conectar-plane": "/next/conectar/plane/", "conectar-correo": "/next/conectar/correo/", "conectar-clickup": "/next/conectar/clickup/",
-  // Build the issues page only for installations that enable it (src/render-frame-issues.mjs).
+  // Old links open the problems view in Ayuda.
   incidencias: "/next/incidencias/",
   // Client list or individual client page with ?cliente=<id>.
   clients: "/next/clientes/",
   // Everything the person may open, by groups.
   all: "/next/todo/",
-  // The inbox uses the same sources as the home page. The ?ver=todo view groups items by section.
-  tray: "/next/bandeja/",
   // The viewer's available tools and instructions for making a tool.
   tools: "/next/herramientas/",
   // The sheet of each application and the two written guides (src/render-frame-sheets.mjs).

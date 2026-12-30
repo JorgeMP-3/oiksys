@@ -357,14 +357,14 @@ for (const { name, wide, launch, context } of browsers()) {
       assert.equal(await page.getByRole("button", { name: /Más tarde|Hecho|Asignar|Pedir cambios|Nuevo pendiente/ }).count(), 0, "what does not exist yet is not offered");
     });
 
-    open("a signal says whose it is, and leads to that client and to its list in Resumen", "agency", "/next/", async ({ page }) => {
+    open("a signal says whose it is, and leads to that client", "agency", "/next/", async ({ page }) => {
       const links = () => page.locator(".ok-panel-do").getByRole("link").evaluateAll((all) => all.map((link) => [link.textContent.trim(), link.getAttribute("href").replace(/cl_\w+/, "cl_")]));
       await page.locator(`${row("offers:o1")} .ok-row-main`).click();
-      assert.deepEqual(await links(), [["Abrir el cliente", "/next/clientes/?cliente=cl_"], ["Ver en Resumen", "/next/paid-media/#ok-b-offer_alerts"]]);
-      // Several clients in one row: it leads to the list, and not to one of them.
+      assert.deepEqual(await links(), [["Abrir el cliente", "/next/clientes/?cliente=cl_"]]);
+      // Several clients in one row: no single client to open.
       await page.keyboard.press("Escape");
       await page.locator(`${row("ads:alerts")} .ok-row-main`).click();
-      assert.deepEqual(await links(), [["Ver en Resumen", "/next/paid-media/#ok-b-alerts"]]);
+      assert.deepEqual(await links(), []);
     });
 
     // Every source answers that there is nothing, but for what is given here.

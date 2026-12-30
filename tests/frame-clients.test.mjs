@@ -9,13 +9,11 @@ import ES from "../public/_frame/v1/es.js";
 import { meantBy as helpOf, placeOf as helpPlace } from "../public/_frame/v1/help-model.js";
 import { meantBy, PARTS } from "../public/_frame/v1/profile-rows.js";
 import { frameRoute } from "../src/frame-entry.mjs";
-import PAGES, { TRAY_ALL_QUERY } from "../public/_frame/v1/pages.js";
+import PAGES from "../public/_frame/v1/pages.js";
 import { filtersOf, opening } from "../public/_frame/v1/pieces-model.js";
 import { planAddress, planState } from "../public/_frame/v1/plan-model.js";
 import { placeOf as websPlace } from "../public/_frame/v1/webs-model.js";
-import { SECTIONS, trayView } from "../public/_frame/v1/tray-model.js";
 import { aloneOf, totalsOf, FILTER_MAX, ADS_SHOWN, CLIENT_PERIODS, attentionOf, commonPeriodOf, coverageOf, clientPeriodOf, clientsAddress, listFilterOf, adsDatesOf, crmCostsOf, clientWebsOf, publishedWebOf, planClientPageOf, figureColumns, periodOf, adsBlockOf, adsOf, blockFailure, chosenOf, clientOf, clientPageOf, crmBlockOf, everyDenied, listFailure, listFigures, matching, membershipNotice, myClientsOf, planBlockOf, studioBlockOf } from "../public/_frame/v1/clients-model.js";
-import { clientsPage } from "../src/render-frame.mjs";
 
 const T = ES.clients, API = "/api/anuncios/v1", MINE = "/api/bff/v1/my-clients", BATCH = `${API}/clients/totals?period=last_30_days`;
 const P1 = "11111111-1111-4111-8111-111111111111", P2 = "22222222-2222-4222-8222-222222222222", OTHER = "33333333-3333-4333-8333-333333333333";
@@ -95,7 +93,7 @@ test("the addresses the contract lets a module link are pages of the portal, and
   const linked = [...contract.matchAll(/^\| `(\/next\/[^?#`]+)([?#][^`]+)` \|/gm)].map(([, page, rest]) => [page, rest]);
   assert.deepEqual(linked, [
     [PAGES.clients, "?cliente=<cl_…>"], [PAGES.clients, "?cliente=<cl_…>&texto=<uuid>&version=<n>"], [PAGES.clients, "?buscar=<text>"], [PAGES.studio, "?persona=<uuid>"], [PAGES.plan, "?vista=areas"],
-    [PAGES.tray, TRAY_ALL_QUERY], [PAGES.webs, "?web=<slug>"], [PAGES.incidencias, "#ver=<owner>/<repository>/<number>"],
+    [PAGES.webs, "?web=<slug>"], [PAGES.incidencias, "#ver=<owner>/<repository>/<number>"],
     [PAGES.noticias, "?tipo=<application>"], [PAGES.guias, "?tipo=<application>"], [PAGES.conexiones, "#app-<application>"], [PAGES.perfil, "?ver=<part>"],
   ]);
   // What each row says after its address, as the page reads it.
@@ -114,8 +112,6 @@ test("the addresses the contract lets a module link are pages of the portal, and
   assert.deepEqual(plan, { month: "2026-01", view: "areas", brand: "x", model: "y", filters: { type: "vo", dealer: "z", show: "undecided" } });
   assert.equal(planAddress(PAGES.plan, planState(PAGES.plan, "2026-01"), { campaign: P1 }), `${PAGES.plan}?month=2026-01#campaign-${P1}`);
   says(row(PAGES.plan, "?vista"), ["month=", "brand", "model", "dealer", "type=vn", "vo", "show=alerts", "live", "pending", "undecided", "#campaign-"]);
-  assert.equal(trayView(TRAY_ALL_QUERY), "all");
-  says(row(PAGES.tray, TRAY_ALL_QUERY), SECTIONS.map(({ anchor }) => `#${anchor}\``));
   const source = (file) => readFile(new URL(`../${file}`, import.meta.url), "utf8");
   assert.deepEqual([websPlace("?web=demo&version=v2&con=v1"), websPlace("?webs=admin").kind], [{ kind: "web", web: "demo", version: "v2", compare: "v1" }, "admin"]);
   says(row(PAGES.webs, "?web"), ["version=", "con=", "?webs=admin"]);
@@ -213,16 +209,6 @@ test("the days without data are said, and what asks for a look: the verdicts of 
   // The dates are named only when every account was read for the same ones.
   const dates = { from: "2026-10-22", to: "2026-10-28" };
   assert.deepEqual([commonPeriodOf({ periods: [dates, { ...dates, timezone: "x" }] }), commonPeriodOf({ periods: [dates, { from: "2026-10-21", to: "2026-10-28" }] }), commonPeriodOf({ periods: [] }), commonPeriodOf(null)], [dates, null, null, null]);
-});
-
-test("the page: one h1, the status line, the frame's script; nothing of the address", () => {
-  const html = clientsPage({ site: { installation: { plane: "https://plane.example" } }, lockup: "" });
-  assert.equal(html.match(/<h1\b/g).length, 1);
-  assert.match(html, /<script type="module" src="\/_frame\/v1\/clients\.js"/);
-  assert.match(html, /role="status" data-ok-clients-status/);
-  assert.match(html, /data-ok-clients data-ok-plane="https:\/\/plane\.example"/);
-  assert.match(html, /data-ok-current="clients"/);
-  assert.doesNotMatch(html, /\sstyle=|<style|\son[a-z]+=/i);
 });
 
 test("client periods use only supported owner filters and handle closed months and leap years", () => {

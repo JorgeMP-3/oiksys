@@ -11,7 +11,7 @@ import { appSheetPage, mobileGuidePage, websGuidePage } from "./render-frame-she
 import { interfaceGuidePage } from "./render-frame-guide.mjs";
 import { firstDayGuidePage } from "./render-frame-first-day.mjs";
 import PAGES from "../public/_frame/v1/pages.js";
-import { accessDeniedPage, appsPage, departmentPage, brandLockup, companyLogo, entryPage, frameManifest, installation, notFoundPage, plannerPage, toolsPage, trayPage, resultsPage } from "./render-frame.mjs";
+import { accessDeniedPage, appsPage, piecesPage, brandLockup, companyLogo, entryPage, frameManifest, installation, notFoundPage, plannerPage, toolsPage, resultsPage } from "./render-frame.mjs";
 import { websPage } from "./render-webs-page.mjs";
 import { IDENTITY_MODULES, MODULE_PATHS, INSTALLED } from "./modules.mjs";
 import { firstPaintCss, firstPaintPre } from "./frame-first-paint.mjs";
@@ -54,7 +54,7 @@ export function guidesWithVideos(guides, hasVideo) {
 
 // The files that the HTML links by a fixed name carry ?v=<hash of their content>: if they change, the browser and
 // Cloudflare ask for the new one instead of serving their cached one.
-export const VERSIONED = ["pre.js", "home.js", "all.js", "tool.js", "tokens.css", "frame.css", "work.css", "entry.css", "guest.css", "webs.css", "frame.js", "page.js", "guides.js", "connect.js", "report.js", "dept.js", "pieces.js", "webs.js", "plan.js", "clients.js", "admin.js", "admin.css", "company.css", "profile.js", "issues.js", "entry.js", "guest.js", "help.js", "help.css", "profile.css"].map((file) => `/_frame/v1/${file}`)
+export const VERSIONED = ["pre.js", "home.js", "all.js", "tool.js", "tokens.css", "frame.css", "work.css", "entry.css", "guest.css", "webs.css", "page.js", "connect.js", "report.js", "pieces.js", "webs.js", "plan.js", "clients.js", "admin.js", "admin.css", "company.css", "profile.js", "entry.js", "guest.js", "help.js", "help.css", "profile.css"].map((file) => `/_frame/v1/${file}`)
   .concat("/brand/favicon.svg", "/brand/favicon-32.png", "/brand/apple-touch-icon.png");
 
 // A poster that shows the name of the product: an installation made for the versions with two names has one for each.
@@ -173,9 +173,7 @@ export async function build(outDir = join(root, "dist/oiksys"), { pluginsFile = 
     ...(complete || matrix.sections.some((section) => section.id === "webs") ? { "next/webs/index.html": websPage(common) } : {}),
     ...(SERVICES.plane ? {
       "next/planificador/index.html": plannerPage(common),
-      "next/bandeja/index.html": trayPage(common),
-      "next/estudio/index.html": departmentPage({ ...common, section: "studio" }),
-      "next/paid-media/index.html": departmentPage({ ...common, section: "paid" }),
+      "next/estudio/index.html": piecesPage(common),
       "next/resultados/index.html": resultsPage(common),
       "next/conectar/plane/index.html": connectPlaneFramePage(common),
     } : {}),
@@ -236,10 +234,7 @@ export async function build(outDir = join(root, "dist/oiksys"), { pluginsFile = 
   for (const font of new Set([...tokens.matchAll(/url\("fonts\/([^"?/]+\.woff2)"\)/g)].map(([, name]) => name)))
     tokens = tokens.replaceAll(`url("fonts/${font}")`, `url("fonts/${font}?v=${await hashOf(join(frameDir, "fonts", font))}")`);
   await writeFile(join(frameDir, "tokens.css"), tokens);
-  // The bridge runs on every module page of the team, so it is kept light: pre.js as a
-  // function the bridge calls when it puts the rail (a module the browser keeps, not a script asked on every page)
-  // and one stylesheet (fonts are named relative to this folder in all three).
-  await writeFile(join(frameDir, "pre-run.js"), `export function pre() {\n${await readFile(join(frameDir, "pre.js"), "utf8")}\n}\n`);
+  // The bridge loads one stylesheet. Fonts in all three sheets are relative to its folder.
   await writeFile(join(frameDir, "bridge.all.css"), (await Promise.all(["tokens.css", "frame.css", "bridge.css"].map((css) => readFile(join(frameDir, css), "utf8")))).join("\n"));
   // A module page that links the shell is born with the frame's look: the served shell.css and pre.js get the frame's tokens, the mapping and the frame's own pre.js, all keyed on the
   // mark (src/frame-first-paint.mjs). Without the mark both files behave as their sources.
