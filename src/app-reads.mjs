@@ -279,7 +279,8 @@ export class AppReads {
     } finally { this.#calls.delete(claims.jti); }
   }
 
-  async read(given, preparing, previousVersion) {
+  /** `change`: the one that the portal reads this for. The agent does not get what was read then, so the record does not say that it did. */
+  async read(given, preparing, previousVersion, change = null) {
     await this.active({ given });
     const op = this.reads.get(given.operation);
     // Only the portal's proposal path supplies preparation details, never an agent input.
@@ -303,8 +304,8 @@ export class AppReads {
     await this.context.db.tx(async tx => {
       await this.context.permissions.lock(tx);
       await this.current(tx, call);
-      await tx.run("INSERT INTO oiksys_app_reads (person_id, connection_id, operation, clients, at) VALUES ($1,$2,$3,$4,$5)",
-        [given.person_id, given.connection_id, op.id, JSON.stringify(clients.filter(one => !op.salida || one.project).map(one => one.id)), this.context.now()]);
+      await tx.run("INSERT INTO oiksys_app_reads (person_id, connection_id, program, operation, clients, at) VALUES ($1,$2,$3,$4,$5,$6)",
+        [given.person_id, given.connection_id, given.program, change ?? op.id, JSON.stringify(clients.filter(one => !op.salida || one.project).map(one => one.id)), this.context.now()]);
     });
     this.check(call);
     const noun = this.noun();

@@ -203,3 +203,4 @@ only `{"items":["done"]}` or `{"items":[]}` (T, `tests/appointment-proposals.tes
 
 The list with its words, until it is discarded, expires or its result is read, or for a week after it ends. After that, only who, with which connection, which change, in which
 clients, how many things and what became of them, without any word of theirs, in `oiksys_proposal_log`, which can only be added to (T).
+Its person and whoever administers [read it](oiksys-agent-reads-v1.md#the-changes-that-it-proposed), of the clients that they see.
