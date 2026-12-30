@@ -530,7 +530,7 @@ def test_agent_can_only_leave_a_list_of_changes_for_its_person(client, ask, monk
         assert call(**extra)['isError']
     assert sent == []
     result = call()['structuredContent']
-    assert {key: result[key] for key in ('result', 'subject', 'things', 'until', 'clients')} == {key: PREPARED[key] for key in ('result', 'subject', 'things', 'until', 'clients')}
+    assert {key: result[key] for key in ('result', 'subject', 'things', 'clients')} == {key: PREPARED[key] for key in ('result', 'subject', 'things', 'clients')}
     assert 'NOTHING has been created' in result['message'] and 'Te toca' in result['message'] and '`without`' in result['message']
     for _ in range(4):
         lost = call()

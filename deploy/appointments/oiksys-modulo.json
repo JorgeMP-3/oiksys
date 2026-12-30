@@ -24,8 +24,10 @@
     "permisos": ["appointments:editar"], "por_cliente": true, "datos_personales": true,
     "input": {
       "client": { "type": "client", "action": "editar" },
-      "date": { "type": "date" }, "time": { "type": "string", "maxLength": 5 },
-      "from_date": { "type": "date", "optional": true }, "from_time": { "type": "string", "maxLength": 5, "optional": true }
+      "date": { "type": "date", "help": "New date, YYYY-MM-DD" },
+      "time": { "type": "string", "maxLength": 5, "help": "New time, HH:MM on the company clock" },
+      "from_date": { "type": "date", "optional": true, "help": "Leave both from_date and from_time out for the next appointment. For another one, give the original date and time the person named" },
+      "from_time": { "type": "string", "maxLength": 5, "optional": true, "help": "Original time, HH:MM, only with from_date" }
     },
     "prepare": "/api/citas/v1/propuesta", "do": "/api/citas/v1/aprobada", "check": "/api/citas/v1/hecha",
     "leaves": false, "undo": false, "shows": ["title"], "maxItems": 1

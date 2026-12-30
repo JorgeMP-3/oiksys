@@ -49,7 +49,7 @@ function resolve(fields, given, clients, named, at = "") {
     else if (spec.type === "date") out[name] = realDay(value) ? value : wrong(name);
     else if (spec.type === "client") {
       if (!text(value, 200) || /[\p{Cc}\p{Cf}]/u.test(value)) wrong(name);
-      out[name] = reach(clientCalled(clients, value)).id;
+      out[name] = reach(clientCalled(clients, value, { part: true })).id;
     } else if (spec.type === "project-item") {
       const [project, item, ...rest] = typeof value === "string" ? value.split(".") : [];
       if (rest.length || !UUID.test(project) || !UUID.test(item)) wrong(name);
