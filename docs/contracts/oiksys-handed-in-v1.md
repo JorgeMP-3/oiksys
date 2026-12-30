@@ -73,7 +73,7 @@ commit remain pinned. A missing latest trial can come back only from that commit
 ## The addresses
 
 With the session of whoever administers (`can_manage_roles`): 403 for anybody else, and 404 without a collector.
-`/auth/session` carries `handed_in: true` only for whoever administers a company with one, and the page asks nothing without it. The two
+`/auth/session` carries `handed_in: true` only for whoever administers a company with one, and the page asks nothing without it. The
 `POST` carry `Origin` and `X-CSRF-Token`.
 
 | Address | What |
@@ -81,6 +81,8 @@ With the session of whoever administers (`can_manage_roles`): 403 for anybody el
 | `GET /api/admin/handed-in` | The list below |
 | `POST /api/admin/handed-in/look` | Looks now, and answers with the list |
 | `POST /api/admin/handed-in/publish` | `{"repository": 123, "digest": "<64 hex>"}`, with `"who"` if the row has it, and nothing else. Answers `{id, name, version, again}`; `again`, if it already was published |
+| `POST /api/admin/handed-in/return` | `{"repository": 123, "digest": "<64 hex>", "reason": "…", "reader": "<id>" or null}`: [returning it](#returning-it). Answers `{version, reader}`, with the name |
+| `GET /api/bff/v1/handed-in` | [What waits in Inicio](#in-inicio), for each person of the team |
 | `GET /api/admin/handed-in/<digest>` | `{"schema_version": "oiksys-herramientas.acceso.v1", id, nombre, version}`, with the digest as `id`: the page of a trial asks before each read |
 | `GET /m/<name>/~<digest>/` | That version, open in [the box](oiksys-caja-v1.md) before it is published |
 
@@ -92,9 +94,9 @@ With the session of whoever administers (`can_manage_roles`): 403 for anybody el
   "more": false,
   "tools": [{
     "repository": 773900570, "name": "gasto-por-cliente", "version": "0.2.0", "moved": false, "notices": [], "state": "update",
-    "title": "Gasto por cliente", "text": "…", "owner": "Nora Ejemplo", "digest": "<64 hex>", "open": "/m/gasto-por-cliente/~<64 hex>/",
+    "title": "Gasto por cliente", "text": "…", "owner": "Nora Ejemplo", "arrived": 1798541990000, "digest": "<64 hex>", "open": "/m/gasto-por-cliente/~<64 hex>/",
     "reads": ["anuncios.totales"], "everybody": false, "roles": [{"id": "studio", "label": "Estudio"}],
-    "published": {"version": "0.1.0"}, "twins": [],
+    "published": {"version": "0.1.0"}, "twins": [], "reader": {"state": "one", "id": "…", "name": "Nora Ejemplo"}, "returned": null,
     "stops": {"roles": [{"id": "paid", "label": "Paid Media"}], "people": []},
     "begins": {"roles": [{"id": "studio", "label": "Estudio"}], "people": []}, "who": "<64 hex>"
   }]
@@ -116,6 +118,8 @@ With the session of whoever administers (`can_manage_roles`): 403 for anybody el
   the ones with a permission of their own; their `label` is `null` if they have no name that can be shown. `who` names
   that change, and is `null` if there is none.
 - `owner` is what the manifest says. It proves nothing and gives no permission.
+- `reader` and `returned`, only in a `new` or an `update`: who would read why it is returned, and what was said if it was
+  (`{reason, at, by, reader}`, with names). `arrived` is when its copy came.
 
 ## Opening it
 
@@ -151,6 +155,32 @@ A live version with the same number and different files is refused as `other_ver
   of the publisher. 404 if that repository has no such version.
 
 Of each version published this way, `tool_bundles` keeps the commit, who published it and when.
+
+## Returning it
+
+Whoever administers returns the last version of a tool, with the reason, up to 1,000 characters. **Returned is not refused:** it leaves
+«Te toca», its card says so with the reason, and it can still be published.
+
+- **Who reads the reason.** `reader` is `{state, id, name}`: `one`, if a single active person of the team signs in with the address that the manifest
+  says (`dueno.correo`, against the verified one of [their account](oiksys-directorio-v1.md)) and the company has a name for them; `nobody` or `many` in any other case.
+  The page says that name, or that nobody can be told apart, before anything is sent. The request carries the identifier, or `null`. If it is another by
+  then, 409 `reader_changed` and nothing is kept.
+- **It gives no permission.** That person reads the reason, the title and the version in their Inicio, and cannot open the trial.
+- With `null`, the reason stays only on the card, for whoever administers to pass on.
+- 400 `invalid_reason` without one. 409 `another_version` (a later one arrived), `already_returned` or `already_published`. A publication and a return of the
+  same version wait for each other, and the second one sees what the first one did.
+- It is kept in `oiksys_tool_returns`, one row for each version, with who returned it and when.
+
+## In Inicio
+
+`GET /api/bff/v1/handed-in` answers `{schema_version, arrived, returned}`. 404 without a collector, and 403 for a guest.
+
+- **`arrived`**, only for whoever administers and empty for the rest: the tools in `new` or `update` that have not been returned, as in the list.
+  They are in «Te toca», where they are read, opened, published and returned.
+- **`returned`**, what was returned to whoever asks: `{id, version, title, reason, at, by}`, with the digest as `id`. Nobody gets what was returned to another
+  person. It is in their «Te toca», and leaves by itself when a later version arrives or that one is published.
+
+An installed company looks for new versions every five minutes, and the example, whose host is on the same computer, every five seconds. Inicio reads its sources again when somebody comes back to the page, and every two minutes.
 
 ## Rebuilding on an installed server
 

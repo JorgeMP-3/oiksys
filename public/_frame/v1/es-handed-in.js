@@ -2,6 +2,7 @@
 const list = (names) => (names.length < 2 ? names[0] ?? "" : `${names.slice(0, -1).join(", ")} y ${names.at(-1)}`);
 
 export default {
+  list,
   title: "Entregadas",
   note: "Solo lo ve quien administra",
   look: "Mirar ahora",
@@ -47,6 +48,28 @@ export default {
     "bff.clientes": "la lista de clientes", "bff.my-clients": "los clientes de cada persona", "bff.my-tools": "sus herramientas", "bff.my-permissions": "sus permisos", "bff.my-pieces": "sus piezas",
   },
   open: "Abrir",
+  back: "Devolver",
+  returned: ({ reader, when }) => `Devuelta ${when}. ${reader ? `${reader} lee el motivo en su Inicio` : "Nadie lo lee en su Inicio: pásale tú el motivo a quien la hizo"}.`,
+  why: (reason) => `Motivo: ${reason}`,
+  returnedBadge: ["Devuelta", "is-warn"],
+  // In «Te toca» of whoever administers.
+  turn: {
+    kinds: { new: "Herramienta nueva", update: "Cambio en una herramienta" },
+    context: (owner, whom) => `La entrega ${owner}, para ${whom}`,
+    everybody: "todo el equipo", facts: { owner: "La entrega", version: "Versión", reads: "Lee", whom: "Es para" },
+    version: (version, before) => (before ? `${version}. Ahora se usa la ${before}` : version),
+    nothing: "Nada de OikSys", proves: "según la propia herramienta",
+    try: "Pruébala antes", tryAs: "Abrir",
+    returning: {
+      title: (title) => `¿Devolver «${title}»?`, label: "Qué tiene que cambiar", send: "Devolver", sending: "Devolviendo…",
+      one: (name) => `Lo leerá ${name}, en su Inicio.`,
+      nobody: "Nadie de la empresa entra con el correo que lleva escrito la herramienta. El motivo se quedará en su ficha, en Herramientas, para que se lo pases tú.",
+      many: "Hay más de una persona con el correo que lleva escrito la herramienta, y no se sabe cuál es. El motivo se quedará en su ficha, en Herramientas, para que se lo pases tú.",
+    },
+    // In «Te toca» of whoever made it.
+    back: { label: "Herramienta devuelta", context: (who) => `Te la devuelve ${who}`, somebody: "quien administra", why: (who, version, when) => `${who} te ha devuelto la versión ${version} ${when}.`,
+      next: "Pídele a tu agente ese cambio y dile otra vez «entrégala». Este aviso se quitará solo cuando llegue la versión nueva." },
+  },
   publish: (everybody, roles) => `Publicar para ${everybody ? "todo el equipo" : list(roles)}`,
   update: (version) => `Publicar la ${version}`,
   publishing: "Publicando…",
@@ -80,5 +103,13 @@ export default {
     area_title_conflict: "El nombre de su apartado del menú no es el que ya se usa.",
     not_found: "Esa versión ya no está. Pulsa «Mirar ahora».",
     other: "No se ha podido publicar. Prueba otra vez.",
+    // What «Devolver» can be told.
+    another_version: "No se ha hecho nada: ha llegado otra versión mientras mirabas. Está en «Te toca».",
+    notReturned: "No se ha podido devolver. Prueba otra vez.",
+    already_published: "No se ha devuelto: esa versión ya está publicada.",
+    already_returned: "Otra persona la ha devuelto antes.",
+    reader_changed: "No se ha enviado: mientras escribías ha cambiado quién lo leerá. Léelo otra vez aquí.",
+    invalid_reason: "Escribe el motivo, con un máximo de 1000 letras.",
+    unknown: "No se sabe si se ha guardado. Mira si sigue en «Te toca» antes de repetirlo.",
   },
 };

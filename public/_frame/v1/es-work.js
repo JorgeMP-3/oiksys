@@ -27,7 +27,7 @@ export default catalogue({
     groups: { first: "Lo primero", today: "Hoy", week: "Esta semana", later: "Más adelante", unconfirmed: "Sin confirmar", undated: "Sin fecha", shared: "Con otros clientes" },
     // Whose things are seen. Two with the same name are told apart by the end of their reference.
     reading: "Leyendo el resto…", which: { one: "Lo de un cliente", unread: phrase`El cliente ${agree("elegido", "elegida")}`, all: "Todos los clientes", label: "Ver lo de un cliente", ref: (end) => ` · ref. ${end}`, unsure: agree(" · no se sabe cuál de ellos", " · no se sabe cuál de ellas") },
-    sources: { tasks: "Tarea", pieces: "Pieza", reception: "Recepción", ads: "Anuncios", offers: "Ofertas", notifications: "Plane", agents: "Agente", clients: "Cliente", ready: "Piezas", requests: "Pregunta", problems: "Problema" }, aTool: "Herramienta",
+    sources: { tasks: "Tarea", pieces: "Pieza", reception: "Recepción", ads: "Anuncios", offers: "Ofertas", notifications: "Plane", agents: "Agente", clients: "Cliente", ready: "Piezas", requests: "Pregunta", problems: "Problema", handed: "Herramienta" }, aTool: "Herramienta",
     told: { told: (who) => `Lo cuenta ${who}`, asked: (who) => `La pide ${who}`, answered: (who) => `${who} te ha contestado`, solved: (who) => `${who} lo da por resuelto`, reopened: (who) => `${who} lo ha abierto otra vez` },
     facts: { client: "Cliente", due: "Para", who: "Lleva", from: "Escribe", channel: "Canal", format: "Formato", author: "Autoría", since: "Espera desde", from_: "Desde", received: "Llegó", code: "En Plane" },
     nobody: "Nadie", urgent: "Urgente", team: "Del equipo", theTeam: "El equipo", untitled: "Revisa en Plane", late: (day) => `${day}, con retraso`, lateMark: "Con retraso", noClient: "Sin cliente",
@@ -58,7 +58,7 @@ export default catalogue({
     // Of what nobody has confirmed only the oldest are in sight: how many are left, and what becomes of the ones that do not come yet.
     unconfirmed: { more: "Ver más", left: (n) => (n === 1 ? "queda 1" : `quedan ${n}`), rest: (n) => `${n === 1 ? "Hay 1 más. Sale" : `Hay ${n} más. Salen`} aquí según confirmas estos textos.` },
     offline: (hour) => `Sin conexión. Lista de las ${hour}.`,
-    missingNames: { proposals: "las tareas que han preparado tus agentes", tasks: "tus tareas", pieces: "las piezas por revisar", reception: "Recepción", ads: "Anuncios", offers: "las ofertas", ready: "las piezas listas para publicar", notifications: "los avisos de Plane", agents: "los avisos de tus agentes", clients: "los avisos de tus clientes", requests: "las preguntas del equipo", context: "los cambios de «Lo que sabemos»", unconfirmed: "lo que está sin confirmar", problems: "los problemas que se cuentan en Ayuda" },
+    missingNames: { proposals: "las tareas que han preparado tus agentes", tasks: "tus tareas", pieces: "las piezas por revisar", reception: "Recepción", ads: "Anuncios", offers: "las ofertas", ready: "las piezas listas para publicar", notifications: "los avisos de Plane", agents: "los avisos de tus agentes", clients: "los avisos de tus clientes", requests: "las preguntas del equipo", context: "los cambios de «Lo que sabemos»", unconfirmed: "lo que está sin confirmar", handed: "las herramientas entregadas", problems: "los problemas que se cuentan en Ayuda" },
     left: (n) => (n === null ? "" : n === 0 ? "No queda nada." : n === 1 ? "Queda una." : `Quedan ${n}.`),
     older: (n) => (n ? `Ver ${plural(n, "conversación más antigua", "conversaciones más antiguas")}` : "Ver conversaciones más antiguas"), olderDown: "No se han podido traer las más antiguas.", allInPlane: (n) => (n ? `Ver todos en Plane: hay ${n} más sin leer` : "Ver todos en Plane"), seen: "Vistos",
     held: { mine: (n, late, urgent = 0) => {
@@ -128,7 +128,8 @@ export default catalogue({
       proposalChanged: "La tarea cambió. Comprueba cómo está en Plane", proposalRefused: "No hemos cambiado la tarea. Puedes pedir al agente que vuelva a prepararla",
       proposalUnknown: "Sin confirmar. Comprueba en Plane cómo está la tarea antes de hacer nada más",
       proposalGone: "Esta propuesta ya no está disponible", discardUnknown: "No se pudo confirmar el descarte",
-      seen: "Visto", approve: "Aprobada", checked: "Sí se guardó", left: "Ya no está en tu lista", answered: "Contestado", drafted: "Enviado. Falta que alguien lo apruebe", sent: "Pregunta enviada", thrown: "Pregunta descartada", already: "Ya se había enviado, así que no se ha descartado", confirmed: "Confirmado" },
+      seen: "Visto", approve: "Aprobada", checked: "Sí se guardó", left: "Ya no está en tu lista", answered: "Contestado", drafted: "Enviado. Falta que alguien lo apruebe", sent: "Pregunta enviada", thrown: "Pregunta descartada", already: "Ya se había enviado, así que no se ha descartado", confirmed: "Confirmado",
+      toolPublished: "Publicada", toolReturned: "Devuelta", toolAlready: "Ya estaba publicada" },
   },
   problems: {
     denied: "Ya no tienes permiso para esto.", gone: "Ya no se puede. Quizá alguien lo ha resuelto.", changed: "Alguien lo ha cambiado antes. Esto es lo que hay ahora.",

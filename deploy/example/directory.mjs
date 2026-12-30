@@ -9,6 +9,8 @@ export const ids = { olga: OWNER, ana: ANA, bea: BEA };
 for (const [key] of PEOPLE.agency) ids[key] ??= "00000000-0000-4000-8000-" + (100 + Object.keys(ids).length).toString().padStart(12, "0");
 export const accounts = { admin: OWNER, management: ids.luis, paid: ANA, accounts: BEA, studio: ids.marta,
   agile: ids.eva, administration: ids.leon, sin: ids.paz, client: GUEST };
+/** Besides one for each role: who makes the tools that the kit hands in, of Estudio, who does not have the tools they make for others. */
+export const makers = { nora: { id: ids.nora, role: "studio", email: "nora@oiksys.example" } };
 export const members = Object.fromEntries(Object.values(ids).filter(id => id !== OWNER).map(id => [id, 15]));
 export const names = Object.fromEntries(PEOPLE.agency.map(([key, name]) => [ids[key], name]));
 export const PROJECTS = [
@@ -27,6 +29,10 @@ export async function directory(server) {
     // With what Plane says of them: a key that publishes a web does what its owner may do now.
     await server.roleStore.seen({ id, display_name: names[id], is_guest: false, plane_role: members[id] ?? null, projects: projects(id) });
     if (role !== "sin") await db.run("INSERT INTO role_assignments VALUES ($1,$2,$3,0)", [id, role, OWNER]);
+  }
+  for (const { id, role } of Object.values(makers)) {
+    await server.roleStore.seen({ id, display_name: names[id], is_guest: false, plane_role: members[id] ?? null, projects: projects(id) });
+    await db.run("INSERT INTO role_assignments VALUES ($1,$2,$3,0)", [id, role, OWNER]);
   }
   await db.run("UPDATE role_assignments SET role='accounts' WHERE user_id=$1", [BEA]);
   const registry = new ClientRegistry(db), clients = [];

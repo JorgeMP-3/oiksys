@@ -7,7 +7,7 @@ const ZONE = "Europe/Madrid", DAY_MS = 86400_000;
 const uuid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const agent = (letter) => "ag_" + letter.repeat(20), conversation = (letter) => "rcp_" + letter.repeat(26);
 export const PEOPLE = {
-  agency: [["olga", "Olga Ejemplo"], ["ana", "Ana Ejemplo"], ["luis", "Luis Pardo"], ["marta", "Marta Gil"], ["eva", "Eva Cano"], ["bea", "Bea Ejemplo"], ["leon", "León Gil"], ["paz", "Paz Ríos"]],
+  agency: [["olga", "Olga Ejemplo"], ["ana", "Ana Ejemplo"], ["luis", "Luis Pardo"], ["marta", "Marta Gil"], ["eva", "Eva Cano"], ["bea", "Bea Ejemplo"], ["leon", "León Gil"], ["paz", "Paz Ríos"], ["nora", "Nora Ejemplo"]],
   workshop: [["lucia", "Lucía Roble"], ["mateo", "Mateo Lino"]],
 };
 
