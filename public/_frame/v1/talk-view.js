@@ -37,8 +37,8 @@ export function talkView({ answers, me, name, timeZone, people, end }) {
     if (mine) return asks ? (asksBack(last) ? [L.turn.you, L.turn.more(who, lately)] : [L.turn.replied(who), L.turn.yours(asked)]) : [L.turn.you, seen ? L.turn.saw_(who) : theirs ? (short ? L.turn.again(who, lately) : L.turn.back(who, asked, lately)) : L.turn.asked(who, asked)];
     return [!asks || other ? L.turn.them(who) : L.turn.area, asks && seen ? L.turn.youSaw(ago(seen)) : !last ? L.turn.yours(asked) : last.by.id === me ? L.turn.sent(lately) : L.turn.wrote(call(last.by, request), lately)];
   }
-  /** The other side of it: with whom they speak, or this person while nobody has said anything. */
-  const otherOf = (request) => whereOf(request, me).other;
+  /** Whose face goes beside it: with whom they speak, or whoever asked while it is not known who that is. */
+  const otherOf = (request) => whereOf(request, me).face;
   function turn(request) {
     if (!request.turn) return nothing;
     const [whose, more] = turnOf(request);
@@ -84,7 +84,7 @@ export function talkView({ answers, me, name, timeZone, people, end }) {
     }
     const { ready, beside, edit, text, problem } = own, drawn = drawnOf(state), doing = Boolean(busy), prepared = Boolean(ready && !beside), { asks, mine, other, theirs, last } = whereOf(request, me), who = other && call(other, request), reply = theirs || (!last && !asks);
     const send = prepared && who ? L.sendTo(who) : prepared ? L.sendIt : L.send, told = problem ? problemLine(wordsOf(L.problems[problem.kind] ?? L.problems.down, problem.over), nothing, "ok-talk-problem") : nothing;
-    const drop = ready && button({ label: busy === "dropping" ? L.dropping : L.drop, variant: "quiet", disabled: doing, click: () => talk.drop() });
+    const drop = ready && button({ label: busy === "dropping" ? L.dropping : L.drop, variant: "quiet", disabled: doing, click: () => talk.drop(drawn) });
     // «Visto» ends it when nothing is asked of them. When something is, what they answer is first.
     const first = request.may.seen && !prepared && !asksBack(last), saw = (variant) => request.may.seen ? button({ label: busy === "seeing" ? L.seeing : L.saw, variant, disabled: doing, click: () => talk.seen(drawn) }) : nothing;
     const by = prepared ? html`<p class="ok-talk-agent">${agentFace({ name })}<span><b>${reply ? L.ready.reply : L.ready.message}</b> ${reply ? L.ready.only : L.ready.onlyIt}${ready.behind ? html`<em>${L.ready.behind}</em>` : nothing}</span></p>` : nothing;

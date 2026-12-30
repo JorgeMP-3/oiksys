@@ -9,8 +9,8 @@ export const MAX_MESSAGE = 1000;
 /** The last thing that was said, or null when there is only the question. What goes is said to what was in front. */
 export const lastOf = (request) => request?.messages?.at(-1) ?? null;
 export const lastId = (request) => lastOf(request)?.id ?? null;
-/** What was in front where they pressed: the last message, and what their agent had prepared in the box. */
-export const drawnOf = (now) => ({ last: lastId(now?.request), id: now?.box?.id ?? null });
+/** What was in front where they pressed: the last message, what was in the box, and what their agent had prepared, in it or beside it. */
+export const drawnOf = (now) => ({ last: lastId(now?.request), id: now?.box?.id ?? null, ready: now?.box?.ready?.id ?? null });
 
 /** How somebody is called there: by their first name, or by all of it when somebody else in it has the same one. */
 export function callOf(person, others, nobody) {
@@ -21,16 +21,17 @@ export function callOf(person, others, nobody) {
 /**
  * Where a question is for this person, from what the server says of it (`turn`) and from who they are. It is one that has been read
  * whole, or a line of a list, that only has the last message.
- * @returns {{ asks: boolean, mine: boolean, keep: boolean, other: object | null, last: object | null, theirs: boolean }}
+ * @returns {{ asks: boolean, mine: boolean, keep: boolean, other: object | null, face: object | null, last: object | null, theirs: boolean }}
  *   `asks`: they asked it. `mine`: it is their turn. `keep`: what is left is to keep what was agreed. `other`: with whom they speak,
- *   or null when nobody of the area has said anything. `theirs`: the last thing was said by the other side
+ *   or null when nobody of the area has said anything, or a list does not say who. `face`: the one that goes beside it, that is of
+ *   whoever asked while there is no other. `theirs`: the last thing was said by the other side
  */
 export function whereOf(request, me) {
   const { asked_by: by, turn, messages, draft, may, can_answer: people } = request, asks = by?.id === me, said = messages ?? [request.last].filter(Boolean), last = said.at(-1) ?? null;
   const area = said.filter((one) => one.by.id !== by?.id).at(-1)?.by ?? (people?.length === 1 ? people[0] : null);
   // In a list there is no draft nor what may be done with it: it says that there is one, and whether they can take it further.
   const keep = !asks && (messages ? Boolean(draft) && Object.values(may?.approve ?? {}).includes(true) && (turn === "area" || !last || Date.parse(request.drafted_at) > Date.parse(last.at)) : request.state === "drafted" && Boolean(request.your_turn) && !request.prepared_message);
-  return { asks, keep, mine: keep || (turn === "asker" ? asks : turn === "area" && !asks), other: asks ? area : by ?? null, last, theirs: Boolean(last) && (last.by.id === by?.id) !== asks };
+  return { asks, keep, mine: keep || (turn === "asker" ? asks : turn === "area" && !asks), other: asks ? area : by ?? null, face: (asks && area) || (by ?? null), last, theirs: Boolean(last) && (last.by.id === by?.id) !== asks };
 }
 
 /**
@@ -129,9 +130,10 @@ export function createTalk({ now, amend, send, addressOf, problemOf, drafts, sho
     if (["gone", "denied"].includes(kind)) return refused(id, answer);
     amend({ busy: null, box: { ...now().box, problem: { kind: kind === "unknown" ? "unsureSeen" : "notSeen" } } });
   }
-  /** Throws away what their agent prepared. Nobody has read it. */
-  async function drop() {
+  /** Throws away what their agent prepared, that nobody else has read. It does not come back: only the one that they had in front. */
+  async function drop(drawn = drawnOf(now())) {
     if (!ready() || !now().box.ready) return;
+    if (drawn.ready !== now().box.ready.id) return inBox({ problem: { kind: "another" } });
     const { id, box } = now(), message = box.ready.id;
     amend({ busy: "dropping", box: { ...box, problem: null } });
     const answer = await send(addressOf(id, `/messages/${message}`), {}, "DELETE").catch(() => null);

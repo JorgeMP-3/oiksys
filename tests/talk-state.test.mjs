@@ -201,6 +201,24 @@ test("the agent changes what it had prepared: it is said, nothing goes that they
   assert.deepEqual([answerer.box().text, answerer.box().beside, [...answerer.tab]], ["El 3, a las 10.", false, []]);
 });
 
+test("their agent prepares another one while «Descartar» is pressed: only the one that was in front is thrown away", async () => {
+  const store = company({ said: [[ANSWERER, WHICH], [ASKER, THAT]] }), answerer = await panel(store, ANSWERER), there = () => store.view(ANSWERER).prepared_message?.text ?? null;
+  // In the box as it is, and beside what they are writing.
+  for (const own of ["", "Mejor el 5."]) {
+    store.prepares(ANSWERER, YES);
+    await answerer.answers.look();
+    if (own) answerer.talk.type(own);
+    const drawn = drawnOf(answerer.now());
+    store.prepares(ANSWERER, "No.");
+    await answerer.answers.look();
+    await answerer.talk.drop(drawn);
+    assert.deepEqual([there(), answerer.box().ready.text, answerer.box().problem, answerer.box().text, answerer.now().busy], ["No.", "No.", { kind: "another" }, own || "No.", null]);
+    // Now it is the one that they have in front.
+    await answerer.talk.drop(drawnOf(answerer.now()));
+    assert.deepEqual([there(), answerer.box().ready, answerer.box().problem, answerer.box().text], [null, null, null, own]);
+  }
+});
+
 test("answered or taken away while they were writing: it says so, and their words can be copied until they close it", async () => {
   const store = company({ said: [[ANSWERER, WHICH]] }), asker = await panel(store, ASKER);
   asker.talk.type(THAT);
@@ -326,6 +344,9 @@ test("whose turn it is, with whom they speak, and when what is left is to keep w
   store.say(ASKER, THAT);
   store.one.draft = { id: "d1", title: "Roscones", text: YES };
   assert.deepEqual([at(store, ASKER), at(store, ANSWERER)], [[true, false, false, "answerer", false], [false, true, true, "asker", true]]);
+  // A line of a list only has the last message, that here is of whoever asked: with whom they speak is not known, and the face beside it is theirs.
+  const { messages, can_answer: _, ...line } = store.view(ASKER), inList = whereOf({ ...line, last: messages.at(-1) }, ASKER.id);
+  assert.deepEqual([inList.other, inList.face.id, whereOf(store.view(ASKER), ASKER.id).face.id, whereOf(store.view(ANSWERER), ANSWERER.id).face.id], [null, "asker", "answerer", "asker"]);
   // Two people with the same first name are called by all of theirs.
   assert.deepEqual([callOf(ASKER, [ASKER, ANSWERER], "alguien"), callOf(ASKER, [{ id: "z", display_name: "Lucía Gil" }], "alguien"), callOf({ id: "y", display_name: null }, [], "alguien")], ["Lucía", "Lucía Ramos", "alguien"]);
 });
