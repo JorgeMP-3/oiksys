@@ -2,7 +2,7 @@
 // each one in Inicio and says yes once. The portal, Tareas, its way out and an invented Plane are the real ones of an installation.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { agency, at, FINISH, grant, HAND, work } from "../test-support/agency.mjs";
+import { agency, APP, at, COPY, FINISH, grant, HAND, people, PIECE, work } from "../test-support/agency.mjs";
 import { bookshop, cafe, companyWithTasks, memberThere, ownerThere } from "../test-support/company-with-tasks.mjs";
 import { stateId, uuid } from "../test-support/invented-plane.mjs";
 
@@ -135,4 +135,54 @@ test("for some seconds a yes can be taken back from any page, and then it cannot
   assert.deepEqual([outcomes(over), found(plane, at(bookshop, 70)).state], [[["done", null, ["done"]]], "Hecha"]);
   assert.equal((await decide(member, over, "undo")).status, 404);
   assert.deepEqual((await company.db.query("SELECT event FROM oiksys_proposal_log WHERE part_id IS NULL ORDER BY id")).map(({ event }) => event), ["prepared", "approved", "undone", "approved", "ended"]);
+});
+
+/** Opens the agency where an `undo` that comes late can be tried, also to the portal that opens after this one. */
+async function late(t) {
+  const { Proposals } = await import("../src/proposals.mjs"), born = t.mock.method(Proposals.prototype, "follow");
+  const all = await agency(t, start, { projects: work(), hold: 1000 }), { company, member, owner, agent, lists, decide } = all, first = born.mock.calls[0].this, url = "/api/admin/config";
+  born.mock.restore();
+  return { ...all,
+    turn: async (enabled) => { const { version } = (await owner.api(url)).body; assert.equal((await owner.api(url, "PUT", { version, values: { ["agent_program." + APP]: enabled } })).status, 200); },
+    yes: async (input, operation) => { const said = await company.prepare(agent, input, operation); assert.equal(said.status, 200, JSON.stringify(said.body)); const [one] = await lists(); assert.equal((await decide(member, one, "approve")).status, 200); return one; },
+    begun: async (one, when) => {
+      const { status, body } = await decide(member, one, "undo"), next = new Proposals(first.reads, { hold: 1000 });
+      assert.deepEqual([status, body.error?.code, (await lists())[0].state], [409, "begun", "approved"], when);
+      try { await assert.rejects(next.decide(member.id, { id: one.id, decision: "undo" }), { status: 409, code: "begun" }, when); } finally { await next.close(); }
+    } };
+}
+test("a yes is not taken back when the program is turned off with a copy already there", { timeout: 90_000 }, async (t) => {
+  const { company, member, b, made, until, turn, yes, begun } = await late(t);
+  let posts = 0;
+  company.plane.after = async ({ method }) => { if (method === "POST" && ++posts === 1) await turn(false); };
+  const copy = await yes({ item: PIECE, copies: [{ client: b }] }, COPY);
+  await until(({ parts: [one] }) => one.reason === "program_off");
+  assert.equal(made(cafe).length, 1);
+  await begun(copy, "off");
+  await turn(true);
+  await begun(copy, "on again");
+  assert.deepEqual([outcomes(await until(ended, member, 60_000)), made(cafe).length], [[["done", null, Array(4).fill("done")]], 4]);
+});
+test("a yes is not taken back when Plane stops with two of the four tasks there", { timeout: 90_000 }, async (t) => {
+  const { company, member, b, made, until, yes, begun } = await late(t);
+  let posts = 0, down = true;
+  company.plane.fault = ({ method }) => (down && method === "POST" && ++posts > 2 ? 503 : null);
+  const half = await yes({ item: PIECE, copies: [{ client: b }] }, COPY);
+  await until(({ parts: [one] }) => one.outcome?.includes("done"));
+  await begun(half);
+  down = false;
+  assert.deepEqual([outcomes(await until(ended, member, 60_000)), made(cafe).length], [[["done", null, Array(4).fill("done")]], 4]);
+});
+test("a yes is not taken back when the task is already of somebody else and nobody heard it", { timeout: 90_000 }, async (t) => {
+  const { company, wire, owner, member, connect, until, turn, yes, begun } = await late(t), { plane } = company;
+  await connect(owner, people[0]);
+  let asked = 0;
+  wire.gateway = async (to, options) => { const answer = await fetch(to, options); if (to.endsWith("/aprobada") && ++asked === 1) { await answer.arrayBuffer(); await turn(false); throw new TypeError("terminated"); } return answer; };
+  const hand = await yes({ tasks: [{ item: at(bookshop, 70), to: "Lucía" }] }, HAND);
+  await until(({ parts: [one] }) => one.reason === "program_off");
+  assert.deepEqual(found(plane, at(bookshop, 70)).assignees, [ownerThere]);
+  await begun(hand, "off");
+  await turn(true);
+  await begun(hand, "on again");
+  assert.deepEqual([outcomes(await until(ended, member, 60_000)), changes(plane).filter(({ method }) => method === "PATCH").length], [[["done", null, ["done"]]], 1]);
 });

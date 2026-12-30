@@ -393,9 +393,11 @@ export class Proposals {
       }
       if (input.decision === "undo") {
         if (row.result !== "approved") hidden();
-        // A part belongs to whoever takes it first: to what does it, or to this.
+        // Only in the seconds that a yes waits. Later a part may wait for another reason, as a program that is off, with something of it already done.
+        if (this.now() >= row.decided + this.hold) fail(409, "begun");
+        // A part belongs to whoever takes it first: to what does it, or to this. One that has been tried says why it waits, or what there is of it.
         const parts = await tx.query("SELECT 1 FROM oiksys_proposal_parts WHERE proposal_id=$1", [row.id]);
-        const back = await tx.query("UPDATE oiksys_proposal_parts SET next=NULL WHERE proposal_id=$1 AND state='waiting' AND tries=0 AND next>$2 RETURNING 1", [row.id, this.now()]);
+        const back = await tx.query("UPDATE oiksys_proposal_parts SET next=NULL WHERE proposal_id=$1 AND state='waiting' AND tries=0 AND reason IS NULL AND outcome IS NULL AND next>$2 RETURNING 1", [row.id, this.now()]);
         if (back.length !== parts.length) fail(409, "begun");
         await tx.run("UPDATE oiksys_proposals SET result='prepared', decided=NULL WHERE id=$1", [row.id]);
         await this.record(tx, row, "undone");

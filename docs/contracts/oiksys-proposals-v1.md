@@ -154,8 +154,9 @@ In `items`, each one of `who` has `name`, as it was read, and `id` and `photo` w
 the page draws the initials. Whoever sees the list is of the team, which already sees those photos.
 
 **Taking it back.** The yes is kept at once and nothing begins until six seconds later. The list says both moments: `yes_at` and `begins_at`. Until then `undo`,
-from any page of that person, leaves the list as it was, waiting for a yes. It is the server that waits, so closing the page changes nothing. Once the
-first part has begun it is 409 `begun`, and nothing is undone. An `undo` and the first part cannot both win (T, `tests/proposals-tasks.test.mjs`).
+from any page of that person, leaves the list as it was, waiting for a yes. It is the server that waits, so closing the page changes nothing. From
+`begins_at` on it is 409 `begun`, and nothing is undone, also while a part waits for something else: a program that is off, an answer that was lost.
+An `undo` and the first part cannot both win (T, `tests/proposals-tasks.test.mjs`).
 What is not done 24 hours after `yes_at` stops.
 
 Only for `mail.reply@1` the approval also requires `text`, the complete reviewed message. The server stores it in the displayed part and its seal in the approval transaction. A draft prepared without submission connected is read-only and approval gives 409 `send_not_connected`. The approval pass has null client and project. The agent has no tool to approve or read the edited text.
