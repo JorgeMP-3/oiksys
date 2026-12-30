@@ -1948,7 +1948,7 @@ class Installation(unittest.TestCase):
             ("cliente", "/api/cortes/ficha", ("ficha de cada cliente", "«Leer»", "(leer)")),
             ("descripcion", "El trabajo del día.", ("Los cortes del taller.",)),
             ("titulo", "El taller", ("Cortes",)),
-            ("que", "Número de cortes por cliente y quién los apuntó", ("Lo que guarda", "«Número de cortes por cliente»")),
+            ("que", "Cortes y quién", ("Lo que guarda", "«Número de cortes por cliente»")),
         ):
             original = installed.read_bytes()
             candidate = json.loads(original)
