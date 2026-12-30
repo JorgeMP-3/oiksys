@@ -334,7 +334,7 @@ test("theirs never takes the place of what somebody else wrote since they began,
 test("while somebody writes, the question and the form stay until they close it, with what happened", async () => {
   const row = (id) => ({ key: "requests:" + id, id, source: "requests", kind: "decision", title: id, waits: true, actions: ["see"] });
   for (const [how, happens, kind] of [
-    ["withdrawn", (store) => store.all.clear(), "gone"],
+    ["withdrawn, or of a client that they no longer see", (store) => store.all.clear(), "away"],
     ["answered by another", (store) => { store.write(LUIS, "/requests/one/draft", { draft_id: null, ...SAID }, "PUT"); store.write(LUIS, "/requests/one/approve", { draft_id: "draft-1", known: "", choice: "new", text_id: null }, "POST"); }, "gone"],
     ["no network", (store) => { store.way.refuse = () => 503; }, "unread"],
   ]) for (const sure of [false, true]) {
@@ -344,7 +344,7 @@ test("while somebody writes, the question and the form stay until they close it,
     // As home.js joins them.
     const home = createHome({ sources: { requests: async () => { const status = store.way.refuse?.(); if (status) throw Object.assign(new Error("refused"), { status }); return [...store.all.values()].filter(({ answered }) => !answered).map(({ id }) => row(id)); } }, send: as.send,
       address: { search: () => query, push: (to) => { query = to; }, replace: (to) => { query = to; } }, writing: (key) => Boolean(answers?.writing(key.slice("requests:".length))) });
-    answers = createAnswers({ ...as, finished: (id, what) => home.finished("requests:" + id, what), left: () => home.load("requests") });
+    answers = createAnswers({ ...as, finished: (id, what) => home.finished("requests:" + id, what), left: (id) => { home.bare("requests:" + id); return home.load("requests"); } });
     home.subscribe(() => { if (answers.state() && home.state().open !== "requests:" + answers.state().id) answers.leave(); });
     await home.start();
     answers.open("one");
@@ -355,6 +355,9 @@ test("while somebody writes, the question and the form stay until they close it,
     for (let n = 0; n < 2; n++) await Promise.all([home.fresh(sure), answers.look(sure)]);
     const name = `${how}, ${sure}`, told = how === "no network" && !sure ? null : kind;
     assert.deepEqual([home.state().open, Boolean(home.find("requests:one")), answers.state()?.form?.text, answers.state()?.form?.problem?.kind ?? null], ["requests:one", true, "Una respuesta larga", told], name);
+    // Out of their reach, nothing that was read stays: neither in the row nor in the form.
+    assert.equal(home.find("requests:one").title, kind === "away" ? "Lo que estabas escribiendo" : "one", name);
+    assert.equal(answers.state().request === null, kind === "away", name);
     // Nothing of what they wrote is lost by closing, and then the list says what is true.
     answers.close();
     await tick();
@@ -411,11 +414,38 @@ test("somebody was first, or they may no longer: the list is read again, and wha
   two.answers.type({ text: "Casi acabado." });
   late.all.clear();
   await two.answers.draft();
-  assert.deepEqual([two.now().form.problem.kind, two.now().form.text, two.left], ["gone", "Casi acabado.", []]);
+  assert.deepEqual([two.now().form.problem.kind, two.now().form.text, two.left], ["away", "Casi acabado.", ["one"]]);
   await two.answers.look();
   assert.equal(two.now().form.text, "Casi acabado.");
   two.answers.close();
-  assert.deepEqual([two.now().form, two.left], [null, ["one"]]);
+  assert.deepEqual([two.now().form, two.now().busy], [null, null]);
+});
+
+test("the client is taken away while they write: only their own words stay, and they are there when it is given back", async () => {
+  // What nobody has touched in the form is what was read: the title, that begins as the question, and what somebody had written.
+  for (const [how, change, stays] of [["the text", { text: "Casi acabado." }, ["", "Casi acabado."]], ["the title", { title: "Cobros" }, ["Cobros", ""]], ["nothing", null, null]]) {
+    const store = company(), tab = new Map(), one = (store.ask(), store.write(LUIS, "/requests/one/draft", { draft_id: null, ...SAID }, "PUT"), await panel(store, tab)), kept = new Map(store.all);
+    one.answers.write();
+    if (change) one.answers.type(change);
+    store.all.clear();
+    await one.answers.look();
+    const { kind, request, form, front, place } = one.now();
+    assert.deepEqual([kind, request, form && [form.title, form.text], front, place, one.left], ["gone", null, stays, null, null, ["one"]], how);
+    for (const read of [ASKED, SAID.title, SAID.text]) assert.equal(JSON.stringify([one.now(), [...tab.values()]]).includes(read), false, `${how}: «${read}» was read`);
+    // Without the question, nothing is sent.
+    await one.answers.draft();
+    assert.deepEqual(store.way.writes, [], how);
+    // Given back, what they wrote goes on over what there is now, also after closing it.
+    for (const [id, own] of kept) store.all.set(id, own);
+    if (change) {
+      await one.answers.look();
+      assert.deepEqual([one.now().kind, one.now().form.title, one.now().form.text, one.now().form.problem], ["ready", change.title ?? SAID.title, change.text ?? SAID.text, null], how);
+      one.answers.close();
+    }
+    const again = await panel(store, tab);
+    again.answers.write();
+    assert.deepEqual([again.now().form.title, again.now().form.text], [change?.title ?? SAID.title, change?.text ?? SAID.text], how);
+  }
 });
 
 test("what cannot be read says so and is asked for again, and what comes late is not of the question that is open now", async () => {

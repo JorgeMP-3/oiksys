@@ -136,13 +136,13 @@ export function answersView({ answers, me, name, timeZone, people, close }) {
     return html`${differs(state)}${said}${drafts && !state.box?.ready ? html`${drafted(request, state)}${talk.box(request, state)}` : talked && !drafts ? talk.box(request, state, waiting(request, state)) : html`${talk.box(request, state)}${drafts ? drafted(request, state) : waiting(request, state)}`}`;
   }
   function panel(row) {
-    const state = answers.open(row.id), { request } = state, href = clientPageOf(row.client.id, PAGES.clients), talked = Boolean(request?.messages?.length);
+    const state = answers.open(row.id), { request } = state, href = clientPageOf(row.client?.id, PAGES.clients), talked = Boolean(request?.messages?.length);
     return html`<article class="ok-panel is-request" ?data-talk=${talked} aria-labelledby="ok-panel-title" @keydown=${(event) => { if (event.key === "Escape" && !event.defaultPrevented) close(); }}>
       <header class="ok-panel-top"><p class="ok-panel-kind">${icon(row.icon)}${row.label}</p>${closeButton(close)}</header>
       <h2 class="ok-panel-title" id="ok-panel-title" tabindex="-1">${row.title}</h2>
       ${talked && request.state !== "answered" ? talk.turn(request) : nothing}
       ${request && lineOf(request.question) !== request.question.trim() ? html`<p class="ok-panel-text">${request.question}</p>` : nothing}
-      ${facts([[T.home.facts.client, href ? html`<a href=${href}>${row.client.name}</a>` : row.client.name], [Q.by, request && row.kind !== "notice" && !talked && Q.asked(whoOf(request.asked_by), when(request.asked_at), request.asked_program)]])}
+      ${facts([[T.home.facts.client, href ? html`<a href=${href}>${row.client.name}</a>` : row.client?.name], [Q.by, request && row.kind !== "notice" && !talked && Q.asked(whoOf(request.asked_by), when(request.asked_at), request.asked_program)]])}
       ${inside(state)}
     </article>`;
   }
@@ -151,17 +151,17 @@ export function answersView({ answers, me, name, timeZone, people, close }) {
   function fields({ request, form: { title, text, problem, changed }, busy }, shut) {
     const saving = busy === "drafting", bad = (...kinds) => (kinds.includes(problem?.kind) ? "true" : nothing), next = (event) => { if (event.key !== "Enter" || event.isComposing) return; event.preventDefault(); event.target.form.querySelector("textarea").focus(); };
     return html`<form class="ok-fill" data-ok-kept novalidate @submit=${(event) => { event.preventDefault(); answers.draft(); }}>
-      ${request.messages?.length ? talk.whole(request) : html`<blockquote class="ok-said-text">${request.question}</blockquote>`}
+      ${!request ? nothing : request.messages?.length ? talk.whole(request) : html`<blockquote class="ok-said-text">${request.question}</blockquote>`}
       <label><span>${Q.form.name}</span><input type="text" autocomplete="off" enterkeyhint="next" ?autofocus=${!title} ?readonly=${saving} .value=${title} aria-invalid=${bad("noTitle", "longTitle")} aria-describedby=${problem ? "ok-said" : nothing} @keydown=${next} @input=${(event) => answers.type({ title: event.target.value })}></label>
       <label><span>${Q.form.text}</span><textarea rows="6" ?autofocus=${Boolean(title)} ?readonly=${saving} .value=${text} placeholder=${Q.form.example} aria-invalid=${bad("noText", "longText")} aria-describedby=${problem ? "ok-said" : nothing} @input=${(event) => answers.type({ text: event.target.value })}></textarea></label>
       ${problem ? saidIn(problem.kind === "draft" ? (request.drafted_by?.id !== me ? Q.problems.draft(whoOf(request.drafted_by)) : request.drafted_program ? Q.problems.draft(Q.agent) : Q.problems.own) : wordsOf(Q.problems[problem.kind] ?? Q.problems.down, problem.over), CHANGED.includes(problem.kind)) : nothing}
-      ${problem?.kind === "draft" && request.draft ? box("", request.draft, changed ? html`<span class="ok-known-do">${button({ label: Q.kept.read, click: () => answers.accept(frontOf(request)) })}</span>` : nothing) : nothing}
-      <p class="ok-quiet">${Q.form.about} ${Q.form.keeps}</p>
-      <div class="ok-ask-end">${button({ label: T.close, click: shut })}${button({ label: saving ? Q.form.looking : Q.form.look, type: "submit", variant: "primary", disabled: saving || changed })}</div>
+      ${problem?.kind === "draft" && request?.draft ? box("", request.draft, changed ? html`<span class="ok-known-do">${button({ label: Q.kept.read, click: () => answers.accept(frontOf(request)) })}</span>` : nothing) : nothing}
+      <p class="ok-quiet">${request ? Q.form.about : nothing} ${Q.form.keeps}</p>
+      <div class="ok-ask-end">${button({ label: T.close, click: shut })}${request ? button({ label: saving ? Q.form.looking : Q.form.look, type: "submit", variant: "primary", disabled: saving || changed }) : nothing}</div>
     </form>`;
   }
-  // `request` stays while the form closes: it was in front.
-  const form = dialog({ form: () => { const now = answers.state(); return now?.form && now.request ? { ...now, problem: now.form.problem } : null; }, title: ({ request }) => Q.form.title(whoOf(request.asked_by)), fields, closed: answers.close });
+  // Without the question, that is out of their reach, only what they wrote is there.
+  const form = dialog({ form: () => { const now = answers.state(); return now?.form ? { ...now, problem: now.form.problem } : null; }, title: ({ request }) => (request ? Q.form.title(whoOf(request.asked_by)) : Q.form.yours), fields, closed: answers.close });
   return { panel, inside: ({ id }) => inside(answers.open(id)), talk,
     /** Of the one that is open, once something was said: the face of whom they speak with, whose turn it is and since when. For whoever draws its name. */
     turn({ id }) { const { request } = answers.state() ?? {}; return request?.id === id && request.turn && request.messages.length ? [talk.faceOf(talk.otherOf(request), "l"), ...talk.turnOf(request)] : null; },
@@ -171,7 +171,7 @@ export function answersView({ answers, me, name, timeZone, people, close }) {
 export const namesOf = (people, nobody) => Q.ask.names(people.map(({ display_name: name }) => name), nobody);
 /** What is asked and to whom, to send it. `acts`: whoever keeps it (`type`, `areas`, `submit`). `words`: its problems and its button. */
 export const questionForm = (acts, words) => ({ question, areas, area, busy, problem }, shut) => {
-  const none = areas.kind === "ready" && !areas.list.length;
+  const none = areas.kind === "ready" && !areas.list.length, away = areas.kind === "away";
   function whom() {
     if (areas.kind === "loading") return html`<p class="ok-quiet" role="status">${Q.ask.reading}</p>`;
     if (areas.kind === "down") return problemLine(Q.ask.areasDown, retry(() => acts.areas()));
@@ -180,10 +180,10 @@ export const questionForm = (acts, words) => ({ question, areas, area, busy, pro
   }
   return html`<form class="ok-fill" data-ok-kept novalidate @submit=${(event) => { event.preventDefault(); acts.submit(); }}>
     <label><span>${Q.ask.question}</span><textarea rows="4" autofocus ?readonly=${busy} .value=${question} placeholder=${Q.ask.example} aria-invalid=${["noQuestion", "longQuestion"].includes(problem?.kind) ? "true" : nothing} aria-describedby=${problem ? "ok-said" : nothing} @input=${(event) => acts.type({ question: event.target.value })}></textarea></label>
-    <fieldset><legend>${Q.ask.whom}</legend>${whom()}</fieldset>
+    ${away ? nothing : html`<fieldset><legend>${Q.ask.whom}</legend>${whom()}</fieldset>`}
     ${problem ? saidIn(wordsOf(words.problems[problem.kind] ?? words.problems.down, problem.over)) : nothing}
-    <p class="ok-quiet">${Q.ask.about}</p>
-    <div class="ok-ask-end">${button({ label: T.close, click: shut })}${button({ label: busy ? words.sending : words.send, type: "submit", variant: "primary", disabled: busy || none })}</div>
+    ${away ? nothing : html`<p class="ok-quiet">${Q.ask.about}</p>`}
+    <div class="ok-ask-end">${button({ label: T.close, click: shut })}${away ? nothing : button({ label: busy ? words.sending : words.send, type: "submit", variant: "primary", disabled: busy || none })}</div>
   </form>`;
 };
 

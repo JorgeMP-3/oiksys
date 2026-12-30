@@ -71,6 +71,8 @@ export function addressOf(search, { view, open = null }) {
 
 const base = { client: null, context: "", due: null, at: null, href: null, out: false, body: "", facts: [], people: [], actions: [], unread: false, urgent: false, shared: false };
 export const row = (source, id, kind, own) => ({ ...base, key: `${source}:${id}`, source, id, kind, ...own });
+/** A row that they may not read any more, where they were writing: only that they were stays of it. */
+export const bareOf = ({ source, id, kind, label, icon, actions, waits, prepared }) => row(source, id, kind, { label, icon, actions, waits, prepared, title: t.bare });
 // What a source sends without an identifier can only be opened. Its key is made of what does not change between two reads.
 const nameless = (...parts) => "?" + parts.filter(Boolean).join("|");
 
