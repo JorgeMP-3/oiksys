@@ -29,6 +29,7 @@ export default {
   otherMaker: (owner, { name, same_name: same }) => (same ? `Según su archivo, responde ${owner}, pero con otro correo que la versión que se usa ahora. Pregúntale si es suya antes de publicar.`
     : `Según su archivo, de esta versión responde ${owner}. De la que se usa ahora responde ${name}. Pregunta a ${name} antes de publicar.`),
   history: "Historial de versiones",
+  edit: "Ficha para tu agente",
   active: version => `Se usa la ${version}`,
   recovery: version => `Recuperar la ${version}`,
   recoverHelp: "Pasa la ficha a tu agente. Te preparará otra versión para que la pruebes antes de publicarla.",

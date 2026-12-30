@@ -62,6 +62,7 @@ function history(tool) {
       item.restore && el("p", { text: T.restored(item.restore) }),
       el("p", { text: T.delivery(item) + " " + T.responsible(item.owner) }),
       el("p", { class: "ok-meta", text: published ? T.publisher(published.by, when(published.at)) : T.noPublication }),
+      item.recoverable && version === current && el("a", { class: "ok-btn", href: `/api/herramientas/v1/${encodeURIComponent(tool.name)}/edicion`, download: true }, T.edit),
       recover(item) && el("a", { class: "ok-btn", href: `/api/herramientas/v1/${encodeURIComponent(tool.name)}/edicion?version=${encodeURIComponent(version)}`, download: true },
         T.recovery(version), el("span", { class: "ok-sr", text: " " + tool.title })));
   });

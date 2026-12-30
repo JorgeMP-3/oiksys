@@ -41,5 +41,8 @@ if (root) {
   load();
   // What the team has handed in, for whoever administers a company with a collector. Nobody else asks for it.
   const handed = root.querySelector("[data-ok-handed]");
-  if (handed && session.handed_in === true) import("./handed-in.js").then(({ mountHandedIn }) => mountHandedIn(handed, session.csrf_token, load));
+  if (handed && session.handed_in === true) {
+    body.before(handed);
+    import("./handed-in.js").then(({ mountHandedIn }) => mountHandedIn(handed, session.csrf_token, load));
+  }
 }

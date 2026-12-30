@@ -153,8 +153,8 @@ export function approvedCopy(dir, manifest, address, code) {
   return approval;
 }
 
-// Draft commits have the kit's address. The maker's details, if filled in, are in the saved manifest.
-function draftMaker(dir, tip) {
+// The person responsible is in the manifest, independently of who handed in this commit.
+function responsible(dir, tip) {
   try { return JSON.parse(git(dir, ["cat-file", "blob", `${tip}:oiksys-modulo.json`])).dueno; }
   catch { return null; }
 }
@@ -191,14 +191,14 @@ function repositoryApi(address, login) {
 export async function readHistory(own, plan, address) {
   const login = personLogin(address), owner = new URL(address).pathname.slice(1);
   const found = await repositoryApi(address, login)("GET", `/repos/${owner}/${plan.name}`);
-  if (found.status !== 200 || found.body?.id !== plan.repository || found.body.private !== true || found.body.archived) fail("badPlan");
+  if (found.status !== 200 || found.body?.id !== plan.repository || found.body.private !== true || found.body.archived) fail("nameTaken", address + "/" + plan.name);
   mkdirSync(own);
   git(own, ["init", "--quiet", "--bare", "--object-format=sha1", own]);
   const { main, refs } = fetchHistory(own, `${address}/${plan.name}.git`, login);
   const versions = versionsOnMain(own, main, refs);
   const has = commit => SHA.test(commit) && [...versions].some(tag => refs.get(`refs/tags/${tag}`) === commit);
-  const pinned = item => has(item?.commit) && refs.get(`refs/tags/v${item.version}`) === item.commit;
-  if (!pinned(plan.published) || (plan.restore && !pinned(plan.restore))) fail("badPlan");
+  const pinned = item => has(item?.commit) && typeof item.version === "string" && versions.has("v" + item.version) && refs.get(`refs/tags/v${item.version}`) === item.commit;
+  if (!pinned(plan.published) || (plan.restore && !pinned(plan.restore))) fail("versionHistory");
   if (hash(main) !== plan.reviewed) fail("anotherDelivery");
   const tool = reference(git(own, ["show", "-s", "--format=%B", main]));
   if (!tool) fail("versionHistory");
@@ -268,10 +268,10 @@ export async function handIn(dir, manifest, tree, { address, login = personLogin
     const tip = main ?? refs.get("refs/there/draft");
     if (!tip || reference(git(own, ["show", "-s", "--format=%B", tip])) !== tool) fail("nameTaken", url);
     if (forwarded && main) {
-      const owner = draftMaker(own, tip)?.correo;
+      const owner = responsible(own, tip)?.correo;
       if (owner !== manifest.dueno.correo) fail("nameTaken", url);
     } else if (forwarded) {
-      const maker = draftMaker(own, tip);
+      const maker = responsible(own, tip);
       if (!maker || maker.correo !== manifest.dueno.correo || maker.nombre !== manifest.dueno.nombre) fail("draftMaker");
     }
   }

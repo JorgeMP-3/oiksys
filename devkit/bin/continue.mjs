@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { REPOSITORIES } from "../installation.mjs";
-import { readHistory, startingPoint } from "./hand-in.mjs";
+import { readHistory } from "./hand-in.mjs";
 import { packed, RECORD, sourceFile } from "./pack.mjs";
 import { run } from "./environment.mjs";
 import es from "./es.mjs";
@@ -65,7 +65,7 @@ export async function resume(ticket, out, local) {
   const temp = mkdtempSync(join(tmpdir(), "oiksys-continue-"));
   try {
     const plan = JSON.parse(readFileSync(ticket, "utf8"));
-    valid(plan?.schema_version === "oiksys-edit.v1" && /^[a-z][a-z0-9-]{1,30}[a-z0-9]$/.test(plan.name)
+    valid(plan?.schema_version === "oiksys-edit.v1" && typeof plan.name === "string" && /^[a-z][a-z0-9-]{1,30}[a-z0-9]$/.test(plan.name)
       && Number.isSafeInteger(plan.repository) && !(plan.restore && local));
     const history = await readHistory(join(temp, "history"), plan, REPOSITORIES);
     const { reference, main, version } = history;
@@ -75,8 +75,9 @@ export async function resume(ticket, out, local) {
     let mine, before;
     if (local) {
       valid(!unresolved(local));
-      const from = startingPoint(local, plan.name, REPOSITORIES);
-      valid(from.reference === reference && history.has(from.base));
+      const from = JSON.parse(readFileSync(join(local, RECORD)));
+      valid(from.name === plan.name && from.reference === reference && history.has(from.base)
+        && (!from.id || (from.id === plan.repository && from.repositories === REPOSITORIES)));
       before = sources(history, from.base);
       mine = new Map(packed(local).files.map(path => [path, readFileSync(join(local, path))]));
       number(before, version);
@@ -84,7 +85,8 @@ export async function resume(ticket, out, local) {
     }
     // Never open an existing directory for writing. The record goes last, only on a complete copy.
     mkdirSync(out);
-    for (const file of new Set([...files.keys(), ...before?.keys() ?? [], ...mine?.keys() ?? []])) {
+    const paths = local ? new Set([...files.keys(), ...before.keys(), ...mine.keys()]) : files.keys();
+    for (const file of paths) {
       const bytes = local ? combine(temp, out, file, mine.get(file), before.get(file), files.get(file), conflicts) : files.get(file);
       put(out, file, bytes);
     }

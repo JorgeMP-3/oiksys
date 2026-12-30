@@ -41,13 +41,13 @@ async function start(t, options = {}) {
   t.after(() => host.close());
   // A version, as the kit leaves it: a commit with exactly those files, and its tag.
   let count = 0;
-  async function hand(repository, version, content) {
+  async function hand(repository, version, content, delivery) {
     if (!host.repositories.has(repository)) host.create(repository);
     const work = join(dir, `work-${++count}`), env = { ...process.env, GIT_DIR: host.folder(repository), GIT_WORK_TREE: work, GIT_INDEX_FILE: join(dir, `index-${count}`), GIT_AUTHOR_NAME: "x", GIT_AUTHOR_EMAIL: "x@x.example", GIT_COMMITTER_NAME: "x", GIT_COMMITTER_EMAIL: "x@x.example" };
     for (const [path, text] of Object.entries(content)) { await mkdir(dirname(join(work, path)), { recursive: true }); await writeFile(join(work, path), text); }
     const git = (...args) => { const r = spawnSync("git", args, { env, cwd: work, encoding: "utf8" }); assert.equal(r.status, 0, r.stderr); return r.stdout.trim(); };
     git("add", "--force", "--all");
-    const commit = git("commit-tree", git("write-tree"), "-m", version);
+    const commit = git("commit-tree", git("write-tree"), "-m", version, ...(delivery ? ["-m", "Delivery: " + JSON.stringify(delivery)] : []));
     git("update-ref", `refs/tags/v${version}`, commit);
     return commit;
   }
@@ -232,6 +232,26 @@ fi`, { mode: 0o755 });
   assert.equal((await owner.publish(recovered)).status, 200);
   assert.match(await page(), /^\/\/ heading[^]*\/\/ sorted/);
   assert.equal((await env.server.db.query("SELECT COUNT(*)::int AS count FROM tool_bundles"))[0].count, 5);
+});
+
+test("a returned version published meanwhile invalidates a proposal from the earlier publication", async t => {
+  const { hand, as, host } = await start(t), owner = await as(OWNER);
+  const propose = async (version, base) => {
+    const commit = await hand("gasto", version, files("gasto", version, version), { base, requested: "Ana", by: "Bea" });
+    return { commit, tool: (await owner.look()).tools[0] };
+  };
+  const first = await propose("0.1.0", null);
+  assert.equal((await owner.publish(first.tool)).status, 200);
+  const back = await propose("0.2.0", first.commit);
+  assert.equal((await owner.post(API + "/return", { repository: back.tool.repository, digest: back.tool.digest, reason: "Revisar el orden." })).status, 200);
+  const other = await propose("0.3.0", first.commit);
+  assert.equal((await owner.publish(back.tool)).status, 200);
+  assert.deepEqual(await owner.publish(other.tool), { status: 409, body: { error: "base_changed" } });
+  assert.equal((await owner.look()).tools[0].published.version, "0.2.0");
+  assert.equal(spawnSync("git", ["--git-dir", host.folder("gasto"), "update-ref", "refs/tags/v0.1.0", back.commit]).status, 0);
+  const old = (await owner.look()).tools[0].history.at(-1);
+  assert.equal(old.recoverable, false, "a moved tag cannot supply source for a recovery");
+  assert.equal((await owner.get("/api/herramientas/v1/gasto/edicion?version=0.1.0")).status, 404);
 });
 
 test("withdrawn, nobody has it, and it comes back with the permissions it had", { timeout: 120_000 }, async (t) => {
