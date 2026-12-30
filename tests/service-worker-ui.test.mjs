@@ -33,7 +33,7 @@ test("it keeps only what has a fingerprint, and signing out empties it", { skip:
   await page.evaluate(async () => { await navigator.serviceWorker.register("/sw.js", { scope: "/" }); await navigator.serviceWorker.ready; });
   await page.waitForFunction(() => navigator.serviceWorker.controller);
   await page.reload();
-  await page.locator(".ok-menu a").first().waitFor({ state: "attached" });
+  await page.locator(".ok-topnav a").first().waitFor({ state: "attached" });
   const kept = () => page.evaluate(async () => {
     const out = [];
     for (const name of await caches.keys()) for (const { url } of await (await caches.open(name)).keys()) out.push(new URL(url).pathname + new URL(url).search);

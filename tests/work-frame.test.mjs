@@ -37,10 +37,8 @@ for (const { name, launch, context } of browsers(["computer"])) {
     open("where you are is marked once in the menu, and the title says the same", "/next/", async ({ page, origin }) => {
       for (const path of PAGES) {
         await page.goto(origin + path);
-        const [marked, title, h1] = await page.evaluate(() => [[...document.querySelectorAll(":is(.ok-side, .ok-topnav) [aria-current]")].map((one) => one.textContent), document.querySelector(".ok-band-title").textContent, document.querySelectorAll("h1").length]);
-        assert.ok(marked.length <= 1, path);
-        // A page that is in no list of the menu is under «Menú completo».
-        if (marked.length && path !== "/next/guias/") assert.ok([title, "Menú completo"].includes(marked[0]), path);
+        const [marked, title, h1] = await page.evaluate(() => [[...document.querySelectorAll(":is(.ok-side .ok-menu, .ok-topnav > ul > li) > [aria-current]")].map((one) => one.textContent), document.querySelector(".ok-band-title").textContent, document.querySelectorAll("h1").length]);
+        assert.deepEqual(marked, [title], `${path} has its own name lit in the bar`);
         assert.equal(h1, 1, `${path} has one title`);
       }
     });
@@ -75,7 +73,7 @@ for (const { name, launch, context } of browsers(["computer"])) {
     });
 
     open("light and dark are chosen in the menu of the person and stay", "/next/todo/", async ({ page }) => {
-      await page.locator(".ok-who.is-side summary").click();
+      await page.locator(".ok-who.is-bar summary").click();
       await page.getByRole("button", { name: "Oscuro" }).click();
       await page.reload();
       assert.equal(await page.evaluate(() => document.documentElement.dataset.okMode), "dark");
@@ -267,7 +265,7 @@ for (const { name, launch, context } of browsers(["computer"])) {
     open("an offline menu tap explains why the current page stays open", "/next/todo/", async ({ page }) => {
       for (const width of [390, 1440]) {
         await page.setViewportSize({ width, height: 844 });
-        const link = page.locator((width < 960 ? ".ok-bar" : ".ok-side") + ' a[href="/next/"]').first();
+        const link = page.locator((width < 960 ? ".ok-bar" : ".ok-topnav") + ' a[href="/next/"]').first();
         await page.context().setOffline(true);
         await link.click();
         await page.getByText("Necesitas conexión para abrir esta página.").waitFor();
@@ -275,7 +273,7 @@ for (const { name, launch, context } of browsers(["computer"])) {
         await page.context().setOffline(false);
         await page.getByText("Necesitas conexión para abrir esta página.").waitFor({ state: "hidden" });
       }
-      await page.locator('.ok-side .ok-menu a[href="/next/"]').click();
+      await page.locator('.ok-topnav a[href="/next/"]').click();
       await page.waitForURL(/\/next\/$/);
     });
 

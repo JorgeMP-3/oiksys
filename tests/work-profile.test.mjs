@@ -34,7 +34,8 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
   });
 
   open("the menu is put in order, the one of the page follows it at once, and the one of the post comes back", "/next/perfil/?rol=studio&ver=menu", ".ok-order li", async ({ page }) => {
-    const order = () => page.locator(".ok-order").first().locator("li[data-menu] b").allInnerTexts(), menu = () => page.locator("nav.ok-menu").first().evaluate((nav) => [...nav.querySelectorAll("a span")].map((one) => one.textContent));
+    const order = () => page.locator(".ok-order").first().locator("li[data-menu] b").allInnerTexts(), // The one at the foot of a phone: the first of their menu, in their order.
+      menu = () => page.locator("nav.ok-bar a").allTextContents();
     const first = await order(), before = await menu(), save = panel(page).getByRole("button", { name: "Guardar", exact: true });
     assert.equal(first[0], "Inicio");
     assert.equal(await save.isDisabled(), true, "there is nothing to save yet");
@@ -44,7 +45,7 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
     await press(panel(page), `Quitar ${first[2]} del menú`);
     await save.click();
     await page.getByText("Tu menú, guardado").waitFor();
-    await page.waitForFunction((was) => [...document.querySelector("nav.ok-menu").querySelectorAll("a span")].map((one) => one.textContent).join() !== was, before.join());
+    await page.waitForFunction((was) => [...document.querySelectorAll("nav.ok-bar a")].map((one) => one.textContent).join() !== was, before.join());
     assert.equal((await menu())[1], first[1]);
     assert.ok(!(await menu()).includes(first[2]), "what is left out is only in the whole menu");
     await page.reload();
@@ -52,7 +53,7 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
     assert.deepEqual([(await order())[1], (await menu())[1]], [first[1], first[1]]);
     await press(panel(page), "Volver al de tu puesto");
     await page.getByText("Vuelves al menú de tu puesto").waitFor();
-    await page.waitForFunction((was) => [...document.querySelector("nav.ok-menu").querySelectorAll("a span")].map((one) => one.textContent).join() === was, before.join());
+    await page.waitForFunction((was) => [...document.querySelectorAll("nav.ok-bar a")].map((one) => one.textContent).join() === was, before.join());
     assert.deepEqual(await order(), first);
   });
 
