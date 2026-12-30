@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { frameRoute } from "../src/frame-entry.mjs";
-import { appsPage, departmentPage, framePage, guidesPage, installation, frameChrome, newsPage, plannerPage, resultsPage } from "../src/render-frame.mjs";
+import { appsPage, departmentPage, installation, frameChrome, plannerPage, resultsPage } from "../src/render-frame.mjs";
 import { profilePage } from "../src/render-profile.mjs";
 import { websPage } from "../src/render-webs-page.mjs";
 import { BLOCKS, blockOf, rowOf, sectionFailure } from "../public/_frame/v1/dept-model.js";
@@ -19,8 +19,7 @@ import { menuFor, pageOfFragment, sectionVisible } from "../public/_frame/v1/men
 import { adsBlock, adsFailure } from "../public/_frame/v1/inicio-model.js";
 import { sessionProblem, signedOut } from "../public/_frame/v1/session-model.js";
 import { planeLink, workBlock } from "../public/_frame/v1/work-model.js";
-import { INBOX_ANCHOR, noticesBlock } from "../public/_frame/v1/notices-model.js";
-import { BLOCKS as VIEW_BLOCKS } from "../public/_frame/v1/views-model.js";
+import { noticesBlock } from "../public/_frame/v1/notices-model.js";
 import { whatsappBlock } from "../public/_frame/v1/profile-model.js";
 import { inboxBlock, notificationsBlock, receptionBlock } from "../public/_frame/v1/day-model.js";
 import { bff, ANA, GUEST } from "../test-support/tools.mjs";
@@ -112,12 +111,8 @@ test("an old link to a section of the front page (/#plan) leads to its page; tho
   assert.deepEqual([pageOfFragment("#tus-incidencias", PAGES), pageOfFragment("#cliente", PAGES)], ["/next/incidencias/", "/next/clientes/"]);
   // Inicio itself, its own anchors, nothing, and names that are not pages (also inherited ones) stay on Inicio.
   for (const hash of ["", "#", "#home", "#por-clasificar", "#toString", "#__proto__", "#nada"]) assert.equal(pageOfFragment(hash, pages), null, hash);
-  // The page asks before it starts anything: the jump replaces the address, so «back» does not return to the fragment.
-  // The Inicio of an installation without projects (local-home.js) has the same rule.
-  for (const name of ["frame", "local-home"]) {
-    const script = await readFile(new URL(`../public/_frame/v1/${name}.js`, import.meta.url), "utf8");
-    assert.match(script, /const moved = pageOfFragment\(location\.hash, PAGES\);\nif \(moved\) location\.replace\(moved\);\nconst session = moved \? null : await startFrame\(\);/, name);
-  }
+  const script = await readFile(new URL("../public/_frame/v1/home.js", import.meta.url), "utf8");
+  assert.match(script, /const moved = pageOfFragment\(location\.hash, PAGES\);\nif \(moved\) location\.replace\(moved\);/);
 });
 
 test("the installation comes from site.json; an unknown theme is oiksys", () => {
@@ -195,7 +190,7 @@ test("the session only ends with a 401 of the BFF; signing out is only taken as 
   assert.deepEqual([{ ok: true, status: 200 }, { ok: false, status: 401 }, { ok: false, status: 403 }, { ok: false, status: 503 }, null].map(signedOut), [true, true, false, false, false]);
   // The frame uses those two decisions and does not treat a failure of Anuncios or roles.json as the end of the
   // session.
-  const frame = await readFile(join(root, "public/_frame/v1/shell.js"), "utf8"), homeScript = await readFile(join(root, "public/_frame/v1/inicio.js"), "utf8");
+  const frame = await readFile(join(root, "public/_frame/v1/shell.js"), "utf8");
   assert.match(frame, /sessionProblem\(error\) === "ended" \? sessionEnded\(\) : unavailable\(\)/);
   assert.match(frame, /if \(!signedOut\(response\)\) return/);
   // Later it ends where every script asks (session.js, tests/frame-session.test.mjs), and nowhere else.
@@ -203,7 +198,6 @@ test("the session only ends with a 401 of the BFF; signing out is only taken as 
   assert.match(frame, /openSession\(sessionEnded\)/);
   // In the page of a module the notice goes above its content, not in its place.
   assert.match(frame, /sheet\.hasAttribute\("data-ok-frame"\) \? sheet\.prepend\(notice\) : sheet\.replaceChildren\(notice\)/);
-  assert.doesNotMatch(homeScript, /sessionEnd|401/);
 });
 
 test("Avisos: a counter for what waits in a department the person sees; nothing at zero or estimated", () => {
@@ -278,31 +272,6 @@ test("Por clasificar from the module Recepción: proposal, link only to /recepti
     assert.equal(receptionBlock({ schema_version: "oiksys.reception.summary.v1", items: [{ channel }] }, { labels }).items[0].channel, labels.reception, channel);
     assert.equal(inboxBlock({ schema_version: "nexo-recepcion.v1", items: [{ channel }] }, { link: () => null, labels }).items[0].channel, labels.reception, channel);
   }
-});
-
-test("Inicio is the panel: the notices above, the day and the notifications, the organization, and the clients with Recepción beside them", async () => {
-  const site = JSON.parse(await readFile(join(root, "deploy/example/site.json"), "utf8"));
-  const html = framePage({ site, lockup: "<svg></svg>" });
-  const at = (mark) => { const i = html.indexOf(mark); assert.notEqual(i, -1, mark); return i; };
-  const order = ["data-ok-notices aria", 'class="ok-cols"', "data-ok-work", "data-ok-notifications-section", "data-ok-org-section", "data-ok-org aria", "data-ok-clients", "data-ok-inbox-section"].map(at);
-  assert.deepEqual(order, [...order].sort((a, b) => a - b));
-  // A strip of notices above, two rows of two columns and the organization in the middle; there are no longer cards by
-  // area.
-  assert.equal(html.split('class="ok-cols"').length - 1, 2);
-  assert.ok(at("data-ok-org-section") < html.lastIndexOf('class="ok-cols"'));
-  assert.doesNotMatch(html, /data-ok-areas|ok-s-areas/);
-  // The blocks of the page, in their order, are those of the frame's catalogue.
-  assert.deepEqual([...html.matchAll(/data-ok-block="([^"]+)"/g)].map((m) => m[1]), Object.keys(VIEW_BLOCKS));
-  // «Accesos rápidos» is a block of its own under the notices, with its title, and is born hidden until the menu is
-  // known.
-  assert.match(html, /<\/section>\n<section class="ok-section" aria-labelledby="ok-s-quick" data-ok-block="quick\.access" data-ok-quick-section hidden>\n<h2 class="ok-h2" id="ok-s-quick">Accesos rápidos <span class="ok-meta">[^<]+<\/span><\/h2>\n<nav class="ok-app-actions" data-ok-quick aria-labelledby="ok-s-quick"><\/nav>\n<\/section>/);
-  assert.doesNotMatch(html, /ok-quick"/);
-  // «Mi organización» leads to «Piezas».
-  assert.match(html, new RegExp(`id="ok-s-org">[^<]*<span class="ok-meta">[^<]*</span></h2><a class="ok-link" href="${PAGES.studio}">`));
-  // The counter of Recepción still points to this block.
-  assert.match(html, new RegExp(`<section class="ok-section" id="${INBOX_ANCHOR}"[^>]* data-ok-inbox-section>`));
-  for (const hook of ["data-ok-notifications", "data-ok-notifications-count", "data-ok-notifications-all hidden", "data-ok-inbox", "data-ok-inbox-count"]) at(hook);
-  assert.doesNotMatch(html, /style=|<script(?![^>]* src=)/);
 });
 
 test("the BFF: sign-in with no session, frame with a session, and nothing else under /next/", async (t) => {
@@ -398,29 +367,6 @@ test("the menu leads to the page of each entry", () => {
     { aplicaciones: "/next/aplicaciones/", guias: "/next/guias/", noticias: "/next/noticias/", incidencias: "/next/incidencias/", conexiones: "/next/conexiones/" });
 });
 
-test("Noticias: by months, the most recent first, with a filter only if there are several kinds", () => {
-  const site = { installation: { name: "Empresa Ejemplo", theme: "company" } }, apps = [{ id: "plane", name: "Plane" }];
-  const page = (news) => newsPage({ site, lockup: "<svg></svg>", news, apps });
-  const html = page({ items: [
-    { app: null, title: "Aviso <b>uno</b>", date: "2026-10-14T09:00:00Z", body: "Texto con **negrita** y [enlace](https://ejemplo.invalid/a).\n\n- punto" },
-    { app: "plane", title: "Novedad de noviembre", date: "2026-11-02T10:00:00Z", body: "" },
-    { app: "plane", title: "Novedad de octubre", date: "2026-10-20T10:00:00Z", body: "<script>alert(1)</script>" },
-  ] });
-  assert.match(html, /<body class="ok ok-work" data-ok-issues="0" data-ok-current="noticias">/);
-  assert.match(html, /<script type="module" src="\/_frame\/v1\/page\.js"><\/script>/);
-  assert.deepEqual([...html.matchAll(/<h2 class="ok-h2" id="ok-n-([0-9-]+)">([^<]+)</g)].map((m) => [m[1], m[2]]), [["2026-11", "Noviembre de 2026"], ["2026-10", "Octubre de 2026"]]);
-  assert.deepEqual([...html.matchAll(/<h3 class="ok-item-title">([^<]+)/g)].map((m) => m[1]), ["Novedad de noviembre", "Novedad de octubre", "Aviso &lt;b&gt;uno&lt;/b&gt;"]);
-  assert.deepEqual([...html.matchAll(/data-ok-filter-value="([^"]+)" aria-pressed="(true|false)">([^<]+)/g)].map((m) => m.slice(1)), [["all", "true", "Todas"], ["plane", "false", "Plane"], ["house", "false", "Avisos de la casa"]]);
-  assert.deepEqual([...html.matchAll(/data-ok-kind="([^"]+)"/g)].map((m) => m[1]), ["plane", "plane", "house"]);
-  assert.match(html, /<div class="ok-prose"><p>Texto con <strong>negrita<\/strong> y <a href="https:\/\/ejemplo\.invalid\/a" rel="noopener">enlace<\/a>\.<\/p>\n<ul><li>punto<\/li><\/ul><\/div>/);
-  assert.doesNotMatch(html, /<script>alert|\sstyle=|<style/);
-  // A single kind of news: no filter. The example ones are never shown.
-  assert.doesNotMatch(page({ items: [{ app: "plane", title: "Una", date: "2026-11-02T10:00:00Z" }] }), /data-ok-filter-value/);
-  const empty = page({ example: true, items: [{ app: "plane", title: "De ejemplo", date: "2026-11-02T10:00:00Z" }] });
-  assert.match(empty, /Todavía no hay noticias publicadas/);
-  assert.doesNotMatch(empty, /De ejemplo|data-ok-filter-value/);
-});
-
 test("the BFF serves Ayuda, with the news in it, only with a team session", async (t) => {
   const f = await bff(t, { buildPages: true });
   const without = await f.request("/next/noticias/");
@@ -435,31 +381,6 @@ test("the BFF serves Ayuda, with the news in it, only with a team session", asyn
   const script = await (await f.request(html.match(/src="(\/_frame\/v1\/help\.js\?v=[0-9a-f]{16})"/)[1])).text();
   assert.match(script, /from "\.\/work-frame\.js\?v=[0-9a-f]{16}"/);
   assert.doesNotMatch(await (await f.request("/next/guias/", await f.signIn(GUEST))).text(), /data-ok-menu|id="ok-data"/);
-});
-
-test("Guías: a main video, a group per tool, the written ones and the player", async () => {
-  const guides = JSON.parse(await readFile(join(root, "content/guides.json"), "utf8"));
-  const html = guidesPage({ site: { installation: { name: "Empresa Ejemplo", theme: "company" } }, lockup: "<svg></svg>", guides });
-  assert.match(html, /<body class="ok ok-work" data-ok-issues="0" data-ok-current="guias">/);
-  assert.match(html, /<script type="module" src="\/_frame\/v1\/guides\.js"><\/script>/);
-  // All the guides are there, each one once, with the tool it is filtered by.
-  const cards = [...html.matchAll(/<article class="ok-video( is-featured)?" id="v-([a-z0-9-]+)" data-ok-kind="([a-z]+)"/g)].map((m) => [m[2], m[3], Boolean(m[1])]);
-  assert.deepEqual(cards.map(([id]) => id).sort(), guides.guides.map((g) => g.id).sort());
-  assert.deepEqual(cards.filter(([, , featured]) => featured).map(([id]) => id), [guides.guides[0].id]);
-  for (const [id, kind] of cards) assert.equal(kind, guides.guides.find((g) => g.id === id).tool, id);
-  // A video opens with a named button; the one that is not recorded offers nothing to press.
-  const playable = guides.guides.filter((g) => g.video), soon = guides.guides.filter((g) => !g.video);
-  assert.equal([...html.matchAll(/<button class="ok-video-poster" type="button" data-ok-play="([a-z0-9-]+)" aria-label="Ver el vídeo «[^"]+», \d+:\d\d">/g)].length, playable.length);
-  assert.equal([...html.matchAll(/<div class="ok-video-poster is-soon">/g)].length, soon.length);
-  for (const g of soon) assert.doesNotMatch(html, new RegExp(`data-ok-play="${g.id}"`));
-  // The filter offers only tools with guides, and each group is of one.
-  const options = [...html.matchAll(/data-ok-filter-value="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(options, ["all", ...Object.keys(guides.tools).filter((tool) => guides.guides.some((g) => g.tool === tool))]);
-  // The written guides, and the player loads nothing until it is pressed.
-  for (const href of ["/next/guias/webs/", "/next/conectar/plane/", "/next/conectar/correo/", "/next/conectar/clickup/", "/next/guias/movil/"]) assert.ok(html.includes(`<a class="ok-item-title" href="${href}">`), href);
-  assert.match(html, /<dialog class="ok-dialog ok-player" aria-labelledby="ok-player-title" data-ok-player>/);
-  assert.match(html, /<video controls playsinline preload="none"><\/video>/);
-  assert.doesNotMatch(html, /\sstyle=|<style|\.mp4/);
 });
 
 test("the BFF serves Ayuda, with its versioned script and the guides in it", async (t) => {

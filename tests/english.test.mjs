@@ -53,7 +53,7 @@ const PENDING = [];
 // Files whose name is an address: pages, tools, installed modules and the programs that connect ask for them by it. Their
 // content is looked at.
 const SERVED = new Set([
-  "public/_frame/v1/inicio.js", "public/_frame/v1/inicio-model.js", "public/_frame/v1/inicio-view.js",
+  "public/_frame/v1/inicio-model.js",
   "mcp/web/widgets/piezas.html", "mcp/web/widgets/resultados.html",
   "public/_shell/v1/marca.js", "devkit/simulator/shell/marca.js", "public/dinero.js", "public/inicio-anuncios.js",
   ...["caja.css", "caja.js", "dialogo.js", "guarda.js", "rele.js"].map((name) => `public/herramientas/${name}`),
