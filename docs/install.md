@@ -690,7 +690,8 @@ appears, check that its new name is «Crear y copiar tareas». The same people k
 Versions before 1.3.0 still require reinstallation as described above.
 The portal offers no read until the declaration is installed.
 
-Use `update-app` for a correction or when a reviewed application asks for more. It keeps existing roles, grants,
+**When the portal is updated too, [`update --applications`](#update-and-return) does both in one closing.** Use
+`update-app` for a correction or when a reviewed application asks for more. It keeps existing roles, grants,
 records, service credentials and people's keys. [What it can add](contracts/oiksys-modulo-v1.md#package-for-the-standalone-server)
 includes actions, a way out with more routes or fields at the same address, and new or changed
 [agent reads](contracts/oiksys-app-reads-v1.md#declarations). Compare the previous and proposed limits before
@@ -928,8 +929,16 @@ printf 'Reviewed commit ID? '
 read -r revision
 git switch --detach "$revision"
 sudo deploy/server/oiksys backup /root/before-update.tar.gz
-sudo deploy/server/oiksys update
+sudo deploy/server/oiksys update --applications
 ```
+
+**`--applications` updates the installed applications of OikSys too, in the same closing:** the ones that this checkout brings with another package. Run it in a terminal and stay until it has asked.
+
+1. With the company open it builds the image and asks for each application what [`update-app`](#update-an-application) asks. **Whatever is not a «sí» stops there, with nothing closed or changed.** So does a cut connection, and an application that now goes out for the first time, which needs `update-app` with its address. Update then without `--applications` and each application by itself.
+2. From there on it goes on without you, as any update does. The portal and those applications start and are checked together.
+3. **All of it stays, or all of it goes back:** if the portal or one of those applications does not start, the release of before returns with every application, its data and its permissions. After an interruption run `oiksys start` from the same checkout. It finishes in one of the two, and `oiksys status` says the release and the version of each application.
+
+Applications of your own, from another directory, are not touched. A later `rollback` changes the portal alone, as always. Without `--applications` only the portal is updated.
 
 **First update from a release before [PR 68](https://github.com/JorgeMP-3/oiksys/pull/68).** The backup restarts the old release, which invalidates unopened links. After updating, resend unfinished invitations from **Administración**, one person at a time. For an owner who has never signed in, run `sudo deploy/server/oiksys resend`. Repeat any outstanding `recover` with the registered address. Tell recipients to open only the latest message. A rollback to that older version can invalidate unopened links again.
 
@@ -938,7 +947,7 @@ sudo deploy/server/oiksys update
 - An unopened link with less than 15 minutes left can stop working in an update too. Resend it.
 - Whoever finishes during a rollback can read that the link no longer works when their account is already complete. They go in from the portal, with what they have just chosen.
 
-**How long it is closed.** Under two minutes for the portal, and then half a minute to a minute for each application that you update, because each one starts the portal again. Measured on 30 December 2026 in an invented company with three applications: 104 seconds, and then 36, 54 and 31. Whoever is inside reads «502» meanwhile, and nothing that was saved is lost.
+**How long it is closed.** Under two minutes for the portal, and once: with `--applications` the installed applications go in the same closing. MEASURED. One by one, each application closes its page for half a minute to a minute more: measured on 30 December 2026 in an invented company with three of them, 104 seconds, and then 36, 54 and 31. Whoever is inside reads «502» meanwhile, and nothing that was saved is lost.
 
 The image builds before the outage. A startup failure after the switch triggers a return to the previous release. Check sign-in, the revision in the source link and the account list. To return manually, run `sudo deploy/server/oiksys rollback`. It swaps the two releases. **Running rollback twice puts the newer version back.** Updates keep the current and previous portal image tags. Docker's shared build cache is left alone.
 
