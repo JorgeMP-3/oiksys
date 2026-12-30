@@ -534,7 +534,7 @@ for (const { name, wide, launch, context } of browsers()) {
       assert.notEqual(said[0], said[1]);
       const href = await same.nth(1).getByRole("link").getAttribute("href");
       await same.nth(1).getByRole("link").click();
-      assert.equal((await page.locator("#ok-client-title .ok-ref").innerText()).trim(), said[1].trim());
+      assert.equal((await page.locator("#ok-client-title .ok-ref").innerText()).trim(), said[1].trim().replace(/^· /, ""));
       assert.ok(new URL(href, page.url()).searchParams.get("cliente").endsWith(said[1].trim().split(" ").at(-1)), "it is the end of the reference that can be copied");
     });
 

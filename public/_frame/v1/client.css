@@ -42,7 +42,7 @@
 .ok-work .ok-cl-who .ok-btn.is-quiet { border-color: transparent; }
 .ok-work .ok-cl-who :is(a, button, li, h2):focus-visible { outline-color: currentColor; }
 /* As large as its longest word lets it: --n is how many letters that has. */
-.ok-work .ok-cl-name { margin-top: 1.375rem; font: 860 clamp(1.5rem, calc((var(--c1) - 2 * var(--pad)) / (var(--n) * 0.665)), calc(var(--c1) * 0.166)) / 0.99 var(--ok-font-head); font-stretch: 117%; letter-spacing: -0.04em; overflow-wrap: anywhere; text-wrap: balance; outline: none; }
+.ok-work .ok-cl-name { margin-top: 1.375rem; font: 860 clamp(1.25rem, calc((var(--c1) - 2 * var(--pad)) / (var(--n) * 0.665)), calc(var(--c1) * 0.166)) / 0.99 var(--ok-font-head); font-stretch: 117%; letter-spacing: -0.04em; overflow-wrap: anywhere; text-wrap: balance; outline: none; }
 .ok-cl-name .ok-ref { display: block; margin-top: 0.5rem; color: inherit; font: 500 0.875rem / 1.2 var(--ok-font); letter-spacing: 0; }
 .ok-cl-line { margin-top: 0.75rem !important; font-size: 1.125rem; line-height: 1.35; overflow-wrap: anywhere; }
 .ok-cl-people { display: grid; gap: 1.5rem; margin-top: 1.625rem; }
@@ -245,7 +245,7 @@
   .ok-work .ok-cl-say .ok-btn { min-height: 3.625rem; padding-inline: 1.625rem; font-size: 1.1875rem; }
   .ok-work .ok-cl-tasks a { grid-template-columns: 7.75rem minmax(0, 1fr); min-height: 4rem; }
   .ok-cl-line { font-size: 1.3125rem; }
-  .ok-work .ok-cl-name { font-size: clamp(1.5rem, calc((var(--c1) - 2 * var(--pad)) / (var(--n) * 0.665)), calc(var(--c1) * 0.172)); }
+  .ok-work .ok-cl-name { font-size: clamp(1.25rem, calc((var(--c1) - 2 * var(--pad)) / (var(--n) * 0.665)), calc(var(--c1) * 0.172)); }
   .ok-cl-people { gap: 2.25rem; margin-top: 2.5rem; }
   .ok-cl-person.is-first > .ok-cl-phone { font-size: 2.375rem; }
   .ok-cl-phone { font-size: 1.5rem; }

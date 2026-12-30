@@ -21,7 +21,7 @@ const FEW = 3, WALL = 24, TASKS = 6, PEOPLE = 3;
 const SHOWN = { all: () => true, going: ({ done }) => !done, done: ({ done }) => done };
 const quiet = (text) => html`<p class="ok-quiet">${text}</p>`;
 /** The longest word of a name is what fits in the column, and the name is as large as it lets. */
-const longest = (name) => Math.max(...name.split(/\s+/).map((word) => [...word].length));
+const longest = (name) => Math.max(...name.split(/\s+|(?<=-)/).map((word) => [...word].length));
 const dial = (phone) => "tel:" + phone.replace(/[^+0-9]/g, "");
 
 /**
@@ -53,7 +53,7 @@ export function clientView({ clients, data, blocks, known, card, people, decided
     const doing = [...(writes ? [{ id: "card", label: T.acts.card, run: () => card.open(one.id, "card") }, { id: "contact", label: T.acts.contact, run: () => card.open(one.id, "contact") }] : []), ...acts(one)];
     return html`<aside class="ok-cl-who" aria-label=${T.who}>
       <div class="ok-cl-top">${logo(looks, "l")}${menu({ title: T.acts.more, items: doing, trigger: { label: T.acts.more, icon: "dots", only: true, variant: "quiet" } })}</div>
-      <h2 class="ok-cl-name" id="ok-client-title" tabindex="-1" ${vars({ "--n": String(longest(one.name)) })}>${one.name}${refOf(one.id)}</h2>
+      <h2 class="ok-cl-name" id="ok-client-title" tabindex="-1" ${vars({ "--n": String(longest(one.name)) })}>${one.name}${refOf(one.id, true)}</h2>
       ${line ? html`<p class="ok-cl-line">${line}</p>` : nothing}
       ${answer?.kind === "down" ? problemLine(T.down, html`<button type="button" @click=${() => clients.retry("card")}>${W.retry}</button>`) : nothing}
       ${contacts.length ? html`<ul class="ok-cl-people">${repeat(few, ({ id }) => id, (each, n) => person(each, !n, writes))}</ul>${rest("people", contacts, PEOPLE, T.lead.rest)}`

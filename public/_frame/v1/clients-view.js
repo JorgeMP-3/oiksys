@@ -100,7 +100,8 @@ export function mountClients(place, { clients, context, proposed, card, people, 
   const written = cardView({ card, nameOf });
 
   /** Two clients with the same name are told apart wherever their name is. */
-  const refOf = (id) => { const ref = clients.refOf(id); return ref ? html`<small class="ok-ref">${T.home.which.ref(ref)}</small>` : nothing; };
+  /** Which of the ones of the same name: after it, or in a line of its own. */
+  const refOf = (id, alone = false) => { const ref = clients.refOf(id), said = ref && T.home.which.ref(ref); return ref ? html`<small class="ok-ref">${alone ? said.replace(/^ · /, "") : said}</small>` : nothing; };
 
   // ── The list ──────────────────────────────────────────────────────────────
   function clientRow(one, open, known) {
