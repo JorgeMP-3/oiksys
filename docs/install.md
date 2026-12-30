@@ -604,6 +604,10 @@ Then, in **Administración**, give each one what they need, for the same clients
 everybody who may approve it, and a change that was asked for, in the one of whoever uploaded it. They open Campañas and are not finished from
 Inicio: «Aprobar» waits until the picture of that version has loaded.
 
+Starting with Campañas 1.3, the portal includes unopened versions awaiting approval in the same
+[work email](contracts/oiksys-work-notices-v1.md) as questions. Each person can turn it off in «Mi perfil».
+Opening the picture or its detail stops the notice for that version. A thumbnail leaves it waiting.
+
 **What is kept is a picture to look at, and not the file to print.** The browser draws it again as a JPEG of up to 2 MB, which leaves out where and when a photograph was
 taken. The server takes it apart and writes it again with only what draws it. The browser also draws the small one of the list. Somebody who may upload and does it by hand
 can send two that are not the same: what is approved is the one that the piece shows when it is opened. Beside each version is the name of the original file, which whoever made it keeps where they always do.
@@ -793,7 +797,7 @@ The agent may remember earlier answers.
 for the next appointment. Ask «¿Cuándo viene la panadería?» using the name as listed in Clientes. The answer
 contains the date and time in the company zone. The reason remains private.
 
-**Moving an appointment.** Update [Citas](#citas-the-first-application) to 1.4.0 or later. Give the person **Agentes → Editar**
+**Moving an appointment.** Update [Citas](#citas-the-first-application) to 1.4.1 or later. Give the person **Agentes → Editar**
 and permission to see and edit that client's appointments. On a connection that can write, allow «Preparar un cambio de día u hora
 de una cita» in **Mi perfil**. Ask «Pasa la cita de la panadería al martes a las doce». Check the client, reason and both times
 in **Inicio**. Only «Mover la cita» there [changes the appointment](contracts/oiksys-proposals-v1.md#moving-an-appointment).
