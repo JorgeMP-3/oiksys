@@ -17,7 +17,7 @@ const READS = ["clientes.leer", "context.leer"], EDITS = [...READS, "context.edi
 const PAYS = { title: "Cómo paga", text: "A 30 días. A 45 no: ya lo pidieron y se les dijo que no." }, OTHER = { ...PAYS, text: "Al contado." };
 const QUESTION = "¿Les podemos ofrecer pagar a 45 días?", MISSING = "cl_" + "0".repeat(26), NOBODY = [404, { error: { code: "not_found" } }];
 const OVER = [403, { error: { code: "connection_over" } }];
-const ACTIONS = ["areas", "ask", "list", "read", "draft", "waiting"], EMPTY = { schema_version: "oiksys.requests.v1", mine: [], more_mine: 0, to_answer: [], more_to_answer: 0, to_send: [], more_to_send: 0 };
+const ACTIONS = ["areas", "ask", "list", "read", "draft", "message", "waiting"], EMPTY = { schema_version: "oiksys.requests.v1", mine: [], more_mine: 0, to_answer: [], more_to_answer: 0, to_send: [], more_to_send: 0, to_reply: [], more_to_reply: 0 };
 const told = ({ status, body }) => [status, body], refused = ({ status, body }) => [status, body.error?.code ?? body.error], person = id => ({ id, display_name: NAMES[id] });
 
 /** Lucía asks, and Marta and Pedro are of Paid: she also confirms. Inés reads that client, and Hugo does not have it. Each has an agent that may
@@ -55,13 +55,14 @@ test("the story through two agents: Lucía's prepares, she sends it, Marta's dra
 
   assert.deepEqual((await f.for(ASKER, "areas", { client_id: f.bakery })).body, { schema_version: "oiksys.requests.v1", areas: [{ id: "paid", name: "Paid Media" }] });
   const asked = await f.ask(ASKER), { id } = asked.body.request;
-  const base = { id, kind: "question", state: "prepared", client: { id: f.bakery, name: "Panadería Calamiga" }, area: { id: "paid", name: "Paid Media" }, asked_by: person(ASKER), asked_at: start, drafted_by: null, drafted_at: null };
-  assert.deepEqual([asked.status, asked.stored, asked.body.request], [200, "private, no-store", { ...base, question: QUESTION, about: null, asked_program: "Claude Code", drafted_program: null, draft: null, answer: null, can_be_answered: true, may_draft: false, about_text: null }]);
+  const base = { id, kind: "question", state: "prepared", client: { id: f.bakery, name: "Panadería Calamiga" }, area: { id: "paid", name: "Paid Media" }, asked_by: person(ASKER), asked_at: start, drafted_by: null, drafted_at: null, turn: null, last: null, prepared_message: false };
+  const { last, ...whole } = base;
+  assert.deepEqual([asked.status, asked.stored, asked.body.request], [200, "private, no-store", { ...whole, prepared_message: null, messages: [], seen_at: null, may_message: false, question: QUESTION, about: null, asked_program: "Claude Code", drafted_program: null, draft: null, answer: null, can_be_answered: true, may_draft: false, about_text: null }]);
   assert.equal(await outside(id), before);
   assert.deepEqual([(await f.for(ANSWERER, "waiting")).body.waiting, (await f.for(ANSWERER, "list")).body, (await f.for(ASKER, "list")).body], [0, EMPTY, { ...EMPTY, to_send: [base] }], "nobody has been asked");
   f.clock.now += 60_000;
   assert.equal((await f.send(ASKER, id)).status, 200);
-  Object.assign(base, { state: "waiting", asked_at: new Date(f.clock.now).toISOString() });
+  Object.assign(base, { state: "waiting", turn: "area", asked_at: new Date(f.clock.now).toISOString() });
   assert.equal(await outside(id), before);
 
   // Marta's finds it without its words, and reads it.
@@ -188,7 +189,7 @@ test("less than its person: nothing approves, throws away or deletes, and each t
   // Without «Agentes · Editar» it only reads. That is said before looking at the request, so it does not say whether there is one.
   await f.may(ANSWERER, false);
   for (const one of [id, randomUUID()]) assert.deepEqual(refused(await f.draft(ANSWERER, one)), [403, "agent_only_reads"]);
-  assert.deepEqual([refused(await f.ask(ANSWERER)), (await f.read(ANSWERER, id)).body.request.may_draft, (await f.for(ANSWERER, "list")).body.to_answer.length], [[403, "agent_only_reads"], false, 1]);
+  assert.deepEqual([refused(await f.ask(ANSWERER)), refused(await f.for(ANSWERER, "message", { id, message_id: null, text: "¿Cuál?" })), (await f.read(ANSWERER, id)).body.request.may_draft, (await f.for(ANSWERER, "list")).body.to_answer.length], [[403, "agent_only_reads"], [403, "agent_only_reads"], false, 1]);
   const second = await f.sent(ASKER, { another: true, question: "¿Quién decide?" });
   assert.deepEqual([(await f.for(ANSWERER, "waiting")).body.waiting, (await f.for(WRITER, "waiting")).body.waiting], [0, 1]);
   await f.may(ANSWERER, true);
@@ -197,7 +198,7 @@ test("less than its person: nothing approves, throws away or deletes, and each t
   for (const got of [await f.read(ANSWERER, second), await f.draft(ANSWERER, second), await f.ask(ANSWERER), await f.for(ANSWERER, "areas", { client_id: f.bakery })]) assert.deepEqual(told(got), NOBODY);
   assert.deepEqual([(await f.for(ANSWERER, "list")).body, (await f.for(ANSWERER, "waiting")).body.waiting], [EMPTY, 0]);
   await f.give(ANSWERER, f.bakery, ...ALL);
-  const fields = { areas: { client_id: f.bakery }, ask: { client_id: f.bakery, area: "paid", question: QUESTION, about: null, another: false }, list: {}, read: { id: second }, draft: { id: second, draft_id: null, ...PAYS }, waiting: {} };
+  const fields = { areas: { client_id: f.bakery }, ask: { client_id: f.bakery, area: "paid", question: QUESTION, about: null, another: false }, list: {}, read: { id: second }, draft: { id: second, draft_id: null, ...PAYS }, message: { id: second, message_id: null, text: "¿Cuál?" }, waiting: {} };
   const every = async (who, more) => new Set(await Promise.all(ACTIONS.map(async action => refused(await f.for(who, action, fields[action], more)).join(" "))));
   await f.db.run("INSERT INTO permisos_persona VALUES ($1,'mcp','leer','[]',$2,0)", [ANSWERER, OWNER]);
   assert.deepEqual(await every(ANSWERER), new Set(["403 forbidden"]));
@@ -252,6 +253,86 @@ test("the draft of an agent: never over the one of somebody else, and a lost ans
   // A draft by hand after one of an agent does not keep the agent.
   const rows = await f.db.query("SELECT asked_program, drafted_by, drafted_program, drafted_connection FROM oiksys_requests WHERE id=$1", [other]);
   assert.deepEqual(rows, [{ asked_program: "Claude Code", drafted_by: ANSWERER, drafted_program: null, drafted_connection: null }]);
+});
+
+test("the source follows the draft, with the current text and its own confirmation, until the text is deleted", async t => {
+  const f = await agency(t), id = await f.sent(ASKER), source = { id: randomUUID(), version: 1 };
+  const note = { title: "Condiciones acordadas", text: "No se admiten plazos superiores a treinta días." };
+  await f.write(ANSWERER, f.bakery, source.id, 0, note);
+  const { may, ...confirmed } = (await f.confirm(ANSWERER, f.bakery, source.id, 1)).body.text;
+  const save = () => f.draft(WRITER, id, null, { ...PAYS, source });
+  const first = (await save()).body.request.draft, seen = await f.see(ANSWERER, id);
+  assert.deepEqual(first.source, { text: confirmed, changed: false });
+  assert.deepEqual([seen.draft, first.source.text.confirmed.by], [first, person(ANSWERER)]);
+  assert.deepEqual(JSON.parse((await f.records()).at(-1).versions), [[source.id, 1]]);
+  assert.doesNotMatch(JSON.stringify([await f.log(), await f.records(), await f.db.query("SELECT * FROM oiksys_requests")]), /Condiciones|superiores/);
+  const hidden = [await f.see(ASKER, id), (await f.read(ASKER, id)).body.request];
+  assert.deepEqual(hidden.map(one => one.draft), [null, null]);
+  const lists = [await f.for(ANSWERER, "list"), await f.as(ANSWERER, "GET", "/api/bff/v1/requests?client=" + f.bakery)];
+  assert.doesNotMatch(JSON.stringify([...hidden, ...lists]), new RegExp(`source|Condiciones|superiores|${source.id}`));
+
+  // The agent tries again after losing the reply. Its comparison must still be with version one.
+  await f.write(ANSWERER, f.bakery, source.id, 1, { title: "Nuevas condiciones", text: "Se admiten hasta cuarenta y cinco días." });
+  const again = (await save()).body, current = (await f.see(ANSWERER, id)).draft.source;
+  assert.deepEqual([again.request.draft.id, again.replaced, again.request.draft.source], [first.id, null, current]);
+  assert.deepEqual([current.changed, current.text.title, current.text.confirmed, current.text.last_confirmed.confirmed], [true, "Nuevas condiciones", null, confirmed.confirmed]);
+  assert.deepEqual(JSON.parse((await f.records()).at(-1).versions), [[source.id, 2], [source.id, 1]]);
+  assert.equal((await f.log()).filter(row => row.action === "drafted").length, 1);
+  assert.deepEqual(refused(await f.approve(ANSWERER, id, { known: seen.review.known })), [409, "context_changed"]);
+  f.clock.now += 60_000;
+  await f.confirm(ANSWERER, f.bakery, source.id, 2);
+  const latest = (await f.read(WRITER, id)).body.request.draft.source;
+  assert.deepEqual([latest.changed, latest.text.confirmed.at], [true, new Date(f.clock.now).toISOString()]);
+
+  // The old page changes the words without sending a source. The approver now wrote it by hand.
+  const edited = (await f.as(ANSWERER, "PUT", f.at(id, "/draft"), { draft_id: first.id, ...OTHER })).body.request;
+  assert.deepEqual([edited.draft.source, edited.drafted_program, (await f.read(WRITER, id)).body.request.draft], [latest, null, null]);
+  await f.remove(ANSWERER, f.bakery, source.id, 2);
+  const plain = { id: edited.draft.id, ...OTHER }, after = await f.see(ANSWERER, id), agent = (await f.read(ANSWERER, id)).body.request;
+  assert.deepEqual([after.draft, agent.draft], [plain, plain]);
+  assert.doesNotMatch(JSON.stringify([after, agent]), new RegExp(`source|condiciones|${source.id}`, "i"));
+  assert.deepEqual(refused(await f.draft(ANSWERER, id, plain.id, { ...OTHER, source })), [404, "source_not_found"]);
+  assert.equal((await f.approve(ANSWERER, id)).body.request.answer.text.text, OTHER.text);
+});
+
+test("a missing or foreign source gives the same refusal and no clue to a reader of the draft", async t => {
+  const f = await agency(t), id = await f.sent(ASKER), cafe = await f.client("Café de la Plazuela");
+  const source = { id: randomUUID(), version: 1 }, other = { id: randomUUID(), version: 1 };
+  await f.give(STRANGER, cafe, ...ALL);
+  await f.write(STRANGER, cafe, other.id, 0, { title: "Horario reservado", text: "Cierra a las seis." });
+  await f.write(ANSWERER, f.bakery, source.id, 0, OTHER);
+  const attempt = ref => f.draft(WRITER, id, null, { ...PAYS, source: ref });
+  const missing = told(await attempt({ id: randomUUID(), version: 1 }));
+  assert.deepEqual(missing, [404, { error: { code: "source_not_found" } }]);
+  assert.deepEqual([told(await attempt(other)), told(await attempt({ ...source, version: 2 }))], [missing, missing]);
+  await f.give(WRITER, [f.bakery, cafe], ...EDITS);
+  assert.deepEqual(told(await attempt(other)), missing, "even a readable note must belong to this client");
+  for (const bad of [false, {}, { ...source, id: "x" }, { ...source, version: 0 }, { ...source, version: true }, { ...source, title: "x" }])
+    assert.deepEqual(refused(await attempt(bad)), [400, "invalid_request"]);
+  assert.deepEqual([(await f.see(ANSWERER, id)).draft, await f.records()], [null, []]);
+  // Even an inconsistent link in storage must be indistinguishable from no link, with or without review rights.
+  await f.draft(WRITER, id);
+  const visible = async () => [await f.see(ANSWERER, id), await f.see(WRITER, id), (await f.read(ANSWERER, id)).body.request, (await f.read(WRITER, id)).body.request];
+  const plain = await visible();
+  await f.db.run("UPDATE oiksys_requests SET source_draft=draft_id, source_id=$2, source_version=1 WHERE id=$1", [id, other.id]);
+  assert.deepEqual(await visible(), plain);
+  assert.deepEqual(told(await attempt(other)), [409, { error: { code: "draft_changed" } }]);
+  const draft = (await f.draft(WRITER, id, plain[0].draft.id, { ...PAYS, source })).body.request.draft;
+  assert.equal(draft.source.text.id, source.id);
+  await f.give(WRITER, cafe, ...EDITS);
+  assert.deepEqual([told(await f.read(WRITER, id)), told(await f.as(WRITER, "GET", f.at(id))), told(await attempt(source))], [NOBODY, NOBODY, NOBODY]);
+  assert.deepEqual((await f.for(WRITER, "list")).body, EMPTY);
+});
+
+test("a source read that cannot be recorded rolls back the draft and its log", async t => {
+  const f = await agency(t), id = await f.sent(ASKER), source = { id: randomUUID(), version: 1 };
+  await f.write(ANSWERER, f.bakery, source.id, 0, OTHER);
+  const before = await f.log(), save = () => f.draft(WRITER, id, null, { ...PAYS, source });
+  await f.db.run("ALTER TABLE oiksys_context_reads ADD CONSTRAINT full_disk CHECK (false) NOT VALID");
+  assert.deepEqual(refused(await save()), [503, "unavailable"]);
+  assert.deepEqual([(await f.see(ANSWERER, id)).draft, await f.log()], [null, before]);
+  await f.db.run("ALTER TABLE oiksys_context_reads DROP CONSTRAINT full_disk");
+  assert.equal((await save()).body.request.draft.source.text.id, source.id);
 });
 
 test("the limit of a day: 20 questions and drafts for all the agents of a person, by hand it goes on, and nobody uses up the share of another", async t => {

@@ -57,7 +57,8 @@ test("only the installation admits applications, with isolated diagnostics for b
 
 test("an application only goes out by what it declares, to an address that somebody accepted", async t => {
   const tasks = JSON.parse(await readFile("deploy/plane-tasks/oiksys-modulo.json")), out = tasks.servidor.salida, whole = [], [list] = out.rutas;
-  const read = change => application({ ...tasks, servidor: { ...tasks.servidor, salida: { ...out, ...change } } });
+  // Without the change that an agent prepares, which needs every route: each case here is of the way out alone.
+  const reads = tasks.agent_operations.filter(({ tipo }) => tipo === "lectura"), read = change => application({ ...tasks, agent_operations: reads, servidor: { ...tasks.servidor, salida: { ...out, ...change } } });
   assert.deepEqual([application(tasks).wayOut, application(manifest).wayOut], [out, null]);
   const route = more => ({ rutas: [{ ...list, ...more }] }), key = more => ({ clave: { ...out.clave, ...more } }), who = more => key({ quien: { ...out.clave.quien, ...more } });
   const alternate = { ...list, ruta: "/api/v1.2/{proyecto}/*" };
@@ -105,7 +106,7 @@ test("a change that an agent prepares is declared whole, as the contract prints 
     "that it stays, with a way out": op => { op.leaves = false; }, "that it leaves, without saying where": op => { delete op.salida; }, "nothing about the title": op => { op.shows = ["who"]; }, "what nobody knows how to show": op => { op.shows.push("price"); },
     "more than one yes can cover": op => { op.maxItems = 41; }, "without any client": op => { op.input = { name: { type: "string", maxLength: 20 } }; }, "a client that may be missing": op => { list(op).fields.client.optional = true; },
     "clients only in a list that may be missing": op => { delete op.input.item; list(op).optional = true; }, "a client without its permission": op => { delete list(op).fields.client.action; }, "a client with the permission of something else": op => { list(op).fields.client.action = "pasar"; },
-    "a list without an end": op => { delete list(op).maxItems; }, "a list too deep": op => { list(op).fields.replace.fields.more = structuredClone(list(op)); }, "a text without an end": op => { list(op).fields.title.maxLength = 1e6; }, "an unknown type": op => { op.input.route = { type: "url" }; },
+    "a list without an end": op => { delete list(op).maxItems; }, "a list too deep": op => { list(op).fields.replace.fields.more = structuredClone(list(op)); }, "a text without an end": op => { list(op).fields.title.maxLength = 1e6; }, "an unknown type": op => { op.input.route = { type: "url" }; }, "a help that is too long": op => { list(op).fields.title.help = "x".repeat(201); }, "a help with a hidden character": op => { list(op).fields.title.help = "Uno\u0007dos"; },
     "a change while it is prepared": op => { out(op).prepare.push(out(op).do.at(-1)); }, "a route that the program does not declare": op => { out(op).do[0].ruta = "/api/v1/users/me/"; }, "a route with the permission of another": op => { out(op).prepare[0].accion = "terminar"; },
     "a field that the program does not declare": op => { out(op).do.at(-1).campos.push("priority"); }, "a query with something to fill in that nobody knows": op => { out(op).prepare[1].query += "&x={all}"; }, "a query that opens another one": op => { out(op).prepare[2].query += "#x"; },
     "the same route twice": op => { out(op).prepare.push(structuredClone(out(op).prepare[0])); }, "no route at all": op => { out(op).prepare = []; }, "deleting": op => { out(op).do.push({ metodo: "DELETE", ruta: out(op).do[0].ruta, campos: ["name"] }); },

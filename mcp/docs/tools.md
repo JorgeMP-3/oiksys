@@ -17,6 +17,9 @@ there are and what is not obvious from it.
   or a permission may be missing. Ask for the full name or suggest using «Tareas». Never probe other names.
   For either action, an already applied or uncertain revision must be checked in Plane before anything else.
   See [task proposals](../../docs/contracts/oiksys-task-proposals-v1.md).
+- `prepare_change(operation, input)` prepares any other change that `list_app_reads` gives in `changes`, such as copying a piece
+  with its steps to several clients. Everything the person asked for goes in one call. They read all of it in «Te toca» and approve
+  it once. See [lists of changes](../../docs/contracts/oiksys-proposals-v1.md).
 - `list_my_changes` shows permitted action records where available. `undo_change` can undo supported ad links.
   Historical Plane actions can never be replayed. Native Plane and ClickUp-to-Plane tools are retired.
 

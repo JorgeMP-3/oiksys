@@ -2,7 +2,7 @@ import { UUID } from "./roles.mjs";
 import { fail, invalid } from "./context.mjs";
 
 const unavailable = () => fail(503, "unavailable");
-const exact = (row, fields) => row && typeof row === "object" && !Array.isArray(row)
+export const exact = (row, fields) => row && typeof row === "object" && !Array.isArray(row)
   && Object.keys(row).length === fields.length && fields.every(field => Object.hasOwn(row, field));
 
 export function inputOf(op, given) {
@@ -12,26 +12,39 @@ export function inputOf(op, given) {
     || /[\p{Cc}\p{Cf}]/u.test(given.client))) invalid();
 }
 
+export const realDay = value => typeof value === "string" && /^\d{4}-\d\d-\d\d$/.test(value) && Number.isFinite(Date.parse(value))
+  && new Date(value).toISOString().slice(0, 10) === value;
+
+/** Which of these clients is called so, by its identifier or its name. Without accents only if nobody has the exact one, and null if two could be.
+ * With `part`, for what its person reads before it is done, whole words of the name are enough if they are of only one: «Benimar». */
+export function clientCalled(rows, given, { part = false } = {}) {
+  const name = s => s.normalize("NFC").trim().replace(/\s+/gu, " ").toLowerCase();
+  const plain = s => name(s).normalize("NFKD").replace(/\p{M}/gu, "");
+  const exact = rows.filter(row => row.id === given || name(row.name) === name(given));
+  const whole = exact.length ? exact : rows.filter(row => plain(row.name) === plain(given));
+  const matches = whole.length || !part || plain(given).length < 3 ? whole : rows.filter(row => ` ${plain(row.name)} `.includes(` ${plain(given)} `));
+  return matches.length === 1 ? matches[0] : null;
+}
+
 function valid(spec, value, project) {
   if (value === null) return spec.nullable === true;
   if (typeof value !== "string" || !value) return false;
   switch (spec.type) {
     case "string": return value.length <= spec.maxLength;
-    case "date": return /^\d{4}-\d\d-\d\d$/.test(value) && Number.isFinite(Date.parse(value))
-      && new Date(value).toISOString().slice(0, 10) === value;
+    case "date": return realDay(value);
     case "time": return /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value);
     case "project-item": return project && value.startsWith(project + ".") && UUID.test(value.slice(project.length + 1));
     default: return false;
   }
 }
 
-// An installed package can never supply the client name or extra fields.
-export async function resultOf(response, { id, output }, clients) {
+/** What a program answered, whole and at most 1 MiB. Anything else is that it does not answer. `also`: other statuses whose body is read. */
+export async function answerOf(response, also = []) {
   if (response.status === 429) {
     await response.body?.cancel();
     fail(429, "try_later");
   }
-  if (response.status !== 200 || !/^application\/json\b/i.test(response.headers.get("content-type") ?? "")) {
+  if (response.status !== 200 && !also.includes(response.status) || !/^application\/json\b/i.test(response.headers.get("content-type") ?? "")) {
     await response.body?.cancel();
     unavailable();
   }
@@ -41,7 +54,12 @@ export async function resultOf(response, { id, output }, clients) {
     if ((size += chunk.length) > 1024 * 1024) unavailable();
     chunks.push(chunk);
   }
-  const body = JSON.parse(new TextDecoder("utf8", { fatal: true }).decode(Buffer.concat(chunks)));
+  return JSON.parse(new TextDecoder("utf8", { fatal: true }).decode(Buffer.concat(chunks)));
+}
+
+// An installed package can never supply the client name or extra fields.
+export async function resultOf(response, { id, output }, clients) {
+  const body = await answerOf(response);
   if (!exact(body, ["operation", "status", "items"]) || body.operation !== id || !output.statuses.includes(body.status)
       || !Array.isArray(body.items) || body.items.length > output.maxItems || body.status === "no_key" && body.items.length) unavailable();
   const byId = new Map(clients.map(one => [one.id, one]));

@@ -55,6 +55,7 @@ import { myClients } from "./my-clients.mjs";
 import { createPersonalTokens } from "./personal-tokens.mjs";
 import { AppReads, createAppReadService } from "./app-reads.mjs";
 import { Agents, agentsRoute, connectorClient, handleAgents, readConsent } from "./agents.mjs";
+import { Proposals, createListService, handleList, listRoute } from "./proposals.mjs";
 import { TaskProposals, createProposalService, handleProposal, proposalRoute, proposalsFor } from "./task-proposals.mjs";
 import { holdsAddress } from "./characters.mjs";
 import { ContextError, ContextStore, contextRoute, createContextService, handleContext } from "./context.mjs";
@@ -63,6 +64,7 @@ import { PHOTO_BODY, handlePhoto, photoRoute } from "./photos.mjs";
 import { RequestStore, handleRequests, requestsRoute } from "./requests.mjs";
 import { AgentReads, agentReadsRoute, handleAgentReads } from "./agent-reads.mjs";
 import { AgentRequests, createRequestsService } from "./requests-agent.mjs";
+import { ProposedTexts, createProposedTextsService, handleProposedTexts, proposedTextsRoute } from "./proposed-texts.mjs";
 import { problemError, problemStore } from "./problems.mjs";
 import { API as PROBLEMS, LIMITS as PROBLEM_LIMITS } from "../public/_frame/v1/problems-model.js";
 import { administrators } from "./administrators.mjs";
@@ -226,17 +228,24 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   // What the company knows of a client (oiksys.context.v1): the page and the agent of a person ask the same store.
   const context = new ContextStore(db, permissions, now), cards = new ClientCards(context);
   const requests = new RequestStore(db, permissions, context, permissions.editable, now);
+  const proposedTexts = new ProposedTexts(context, cards, requests);
   const agentReads = new AgentReads(context, TIME_ZONE);
   const problems = problemStore(db, now);
   const contextService = createContextService({ store: context, cards, services: config.permissions?.services ?? null,
     isProxy: config.identity?.isInternalRequest ?? null });
   const requestsService = createRequestsService({ store: new AgentRequests(requests), services: config.permissions?.services ?? null,
     isProxy: config.identity?.isInternalRequest ?? null });
+  const proposedTextsService = createProposedTextsService({ store: proposedTexts, services: config.permissions?.services ?? null,
+    isProxy: config.identity?.isInternalRequest ?? null });
   const agents = config.agents ? new Agents({ db, permissions, address: config.agents.address, now, cuts: context.cuts,
     client: connectorClient({ ...config.agents, fetchImpl }) }) : null;
   const appReads = agents && new AppReads({ context, agents, signer: config.identity?.signer, fetchImpl, noun: () => company.live().noun });
   if (agents) agents.reads = appReads;
   const proposals = appReads && proposalsFor(appReads.reads).length ? new TaskProposals(appReads) : null;
+  // A list of changes of any program that declares them (oiksys.proposals.v1).
+  const changes = appReads?.actions.size ? new Proposals(appReads, proposals) : null;
+  const listService = createListService({ store: changes, services: config.permissions?.services ?? null,
+    isProxy: config.identity?.isInternalRequest ?? null });
   const proposalService = createProposalService({ store: proposals, services: config.permissions?.services ?? null,
     isProxy: config.identity?.isInternalRequest ?? null });
   // Finish the upgrades to membership, client lists and read consent before answering anyone.
@@ -718,7 +727,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       return person?.member_type === "team" && Object.hasOwn(person.permisos, app);
     }),
     clientsPanel: config.clientsPanel ?? '0', panelClients: (...args) => permissions.identityClients(...args),
-    personalTokenActive: activeToken, appReads, proposals,
+    personalTokenActive: activeToken, appReads, proposals, changes,
     capabilities: async userId => {
       const manage = await roles.canManage(userId);
       return { manage_people: manage, see_clients: manage && await roles.setting("personas.incluir_clientes", false) === true };
@@ -807,7 +816,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       () => teamLinks(db));
     return personMenu({ matrix, user, see: id => roles.canSee(user, id, levels), readable, applications,
       connected: plane_connected, workspace: config.workspace, search,
-      events: config.events, gallery: Boolean(publishedTools), proposals: Boolean(proposals), handedIn: Boolean(handedIn), noun: company.live().noun, ...own });
+      events: config.events, gallery: Boolean(publishedTools), proposals: Boolean(proposals), changes: Boolean(changes), handedIn: Boolean(handedIn), noun: company.live().noun, ...own });
   }
   const pageOf = session => pageFor({ user: session.user, plane_connected: planeConnected(session),
     views: config.views, search: config.search });
@@ -999,8 +1008,10 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     if (await permissionsService(req, res)) return;
     if (await appReadService(req, res)) return;
     if (await proposalService(req, res)) return;
+    if (await listService(req, res)) return;
     if (await contextService(req, res)) return;
     if (await requestsService(req, res)) return;
+    if (await proposedTextsService(req, res)) return;
     if (await directoryService(req, res)) return;
     if (await jevService(req, res)) return;
     if (await outboxService(req, res)) return;
@@ -1417,11 +1428,12 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
                 () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now })))) }));
           } catch (error) { throw [400, 403, 404, 405, 503].includes(error.status) ? new OAuthError(error.status, error.code) : error; }
         }
-        if (proposalRoute(path)) {
+        if (proposalRoute(path) || listRoute(path)) {
           if (identity.is_guest !== false || session.tokens.provider === "sonda") throw new OAuthError(403, "forbidden");
           res.setHeader("Cache-Control", "private, no-store");
           try {
             const person = await ownId(session);
+            if (listRoute(path)) return json(res, 200, await handleList(changes, { method: req.method, search: url.search, person, body: () => requestBody(req, 1024) }));
             return json(res, 200, await handleProposal(proposals, { method: req.method, search: url.search, person,
               body: () => requestBody(req, 1024), issue: row => identityHandler.issueForApproval(req, res, session, row) }));
           } catch (error) {
@@ -1429,12 +1441,12 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
             throw error;
           }
         }
-        if (contextRoute(path) || requestsRoute(path)) {
+        if (contextRoute(path) || requestsRoute(path) || proposedTextsRoute(path)) {
           if (session.tokens.provider === "sonda") throw new OAuthError(403, "forbidden");
           res.setHeader("Cache-Control", "private, no-store");
           try {
-            const [handle, store] = requestsRoute(path) ? [handleRequests, requests] : [handleContext, context];
-            return json(res, 200, await handle(store, { path, search: url.search, method: req.method, identity, body: () => requestBody(req),
+            const [handle, store] = requestsRoute(path) ? [handleRequests, requests] : proposedTextsRoute(path) ? [handleProposedTexts, proposedTexts] : [handleContext, context];
+            return json(res, 200, await handle(store, { path, search: url.search, method: req.method, identity, personId: () => ownId(session), body: () => requestBody(req),
               authorized: tx => currentPerson(tx, roles, identity, session.id, now(), () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now }))) }));
           } catch (error) {
             if (error instanceof ContextError || (error instanceof OAuthError && [400, 413, 415].includes(error.status)))
@@ -2168,10 +2180,12 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   // The pruning of the notices of Eventos goes here, without looking at the flag: when it is off, what was received
   // earlier expires after 30 days too.
   const timer = setTimer(() => { flushRevocations().catch(() => {}); invitations?.drain().catch(() => {}); adoptedResends?.drain().catch(() => {}); if (mfa?.gateway) mfa.drain().catch(() => {});
-    proposals?.prune().catch(() => {});
+    proposals?.prune().catch(() => {}); changes?.prune().catch(() => {}); changes?.follow().catch(() => {});
     events.prune().catch(() => {}); teamActions?.recoverPending().catch(() => {}); homeTimes.tick(); company.catchUp().catch(() => {}); if (consentStore) { consentStore.expireUnassigned().catch(() => {}); consentStore.scrubTerminals().catch(() => {}); } }, 30_000).unref();
-  server.once("listening", () => { problems.prune().catch(() => {}); });
-  server.on("close", () => { clearTimer(timer); homeTimes.close(); company.close(); if (!injected) db.close().catch(() => {}); });
+  // What somebody had said yes to goes on when the portal opens again.
+  server.once("listening", () => { problems.prune().catch(() => {}); changes?.follow().catch(() => {}); });
+  server.on("close", () => { clearTimer(timer); homeTimes.close(); company.close();
+    Promise.resolve(changes?.close()).catch(() => {}).then(() => { if (!injected) db.close().catch(() => {}); }); });
   Object.defineProperty(server, "noun", { get: () => company.live().noun });
   return Object.assign(server, { db, company, pageFor, membershipReady, sessionStore: store, roleStore: roles, permisosStore: permissions, flushRevocations });
 }
