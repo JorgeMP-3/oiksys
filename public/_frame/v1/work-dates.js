@@ -9,13 +9,13 @@ const distance = (day, now) => Math.round((Date.parse(day + "T12:00:00Z") - Date
 const made = new Map(), formatter = (options) => { const key = JSON.stringify(options); return made.get(key) ?? made.set(key, new Intl.DateTimeFormat("es-ES", { timeZone: "UTC", ...options })).get(key); };
 const format = (day, options) => formatter(options).format(new Date(day + "T12:00:00Z")).replace(/[.,]/g, "");
 
-/** «hoy», «mañana», «ayer», «dom», «12 nov», and with the year when it is another one. */
+/** «hoy», «mañana», «ayer», «dom», «12 nov», and with the year when it is another one and not a few weeks away. */
 export function shortDay(day, now = new Date()) {
   if (!DAY.test(day ?? "")) return "";
   const days = distance(day, now);
   if (days >= -1 && days <= 1) return ["ayer", "hoy", "mañana"][days + 1];
   if (days > 1 && days < 7) return format(day, { weekday: "short" });
-  return format(day, { day: "numeric", month: "short", ...(day.slice(0, 4) === today(now).slice(0, 4) ? {} : { year: "numeric" }) });
+  return format(day, { day: "numeric", month: "short", ...(day.slice(0, 4) === today(now).slice(0, 4) || Math.abs(days) < 60 ? {} : { year: "numeric" }) });
 }
 /** The same, whole: «hoy, viernes 25 de diciembre». */
 export function longDay(day, now = new Date()) {

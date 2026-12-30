@@ -43,7 +43,7 @@ export function clientView({ clients, data, blocks, known, card, people, blockOf
     return html`<li class="ok-cl-person ${first ? "is-first" : ""}" id="ok-c-${one.id}" tabindex="-1">${face(one, "l")}
       <span class="ok-cl-about"><b>${one.name}</b>${one.role ? html`<small>${one.role}</small>` : nothing}</span>${edit}
       ${one.phone ? html`<a class="ok-cl-phone" href=${dial(one.phone)} aria-label=${T.call(one.name)}>${one.phone}</a>` : nothing}
-      ${!one.email ? nothing : first ? html`<a class="ok-btn ok-cl-mail" href="mailto:${one.email}" aria-label=${T.mail(one.name)}>${icon("mail")}${T.write}</a>` : html`<a class="ok-cl-email" href="mailto:${one.email}" aria-label=${T.mail(one.name)}>${one.email}</a>`}</li>`;
+      ${!one.email ? nothing : first ? html`<a class="ok-btn ok-cl-mail" href="mailto:${one.email}" aria-label=${T.mail(one.name)}>${icon("mail")}${T.write}</a>` : html`<a class="ok-cl-email" href="mailto:${one.email}" title=${one.email} aria-label=${T.mail(one.name)}>${one.phone ? T.write : one.email}</a>`}</li>`;
   }
   function who(one, page) {
     const answer = clients.answer("card"), ready = answer?.kind === "ready" ? answer : null, writes = Boolean(ready?.writes), own = ready?.card, contacts = ready ? card.contacts(one.id) : [];
@@ -77,7 +77,7 @@ export function clientView({ clients, data, blocks, known, card, people, blockOf
           : linkButton({ label: picture ? T.lead.large : row.source === "requests" ? T.lead.answer : row.shows ? T.lead.open(row.label) : T.lead.see, href, variant: "primary", out: row.out })}</p>
       </div></section>`;
   }
-  const line = (one) => html`<li data-key=${one.key}><a href=${inHome(one)}><b>${one.title}</b><small>${one.late ? html`<span data-late>${W.home.lateMark}</span>` : one.urgent ? html`<span data-warn>${W.home.urgent}</span>` : nothing}<span>${one.label}</span>${one.due ? html`<span ?data-late=${one.late}>${shortDay(one.due, one.today)}</span>` : nothing}</small></a></li>`;
+  const line = (one) => html`<li data-key=${one.key}><a href=${inHome(one)}>${one.row.shows?.picture ? shot(one.row.shows.picture) : nothing}<b>${one.title}</b><small>${one.late ? html`<span data-late>${W.home.lateMark}</span>` : one.urgent ? html`<span data-warn>${W.home.urgent}</span>` : nothing}<span>${one.label}</span>${one.due ? html`<span ?data-late=${one.late}>${shortDay(one.due, one.today)}</span>` : nothing}</small></a></li>`;
   const lines = (id, name, list) => (!list.length ? nothing : html`<section class="ok-cl-part" aria-labelledby="ok-p-${id}"><h3 class="ok-cl-h" id="ok-p-${id}">${name}</h3><ul class="ok-cl-lines is-own">${repeat(some(id, list, FEW), ({ key }) => key, line)}</ul>${rest(id, list, FEW, T.lead.rest)}</section>`);
   function work(page) {
     const { pieces, lead } = page, campaigns = app("campaigns"), both = pieces.some(SHOWN.going) && pieces.some(SHOWN.done), shows = both ? ui.shows : "all", now = pieces.filter(SHOWN[shows]);
