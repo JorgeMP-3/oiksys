@@ -201,6 +201,24 @@ test("the agent changes what it had prepared: it is said, nothing goes that they
   assert.deepEqual([answerer.box().text, answerer.box().beside, [...answerer.tab]], ["El 3, a las 10.", false, []]);
 });
 
+test("their agent prepares another one while «Descartar» is pressed: only the one that was in front is thrown away", async () => {
+  const store = company({ said: [[ANSWERER, WHICH], [ASKER, THAT]] }), answerer = await panel(store, ANSWERER), there = () => store.view(ANSWERER).prepared_message?.text ?? null;
+  // In the box as it is, and beside what they are writing.
+  for (const own of ["", "Mejor el 5."]) {
+    store.prepares(ANSWERER, YES);
+    await answerer.answers.look();
+    if (own) answerer.talk.type(own);
+    const drawn = drawnOf(answerer.now());
+    store.prepares(ANSWERER, "No.");
+    await answerer.answers.look();
+    await answerer.talk.drop(drawn);
+    assert.deepEqual([there(), answerer.box().ready.text, answerer.box().problem, answerer.box().text, answerer.now().busy], ["No.", "No.", { kind: "another" }, own || "No.", null]);
+    // Now it is the one that they have in front.
+    await answerer.talk.drop(drawnOf(answerer.now()));
+    assert.deepEqual([there(), answerer.box().ready, answerer.box().problem, answerer.box().text], [null, null, null, own]);
+  }
+});
+
 test("answered or taken away while they were writing: it says so, and their words can be copied until they close it", async () => {
   const store = company({ said: [[ANSWERER, WHICH]] }), asker = await panel(store, ASKER);
   asker.talk.type(THAT);
@@ -318,6 +336,43 @@ test("what was said is read again under what was kept, once", async () => {
   assert.equal(asking.recalled("one").kind, "down");
 });
 
+test("on the page of a client that is taken away: of what was read nothing stays in the form, and it is there again when the client is", async () => {
+  const YES_ = { title: "Roscones", text: YES }, READ = [ASKED, WHICH, THAT, ASKER.display_name, SHOP.name];
+  for (const [how, lose] of [["the page has no client", (asking) => asking.seen(null, null)], ["what is known of it is closed", (asking) => asking.seen("cl_shop", { kind: "denied" })], ["the list has no question", (asking) => asking.load("cl_shop")]]) {
+    const store = company({ said: [[ANSWERER, WHICH], [ASKER, THAT]] }), asking = createAsking({ ...store.as(ANSWERER), done: () => {} }), state = () => asking.answers.state();
+    await asking.seen("cl_shop", { kind: "ready" });
+    if (!state()) asking.show("cl_shop", "one");
+    await tick();
+    asking.answers.write(state().front, YES_);
+    asking.answers.type({ text: "Sí, pero solo el 2." });
+    assert.equal(READ.every((words) => JSON.stringify(state().request).includes(words)), true);
+    store.one.out = true;
+    await lose(asking);
+    await tick();
+    assert.deepEqual([state().kind, state().request, state().form.title, state().form.text, state().form.problem], ["gone", null, "", "Sí, pero solo el 2.", { kind: "away" }], how);
+    assert.deepEqual(READ.filter((words) => JSON.stringify([state(), asking.of("cl_shop")]).includes(words)), [], how);
+    store.one.out = false;
+    await asking.seen(null, null);
+    await asking.seen("cl_shop", { kind: "ready" });
+    await tick();
+    await asking.answers.look();
+    assert.deepEqual([state().kind, state().request?.question, state().form.text, state().form.problem], ["ready", ASKED, "Sí, pero solo el 2.", null], how);
+  }
+  // Asking something from there: who can answer goes too, and the words stay.
+  const store = company(), as = store.as(ASKER), asking = createAsking({ ...as, read: async (url) => (url.endsWith("/request-areas") && !store.one.out ? { schema_version: SCHEMA, areas: [{ id: "accounts", name: "Cuentas", people: [ANSWERER] }] } : as.read(url)), done: () => {} });
+  await asking.seen("cl_shop", { kind: "ready" });
+  await asking.ask("cl_shop");
+  asking.type({ question: "¿Y el 3?" });
+  store.one.out = true;
+  await asking.seen(null, null);
+  await tick();
+  assert.deepEqual([asking.form().question, asking.form().areas.list, asking.form().problem], ["¿Y el 3?", [], { kind: "gone" }]);
+  store.one.out = false;
+  await asking.seen("cl_shop", { kind: "ready" });
+  await tick();
+  assert.deepEqual([asking.form().question, asking.form().areas.list.length, asking.form().area], ["¿Y el 3?", 1, "accounts"]);
+});
+
 test("whose turn it is, with whom they speak, and when what is left is to keep what was agreed", async () => {
   const at = (store, who) => { const { asks, mine, keep, other, theirs } = whereOf(store.view(who), who.id); return [asks, mine, keep, other?.id ?? null, theirs]; }, store = company();
   assert.deepEqual([at(store, ASKER), at(store, ANSWERER)], [[true, false, false, null, false], [false, true, false, "asker", false]]);
@@ -326,6 +381,9 @@ test("whose turn it is, with whom they speak, and when what is left is to keep w
   store.say(ASKER, THAT);
   store.one.draft = { id: "d1", title: "Roscones", text: YES };
   assert.deepEqual([at(store, ASKER), at(store, ANSWERER)], [[true, false, false, "answerer", false], [false, true, true, "asker", true]]);
+  // A line of a list only has the last message, that here is of whoever asked: with whom they speak is not known, and the face beside it is theirs.
+  const { messages, can_answer: _, ...line } = store.view(ASKER), inList = whereOf({ ...line, last: messages.at(-1) }, ASKER.id);
+  assert.deepEqual([inList.other, inList.face.id, whereOf(store.view(ASKER), ASKER.id).face.id, whereOf(store.view(ANSWERER), ANSWERER.id).face.id], [null, "asker", "answerer", "asker"]);
   // Two people with the same first name are called by all of theirs.
   assert.deepEqual([callOf(ASKER, [ASKER, ANSWERER], "alguien"), callOf(ASKER, [{ id: "z", display_name: "Lucía Gil" }], "alguien"), callOf({ id: "y", display_name: null }, [], "alguien")], ["Lucía", "Lucía Ramos", "alguien"]);
 });

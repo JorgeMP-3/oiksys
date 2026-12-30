@@ -19620,7 +19620,8 @@
                 "title": { "type": "string" }, "who": { "type": "array", "items": { "type": "object", "required": ["name", "id", "photo"], "properties": {
                   "name": { "type": "string", "description": "As the program calls them" }, "id": { "type": ["string", "null"], "format": "uuid", "description": "Who they are here, if they are of the team" },
                   "photo": { "type": ["object", "null"], "properties": { "src": { "type": "string" }, "width": { "type": "integer" }, "height": { "type": "integer" } } } } } },
-                "due": { "type": ["string", "null"], "format": "date" }, "labels": { "type": "array", "items": { "type": "string" } } } } },
+                "due": { "type": ["string", "null"], "format": "date" }, "labels": { "type": "array", "items": { "type": "string" } },
+                "notes": { "type": "array", "maxItems": 3, "items": { "type": "string" }, "description": "What the program says that its person should know of this thing before the yes, in its own words. The agent does not get it" } } } },
               "text": { "type": ["string", "null"] },
               "without": { "type": ["array", "null"], "items": { "type": "object", "required": ["kind"], "properties": {
                 "kind": { "enum": ["person", "label", "pictures", "mentions", "links"] }, "name": { "type": "string" }, "count": { "type": "integer" }, "item": { "type": "integer" } } } },

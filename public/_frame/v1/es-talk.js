@@ -36,7 +36,7 @@ export default catalogue({
     noMessage: "Escribe el mensaje.", longMessage: (n) => `El mensaje es muy largo: ${letters(n)}.`, invalid: "Ese mensaje no se puede enviar: tiene algún carácter que no se ve. Escríbelo sin copiar y pegar.",
     said: "No se ha enviado: han escrito mientras tanto. Lee el último mensaje y pulsa otra vez si lo tuyo sigue valiendo.",
     unknown: "No ha llegado la respuesta y no se sabe si se ha enviado. Lo que has escrito sigue aquí. Pulsa otra vez: no saldrá repetido.", down: "No se ha enviado. Lo que has escrito sigue aquí.",
-    again: "El mensaje de antes sí se envió. Si envías este, serán dos.", another: "Tu agente ha cambiado lo que había escrito. Léelo antes de enviarlo.", taken: "Lo que escribió tu agente ya no está. Si lo que hay aquí sigue valiendo, pulsa «Enviar» otra vez.",
+    again: "El mensaje de antes sí se envió. Si envías este, serán dos.", another: "Tu agente ha cambiado lo que había escrito. Léelo antes de seguir.", taken: "Lo que escribió tu agente ya no está. Si lo que hay aquí sigue valiendo, pulsa «Enviar» otra vez.",
     full: "No se ha enviado: ya hay 40 mensajes.",
     notSeen: "No se ha guardado que lo has visto.", unsureSeen: "No se sabe si se ha guardado. Puedes pulsar otra vez.", notDropped: "No se ha descartado.", unsureDropped: "No se sabe si se ha descartado. Puedes pulsar otra vez.", denied: "Ya no tienes permiso para esto.",
   },

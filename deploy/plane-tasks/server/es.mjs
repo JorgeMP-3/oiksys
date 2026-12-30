@@ -24,7 +24,7 @@ export default {
     for (let n = where.length; ; n--) { const text = [n < where.length ? [...where.slice(0, n), "y más"].join(", ") : and(where), "espera " + sinceWhen(since, today, brief), dated(due, today)].filter(Boolean).join(" · "); if (text.length <= most || !n) return text; }
   },
   readyShort: ({ since, where }, today) => ["Te espera " + sinceWhen(since, today), and(where)].filter(Boolean).join(" · "),
-  waits: (steps) => `Espera a ${and(steps)}`, left: (steps) => `Pasos sin terminar: ${and(steps)}`,
+  waits: (steps) => `Espera a ${and(steps)}`, left: (steps) => `Pasos sin terminar: ${and(steps)}`, more: (n) => `${n} más`, several: "Es de varias personas",
   untitled: "Tarea sin nombre", nameless: "Persona sin nombre en Plane",
   // The rows of Inicio that are not a task.
   home: {

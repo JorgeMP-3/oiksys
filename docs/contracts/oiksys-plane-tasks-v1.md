@@ -138,6 +138,9 @@ list of the clients that it is about, so that only their pages say it:
 
 It does not come when the key only has to be renewed, nor to whoever has no clients. Without it, the answer is whole.
 
+The rows of an account that is not connected are `aviso.nombrar` (nobody has said which one it is) and `aviso.conectar` (there is no key, or it no longer works). The portal knows them by that `id`: nothing has failed, so the page
+of a client says their title, calmly and with the way to open it, instead of «Falta por leer». With any other row, or none, what is in `incomplete` is said to be missing.
+
 `GET /api/tareas/v1/tarea?item=<project>.<task>` opens one. It reads it from Plane at that moment, never from memory, and it has to be of this person. Its page has the title, the client,
 the day, the state, the priority and «Abrir en Plane», which leads to its short name («NUBE-12») or, if Plane did not give it, to the address with its identifiers. Any other task is 404, also if it exists. Two weeks before the key is a year old, a row says that it has to be renewed.
 
@@ -356,7 +359,7 @@ A later cleanup failure does not stop the server. Writes still require a durable
 
 *Proved, for 2 and 3:* (T) each row; the permission withdrawn after the task was read; Plane that saves and does not answer; Plane that saves something else; two changes at the same time. (P) the name of each person in the history of Plane.
 
-**One gap stays.** Plane has no way of saying «only if nobody has changed it», so the `revision` cannot be compared in the same write. Between the last reading of the task and the change there are normally some milliseconds, **and up to 9 seconds if everything is slow.**
+**One gap stays.** Plane has no way of saying «only if nobody has changed it», so the `revision` cannot be compared in the same write. Between the last reading of the task and the change there are normally some milliseconds, **and up to 9 seconds if everything is slow,** or 10 for one of a [list that an agent prepared](oiksys-proposals-v1.md#finishing-tasks-and-handing-them-over).
 A task that somebody hands over, cancels or rewrites in that moment is finished all the same, with the name of whoever pressed. It is put right in Plane, by opening it again, and its history says who finished it. The states of the project are read before the task, and not after, to make it shorter.
 
 ## 4. Taking a client away
@@ -456,7 +459,7 @@ printf %s "$KEY" | node deploy/plane-tasks/check-plane.mjs https://plane.example
 - The key is of somebody who may create projects in that workspace. It goes by the standard input, and is neither shown nor kept.
 - It creates a project of its own, with three invented tasks, and does in it what Tareas does, **with the same code** (`server/plane.mjs`): who may have a task, creating, not creating twice, giving a step, reading a piece, the two lists, finishing, since when it is finished, and what is refused. Then it deletes the project. If it cannot, it says so.
 - **What the manifest declares and nobody called is also a failure,** and so is each field of a change, and anything that was called without being declared. So a new route cannot be left out of this.
-- It says the version, each thing that works or fails, and ends with 1 if something failed. Too many requests in a minute are said as that. It makes some 32, so it fits in the 60 of a key that nobody else is using.
+- It says the version, each thing that works or fails, and ends with 1 if something failed. Too many requests in a minute are said as that. It makes some 33, so it fits in the 60 of a key that nobody else is using.
 
 *Not looked at:* the pages of Plane, such as the one where a key is made; how long a large project takes; what Plane takes out of a text; and what updating does to the data that was there.
 

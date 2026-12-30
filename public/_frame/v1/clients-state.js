@@ -6,7 +6,7 @@ import { about, activeIn, byClient, isAbsent, listsOf, unclear } from "./home-mo
 import { refsOf } from "./client-id.js";
 import { changeProblem, onTheWay, TOGETHER } from "./work-actions.js";
 
-const REGISTRY = "/api/admin/client-registry";
+const REGISTRY = "/api/admin/client-registry", TASKS = "app:plane-tasks", UNCONNECTED = ["aviso.nombrar", "aviso.conectar"];
 
 /**
  * @param {object} o
@@ -36,7 +36,7 @@ export function createClients({ reads, blocks, send, address, manages = false, f
   const query = (changes) => {
     const params = new URLSearchParams(address.search());
     // A link to another client, or a copy of the client's address, leaves the match behind.
-    if ("cliente" in changes) for (const name of ["texto", "version", "desde", "hasta", "corregir"]) params.delete(name);
+    if ("cliente" in changes) for (const name of ["texto", "version", "desde", "hasta", "corregir", "propuestas"]) params.delete(name);
     for (const [name, value] of Object.entries(changes)) value ? params.set(name, value) : params.delete(name);
     const text = params.toString();
     return text ? "?" + text : "";
@@ -342,6 +342,8 @@ export function createClients({ reads, blocks, send, address, manages = false, f
 
   // A source that has not answered, or that says that a part of it is missing.
   const unsure = (id) => state.work[id].kind === "down" || Boolean(state.work[id].short?.length);
+  // The row in which Tareas says that this person has not connected Plane (oiksys-plane-tasks-v1.md). Nothing failed.
+  const unconnected = () => (state.work[TASKS] && !unsure(TASKS) && state.work[TASKS].rows.find(({ id }) => UNCONNECTED.includes(id))) || null;
   return {
     start: track(start), fresh, open, choosePeriod, filter, ask, again: seeNow, save: track(save), client, recover: track(recover),
     archived: track(async (on) => (on ? readArchived() : set({ archived: null }))),
@@ -367,7 +369,9 @@ export function createClients({ reads, blocks, send, address, manages = false, f
     /** Which parts, by the name each one has in `missingNames` (es-work.js). */
     workLacks: () => [...new Set(WORK.filter(unsure).flatMap((id) => (state.work[id].kind === "down" ? [id] : state.work[id].short)))],
     /** Which parts will not come of this client, however many times they are asked for. In the list nothing is said of it. */
-    workUnseen: (id) => WORK.filter((one) => !unsure(one) && state.work[one].lacking?.includes(id)),
+    workUnseen: (id) => WORK.filter((one) => !unsure(one) && !(one === TASKS && unconnected()) && state.work[one].lacking?.includes(id)),
+    /** Why there are no tasks of this client, when it is only that their account is not connected: it is said as what it is. */
+    workUnconnected: (id) => (state.work[TASKS]?.lacking?.includes(id) ? unconnected() : null),
     /** Something of what waits has been done in the page of the client: those sources are read again. */
     ended: (...ids) => readBeside(ids.filter((id) => WORK.includes(id))),
     /** Reads again what could not be read. What was read of it stays meanwhile. */

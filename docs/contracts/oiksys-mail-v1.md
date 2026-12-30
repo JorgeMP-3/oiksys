@@ -2,7 +2,7 @@
 
 Marta asks her agent «¿Qué me ha escrito Luis?» and it answers from her own mailbox. She connected it herself, on a page of OikSys.
 
-**State** Buzón 1.2 reads through IMAP and submits replies through SMTP. Tested with an invented mail server only. Google and Microsoft integrations are outside this version.
+**State** Buzón 1.3 reads through IMAP and submits replies through SMTP. Tested with an invented mail server only. Google and Microsoft integrations are outside this version.
 
 | Piece | What it does | Where |
 |---|---|---|
@@ -46,7 +46,7 @@ How one signs in is apart from what is read. A provider is `{id, key, limit, con
 - `open({account, key, time, signal, has}, work)` signs in once and gives `work` two things: `search({who, days, most})`, which gives `{refs, complete}` with the newest first, and `read(ref)`, which gives one letter. `has` looks for the key, in the bytes that come and in each text before it is given.
 - `ref` is of the provider and nobody else reads it. By IMAP it is folder, UIDVALIDITY and UID. It leaves the way out encrypted and tied to its person: for anybody else it is `gone`.
 
-A letter is `{ref, conversation, at, from: {name, address}, sender_check, signed_by, subject, text: {origin, truncated, body}, attachments}`. `conversation` is null when the provider has none. `origin` is `plain` or `html`. `attachments` has names only: what is attached is never asked for.
+A letter is `{ref, conversation, at, from: {name, address}, sender_check, signed_by, subject, text: {origin, truncated, body}, attachments, message, answered}`. `message` is its Message-ID, or null, and does not leave the way out. `answered` is whether the mailbox has it marked as answered. `conversation` is null when the provider has none. `origin` is `plain` or `html`. `attachments` has names only: what is attached is never asked for.
 
 ## 4. Reading by IMAP
 
@@ -62,11 +62,21 @@ A letter is `{ref, conversation, at, from: {name, address}, sender_check, signed
 
 ### Preparing a reply
 
-Only on its person's request, a writing agent with both consents calls `prepare_change("mail.reply@1", {ref, text})`. The ref is the opaque id from `mail.written-by@1`. No recipient, files, copied addresses or other fields. Text is plain, at most 2,048 UTF-16 units including line breaks. The agent gets a count, never the original subject as instructions or a view of the proposal.
+Only on its person's request, a writing agent with both consents calls `prepare_change("mail.reply@1", {ref, text})`. The ref is the opaque id from `mail.written-by@1`. No recipient, files, copied addresses or other fields. Text is plain, at most 2,048 UTF-16 units including line breaks. A tab becomes a space, and the only character without a drawing that it may have is the one that joins several emojis in one (U+200D), between two of them. The agent gets a count, never the original subject as instructions or a view of the proposal.
 
 For the live preparation pass, the portal gives the reference in `/me.input.ref`. Buzón passes the identity to `POST /reply` on the way out. It reopens that letter only in the person's own connection. Gone, shared and somebody else's references give the same 404. No single unambiguous original From matching the envelope, no usable Message-ID, a letter too old or one containing the key gives `cannot_reply`. Only simple ASCII addresses and message identifiers are supported. Reply-To, display names, copied addresses and instructions in the letter have no say. Two letters with the same Message-ID remain distinct.
 
-The preview is `{from, to, subject, check, received_at, stamp, send}`. The original's arrival time comes from IMAP `INTERNALDATE` in UTC. Neither the agent nor the sender's `Date` header supplies it. The stamp binds the connection, provider reference, arrival time, thread and preview. The portal keeps the addresses, subject, arrival time and draft for the [lifetime of a proposal](oiksys-proposals-v1.md#5-what-is-kept), never a copy of the original body. In Inicio the owner sees which message they are answering by the day and time in the company zone, alongside both addresses, signature status and text. With `send: null` the draft can only be discarded.
+The preview is `{from, to, subject, check, received_at, answered, answered_at, stamp, send}`. The original's arrival time comes from IMAP `INTERNALDATE` in UTC. Neither the agent nor the sender's `Date` header supplies it. The stamp binds the connection, provider reference, arrival time, thread and preview. The portal keeps the addresses, subject, arrival time and draft for the [lifetime of a proposal](oiksys-proposals-v1.md#5-what-is-kept), never a copy of the original body. In Inicio the owner sees which message they are answering by the day and time in the company zone, alongside both addresses, signature status and text. With `send: null` the draft can only be discarded.
+
+**A letter that was already answered says so,** and it can still be answered again. `answered` is null or one of three:
+
+| `answered` | What is known | `answered_at` |
+|---|---|---|
+| `sent` | This person answered it from here, and their server took it | When |
+| `maybe` | It was submitted from here and nobody knows whether it left | When |
+| `outside` | The mailbox has it marked as answered (`\Answered`), which most mail programs do. It is only read, never written | null |
+
+The agent reads it in the `note` of each letter of `mail.written-by@1`, and `prepare_change` says it again. The person reads it in Inicio, above the text. Just before the words leave, it is looked at again: if the letter was answered after the draft was prepared, that part stops with `answered` and nothing leaves, because the yes was for a screen that did not say it. A draft from before this version counts as one that said nothing.
 
 ### Submitting once
 
@@ -74,7 +84,7 @@ With a personal inbox already connected and both permissions, the person explici
 
 A connected draft binds the send connection id. The person sees the exact addresses, subject, signature check and text in Inicio. Only that person can edit the text with the yes. After approval, Buzón forwards the pass to the way out. Only a live approved pass with a matching proposal and part can submit. The way out takes the text from the seal in `/me` and reopens the original by IMAP. It compares all the bound values including From, thread, read and send connections. It addresses one envelope recipient, sets In-Reply-To and References from the original Message-ID and valid ancestors, and sends a UTF-8 plain text reply. No HTML, copies, attachments or IMAP writes. A Sent copy depends on the mail server.
 
-Before transmitting the message bytes, after the SMTP server invites DATA, the way out checks the live approval and connections again. A unique SQLite insert with full synchronous writes records the part, person, Message-ID and `unknown`. Only the successful inserter may transmit. Only a positive final SMTP reply changes that to `accepted`. This does not establish delivery. A cut leaves `unknown` and is never retried. The portal asks for a receipt after a lost response, including a restart after claiming the part, and never repeats the submission. A rejection before any message data leaves can end as `none`. Receipts contain no message text and last 400 days.
+Before transmitting the message bytes, after the SMTP server invites DATA, the way out checks the live approval and connections again. A unique SQLite insert with full synchronous writes records the part, person, Message-ID and `unknown`. With it goes which letter it answers, as a mark that says nothing without the key of the application. Only the successful inserter may transmit. Only a positive final SMTP reply changes that to `accepted`. This does not establish delivery. A cut leaves `unknown` and is never retried. The portal asks for a receipt after a lost response, including a restart after claiming the part, and never repeats the submission. A rejection before any message data leaves can end as `none`. Receipts contain no message text and last 400 days.
 
 ## 5. Why it was not read
 
@@ -100,7 +110,7 @@ The page and what it asks have a pass of their own, `clave:mail`, [as in the oth
 | Address | Who | What |
 |---|---|---|
 | `/buzon/_key/` | Whoever has `mail · leer` | The page |
-| `GET /api/buzon/_key/me` | The same | `address`, `state` (`not_connected`, `connected`, `reconnect`), `since`, `until`, the shared ones they read, the steps and `send` (`not_connected`, `connected`, `reconnect`, `not_allowed` or `unavailable`). Never a key |
+| `GET /api/buzon/_key/me` | The same | `address`, `state` (`not_connected`, `connected`, `reconnect`), `since`, `until`, the shared ones they read, the steps, `taken` and `send` (`not_connected`, `connected`, `reconnect`, `not_allowed` or `unavailable`). Never a key. `taken` is null, or `{address, by}` when the verified address of this person is connected by somebody else (`person`) or as a mailbox of the company that they do not read (`company`). It does not say who, and it is only told here |
 | `PUT …/me` `{address, key}` | The same | Signs in once and keeps it. `invalid_address`, `key_refused` (422), `not_allowed`, `another_account`, `account_taken` (409), `try_later`, `outside_unavailable` (503): nothing was kept |
 | `DELETE …/me` | The same | Ends it. `still_works` says that the key is still good there |
 | `PUT`, `DELETE …/send` | The owner with both permissions | Enable or disable replies with the current personal mailbox. No address or key in the request |

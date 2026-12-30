@@ -8,7 +8,6 @@
 //   signal    something is going wrong; the row goes when its cause ends, so it only opens
 //   notice    somebody said something; «Visto» takes it off this person's list and nobody else's
 import { displayDate } from "../../display-dates.js";
-import { programName } from "./agents-model.js";
 import { answersOf, recentOf, shownOf } from "./application-work.js";
 import { planeLink, readableReason, urgencyOf, URGENCY } from "./work-model.js";
 import { placeOfProblem } from "./problems-model.js";
@@ -70,24 +69,10 @@ export function addressOf(search, { view, open = null }) {
   return query ? "?" + query : "";
 }
 
-// The prepared change has its own row. Neither the title nor the connector chooses a link or an action.
-export function proposalRows({ proposals }) {
-  const clean = s => s.replace(/[\p{Cc}\p{Cf}]/gu, " ");
-  return proposals.map(one => {
-    const { id, client, program, at, title, state, revision } = one;
-    const hand = one.action === "plane-tasks.handover@1";
-    if (one.result !== "prepared" || !instant(at) || (hand ? !text(one.receiver) : one.action !== "plane-tasks.finish@1")
-        || ![id, client?.id, client?.name, program, title, state, revision].every(text)) throw new Error("invalid proposal");
-    const label = one.disabled ? T.proposal.paused : hand ? T.proposal.handover : T.proposal.label;
-    const agent = T.proposal.agent(programName(program, 60), one.verified === true);
-    return row("proposals", id, "decision", { title: clean(title), at, waits: true, client, actions: ["review"], label, icon: "task",
-      context: [label, client.name].join(" · "), proposal: { program: agent, state: clean(state), revision, ...(one.disabled ? { disabled: true } : {}),
-        receiver: hand ? clean(one.receiver) : null } });
-  });
-}
-
 const base = { client: null, context: "", due: null, at: null, href: null, out: false, body: "", facts: [], people: [], actions: [], unread: false, urgent: false, shared: false };
 export const row = (source, id, kind, own) => ({ ...base, key: `${source}:${id}`, source, id, kind, ...own });
+/** A row that they may not read any more, where they were writing: only that they were stays of it. */
+export const bareOf = ({ source, id, kind, label, icon, actions, waits, prepared }) => row(source, id, kind, { label, icon, actions, waits, prepared, title: t.bare });
 // What a source sends without an identifier can only be opened. Its key is made of what does not change between two reads.
 const nameless = (...parts) => "?" + parts.filter(Boolean).join("|");
 
@@ -264,7 +249,7 @@ export function applicationRows(value, app) {
   return Object.assign(rows, about({ partial: value.incomplete === true ? [source] : [], lacking: some ?? [], recent: recentOf(value, app) }));
 }
 
-const localDay = (now, timeZone) => inZone(timeZone, { year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+export const localDay = (now, timeZone) => inZone(timeZone, { year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
 const newest = (rows) => rows.sort((a, b) => time(b.at) - time(a.at));
 const time = (value) => { const at = Date.parse(value ?? ""); return Number.isFinite(at) ? at : -Infinity; };
 
@@ -305,13 +290,16 @@ const DAY_MS = 86_400_000, daysTo = ({ due, today }) => (due ? Math.round((Date.
  * names nobody and asks for no answer is their own work, and so is an appointment, whoever comes.
  */
 export const asksOf = (row) => row.kind === "decision" && row.source !== "unconfirmed" && (!row.source.startsWith("app:") || (!row.shows?.hour && Boolean(row.answering || row.shows?.person || row.shows?.asks)));
+/** What an application needs before it can work, as an account that is not connected: it says so in the `id` of the item (oiksys-work-v1). It is nobody's work. */
+export const asksToRepair = (row) => row.source.startsWith("app:") && Boolean(row.id?.startsWith("aviso."));
 /**
  * **The order of what waits, and the only place where it is.** First, what somebody cannot go on with until this person answers:
  * what is late, for today or for tomorrow, by its day, and then what has no day. After it, their own work: what cannot wait, what
- * is for today or goes wrong, and the rest by its day. Between two that are equal, first what comes back with a change that somebody asked for, and
+ * is for today or goes wrong, and the rest by its day. Last, whatever day it has, what an application asks to repair. Between two that are equal, first what comes back with a change that somebody asked for, and
  * then the one that has waited longer.
  */
 function turnOf(row) {
+  if (asksToRepair(row)) return 9;
   const days = daysTo(row), asked = asksOf(row);
   if (asked && days !== null && days <= 1) return days < 0 ? 0 : 1 + days;
   if (asked && days === null) return 3;

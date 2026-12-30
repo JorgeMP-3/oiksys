@@ -179,7 +179,8 @@ and `dueno` as above, and:
   [Installed applications](oiksys-work-v1.md#installed-applications) says what the first two answer. The portal asks for them only with
   `"menu": true`, because a row opens the page, and for whoever has an action called `leer`. `cliente` also needs `por_cliente`.
   An update can add either address or both under those conditions. Existing addresses stay in place.
-  `busqueda` is reserved: nothing reads it yet.
+  With `leer` in `busqueda`, the search of the portal asks the application [what it finds](oiksys-work-v1.md#what-an-application-finds)
+  at `/api/<path>/v1/buscar`. Any other action there is reserved: nothing reads it yet.
 - Neither the name nor the path can be one of the portal's. The title cannot be that of a built-in application or of a
   section of the menu.
 - If two applications want the same name or path, the first valid one of `roles.json` keeps it.
@@ -248,10 +249,10 @@ The standalone server reserves the page path `/source/` for the release archive.
   also accepts new places in `interfaz`, display text changes, new entries in `acceso.acciones`, additions to [`servidor.salida`](oiksys-way-out-v1.md#2-what-whoever-installs-accepts)
   and new or changed `agent_operations`: [reads](oiksys-app-reads-v1.md#declarations) and [changes that an agent only
   prepares](oiksys-proposals-v1.md#1-the-card). Each new or changed one starts off. None may disappear during an update.
-- The installer names each new place (`inicio` or `cliente`), its address and the read permission that applies.
+- The installer names each new place (`inicio`, `cliente` or `busqueda` with only `leer`), its address and the read permission that applies.
   It warns that the place must stay. For Inicio it explains when a person can finish a row there, and for
   Tareas that enabled agent proposals appear there too. The current client limits still apply.
-  Changing or removing a place, changing `menu` or `busqueda`, and changes to `datos_propios` other than the
+  Changing or removing a place, any other `busqueda`, changing `menu`, and changes to `datos_propios` other than the
   words of its `que`, including starting to keep data, are refused.
 - The installer shows the old and new wording for `titulo`, `descripcion`, `datos_propios.que`, labels in `acceso.acciones` and
   instructions in `servidor.salida.clave.pasos`. A changed title cannot match another installed application's title.

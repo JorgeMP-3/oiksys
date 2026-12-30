@@ -12,9 +12,9 @@ const when = (iso) => { const at = new Date(iso), two = (n) => String(n).padStar
 const joined = (names, most) => { const text = names.join(", "); return !text ? null : text.length <= most ? text : text.slice(0, most - 1).replace(/[\uD800-\uDBFF]$/, "") + "…"; };
 
 /** A letter as the agent gets it. What somebody from outside wrote says so in the manifest, and the portal puts it apart. */
-export const itemOf = ({ ref, mailbox, at, secret, from, sender_check, signed_by, subject, text, attachments }) => ({
+export const itemOf = ({ ref, mailbox, at, secret, from, sender_check, signed_by, subject, text, attachments, answered, answered_at }) => ({
   id: ref, mailbox, ...when(at), ...(secret ? { sender_check: t.unknown, note: t.secret, name: null, address: null, subject: null, text: null, attachments: null }
-    : { sender_check: sender_check === "passed" ? t.passed(signed_by) : t[sender_check], note: text?.truncated ? t.truncated : null, name: from.name || null, address: from.address || null,
+    : { sender_check: sender_check === "passed" ? t.passed(signed_by) : t[sender_check], note: [text?.truncated && t.truncated, answered && t.answered[answered](answered_at && when(answered_at))].filter(Boolean).join(" ") || null, name: from.name || null, address: from.address || null,
       subject: subject || null, text: text?.body || null, attachments: joined(attachments, 2048) }) });
 
 /** @param {{ app: string, issuer: string, jwk: object, authorization: string, base?: string, mail?: string, now?: () => number }} o `authorization`, the credential of this application; `mail`, where its way out listens */

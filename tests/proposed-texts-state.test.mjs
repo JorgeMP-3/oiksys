@@ -144,3 +144,19 @@ test("what somebody looks at twice: how to reach a person, and words about their
   for (const text of ["Los viernes no se le llama porque tiene médico.", "Está de baja hasta marzo", "Su marido lleva las cuentas", "Se está divorciando"]) assert.equal(doubt(text), "private", text);
   for (const text of ["Registro sanitario NR-0471", "Del 1 al 31 de enero de 2027", "Paga a 30 días", "La oferta baja de precio el lunes", "Pide 2.000 folletos", "Trabajan el sábado y el domingo"]) assert.equal(doubt(text), null, text);
 });
+
+test("every one of the visit stays in its place with what became of it, and one that was thrown away can be written by hand", async () => {
+  const { proposed, server, rest } = await page([fact(1), fact(2, { over: { id: "t1", version: 4, title: "Before", text: "Before" } }), fact(3), fact(4)]), of = () => proposed.all(CLIENT).map(({ id, is, act }) => [id, is ?? "", act ?? ""].filter(Boolean).join(" "));
+  assert.deepEqual(of(), ["f2", "f1", "f3", "f4"], "what contradicts something goes first");
+  proposed.keep(CLIENT, "f2");
+  assert.deepEqual(of(), ["f2 going keep", "f1", "f3", "f4"], "it is not kept yet");
+  await rest();
+  proposed.discard(CLIENT, "f1"); await rest();
+  proposed.correct(CLIENT, "f3"); proposed.type(CLIENT, { text: "Mine" }); proposed.keep(CLIENT, "f3"); await rest();
+  assert.deepEqual([of(), proposed.all(CLIENT)[2].text], [["f2 kept", "f1 thrown", "f3 corrected", "f4"], "Mine"]);
+  // Another tab decided about the last one, and the agent has proposed one more.
+  server.waiting = [fact(5)]; await proposed.again(CLIENT);
+  assert.deepEqual(of(), ["f2 kept", "f1 thrown", "f3 corrected", "f5"]);
+  proposed.back(CLIENT, "f2"); proposed.back(CLIENT, "f1");
+  assert.deepEqual(of(), ["f2 kept", "f3 corrected", "f5"], "only what was thrown away can be written again");
+});

@@ -45,5 +45,6 @@ test("«Visto» says up to which message they have seen", async () => {
   const sent = [], send = async (...asked) => { sent.push(asked); return { status: 200, body: {} }; };
   assert.equal((await perform(send, "seen", { source: "problems", id: "a", last: "m" })).ok, true);
   await perform(send, "seen", { source: "agents", id: "n" });
-  assert.deepEqual(sent, [["/api/problems/v1/a/seen", { last: "m" }], ["/api/agentes/v2/notices/n/read", {}]]);
+  // The method is said, and nothing else: only a yes goes on when the page is left (work-actions.js).
+  assert.deepEqual(sent, [["/api/problems/v1/a/seen", { last: "m" }, "POST"], ["/api/agentes/v2/notices/n/read", {}, "POST"]]);
 });
